@@ -48,6 +48,9 @@ keyboard support, announcements and the grip handle live once in
 `src/components/sheets/sortable-rows.tsx`, and plugins receive
 `SortableRows`/`SortableRow`/`SortableItem` through `@/games/plugin-host`; the
 plugin owns only the markup of a row and the array it reorders.
+`SortableDropZone` covers the remaining case: an empty group has no row to drop
+onto, so the group itself becomes a droppable placeholder and the plugin maps
+its id to the group flag.
 
 ### Who owns what
 

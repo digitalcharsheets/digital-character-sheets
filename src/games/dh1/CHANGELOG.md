@@ -11,6 +11,18 @@ release that introduced it.
 
 ## [Unreleased]
 
+### Added
+
+- Custom resources are reordered with the same grip handle as inventory and
+  weapons; the order is saved with the sheet.
+
+### Fixed
+
+- A weapon can be dragged into an empty equipped or «Not equipped» group: the
+  empty group is now a dashed drop zone, so changing the equipped flag no
+  longer needs another weapon in the target group. Melee and ranged share the
+  fix.
+
 ## [1.22.0] - 2026-11-28
 
 ### Added

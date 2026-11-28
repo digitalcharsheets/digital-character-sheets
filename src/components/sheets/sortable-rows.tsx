@@ -7,6 +7,7 @@ import {
   DndContext,
   KeyboardSensor,
   PointerSensor,
+  useDroppable,
   useSensor,
   useSensors,
   type Announcements,
@@ -101,6 +102,14 @@ export interface SortableRowsProps {
   /** Подписи для анонсов скринридера (id → имя строки). */
   labelById: Readonly<Record<string, string | undefined>>;
   onReorder: (from: number, to: number) => void;
+  /**
+   * id пустых мест-«контейнеров» внутри того же списка. У пустой группы нет
+   * ни одной строки, поэтому бросить в неё некуда: dnd-kit ищет цель только
+   * среди зарегистрированных droppable. Такая зона регистрируется отдельно и
+   * приносит свой id в `onDropOnZone` вместо индекса строки.
+   */
+  dropZoneIds?: readonly string[];
+  onDropOnZone?: (activeId: string, zoneId: string) => void;
   children: React.ReactNode;
   /**
    * Раскладка списка: `vertical` — одна колонка, `grid` — несколько колонок.
@@ -118,6 +127,8 @@ export function SortableRows({
   ids,
   labelById,
   onReorder,
+  dropZoneIds,
+  onDropOnZone,
   children,
   layout = 'vertical',
 }: SortableRowsProps) {
@@ -142,8 +153,13 @@ export function SortableRows({
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
     if (!over || active.id === over.id) return;
+    const overId = String(over.id);
+    if (dropZoneIds?.includes(overId)) {
+      onDropOnZone?.(String(active.id), overId);
+      return;
+    }
     const from = ids.indexOf(String(active.id));
-    const to = ids.indexOf(String(over.id));
+    const to = ids.indexOf(overId);
     if (from < 0 || to < 0) return;
     onReorder(from, to);
   };
@@ -171,6 +187,41 @@ export function SortableRows({
         {children}
       </SortableContext>
     </DndContext>
+  );
+}
+
+/**
+ * Пустое место группы как цель броска.
+ *
+ * Пока в группе нет ни одной строки, dnd-kit не видит в ней droppable, и
+ * перетащить туда карточку нельзя. Зона объявляет контейнер явно; подсветка
+ * `isOver` подсказывает, что сюда можно отпустить. Разметку содержимого
+ * (рамка, текст пустого состояния) задаёт секция.
+ */
+export function SortableDropZone({
+  id,
+  className,
+  children,
+}: {
+  id: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id });
+
+  return (
+    <div
+      ref={setNodeRef}
+      data-testid="drop-zone"
+      data-drop-zone-id={id}
+      className={cn(
+        'text-muted-foreground rounded-lg border border-dashed p-3 text-center text-xs italic transition-colors',
+        isOver && 'border-primary bg-primary/5 text-foreground',
+        className,
+      )}
+    >
+      {children}
+    </div>
   );
 }
 

@@ -14,7 +14,13 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { Textarea } from '@/components/ui/textarea';
-import { useCharacterContext, useTranslation } from '@/games/plugin-host';
+import {
+  SortableItem,
+  SortableRows,
+  useCharacterContext,
+  useTranslation,
+} from '@/games/plugin-host';
+import { moveItem } from '@/games/shared/collection';
 
 import type { DH2Character } from '../types';
 import { EditSaveButton } from './dh-ui-helpers';
@@ -107,10 +113,28 @@ export function CustomResourceCounter({
     updateCharacter(character.id, { customResources: next });
   };
 
+  /**
+   * Порядок ресурсов — часть листа. В правке он копится вместе с полями и
+   * уходит на диск по «Сохранить», в просмотре — сразу в очередь сохранений:
+   * иначе перестановка теряется при закрытии листа.
+   */
+  const reorderResources = (from: number, to: number) => {
+    const next = moveItem(resources, from, to);
+    setResources(next);
+    if (!isEditing) {
+      updateCharacter(character.id, { customResources: next });
+    }
+  };
+
+  const resourceIds = resources.map((resource) => resource.id);
+  const resourceLabels = Object.fromEntries(
+    resources.map((resource) => [resource.id, resource.description]),
+  );
+
   // ─── DESKTOP / TABLET UI ───
   if (!isCompactView) {
     return (
-      <div className="border-t pt-2">
+      <div className="border-t pt-2" data-testid="custom-resources">
         <div className="mb-2 flex flex-row items-center justify-between">
           <h4 className="text-sm font-semibold">{t('dh2.customResources')}</h4>
           {(showEditButtons || isEditing) && (
@@ -127,141 +151,162 @@ export function CustomResourceCounter({
               {t('dh2.noCustomResourcesAdded')}
             </p>
           )}
-          {resources.map((res) => (
-            <div
-              key={res.id}
-              className="border-muted/20 bg-muted/10 flex items-center justify-between rounded border p-2"
-            >
-              {isEditing ? (
-                <div className="mr-2 flex flex-1 flex-col gap-1">
-                  <div className="flex items-center gap-1">
-                    <Input
-                      value={res.description}
-                      onChange={(e) =>
-                        handleFieldChange(res.id, 'description', e.target.value)
-                      }
-                      className="h-7 flex-1 text-xs"
-                      placeholder={t('common.resourceName')}
-                    />
-                    {!hideNotes && (
-                      <Popover>
-                        <PopoverTrigger asChild>
-                          <Button
-                            variant={res.notes ? 'secondary' : 'ghost'}
-                            size="icon"
-                            className="h-6 w-6 shrink-0"
-                          >
-                            <Info className="h-3 w-3" />
-                          </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-64">
-                          <Label className="mb-2 block text-xs">
-                            {t('common.notes')}: {res.description}
-                          </Label>
-                          <Textarea
-                            defaultValue={res.notes || ''}
+          <SortableRows
+            ids={resourceIds}
+            labelById={resourceLabels}
+            onReorder={reorderResources}
+          >
+            {resources.map((res) => (
+              <SortableItem
+                key={res.id}
+                id={res.id}
+                label={res.description}
+                className="border-muted/20 bg-muted/10 flex items-center justify-between rounded border p-2"
+              >
+                {(handle) => (
+                  <>
+                    {handle}
+                    {isEditing ? (
+                      <div className="mr-2 flex flex-1 flex-col gap-1">
+                        <div className="flex items-center gap-1">
+                          <Input
+                            value={res.description}
                             onChange={(e) =>
-                              handleFieldChange(res.id, 'notes', e.target.value)
+                              handleFieldChange(
+                                res.id,
+                                'description',
+                                e.target.value,
+                              )
                             }
-                            placeholder={t('common.notes')}
-                            className="mt-2 min-h-[100px] text-sm"
+                            className="h-7 flex-1 text-xs"
+                            placeholder={t('common.resourceName')}
                           />
-                        </PopoverContent>
-                      </Popover>
+                          {!hideNotes && (
+                            <Popover>
+                              <PopoverTrigger asChild>
+                                <Button
+                                  variant={res.notes ? 'secondary' : 'ghost'}
+                                  size="icon"
+                                  className="h-6 w-6 shrink-0"
+                                >
+                                  <Info className="h-3 w-3" />
+                                </Button>
+                              </PopoverTrigger>
+                              <PopoverContent className="w-64">
+                                <Label className="mb-2 block text-xs">
+                                  {t('common.notes')}: {res.description}
+                                </Label>
+                                <Textarea
+                                  defaultValue={res.notes || ''}
+                                  onChange={(e) =>
+                                    handleFieldChange(
+                                      res.id,
+                                      'notes',
+                                      e.target.value,
+                                    )
+                                  }
+                                  placeholder={t('common.notes')}
+                                  className="mt-2 min-h-[100px] text-sm"
+                                />
+                              </PopoverContent>
+                            </Popover>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <span className="text-muted-foreground text-9px shrink-0 font-bold uppercase">
+                            {t('common.max')}
+                          </span>
+                          <Input
+                            type="number"
+                            value={res.max === 0 ? '' : res.max}
+                            onChange={(e) =>
+                              handleFieldChange(res.id, 'max', e.target.value)
+                            }
+                            className="text-10px h-7 w-16 text-center"
+                            min={0}
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex min-w-0 flex-1 items-center gap-2">
+                        {!hideNotes && (
+                          <Popover>
+                            <PopoverTrigger asChild>
+                              <Button
+                                variant={res.notes ? 'secondary' : 'ghost'}
+                                size="icon"
+                                className="h-5 w-5 shrink-0"
+                              >
+                                <Info className="h-3 w-3" />
+                              </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-64">
+                              <Label className="mb-2 block text-xs">
+                                {t('common.notes')}: {res.description}
+                              </Label>
+                              <Textarea
+                                defaultValue={res.notes || ''}
+                                onBlur={(e) => {
+                                  const next = resources.map((r) =>
+                                    r.id === res.id
+                                      ? { ...r, notes: e.target.value }
+                                      : r,
+                                  );
+                                  setResources(next);
+                                  updateCharacter(character.id, {
+                                    customResources: next,
+                                  });
+                                }}
+                                placeholder={t('common.notes')}
+                                className="mt-2 min-h-[100px] text-sm"
+                              />
+                            </PopoverContent>
+                          </Popover>
+                        )}
+                        <span className="flex-1 text-xs font-bold break-words">
+                          {res.description}
+                        </span>
+                      </div>
                     )}
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <span className="text-muted-foreground text-9px shrink-0 font-bold uppercase">
-                      {t('common.max')}
-                    </span>
-                    <Input
-                      type="number"
-                      value={res.max === 0 ? '' : res.max}
-                      onChange={(e) =>
-                        handleFieldChange(res.id, 'max', e.target.value)
-                      }
-                      className="text-10px h-7 w-16 text-center"
-                      min={0}
-                    />
-                  </div>
-                </div>
-              ) : (
-                <div className="flex min-w-0 flex-1 items-center gap-2">
-                  {!hideNotes && (
-                    <Popover>
-                      <PopoverTrigger asChild>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        size="icon"
+                        variant="outline"
+                        className="h-6 w-6"
+                        onClick={() => handleChangeCurrent(res.id, -1)}
+                        disabled={res.current <= 0}
+                      >
+                        <Minus className="h-3 w-3" />
+                      </Button>
+                      <span className="w-12 text-center text-sm font-black">
+                        {res.current} / {res.max}
+                      </span>
+                      <Button
+                        size="icon"
+                        variant="outline"
+                        className="h-6 w-6"
+                        onClick={() => handleChangeCurrent(res.id, 1)}
+                        disabled={res.current >= res.max}
+                      >
+                        <Plus className="h-3 w-3" />
+                      </Button>
+                      {isEditing && (
                         <Button
-                          variant={res.notes ? 'secondary' : 'ghost'}
+                          variant="ghost"
                           size="icon"
-                          className="h-5 w-5 shrink-0"
+                          className="text-destructive h-6 w-6 max-md:h-10 max-md:w-10"
+                          onClick={() => removeResource(res.id)}
+                          aria-label={t('dh2.removeResource')}
                         >
-                          <Info className="h-3 w-3" />
+                          <Trash2 className="h-3 w-3" />
                         </Button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-64">
-                        <Label className="mb-2 block text-xs">
-                          {t('common.notes')}: {res.description}
-                        </Label>
-                        <Textarea
-                          defaultValue={res.notes || ''}
-                          onBlur={(e) => {
-                            const next = resources.map((r) =>
-                              r.id === res.id
-                                ? { ...r, notes: e.target.value }
-                                : r,
-                            );
-                            setResources(next);
-                            updateCharacter(character.id, {
-                              customResources: next,
-                            });
-                          }}
-                          placeholder={t('common.notes')}
-                          className="mt-2 min-h-[100px] text-sm"
-                        />
-                      </PopoverContent>
-                    </Popover>
-                  )}
-                  <span className="flex-1 text-xs font-bold break-words">
-                    {res.description}
-                  </span>
-                </div>
-              )}
-              <div className="flex items-center gap-2">
-                <Button
-                  size="icon"
-                  variant="outline"
-                  className="h-6 w-6"
-                  onClick={() => handleChangeCurrent(res.id, -1)}
-                  disabled={res.current <= 0}
-                >
-                  <Minus className="h-3 w-3" />
-                </Button>
-                <span className="w-12 text-center text-sm font-black">
-                  {res.current} / {res.max}
-                </span>
-                <Button
-                  size="icon"
-                  variant="outline"
-                  className="h-6 w-6"
-                  onClick={() => handleChangeCurrent(res.id, 1)}
-                  disabled={res.current >= res.max}
-                >
-                  <Plus className="h-3 w-3" />
-                </Button>
-                {isEditing && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="text-destructive h-6 w-6 max-md:h-10 max-md:w-10"
-                    onClick={() => removeResource(res.id)}
-                    aria-label={t('dh2.removeResource')}
-                  >
-                    <Trash2 className="h-3 w-3" />
-                  </Button>
+                      )}
+                    </div>
+                  </>
                 )}
-              </div>
-            </div>
-          ))}
+              </SortableItem>
+            ))}
+          </SortableRows>
           {isEditing && (
             <div className="flex items-center gap-2 border-t pt-2">
               <Input
@@ -295,7 +340,7 @@ export function CustomResourceCounter({
   // ─── COMPACT / MOBILE UI ───
   return (
     <div className="col-span-2 mt-2">
-      <Card className="mt-2">
+      <Card className="mt-2" data-testid="custom-resources">
         <CardHeader className="flex flex-row items-center justify-between px-3 py-2">
           <CardTitle className="text-muted-foreground text-10px font-bold tracking-tight uppercase">
             {t('dh2.customResources')}
@@ -314,142 +359,163 @@ export function CustomResourceCounter({
               {t('dh2.noCustomResources')}
             </p>
           )}
-          {resources.map((res) => (
-            <div
-              key={res.id}
-              className="border-muted/20 bg-muted/10 flex items-center justify-between rounded border p-1.5"
-            >
-              {isEditing ? (
-                <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <div className="flex items-center gap-1">
-                    <Input
-                      value={res.description}
-                      onChange={(e) =>
-                        handleFieldChange(res.id, 'description', e.target.value)
-                      }
-                      className="text-10px h-7 flex-1"
-                      placeholder={t('common.resourceName')}
-                    />
-                    {!hideNotes && (
-                      <Popover>
-                        <PopoverTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-6 w-6 shrink-0"
-                            aria-label={`${t('common.notes')}: ${res.description}`}
-                          >
-                            <Info className="h-3 w-3" />
-                          </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-56">
-                          <Label className="mb-2 block text-xs">
-                            {t('common.notes')}: {res.description}
-                          </Label>
-                          <Textarea
-                            defaultValue={res.notes || ''}
+          <SortableRows
+            ids={resourceIds}
+            labelById={resourceLabels}
+            onReorder={reorderResources}
+          >
+            {resources.map((res) => (
+              <SortableItem
+                key={res.id}
+                id={res.id}
+                label={res.description}
+                className="border-muted/20 bg-muted/10 flex items-center justify-between rounded border p-1.5"
+              >
+                {(handle) => (
+                  <>
+                    {handle}
+                    {isEditing ? (
+                      <div className="flex min-w-0 flex-1 flex-col gap-1">
+                        <div className="flex items-center gap-1">
+                          <Input
+                            value={res.description}
                             onChange={(e) =>
-                              handleFieldChange(res.id, 'notes', e.target.value)
+                              handleFieldChange(
+                                res.id,
+                                'description',
+                                e.target.value,
+                              )
                             }
-                            placeholder={t('common.notes')}
-                            className="mt-2 min-h-[80px] text-xs"
+                            className="text-10px h-7 flex-1"
+                            placeholder={t('common.resourceName')}
                           />
-                        </PopoverContent>
-                      </Popover>
+                          {!hideNotes && (
+                            <Popover>
+                              <PopoverTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-6 w-6 shrink-0"
+                                  aria-label={`${t('common.notes')}: ${res.description}`}
+                                >
+                                  <Info className="h-3 w-3" />
+                                </Button>
+                              </PopoverTrigger>
+                              <PopoverContent className="w-56">
+                                <Label className="mb-2 block text-xs">
+                                  {t('common.notes')}: {res.description}
+                                </Label>
+                                <Textarea
+                                  defaultValue={res.notes || ''}
+                                  onChange={(e) =>
+                                    handleFieldChange(
+                                      res.id,
+                                      'notes',
+                                      e.target.value,
+                                    )
+                                  }
+                                  placeholder={t('common.notes')}
+                                  className="mt-2 min-h-[80px] text-xs"
+                                />
+                              </PopoverContent>
+                            </Popover>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <span className="text-muted-foreground text-9px shrink-0 font-bold uppercase">
+                            {t('common.max')}
+                          </span>
+                          <Input
+                            type="number"
+                            value={res.max === 0 ? '' : res.max}
+                            onChange={(e) =>
+                              handleFieldChange(res.id, 'max', e.target.value)
+                            }
+                            className="text-10px h-6 w-12 text-center"
+                            min={0}
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex min-w-0 flex-1 items-center gap-1">
+                        {!hideNotes && (
+                          <Popover>
+                            <PopoverTrigger asChild>
+                              <Button
+                                variant={res.notes ? 'secondary' : 'ghost'}
+                                size="icon"
+                                className="h-4 w-4 shrink-0"
+                              >
+                                <Info className="h-2.5 w-2.5" />
+                              </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-56">
+                              <Label className="mb-2 block text-xs">
+                                {t('common.notes')}: {res.description}
+                              </Label>
+                              <Textarea
+                                defaultValue={res.notes || ''}
+                                onBlur={(e) => {
+                                  const next = resources.map((r) =>
+                                    r.id === res.id
+                                      ? { ...r, notes: e.target.value }
+                                      : r,
+                                  );
+                                  setResources(next);
+                                  updateCharacter(character.id, {
+                                    customResources: next,
+                                  });
+                                }}
+                                placeholder={t('common.notes')}
+                                className="mt-2 min-h-[80px] text-xs"
+                              />
+                            </PopoverContent>
+                          </Popover>
+                        )}
+                        <span className="text-10px flex-1 font-bold break-words">
+                          {res.description}
+                        </span>
+                      </div>
                     )}
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <span className="text-muted-foreground text-9px shrink-0 font-bold uppercase">
-                      {t('common.max')}
-                    </span>
-                    <Input
-                      type="number"
-                      value={res.max === 0 ? '' : res.max}
-                      onChange={(e) =>
-                        handleFieldChange(res.id, 'max', e.target.value)
-                      }
-                      className="text-10px h-6 w-12 text-center"
-                      min={0}
-                    />
-                  </div>
-                </div>
-              ) : (
-                <div className="flex min-w-0 flex-1 items-center gap-1">
-                  {!hideNotes && (
-                    <Popover>
-                      <PopoverTrigger asChild>
+                    <div className="flex items-center gap-1">
+                      <Button
+                        size="icon"
+                        variant="outline"
+                        className="h-5 w-5"
+                        onClick={() => handleChangeCurrent(res.id, -1)}
+                        disabled={res.current <= 0}
+                      >
+                        <Minus className="h-2.5 w-2.5" />
+                      </Button>
+                      <span className="w-8 text-center text-xs font-black">
+                        {res.current}/{res.max}
+                      </span>
+                      <Button
+                        size="icon"
+                        variant="outline"
+                        className="h-5 w-5"
+                        onClick={() => handleChangeCurrent(res.id, 1)}
+                        disabled={res.current >= res.max}
+                      >
+                        <Plus className="h-2.5 w-2.5" />
+                      </Button>
+                      {isEditing && (
                         <Button
-                          variant={res.notes ? 'secondary' : 'ghost'}
+                          variant="ghost"
                           size="icon"
-                          className="h-4 w-4 shrink-0"
+                          className="text-destructive h-5 w-5"
+                          onClick={() => removeResource(res.id)}
+                          aria-label={t('dh2.removeResource')}
                         >
-                          <Info className="h-2.5 w-2.5" />
+                          <Trash2 className="h-3 w-3" />
                         </Button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-56">
-                        <Label className="mb-2 block text-xs">
-                          {t('common.notes')}: {res.description}
-                        </Label>
-                        <Textarea
-                          defaultValue={res.notes || ''}
-                          onBlur={(e) => {
-                            const next = resources.map((r) =>
-                              r.id === res.id
-                                ? { ...r, notes: e.target.value }
-                                : r,
-                            );
-                            setResources(next);
-                            updateCharacter(character.id, {
-                              customResources: next,
-                            });
-                          }}
-                          placeholder={t('common.notes')}
-                          className="mt-2 min-h-[80px] text-xs"
-                        />
-                      </PopoverContent>
-                    </Popover>
-                  )}
-                  <span className="text-10px flex-1 font-bold break-words">
-                    {res.description}
-                  </span>
-                </div>
-              )}
-              <div className="flex items-center gap-1">
-                <Button
-                  size="icon"
-                  variant="outline"
-                  className="h-5 w-5"
-                  onClick={() => handleChangeCurrent(res.id, -1)}
-                  disabled={res.current <= 0}
-                >
-                  <Minus className="h-2.5 w-2.5" />
-                </Button>
-                <span className="w-8 text-center text-xs font-black">
-                  {res.current}/{res.max}
-                </span>
-                <Button
-                  size="icon"
-                  variant="outline"
-                  className="h-5 w-5"
-                  onClick={() => handleChangeCurrent(res.id, 1)}
-                  disabled={res.current >= res.max}
-                >
-                  <Plus className="h-2.5 w-2.5" />
-                </Button>
-                {isEditing && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="text-destructive h-5 w-5"
-                    onClick={() => removeResource(res.id)}
-                    aria-label={t('dh2.removeResource')}
-                  >
-                    <Trash2 className="h-3 w-3" />
-                  </Button>
+                      )}
+                    </div>
+                  </>
                 )}
-              </div>
-            </div>
-          ))}
+              </SortableItem>
+            ))}
+          </SortableRows>
           {isEditing && (
             <div className="flex items-center gap-1 border-t pt-1">
               <Input

@@ -49,6 +49,7 @@ import {
 } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import {
+  SortableDropZone,
   SortableItem,
   SortableRows,
   useCharacterContext,
@@ -149,6 +150,15 @@ function formatPrice(value: number | undefined): string {
 type WeaponLike = { id: string; name: string; equipped?: boolean };
 
 /**
+ * id пустых зон оружия. Префикс отделяет их от id карточек: по id зоны
+ * `SortableRows` понимает, что бросок был не на строку, а в пустую группу.
+ */
+const MELEE_EQUIPPED_DROP_ZONE = 'melee-equipped-drop-zone';
+const MELEE_UNEQUIPPED_DROP_ZONE = 'melee-unequipped-drop-zone';
+const RANGED_EQUIPPED_DROP_ZONE = 'ranged-equipped-drop-zone';
+const RANGED_UNEQUIPPED_DROP_ZONE = 'ranged-unequipped-drop-zone';
+
+/**
  * Перестановка оружия в видимом порядке и обратно в сгруппированный массив:
  * снаряжённые сверху, затем «не экипировано». Элемент, брошенный на другую
  * группу, получает её флаг `equipped`; скрытые (свёрнутые) остаются в конце.
@@ -200,7 +210,7 @@ export const EquipmentInventorySection = React.forwardRef<
     },
     ref,
   ) => {
-    const { updateCharacter, hideNotes, showEditButtons } =
+    const { updateCharacter, hideNotes, showEditButtons, readOnly } =
       useCharacterContext();
     const { t } = useTranslation();
 
@@ -643,7 +653,8 @@ export const EquipmentInventorySection = React.forwardRef<
       currentEquipment.weapons?.ranged ?? []
     ).filter((w) => w.equipped === false || w.equipped === undefined);
     // Видимый порядок для перетаскивания: снаряжённые, затем раскрытые
-    // «не экипировано». Свёрнутая группа не участвует: в неё нельзя бросить.
+    // «не экипировано». Свёрнутая группа не даёт строк-целей, но пустая
+    // группа всё равно принимает бросок через dashed-зону.
     const meleeWeaponsAll = currentEquipment.weapons?.melee ?? [];
     const rangedWeaponsAll = currentEquipment.weapons?.ranged ?? [];
     const meleeWeaponVisible = [
@@ -656,12 +667,69 @@ export const EquipmentInventorySection = React.forwardRef<
     ];
     const meleeWeaponIds = meleeWeaponVisible.map((w) => w.id);
     const rangedWeaponIds = rangedWeaponVisible.map((w) => w.id);
-    const meleeWeaponLabels = Object.fromEntries(
-      meleeWeaponsAll.map((w) => [w.id, w.name]),
-    );
-    const rangedWeaponLabels = Object.fromEntries(
-      rangedWeaponsAll.map((w) => [w.id, w.name]),
-    );
+    const dropZoneLabels = {
+      [MELEE_EQUIPPED_DROP_ZONE]: t('dh1.dropWeaponHere'),
+      [MELEE_UNEQUIPPED_DROP_ZONE]: t('dh1.dropWeaponHere'),
+      [RANGED_EQUIPPED_DROP_ZONE]: t('dh1.dropWeaponHere'),
+      [RANGED_UNEQUIPPED_DROP_ZONE]: t('dh1.dropWeaponHere'),
+    };
+    const meleeWeaponLabels = {
+      ...Object.fromEntries(meleeWeaponsAll.map((w) => [w.id, w.name])),
+      ...dropZoneLabels,
+    };
+    const rangedWeaponLabels = {
+      ...Object.fromEntries(rangedWeaponsAll.map((w) => [w.id, w.name])),
+      ...dropZoneLabels,
+    };
+    // Пустая группа — dashed-зона: у неё нет карточки, на которую можно
+    // бросить, поэтому место группы регистрируется отдельной целью. Гостю
+    // зона не нужна: ручек у него нет.
+    const meleeDropZoneIds = readOnly
+      ? []
+      : [
+          ...(equippedMeleeWeapons.length === 0
+            ? [MELEE_EQUIPPED_DROP_ZONE]
+            : []),
+          ...(unequippedMeleeWeapons.length === 0
+            ? [MELEE_UNEQUIPPED_DROP_ZONE]
+            : []),
+        ];
+    const rangedDropZoneIds = readOnly
+      ? []
+      : [
+          ...(equippedRangedWeapons.length === 0
+            ? [RANGED_EQUIPPED_DROP_ZONE]
+            : []),
+          ...(unequippedRangedWeapons.length === 0
+            ? [RANGED_UNEQUIPPED_DROP_ZONE]
+            : []),
+        ];
+
+    /**
+     * Бросок в пустую группу: флаг `equipped` берётся у зоны, а не у соседней
+     * карточки. Пересобираем порядок группами — иначе снятое с экипировки
+     * оружие осталось бы в середине снаряжённого списка.
+     */
+    const dropWeaponIntoGroup = (
+      kind: 'melee' | 'ranged',
+      weaponId: string,
+      equipped: boolean,
+    ) => {
+      const all = kind === 'melee' ? meleeWeaponsAll : rangedWeaponsAll;
+      if (!all.some((weapon) => weapon.id === weaponId)) return;
+      const updated = all.map((weapon) =>
+        weapon.id === weaponId ? { ...weapon, equipped } : weapon,
+      );
+      applyWeaponMove(kind, [
+        ...updated.filter((weapon) => weapon.equipped),
+        ...updated.filter((weapon) => !weapon.equipped),
+      ]);
+      if (!equipped) {
+        // Карточка уходит в свёрнутую группу: раскрываем её, иначе бросок
+        // выглядит как «оружие исчезло» из листа.
+        setOpenWeaponSlot(kind);
+      }
+    };
 
     return (
       <>
@@ -1033,6 +1101,14 @@ export const EquipmentInventorySection = React.forwardRef<
                   ids={meleeWeaponIds}
                   labelById={meleeWeaponLabels}
                   onReorder={reorderMeleeWeapons}
+                  dropZoneIds={meleeDropZoneIds}
+                  onDropOnZone={(weaponId, zoneId) =>
+                    dropWeaponIntoGroup(
+                      'melee',
+                      weaponId,
+                      zoneId === MELEE_EQUIPPED_DROP_ZONE,
+                    )
+                  }
                 >
                   <div className="space-y-4" data-testid="melee-weapons">
                     {isMeleeWeaponsEditing && (
@@ -1338,6 +1414,11 @@ export const EquipmentInventorySection = React.forwardRef<
                             )}
                           </SortableItem>
                         ))}
+                        {!readOnly && equippedMeleeWeapons.length === 0 && (
+                          <SortableDropZone id={MELEE_EQUIPPED_DROP_ZONE}>
+                            {t('dh1.dropWeaponHere')}
+                          </SortableDropZone>
+                        )}
                       </div>
                     </div>
                     <Accordion
@@ -1658,6 +1739,11 @@ export const EquipmentInventorySection = React.forwardRef<
                             ))}
                           </div>
                         </AccordionContent>
+                        {!readOnly && unequippedMeleeWeapons.length === 0 && (
+                          <SortableDropZone id={MELEE_UNEQUIPPED_DROP_ZONE}>
+                            {t('dh1.dropWeaponHere')}
+                          </SortableDropZone>
+                        )}
                       </AccordionItem>
                     </Accordion>
                   </div>
@@ -1666,6 +1752,14 @@ export const EquipmentInventorySection = React.forwardRef<
                   ids={rangedWeaponIds}
                   labelById={rangedWeaponLabels}
                   onReorder={reorderRangedWeapons}
+                  dropZoneIds={rangedDropZoneIds}
+                  onDropOnZone={(weaponId, zoneId) =>
+                    dropWeaponIntoGroup(
+                      'ranged',
+                      weaponId,
+                      zoneId === RANGED_EQUIPPED_DROP_ZONE,
+                    )
+                  }
                 >
                   <div className="space-y-4" data-testid="ranged-weapons">
                     {isRangedWeaponsEditing && (
@@ -2065,6 +2159,11 @@ export const EquipmentInventorySection = React.forwardRef<
                             )}
                           </SortableItem>
                         ))}
+                        {!readOnly && equippedRangedWeapons.length === 0 && (
+                          <SortableDropZone id={RANGED_EQUIPPED_DROP_ZONE}>
+                            {t('dh1.dropWeaponHere')}
+                          </SortableDropZone>
+                        )}
                       </div>
                     </div>
                     <Accordion
@@ -2484,6 +2583,11 @@ export const EquipmentInventorySection = React.forwardRef<
                             ))}
                           </div>
                         </AccordionContent>
+                        {!readOnly && unequippedRangedWeapons.length === 0 && (
+                          <SortableDropZone id={RANGED_UNEQUIPPED_DROP_ZONE}>
+                            {t('dh1.dropWeaponHere')}
+                          </SortableDropZone>
+                        )}
                       </AccordionItem>
                     </Accordion>
                   </div>

@@ -32,6 +32,7 @@ export {
   type ExperienceLogRow,
 } from '@/components/sheets/experience-log-sheet';
 export {
+  SortableDropZone,
   SortableItem,
   SortableRow,
   SortableRows,
