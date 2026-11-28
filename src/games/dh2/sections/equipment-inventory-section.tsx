@@ -625,11 +625,13 @@ export const EquipmentInventorySection = React.forwardRef<
     ];
     const meleeWeaponIds = meleeWeaponVisible.map((w) => w.id);
     const rangedWeaponIds = rangedWeaponVisible.map((w) => w.id);
+    // Анонс зоны — имя группы, а не подсказка на её рамке: скринридер
+    // сообщает, куда именно уедет оружие.
     const dropZoneLabels = {
-      [MELEE_EQUIPPED_DROP_ZONE]: t('dh2.dropWeaponHere'),
-      [MELEE_UNEQUIPPED_DROP_ZONE]: t('dh2.dropWeaponHere'),
-      [RANGED_EQUIPPED_DROP_ZONE]: t('dh2.dropWeaponHere'),
-      [RANGED_UNEQUIPPED_DROP_ZONE]: t('dh2.dropWeaponHere'),
+      [MELEE_EQUIPPED_DROP_ZONE]: t('dh2.equipped'),
+      [MELEE_UNEQUIPPED_DROP_ZONE]: t('dh2.notEquipped'),
+      [RANGED_EQUIPPED_DROP_ZONE]: t('dh2.equipped'),
+      [RANGED_UNEQUIPPED_DROP_ZONE]: t('dh2.notEquipped'),
     };
     const meleeWeaponLabels = {
       ...Object.fromEntries(meleeWeaponsAll.map((w) => [w.id, w.name])),
