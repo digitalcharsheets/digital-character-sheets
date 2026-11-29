@@ -13,6 +13,8 @@ release that introduced it.
 
 ### Changed
 
+- Russian load labels are shorter and clearer: «Общий вес» and «Ноша»
+  instead of «Общий переносимый вес» (wrapped to three lines) and «Перенос».
 - The characteristics column has a fixed width on desktop (256 px) instead of
   being content-sized, so the stat cells no longer change width with the
   language.
