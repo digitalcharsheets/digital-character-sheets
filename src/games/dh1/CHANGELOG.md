@@ -11,6 +11,8 @@ release that introduced it.
 
 ## [Unreleased]
 
+## [1.25.0] - 2026-11-29
+
 ### Fixed
 
 - The last skill-training checkbox no longer sticks to the table border: the

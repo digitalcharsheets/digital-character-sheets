@@ -23,6 +23,12 @@ of the app release and remain in the history below.
 No core changes yet. Game plugin changes are listed in the edition changelogs
 above.
 
+## [0.28.2] - 2026-11-29
+
+Game plugins only — there are no core changes in this release. The sheet fixes
+are described in the [dh1](src/games/dh1/CHANGELOG.md) and
+[dh2](src/games/dh2/CHANGELOG.md) changelogs.
+
 ## [0.28.1] - 2026-11-29
 
 ### Fixed

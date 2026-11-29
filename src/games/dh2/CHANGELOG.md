@@ -11,6 +11,8 @@ release that introduced it.
 
 ## [Unreleased]
 
+## [1.24.0] - 2026-11-29
+
 ### Changed
 
 - Influence no longer has advance ticks. In the 2nd edition it is not bought
