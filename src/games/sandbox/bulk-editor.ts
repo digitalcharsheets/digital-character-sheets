@@ -1,5 +1,6 @@
 import type { BulkEditorTable } from '@/games/types';
 
+import { totalScore } from './rules';
 import { SANDBOX_STATS, type SandboxCharacter } from './types';
 
 /**
@@ -48,7 +49,8 @@ export const sandboxBulkEditor: readonly BulkEditorTable<SandboxCharacter>[] = [
         stats,
         // `total` — производное поле: в патче его пересчитываем, чтобы
         // локальный лист не показывал старую сумму до ответа сервера.
-        total: stats.might + stats.wits,
+        // Ручная поправка входит в формулу, иначе массовая правка её теряла.
+        total: totalScore(stats.might, stats.wits, character.manualTotal),
       };
     },
   },

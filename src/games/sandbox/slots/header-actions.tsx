@@ -10,6 +10,7 @@ import {
 } from '@/games/plugin-host';
 
 import { getSandboxCapabilities } from '../capabilities';
+import { totalScore } from '../rules';
 import type { SandboxCharacter } from '../types';
 
 /**
@@ -32,9 +33,10 @@ export function SandboxHeaderActions({
 
   const boost = () => {
     const might = Math.min(maxStat, character.stats.might + 1);
+    const stats = { ...character.stats, might };
     updateCharacter(character.id, {
-      stats: { ...character.stats, might },
-      total: might + character.stats.wits,
+      stats,
+      total: totalScore(stats.might, stats.wits, character.manualTotal),
     });
     toast({
       title: t('sandbox.headerAction'),

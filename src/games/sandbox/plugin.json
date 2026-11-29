@@ -18,7 +18,7 @@
   "tags": ["sandbox", "test", "reference"],
   "author": "tests",
   "license": "MIT",
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "game": {
     "id": "sandbox",
     "order": 900,
@@ -61,7 +61,7 @@
   "derive": {
     "entry": "index.ts#deriveCharacter"
   },
-  "derived": ["total"],
+  "derived": ["total", "carryWeight", "xpFree"],
   "migrations": [
     {
       "from": 1,
@@ -75,6 +75,13 @@
       "to": 3,
       "entry": "index.ts#migrateV2toV3",
       "description": "производное total: сумма характеристик"
+    },
+    {
+      "from": 3,
+      "to": 4,
+      "entry": "index.ts#migrateV3toV4",
+      "description": "коллекции, покупки, состояния, опыт и ручная поправка к итогу",
+      "removes": []
     }
   ],
   "tests": {

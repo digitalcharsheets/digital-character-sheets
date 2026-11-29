@@ -16,14 +16,23 @@ import type { SandboxCharacter } from './types';
  * нормализованы хостом и относятся к одной редакции, поэтому модулю остаётся
  * перенести свои поля по секциям `GameExportConfig`.
  *
- * `total` не копируется из источника: это производное поле, и после слияния
- * его пересчитывает `deriveSandbox`, иначе сумма разошлась бы с `stats`.
+ * Коллекции переносятся целиком, как и остальные разделы: импорт — это замена
+ * раздела, а не построчное слияние (у строк свои id, и «объединить по id»
+ * дало бы дубли). `xp` — объект, поэтому его поля сливаются поверх.
+ *
+ * Производные поля (`total`, `carryWeight`, `xpFree`) из источника не
+ * копируются: после слияния их пересчитывает `deriveSandbox`, иначе итог
+ * разошёлся бы с данными.
  *
  * Требование контракта (SDK v1): `merge` есть у каждого плагина — иначе
  * импорт ветвится по игре в ядре.
  */
 
-const BASIC_FIELDS = ['name', 'rank'] as const;
+const BASIC_FIELDS = ['name', 'rank', 'origin', 'role'] as const;
+const STATS_FIELDS = ['manualTotal'] as const;
+const COLLECTION_INVENTORY = ['items'] as const;
+const COLLECTION_PROGRESSION = ['purchases'] as const;
+const COLLECTION_COMBAT = ['conditions'] as const;
 
 export function mergeSandboxData(
   target: SandboxCharacter,
@@ -38,6 +47,17 @@ export function mergeSandboxData(
   }
   if (config.includeStats) {
     mergeShallow(merged, src, 'stats');
+    copyDefinedFields(merged, src, STATS_FIELDS);
+  }
+  if (config.includeInventory) {
+    copyDefinedFields(merged, src, COLLECTION_INVENTORY);
+  }
+  if (config.includeCombat) {
+    copyDefinedFields(merged, src, COLLECTION_COMBAT);
+  }
+  if (config.includeProgression) {
+    mergeShallow(merged, src, 'xp');
+    copyDefinedFields(merged, src, COLLECTION_PROGRESSION);
   }
   if (config.includeNarrative) {
     copyDefinedFields(merged, src, NARRATIVE_FIELDS);

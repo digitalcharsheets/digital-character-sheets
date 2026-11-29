@@ -11,6 +11,16 @@ release that introduced it.
 
 ## [Unreleased]
 
+### Added
+
+- Sheet format v4: items, purchases, structured conditions, an experience
+  journal and a manual total correction. `carryWeight` and `xpFree` are
+  derived next to `total`; `migrateV3toV4` fills the new structures without
+  dropping any field.
+- `rules.ts` keeps the three formulas (`total`, carried weight, free
+  experience) in one place, so defaults, `derive`, `normalize` and the
+  migration cannot drift apart.
+
 ### Changed
 
 - The reference sheet uses the host's `shareAccess` value: the notes card and

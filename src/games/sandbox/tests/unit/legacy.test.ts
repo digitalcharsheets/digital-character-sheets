@@ -40,10 +40,17 @@ describe('sandbox: legacy-импорт и миграции', () => {
       userId: 'user-1',
       name: 'Converted',
       systemId: 'sandbox',
-      schemaVersion: 3,
+      schemaVersion: 4,
       rank: 'Adept',
       stats: { might: 12, wits: 13 },
+      manualTotal: 0,
       total: 25,
+      items: [],
+      carryWeight: 0,
+      xp: { earned: 0, spent: 0 },
+      xpFree: 0,
+      purchases: [],
+      conditions: [],
       notes: 'from firestore',
     });
   });

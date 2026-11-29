@@ -34,7 +34,7 @@ describe('sandbox: модуль плагина', () => {
     expect(manifest.order).toBe(sandboxModule.order);
     expect(manifest.defaultStatus).toBe(sandboxModule.defaultStatus);
     expect(manifest.schemaVersion).toBe(sandboxModule.schemaVersion);
-    expect(manifest.schemaVersion).toBe(3);
+    expect(manifest.schemaVersion).toBe(4);
   });
 
   it('все точки входа манифеста — реальные экспорты index.ts', () => {
@@ -88,11 +88,33 @@ describe('sandbox: модуль плагина', () => {
         companion: { id: '', name: 'x', kind: 'y', notes: '' },
       }).success,
     ).toBe(false);
+    const item = {
+      id: 'item-1',
+      name: 'Item',
+      qty: 1,
+      weight: 1,
+      status: 'carried',
+      notes: '',
+    };
+    expect(
+      sandboxModule.schema.safeParse({
+        ...demo,
+        items: [{ ...item, qty: -1 }],
+      }).success,
+    ).toBe(false);
+    expect(
+      sandboxModule.schema.safeParse({
+        ...demo,
+        items: [{ ...item, weight: 1e12 }],
+      }).success,
+    ).toBe(false);
   });
 
   it('capabilities и необязательные хуки объявлены', () => {
     expect(sandboxModule.capabilities.maxStat).toBe(99);
     expect(sandboxModule.capabilities.companion).toBe(true);
+    expect(sandboxModule.capabilities.collections).toBe(true);
+    expect(sandboxModule.capabilities.progression).toBe(true);
     expect(sandboxModule.history?.labels?.total).toBe('sandbox.total');
     expect(sandboxModule.normalize).toBeTypeOf('function');
     expect(sandboxModule.merge).toBeTypeOf('function');
@@ -100,6 +122,6 @@ describe('sandbox: модуль плагина', () => {
     expect(sandboxModule.updateEmbedded).toBeTypeOf('function');
     expect(sandboxModule.matchesLegacyImport).toBeTypeOf('function');
     expect(sandboxModule.convertLegacyImport).toBeTypeOf('function');
-    expect(sandboxModule.migrations).toHaveLength(2);
+    expect(sandboxModule.migrations).toHaveLength(3);
   });
 });

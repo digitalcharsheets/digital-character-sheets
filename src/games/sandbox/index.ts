@@ -20,7 +20,7 @@ import {
   sandboxMatchesLegacyImport,
 } from './legacy-import';
 import { mergeSandboxData } from './merge';
-import { migrateV1toV2, migrateV2toV3 } from './migrations';
+import { migrateV1toV2, migrateV2toV3, migrateV3toV4 } from './migrations';
 import { normalizeSandbox } from './normalize';
 import { sandboxCharacterSchema } from './schema';
 import { SANDBOX_SCHEMA_VERSION } from './schema-version';
@@ -49,7 +49,7 @@ export const deriveCharacter = deriveSandbox;
 /** Точки входа `plugin.json#import`: тот же код, что в модуле. */
 export { mergeSandboxData, normalizeSandbox };
 
-export { migrateV1toV2, migrateV2toV3 } from './migrations';
+export { migrateV1toV2, migrateV2toV3, migrateV3toV4 } from './migrations';
 
 export function toPortableJson(
   character: SandboxCharacter,
@@ -94,6 +94,7 @@ export const sandboxModule: GameModule<SandboxCharacter> = {
   migrations: [
     { from: 1, to: 2, migrate: migrateV1toV2 },
     { from: 2, to: 3, migrate: migrateV2toV3 },
+    { from: 3, to: 4, migrate: migrateV3toV4 },
   ],
   history: sandboxHistory,
   matchesLegacyImport: sandboxMatchesLegacyImport,
