@@ -242,7 +242,6 @@ describe('DH1: новые блоки в JSON-экспорте', () => {
           'Left leg': null,
         },
         weapons: { melee: [], ranged: [] },
-        armorWeight: '6 кг',
       },
     });
     const exported = buildDh1PortableJson(
@@ -267,9 +266,6 @@ describe('DH1: новые блоки в JSON-экспорте', () => {
       lift: '72',
       push: '144',
     });
-    expect((exported.equipment as { armorWeight?: string }).armorWeight).toBe(
-      '6 кг',
-    );
   });
 });
 

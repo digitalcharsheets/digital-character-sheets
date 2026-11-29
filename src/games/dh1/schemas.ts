@@ -204,7 +204,6 @@ const equipmentSchema = z.looseObject({
     melee: listOf(meleeWeaponSchema, 200),
     ranged: listOf(rangedWeaponSchema, 200),
   }),
-  armorWeight: shortString().optional(),
 });
 
 /**

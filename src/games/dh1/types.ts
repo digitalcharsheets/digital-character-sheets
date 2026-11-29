@@ -176,8 +176,6 @@ export interface InventoryItem {
 export interface DarkHeresyEquipment {
   armor: Armor;
   weapons: DarkHeresyWeapons;
-  /** Общий вес брони по листу (свободная строка). */
-  armorWeight?: string;
 }
 
 /**

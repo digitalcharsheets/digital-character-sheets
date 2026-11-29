@@ -8,7 +8,7 @@ import { rankChoicesFromLegacy } from './rank-graph';
 
 /**
  * ─── LANDMARK: DH1 MIGRATIONS ──────────────────────────────────────────────
- * Цепочка версий схемы листа DH1: `1 → 7`. Каждый шаг вызывает ту же фазовую
+ * Цепочка версий схемы листа DH1: `1 → 10`. Каждый шаг вызывает ту же фазовую
  * функцию, что и `normalize`, но привязан к своей версии, поэтому лист можно
  * провести по цепочке и увидеть, что именно изменилось на каждом шаге.
  *
@@ -22,7 +22,9 @@ import { rankChoicesFromLegacy } from './rank-graph';
  *   7 → 8  `rank`/`characterClass` производные: данных шаг не трогает,
  *          значения пересчитывает `derive` на старте и при сохранении;
  *   8 → 9  выборы развилок `advancedPath`/`alternatePath` → `rankChoices`,
- *          сами legacy-поля остаются для старого экспорта.
+ *          сами legacy-поля остаются для старого экспорта;
+ *   9 → 10 `equipment.armorWeight` удалён: общий вес считается по инвентарю,
+ *          старые значения не переносятся, миграция пишет предупреждение.
  *
  * Все фазы идемпотентны и не теряют значений: вытесненные поля уходят в
  * `notes` с маркером миграции.
@@ -265,5 +267,29 @@ export function migrateDh1V8toV9(
   if (Object.keys(legacy).length > 0) {
     warnings.push('dh1: выборы путей перенесены в rankChoices');
   }
+  return next;
+}
+
+/**
+ * v9 → v10: отдельное поле веса брони удалено.
+ *
+ * По решению владельца вес брони живёт строкой инвентаря, как и вес оружия;
+ * старое значение не переносится (формат свободный, «6 кг»), поэтому миграция
+ * удаляет поле и пишет предупреждение — человек добавляет сет брони в
+ * инвентарь сам. Повторный прогон ничего не делает.
+ */
+export function migrateDh1V9toV10(
+  character: Readonly<RawRecord>,
+  warnings: string[],
+): RawRecord {
+  const next: RawRecord = { ...character };
+  if (!isRawRecord(next.equipment)) return next;
+  if (!('armorWeight' in next.equipment)) return next;
+  const equipment: RawRecord = { ...next.equipment };
+  delete equipment.armorWeight;
+  next.equipment = equipment;
+  warnings.push(
+    'dh1: вес брони удалён из листа; добавьте сет брони в инвентарь',
+  );
   return next;
 }

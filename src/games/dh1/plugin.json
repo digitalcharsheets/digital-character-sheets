@@ -18,7 +18,7 @@
   "tags": ["d100", "grimdark"],
   "author": "Digital Character Sheets",
   "license": "MIT",
-  "schemaVersion": 9,
+  "schemaVersion": 10,
   "game": {
     "id": "darkHeresy",
     "order": 20,
@@ -128,6 +128,13 @@
       "entry": "index.ts#migrateDh1V8toV9",
       "description": "выборы развилок advancedPath/alternatePath перенесены в rankChoices; legacy-поля остаются",
       "removes": []
+    },
+    {
+      "from": 9,
+      "to": 10,
+      "entry": "index.ts#migrateDh1V9toV10",
+      "description": "вес брони удалён из листа: общий вес считается по инвентарю, старое значение не переносится",
+      "removes": ["equipment.armorWeight"]
     }
   ],
   "tests": {

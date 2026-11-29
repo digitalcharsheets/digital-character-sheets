@@ -220,7 +220,7 @@ describe('DH1 v7 → v8: ранг стал производным', () => {
 
   it('модуль объявляет версию 9 и шаги 7 → 8, 8 → 9', () => {
     const gameModule = getGameModule('dh1');
-    expect(gameModule?.schemaVersion).toBe(9);
+    expect(gameModule?.schemaVersion).toBe(10);
     expect(
       gameModule?.migrations?.some((step) => step.from === 7 && step.to === 8),
     ).toBe(true);
@@ -259,7 +259,7 @@ describe('DH1 v7 → v8: ранг стал производным', () => {
     expect(report.derived).toBeGreaterThanOrEqual(1);
 
     const stored = JSON.parse(fs.readFileSync(file, 'utf8'));
-    expect(stored.schemaVersion).toBe(9);
+    expect(stored.schemaVersion).toBe(10);
     expect(stored.rankChoices).toEqual({});
     expect(stored.rank).toBe('Inditor');
     expect(stored.characterClass).toBe('Adept');

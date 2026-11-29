@@ -28,6 +28,10 @@ release that introduced it.
 - The load block moved from Info to the equipment section: carry limits and
   total weight are read-only, with an editable modifiers note. The armour-weight
   field is no longer shown on the sheet.
+- **Breaking (schema 10):** the separate `equipment.armorWeight` field is
+  removed. The total carried weight comes from the inventory, like weapon
+  weight; the migration deletes the old value and reports a warning. Add the
+  armour set to the inventory to keep counting its weight.
 
 ### Fixed
 

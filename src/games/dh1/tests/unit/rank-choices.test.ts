@@ -125,7 +125,7 @@ describe('DH1 v8 → v9: выборы развилок', () => {
     );
     const cast = character as unknown as Record<string, unknown>;
 
-    expect(cast.schemaVersion).toBe(9);
+    expect(cast.schemaVersion).toBe(10);
     expect(cast.rankChoices).toEqual({
       [SCRIBE]: CHIRURGEON,
       [SCHOLAR]: COMPTROLLER,
@@ -144,7 +144,7 @@ describe('DH1 v8 → v9: выборы развилок', () => {
 
   it('модуль объявляет версию 9 и шаг 8 → 9', () => {
     const gameModule = getGameModule('dh1');
-    expect(gameModule?.schemaVersion).toBe(9);
+    expect(gameModule?.schemaVersion).toBe(10);
     expect(
       gameModule?.migrations?.some((step) => step.from === 8 && step.to === 9),
     ).toBe(true);

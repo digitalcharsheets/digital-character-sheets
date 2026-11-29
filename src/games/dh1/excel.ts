@@ -218,7 +218,6 @@ export function buildDh1ExcelSections(
         }`,
       );
     }
-    w.row('dh1.armourWeight', character.equipment.armorWeight ?? '');
     w.row('dh1.totalCarriedWeight', carry.totalCarriedWeight);
     w.row('dh1.carryWeight', carry.carry);
     w.row('dh1.liftWeight', carry.lift);
