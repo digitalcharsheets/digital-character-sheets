@@ -342,6 +342,7 @@ const SkillTable = ({
                       </TableCell>
                       <TableCell className={trainingCell(false)}>
                         <Checkbox
+                          className="align-middle"
                           checked={training.skilled}
                           aria-label={`${displayName}: ${t('dh2.skilled')}`}
                           onCheckedChange={(c) =>
@@ -351,6 +352,7 @@ const SkillTable = ({
                       </TableCell>
                       <TableCell className={trainingCell(false)}>
                         <Checkbox
+                          className="align-middle"
                           checked={training.plus10}
                           disabled={!training.skilled}
                           aria-label={`${displayName}: +10`}
@@ -363,6 +365,7 @@ const SkillTable = ({
                         className={trainingCell(!editing && !showPlus30)}
                       >
                         <Checkbox
+                          className="align-middle"
                           checked={training.plus20}
                           disabled={!training.plus10}
                           aria-label={`${displayName}: +20`}
@@ -374,6 +377,7 @@ const SkillTable = ({
                       {showPlus30 && (
                         <TableCell className={trainingCell(!editing)}>
                           <Checkbox
+                            className="align-middle"
                             checked={!!training.plus30}
                             disabled={!training.plus20}
                             aria-label={`${displayName}: +30`}
