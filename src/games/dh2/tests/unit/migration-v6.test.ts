@@ -81,10 +81,10 @@ describe('DH2 v5 → v6: замороженный текст пророчест�
     expect(json.divinationEffectText).toEqual(FROZEN);
   });
 
-  it('модуль объявляет версию 6 и шаг 5 → 6', () => {
+  it('модуль объявляет версию 7 и шаг 5 → 6', () => {
     const gameModule = getGameModule('dh2');
 
-    expect(gameModule?.schemaVersion).toBe(6);
+    expect(gameModule?.schemaVersion).toBe(7);
     expect(
       gameModule?.migrations?.some((step) => step.from === 5 && step.to === 6),
     ).toBe(true);

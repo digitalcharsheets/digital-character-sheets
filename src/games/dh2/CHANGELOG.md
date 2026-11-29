@@ -11,6 +11,16 @@ release that introduced it.
 
 ## [Unreleased]
 
+### Changed
+
+- Influence no longer has advance ticks. In the 2nd edition it is not bought
+  with experience: it changes through play and GM decisions, so the sheet
+  edits it with a `−/+` stepper like Insanity and Corruption (edit mode still
+  accepts a typed value; on the phone the stepper is vertical so it fits the
+  narrow cell). **Breaking (schema 7):** the `+5` from each old
+  Influence tick is folded into `stats.influence` and the flags are cleared;
+  the total on the sheet stays the same.
+
 ### Fixed
 
 - The last skill-training checkbox no longer sticks to the table border: the

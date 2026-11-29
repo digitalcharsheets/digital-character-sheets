@@ -53,6 +53,13 @@ test.describe('лист Dark Heresy 2e — чтение', { tag: '@plugin:dh2' }
         characteristics,
         'sheet-dh2-characteristics-en.png',
       );
+
+      // У Влияния в 2e нет ступеней: вместо галочек — шаг «−/+».
+      const influence = characteristics.getByTestId('stat-influence');
+      await expect(influence.locator('[role="checkbox"]')).toHaveCount(0);
+      await expect(influence.getByTestId('influence-decrease')).toBeVisible();
+      await expect(influence.getByTestId('influence-increase')).toBeVisible();
+      await expect(influence.getByTestId('influence-value')).toHaveText('35');
     },
   );
 
@@ -104,6 +111,17 @@ test.describe('лист Dark Heresy 2e — чтение', { tag: '@plugin:dh2' }
     async ({ page, context }) => {
       await prepare(context);
       await openApp(page, sheetPath(gameCharacterId('dh2')));
+
+      // В компактной полосе у Влияния тоже шаг «−/+», без галочек.
+      const compactInfluence = page
+        .getByTestId('characteristics-compact')
+        .getByTestId('stat-influence');
+      await expect(compactInfluence.locator('[role="checkbox"]')).toHaveCount(
+        0,
+      );
+      await expect(
+        compactInfluence.getByTestId('influence-increase'),
+      ).toBeVisible();
 
       await screenshotPage(page, 'sheet-dh2-mobile-info-en.png');
 
@@ -168,6 +186,12 @@ test.describe(
           characteristics,
           'sheet-dh2-edit-characteristics-en.png',
         );
+
+        // В правке Влияние вписывается числом, ступеней по-прежнему нет.
+        const influence = characteristics.getByTestId('stat-influence');
+        await expect(influence.locator('[role="checkbox"]')).toHaveCount(0);
+        await expect(influence.getByTestId('influence-input')).toBeVisible();
+        await expect(influence.getByTestId('influence-increase')).toBeVisible();
 
         const skills = page.locator('#skills-talents-panel:visible').first();
         await startEditing(skills);

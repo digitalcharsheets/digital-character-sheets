@@ -246,7 +246,10 @@ The 2e module owns the rules that only exist in that edition:
   open Notes once after creation (`CreateFormCompletion.openNotes`).
 - **Influence / Requisition** — `influence.ts` caps creation acquisitions at
   the Influence bonus (Scarce −10 or better) and computes the Requisition
-  target from the availability/craftsmanship tables (book p. 141).
+  target from the availability/craftsmanship tables (book p. 141). Influence
+  has no advancement steps: it changes through play and GM decisions, so the
+  sheet edits it with a `−/+` stepper (the edit mode also accepts a typed
+  value). Migration v7 folds old advance flags into the base value.
 - **Wounds/Fate** — `dh2e-starting-profile.ts` shows the world range and
   prefills the minimum; the player enters the roll.
 

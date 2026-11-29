@@ -262,6 +262,24 @@ export const Dh2Sheet = React.forwardRef<
     });
   };
 
+  /** Влияние не покупают за опыт: шаг меняет базовое значение сразу. */
+  const changeInfluence = (delta: number) => {
+    if (isCharacteristicsEditing) {
+      setEditableStats((prev) => ({
+        ...prev,
+        influence: Math.max(0, (prev.influence || 0) + delta),
+      }));
+      return;
+    }
+    const stats = statRecord<number>(character, 'stats', 0);
+    const current = stats.influence || 0;
+    const next = Math.max(0, current + delta);
+    if (next === current) return;
+    updateCharacter(character.id, {
+      stats: { ...stats, influence: next },
+    } as Partial<Character>);
+  };
+
   const handleSaveAll = React.useCallback(() => {
     if (isPointsEditing) handleSavePoints();
     characteristicsRef.current?.saveAll();
@@ -464,6 +482,7 @@ export const Dh2Sheet = React.forwardRef<
                     return (
                       <div
                         key={char.key}
+                        data-testid={`stat-${char.key}`}
                         className="bg-background relative flex min-h-[60px] flex-col justify-between rounded-md border px-0.5 py-1 text-center"
                       >
                         {!hideNotes && (
@@ -515,79 +534,145 @@ export const Dh2Sheet = React.forwardRef<
                         <div className="text-muted-foreground text-8px mt-1 font-semibold uppercase">
                           {char.label}
                         </div>
-                        <div className="mt-1 mb-1 flex flex-col items-center justify-center gap-1">
-                          {isCharacteristicsEditing ? (
-                            <Input
-                              type="number"
-                              value={val === 0 ? '' : val}
-                              onChange={(e) =>
-                                setEditableStats((prev) => ({
-                                  ...prev,
-                                  [char.key]: parseInt(e.target.value, 10) || 0,
-                                }))
-                              }
-                              className="text-primary h-6 w-10 [appearance:textfield] px-1 text-center text-xs leading-tight font-bold [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                            />
-                          ) : (
-                            <div className="text-primary text-sm leading-tight font-bold">
-                              {val + bonus}
-                            </div>
+                        <div
+                          className={cn(
+                            'mt-1 mb-1 flex flex-col items-center justify-center gap-1',
+                            char.key === 'influence' && 'flex-1 justify-center',
                           )}
-                          <div className="grid grid-cols-2 justify-items-center gap-1">
-                            {upgrades.map((checked, upgradeIdx) => (
-                              <Checkbox
-                                key={upgradeIdx}
-                                checked={checked}
-                                disabled={
-                                  !checked &&
-                                  upgradeIdx > 0 &&
-                                  !upgrades[upgradeIdx - 1]
-                                }
-                                onCheckedChange={(c) => {
-                                  const currentUpgrades =
-                                    isCharacteristicsEditing
-                                      ? editableStatUpgrades
-                                      : statRecord(
-                                          character,
-                                          'statUpgrades',
-                                          EMPTY_STAT_UPGRADE,
-                                        );
-                                  const nextUpgrades = { ...currentUpgrades };
-                                  const specific = [
-                                    ...(nextUpgrades[char.key] || [
-                                      false,
-                                      false,
-                                      false,
-                                      false,
-                                    ]),
-                                  ];
-                                  specific[upgradeIdx] = !!c;
-                                  if (!c) {
-                                    for (
-                                      let i = upgradeIdx + 1;
-                                      i < specific.length;
-                                      i++
-                                    ) {
-                                      specific[i] = false;
+                        >
+                          {char.key === 'influence' ? (
+                            /*
+                             * На телефоне ячейка узкая: −/+ по бокам не
+                             * помещаются рядом с полем, поэтому стоят
+                             * сверху и снизу, как спиннер числа.
+                             */
+                            <div className="flex flex-col items-center justify-center gap-0.5">
+                              <Button
+                                type="button"
+                                size="icon"
+                                variant="outline"
+                                className="h-5 w-5"
+                                onClick={() => changeInfluence(1)}
+                                aria-label={t('dh2.increaseInfluence')}
+                                data-testid="influence-increase"
+                              >
+                                <Plus className="h-3 w-3" />
+                              </Button>
+                              {isCharacteristicsEditing ? (
+                                <Input
+                                  type="number"
+                                  value={val === 0 ? '' : val}
+                                  onChange={(e) =>
+                                    setEditableStats((prev) => ({
+                                      ...prev,
+                                      [char.key]:
+                                        parseInt(e.target.value, 10) || 0,
+                                    }))
+                                  }
+                                  aria-label={t('dh2.influence')}
+                                  data-testid="influence-input"
+                                  className="text-primary h-6 w-10 [appearance:textfield] px-1 text-center text-xs leading-tight font-bold [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                                />
+                              ) : (
+                                <div
+                                  data-testid="influence-value"
+                                  className="text-primary text-sm leading-tight font-bold"
+                                >
+                                  {val + bonus}
+                                </div>
+                              )}
+                              <Button
+                                type="button"
+                                size="icon"
+                                variant="outline"
+                                className="h-5 w-5"
+                                onClick={() => changeInfluence(-1)}
+                                disabled={val <= 0}
+                                aria-label={t('dh2.decreaseInfluence')}
+                                data-testid="influence-decrease"
+                              >
+                                <Minus className="h-3 w-3" />
+                              </Button>
+                            </div>
+                          ) : (
+                            <>
+                              {isCharacteristicsEditing ? (
+                                <Input
+                                  type="number"
+                                  value={val === 0 ? '' : val}
+                                  onChange={(e) =>
+                                    setEditableStats((prev) => ({
+                                      ...prev,
+                                      [char.key]:
+                                        parseInt(e.target.value, 10) || 0,
+                                    }))
+                                  }
+                                  className="text-primary h-6 w-10 [appearance:textfield] px-1 text-center text-xs leading-tight font-bold [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                                />
+                              ) : (
+                                <div className="text-primary text-sm leading-tight font-bold">
+                                  {val + bonus}
+                                </div>
+                              )}
+                              <div className="grid grid-cols-2 justify-items-center gap-1">
+                                {upgrades.map((checked, upgradeIdx) => (
+                                  <Checkbox
+                                    key={upgradeIdx}
+                                    checked={checked}
+                                    disabled={
+                                      !checked &&
+                                      upgradeIdx > 0 &&
+                                      !upgrades[upgradeIdx - 1]
                                     }
-                                  }
-                                  nextUpgrades[char.key] =
-                                    specific as DarkHeresyStatUpgrade;
-                                  if (isCharacteristicsEditing) {
-                                    setEditableStatUpgrades(nextUpgrades);
-                                  } else {
-                                    updateCharacter(character.id, {
-                                      statUpgrades: pickAllowedStats(
-                                        nextUpgrades,
-                                        capabilities.influence,
-                                      ),
-                                    } as Partial<Character>);
-                                  }
-                                }}
-                                dot
-                              />
-                            ))}
-                          </div>
+                                    onCheckedChange={(c) => {
+                                      const currentUpgrades =
+                                        isCharacteristicsEditing
+                                          ? editableStatUpgrades
+                                          : statRecord(
+                                              character,
+                                              'statUpgrades',
+                                              EMPTY_STAT_UPGRADE,
+                                            );
+                                      const nextUpgrades = {
+                                        ...currentUpgrades,
+                                      };
+                                      const specific = [
+                                        ...(nextUpgrades[char.key] || [
+                                          false,
+                                          false,
+                                          false,
+                                          false,
+                                        ]),
+                                      ];
+                                      specific[upgradeIdx] = !!c;
+                                      if (!c) {
+                                        for (
+                                          let i = upgradeIdx + 1;
+                                          i < specific.length;
+                                          i++
+                                        ) {
+                                          specific[i] = false;
+                                        }
+                                      }
+                                      nextUpgrades[char.key] =
+                                        specific as DarkHeresyStatUpgrade;
+                                      if (isCharacteristicsEditing) {
+                                        setEditableStatUpgrades(nextUpgrades);
+                                      } else {
+                                        updateCharacter(character.id, {
+                                          statUpgrades: pickAllowedStats(
+                                            nextUpgrades,
+                                            capabilities.influence,
+                                          ),
+                                        } as Partial<Character>);
+                                      }
+                                    }}
+                                    dot
+                                  />
+                                ))}
+                              </div>
+                            </>
+                          )}
                         </div>
                       </div>
                     );
@@ -1471,6 +1556,7 @@ export const Dh2Sheet = React.forwardRef<
                         return (
                           <div
                             key={char.key}
+                            data-testid={`stat-${char.key}`}
                             className="bg-background relative flex min-h-[60px] flex-col justify-between rounded-md border px-0.5 py-1 text-center"
                           >
                             {!hideNotes && (
@@ -1522,82 +1608,143 @@ export const Dh2Sheet = React.forwardRef<
                             <div className="text-muted-foreground text-8px mt-1 font-semibold uppercase">
                               {char.label}
                             </div>
-                            <div className="mt-1 mb-1 flex flex-col items-center justify-center gap-1">
-                              {isCharacteristicsEditing ? (
-                                <Input
-                                  type="number"
-                                  value={val === 0 ? '' : val}
-                                  onChange={(e) =>
-                                    setEditableStats((prev) => ({
-                                      ...prev,
-                                      [char.key]:
-                                        parseInt(e.target.value, 10) || 0,
-                                    }))
-                                  }
-                                  className="text-primary h-6 w-10 [appearance:textfield] px-1 text-center text-xs leading-tight font-bold [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                                />
-                              ) : (
-                                <div className="text-primary text-sm leading-tight font-bold">
-                                  {val + bonus}
-                                </div>
+                            <div
+                              className={cn(
+                                'mt-1 mb-1 flex flex-col items-center justify-center gap-1',
+                                char.key === 'influence' &&
+                                  'flex-1 justify-center',
                               )}
-                              <div className="grid grid-cols-2 justify-items-center gap-1">
-                                {upgrades.map((checked, upgradeIdx) => (
-                                  <Checkbox
-                                    key={upgradeIdx}
-                                    checked={checked}
-                                    disabled={
-                                      !checked &&
-                                      upgradeIdx > 0 &&
-                                      !upgrades[upgradeIdx - 1]
-                                    }
-                                    onCheckedChange={(c) => {
-                                      const currentUpgrades =
-                                        isCharacteristicsEditing
-                                          ? editableStatUpgrades
-                                          : statRecord(
-                                              character,
-                                              'statUpgrades',
-                                              EMPTY_STAT_UPGRADE,
-                                            );
-                                      const nextUpgrades = {
-                                        ...currentUpgrades,
-                                      };
-                                      const specific = [
-                                        ...(nextUpgrades[char.key] || [
-                                          false,
-                                          false,
-                                          false,
-                                          false,
-                                        ]),
-                                      ];
-                                      specific[upgradeIdx] = !!c;
-                                      if (!c) {
-                                        for (
-                                          let i = upgradeIdx + 1;
-                                          i < specific.length;
-                                          i++
-                                        ) {
-                                          specific[i] = false;
+                            >
+                              {char.key === 'influence' ? (
+                                <div className="flex items-center justify-center gap-0.5">
+                                  <Button
+                                    type="button"
+                                    size="icon"
+                                    variant="outline"
+                                    className="h-5 w-5"
+                                    onClick={() => changeInfluence(-1)}
+                                    disabled={val <= 0}
+                                    aria-label={t('dh2.decreaseInfluence')}
+                                    data-testid="influence-decrease"
+                                  >
+                                    <Minus className="h-3 w-3" />
+                                  </Button>
+                                  {isCharacteristicsEditing ? (
+                                    <Input
+                                      type="number"
+                                      value={val === 0 ? '' : val}
+                                      onChange={(e) =>
+                                        setEditableStats((prev) => ({
+                                          ...prev,
+                                          [char.key]:
+                                            parseInt(e.target.value, 10) || 0,
+                                        }))
+                                      }
+                                      aria-label={t('dh2.influence')}
+                                      data-testid="influence-input"
+                                      className="text-primary h-6 w-10 [appearance:textfield] px-1 text-center text-xs leading-tight font-bold [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                                    />
+                                  ) : (
+                                    <div
+                                      data-testid="influence-value"
+                                      className="text-primary text-sm leading-tight font-bold"
+                                    >
+                                      {val + bonus}
+                                    </div>
+                                  )}
+                                  <Button
+                                    type="button"
+                                    size="icon"
+                                    variant="outline"
+                                    className="h-5 w-5"
+                                    onClick={() => changeInfluence(1)}
+                                    aria-label={t('dh2.increaseInfluence')}
+                                    data-testid="influence-increase"
+                                  >
+                                    <Plus className="h-3 w-3" />
+                                  </Button>
+                                </div>
+                              ) : (
+                                <>
+                                  {isCharacteristicsEditing ? (
+                                    <Input
+                                      type="number"
+                                      value={val === 0 ? '' : val}
+                                      onChange={(e) =>
+                                        setEditableStats((prev) => ({
+                                          ...prev,
+                                          [char.key]:
+                                            parseInt(e.target.value, 10) || 0,
+                                        }))
+                                      }
+                                      className="text-primary h-6 w-10 [appearance:textfield] px-1 text-center text-xs leading-tight font-bold [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                                    />
+                                  ) : (
+                                    <div className="text-primary text-sm leading-tight font-bold">
+                                      {val + bonus}
+                                    </div>
+                                  )}
+                                  <div className="grid grid-cols-2 justify-items-center gap-1">
+                                    {upgrades.map((checked, upgradeIdx) => (
+                                      <Checkbox
+                                        key={upgradeIdx}
+                                        checked={checked}
+                                        disabled={
+                                          !checked &&
+                                          upgradeIdx > 0 &&
+                                          !upgrades[upgradeIdx - 1]
                                         }
-                                      }
-                                      nextUpgrades[char.key] =
-                                        specific as DarkHeresyStatUpgrade;
-                                      if (isCharacteristicsEditing) {
-                                        setEditableStatUpgrades(nextUpgrades);
-                                      } else {
-                                        updateCharacter(character.id, {
-                                          statUpgrades: pickAllowedStats(
-                                            nextUpgrades,
-                                            capabilities.influence,
-                                          ),
-                                        } as Partial<Character>);
-                                      }
-                                    }}
-                                    dot
-                                  />
-                                ))}
-                              </div>
+                                        onCheckedChange={(c) => {
+                                          const currentUpgrades =
+                                            isCharacteristicsEditing
+                                              ? editableStatUpgrades
+                                              : statRecord(
+                                                  character,
+                                                  'statUpgrades',
+                                                  EMPTY_STAT_UPGRADE,
+                                                );
+                                          const nextUpgrades = {
+                                            ...currentUpgrades,
+                                          };
+                                          const specific = [
+                                            ...(nextUpgrades[char.key] || [
+                                              false,
+                                              false,
+                                              false,
+                                              false,
+                                            ]),
+                                          ];
+                                          specific[upgradeIdx] = !!c;
+                                          if (!c) {
+                                            for (
+                                              let i = upgradeIdx + 1;
+                                              i < specific.length;
+                                              i++
+                                            ) {
+                                              specific[i] = false;
+                                            }
+                                          }
+                                          nextUpgrades[char.key] =
+                                            specific as DarkHeresyStatUpgrade;
+                                          if (isCharacteristicsEditing) {
+                                            setEditableStatUpgrades(
+                                              nextUpgrades,
+                                            );
+                                          } else {
+                                            updateCharacter(character.id, {
+                                              statUpgrades: pickAllowedStats(
+                                                nextUpgrades,
+                                                capabilities.influence,
+                                              ),
+                                            } as Partial<Character>);
+                                          }
+                                        }}
+                                        dot
+                                      />
+                                    ))}
+                                  </div>
+                                </>
+                              )}
                             </div>
                           </div>
                         );

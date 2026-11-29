@@ -168,7 +168,7 @@ parses every `*.json` in the user's `characters/` directory; a broken file is
 skipped rather than failing the whole list.
 
 `CharacterBase.schemaVersion` is per module: `dnd5e` stays at `2`, `dh1`
-writes `10` and `dh2` writes `6` (`src/games/dh1/schema-version.ts`,
+writes `10` and `dh2` writes `7` (`src/games/dh1/schema-version.ts`,
 `src/games/dh2/schema-version.ts`) after the DH1APP, 2e-generation,
 structured-conditions, canonical-gender, legacy-notes, derived-rank and
 armour-weight field sets. Each plugin declares the chain in `plugin.json` and implements the steps
@@ -187,6 +187,12 @@ migration and the docs:
 | 8 | DH1 `rank` and `characterClass` become derived from career, spent XP and chosen paths; the step touches no data, `derive` recomputes on startup and save | `migrateDh1V7toV8` |
 | 9 | DH1 path choices move to `rankChoices` (fork node id → chosen node id); `advancedPath`/`alternatePath` stay as legacy for old exports | `migrateDh1V8toV9` |
 | 10 | DH1 `equipment.armorWeight` is removed: the carried weight lives in the inventory, like weapon weight; the old value is not migrated and the step warns | `migrateDh1V9toV10` |
+
+DH2 has two more steps after the shared five: `6` freezes the divination
+text (the step itself changes no data), and `7` folds the old Influence
+advance flags into `stats.influence` — 2e Influence has no advancement steps,
+it changes through play, so the sheet edits it with a `−/+` stepper. The
+value is preserved and the flags are cleared.
 
 `dnd5e` has a single step (`1 → 2`): the same edition discriminator, nothing
 else. The steps call the same phase functions as `normalize`, so the chain and

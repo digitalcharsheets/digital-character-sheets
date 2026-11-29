@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 
-import { Info } from 'lucide-react';
+import { Info, Minus, Plus } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -37,6 +37,7 @@ import type {
 import { EditSaveButton } from './dh-ui-helpers';
 
 const CharacteristicStat = ({
+  statKey,
   label,
   fullName,
   value,
@@ -45,6 +46,7 @@ const CharacteristicStat = ({
   editing,
   onValueChange,
   onUpgradeChange,
+  onStep,
   notes,
   onNoteChange,
   isCompactView,
@@ -52,6 +54,7 @@ const CharacteristicStat = ({
   notesForText,
   addNotesText,
 }: {
+  statKey: DarkHeresyStatKey;
   label: string;
   fullName: string;
   value: number;
@@ -60,6 +63,7 @@ const CharacteristicStat = ({
   editing: boolean;
   onValueChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onUpgradeChange: (index: number, checked: boolean) => void;
+  onStep: (delta: number) => void;
   notes?: string;
   onNoteChange: (note: string) => void;
   isCompactView: boolean;
@@ -68,6 +72,7 @@ const CharacteristicStat = ({
   addNotesText: string;
 }) => {
   const { t } = useTranslation();
+  const isInfluence = statKey === 'influence';
   const currentUpgrades = (
     Array.isArray(upgrades)
       ? [...upgrades, ...Array(5 - upgrades.length).fill(false)]
@@ -82,7 +87,10 @@ const CharacteristicStat = ({
     return false;
   };
   return (
-    <div className="bg-background relative flex h-full min-h-[80px] flex-col justify-between rounded-lg border px-0.5 py-1 text-center">
+    <div
+      data-testid={`stat-${statKey}`}
+      className="bg-background relative flex h-full min-h-[80px] flex-col justify-between rounded-lg border px-0.5 py-1 text-center"
+    >
       <div className="text-muted-foreground text-10px px-1 font-semibold tracking-wide uppercase">
         {isCompactView ? label : `${fullName} (${label})`}
       </div>
@@ -112,34 +120,84 @@ const CharacteristicStat = ({
           </PopoverContent>
         </Popover>
       )}
-      <div className="mb-1 flex items-center justify-center gap-1">
-        {editing ? (
-          <Input
-            type="number"
-            value={value === 0 ? '' : value}
-            onChange={onValueChange}
-            className="h-8 w-14 [appearance:textfield] text-center text-base font-bold [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-          />
-        ) : (
-          <div className="text-primary w-10 text-center text-base font-bold">
-            {displayValue}
-          </div>
-        )}
-        <div className="flex flex-col items-center gap-1 pr-1">
-          {currentUpgrades.map((checked, index) => (
-            <Checkbox
-              key={index}
-              checked={checked}
-              disabled={isCheckboxDisabled(index)}
-              onCheckedChange={(c) => onUpgradeChange(index, !!c)}
-              title={upgradeTitles[index]}
-              aria-label={upgradeTitles[index]}
-              hideIndicator
-              className="h-3 w-3"
+      {isInfluence ? (
+        /*
+         * У Влияния в 2e нет ступеней повышения: оно меняется по сюжету и
+         * решению ГМ. Вместо галочек — шаг −/+ как у Безумия и Порчи; в
+         * правке значение по-прежнему можно вписать числом.
+         */
+        <div className="mb-1 flex flex-1 items-center justify-center gap-1">
+          <Button
+            type="button"
+            size="icon"
+            variant="outline"
+            className="h-5 w-5"
+            onClick={() => onStep(-1)}
+            disabled={value <= 0}
+            aria-label={t('dh2.decreaseInfluence')}
+            data-testid="influence-decrease"
+          >
+            <Minus className="h-3 w-3" />
+          </Button>
+          {editing ? (
+            <Input
+              type="number"
+              value={value === 0 ? '' : value}
+              onChange={onValueChange}
+              aria-label={fullName}
+              data-testid="influence-input"
+              className="h-8 w-14 [appearance:textfield] text-center text-base font-bold [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
             />
-          ))}
+          ) : (
+            <div
+              data-testid="influence-value"
+              className="text-primary w-10 text-center text-base font-bold"
+            >
+              {displayValue}
+            </div>
+          )}
+          <Button
+            type="button"
+            size="icon"
+            variant="outline"
+            className="h-5 w-5"
+            onClick={() => onStep(1)}
+            aria-label={t('dh2.increaseInfluence')}
+            data-testid="influence-increase"
+          >
+            <Plus className="h-3 w-3" />
+          </Button>
         </div>
-      </div>
+      ) : (
+        <div className="mb-1 flex items-center justify-center gap-1">
+          {editing ? (
+            <Input
+              type="number"
+              value={value === 0 ? '' : value}
+              onChange={onValueChange}
+              className="h-8 w-14 [appearance:textfield] text-center text-base font-bold [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+            />
+          ) : (
+            <div className="text-primary w-10 text-center text-base font-bold">
+              {displayValue}
+            </div>
+          )}
+          <div className="flex flex-col items-center gap-1 pr-1">
+            {currentUpgrades.map((checked, index) => (
+              <Checkbox
+                key={index}
+                checked={checked}
+                disabled={isCheckboxDisabled(index)}
+                onCheckedChange={(c) => onUpgradeChange(index, !!c)}
+                title={upgradeTitles[index]}
+                aria-label={upgradeTitles[index]}
+                hideIndicator
+                className="h-3 w-3"
+              />
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 };
@@ -301,6 +359,26 @@ export const CharacteristicsSection = React.forwardRef<
       }
     };
 
+    /**
+     * Влияние меняется сразу, как Безумие и Порча: в правке шаг копится в
+     * локальном состоянии и уходит на сервер по «Сохранить», в чтении —
+     * сохраняется сразу.
+     */
+    const handleInfluenceStep = (delta: number) => {
+      const step = (base: number) => Math.max(0, base + delta);
+      if (isCharacteristicsEditing) {
+        setEditableStats((prev) => ({
+          ...prev,
+          influence: step(prev.influence || 0),
+        }));
+        return;
+      }
+      const stats = statRecord<number>(character, 'stats', 0);
+      updateCharacter(character.id, {
+        stats: { ...stats, influence: step(stats.influence || 0) },
+      } as Partial<Character>);
+    };
+
     const currentStats = statRecord<number>(character, 'stats', 0);
     const currentUpgrades = statRecord<DarkHeresyStatUpgrade>(
       character,
@@ -334,6 +412,7 @@ export const CharacteristicsSection = React.forwardRef<
           {characteristics.map((char) => (
             <CharacteristicStat
               key={char.key}
+              statKey={char.key}
               label={t(`dh2.${char.key}Abbr`)}
               // Полное имя — по ключу характеристики, а не по label: label может быть сокращён.
               fullName={t(`dh2.${char.key}`)}
@@ -358,6 +437,7 @@ export const CharacteristicsSection = React.forwardRef<
               onUpgradeChange={(index, checked) =>
                 handleUpgradeChange(char.key, index, checked)
               }
+              onStep={handleInfluenceStep}
               notes={currentNotes[char.key] || undefined}
               onNoteChange={(note) => {
                 updateCharacter(character.id, {

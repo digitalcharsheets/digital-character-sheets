@@ -102,7 +102,7 @@ export const dh2Character: Omit<DH2Character, 'id' | 'userId'> = {
     perception: 55,
     willpower: 42,
     fellowship: 35,
-    influence: 30,
+    influence: 35,
   },
   statUpgrades: {
     weaponSkill: [false, false, false, false, false],
@@ -114,7 +114,7 @@ export const dh2Character: Omit<DH2Character, 'id' | 'userId'> = {
     perception: [true, true, false, false, false],
     willpower: [false, false, false, false, false],
     fellowship: [false, false, false, false, false],
-    influence: [true, false, false, false, false],
+    influence: [false, false, false, false, false],
   },
   statNotes: {},
   wounds: {

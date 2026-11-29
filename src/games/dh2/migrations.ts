@@ -1,3 +1,5 @@
+import { FIELD_LIMITS } from '../shared/limits';
+import { STAT_UPGRADE_STEP } from './dh-stats';
 import {
   enforceDh2Fields,
   ensureConditions,
@@ -7,7 +9,7 @@ import {
 
 /**
  * ─── LANDMARK: DH2 MIGRATIONS ──────────────────────────────────────────────
- * Цепочка версий схемы листа DH2: `1 → 6`.
+ * Цепочка версий схемы листа DH2: `1 → 7`.
  *
  *   1 → 2  дискриминант редакции (`systemId`, legacy `edition` убран);
  *   2 → 3  поля 1-й редакции перенесены в notes, появились `influence` и
@@ -15,6 +17,8 @@ import {
  *   3 → 4  состояния стали структурными записями `conditions`;
  *   4 → 5  пол — каноническим кодом (`gender`);
  *   5 → 6  замороженный текст пророчества (бэкфилл 0.22.0) — без правок данных.
+ *   6 → 7  ступени Influence перенесены в базовое значение, флаги очищены:
+ *          в правилах 2e у Влияния нет покупок за опыт.
  *
  * Шаги вызывают те же фазовые функции, что и `normalize`, поэтому цепочка и
  * нормализация не могут разойтись.
@@ -73,4 +77,47 @@ export function migrateDh2V5toV6(
   _warnings: string[],
 ): RawRecord {
   return { ...character };
+}
+
+/**
+ * v6 → v7: у Влияния больше нет ступеней повышения — в правилах 2e оно
+ * меняется по сюжету и решению ГМ, а не покупается за опыт. Прибавку за уже
+ * отмеченные ступени переносим в базовое значение, чтобы итоговое Влияние на
+ * листе не изменилось; флаги очищаем.
+ */
+export function migrateDh2V6toV7(
+  character: Readonly<RawRecord>,
+  _warnings: string[],
+): RawRecord {
+  const next: RawRecord = { ...character };
+  const upgrades = next.statUpgrades;
+  if (!upgrades || typeof upgrades !== 'object' || Array.isArray(upgrades)) {
+    return next;
+  }
+  const influence = (upgrades as RawRecord).influence;
+  if (!Array.isArray(influence)) return next;
+  const steps = influence.filter((value) => value === true).length;
+  if (steps === 0) return next;
+
+  const statsRaw = next.stats;
+  const stats =
+    statsRaw && typeof statsRaw === 'object' && !Array.isArray(statsRaw)
+      ? { ...(statsRaw as RawRecord) }
+      : {};
+  const base =
+    typeof stats.influence === 'number' && Number.isFinite(stats.influence)
+      ? stats.influence
+      : 0;
+  // Верхняя граница схемы: иначе перенесённая прибавка сделает лист
+  // невалидным для сохранения (характеристика 0–100).
+  stats.influence = Math.min(
+    FIELD_LIMITS.stat,
+    base + steps * STAT_UPGRADE_STEP,
+  );
+  next.stats = stats;
+  next.statUpgrades = {
+    ...(upgrades as RawRecord),
+    influence: [false, false, false, false, false],
+  };
+  return next;
 }
