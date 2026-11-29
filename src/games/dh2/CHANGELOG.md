@@ -11,6 +11,16 @@ release that introduced it.
 
 ## [Unreleased]
 
+### Changed
+
+- The characteristics column has a fixed width on desktop (256 px) instead of
+  being content-sized, so the stat cells no longer change width with the
+  language.
+- The movement block is a 2×2 grid in every language: English used four
+  columns and wrapped the labels onto two lines.
+- Russian movement labels use the short 1st-edition wording («Половинное»,
+  «Полное»); the 2e wording wrapped and looked cramped in the 2×2 grid.
+
 ## [1.22.0] - 2026-11-29
 
 ### Added

@@ -26,12 +26,6 @@ of the app release and remain in the history below.
   dialog width and pushed the add button off-screen. The wrapper is a block
   again, the title truncates with an ellipsis, and the status badge stays
   visible.
-- The characteristics column on desktop has a fixed width (`xl:w-64`): its
-  width used to be decided by the content, so switching the language changed
-  the column and the stat cells jumped.
-- The movement block is a 2×2 grid in every language: English used a
-  4-column row while Russian used 2×2, so the English labels wrapped onto two
-  lines. Both editions now share the 2×2 layout.
 - The quest journal's expand chevron is no longer clipped by the rounded card
   edge: the trigger's row takes the remaining width instead of a full 100%.
 

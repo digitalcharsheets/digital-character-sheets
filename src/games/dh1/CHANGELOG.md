@@ -11,6 +11,14 @@ release that introduced it.
 
 ## [Unreleased]
 
+### Changed
+
+- The characteristics column has a fixed width on desktop (256 px) instead of
+  being content-sized, so the stat cells no longer change width with the
+  language.
+- The movement block is a 2×2 grid in every language: English used four
+  columns and wrapped the labels onto two lines.
+
 ## [1.23.0] - 2026-11-29
 
 ### Added
