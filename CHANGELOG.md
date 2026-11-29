@@ -20,10 +20,16 @@ of the app release and remain in the history below.
 
 ## [Unreleased]
 
+No core changes yet. Game plugin changes are listed in the edition changelogs
+above.
+
+## [0.28.0] - 2026-11-29
+
 Tab icons stop being hand-drawn PNGs: they are rendered from SVG masters, and
 the third-party game logos are gone.
 
 ### Added
+
 - `npm run icons:build` renders `assets/brand/icon.svg` into
   `src/app/favicon.ico` (16/32/48) and `public/favicon-default.png`, and
   `src/games/<id>/assets/favicon.svg` into the plugin's `favicon.png` and
@@ -33,6 +39,7 @@ the third-party game logos are gone.
 - `scripts/predeploy.sh` builds the icons in step 4, next to the registry.
 
 ### Changed
+
 - On a character sheet the header shows that game's mark
   (`public/brand/<id>.svg`), so the tab icon and the in-app brand match. Other
   pages keep the house icon for now; `public/brand-mark.svg` remains the core

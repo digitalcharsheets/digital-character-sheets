@@ -11,6 +11,8 @@ release that introduced it.
 
 ## [Unreleased]
 
+## [1.22.0] - 2026-11-29
+
 ### Added
 
 - Custom resources are reordered with the same grip handle as inventory and

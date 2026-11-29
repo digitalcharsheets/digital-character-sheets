@@ -11,6 +11,15 @@ release that introduced it.
 
 ## [Unreleased]
 
+## [1.18.0] - 2026-11-29
+
+### Changed
+
+- The tab icon is no longer a UI slot: the plugin ships an SVG master at
+  `assets/favicon.svg` and the host renders the raster during the build, so
+  `GameUiSlots.favicon` is gone from `ui.ts`. The header on a sheet shows the
+  same mark.
+
 ## [1.17.0] - 2026-11-28
 
 ### Changed
