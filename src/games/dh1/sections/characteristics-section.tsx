@@ -165,7 +165,7 @@ export const CharacteristicsSection = React.forwardRef<
   ) => {
     const { updateCharacter, hideNotes, showEditButtons } =
       useCharacterContext();
-    const { t, language } = useTranslation();
+    const { t } = useTranslation();
     const [isCharacteristicsEditing, setIsCharacteristicsEditing] =
       React.useState(false);
     // ─── LANDMARK: DH1 CHARACTERISTICS ───
@@ -343,12 +343,9 @@ export const CharacteristicsSection = React.forwardRef<
         {/* Desktop Movement Display */}
         {!isPhoneView && (
           <CardContent className="pt-0">
-            <div
-              className={cn(
-                'grid gap-2',
-                language === 'ru' ? 'grid-cols-2' : 'grid-cols-4',
-              )}
-            >
+            {/* 2x2 на всех языках: в 4 колонки английские подписи
+                переносились в две строки и ячейки выглядели тесно. */}
+            <div className="grid grid-cols-2 gap-2">
               {(() => {
                 const movement = movementFromCharacter(character);
                 return (
