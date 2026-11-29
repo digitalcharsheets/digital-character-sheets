@@ -1,4 +1,12 @@
-import { Gauge, Info, Package, ScrollText, Sparkles } from 'lucide-react';
+import {
+  Gauge,
+  Info,
+  Package,
+  ScrollText,
+  Sparkles,
+  TrendingUp,
+  TriangleAlert,
+} from 'lucide-react';
 
 import type { CardSummary, PluginNavItem } from '@/games/types';
 
@@ -35,6 +43,16 @@ export function sandboxCompactNav(
       labelKey: 'sandbox.items',
       id: SANDBOX_SECTION_IDS.collection,
       icon: <Package className="h-5 w-5" />,
+    },
+    {
+      labelKey: 'sandbox.progression',
+      id: SANDBOX_SECTION_IDS.progression,
+      icon: <TrendingUp className="h-5 w-5" />,
+    },
+    {
+      labelKey: 'sandbox.conditions',
+      id: SANDBOX_SECTION_IDS.conditions,
+      icon: <TriangleAlert className="h-5 w-5" />,
     },
     {
       labelKey: 'sandbox.companion',

@@ -15,9 +15,9 @@
 | P02 | Секционное сохранение | `ui-helpers.tsx`, `sheet.tsx` | Edit/Save секции, `saveAll`, несохранённые правки | `section-contract.test.ts` + visual | готов |
 | P03 | Вложенная сущность | `sections/companion-section.tsx` | виртуальный id, `updateEmbedded` | `legacy.test.ts` | готов |
 | P04 | Производные и ручная поправка | `derive.ts`, `sections/derived-section.tsx` | `derive`, `derived`, сброс к формуле | `derive.test.ts` | готов |
-| P05 | Прогрессия и журнал | `sections/progression-section.tsx` | `ExperienceLogSheet`, покупка-патч, симметричное удаление | `progression.test.ts` | план |
-| P06 | Структурные состояния | `sections/conditions-section.tsx` | `ConditionsList`, `kind`/`source` | `conditions.test.ts` | план |
-| P07 | Заметки и вкладки | `sections/narrative-section.tsx` | `NarrativeSheet`, `noteTabs` | `narrative.test.ts` | план |
+| P05 | Прогрессия и журнал | `sections/progression-section.tsx` | `ExperienceLogSheet`, покупка-патч, симметричное удаление | `progression.test.ts` | готов |
+| P06 | Структурные состояния | `sections/conditions-section.tsx` | `ConditionsList`, `kind`/`source` | `conditions.test.ts` | готов |
+| P07 | Заметки и вкладки | `sections/narrative-section.tsx` | `NarrativeSheet`, `noteTabs` | `narrative.test.ts` | готов |
 | P08 | Форма создания | `create-form.tsx` | zod + RHF, `noValidate`, фокус на ошибке, `openNotes` | `creation.test.ts` | план |
 | P09 | Замки создания и review | `field-policy.ts`, `creation-review-banner.tsx` | замки «выбрано при создании», review импорта | `field-policy.test.ts` | план |
 | P10 | История и подписи | `history.ts`, `labels.ts` | вложенные пути, `collections`, `formatValue` | `history.test.ts` | план |

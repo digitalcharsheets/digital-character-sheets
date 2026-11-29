@@ -8,6 +8,8 @@ export const SANDBOX_SECTION_IDS = {
   info: 'info-section',
   derived: 'derived-section',
   collection: 'collection-section',
+  progression: 'progression-section',
+  conditions: 'conditions-section',
   companion: 'companion-section',
   notes: 'notes-section',
 } as const;

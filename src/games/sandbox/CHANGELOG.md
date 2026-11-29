@@ -17,6 +17,13 @@ release that introduced it.
   journal and a manual total correction. `carryWeight` and `xpFree` are
   derived next to `total`; `migrateV3toV4` fills the new structures without
   dropping any field.
+- Experience journal: a purchase adds a row and writes off its cost in one
+  patch; deleting the row returns exactly that cost. Short experience shows a
+  reason but does not forbid the purchase.
+- Structured conditions use the host `ConditionsList` with edition-owned kinds
+  and sources, so history and export show a labelled record instead of text.
+- Notes are tabs: the first one stays `notes`, the rest live in `noteTabs`;
+  editing opens the host `NarrativeSheet` with markdown preview.
 - Items collection: add, confirm-remove, quantity/weight, carried-only weight
   and drag reordering through the host `SortableRows`. The companion is edited
   through its virtual `companion-*` id, so the nested-entity path is exercised
