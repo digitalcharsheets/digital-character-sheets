@@ -122,16 +122,21 @@ export const ProgressionSection = React.forwardRef<
           >
             {t('sandbox.xpEarned')}
           </Label>
-          <Input
-            id="sandbox-xp-earned"
-            type="number"
-            min={0}
-            max={FIELD_LIMITS.experience}
-            value={character.xp.earned}
-            readOnly={!showEditButtons}
-            onChange={(event) => setEarned(event.target.value)}
-            className="h-9"
-          />
+          {showEditButtons ? (
+            <Input
+              id="sandbox-xp-earned"
+              type="number"
+              min={0}
+              max={FIELD_LIMITS.experience}
+              value={character.xp.earned}
+              onChange={(event) => setEarned(event.target.value)}
+              className="h-9"
+            />
+          ) : (
+            <div className="flex min-h-9 items-center text-lg font-semibold">
+              {character.xp.earned}
+            </div>
+          )}
         </div>
         <div className="space-y-1">
           <div className="text-muted-foreground text-sm">

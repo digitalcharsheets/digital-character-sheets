@@ -1,0 +1,24 @@
+{
+  "nameSegment": "sandbox",
+  "requiredLangs": {
+    "sheet": ["en", "ru"]
+  },
+  "requiredSections": {
+    "sheet": [
+      "info",
+      "derived",
+      "collection",
+      "progression",
+      "conditions",
+      "companion",
+      "notes"
+    ]
+  },
+  "requiredEditSections": {
+    "sheet": ["info", "derived", "collection", "conditions"]
+  },
+  "requiredRuEditSections": {
+    "sheet": ["collection"]
+  },
+  "mobileReadEdit": true
+}

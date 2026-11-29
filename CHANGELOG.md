@@ -20,6 +20,15 @@ of the app release and remain in the history below.
 
 ## [Unreleased]
 
+### Changed
+
+- The plugin SDK docs now describe the sandbox pattern catalog:
+  `src/games/sandbox/PATTERNS.md` indexes the shipped sheet patterns (one file
+  each, guarded by `tests/unit/patterns.test.ts` and the screenshot matrix),
+  and `plugin-layout.md` presents the reference plugin as a starter catalog.
+  Architectural decision D34 records the role; game-specific changes stay in
+  the plugin changelog.
+
 ### Added
 
 - Share links carry a per-link `permissions` object with four optional

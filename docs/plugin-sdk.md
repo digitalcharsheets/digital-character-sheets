@@ -427,6 +427,24 @@ own `creation-review-banner.tsx` — UI and rules are not shared between edition
 supplies the translated strings; a plugin that never calls the helper renders as
 before.
 
+## Pattern cookbook (`sandbox`)
+
+The shipped reference plugin is also a starter catalog:
+[`src/games/sandbox/PATTERNS.md`](../src/games/sandbox/PATTERNS.md) lists twelve
+runnable patterns — sortable collection, section save and `saveAll`, nested
+entity, derived values with a manual override, progression journal, structured
+conditions, note tabs, create form, creation locks and import review, history
+labels, JSON/Excel export, mobile sheet. Each row names the file, the SDK
+capability it demonstrates, the test that guards it and how to remove it.
+
+A pattern is one section file (or one small module) behind a flag in
+`capabilities.ts`, so a new game copies the folder and deletes what it does not
+need instead of cutting code out of a three-thousand-line section. The index is
+code: `tests/unit/patterns.test.ts` fails when a row points at a missing file or
+a section is absent from the table. `tests/visual.json` declares the sections
+the screenshot suite must cover, so the catalog cannot silently lose a pattern's
+picture either.
+
 ## i18n
 
 - Dictionaries live in `i18n/<locale>.json` (JSON, D13). A plugin may ship only

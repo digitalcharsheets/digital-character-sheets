@@ -703,6 +703,21 @@ export function gameCharacterId(segment: string): string {
   return id;
 }
 
+/**
+ * Лист плагина в статусе `test` (например, песочницы). Обычная роль его не
+ * видит, поэтому фикстура сеется служебному админу, а спека входит им же.
+ */
+export function sandboxGameCharacterId(segment: string): string {
+  const id = readSandboxAdminState()?.characters[segment];
+  if (!id) {
+    throw new Error(
+      `Нет посеянного листа "${segment}" у аккаунта песочницы: ` +
+        'проверьте tests/fixtures/visual.ts и defaultStatus в манифесте.',
+    );
+  }
+  return id;
+}
+
 export interface RegisteredAccount {
   username: string;
   password: string;

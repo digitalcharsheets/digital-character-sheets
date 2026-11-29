@@ -143,13 +143,17 @@ function Field({
           />
         )}
       </Label>
-      <Input
-        id={id}
-        value={value}
-        readOnly={readOnly}
-        onChange={(event) => onChange(event.target.value)}
-        className={readOnly ? 'bg-muted/40' : undefined}
-      />
+      {readOnly ? (
+        <div className="flex min-h-9 items-center text-sm font-medium">
+          {value || '—'}
+        </div>
+      ) : (
+        <Input
+          id={id}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      )}
     </div>
   );
 }

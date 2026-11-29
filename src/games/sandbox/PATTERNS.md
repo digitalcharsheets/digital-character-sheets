@@ -11,8 +11,8 @@
 
 | № | Паттерн | Файл | Что показывает | Тест | Статус |
 | --- | --- | --- | --- | --- | --- |
-| P01 | Коллекция и перетаскивание | `sections/collection-section.tsx` | `SortableRows`, `moveItem`, read-only | `collections.test.ts` | план |
-| P02 | Секционное сохранение | `ui-helpers.tsx`, `sheet.tsx` | Edit/Save секции, `saveAll`, несохранённые правки | `section-contract.test.ts` + visual | готов |
+| P01 | Коллекция и перетаскивание | `sections/collection-section.tsx` | `SortableRows`, `moveItem`, read-only | `collections.test.ts` | готов |
+| P02 | Секционное сохранение | `ui-helpers.tsx`, `sheet.tsx`, `sections/info-section.tsx` | Edit/Save секции, `saveAll`, несохранённые правки | `section-contract.test.ts` + visual | готов |
 | P03 | Вложенная сущность | `sections/companion-section.tsx` | виртуальный id, `updateEmbedded` | `legacy.test.ts` | готов |
 | P04 | Производные и ручная поправка | `derive.ts`, `sections/derived-section.tsx` | `derive`, `derived`, сброс к формуле | `derive.test.ts` | готов |
 | P05 | Прогрессия и журнал | `sections/progression-section.tsx` | `ExperienceLogSheet`, покупка-патч, симметричное удаление | `progression.test.ts` | готов |
@@ -20,9 +20,9 @@
 | P07 | Заметки и вкладки | `sections/narrative-section.tsx` | `NarrativeSheet`, `noteTabs` | `narrative.test.ts` | готов |
 | P08 | Форма создания | `create-form.tsx` | zod + RHF, `noValidate`, фокус на ошибке, `openNotes` | `creation.test.ts` + visual | готов |
 | P09 | Замки создания и review | `field-policy.ts`, `creation-review-banner.tsx` | замки «выбрано при создании», review импорта | `field-policy.test.ts` | готов |
-| P10 | История и подписи | `history.ts`, `labels.ts` | вложенные пути, `collections`, `formatValue` | `history.test.ts` | план |
+| P10 | История и подписи | `history.ts`, `labels.ts` | вложенные пути, `collections`, `formatValue` | `history.test.ts` | готов |
 | P11 | Экспорт | `export.ts`, `excel.ts` | секции по `GameExportConfig`, Excel | `export.test.ts` | готов |
-| P12 | Мобильный лист | `sheet.tsx`, `sheet.module.css`, `slots/compact-nav.tsx` | `isPhoneView` ≠ `isCompactView`, якоря, `@container` | `tests/visual/*.spec.ts` | план |
+| P12 | Мобильный лист | `sheet.tsx`, `sheet.module.css`, `slots/index.tsx` | `isPhoneView` ≠ `isCompactView`, якоря, `@container` | `tests/visual/sheet.visual.spec.ts` | готов |
 
 ## Как читать строку
 

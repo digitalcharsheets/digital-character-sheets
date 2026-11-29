@@ -127,7 +127,15 @@ layout gate compares shape.
 ## Sandbox as the full example
 
 `src/games/sandbox` is the reference plugin that exercises every optional SDK
-branch in one place:
+branch in one place and doubles as a starter catalog. Its
+[`PATTERNS.md`](../src/games/sandbox/PATTERNS.md) indexes the transferable
+patterns (collection with drag reordering, section save and `saveAll`, nested
+entity, derived values with a manual override, progression journal, structured
+conditions, note tabs, create form, creation locks, history labels, export,
+mobile sheet), one file each, guarded by `tests/unit/patterns.test.ts` and the
+screenshot matrix in `tests/visual.json`.
+
+It covers:
 
 - `derive`/`derived` (`derive.ts` and the computed `total` field);
 - `import.normalize` / `import.merge` entry points;
@@ -137,9 +145,12 @@ branch in one place:
 - all six UI slots (`HeaderActions`, `HeaderSubtitle`, `CompactNav`,
   `BulkEditor`, `CardSummary`, `HouseRulesDialog`) and its own icon master;
 - a scoped theme with the full token set, `fonts.ts` and `@font-face` in the
-  plugin CSS module.
+  plugin CSS module;
+- the sheet format v4 (items, purchases, conditions, experience) with the
+  `3 → 4` migration and derived `total`/`carryWeight`/`xpFree`.
 
-Copy it when you need a working example of a capability; use
+Copy it when you need a working example of a capability or a section pattern;
+use
 `tests/fixtures/example-plugin` (the target of `npm run plugins:scaffold`) when
 you need the smallest starting point.
 

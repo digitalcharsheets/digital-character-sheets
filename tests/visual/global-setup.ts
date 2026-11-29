@@ -60,6 +60,12 @@ export interface GameVisualFixture {
   segment: string;
   /** Шаблон персонажа из default-экспорта фикстуры. */
   character: object;
+  /**
+   * `defaultStatus` из манифеста. Плагины в статусе `test` не видны обычной
+   * роли, поэтому их листы сеются только служебному админу песочницы: иначе
+   * `POST /api/characters` вернул бы 403 и уронил весь прогон.
+   */
+  defaultStatus: string;
 }
 
 function readJsonField(file: string, field: string): unknown {
@@ -169,11 +175,17 @@ export async function discoverGameFixtures(
         path.join(gamesDir, entry.name, 'plugin.json'),
         'order',
       );
+      const defaultStatus = readJsonField(
+        path.join(gamesDir, entry.name, 'plugin.json'),
+        'defaultStatus',
+      );
       return [
         {
           pluginId: entry.name,
           file,
           order: typeof order === 'number' ? order : Number.MAX_SAFE_INTEGER,
+          defaultStatus:
+            typeof defaultStatus === 'string' ? defaultStatus : 'published',
         },
       ];
     })
@@ -206,7 +218,12 @@ export async function discoverGameFixtures(
       continue;
     }
     usedSegments.add(segment);
-    fixtures.push({ pluginId: entry.pluginId, segment, character });
+    fixtures.push({
+      pluginId: entry.pluginId,
+      segment,
+      character,
+      defaultStatus: entry.defaultStatus,
+    });
   }
   return fixtures;
 }
@@ -474,6 +491,9 @@ async function seedAccount(
 
   const characters: Record<string, string> = {};
   for (const fixture of options.fixtures) {
+    // `test`-плагины не видны обычной роли: их листы сеет
+    // `ensureSandboxAdmin` для аккаунта, который их действительно видит.
+    if (fixture.defaultStatus === 'test') continue;
     const id = await create(fixture.character, fixture.pluginId);
     if (id) characters[fixture.segment] = id;
   }
@@ -715,7 +735,11 @@ async function ensureAdminDemoUser(
 async function ensureSandboxAdmin(
   baseURL: string,
   adminCookie: string,
+  fixtures: GameVisualFixture[],
 ): Promise<VisualAccount> {
+  const testFixtures = fixtures.filter(
+    (fixture) => fixture.defaultStatus === 'test',
+  );
   const registration = await requestJson<{ user?: VisualUser }>(
     baseURL,
     '/api/auth/register',
@@ -763,11 +787,31 @@ async function ensureSandboxAdmin(
   }
 
   const signed = await signIn(baseURL, SANDBOX_ADMIN_USERNAME, PASSWORD);
+  const characters: Record<string, string> = {};
+  for (const fixture of testFixtures) {
+    const created = await requestJson<{ id?: string; error?: string }>(
+      baseURL,
+      '/api/characters',
+      {
+        method: 'POST',
+        headers: { cookie: signed.cookie },
+        body: JSON.stringify(fixture.character),
+      },
+    );
+    if (created.status !== 201 || !created.body.id) {
+      throw new Error(
+        `Не удалось создать лист (${fixture.pluginId}, ` +
+          `${SANDBOX_ADMIN_USERNAME}): HTTP ${created.status} ` +
+          JSON.stringify(created.body),
+      );
+    }
+    characters[fixture.segment] = created.body.id;
+  }
   return {
     username: SANDBOX_ADMIN_USERNAME,
     password: PASSWORD,
     user: { ...signed.user, hasRecoveryPhrase: true },
-    characters: {},
+    characters,
     dndId: '',
     dhId: '',
   };
@@ -853,7 +897,7 @@ async function seedAdminFixtures(
 
     let sandboxAdmin: VisualAccount | null = null;
     try {
-      sandboxAdmin = await ensureSandboxAdmin(baseURL, first.cookie);
+      sandboxAdmin = await ensureSandboxAdmin(baseURL, first.cookie, fixtures);
     } catch (error) {
       console.warn(
         '[visual] Sandbox: отдельный админ не подготовлен —',
