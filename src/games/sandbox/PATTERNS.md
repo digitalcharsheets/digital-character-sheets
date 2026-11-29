@@ -13,7 +13,7 @@
 | --- | --- | --- | --- | --- | --- |
 | P01 | Коллекция и перетаскивание | `sections/collection-section.tsx` | `SortableRows`, `moveItem`, read-only | `collections.test.ts` | план |
 | P02 | Секционное сохранение | `ui-helpers.tsx`, `sheet.tsx` | Edit/Save секции, `saveAll`, несохранённые правки | `section-contract.test.ts` + visual | готов |
-| P03 | Вложенная сущность | `sections/companion-section.tsx` | виртуальный id, `updateEmbedded` | `embedded.test.ts` | план |
+| P03 | Вложенная сущность | `sections/companion-section.tsx` | виртуальный id, `updateEmbedded` | `legacy.test.ts` | готов |
 | P04 | Производные и ручная поправка | `derive.ts`, `sections/derived-section.tsx` | `derive`, `derived`, сброс к формуле | `derive.test.ts` | готов |
 | P05 | Прогрессия и журнал | `sections/progression-section.tsx` | `ExperienceLogSheet`, покупка-патч, симметричное удаление | `progression.test.ts` | план |
 | P06 | Структурные состояния | `sections/conditions-section.tsx` | `ConditionsList`, `kind`/`source` | `conditions.test.ts` | план |

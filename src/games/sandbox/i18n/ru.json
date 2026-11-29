@@ -55,5 +55,13 @@
   "sandbox.resetTotal": "Сбросить к формуле",
   "sandbox.vitalsTab": "Показатели",
   "sandbox.bulkVitals": "Показатели",
-  "sandbox.bulkVitalsDesc": "Поправка к итогу и опыт для каждого листа"
+  "sandbox.bulkVitalsDesc": "Поправка к итогу и опыт для каждого листа",
+  "sandbox.item": "Предмет",
+  "sandbox.addItem": "Добавить предмет",
+  "sandbox.removeItem": "Удалить предмет",
+  "sandbox.removeItemTitle": "Удалить предмет?",
+  "sandbox.removeItemBody": "Предмет «{name}» будет удалён с листа.",
+  "sandbox.emptyItems": "Предметов пока нет.",
+  "sandbox.companionEmpty": "Спутника пока нет.",
+  "sandbox.companionAdd": "Добавить спутника"
 }

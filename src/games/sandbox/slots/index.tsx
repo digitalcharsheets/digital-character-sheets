@@ -1,4 +1,4 @@
-import { Gauge, Info, ScrollText } from 'lucide-react';
+import { Gauge, Info, Package, ScrollText, Sparkles } from 'lucide-react';
 
 import type { CardSummary, PluginNavItem } from '@/games/types';
 
@@ -30,6 +30,16 @@ export function sandboxCompactNav(
       labelKey: 'sandbox.derivedSection',
       id: SANDBOX_SECTION_IDS.derived,
       icon: <Gauge className="h-5 w-5" />,
+    },
+    {
+      labelKey: 'sandbox.items',
+      id: SANDBOX_SECTION_IDS.collection,
+      icon: <Package className="h-5 w-5" />,
+    },
+    {
+      labelKey: 'sandbox.companion',
+      id: SANDBOX_SECTION_IDS.companion,
+      icon: <Sparkles className="h-5 w-5" />,
     },
     {
       labelKey: 'sandbox.notes',

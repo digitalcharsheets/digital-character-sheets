@@ -17,6 +17,10 @@ release that introduced it.
   journal and a manual total correction. `carryWeight` and `xpFree` are
   derived next to `total`; `migrateV3toV4` fills the new structures without
   dropping any field.
+- Items collection: add, confirm-remove, quantity/weight, carried-only weight
+  and drag reordering through the host `SortableRows`. The companion is edited
+  through its virtual `companion-*` id, so the nested-entity path is exercised
+  by the sheet, not only by tests.
 - `rules.ts` keeps the three formulas (`total`, carried weight, free
   experience) in one place, so defaults, `derive`, `normalize` and the
   migration cannot drift apart.

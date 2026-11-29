@@ -55,5 +55,13 @@
   "sandbox.resetTotal": "Reset to the formula",
   "sandbox.vitalsTab": "Vitals",
   "sandbox.bulkVitals": "Vitals",
-  "sandbox.bulkVitalsDesc": "Total correction and experience for every sheet"
+  "sandbox.bulkVitalsDesc": "Total correction and experience for every sheet",
+  "sandbox.item": "Item",
+  "sandbox.addItem": "Add item",
+  "sandbox.removeItem": "Remove item",
+  "sandbox.removeItemTitle": "Remove item?",
+  "sandbox.removeItemBody": "The item «{name}» will be removed from the sheet.",
+  "sandbox.emptyItems": "No items yet.",
+  "sandbox.companionEmpty": "No companion yet.",
+  "sandbox.companionAdd": "Add companion"
 }

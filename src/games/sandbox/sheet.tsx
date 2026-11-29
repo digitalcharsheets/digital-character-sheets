@@ -8,6 +8,8 @@ import { useCharacterContext, useTranslation } from '@/games/plugin-host';
 import type { GameSheetProps, SheetHandle } from '@/games/types';
 import { cn } from '@/lib/utils';
 
+import { CollectionSection } from './sections/collection-section';
+import { CompanionSection } from './sections/companion-section';
 import { DerivedSection } from './sections/derived-section';
 import { SANDBOX_SECTION_IDS } from './sections/ids';
 import { InfoSection } from './sections/info-section';
@@ -44,6 +46,8 @@ export const SandboxSheet = React.forwardRef<
 
   const infoRef = React.useRef<SectionHandle>(null);
   const derivedRef = React.useRef<SectionHandle>(null);
+  const collectionRef = React.useRef<SectionHandle>(null);
+  const companionRef = React.useRef<SectionHandle>(null);
 
   const [notes, setNotes] = React.useState(character.notes);
   const [editing, setEditing] = React.useState<Record<string, boolean>>({});
@@ -71,6 +75,8 @@ export const SandboxSheet = React.forwardRef<
     saveAll: () => {
       infoRef.current?.saveAll();
       derivedRef.current?.saveAll();
+      collectionRef.current?.saveAll();
+      companionRef.current?.saveAll();
       if (notes !== character.notes) {
         updateCharacter(character.id, { notes });
       }
@@ -115,26 +121,35 @@ export const SandboxSheet = React.forwardRef<
         />
       </section>
 
-      {character.companion && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="font-headline text-base">
-              {t('sandbox.companion')}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-1 text-sm">
-            <p className="font-medium">{character.companion.name}</p>
-            <p className="text-muted-foreground">
-              {t('sandbox.companionKind')}: {character.companion.kind}
-            </p>
-            {shareAccess?.sheetNotes !== false && (
-              <p className="text-muted-foreground">
-                {character.companion.notes}
-              </p>
-            )}
-          </CardContent>
-        </Card>
-      )}
+      <section
+        id={SANDBOX_SECTION_IDS.collection}
+        className={styles.section}
+        hidden={sectionHidden(SANDBOX_SECTION_IDS.collection)}
+      >
+        <CollectionSection
+          ref={collectionRef}
+          character={character}
+          showEditButtons={showEditButtons}
+          onEditingChange={(value) =>
+            setEditing((current) => ({ ...current, collection: value }))
+          }
+        />
+      </section>
+
+      <section
+        id={SANDBOX_SECTION_IDS.companion}
+        className={styles.section}
+        hidden={sectionHidden(SANDBOX_SECTION_IDS.companion)}
+      >
+        <CompanionSection
+          ref={companionRef}
+          character={character}
+          showEditButtons={showEditButtons}
+          onEditingChange={(value) =>
+            setEditing((current) => ({ ...current, companion: value }))
+          }
+        />
+      </section>
 
       {shareAccess?.notes !== false && (
         <section
