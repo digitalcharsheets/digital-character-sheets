@@ -25,6 +25,9 @@ release that introduced it.
 - Carrying capacity is computed from the SB+TB table (DH1 Table 7-31) and the
   carried weight comes from inventory; manual carry values no longer drive the
   calculation.
+- The load block moved from Info to the equipment section: carry limits and
+  total weight are read-only, with an editable modifiers note. The armour-weight
+  field is no longer shown on the sheet.
 
 ### Fixed
 

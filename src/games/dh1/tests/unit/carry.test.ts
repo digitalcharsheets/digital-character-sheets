@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { carryFromCharacter } from '@/games/dh1/carry';
+import {
+  carryFromCharacter,
+  carryLimits,
+  formatKg,
+  isEncumbered,
+} from '@/games/dh1/carry';
 import { createDh1Defaults } from '@/games/dh1/defaults';
 import { deriveDh1 } from '@/games/dh1/derive';
 import type { DH1Character } from '@/games/dh1/types';
@@ -95,6 +100,38 @@ describe('DH1: грузоподъёмность по таблице 7-31', () =>
       carry: '36',
       lift: '72',
       push: '144',
+    });
+  });
+
+  describe('DH1: крайние случаи груза', () => {
+    it('выше 20 — cap строки 20 с пометкой', () => {
+      expect(carryLimits(21)).toEqual({
+        carry: 2250,
+        lift: 4500,
+        push: 9000,
+        capped: true,
+      });
+      expect(carryLimits(99).capped).toBe(true);
+    });
+
+    it('отрицательная сумма читается как ноль', () => {
+      expect(carryLimits(-1)).toEqual({
+        carry: 0.9,
+        lift: 2.25,
+        push: 4.5,
+        capped: false,
+      });
+    });
+
+    it('перегруз — строго больше переноса', () => {
+      expect(isEncumbered(30, 27)).toBe(true);
+      expect(isEncumbered(27, 27)).toBe(false);
+    });
+
+    it('formatKg не теряет 2.25 и 0.9', () => {
+      expect(formatKg(2.25)).toBe('2.25');
+      expect(formatKg(0.9)).toBe('0.9');
+      expect(formatKg(4500)).toBe('4500');
     });
   });
 });

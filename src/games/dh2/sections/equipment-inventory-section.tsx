@@ -54,9 +54,12 @@ import {
   useCharacterContext,
   useTranslation,
 } from '@/games/plugin-host';
+import { CarrySummary } from '@/games/shared/carry-summary';
 import { moveItem } from '@/games/shared/collection';
 import { cn } from '@/lib/utils';
 
+import { carryLimits, formatKg, isEncumbered } from '../carry';
+import { statBonus, statTotal } from '../dh-stats';
 import {
   inventoryTotals,
   readQuantity,
@@ -598,6 +601,15 @@ export const EquipmentInventorySection = React.forwardRef<
       currentInventory.map((item) => [item.id, item.name]),
     );
     const inventoryTotal = inventoryTotals(currentInventory);
+    const strengthBonus = statBonus(
+      statTotal(character.stats?.strength, character.statUpgrades?.strength),
+    );
+    const toughnessBonus = statBonus(
+      statTotal(character.stats?.toughness, character.statUpgrades?.toughness),
+    );
+    const carryValues = carryLimits(strengthBonus + toughnessBonus);
+    const carriedWeightValue = inventoryTotal.weight;
+    const carryEncumbered = isEncumbered(carriedWeightValue, carryValues.carry);
     const equippedMeleeWeapons = (currentEquipment.weapons?.melee ?? []).filter(
       (w) => w.equipped,
     );
@@ -2924,21 +2936,37 @@ export const EquipmentInventorySection = React.forwardRef<
                           {t('dh2.noInventoryItems')}
                         </p>
                       )}
-                      {currentInventory.length > 0 && (
-                        <div className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 border-t px-1 pt-1 text-sm font-medium">
-                          <span className="mr-auto">
-                            {t('dh2.inventoryTotals')}
-                          </span>
-                          <span>
-                            {t('common.weight')}:{' '}
-                            <span className="text-foreground">
-                              {formatWeight(inventoryTotal.weight)}
-                            </span>
-                          </span>
-                        </div>
-                      )}
                     </>
                   )}
+                  <CarrySummary
+                    title={t('dh2.carrySection')}
+                    values={{
+                      total: formatKg(carriedWeightValue),
+                      carry: formatKg(carryValues.carry),
+                      lift: formatKg(carryValues.lift),
+                      push: formatKg(carryValues.push),
+                    }}
+                    labels={{
+                      total: t('dh2.totalCarriedWeight'),
+                      carry: t('dh2.carryWeight'),
+                      lift: t('dh2.liftWeight'),
+                      push: t('dh2.pushWeight'),
+                      encumbered: t('dh2.encumbered'),
+                      capped: t('dh2.carryCapped'),
+                      notes: t('dh2.carryNotes'),
+                      hint: t('dh2.carryHint'),
+                      unit: t('dh2.carryUnit'),
+                    }}
+                    encumbered={carryEncumbered}
+                    capped={carryValues.capped}
+                    notes={character.carry?.notes ?? ''}
+                    notesEditing={isInventoryEditing}
+                    onNotesBlur={(value) =>
+                      updateCharacter(character.id, {
+                        carry: { ...character.carry, notes: value },
+                      })
+                    }
+                  />
                   <CustomResourceCounter
                     character={character}
                     isCompactView={isCompactView}

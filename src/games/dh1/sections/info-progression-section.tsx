@@ -705,69 +705,6 @@ export const InfoSection = ({
         />
 
         <div className="mt-6 space-y-5">
-          <MetaBlock title={t('dh1.carrySection')}>
-            <DetailField
-              label={t('dh1.totalCarriedWeight')}
-              value={character.carry?.totalCarriedWeight ?? ''}
-              editing={isInfoEditing}
-              onBlur={(e) =>
-                updateCharacter(character.id, {
-                  carry: {
-                    ...character.carry,
-                    totalCarriedWeight: e.target.value,
-                  },
-                })
-              }
-              isCompactView={isCompactView}
-            />
-            <DetailField
-              label={t('dh1.carryWeight')}
-              value={character.carry?.carry ?? ''}
-              editing={isInfoEditing}
-              onBlur={(e) =>
-                updateCharacter(character.id, {
-                  carry: { ...character.carry, carry: e.target.value },
-                })
-              }
-              isCompactView={isCompactView}
-            />
-            <DetailField
-              label={t('dh1.liftWeight')}
-              value={character.carry?.lift ?? ''}
-              editing={isInfoEditing}
-              onBlur={(e) =>
-                updateCharacter(character.id, {
-                  carry: { ...character.carry, lift: e.target.value },
-                })
-              }
-              isCompactView={isCompactView}
-            />
-            <DetailField
-              label={t('dh1.pushWeight')}
-              value={character.carry?.push ?? ''}
-              editing={isInfoEditing}
-              onBlur={(e) =>
-                updateCharacter(character.id, {
-                  carry: { ...character.carry, push: e.target.value },
-                })
-              }
-              isCompactView={isCompactView}
-            />
-            <DetailField
-              label={t('dh1.armourWeight')}
-              value={character.equipment.armorWeight ?? ''}
-              editing={isInfoEditing}
-              onBlur={(e) =>
-                updateCharacter(character.id, {
-                  equipment: {
-                    ...character.equipment,
-                    armorWeight: e.target.value,
-                  },
-                })
-              }
-              isCompactView={isCompactView}
-            />
-          </MetaBlock>
           {(character.psy || character.careerPath === 'Imperial Psyker') && (
             <MetaBlock title={t('dh1.psySection')}>
               <DetailField

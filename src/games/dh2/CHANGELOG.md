@@ -24,6 +24,8 @@ release that introduced it.
   replaced by one helper.
 - Carrying capacity is computed from the SB+TB table (DH2 Table 7-26) and the
   carried weight comes from inventory; DH2 gains the optional carry fields.
+- The equipment section shows the carry limits and inventory weight; only the
+  modifiers note is editable.
 
 ### Fixed
 

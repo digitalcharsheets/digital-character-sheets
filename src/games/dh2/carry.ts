@@ -45,7 +45,7 @@ const CARRY_TABLE: readonly (readonly [number, number, number])[] = [
 ];
 
 /** Лимиты по сумме бонусов; выше 20 книга строк не даёт — cap 20. */
-function carryLimits(sbPlusTb: number): DH2CarryLimits {
+export function carryLimits(sbPlusTb: number): DH2CarryLimits {
   const index = Number.isFinite(sbPlusTb) ? Math.trunc(sbPlusTb) : 0;
   const clamped = Math.min(Math.max(index, 0), CARRY_TABLE.length - 1);
   const [carry, lift, push] = CARRY_TABLE[clamped];
@@ -57,8 +57,13 @@ function carriedWeight(character: Pick<DH2Character, 'inventory'>): number {
   return inventoryTotals(character.inventory ?? []).weight;
 }
 
+/** Перегруз — строго больше лимита переноса. */
+export function isEncumbered(total: number, carry: number): boolean {
+  return total > carry;
+}
+
 /** Килограммы без лишних нулей: 0.9, 2.25, 450. */
-function formatKg(value: number): string {
+export function formatKg(value: number): string {
   if (!Number.isFinite(value)) return '—';
   const rounded = Math.round(value * 100) / 100;
   if (Number.isInteger(rounded)) return String(rounded);

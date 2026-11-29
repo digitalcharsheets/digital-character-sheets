@@ -156,6 +156,7 @@ export const dh1History: GameHistoryConfig = {
     'carry.carry': 'dh1.carry',
     'carry.lift': 'dh1.lift',
     'carry.push': 'dh1.push',
+    'carry.notes': 'dh1.carryNotes',
     traits: 'dh1.traits',
     mutations: 'dh1.mutations',
     eliteAdvances: 'dh1.eliteAdvances',
