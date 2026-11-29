@@ -11,6 +11,13 @@ release that introduced it.
 
 ## [Unreleased]
 
+### Fixed
+
+- The last skill-training checkbox no longer sticks to the table border: the
+  checkbox cells keep symmetric padding instead of losing their right inset,
+  so the ticks sit under their headers and the last one has breathing room on
+  desktop and phone.
+
 ## [1.23.0] - 2026-11-29
 
 ### Changed

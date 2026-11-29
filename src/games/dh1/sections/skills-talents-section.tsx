@@ -127,6 +127,23 @@ const SkillTable = ({
     skills.map((skill) => [skill.id, resolveSkillCharacteristic(skill).name]),
   );
 
+  /**
+   * TableCell гасит правый отступ у любой ячейки с чекбоксом (шаблон ведущей
+   * колонки выбора), из-за чего галочка упирается в рамку таблицы. Возвращаем
+   * симметричный отступ: галочки встают под заголовки, а крайняя получает
+   * воздух до рамки. В правке за крайней идёт колонка удаления, и её
+   * собственного отступа хватает.
+   */
+  const trainingCell = (edge: boolean) =>
+    cn(
+      'text-center [&:has([role=checkbox])]:pr-2',
+      compact
+        ? edge
+          ? 'px-2 py-1'
+          : 'p-1 [&:has([role=checkbox])]:pr-1'
+        : 'px-2',
+    );
+
   return (
     <SortableRows ids={skillIds} labelById={labelsById} onReorder={onReorder}>
       <div className="overflow-hidden rounded-lg border">
@@ -323,9 +340,7 @@ const SkillTable = ({
                           </span>
                         )}
                       </TableCell>
-                      <TableCell
-                        className={cn('text-center', compact && 'p-1')}
-                      >
+                      <TableCell className={trainingCell(false)}>
                         <Checkbox
                           checked={training.skilled}
                           aria-label={`${displayName}: ${t('dh1.skilled')}`}
@@ -334,9 +349,7 @@ const SkillTable = ({
                           }
                         />
                       </TableCell>
-                      <TableCell
-                        className={cn('text-center', compact && 'p-1')}
-                      >
+                      <TableCell className={trainingCell(false)}>
                         <Checkbox
                           checked={training.plus10}
                           disabled={!training.skilled}
@@ -347,7 +360,7 @@ const SkillTable = ({
                         />
                       </TableCell>
                       <TableCell
-                        className={cn('text-center', compact && 'p-1')}
+                        className={trainingCell(!editing && !showPlus30)}
                       >
                         <Checkbox
                           checked={training.plus20}
@@ -359,9 +372,7 @@ const SkillTable = ({
                         />
                       </TableCell>
                       {showPlus30 && (
-                        <TableCell
-                          className={cn('text-center', compact && 'p-1')}
-                        >
+                        <TableCell className={trainingCell(!editing)}>
                           <Checkbox
                             checked={!!training.plus30}
                             disabled={!training.plus20}
