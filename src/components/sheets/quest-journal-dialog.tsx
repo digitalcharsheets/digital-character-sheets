@@ -306,7 +306,7 @@ export function QuestJournalSheet({
                           >
                             <div className="flex items-center gap-1 pr-1 pl-2">
                               {handle}
-                              <AccordionTrigger className="hover:bg-muted/50 flex-1 rounded-md px-2 py-3 transition-colors hover:no-underline">
+                              <AccordionTrigger className="hover:bg-muted/50 min-w-0 flex-1 rounded-md px-2 py-3 transition-colors hover:no-underline">
                                 <div className="flex w-full items-center justify-between gap-2 pr-2">
                                   <div className="flex min-w-0 flex-1 items-center gap-2">
                                     {getPriorityBadge(quest.priority)}

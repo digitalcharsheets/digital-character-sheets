@@ -25,7 +25,9 @@ const AccordionTrigger = React.forwardRef<
   React.ElementRef<typeof AccordionPrimitive.Trigger>,
   React.ComponentPropsWithoutRef<typeof AccordionPrimitive.Trigger>
 >(({ className, children, ...props }, ref) => (
-  <AccordionPrimitive.Header className="flex">
+  // Заголовок — тоже flex-элемент строки: без `min-w-0` он не даёт кнопке
+  // сжаться, и длинный текст вылезает за карточку вместо многоточия.
+  <AccordionPrimitive.Header className="flex min-w-0 flex-1">
     <AccordionPrimitive.Trigger
       ref={ref}
       className={cn(

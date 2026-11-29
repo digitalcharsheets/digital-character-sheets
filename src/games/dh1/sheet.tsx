@@ -1345,7 +1345,10 @@ export const Dh1Sheet = React.forwardRef<
               'shrink-0 transition-all duration-300 ease-in-out',
               isSkillsPanelCollapsed && isEquipmentPanelCollapsed
                 ? 'flex-1'
-                : 'w-auto',
+                : // Ширину колонки задавал контент: EN и RU давали разные
+                  // значения, и ячейки характеристик «скакали». На
+                  // десктопе фиксируем её, планшет и телефон не трогаем.
+                  'w-auto xl:w-64',
             )}
           >
             {isTabletScreen ? (

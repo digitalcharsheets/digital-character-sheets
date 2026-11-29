@@ -20,8 +20,15 @@ of the app release and remain in the history below.
 
 ## [Unreleased]
 
-No core changes yet. Game plugin changes are listed in the edition changelogs
-above.
+### Fixed
+- The quest journal no longer widens past the screen: Radix `ScrollArea`
+  wrapped its content in `display: table`, so the longest quest title set the
+  dialog width and pushed the add button off-screen. The wrapper is a block
+  again, the title truncates with an ellipsis, and the status badge stays
+  visible.
+- The characteristics column on desktop has a fixed width (`xl:w-64`): its
+  width used to be decided by the content, so switching the language changed
+  the column and the stat cells jumped.
 
 ## [0.28.0] - 2026-11-29
 

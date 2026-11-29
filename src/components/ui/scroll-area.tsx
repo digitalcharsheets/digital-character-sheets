@@ -15,7 +15,13 @@ const ScrollArea = React.forwardRef<
     className={cn('relative overflow-hidden', className)}
     {...props}
   >
-    <ScrollAreaPrimitive.Viewport className="h-full w-full rounded-[inherit]">
+    {/*
+      Radix оборачивает содержимое в `display: table`, поэтому ширину
+      диалога задавала самая широкая строка (длинное название задания
+      растягивало журнал и выталкивало кнопку «+» за экран). `block`
+      возвращает нормальное сжатие: `w-full` считается от вьюпорта.
+    */}
+    <ScrollAreaPrimitive.Viewport className="h-full w-full rounded-[inherit] [&>div]:block!">
       {children}
     </ScrollAreaPrimitive.Viewport>
     <ScrollBar />
