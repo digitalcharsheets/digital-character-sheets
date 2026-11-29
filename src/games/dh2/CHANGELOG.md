@@ -11,6 +11,8 @@ release that introduced it.
 
 ## [Unreleased]
 
+## [1.23.0] - 2026-11-29
+
 ### Changed
 
 - Russian load labels are shorter and clearer: «Общий вес» and «Ноша»

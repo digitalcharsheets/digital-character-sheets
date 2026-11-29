@@ -20,7 +20,13 @@ of the app release and remain in the history below.
 
 ## [Unreleased]
 
+No core changes yet. Game plugin changes are listed in the edition changelogs
+above.
+
+## [0.28.1] - 2026-11-29
+
 ### Fixed
+
 - The quest journal no longer widens past the screen: Radix `ScrollArea`
   wrapped its content in `display: table`, so the longest quest title set the
   dialog width and pushed the add button off-screen. The wrapper is a block
