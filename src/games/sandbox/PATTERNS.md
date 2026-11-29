@@ -21,7 +21,7 @@
 | P08 | Форма создания | `create-form.tsx` | zod + RHF, `noValidate`, фокус на ошибке, `openNotes` | `creation.test.ts` + visual | готов |
 | P09 | Замки создания и review | `field-policy.ts`, `creation-review-banner.tsx` | замки «выбрано при создании», review импорта | `field-policy.test.ts` | готов |
 | P10 | История и подписи | `history.ts`, `labels.ts` | вложенные пути, `collections`, `formatValue` | `history.test.ts` | план |
-| P11 | Экспорт | `export.ts`, `excel.ts` | секции по `GameExportConfig`, Excel | `export.test.ts` | план |
+| P11 | Экспорт | `export.ts`, `excel.ts` | секции по `GameExportConfig`, Excel | `export.test.ts` | готов |
 | P12 | Мобильный лист | `sheet.tsx`, `sheet.module.css`, `slots/compact-nav.tsx` | `isPhoneView` ≠ `isCompactView`, якоря, `@container` | `tests/visual/*.spec.ts` | план |
 
 ## Как читать строку

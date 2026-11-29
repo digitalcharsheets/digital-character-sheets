@@ -8,6 +8,7 @@ import {
   useTranslation,
 } from '@/games/plugin-host';
 
+import { conditionKindKey } from '../labels';
 import {
   SANDBOX_CONDITION_KINDS,
   type SandboxCondition,
@@ -68,9 +69,9 @@ export const ConditionsSection = React.forwardRef<
   }));
 
   const kindLabels: Record<string, string> = {
-    injury: t('sandbox.conditionInjury'),
-    boon: t('sandbox.conditionBoon'),
-    curse: t('sandbox.conditionCurse'),
+    injury: t(conditionKindKey('injury')),
+    boon: t(conditionKindKey('boon')),
+    curse: t(conditionKindKey('curse')),
   };
   const sourceLabels: Record<string, string> = {
     manual: t('sandbox.sourceManual'),

@@ -1,5 +1,7 @@
 import type { GameHistoryConfig } from '@/games/types';
 
+import { conditionKindKey, itemStatusKey, purchaseKindKey } from './labels';
+
 /**
  * Подписи экрана истории для эталонной игры. Ключи — из её словаря
  * (`sandbox.*`), кроме общих (имя листа, заметки); ядро по ним только рисует
@@ -54,17 +56,17 @@ export const sandboxHistory: GameHistoryConfig = {
   itemLabelFields: ['name', 'title', 'description', 'label'],
   valueLabels: {
     'items.status': {
-      carried: 'sandbox.statusCarried',
-      lost: 'sandbox.statusLost',
+      carried: itemStatusKey('carried'),
+      lost: itemStatusKey('lost'),
     },
     'purchases.kind': {
-      advance: 'sandbox.kindAdvance',
-      gear: 'sandbox.kindGear',
+      advance: purchaseKindKey('advance'),
+      gear: purchaseKindKey('gear'),
     },
     'conditions.kind': {
-      injury: 'sandbox.conditionInjury',
-      boon: 'sandbox.conditionBoon',
-      curse: 'sandbox.conditionCurse',
+      injury: conditionKindKey('injury'),
+      boon: conditionKindKey('boon'),
+      curse: conditionKindKey('curse'),
     },
   },
   tokens: {

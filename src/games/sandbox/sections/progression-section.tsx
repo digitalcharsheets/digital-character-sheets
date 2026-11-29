@@ -30,6 +30,7 @@ import {
 import { cn } from '@/lib/utils';
 
 import { FIELD_LIMITS } from '../../shared/limits';
+import { purchaseKindKey } from '../labels';
 import { buyPurchase, purchaseIssues, removePurchase } from '../progression';
 import { freeExperience } from '../rules';
 import { SANDBOX_PURCHASE_KINDS, type SandboxPurchaseKind } from '../types';
@@ -249,11 +250,7 @@ export const ProgressionSection = React.forwardRef<
                   <SelectContent>
                     {SANDBOX_PURCHASE_KINDS.map((value) => (
                       <SelectItem key={value} value={value}>
-                        {t(
-                          value === 'advance'
-                            ? 'sandbox.kindAdvance'
-                            : 'sandbox.kindGear',
-                        )}
+                        {t(purchaseKindKey(value))}
                       </SelectItem>
                     ))}
                   </SelectContent>

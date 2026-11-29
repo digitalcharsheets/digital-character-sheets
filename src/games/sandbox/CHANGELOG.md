@@ -17,6 +17,11 @@ release that introduced it.
   journal and a manual total correction. `carryWeight` and `xpFree` are
   derived next to `total`; `migrateV3toV4` fills the new structures without
   dropping any field.
+- Portable JSON and Excel export the new structures per `GameExportConfig`:
+  items and carried weight, purchases and experience, conditions, note tabs.
+  Codes stay codes in JSON and are labelled through one `labels.ts` layer in
+  Excel and history.
+- A dictionary usage guard keeps `sandbox.*` free of dead keys.
 - The creation form follows the SDK contract: zod bounds from `FIELD_LIMITS`,
   React Hook Form, `noValidate`, a toast plus focus on the first invalid field,
   and a live total before the sheet exists. The same `createSandboxDefaults`
