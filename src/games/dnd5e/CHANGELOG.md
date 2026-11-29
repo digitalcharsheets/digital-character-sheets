@@ -11,6 +11,8 @@ release that introduced it.
 
 ## [Unreleased]
 
+## [1.19.0] - 2026-11-30
+
 ### Changed
 
 - The character-info section honours the host's `shareAccess` value: on a

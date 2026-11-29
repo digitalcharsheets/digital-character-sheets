@@ -11,6 +11,8 @@ release that introduced it.
 
 ## [Unreleased]
 
+## [1.26.0] - 2026-11-30
+
 ### Changed
 
 - The information section hides the backstory button when the host reports

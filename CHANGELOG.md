@@ -20,14 +20,13 @@ of the app release and remain in the history below.
 
 ## [Unreleased]
 
-### Changed
+No core changes yet. Game plugin changes are listed in the edition changelogs
+above.
 
-- The plugin SDK docs now describe the sandbox pattern catalog:
-  `src/games/sandbox/PATTERNS.md` indexes the shipped sheet patterns (one file
-  each, guarded by `tests/unit/patterns.test.ts` and the screenshot matrix),
-  and `plugin-layout.md` presents the reference plugin as a starter catalog.
-  Architectural decision D34 records the role; game-specific changes stay in
-  the plugin changelog.
+## [0.29.0] - 2026-11-30
+
+Share links become granular: the owner picks which sections a guest sees, and
+the server enforces it.
 
 ### Added
 
@@ -45,6 +44,12 @@ of the app release and remain in the history below.
 
 ### Changed
 
+- The plugin SDK docs now describe the sandbox pattern catalog:
+  `src/games/sandbox/PATTERNS.md` indexes the shipped sheet patterns (one file
+  each, guarded by `tests/unit/patterns.test.ts` and the screenshot matrix),
+  and `plugin-layout.md` presents the reference plugin as a starter catalog.
+  Architectural decision D34 records the role; game-specific changes stay in
+  the plugin changelog.
 - Denied sections are removed from the shared payload server-side, including
   nested `notes` values and matching history changes; old `shares.json`
   records without `permissions` keep the previous “everything visible”
