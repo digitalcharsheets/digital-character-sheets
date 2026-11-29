@@ -335,7 +335,7 @@ export const darkHeresyBaseFields = {
     notes: noteString().optional(),
   }),
   movement: z.looseObject({
-    walkHalf: z.number().int().min(0).max(FIELD_LIMITS.pool),
+    walkHalf: z.number().min(0).max(FIELD_LIMITS.pool),
     walkFull: z.number().int().min(0).max(FIELD_LIMITS.pool),
     charge: z.number().int().min(0).max(FIELD_LIMITS.pool),
     run: z.number().int().min(0).max(FIELD_LIMITS.pool),

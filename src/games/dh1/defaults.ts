@@ -8,6 +8,7 @@ import { rankForCharacter } from './dark-heresy-ranks';
 import { statBonus } from './dh-stats';
 import { effectIdForDivination } from './divination-i18n';
 import { resolveGender } from './gender';
+import { movementFromAgility } from './movement';
 import { DH1_SCHEMA_VERSION } from './schema-version';
 import {
   DARK_HERESY_CORE_STATS,
@@ -124,12 +125,7 @@ export function createDarkHeresyBaseDefaults(
       throneGelt: readNumber(input, 'throneGelt', 0),
       monthlyIncome: 0,
     },
-    movement: {
-      walkHalf: agilityBonus,
-      walkFull: agilityBonus * 2,
-      charge: agilityBonus * 3,
-      run: agilityBonus * 6,
-    },
+    movement: movementFromAgility(agilityBonus),
     equipment: {
       armor: {
         Head: null,

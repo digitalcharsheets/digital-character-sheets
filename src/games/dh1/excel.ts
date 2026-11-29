@@ -3,6 +3,7 @@ import type { ExcelSection, ExportTranslate, GameExportConfig } from '../types';
 import { rankForCharacter, resolveCharacterClass } from './dark-heresy-ranks';
 import { upgradeBonus } from './dh-stats';
 import { genderLabel } from './gender';
+import { movementFromCharacter } from './movement';
 import {
   characteristicLabel,
   resolveSkillCharacteristic,
@@ -20,6 +21,7 @@ export function buildDh1ExcelSections(
   t: ExportTranslate,
 ): readonly ExcelSection[] {
   const w = createExcelSections(t);
+  const movement = movementFromCharacter(character);
   const stats = character.stats as unknown as Record<string, number>;
   const upgrades = character.statUpgrades as unknown as Record<
     string,
@@ -151,10 +153,10 @@ export function buildDh1ExcelSections(
     w.row(
       'dh1.excel.movement',
       [
-        `${t('dh1.excel.movementWalkHalf')}: ${character.movement.walkHalf}`,
-        `${t('dh1.excel.movementWalkFull')}: ${character.movement.walkFull}`,
-        `${t('dh1.excel.movementCharge')}: ${character.movement.charge}`,
-        `${t('dh1.excel.movementRun')}: ${character.movement.run}`,
+        `${t('dh1.excel.movementWalkHalf')}: ${movement.walkHalf}`,
+        `${t('dh1.excel.movementWalkFull')}: ${movement.walkFull}`,
+        `${t('dh1.excel.movementCharge')}: ${movement.charge}`,
+        `${t('dh1.excel.movementRun')}: ${movement.run}`,
       ].join(', '),
     );
   }

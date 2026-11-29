@@ -138,10 +138,10 @@ export const dh2Character: Omit<DH2Character, 'id' | 'userId'> = {
     monthlyIncome: 10,
   },
   movement: {
-    walkHalf: 2,
-    walkFull: 4,
-    charge: 8,
-    run: 12,
+    walkHalf: 3,
+    walkFull: 6,
+    charge: 9,
+    run: 18,
   },
   equipment: {
     armor: {

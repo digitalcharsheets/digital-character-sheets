@@ -1,5 +1,6 @@
 import type { GameExportConfig } from '../types';
 import { rankForCharacter, resolveCharacterClass } from './dark-heresy-ranks';
+import { movementFromCharacter } from './movement';
 import type { DH1Character } from './types';
 
 /**
@@ -84,7 +85,7 @@ export function buildDh1PortableJson(
       fatigue1st: fatigue,
       criticalConditions: character.criticalConditions,
       customResources: character.customResources,
-      movement: character.movement,
+      movement: movementFromCharacter(character),
       skills: character.skills,
       talents: character.talents,
       mutations: character.mutations,

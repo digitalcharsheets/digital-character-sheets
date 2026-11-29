@@ -110,7 +110,6 @@ export function dh1ConvertLegacyImport(
     statNotes: {},
     skills: [],
     talents: [],
-    movement: { walkHalf: 0, walkFull: 0, charge: 0, run: 0 },
     wounds,
     fatePoints,
     insanityPoints,

@@ -1,10 +1,12 @@
 import type { NormalizeOptions, NormalizeResult } from '../types';
+import { statBonus, upgradeBonus } from './dh-stats';
 import {
   effectIdForDivination,
   resolveDivinationEffectId,
   resolveDivinationId,
 } from './divination-i18n';
 import { resolveGender } from './gender';
+import { movementFromAgility } from './movement';
 import type { DH1Character } from './types';
 
 /**
@@ -150,9 +152,6 @@ function fillDefaults(character: RawRecord): void {
   if (!character.statUpgrades) {
     character.statUpgrades = JSON.parse(JSON.stringify(DEFAULT_UPGRADES));
   }
-  if (!character.movement) {
-    character.movement = { walkHalf: 0, walkFull: 0, charge: 0, run: 0 };
-  }
   if (!character.wounds) {
     character.wounds = { current: 0, max: 0, notes: '' };
   }
@@ -226,6 +225,15 @@ export function enforceDh1Fields(
   character.stats = nextStats;
   character.statUpgrades = nextUpgrades;
   character.statNotes = nextNotes;
+
+  if (!isRecord(character.movement)) {
+    character.movement = movementFromAgility(
+      statBonus(
+        Number(nextStats.agility) +
+          upgradeBonus(nextUpgrades.agility as boolean[]),
+      ),
+    );
+  }
 
   // Тренировка навыка: `plus30` стало обязательным в типе v2.
   if (Array.isArray(character.skills)) {

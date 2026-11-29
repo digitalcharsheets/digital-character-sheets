@@ -75,7 +75,9 @@ are stable IDs (`"divination": "mutationWithout"`,
 and `characterClass` are computed from the career and spent XP at export time,
 so the JSON cannot carry a stale rank snapshot; the chosen career paths travel
 in the additive `rankChoices` map next to the legacy
-`advancedPath`/`alternatePath` fields.
+`advancedPath`/`alternatePath` fields. DH1 and DH2 `movement` is recomputed from
+the sheet's characteristics at export time for the same reason, so a creation
+snapshot cannot survive characteristic advances.
 
 Import accepts:
 

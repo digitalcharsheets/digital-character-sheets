@@ -1,5 +1,6 @@
 import type { DH2CharacterDraft } from './defaults';
 import { deriveAptitudes } from './dh2e-aptitudes';
+import { movementFromAgility } from './movement';
 import type { DarkHeresyStatUpgrade } from './types';
 
 /**
@@ -83,7 +84,7 @@ export function createDh2Demo(): DH2CharacterDraft {
     insanityPoints: { total: 5 },
     corruptionPoints: { total: 0 },
     wealth: { throneGelt: 50, monthlyIncome: 10 },
-    movement: { walkHalf: 2, walkFull: 4, charge: 8, run: 12 },
+    movement: movementFromAgility(3),
     equipment: {
       armor: {
         Head: { ap: 3, type: 'Flak', mods: '', quality: 'Common' },

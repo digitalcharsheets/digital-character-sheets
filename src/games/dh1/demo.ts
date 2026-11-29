@@ -1,5 +1,6 @@
 import { rankForCharacter } from './dark-heresy-ranks';
 import type { DH1CharacterDraft } from './defaults';
+import { movementFromAgility } from './movement';
 
 /**
  * Демо-персонаж Dark Heresy 1-й редакции: nine characteristics, `fatigue1st`,
@@ -65,7 +66,7 @@ export function createDh1Demo(): DH1CharacterDraft {
     insanityPoints: { total: 5 },
     corruptionPoints: { total: 0 },
     wealth: { throneGelt: 50, monthlyIncome: 10 },
-    movement: { walkHalf: 3, walkFull: 6, charge: 9, run: 18 },
+    movement: movementFromAgility(3),
     equipment: {
       armor: {
         Head: { ap: 3, type: 'Flak', mods: '', quality: 'Common' },

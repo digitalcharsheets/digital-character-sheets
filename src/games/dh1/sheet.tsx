@@ -33,6 +33,7 @@ import { cn } from '@/lib/utils';
 import { CreationReviewBanner } from './creation-review-banner';
 import { statBonus, upgradeBonus } from './dh-stats';
 import { isFieldFilled } from './field-policy';
+import { formatMovementValue, movementFromCharacter } from './movement';
 import { ArmorDisplay } from './sections/armor-display';
 import { CharacteristicsSection } from './sections/characteristics-section';
 import { EditSaveButton, MetricBox } from './sections/dh-ui-helpers';
@@ -851,40 +852,40 @@ export const Dh1Sheet = React.forwardRef<
             </div>
             <div className="mt-2 grid grid-cols-4 gap-1 px-1 md:col-span-2">
               {(() => {
-                const agUpgrades = (character.statUpgrades?.agility || [
-                  false,
-                  false,
-                  false,
-                  false,
-                ]) as boolean[];
-                const agBonus = upgradeBonus(agUpgrades);
-                const effectiveAg = character.stats.agility + agBonus;
-                const agMod = statBonus(effectiveAg);
+                const movement = movementFromCharacter(character);
                 return (
                   <>
                     <div className="bg-background/50 rounded border p-1 text-center">
                       <div className="text-muted-foreground text-8px uppercase">
                         {t('dh1.halfMove')}
                       </div>
-                      <div className="text-xs font-bold">{agMod}</div>
+                      <div className="text-xs font-bold">
+                        {formatMovementValue(movement.walkHalf)}
+                      </div>
                     </div>
                     <div className="bg-background/50 rounded border p-1 text-center">
                       <div className="text-muted-foreground text-8px uppercase">
                         {t('dh1.move')}
                       </div>
-                      <div className="text-xs font-bold">{agMod * 2}</div>
+                      <div className="text-xs font-bold">
+                        {formatMovementValue(movement.walkFull)}
+                      </div>
                     </div>
                     <div className="bg-background/50 rounded border p-1 text-center">
                       <div className="text-muted-foreground text-8px uppercase">
                         {t('dh1.charge')}
                       </div>
-                      <div className="text-xs font-bold">{agMod * 3}</div>
+                      <div className="text-xs font-bold">
+                        {formatMovementValue(movement.charge)}
+                      </div>
                     </div>
                     <div className="bg-background/50 rounded border p-1 text-center">
                       <div className="text-muted-foreground text-8px uppercase">
                         {t('dh1.run')}
                       </div>
-                      <div className="text-xs font-bold">{agMod * 6}</div>
+                      <div className="text-xs font-bold">
+                        {formatMovementValue(movement.run)}
+                      </div>
                     </div>
                   </>
                 );
@@ -1559,40 +1560,40 @@ export const Dh1Sheet = React.forwardRef<
                   </div>
                   <div className="grid grid-cols-4 gap-1">
                     {(() => {
-                      const agUpgrades = (character.statUpgrades?.agility || [
-                        false,
-                        false,
-                        false,
-                        false,
-                      ]) as boolean[];
-                      const agBonus = upgradeBonus(agUpgrades);
-                      const effectiveAg = character.stats.agility + agBonus;
-                      const agMod = statBonus(effectiveAg);
+                      const movement = movementFromCharacter(character);
                       return (
                         <>
                           <div className="bg-background/50 rounded border p-1 text-center">
                             <div className="text-muted-foreground text-8px uppercase">
                               {t('dh1.halfMove')}
                             </div>
-                            <div className="text-xs font-bold">{agMod}</div>
+                            <div className="text-xs font-bold">
+                              {formatMovementValue(movement.walkHalf)}
+                            </div>
                           </div>
                           <div className="bg-background/50 rounded border p-1 text-center">
                             <div className="text-muted-foreground text-8px uppercase">
                               {t('dh1.move')}
                             </div>
-                            <div className="text-xs font-bold">{agMod * 2}</div>
+                            <div className="text-xs font-bold">
+                              {formatMovementValue(movement.walkFull)}
+                            </div>
                           </div>
                           <div className="bg-background/50 rounded border p-1 text-center">
                             <div className="text-muted-foreground text-8px uppercase">
                               {t('dh1.charge')}
                             </div>
-                            <div className="text-xs font-bold">{agMod * 3}</div>
+                            <div className="text-xs font-bold">
+                              {formatMovementValue(movement.charge)}
+                            </div>
                           </div>
                           <div className="bg-background/50 rounded border p-1 text-center">
                             <div className="text-muted-foreground text-8px uppercase">
                               {t('dh1.run')}
                             </div>
-                            <div className="text-xs font-bold">{agMod * 6}</div>
+                            <div className="text-xs font-bold">
+                              {formatMovementValue(movement.run)}
+                            </div>
                           </div>
                         </>
                       );

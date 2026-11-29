@@ -13,6 +13,7 @@ import {
   roleLabel,
   talentLabel,
 } from './dh2e-labels';
+import { movementFromCharacter } from './movement';
 import {
   characteristicLabel,
   resolveSkillCharacteristic,
@@ -30,6 +31,7 @@ export function buildDh2ExcelSections(
   t: ExportTranslate,
 ): readonly ExcelSection[] {
   const w = createExcelSections(t);
+  const movement = movementFromCharacter(character);
   const stats = character.stats as unknown as Record<string, number>;
   const upgrades = character.statUpgrades as unknown as Record<
     string,
@@ -167,10 +169,10 @@ export function buildDh2ExcelSections(
     w.row(
       'dh2.excel.movement',
       [
-        `${t('dh2.excel.movementWalkHalf')}: ${character.movement.walkHalf}`,
-        `${t('dh2.excel.movementWalkFull')}: ${character.movement.walkFull}`,
-        `${t('dh2.excel.movementCharge')}: ${character.movement.charge}`,
-        `${t('dh2.excel.movementRun')}: ${character.movement.run}`,
+        `${t('dh2.excel.movementWalkHalf')}: ${movement.walkHalf}`,
+        `${t('dh2.excel.movementWalkFull')}: ${movement.walkFull}`,
+        `${t('dh2.excel.movementCharge')}: ${movement.charge}`,
+        `${t('dh2.excel.movementRun')}: ${movement.run}`,
       ].join(', '),
     );
   }

@@ -1,4 +1,5 @@
 import type { GameExportConfig } from '../types';
+import { movementFromCharacter } from './movement';
 import type { DH2Character } from './types';
 
 /**
@@ -52,7 +53,7 @@ export function buildDh2PortableJson(
       fatigue2nd: fatigue,
       criticalConditions: character.criticalConditions,
       customResources: character.customResources,
-      movement: character.movement,
+      movement: movementFromCharacter(character),
       skills: character.skills,
       talents: character.talents,
       conditions: character.conditions,

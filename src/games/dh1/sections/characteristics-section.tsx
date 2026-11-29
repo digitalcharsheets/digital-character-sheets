@@ -19,7 +19,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { useCharacterContext, useTranslation } from '@/games/plugin-host';
 import { cn } from '@/lib/utils';
 
-import { statBonus, upgradeBonus } from '../dh-stats';
+import { upgradeBonus } from '../dh-stats';
+import { formatMovementValue, movementFromCharacter } from '../movement';
 import {
   EMPTY_STAT_UPGRADE,
   pickAllowedStats,
@@ -349,15 +350,7 @@ export const CharacteristicsSection = React.forwardRef<
               )}
             >
               {(() => {
-                const agUpgrades = (character.statUpgrades?.agility || [
-                  false,
-                  false,
-                  false,
-                  false,
-                ]) as boolean[];
-                const agBonus = upgradeBonus(agUpgrades);
-                const effectiveAg = character.stats.agility + agBonus;
-                const agMod = statBonus(effectiveAg);
+                const movement = movementFromCharacter(character);
                 return (
                   <>
                     <div className="bg-background rounded-lg border p-2 text-center">
@@ -365,7 +358,7 @@ export const CharacteristicsSection = React.forwardRef<
                         {t('dh1.halfMove')}
                       </Label>
                       <div className="text-primary text-lg font-bold">
-                        {agMod}
+                        {formatMovementValue(movement.walkHalf)}
                       </div>
                     </div>
                     <div className="bg-background rounded-lg border p-2 text-center">
@@ -373,7 +366,7 @@ export const CharacteristicsSection = React.forwardRef<
                         {t('dh1.move')}
                       </Label>
                       <div className="text-primary text-lg font-bold">
-                        {agMod * 2}
+                        {formatMovementValue(movement.walkFull)}
                       </div>
                     </div>
                     <div className="bg-background rounded-lg border p-2 text-center">
@@ -381,7 +374,7 @@ export const CharacteristicsSection = React.forwardRef<
                         {t('dh1.charge')}
                       </Label>
                       <div className="text-primary text-lg font-bold">
-                        {agMod * 3}
+                        {formatMovementValue(movement.charge)}
                       </div>
                     </div>
                     <div className="bg-background rounded-lg border p-2 text-center">
@@ -389,7 +382,7 @@ export const CharacteristicsSection = React.forwardRef<
                         {t('dh1.run')}
                       </Label>
                       <div className="text-primary text-lg font-bold">
-                        {agMod * 6}
+                        {formatMovementValue(movement.run)}
                       </div>
                     </div>
                   </>

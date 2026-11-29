@@ -16,6 +16,13 @@ release that introduced it.
 - Custom resources are reordered with the same grip handle as inventory and
   weapons; the order is saved with the sheet.
 
+### Changed
+
+- Movement is derived from the effective Agility (base + 5 per advance) on every
+  save and at export, so the sheet, JSON and Excel agree after characteristic
+  advances. The AgB 0 row shows ½/1/2/3; the three copies of the formula are
+  replaced by one helper.
+
 ### Fixed
 
 - A weapon can be dragged into an empty equipped or «Not equipped» group: the

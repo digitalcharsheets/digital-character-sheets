@@ -11,6 +11,7 @@ import { isDivinationId } from './dh2e-divinations';
 import { readStartingChoices } from './dh2e-grants';
 import { fateRangeFor, woundsRangeFor } from './dh2e-starting-profile';
 import { resolveGender } from './gender';
+import { movementFromAgility } from './movement';
 import { DH2_SCHEMA_VERSION } from './schema-version';
 import {
   DARK_HERESY_CORE_STATS,
@@ -153,12 +154,7 @@ export function createDh2BaseDefaults(
     insanityPoints: { total: readNumber(input, 'insanity', 0), notes: '' },
     corruptionPoints: { total: readNumber(input, 'corruption', 0), notes: '' },
     wealth: { throneGelt: 0, monthlyIncome: 0 },
-    movement: {
-      walkHalf: agilityBonus,
-      walkFull: agilityBonus * 2,
-      charge: agilityBonus * 3,
-      run: agilityBonus * 6,
-    },
+    movement: movementFromAgility(agilityBonus),
     equipment: {
       armor: {
         Head: null,

@@ -222,12 +222,16 @@ the game name alone, and the import wizard asks for the edition explicitly.
 ### Derived values
 
 Derivative fields (skill and save values, proficiency bonus, spell save DC,
-Dark Heresy rank and character class) belong to the host, not to the client: on
-every save the server runs the plugin's `derive`
+Dark Heresy rank, character class and movement) belong to the host, not to the
+client: on every save the server runs the plugin's `derive`
 (`src/lib/character-derive.ts`) before `writeJsonAtomic`, so a sheet written by
 any client is self-consistent. In DH1 `rank` follows career, spent XP and
 the chosen paths from `rankChoices`, and `characterClass` is the career; a
-sheet without a known career keeps its stored `rank` (legacy or custom). Sheets saved under an older
+sheet without a known career keeps its stored `rank` (legacy or custom). In both
+Dark Heresy editions `movement` follows the effective Agility (base + 5 per
+advance): `walkHalf` is the Agility Bonus, and its zero row is ½, so the field
+can be fractional. JSON and Excel recompute it from the sheet's characteristics,
+so an export cannot carry a creation-time snapshot. Sheets saved under an older
 `schemaVersion` are recomputed on read and persist through the startup scan
 (again with `.bak` and a history marker). `DCS_SERVER_DERIVE=0` disables the
 recalculation as an emergency brake; `npm run plugins:doctor` reports sheets
