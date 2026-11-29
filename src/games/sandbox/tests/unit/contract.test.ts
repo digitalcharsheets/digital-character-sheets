@@ -36,6 +36,7 @@ describe('sandbox: контракт плагина', () => {
   it('таблица массового редактора пишет stats и total', () => {
     expect(sandboxBulkEditor.map((table) => table.id)).toEqual([
       'sandbox-stats',
+      'sandbox-vitals',
     ]);
     const table = sandboxBulkEditor[0];
     const character = createSandboxDefaults() as SandboxCharacter;

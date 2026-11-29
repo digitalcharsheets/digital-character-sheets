@@ -49,5 +49,11 @@
   "sandbox.kindGear": "Снаряжение",
   "sandbox.conditionInjury": "Травма",
   "sandbox.conditionBoon": "Дар",
-  "sandbox.conditionCurse": "Проклятие"
+  "sandbox.conditionCurse": "Проклятие",
+  "sandbox.infoSection": "Персонаж",
+  "sandbox.derivedSection": "Характеристики и итог",
+  "sandbox.resetTotal": "Сбросить к формуле",
+  "sandbox.vitalsTab": "Показатели",
+  "sandbox.bulkVitals": "Показатели",
+  "sandbox.bulkVitalsDesc": "Поправка к итогу и опыт для каждого листа"
 }

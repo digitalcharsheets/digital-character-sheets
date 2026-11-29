@@ -49,5 +49,11 @@
   "sandbox.kindGear": "Gear",
   "sandbox.conditionInjury": "Injury",
   "sandbox.conditionBoon": "Boon",
-  "sandbox.conditionCurse": "Curse"
+  "sandbox.conditionCurse": "Curse",
+  "sandbox.infoSection": "Character",
+  "sandbox.derivedSection": "Stats and total",
+  "sandbox.resetTotal": "Reset to the formula",
+  "sandbox.vitalsTab": "Vitals",
+  "sandbox.bulkVitals": "Vitals",
+  "sandbox.bulkVitalsDesc": "Total correction and experience for every sheet"
 }

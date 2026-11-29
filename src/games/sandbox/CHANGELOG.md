@@ -23,6 +23,14 @@ release that introduced it.
 
 ### Changed
 
+- The sheet is a composition of sections with their own Edit/Save and one
+  `saveAll`: the header button persists every open editor and the page reports
+  unsaved changes while a section is being edited.
+- Stats and the total are read-only in view mode; the manual correction is a
+  separate field with a reset-to-formula button. Bulk editor gained a `vitals`
+  tab whose patch recomputes `total` and `xpFree` next to the stats tab.
+- Mobile rail items point at `SANDBOX_SECTION_IDS`, so the anchor in the sheet
+  and the button in the rail cannot drift apart.
 - The reference sheet uses the host's `shareAccess` value: the notes card and
   companion notes are not rendered when the active share link hides them.
 

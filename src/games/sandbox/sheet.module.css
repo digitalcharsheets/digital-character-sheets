@@ -14,10 +14,8 @@
   max-width: 60rem;
 }
 
-.stats {
-  display: grid;
-  gap: 0.75rem;
-  grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
+.section {
+  min-width: 0;
 }
 
 @container (min-width: 768px) and (max-width: 1299px) {
