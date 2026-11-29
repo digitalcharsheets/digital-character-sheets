@@ -6,6 +6,7 @@ import { useCharacterContext } from '@/games/plugin-host';
 import type { GameSheetProps, SheetHandle } from '@/games/types';
 import { cn } from '@/lib/utils';
 
+import { CreationReviewBanner } from './creation-review-banner';
 import { CollectionSection } from './sections/collection-section';
 import { CompanionSection } from './sections/companion-section';
 import { ConditionsSection } from './sections/conditions-section';
@@ -52,6 +53,9 @@ export const SandboxSheet = React.forwardRef<
   const narrativeRef = React.useRef<SectionHandle>(null);
 
   const [editing, setEditing] = React.useState<Record<string, boolean>>({});
+  // Статус проверки импорта живёт вне React; счётчик заставляет лист
+  // перерисоваться после подтверждения и вернуть замки.
+  const [, setReviewNonce] = React.useState(0);
 
   const anyEditing = Object.values(editing).some((value) => value);
 
@@ -100,6 +104,11 @@ export const SandboxSheet = React.forwardRef<
       className={cn(styles.sheet, isCompactView && styles.compact)}
       data-testid="sandbox-sheet"
     >
+      <CreationReviewBanner
+        character={character}
+        onFinished={() => setReviewNonce((value) => value + 1)}
+      />
+
       {section(
         SANDBOX_SECTION_IDS.info,
         <InfoSection

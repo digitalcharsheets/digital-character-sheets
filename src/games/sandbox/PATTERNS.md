@@ -18,8 +18,8 @@
 | P05 | Прогрессия и журнал | `sections/progression-section.tsx` | `ExperienceLogSheet`, покупка-патч, симметричное удаление | `progression.test.ts` | готов |
 | P06 | Структурные состояния | `sections/conditions-section.tsx` | `ConditionsList`, `kind`/`source` | `conditions.test.ts` | готов |
 | P07 | Заметки и вкладки | `sections/narrative-section.tsx` | `NarrativeSheet`, `noteTabs` | `narrative.test.ts` | готов |
-| P08 | Форма создания | `create-form.tsx` | zod + RHF, `noValidate`, фокус на ошибке, `openNotes` | `creation.test.ts` | план |
-| P09 | Замки создания и review | `field-policy.ts`, `creation-review-banner.tsx` | замки «выбрано при создании», review импорта | `field-policy.test.ts` | план |
+| P08 | Форма создания | `create-form.tsx` | zod + RHF, `noValidate`, фокус на ошибке, `openNotes` | `creation.test.ts` + visual | готов |
+| P09 | Замки создания и review | `field-policy.ts`, `creation-review-banner.tsx` | замки «выбрано при создании», review импорта | `field-policy.test.ts` | готов |
 | P10 | История и подписи | `history.ts`, `labels.ts` | вложенные пути, `collections`, `formatValue` | `history.test.ts` | план |
 | P11 | Экспорт | `export.ts`, `excel.ts` | секции по `GameExportConfig`, Excel | `export.test.ts` | план |
 | P12 | Мобильный лист | `sheet.tsx`, `sheet.module.css`, `slots/compact-nav.tsx` | `isPhoneView` ≠ `isCompactView`, якоря, `@container` | `tests/visual/*.spec.ts` | план |

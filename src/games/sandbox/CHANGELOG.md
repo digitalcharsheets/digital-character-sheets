@@ -17,6 +17,13 @@ release that introduced it.
   journal and a manual total correction. `carryWeight` and `xpFree` are
   derived next to `total`; `migrateV3toV4` fills the new structures without
   dropping any field.
+- The creation form follows the SDK contract: zod bounds from `FIELD_LIMITS`,
+  React Hook Form, `noValidate`, a toast plus focus on the first invalid field,
+  and a live total before the sheet exists. The same `createSandboxDefaults`
+  factory builds the draft for the form and for import.
+- Origin and role are locked once filled at creation; an imported sheet opens
+  in review, lifts the locks until confirmation and blocks confirmation while a
+  required field is empty.
 - Experience journal: a purchase adds a row and writes off its cost in one
   patch; deleting the row returns exactly that cost. Short experience shows a
   reason but does not forbid the purchase.

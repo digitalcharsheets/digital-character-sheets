@@ -2,10 +2,13 @@
 
 import * as React from 'react';
 
+import { Lock } from 'lucide-react';
+
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useCharacterContext, useTranslation } from '@/games/plugin-host';
 
+import { isCreationFieldLocked } from '../field-policy';
 import type { SandboxCharacter } from '../types';
 import {
   SectionCard,
@@ -29,6 +32,8 @@ export const InfoSection = React.forwardRef<SectionHandle, SandboxSectionProps>(
     const { t } = useTranslation();
     const [editing, setEditing] = React.useState(false);
     const [draft, setDraft] = React.useState(() => fieldsOf(character));
+    const lockedOrigin = isCreationFieldLocked(character, 'origin');
+    const lockedRole = isCreationFieldLocked(character, 'role');
 
     // Черновик снимается с листа в момент входа в правку, а просмотр читает
     // сам лист. Так внешнее обновление (сервер, импорт) не требует эффекта,
@@ -80,7 +85,8 @@ export const InfoSection = React.forwardRef<SectionHandle, SandboxSectionProps>(
             id="sandbox-origin"
             label={t('sandbox.origin')}
             value={editing ? draft.origin : character.origin}
-            readOnly={!editing}
+            readOnly={!editing || lockedOrigin}
+            locked={lockedOrigin}
             onChange={(origin) =>
               setDraft((current) => ({ ...current, origin }))
             }
@@ -89,7 +95,8 @@ export const InfoSection = React.forwardRef<SectionHandle, SandboxSectionProps>(
             id="sandbox-role"
             label={t('sandbox.role')}
             value={editing ? draft.role : character.role}
-            readOnly={!editing}
+            readOnly={!editing || lockedRole}
+            locked={lockedRole}
             onChange={(role) => setDraft((current) => ({ ...current, role }))}
           />
         </div>
@@ -111,18 +118,30 @@ function Field({
   label,
   value,
   readOnly,
+  locked,
   onChange,
 }: {
   id: string;
   label: string;
   value: string;
   readOnly: boolean;
+  locked?: boolean;
   onChange: (value: string) => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="space-y-1">
-      <Label htmlFor={id} className="text-muted-foreground text-sm">
+      <Label
+        htmlFor={id}
+        className="text-muted-foreground flex items-center gap-1 text-sm"
+      >
         {label}
+        {locked && (
+          <Lock
+            className="h-3 w-3"
+            aria-label={t('sandbox.lockedAtCreation')}
+          />
+        )}
       </Label>
       <Input
         id={id}

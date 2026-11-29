@@ -84,5 +84,11 @@
   "sandbox.noteTabTitle": "Заметка {n}",
   "sandbox.noteEmpty": "Пустая заметка",
   "sandbox.addNoteTab": "Добавить вкладку",
-  "sandbox.notesDescription": "Markdown, правка и просмотр в одном месте."
+  "sandbox.notesDescription": "Markdown, правка и просмотр в одном месте.",
+  "sandbox.totalCalculated": "Считается автоматически.",
+  "sandbox.reviewTitle": "Импортированный лист: проверьте выборы",
+  "sandbox.reviewBody": "Замки создания сняты до подтверждения. Дозаполните то, что не принёс импорт, и подтвердите.",
+  "sandbox.reviewMissing": "Пока пусто: {fields}.",
+  "sandbox.reviewConfirm": "Подтвердить выборы",
+  "sandbox.lockedAtCreation": "Выбрано при создании и заблокировано"
 }

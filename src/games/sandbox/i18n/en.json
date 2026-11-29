@@ -84,5 +84,11 @@
   "sandbox.noteTabTitle": "Note {n}",
   "sandbox.noteEmpty": "Empty note",
   "sandbox.addNoteTab": "Add tab",
-  "sandbox.notesDescription": "Markdown, edit and preview in one place."
+  "sandbox.notesDescription": "Markdown, edit and preview in one place.",
+  "sandbox.totalCalculated": "Calculated automatically.",
+  "sandbox.reviewTitle": "Imported sheet: check the choices",
+  "sandbox.reviewBody": "The creation locks are lifted until you confirm. Fill in what the import did not bring, then confirm.",
+  "sandbox.reviewMissing": "Still empty: {fields}.",
+  "sandbox.reviewConfirm": "Confirm choices",
+  "sandbox.lockedAtCreation": "Chosen at creation and locked"
 }
