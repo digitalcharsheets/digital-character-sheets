@@ -36,7 +36,7 @@ src/games/<id>/
   ui.ts                    GameUiSlots object (manifest ui.entry)
   bulk-editor.ts           BulkEditor tables for /stats-editor
   fonts.ts                 PluginFont for ui.theme.font
-  assets/favicon.png       tab icon (one per plugin)
+  assets/favicon.svg       tab icon master; favicon.png is generated
   i18n/en.json             dictionary, keys `<id>.*`
   i18n/ru.json             same key set as en.json
   sections/*.tsx           sheet blocks and dialogs
@@ -77,7 +77,7 @@ belongs where.
 | `create-form.tsx`, `sheet.tsx` | The plugin is not usable from `/new` or the sheet page |
 | `sheet.module.css` | Layout rules leak into `globals.css` (blocked by `plugins:purity`) |
 | `ui.ts`, `bulk-editor.ts`, `fonts.ts` | Slots, `/stats-editor` and the theme font stay empty |
-| `assets/favicon.png` | The tab icon is shared or missing |
+| `assets/favicon.svg` | The tab icon has no master and falls back to the core icon |
 | `i18n/en.json`, `i18n/ru.json` | One site language falls back to raw keys |
 | `tests/unit/module.test.ts` | Required once visible or 1.0+: manifest ↔ module and defaults/demo are not checked by the plugin |
 | `tests/unit/contract.test.ts` | Required once visible or 1.0+: feature contract (sections, slots, bulk tables) has no owner |
@@ -135,7 +135,7 @@ branch in one place:
 - `matchesLegacyImport` / `legacyImportName` / `convertLegacyImport`;
 - `findEmbedded` / `updateEmbedded` for a nested companion;
 - all six UI slots (`HeaderActions`, `HeaderSubtitle`, `CompactNav`,
-  `BulkEditor`, `CardSummary`, `HouseRulesDialog`) and its own favicon;
+  `BulkEditor`, `CardSummary`, `HouseRulesDialog`) and its own icon master;
 - a scoped theme with the full token set, `fonts.ts` and `@font-face` in the
   plugin CSS module.
 
@@ -158,13 +158,43 @@ sheet, dictionaries and tests. The generator and the layout gate fail on a
 missing file or a test named after the id, so the standard is not a checklist
 to remember.
 
+## Icons
+
+The tab icon is not a hand-drawn PNG: the plugin keeps an SVG master and the
+build renders it.
+
+- master - `src/games/<id>/assets/favicon.svg` (32x32 viewBox, own artwork
+  only: publisher logos and artwork are not shipped, see `CONTENT-POLICY.md`);
+- generated - `src/games/<id>/assets/favicon.png` (32 px), committed next to
+  the master so a clone builds without rendering anything;
+- registry - `src/games/favicons.generated.ts` (not in git, like the other
+  `*.generated.ts` files), read through `getGameFavicon` in
+  `src/games/favicons.ts`;
+- core - `assets/brand/icon.svg` renders `src/app/favicon.ico` (16/32/48) and
+  `public/favicon-default.png`, and is copied as `public/brand-mark.svg`:
+  vector, no raster.
+- header - on a character sheet the header shows the game mark
+  (`public/brand/<id>.svg`, a copy of the plugin master); every other page
+  keeps the house icon. `getGameMark` picks the mark by `systemId`.
+
+`npm run icons:build` (also `predev`, `prebuild`, `pretest`, `pretypecheck`)
+rewrites the rasters and the registry; `npm run icons:check` re-renders in
+memory and fails when a raster lags behind its master (a step of `verify`).
+The plugin list comes from the manifests, not from a hard-coded list in the
+script. A plugin without a master (and without a legacy `favicon.png`) gets
+no registry entry: the host shows the core icon - that is the supported
+fallback, and the reason a copy of the core icon is not duplicated per
+plugin. Rendering uses `sharp`, pinned in `devDependencies`.
+
 ## Checks
 
 | Command | What it verifies |
 | --- | --- |
 | `npm run plugins:generate` | registry, dictionaries and family list from manifests |
 | `npm run plugins:check` | generated files are in sync with manifests |
-| `npm run plugins:layout` | required skeleton, test names, visual config, favicon |
+| `npm run plugins:layout` | required skeleton, test names, visual config |
+| `npm run icons:build` | render tab icons from the SVG masters and write the registry |
+| `npm run icons:check` | rasters and registry are in sync with the masters |
 | `npm run plugins:boundaries` | plugin imports only the allowlisted host API |
 | `npm run plugins:imports` | the core imports only the plugin contract |
 | `npm run plugins:purity` | no game names/selectors in core code and CSS |

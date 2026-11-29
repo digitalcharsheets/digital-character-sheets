@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { SheetBoundary } from '@/components/sheets/sheet-error-boundary';
+import {
+  DEFAULT_FAVICON,
+  DEFAULT_MARK,
+  getGameFavicon,
+  getGameMark,
+} from '@/games/favicons';
 import { PLUGIN_UI_SLOTS } from '@/games/plugin-api';
 import {
   gamePlugins,
@@ -169,11 +175,11 @@ describe('слоты-функции плагинов', () => {
     );
   });
 
-  it('иконка вкладки каждой игры — свой файл', async () => {
+  it('у каждой игры своя иконка, а не иконка ядра', () => {
     const owners = new Map<string, string>();
     for (const { manifest } of gamePlugins) {
-      const favicon = String((await slotsFor(manifest.id)).favicon ?? '');
-      expect(favicon, manifest.id).toBeTruthy();
+      const favicon = getGameFavicon(manifest.id);
+      expect(favicon, manifest.id).not.toBe(DEFAULT_FAVICON);
       const previous = owners.get(favicon);
       expect(
         previous,
@@ -183,15 +189,24 @@ describe('слоты-функции плагинов', () => {
     }
   });
 
-  it('иконка вкладки каждой игры лежит в её папке', async () => {
+  it('иконка вкладки игры лежит в её папке, а неизвестная — иконка ядра', () => {
     for (const { manifest } of gamePlugins) {
       const id = manifest.id;
-      const favicon = (await slotsFor(id)).favicon;
-      expect(favicon, id).toBeTruthy();
-      // Больше не общий файл из public/.
-      expect(favicon, id).not.toMatch(/^\/favicon-(dh|dnd)\.png$/);
+      const favicon = getGameFavicon(id);
       expect(favicon, id).toContain(`/games/${id}/assets/`);
     }
+    // Плагин без мастера и готового PNG попадает в fallback, а не в реестр.
+    expect(getGameFavicon(undefined)).toBe(DEFAULT_FAVICON);
+    expect(getGameFavicon('missing-plugin')).toBe(DEFAULT_FAVICON);
+
+    // В шапке — векторный знак игры, вне листа — знак продукта.
+    for (const { manifest } of gamePlugins) {
+      expect(getGameMark(manifest.id), manifest.id).toBe(
+        `/brand/${manifest.id}.svg`,
+      );
+    }
+    expect(getGameMark(undefined)).toBe(DEFAULT_MARK);
+    expect(getGameMark('missing-plugin')).toBe(DEFAULT_MARK);
   });
 
   it('BulkEditor отдаётся данными, а не компонентом', async () => {

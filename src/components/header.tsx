@@ -21,6 +21,7 @@ import {
   Smartphone,
 } from 'lucide-react';
 
+import { BrandMark } from '@/components/brand-mark';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -33,6 +34,7 @@ import {
   getCharacterModule,
   resolveCharacterSystemId,
 } from '@/games/character-system';
+import { getGameMark } from '@/games/favicons';
 import { useGameUiSlots } from '@/hooks/use-game-ui-slots';
 import { useSiteTitle } from '@/hooks/use-site-title';
 import { type Character } from '@/lib/types';
@@ -249,9 +251,17 @@ export function Header({
               className="flex min-w-0 items-center gap-2"
               aria-label={t('common.backToDashboard')}
             >
-              {/* Домик означает «на главную»; щит остался только у админки в
-                меню профиля, иначе одна иконка значила две вещи. */}
-              <House className="text-primary h-6 w-6 shrink-0" />
+              {/* На листе игры — знак этой игры: текст бренда там скрыт, и знак
+                остаётся единственной опорой узнаваемости. На остальных
+                страницах — прежний домик «на главную». */}
+              {displayCharacter ? (
+                <BrandMark
+                  src={getGameMark(systemId)}
+                  className="h-6 w-6 shrink-0"
+                />
+              ) : (
+                <House className="text-primary h-6 w-6 shrink-0" />
+              )}
               {/*
             На широких экранах бренд виден всегда; на листе персонажа текст
             скрыт (там важнее имя), на служебных страницах — скрыт только на

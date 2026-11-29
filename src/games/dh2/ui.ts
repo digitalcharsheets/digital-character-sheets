@@ -1,6 +1,5 @@
 import type { GameUiSlots } from '@/games/types';
 
-import favicon from './assets/favicon.png';
 import { dh2BulkEditor } from './bulk-editor';
 import { dh2CardSummary } from './slots/card-summary';
 import { dh2CompactNav } from './slots/compact-nav';
@@ -11,16 +10,10 @@ import {
 } from './slots/header';
 import type { DH2Character } from './types';
 
-// Next отдаёт StaticImageData, Vite (unit-тесты) — строку.
-const faviconSrc =
-  typeof favicon === 'string'
-    ? favicon
-    : (favicon as unknown as { src: string }).src;
-
 /**
  * ─── LANDMARK: DH2 UI SLOTS ──────────────────────────────────────
- * UI-слоты плагина: шапка, компактная навигация, карточка, домашние правила,
- * иконка вкладки и таблицы массового редактора. Отдельный файл, чтобы
+ * UI-слоты плагина: шапка, компактная навигация, карточка, домашние правила
+ * и таблицы массового редактора. Отдельный файл, чтобы
  * `registry.generated.ts` не тянул React-компоненты и контекст хоста в общий
  * бандл и не создавал цикл `registry → slots → context → registry` (этап 3).
  * Загружается лениво через `plugin.json#ui.entry`.
@@ -32,5 +25,4 @@ export const uiSlots: GameUiSlots<DH2Character> = {
   CardSummary: dh2CardSummary,
   HouseRulesDialog: Dh2HouseRulesDialogSlot,
   BulkEditor: dh2BulkEditor,
-  favicon: faviconSrc,
 };

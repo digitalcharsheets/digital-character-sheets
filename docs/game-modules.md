@@ -389,7 +389,7 @@ per-game save handlers out of the page.
 | `createDefaults()` | Character draft (no `id`) for forms/tests. |
 | `createDemo()` | Demo character for `/demo` (no `id`). |
 | `components.loadCreateForm` / `loadSheet` | Lazy UI entry points; the host wraps the sheet in `Suspense` + `ErrorBoundary` and passes a typed `ref: SheetHandle` (`saveAll()`). |
-| `ui` | Optional UI slots (stage 3): `HeaderActions`, `HeaderSubtitle`, `CompactNav`, `BulkEditor`, `CardSummary`, `HouseRulesDialog` + `favicon` (asset imported from the plugin's `assets/`). The host renders a neutral fallback when a slot is missing. |
+| `ui` | Optional UI slots (stage 3): `HeaderActions`, `HeaderSubtitle`, `CompactNav`, `BulkEditor`, `CardSummary`, `HouseRulesDialog`. The host renders a neutral fallback when a slot is missing. The tab icon is not a slot: it is generated from `assets/favicon.svg` (see [plugin-layout.md](plugin-layout.md#icons)). |
 | `export.toPortableJson` | JSON field selection for export 3.0. |
 | `export.buildExcelSections` | Localized Excel sections. |
 | `normalize(raw, options?)` | **Required.** Legacy normalization: remaps fields per edition and (with `applyDefaults`) fills missing structures. The core has no per-game branches. |
@@ -512,7 +512,7 @@ core?" and is intentionally small:
   `history`, a legacy-import converter and a nested companion
   (`findEmbedded`/`updateEmbedded`);
 - a custom React sheet and creation form, all six UI slots and its own tab
-  icon (`assets/favicon.png`);
+  icon (`assets/favicon.svg`, rendered to PNG by `npm run icons:build`);
 - a layout CSS module (`sheet.module.css`) with its own breakpoints, and a
   scoped `ui.theme` (light and dark tokens) — both without a single line in
   `src/app/globals.css`;

@@ -10,6 +10,9 @@ mechanical statements. It does not contain text copied from rulebooks.
   invented for the project.
 - **What does not ship**: rulebook prose, tables copied as text, flavour text,
   artwork or scans.
+- **Icons**: tab icons are built from our own SVG masters
+  (`assets/brand/icon.svg`, `src/games/*/assets/favicon.svg`). Logos and
+  artwork of game publishers are not used, including as tab icons.
 - **Your own content**: operators can add their own data through the content
   directory (`DCS_CONTENT_DIR`); see `docs/plugin-sdk.md`. You are responsible
   for the rights to any data you add.
@@ -29,6 +32,9 @@ mechanical statements. It does not contain text copied from rulebooks.
   проекта примеры.
 - **Чего нет**: прозы из книг, таблиц, скопированных текстом, флейвора,
   иллюстраций и сканов.
+- **Иконки**: иконки вкладок собираются из наших SVG-мастеров
+  (`assets/brand/icon.svg`, `src/games/*/assets/favicon.svg`). Логотипы и
+  иллюстрации издателей игр не используются, в том числе как иконки вкладок.
 - **Свой контент**: оператор подключает свои данные через каталог контента
   (`DCS_CONTENT_DIR`), см. `docs/plugin-sdk.md`. Ответственность за права на
   добавленные данные несёт оператор.

@@ -42,3 +42,11 @@ Fonts
 -----
 Cormorant Garamond and Forum are licensed under the SIL Open Font License 1.1;
 see OFL.txt next to each font in src/games/*/assets/.
+
+Images
+------
+All images in this repository are original works made for this project and
+are covered by the MIT license in LICENSE: the SVG masters in
+assets/brand/ and src/games/*/assets/favicon.svg, the generated PNG/ICO
+tab icons and the test fixtures. No logos, artwork or other graphical
+material of third parties is included.

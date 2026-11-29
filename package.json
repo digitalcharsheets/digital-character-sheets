@@ -17,9 +17,9 @@
   },
   "packageManager": "npm@11.19.0",
   "scripts": {
-    "predev": "npm run plugins:generate && npm run docs:generate",
+    "predev": "npm run plugins:generate && npm run icons:build && npm run docs:generate",
     "dev": "next dev --turbopack",
-    "prebuild": "npm run plugins:generate && npm run docs:check",
+    "prebuild": "npm run plugins:generate && npm run icons:build && npm run docs:check",
     "build": "NODE_ENV=production next build",
     "start": "next start",
     "lint": "eslint .",
@@ -50,6 +50,8 @@
     "verify": "bash scripts/predeploy.sh",
     "plugins:generate": "node scripts/plugins/generate.mjs",
     "plugins:scaffold": "node scripts/plugins/scaffold.mjs",
+    "icons:build": "node scripts/icons/build.mjs",
+    "icons:check": "node scripts/icons/build.mjs --check",
     "plugins:check": "node scripts/plugins/generate.mjs --check",
     "plugins:layout": "node scripts/plugins/check-layout.mjs",
     "docs:generate": "node scripts/docs/meta.mjs",
@@ -68,8 +70,8 @@
     "plugins:conformance": "vitest run tests/unit/plugin-conformance.test.ts",
     "prestart": "npm run plugins:check",
     "postinstall": "node scripts/plugins/generate.mjs",
-    "pretest": "node scripts/plugins/generate.mjs",
-    "pretypecheck": "node scripts/plugins/generate.mjs",
+    "pretest": "node scripts/plugins/generate.mjs && node scripts/icons/build.mjs",
+    "pretypecheck": "node scripts/plugins/generate.mjs && node scripts/icons/build.mjs",
     "predeadcode:check": "node scripts/plugins/generate.mjs"
   },
   "dependencies": {
@@ -129,13 +131,14 @@
     "postcss": "^8",
     "prettier": "^3.9.10",
     "prettier-plugin-tailwindcss": "^0.8.1",
+    "sharp": "0.35.5",
     "tailwindcss": "^4.3.5",
     "tw-animate-css": "^1.4.0",
     "typescript": "^6.0.3",
     "vitest": "^5.1.0"
   },
   "overrides": {
-    "sharp": "0.35.5",
+    "sharp": "$sharp",
     "next": {
       "postcss": "8.5.32"
     },

@@ -16,7 +16,9 @@
  *       префикс `dh1-` ничего не уточняет и мешает копировать тест между
  *       редакциями;
  *    3. визуальный набор не висит без конфига и фикстур;
- *    4. `assets/favicon.png` существует и не пуст.
+ *    4. иконка плагина не пустая: мастер `assets/favicon.svg` или готовый
+ *       `assets/favicon.png`. Своей иконки может не быть — хост покажет
+ *       иконку ядра, поэтому обязательным файлом иконка не считается.
  *
  *  Гейт не требует одинаковых секций и механик: это была бы попытка слить
  *  редакции, запрещённая D10. Он требует одинакового скелета.
@@ -61,7 +63,6 @@ export const REQUIRED_FILES = [
   'ui.ts',
   'bulk-editor.ts',
   'fonts.ts',
-  'assets/favicon.png',
   'i18n/en.json',
   'i18n/ru.json',
 ];
@@ -144,9 +145,11 @@ export function checkPlugin({ id, dir, manifest }) {
     }
   }
 
-  const favicon = path.join(dir, 'assets/favicon.png');
-  if (fs.existsSync(favicon) && fs.statSync(favicon).size === 0) {
-    errors.push('assets/favicon.png пуст');
+  for (const icon of ['assets/favicon.svg', 'assets/favicon.png']) {
+    const file = path.join(dir, icon);
+    if (fs.existsSync(file) && fs.statSync(file).size === 0) {
+      errors.push(`${icon} пуст`);
+    }
   }
 
   const unitDir = path.join(dir, 'tests/unit');

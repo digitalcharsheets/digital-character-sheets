@@ -34,9 +34,9 @@ import {
   resolveCharacterSystemId,
   resolveSheetReadOnly,
 } from '@/games/character-system';
+import { getGameFavicon } from '@/games/favicons';
 import type { SheetHandle } from '@/games/types';
 import { useCompactSectionScroll } from '@/hooks/use-compact-section-scroll';
-import { useGameUiSlots } from '@/hooks/use-game-ui-slots';
 import {
   characterPath,
   currentPathname,
@@ -73,7 +73,6 @@ export default function CharacterPage() {
 
   const character = getCharacter(params.id);
   const systemId = character ? resolveCharacterSystemId(character) : undefined;
-  const uiSlots = useGameUiSlots(systemId);
   const [disabledIds, setDisabledIds] = useState<string[]>([]);
   // Флаг «стили ядра» по редакциям. `null` — ответа ещё нет: тему не рисуем,
   // иначе первый кадр показывает тему плагина и переключается (вспышка).
@@ -214,7 +213,7 @@ export default function CharacterPage() {
     <>
       {/* LANDMARK: DYNAMIC SHEET FAVICON INJECTION */}
 
-      <DynamicFavicon href={uiSlots?.favicon} />
+      <DynamicFavicon href={getGameFavicon(systemId)} />
 
       <GameThemeScope
         systemId={systemId}

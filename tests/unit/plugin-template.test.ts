@@ -273,9 +273,7 @@ describe('копия фикстуры под чужим id', () => {
     }) as unknown as Record<string, unknown>;
     expect(withHostFields.userId).toBe('host-user');
     expect([...(fixtureManifest.ui?.slots ?? [])].sort()).toEqual(
-      Object.keys(uiSlots)
-        .filter((name) => name !== 'favicon')
-        .sort(),
+      Object.keys(uiSlots).sort(),
     );
     expect(uiSlots.BulkEditor?.length ?? 0).toBeGreaterThan(0);
     expect(

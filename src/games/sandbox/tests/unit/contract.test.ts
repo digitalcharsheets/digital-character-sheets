@@ -27,11 +27,10 @@ describe('sandbox: контракт плагина', () => {
   it('объявленные UI-слоты совпадают с реализованными', () => {
     const declared = [...(manifest.ui?.slots ?? [])].sort();
     const implemented = Object.entries(uiSlots)
-      .filter(([name, value]) => value !== undefined && name !== 'favicon')
+      .filter(([, value]) => value !== undefined)
       .map(([name]) => name)
       .sort();
     expect(implemented).toEqual(declared);
-    expect(uiSlots.favicon).toContain('/games/sandbox/assets/');
   });
 
   it('таблица массового редактора пишет stats и total', () => {

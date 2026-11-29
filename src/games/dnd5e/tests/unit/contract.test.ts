@@ -19,11 +19,10 @@ describe('dnd5e: контракт редакции', () => {
   it('объявленные UI-слоты совпадают с реализованными', () => {
     const declared = [...(rawManifest.ui?.slots ?? [])].sort();
     const implemented = Object.entries(uiSlots)
-      .filter(([name, value]) => value !== undefined && name !== 'favicon')
+      .filter(([, value]) => value !== undefined)
       .map(([name]) => name)
       .sort();
     expect(implemented).toEqual(declared);
-    expect(uiSlots.favicon).toContain('/games/dnd5e/assets/');
   });
 
   it('компактная навигация: эпические дары только на 20 уровне', () => {

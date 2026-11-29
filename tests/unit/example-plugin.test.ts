@@ -93,11 +93,10 @@ describe('эталонный плагин: манифест', () => {
     expect(exampleManifest.ui?.entry).toBe('ui.ts');
     const declared = [...(exampleManifest.ui?.slots ?? [])].sort();
     const implemented = Object.entries(exampleUiSlots)
-      .filter(([name, value]) => value !== undefined && name !== 'favicon')
+      .filter(([, value]) => value !== undefined)
       .map(([name]) => name)
       .sort();
     expect(declared).toEqual(implemented);
-    expect(String(exampleUiSlots.favicon)).toContain('assets/favicon.png');
   });
 
   it('объявляет API, версию схемы и скрытую видимость', () => {

@@ -367,8 +367,8 @@ export interface GameHouseRulesDialogProps {
  *   • `HouseRulesDialog`   — содержимое диалога домашних правил: хост даёт
  *                            кнопку/пункт меню, плагин — тело диалога.
  *
- * Плюс статическая `favicon` — иконка вкладки игры (раньше ядро угадывало её
- * по словам в `gameSystem`).
+ * Иконка вкладки слотом не является: она собирается из `assets/favicon.svg`
+ * (`scripts/icons/build.mjs`) и живёт в `generatedFavicons`.
  */
 export interface GameUiSlots<
   TCharacter extends CharacterRecord = CharacterRecord,
@@ -390,11 +390,6 @@ export interface GameUiSlots<
     t: (key: string) => string,
   ) => CardSummary;
   readonly HouseRulesDialog?: ComponentType<GameHouseRulesDialogProps>;
-  /**
-   * URL иконки вкладки: ассет импортируется из папки плагина
-   * (`src/games/<id>/assets/…`), ядро только ставит его в `<link rel="icon">`.
-   */
-  readonly favicon?: string;
 }
 
 /**

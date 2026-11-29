@@ -100,7 +100,8 @@ enforces the limit and fails in both directions:
 `npm run plugins:layout` (also a step of `npm run verify`) checks the folder
 skeleton described in [plugin-layout.md](plugin-layout.md): required files,
 test names without the plugin-id prefix, the visual config/fixtures pair and a
-non-empty favicon. It is a separate axis from `test:layout` (host file size)
+non-empty icon file when the plugin has one. It is a separate axis from
+`test:layout` (host file size)
 and from `plugins:conformance` (manifest ↔ module).
 
 ## Plugin conformance
@@ -411,7 +412,8 @@ bash scripts/visual.sh --base-url http://127.0.0.1:3000
   table from `md` up. The switch is `useViewportFlags()` and only one tree is in
   the DOM, so text queries and labels are not duplicated.
 - The tab icon is part of the shell, not of a screen: `src/app/favicon.ico` is
-  served at `/favicon.ico` and injected by Next on every page, and
+  rendered by `npm run icons:build` from `assets/brand/icon.svg`, served at
+  `/favicon.ico` and injected by Next on every page, and
   `DynamicFavicon` keeps one `#dynamic-favicon` link that it updates instead of
   removing React-owned links (removing them made the next client navigation
   crash with `removeChild of null`). The mobile scenario `иконка вкладки`

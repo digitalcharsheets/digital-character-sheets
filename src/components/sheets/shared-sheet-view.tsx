@@ -17,8 +17,8 @@ import {
   getCharacterModule,
   resolveCharacterSystemId,
 } from '@/games/character-system';
+import { getGameFavicon } from '@/games/favicons';
 import { useCompactSectionScroll } from '@/hooks/use-compact-section-scroll';
-import { useGameUiSlots } from '@/hooks/use-game-ui-slots';
 import { useViewportFlags } from '@/hooks/use-viewport-flags';
 import type { SharedHistoryPage } from '@/lib/history-types';
 import type { Character } from '@/lib/types';
@@ -52,7 +52,6 @@ export function SharedSheetView({
   useCompactSectionScroll(activeCompactSection, isPhoneView);
   const systemId = resolveCharacterSystemId(character);
   const gameModule = getCharacterModule(character);
-  const uiSlots = useGameUiSlots(systemId);
   const historyConfig = gameModule?.history;
   const sheetRef = useRef<HTMLDivElement>(null);
 
@@ -94,7 +93,7 @@ export function SharedSheetView({
 
   return (
     <SharedCharacterProvider character={character}>
-      <DynamicFavicon href={uiSlots?.favicon} />
+      <DynamicFavicon href={getGameFavicon(systemId)} />
 
       <AppFrame
         header={{

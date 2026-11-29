@@ -24,6 +24,9 @@ blob-report
 # при обходе каталога — переводы строк здесь сторожит `npm run eol:check`
 .nvmrc
 
+# SVG-мастера иконок: у Prettier нет парсера SVG, формат не правим
+*.svg
+
 # артефакты и данные
 package-lock.json
 tsconfig.tsbuildinfo
