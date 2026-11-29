@@ -22,6 +22,9 @@ release that introduced it.
   save and at export, so the sheet, JSON and Excel agree after characteristic
   advances. The AgB 0 row shows ½/1/2/3; the three copies of the formula are
   replaced by one helper.
+- Carrying capacity is computed from the SB+TB table (DH1 Table 7-31) and the
+  carried weight comes from inventory; manual carry values no longer drive the
+  calculation.
 
 ### Fixed
 

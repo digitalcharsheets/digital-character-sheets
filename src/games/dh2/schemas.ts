@@ -300,6 +300,14 @@ export const darkHeresyBaseFields = {
   customResources: listOf(resourceSchema, 100).optional(),
 };
 
+export const dh2CarrySchema = z.looseObject({
+  totalCarriedWeight: shortString().optional(),
+  carry: shortString().optional(),
+  lift: shortString().optional(),
+  push: shortString().optional(),
+  notes: noteString().optional(),
+});
+
 /**
  * Тип состояния. Известные значения объявляет редакция (`CONDITION_KINDS` в
  * секции), но незнакомое значение не отбрасываем: лист более новой версии

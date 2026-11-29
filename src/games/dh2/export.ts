@@ -1,4 +1,5 @@
 import type { GameExportConfig } from '../types';
+import { carryFromCharacter } from './carry';
 import { movementFromCharacter } from './movement';
 import type { DH2Character } from './types';
 
@@ -60,7 +61,10 @@ export function buildDh2PortableJson(
     });
   }
 
-  if (config.includeEquipment) result.equipment = character.equipment;
+  if (config.includeEquipment) {
+    result.equipment = character.equipment;
+    result.carry = { ...character.carry, ...carryFromCharacter(character) };
+  }
   if (config.includeInventory) {
     result.inventory = character.inventory;
   }

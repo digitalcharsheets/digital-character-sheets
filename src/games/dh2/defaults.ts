@@ -4,6 +4,7 @@ import {
   readString,
   type DefaultsInput,
 } from '../shared/defaults';
+import { carryFromCharacter } from './carry';
 import { statBonus } from './dh-stats';
 import { characteristicAptitudes, deriveAptitudes } from './dh2e-aptitudes';
 import { DH2E_BACKGROUNDS, DH2E_HOMEWORLDS, DH2E_ROLES } from './dh2e-data';
@@ -202,6 +203,7 @@ export function createDh2Defaults(
     stats,
     statUpgrades,
     statNotes: statNotes satisfies DH2StatNotes,
+    carry: carryFromCharacter({ stats, statUpgrades, inventory: [] }),
     fatigue2nd: { current: readNumber(input, 'fatigue2nd', 0) },
   };
 }

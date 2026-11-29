@@ -270,6 +270,7 @@ export interface DH1Carry {
   carry?: string;
   lift?: string;
   push?: string;
+  notes?: string;
 }
 
 /** Пси-блок листа: рейтинг, дисциплина, силы, «Испытываемы Против». */

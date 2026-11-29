@@ -238,6 +238,7 @@ export const dh1CarrySchema = z.looseObject({
   carry: shortString().optional(),
   lift: shortString().optional(),
   push: shortString().optional(),
+  notes: noteString().optional(),
 });
 
 export const dh1PsySchema = z.looseObject({

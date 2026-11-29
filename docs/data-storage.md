@@ -231,7 +231,10 @@ sheet without a known career keeps its stored `rank` (legacy or custom). In both
 Dark Heresy editions `movement` follows the effective Agility (base + 5 per
 advance): `walkHalf` is the Agility Bonus, and its zero row is ½, so the field
 can be fractional. JSON and Excel recompute it from the sheet's characteristics,
-so an export cannot carry a creation-time snapshot. Sheets saved under an older
+so an export cannot carry a creation-time snapshot. Carrying capacity is derived too: `carry` follows the SB+TB table
+(DH1 Table 7-31, DH2 Table 7-26) and `totalCarriedWeight` is the inventory sum;
+`carry.notes` is the only free-text part. The same recomputation runs on save
+and at export. Sheets saved under an older
 `schemaVersion` are recomputed on read and persist through the startup scan
 (again with `.bak` and a history marker). `DCS_SERVER_DERIVE=0` disables the
 recalculation as an emergency brake; `npm run plugins:doctor` reports sheets

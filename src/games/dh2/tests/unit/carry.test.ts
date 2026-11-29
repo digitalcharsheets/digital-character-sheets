@@ -1,0 +1,112 @@
+import { describe, expect, it } from 'vitest';
+
+import { carryFromCharacter } from '@/games/dh2/carry';
+import { createDh2Defaults } from '@/games/dh2/defaults';
+import { deriveDh2 } from '@/games/dh2/derive';
+import type { DH2Character } from '@/games/dh2/types';
+
+/**
+ * ─── LANDMARK: DH2 CARRY TESTS ────────────────────────────────────────────
+ * Таблица 7-26 (p. 248): колонка «Перенос» совпадает с 1e, подъём и толкание
+ * — точное `2×`/`4×`. Проверяем через публичный `carryFromCharacter`: сумма
+ * бонусов задаётся характеристиками, а не внутренней таблицей.
+ */
+
+const DH2_TABLE: readonly (readonly [number, number, number])[] = [
+  [0.9, 2.25, 4.5],
+  [2.25, 4.5, 9],
+  [4.5, 9, 18],
+  [9, 18, 36],
+  [18, 36, 72],
+  [27, 54, 108],
+  [36, 72, 144],
+  [45, 90, 180],
+  [56, 112, 224],
+  [67, 134, 268],
+  [78, 156, 312],
+  [90, 180, 360],
+  [112, 224, 448],
+  [225, 450, 900],
+  [337, 674, 1348],
+  [450, 900, 1800],
+  [675, 1350, 2700],
+  [900, 1800, 3600],
+  [1350, 2700, 5400],
+  [1800, 3600, 7200],
+  [2250, 4500, 9000],
+];
+
+function format(value: number): string {
+  if (Number.isInteger(value)) return String(value);
+  return value.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+}
+
+function sheet(overrides: Record<string, unknown> = {}): DH2Character {
+  return {
+    ...createDh2Defaults(overrides),
+    id: 'dh2-carry-fixture',
+    userId: 'user-test',
+    ...overrides,
+  } as unknown as DH2Character;
+}
+
+/** Сумма бонусов 0–20: первая десятка — Сила, вторая — Выносливость. */
+function sheetWithSum(index: number): DH2Character {
+  return sheet({
+    strength: Math.min(index, 10) * 10,
+    toughness: Math.max(0, index - 10) * 10,
+  });
+}
+
+describe('DH2: грузоподъёмность по таблице 7-26', () => {
+  it('все 21 строка совпадают с книгой', () => {
+    DH2_TABLE.forEach(([carry, lift, push], index) => {
+      expect(carryFromCharacter(sheetWithSum(index))).toMatchObject({
+        carry: format(carry),
+        lift: format(lift),
+        push: format(push),
+      });
+    });
+  });
+
+  it('подъём и толкание — точное 2×/4×, без округления 1e', () => {
+    expect(carryFromCharacter(sheetWithSum(8))).toMatchObject({
+      carry: '56',
+      lift: '112',
+      push: '224',
+    });
+    expect(carryFromCharacter(sheetWithSum(14))).toMatchObject({
+      carry: '337',
+      lift: '674',
+      push: '1348',
+    });
+  });
+
+  it('фактический вес берётся из инвентаря с количеством', () => {
+    const character = sheetWithSum(6);
+    character.inventory = [
+      {
+        id: 'a',
+        name: 'A',
+        status: 'default',
+        quantity: 2,
+        weight: 3.5,
+      },
+      { id: 'b', name: 'B', status: 'lost', quantity: 1, weight: 10 },
+    ];
+    expect(carryFromCharacter(character).totalCarriedWeight).toBe('7');
+  });
+
+  it('derive пишет carry и сохраняет заметку', () => {
+    const character = sheetWithSum(6);
+    character.carry = { notes: 'Unnatural Toughness' };
+    const derived = deriveDh2(character);
+    expect(derived.carry).toEqual({
+      notes: 'Unnatural Toughness',
+      totalCarriedWeight: '0',
+      carry: '36',
+      lift: '72',
+      push: '144',
+    });
+  });
+});

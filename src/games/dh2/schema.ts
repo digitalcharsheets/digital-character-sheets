@@ -8,6 +8,7 @@ import {
   darkHeresyCoreStatsFields,
   darkHeresyCoreStatUpgradesFields,
   darkHeresyStatUpgradeSchema,
+  dh2CarrySchema,
   fatigueSchema,
 } from './schemas';
 import type { DH2Character } from './types';
@@ -49,4 +50,5 @@ export const dh2CharacterSchema: z.ZodType<DH2Character> = z.looseObject({
     .looseObject({ en: noteString().optional(), ru: noteString().optional() })
     .optional(),
   conditions: conditionsSchema.optional(),
+  carry: dh2CarrySchema.optional(),
 });

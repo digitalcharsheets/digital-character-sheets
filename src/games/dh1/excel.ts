@@ -1,5 +1,6 @@
 import { createExcelSections } from '../shared/excel';
 import type { ExcelSection, ExportTranslate, GameExportConfig } from '../types';
+import { carryFromCharacter } from './carry';
 import { rankForCharacter, resolveCharacterClass } from './dark-heresy-ranks';
 import { upgradeBonus } from './dh-stats';
 import { genderLabel } from './gender';
@@ -22,6 +23,7 @@ export function buildDh1ExcelSections(
 ): readonly ExcelSection[] {
   const w = createExcelSections(t);
   const movement = movementFromCharacter(character);
+  const carry = { ...character.carry, ...carryFromCharacter(character) };
   const stats = character.stats as unknown as Record<string, number>;
   const upgrades = character.statUpgrades as unknown as Record<
     string,
@@ -217,10 +219,10 @@ export function buildDh1ExcelSections(
       );
     }
     w.row('dh1.armourWeight', character.equipment.armorWeight ?? '');
-    w.row('dh1.totalCarriedWeight', character.carry?.totalCarriedWeight ?? '');
-    w.row('dh1.carryWeight', character.carry?.carry ?? '');
-    w.row('dh1.liftWeight', character.carry?.lift ?? '');
-    w.row('dh1.pushWeight', character.carry?.push ?? '');
+    w.row('dh1.totalCarriedWeight', carry.totalCarriedWeight);
+    w.row('dh1.carryWeight', carry.carry);
+    w.row('dh1.liftWeight', carry.lift);
+    w.row('dh1.pushWeight', carry.push);
     w.sub('dh1.excel.weapons');
     w.tableHeader([
       'dh1.excel.name',

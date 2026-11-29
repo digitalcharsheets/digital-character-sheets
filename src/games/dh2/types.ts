@@ -195,6 +195,15 @@ export interface InventoryItem {
   weight?: number;
 }
 
+/** Переносимый вес 2e: лимиты по таблице 7-26 и заметка к модификаторам. */
+export interface DH2Carry {
+  totalCarriedWeight?: string;
+  carry?: string;
+  lift?: string;
+  push?: string;
+  notes?: string;
+}
+
 export interface DarkHeresyEquipment {
   armor: Armor;
   weapons: DarkHeresyWeapons;
@@ -244,6 +253,7 @@ export interface DarkHeresyBase extends CharacterBase {
   corruptionPoints: { total: number; notes?: string };
   wealth: { throneGelt: number; monthlyIncome: number; notes?: string };
   movement: { walkHalf: number; walkFull: number; charge: number; run: number };
+  carry?: DH2Carry;
   equipment: DarkHeresyEquipment;
   inventory: InventoryItem[];
   skills: Skill[];

@@ -1,4 +1,5 @@
 import { readNumber, readString, type DefaultsInput } from '../shared/defaults';
+import { carryFromCharacter } from './carry';
 import {
   fateRangeFromText,
   WORLD_STARTING_PROFILE,
@@ -169,6 +170,7 @@ export function createDh1Defaults(
     stats,
     statUpgrades,
     statNotes: {},
+    carry: carryFromCharacter({ stats, statUpgrades, inventory: [] }),
     fatigue1st: { current: readNumber(input, 'fatigue1st', 0) },
     // Псайкер начинает с Пси-рейтингом 1 (Таблица 1-18/Глава VI).
     ...(base.careerPath === 'Imperial Psyker'

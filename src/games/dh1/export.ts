@@ -1,4 +1,5 @@
 import type { GameExportConfig } from '../types';
+import { carryFromCharacter } from './carry';
 import { rankForCharacter, resolveCharacterClass } from './dark-heresy-ranks';
 import { movementFromCharacter } from './movement';
 import type { DH1Character } from './types';
@@ -101,7 +102,7 @@ export function buildDh1PortableJson(
 
   if (config.includeEquipment) {
     result.equipment = character.equipment;
-    result.carry = character.carry;
+    result.carry = { ...character.carry, ...carryFromCharacter(character) };
   }
   if (config.includeInventory) {
     result.inventory = character.inventory;

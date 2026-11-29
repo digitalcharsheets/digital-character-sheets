@@ -1,4 +1,5 @@
 import type { NormalizeOptions, NormalizeResult } from '../types';
+import { carryFromCharacter } from './carry';
 import { statBonus, upgradeBonus } from './dh-stats';
 import { deriveAptitudes } from './dh2e-aptitudes';
 import { DH2E_BACKGROUNDS, DH2E_HOMEWORLDS, DH2E_ROLES } from './dh2e-data';
@@ -271,6 +272,14 @@ export function enforceDh2Fields(
         Number(nextStats.agility) +
           upgradeBonus(nextUpgrades.agility as boolean[]),
       ),
+    );
+  }
+  if (!isRecord(character.carry)) {
+    character.carry = carryFromCharacter(
+      character as unknown as Pick<
+        DH2Character,
+        'stats' | 'statUpgrades' | 'inventory'
+      >,
     );
   }
 

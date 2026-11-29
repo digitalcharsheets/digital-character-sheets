@@ -77,7 +77,8 @@ so the JSON cannot carry a stale rank snapshot; the chosen career paths travel
 in the additive `rankChoices` map next to the legacy
 `advancedPath`/`alternatePath` fields. DH1 and DH2 `movement` is recomputed from
 the sheet's characteristics at export time for the same reason, so a creation
-snapshot cannot survive characteristic advances.
+snapshot cannot survive characteristic advances. The `carry` limits and total weight are recomputed the same way, from the
+sheet's SB+TB and inventory.
 
 Import accepts:
 

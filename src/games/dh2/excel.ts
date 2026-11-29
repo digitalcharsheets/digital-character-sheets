@@ -1,5 +1,6 @@
 import { createExcelSections } from '../shared/excel';
 import type { ExcelSection, ExportTranslate, GameExportConfig } from '../types';
+import { carryFromCharacter } from './carry';
 import { upgradeBonus } from './dh-stats';
 import { DH2E_BACKGROUNDS } from './dh2e-data';
 import { startingChoiceLabels } from './dh2e-grants';
@@ -32,6 +33,7 @@ export function buildDh2ExcelSections(
 ): readonly ExcelSection[] {
   const w = createExcelSections(t);
   const movement = movementFromCharacter(character);
+  const carry = { ...character.carry, ...carryFromCharacter(character) };
   const stats = character.stats as unknown as Record<string, number>;
   const upgrades = character.statUpgrades as unknown as Record<
     string,
@@ -229,6 +231,10 @@ export function buildDh2ExcelSections(
       if (!piece) continue;
       w.row(labelKey, `AP ${piece.ap} · ${piece.type} · ${piece.quality}`);
     }
+    w.row('dh2.totalCarriedWeight', carry.totalCarriedWeight);
+    w.row('dh2.carryWeight', carry.carry);
+    w.row('dh2.liftWeight', carry.lift);
+    w.row('dh2.pushWeight', carry.push);
     w.sub('dh2.excel.weapons');
     w.tableHeader([
       'dh2.excel.name',

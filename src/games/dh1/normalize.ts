@@ -1,4 +1,5 @@
 import type { NormalizeOptions, NormalizeResult } from '../types';
+import { carryFromCharacter } from './carry';
 import { statBonus, upgradeBonus } from './dh-stats';
 import {
   effectIdForDivination,
@@ -232,6 +233,14 @@ export function enforceDh1Fields(
         Number(nextStats.agility) +
           upgradeBonus(nextUpgrades.agility as boolean[]),
       ),
+    );
+  }
+  if (!isRecord(character.carry)) {
+    character.carry = carryFromCharacter(
+      character as unknown as Pick<
+        DH1Character,
+        'stats' | 'statUpgrades' | 'inventory'
+      >,
     );
   }
 

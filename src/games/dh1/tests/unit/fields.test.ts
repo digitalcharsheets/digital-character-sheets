@@ -259,7 +259,14 @@ describe('DH1: новые блоки в JSON-экспорте', () => {
     expect(exported).not.toHaveProperty('eliteAdvances');
     expect(exported).not.toHaveProperty('insanityDetails');
     expect(exported).not.toHaveProperty('corruptionDetails');
-    expect((exported.carry as { push?: string }).push).toBe('108 кг');
+    // Груз в экспорте производный: характеристики 30/30 дают строку 6,
+    // ручные значения листа больше не являются источником.
+    expect(exported.carry).toMatchObject({
+      totalCarriedWeight: '0',
+      carry: '36',
+      lift: '72',
+      push: '144',
+    });
     expect((exported.equipment as { armorWeight?: string }).armorWeight).toBe(
       '6 кг',
     );
