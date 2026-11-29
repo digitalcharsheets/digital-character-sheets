@@ -486,6 +486,19 @@ export const SkillsTalentsSection = React.forwardRef<
       setIsSkillsEditing(true);
     }, [character.skills]);
 
+    /**
+     * Вход в правку талантов: черновик пересобирается из листа. Заметка,
+     * сохранённая из поповера в чтении, живёт в `character`, а
+     * `editableTalents` оставался снимком монтирования — «Сохранить» вернуло
+     * бы старую версию и заметка пропадала. Заодно подхватывается порядок
+     * после перетаскивания в чтении.
+     */
+    const startTalentsEditing = React.useCallback(() => {
+      setEditableTalents(character.talents ?? []);
+      setIsTalentsOpen(true);
+      setIsTalentsEditing(true);
+    }, [character.talents]);
+
     const setSkillName = React.useCallback((id: string, name: string) => {
       setEditableSkills((prev) =>
         prev.map((skill) => (skill.id === id ? { ...skill, name } : skill)),
@@ -861,10 +874,7 @@ export const SkillsTalentsSection = React.forwardRef<
                 {(showEditButtons || isTalentsEditing) && (
                   <EditSaveButton
                     editing={isTalentsEditing}
-                    onEdit={() => {
-                      setIsTalentsOpen(true);
-                      setIsTalentsEditing(true);
-                    }}
+                    onEdit={startTalentsEditing}
                     onSave={handleSaveTalents}
                   />
                 )}

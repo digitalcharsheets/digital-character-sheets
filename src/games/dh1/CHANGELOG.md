@@ -17,6 +17,12 @@ release that introduced it.
   checkbox cells keep symmetric padding instead of losing their right inset,
   so the ticks sit under their headers and the last one has breathing room on
   desktop and phone.
+- Empty skill-training ticks no longer sit 1 px lower than checked ones: the
+  checkboxes are vertically centred in the row, so the last tick lines up with
+  the rest regardless of its state.
+- A talent note saved from the reading view no longer disappears when the
+  Talents block is opened for editing: the edit draft is rebuilt from the
+  sheet on entry, so Save no longer writes the snapshot captured at mount.
 
 ## [1.24.0] - 2026-11-29
 

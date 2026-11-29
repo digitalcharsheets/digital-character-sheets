@@ -1,8 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import {
+  gameCharacterId,
   openApp,
   openMobileSection,
+  prepare,
   sheetPath,
   signInViaUI,
   startEditing,
@@ -337,6 +339,65 @@ test.describe(
         await expect(
           inventory.getByText('Custom Resources', { exact: true }),
         ).toBeVisible();
+      },
+    );
+  },
+);
+
+/**
+ * ─── LANDMARK: TALENT NOTE DRAFT ──────────────────────────────────────────
+ * Заметка таланта, сохранённая из поповера в чтении, должна попасть в
+ * черновик правки. Иначе «Сохранить» записывает снимок, снятый при
+ * монтировании секции, и заметка пропадает.
+ */
+test.describe(
+  'заметка таланта переживает вход в правку',
+  { tag: '@plugin:dh2' },
+  () => {
+    test(
+      'DH2: заметка из чтения видна в правке (en)',
+      { tag: '@desktop' },
+      async ({ page, context }) => {
+        await prepare(context);
+        await openApp(page, sheetPath(gameCharacterId('dh2')));
+
+        const talents = page.locator('#talents-section:visible').first();
+        const note = 'Regression note from reading';
+        const readCard = talents
+          .locator('[data-sortable-id]')
+          .filter({ hasText: 'Total Recall' })
+          .first();
+        const talentId = await readCard.getAttribute('data-sortable-id');
+
+        // Поповер заметки в чтении: сохраняет сразу через updateCharacter.
+        const readNotes = readCard
+          .locator('button:not([data-testid="reorder-handle"])')
+          .first();
+        await readNotes.click();
+        const readArea = page.getByPlaceholder(/Add notes/i).last();
+        await readArea.fill(note);
+        await readArea.evaluate((el) => (el as HTMLTextAreaElement).blur());
+        await expect(readNotes).toHaveClass(/text-primary/);
+
+        await talents.getByTestId('edit-button').first().click();
+        const editCard = talents
+          .locator(`[data-sortable-id="${talentId}"]`)
+          .first();
+        await editCard
+          .locator('button:not([data-testid="reorder-handle"])')
+          .first()
+          .click();
+        await expect(page.getByPlaceholder(/Add notes/i).last()).toHaveValue(
+          note,
+        );
+
+        // Чистим заметку, чтобы не менять общую фикстуру воркера.
+        const editArea = page.getByPlaceholder(/Add notes/i).last();
+        await editArea.fill('');
+        await editArea.evaluate((el) => (el as HTMLTextAreaElement).blur());
+        await page.keyboard.press('Escape');
+        await talents.getByTestId('save-button').first().click();
+        await expect(talents.getByTestId('edit-button').first()).toBeVisible();
       },
     );
   },
