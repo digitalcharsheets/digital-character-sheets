@@ -308,10 +308,12 @@ theme × language × mode × viewport cross-product:
 - Tests that only make sense in one project are tagged `@desktop`/`@mobile`;
   `playwright.config.ts` filters them with `grepInvert`, so there are no
   skipped duplicates in the report.
-- `share.spec.ts` covers the public read-only link (desktop/mobile), the optional
-  history tab (`includeHistory`), the invalid link and the owner dialog. Its link is seeded directly into the temporary
-  data directory; with `--base-url` there is no data directory, so the share
-  screenshots are skipped like the admin ones.
+- `share.spec.ts` covers the public read-only link (desktop/mobile), the
+  read-only Notes and Quest Journal tools, the optional history tab
+  (`includeHistory`), the invalid link and the owner dialog with its permission
+  switches. Its link is seeded directly into the temporary data directory; with
+  `--base-url` there is no data directory, so the share screenshots are skipped
+  like the admin ones.
 - `history.spec.ts` covers the owner timeline (desktop/mobile), the empty
   state after clearing, and functional DH1/DH2 timelines on temporary accounts:
   labels and code values are localised and no raw JSON reaches the page.
@@ -394,9 +396,10 @@ bash scripts/visual.sh --base-url http://127.0.0.1:3000
   the viewport the scroll stops at the end: the section stays visible, which is
   what the test asserts instead of an exact zero offset.
 - The guest page `/share/<token>` uses the same compact rail below 768 px as
-  the owner, but in `shared` mode: sections and read-only notes, no journal,
-  house rules, edit toggles or editors. On `md+` it renders the full sheet, and
-  panels are stacked by a rule in the plugin's `sheet.module.css`.
+  the owner, but in `shared` mode: sections plus read-only Notes and Quest
+  Journal when the link allows them, without house rules, edit toggles or
+  editors. On `md+` it renders the full sheet, and panels are stacked by a rule
+  in the plugin's `sheet.module.css`.
   `share.spec.ts` asserts that neither the document nor `main` overflows, that
   the rail is present on mobile and that the active section is visible.
 - Dialogs, Sheets and confirmations close on Escape and on an outside click.

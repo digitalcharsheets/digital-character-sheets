@@ -356,152 +356,156 @@ export function Header({
             Подписи занимали до 310 px и на планшете (768–1299 px) ломали
             шапку на две строки, поэтому здесь только иконки: группа остаётся
             слева, иконки приложения — справа. */}
-            {displayCharacter && !isSmallScreen && !readOnly && (
-              <div className="header-sheet-actions flex flex-wrap items-center gap-2">
-                {(onNotesClick || onJournalClick) && (
-                  <div className="flex items-center gap-1.5 md:gap-2">
-                    {onNotesClick && (
+            {displayCharacter &&
+              !isSmallScreen &&
+              (!readOnly || onNotesClick || onJournalClick) && (
+                <div className="header-sheet-actions flex flex-wrap items-center gap-2">
+                  {(onNotesClick || onJournalClick) && (
+                    <div className="flex items-center gap-1.5 md:gap-2">
+                      {onNotesClick && (
+                        <Tooltip delayDuration={0}>
+                          <TooltipTrigger asChild>
+                            <Button
+                              variant="outline"
+                              size="icon"
+                              onClick={onNotesClick}
+                              aria-label={t('common.notes')}
+                              className="h-8 w-8 md:h-9 md:w-9"
+                            >
+                              <BookText className="h-4 w-4" />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent side="bottom">
+                            <p>{t('common.notes')}</p>
+                          </TooltipContent>
+                        </Tooltip>
+                      )}
+                      {onJournalClick && (
+                        <Tooltip delayDuration={0}>
+                          <TooltipTrigger asChild>
+                            <Button
+                              variant="outline"
+                              size="icon"
+                              onClick={onJournalClick}
+                              aria-label={t('common.questJournalTitle')}
+                              className="h-8 w-8 md:h-9 md:w-9"
+                            >
+                              <Scroll className="h-4 w-4" />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent side="bottom">
+                            <p>{t('common.questJournalTitle')}</p>
+                          </TooltipContent>
+                        </Tooltip>
+                      )}
+                    </div>
+                  )}
+                  {!readOnly && onShareClick && (
+                    <div className="flex items-center gap-1.5 md:gap-2">
                       <Tooltip delayDuration={0}>
                         <TooltipTrigger asChild>
                           <Button
                             variant="outline"
                             size="icon"
-                            onClick={onNotesClick}
-                            aria-label={t('common.notes')}
+                            onClick={onShareClick}
+                            aria-label={t('share.button')}
+                            data-testid="share-button"
                             className="h-8 w-8 md:h-9 md:w-9"
                           >
-                            <BookText className="h-4 w-4" />
+                            <Share2 className="h-4 w-4" />
                           </Button>
                         </TooltipTrigger>
                         <TooltipContent side="bottom">
-                          <p>{t('common.notes')}</p>
+                          <p>{t('share.button')}</p>
                         </TooltipContent>
                       </Tooltip>
-                    )}
-                    {onJournalClick && (
+                    </div>
+                  )}
+                  {!readOnly && onHistoryClick && (
+                    <div className="flex items-center gap-1.5 md:gap-2">
                       <Tooltip delayDuration={0}>
                         <TooltipTrigger asChild>
                           <Button
                             variant="outline"
                             size="icon"
-                            onClick={onJournalClick}
-                            aria-label={t('common.questJournalTitle')}
+                            onClick={onHistoryClick}
+                            aria-label={t('history.button')}
+                            data-testid="history-button"
                             className="h-8 w-8 md:h-9 md:w-9"
                           >
-                            <Scroll className="h-4 w-4" />
+                            <HistoryIcon className="h-4 w-4" />
                           </Button>
                         </TooltipTrigger>
                         <TooltipContent side="bottom">
-                          <p>{t('common.questJournalTitle')}</p>
+                          <p>{t('history.button')}</p>
                         </TooltipContent>
                       </Tooltip>
-                    )}
-                  </div>
-                )}
-                {onShareClick && (
-                  <div className="flex items-center gap-1.5 md:gap-2">
-                    <Tooltip delayDuration={0}>
-                      <TooltipTrigger asChild>
-                        <Button
-                          variant="outline"
-                          size="icon"
-                          onClick={onShareClick}
-                          aria-label={t('share.button')}
-                          data-testid="share-button"
-                          className="h-8 w-8 md:h-9 md:w-9"
-                        >
-                          <Share2 className="h-4 w-4" />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent side="bottom">
-                        <p>{t('share.button')}</p>
-                      </TooltipContent>
-                    </Tooltip>
-                  </div>
-                )}
-                {onHistoryClick && (
-                  <div className="flex items-center gap-1.5 md:gap-2">
-                    <Tooltip delayDuration={0}>
-                      <TooltipTrigger asChild>
-                        <Button
-                          variant="outline"
-                          size="icon"
-                          onClick={onHistoryClick}
-                          aria-label={t('history.button')}
-                          data-testid="history-button"
-                          className="h-8 w-8 md:h-9 md:w-9"
-                        >
-                          <HistoryIcon className="h-4 w-4" />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent side="bottom">
-                        <p>{t('history.button')}</p>
-                      </TooltipContent>
-                    </Tooltip>
-                  </div>
-                )}
-                <div className="flex items-center gap-1.5 md:gap-2 md:border-r md:border-l md:px-2">
-                  <Tooltip delayDuration={0}>
-                    <TooltipTrigger asChild>
-                      <Button
-                        variant={hideNotes ? 'ghost' : 'secondary'}
-                        size="icon"
-                        onClick={() => setHideNotes(!hideNotes)}
-                        aria-label={
-                          hideNotes
-                            ? t('common.showNotes')
-                            : t('common.hideNotes')
-                        }
-                        aria-pressed={!hideNotes}
-                        className="h-8 w-8 md:h-9 md:w-9"
-                      >
-                        {hideNotes ? (
-                          <EyeOff className="h-4 w-4" />
-                        ) : (
-                          <Eye className="h-4 w-4" />
-                        )}
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent side="bottom">
-                      <p>
-                        {hideNotes
-                          ? t('common.showNotes')
-                          : t('common.hideNotes')}
-                      </p>
-                    </TooltipContent>
-                  </Tooltip>
-                  <Tooltip delayDuration={0}>
-                    <TooltipTrigger asChild>
-                      <Button
-                        variant={showEditButtons ? 'secondary' : 'ghost'}
-                        size="icon"
-                        onClick={() => setShowEditButtons(!showEditButtons)}
-                        aria-label={
-                          showEditButtons
-                            ? t('common.hideEditButtons')
-                            : t('common.showEditButtons')
-                        }
-                        aria-pressed={showEditButtons}
-                        className="h-8 w-8 md:h-9 md:w-9"
-                      >
-                        {showEditButtons ? (
-                          <Pencil className="h-4 w-4" />
-                        ) : (
-                          <PencilLine className="h-4 w-4" />
-                        )}
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent side="bottom">
-                      <p>
-                        {showEditButtons
-                          ? t('common.hideEditButtons')
-                          : t('common.showEditButtons')}
-                      </p>
-                    </TooltipContent>
-                  </Tooltip>
+                    </div>
+                  )}
+                  {!readOnly && (
+                    <div className="flex items-center gap-1.5 md:gap-2 md:border-r md:border-l md:px-2">
+                      <Tooltip delayDuration={0}>
+                        <TooltipTrigger asChild>
+                          <Button
+                            variant={hideNotes ? 'ghost' : 'secondary'}
+                            size="icon"
+                            onClick={() => setHideNotes(!hideNotes)}
+                            aria-label={
+                              hideNotes
+                                ? t('common.showNotes')
+                                : t('common.hideNotes')
+                            }
+                            aria-pressed={!hideNotes}
+                            className="h-8 w-8 md:h-9 md:w-9"
+                          >
+                            {hideNotes ? (
+                              <EyeOff className="h-4 w-4" />
+                            ) : (
+                              <Eye className="h-4 w-4" />
+                            )}
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent side="bottom">
+                          <p>
+                            {hideNotes
+                              ? t('common.showNotes')
+                              : t('common.hideNotes')}
+                          </p>
+                        </TooltipContent>
+                      </Tooltip>
+                      <Tooltip delayDuration={0}>
+                        <TooltipTrigger asChild>
+                          <Button
+                            variant={showEditButtons ? 'secondary' : 'ghost'}
+                            size="icon"
+                            onClick={() => setShowEditButtons(!showEditButtons)}
+                            aria-label={
+                              showEditButtons
+                                ? t('common.hideEditButtons')
+                                : t('common.showEditButtons')
+                            }
+                            aria-pressed={showEditButtons}
+                            className="h-8 w-8 md:h-9 md:w-9"
+                          >
+                            {showEditButtons ? (
+                              <Pencil className="h-4 w-4" />
+                            ) : (
+                              <PencilLine className="h-4 w-4" />
+                            )}
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent side="bottom">
+                          <p>
+                            {showEditButtons
+                              ? t('common.hideEditButtons')
+                              : t('common.showEditButtons')}
+                          </p>
+                        </TooltipContent>
+                      </Tooltip>
+                    </div>
+                  )}
                 </div>
-              </div>
-            )}
+              )}
 
             {/* ─── LANDMARK: HEADER_VIEW_ACTIONS ───
             Иконки приложения: компактный вид, язык, тема, профиль. */}

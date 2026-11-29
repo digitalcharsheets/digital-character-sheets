@@ -147,12 +147,15 @@ cannot be used to reset a password.
 
 `shares.json` is the read-only share registry: `{ "version": 1, "shares":
 { "<sha256>": { "uid", "characterId", "createdAt", "expiresAt",
-"includeHistory" } } }`. The token itself is never stored, only its SHA-256; one
-active record exists per `uid + characterId`, and issuing a new link replaces the
-old one. `includeHistory` is `false` unless the owner opted in. `expiresAt: null`
-means “until revoked”. Expired records are pruned on
-the next write; deleting a sheet revokes its link, and deleting an account
-removes all of its records.
+"includeHistory", "permissions" } } }`. The token itself is never stored, only
+its SHA-256; one active record exists per `uid + characterId`, and issuing a new
+link replaces the old one. `includeHistory` is `false` unless the owner opted
+in. `permissions` is `{ "notes", "sheetNotes", "backstory", "quests" }`; a
+missing object on an older record means all four are allowed, so upgrading does
+not silently narrow links that were already handed out. `expiresAt: null` means
+“until revoked”. Changing permissions uses `PATCH` and keeps the same token.
+Expired records are pruned on the next write; deleting a sheet revokes its link,
+and deleting an account removes all of its records.
 
 Startup normalization (`src/lib/user-schema.ts`) fills missing v4 fields without
 overwriting existing values (including an existing `tester` role). A profile

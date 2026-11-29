@@ -3,6 +3,7 @@
 import { ReactNode, useMemo } from 'react';
 
 import { useViewportFlags } from '@/hooks/use-viewport-flags';
+import type { SharePermissions } from '@/lib/share-permissions';
 import type { Character } from '@/lib/types';
 
 import {
@@ -21,9 +22,11 @@ import {
  */
 export function SharedCharacterProvider({
   character,
+  permissions,
   children,
 }: {
   character: Character;
+  permissions: SharePermissions;
   children: ReactNode;
 }) {
   const { isSmallScreen, isTabletScreen } = useViewportFlags();
@@ -45,7 +48,7 @@ export function SharedCharacterProvider({
       retryCharacters: async () => undefined,
       toast: () => undefined,
       // На телефоне гость получает тот же компактный рейл, что и владелец,
-      // но в режиме `shared`: только секции и заметки, без редакторов.
+      // но в режиме `shared`: только разрешённые разделы, без редакторов.
       isCompactView: isSmallScreen,
       isPhoneView: isSmallScreen,
       isSmallScreen,
@@ -54,14 +57,17 @@ export function SharedCharacterProvider({
       hasUnsavedChanges: false,
       setHasUnsavedChanges: () => undefined,
       refreshCharacters: async () => undefined,
-      hideNotes: false,
+      // Заметки внутри элементов листа — отдельное право: владелец может
+      // открыть диалог «Заметки», но закрыть подписи к предметам и ресурсам.
+      hideNotes: !permissions.sheetNotes,
       setHideNotes: () => undefined,
       showEditButtons: false,
       setShowEditButtons: () => undefined,
       readOnly: true,
+      shareAccess: permissions,
       flushSaves: async () => undefined,
     }),
-    [character, isSmallScreen, isTabletScreen],
+    [character, isSmallScreen, isTabletScreen, permissions],
   );
 
   return (

@@ -898,7 +898,7 @@ export const ruTranslations = {
     'Ссылка показывается один раз. Если потеряли — перевыпустите: старая перестанет работать.',
   'share.includeHistory': 'Показывать историю изменений',
   'share.includeHistoryHint':
-    'Гость увидит старые значения, включая заметки и предысторию, которых уже нет в текущем листе.',
+    'Гость увидит старые значения разрешённых разделов, включая текст, которого уже нет в текущем листе.',
   'share.historyIncluded': 'История включена в эту ссылку.',
   'share.historyNotIncluded': 'История не включена в эту ссылку.',
   'share.sheetTab': 'Лист',
@@ -906,7 +906,7 @@ export const ruTranslations = {
   'share.historyReadOnly':
     'Журнал изменений только для чтения. Это не бэкап, откатить лист нельзя.',
   'share.warning':
-    'По ссылке виден весь лист, включая заметки, предысторию и журнал заданий.',
+    'Сам лист по ссылке виден всегда. Ниже выберите дополнительные разделы, которые увидит гость; остальное вырезается до отрисовки страницы.',
   'share.readOnlyTitle': 'Просмотр по ссылке',
   'share.readOnlyHint':
     'Вы смотрите лист, которым поделились. Изменения не сохраняются.',
@@ -918,4 +918,23 @@ export const ruTranslations = {
   'share.createError': 'Не удалось создать ссылку.',
   'share.revokeError': 'Не удалось отозвать ссылку.',
   'share.expiryError': 'Выберите допустимый срок.',
+  'share.permissionsTitle': 'Что увидит гость',
+  'share.permissionsHint':
+    'Базовый лист виден всегда. Отключите всё, что должно остаться личным: данные не попадут гостю вообще.',
+  'share.permissionNotes': 'Заметки',
+  'share.permissionNotesHint': 'Диалог «Заметки» и все дополнительные вкладки.',
+  'share.permissionSheetNotes': 'Заметки на листе',
+  'share.permissionSheetNotesHint':
+    'Пометки внутри предметов, ресурсов, характеристик и других строк листа.',
+  'share.permissionBackstory': 'Предыстория',
+  'share.permissionBackstoryHint':
+    'Текст предыстории и кнопка или раздел, который его открывает.',
+  'share.permissionQuests': 'Журнал заданий',
+  'share.permissionQuestsHint':
+    'Журнал заданий только для чтения: цели, награды и заметки.',
+  'share.savePermissions': 'Сохранить доступ',
+  'share.permissionsSaved': 'Доступ обновлён.',
+  'share.permissionsError': 'Выберите допустимые настройки доступа.',
+  'share.updateError': 'Не удалось обновить настройки ссылки.',
+  'share.notActiveError': 'Ссылка больше не активна. Выпустите новую.',
 } satisfies Record<string, string>;

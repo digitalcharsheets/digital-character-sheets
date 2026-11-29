@@ -58,6 +58,25 @@ test.describe('гостевая ссылка', () => {
       await expectNoRawI18nKeys(page, 'гостевая ссылка (en)');
       await screenshotPage(page, 'share-sheet-en.png');
 
+      // Гость получает разрешённые ссылкой «Заметки» и «Журнал заданий»
+      // только для чтения: редакторов и кнопок правки в них нет.
+      await page
+        .locator('header')
+        .getByRole('button', { name: 'Notes', exact: true })
+        .click();
+      await expect(page.getByTestId('notes-tab-main')).toBeVisible();
+      await expect(page.getByTestId('notes-edit')).toHaveCount(0);
+      await page.getByTestId('sheet-close').click();
+      await page
+        .locator('header')
+        .getByRole('button', { name: 'Quest Journal', exact: true })
+        .click();
+      await expect(page.getByTestId('shared-quest-journal')).toBeVisible();
+      await expect(
+        page.getByTestId('shared-quest-journal').locator('input, textarea'),
+      ).toHaveCount(0);
+      await page.getByTestId('sheet-close').click();
+
       // Сворачивание секции работает без inert (после снимка, чтобы не
       // менять его состояние).
       const companionsToggle = page
@@ -180,7 +199,8 @@ test.describe('гостевая ссылка', () => {
 
       await expect(page.getByTestId('share-dialog')).toBeVisible();
       await expect(page.getByTestId('share-revoke')).toBeVisible();
-      await expect(page.getByText(/whole sheet/i)).toBeVisible();
+      await expect(page.getByTestId('share-permissions')).toBeVisible();
+      await expect(page.getByTestId('share-save-permissions')).toBeDisabled();
       await expectNoRawI18nKeys(page, 'диалог гостевой ссылки (en)');
       await screenshotPage(page, 'share-dialog-active-en.png');
     },

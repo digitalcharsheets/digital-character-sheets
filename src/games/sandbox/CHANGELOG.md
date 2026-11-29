@@ -11,6 +11,11 @@ release that introduced it.
 
 ## [Unreleased]
 
+### Changed
+
+- The reference sheet uses the host's `shareAccess` value: the notes card and
+  companion notes are not rendered when the active share link hides them.
+
 ## [1.8.0] - 2026-11-29
 
 ### Changed

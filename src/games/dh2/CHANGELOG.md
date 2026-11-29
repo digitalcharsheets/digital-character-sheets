@@ -11,6 +11,11 @@ release that introduced it.
 
 ## [Unreleased]
 
+### Changed
+
+- The information section hides the backstory button when the host reports
+  that the active share link does not allow backstory.
+
 ## [1.24.0] - 2026-11-29
 
 ### Changed

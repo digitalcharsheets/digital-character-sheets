@@ -304,7 +304,8 @@ export const InfoSection = ({
   onEditingChange,
   creationReview,
 }: SectionProps) => {
-  const { updateCharacter, showEditButtons } = useCharacterContext();
+  const { updateCharacter, showEditButtons, shareAccess } =
+    useCharacterContext();
   const { t, language } = useTranslation();
   const [isInfoEditing, setIsInfoEditing] = React.useState(false);
   /**
@@ -682,27 +683,33 @@ export const InfoSection = ({
           </div>
         </TooltipProvider>
 
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="gap-1.5"
-            onClick={() => setIsBackstoryOpen(true)}
-          >
-            <BookOpen className="h-4 w-4" />
-            {t('common.backstory')}
-          </Button>
-        </div>
+        {shareAccess?.backstory !== false && (
+          <>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="gap-1.5"
+                onClick={() => setIsBackstoryOpen(true)}
+              >
+                <BookOpen className="h-4 w-4" />
+                {t('common.backstory')}
+              </Button>
+            </div>
 
-        <NarrativeSheet
-          open={isBackstoryOpen}
-          onOpenChange={setIsBackstoryOpen}
-          title={t('common.backstory')}
-          description={t('common.backstory')}
-          value={character.backstory ?? ''}
-          onSave={(next) => updateCharacter(character.id, { backstory: next })}
-        />
+            <NarrativeSheet
+              open={isBackstoryOpen}
+              onOpenChange={setIsBackstoryOpen}
+              title={t('common.backstory')}
+              description={t('common.backstory')}
+              value={character.backstory ?? ''}
+              onSave={(next) =>
+                updateCharacter(character.id, { backstory: next })
+              }
+            />
+          </>
+        )}
 
         <div className="mt-6 space-y-5">
           {(character.psy || character.careerPath === 'Imperial Psyker') && (

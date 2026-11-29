@@ -151,12 +151,19 @@ state from a plugin component:
 
 | Hook | Purpose |
 | --- | --- |
-| `useCharacterContext()` | read/update sheets (`getCharacter`, `updateCharacter`, `addCharacter`, `deleteCharacter`, `showEditButtons`, `hideNotes`, `isCompactView`, `isPhoneView`, `toast`, …) |
+| `useCharacterContext()` | read/update sheets (`getCharacter`, `updateCharacter`, `addCharacter`, `deleteCharacter`, `showEditButtons`, `hideNotes`, `shareAccess`, `isCompactView`, `isPhoneView`, `toast`, …) |
 | `useTranslation()` | `t(key)` for the current language (always full `ns.key`) |
 | `useToast()` | host toasts |
 | `NarrativeSheet` | right-hand Sheet for `notes`/`backstory`: markdown view, smart mode (empty opens in edit), Edit/Save/Cancel inside the Sheet |
 | `ConditionsList` | structured conditions list (kind/name/severity/effect/notes/source) with add/remove; labels come from the plugin dictionary, the shapes live in the edition types |
 | `ExperienceLogSheet` | right-hand XP journal Sheet: rows are prepared by the plugin adapter (`label/cost/createdAt`, optional `kind`), deletion is delegated to the plugin callback |
+
+`shareAccess` is `undefined` on the owner's sheet. On `/share/<token>` it is a
+`{ notes, sheetNotes, backstory, quests }` object; the server has already
+removed denied data, so a plugin should use it to hide the matching control
+(a backstory button, an inline notes popover) instead of rendering an empty
+section. Inline notes in DH/D&D already follow `hideNotes`, which the guest
+context sets from `sheetNotes`.
 
 The module re-exports the host hooks and the shared sheet components (`NarrativeSheet`,
 `ConditionsList`, `ExperienceLogSheet`), so plugin internals stay decoupled from

@@ -8,6 +8,7 @@ import { AppFrame } from '@/components/layout/app-frame';
 import { CharacterSheet } from '@/components/sheets/character-sheet';
 import { CompactSidebar } from '@/components/sheets/compact-sidebar';
 import { NotesSheet } from '@/components/sheets/notes-sheet';
+import { SharedQuestJournal } from '@/components/sheets/shared-quest-journal';
 import { SheetStateBanner } from '@/components/sheets/sheet-state-banner';
 import { UnknownSheetView } from '@/components/sheets/unknown-sheet-view';
 import { Button } from '@/components/ui/button';
@@ -21,6 +22,7 @@ import { getGameFavicon } from '@/games/favicons';
 import { useCompactSectionScroll } from '@/hooks/use-compact-section-scroll';
 import { useViewportFlags } from '@/hooks/use-viewport-flags';
 import type { SharedHistoryPage } from '@/lib/history-types';
+import type { SharePermissions } from '@/lib/share-permissions';
 import type { Character } from '@/lib/types';
 
 /**
@@ -37,10 +39,12 @@ export function SharedSheetView({
   character,
   history,
   ownerName,
+  permissions,
 }: {
   character: Character;
   history?: SharedHistoryPage | null;
   ownerName?: string;
+  permissions: SharePermissions;
 }) {
   const { t } = useTranslation();
   const { isSmallScreen: isPhoneView } = useViewportFlags();
@@ -48,6 +52,7 @@ export function SharedSheetView({
   const [activeCompactSection, setActiveCompactSection] =
     useState('info-section');
   const [notesOpen, setNotesOpen] = useState(false);
+  const [journalOpen, setJournalOpen] = useState(false);
 
   useCompactSectionScroll(activeCompactSection, isPhoneView);
   const systemId = resolveCharacterSystemId(character);
@@ -92,7 +97,7 @@ export function SharedSheetView({
   }, []);
 
   return (
-    <SharedCharacterProvider character={character}>
+    <SharedCharacterProvider character={character} permissions={permissions}>
       <DynamicFavicon href={getGameFavicon(systemId)} />
 
       <AppFrame
@@ -101,6 +106,12 @@ export function SharedSheetView({
           readOnly: true,
           hideCompactToggle: true,
           authAction: 'login',
+          onNotesClick: permissions.notes
+            ? () => setNotesOpen(true)
+            : undefined,
+          onJournalClick: permissions.quests
+            ? () => setJournalOpen(true)
+            : undefined,
         }}
         sidebar={
           isPhoneView ? (
@@ -109,16 +120,30 @@ export function SharedSheetView({
               activeSection={activeCompactSection}
               onSectionChange={setActiveCompactSection}
               mode="shared"
+              sharedNotes={permissions.notes}
+              sharedJournal={permissions.quests}
               onNotesClick={() => setNotesOpen(true)}
+              onJournalClick={() => setJournalOpen(true)}
             />
           ) : undefined
         }
         after={
-          <NotesSheet
-            character={character}
-            open={notesOpen}
-            onOpenChange={setNotesOpen}
-          />
+          <>
+            {permissions.notes && (
+              <NotesSheet
+                character={character}
+                open={notesOpen}
+                onOpenChange={setNotesOpen}
+              />
+            )}
+            {permissions.quests && (
+              <SharedQuestJournal
+                character={character}
+                open={journalOpen}
+                onOpenChange={setJournalOpen}
+              />
+            )}
+          </>
         }
       >
         <SheetStateBanner

@@ -11,6 +11,12 @@ release that introduced it.
 
 ## [Unreleased]
 
+### Changed
+
+- The character-info section honours the host's `shareAccess` value: on a
+  read-only share link that disallows notes or backstory, the matching
+  accordion item is not rendered (the data is already removed server-side).
+
 ## [1.18.0] - 2026-11-29
 
 ### Changed

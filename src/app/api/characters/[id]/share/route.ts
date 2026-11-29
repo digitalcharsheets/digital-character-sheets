@@ -9,27 +9,34 @@ import {
 import { sharePath } from '@/lib/routes';
 import { readJsonObject } from '@/lib/security/payload';
 import {
+  parseSharePermissions,
+  parseSharePermissionsPatch,
+} from '@/lib/share-permissions';
+import {
   DEFAULT_SHARE_EXPIRY_DAYS,
   getShareForCharacter,
   isShareExpiryDays,
   issueShareToken,
   revokeShareForCharacter,
+  updateShareForCharacter,
 } from '@/lib/shares';
 
 /**
  * ─── LANDMARK: SHARE API (/api/characters/[id]/share) ──────────────────────
- * Управление гостевой ссылкой листа: выдать, посмотреть статус, отозвать.
- * uid берётся только из подписанной cookie, id листа проверяется до диска.
+ * Управление гостевой ссылкой листа: выдать, посмотреть статус, изменить
+ * видимость и отозвать. uid берётся только из подписанной cookie, id листа
+ * проверяется до диска.
  *
  * Токен возвращается ровно один раз в ответе POST: на диске лежит только
  * SHA-256, поэтому GET не может показать ссылку повторно. Потеряли — значит
- * перевыпустили; старая ссылка при этом умирает.
+ * перевыпустили; старая ссылка при этом умирает. PATCH меняет только права и
+ * флаг истории: уже отправленный гостю URL остаётся рабочим.
  *
  * Коды:
  *   200/201 — успех;
- *   400 — небезопасный id или недопустимый срок;
+ *   400 — небезопасный id, недопустимый срок или права;
  *   401 — нет сессии;
- *   404 — листа нет/он чужой;
+ *   404 — листа нет/он чужой (PATCH — активной ссылки нет);
  *   500 — не удалось прочитать/записать реестр ссылок.
  */
 export async function GET(
@@ -46,6 +53,7 @@ export async function GET(
             createdAt: share.createdAt,
             expiresAt: share.expiresAt,
             includeHistory: share.includeHistory,
+            permissions: share.permissions,
           }
         : { success: true, active: false },
       { headers: NO_STORE },
@@ -87,10 +95,24 @@ export async function POST(
     }
     const includeHistory = rawIncludeHistory === true;
 
+    const rawPermissions = parsedBody.body.permissions;
+    const permissions =
+      rawPermissions === undefined
+        ? undefined
+        : parseSharePermissions(rawPermissions);
+    if (rawPermissions !== undefined && !permissions) {
+      return jsonError(
+        400,
+        'permissions must contain only boolean notes, sheetNotes, backstory and quests.',
+        'invalid_permissions',
+      );
+    }
+
     try {
       const share = await issueShareToken(uid, id, {
         expiresInDays,
         includeHistory,
+        ...(permissions ? { permissions } : {}),
       });
       return NextResponse.json(
         {
@@ -100,12 +122,91 @@ export async function POST(
           createdAt: share.createdAt,
           expiresAt: share.expiresAt,
           includeHistory,
+          permissions: share.permissions,
         },
         { status: 201, headers: NO_STORE },
       );
     } catch (cause) {
       console.error(`Failed to issue share link for ${uid}/${id}:`, cause);
       return jsonError(500, 'Failed to create share link.', 'failed');
+    }
+  });
+}
+
+/**
+ * Обновить настройки активной ссылки. Токен не меняется, поэтому ссылку не
+ * нужно рассылать заново; при отсутствии активной ссылки — 404, чтобы клиент
+ * не думал, что настройки сохранены.
+ */
+export async function PATCH(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  return withOwnedCharacter(request, params, async ({ uid, id }) => {
+    const parsedBody = await readJsonObject(request);
+    if (!parsedBody.ok) {
+      return jsonError(parsedBody.status, parsedBody.error, parsedBody.reason);
+    }
+
+    const rawPermissions = parsedBody.body.permissions;
+    // PATCH меняет только присланные ключи: остальные настройки активной
+    // ссылки должны пережить правку.
+    const permissions =
+      rawPermissions === undefined
+        ? undefined
+        : parseSharePermissionsPatch(rawPermissions);
+    if (rawPermissions !== undefined && !permissions) {
+      return jsonError(
+        400,
+        'permissions must contain only boolean notes, sheetNotes, backstory and quests.',
+        'invalid_permissions',
+      );
+    }
+
+    const rawIncludeHistory = parsedBody.body.includeHistory;
+    if (
+      rawIncludeHistory !== undefined &&
+      typeof rawIncludeHistory !== 'boolean'
+    ) {
+      return jsonError(
+        400,
+        'includeHistory must be a boolean.',
+        'invalid_include_history',
+      );
+    }
+
+    if (permissions === undefined && rawIncludeHistory === undefined) {
+      return jsonError(
+        400,
+        'Provide permissions or includeHistory.',
+        'no_changes',
+      );
+    }
+
+    try {
+      const share = await updateShareForCharacter(uid, id, {
+        ...(permissions ? { permissions } : {}),
+        ...(rawIncludeHistory === undefined
+          ? {}
+          : { includeHistory: rawIncludeHistory }),
+      });
+      if (!share) {
+        return jsonError(404, 'No active share link.', 'share_not_found');
+      }
+      return NextResponse.json(
+        {
+          success: true,
+          active: true,
+          createdAt: share.createdAt,
+          expiresAt: share.expiresAt,
+          includeHistory: share.includeHistory,
+          permissions: share.permissions,
+        },
+        { headers: NO_STORE },
+      );
+    } catch (cause) {
+      console.error(`Failed to update share link for ${uid}/${id}:`, cause);
+      return jsonError(500, 'Failed to update share link.', 'failed');
     }
   });
 }

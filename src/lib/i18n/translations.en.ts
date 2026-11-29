@@ -898,7 +898,7 @@ export const enTranslations = {
     'The link is shown only once. If you lose it, issue a new one — the old link will stop working.',
   'share.includeHistory': 'Show the change history',
   'share.includeHistoryHint':
-    'The guest will see old values, including notes and backstory that are no longer on the current sheet.',
+    'The guest will see old values of the sections you allow, including text that is no longer on the current sheet.',
   'share.historyIncluded': 'History is included in this link.',
   'share.historyNotIncluded': 'History is not included in this link.',
   'share.sheetTab': 'Sheet',
@@ -906,7 +906,7 @@ export const enTranslations = {
   'share.historyReadOnly':
     'Read-only change log. This is not a backup and cannot be rolled back.',
   'share.warning':
-    'The link shows the whole sheet, including notes, backstory and the quest journal.',
+    'The link always shows the sheet itself. Choose below which extra sections the guest may see; everything else is removed before the page is rendered.',
   'share.readOnlyTitle': 'Read-only view',
   'share.readOnlyHint':
     'You are viewing a shared character sheet. Changes are not saved.',
@@ -918,4 +918,23 @@ export const enTranslations = {
   'share.createError': 'Failed to create the link.',
   'share.revokeError': 'Failed to revoke the link.',
   'share.expiryError': 'Choose a valid lifetime.',
+  'share.permissionsTitle': 'What the guest can see',
+  'share.permissionsHint':
+    'The base sheet is always visible. Turn off anything that should stay private; the data is not sent to the guest at all.',
+  'share.permissionNotes': 'Notes',
+  'share.permissionNotesHint': 'The Notes dialog and every extra note tab.',
+  'share.permissionSheetNotes': 'Notes on the sheet',
+  'share.permissionSheetNotesHint':
+    'Inline notes on items, resources, stats and other sheet entries.',
+  'share.permissionBackstory': 'Backstory',
+  'share.permissionBackstoryHint':
+    'The backstory text and its view button or accordion.',
+  'share.permissionQuests': 'Quest journal',
+  'share.permissionQuestsHint':
+    'The read-only quest journal with objectives, rewards and notes.',
+  'share.savePermissions': 'Save access',
+  'share.permissionsSaved': 'Access updated.',
+  'share.permissionsError': 'Choose valid access settings.',
+  'share.updateError': 'Failed to update the link settings.',
+  'share.notActiveError': 'The link is no longer active. Issue a new one.',
 } satisfies Record<string, string>;

@@ -300,7 +300,8 @@ export const DndCharacterInfoSection = React.forwardRef<
   CharacterInfoSectionProps
 >(({ characterId, initialName, initialHeaderData, idPrefix }, ref) => {
   const idp = idPrefix ? `${idPrefix}-` : '';
-  const { updateCharacter, showEditButtons } = useCharacterContext();
+  const { updateCharacter, showEditButtons, shareAccess } =
+    useCharacterContext();
   const { t } = useTranslation();
 
   const [isOpen, setIsOpen] = React.useState(true);
@@ -423,58 +424,65 @@ export const DndCharacterInfoSection = React.forwardRef<
                 editing={isHeaderEditing}
                 onChange={(v) => setHeaderData({ ...headerData, hair: v })}
               />
-              <div className="col-span-2 mt-2 border-t pt-4 md:col-span-3">
-                <Accordion type="multiple" className="w-full">
-                  <AccordionItem value="backstory" className="border-b-0">
-                    <AccordionTrigger className="py-2 font-semibold hover:no-underline">
-                      {t('common.backstory')}
-                    </AccordionTrigger>
-                    <AccordionContent className="pt-2">
-                      {isHeaderEditing ? (
-                        <Textarea
-                          value={headerData.backstory}
-                          onChange={(e) =>
-                            setHeaderData({
-                              ...headerData,
-                              backstory: e.target.value,
-                            })
-                          }
-                          placeholder={t('dnd.backstoryPlaceholder')}
-                          className="min-h-[150px] text-sm"
-                        />
-                      ) : (
-                        <p className="text-muted-foreground text-sm whitespace-pre-wrap">
-                          {headerData.backstory || '-'}
-                        </p>
-                      )}
-                    </AccordionContent>
-                  </AccordionItem>
-                  <AccordionItem value="notes" className="border-b-0">
-                    <AccordionTrigger className="py-2 font-semibold hover:no-underline">
-                      {t('common.notes')}
-                    </AccordionTrigger>
-                    <AccordionContent className="pt-2">
-                      {isHeaderEditing ? (
-                        <Textarea
-                          value={headerData.notes}
-                          onChange={(e) =>
-                            setHeaderData({
-                              ...headerData,
-                              notes: e.target.value,
-                            })
-                          }
-                          placeholder={t('dnd.generalNotesPlaceholder')}
-                          className="min-h-[100px] text-sm"
-                        />
-                      ) : (
-                        <p className="text-muted-foreground text-sm whitespace-pre-wrap">
-                          {headerData.notes || '-'}
-                        </p>
-                      )}
-                    </AccordionContent>
-                  </AccordionItem>
-                </Accordion>
-              </div>
+              {(shareAccess?.backstory !== false ||
+                shareAccess?.notes !== false) && (
+                <div className="col-span-2 mt-2 border-t pt-4 md:col-span-3">
+                  <Accordion type="multiple" className="w-full">
+                    {shareAccess?.backstory !== false && (
+                      <AccordionItem value="backstory" className="border-b-0">
+                        <AccordionTrigger className="py-2 font-semibold hover:no-underline">
+                          {t('common.backstory')}
+                        </AccordionTrigger>
+                        <AccordionContent className="pt-2">
+                          {isHeaderEditing ? (
+                            <Textarea
+                              value={headerData.backstory}
+                              onChange={(e) =>
+                                setHeaderData({
+                                  ...headerData,
+                                  backstory: e.target.value,
+                                })
+                              }
+                              placeholder={t('dnd.backstoryPlaceholder')}
+                              className="min-h-[150px] text-sm"
+                            />
+                          ) : (
+                            <p className="text-muted-foreground text-sm whitespace-pre-wrap">
+                              {headerData.backstory || '-'}
+                            </p>
+                          )}
+                        </AccordionContent>
+                      </AccordionItem>
+                    )}
+                    {shareAccess?.notes !== false && (
+                      <AccordionItem value="notes" className="border-b-0">
+                        <AccordionTrigger className="py-2 font-semibold hover:no-underline">
+                          {t('common.notes')}
+                        </AccordionTrigger>
+                        <AccordionContent className="pt-2">
+                          {isHeaderEditing ? (
+                            <Textarea
+                              value={headerData.notes}
+                              onChange={(e) =>
+                                setHeaderData({
+                                  ...headerData,
+                                  notes: e.target.value,
+                                })
+                              }
+                              placeholder={t('dnd.generalNotesPlaceholder')}
+                              className="min-h-[100px] text-sm"
+                            />
+                          ) : (
+                            <p className="text-muted-foreground text-sm whitespace-pre-wrap">
+                              {headerData.notes || '-'}
+                            </p>
+                          )}
+                        </AccordionContent>
+                      </AccordionItem>
+                    )}
+                  </Accordion>
+                </div>
+              )}
             </CardContent>
           </AccordionContent>
         </Card>

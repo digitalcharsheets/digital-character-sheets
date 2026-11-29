@@ -76,7 +76,7 @@ src/lib (session, storage, auth)    ← path and format validation
 | Account enumeration (login / `exists`) | Identical status and text for «no account» and «wrong password»; existence checks are rate limited |
 | Stolen session cookie replayed after logout or password change | Sessions carry a `jti` that is stored (and revocable) server-side |
 | Guessed or leaked share link replayed after revoke, expiry, block or account deletion | The link is a 256-bit token stored only as SHA-256; every open re-checks expiry, the owner profile and the block state; deleting a sheet/account revokes the record ([`src/lib/shares.ts`](../src/lib/shares.ts)) |
-| Share page leaking the owner or becoming editable | The public page derives the owner from the token, strips `userId`/`__*`, has no public write API, and renders through a no-op read-only context |
+| Share page leaking the owner, a denied section or becoming editable | The public page derives the owner from the token, strips denied content, `userId`/`__*`, has no public write API, and renders through a no-op read-only context |
 | Cross-site scripting and framing | CSP, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, no third-party image optimizer |
 | Import route abused to create accounts | The Firestore import is not part of the public runtime |
 | Oversized or malformed JSON breaking a sheet | Module schema validation on write, request body limit |
@@ -312,8 +312,9 @@ re-hashing; anything unexpected there is worth reading after an upgrade.
 - History files keep old values even after the owner removes them from the
   current sheet; the owner-only history screen has an explicit “clear history”
   action, and deleting the sheet/account removes the log. A share link with
-  `includeHistory` exposes those old values (bounded and sanitized) to anyone
-  holding the link; it is off by default.
+  `includeHistory` exposes those old values (bounded, sanitized and filtered by
+  the link's content permissions) to anyone holding the link; it is off by
+  default.
 - Backups copy `<data-dir>` as a whole and are stored with the same care as
   credentials.
 - Rotating `.session-secret` (or `DCS_SESSION_SECRET`) invalidates every

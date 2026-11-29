@@ -7,6 +7,13 @@ import { withDataLock } from './data-lock';
 import { writeJsonAtomic } from './fs-atomic';
 import { isUid } from './ids';
 import { isSafeId } from './security/paths';
+import {
+  DEFAULT_SHARE_PERMISSIONS,
+  isSharePermissions,
+  normalizeSharePermissions,
+  parseSharePermissionsPatch,
+  type SharePermissions,
+} from './share-permissions';
 import { readStoredUser } from './user-schema';
 
 /**
@@ -47,6 +54,7 @@ interface ShareRecord {
   createdAt: string;
   expiresAt: string | null;
   includeHistory: boolean;
+  permissions: SharePermissions;
 }
 
 interface SharesFile {
@@ -58,6 +66,8 @@ export interface ShareMetadata {
   createdAt: string;
   expiresAt: string | null;
   includeHistory: boolean;
+  /** Какие необязательные разделы листа видит гость. */
+  permissions: SharePermissions;
 }
 
 export interface ResolvedShare extends ShareMetadata {
@@ -71,7 +81,16 @@ export interface IssueShareOptions {
   expiresInDays?: ShareExpiryDays;
   /** Показывать гостю историю изменений; по умолчанию выключено. */
   includeHistory?: boolean;
+  /** Что из необязательных разделов видит гость; по умолчанию всё. */
+  permissions?: SharePermissions;
   /** Часы (тесты подставляют управляемое время). */
+  nowMs?: number;
+}
+
+export interface UpdateShareOptions {
+  /** Только присланные ключи; остальные остаются как были. */
+  permissions?: Partial<SharePermissions>;
+  includeHistory?: boolean;
   nowMs?: number;
 }
 
@@ -175,6 +194,7 @@ async function readSharesFile(): Promise<SharesFile> {
       createdAt: record.createdAt,
       expiresAt,
       includeHistory: record.includeHistory === true,
+      permissions: normalizeSharePermissions(record.permissions),
     };
   }
 
@@ -227,7 +247,12 @@ export async function issueShareToken(
   uid: string,
   characterId: string,
   options: IssueShareOptions = {},
-): Promise<{ token: string; createdAt: string; expiresAt: string | null }> {
+): Promise<{
+  token: string;
+  createdAt: string;
+  expiresAt: string | null;
+  permissions: SharePermissions;
+}> {
   if (!isUid(uid)) throw new Error('Share link requires a valid uid.');
   if (!isSafeId(characterId)) {
     throw new Error('Share link requires a safe character id.');
@@ -239,6 +264,13 @@ export async function issueShareToken(
       : options.expiresInDays;
   if (!isShareExpiryDays(expiresInDays)) {
     throw new Error('Unsupported share expiry.');
+  }
+
+  const permissions = options.permissions
+    ? options.permissions
+    : { ...DEFAULT_SHARE_PERMISSIONS };
+  if (!isSharePermissions(permissions)) {
+    throw new Error('Unsupported share permissions.');
   }
 
   const nowMs = options.nowMs ?? Date.now();
@@ -266,6 +298,7 @@ export async function issueShareToken(
       createdAt,
       expiresAt,
       includeHistory: options.includeHistory === true,
+      permissions,
     };
     await writeSharesFile({
       version: SHARES_FILE_VERSION,
@@ -273,7 +306,7 @@ export async function issueShareToken(
     });
   });
 
-  return { token, createdAt, expiresAt };
+  return { token, createdAt, expiresAt, permissions };
 }
 
 /**
@@ -299,7 +332,58 @@ export async function getShareForCharacter(
     createdAt: record.createdAt,
     expiresAt: record.expiresAt,
     includeHistory: record.includeHistory,
+    permissions: record.permissions,
   };
+}
+
+/**
+ * Изменить настройки уже выданной ссылки, не трогая токен: иначе каждая
+ * правка видимости ломала бы URL, который владелец уже кому-то отправил.
+ * `null` — активной ссылки нет (истекла или отозвана).
+ */
+export async function updateShareForCharacter(
+  uid: string,
+  characterId: string,
+  options: UpdateShareOptions = {},
+): Promise<ShareMetadata | null> {
+  if (!isUid(uid) || !isSafeId(characterId)) return null;
+  if (options.permissions && !parseSharePermissionsPatch(options.permissions)) {
+    throw new Error('Unsupported share permissions.');
+  }
+
+  const nowMs = options.nowMs ?? Date.now();
+  let updated: ShareMetadata | null = null;
+
+  await withDataLock(async () => {
+    const file = await readSharesFile();
+    const shares = pruneShares(file.shares, nowMs);
+    const hash = Object.keys(shares).find(
+      (key) =>
+        shares[key].uid === uid && shares[key].characterId === characterId,
+    );
+    if (!hash) return;
+
+    const record = shares[hash];
+    const next: ShareRecord = {
+      ...record,
+      ...(options.permissions
+        ? { permissions: { ...record.permissions, ...options.permissions } }
+        : {}),
+      ...(options.includeHistory === undefined
+        ? {}
+        : { includeHistory: options.includeHistory }),
+    };
+    shares[hash] = next;
+    await writeSharesFile({ version: SHARES_FILE_VERSION, shares });
+    updated = {
+      createdAt: next.createdAt,
+      expiresAt: next.expiresAt,
+      includeHistory: next.includeHistory,
+      permissions: next.permissions,
+    };
+  });
+
+  return updated;
 }
 
 /**
@@ -327,6 +411,7 @@ export async function resolveShareToken(
       createdAt: record.createdAt,
       expiresAt: record.expiresAt,
       includeHistory: record.includeHistory,
+      permissions: record.permissions,
     };
   } catch {
     return null;

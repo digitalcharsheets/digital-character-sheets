@@ -31,7 +31,8 @@ export const SandboxSheet = React.forwardRef<
     activeCompactSection: string;
   }
 >(({ character, isCompactView }, ref) => {
-  const { updateCharacter, showEditButtons } = useCharacterContext();
+  const { updateCharacter, showEditButtons, shareAccess } =
+    useCharacterContext();
   const { t } = useTranslation();
   const [notes, setNotes] = React.useState(character.notes);
 
@@ -119,26 +120,32 @@ export const SandboxSheet = React.forwardRef<
             <p className="text-muted-foreground">
               {t('sandbox.companionKind')}: {character.companion.kind}
             </p>
-            <p className="text-muted-foreground">{character.companion.notes}</p>
+            {shareAccess?.sheetNotes !== false && (
+              <p className="text-muted-foreground">
+                {character.companion.notes}
+              </p>
+            )}
           </CardContent>
         </Card>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="font-headline text-base">
-            {t('sandbox.notes')}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Textarea
-            value={notes}
-            readOnly={!showEditButtons}
-            onChange={(event) => setNotes(event.target.value)}
-            aria-label={t('sandbox.notes')}
-          />
-        </CardContent>
-      </Card>
+      {shareAccess?.notes !== false && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="font-headline text-base">
+              {t('sandbox.notes')}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Textarea
+              value={notes}
+              readOnly={!showEditButtons}
+              onChange={(event) => setNotes(event.target.value)}
+              aria-label={t('sandbox.notes')}
+            />
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 });

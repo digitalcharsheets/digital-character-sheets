@@ -3,10 +3,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   DELETE as shareDelete,
   GET as shareGet,
+  PATCH as sharePatch,
   POST as sharePost,
 } from '@/app/api/characters/[id]/share/route';
 import { newUid } from '@/lib/ids';
 import { saveCharacterToServer } from '@/lib/server-storage';
+import { DEFAULT_SHARE_PERMISSIONS } from '@/lib/share-permissions';
 import { getShareForCharacter, resolveShareToken } from '@/lib/shares';
 
 import {
@@ -29,7 +31,7 @@ const params = (id = CHARACTER_ID) => ({
 });
 
 function request(
-  method: 'GET' | 'POST' | 'DELETE',
+  method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
   body?: unknown,
   requestHeaders: Record<string, string> = headers,
 ): Request {
@@ -157,9 +159,11 @@ describe('GET/POST/DELETE /api/characters/[id]/share', () => {
       active: boolean;
       token?: string;
       includeHistory: boolean;
+      permissions: Record<string, boolean>;
     };
     expect(statusBody.active).toBe(true);
     expect(statusBody.includeHistory).toBe(false);
+    expect(statusBody.permissions).toEqual(DEFAULT_SHARE_PERMISSIONS);
     expect(statusBody.token).toBeUndefined();
     expect(JSON.stringify(statusBody)).not.toContain(body.token);
   });
@@ -192,6 +196,136 @@ describe('GET/POST/DELETE /api/characters/[id]/share', () => {
     expect(await status.json()).toMatchObject({
       active: true,
       includeHistory: true,
+    });
+  });
+
+  it('400 на недопустимые права и сохранение прав в ссылке', async () => {
+    const invalid = await sharePost(
+      request('POST', { permissions: { notes: 'no' } }),
+      params(),
+    );
+    expect(invalid.status).toBe(400);
+    expect(await invalid.json()).toMatchObject({
+      reason: 'invalid_permissions',
+    });
+
+    const unknown = await sharePost(
+      request('POST', { permissions: { notes: true, secrets: true } }),
+      params(),
+    );
+    expect(unknown.status).toBe(400);
+    expect(await unknown.json()).toMatchObject({
+      reason: 'invalid_permissions',
+    });
+
+    const created = await sharePost(
+      request('POST', {
+        permissions: {
+          notes: false,
+          sheetNotes: true,
+          backstory: false,
+          quests: true,
+        },
+      }),
+      params(),
+    );
+    expect(created.status).toBe(201);
+    const body = (await created.json()) as {
+      token: string;
+      permissions: Record<string, boolean>;
+    };
+    expect(body.permissions).toEqual({
+      notes: false,
+      sheetNotes: true,
+      backstory: false,
+      quests: true,
+    });
+    expect(await resolveShareToken(body.token)).toMatchObject({
+      permissions: body.permissions,
+    });
+  });
+
+  it('PATCH меняет права активной ссылки, не перевыпуская токен', async () => {
+    const created = (await (
+      await sharePost(
+        request('POST', {
+          permissions: {
+            notes: false,
+            sheetNotes: true,
+            backstory: false,
+            quests: true,
+          },
+        }),
+        params(),
+      )
+    ).json()) as { token: string };
+
+    // Частичный PATCH: notes включается, остальные настройки не сбрасываются.
+    const updated = await sharePatch(
+      request('PATCH', {
+        permissions: { notes: true },
+        includeHistory: true,
+      }),
+      params(),
+    );
+    expect(updated.status).toBe(200);
+    expect(updated.headers.get('cache-control')).toBe('no-store');
+    const body = (await updated.json()) as {
+      permissions: Record<string, boolean>;
+      includeHistory: boolean;
+      token?: string;
+    };
+    expect(body.permissions).toEqual({
+      notes: true,
+      sheetNotes: true,
+      backstory: false,
+      quests: true,
+    });
+    expect(body.includeHistory).toBe(true);
+    expect(body.token).toBeUndefined();
+
+    const resolved = await resolveShareToken(created.token);
+    expect(resolved).toMatchObject({
+      includeHistory: true,
+      permissions: {
+        notes: true,
+        sheetNotes: true,
+        backstory: false,
+        quests: true,
+      },
+    });
+  });
+
+  it('PATCH: 400 на пустое/битое тело, 404 без активной ссылки', async () => {
+    const noFields = await sharePatch(request('PATCH', {}), params());
+    expect(noFields.status).toBe(400);
+    expect(await noFields.json()).toMatchObject({ reason: 'no_changes' });
+
+    const invalid = await sharePatch(
+      request('PATCH', { permissions: { backstory: 1 } }),
+      params(),
+    );
+    expect(invalid.status).toBe(400);
+    expect(await invalid.json()).toMatchObject({
+      reason: 'invalid_permissions',
+    });
+
+    const invalidHistory = await sharePatch(
+      request('PATCH', { includeHistory: 'yes' }),
+      params(),
+    );
+    expect(invalidHistory.status).toBe(400);
+    expect(await invalidHistory.json()).toMatchObject({
+      reason: 'invalid_include_history',
+    });
+
+    const missing = await sharePatch(
+      request('PATCH', { includeHistory: true }),
+      params(),
+    );
+    expect(missing.status).toBe(404);
+    expect(await missing.json()).toMatchObject({
+      reason: 'share_not_found',
     });
   });
 

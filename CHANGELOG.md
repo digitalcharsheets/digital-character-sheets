@@ -20,8 +20,33 @@ of the app release and remain in the history below.
 
 ## [Unreleased]
 
-No core changes yet. Game plugin changes are listed in the edition changelogs
-above.
+### Added
+
+- Share links carry a per-link `permissions` object with four optional
+  sections: `notes` (the Notes dialog and extra tabs), `sheetNotes` (inline
+  notes on items, resources and stats), `backstory` and `quests` (the quest
+  journal). The base sheet stays visible. `PATCH /api/characters/{id}/share`
+  updates an active link without rotating its token, so an already sent URL
+  keeps working.
+- The owner dialog shows the four switches and saves them against the active
+  link; `POST` accepts the same object when creating or rotating a link.
+- The guest page now exposes read-only Notes and Quest Journal tools when the
+  link allows them, on desktop and in the compact rail. A dedicated read-only
+  quest journal replaces the editor for guests.
+
+### Changed
+
+- Denied sections are removed from the shared payload server-side, including
+  nested `notes` values and matching history changes; old `shares.json`
+  records without `permissions` keep the previous “everything visible”
+  behaviour. Game modules hide the matching controls through the
+  `shareAccess` context value.
+
+### Security
+
+- Change history included in a share link is filtered by the same content
+  permissions, so turning off notes, backstory or quests also hides their old
+  values from the guest timeline.
 
 ## [0.28.2] - 2026-11-29
 

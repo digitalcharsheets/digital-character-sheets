@@ -34,9 +34,14 @@ interface CompactSidebarProps {
   character: Character;
   activeSection: string;
   onSectionChange: (id: string) => void;
-  /** `shared` — гостевой лист: только секции и заметки, без правки. */
+  /** `shared` — гостевой лист: только разрешённые разделы, без правки. */
   mode?: 'owner' | 'shared';
+  /** Гость: диалог заметок разрешён ссылкой. */
+  sharedNotes?: boolean;
+  /** Гость: журнал заданий разрешён ссылкой. */
+  sharedJournal?: boolean;
   onNotesClick?: () => void;
+  onJournalClick?: () => void;
 }
 
 /**
@@ -51,7 +56,10 @@ export function CompactSidebar({
   activeSection,
   onSectionChange,
   mode = 'owner',
+  sharedNotes = false,
+  sharedJournal = false,
   onNotesClick,
+  onJournalClick,
 }: CompactSidebarProps) {
   const { t, tUnsafe } = useTranslation();
   const { hideNotes, setHideNotes, showEditButtons, setShowEditButtons } =
@@ -62,8 +70,10 @@ export function CompactSidebar({
   const navItems = uiSlots?.CompactNav?.(character) ?? [];
   const HouseRulesDialogSlot = uiSlots?.HouseRulesDialog;
 
-  const extraSidebarItems =
-    mode === 'shared'
+  const showNotes = mode === 'shared' ? sharedNotes : true;
+  const showJournal = mode === 'shared' ? sharedJournal : true;
+  const extraSidebarItems = [
+    ...(showNotes
       ? [
           {
             labelKey: 'common.notes',
@@ -71,27 +81,26 @@ export function CompactSidebar({
             icon: <BookText className="h-5 w-5" />,
           },
         ]
-      : [
-          {
-            labelKey: 'common.notes',
-            id: 'notes-section',
-            icon: <BookText className="h-5 w-5" />,
-          },
+      : []),
+    ...(showJournal
+      ? [
           {
             labelKey: 'common.questJournal',
             id: 'journal-section',
             icon: <Scroll className="h-5 w-5" />,
           },
-          ...(HouseRulesDialogSlot
-            ? [
-                {
-                  labelKey: 'common.houseRules',
-                  id: 'house-rules',
-                  icon: <Scale className="h-5 w-5" />,
-                },
-              ]
-            : []),
-        ];
+        ]
+      : []),
+    ...(mode === 'owner' && HouseRulesDialogSlot
+      ? [
+          {
+            labelKey: 'common.houseRules',
+            id: 'house-rules',
+            icon: <Scale className="h-5 w-5" />,
+          },
+        ]
+      : []),
+  ];
 
   return (
     <TooltipProvider>
@@ -133,6 +142,10 @@ export function CompactSidebar({
                 onClick={() => {
                   if (item.id === 'notes-section' && onNotesClick) {
                     onNotesClick();
+                    return;
+                  }
+                  if (item.id === 'journal-section' && onJournalClick) {
+                    onJournalClick();
                     return;
                   }
                   if (item.id === 'house-rules') {

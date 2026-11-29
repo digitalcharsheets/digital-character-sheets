@@ -68,6 +68,7 @@ export default async function SharePage({
         character={shared.character}
         history={shared.history}
         ownerName={shared.ownerName}
+        permissions={shared.permissions}
       />
     </GameThemeScope>
   );

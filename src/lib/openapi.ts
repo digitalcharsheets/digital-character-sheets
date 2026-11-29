@@ -474,6 +474,31 @@ export const openApiDocument = {
         properties: { success: { type: 'boolean' } },
         additionalProperties: true,
       },
+      SharePermissions: {
+        type: 'object',
+        description:
+          'Optional sheet sections the guest may see. The base sheet is always visible. On creation missing keys default to `true`; on PATCH omitted keys keep their current values. Unknown keys and non-boolean values are rejected with `400 reason: invalid_permissions`.',
+        properties: {
+          notes: {
+            type: 'boolean',
+            description: 'The Notes dialog and every extra note tab.',
+          },
+          sheetNotes: {
+            type: 'boolean',
+            description:
+              'Inline notes on items, resources, stats and other sheet entries.',
+          },
+          backstory: {
+            type: 'boolean',
+            description: 'The backstory text and its view control.',
+          },
+          quests: {
+            type: 'boolean',
+            description: 'The read-only quest journal.',
+          },
+        },
+        additionalProperties: false,
+      },
       ShareCreateRequest: {
         type: 'object',
         properties: {
@@ -490,6 +515,17 @@ export const openApiDocument = {
             description:
               'Show the read-only change history to the guest. The API copies no owner identifiers; unsupported values are rejected with `400 reason: invalid_include_history`.',
           },
+          permissions: { $ref: '#/components/schemas/SharePermissions' },
+        },
+        additionalProperties: false,
+      },
+      ShareUpdateRequest: {
+        type: 'object',
+        description:
+          'Partial update of an active link. The token and expiry stay the same. Omitted permission keys keep their current values; at least one field is required.',
+        properties: {
+          includeHistory: { type: 'boolean' },
+          permissions: { $ref: '#/components/schemas/SharePermissions' },
         },
         additionalProperties: false,
       },
@@ -514,6 +550,7 @@ export const openApiDocument = {
             description:
               'Whether the shared page shows the read-only change history. Off by default.',
           },
+          permissions: { $ref: '#/components/schemas/SharePermissions' },
         },
         additionalProperties: false,
       },
@@ -535,6 +572,7 @@ export const openApiDocument = {
           createdAt: { type: 'string', format: 'date-time' },
           expiresAt: { type: ['string', 'null'], format: 'date-time' },
           includeHistory: { type: 'boolean' },
+          permissions: { $ref: '#/components/schemas/SharePermissions' },
         },
         additionalProperties: false,
       },
@@ -1771,6 +1809,23 @@ export const openApiDocument = {
         requestBody: jsonBody(ref('ShareCreateRequest')),
         responses: {
           201: jsonResponse('Link created; copy it now.', ref('ShareCreated')),
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          404: { $ref: '#/components/responses/NotFound' },
+          413: errorResponse('Request body exceeds 1 MiB.'),
+          500: { $ref: '#/components/responses/ServerError' },
+        },
+      },
+      patch: {
+        tags: ['Characters'],
+        operationId: 'updateCharacterShare',
+        summary: 'Update an active read-only link without rotating it',
+        description:
+          'Changes the content permissions and/or the history flag of the active link. The token and expiry stay the same, so a URL already sent to a guest keeps working. Returns `404 reason: share_not_found` when there is no active link.',
+        parameters: [paramRef('CharacterId')],
+        requestBody: jsonBody(ref('ShareUpdateRequest')),
+        responses: {
+          200: jsonResponse('Link settings updated.', ref('ShareStatus')),
           400: { $ref: '#/components/responses/BadRequest' },
           401: { $ref: '#/components/responses/Unauthorized' },
           404: { $ref: '#/components/responses/NotFound' },

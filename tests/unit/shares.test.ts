@@ -9,6 +9,7 @@ import {
   deleteCharacterFromServer,
   saveCharacterToServer,
 } from '@/lib/server-storage';
+import { DEFAULT_SHARE_PERMISSIONS } from '@/lib/share-permissions';
 import {
   getShareForCharacter,
   hashShareToken,
@@ -17,6 +18,7 @@ import {
   resolveShareToken,
   revokeShareForCharacter,
   revokeSharesForUser,
+  updateShareForCharacter,
 } from '@/lib/shares';
 
 import {
@@ -77,6 +79,7 @@ describe('issueShareToken', () => {
       createdAt: new Date(NOW).toISOString(),
       expiresAt: first.expiresAt,
       includeHistory: false,
+      permissions: DEFAULT_SHARE_PERMISSIONS,
     });
 
     const second = await issueShareToken(uid, CHARACTER_ID, {
@@ -117,6 +120,42 @@ describe('issueShareToken', () => {
       (await getShareForCharacter(uid, CHARACTER_ID, { nowMs: NOW + 2000 }))
         ?.includeHistory,
     ).toBe(true);
+  });
+
+  it('хранит права на необязательные разделы и отдаёт их в метаданных', async () => {
+    const permissions = {
+      notes: false,
+      sheetNotes: true,
+      backstory: false,
+      quests: true,
+    };
+    const { token } = await issueShareToken(uid, CHARACTER_ID, {
+      permissions,
+      nowMs: NOW,
+    });
+
+    expect(await resolveShareToken(token, { nowMs: NOW })).toMatchObject({
+      permissions,
+    });
+    expect(
+      await getShareForCharacter(uid, CHARACTER_ID, { nowMs: NOW }),
+    ).toMatchObject({ permissions });
+    expect(readShares().shares[hashShareToken(token)]).toMatchObject({
+      permissions,
+    });
+  });
+
+  it('старая запись без permissions читается как «всё разрешено»', async () => {
+    const { token } = await issueShareToken(uid, CHARACTER_ID, { nowMs: NOW });
+    const file = readShares();
+    for (const record of Object.values(file.shares)) {
+      delete record.permissions;
+    }
+    fs.writeFileSync(getSharesFile(), JSON.stringify(file, null, 2));
+
+    expect(await resolveShareToken(token, { nowMs: NOW })).toMatchObject({
+      permissions: DEFAULT_SHARE_PERMISSIONS,
+    });
   });
 
   it('поддерживает срок «до отзыва»', async () => {
@@ -214,6 +253,7 @@ describe('getShareForCharacter', () => {
       createdAt,
       expiresAt,
       includeHistory: false,
+      permissions: DEFAULT_SHARE_PERMISSIONS,
     });
     expect(JSON.stringify(share)).not.toContain(token);
   });
@@ -221,6 +261,70 @@ describe('getShareForCharacter', () => {
   it('возвращает null для чужого листа', async () => {
     await issueShareToken(uid, CHARACTER_ID, { nowMs: NOW });
     expect(await getShareForCharacter(newUid(), CHARACTER_ID)).toBeNull();
+  });
+});
+
+describe('updateShareForCharacter', () => {
+  it('меняет права, не перевыпуская токен', async () => {
+    const { token } = await issueShareToken(uid, CHARACTER_ID, {
+      nowMs: NOW,
+      includeHistory: false,
+    });
+
+    const updated = await updateShareForCharacter(uid, CHARACTER_ID, {
+      permissions: {
+        notes: false,
+        sheetNotes: false,
+        backstory: true,
+        quests: false,
+      },
+      includeHistory: true,
+      nowMs: NOW + 1000,
+    });
+
+    expect(updated).toMatchObject({ includeHistory: true });
+    expect(updated?.permissions).toEqual({
+      notes: false,
+      sheetNotes: false,
+      backstory: true,
+      quests: false,
+    });
+    expect(await resolveShareToken(token, { nowMs: NOW + 1000 })).toMatchObject(
+      {
+        includeHistory: true,
+        permissions: {
+          notes: false,
+          sheetNotes: false,
+          backstory: true,
+          quests: false,
+        },
+      },
+    );
+  });
+
+  it('возвращает null без активной ссылки и не создаёт её', async () => {
+    expect(
+      await updateShareForCharacter(uid, CHARACTER_ID, {
+        includeHistory: true,
+        nowMs: NOW,
+      }),
+    ).toBeNull();
+    expect(
+      await getShareForCharacter(uid, CHARACTER_ID, { nowMs: NOW }),
+    ).toBeNull();
+  });
+
+  it('не даёт обновить чужую ссылку', async () => {
+    const { token } = await issueShareToken(uid, CHARACTER_ID, { nowMs: NOW });
+    expect(
+      await updateShareForCharacter(newUid(), CHARACTER_ID, {
+        includeHistory: true,
+        nowMs: NOW,
+      }),
+    ).toBeNull();
+    expect(
+      (await resolveShareToken(token, { nowMs: NOW }))?.includeHistory,
+    ).toBe(false);
   });
 });
 

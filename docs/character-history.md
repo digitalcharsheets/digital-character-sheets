@@ -81,7 +81,9 @@ Game-specific keys live in the plugin dictionary; only shared sheet/quest
 fields may use the documented `HISTORY_SHARED_KEYS` allowlist. Adding or removing a collection item shows its label and the
 added/removed badge, not the raw JSON object. A guest link may optionally
 expose a read-only tab with the latest 20 sessions (`includeHistory`, off by
-default); it has no clear action and its values are sanitized.
+default); it has no clear action, its values are sanitized, and changes to
+sections the link does not allow (notes, inline notes, backstory, quests) are
+removed from the timeline.
 
 ## Limits and privacy
 

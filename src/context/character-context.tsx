@@ -28,6 +28,7 @@ import {
   type SaveMeta,
   type SaveQueue,
 } from '@/lib/save-queue';
+import type { SharePermissions } from '@/lib/share-permissions';
 import { Character } from '@/lib/types';
 
 import { useTranslation } from './language-context';
@@ -99,6 +100,13 @@ export interface CharacterContextType {
    * должны быть закрыты.
    */
   readOnly: boolean;
+  /**
+   * Гостевой доступ: какие необязательные разделы владелец разрешил
+   * показывать. `undefined` — обычный лист владельца, ограничений шаринга
+   * нет. Секции плагинов используют это, чтобы не рисовать закрытые кнопки
+   * (предыстория, журнал заданий), даже если данные уже вырезаны на сервере.
+   */
+  shareAccess?: SharePermissions;
   /**
    * Дождаться сохранения того, что уже в очереди. Нужно перед действиями,
    * которые читают лист с сервера (создание гостевой ссылки, переход в
