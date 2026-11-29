@@ -32,6 +32,8 @@ release that introduced it.
   removed. The total carried weight comes from the inventory, like weapon
   weight; the migration deletes the old value and reports a warning. Add the
   armour set to the inventory to keep counting its weight.
+- Movement labels follow the books: Half/Full/Charge/Run; «Рывок» is now
+  reserved for the Sprint talent, not the Charge rate.
 
 ### Fixed
 

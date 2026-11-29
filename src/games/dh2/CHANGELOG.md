@@ -26,6 +26,8 @@ release that introduced it.
   carried weight comes from inventory; DH2 gains the optional carry fields.
 - The equipment section shows the carry limits and inventory weight; only the
   modifiers note is editable.
+- Movement labels follow the books: Half/Full/Charge/Run; «Рывок» is now
+  reserved for the Sprint talent, not the Charge rate.
 
 ### Fixed
 

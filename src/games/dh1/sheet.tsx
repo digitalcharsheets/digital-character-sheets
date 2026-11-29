@@ -865,7 +865,7 @@ export const Dh1Sheet = React.forwardRef<
                     </div>
                     <div className="bg-background/50 rounded border p-1 text-center">
                       <div className="text-muted-foreground text-8px uppercase">
-                        {t('dh1.move')}
+                        {t('dh1.moveFull')}
                       </div>
                       <div className="text-xs font-bold">
                         {formatMovementValue(movement.walkFull)}
@@ -1573,7 +1573,7 @@ export const Dh1Sheet = React.forwardRef<
                           </div>
                           <div className="bg-background/50 rounded border p-1 text-center">
                             <div className="text-muted-foreground text-8px uppercase">
-                              {t('dh1.move')}
+                              {t('dh1.moveFull')}
                             </div>
                             <div className="text-xs font-bold">
                               {formatMovementValue(movement.walkFull)}

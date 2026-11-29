@@ -398,7 +398,7 @@ export const CharacteristicsSection = React.forwardRef<
                     </div>
                     <div className="bg-background rounded-lg border p-2 text-center">
                       <Label className="text-muted-foreground text-10px font-bold uppercase">
-                        {t('dh2.move')}
+                        {t('dh2.moveFull')}
                       </Label>
                       <div className="text-primary text-lg font-bold">
                         {formatMovementValue(movement.walkFull)}
