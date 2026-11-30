@@ -120,6 +120,20 @@ src/lib (session, storage, auth)    ← path and format validation
    deleted sheet or deleted account. The public page is `noindex`, `no-store`
    and `no-referrer`.
 
+9. **Email is a contact, not an identity.** `contactEmail` never
+   authenticates: uid still comes from the signed session, and an email login
+   is only a username. A verified address is unique — the
+   [`email-index.ts`](../src/lib/mail/email-index.ts) map is derived from
+   profiles and updated under `withDataLock`.
+10. **Email tokens are hashes.** Verification (24 h) and reset (30 min) tokens
+   are stored as SHA-256 plus an `emailHash`, one active token per
+   `uid + kind`; a successful exchange deletes the record. The link carries the
+   token in the fragment, `GET` never consumes it, only `POST` does.
+11. **Disabling mail is not disabling the account.** With `mail.enabled=false`
+   sign-in, registration and sheets work; `contactEmail`, verification flags
+   and the index are kept, while verify/reset/worker do not run. `email/remove`
+   still works — it is a data-deletion right, not a mail operation.
+
 ## Authentication
 
 `POST /api/auth` verifies the password and sets `<uid>.<exp>.<jti>.<hmac>`

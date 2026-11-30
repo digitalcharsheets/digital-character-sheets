@@ -105,6 +105,22 @@ export function resolveLanguage({
   );
 }
 
+/**
+ * Язык запроса для серверных писем: cookie `dcs_language`, затем
+ * `Accept-Language`, иначе `ru`. Профиль пользователя имеет приоритет выше —
+ * это решает вызывающий.
+ */
+export function resolveRequestLanguage(
+  cookieHeader: string | null | undefined,
+  acceptLanguage: string | null | undefined,
+): Language {
+  return (
+    languageFromCookieHeader(cookieHeader) ??
+    languageFromAcceptLanguage(acceptLanguage) ??
+    DEFAULT_LANGUAGE
+  );
+}
+
 /** Разобрать `document.cookie`/заголовок `Cookie` в поисках языка. */
 function languageFromCookieHeader(
   header: string | null | undefined,

@@ -81,6 +81,41 @@ export const SEARCH_RATE_LIMIT: RateLimitRule = {
   windowMs: 60_000,
 };
 
+/** Подтверждение почты: 5 за 15 минут на uid и 20 в час на IP. */
+export const EMAIL_VERIFY_REQUEST_RATE_LIMIT: RateLimitRule = {
+  limit: 5,
+  windowMs: 15 * 60_000,
+};
+
+/** Не чаще одного письма в 60 секунд на uid. */
+export const EMAIL_VERIFY_COOLDOWN_RATE_LIMIT: RateLimitRule = {
+  limit: 1,
+  windowMs: 60_000,
+};
+
+/** Не больше пяти писем подтверждения в сутки на uid. */
+export const EMAIL_VERIFY_DAILY_RATE_LIMIT: RateLimitRule = {
+  limit: 5,
+  windowMs: 24 * 60 * 60_000,
+};
+
+export const EMAIL_VERIFY_IP_RATE_LIMIT: RateLimitRule = {
+  limit: 20,
+  windowMs: 60 * 60_000,
+};
+
+/** Подтверждение по ссылке: 10 попыток за 15 минут на IP. */
+export const EMAIL_VERIFY_CONFIRM_RATE_LIMIT: RateLimitRule = {
+  limit: 10,
+  windowMs: 15 * 60_000,
+};
+
+/** Удаление почты — сильное действие: 10 за 10 минут на uid. */
+export const EMAIL_REMOVE_RATE_LIMIT: RateLimitRule = {
+  limit: 10,
+  windowMs: 10 * 60_000,
+};
+
 /** Auth-мутации под сессией (смена пароля/фразы): 10 за 10 минут. */
 export const AUTH_MUTATION_RATE_LIMIT: RateLimitRule = {
   limit: 10,

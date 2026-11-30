@@ -72,6 +72,10 @@ function toSummary(user: StoredUser, characterCount: number): AdminUserSummary {
     characterCount,
     hasRecoveryPhrase: !!user.recoveryPhrase,
     mustChangePassword: !!user.mustChangePassword,
+    contactEmail: user.contactEmail ?? null,
+    contactEmailVerifiedAt: user.contactEmailVerifiedAt ?? null,
+    contactEmailStatus: user.contactEmailStatus ?? null,
+    pendingContactEmail: user.pendingContactEmail ?? null,
   };
 }
 

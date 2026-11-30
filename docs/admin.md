@@ -115,6 +115,19 @@ file. The data-dir layout is described in [data-storage.md](data-storage.md).
 **Block** sets `isBlocked` in `user.json`. The next request from any existing
 cookie fails (`401`), so the user is effectively signed out everywhere.
 
+## Email contact and verification
+
+The user edit dialog shows the account's mail contact, its verification badge
+and a `bounced` badge when the provider rejected the address. While the mail
+channel is enabled and configured, an unverified address gets a «send again»
+button; it queues the same single-use letter the user can request in
+`/settings`. With mail disabled or not configured the endpoint answers `503`
+and the panel keeps working.
+
+An administrator cannot set an arbitrary verified address: verification only
+happens through a token sent to that address. The unique verified-email index
+is updated by the confirmation flow, not by the admin panel.
+
 ## Admin screenshot tests
 
 [`tests/visual/admin.spec.ts`](../tests/visual/admin.spec.ts) covers the user

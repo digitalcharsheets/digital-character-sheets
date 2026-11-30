@@ -20,6 +20,11 @@ export interface AdminUserSummary {
   characterCount: number;
   hasRecoveryPhrase: boolean;
   mustChangePassword: boolean;
+  /** Почтовый контакт и состояние; вход по нему не выполняется. */
+  contactEmail: string | null;
+  contactEmailVerifiedAt: string | null;
+  contactEmailStatus: 'ok' | 'bounced' | null;
+  pendingContactEmail: string | null;
 }
 
 export interface AdminUsersStats {

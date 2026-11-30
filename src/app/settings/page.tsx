@@ -10,6 +10,7 @@ import { AlertCircle, Save } from 'lucide-react';
 import { AppFrame } from '@/components/layout/app-frame';
 import { DeleteAccountCard } from '@/components/settings/delete-account-card';
 import { DisplaySettingsControls } from '@/components/settings/display-settings-controls';
+import { EmailCard, EmailVerifyBanner } from '@/components/settings/email-card';
 import { SessionsCard } from '@/components/settings/sessions-card';
 import { TotpCard } from '@/components/settings/totp-card';
 import { Button } from '@/components/ui/button';
@@ -142,6 +143,8 @@ export default function ProfileSettingsPage() {
           </div>
         )}
 
+        <EmailVerifyBanner />
+
         {/*
             ─── LANDMARK: GENERATED_ADMIN_PASSWORD_WARNING ───
             Если служебный админ создан при первом запуске, его пароль лежит в
@@ -193,6 +196,8 @@ export default function ProfileSettingsPage() {
               </div>
             </CardContent>
           </Card>
+
+          <EmailCard />
 
           {/* LANDMARK: DISPLAY_SETTINGS_CARD */}
           <Card>

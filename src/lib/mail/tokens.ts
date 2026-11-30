@@ -51,6 +51,11 @@ interface EmailTokenRecord {
 
 type EmailTokensFile = TokenFile<EmailTokenRecord>;
 
+/** SHA-256 токена — ключ записи в `email-tokens.json`. */
+export function hashEmailToken(token: string): string {
+  return crypto.createHash('sha256').update(token, 'utf8').digest('hex');
+}
+
 export type ConsumeEmailTokenResult =
   | { success: true; uid: string; emailHash: string }
   | { success: false; reason: 'invalid' | 'expired' | 'wrong_kind' };
@@ -137,7 +142,7 @@ export async function issueEmailToken(
     (input.kind === 'verify' ? EMAIL_VERIFY_TTL_MS : EMAIL_RESET_TTL_MS);
   const expiresAt = new Date(nowMs + ttlMs).toISOString();
   const token = crypto.randomBytes(TOKEN_BYTES).toString('base64url');
-  const hash = crypto.createHash('sha256').update(token, 'utf8').digest('hex');
+  const hash = hashEmailToken(token);
 
   await withDataLock(async () => {
     const file = await readTokensFile();
@@ -191,10 +196,7 @@ export async function consumeEmailToken(
   }
 
   const nowMs = options.nowMs ?? Date.now();
-  const hash = crypto
-    .createHash('sha256')
-    .update(token.trim(), 'utf8')
-    .digest('hex');
+  const hash = hashEmailToken(token.trim());
 
   return withDataLock(async () => {
     const file = await readTokensFile();

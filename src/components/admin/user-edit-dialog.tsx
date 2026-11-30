@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 
 import { Loader2 } from 'lucide-react';
 
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -58,6 +59,7 @@ export function UserEditDialog({
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<UserRole>('user');
   const [isSaving, setIsSaving] = useState(false);
+  const [isResending, setIsResending] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -68,7 +70,28 @@ export function UserEditDialog({
     setRole(user.role);
     setError('');
     setIsSaving(false);
+    setIsResending(false);
   }, [user]);
+
+  const resendVerification = async () => {
+    if (!user || isResending) return;
+    setIsResending(true);
+    try {
+      const response = await fetch(
+        `/api/admin/users/${user.uid}/email/resend`,
+        { method: 'POST' },
+      );
+      toast({
+        title: response.ok
+          ? t('settings.emailSent')
+          : t('settings.emailRequestFailed'),
+      });
+    } catch {
+      toast({ title: t('settings.emailRequestFailed') });
+    } finally {
+      setIsResending(false);
+    }
+  };
 
   const handleOpenChange = (open: boolean) => {
     if (isSaving) return;
@@ -165,6 +188,48 @@ export function UserEditDialog({
               disabled={isSaving}
               autoComplete="off"
             />
+          </div>
+
+          <div className="space-y-2">
+            <Label>{t('settings.email')}</Label>
+            {user?.contactEmail ? (
+              <>
+                <p className="font-mono text-sm break-all">
+                  {user.contactEmail}
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  {user.contactEmailVerifiedAt ? (
+                    <Badge variant="secondary">
+                      {t('settings.emailVerified')}
+                    </Badge>
+                  ) : (
+                    <Badge variant="outline">
+                      {t('settings.emailUnverified')}
+                    </Badge>
+                  )}
+                  {user.contactEmailStatus === 'bounced' && (
+                    <Badge variant="destructive">
+                      {t('settings.emailBounced')}
+                    </Badge>
+                  )}
+                  {!user.contactEmailVerifiedAt && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={resendVerification}
+                      disabled={isSaving || isResending}
+                    >
+                      {t('settings.resendEmail')}
+                    </Button>
+                  )}
+                </div>
+              </>
+            ) : (
+              <p className="text-muted-foreground text-sm">
+                {t('settings.emailNoAddress')}
+              </p>
+            )}
           </div>
 
           <div className="space-y-2">

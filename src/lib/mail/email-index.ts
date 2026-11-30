@@ -116,6 +116,16 @@ async function readEmailIndex(
   return (await rebuildEmailIndex()).index;
 }
 
+/** Индекс «для записи» (вызывать под `withDataLock`). */
+export async function readEmailIndexForUpdate(): Promise<EmailIndex> {
+  return (await readIndexFile()) ?? (await rebuildEmailIndex()).index;
+}
+
+/** Записать индекс (вызывать под `withDataLock`). */
+export async function writeEmailIndex(index: EmailIndex): Promise<void> {
+  await writeIndexFile(index);
+}
+
 /** Найти владельца подтверждённого адреса; адрес нормализуется. */
 export async function lookupEmailOwner(email: unknown): Promise<string | null> {
   const normalized = normalizeEmail(email);

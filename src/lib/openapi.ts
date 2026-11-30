@@ -260,6 +260,31 @@ export const openApiDocument = {
             description:
               'Chosen UI language. Absent when the account never picked one; the first document then follows the `dcs_language` cookie or `Accept-Language`.',
           },
+          contactEmail: {
+            type: 'string',
+            description:
+              'Optional normalized mail contact copied from an email login. Never used for authentication.',
+          },
+          contactEmailVerifiedAt: { type: 'string', format: 'date-time' },
+          contactEmailStatus: {
+            type: 'string',
+            enum: ['ok', 'bounced'],
+          },
+          pendingContactEmail: {
+            type: 'string',
+            description:
+              'Candidate address while an email login change is being confirmed; only exposed when mail is enabled.',
+          },
+          mailEnabled: {
+            type: 'boolean',
+            description:
+              'Whether the instance config enables the mail channel.',
+          },
+          mailAvailable: {
+            type: 'boolean',
+            description:
+              'Whether the enabled mail channel has a complete configuration.',
+          },
         },
         additionalProperties: true,
       },
@@ -473,6 +498,38 @@ export const openApiDocument = {
         required: ['success'],
         properties: { success: { type: 'boolean' } },
         additionalProperties: true,
+      },
+      EmailVerifyQueued: {
+        type: 'object',
+        required: ['success', 'expiresAt'],
+        properties: {
+          success: { type: 'boolean' },
+          expiresAt: { type: 'string', format: 'date-time' },
+        },
+        additionalProperties: true,
+      },
+      EmailVerifyConfirmRequest: {
+        type: 'object',
+        required: ['token'],
+        properties: {
+          token: {
+            type: 'string',
+            description:
+              'Single-use token from the fragment of the email link.',
+          },
+        },
+      },
+      EmailRemoveRequest: {
+        type: 'object',
+        required: ['currentPassword'],
+        properties: {
+          currentPassword: { type: 'string' },
+          code: {
+            type: 'string',
+            description:
+              'Current TOTP or backup code, required when two-factor authentication is enabled.',
+          },
+        },
       },
       SharePermissions: {
         type: 'object',
@@ -1526,6 +1583,62 @@ export const openApiDocument = {
         },
       },
     },
+    '/api/auth/email/verify/request': {
+      post: {
+        tags: ['Authentication'],
+        operationId: 'requestEmailVerification',
+        summary: 'Send an address verification email',
+        description:
+          'Sends a single-use link to `pendingContactEmail` or `contactEmail`. One letter per 60 seconds, five per 15 minutes and five per day per account, twenty per hour per IP; a new request revokes the previous token. Answers 503 `mail_disabled` / `mail_unavailable` when the channel is off.',
+        responses: {
+          200: jsonResponse(
+            'Verification email queued.',
+            ref('EmailVerifyQueued'),
+          ),
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          429: { $ref: '#/components/responses/RateLimited' },
+          503: errorResponse('Mail is disabled or not configured.'),
+          500: { $ref: '#/components/responses/ServerError' },
+        },
+      },
+    },
+    '/api/auth/email/verify/confirm': {
+      post: {
+        tags: ['Authentication'],
+        operationId: 'confirmEmailVerification',
+        summary: 'Confirm an address with a single-use token',
+        description:
+          'Exchanges the token for a verified `contactEmail` and updates the unique email index. The token is burned; a link whose address changed no longer works. No session is created.',
+        security: [],
+        requestBody: jsonBody(ref('EmailVerifyConfirmRequest')),
+        responses: {
+          200: jsonResponse('Address confirmed.', ref('SimpleSuccess')),
+          400: { $ref: '#/components/responses/BadRequest' },
+          409: { $ref: '#/components/responses/Conflict' },
+          429: { $ref: '#/components/responses/RateLimited' },
+          500: { $ref: '#/components/responses/ServerError' },
+        },
+      },
+    },
+    '/api/auth/email/remove': {
+      post: {
+        tags: ['Authentication'],
+        operationId: 'removeEmail',
+        summary: 'Remove the mail contact',
+        description:
+          'Clears `contactEmail`, pending fields, the email index, tokens and queued letters. Requires the current password and, when enabled, a current two-factor code. Works even when mail is disabled: this is a data-deletion right.',
+        requestBody: jsonBody(ref('EmailRemoveRequest')),
+        responses: {
+          200: jsonResponse('Email removed.', ref('SimpleSuccess')),
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          403: { $ref: '#/components/responses/Forbidden' },
+          429: { $ref: '#/components/responses/RateLimited' },
+          500: { $ref: '#/components/responses/ServerError' },
+        },
+      },
+    },
     '/api/characters': {
       get: {
         tags: ['Characters'],
@@ -2062,6 +2175,28 @@ export const openApiDocument = {
           403: { $ref: '#/components/responses/Forbidden' },
           404: { $ref: '#/components/responses/NotFound' },
           409: { $ref: '#/components/responses/Conflict' },
+          500: { $ref: '#/components/responses/ServerError' },
+        },
+      },
+    },
+    '/api/admin/users/{uid}/email/resend': {
+      post: {
+        tags: ['Admin'],
+        operationId: 'adminResendEmailVerification',
+        summary: 'Resend address verification (admin)',
+        description:
+          'Queues the same verification letter for a user address. Only when the mail channel is enabled and configured; no target password is required.',
+        parameters: [paramRef('UserUid')],
+        responses: {
+          200: jsonResponse(
+            'Verification email queued.',
+            ref('EmailVerifyQueued'),
+          ),
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          403: { $ref: '#/components/responses/Forbidden' },
+          404: { $ref: '#/components/responses/NotFound' },
+          503: errorResponse('Mail is disabled or not configured.'),
           500: { $ref: '#/components/responses/ServerError' },
         },
       },

@@ -937,4 +937,49 @@ export const ruTranslations = {
   'share.permissionsError': 'Выберите допустимые настройки доступа.',
   'share.updateError': 'Не удалось обновить настройки ссылки.',
   'share.notActiveError': 'Ссылка больше не активна. Выпустите новую.',
+  'settings.email': 'Почта',
+  'settings.emailDesc':
+    'Контакт для подтверждения, сброса пароля и уведомлений о безопасности. Это не способ входа.',
+  'settings.emailVerified': 'Подтверждён',
+  'settings.emailUnverified': 'Не подтверждён',
+  'settings.emailBounced': 'Письма на этот адрес не доставляются',
+  'settings.emailDisabled': 'Почта выключена на этом инстансе.',
+  'settings.emailUnavailable':
+    'Почта недоступна: конфигурация инстанса заполнена не полностью.',
+  'settings.emailNoAddress': 'Почты нет',
+  'settings.emailNoAddressHint':
+    'Адрес появляется, когда логин сам является email. Смените логин на email, чтобы включить почту.',
+  'settings.emailPending': 'Ожидает подтверждения',
+  'settings.confirmEmail': 'Подтвердить почту',
+  'settings.resendEmail': 'Отправить ещё раз',
+  'settings.emailSent':
+    'Письмо с подтверждением отправлено. Ссылка действует 24 часа.',
+  'settings.emailRequestFailed':
+    'Не удалось отправить письмо. Повторите позже.',
+  'settings.removeEmail': 'Удалить почту',
+  'settings.removeEmailHint':
+    'Нужен текущий пароль и, если включён, код второго фактора.',
+  'settings.removeEmailConfirm': 'Удалить почтовый контакт и письма в очереди?',
+  'settings.removeEmailPassword': 'Текущий пароль',
+  'settings.removeEmailCode': 'Код двухфакторной аутентификации',
+  'settings.emailRemoved': 'Почта удалена.',
+  'settings.emailRemoveFailed':
+    'Не удалось удалить почту. Проверьте пароль и код.',
+  'auth.verifyEmail.title': 'Подтверждение почты',
+  'auth.verifyEmail.verifying': 'Подтверждаем адрес…',
+  'auth.verifyEmail.success':
+    'Почта подтверждена. Сброс пароля и уведомления о безопасности теперь доступны.',
+  'auth.verifyEmail.invalid': 'Ссылка неполная или недействительная.',
+  'auth.verifyEmail.expired':
+    'Срок ссылки истёк. Запросите новую в настройках.',
+  'auth.verifyEmail.used': 'Ссылка уже использована.',
+  'auth.verifyEmail.changed':
+    'Адрес изменился после отправки письма. Запросите новую ссылку в настройках.',
+  'auth.verifyEmail.unavailable':
+    'Подтверждение почты недоступно на этом инстансе.',
+  'auth.verifyEmail.confirmButton': 'Подтвердить почту',
+  'auth.verifyEmail.goToSettings': 'Открыть настройки',
+  'auth.verifyEmail.ready': 'Нажмите кнопку, чтобы подтвердить адрес.',
+  'settings.emailBanner':
+    'Подтвердите почту, чтобы включить восстановление доступа и уведомления о безопасности.',
 } satisfies Record<string, string>;

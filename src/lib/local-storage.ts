@@ -20,6 +20,15 @@ export interface LocalUser {
   totpEnabled?: boolean;
   /** Выбранный язык профиля: снимок нужен, чтобы догнать cookie на новом устройстве. */
   language?: Language;
+  /** Почтовый контакт и его состояние; вход по нему не выполняется. */
+  contactEmail?: string;
+  contactEmailVerifiedAt?: string;
+  contactEmailStatus?: 'ok' | 'bounced';
+  /** Новый адрес до подтверждения — только при включённой почте. */
+  pendingContactEmail?: string;
+  /** Флаги канала: UI показывает/скрывает операции, сервер проверяет сам. */
+  mailEnabled?: boolean;
+  mailAvailable?: boolean;
 }
 
 const STORAGE_KEYS = {

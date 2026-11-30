@@ -481,6 +481,24 @@ export async function markFailed(
   return { retry: true, attempts, nextAttemptAt };
 }
 
+/** Убрать из очереди все письма пользователя (удаление почты/аккаунта). */
+export async function removeQueuedMailForUser(uid: string): Promise<number> {
+  let removed = 0;
+  for (const dir of [getMailOutboxDir(), getMailSendingDir()]) {
+    for (const file of await listJobFiles(dir)) {
+      const job = await readJobFile(file);
+      if (!job || job.uid !== uid) continue;
+      try {
+        await fs.unlink(file);
+        removed += 1;
+      } catch {
+        // файл уже забрали/удалили
+      }
+    }
+  }
+  return removed;
+}
+
 /** Снять письмо без отправки (получатель больше не подходит). */
 export async function dropMail(
   job: MailJob,

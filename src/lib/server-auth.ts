@@ -7,6 +7,9 @@ import { defaultDisplayName, isUid, newUid, normalizeLogin } from './ids';
 import type { Language } from './language';
 import { markConsentsErased } from './legal/consents';
 import { LocalUser } from './local-storage';
+import { normalizeEmail } from './mail/address';
+import { getMailRuntimeConfig } from './mail/config';
+import { readEmailIndexForUpdate } from './mail/email-index';
 import {
   hashPassword,
   hashPasswordAsync,
@@ -127,6 +130,7 @@ export { hashPassword } from './security/password';
  * никаких прав они не дают: сервер каждый раз проверяет роль сам.
  */
 export function toLocalUser(user: StoredUser): LocalUser {
+  const mail = getMailRuntimeConfig();
   return {
     uid: user.uid,
     username: user.username,
@@ -137,6 +141,14 @@ export function toLocalUser(user: StoredUser): LocalUser {
     mustChangePassword: !!user.mustChangePassword,
     totpEnabled: !!user.totp?.enabledAt,
     language: user.language,
+    contactEmail: user.contactEmail,
+    contactEmailVerifiedAt: user.contactEmailVerifiedAt,
+    contactEmailStatus: user.contactEmailStatus,
+    ...(mail.enabled && user.pendingContactEmail
+      ? { pendingContactEmail: user.pendingContactEmail }
+      : {}),
+    mailEnabled: mail.enabled,
+    mailAvailable: mail.available,
   };
 }
 
@@ -397,6 +409,20 @@ async function persistNewAccount(
 ): Promise<AuthResult> {
   const uid = newUid();
   const now = new Date().toISOString();
+  // Email-логин сразу становится почтовым контактом, но без подтверждения.
+  // Занятый подтверждённый адрес — нейтральный отказ, аккаунт не создаётся.
+  const contactEmail = normalizeEmail(login);
+  if (contactEmail) {
+    const emailIndex = await readEmailIndexForUpdate();
+    if (emailIndex.emails[contactEmail]) {
+      return {
+        success: false,
+        error: 'This login is already registered.',
+        reason: 'exists',
+      };
+    }
+  }
+
   const user: StoredUser = {
     schemaVersion: USER_SCHEMA_VERSION,
     uid,
@@ -409,6 +435,10 @@ async function persistNewAccount(
     createdAt: now,
     updatedAt: now,
   };
+  if (contactEmail) {
+    user.contactEmail = contactEmail;
+    user.contactEmailSource = 'login-registration';
+  }
 
   if (recoveryPhrase !== undefined && recoveryPhrase.trim() !== '') {
     // На диск — только хэш: фраза доказывает владение аккаунтом (см.

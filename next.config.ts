@@ -146,6 +146,18 @@ const nextConfig: NextConfig = {
       },
       {
         /*
+          Токен подтверждения живёт во fragment ссылки; страница не должна
+          попадать в индекс, кэш или Referer внешнего сайта.
+        */
+        source: '/verify-email',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' },
+          { key: 'Cache-Control', value: 'no-store' },
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+        ],
+      },
+      {
+        /*
           Токен гостевой ссылки живёт в URL: его нельзя индексировать,
           кэшировать и отдавать во внешний Referer. Правило идёт после общего,
           чтобы переопределить Referrer-Policy именно на /share/*.

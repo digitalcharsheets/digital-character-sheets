@@ -937,4 +937,48 @@ export const enTranslations = {
   'share.permissionsError': 'Choose valid access settings.',
   'share.updateError': 'Failed to update the link settings.',
   'share.notActiveError': 'The link is no longer active. Issue a new one.',
+  'settings.email': 'Email',
+  'settings.emailDesc':
+    'Mail contact for verification, password reset and security notices. It is not a sign-in method.',
+  'settings.emailVerified': 'Verified',
+  'settings.emailUnverified': 'Not verified',
+  'settings.emailBounced': 'Delivery failed for this address',
+  'settings.emailDisabled': 'Mail is disabled on this instance.',
+  'settings.emailUnavailable':
+    'Mail is unavailable: the instance configuration is incomplete.',
+  'settings.emailNoAddress': 'No email address',
+  'settings.emailNoAddressHint':
+    'The contact appears when the login itself is an email address. Change the login to an email to enable mail.',
+  'settings.emailPending': 'Pending confirmation',
+  'settings.confirmEmail': 'Confirm email',
+  'settings.resendEmail': 'Send again',
+  'settings.emailSent':
+    'Verification email sent. The link is valid for 24 hours.',
+  'settings.emailRequestFailed': 'Could not send the email. Try again later.',
+  'settings.removeEmail': 'Remove email',
+  'settings.removeEmailHint':
+    'Requires the current password and, if enabled, a two-factor code.',
+  'settings.removeEmailConfirm': 'Remove the mail contact and queued letters?',
+  'settings.removeEmailPassword': 'Current password',
+  'settings.removeEmailCode': 'Two-factor code',
+  'settings.emailRemoved': 'Email removed.',
+  'settings.emailRemoveFailed':
+    'Could not remove the email. Check the password and code.',
+  'auth.verifyEmail.title': 'Email confirmation',
+  'auth.verifyEmail.verifying': 'Confirming the address…',
+  'auth.verifyEmail.success':
+    'Email confirmed. Password reset and security notices are now available.',
+  'auth.verifyEmail.invalid': 'The link is invalid or incomplete.',
+  'auth.verifyEmail.expired':
+    'The link has expired. Request a new one in settings.',
+  'auth.verifyEmail.used': 'The link has already been used.',
+  'auth.verifyEmail.changed':
+    'The address changed after this link was sent. Request a new one in settings.',
+  'auth.verifyEmail.unavailable':
+    'Email confirmation is unavailable on this instance.',
+  'auth.verifyEmail.confirmButton': 'Confirm email',
+  'auth.verifyEmail.goToSettings': 'Open settings',
+  'auth.verifyEmail.ready': 'Press the button to confirm this address.',
+  'settings.emailBanner':
+    'Confirm your email to enable password recovery and security notices.',
 } satisfies Record<string, string>;

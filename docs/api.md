@@ -46,7 +46,9 @@ Adding an endpoint without documenting it fails the unit tests.
 - An account that is deleted or blocked has no valid session: requests answer
   `401`.
 - `GET /api/auth/session` returns the current profile snapshot and is the
-  canonical way for the client to refresh role/block state.
+  canonical way for the client to refresh role/block state. The snapshot also
+  carries `contactEmail`, `contactEmailVerifiedAt`, `contactEmailStatus`,
+  `mailEnabled`/`mailAvailable` and, while mail is enabled, `pendingContactEmail`.
 
 ## Endpoints
 
@@ -105,6 +107,9 @@ contract version in [`src/lib/openapi.ts`](../src/lib/openapi.ts)
 | `POST` | `/api/auth/recover/verify` | — | Check the whole recovery phrase; on success return a single-use token (`{token, expiresAt}`). No session cookie is set. |
 | `POST` | `/api/auth/recover/update` | — | Exchange that token for a new password (and optionally a new phrase); the token is burned. |
 | `POST` | `/api/auth/recover` | — | Legacy alias of `recover/update`; requires a token. The old `username` + three-words body was removed because words from sheets do not prove account ownership. |
+| `POST` | `/api/auth/email/verify/request` | cookie | Send a single-use verification link to `pendingContactEmail` or `contactEmail`. One letter per 60 seconds, five per 15 minutes and five per day per account, twenty per hour per IP; a new request revokes the previous token. `503 mail_disabled` / `mail_unavailable` when the channel is off. |
+| `POST` | `/api/auth/email/verify/confirm` | token | Confirm the address with the token from the fragment; burns the token, writes `contactEmailVerifiedAt` and updates the unique email index. No session is created. |
+| `POST` | `/api/auth/email/remove` | cookie | Remove the mail contact: clears `contactEmail*`, pending fields, the index, tokens and queued letters. Requires the current password and, when enabled, a two-factor code. Works even when mail is disabled. |
 
 Recovery flow:
 
@@ -225,6 +230,7 @@ role → `403` (`tester` is not an administrator).
 | `PUT` | `/api/admin/games` | Set one edition status (`published`/`test`/`hidden`), its `useHostTheme`/`showOnDemo` flags and/or the site title. |
 | `PATCH` | `/api/admin/users/{uid}` | Update fields / password / role / block state. |
 | `DELETE` | `/api/admin/users/{uid}` | Delete the account, its sheets and index entries. |
+| `POST` | `/api/admin/users/{uid}/email/resend` | Resend address verification to the user's address; only when mail is enabled and configured. |
 | `GET` | `/api/admin/users/{uid}/characters` | Read-only sheet summaries for one user. |
 
 Rules and invariants: [admin.md](admin.md).
