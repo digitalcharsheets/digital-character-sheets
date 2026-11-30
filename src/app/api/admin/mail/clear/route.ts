@@ -5,7 +5,7 @@ import { jsonError } from '@/lib/api/respond';
 import {
   clearFailedMail,
   clearMailQueue,
-  resetMailState,
+  resetMailStatistics,
 } from '@/lib/mail/outbox';
 import { readAuthJson } from '@/lib/security/payload';
 
@@ -41,6 +41,8 @@ export async function POST(request: Request) {
       removed: await clearFailedMail(),
     });
   }
-  await resetMailState();
-  return NextResponse.json({ success: true, removed: 0 });
+  return NextResponse.json({
+    success: true,
+    removed: await resetMailStatistics(),
+  });
 }

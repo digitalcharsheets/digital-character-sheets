@@ -1049,7 +1049,7 @@ export const enTranslations = {
   'settings.changeEmail': 'Change email',
   'admin.mailClearQueue': 'Clear queue',
   'admin.mailClearFailed': 'Clear failed',
-  'admin.mailResetStats': 'Reset counters',
+  'admin.mailResetStats': 'Reset statistics',
   'admin.mailClearConfirm': 'This cannot be undone. Continue?',
   'admin.mailCleared': 'Cleared: {count}.',
   'admin.mailReason': 'Reason',
@@ -1062,4 +1062,6 @@ export const enTranslations = {
   'settings.twoFactorSecretCopied': 'Secret copied.',
   'settings.twoFactorLinkCopied': 'Link copied.',
   'settings.twoFactorCopyFailed': 'Could not copy. Select the text manually.',
+  'admin.mailResetStatsHint':
+    'Deletes the sent history, the counters and the last error; idempotency keys are kept.',
 } satisfies Record<string, string>;

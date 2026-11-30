@@ -6,7 +6,7 @@ import { POST as pauseRoute } from '@/app/api/admin/mail/pause/route';
 import { GET as statusRoute } from '@/app/api/admin/mail/status/route';
 import { POST as testRoute } from '@/app/api/admin/mail/test/route';
 import { POST as resetBounceRoute } from '@/app/api/admin/users/[uid]/email/reset-bounce/route';
-import { claimNextMail, markFailed } from '@/lib/mail/outbox';
+import { claimNextMail, markFailed, markSent } from '@/lib/mail/outbox';
 import { getStoredUser } from '@/lib/server-auth';
 import { writeStoredUser } from '@/lib/user-schema';
 
@@ -157,9 +157,21 @@ describe('admin mail API', () => {
     expect((await failed.json()).removed).toBe(1);
     expect((await (await statusRequest()).json()).queue.failed).toBe(0);
 
+    await testRoute(
+      new Request('http://localhost/api/admin/mail/test', {
+        method: 'POST',
+        headers,
+      }),
+    );
+    const sentJob = await claimNextMail();
+    await markSent(sentJob!, 'test-message');
+    expect((await (await statusRequest()).json()).queue.sent).toBe(1);
+
     const stats = await clearRoute(json({ scope: 'stats' }, headers));
     expect(stats.status).toBe(200);
-    expect((await (await statusRequest()).json()).lastError).toBeNull();
+    const after = await (await statusRequest()).json();
+    expect(after.queue.sent).toBe(0);
+    expect(after.lastError).toBeNull();
   });
 
   it('админ может сбросить bounced', async () => {

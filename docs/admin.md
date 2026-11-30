@@ -148,9 +148,10 @@ worker error. Actions:
   or product letters. Deduplication uses `campaignId + uid`.
 - **Reset bounce** — in the user dialog, after the address was fixed or
   changed, an administrator can clear `contactEmailStatus: "bounced"`.
-- **Clear** — remove the unsent queue, the failed list, or reset the counters
-  and last error. Sent history and idempotency keys are kept; clearing cannot
-  be undone.
+- **Clear** — remove the unsent queue, the failed list, or reset the
+  statistics. Resetting statistics deletes the `sent/` metadata (the «sent»
+  counter becomes 0) and the state counters/last error; idempotency keys are
+  kept; clearing cannot be undone.
 
 The API re-checks the administrator role and mail readiness on every action; a
 disabled or incomplete channel answers `503` and the page renders it as a

@@ -211,7 +211,9 @@ need cron or an external queue. Retention: `sent` 30 days, `failed` 7 days,
 and once a day. Queued and failed letters contain the recipient address and the
 rendered body — treat the data-directory backup as personal data. With
 `mail.enabled=false` the worker does not run and the queue freezes; files are
-kept, not deleted. The operator can pause the queue and see its counters, the
+kept, not deleted. `mail.bounceTo` is used as the envelope sender/Return-Path
+for DSNs; if it is empty, `mail.from` is used. The mailbox must be monitored by
+the operator — the app does not parse incoming bounces. The operator can pause the queue and see its counters, the
 last error and the audience size at `/admin/mail`; the pause is stored in
 `<data-dir>/site-settings.json` and acts immediately.
 

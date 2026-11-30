@@ -1051,7 +1051,7 @@ export const ruTranslations = {
   'settings.changeEmail': 'Заменить почту',
   'admin.mailClearQueue': 'Очистить очередь',
   'admin.mailClearFailed': 'Очистить ошибки',
-  'admin.mailResetStats': 'Сбросить счётчики',
+  'admin.mailResetStats': 'Сбросить статистику',
   'admin.mailClearConfirm': 'Отменить это нельзя. Продолжить?',
   'admin.mailCleared': 'Удалено: {count}.',
   'admin.mailReason': 'Причина',
@@ -1065,4 +1065,6 @@ export const ruTranslations = {
   'settings.twoFactorLinkCopied': 'Ссылка скопирована.',
   'settings.twoFactorCopyFailed':
     'Не удалось скопировать. Выделите текст вручную.',
+  'admin.mailResetStatsHint':
+    'Удалит историю отправок (sent), счётчики и последнюю ошибку; ключи идемпотентности останутся.',
 } satisfies Record<string, string>;

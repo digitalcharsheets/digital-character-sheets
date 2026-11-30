@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import type { Dirent } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
@@ -584,6 +585,37 @@ export async function clearFailedMail(): Promise<number> {
 /** Сбросить счётчики и последнюю ошибку, не трогая sent/failed. */
 export async function resetMailState(): Promise<void> {
   await writeMailState(emptyState());
+}
+
+/**
+ * Сбросить статистику: удалить метаданные `sent/` (историю отправок) и
+ * счётчики/lastError. Это то, что видит админ как «Отправлено».
+ */
+export async function resetMailStatistics(): Promise<number> {
+  const removed = await removeFilesRecursive(getMailSentDir());
+  await resetMailState();
+  return removed;
+}
+
+async function removeFilesRecursive(dir: string): Promise<number> {
+  let entries: Dirent[];
+  try {
+    entries = await fs.readdir(dir, { withFileTypes: true });
+  } catch {
+    return 0;
+  }
+  let removed = 0;
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      removed += await removeFilesRecursive(full);
+      await fs.rmdir(full).catch(() => undefined);
+    } else {
+      await fs.unlink(full).catch(() => undefined);
+      removed += 1;
+    }
+  }
+  return removed;
 }
 
 /**

@@ -123,7 +123,13 @@ AUTH, leave **both** `smtp.user` and `smtp.password` empty — that is a relay b
 IP. A user without a password (or the reverse) is an incomplete configuration:
 the channel stays unavailable with `smtp_auth_incomplete`. `secure: false` only
 means "connect with STARTTLS"; it does not disable authentication. Use
-`secure: true` with port 465 for implicit TLS. `transport: "file"`
+`secure: true` with port 465 for implicit TLS.
+
+`mail.bounceTo` is the **envelope sender** (`MAIL FROM`, which becomes
+`Return-Path`), not the visible `From` header: bounces and DSNs go to this
+mailbox while users see `mail.from`. Leave it empty to use `mail.from`. The app
+does not process incoming DSNs — the operator must monitor this mailbox, and
+SPF/DMARC must cover its domain. `transport: "file"`
 writes `.eml` into `<data-dir>/mail/preview/` and is rejected in production.
 If mail is enabled but the required fields are missing, the process starts,
 the channel is unavailable, an error is logged and mail endpoints answer `503

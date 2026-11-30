@@ -97,6 +97,9 @@ function createSmtpTransport(config: MailRuntimeConfig): MailTransport {
         subject: mail.subject,
         text: mail.text,
         html: mail.html,
+        // Bounce-адрес — это MAIL FROM (Return-Path), а не заголовок From:
+        // DSN вернётся оператору, а не пользователю.
+        ...(config.bounceTo ? { envelope: { from: config.bounceTo, to } } : {}),
       });
       return { messageId: info.messageId ?? `smtp:${crypto.randomUUID()}` };
     },

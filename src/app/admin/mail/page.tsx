@@ -339,6 +339,9 @@ export default function AdminMailPage() {
                     {t('admin.mailResetStats')}
                   </Button>
                 </div>
+                <p className="text-muted-foreground text-xs">
+                  {t('admin.mailResetStatsHint')}
+                </p>
               </>
             )}
           </CardContent>

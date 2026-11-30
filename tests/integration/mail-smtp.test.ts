@@ -41,6 +41,7 @@ describe('SMTP транспорт на in-process приёмнике', () => {
         mail: {
           enabled: true,
           from: 'Digital Character Sheets <no-reply@example.org>',
+          bounceTo: 'bounces@example.org',
           smtp: {
             host: '127.0.0.1',
             port: sink.port,
@@ -74,6 +75,9 @@ describe('SMTP транспорт на in-process приёмнике', () => {
       const message = sink.messages[0];
       expect(message.secure).toBe(true);
       expect(message.envelope.rcptTo[0].address).toBe('hero@example.org');
+      // bounceTo уходит в MAIL FROM/Return-Path, а From остаётся красивым.
+      const mailFrom = message.envelope.mailFrom as { address: string };
+      expect(mailFrom.address).toBe('bounces@example.org');
       expect(message.raw).toContain('SMTP-TOKEN-1');
       expect(message.raw).toContain('no-reply@example.org');
       expect(message.raw).toContain('Subject:');

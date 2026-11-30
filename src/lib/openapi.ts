@@ -2390,7 +2390,7 @@ export const openApiDocument = {
         operationId: 'adminMailClear',
         summary: 'Clear queue, failed letters or counters (admin)',
         description:
-          'queue removes unsent outbox/sending letters, failed removes the failed list, stats resets the counters and the last error. `sent/` and idempotency keys are kept.',
+          'queue removes unsent outbox/sending letters, failed removes the failed list, stats deletes the `sent/` metadata and resets the counters and the last error. Idempotency keys are kept.',
         requestBody: jsonBody(ref('MailClearRequest')),
         responses: {
           200: jsonResponse('Cleared.', ref('SimpleSuccess')),
