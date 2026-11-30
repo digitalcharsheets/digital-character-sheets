@@ -24,6 +24,7 @@ import { getInstanceConfig } from '@/lib/config';
 import { LANGUAGE_COOKIE, resolveLanguage } from '@/lib/language';
 import { PRIVACY_VERSION } from '@/lib/legal/privacy';
 import { TERMS_VERSION } from '@/lib/legal/terms';
+import { resolveSiteName } from '@/lib/site-name';
 import { readSiteSettingsCached } from '@/lib/site-settings';
 
 import splashScreens from './splash.generated.json';
@@ -74,11 +75,39 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase = undefined;
   }
 
+  const siteName = await resolveSiteName();
+  const description = `Character sheets for ${GAME_TITLES.join(', ')}`;
+
   return {
     metadataBase,
-    title: 'Digital Character Sheets',
-    description: `Character sheets for ${GAME_TITLES.join(', ')}`,
-    applicationName: 'Digital Character Sheets',
+    title: siteName,
+    description,
+    applicationName: siteName,
+    /*
+      Превью ссылки: картинка одна на инстанс, а подпись к ней берётся из того
+      же имени, что в шапке и во вкладке. `og:type` до этого не выводился —
+      теперь он есть, мессенджерам он нужен для крупной карточки.
+    */
+    openGraph: {
+      type: 'website',
+      siteName,
+      title: siteName,
+      description,
+      images: [
+        {
+          url: '/og.png',
+          width: 1200,
+          height: 630,
+          alt: `${siteName}: a character sheet with a portrait`,
+        },
+      ],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: siteName,
+      description,
+      images: ['/og.png'],
+    },
     appleWebApp: {
       capable: true,
       title: 'DCS',

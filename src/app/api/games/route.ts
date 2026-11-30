@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { listCatalog } from '@/games/character-system';
 import { listGameModules } from '@/games/registry';
+import { getInstanceConfig } from '@/lib/config';
 import {
   canCreateWithModule,
   DEMO_MAX,
@@ -12,6 +13,7 @@ import {
   readGameCatalog,
 } from '@/lib/game-catalog';
 import { getRequestActor } from '@/lib/module-access';
+import { pickSiteName } from '@/lib/site-name';
 
 /**
  * ─── LANDMARK: GET /api/games ──────────────────────────────────────────────
@@ -85,7 +87,13 @@ export async function GET(request: Request) {
   return NextResponse.json({
     success: true,
     role: actor.role,
+    // siteTitle — сырое переопределение для админки, siteName — готовое имя
+    // для шапки: админка, затем instance.publicName, затем продукт.
     siteTitle: catalog.siteTitle ?? null,
+    siteName: pickSiteName(
+      catalog.siteTitle,
+      getInstanceConfig().instance.publicName,
+    ),
     games,
     demo: demoEditions,
     disabled,

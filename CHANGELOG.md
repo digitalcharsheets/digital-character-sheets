@@ -55,6 +55,19 @@ family for the games, and the masters every size is rendered from.
   white flash.
 - `opengraph-image.alt.txt` and `apple-mobile-web-app-capable`: the preview
   image has alt text, and older iOS still opens the added link full screen.
+- `GET /api/games` returns `siteName`: the resolved instance name, so the
+  header can show `instance.publicName` without exposing the config file.
+- `og:type`, `og:site_name` and `og:image:alt` on every page; the preview image
+  moved from the `app/opengraph-image.png` file convention to `public/og.png`
+  so its alt text can follow the instance name.
+
+### Changed
+
+- The instance name comes from one chain: the site title from `/admin`, then
+  `instance.publicName`, then the product name. The header used to fall back to
+  the hardcoded name, so an operator who set `publicName` saw it only in mail.
+  `manifest.name` still takes `publicName` at build time, because the manifest
+  is prerendered.
 - `metadataBase` from `instance.publicUrl`, falling back to `DCS_PUBLIC_URL`:
   behind a reverse proxy the absolute `og:image` URL no longer depends on the
   request `Host`, so messengers stop looking for the image on their own

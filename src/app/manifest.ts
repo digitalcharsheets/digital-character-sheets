@@ -1,22 +1,28 @@
 import type { MetadataRoute } from 'next';
 
+import { getInstanceConfig } from '@/lib/config';
+
 /**
  * ─── LANDMARK: PWA_MANIFEST ────────────────────────────────────────────────
  * Манифест нужен не ради «установки» как таковой, а ради того, как значок
  * выглядит на домашнем экране: без него Android рисует ярлык из favicon на
  * белой подложке, а iOS снимает скриншот страницы.
  *
- * Имя здесь статическое: `siteTitle` из data-dir — настройка инстанса, а
- * манифест собирается один раз на сборку. Короткое имя — `DCS`: под иконкой
- * помещается оно, полное «Digital Character Sheets» обрезается.
+ * `name` берётся из `instance.publicName` на сборке: манифест пререндерится,
+ * поэтому переименование в админке до него не доезжает — там нужна пересборка.
+ * Короткое имя — `DCS`: под иконкой помещается оно, длинное название
+ * обрезается.
  *
  * Иконки печёт `scripts/icons/build.mjs` из `assets/brand/icon-app.svg` и
  * `icon-maskable.svg`; маска лаунчера не наша, поэтому фон идёт во весь
  * квадрат, а знак держится в круге 80 %.
  */
 export default function manifest(): MetadataRoute.Manifest {
+  const siteName =
+    getInstanceConfig().instance.publicName.trim() ||
+    'Digital Character Sheets';
   return {
-    name: 'Digital Character Sheets',
+    name: siteName,
     short_name: 'DCS',
     description:
       'Self-hosted character sheets for D&D 5e, Dark Heresy and custom systems.',

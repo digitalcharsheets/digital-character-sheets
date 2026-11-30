@@ -3,9 +3,12 @@
 import { useEffect, useState } from 'react';
 
 /**
- * Заголовок сайта из `<data-dir>/settings/game-catalog.json` (через публичный
- * `/api/games`). Кэш на уровне модуля: шапка есть на каждой странице, лишние
- * запросы не нужны. `null` — переопределения нет, шапка показывает бренд.
+ * Имя инстанса для шапки: переопределение из админки, иначе
+ * `instance.publicName`, иначе имя продукта — сервер отдаёт готовую строку
+ * (`siteName`), потому что конфиг клиенту не виден.
+ *
+ * Кэш на уровне модуля: шапка есть на каждой странице, лишние запросы не
+ * нужны. `null` — сервер не ответил, шапка показывает имя продукта.
  */
 let cached: string | null | undefined;
 let request: Promise<string | null> | null = null;
@@ -16,10 +19,10 @@ function fetchSiteTitle(): Promise<string | null> {
     .then(async (res) => {
       if (!res.ok) return null;
       const data = (await res.json().catch(() => null)) as {
-        siteTitle?: unknown;
+        siteName?: unknown;
       } | null;
-      return typeof data?.siteTitle === 'string' && data.siteTitle.trim()
-        ? data.siteTitle.trim()
+      return typeof data?.siteName === 'string' && data.siteName.trim()
+        ? data.siteName.trim()
         : null;
     })
     .catch(() => null);

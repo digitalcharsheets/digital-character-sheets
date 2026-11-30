@@ -58,9 +58,11 @@ builds — it just renders a slightly softer icon.
   serves `/manifest.webmanifest`.
 - `app/apple-icon.png` is picked up by the file convention and becomes
   `<link rel="apple-touch-icon">`; iOS ignores the manifest.
-- `app/opengraph-image.png` is the link preview. Next emits the `og:image` and
-  `twitter:image` tags from it; the alt text lives next to it in
-  `app/opengraph-image.alt.txt`.
+- `public/og.png` is the link preview, declared in `generateMetadata` together
+  with `og:type`, `og:site_name` and `og:image:alt`. It used to be the
+  `app/opengraph-image.png` file convention, but the alt text had to follow
+  the instance name, and the file convention takes it from a static `.txt`
+  next to the image.
 - `manifest.shortcuts` are the two long-press actions, `New sheet` and
   `Archive`. The labels are English like the rest of the manifest: it is built
   once and does not know the reader's language.
@@ -77,10 +79,19 @@ builds — it just renders a slightly softer icon.
   an internal `localhost:PORT`; messengers then fetch the image from their own
   localhost and show a preview without one.
 
-The manifest name is static while the header title is not: `siteTitle` from the
-data directory is an instance setting, and the manifest is produced at build
-time. An operator who renames the instance gets the new header text but the
-product icon and `DCS` on the home screen.
+## What the instance is called
+
+One chain, in this order: the site title from `/admin` (stored in the data
+directory), then `instance.publicName` from `dcs.config.json`, then the product
+name. `src/lib/site-name.ts` owns it, and the header, `<title>`,
+`applicationName` and the preview alt text all read it. The admin override
+comes first on purpose: it is the fine-grained runtime knob, and `publicName`
+is almost always set, so the reverse order would make the field useless.
+
+`manifest.name` is the exception: the manifest is prerendered, so it takes
+`instance.publicName` at build time. An admin override renames the header and
+the tab immediately, but the home-screen label only after the next build;
+`short_name` stays `DCS` either way.
 
 ## Usage rules
 

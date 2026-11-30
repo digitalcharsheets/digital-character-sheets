@@ -474,9 +474,9 @@ export async function buildIcons({ root = ROOT, check = false } = {}) {
   const og = join(root, 'assets/brand/og.svg');
   if (existsSync(og)) {
     await emit(
-      join(root, 'src/app/opengraph-image.png'),
+      join(root, 'public/og.png'),
       await renderRaster(og, 1200, 630),
-      'ядро · opengraph-image.png',
+      'ядро · og.png',
     );
   }
 
