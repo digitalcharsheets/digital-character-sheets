@@ -55,8 +55,10 @@ family for the games, and the masters every size is rendered from.
   white flash.
 - `opengraph-image.alt.txt` and `apple-mobile-web-app-capable`: the preview
   image has alt text, and older iOS still opens the added link full screen.
-- `metadataBase` from `instance.publicUrl`: behind a reverse proxy the
-  absolute `og:image` URL no longer depends on the request `Host`.
+- `metadataBase` from `instance.publicUrl`, falling back to `DCS_PUBLIC_URL`:
+  behind a reverse proxy the absolute `og:image` URL no longer depends on the
+  request `Host`, so messengers stop looking for the image on their own
+  localhost.
 
 ### Changed
 

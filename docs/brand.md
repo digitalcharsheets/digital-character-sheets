@@ -69,10 +69,13 @@ builds — it just renders a slightly softer icon.
   `apple-touch-startup-image` links and React moves them into `<head>`.
 - `viewport.themeColor` colours the browser bar. It is set once in
   `src/app/layout.tsx`.
-- `metadataBase` comes from `instance.publicUrl` (`generateMetadata` in the
-  root layout). Without it Next derives the absolute `og:image` URL from the
-  request `Host`, which behind a reverse proxy can point at an internal
-  address. An instance that leaves `publicUrl` empty keeps the old behaviour.
+- `metadataBase` comes from `instance.publicUrl`, falling back to the
+  `DCS_PUBLIC_URL` environment variable (`generateMetadata` in the root
+  layout) — the same canonical address the mail links use, so an operator has
+  one switch for both. Without either value Next derives the absolute
+  `og:image` URL from the request `Host`, which behind a reverse proxy becomes
+  an internal `localhost:PORT`; messengers then fetch the image from their own
+  localhost and show a preview without one.
 
 The manifest name is static while the header title is not: `siteTitle` from the
 data directory is an instance setting, and the manifest is produced at build

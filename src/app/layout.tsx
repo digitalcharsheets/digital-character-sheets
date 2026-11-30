@@ -49,10 +49,15 @@ const GAME_TITLES = [
 
 /**
  * ─── LANDMARK: PAGE_METADATA ───────────────────────────────────────────────
- * `metadataBase` берётся из `instance.publicUrl`: без него Next собирает
- * абсолютный адрес `og:image` из заголовка Host, и за обратным прокси превью
- * ссылки уводит на внутренний адрес. Ссылку читаем на запрос, а не на сборке:
- * self-hosted инстанс может переехать без пересборки.
+ * `metadataBase` берётся из `instance.publicUrl`, а если он пуст — из
+ * `DCS_PUBLIC_URL`: это тот же канонический адрес, на который опирается почта,
+ * поэтому у оператора один переключатель на оба случая.
+ *
+ * Без `metadataBase` Next собирает абсолютный адрес `og:image` из заголовка
+ * Host. За обратным прокси туда попадает внутренний `localhost:PORT`, и
+ * Telegram, VK или Slack скачивают картинку со своего localhost — превью
+ * приходит без неё. Адрес читаем на запрос, а не на сборке: self-hosted
+ * инстанс может переехать без пересборки.
  *
  * iOS не читает manifest: полноэкранный режим, подпись ярлыка и экраны запуска
  * задаются мета-тегами, а иконку Next берёт из `app/apple-icon.png`.
@@ -60,7 +65,9 @@ const GAME_TITLES = [
 export async function generateMetadata(): Promise<Metadata> {
   let metadataBase: URL | undefined;
   try {
-    const publicUrl = getInstanceConfig().instance.publicUrl.trim();
+    const publicUrl =
+      getInstanceConfig().instance.publicUrl.trim() ||
+      (process.env.DCS_PUBLIC_URL ?? '').trim();
     metadataBase = publicUrl ? new URL(publicUrl) : undefined;
   } catch {
     // Кривой URL в конфиге не должен ронять страницу: остаёмся на Host.
