@@ -104,11 +104,30 @@ See [data-storage.md](data-storage.md) for the directory layout.
 
 `dcs.config.json` in the repository root holds what differs between instances:
 the public name, the legal texts switches and the operator's details, the
-hosting provider and the dev hosts that Next allows. A missing file means
-defaults, so a self-hosted instance works without one.
+hosting provider and the dev hosts that Next allows. It is **not tracked by
+git**: the repository ships
+[`dcs.config.example.json`](../dcs.config.example.json), and the working file
+is copied from it on the host. A missing file means defaults, so a
+self-hosted instance works without one.
+
+```bash
+cp dcs.config.example.json dcs.config.json
+chmod 600 dcs.config.json
+# затем заполните реквизиты оператора и, когда понадобится, блок mail
+```
+
+The file carries private values and, once mail is enabled, the SMTP password.
+Keep it `0600`, out of container images and CI artifacts, and mount it at
+runtime when containerising. Back it up like a secret, separately from the
+public repository. `DCS_CONFIG_PATH` may point elsewhere, but `DCS_CONFIG`
+(JSON in an environment variable) is for non-secret overrides only: the value
+is visible to the process environment.
 
 ```json
 {
+  "instance": {
+    "publicName": "Digital Character Sheets"
+  },
   "legal": {
     "privacy": { "enabled": true },
     "terms": { "enabled": false },

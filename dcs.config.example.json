@@ -1,0 +1,28 @@
+{
+  "$comment": "Шаблон инстанс-конфига. Скопируйте в dcs.config.json, заполните своими значениями и выставьте права 0600: файл не отслеживается git и содержит приватные значения. Перезапуск процесса обязателен.",
+  "instance": {
+    "publicName": "Digital Character Sheets"
+  },
+  "legal": {
+    "privacy": {
+      "enabled": true
+    },
+    "terms": {
+      "enabled": false
+    },
+    "operator": {
+      "name": "",
+      "postalAddress": "",
+      "contactEmail": "operator@example.org",
+      "registryNumber": ""
+    },
+    "ageMinimum": 16
+  },
+  "hosting": {
+    "provider": "",
+    "country": "RU"
+  },
+  "dev": {
+    "allowedOrigins": ["localhost", "127.0.0.1"]
+  }
+}

@@ -65,9 +65,9 @@ const nextConfig: NextConfig = {
   deploymentId,
   /*
     Next 16 по умолчанию блокирует cross-origin обращения к dev-ресурсам
-    (/_next/hmr и т.п.). Хосты стенда перечислены в `dcs.config.json`
-    (`dev.allowedOrigins`): у каждого инстанса свои, и правка конфига не
-    требует лезть в этот файл.
+    (/_next/hmr и т.п.). Хосты стенда перечислены в локальном
+    `dcs.config.json` (`dev.allowedOrigins`): у каждого инстанса свои, и
+    правка конфига не требует лезть в этот файл.
   */
   allowedDevOrigins: loadInstanceConfig().dev.allowedOrigins,
   // `X-Powered-By: Next.js` сообщает стек без пользы для приложения.
