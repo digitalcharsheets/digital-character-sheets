@@ -46,6 +46,8 @@ family for the games, and the masters every size is rendered from.
   fell to 0.95 px and the text lines merged into a smear.
 - Game marks share the product frame: the d20, the edition numerals and the
   flask now sit on the same sheet, with the game colour unchanged.
+- The header shows the product mark on every page. It used to show a house
+  icon, so the only place the logo appeared was the browser tab.
 
 ## [0.29.0] - 2026-11-30
 

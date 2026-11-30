@@ -10,7 +10,6 @@ import {
   Eye,
   EyeOff,
   History as HistoryIcon,
-  House,
   LogIn,
   Menu,
   Monitor,
@@ -34,7 +33,7 @@ import {
   getCharacterModule,
   resolveCharacterSystemId,
 } from '@/games/character-system';
-import { getGameMark } from '@/games/favicons';
+import { DEFAULT_MARK, getGameMark } from '@/games/favicons';
 import { useGameUiSlots } from '@/hooks/use-game-ui-slots';
 import { useSiteTitle } from '@/hooks/use-site-title';
 import { type Character } from '@/lib/types';
@@ -253,15 +252,12 @@ export function Header({
             >
               {/* На листе игры — знак этой игры: текст бренда там скрыт, и знак
                 остаётся единственной опорой узнаваемости. На остальных
-                страницах — прежний домик «на главную». */}
-              {displayCharacter ? (
-                <BrandMark
-                  src={getGameMark(systemId)}
-                  className="h-6 w-6 shrink-0"
-                />
-              ) : (
-                <House className="text-primary h-6 w-6 shrink-0" />
-              )}
+                страницах — знак продукта: домик «на главную» ничего не говорил
+                о приложении и менял узнаваемость с каждой страницы. */}
+              <BrandMark
+                src={getGameMark(displayCharacter ? systemId : null)}
+                className="h-6 w-6 shrink-0"
+              />
               {/*
             На широких экранах бренд виден всегда; на листе персонажа текст
             скрыт (там важнее имя), на служебных страницах — скрыт только на

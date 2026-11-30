@@ -31,7 +31,7 @@ test.describe('меню инструментов', () => {
     await page.waitForURL('**/stats-editor');
   });
 
-  test('бренд-ссылка «на главную» — домик, а не щит @fast', async ({
+  test('бренд-ссылка «на главную» — знак продукта, а не домик @fast', async ({
     page,
     context,
   }) => {
@@ -40,6 +40,9 @@ test.describe('меню инструментов', () => {
 
     const brand = page.getByRole('link', { name: 'Back to Dashboard' });
     await expect(brand).toBeVisible();
-    await expect(brand.locator('svg.lucide-house')).toHaveCount(1);
+    // Знак продукта — векторный мастер, тот же, что во вкладке. Домик из
+    // Lucide больше не изображает бренд: он ничего не говорил о приложении.
+    await expect(brand.locator('img[src="/brand-mark.svg"]')).toHaveCount(1);
+    await expect(brand.locator('svg.lucide-house')).toHaveCount(0);
   });
 });
