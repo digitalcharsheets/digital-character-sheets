@@ -181,12 +181,17 @@ build renders it.
 - registry - `src/games/favicons.generated.ts` (not in git, like the other
   `*.generated.ts` files), read through `getGameFavicon` in
   `src/games/favicons.ts`;
-- core - `assets/brand/icon.svg` renders `src/app/favicon.ico` (16/32/48) and
-  `public/favicon-default.png`, and is copied as `public/brand-mark.svg`:
-  vector, no raster.
+- core - `assets/brand/icon.svg` renders frames 32/48 of `src/app/favicon.ico`
+  and `public/favicon-default.png`, and is copied as `public/brand-mark.svg`:
+  vector, no raster. Frame 16 comes from the micro master
+  `assets/brand/icon-16.svg`, and the installation icons
+  (`app/apple-icon.png`, `public/icons/*.png`) come from `icon-app.svg` and
+  `icon-maskable.svg`. Sizes, masters and usage rules live in
+  [brand.md](brand.md).
 - header - on a character sheet the header shows the game mark
   (`public/brand/<id>.svg`, a copy of the plugin master); every other page
-  keeps the house icon. `getGameMark` picks the mark by `systemId`.
+  shows the core mark. `getGameMark` picks the mark by `systemId` and falls
+  back to the core one.
 
 `npm run icons:build` (also `predev`, `prebuild`, `pretest`, `pretypecheck`)
 rewrites the rasters and the registry; `npm run icons:check` re-renders in

@@ -9,6 +9,14 @@ reference plugin. The format follows
 when the stored character format changes, and the migration is listed with the
 release that introduced it.
 
+## [Unreleased]
+
+### Changed
+
+- The tab icon now sits on the product frame: the flask is drawn on a
+  character sheet instead of a bare tile, so the tab and the header read as
+  part of one family. The tile colour is unchanged.
+
 ## [1.9.0] - 2026-11-30
 
 ### Added

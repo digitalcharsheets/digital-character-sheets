@@ -5,6 +5,7 @@
     "plugin-sdk",
     "game-modules",
     "plugin-layout",
+    "brand",
     "data-storage",
     "api",
     "security",

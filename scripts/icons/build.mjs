@@ -9,9 +9,18 @@
  *
  *  Что собирается:
  *
- *    • ядро: `assets/brand/icon.svg` → `src/app/favicon.ico` (16/32/48) и
- *      `public/favicon-default.png` (32). ICO — контейнер с PNG-кадрами,
- *      его собирает `packIco`, потому что sharp не умеет ICO;
+ *    • ядро: `assets/brand/icon.svg` → `src/app/favicon.ico` (32/48) и
+ *      `public/favicon-default.png` (32). Кадр 16 берётся из отдельного
+ *      микро-мастера `assets/brand/icon-16.svg`: в 16 px от рисунка 32-го
+ *      размера остаётся пятно, поэтому это другой рисунок, а не масштаб.
+ *      ICO — контейнер с PNG-кадрами, его собирает `packIco`, потому что
+ *      sharp не умеет ICO;
+ *    • установка и превью ссылки: `assets/brand/icon-app.svg` (фон во весь
+ *      квадрат, знак 86 %) → `src/app/apple-icon.png` (180) и
+ *      `public/icons/icon-192.png`, `icon-512.png`; `icon-maskable.svg`
+ *      (знак 70 %, круг 80 % безопасной зоны) → `maskable-512.png`. Скругление
+ *      не рисуем: его накладывает лаунчер, а обрезанный самим файлом
+ *      квадрат даёт кайму;
  *    • игры: `src/games/<id>/assets/favicon.svg` → `favicon.png` (32) рядом
  *      с мастером и запись в `src/games/favicons.generated.ts`;
  *    • плагин без мастера, но с готовым `favicon.png` (старые плагины и
@@ -58,6 +67,37 @@ export const ICON_SIZE = 32;
 
 /** Размеры кадров в `favicon.ico` (legacy-браузеры просят 16×16). */
 export const CORE_ICO_SIZES = [16, 32, 48];
+
+/** Кадр 16 рисуется отдельным мастером: сжатый 32-й в 16 px не читается. */
+export const MICRO_MASTER = 'assets/brand/icon-16.svg';
+
+/** Иконки установки: полный фон, знак в безопасной зоне. */
+export const APP_ICONS = [
+  {
+    master: 'assets/brand/icon-app.svg',
+    size: 180,
+    file: 'src/app/apple-icon.png',
+    label: 'ядро · apple-icon.png',
+  },
+  {
+    master: 'assets/brand/icon-app.svg',
+    size: 192,
+    file: 'public/icons/icon-192.png',
+    label: 'ядро · icon-192.png',
+  },
+  {
+    master: 'assets/brand/icon-app.svg',
+    size: 512,
+    file: 'public/icons/icon-512.png',
+    label: 'ядро · icon-512.png',
+  },
+  {
+    master: 'assets/brand/icon-maskable.svg',
+    size: 512,
+    file: 'public/icons/maskable-512.png',
+    label: 'ядро · maskable-512.png',
+  },
+];
 
 /** Размер PNG в ICO не может быть больше 256 (поле ширины — один байт). */
 const ICO_MAX_SIZE = 256;
@@ -117,6 +157,14 @@ export function planIcons(root = ROOT) {
  * @param {number} size сторона квадрата в пикселях
  * @returns {Promise<Buffer>} PNG с альфой
  */
+/** Отрисовать мастер в прямоугольник другого формата (превью ссылки). */
+export async function renderRaster(svgPath, width, height) {
+  return sharp(readFileSync(svgPath), { density: 384 })
+    .resize(width, height, { fit: 'cover' })
+    .png({ compressionLevel: 9 })
+    .toBuffer();
+}
+
 export async function renderPng(svgPath, size) {
   return sharp(readFileSync(svgPath), { density: 384 })
     .resize(size, size, {
@@ -242,9 +290,17 @@ export async function buildIcons({ root = ROOT, check = false } = {}) {
     throw new Error(`нет мастер-иконки ядра: assets/brand/icon.svg`);
   }
 
+  // Микро-мастер необязателен: без него кадр 16 рисуется из общего, и знак
+  // просто мылится в вкладке — сборка из-за этого падать не должна.
+  const microMaster = join(root, MICRO_MASTER);
+  const micro = existsSync(microMaster) ? microMaster : brand;
+
   const frames = [];
   for (const size of CORE_ICO_SIZES) {
-    frames.push({ size, png: await renderPng(brand, size) });
+    frames.push({
+      size,
+      png: await renderPng(size === 16 ? micro : brand, size),
+    });
   }
   await emit(
     join(root, 'src/app/favicon.ico'),
@@ -266,6 +322,40 @@ export async function buildIcons({ root = ROOT, check = false } = {}) {
     readFileSync(brand),
     'ядро · brand-mark.svg',
   );
+
+  // Лок-ап «знак + название»: для README, docs и писем, где иконки мало.
+  // Текст в нём остаётся текстом (font-family с запасным system-ui), поэтому
+  // копируется как есть и правится руками, без растеризации.
+  for (const name of ['lockup', 'lockup-inverse']) {
+    const master = join(root, `assets/brand/${name}.svg`);
+    if (!existsSync(master)) continue;
+    await emit(
+      join(root, `public/brand/${name}.svg`),
+      readFileSync(master),
+      `ядро · brand/${name}.svg`,
+    );
+  }
+
+  // Установка на телефон и превью ссылки: то же ядро, но в размерах, которые
+  // просит ОС. Мастер без полного фона подменяется общим — тогда иконка
+  // получится со скруглением, но сборка не встанет.
+  for (const icon of APP_ICONS) {
+    const master = join(root, icon.master);
+    await emit(
+      join(root, icon.file),
+      await renderPng(existsSync(master) ? master : brand, icon.size),
+      icon.label,
+    );
+  }
+
+  const og = join(root, 'assets/brand/og.svg');
+  if (existsSync(og)) {
+    await emit(
+      join(root, 'src/app/opengraph-image.png'),
+      await renderRaster(og, 1200, 630),
+      'ядро · opengraph-image.png',
+    );
+  }
 
   // Копии мастеров игр для шапки: на листе игры стоит знак игры, вне листа —
   // знак ядра. Тоже вектор — растр на 24/48 px не нужен.

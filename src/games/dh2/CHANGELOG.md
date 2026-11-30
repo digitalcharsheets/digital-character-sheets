@@ -11,6 +11,12 @@ release that introduced it.
 
 ## [Unreleased]
 
+### Changed
+
+- The tab icon now sits on the product frame: the edition numeral is drawn
+  on a character sheet instead of an octagon, so the tab and the header read
+  as part of one family. The tile colour is unchanged.
+
 ## [1.25.0] - 2026-11-30
 
 ### Changed

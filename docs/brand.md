@@ -1,0 +1,88 @@
+---
+title: "Brand and icons"
+description: "The product mark, the game mark family, how every icon size is built, and the rules for using the logo"
+---
+
+# Brand and icons
+
+One mark, built once and rendered into every size the product needs. The tab
+icon, the header mark, the home screen icon and the link preview are the same
+drawing at different optical densities — not four separate artworks.
+
+## The mark
+
+A character sheet with a portrait on it: the product promises exactly that, and
+the portrait silhouette survives at 16 px where three text lines do not.
+
+- grid - 32×32, the same as every plugin master;
+- tile - rounded square, `rx 7`, filled with `--primary` (`#4F60C9`);
+- page - `#F8F3E6` (the app paper), with the top-right corner cut;
+- portrait - the tile colour, so it reads as a knockout, not a second colour;
+- game marks - the same frame and page, and instead of the portrait the game's
+  own sign (d20 for D&D 5e, `I` and `II` for the Dark Heresy editions, a flask
+  for Sandbox). The tile colour comes from the plugin manifest, so a game keeps
+  its identity in the tab and in the header.
+
+The frame is the family: the product differs by what sits inside it, not by a
+different silhouette. `public/brand/icon.svg` is the core master;
+`src/games/<id>/assets/favicon.svg` is the same frame per game.
+
+## Sizes and why there are several masters
+
+| Master | Renders | Why a separate file |
+| --- | --- | --- |
+| `assets/brand/icon.svg` | `favicon.ico` 32/48, `public/favicon-default.png` 32, `public/brand-mark.svg` | the normal drawing, 24-512 px |
+| `assets/brand/icon-16.svg` | frame 16 of `favicon.ico` | at 16 px a halved 32 px master turns into a smear: the micro master drops the corner cut, enlarges the portrait and thickens every shape |
+| `assets/brand/icon-app.svg` | `app/apple-icon.png` 180, `public/icons/icon-192.png`, `icon-512.png` | installation needs an opaque full-bleed square: the launcher rounds it, and a file that ships its own rounded corners shows a border |
+| `assets/brand/icon-maskable.svg` | `public/icons/maskable-512.png` | Android crops to a circle; the mark stays inside the 80 % safe circle so nothing important is lost |
+| `assets/brand/og.svg` | `app/opengraph-image.png` (1200×630) | link previews; no text, because the title and description come from metadata and are shown next to the image |
+| `assets/brand/lockup.svg`, `lockup-inverse.svg` | `public/brand/lockup*.svg` | mark plus the name for README, docs and emails; text stays text (`font-family` falls back to `system-ui`), so it copies as is |
+
+Every generated file is committed: a clone builds without rendering anything,
+and `npm run icons:check` (a step of `verify`) fails when a raster lags behind
+its master. The script is `scripts/icons/build.mjs`; rendering uses `sharp` from
+`devDependencies`.
+
+The micro, app, maskable and lockup masters are optional. A missing one falls
+back to the core master, so a fresh plugin fixture or a trimmed checkout still
+builds — it just renders a slightly softer icon.
+
+## Installation and link previews
+
+- `app/manifest.ts` is the PWA manifest: `short_name` is `DCS` (the full name
+  is truncated under the icon), `theme_color` matches the tile, and the icon
+  list points at the generated files. Next emits `<link rel="manifest">` and
+  serves `/manifest.webmanifest`.
+- `app/apple-icon.png` is picked up by the file convention and becomes
+  `<link rel="apple-touch-icon">`; iOS ignores the manifest.
+- `app/opengraph-image.png` is the link preview. Next emits the `og:image` and
+  `twitter:image` tags from it.
+- `viewport.themeColor` colours the browser bar. It is set once in
+  `src/app/layout.tsx`.
+
+The manifest name is static while the header title is not: `siteTitle` from the
+data directory is an instance setting, and the manifest is produced at build
+time. An operator who renames the instance gets the new header text but the
+product icon and `DCS` on the home screen.
+
+## Usage rules
+
+- The mark is never redrawn by hand for a new surface. Add a master, extend
+  `APP_ICONS` in the build script, run `npm run icons:build`.
+- Keep clear space equal to the corner radius (7/32 of the side) around the
+  tile; the launcher crop already assumes it.
+- Do not recolour the page or the portrait: the contrast between `#F8F3E6` and
+  `#4F60C9` is what makes the silhouette work at 16 px.
+- Do not render the mark smaller than 16 px, and never scale the 32 px master
+  down for a 16 px slot — use `icon-16.svg`.
+- On a dark background use the mark as is: the tile carries its own contrast.
+  The lockup has an `-inverse` variant for that.
+- The game tile colour is part of the game's identity; it is set in the plugin
+  manifest and mirrored in the master. Change both or neither.
+
+## Checks
+
+`npm run icons:build` rewrites the rasters, the registry and the brand copies;
+`npm run icons:check` re-renders in memory and compares bytes. A changed
+master without a rebuilt raster fails `verify`, which is the gate that keeps
+the committed PNGs honest.

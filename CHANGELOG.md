@@ -20,8 +20,25 @@ of the app release and remain in the history below.
 
 ## [Unreleased]
 
-No core changes yet. Game plugin changes are listed in the edition changelogs
-above.
+The logo becomes a system instead of one drawing: a product mark, a matching
+family for the games, and the masters every size is rendered from.
+
+### Added
+
+- `docs/brand.md`: the mark, the game family, every size and its master, and
+  the usage rules. Lockup assets `public/brand/lockup.svg` and
+  `lockup-inverse.svg` for README, docs and letters.
+- `assets/brand/icon-app.svg`, `icon-maskable.svg` and `icon-16.svg`: masters
+  for installation and for the 16 px tab, so no surface renders a scaled-down
+  drawing of another size.
+
+### Changed
+
+- New product mark: a character sheet with a portrait. The tab icon gets its
+  own 16 px master instead of being a halved 32 px drawing, where the strokes
+  fell to 0.95 px and the text lines merged into a smear.
+- Game marks share the product frame: the d20, the edition numerals and the
+  flask now sit on the same sheet, with the game colour unchanged.
 
 ## [0.29.0] - 2026-11-30
 
