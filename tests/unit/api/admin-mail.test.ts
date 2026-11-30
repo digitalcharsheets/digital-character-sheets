@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import { POST as campaignRoute } from '@/app/api/admin/mail/campaigns/route';
+import { POST as clearRoute } from '@/app/api/admin/mail/clear/route';
 import { POST as pauseRoute } from '@/app/api/admin/mail/pause/route';
 import { GET as statusRoute } from '@/app/api/admin/mail/status/route';
 import { POST as testRoute } from '@/app/api/admin/mail/test/route';
 import { POST as resetBounceRoute } from '@/app/api/admin/users/[uid]/email/reset-bounce/route';
+import { claimNextMail, markFailed } from '@/lib/mail/outbox';
 import { getStoredUser } from '@/lib/server-auth';
 import { writeStoredUser } from '@/lib/user-schema';
 
@@ -117,6 +119,47 @@ describe('admin mail API', () => {
     const data = await response.json();
     expect(data.recipients).toBe(2);
     expect(data.queued).toBe(2);
+  });
+
+  it('очищает очередь, ошибки и счётчики', async () => {
+    const admin = await verifiedUser('admin@example.com', 'admin');
+    const headers = await adminHeaders(admin.uid);
+    const statusRequest = () =>
+      statusRoute(
+        new Request('http://localhost/api/admin/mail/status', { headers }),
+      );
+
+    await testRoute(
+      new Request('http://localhost/api/admin/mail/test', {
+        method: 'POST',
+        headers,
+      }),
+    );
+    expect((await (await statusRequest()).json()).queue.outbox).toBe(1);
+
+    const queue = await clearRoute(json({ scope: 'queue' }, headers));
+    expect(queue.status).toBe(200);
+    expect((await queue.json()).removed).toBe(1);
+    expect((await (await statusRequest()).json()).queue.outbox).toBe(0);
+
+    await testRoute(
+      new Request('http://localhost/api/admin/mail/test', {
+        method: 'POST',
+        headers,
+      }),
+    );
+    const job = await claimNextMail();
+    await markFailed(job!, new Error('550 no user'), {
+      hardBounce: true,
+      nowMs: Date.now(),
+    });
+    const failed = await clearRoute(json({ scope: 'failed' }, headers));
+    expect((await failed.json()).removed).toBe(1);
+    expect((await (await statusRequest()).json()).queue.failed).toBe(0);
+
+    const stats = await clearRoute(json({ scope: 'stats' }, headers));
+    expect(stats.status).toBe(200);
+    expect((await (await statusRequest()).json()).lastError).toBeNull();
   });
 
   it('админ может сбросить bounced', async () => {

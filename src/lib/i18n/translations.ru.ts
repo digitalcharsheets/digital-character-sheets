@@ -1048,4 +1048,13 @@ export const ruTranslations = {
     'Не удалось добавить адрес. Проверьте пароль и код.',
   'settings.resendEmailHint':
     'Письмо не пришло? Отправьте новую ссылку после отсчёта; повторный запрос гасит предыдущую ссылку.',
+  'settings.changeEmail': 'Заменить почту',
+  'admin.mailClearQueue': 'Очистить очередь',
+  'admin.mailClearFailed': 'Очистить ошибки',
+  'admin.mailResetStats': 'Сбросить счётчики',
+  'admin.mailClearConfirm': 'Отменить это нельзя. Продолжить?',
+  'admin.mailCleared': 'Удалено: {count}.',
+  'admin.mailReason': 'Причина',
+  'admin.mailFormatHint':
+    'Простой текст: пустая строка разделяет абзацы. HTML собирается автоматически и экранируется; markdown и raw HTML не поддерживаются.',
 } satisfies Record<string, string>;

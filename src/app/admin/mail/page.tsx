@@ -27,6 +27,7 @@ interface MailStatus {
   paused: boolean;
   queue: { outbox: number; sending: number; sent: number; failed: number };
   audience: number;
+  reason: string | null;
   lastError: string | null;
 }
 
@@ -125,6 +126,33 @@ export default function AdminMailPage() {
       await load();
     } catch {
       setError(t('admin.mailTestFailed'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const clearMail = async (scope: 'queue' | 'failed' | 'stats') => {
+    if (!window.confirm(t('admin.mailClearConfirm'))) return;
+    setBusy(true);
+    setError('');
+    setMessage('');
+    try {
+      const response = await fetch('/api/admin/mail/clear', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scope }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setError(t('admin.saveFailed'));
+        return;
+      }
+      setMessage(
+        t('admin.mailCleared').replace('{count}', String(data.removed ?? 0)),
+      );
+      await load();
+    } catch {
+      setError(t('admin.saveFailed'));
     } finally {
       setBusy(false);
     }
@@ -264,20 +292,53 @@ export default function AdminMailPage() {
                   </div>
                 </div>
 
+                {status.reason && (
+                  <p className="text-destructive text-xs break-all">
+                    {t('admin.mailReason')}: {status.reason}
+                  </p>
+                )}
                 {status.lastError && (
                   <p className="text-destructive text-xs break-all">
                     {t('admin.mailLastError')}: {status.lastError}
                   </p>
                 )}
 
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={sendTest}
-                  disabled={busy}
-                >
-                  {t('admin.mailTest')}
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={sendTest}
+                    disabled={busy}
+                  >
+                    {t('admin.mailTest')}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => clearMail('queue')}
+                    disabled={
+                      busy || status.queue.outbox + status.queue.sending === 0
+                    }
+                  >
+                    {t('admin.mailClearQueue')}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => clearMail('failed')}
+                    disabled={busy || status.queue.failed === 0}
+                  >
+                    {t('admin.mailClearFailed')}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => clearMail('stats')}
+                    disabled={busy}
+                  >
+                    {t('admin.mailResetStats')}
+                  </Button>
+                </div>
               </>
             )}
           </CardContent>
@@ -331,10 +392,26 @@ export default function AdminMailPage() {
                 </div>
               </div>
 
-              <div className="bg-muted rounded-md p-3 text-sm">
+              <div className="bg-muted space-y-3 rounded-md p-3 text-sm">
                 <p className="font-medium">{t('admin.mailPreview')}</p>
-                <p className="text-muted-foreground">
-                  {textRu || textEn || '—'}
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <p className="text-muted-foreground text-xs">
+                      {t('admin.mailSubjectEn')}
+                    </p>
+                    <p className="font-medium">{subjectEn || '—'}</p>
+                    <p className="whitespace-pre-wrap">{textEn || '—'}</p>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-muted-foreground text-xs">
+                      {t('admin.mailSubjectRu')}
+                    </p>
+                    <p className="font-medium">{subjectRu || '—'}</p>
+                    <p className="whitespace-pre-wrap">{textRu || '—'}</p>
+                  </div>
+                </div>
+                <p className="text-muted-foreground text-xs">
+                  {t('admin.mailFormatHint')}
                 </p>
               </div>
 

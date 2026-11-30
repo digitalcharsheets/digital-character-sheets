@@ -196,8 +196,12 @@ routes answer `503 mail_unavailable`.
 
 SMTP goes to the owner's submission server on port 587 with STARTTLS, TLS 1.2
 or newer and certificate verification; `smtp.caFile` points to a private CA
-bundle when needed. The password lives only in the local `dcs.config.json`
-(`0600`). `mail.transport=file` is a development aid: it renders `.eml` into
+bundle when needed. Empty `smtp.user` **and** `smtp.password` mean no AUTH
+(relay by IP); if only one of them is empty the configuration is incomplete and
+the channel stays unavailable with `smtp_auth_incomplete`. `secure: false` only
+selects STARTTLS — it does not turn authentication off; use `secure: true` with
+port 465 for implicit TLS. The password lives only in the local
+`dcs.config.json` (`0600`). `mail.transport=file` is a development aid: it renders `.eml` into
 `<data-dir>/mail/preview/` and is rejected in production.
 
 The worker starts from `src/instrumentation.ts` only when the channel is

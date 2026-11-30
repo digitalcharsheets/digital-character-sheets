@@ -574,6 +574,18 @@ export const openApiDocument = {
           textRu: { type: 'string', maxLength: 20000 },
         },
       },
+      MailClearRequest: {
+        type: 'object',
+        required: ['scope'],
+        properties: {
+          scope: {
+            type: 'string',
+            enum: ['queue', 'failed', 'stats'],
+            description:
+              'queue — drop unsent letters; failed — drop the failed list; stats — reset counters and the last error.',
+          },
+        },
+      },
       MailPauseRequest: {
         type: 'object',
         required: ['paused'],
@@ -2368,6 +2380,23 @@ export const openApiDocument = {
           403: { $ref: '#/components/responses/Forbidden' },
           409: { $ref: '#/components/responses/Conflict' },
           503: errorResponse('Mail is disabled or not configured.'),
+          500: { $ref: '#/components/responses/ServerError' },
+        },
+      },
+    },
+    '/api/admin/mail/clear': {
+      post: {
+        tags: ['Admin'],
+        operationId: 'adminMailClear',
+        summary: 'Clear queue, failed letters or counters (admin)',
+        description:
+          'queue removes unsent outbox/sending letters, failed removes the failed list, stats resets the counters and the last error. `sent/` and idempotency keys are kept.',
+        requestBody: jsonBody(ref('MailClearRequest')),
+        responses: {
+          200: jsonResponse('Cleared.', ref('SimpleSuccess')),
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          403: { $ref: '#/components/responses/Forbidden' },
           500: { $ref: '#/components/responses/ServerError' },
         },
       },

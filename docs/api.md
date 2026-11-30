@@ -236,6 +236,7 @@ role → `403` (`tester` is not an administrator).
 | `DELETE` | `/api/admin/users/{uid}` | Delete the account, its sheets and index entries. |
 | `GET` | `/api/admin/mail/status` | Enabled/available/paused flags, queue counters, audience size, last worker error. |
 | `POST` | `/api/admin/mail/test` | Queue a test letter to the administrator's own verified address; `400 no_verified_email` otherwise. |
+| `POST` | `/api/admin/mail/clear` | Manual cleanup: `queue` drops unsent letters, `failed` drops the failed list, `stats` resets counters and the last error. `sent/` and idempotency keys are kept. |
 | `POST` | `/api/admin/mail/pause` | Pause or resume the queue (`{ "paused": true|false }`), stored in the runtime site settings. |
 | `POST` | `/api/admin/mail/campaigns` | Queue a bilingual service campaign to confirmed, non-blocked, healthy addresses; returns audience and queued counts. |
 | `POST` | `/api/admin/users/{uid}/email/reset-bounce` | Clear a `bounced` status after the address was fixed or changed. |

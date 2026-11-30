@@ -97,8 +97,7 @@ export function EmailCard() {
     }
   };
 
-  const addEmail = async (event: React.FormEvent) => {
-    event.preventDefault();
+  const addEmail = async () => {
     setError('');
     setSuccess('');
     setAdding(true);
@@ -173,6 +172,7 @@ export function EmailCard() {
 
   const hasEmail = !!user.contactEmail;
   const verified = !!user.contactEmailVerifiedAt;
+  const hasPending = !!user.pendingContactEmail;
 
   return (
     <Card data-testid="settings-email-card">
@@ -204,15 +204,14 @@ export function EmailCard() {
                   if (user.username.includes('@')) setNewEmail(user.username);
                 }}
               >
-                {t('settings.addEmail')}
+                {hasPending
+                  ? t('settings.changeEmail')
+                  : t('settings.addEmail')}
               </Button>
             )}
 
             {user.mailEnabled && user.mailAvailable && addOpen && (
-              <form
-                onSubmit={addEmail}
-                className="space-y-3 rounded-md border p-3"
-              >
+              <div className="space-y-3 rounded-md border p-3">
                 <p className="text-muted-foreground text-xs">
                   {t('settings.addEmailHint')}
                 </p>
@@ -256,7 +255,8 @@ export function EmailCard() {
                 )}
                 <div className="flex flex-wrap gap-2">
                   <Button
-                    type="submit"
+                    type="button"
+                    onClick={addEmail}
                     disabled={adding || addPassword.trim() === ''}
                   >
                     {t('settings.addEmail')}
@@ -274,7 +274,7 @@ export function EmailCard() {
                     {t('common.cancel')}
                   </Button>
                 </div>
-              </form>
+              </div>
             )}
           </div>
         )}

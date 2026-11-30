@@ -73,8 +73,11 @@ metadata, `failed/` keeps undeliverable letters for seven days, `keys/` holds
 idempotency hashes. The worker starts from `instrumentation.ts` only when the
 channel is available: one tick every five seconds, at most ten letters; a
 claimed letter is recovered if the process dies and `sending/` is older than
-15 minutes. Backoff is 1 min / 5 min / 30 min / 2 h / 6 h; a hard 5xx on RCPT
-marks the address `bounced`, a 4xx is retried.
+15 minutes. Backoff is **1 min → 5 min → 30 min → 2 h → 6 h** (five attempts);
+a hard 5xx on RCPT marks the address `bounced` and stops further letters
+immediately, a 4xx or network error is retried with that backoff. There is no
+infinite retry: after the fifth attempt the letter is moved to `failed/` for
+seven days, where the administrator can inspect it or clear it.
 
 The worker re-reads the profile before each send: deleted or blocked accounts
 (except explicit `account_blocked` / `email_removed` notices), changed
@@ -84,7 +87,9 @@ current `contactEmail` (or `pendingContactEmail` for a change).
 
 `mail.paused` in the runtime site settings stops new letters immediately; the
 queue freezes when `mail.enabled=false`, and enabling it again resumes without a
-second confirmation of already verified addresses. Retention: `sent` 30 days,
+second confirmation of already verified addresses. `/admin/mail` can clear the
+unsent queue, the failed list and the counters/last error; sent history and
+idempotency keys are kept. Retention: `sent` 30 days,
 `failed` 7 days, `keys`/`events` 30 days, preview files 1 day; expired letters
 are not sent after a long pause.
 
@@ -113,7 +118,12 @@ are not sent after a long pause.
 
 `instance.publicUrl` (or `DCS_PUBLIC_URL`) is the canonical base for every link.
 SMTP is the owner's submission server on 587 with STARTTLS, TLS 1.2+ and
-certificate verification; `caFile` supports a private CA. `transport: "file"`
+certificate verification; `caFile` supports a private CA. If the server has no
+AUTH, leave **both** `smtp.user` and `smtp.password` empty — that is a relay by
+IP. A user without a password (or the reverse) is an incomplete configuration:
+the channel stays unavailable with `smtp_auth_incomplete`. `secure: false` only
+means "connect with STARTTLS"; it does not disable authentication. Use
+`secure: true` with port 465 for implicit TLS. `transport: "file"`
 writes `.eml` into `<data-dir>/mail/preview/` and is rejected in production.
 If mail is enabled but the required fields are missing, the process starts,
 the channel is unavailable, an error is logged and mail endpoints answer `503
@@ -129,8 +139,12 @@ mount it at runtime when containerising.
 error; it offers a test letter to the administrator's own verified address and
 a bilingual service campaign to confirmed, non-blocked, `ok` addresses (no
 opt-in, unsubscribe or product letters; deduplicated by `campaignId + uid`).
+The campaign editor uses plain text: a blank line separates paragraphs, the
+HTML copy is generated and escaped automatically, and no markdown or raw HTML
+is interpreted. The preview shows both language versions with their subjects.
 The panel also lets an administrator clear a `bounced` status in the user
-dialog.
+dialog and has buttons to clear the unsent queue, the failed list and the
+counters/last error.
 
 ## Testing without a real mailbox
 

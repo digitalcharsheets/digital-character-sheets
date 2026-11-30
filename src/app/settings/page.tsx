@@ -52,6 +52,7 @@ export default function ProfileSettingsPage() {
   const [recoveryPhrase, setRecoveryPhrase] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
   const [totpCode, setTotpCode] = useState('');
+  const [loginError, setLoginError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -68,6 +69,7 @@ export default function ProfileSettingsPage() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setLoginError('');
     setSuccess('');
     if (!user) return;
 
@@ -91,11 +93,11 @@ export default function ProfileSettingsPage() {
       (username.includes('@') || user.username.includes('@')) &&
       username.trim().toLowerCase() !== user.username;
     if (emailLoginChange && !currentPassword) {
-      setError(t('settings.currentPasswordRequired'));
+      setLoginError(t('settings.currentPasswordRequired'));
       return;
     }
     if (emailLoginChange && user.totpEnabled && !totpCode.trim()) {
-      setError(t('settings.twoFactorRequired'));
+      setLoginError(t('settings.twoFactorRequired'));
       return;
     }
 
@@ -127,6 +129,14 @@ export default function ProfileSettingsPage() {
         setRecoveryPhrase('');
         setCurrentPassword('');
         setTotpCode('');
+        setLoginError('');
+      } else if (
+        emailLoginChange &&
+        ['invalid_password', 'totp_invalid', 'totp_unavailable'].includes(
+          data.reason,
+        )
+      ) {
+        setLoginError(data.error || t('settings.saveFailed'));
       } else {
         setError(data.error || t('settings.saveFailed'));
       }
@@ -214,28 +224,45 @@ export default function ProfileSettingsPage() {
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder={t('settings.emailPlaceholder')}
                 />
-                {emailLoginChange && (
+              </div>
+              {emailLoginChange && (
+                <div className="space-y-3 rounded-md border p-3">
                   <p className="text-muted-foreground text-xs">
                     {t('settings.emailChangeHint')}
                   </p>
-                )}
-              </div>
-              {user.totpEnabled &&
-                (username.includes('@') || user.username.includes('@')) &&
-                username.trim().toLowerCase() !== user.username && (
                   <div className="space-y-2">
-                    <Label htmlFor="email-change-totp">
-                      {t('settings.emailChangeTotp')}
+                    <Label htmlFor="email-change-password">
+                      {t('settings.currentPassword')}
                     </Label>
-                    <Input
-                      id="email-change-totp"
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
-                      value={totpCode}
-                      onChange={(e) => setTotpCode(e.target.value)}
+                    <PasswordInput
+                      id="email-change-password"
+                      value={currentPassword}
+                      onChange={(e) => setCurrentPassword(e.target.value)}
+                      placeholder={t('settings.currentPasswordPlaceholder')}
+                      autoComplete="current-password"
                     />
                   </div>
-                )}
+                  {user.totpEnabled && (
+                    <div className="space-y-2">
+                      <Label htmlFor="email-change-totp">
+                        {t('settings.emailChangeTotp')}
+                      </Label>
+                      <Input
+                        id="email-change-totp"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        value={totpCode}
+                        onChange={(e) => setTotpCode(e.target.value)}
+                      />
+                    </div>
+                  )}
+                  {loginError && (
+                    <p className="text-destructive text-sm" role="alert">
+                      {loginError}
+                    </p>
+                  )}
+                </div>
+              )}
             </CardContent>
           </Card>
 

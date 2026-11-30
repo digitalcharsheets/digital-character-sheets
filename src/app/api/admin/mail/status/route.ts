@@ -27,6 +27,7 @@ export async function GET(request: Request) {
     success: true,
     enabled: mail.enabled,
     available: mail.available,
+    reason: mail.reason ?? null,
     paused: settings.mail?.paused ?? false,
     queue,
     audience,

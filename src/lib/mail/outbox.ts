@@ -551,6 +551,41 @@ export async function countMailQueue(): Promise<MailQueueCounts> {
   };
 }
 
+/** Удалить неотправленные письма (outbox + отправляемые). */
+export async function clearMailQueue(): Promise<number> {
+  let removed = 0;
+  for (const dir of [getMailOutboxDir(), getMailSendingDir()]) {
+    for (const file of await listJobFiles(dir)) {
+      try {
+        await fs.unlink(file);
+        removed += 1;
+      } catch {
+        // уже удалён
+      }
+    }
+  }
+  return removed;
+}
+
+/** Удалить письма, которые не удалось отправить. */
+export async function clearFailedMail(): Promise<number> {
+  let removed = 0;
+  for (const file of await listJobFiles(getMailFailedDir())) {
+    try {
+      await fs.unlink(file);
+      removed += 1;
+    } catch {
+      // уже удалён
+    }
+  }
+  return removed;
+}
+
+/** Сбросить счётчики и последнюю ошибку, не трогая sent/failed. */
+export async function resetMailState(): Promise<void> {
+  await writeMailState(emptyState());
+}
+
 /**
  * Retention: `sent` 30 дней, `failed` 7, `keys` 30, `preview` 1,
  * `events` 30. Возвращает число удалённых файлов.

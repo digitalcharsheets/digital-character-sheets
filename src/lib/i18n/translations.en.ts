@@ -1046,4 +1046,13 @@ export const enTranslations = {
     'Could not add the address. Check the password and code.',
   'settings.resendEmailHint':
     'Did not arrive? Send a new link after the countdown; a repeated request revokes the previous link.',
+  'settings.changeEmail': 'Change email',
+  'admin.mailClearQueue': 'Clear queue',
+  'admin.mailClearFailed': 'Clear failed',
+  'admin.mailResetStats': 'Reset counters',
+  'admin.mailClearConfirm': 'This cannot be undone. Continue?',
+  'admin.mailCleared': 'Cleared: {count}.',
+  'admin.mailReason': 'Reason',
+  'admin.mailFormatHint':
+    'Plain text: a blank line separates paragraphs. HTML is generated automatically and escaped; no markdown or raw HTML.',
 } satisfies Record<string, string>;
