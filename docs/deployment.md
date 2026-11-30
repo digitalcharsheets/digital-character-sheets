@@ -113,7 +113,7 @@ self-hosted instance works without one.
 ```bash
 cp dcs.config.example.json dcs.config.json
 chmod 600 dcs.config.json
-# затем заполните реквизиты оператора и, когда понадобится, блок mail
+# fill in the operator details and, later, the mail block
 ```
 
 The file carries private values and, once mail is enabled, the SMTP password.
@@ -126,7 +126,8 @@ is visible to the process environment.
 ```json
 {
   "instance": {
-    "publicName": "Digital Character Sheets"
+    "publicName": "Digital Character Sheets",
+    "publicUrl": "https://dcs.example.org"
   },
   "legal": {
     "privacy": { "enabled": true },
@@ -140,9 +141,31 @@ is visible to the process environment.
     "ageMinimum": 16
   },
   "hosting": { "provider": "", "country": "RU" },
-  "dev": { "allowedOrigins": ["localhost", "127.0.0.1", "dcs.example.org"] }
+  "dev": { "allowedOrigins": ["localhost", "127.0.0.1", "dcs.example.org"] },
+  "mail": {
+    "enabled": false,
+    "transport": "smtp",
+    "from": "Digital Character Sheets <no-reply@mail.example.org>",
+    "bounceTo": "bounces@mail.example.org",
+    "ratePerMinute": 30,
+    "smtp": {
+      "host": "mail.example.org",
+      "port": 587,
+      "secure": false,
+      "user": "dcs@mail.example.org",
+      "password": "",
+      "caFile": ""
+    }
+  }
 }
 ```
+
+`mail` is the instance-level mail channel. It is off by default, and a config
+without the block also means «off»; the values are read once per process, so
+switching it needs a restart. `instance.publicUrl` is the canonical https base
+for links in letters. The SMTP password lives only in this file — never in
+`DCS_CONFIG`, the data directory or the repository. Keep `password` empty in
+the example and in any copy that might be committed.
 
 Precedence: built-in defaults → the file → `DCS_CONFIG`. Values are validated
 on load; a broken file fails the start instead of silently replacing the

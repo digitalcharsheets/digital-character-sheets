@@ -21,6 +21,11 @@ import { z } from 'zod';
  *   2. `dcs.config.json` (или файл из `DCS_CONFIG_PATH`);
  *   3. переменная `DCS_CONFIG` — JSON, накладывается поверх файла.
  *
+ * Блок `mail` — опция инстанса, а не миграция: `enabled=false` по умолчанию,
+ * конфиг без этого блока означает «почта выключена», переключение требует
+ * перезапуска процесса. SMTP-пароль живёт только в этом файле и не
+ * дублируется в env или data-dir.
+ *
  * Модуль обязан оставаться чистым Node: его импортирует `next.config.ts`,
  * который исполняется до сборки приложения.
  */
@@ -35,12 +40,70 @@ const operatorSchema = z.object({
   registryNumber: z.string().default(''),
 });
 
+/**
+ * Submission владельца. Пустые поля допустимы, пока `mail.enabled=false`:
+ * готовность проверяет почтовый модуль, чтобы неполный конфиг не ронял старт.
+ */
+const mailSmtpSchema = z
+  .object({
+    host: z.string().default(''),
+    port: z.number().int().min(1).max(65535).default(587),
+    secure: z.boolean().default(false),
+    user: z.string().default(''),
+    password: z.string().default(''),
+    /** Путь к CA-бандлу для приватного или тестового сертификата. */
+    caFile: z.string().default(''),
+  })
+  .default(() => ({
+    host: '',
+    port: 587,
+    secure: false,
+    user: '',
+    password: '',
+    caFile: '',
+  }));
+
+/**
+ * Почта включается конфигом, а не миграцией. `transport=file` пишет `.eml`
+ * и разрешён только вне production — это проверяет почтовый модуль, а не
+ * схема: конфиг с `file` не должен ронять старт.
+ */
+const mailSchema = z
+  .object({
+    enabled: z.boolean().default(false),
+    transport: z.enum(['smtp', 'file']).default('smtp'),
+    from: z.string().default(''),
+    bounceTo: z.string().default(''),
+    ratePerMinute: z.number().int().min(1).default(30),
+    smtp: mailSmtpSchema,
+  })
+  .default(() => ({
+    enabled: false,
+    transport: 'smtp' as const,
+    from: '',
+    bounceTo: '',
+    ratePerMinute: 30,
+    smtp: {
+      host: '',
+      port: 587,
+      secure: false,
+      user: '',
+      password: '',
+      caFile: '',
+    },
+  }));
+
 export const instanceConfigSchema = z.object({
   instance: z
     .object({
       publicName: z.string().default('Digital Character Sheets'),
+      /** Канонический https-URL для ссылок в письмах; пусто — почта не готова. */
+      publicUrl: z.string().default(''),
     })
-    .default(() => ({ publicName: 'Digital Character Sheets' })),
+    .default(() => ({
+      publicName: 'Digital Character Sheets',
+      publicUrl: '',
+    })),
   legal: z
     .object({
       privacy: z
@@ -81,12 +144,13 @@ export const instanceConfigSchema = z.object({
       allowedOrigins: z.array(z.string()).default([]),
     })
     .default(() => ({ allowedOrigins: [] })),
+  mail: mailSchema,
 });
 
 export type InstanceConfig = z.infer<typeof instanceConfigSchema>;
 
 const DEFAULTS: InstanceConfig = {
-  instance: { publicName: 'Digital Character Sheets' },
+  instance: { publicName: 'Digital Character Sheets', publicUrl: '' },
   legal: {
     privacy: { enabled: true },
     terms: { enabled: false },
@@ -100,6 +164,21 @@ const DEFAULTS: InstanceConfig = {
   },
   hosting: { provider: '', country: 'RU' },
   dev: { allowedOrigins: [] },
+  mail: {
+    enabled: false,
+    transport: 'smtp',
+    from: '',
+    bounceTo: '',
+    ratePerMinute: 30,
+    smtp: {
+      host: '',
+      port: 587,
+      secure: false,
+      user: '',
+      password: '',
+      caFile: '',
+    },
+  },
 };
 
 /** Глубокое слияние объектов; массивы заменяются целиком, а не склеиваются. */

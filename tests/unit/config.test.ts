@@ -91,6 +91,66 @@ describe('instance config', () => {
     expect(loadInstanceConfig().dev.allowedOrigins).toEqual(['b']);
   });
 
+  it('без блока mail почта выключена, publicUrl пуст', () => {
+    const config = loadInstanceConfig();
+    expect(config.instance.publicUrl).toBe('');
+    expect(config.mail).toEqual({
+      enabled: false,
+      transport: 'smtp',
+      from: '',
+      bounceTo: '',
+      ratePerMinute: 30,
+      smtp: {
+        host: '',
+        port: 587,
+        secure: false,
+        user: '',
+        password: '',
+        caFile: '',
+      },
+    });
+  });
+
+  it('блок mail и instance.publicUrl переопределяются файлом и DCS_CONFIG', () => {
+    fs.writeFileSync(
+      file,
+      JSON.stringify({
+        instance: { publicUrl: 'https://dcs.example.org' },
+        mail: {
+          enabled: true,
+          from: 'Digital Character Sheets <no-reply@mail.example.org>',
+          smtp: { host: 'mail.example.org', user: 'dcs@mail.example.org' },
+        },
+      }),
+    );
+    process.env.DCS_CONFIG = JSON.stringify({
+      mail: { smtp: { password: 'test-password' } },
+    });
+
+    const config = loadInstanceConfig();
+    expect(config.instance.publicUrl).toBe('https://dcs.example.org');
+    expect(config.mail.enabled).toBe(true);
+    expect(config.mail.from).toBe(
+      'Digital Character Sheets <no-reply@mail.example.org>',
+    );
+    expect(config.mail.smtp).toEqual({
+      host: 'mail.example.org',
+      port: 587,
+      secure: false,
+      user: 'dcs@mail.example.org',
+      password: 'test-password',
+      caFile: '',
+    });
+  });
+
+  it('неверный mail.transport — исключение с именем поля', () => {
+    fs.writeFileSync(
+      file,
+      JSON.stringify({ mail: { transport: 'carrier-pigeon' } }),
+    );
+    expect(() => loadInstanceConfig()).toThrow(/mail\.transport/);
+  });
+
   it('битый JSON — исключение, а не тихие умолчания', () => {
     fs.writeFileSync(file, '{ oops');
     expect(() => loadInstanceConfig()).toThrow(/dcs\.config\.json/);

@@ -1,7 +1,8 @@
 {
   "$comment": "Шаблон инстанс-конфига. Скопируйте в dcs.config.json, заполните своими значениями и выставьте права 0600: файл не отслеживается git и содержит приватные значения. Перезапуск процесса обязателен.",
   "instance": {
-    "publicName": "Digital Character Sheets"
+    "publicName": "Digital Character Sheets",
+    "publicUrl": "https://dcs.example.org"
   },
   "legal": {
     "privacy": {
@@ -24,5 +25,20 @@
   },
   "dev": {
     "allowedOrigins": ["localhost", "127.0.0.1"]
+  },
+  "mail": {
+    "enabled": false,
+    "transport": "smtp",
+    "from": "Digital Character Sheets <no-reply@mail.example.org>",
+    "bounceTo": "bounces@mail.example.org",
+    "ratePerMinute": 30,
+    "smtp": {
+      "host": "mail.example.org",
+      "port": 587,
+      "secure": false,
+      "user": "dcs@mail.example.org",
+      "password": "",
+      "caFile": ""
+    }
   }
 }

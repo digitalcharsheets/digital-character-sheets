@@ -22,17 +22,26 @@ describe('dcs.config.example.json', () => {
     expect(parsed.success).toBe(true);
     if (!parsed.success) return;
     expect(parsed.data.instance.publicName).toBe('Digital Character Sheets');
+    expect(parsed.data.instance.publicUrl).toBe('https://dcs.example.org');
     expect(parsed.data.legal.privacy.enabled).toBe(true);
     expect(parsed.data.legal.terms.enabled).toBe(false);
     expect(parsed.data.legal.operator.contactEmail).toBe(
       'operator@example.org',
     );
+    expect(parsed.data.mail.enabled).toBe(false);
+    expect(parsed.data.mail.transport).toBe('smtp');
+    expect(parsed.data.mail.smtp.port).toBe(587);
+    expect(parsed.data.mail.smtp.password).toBe('');
   });
 
   it('не содержит реквизитов и адресов конкретного инстанса', () => {
     expect(raw).not.toContain('thfree.ru');
     expect(raw).not.toContain('dcsheets.space');
     expect(raw).not.toContain('ruslan@');
+  });
+
+  it('не содержит секретов SMTP', () => {
+    expect(raw).toMatch(/"password":\s*""/);
   });
 
   it('старый конфиг без необязательных блоков остаётся валидным', () => {
