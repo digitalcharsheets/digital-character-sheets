@@ -78,6 +78,7 @@ export default function LoginPage() {
   // и хук потребовал бы Suspense-обёртку ради одного параметра.
   const [returnTo, setReturnTo] = useState<string | null>(null);
   const [preConsentBusy, setPreConsentBusy] = useState(false);
+  const [emailReset, setEmailReset] = useState(false);
 
   // Восстановление доступа: шаг 1 — проверка фразы, шаг 2 — новые пароль и
   // фраза. Токен из шага 1 живёт только в состоянии страницы: сессия на
@@ -90,6 +91,19 @@ export default function LoginPage() {
   const [newRecoveryPassword, setNewRecoveryPassword] = useState('');
   const [newRecoveryPhrase, setNewRecoveryPhrase] = useState('');
   const [notice, setNotice] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/auth/email/status')
+      .then((response) => response.json())
+      .then((data: { enabled?: boolean; available?: boolean }) => {
+        if (active) setEmailReset(Boolean(data.enabled && data.available));
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     const raw = new URLSearchParams(window.location.search).get('next');
@@ -731,7 +745,7 @@ export default function LoginPage() {
                     </div>
                   )}
 
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <Button
                       type="button"
                       variant="link"
@@ -740,6 +754,13 @@ export default function LoginPage() {
                     >
                       {t('auth.forgotPassword')}
                     </Button>
+                    {emailReset && (
+                      <Button asChild variant="link" className="px-0 text-sm">
+                        <Link href="/reset-password">
+                          {t('auth.resetByEmail')}
+                        </Link>
+                      </Button>
+                    )}
                   </div>
 
                   <Button

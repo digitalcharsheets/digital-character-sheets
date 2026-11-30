@@ -157,6 +157,14 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        source: '/reset-password',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' },
+          { key: 'Cache-Control', value: 'no-store' },
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+        ],
+      },
+      {
         /*
           Токен гостевой ссылки живёт в URL: его нельзя индексировать,
           кэшировать и отдавать во внешний Referer. Правило идёт после общего,

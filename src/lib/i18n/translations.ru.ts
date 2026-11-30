@@ -986,4 +986,23 @@ export const ruTranslations = {
     'Код второго фактора (нужен при смене email-логина)',
   'settings.emailChangeHint':
     'Смена логина на email или с email требует текущий пароль и, при двухфакторной аутентификации, код.',
+  'auth.resetByEmail': 'Сбросить по почте',
+  'auth.resetEmailTitle': 'Сброс пароля',
+  'auth.resetEmailRequestDesc':
+    'Введите логин или подтверждённый адрес почты. Ответ одинаковый, есть аккаунт или нет.',
+  'auth.resetEmailIdentifier': 'Логин или почта',
+  'auth.resetEmailRequestButton': 'Отправить ссылку',
+  'auth.resetEmailSent':
+    'Если аккаунт с подтверждённой почтой существует, ссылка для сброса отправлена.',
+  'auth.resetEmailUnavailable':
+    'Сброс пароля по почте недоступен на этом инстансе.',
+  'auth.resetEmailNewPassword': 'Новый пароль',
+  'auth.resetEmailConfirmPassword': 'Повторите новый пароль',
+  'auth.resetEmailMismatch': 'Пароли не совпадают.',
+  'auth.resetEmailSubmit': 'Установить новый пароль',
+  'auth.resetEmailDone':
+    'Пароль изменён. Двухфакторная аутентификация и резервные коды отключены. Войдите с новым паролем и включите 2FA заново в настройках.',
+  'auth.resetEmailInvalid':
+    'Ссылка недействительна или истекла. Запросите новую.',
+  'auth.resetEmailBackToLogin': 'Вернуться ко входу',
 } satisfies Record<string, string>;

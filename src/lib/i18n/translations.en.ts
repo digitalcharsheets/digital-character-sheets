@@ -985,4 +985,23 @@ export const enTranslations = {
     'Two-factor code (required when changing an email login)',
   'settings.emailChangeHint':
     'Changing a login to or from an email requires the current password and, with two-factor authentication, a code.',
+  'auth.resetByEmail': 'Reset by email',
+  'auth.resetEmailTitle': 'Reset password',
+  'auth.resetEmailRequestDesc':
+    'Enter the login or the confirmed email address. The answer is the same whether the account exists or not.',
+  'auth.resetEmailIdentifier': 'Login or email',
+  'auth.resetEmailRequestButton': 'Send reset link',
+  'auth.resetEmailSent':
+    'If an account with a confirmed email exists, a reset link has been sent.',
+  'auth.resetEmailUnavailable':
+    'Password reset by email is unavailable on this instance.',
+  'auth.resetEmailNewPassword': 'New password',
+  'auth.resetEmailConfirmPassword': 'Repeat new password',
+  'auth.resetEmailMismatch': 'The passwords do not match.',
+  'auth.resetEmailSubmit': 'Set new password',
+  'auth.resetEmailDone':
+    'Password changed. Two-factor authentication and backup codes were disabled. Sign in with the new password; enable 2FA again in settings.',
+  'auth.resetEmailInvalid':
+    'This link is invalid or has expired. Request a new one.',
+  'auth.resetEmailBackToLogin': 'Back to sign-in',
 } satisfies Record<string, string>;

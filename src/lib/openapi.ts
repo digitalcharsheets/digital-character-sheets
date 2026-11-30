@@ -531,6 +531,34 @@ export const openApiDocument = {
           },
         },
       },
+      EmailStatusResponse: {
+        type: 'object',
+        required: ['success', 'enabled', 'available'],
+        properties: {
+          success: { type: 'boolean' },
+          enabled: { type: 'boolean' },
+          available: { type: 'boolean' },
+        },
+        additionalProperties: false,
+      },
+      EmailResetRequest: {
+        type: 'object',
+        required: ['identifier'],
+        properties: {
+          identifier: {
+            type: 'string',
+            description: 'Login or confirmed email address.',
+          },
+        },
+      },
+      EmailResetConfirmRequest: {
+        type: 'object',
+        required: ['token', 'newPassword'],
+        properties: {
+          token: { type: 'string' },
+          newPassword: { type: 'string', minLength: 12, maxLength: 128 },
+        },
+      },
       SharePermissions: {
         type: 'object',
         description:
@@ -1584,6 +1612,55 @@ export const openApiDocument = {
             'Missing, expired or already used recovery token.',
           ),
           429: { $ref: '#/components/responses/RateLimited' },
+          500: { $ref: '#/components/responses/ServerError' },
+        },
+      },
+    },
+    '/api/auth/email/status': {
+      get: {
+        tags: ['Authentication'],
+        operationId: 'emailStatus',
+        summary: 'Public mail-channel status',
+        description:
+          'Two flags for the sign-in page: whether mail is enabled in the instance config and whether its configuration is complete. No addresses or secrets.',
+        security: [],
+        responses: {
+          200: jsonResponse('Mail channel status.', ref('EmailStatusResponse')),
+        },
+      },
+    },
+    '/api/auth/recover/email/request': {
+      post: {
+        tags: ['Authentication'],
+        operationId: 'requestEmailPasswordReset',
+        summary: 'Request a password reset by email',
+        description:
+          'Finds the account by login, then by the verified email index, and queues a single-use 30-minute reset link when the account is not blocked and its address is verified. The answer is always the same. Limited to 3 requests per hour per identifier hash and 10 per hour per IP; 503 when mail is off.',
+        security: [],
+        requestBody: jsonBody(ref('EmailResetRequest')),
+        responses: {
+          200: jsonResponse('Neutral acknowledgement.', ref('SimpleSuccess')),
+          400: { $ref: '#/components/responses/BadRequest' },
+          429: { $ref: '#/components/responses/RateLimited' },
+          503: errorResponse('Mail is disabled or not configured.'),
+          500: { $ref: '#/components/responses/ServerError' },
+        },
+      },
+    },
+    '/api/auth/recover/email/confirm': {
+      post: {
+        tags: ['Authentication'],
+        operationId: 'confirmEmailPasswordReset',
+        summary: 'Set a new password with an email reset token',
+        description:
+          'Exchanges the single-use token for a new password, removes TOTP and backup codes, revokes every session and recovery/email token, and does not create a session. The answer is 400 `invalid_token` for missing, expired or used links.',
+        security: [],
+        requestBody: jsonBody(ref('EmailResetConfirmRequest')),
+        responses: {
+          200: jsonResponse('Password changed.', ref('SimpleSuccess')),
+          400: { $ref: '#/components/responses/BadRequest' },
+          429: { $ref: '#/components/responses/RateLimited' },
+          503: errorResponse('Mail is disabled or not configured.'),
           500: { $ref: '#/components/responses/ServerError' },
         },
       },

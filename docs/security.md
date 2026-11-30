@@ -193,6 +193,18 @@ are not. Plaintext values written by older versions are re-hashed on the first
 successful verification and by the startup pass, so a copied `user.json` no
 longer reveals the phrase.
 
+### Email password reset: residual risk
+
+A verified mailbox is a recovery channel: `POST /api/auth/recover/email/confirm`
+sets a new password **and removes TOTP and backup codes**, matching the
+recovery-phrase flow. The deliberate trade-off is that a compromised mailbox
+means full account takeover, including disabling the second factor; a lost
+phone must not lock the owner out forever. Mitigations: the address must be
+verified, the token is single-use, hashed on disk and expires in 30 minutes,
+responses are neutral and rate limited, and the account receives a
+`recovery_used` notice. The letter itself explains that the link is one-time.
+The operator should treat mailbox security as part of account security.
+
 ## Rate limiting and anti-enumeration
 
 [`src/lib/security/rate-limit.ts`](../src/lib/security/rate-limit.ts) is a

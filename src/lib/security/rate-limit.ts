@@ -116,6 +116,23 @@ export const EMAIL_REMOVE_RATE_LIMIT: RateLimitRule = {
   windowMs: 10 * 60_000,
 };
 
+/** Сброс по почте: 3 в час на identifier-hash, 10 в час на IP. */
+export const EMAIL_RESET_REQUEST_RATE_LIMIT: RateLimitRule = {
+  limit: 3,
+  windowMs: 60 * 60_000,
+};
+
+export const EMAIL_RESET_REQUEST_IP_RATE_LIMIT: RateLimitRule = {
+  limit: 10,
+  windowMs: 60 * 60_000,
+};
+
+/** Подтверждение сброса: 10 попыток за 15 минут на IP. */
+export const EMAIL_RESET_CONFIRM_RATE_LIMIT: RateLimitRule = {
+  limit: 10,
+  windowMs: 15 * 60_000,
+};
+
 /** Auth-мутации под сессией (смена пароля/фразы): 10 за 10 минут. */
 export const AUTH_MUTATION_RATE_LIMIT: RateLimitRule = {
   limit: 10,

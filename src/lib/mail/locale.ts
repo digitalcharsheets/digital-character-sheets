@@ -13,3 +13,11 @@ export function mailLocale(request: Request, user: StoredUser): Language {
     request.headers.get('accept-language'),
   );
 }
+
+/** Локаль по заголовкам запроса, без профиля (форма «забыли пароль»). */
+export function mailRequestLocale(request: Request): Language {
+  return resolveRequestLanguage(
+    request.headers.get('cookie'),
+    request.headers.get('accept-language'),
+  );
+}

@@ -30,7 +30,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 // ── разбор аргументов ───────────────────────────────────────────────────────
-const PRIVACY_VERSION = '2026-11-26';
+const PRIVACY_VERSION = '2026-12-01';
 const TERMS_VERSION = '2026-11-26';
 
 const argv = process.argv.slice(2);

@@ -17,6 +17,15 @@ export const en = {
     expiry: 'The link is valid for 24 hours and can be used once.',
     ignore: 'If you did not request this, ignore this message.',
   },
+  reset: {
+    subject: (publicName: string) => `Reset password in ${publicName}`,
+    heading: 'Reset your password',
+    intro:
+      'A password reset was requested for your account. The link is valid for 30 minutes and can be used once.',
+    button: 'Reset password',
+    ignore:
+      'If you did not request this, ignore this message: the password will not change.',
+  },
   security: {
     heading: 'Security notice',
     advice:

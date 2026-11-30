@@ -110,6 +110,9 @@ contract version in [`src/lib/openapi.ts`](../src/lib/openapi.ts)
 | `POST` | `/api/auth/email/verify/request` | cookie | Send a single-use verification link to `pendingContactEmail` or `contactEmail`. One letter per 60 seconds, five per 15 minutes and five per day per account, twenty per hour per IP; a new request revokes the previous token. `503 mail_disabled` / `mail_unavailable` when the channel is off. |
 | `POST` | `/api/auth/email/verify/confirm` | token | Confirm the address with the token from the fragment; burns the token, writes `contactEmailVerifiedAt` and updates the unique email index. No session is created. |
 | `POST` | `/api/auth/email/remove` | cookie | Remove the mail contact: clears `contactEmail*`, pending fields, the index, tokens and queued letters. Requires the current password and, when enabled, a two-factor code. Works even when mail is disabled. |
+| `POST` | `/api/auth/recover/email/request` | — | Request a password reset by login or confirmed email. The answer is always the same; 3 requests per hour per identifier hash, 10 per hour per IP. `503 mail_disabled` / `mail_unavailable` when the channel is off. |
+| `POST` | `/api/auth/recover/email/confirm` | token | Exchange the single-use 30-minute token for a new password. Removes TOTP and backup codes, revokes every session and recovery/email token, and creates no session. |
+| `GET` | `/api/auth/email/status` | — | Public `{enabled, available}` flags for the sign-in page; no addresses or secrets. |
 
 Recovery flow:
 
