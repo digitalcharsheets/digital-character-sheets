@@ -121,7 +121,7 @@ export function EmailCard() {
   const verified = !!user.contactEmailVerifiedAt;
 
   return (
-    <Card>
+    <Card data-testid="settings-email-card">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Mail className="h-5 w-5" />
