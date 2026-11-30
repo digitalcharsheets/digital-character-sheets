@@ -48,6 +48,16 @@ const GAME_TITLES = [
 export const metadata: Metadata = {
   title: 'Digital Character Sheets',
   description: `Character sheets for ${GAME_TITLES.join(', ')}`,
+  applicationName: 'Digital Character Sheets',
+  /*
+    iOS не читает manifest: полноэкранный режим и подпись ярлыка задаются
+    этими мета-тегами, а иконку Next берёт из `app/apple-icon.png`.
+  */
+  appleWebApp: {
+    capable: true,
+    title: 'DCS',
+    statusBarStyle: 'default',
+  },
 };
 
 export const viewport: Viewport = {
@@ -55,6 +65,12 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 5,
   userScalable: true,
+  /*
+    Цвет системной полосы и адресной строки. Тот же цвет, что у плитки
+    знака: иконка во вкладке и полоса браузера не спорят. Манифест красит
+    им же экран запуска.
+  */
+  themeColor: '#4F60C9',
 };
 
 export default async function RootLayout({

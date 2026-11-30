@@ -31,6 +31,13 @@ family for the games, and the masters every size is rendered from.
 - `assets/brand/icon-app.svg`, `icon-maskable.svg` and `icon-16.svg`: masters
   for installation and for the 16 px tab, so no surface renders a scaled-down
   drawing of another size.
+- PWA manifest (`src/app/manifest.ts`): `short_name` `DCS`, theme colour
+  `#4F60C9`, icons 192/512 and a maskable 512. "Add to home screen" now shows
+  the product icon instead of a favicon on a white plate, and the launcher can
+  crop it to a circle without losing the mark.
+- `appleWebApp` metadata and `viewport.themeColor`: iOS opens an added link
+  full screen and labels it `DCS`, the browser bar is tinted with the tile
+  colour.
 
 ### Changed
 
