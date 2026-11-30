@@ -13,7 +13,7 @@
  * сведений о защите), ст. 18.1 ч. 1 п. 2 (цели, категории данных и субъектов,
  * способы, сроки, порядок уничтожения), Рекомендации РКН от 31.07.2017.
  */
-export const PRIVACY_VERSION = '2026-12-01';
+export const PRIVACY_VERSION = '2026-12-02';
 
 /** Данные оператора и хостинга, подставляемые в текст. */
 export interface PolicyContext {
@@ -28,20 +28,16 @@ export interface PolicyContext {
 
 function operatorRu(ctx: PolicyContext): string {
   return ctx.operatorName
-    ? `Оператор инстанса — ${ctx.operatorName}, физическое лицо, применяющее налог на
-профессиональный доход (самозанятый).`
-    : `Оператор инстанса — физическое лицо, применяющее налог на профессиональный
-доход (самозанятый). ФИО и адрес для корреспонденции — по запросу на
-${ctx.contactEmail}.`;
+    ? `Оператор инстанса — ${ctx.operatorName}, физическое лицо.`
+    : `Оператор инстанса — физическое лицо. ФИО и адрес для корреспонденции —
+по запросу на ${ctx.contactEmail}.`;
 }
 
 function operatorEn(ctx: PolicyContext): string {
   return ctx.operatorName
-    ? `The operator of this instance is ${ctx.operatorName}, an individual applying the
-Russian professional income tax (self-employed).`
-    : `The operator of this instance is an individual applying the Russian
-professional income tax (self-employed). The full name and postal address are
-available on request at ${ctx.contactEmail}.`;
+    ? `The operator of this instance is ${ctx.operatorName}, an individual.`
+    : `The operator of this instance is an individual. The full name and postal
+address are available on request at ${ctx.contactEmail}.`;
 }
 
 function postalRu(ctx: PolicyContext): string {

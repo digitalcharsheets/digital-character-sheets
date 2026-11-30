@@ -9,7 +9,7 @@ import type { PolicyContext } from './privacy';
  * Версия живёт рядом с версией политики и пишется в журнал согласий: правка
  * текста — новая редакция, а не молчаливая замена.
  */
-export const TERMS_VERSION = '2026-11-26';
+export const TERMS_VERSION = '2026-12-02';
 
 const RU = `## О чём этот документ
 
@@ -24,9 +24,8 @@ const RU = `## О чём этот документ
 
 ## Кто мы
 
-Оператор инстанса — физическое лицо, применяющее налог на профессиональный
-доход (самозанятый). Это не компания: инстанс ведёт один человек. Связаться:
-${'{contactEmail}'}.
+Оператор инстанса — физическое лицо. Это не компания: инстанс ведёт один
+человек. Связаться: ${'{contactEmail}'}.
 
 ## Что такое сервис
 
@@ -134,9 +133,8 @@ not register and do not use the service.
 
 ## Who we are
 
-The operator of this instance is an individual applying the Russian professional
-income tax (self-employed). This is not a company: the instance is run by one
-person. Contact: ${'{contactEmail}'}.
+The operator of this instance is an individual. This is not a company: the
+instance is run by one person. Contact: ${'{contactEmail}'}.
 
 ## What the service is
 
@@ -237,7 +235,7 @@ Operator: ${'{operatorLine}'}. E-mail: ${'{contactEmail}'}.
 function fill(template: string, ctx: PolicyContext): string {
   const operatorLine = ctx.operatorName
     ? ctx.operatorName
-    : 'физическое лицо (самозанятый); ФИО и адрес — по запросу';
+    : 'физическое лицо; ФИО и адрес — по запросу';
   return template
     .replaceAll('{contactEmail}', ctx.contactEmail)
     .replaceAll('{operatorLine}', operatorLine);
