@@ -20,8 +20,14 @@ of the app release and remain in the history below.
 
 ## [Unreleased]
 
+No core changes yet. Game plugin changes are listed in the edition changelogs
+above.
+
+## [0.30.0] - 2026-12-01
+
 The logo becomes a system instead of one drawing: a product mark, a matching
-family for the games, and the masters every size is rendered from.
+family for the games, and the masters every size is rendered from. The mail
+channel arrives as an optional, off-by-default service.
 
 ### Added
 
@@ -74,9 +80,6 @@ family for the games, and the masters every size is rendered from.
   behind a reverse proxy the absolute `og:image` URL no longer depends on the
   request `Host`, so messengers stop looking for the image on their own
   localhost.
-
-### Changed
-
 - New product mark: a character sheet with a portrait. The tab icon gets its
   own 16 px master instead of being a halved 32 px drawing, where the strokes
   fell to 0.95 px and the text lines merged into a smear.

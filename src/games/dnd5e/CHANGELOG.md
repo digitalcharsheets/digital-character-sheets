@@ -11,6 +11,8 @@ release that introduced it.
 
 ## [Unreleased]
 
+## [1.20.0] - 2026-12-01
+
 ### Changed
 
 - The tab icon now sits on the product frame: the d20 is drawn on a

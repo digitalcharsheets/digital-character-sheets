@@ -11,6 +11,8 @@ release that introduced it.
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-01
+
 ### Changed
 
 - The tab icon now sits on the product frame: the flask is drawn on a
