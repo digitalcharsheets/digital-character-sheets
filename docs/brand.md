@@ -36,6 +36,9 @@ different silhouette. `public/brand/icon.svg` is the core master;
 | `assets/brand/icon-app.svg` | `app/apple-icon.png` 180, `public/icons/icon-192.png`, `icon-512.png` | installation needs an opaque full-bleed square: the launcher rounds it, and a file that ships its own rounded corners shows a border |
 | `assets/brand/icon-maskable.svg` | `public/icons/maskable-512.png` | Android crops to a circle; the mark stays inside the 80 % safe circle so nothing important is lost |
 | `assets/brand/og.svg` | `app/opengraph-image.png` (1200×630) | link previews; no text, because the title and description come from metadata and are shown next to the image |
+| `assets/brand/icon-mono.svg` | `public/icons/monochrome-512.png`, `public/brand/mask-icon.svg` | Android 13+ tints themed icons itself, Safari masks a pinned tab; both need one silhouette with a transparent background |
+| `assets/brand/shortcut-new.svg`, `shortcut-archive.svg` | `public/icons/shortcut-*-96.png` | the long-press menu on the app icon; 96 px is what Android asks for |
+| `assets/brand/mark-paper.svg` | `public/splash/<w>x<h>.png` (12 sizes) | iOS launch screens: the mark centered on the tile colour, generated per device size |
 | `assets/brand/lockup.svg`, `lockup-inverse.svg` | `public/brand/lockup*.svg` | mark plus the name for README, docs and emails; text stays text (`font-family` falls back to `system-ui`), so it copies as is |
 
 Every generated file is committed: a clone builds without rendering anything,
@@ -56,9 +59,20 @@ builds — it just renders a slightly softer icon.
 - `app/apple-icon.png` is picked up by the file convention and becomes
   `<link rel="apple-touch-icon">`; iOS ignores the manifest.
 - `app/opengraph-image.png` is the link preview. Next emits the `og:image` and
-  `twitter:image` tags from it.
+  `twitter:image` tags from it; the alt text lives next to it in
+  `app/opengraph-image.alt.txt`.
+- `manifest.shortcuts` are the two long-press actions, `New sheet` and
+  `Archive`. The labels are English like the rest of the manifest: it is built
+  once and does not know the reader's language.
+- `app/splash.generated.json` lists the iOS launch screens (URL plus the
+  `media` query for the device size). The layout renders them as
+  `apple-touch-startup-image` links and React moves them into `<head>`.
 - `viewport.themeColor` colours the browser bar. It is set once in
   `src/app/layout.tsx`.
+- `metadataBase` comes from `instance.publicUrl` (`generateMetadata` in the
+  root layout). Without it Next derives the absolute `og:image` URL from the
+  request `Host`, which behind a reverse proxy can point at an internal
+  address. An instance that leaves `publicUrl` empty keeps the old behaviour.
 
 The manifest name is static while the header title is not: `siteTitle` from the
 data directory is an instance setting, and the manifest is produced at build
@@ -75,6 +89,8 @@ product icon and `DCS` on the home screen.
   `#4F60C9` is what makes the silhouette work at 16 px.
 - Do not render the mark smaller than 16 px, and never scale the 32 px master
   down for a 16 px slot — use `icon-16.svg`.
+- Launch screens are generated, never hand-painted: change `SPLASH_SCREENS` in
+  the build script and rerun `npm run icons:build`.
 - On a dark background use the mark as is: the tile carries its own contrast.
   The lockup has an `-inverse` variant for that.
 - The game tile colour is part of the game's identity; it is set in the plugin
@@ -82,7 +98,8 @@ product icon and `DCS` on the home screen.
 
 ## Checks
 
-`npm run icons:build` rewrites the rasters, the registry and the brand copies;
+`npm run icons:build` rewrites the rasters, the registry, the splash set and
+the brand copies;
 `npm run icons:check` re-renders in memory and compares bytes. A changed
 master without a rebuilt raster fails `verify`, which is the gate that keeps
 the committed PNGs honest.

@@ -45,6 +45,18 @@ family for the games, and the masters every size is rendered from.
 - `appleWebApp` metadata and `viewport.themeColor`: iOS opens an added link
   full screen and labels it `DCS`, the browser bar is tinted with the tile
   colour.
+- Two long-press shortcuts on the installed icon: `New sheet` (`/new`) and
+  `Archive` (`/archive`), each with a 96 px icon.
+- `monochrome-512.png` in the manifest: Android 13+ themed icons tint the mark
+  instead of drawing a coloured square next to them.
+- `brand/mask-icon.svg`: a one-colour silhouette for Safari pinned tabs.
+- Twelve iOS launch screens (`public/splash/*.png`) and their
+  `apple-touch-startup-image` links: an installed link no longer opens with a
+  white flash.
+- `opengraph-image.alt.txt` and `apple-mobile-web-app-capable`: the preview
+  image has alt text, and older iOS still opens the added link full screen.
+- `metadataBase` from `instance.publicUrl`: behind a reverse proxy the
+  absolute `og:image` URL no longer depends on the request `Host`.
 
 ### Changed
 

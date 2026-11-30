@@ -127,3 +127,4 @@ __pycache__/
 
 # сгенерированные из манифестов: npm run plugins:generate (postinstall, prebuild, predev)
 src/games/*.generated.ts
+src/app/*.generated.json

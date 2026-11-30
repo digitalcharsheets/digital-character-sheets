@@ -71,6 +71,53 @@ export const CORE_ICO_SIZES = [16, 32, 48];
 /** Кадр 16 рисуется отдельным мастером: сжатый 32-й в 16 px не читается. */
 export const MICRO_MASTER = 'assets/brand/icon-16.svg';
 
+/** Монохромная иконка: Android 13+ тонирует её сам, поэтому один цвет. */
+export const MONOCHROME_ICON = {
+  master: 'assets/brand/icon-mono.svg',
+  size: 512,
+  file: 'public/icons/monochrome-512.png',
+  label: 'ядро · monochrome-512.png',
+};
+
+/** Иконки ярлыков приложения (долгое нажатие на иконку). */
+export const SHORTCUT_ICONS = [
+  {
+    master: 'assets/brand/shortcut-new.svg',
+    size: 96,
+    file: 'public/icons/shortcut-new-96.png',
+    label: 'ядро · shortcut-new-96.png',
+  },
+  {
+    master: 'assets/brand/shortcut-archive.svg',
+    size: 96,
+    file: 'public/icons/shortcut-archive-96.png',
+    label: 'ядро · shortcut-archive-96.png',
+  },
+];
+
+/**
+ * Экраны запуска iOS. Размеры — в пикселях устройства: iOS выбирает файл по
+ * `media` из CSS-размеров и плотности, поэтому тройка (cssWidth, cssHeight,
+ * dpr) должна давать ровно width×height.
+ */
+export const SPLASH_SCREENS = [
+  { width: 640, height: 1136, cssWidth: 320, cssHeight: 568, dpr: 2 },
+  { width: 750, height: 1334, cssWidth: 375, cssHeight: 667, dpr: 2 },
+  { width: 1242, height: 2208, cssWidth: 414, cssHeight: 736, dpr: 3 },
+  { width: 1125, height: 2436, cssWidth: 375, cssHeight: 812, dpr: 3 },
+  { width: 828, height: 1792, cssWidth: 414, cssHeight: 896, dpr: 2 },
+  { width: 1242, height: 2688, cssWidth: 414, cssHeight: 896, dpr: 3 },
+  { width: 1170, height: 2532, cssWidth: 390, cssHeight: 844, dpr: 3 },
+  { width: 1284, height: 2778, cssWidth: 428, cssHeight: 926, dpr: 3 },
+  { width: 1179, height: 2556, cssWidth: 393, cssHeight: 852, dpr: 3 },
+  { width: 1206, height: 2622, cssWidth: 402, cssHeight: 874, dpr: 3 },
+  { width: 1290, height: 2796, cssWidth: 430, cssHeight: 932, dpr: 3 },
+  { width: 1320, height: 2868, cssWidth: 440, cssHeight: 956, dpr: 3 },
+];
+
+/** Фон экрана запуска — цвет плитки знака. */
+const SPLASH_BACKGROUND = '#4F60C9';
+
 /** Иконки установки: полный фон, знак в безопасной зоне. */
 export const APP_ICONS = [
   {
@@ -157,6 +204,36 @@ export function planIcons(root = ROOT) {
  * @param {number} size сторона квадрата в пикселях
  * @returns {Promise<Buffer>} PNG с альфой
  */
+/** Экран запуска: фон во весь кадр и знак по центру. */
+async function renderSplash(master, width, height) {
+  const mark = Math.round(Math.min(width, height) * 0.48);
+  return sharp({
+    create: {
+      width,
+      height,
+      channels: 4,
+      background: SPLASH_BACKGROUND,
+    },
+  })
+    .composite([{ input: await renderPng(master, mark), gravity: 'center' }])
+    .png({ compressionLevel: 9 })
+    .toBuffer();
+}
+
+/** Список экранов запуска для `layout.tsx`: JSON, чтобы не тащить шрифты. */
+export function generateSplashManifest(screens) {
+  return `${JSON.stringify(
+    screens.map(({ width, height, cssWidth, cssHeight, dpr }) => ({
+      href: `/splash/${width}x${height}.png`,
+      media:
+        `(device-width: ${cssWidth}px) and (device-height: ${cssHeight}px)` +
+        ` and (-webkit-device-pixel-ratio: ${dpr})`,
+    })),
+    null,
+    2,
+  )}\n`;
+}
+
 /** Отрисовать мастер в прямоугольник другого формата (превью ссылки). */
 export async function renderRaster(svgPath, width, height) {
   return sharp(readFileSync(svgPath), { density: 384 })
@@ -345,6 +422,52 @@ export async function buildIcons({ root = ROOT, check = false } = {}) {
       join(root, icon.file),
       await renderPng(existsSync(master) ? master : brand, icon.size),
       icon.label,
+    );
+  }
+
+  // Монохром и ярлыки приложения: Android 13+ тонирует первый сам, второй
+  // показывается в долгом нажатии на иконку.
+  const monochromeMaster = join(root, MONOCHROME_ICON.master);
+  if (existsSync(monochromeMaster)) {
+    await emit(
+      join(root, MONOCHROME_ICON.file),
+      await renderPng(monochromeMaster, MONOCHROME_ICON.size),
+      MONOCHROME_ICON.label,
+    );
+    // Тот же силуэт годится для закреплённой вкладки Safari: она маскирует
+    // картинку в один цвет и берёт форму.
+    await emit(
+      join(root, 'public/brand/mask-icon.svg'),
+      readFileSync(monochromeMaster),
+      'ядро · brand/mask-icon.svg',
+    );
+  }
+
+  for (const icon of SHORTCUT_ICONS) {
+    const master = join(root, icon.master);
+    if (!existsSync(master)) continue;
+    await emit(
+      join(root, icon.file),
+      await renderPng(master, icon.size),
+      icon.label,
+    );
+  }
+
+  // Экраны запуска iOS. Без них «апка» с домашнего экрана открывается белой
+  // вспышкой: iOS показывает пустой экран, пока грузится документ.
+  const splashMaster = join(root, 'assets/brand/mark-paper.svg');
+  if (existsSync(splashMaster)) {
+    for (const screen of SPLASH_SCREENS) {
+      await emit(
+        join(root, `public/splash/${screen.width}x${screen.height}.png`),
+        await renderSplash(splashMaster, screen.width, screen.height),
+        `ядро · splash/${screen.width}x${screen.height}.png`,
+      );
+    }
+    await emit(
+      join(root, 'src/app/splash.generated.json'),
+      Buffer.from(generateSplashManifest(SPLASH_SCREENS), 'utf8'),
+      'ядро · splash.generated.json',
     );
   }
 

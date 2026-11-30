@@ -44,6 +44,46 @@ export default function manifest(): MetadataRoute.Manifest {
         type: 'image/png',
         purpose: 'maskable',
       },
+      /*
+        Android 13+ перекрашивает такую иконку под обои: она обязана быть
+        одним силуэтом без фона, иначе система покажет цветной квадрат.
+      */
+      {
+        src: '/icons/monochrome-512.png',
+        sizes: '512x512',
+        type: 'image/png',
+        purpose: 'monochrome',
+      },
+    ],
+    /*
+      Долгое нажатие на иконку. Подписи английские, как и остальные поля
+      манифеста: он собирается на сборке и не знает языка пользователя.
+    */
+    shortcuts: [
+      {
+        name: 'New sheet',
+        short_name: 'New sheet',
+        url: '/new',
+        icons: [
+          {
+            src: '/icons/shortcut-new-96.png',
+            sizes: '96x96',
+            type: 'image/png',
+          },
+        ],
+      },
+      {
+        name: 'Archive',
+        short_name: 'Archive',
+        url: '/archive',
+        icons: [
+          {
+            src: '/icons/shortcut-archive-96.png',
+            sizes: '96x96',
+            type: 'image/png',
+          },
+        ],
+      },
     ],
   };
 }

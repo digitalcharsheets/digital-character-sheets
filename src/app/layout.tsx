@@ -26,6 +26,8 @@ import { PRIVACY_VERSION } from '@/lib/legal/privacy';
 import { TERMS_VERSION } from '@/lib/legal/terms';
 import { readSiteSettingsCached } from '@/lib/site-settings';
 
+import splashScreens from './splash.generated.json';
+
 /*
   Обе гарнитуры — с кириллицей: `Space Grotesk` её не содержит, и русские
   заголовки рисовались системным фолбэком с другими метриками. `Manrope` —
@@ -45,20 +47,51 @@ const GAME_TITLES = [
   ...new Set(listGamePlugins().map((plugin) => plugin.manifest.game.name.en)),
 ];
 
-export const metadata: Metadata = {
-  title: 'Digital Character Sheets',
-  description: `Character sheets for ${GAME_TITLES.join(', ')}`,
-  applicationName: 'Digital Character Sheets',
-  /*
-    iOS не читает manifest: полноэкранный режим и подпись ярлыка задаются
-    этими мета-тегами, а иконку Next берёт из `app/apple-icon.png`.
-  */
-  appleWebApp: {
-    capable: true,
-    title: 'DCS',
-    statusBarStyle: 'default',
-  },
-};
+/**
+ * ─── LANDMARK: PAGE_METADATA ───────────────────────────────────────────────
+ * `metadataBase` берётся из `instance.publicUrl`: без него Next собирает
+ * абсолютный адрес `og:image` из заголовка Host, и за обратным прокси превью
+ * ссылки уводит на внутренний адрес. Ссылку читаем на запрос, а не на сборке:
+ * self-hosted инстанс может переехать без пересборки.
+ *
+ * iOS не читает manifest: полноэкранный режим, подпись ярлыка и экраны запуска
+ * задаются мета-тегами, а иконку Next берёт из `app/apple-icon.png`.
+ */
+export async function generateMetadata(): Promise<Metadata> {
+  let metadataBase: URL | undefined;
+  try {
+    const publicUrl = getInstanceConfig().instance.publicUrl.trim();
+    metadataBase = publicUrl ? new URL(publicUrl) : undefined;
+  } catch {
+    // Кривой URL в конфиге не должен ронять страницу: остаёмся на Host.
+    metadataBase = undefined;
+  }
+
+  return {
+    metadataBase,
+    title: 'Digital Character Sheets',
+    description: `Character sheets for ${GAME_TITLES.join(', ')}`,
+    applicationName: 'Digital Character Sheets',
+    appleWebApp: {
+      capable: true,
+      title: 'DCS',
+      statusBarStyle: 'default',
+    },
+    /*
+      Next ставит стандартную `mobile-web-app-capable`, но iOS до сих пор
+      смотрит на своё имя — дублируем, иначе ярлык открывается в Safari с
+      адресной строкой.
+    */
+    other: { 'apple-mobile-web-app-capable': 'yes' },
+    icons: {
+      /*
+        Закреплённая вкладка Safari: монохромный силуэт, цвет она применяет
+        сама. Остальные иконки Next выводит из файловых конвенций.
+      */
+      other: [{ rel: 'mask-icon', url: '/brand/mask-icon.svg' }],
+    },
+  };
+}
 
 export const viewport: Viewport = {
   width: 'device-width',
@@ -137,6 +170,19 @@ export default async function RootLayout({
         сам, а ручная копия давала два viewport-тега в документе.
       */}
       <body className="font-body h-full overflow-x-hidden antialiased">
+        {/*
+          Экраны запуска iOS: без них ярлык с домашнего экрана открывается
+          белой вспышкой. Список печёт `scripts/icons/build.mjs` из
+          `assets/brand/mark-paper.svg`; React переносит эти <link> в <head>.
+        */}
+        {splashScreens.map(({ href, media }) => (
+          <link
+            key={href}
+            rel="apple-touch-startup-image"
+            href={href}
+            media={media}
+          />
+        ))}
         <ThemeProvider
           attribute="class"
           defaultTheme="light"
