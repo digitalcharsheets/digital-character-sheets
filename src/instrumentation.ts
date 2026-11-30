@@ -22,15 +22,21 @@ export async function register(): Promise<void> {
   validateTotpKeyConfig();
 
   const { runStartupMaintenance } = await import('./lib/startup');
-  runStartupMaintenance();
+  await runStartupMaintenance();
 
-  scheduleTrashSweep();
+  // Worker — после нормализации профилей и индексов: первое письмо не должно
+  // увидеть v6-профиль или пустой индекс адресов. При выключенной почте он
+  // просто не стартует.
+  const { startMailWorker } = await import('./lib/mail/worker');
+  startMailWorker();
+
+  scheduleMaintenanceSweep();
 }
 
 /** Раз в сутки: сроки хранения не должны зависеть от рестартов и визитов. */
 const TRASH_SWEEP_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
-function scheduleTrashSweep(): void {
+function scheduleMaintenanceSweep(): void {
   const sweep = () => {
     void import('./lib/trash')
       .then(({ cleanupExpiredTrash }) => cleanupExpiredTrash({ force: true }))
@@ -43,6 +49,18 @@ function scheduleTrashSweep(): void {
       .then(({ pruneErasedConsents }) => pruneErasedConsents())
       .catch((error) => {
         console.error('[dcs] чистка журнала согласий не удалась', error);
+      });
+    // Почтовый retention: очередь не должна расти вечно, а токены — жить
+    // после TTL, даже если процесс не перезапускали.
+    void import('./lib/mail/tokens')
+      .then(({ pruneEmailTokens }) => pruneEmailTokens())
+      .catch((error) => {
+        console.error('[dcs] чистка email-токенов не удалась', error);
+      });
+    void import('./lib/mail/outbox')
+      .then(({ cleanupMailStorage }) => cleanupMailStorage())
+      .catch((error) => {
+        console.error('[dcs] чистка почтового каталога не удалась', error);
       });
   };
 

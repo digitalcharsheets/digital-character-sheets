@@ -4,6 +4,9 @@ import {
   type NormalizeCharactersReport,
 } from './character-schema';
 import { getDataDir } from './data-dir';
+import { rebuildEmailIndex } from './mail/email-index';
+import { cleanupMailStorage } from './mail/outbox';
+import { pruneEmailTokens } from './mail/tokens';
 import {
   hashLegacyRecoveryPhrases,
   type HashLegacyPhrasesReport,
@@ -44,6 +47,9 @@ export interface StartupReport {
   phrases: HashLegacyPhrasesReport | null;
   admin: ServiceAdminReport | null;
   trash: TrashCleanupReport | null;
+  emails: number | null;
+  mailTokens: number | null;
+  mailCleanup: { removed: number; events: number } | null;
   errors: string[];
 }
 
@@ -124,6 +130,9 @@ export async function runStartupMaintenance(
     phrases: null,
     admin: null,
     trash: null,
+    emails: null,
+    mailTokens: null,
+    mailCleanup: null,
     errors: [],
   };
 
@@ -151,6 +160,37 @@ export async function runStartupMaintenance(
     const message = error instanceof Error ? error.message : String(error);
     report.errors.push(`login index rebuild failed: ${message}`);
     console.error('[dcs] startup: login index rebuild failed:', error);
+  }
+
+  try {
+    const { index, issues } = await rebuildEmailIndex();
+    report.emails = Object.keys(index.emails).length;
+    for (const issue of issues) console.warn(`[dcs] startup: ${issue}`);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    report.errors.push(`email index rebuild failed: ${message}`);
+    console.error('[dcs] startup: email index rebuild failed:', error);
+  }
+
+  try {
+    report.mailTokens = await pruneEmailTokens();
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    report.errors.push(`email token prune failed: ${message}`);
+    console.error('[dcs] startup: email token prune failed:', error);
+  }
+
+  try {
+    report.mailCleanup = await cleanupMailStorage();
+    if (report.mailCleanup.removed > 0 || report.mailCleanup.events > 0) {
+      console.info(
+        `[dcs] startup: почтовый retention — файлов ${report.mailCleanup.removed}, событий ${report.mailCleanup.events}`,
+      );
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    report.errors.push(`mail cleanup failed: ${message}`);
+    console.error('[dcs] startup: mail cleanup failed:', error);
   }
 
   try {

@@ -1,4 +1,3 @@
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -17,7 +16,9 @@ import {
   removeDir,
   userPaths,
   useTempDataDir,
+  writeUserProfile,
 } from '@tests/support';
+import { sha256 } from '@tests/support/hash';
 
 /**
  * Шаблон профиля v4 (src/lib/user-schema.ts).
@@ -38,21 +39,11 @@ afterEach(() => {
   removeDir(dataDir);
 });
 
-const sha256 = (value: string) =>
-  crypto.createHash('sha256').update(value).digest('hex');
-
-function writeLegacyProfile(uid: string, content: Record<string, unknown>) {
-  const paths = userPaths(dataDir, uid);
-  fs.mkdirSync(paths.userDir, { recursive: true });
-  fs.writeFileSync(paths.userFile, JSON.stringify(content));
-  return paths;
-}
-
 describe('normalizeUserProfiles', () => {
   it('дополняет профиль v2 ролями, блокировкой и версией схемы', async () => {
     const uid = newUid();
     const createdAt = '2025-01-02T03:04:05.000Z';
-    const paths = writeLegacyProfile(uid, {
+    const paths = writeUserProfile(dataDir, uid, {
       schemaVersion: 2,
       uid,
       username: 'Legacy@Example.com',
@@ -84,7 +75,7 @@ describe('normalizeUserProfiles', () => {
 
   it('сохраняет роль tester при миграции v3 → v4', async () => {
     const uid = newUid();
-    const paths = writeLegacyProfile(uid, {
+    const paths = writeUserProfile(dataDir, uid, {
       schemaVersion: 3,
       uid,
       username: 'tester',
@@ -108,7 +99,7 @@ describe('normalizeUserProfiles', () => {
 
   it('неизвестную роль нормализует в user', async () => {
     const uid = newUid();
-    const paths = writeLegacyProfile(uid, {
+    const paths = writeUserProfile(dataDir, uid, {
       schemaVersion: 3,
       uid,
       username: 'strange',
@@ -123,7 +114,7 @@ describe('normalizeUserProfiles', () => {
 
   it('читает legacy-поле email как логин и подставляет displayName', async () => {
     const uid = newUid();
-    const paths = writeLegacyProfile(uid, {
+    const paths = writeUserProfile(dataDir, uid, {
       schemaVersion: 1,
       email: 'Old@Example.com',
       passwordHash: sha256('pass-one-1234'),
@@ -146,7 +137,7 @@ describe('normalizeUserProfiles', () => {
 
   it('сохраняет дату создания из mtime, а не «сегодня»', async () => {
     const uid = newUid();
-    const paths = writeLegacyProfile(uid, {
+    const paths = writeUserProfile(dataDir, uid, {
       uid,
       username: 'dated',
       displayName: 'Dated',
@@ -164,7 +155,7 @@ describe('normalizeUserProfiles', () => {
 
   it('идемпотентна: второй запуск ничего не переписывает', async () => {
     const uid = newUid();
-    writeLegacyProfile(uid, {
+    writeUserProfile(dataDir, uid, {
       uid,
       username: 'stable',
       displayName: 'Stable',
@@ -179,7 +170,7 @@ describe('normalizeUserProfiles', () => {
   it('не понижает schemaVersion более нового профиля', async () => {
     const uid = newUid();
     const futureVersion = USER_SCHEMA_VERSION + 1;
-    const paths = writeLegacyProfile(uid, {
+    const paths = writeUserProfile(dataDir, uid, {
       schemaVersion: futureVersion,
       uid,
       username: 'future',
@@ -199,7 +190,7 @@ describe('normalizeUserProfiles', () => {
 
   it('не выдумывает passwordHash, но сообщает о нём', async () => {
     const uid = newUid();
-    const paths = writeLegacyProfile(uid, {
+    const paths = writeUserProfile(dataDir, uid, {
       schemaVersion: USER_SCHEMA_VERSION,
       uid,
       username: 'nopass',
@@ -221,7 +212,7 @@ describe('normalizeUserProfiles', () => {
 
   it('пропускает битый user.json и каталоги не-UUID', async () => {
     const goodUid = newUid();
-    writeLegacyProfile(goodUid, {
+    writeUserProfile(dataDir, goodUid, {
       uid: goodUid,
       username: 'good',
       displayName: 'Good',
@@ -255,7 +246,7 @@ describe('normalizeUserProfiles', () => {
 
   it('readStoredUser нормализует в памяти, не трогая файл', async () => {
     const uid = newUid();
-    const paths = writeLegacyProfile(uid, {
+    const paths = writeUserProfile(dataDir, uid, {
       uid,
       username: 'ReadOnly',
       displayName: 'Read Only',
@@ -277,7 +268,7 @@ describe('normalizeUserProfiles', () => {
 describe('язык профиля (v6)', () => {
   it('переносит выбранный язык через миграцию v5 → v6', async () => {
     const uid = newUid();
-    const paths = writeLegacyProfile(uid, {
+    const paths = writeUserProfile(dataDir, uid, {
       schemaVersion: 5,
       uid,
       username: 'russian-user',
@@ -297,7 +288,7 @@ describe('язык профиля (v6)', () => {
 
   it('нормализует регион и регистр значения', async () => {
     const uid = newUid();
-    const paths = writeLegacyProfile(uid, {
+    const paths = writeUserProfile(dataDir, uid, {
       uid,
       username: 'region-user',
       displayName: 'Region User',
@@ -311,7 +302,7 @@ describe('язык профиля (v6)', () => {
 
   it('снимает неизвестный язык, не навязывая умолчание', async () => {
     const uid = newUid();
-    const paths = writeLegacyProfile(uid, {
+    const paths = writeUserProfile(dataDir, uid, {
       uid,
       username: 'german-user',
       displayName: 'German User',
@@ -328,7 +319,7 @@ describe('язык профиля (v6)', () => {
 
   it('не добавляет язык старому профилю: выбор остаётся за cookie', async () => {
     const uid = newUid();
-    const paths = writeLegacyProfile(uid, {
+    const paths = writeUserProfile(dataDir, uid, {
       schemaVersion: 2,
       uid,
       username: 'old-user',

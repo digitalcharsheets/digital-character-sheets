@@ -12,7 +12,10 @@ import { isSafeId, resolveInside } from './security/paths';
  *   <data-dir>/users/<uid>/characters/<id>.json
  *   <data-dir>/users/<uid>/history/<id>.jsonl  — изменения листа (append-only)
  *   <data-dir>/index/logins.json              — индекс «логин → uid» (производный)
+ *   <data-dir>/index/emails.json              — индекс «подтверждённый email → uid»
  *   <data-dir>/tokens.json                    — хэши одноразовых recovery-токенов
+ *   <data-dir>/email-tokens.json              — хэши verify/reset-токенов почты
+ *   <data-dir>/mail/                          — очередь, отправленные, ключи, события
  *   <data-dir>/sessions.json                  — серверный реестр сессий (jti)
  *   <data-dir>/shares.json                    — хэши токенов гостевых ссылок
  *   <data-dir>/.session-secret                — ключ подписи cookie (0600)
@@ -136,6 +139,69 @@ export function getIndexDir(): string {
 /** Индекс «логин → uid»: `<data-dir>/index/logins.json`. */
 export function getLoginIndexFile(): string {
   return path.join(getIndexDir(), 'logins.json');
+}
+
+/**
+ * Индекс «подтверждённый contactEmail → uid»: `index/emails.json`.
+ * Производный, как и индекс логинов: источник истины — профили с
+ * `contactEmailVerifiedAt`. Уникальность подтверждённого адреса проверяется
+ * под `withDataLock`.
+ */
+export function getEmailIndexFile(): string {
+  return path.join(getIndexDir(), 'emails.json');
+}
+
+/**
+ * Одноразовые токены подтверждения и сброса: `<data-dir>/email-tokens.json`.
+ * На диске только SHA-256 токена и `emailHash`, не сам адрес.
+ */
+export function getEmailTokensFile(): string {
+  return path.join(getDataDir(), 'email-tokens.json');
+}
+
+/** Корень почтового канала: `<data-dir>/mail`. */
+export function getMailDir(): string {
+  return path.join(getDataDir(), 'mail');
+}
+
+/** Очередь к отправке: `mail/outbox/<id>.json`. */
+export function getMailOutboxDir(): string {
+  return path.join(getMailDir(), 'outbox');
+}
+
+/** Взято в работу: `mail/sending/<id>.json` (rename из outbox). */
+export function getMailSendingDir(): string {
+  return path.join(getMailDir(), 'sending');
+}
+
+/** Отправленные метаданные: `mail/sent/<YYYY-MM>/<id>.json`. */
+export function getMailSentDir(): string {
+  return path.join(getMailDir(), 'sent');
+}
+
+/** Неудачные письма для разбора: `mail/failed/<id>.json`, TTL 7 дней. */
+export function getMailFailedDir(): string {
+  return path.join(getMailDir(), 'failed');
+}
+
+/** Ключи идемпотентности: `mail/keys/<sha256>`. */
+export function getMailKeysDir(): string {
+  return path.join(getMailDir(), 'keys');
+}
+
+/** Dev-транспорт `file`: `mail/preview/<id>.eml` (только non-production). */
+export function getMailPreviewDir(): string {
+  return path.join(getMailDir(), 'preview');
+}
+
+/** Аудит отправки без адресов: `mail/events.jsonl`. */
+export function getMailEventsFile(): string {
+  return path.join(getMailDir(), 'events.jsonl');
+}
+
+/** Пауза, счётчики и lastTick: `mail/state.json`. */
+export function getMailStateFile(): string {
+  return path.join(getMailDir(), 'state.json');
 }
 
 /** Каталог-мьютекс: `<data-dir>/.lock` (создаётся/удаляется в data-lock.ts). */

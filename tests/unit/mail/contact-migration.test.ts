@@ -1,12 +1,15 @@
-import crypto from 'node:crypto';
-import fs from 'node:fs';
-
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { newUid } from '@/lib/ids';
 import { normalizeUserProfiles, USER_SCHEMA_VERSION } from '@/lib/user-schema';
 
-import { readJson, removeDir, userPaths, useTempDataDir } from '@tests/support';
+import {
+  readJson,
+  removeDir,
+  useTempDataDir,
+  writeUserProfile,
+} from '@tests/support';
+import { sha256 } from '@tests/support/hash';
 
 /**
  * Миграция v6 → v7: email-логин копируется в contactEmail, подтверждение не
@@ -23,16 +26,6 @@ beforeEach(() => {
 afterEach(() => {
   removeDir(dataDir);
 });
-
-const sha256 = (value: string) =>
-  crypto.createHash('sha256').update(value).digest('hex');
-
-function writeLegacyProfile(uid: string, content: Record<string, unknown>) {
-  const paths = userPaths(dataDir, uid);
-  fs.mkdirSync(paths.userDir, { recursive: true });
-  fs.writeFileSync(paths.userFile, JSON.stringify(content));
-  return paths;
-}
 
 describe('почтовый контакт (v7)', () => {
   function v6Profile(uid: string, username: string) {
@@ -51,7 +44,11 @@ describe('почтовый контакт (v7)', () => {
 
   it('копирует email-логин в contactEmail без подтверждения', async () => {
     const uid = newUid();
-    const paths = writeLegacyProfile(uid, v6Profile(uid, 'Hero@Example.com'));
+    const paths = writeUserProfile(
+      dataDir,
+      uid,
+      v6Profile(uid, 'Hero@Example.com'),
+    );
 
     const report = await normalizeUserProfiles();
     expect(report.updated).toBe(1);
@@ -67,7 +64,11 @@ describe('почтовый контакт (v7)', () => {
 
   it('не даёт контакта обычному логину', async () => {
     const uid = newUid();
-    const paths = writeLegacyProfile(uid, v6Profile(uid, 'ordinary-hero'));
+    const paths = writeUserProfile(
+      dataDir,
+      uid,
+      v6Profile(uid, 'ordinary-hero'),
+    );
 
     await normalizeUserProfiles();
     const stored = readJson(paths.userFile);
@@ -77,7 +78,7 @@ describe('почтовый контакт (v7)', () => {
 
   it('не доверяет legacy email как контакту', async () => {
     const uid = newUid();
-    const paths = writeLegacyProfile(uid, {
+    const paths = writeUserProfile(dataDir, uid, {
       schemaVersion: 1,
       email: 'old@example.com',
       passwordHash: sha256('pass-one-1234'),
@@ -91,7 +92,7 @@ describe('почтовый контакт (v7)', () => {
 
   it('идемпотентна: второй запуск не переписывает профиль', async () => {
     const uid = newUid();
-    writeLegacyProfile(uid, v6Profile(uid, 'hero@example.com'));
+    writeUserProfile(dataDir, uid, v6Profile(uid, 'hero@example.com'));
 
     expect((await normalizeUserProfiles()).updated).toBe(1);
     expect((await normalizeUserProfiles()).updated).toBe(0);
@@ -100,7 +101,7 @@ describe('почтовый контакт (v7)', () => {
   it('нормализует существующий contactEmail и сохраняет подтверждение', async () => {
     const uid = newUid();
     const verifiedAt = '2026-11-01T10:00:00.000Z';
-    const paths = writeLegacyProfile(uid, {
+    const paths = writeUserProfile(dataDir, uid, {
       ...v6Profile(uid, 'ordinary-hero'),
       schemaVersion: 7,
       contactEmail: '  Hero@Example.COM ',
@@ -121,7 +122,7 @@ describe('почтовый контакт (v7)', () => {
 
   it('не возвращает удалённый контакт из email-логина на v7', async () => {
     const uid = newUid();
-    const paths = writeLegacyProfile(uid, {
+    const paths = writeUserProfile(dataDir, uid, {
       ...v6Profile(uid, 'hero@example.com'),
       schemaVersion: 7,
     });
@@ -133,7 +134,7 @@ describe('почтовый контакт (v7)', () => {
 
   it('снимает невалидный contactEmail вместе с зависимыми полями', async () => {
     const uid = newUid();
-    const paths = writeLegacyProfile(uid, {
+    const paths = writeUserProfile(dataDir, uid, {
       ...v6Profile(uid, 'ordinary-hero'),
       schemaVersion: 7,
       contactEmail: 'not-an-email',
@@ -154,7 +155,7 @@ describe('почтовый контакт (v7)', () => {
 
   it('нормализует pendingContactEmail и снимает битую дату', async () => {
     const uid = newUid();
-    const paths = writeLegacyProfile(uid, {
+    const paths = writeUserProfile(dataDir, uid, {
       ...v6Profile(uid, 'ordinary-hero'),
       schemaVersion: 7,
       pendingContactEmail: ' New@Example.COM ',
@@ -172,7 +173,7 @@ describe('почтовый контакт (v7)', () => {
   it('не трогает почтовые поля более новой схемы', async () => {
     const uid = newUid();
     const futureVersion = USER_SCHEMA_VERSION + 1;
-    const paths = writeLegacyProfile(uid, {
+    const paths = writeUserProfile(dataDir, uid, {
       ...v6Profile(uid, 'hero@example.com'),
       schemaVersion: futureVersion,
       contactEmail: 'kept-by-newer-instance',

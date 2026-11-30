@@ -48,3 +48,18 @@ export function userPaths(dataDir: string, userId: string) {
 export function loginIndexPath(dataDir: string): string {
   return path.join(dataDir, 'index', 'logins.json');
 }
+
+/**
+ * Записать минимальный `user.json` в макет data-dir. Старые тесты профилей
+ * используют один и тот же шаг, поэтому он живёт здесь, а не копией в файле.
+ */
+export function writeUserProfile(
+  dataDir: string,
+  userId: string,
+  content: Record<string, unknown>,
+) {
+  const paths = userPaths(dataDir, userId);
+  fs.mkdirSync(paths.userDir, { recursive: true });
+  fs.writeFileSync(paths.userFile, JSON.stringify(content));
+  return paths;
+}

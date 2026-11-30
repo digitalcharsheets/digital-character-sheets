@@ -78,7 +78,8 @@ variant: the deploy path stays Linux with systemd.
 | `DCS_COOKIE_INSECURE` | unset | `1` explicitly disables the `Secure` flag (local plain-HTTP development only). |
 | `DCS_ADMIN_USERNAME` | `admin` | Preferred login for the bootstrap administrator; `admin-2`, … if taken. |
 | `DCS_CONFIG_PATH` | `./dcs.config.json` | Path to the instance config file (see below). |
-| `DCS_CONFIG` | unset | JSON merged over the config file, e.g. `{"legal":{"privacy":{"enabled":false}}}`. Useful for containers where mounting a file is awkward. |
+| `DCS_CONFIG` | unset | JSON merged over the config file, e.g. `{"legal":{"privacy":{"enabled":false}}}`. Useful for containers where mounting a file is awkward; not for secrets, the value is visible in the environment. |
+| `DCS_PUBLIC_URL` | unset | Fallback canonical https URL for links in mail when `instance.publicUrl` is empty. Without either value the mail channel is unavailable. |
 | `UV_THREADPOOL_SIZE` | `4` (Node default) | libuv pool for async fs and scrypt. `8`–`16` measured better under load (`8` gave 71 rps on login-storm vs 66.8 at the default); set it in the service unit. |
 | `PORT` | `3000` | HTTP port. |
 
@@ -182,6 +183,31 @@ Runtime switches that an administrator flips on a live site (registration,
 sign-in for staff only, maintenance) live in `<data-dir>/site-settings.json`
 and are edited on `/admin`, not here: the config file is read once per process.
 
+
+## Mail (optional)
+
+Mail is off by default and is switched on by the instance config
+(`mail.enabled`); the value is read once per process, so changing it needs a
+restart. When enabled, `instance.publicUrl` (or `DCS_PUBLIC_URL`) must be set:
+it is the base for every link in a letter. `mail.from`, `mail.bounceTo` and the
+SMTP host are validated on use; an incomplete configuration does not crash the
+process — the app starts, logs `[dcs] mail: недоступна — <reason>`, and mail
+routes answer `503 mail_unavailable`.
+
+SMTP goes to the owner's submission server on port 587 with STARTTLS, TLS 1.2
+or newer and certificate verification; `smtp.caFile` points to a private CA
+bundle when needed. The password lives only in the local `dcs.config.json`
+(`0600`). `mail.transport=file` is a development aid: it renders `.eml` into
+`<data-dir>/mail/preview/` and is rejected in production.
+
+The worker starts from `src/instrumentation.ts` only when the channel is
+available: one tick every 5 seconds, at most 10 letters per tick. It does not
+need cron or an external queue. Retention: `sent` 30 days, `failed` 7 days,
+`keys` 30 days, `events` 30 days, preview files 1 day; cleanup runs on startup
+and once a day. Queued and failed letters contain the recipient address and the
+rendered body — treat the data-directory backup as personal data. With
+`mail.enabled=false` the worker does not run and the queue freezes; files are
+kept, not deleted.
 
 ## Health checks
 

@@ -38,9 +38,20 @@ files are served from a process-local cache (see
     game-catalog.json           runtime visibility/statuses + site title
   index/
     logins.json                 derived: normalized login → uid
+    emails.json                 derived: verified contactEmail → uid
   tokens.json                   single-use recovery tokens (hashed)
+  email-tokens.json             single-use verify/reset tokens (hashed)
   sessions.json                 live session records (uid per `jti`)
   shares.json                   read-only share links (hashed tokens)
+  mail/
+    outbox/<id>.json            queued letter (address + rendered body)
+    sending/<id>.json           claimed by the worker
+    sent/<YYYY-MM>/<id>.json    delivery metadata only
+    failed/<id>.json            undeliverable letters (7 days)
+    keys/<sha256>               idempotency keys (30 days)
+    preview/<id>.eml            dev `file` transport output
+    events.jsonl                audit without address or body
+    state.json                  last tick, counters, last error
   consents.jsonl                append-only proof of policy/terms acceptance
   site-settings.json            runtime switches edited in /admin
   .session-secret               HMAC key for session cookies (0600)
@@ -165,6 +176,29 @@ not silently narrow links that were already handed out. `expiresAt: null` means
 “until revoked”. Changing permissions uses `PATCH` and keeps the same token.
 Expired records are pruned on the next write; deleting a sheet revokes its link,
 and deleting an account removes all of its records.
+
+`email-tokens.json` stores only SHA-256 hashes of single-use address
+verification (24 h) and password reset (30 min) tokens, together with `uid`,
+`kind`, `emailHash`, expiry and an attempt counter: `{ "version": 1, "tokens":
+{ "<sha256>": { "uid", "kind", "emailHash", "createdAt", "expiresAt",
+"attempts" } } }`. One active token exists per `uid + kind`; issuing a new one
+revokes the old. A successful exchange deletes the record, so a copied data
+directory cannot confirm an address or reset a password.
+
+`index/emails.json` maps a verified `contactEmail` to its owner:
+`{ "version": 1, "emails": { "hero@example.com": "<uid>" } }`. It is derived
+from profiles and rebuilt on startup; an address enters it only with
+`contactEmailVerifiedAt`, and uniqueness is enforced under the data lock. A
+`bounced` status does not remove the record — the address still belongs to the
+account, it just stops receiving mail.
+
+`mail/` is the outbox of the optional mail channel. A queued letter keeps the
+recipient and rendered body only until delivery: `sent/` keeps metadata
+(`uid`, `kind`, `event`, `messageId`, timestamps) without address or body;
+`failed/` keeps the letter for 7 days for diagnosis; `keys/` holds idempotency
+hashes for 30 days; `events.jsonl` records status changes without address or
+body. With `mail.enabled=false` the worker does not run and the queue freezes —
+the files stay untouched.
 
 Startup normalization (`src/lib/user-schema.ts`) fills missing fields up to v7
 without overwriting existing values (including an existing `tester` role). The

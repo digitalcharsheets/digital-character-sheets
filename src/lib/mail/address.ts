@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { domainToASCII } from 'node:url';
 
 /**
@@ -77,4 +78,13 @@ export function normalizeEmail(input: unknown): string | null {
 
   const normalized = `${local.toLowerCase()}@${domain}`;
   return normalized.length <= MAX_TOTAL ? normalized : null;
+}
+
+/**
+ * Хэш нормализованного адреса для индексов, лимитов и токенов: файлы data-dir
+ * и снапшот лимитера не должны хранить сам адрес. SHA-256 детерминирован,
+ * поэтому один и тот же ящик всегда даёт один ключ.
+ */
+export function hashEmail(email: string): string {
+  return crypto.createHash('sha256').update(email, 'utf8').digest('hex');
 }

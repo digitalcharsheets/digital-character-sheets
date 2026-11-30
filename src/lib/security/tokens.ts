@@ -1,11 +1,14 @@
 import crypto from 'crypto';
-import fs from 'fs/promises';
-import path from 'path';
 
 import { getRecoveryTokensFile } from '../data-dir';
 import { withDataLock } from '../data-lock';
-import { writeJsonAtomic } from '../fs-atomic';
 import { isUid } from '../ids';
+import {
+  pruneTokenMap,
+  readTokenFile,
+  writeTokenFile,
+  type TokenFile,
+} from './token-file';
 
 /**
  * ─── LANDMARK: RECOVERY TOKENS ──────────────────────────────────────────────
@@ -25,7 +28,6 @@ import { isUid } from '../ids';
 export const RECOVERY_TOKEN_TTL_MS = 15 * 60 * 1000;
 
 const TOKEN_BYTES = 32;
-const FILE_VERSION = 1;
 /** Больше живых токенов одновременно не держим: старые вытесняются. */
 const MAX_ACTIVE_TOKENS = 500;
 
@@ -35,10 +37,7 @@ interface TokenRecord {
   expiresAt: string;
 }
 
-interface TokensFile {
-  version: number;
-  tokens: Record<string, TokenRecord>;
-}
+type TokensFile = TokenFile<TokenRecord>;
 
 export type ConsumeRecoveryTokenResult =
   | { success: true; uid: string }
@@ -59,60 +58,26 @@ export function hashRecoveryToken(token: string): string {
   return crypto.createHash('sha256').update(token, 'utf8').digest('hex');
 }
 
-function emptyTokensFile(): TokensFile {
-  return { version: FILE_VERSION, tokens: {} };
+function parseTokenRecord(value: unknown): TokenRecord | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  if (typeof record.uid !== 'string' || !isUid(record.uid)) return null;
+  if (typeof record.createdAt !== 'string') return null;
+  if (typeof record.expiresAt !== 'string') return null;
+  if (!Number.isFinite(Date.parse(record.expiresAt))) return null;
+  return {
+    uid: record.uid,
+    createdAt: record.createdAt,
+    expiresAt: record.expiresAt,
+  };
 }
 
-/**
- * Прочитать файл. Битый/чужой файл считается пустым: восстановление не
- * должно падать из-за обрезанного JSON, а «нет токена» — безопасный ответ.
- */
-async function readTokensFile(): Promise<TokensFile> {
-  let raw: string;
-  try {
-    raw = await fs.readFile(getRecoveryTokensFile(), 'utf8');
-  } catch {
-    return emptyTokensFile();
-  }
-
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    return emptyTokensFile();
-  }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    return emptyTokensFile();
-  }
-
-  const rawTokens = (parsed as { tokens?: unknown }).tokens;
-  if (!rawTokens || typeof rawTokens !== 'object' || Array.isArray(rawTokens)) {
-    return emptyTokensFile();
-  }
-
-  const tokens: Record<string, TokenRecord> = {};
-  for (const [hash, value] of Object.entries(
-    rawTokens as Record<string, unknown>,
-  )) {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) continue;
-    const record = value as Record<string, unknown>;
-    if (typeof record.uid !== 'string' || !isUid(record.uid)) continue;
-    if (typeof record.createdAt !== 'string') continue;
-    if (typeof record.expiresAt !== 'string') continue;
-    if (!Number.isFinite(Date.parse(record.expiresAt))) continue;
-    tokens[hash] = {
-      uid: record.uid,
-      createdAt: record.createdAt,
-      expiresAt: record.expiresAt,
-    };
-  }
-
-  return { version: FILE_VERSION, tokens };
+function readTokensFile(): Promise<TokensFile> {
+  return readTokenFile(getRecoveryTokensFile(), parseTokenRecord);
 }
 
-async function writeTokensFile(file: TokensFile): Promise<void> {
-  await fs.mkdir(path.dirname(getRecoveryTokensFile()), { recursive: true });
-  await writeJsonAtomic(getRecoveryTokensFile(), file);
+function writeTokensFile(file: TokensFile): Promise<void> {
+  return writeTokenFile(getRecoveryTokensFile(), file);
 }
 
 /** Убрать просроченные записи; при переполнении — самые старые. */
@@ -120,17 +85,13 @@ function pruneTokens(
   tokens: Record<string, TokenRecord>,
   nowMs: number,
 ): Record<string, TokenRecord> {
-  const alive: [string, TokenRecord][] = [];
-  for (const [hash, record] of Object.entries(tokens)) {
-    if (Date.parse(record.expiresAt) > nowMs) alive.push([hash, record]);
-  }
-
-  alive.sort((a, b) => Date.parse(a[1].createdAt) - Date.parse(b[1].createdAt));
-  if (alive.length > MAX_ACTIVE_TOKENS) {
-    alive.splice(0, alive.length - MAX_ACTIVE_TOKENS);
-  }
-
-  return Object.fromEntries(alive);
+  return pruneTokenMap(
+    tokens,
+    nowMs,
+    (record) => record.expiresAt,
+    (record) => record.createdAt,
+    MAX_ACTIVE_TOKENS,
+  );
 }
 
 /**
@@ -159,7 +120,7 @@ export async function issueRecoveryToken(
       createdAt: new Date(nowMs).toISOString(),
       expiresAt,
     };
-    await writeTokensFile({ version: FILE_VERSION, tokens });
+    await writeTokensFile({ version: 1, tokens });
   });
 
   return { token, expiresAt };
@@ -189,12 +150,12 @@ export async function consumeRecoveryToken(
     const tokens = pruneTokens(file.tokens, nowMs);
 
     if (!record) {
-      await writeTokensFile({ version: FILE_VERSION, tokens });
+      await writeTokensFile({ version: 1, tokens });
       return { success: false, reason: 'invalid' };
     }
 
     delete tokens[hash];
-    await writeTokensFile({ version: FILE_VERSION, tokens });
+    await writeTokensFile({ version: 1, tokens });
 
     if (Date.parse(record.expiresAt) <= nowMs) {
       return { success: false, reason: 'expired' };
@@ -220,7 +181,7 @@ export async function revokeRecoveryTokensForUser(
       delete tokens[hash];
       removed += 1;
     }
-    await writeTokensFile({ version: FILE_VERSION, tokens });
+    await writeTokensFile({ version: 1, tokens });
     return removed;
   };
   return options.locked ? run() : withDataLock(run);
