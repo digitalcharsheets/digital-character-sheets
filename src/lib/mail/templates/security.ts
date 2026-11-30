@@ -3,7 +3,18 @@ import type { Language } from '@/lib/language';
 import { MESSAGES } from '../messages';
 import { renderMailHtml, renderMailText } from './layout';
 
-export type SecurityEvent = 'email_removed';
+export type SecurityEvent =
+  | 'password_changed'
+  | 'login_changed'
+  | 'email_changed'
+  | 'email_verified'
+  | 'totp_enabled'
+  | 'totp_disabled'
+  | 'backup_codes'
+  | 'recovery_used'
+  | 'account_blocked'
+  | 'account_unblocked'
+  | 'email_removed';
 
 export interface RenderedSecurityMail {
   subject: string;
@@ -22,11 +33,15 @@ export function renderSecurityMail(input: {
   event: SecurityEvent;
 }): RenderedSecurityMail {
   const messages = MESSAGES[input.locale];
-  const event = messages.security.emailRemoved;
+  const event = messages.security.events[input.event];
   const body = {
     publicName: input.publicName,
     heading: messages.security.heading,
-    paragraphs: [messages.common.greeting, event.intro, event.advice],
+    paragraphs: [
+      messages.common.greeting,
+      event.intro,
+      messages.security.advice,
+    ],
     footer: messages.footer,
   };
   return {

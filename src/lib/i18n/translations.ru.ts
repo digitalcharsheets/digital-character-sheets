@@ -982,4 +982,8 @@ export const ruTranslations = {
   'auth.verifyEmail.ready': 'Нажмите кнопку, чтобы подтвердить адрес.',
   'settings.emailBanner':
     'Подтвердите почту, чтобы включить восстановление доступа и уведомления о безопасности.',
+  'settings.emailChangeTotp':
+    'Код второго фактора (нужен при смене email-логина)',
+  'settings.emailChangeHint':
+    'Смена логина на email или с email требует текущий пароль и, при двухфакторной аутентификации, код.',
 } satisfies Record<string, string>;

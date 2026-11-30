@@ -9,7 +9,8 @@ import { markConsentsErased } from './legal/consents';
 import { LocalUser } from './local-storage';
 import { normalizeEmail } from './mail/address';
 import { getMailRuntimeConfig } from './mail/config';
-import { readEmailIndexForUpdate } from './mail/email-index';
+import { readEmailIndexForUpdate, writeEmailIndex } from './mail/email-index';
+import { applyLoginChangeToContact } from './mail/login-change';
 import {
   hashPassword,
   hashPasswordAsync,
@@ -607,7 +608,11 @@ export interface UpdateProfileResult {
   user?: LocalUser;
   error?: string;
   reason?:
-    'not_found' | 'invalid_input' | 'invalid_phrase' | 'invalid_password';
+    | 'not_found'
+    | 'invalid_input'
+    | 'invalid_phrase'
+    | 'invalid_password'
+    | 'email_unavailable';
 }
 
 /**
@@ -781,8 +786,29 @@ export async function updateUserProfile(
         }
       }
 
+      if (newLogin !== oldLogin) {
+        const mail = getMailRuntimeConfig();
+        const emailIndex = await readEmailIndexForUpdate();
+        const change = applyLoginChangeToContact({
+          user: updated,
+          oldLogin,
+          newLogin,
+          mailEnabled: mail.enabled,
+          emailIndex,
+          nowIso: updated.updatedAt ?? new Date().toISOString(),
+        });
+        if (change.kind === 'conflict') {
+          return {
+            success: false,
+            reason: 'email_unavailable',
+            error: 'This email is already in use.',
+          };
+        }
+        if (change.kind === 'copied') await writeEmailIndex(emailIndex);
+      }
+
       // user.json первым: он источник истины. Если запись индекса не удастся,
-      // resolveLogin при промахе пересоберёт индекс из этого файла.
+      // resolveLogin при промaхе пересоберёт индекс из этого файла.
       await writeStoredUser(currentUserId, updated);
 
       if (newLogin !== oldLogin) {

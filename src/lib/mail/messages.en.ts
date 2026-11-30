@@ -18,13 +18,59 @@ export const en = {
     ignore: 'If you did not request this, ignore this message.',
   },
   security: {
-    heading: 'Your email was removed',
-    emailRemoved: {
-      subject: (publicName: string) => `Email removed from ${publicName}`,
-      intro:
-        'The mail contact was removed from your account. Address verification, password reset by email and security notices are now off.',
-      advice:
-        'If you did not do this, change your password and contact the operator immediately.',
+    heading: 'Security notice',
+    advice:
+      'If you did not do this, change your password and contact the operator immediately.',
+    events: {
+      password_changed: {
+        subject: (publicName: string) => `Password changed in ${publicName}`,
+        intro: 'The account password was changed.',
+      },
+      login_changed: {
+        subject: (publicName: string) => `Login changed in ${publicName}`,
+        intro: 'The account login was changed.',
+      },
+      email_changed: {
+        subject: (publicName: string) => `Email changed in ${publicName}`,
+        intro: 'The mail contact for the account was changed.',
+      },
+      email_verified: {
+        subject: (publicName: string) => `Email confirmed in ${publicName}`,
+        intro: 'The email address of the account was confirmed.',
+      },
+      totp_enabled: {
+        subject: (publicName: string) =>
+          `Two-factor authentication enabled in ${publicName}`,
+        intro: 'Two-factor authentication was enabled for the account.',
+      },
+      totp_disabled: {
+        subject: (publicName: string) =>
+          `Two-factor authentication disabled in ${publicName}`,
+        intro: 'Two-factor authentication was disabled for the account.',
+      },
+      backup_codes: {
+        subject: (publicName: string) =>
+          `Backup codes renewed in ${publicName}`,
+        intro: 'New backup codes were generated; the old codes no longer work.',
+      },
+      recovery_used: {
+        subject: (publicName: string) => `Access recovered in ${publicName}`,
+        intro:
+          'The account was recovered and its password was changed. All sessions were signed out.',
+      },
+      account_blocked: {
+        subject: (publicName: string) => `Account blocked in ${publicName}`,
+        intro: 'The account was blocked by an administrator.',
+      },
+      account_unblocked: {
+        subject: (publicName: string) => `Account unblocked in ${publicName}`,
+        intro: 'The account was unblocked by an administrator.',
+      },
+      email_removed: {
+        subject: (publicName: string) => `Email removed from ${publicName}`,
+        intro:
+          'The mail contact was removed from your account. Address verification, password reset by email and security notices are now off.',
+      },
     },
   },
 };

@@ -2,13 +2,18 @@ import { NextResponse } from 'next/server';
 
 import { tooManyRequests } from '@/lib/api/rate-limit';
 import { jsonError } from '@/lib/api/respond';
+import { getInstanceConfig } from '@/lib/config';
 import { withDataLock } from '@/lib/data-lock';
 import { hashEmail, normalizeEmail } from '@/lib/mail/address';
+import { getMailRuntimeConfig } from '@/lib/mail/config';
 import {
   claimEmailInIndex,
   readEmailIndexForUpdate,
+  releaseEmailInIndex,
   writeEmailIndex,
 } from '@/lib/mail/email-index';
+import { mailLocale } from '@/lib/mail/locale';
+import { notifySecurityEvent } from '@/lib/mail/security-notify';
 import { consumeEmailToken } from '@/lib/mail/tokens';
 import { readAuthJson } from '@/lib/security/payload';
 import {
@@ -16,8 +21,20 @@ import {
   getAuthRateLimiter,
   rateLimitKey,
 } from '@/lib/security/rate-limit';
+import { revokeAllSessionsForUser } from '@/lib/security/sessions';
 import { getStoredUser } from '@/lib/server-auth';
+import { readSession } from '@/lib/session';
 import { writeStoredUser } from '@/lib/user-schema';
+
+type ConfirmOutcome =
+  | {
+      kind: 'ok';
+      uid: string;
+      email: string;
+      oldContact: string | null;
+      wasPending: boolean;
+    }
+  | { kind: 'error'; response: ReturnType<typeof jsonError> };
 
 /**
  * ─── LANDMARK: EMAIL VERIFY CONFIRM ─────────────────────────────────────────
@@ -27,7 +44,11 @@ import { writeStoredUser } from '@/lib/user-schema';
  *
  * Подтверждение и запись индекса идут под одним `withDataLock`: два
  * параллельных подтверждения одного адреса не могут занять его дважды.
- * Сессию не создаёт; GET страницы токен не расходует (расходует только POST).
+ * Сессию не создаёт; GET страницы токен не расходует.
+ *
+ * Подтверждение нового адреса при смене логина гасит остальные сессии,
+ * уведомляет старый и новый адрес; первичное подтверждение — только
+ * `email_verified`.
  */
 export async function POST(request: Request) {
   const limiter = getAuthRateLimiter().check(
@@ -52,14 +73,17 @@ export async function POST(request: Request) {
     return jsonError(400, 'This link is invalid or has expired.', reason);
   }
 
-  return withDataLock(async () => {
+  const outcome = await withDataLock(async (): Promise<ConfirmOutcome> => {
     const user = await getStoredUser(consumed.uid);
     if (!user) {
-      return jsonError(
-        400,
-        'This link is invalid or has expired.',
-        'invalid_token',
-      );
+      return {
+        kind: 'error',
+        response: jsonError(
+          400,
+          'This link is invalid or has expired.',
+          'invalid_token',
+        ),
+      };
     }
 
     const pending = normalizeEmail(user.pendingContactEmail);
@@ -69,30 +93,42 @@ export async function POST(request: Request) {
     const matchesContact =
       contact !== null && hashEmail(contact) === consumed.emailHash;
     if (!matchesPending && !matchesContact) {
-      return jsonError(
-        400,
-        'The address changed after this link was sent.',
-        'email_changed',
-      );
+      return {
+        kind: 'error',
+        response: jsonError(
+          400,
+          'The address changed after this link was sent.',
+          'email_changed',
+        ),
+      };
     }
 
     const email = matchesPending ? pending : contact;
     if (!email) {
-      return jsonError(
-        400,
-        'This link is invalid or has expired.',
-        'invalid_token',
-      );
+      return {
+        kind: 'error',
+        response: jsonError(
+          400,
+          'This link is invalid or has expired.',
+          'invalid_token',
+        ),
+      };
     }
 
     const index = await readEmailIndexForUpdate();
+    if (matchesPending && contact && contact !== email) {
+      releaseEmailInIndex(index, contact, user.uid);
+    }
     const claim = claimEmailInIndex(index, email, user.uid);
     if (!claim.ok) {
-      return jsonError(
-        409,
-        'This address cannot be used.',
-        'email_unavailable',
-      );
+      return {
+        kind: 'error',
+        response: jsonError(
+          409,
+          'This address cannot be used.',
+          'email_unavailable',
+        ),
+      };
     }
 
     const now = new Date().toISOString();
@@ -112,6 +148,56 @@ export async function POST(request: Request) {
     await writeStoredUser(user.uid, updated);
     await writeEmailIndex(index);
 
-    return NextResponse.json({ success: true, contactEmail: email });
+    return {
+      kind: 'ok',
+      uid: user.uid,
+      email,
+      oldContact: contact,
+      wasPending: matchesPending,
+    };
+  });
+
+  if (outcome.kind === 'error') return outcome.response;
+
+  if (outcome.wasPending) {
+    // Смена адреса — сильное действие: остальные устройства выходят.
+    const session = await readSession(request);
+    await revokeAllSessionsForUser(outcome.uid, session?.jti);
+  }
+
+  const mail = getMailRuntimeConfig();
+  if (mail.enabled && mail.available) {
+    const user = await getStoredUser(outcome.uid);
+    if (user) {
+      const locale = mailLocale(request, user);
+      const publicName = getInstanceConfig().instance.publicName;
+      if (
+        outcome.wasPending &&
+        outcome.oldContact &&
+        outcome.oldContact !== outcome.email
+      ) {
+        await notifySecurityEvent({
+          uid: outcome.uid,
+          user,
+          event: 'email_changed',
+          locale,
+          publicName,
+          to: outcome.oldContact,
+          recipientKind: 'former',
+        });
+      }
+      await notifySecurityEvent({
+        uid: outcome.uid,
+        user,
+        event: 'email_verified',
+        locale,
+        publicName,
+      });
+    }
+  }
+
+  return NextResponse.json({
+    success: true,
+    contactEmail: outcome.email,
   });
 }

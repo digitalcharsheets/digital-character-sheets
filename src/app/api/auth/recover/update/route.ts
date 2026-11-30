@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { jsonError } from '@/lib/api/respond';
+import { notifyUserSecurityEvent } from '@/lib/mail/notify-user';
 import { passwordPolicyError } from '@/lib/security/password';
 import { readAuthJson } from '@/lib/security/payload';
 import { phrasePolicyError } from '@/lib/security/phrase-policy';
@@ -84,6 +85,9 @@ export async function POST(request: Request) {
       );
     }
 
+    if (result.uid) {
+      await notifyUserSecurityEvent(request, result.uid, 'recovery_used');
+    }
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error('Recovery update error:', error);

@@ -7,6 +7,13 @@ import type {
 } from '@/lib/admin-types';
 import { deleteUserByAdmin, updateUserByAdmin } from '@/lib/admin-users';
 import { jsonError } from '@/lib/api/respond';
+import { getInstanceConfig } from '@/lib/config';
+import { normalizeLogin } from '@/lib/ids';
+import { getMailRuntimeConfig } from '@/lib/mail/config';
+import { mailLocale } from '@/lib/mail/locale';
+import { notifyLoginChange } from '@/lib/mail/notify-user';
+import { notifySecurityEvent } from '@/lib/mail/security-notify';
+import { getStoredUser } from '@/lib/server-auth';
 
 /**
  * ─── LANDMARK: PATCH/DELETE /api/admin/users/[uid] ──────────────────────────
@@ -56,15 +63,51 @@ export async function PATCH(
     return jsonError(400, 'Invalid or empty JSON body.');
   }
 
-  const result = await updateUserByAdmin(
-    auth.uid,
-    uid,
-    body as AdminUserUpdatePatch,
-  );
+  const patch = body as AdminUserUpdatePatch;
+  const before = await getStoredUser(uid);
+  const result = await updateUserByAdmin(auth.uid, uid, patch);
   if (!result.success) {
     return NextResponse.json(result, {
       status: statusForReason(result.reason),
     });
+  }
+
+  const after = await getStoredUser(uid);
+  const mail = getMailRuntimeConfig();
+  if (before && after) {
+    const loginChanged =
+      normalizeLogin(after.username) !== normalizeLogin(before.username);
+    if (loginChanged) {
+      await notifyLoginChange(request, before, after);
+    }
+
+    if (mail.enabled && mail.available) {
+      const locale = mailLocale(request, after);
+      const publicName = getInstanceConfig().instance.publicName;
+      if (typeof patch.password === 'string' && patch.password.trim() !== '') {
+        await notifySecurityEvent({
+          uid,
+          user: after,
+          event: 'password_changed',
+          locale,
+          publicName,
+        });
+      }
+
+      if (
+        patch.isBlocked !== undefined &&
+        before.isBlocked !== after.isBlocked
+      ) {
+        await notifySecurityEvent({
+          uid,
+          user: after,
+          event: after.isBlocked ? 'account_blocked' : 'account_unblocked',
+          locale,
+          publicName,
+          ...(after.isBlocked ? { recipientKind: 'contact' as const } : {}),
+        });
+      }
+    }
   }
 
   return NextResponse.json({ success: true, user: result.user });

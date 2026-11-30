@@ -74,6 +74,7 @@ export type AdminActionReason =
   | 'invalid_input'
   | 'not_found'
   | 'username_taken'
+  | 'email_unavailable'
   | 'last_admin'
   | 'self'
   | 'failed';

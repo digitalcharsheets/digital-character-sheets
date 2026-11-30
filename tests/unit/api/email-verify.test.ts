@@ -1,34 +1,22 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { POST as confirmRoute } from '@/app/api/auth/email/verify/confirm/route';
 import { POST as requestRoute } from '@/app/api/auth/email/verify/request/route';
 import { getEmailIndexFile, getMailOutboxDir } from '@/lib/data-dir';
 import { issueEmailToken } from '@/lib/mail/tokens';
-import { resetAuthRateLimits } from '@/lib/security/rate-limit';
 import { getStoredUser } from '@/lib/server-auth';
-import { resetWriteSeqGuard } from '@/lib/server-storage';
 import { writeStoredUser } from '@/lib/user-schema';
 
-import {
-  readJson,
-  removeDir,
-  sessionHeaders,
-  useTempDataDir,
-} from '@tests/support';
+import { readJson, sessionHeaders } from '@tests/support';
 import { loginAs } from '@tests/support/api-auth';
 import { json } from '@tests/support/http';
-import {
-  restoreMailEnv,
-  saveMailEnv,
-  writeMailConfig,
-  type SavedMailEnv,
-} from '@tests/support/mail-config';
+import { setupMailApiTest } from '@tests/support/mail-api';
+import { writeMailConfig } from '@tests/support/mail-config';
 
-let dataDir: string;
-let savedEnv: SavedMailEnv;
+const mailApi = setupMailApiTest();
 
 function tokenFromQueue(): string {
   const files = fs.readdirSync(getMailOutboxDir());
@@ -41,20 +29,6 @@ function tokenFromQueue(): string {
   return match![1];
 }
 
-beforeEach(() => {
-  dataDir = useTempDataDir();
-  savedEnv = saveMailEnv();
-  resetAuthRateLimits();
-  resetWriteSeqGuard();
-  writeMailConfig(dataDir, true);
-});
-
-afterEach(() => {
-  removeDir(dataDir);
-  resetWriteSeqGuard();
-  restoreMailEnv(savedEnv);
-});
-
 describe('POST /api/auth/email/verify/request', () => {
   it('без сессии — 401', async () => {
     const res = await requestRoute(json({}));
@@ -63,7 +37,7 @@ describe('POST /api/auth/email/verify/request', () => {
 
   it('при выключенной почте — 503 mail_disabled', async () => {
     const { uid } = await loginAs('hero@example.com');
-    writeMailConfig(dataDir, false);
+    writeMailConfig(mailApi.dataDir, false);
     const res = await requestRoute(json({}, await sessionHeaders(uid)));
     expect(res.status).toBe(503);
     expect((await res.json()).reason).toBe('mail_disabled');

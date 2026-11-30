@@ -25,7 +25,7 @@ import { normalizeEmail } from './address';
  * параллельных подтверждения могли бы занять один адрес.
  */
 
-interface EmailIndex {
+export interface EmailIndex {
   version: 1;
   emails: Record<string, string>;
 }

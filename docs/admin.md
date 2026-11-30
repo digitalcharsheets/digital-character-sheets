@@ -126,7 +126,11 @@ and the panel keeps working.
 
 An administrator cannot set an arbitrary verified address: verification only
 happens through a token sent to that address. The unique verified-email index
-is updated by the confirmation flow, not by the admin panel.
+is updated by the confirmation flow, not by the admin panel. Changing a login
+to or from an email follows the same rules as the user's own change: the new
+address waits in `pendingContactEmail`, the old contact gets an `email_changed`
+notice, and password/block changes send their security notices — all only while
+the mail channel is enabled and configured.
 
 ## Admin screenshot tests
 

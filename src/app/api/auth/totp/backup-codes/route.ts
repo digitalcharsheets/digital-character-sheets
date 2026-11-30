@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { jsonError, unauthorized } from '@/lib/api/respond';
 import { totpFailureResponse } from '@/lib/api/totp';
+import { notifyUserSecurityEvent } from '@/lib/mail/notify-user';
 import { readAuthJson } from '@/lib/security/payload';
 import {
   AUTH_MUTATION_RATE_LIMIT,
@@ -38,5 +39,6 @@ export async function POST(request: Request) {
   const { currentPassword } = parsedBody.body as { currentPassword?: string };
   const result = await regenerateBackupCodes(uid, currentPassword);
   if (!result.success) return totpFailureResponse(result);
+  await notifyUserSecurityEvent(request, uid, 'backup_codes');
   return NextResponse.json(result);
 }

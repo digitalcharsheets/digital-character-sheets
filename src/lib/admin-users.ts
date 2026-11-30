@@ -13,6 +13,9 @@ import {
 import { getCharactersDir } from './data-dir';
 import { withDataLock } from './data-lock';
 import { isUid, normalizeLogin } from './ids';
+import { getMailRuntimeConfig } from './mail/config';
+import { readEmailIndexForUpdate, writeEmailIndex } from './mail/email-index';
+import { applyLoginChangeToContact } from './mail/login-change';
 import { hashPasswordAsync, passwordPolicyError } from './security/password';
 import { revokeAllSessionsForUser } from './security/sessions';
 import { type StoredUser } from './server-auth';
@@ -327,6 +330,29 @@ export async function updateUserByAdmin(
 
         updated.schemaVersion = USER_SCHEMA_VERSION;
         updated.updatedAt = new Date().toISOString();
+
+        if (renamedFrom !== null) {
+          // Админская смена логина подчиняется тем же правилам почты, что и
+          // пользовательская, только без пароля цели.
+          const mail = getMailRuntimeConfig();
+          const emailIndex = await readEmailIndexForUpdate();
+          const change = applyLoginChangeToContact({
+            user: updated,
+            oldLogin: renamedFrom,
+            newLogin: updated.username,
+            mailEnabled: mail.enabled,
+            emailIndex,
+            nowIso: updated.updatedAt,
+          });
+          if (change.kind === 'conflict') {
+            return {
+              success: false,
+              error: 'This email is already in use.',
+              reason: 'email_unavailable',
+            } as AdminActionResponse;
+          }
+          if (change.kind === 'copied') await writeEmailIndex(emailIndex);
+        }
 
         // user.json — источник истины; индекс правим после него.
         await writeStoredUser(targetUid, updated);

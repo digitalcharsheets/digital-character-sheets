@@ -1,14 +1,25 @@
 import { NextResponse } from 'next/server';
 
 import { jsonError, unauthorized } from '@/lib/api/respond';
+import { getInstanceConfig } from '@/lib/config';
+import { normalizeLogin } from '@/lib/ids';
+import { normalizeEmail } from '@/lib/mail/address';
+import { mailLocale } from '@/lib/mail/locale';
+import { notifyLoginChange } from '@/lib/mail/notify-user';
+import { notifySecurityEvent } from '@/lib/mail/security-notify';
 import { readAuthJson } from '@/lib/security/payload';
 import {
   AUTH_MUTATION_RATE_LIMIT,
   getAuthRateLimiter,
   rateLimitKey,
 } from '@/lib/security/rate-limit';
+import { verifyPasswordAndSecondFactor } from '@/lib/security/re-auth';
 import { revokeAllSessionsForUser } from '@/lib/security/sessions';
-import { deleteUserAccount, updateUserProfile } from '@/lib/server-auth';
+import {
+  deleteUserAccount,
+  getStoredUser,
+  updateUserProfile,
+} from '@/lib/server-auth';
 import {
   clearSessionCookieHeaders,
   getSessionUid,
@@ -48,16 +59,42 @@ export async function PUT(request: Request) {
       newPassword,
       newRecoveryPhrase,
       currentPassword,
+      totpCode,
     } = parsedBody.body as {
       newUsername?: string;
       newDisplayName?: string;
       newPassword?: string;
       newRecoveryPhrase?: string;
       currentPassword?: string;
+      totpCode?: string;
     };
 
     if (!newUsername || !newDisplayName) {
       return jsonError(400, 'Username and display name are required.');
+    }
+
+    const before = await getStoredUser(uid);
+    if (!before) return unauthorized();
+    const oldLogin = normalizeLogin(before.username);
+    const nextLogin = normalizeLogin(newUsername);
+    const emailLoginChange =
+      nextLogin !== oldLogin &&
+      (normalizeEmail(oldLogin) !== null || normalizeEmail(nextLogin) !== null);
+    if (emailLoginChange) {
+      // Старый или новый логин — email: украденной cookie мало, нужен
+      // текущий пароль и второй фактор (если он включён).
+      const auth = await verifyPasswordAndSecondFactor(
+        uid,
+        currentPassword,
+        totpCode,
+      );
+      if (!auth.success) {
+        return jsonError(
+          auth.reason === 'totp_unavailable' ? 503 : 403,
+          auth.error,
+          auth.reason,
+        );
+      }
     }
 
     const result = await updateUserProfile(
@@ -73,9 +110,11 @@ export async function PUT(request: Request) {
       const status =
         result.reason === 'invalid_password'
           ? 403
-          : result.reason === 'not_found'
-            ? 404
-            : 400;
+          : result.reason === 'email_unavailable'
+            ? 409
+            : result.reason === 'not_found'
+              ? 404
+              : 400;
       return jsonError(status, result.error || 'Update failed.', result.reason);
     }
 
@@ -87,6 +126,22 @@ export async function PUT(request: Request) {
     if (credentialsChanged) {
       const session = await readSession(request);
       await revokeAllSessionsForUser(uid, session?.jti);
+    }
+
+    const after = await getStoredUser(uid);
+    if (after) {
+      if (nextLogin !== oldLogin) {
+        await notifyLoginChange(request, before, after);
+      }
+      if (typeof newPassword === 'string' && newPassword.trim() !== '') {
+        await notifySecurityEvent({
+          uid,
+          user: after,
+          event: 'password_changed',
+          locale: mailLocale(request, after),
+          publicName: getInstanceConfig().instance.publicName,
+        });
+      }
     }
 
     return NextResponse.json({ success: true, user: result.user });

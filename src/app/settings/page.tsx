@@ -51,6 +51,7 @@ export default function ProfileSettingsPage() {
   const [password, setPassword] = useState('');
   const [recoveryPhrase, setRecoveryPhrase] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
+  const [totpCode, setTotpCode] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -86,6 +87,18 @@ export default function ProfileSettingsPage() {
       return;
     }
 
+    const emailLoginChange =
+      (username.includes('@') || user.username.includes('@')) &&
+      username.trim().toLowerCase() !== user.username;
+    if (emailLoginChange && !currentPassword) {
+      setError(t('settings.currentPasswordRequired'));
+      return;
+    }
+    if (emailLoginChange && user.totpEnabled && !totpCode.trim()) {
+      setError(t('settings.twoFactorRequired'));
+      return;
+    }
+
     setIsSaving(true);
     try {
       const res = await fetch('/api/auth/profile', {
@@ -99,7 +112,10 @@ export default function ProfileSettingsPage() {
           // Пароль нужен только при смене секрета: смена имени/логина его
           // не требует.
           currentPassword:
-            changesPassword || changesPhrase ? currentPassword : undefined,
+            changesPassword || changesPhrase || emailLoginChange
+              ? currentPassword
+              : undefined,
+          totpCode: emailLoginChange ? totpCode || undefined : undefined,
         }),
       });
 
@@ -110,6 +126,7 @@ export default function ProfileSettingsPage() {
         setPassword('');
         setRecoveryPhrase('');
         setCurrentPassword('');
+        setTotpCode('');
       } else {
         setError(data.error || t('settings.saveFailed'));
       }
@@ -121,6 +138,10 @@ export default function ProfileSettingsPage() {
   };
 
   if (isUserLoading || !user || !isLoaded) return null;
+
+  const emailLoginChange =
+    (username.includes('@') || user.username.includes('@')) &&
+    username.trim().toLowerCase() !== user.username;
 
   return (
     <AppFrame
@@ -193,7 +214,28 @@ export default function ProfileSettingsPage() {
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder={t('settings.emailPlaceholder')}
                 />
+                {emailLoginChange && (
+                  <p className="text-muted-foreground text-xs">
+                    {t('settings.emailChangeHint')}
+                  </p>
+                )}
               </div>
+              {user.totpEnabled &&
+                (username.includes('@') || user.username.includes('@')) &&
+                username.trim().toLowerCase() !== user.username && (
+                  <div className="space-y-2">
+                    <Label htmlFor="email-change-totp">
+                      {t('settings.emailChangeTotp')}
+                    </Label>
+                    <Input
+                      id="email-change-totp"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      value={totpCode}
+                      onChange={(e) => setTotpCode(e.target.value)}
+                    />
+                  </div>
+                )}
             </CardContent>
           </Card>
 

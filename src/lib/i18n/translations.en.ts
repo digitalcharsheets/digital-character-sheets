@@ -981,4 +981,8 @@ export const enTranslations = {
   'auth.verifyEmail.ready': 'Press the button to confirm this address.',
   'settings.emailBanner':
     'Confirm your email to enable password recovery and security notices.',
+  'settings.emailChangeTotp':
+    'Two-factor code (required when changing an email login)',
+  'settings.emailChangeHint':
+    'Changing a login to or from an email requires the current password and, with two-factor authentication, a code.',
 } satisfies Record<string, string>;

@@ -865,6 +865,11 @@ export const openApiDocument = {
             description:
               'Required when `newPassword` or `newRecoveryPhrase` is present (including an empty phrase that removes it): re-authentication before rotating account secrets.',
           },
+          totpCode: {
+            type: 'string',
+            description:
+              'Current TOTP or backup code. Required for a login change where the old or the new login is an email address and two-factor authentication is enabled.',
+          },
         },
         additionalProperties: false,
       },
@@ -1376,7 +1381,7 @@ export const openApiDocument = {
         operationId: 'updateProfile',
         summary: 'Update own profile',
         description:
-          'Changes login, display name, password and/or recovery phrase. A blank `newPassword` keeps the current password; a new password must satisfy the 12–128 character policy. `currentPassword` is required when the password or the recovery phrase changes. Limited to 10 changes per 10 minutes.',
+          'Changes login, display name, password and/or recovery phrase. A blank `newPassword` keeps the current password; a new password must satisfy the 12–128 character policy. `currentPassword` is required when the password or the recovery phrase changes, and also when the old or the new login is an email address — together with `totpCode` when two-factor authentication is enabled. A new email address goes to `pendingContactEmail` and is usable only after confirmation. Limited to 10 changes per 10 minutes.',
         requestBody: jsonBody(ref('ProfileUpdateRequest')),
         responses: {
           200: jsonResponse('Updated profile.', ref('AuthUserResponse')),

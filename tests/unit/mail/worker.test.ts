@@ -83,7 +83,9 @@ function jobInput(
   };
 }
 
-const NOW = Date.now() + 1000;
+// Заведомо будущее время: файл может выполняться дольше секунды после
+// импорта, и «сейчас + 1 с» оказалось бы в прошлом относительно enqueue.
+const NOW = Date.now() + 60_000;
 
 describe('mail worker', () => {
   it('отправляет verify на неподтверждённый contactEmail', async () => {

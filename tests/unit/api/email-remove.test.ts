@@ -1,47 +1,21 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { POST as removeRoute } from '@/app/api/auth/email/remove/route';
 import { getEmailIndexFile, getMailOutboxDir } from '@/lib/data-dir';
 import { enqueueMail } from '@/lib/mail/outbox';
-import { resetAuthRateLimits } from '@/lib/security/rate-limit';
 import { getStoredUser } from '@/lib/server-auth';
-import { resetWriteSeqGuard } from '@/lib/server-storage';
 import { writeStoredUser } from '@/lib/user-schema';
 
-import {
-  readJson,
-  removeDir,
-  sessionHeaders,
-  useTempDataDir,
-} from '@tests/support';
+import { readJson, sessionHeaders } from '@tests/support';
 import { loginAs, TEST_PASSWORD } from '@tests/support/api-auth';
 import { json } from '@tests/support/http';
-import {
-  restoreMailEnv,
-  saveMailEnv,
-  writeMailConfig,
-  type SavedMailEnv,
-} from '@tests/support/mail-config';
+import { setupMailApiTest } from '@tests/support/mail-api';
+import { writeMailConfig } from '@tests/support/mail-config';
 
-let dataDir: string;
-let savedEnv: SavedMailEnv;
-
-beforeEach(() => {
-  dataDir = useTempDataDir();
-  savedEnv = saveMailEnv();
-  resetAuthRateLimits();
-  resetWriteSeqGuard();
-  writeMailConfig(dataDir, true);
-});
-
-afterEach(() => {
-  removeDir(dataDir);
-  resetWriteSeqGuard();
-  restoreMailEnv(savedEnv);
-});
+const mailApi = setupMailApiTest();
 
 async function preparedUser() {
   const { uid } = await loginAs('hero@example.com');
@@ -119,7 +93,7 @@ describe('POST /api/auth/email/remove', () => {
 
   it('работает при выключенной почте и не шлёт уведомление', async () => {
     const { uid } = await preparedUser();
-    writeMailConfig(process.env.DCS_DATA_DIR ?? '', false);
+    writeMailConfig(mailApi.dataDir, false);
     const res = await removeRoute(
       json({ currentPassword: TEST_PASSWORD }, await sessionHeaders(uid)),
     );
