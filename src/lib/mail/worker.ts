@@ -1,5 +1,6 @@
 import { withDataLock } from '../data-lock';
 import { getStoredUser } from '../server-auth';
+import { readSiteSettingsCached } from '../site-settings';
 import { writeStoredUser, type StoredUser } from '../user-schema';
 import { normalizeEmail } from './address';
 import { getMailRuntimeConfig, type MailRuntimeConfig } from './config';
@@ -120,6 +121,11 @@ export async function processMailQueue(
     processed: 0,
   };
   if (!config.available) return result;
+
+  // Пауза действует сразу: worker не берёт новые письма, уже взятые —
+  // досылает (они в sending и вернутся после таймаута только при падении).
+  const settings = await readSiteSettingsCached();
+  if (settings.mail?.paused) return result;
 
   const transport = options.transport ?? createMailTransport(config);
   const nowMs = options.nowMs ?? Date.now();

@@ -34,6 +34,7 @@ let dataDir: string;
 const DEFAULTS = {
   registration: { open: true },
   access: { loginRestrictedToStaff: false, maintenance: false },
+  mail: { paused: false },
 };
 
 const siteSettingsFile = () => path.join(dataDir, 'site-settings.json');

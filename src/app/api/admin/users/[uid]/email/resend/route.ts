@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { requireAdmin } from '@/lib/admin-auth';
+import { mailChannelError } from '@/lib/api/mail';
 import { jsonError } from '@/lib/api/respond';
 import { getInstanceConfig } from '@/lib/config';
 import { getMailRuntimeConfig } from '@/lib/mail/config';
@@ -25,12 +26,8 @@ export async function POST(
   if (!auth.ok) return auth.response;
 
   const mail = getMailRuntimeConfig();
-  if (!mail.enabled) {
-    return jsonError(503, 'Mail is disabled.', 'mail_disabled');
-  }
-  if (!mail.available) {
-    return jsonError(503, 'Mail is unavailable.', 'mail_unavailable');
-  }
+  const mailError = mailChannelError(mail);
+  if (mailError) return mailError;
 
   const { uid } = await params;
   const user = await getStoredUser(uid);

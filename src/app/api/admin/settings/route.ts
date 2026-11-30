@@ -42,7 +42,15 @@ export async function PUT(request: Request) {
     return jsonError(parsedBody.status, parsedBody.error, parsedBody.reason);
   }
 
-  const parsed = siteSettingsSchema.safeParse(parsedBody.body);
+  // Старый клиент присылает только registration/access: пауза почты не
+  // должна сбрасываться при сохранении других тумблеров.
+  const raw = parsedBody.body as Record<string, unknown> | null;
+  const existing = await readSiteSettings();
+  const payload =
+    raw && typeof raw === 'object' && !('mail' in raw)
+      ? { ...raw, mail: existing.mail }
+      : raw;
+  const parsed = siteSettingsSchema.safeParse(payload);
   if (!parsed.success) {
     return jsonError(400, 'Invalid settings payload.', 'invalid_settings');
   }

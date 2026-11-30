@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 
 import { NextResponse } from 'next/server';
 
+import { mailChannelError } from '@/lib/api/mail';
 import { tooManyRequests } from '@/lib/api/rate-limit';
 import { jsonError } from '@/lib/api/respond';
 import { getInstanceConfig } from '@/lib/config';
@@ -27,12 +28,8 @@ import {
  */
 export async function POST(request: Request) {
   const mail = getMailRuntimeConfig();
-  if (!mail.enabled) {
-    return jsonError(503, 'Mail is disabled.', 'mail_disabled');
-  }
-  if (!mail.available) {
-    return jsonError(503, 'Mail is unavailable.', 'mail_unavailable');
-  }
+  const mailError = mailChannelError(mail);
+  if (mailError) return mailError;
 
   const limiter = getAuthRateLimiter();
   const ipCheck = limiter.check(

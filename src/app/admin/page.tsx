@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
 import {
@@ -257,6 +258,11 @@ export default function AdminPage() {
       }}
     >
       <div className="mx-auto max-w-6xl space-y-6">
+        <div className="flex justify-end">
+          <Button asChild variant="outline" size="sm">
+            <Link href="/admin/mail">{t('admin.mailLinked')}</Link>
+          </Button>
+        </div>
         {error && (
           <div className="bg-destructive/15 text-destructive rounded-md p-3 text-sm">
             {error}

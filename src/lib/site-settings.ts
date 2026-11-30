@@ -31,6 +31,14 @@ export const siteSettingsSchema = z.object({
       maintenance: z.boolean().default(false),
     })
     .default(() => ({ loginRestrictedToStaff: false, maintenance: false })),
+  // Необязательный блок: старые site-settings.json и старый клиент админки
+  // не должны терять паузу или падать на её отсутствии.
+  mail: z
+    .object({
+      /** Пауза почтовой очереди: worker не берёт новые письма. */
+      paused: z.boolean().default(false),
+    })
+    .optional(),
 });
 
 export type SiteSettings = z.infer<typeof siteSettingsSchema>;
@@ -38,6 +46,7 @@ export type SiteSettings = z.infer<typeof siteSettingsSchema>;
 const DEFAULT_SITE_SETTINGS: SiteSettings = {
   registration: { open: true },
   access: { loginRestrictedToStaff: false, maintenance: false },
+  mail: { paused: false },
 };
 
 function siteSettingsFile(): string {

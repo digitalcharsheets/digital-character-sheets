@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 
+import { mailChannelError } from '@/lib/api/mail';
 import { tooManyRequests } from '@/lib/api/rate-limit';
 import { jsonError, unauthorized } from '@/lib/api/respond';
 import { getInstanceConfig } from '@/lib/config';
@@ -37,12 +38,8 @@ export async function POST(request: Request) {
   if (!uid) return unauthorized();
 
   const mail = getMailRuntimeConfig();
-  if (!mail.enabled) {
-    return jsonError(503, 'Mail is disabled.', 'mail_disabled');
-  }
-  if (!mail.available) {
-    return jsonError(503, 'Mail is unavailable.', 'mail_unavailable');
-  }
+  const mailError = mailChannelError(mail);
+  if (mailError) return mailError;
 
   const user = await getStoredUser(uid);
   if (!user) return unauthorized();

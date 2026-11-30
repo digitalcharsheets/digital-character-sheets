@@ -132,6 +132,27 @@ address waits in `pendingContactEmail`, the old contact gets an `email_changed`
 notice, and password/block changes send their security notices — all only while
 the mail channel is enabled and configured.
 
+## Mail page (`/admin/mail`)
+
+The page shows whether mail is enabled and configured, whether the queue is
+paused, the outbox/sending/sent/failed counters, the audience size and the last
+worker error. Actions:
+
+- **Pause / resume** — writes `mail.paused` into the runtime site settings; the
+  worker stops taking new letters immediately and finishes the claimed ones.
+- **Test to me** — queues one letter to the administrator's own verified
+  address; a missing or unverified contact answers `400 no_verified_email`.
+- **Service campaign** — bilingual subject/text, plain-text preview, audience
+  count and an explicit confirmation. The audience is every confirmed,
+  non-blocked address with `contactEmailStatus: "ok"`; no opt-in, unsubscribe
+  or product letters. Deduplication uses `campaignId + uid`.
+- **Reset bounce** — in the user dialog, after the address was fixed or
+  changed, an administrator can clear `contactEmailStatus: "bounced"`.
+
+The API re-checks the administrator role and mail readiness on every action; a
+disabled or incomplete channel answers `503` and the page renders it as a
+status, not an error.
+
 ## Admin screenshot tests
 
 [`tests/visual/admin.spec.ts`](../tests/visual/admin.spec.ts) covers the user

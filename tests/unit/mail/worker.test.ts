@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -9,6 +10,7 @@ import { getMailRuntimeConfig } from '@/lib/mail/config';
 import { enqueueMail, type EnqueueMailInput } from '@/lib/mail/outbox';
 import { processMailQueue } from '@/lib/mail/worker';
 import { getStoredUser } from '@/lib/server-auth';
+import { resetSiteSettingsCache } from '@/lib/site-settings';
 import { writeStoredUser, type StoredUser } from '@/lib/user-schema';
 
 import { removeDir, useTempDataDir } from '@tests/support';
@@ -268,6 +270,48 @@ describe('mail worker', () => {
     });
 
     expect(result).toMatchObject({ sent: 0, skipped: 1 });
+  });
+
+  it('пауза останавливает выдачу новых писем', async () => {
+    const uid = await createUser({ contactEmail: 'hero@example.com' });
+    const transport = createFakeMailTransport();
+    await enqueueMail(jobInput(uid));
+
+    const settingsFile = path.join(dataDir, 'site-settings.json');
+    fs.writeFileSync(
+      settingsFile,
+      JSON.stringify({
+        registration: { open: true },
+        access: { loginRestrictedToStaff: false, maintenance: false },
+        mail: { paused: true },
+      }),
+    );
+    resetSiteSettingsCache();
+
+    const paused = await processMailQueue({
+      config: mailConfig(),
+      transport,
+      nowMs: NOW,
+    });
+    expect(paused.processed).toBe(0);
+    expect(transport.sent).toHaveLength(0);
+    expect(fsCount(getMailOutboxDir())).toBe(1);
+
+    fs.writeFileSync(
+      settingsFile,
+      JSON.stringify({
+        registration: { open: true },
+        access: { loginRestrictedToStaff: false, maintenance: false },
+        mail: { paused: false },
+      }),
+    );
+    resetSiteSettingsCache();
+    const resumed = await processMailQueue({
+      config: mailConfig(),
+      transport,
+      nowMs: NOW,
+    });
+    expect(resumed.sent).toBe(1);
   });
 
   it('выбрасывает письмо удалённого аккаунта', async () => {

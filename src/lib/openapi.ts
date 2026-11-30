@@ -551,6 +551,49 @@ export const openApiDocument = {
           },
         },
       },
+      MailCampaignRequest: {
+        type: 'object',
+        required: ['subjectEn', 'subjectRu', 'textEn', 'textRu'],
+        properties: {
+          subjectEn: { type: 'string', maxLength: 200 },
+          subjectRu: { type: 'string', maxLength: 200 },
+          textEn: { type: 'string', maxLength: 20000 },
+          textRu: { type: 'string', maxLength: 20000 },
+        },
+      },
+      MailPauseRequest: {
+        type: 'object',
+        required: ['paused'],
+        properties: { paused: { type: 'boolean' } },
+      },
+      MailStatusResponse: {
+        type: 'object',
+        required: [
+          'success',
+          'enabled',
+          'available',
+          'paused',
+          'queue',
+          'audience',
+        ],
+        properties: {
+          success: { type: 'boolean' },
+          enabled: { type: 'boolean' },
+          available: { type: 'boolean' },
+          paused: { type: 'boolean' },
+          queue: {
+            type: 'object',
+            properties: {
+              outbox: { type: 'integer' },
+              sending: { type: 'integer' },
+              sent: { type: 'integer' },
+              failed: { type: 'integer' },
+            },
+          },
+          audience: { type: 'integer' },
+          lastError: { type: ['string', 'null'] },
+        },
+      },
       EmailResetConfirmRequest: {
         type: 'object',
         required: ['token', 'newPassword'],
@@ -2258,6 +2301,90 @@ export const openApiDocument = {
           404: { $ref: '#/components/responses/NotFound' },
           409: { $ref: '#/components/responses/Conflict' },
           500: { $ref: '#/components/responses/ServerError' },
+        },
+      },
+    },
+    '/api/admin/mail/status': {
+      get: {
+        tags: ['Admin'],
+        operationId: 'adminMailStatus',
+        summary: 'Mail queue status (admin)',
+        description:
+          'Enabled/available/paused flags, queue counters, audience size and the last worker error.',
+        responses: {
+          200: jsonResponse('Mail status.', ref('MailStatusResponse')),
+          401: { $ref: '#/components/responses/Unauthorized' },
+          403: { $ref: '#/components/responses/Forbidden' },
+        },
+      },
+    },
+    '/api/admin/mail/test': {
+      post: {
+        tags: ['Admin'],
+        operationId: 'adminMailTest',
+        summary: 'Send a test letter to yourself (admin)',
+        description:
+          "Queues one test letter to the administrator's own verified address. Requires a confirmed contact; 400 `no_verified_email` otherwise.",
+        responses: {
+          200: jsonResponse('Test letter queued.', ref('SimpleSuccess')),
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          403: { $ref: '#/components/responses/Forbidden' },
+          409: { $ref: '#/components/responses/Conflict' },
+          503: errorResponse('Mail is disabled or not configured.'),
+          500: { $ref: '#/components/responses/ServerError' },
+        },
+      },
+    },
+    '/api/admin/mail/pause': {
+      post: {
+        tags: ['Admin'],
+        operationId: 'adminMailPause',
+        summary: 'Pause or resume the mail queue',
+        description:
+          'Stores `mail.paused` in the runtime site settings; the worker stops taking new letters immediately and finishes the claimed ones.',
+        requestBody: jsonBody(ref('MailPauseRequest')),
+        responses: {
+          200: jsonResponse('Pause state saved.', ref('SimpleSuccess')),
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          403: { $ref: '#/components/responses/Forbidden' },
+          500: { $ref: '#/components/responses/ServerError' },
+        },
+      },
+    },
+    '/api/admin/mail/campaigns': {
+      post: {
+        tags: ['Admin'],
+        operationId: 'adminMailCampaign',
+        summary: 'Send a service campaign now',
+        description:
+          'Queues a bilingual service letter to every confirmed, non-blocked address with status `ok`. No opt-in, unsubscribe or product letters; deduplicated by campaign id and uid. Returns the audience size and how many letters were queued.',
+        requestBody: jsonBody(ref('MailCampaignRequest')),
+        responses: {
+          200: jsonResponse('Campaign queued.', ref('SimpleSuccess')),
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          403: { $ref: '#/components/responses/Forbidden' },
+          503: errorResponse('Mail is disabled or not configured.'),
+          500: { $ref: '#/components/responses/ServerError' },
+        },
+      },
+    },
+    '/api/admin/users/{uid}/email/reset-bounce': {
+      post: {
+        tags: ['Admin'],
+        operationId: 'adminResetEmailBounce',
+        summary: 'Clear the bounced status of an address (admin)',
+        description:
+          'Sets `contactEmailStatus` back to `ok` after the address was fixed or changed, so mail can be sent again.',
+        parameters: [paramRef('UserUid')],
+        responses: {
+          200: jsonResponse('Status cleared.', ref('SimpleSuccess')),
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          403: { $ref: '#/components/responses/Forbidden' },
+          404: { $ref: '#/components/responses/NotFound' },
         },
       },
     },

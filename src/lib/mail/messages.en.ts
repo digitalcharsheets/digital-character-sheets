@@ -26,6 +26,9 @@ export const en = {
     ignore:
       'If you did not request this, ignore this message: the password will not change.',
   },
+  service: {
+    heading: 'Service notice',
+  },
   security: {
     heading: 'Security notice',
     advice:

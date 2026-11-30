@@ -523,6 +523,34 @@ export async function dropMail(
   });
 }
 
+export interface MailQueueCounts {
+  outbox: number;
+  sending: number;
+  failed: number;
+  sent: number;
+}
+
+/** Счётчики очереди и отправленных для админки. */
+export async function countMailQueue(): Promise<MailQueueCounts> {
+  let sent = 0;
+  try {
+    const months = await fs.readdir(getMailSentDir(), { withFileTypes: true });
+    for (const month of months) {
+      if (month.isDirectory()) {
+        sent += await countFiles(path.join(getMailSentDir(), month.name));
+      }
+    }
+  } catch {
+    sent = 0;
+  }
+  return {
+    outbox: await countFiles(getMailOutboxDir()),
+    sending: await countFiles(getMailSendingDir()),
+    failed: await countFiles(getMailFailedDir()),
+    sent,
+  };
+}
+
 /**
  * Retention: `sent` 30 дней, `failed` 7, `keys` 30, `preview` 1,
  * `events` 30. Возвращает число удалённых файлов.
