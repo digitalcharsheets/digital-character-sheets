@@ -25,6 +25,13 @@ family for the games, and the masters every size is rendered from.
 
 ### Added
 
+- Optional email channel: `contactEmail` copied from an email login, single-use
+  verification and password-reset links, security notices on account changes,
+  a file-backed outbox with backoff/bounce handling, and `/admin/mail` with a
+  pause switch, a test letter and a bilingual service campaign. Off by default
+  (`mail.enabled`); see `docs/mail.md` and ADR 0006.
+- Instance config is no longer tracked by git: `dcs.config.example.json` is the
+  template, the working `dcs.config.json` stays `0600` on the host.
 - `docs/brand.md`: the mark, the game family, every size and its master, and
   the usage rules. Lockup assets `public/brand/lockup.svg` and
   `lockup-inverse.svg` for README, docs and letters.

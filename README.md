@@ -16,6 +16,10 @@ data directory on the host you control.
   React sheet/form, discovered at build time. Adding one needs no core edits —
   see [docs/plugin-sdk.md](docs/plugin-sdk.md).
 - Local accounts with a recovery phrase, password change and account deletion.
+- **Optional email channel:** a login that is an email can be confirmed, used
+  for password reset and security notices; an administrator can send a service
+  letter. Off by default and switched per instance; see
+  [docs/mail.md](docs/mail.md).
 - **Read-only guest links:** share one sheet with a game master or friend; the
   link needs no account, is revocable and expires, and the sheet cannot be
   edited. History can be included per link (off by default). See
@@ -24,8 +28,9 @@ data directory on the host you control.
   sessions, for long campaigns. It is owner-only and bounded; see
   [docs/character-history.md](docs/character-history.md).
 - Admin panel at `/admin`: users, roles, password resets, blocking, deletion, a
-  read-only list of a user's sheets, and plugin management (visibility,
-  enabled, versions, conformance, demo links).
+  read-only list of a user's sheets, plugin management (visibility, enabled,
+  versions, conformance, demo links) and the mail queue page at
+  `/admin/mail` (status, pause, test letter, service campaign).
 - Portable JSON export/import for one sheet or a full backup, plus Excel export.
 - Optional two-factor authentication (TOTP) with QR enrollment and one-time
   backup codes.

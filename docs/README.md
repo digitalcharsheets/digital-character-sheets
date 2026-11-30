@@ -30,7 +30,9 @@ deploying lives here, one topic per page.
 | [adr/0003-derived-values-authority.md](adr/0003-derived-values-authority.md) | ADR: the server recomputes derived values (`derive`), the client never diverges |
 | [adr/0004-legacy-aliases.md](adr/0004-legacy-aliases.md) | ADR: legacy game names never guess the edition; unknown sheets open read-only |
 | [adr/0005-scrypt-parameters.md](adr/0005-scrypt-parameters.md) | ADR: scrypt `N=2^15` and transparent rehashing of old hashes |
+| [adr/0006-mail-channel.md](adr/0006-mail-channel.md) | ADR: an optional mail channel keyed by contactEmail copied from the login, with a config switch and no separate email input |
 | [admin.md](admin.md) | `/admin`, roles, first administrator, profile checks, block/delete rules |
+| [mail.md](mail.md) | Optional email channel: contactEmail, verification, reset, security/service letters, queue and operations |
 | [export-format.md](export-format.md) | Portable JSON/Excel export envelope and import rules |
 | [development.md](development.md) | Local setup, npm scripts, code style, formatting, lint, typecheck |
 | [i18n.md](i18n.md) | Translation keys, naming conventions, RU/EN rules and i18n tests |

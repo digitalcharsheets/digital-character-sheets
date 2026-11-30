@@ -5,6 +5,7 @@
     "0002-legacy-migration-tooling",
     "0003-derived-values-authority",
     "0004-legacy-aliases",
-    "0005-scrypt-parameters"
+    "0005-scrypt-parameters",
+    "0006-mail-channel"
   ]
 }
