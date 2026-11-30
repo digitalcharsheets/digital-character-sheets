@@ -138,7 +138,9 @@ export async function POST(request: Request) {
       contactEmailVerifiedAt: now,
       contactEmailStatus: 'ok' as const,
       contactEmailSource: matchesPending
-        ? ('login-change' as const)
+        ? normalizeEmail(user.username) === email
+          ? ('login-change' as const)
+          : ('manual-add' as const)
         : (user.contactEmailSource ?? ('login-registration' as const)),
       updatedAt: now,
     };

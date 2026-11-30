@@ -46,7 +46,7 @@ export type ContactEmailStatus = 'ok' | 'bounced';
 
 /** Откуда взялся `contactEmail`: для текста «адрес найден в логине». */
 export type ContactEmailSource =
-  'login-registration' | 'login-migration' | 'login-change';
+  'login-registration' | 'login-migration' | 'login-change' | 'manual-add';
 
 function isContactEmailStatus(value: unknown): value is ContactEmailStatus {
   return value === 'ok' || value === 'bounced';
@@ -56,7 +56,8 @@ function isContactEmailSource(value: unknown): value is ContactEmailSource {
   return (
     value === 'login-registration' ||
     value === 'login-migration' ||
-    value === 'login-change'
+    value === 'login-change' ||
+    value === 'manual-add'
   );
 }
 

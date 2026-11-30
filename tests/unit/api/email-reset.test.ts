@@ -1,62 +1,22 @@
-import fs from 'node:fs';
-import path from 'node:path';
-
 import { describe, expect, it } from 'vitest';
 
 import { POST as confirmRoute } from '@/app/api/auth/recover/email/confirm/route';
 import { POST as requestRoute } from '@/app/api/auth/recover/email/request/route';
 import { POST as loginRoute } from '@/app/api/auth/route';
 import { GET as sessionRoute } from '@/app/api/auth/session/route';
-import { getEmailIndexFile, getMailOutboxDir } from '@/lib/data-dir';
 import { issueEmailToken } from '@/lib/mail/tokens';
 import { getStoredUser } from '@/lib/server-auth';
 import { writeStoredUser } from '@/lib/user-schema';
 
-import { readJson, sessionHeaders } from '@tests/support';
+import { sessionHeaders } from '@tests/support';
 import { loginAs, TEST_PASSWORD } from '@tests/support/api-auth';
 import { json } from '@tests/support/http';
 import { setupMailApiTest } from '@tests/support/mail-api';
 import { writeMailConfig } from '@tests/support/mail-config';
+import { queuedMailJobs, queuedToken } from '@tests/support/mail-queue';
+import { createVerifiedMailUser } from '@tests/support/mail-users';
 
 const mailApi = setupMailApiTest();
-
-async function verifiedUser(username = 'hero@example.com') {
-  const { uid } = await loginAs(username);
-  const user = await getStoredUser(uid);
-  const now = new Date().toISOString();
-  await writeStoredUser(uid, {
-    ...user!,
-    contactEmail: username,
-    contactEmailVerifiedAt: now,
-    contactEmailStatus: 'ok',
-    contactEmailSource: 'login-registration',
-    totp: { secret: 'v1.fake.iv.tag', enabledAt: now },
-    totpBackupCodes: ['hash-1'],
-  });
-  fs.mkdirSync(path.dirname(getEmailIndexFile()), { recursive: true });
-  fs.writeFileSync(
-    getEmailIndexFile(),
-    JSON.stringify({ version: 1, emails: { [username]: uid } }),
-  );
-  return { uid, user: (await getStoredUser(uid))! };
-}
-
-function resetJobs(): Array<Record<string, unknown>> {
-  const dir = getMailOutboxDir();
-  if (!fs.existsSync(dir)) return [];
-  return fs
-    .readdirSync(dir)
-    .map((name) => readJson<Record<string, unknown>>(path.join(dir, name)))
-    .filter((job) => job.kind === 'reset');
-}
-
-function resetToken(): string {
-  const job = resetJobs()[0];
-  expect(job).toBeTruthy();
-  const match = /#token=([A-Za-z0-9_-]+)/.exec(String(job.text));
-  expect(match).not.toBeNull();
-  return match![1];
-}
 
 function request(identifier: string) {
   return requestRoute(
@@ -76,7 +36,9 @@ describe('POST /api/auth/recover/email/request', () => {
     const missing = await request('nobody@example.com');
     expect(missing.status).toBe(200);
     expect((await missing.json()).success).toBe(true);
-    expect(resetJobs()).toHaveLength(0);
+    expect(queuedMailJobs().filter((job) => job.kind === 'reset')).toHaveLength(
+      0,
+    );
 
     const invalid = await request('  ');
     expect(invalid.status).toBe(400);
@@ -85,22 +47,30 @@ describe('POST /api/auth/recover/email/request', () => {
   it('неподтверждённый адрес письма не получает', async () => {
     const { uid } = await loginAs('hero@example.com');
     await request('hero@example.com');
-    expect(resetJobs()).toHaveLength(0);
+    expect(queuedMailJobs().filter((job) => job.kind === 'reset')).toHaveLength(
+      0,
+    );
     expect(await getStoredUser(uid)).toBeTruthy();
   });
 
   it('подтверждённый адрес получает reset-письмо по логину и по email', async () => {
-    await verifiedUser();
+    await createVerifiedMailUser('hero@example.com', { totp: true });
     expect((await request('hero@example.com')).status).toBe(200);
-    expect(resetJobs()).toHaveLength(1);
+    expect(queuedMailJobs().filter((job) => job.kind === 'reset')).toHaveLength(
+      1,
+    );
 
     const byEmail = await request('hero@example.com');
     expect(byEmail.status).toBe(200);
-    expect(resetJobs()).toHaveLength(2);
+    expect(queuedMailJobs().filter((job) => job.kind === 'reset')).toHaveLength(
+      2,
+    );
   });
 
   it('блокировка скрывает отправку, ответ тот же', async () => {
-    const { uid, user } = await verifiedUser();
+    const { uid, user } = await createVerifiedMailUser('hero@example.com', {
+      totp: true,
+    });
     await writeStoredUser(uid, {
       ...user,
       isBlocked: true,
@@ -108,15 +78,19 @@ describe('POST /api/auth/recover/email/request', () => {
     });
     const res = await request('hero@example.com');
     expect(res.status).toBe(200);
-    expect(resetJobs()).toHaveLength(0);
+    expect(queuedMailJobs().filter((job) => job.kind === 'reset')).toHaveLength(
+      0,
+    );
   });
 });
 
 describe('POST /api/auth/recover/email/confirm', () => {
   it('меняет пароль, снимает TOTP, гасит сессии и не создаёт новую', async () => {
-    const { uid } = await verifiedUser();
+    const { uid } = await createVerifiedMailUser('hero@example.com', {
+      totp: true,
+    });
     expect((await request('hero@example.com')).status).toBe(200);
-    const token = resetToken();
+    const token = queuedToken('reset');
     const headers = await sessionHeaders(uid);
 
     const res = await confirmRoute(
@@ -148,7 +122,9 @@ describe('POST /api/auth/recover/email/confirm', () => {
   });
 
   it('токен одноразовый и истекает', async () => {
-    const { uid } = await verifiedUser();
+    const { uid } = await createVerifiedMailUser('hero@example.com', {
+      totp: true,
+    });
     const { token } = await issueEmailToken({
       uid,
       kind: 'reset',
@@ -183,7 +159,9 @@ describe('POST /api/auth/recover/email/confirm', () => {
   });
 
   it('невалидный пароль — 400, токен не расходуется', async () => {
-    const { uid } = await verifiedUser();
+    const { uid } = await createVerifiedMailUser('hero@example.com', {
+      totp: true,
+    });
     const { token } = await issueEmailToken({
       uid,
       kind: 'reset',
@@ -199,7 +177,9 @@ describe('POST /api/auth/recover/email/confirm', () => {
   });
 
   it('при выключенной почте — 503', async () => {
-    const { uid } = await verifiedUser();
+    const { uid } = await createVerifiedMailUser('hero@example.com', {
+      totp: true,
+    });
     const { token } = await issueEmailToken({
       uid,
       kind: 'reset',

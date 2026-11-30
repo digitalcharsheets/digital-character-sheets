@@ -147,7 +147,7 @@ directory and sheets stay where they are.
 | `contactEmail` | Optional normalized mail contact. It may be unverified or absent and never authenticates. v7 copies it once from an email-looking login (`login-migration`); a removed address is not recreated on the next read. |
 | `contactEmailVerifiedAt` | Set only by a successful confirmation (or a trusted import). Without it, password reset and security/service mail are refused. |
 | `contactEmailStatus` | `ok` or `bounced`. Missing means `ok`; a hard bounce stops mail until an administrator resets the status or the address changes. |
-| `contactEmailSource` | `login-registration`, `login-migration` or `login-change`; the UI uses it to explain where the address came from. |
+| `contactEmailSource` | `login-registration`, `login-migration`, `login-change` or `manual-add`; the UI uses it to explain where the address came from. |
 | `pendingContactEmail` / `pendingContactEmailRequestedAt` | Candidate address during an email-login change; the current `contactEmail` stays the contact until confirmation. |
 | `createdAt`/`updatedAt` | ISO timestamps; missing values are filled from file mtime. |
 | `originalFirebaseId` | Present only on accounts imported from the old Firebase export. |

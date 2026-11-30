@@ -129,12 +129,14 @@ src/lib (session, storage, auth)    ← path and format validation
    are stored as SHA-256 plus an `emailHash`, one active token per
    `uid + kind`; a successful exchange deletes the record. The link carries the
    token in the fragment, `GET` never consumes it, only `POST` does.
-11. **Email login changes are a strong action.** Changing a login where the
-    old or the new login is an email requires the current password and, with
-    TOTP enabled, a current code/backup code. A new address goes to
-    `pendingContactEmail`; the current contact stays active until the new one is
-    confirmed, and confirming it revokes the other sessions. The old address is
-    notified. Without the password a stolen session cannot move the channel.
+11. **Email changes are a strong action.** Adding a contact in the profile or
+    changing a login where the old or the new login is an email requires the
+    current password and, with TOTP enabled, a current code/backup code. An
+    added address waits in `pendingContactEmail`, never authenticates, and
+    becomes usable only after confirmation; the current contact stays active
+    during a login change, the old address is notified, and confirming the new
+    one revokes the other sessions. Without the password a stolen session cannot
+    move the channel.
 12. **Disabling mail is not disabling the account.** With `mail.enabled=false`
    sign-in, registration and sheets work; `contactEmail`, verification flags
    and the index are kept, while verify/reset/worker do not run. `email/remove`

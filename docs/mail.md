@@ -20,7 +20,8 @@ email address, it is copied to `contactEmail`:
 - at registration, without a verification mark (`contactEmailSource:
   "login-registration"`);
 - during the v6 → v7 profile migration (`login-migration`);
-- when the login is changed to an email (`login-change`).
+- when the login is changed to an email (`login-change`);
+- when the user adds an address in the profile (`manual-add`).
 
 The legacy `email` field of v1/v2 profiles is a login alias and is never treated
 as a trusted contact. `contactEmail` survives a change to a non-email login and
@@ -56,6 +57,13 @@ copied immediately without verification and without letters.
 tokens and queued letters. It requires the password and, when enabled, a current
 two-factor code, and works even when mail is disabled — it is a data-deletion
 right.
+
+After removal the address can be added again with `POST /api/auth/email/add`
+without renaming the login: the address goes to `pendingContactEmail`, a
+verification letter is queued, and the contact appears only after the link is
+confirmed. The same strong re-authentication applies. The profile card also
+offers «send again» after the 60-second cooldown, so a lost letter does not
+require a new login change.
 
 ## Queue and worker
 

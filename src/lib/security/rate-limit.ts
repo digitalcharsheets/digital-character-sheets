@@ -110,6 +110,12 @@ export const EMAIL_VERIFY_CONFIRM_RATE_LIMIT: RateLimitRule = {
   windowMs: 15 * 60_000,
 };
 
+/** Добавление почты в профиле: 10 попыток за 10 минут на uid. */
+export const EMAIL_ADD_RATE_LIMIT: RateLimitRule = {
+  limit: 10,
+  windowMs: 10 * 60_000,
+};
+
 /** Удаление почты — сильное действие: 10 за 10 минут на uid. */
 export const EMAIL_REMOVE_RATE_LIMIT: RateLimitRule = {
   limit: 10,

@@ -15,19 +15,9 @@ import { loginAs } from '@tests/support/api-auth';
 import { json } from '@tests/support/http';
 import { setupMailApiTest } from '@tests/support/mail-api';
 import { writeMailConfig } from '@tests/support/mail-config';
+import { queuedToken } from '@tests/support/mail-queue';
 
 const mailApi = setupMailApiTest();
-
-function tokenFromQueue(): string {
-  const files = fs.readdirSync(getMailOutboxDir());
-  expect(files).toHaveLength(1);
-  const job = readJson<{ text: string }>(
-    path.join(getMailOutboxDir(), files[0]),
-  );
-  const match = /[#?&]token=([A-Za-z0-9_-]+)/.exec(job.text);
-  expect(match).not.toBeNull();
-  return match![1];
-}
 
 describe('POST /api/auth/email/verify/request', () => {
   it('без сессии — 401', async () => {
@@ -81,7 +71,7 @@ describe('POST /api/auth/email/verify/confirm', () => {
     const { uid } = await loginAs('hero@example.com');
     const headers = await sessionHeaders(uid);
     expect((await requestRoute(json({}, headers))).status).toBe(200);
-    const token = tokenFromQueue();
+    const token = queuedToken('verify');
 
     const res = await confirmRoute(json({ token }));
     expect(res.status).toBe(200);

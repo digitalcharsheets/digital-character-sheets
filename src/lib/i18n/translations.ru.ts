@@ -948,7 +948,7 @@ export const ruTranslations = {
     'Почта недоступна: конфигурация инстанса заполнена не полностью.',
   'settings.emailNoAddress': 'Почты нет',
   'settings.emailNoAddressHint':
-    'Адрес появляется, когда логин сам является email. Смените логин на email, чтобы включить почту.',
+    'Адрес появляется из email-логина, или добавьте его ниже и подтвердите.',
   'settings.emailPending': 'Ожидает подтверждения',
   'settings.confirmEmail': 'Подтвердить почту',
   'settings.resendEmail': 'Отправить ещё раз',
@@ -1039,4 +1039,13 @@ export const ruTranslations = {
   'admin.mailResult': 'Получателей: {recipients}, в очереди: {queued}.',
   'admin.mailNoAudience': 'Подтверждённых адресов пока нет.',
   'admin.mailLinked': 'Открыть почтовый канал',
+  'settings.addEmail': 'Добавить почту',
+  'settings.addEmailHint':
+    'Адрес можно добавить без смены логина. Его нужно подтвердить: понадобится текущий пароль и, при двухфакторной аутентификации, код.',
+  'settings.emailInput': 'Адрес почты',
+  'settings.emailAdded': 'Письмо с подтверждением отправлено на новый адрес.',
+  'settings.emailAddFailed':
+    'Не удалось добавить адрес. Проверьте пароль и код.',
+  'settings.resendEmailHint':
+    'Письмо не пришло? Отправьте новую ссылку после отсчёта; повторный запрос гасит предыдущую ссылку.',
 } satisfies Record<string, string>;

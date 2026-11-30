@@ -948,7 +948,7 @@ export const enTranslations = {
     'Mail is unavailable: the instance configuration is incomplete.',
   'settings.emailNoAddress': 'No email address',
   'settings.emailNoAddressHint':
-    'The contact appears when the login itself is an email address. Change the login to an email to enable mail.',
+    'The contact appears from an email login, or you can add an address below and confirm it.',
   'settings.emailPending': 'Pending confirmation',
   'settings.confirmEmail': 'Confirm email',
   'settings.resendEmail': 'Send again',
@@ -1037,4 +1037,13 @@ export const enTranslations = {
   'admin.mailResult': 'Recipients: {recipients}, queued: {queued}.',
   'admin.mailNoAudience': 'There are no confirmed addresses yet.',
   'admin.mailLinked': 'Open mail channel',
+  'settings.addEmail': 'Add email',
+  'settings.addEmailHint':
+    'You can add a contact without changing the login. It must be confirmed; the current password and, with two-factor authentication, a code are required.',
+  'settings.emailInput': 'Email address',
+  'settings.emailAdded': 'Verification email sent to the new address.',
+  'settings.emailAddFailed':
+    'Could not add the address. Check the password and code.',
+  'settings.resendEmailHint':
+    'Did not arrive? Send a new link after the countdown; a repeated request revokes the previous link.',
 } satisfies Record<string, string>;

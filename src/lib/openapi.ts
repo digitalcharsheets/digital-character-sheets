@@ -541,6 +541,19 @@ export const openApiDocument = {
         },
         additionalProperties: false,
       },
+      EmailAddRequest: {
+        type: 'object',
+        required: ['email', 'currentPassword'],
+        properties: {
+          email: { type: 'string', format: 'email' },
+          currentPassword: { type: 'string' },
+          code: {
+            type: 'string',
+            description:
+              'Current TOTP or backup code, required when two-factor authentication is enabled.',
+          },
+        },
+      },
       EmailResetRequest: {
         type: 'object',
         required: ['identifier'],
@@ -1742,6 +1755,29 @@ export const openApiDocument = {
           400: { $ref: '#/components/responses/BadRequest' },
           409: { $ref: '#/components/responses/Conflict' },
           429: { $ref: '#/components/responses/RateLimited' },
+          500: { $ref: '#/components/responses/ServerError' },
+        },
+      },
+    },
+    '/api/auth/email/add': {
+      post: {
+        tags: ['Authentication'],
+        operationId: 'addEmail',
+        summary: 'Add a mail contact without changing the login',
+        description:
+          'Puts an address into `pendingContactEmail` and sends the verification link; the login and sign-in do not change. Requires the current password and, when enabled, a two-factor code. A verified address of another account answers `409 email_unavailable`; an account that already has a contact answers `409 email_exists`. The same 60-second / 5-per-15-minutes / 5-per-day limits as the verification request apply.',
+        requestBody: jsonBody(ref('EmailAddRequest')),
+        responses: {
+          200: jsonResponse(
+            'Verification email queued.',
+            ref('EmailVerifyQueued'),
+          ),
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          403: { $ref: '#/components/responses/Forbidden' },
+          409: { $ref: '#/components/responses/Conflict' },
+          429: { $ref: '#/components/responses/RateLimited' },
+          503: errorResponse('Mail is disabled or not configured.'),
           500: { $ref: '#/components/responses/ServerError' },
         },
       },
