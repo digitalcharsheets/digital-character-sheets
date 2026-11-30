@@ -65,8 +65,12 @@ export const ROOT = resolve(HERE, '../..');
 /** Размер иконки игры вкладки: один и тот же у ядра и у плагинов. */
 export const ICON_SIZE = 32;
 
-/** Размеры кадров в `favicon.ico` (legacy-браузеры просят 16×16). */
-export const CORE_ICO_SIZES = [16, 32, 48];
+/**
+ * Размеры кадров в `favicon.ico`. 16 — вкладка и legacy-браузеры, 32/48 —
+ * закладки, 256 — ярлык на рабочем столе Windows: без него оболочка
+ * растягивает 48 px на плитку и значок мылится.
+ */
+export const CORE_ICO_SIZES = [16, 32, 48, 64, 128, 256];
 
 /** Кадр 16 рисуется отдельным мастером: сжатый 32-й в 16 px не читается. */
 export const MICRO_MASTER = 'assets/brand/icon-16.svg';

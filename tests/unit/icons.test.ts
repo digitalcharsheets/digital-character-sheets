@@ -114,7 +114,7 @@ describe('иконки: сборка из SVG-мастеров', () => {
 
     const ico = readFileSync(join(root, 'src/app/favicon.ico'));
     expect(ico.readUInt16LE(2)).toBe(1); // type: icon
-    expect(ico.readUInt16LE(4)).toBe(3); // 16/32/48
+    expect(ico.readUInt16LE(4)).toBe(6); // 16/32/48/64/128/256
 
     expect(
       pngSize(readFileSync(join(root, 'public/favicon-default.png'))),

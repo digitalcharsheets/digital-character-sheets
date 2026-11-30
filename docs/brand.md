@@ -31,7 +31,7 @@ different silhouette. `public/brand/icon.svg` is the core master;
 
 | Master | Renders | Why a separate file |
 | --- | --- | --- |
-| `assets/brand/icon.svg` | `favicon.ico` 32/48, `public/favicon-default.png` 32, `public/brand-mark.svg` | the normal drawing, 24-512 px |
+| `assets/brand/icon.svg` | `favicon.ico` 32/48/64/128/256, `public/favicon-default.png` 32, `public/brand-mark.svg` | the normal drawing, 24-512 px; the 256 frame is what a Windows desktop shortcut uses instead of an upscaled 48 |
 | `assets/brand/icon-16.svg` | frame 16 of `favicon.ico` | at 16 px a halved 32 px master turns into a smear: the micro master drops the corner cut, enlarges the portrait and thickens every shape |
 | `assets/brand/icon-app.svg` | `app/apple-icon.png` 180, `public/icons/icon-192.png`, `icon-512.png` | installation needs an opaque full-bleed square: the launcher rounds it, and a file that ships its own rounded corners shows a border |
 | `assets/brand/icon-maskable.svg` | `public/icons/maskable-512.png` | Android crops to a circle; the mark stays inside the 80 % safe circle so nothing important is lost |

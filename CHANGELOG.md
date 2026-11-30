@@ -57,6 +57,8 @@ family for the games, and the masters every size is rendered from.
   image has alt text, and older iOS still opens the added link full screen.
 - `GET /api/games` returns `siteName`: the resolved instance name, so the
   header can show `instance.publicName` without exposing the config file.
+- `favicon.ico` carries 64, 128 and 256 px frames: a Windows desktop shortcut
+  no longer upscales the 48 px one and stops looking blurry.
 - `og:type`, `og:site_name` and `og:image:alt` on every page; the preview image
   moved from the `app/opengraph-image.png` file convention to `public/og.png`
   so its alt text can follow the instance name.
