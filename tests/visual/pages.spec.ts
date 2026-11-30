@@ -930,7 +930,7 @@ test.describe('демо и настройки профиля', () => {
       ).toBeVisible();
       await expect(page.getByText('General Information')).toBeVisible();
       await expect(page.getByText('Display Settings')).toBeVisible();
-      await expect(page.getByText('Security')).toBeVisible();
+      await expect(page.getByText('Security', { exact: true })).toBeVisible();
       await screenshotPage(page, 'settings-en.png');
 
       // Масштаб текста реально доезжает до документа и сбрасывается.
