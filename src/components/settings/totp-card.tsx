@@ -40,6 +40,10 @@ export function TotpCard() {
   const [code, setCode] = useState('');
   const [pendingSecret, setPendingSecret] = useState<string | null>(null);
   const [pendingQr, setPendingQr] = useState<string | null>(null);
+  const [pendingUri, setPendingUri] = useState<string | null>(null);
+  const [secretVisible, setSecretVisible] = useState(false);
+  const [copied, setCopied] = useState<'secret' | 'uri' | null>(null);
+  const [copyError, setCopyError] = useState('');
   const [backupCodes, setBackupCodes] = useState<string[] | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -95,6 +99,10 @@ export function TotpCard() {
       }
       setPendingSecret(data.secret);
       setPendingQr(data.qrDataUrl ?? null);
+      setPendingUri(data.otpauthUri ?? null);
+      setSecretVisible(false);
+      setCopied(null);
+      setCopyError('');
       setBackupCodes(null);
       setCode('');
     });
@@ -108,6 +116,8 @@ export function TotpCard() {
       }
       setPendingSecret(null);
       setPendingQr(null);
+      setPendingUri(null);
+      setSecretVisible(false);
       setBackupCodes(data.backupCodes);
       setPassword('');
       setCode('');
@@ -126,11 +136,23 @@ export function TotpCard() {
       }
       setPendingSecret(null);
       setPendingQr(null);
+      setPendingUri(null);
+      setSecretVisible(false);
       setBackupCodes(null);
       setPassword('');
       setCode('');
       if (user) updateUser({ ...user, totpEnabled: false });
     });
+
+  const copyValue = async (value: string, kind: 'secret' | 'uri') => {
+    setCopyError('');
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(kind);
+    } catch {
+      setCopyError(t('settings.twoFactorCopyFailed'));
+    }
+  };
 
   const regenerate = () =>
     run(async () => {
@@ -176,22 +198,22 @@ export function TotpCard() {
         )}
 
         {pendingSecret && (
-          <div className="space-y-2 rounded-md border p-3">
+          <div className="space-y-3 rounded-md p-3">
             <p className="text-sm">{t('settings.twoFactorSecretHint')}</p>
             {pendingQr && (
               <div
-                className="bg-muted/30 mx-auto w-full max-w-xs rounded-xl border p-4"
+                className="bg-muted/30 mx-auto w-full max-w-sm rounded-xl p-4"
                 data-testid="totp-qr-frame"
               >
-                <div className="mx-auto w-fit rounded-lg bg-white p-3 shadow-sm ring-1 ring-black/5">
+                <div className="mx-auto w-fit rounded-lg bg-white p-3 shadow-sm">
                   {/* eslint-disable-next-line @next/next/no-img-element -- QR is a local data URL, next/image optimizer is disabled */}
                   <img
                     src={pendingQr}
                     alt={t('settings.twoFactorQrAlt')}
                     data-testid="totp-qr"
-                    width={240}
-                    height={240}
-                    className="h-60 w-60"
+                    width={300}
+                    height={300}
+                    className="h-auto w-[260px] max-w-full sm:w-[300px]"
                   />
                 </div>
                 <p className="text-muted-foreground mt-3 text-center text-xs">
@@ -199,12 +221,67 @@ export function TotpCard() {
                 </p>
               </div>
             )}
-            <code
-              className="bg-muted block rounded p-2 text-sm break-all"
-              data-testid="totp-secret"
-            >
-              {pendingSecret}
-            </code>
+
+            <div className="mx-auto max-w-sm space-y-2 text-center">
+              {!secretVisible ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setSecretVisible(true)}
+                >
+                  {t('settings.twoFactorShowSecret')}
+                </Button>
+              ) : (
+                <>
+                  <p className="text-muted-foreground text-xs">
+                    {t('settings.twoFactorCopyHint')}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => copyValue(pendingSecret, 'secret')}
+                    className="bg-muted w-full rounded p-2 text-center font-mono text-sm break-all"
+                    data-testid="totp-secret"
+                  >
+                    {pendingSecret}
+                  </button>
+                  {pendingUri && (
+                    <button
+                      type="button"
+                      onClick={() => copyValue(pendingUri, 'uri')}
+                      className="bg-muted/60 text-muted-foreground w-full rounded p-2 text-center font-mono text-xs break-all"
+                      data-testid="totp-uri"
+                    >
+                      {pendingUri}
+                    </button>
+                  )}
+                  {copied && (
+                    <p className="text-sm text-emerald-700" role="status">
+                      {copied === 'secret'
+                        ? t('settings.twoFactorSecretCopied')
+                        : t('settings.twoFactorLinkCopied')}
+                    </p>
+                  )}
+                  {copyError && (
+                    <p className="text-destructive text-sm" role="alert">
+                      {copyError}
+                    </p>
+                  )}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setSecretVisible(false);
+                      setCopied(null);
+                      setCopyError('');
+                    }}
+                  >
+                    {t('settings.twoFactorHideSecret')}
+                  </Button>
+                </>
+              )}
+            </div>
           </div>
         )}
 

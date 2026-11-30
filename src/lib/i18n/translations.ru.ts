@@ -1057,4 +1057,12 @@ export const ruTranslations = {
   'admin.mailReason': 'Причина',
   'admin.mailFormatHint':
     'Простой текст: пустая строка разделяет абзацы. HTML собирается автоматически и экранируется; markdown и raw HTML не поддерживаются.',
+  'settings.twoFactorShowSecret': 'Показать секрет и ссылку',
+  'settings.twoFactorHideSecret': 'Скрыть секрет',
+  'settings.twoFactorCopyHint':
+    'Нажмите на секрет или ссылку, чтобы скопировать в буфер обмена.',
+  'settings.twoFactorSecretCopied': 'Секрет скопирован.',
+  'settings.twoFactorLinkCopied': 'Ссылка скопирована.',
+  'settings.twoFactorCopyFailed':
+    'Не удалось скопировать. Выделите текст вручную.',
 } satisfies Record<string, string>;

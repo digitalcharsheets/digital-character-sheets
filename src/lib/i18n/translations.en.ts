@@ -1055,4 +1055,11 @@ export const enTranslations = {
   'admin.mailReason': 'Reason',
   'admin.mailFormatHint':
     'Plain text: a blank line separates paragraphs. HTML is generated automatically and escaped; no markdown or raw HTML.',
+  'settings.twoFactorShowSecret': 'Show secret and link',
+  'settings.twoFactorHideSecret': 'Hide secret',
+  'settings.twoFactorCopyHint':
+    'Tap the secret or the link to copy it to the clipboard.',
+  'settings.twoFactorSecretCopied': 'Secret copied.',
+  'settings.twoFactorLinkCopied': 'Link copied.',
+  'settings.twoFactorCopyFailed': 'Could not copy. Select the text manually.',
 } satisfies Record<string, string>;
