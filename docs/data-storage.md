@@ -24,7 +24,7 @@ files are served from a process-local cache (see
 <data-dir>/
   users/
     <uid>/
-      user.json                 profile (schema v4, source of truth)
+      user.json                 profile (schema v7, source of truth)
       characters/
         <character-id>.json     one file per character sheet (per-module schema)
       archive/
@@ -95,11 +95,11 @@ data-directory backup: it contains no passwords, no e-mail and no content.
 renaming an account only rewrites `user.json` and the index entry — the
 directory and sheets stay where they are.
 
-## `user.json` (schema v6)
+## `user.json` (schema v7)
 
 ```json
 {
-  "schemaVersion": 6,
+  "schemaVersion": 7,
   "uid": "9d1f0d4e-2c0f-4b5e-9f8a-4a1b2c3d4e5f",
   "username": "hero@example.com",
   "displayName": "Hero",
@@ -108,6 +108,10 @@ directory and sheets stay where they are.
   "isBlocked": false,
   "lastLoginAt": "2026-01-01T00:00:00.000Z",
   "recoveryPhrase": "scrypt$32768$8$1$<salt>$<hash>",
+  "contactEmail": "hero@example.com",
+  "contactEmailVerifiedAt": "2026-12-01T12:00:00.000Z",
+  "contactEmailStatus": "ok",
+  "contactEmailSource": "login-registration",
   "createdAt": "2026-01-01T00:00:00.000Z",
   "updatedAt": "2026-01-01T00:00:00.000Z"
 }
@@ -129,6 +133,11 @@ directory and sheets stay where they are.
 | `totpBackupCodes` | Keyed hashes of up to ten one-time backup codes; the codes themselves are shown once and never stored. |
 | `language` | Optional chosen UI language (`en` or `ru`). Missing means "never picked": the first document then follows the `dcs_language` cookie or `Accept-Language`. Login copies it into the cookie; `PUT /api/auth/preferences` rewrites it. |
 | `characterOrder` | Optional dashboard order: sheet ids in display order. Missing or empty means "most recently modified first". Unknown ids are ignored (a sheet may be deleted elsewhere), new sheets go last; `PUT /api/characters/order` rewrites it, capped at 500 ids. Sheet files and exports are not touched. |
+| `contactEmail` | Optional normalized mail contact. It may be unverified or absent and never authenticates. v7 copies it once from an email-looking login (`login-migration`); a removed address is not recreated on the next read. |
+| `contactEmailVerifiedAt` | Set only by a successful confirmation (or a trusted import). Without it, password reset and security/service mail are refused. |
+| `contactEmailStatus` | `ok` or `bounced`. Missing means `ok`; a hard bounce stops mail until an administrator resets the status or the address changes. |
+| `contactEmailSource` | `login-registration`, `login-migration` or `login-change`; the UI uses it to explain where the address came from. |
+| `pendingContactEmail` / `pendingContactEmailRequestedAt` | Candidate address during an email-login change; the current `contactEmail` stays the contact until confirmation. |
 | `createdAt`/`updatedAt` | ISO timestamps; missing values are filled from file mtime. |
 | `originalFirebaseId` | Present only on accounts imported from the old Firebase export. |
 
@@ -157,10 +166,14 @@ not silently narrow links that were already handed out. `expiresAt: null` means
 Expired records are pruned on the next write; deleting a sheet revokes its link,
 and deleting an account removes all of its records.
 
-Startup normalization (`src/lib/user-schema.ts`) fills missing v4 fields without
-overwriting existing values (including an existing `tester` role). A profile
-without `passwordHash` is reported but cannot be logged into; an administrator
-can set a password from `/admin`.
+Startup normalization (`src/lib/user-schema.ts`) fills missing fields up to v7
+without overwriting existing values (including an existing `tester` role). The
+v6→v7 step copies an email-looking `username` into `contactEmail` once and
+leaves `contactEmailVerifiedAt` absent; the legacy `email` field is not treated
+as a contact. A v7 profile without `contactEmail` stays without one, so deleting
+the address is not undone by normalization. A profile without `passwordHash` is
+reported but cannot be logged into; an administrator can set a password from
+`/admin`.
 
 ## Character sheets (schema v2/v10)
 

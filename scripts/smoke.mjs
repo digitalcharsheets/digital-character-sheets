@@ -1306,9 +1306,9 @@ if (opts.dataDir) {
       const raw = fs.readFileSync(userFile, 'utf8');
       const parsed = JSON.parse(raw);
       assert(parsed.uid === userId, `user.json: uid = ${parsed.uid}`);
-      // Версия схемы профиля: растёт вместе с полями (v6 — language).
+      // Версия схемы профиля: растёт вместе с полями (v7 — contactEmail).
       assert(
-        parsed.schemaVersion === 6,
+        parsed.schemaVersion === 7,
         `user.json: schemaVersion = ${parsed.schemaVersion}`,
       );
       assert(parsed.role === 'user', `user.json: role = ${parsed.role}`);

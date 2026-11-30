@@ -7,15 +7,24 @@ import { withDataLock } from './data-lock';
 import { writeJsonAtomic } from './fs-atomic';
 import { defaultDisplayName, isUid, normalizeLogin } from './ids';
 import { parseLanguage, type Language } from './language';
+import { normalizeEmail } from './mail/address';
 import { readThroughCache } from './read-cache';
 import { isUserRole, type UserRole } from './user-role';
 
 /**
- * ─── LANDMARK: USER PROFILE SCHEMA v6 ──────────────────────────────────────
+ * ─── LANDMARK: USER PROFILE SCHEMA v7 ──────────────────────────────────────
  * `users/<uid>/user.json` — источник истины по аккаунту. v4 добавила роль
  * `tester` (видит test-редакции, но не админку); v5 — опциональный TOTP
  * (`totp` и `totpBackupCodes`); v6 — выбранный язык интерфейса (`language`),
- * который переживает очистку cookie и переезд на другое устройство.
+ * который переживает очистку cookie и переезд на другое устройство; v7 —
+ * почтовый контакт (`contactEmail*`) и подтверждение смены адреса
+ * (`pendingContactEmail*`).
+ *
+ * `contactEmail` не участвует в аутентификации: логин остаётся `username`.
+ * Миграция только копирует email-логин в контакт и никогда не выдумывает
+ * подтверждение; legacy-поле `email` (алиас логина v1/v2) контактом не
+ * становится.
+ *
  * Неизвестная роль нормализуется в `user` (fail-closed). На старте приложения
  * шаблон проверяется: недостающие поля дописываются значениями по умолчанию,
  * существующие не перезаписываются.
@@ -30,7 +39,35 @@ import { isUserRole, type UserRole } from './user-role';
  * /admin, а вход по пустому хешу и так невозможен.
  */
 
-export const USER_SCHEMA_VERSION = 6;
+export const USER_SCHEMA_VERSION = 7;
+
+/** Состояние доставляемости адреса: `bounced` запрещает письма до сброса. */
+export type ContactEmailStatus = 'ok' | 'bounced';
+
+/** Откуда взялся `contactEmail`: для текста «адрес найден в логине». */
+export type ContactEmailSource =
+  'login-registration' | 'login-migration' | 'login-change';
+
+function isContactEmailStatus(value: unknown): value is ContactEmailStatus {
+  return value === 'ok' || value === 'bounced';
+}
+
+function isContactEmailSource(value: unknown): value is ContactEmailSource {
+  return (
+    value === 'login-registration' ||
+    value === 'login-migration' ||
+    value === 'login-change'
+  );
+}
+
+/** Строка даты, которую можно показать и сравнить; не строгий ISO-парсер. */
+function isTimestamp(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.trim() !== '' &&
+    !Number.isNaN(Date.parse(value))
+  );
+}
 
 /** Второй фактор: секрет в шифре, `enabledAt` отсутствует до подтверждения. */
 export interface StoredTotp {
@@ -70,6 +107,20 @@ export interface StoredUser {
    * mtime («свежие сверху»); неизвестные id при выдаче игнорируются.
    */
   characterOrder?: string[];
+  /**
+   * Контакт для писем: нормализованный адрес или отсутствие. Может быть
+   * неподтверждённым; вход по нему не выполняется.
+   */
+  contactEmail?: string;
+  /** Момент подтверждения; без него reset/security/service не работают. */
+  contactEmailVerifiedAt?: string;
+  /** `bounced` — жёсткий отказ RCPT, письма прекращаются до сброса. */
+  contactEmailStatus?: ContactEmailStatus;
+  /** Источник адреса: регистрация, миграция старого логина или смена. */
+  contactEmailSource?: ContactEmailSource;
+  /** Новый email при смене логина; до подтверждения контакт — старый. */
+  pendingContactEmail?: string;
+  pendingContactEmailRequestedAt?: string;
   createdAt?: string;
   updatedAt?: string;
   originalFirebaseId?: string;
@@ -100,6 +151,8 @@ export function normalizeStoredUser(
   const missing: string[] = [];
   const user = { ...raw } as StoredUser;
   const before = JSON.stringify(user);
+  const rawVersion =
+    typeof user.schemaVersion === 'number' ? user.schemaVersion : 0;
 
   if (user.uid !== uid) {
     missing.push('uid');
@@ -166,6 +219,89 @@ export function normalizeStoredUser(
     else {
       missing.push('language');
       delete user.language;
+    }
+  }
+
+  /*
+    Контакт для писем (v7). Более новый профиль не трогаем. Копия из логина
+    делается только при переходе со старой версии: иначе удаление адреса
+    пользователем снова «находило» бы его в email-логине.
+  */
+  if (rawVersion <= USER_SCHEMA_VERSION) {
+    if (user.contactEmail !== undefined) {
+      const normalized = normalizeEmail(user.contactEmail);
+      if (normalized) {
+        if (normalized !== user.contactEmail) {
+          missing.push('contactEmail');
+          user.contactEmail = normalized;
+        }
+      } else {
+        missing.push('contactEmail');
+        delete user.contactEmail;
+      }
+    }
+
+    if (rawVersion < USER_SCHEMA_VERSION && user.contactEmail === undefined) {
+      // `raw.username`, не `user.username`: нормализация уже могла подставить
+      // сюда legacy `email`, а он контактом не становится.
+      const fromLogin = normalizeEmail(
+        typeof raw.username === 'string' ? raw.username : '',
+      );
+      if (fromLogin) {
+        user.contactEmail = fromLogin;
+        user.contactEmailSource = 'login-migration';
+        missing.push('contactEmail');
+      }
+    }
+
+    if (user.contactEmailSource !== undefined) {
+      if (
+        !isContactEmailSource(user.contactEmailSource) ||
+        !user.contactEmail
+      ) {
+        missing.push('contactEmailSource');
+        delete user.contactEmailSource;
+      }
+    }
+
+    if (user.contactEmailStatus !== undefined) {
+      if (
+        !isContactEmailStatus(user.contactEmailStatus) ||
+        !user.contactEmail
+      ) {
+        missing.push('contactEmailStatus');
+        delete user.contactEmailStatus;
+      }
+    }
+
+    if (user.contactEmailVerifiedAt !== undefined) {
+      if (!user.contactEmail || !isTimestamp(user.contactEmailVerifiedAt)) {
+        missing.push('contactEmailVerifiedAt');
+        delete user.contactEmailVerifiedAt;
+      }
+    }
+
+    if (user.pendingContactEmail !== undefined) {
+      const normalized = normalizeEmail(user.pendingContactEmail);
+      if (normalized) {
+        if (normalized !== user.pendingContactEmail) {
+          missing.push('pendingContactEmail');
+          user.pendingContactEmail = normalized;
+        }
+      } else {
+        missing.push('pendingContactEmail');
+        delete user.pendingContactEmail;
+      }
+    }
+
+    if (user.pendingContactEmailRequestedAt !== undefined) {
+      if (
+        !user.pendingContactEmail ||
+        !isTimestamp(user.pendingContactEmailRequestedAt)
+      ) {
+        missing.push('pendingContactEmailRequestedAt');
+        delete user.pendingContactEmailRequestedAt;
+      }
     }
   }
 
