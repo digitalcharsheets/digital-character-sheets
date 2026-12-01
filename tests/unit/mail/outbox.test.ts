@@ -53,7 +53,13 @@ function input(overrides: Partial<EnqueueMailInput> = {}): EnqueueMailInput {
   };
 }
 
-const NOW = Date.parse('2026-12-01T12:00:00.000Z');
+/*
+  Очередь ставит `nextAttemptAt` из реальных часов, поэтому фиксированная дата
+  в прошлом делала `claimNextMail` слепым: письмо ещё «не наступило». Время
+  берём в момент вызова, а не на импорте: иначе письмо, поставленное позже,
+  снова оказалось бы «в будущем».
+*/
+const clock = () => Date.now();
 
 describe('mail outbox', () => {
   it('ставит письмо в очередь и не дублирует по idempotencyKey', async () => {
@@ -71,15 +77,15 @@ describe('mail outbox', () => {
     const queued = await enqueueMail(mail);
     if (!queued.queued) throw new Error('not queued');
 
-    const job = await claimNextMail(NOW);
+    const job = await claimNextMail(clock());
     expect(job?.id).toBe(queued.id);
     expect(fs.readdirSync(getMailOutboxDir())).toHaveLength(0);
     expect(fs.readdirSync(getMailSendingDir())).toHaveLength(1);
 
-    await markSent(job!, 'fake:1', NOW);
+    await markSent(job!, 'fake:1', clock());
     expect(fs.readdirSync(getMailSendingDir())).toHaveLength(0);
 
-    const month = new Date(NOW).toISOString().slice(0, 7);
+    const month = new Date(clock()).toISOString().slice(0, 7);
     const sentFile = path.join(getMailSentDir(), month, `${queued.id}.json`);
     expect(fs.existsSync(sentFile)).toBe(true);
     const sent = readJson(sentFile);
@@ -107,7 +113,7 @@ describe('mail outbox', () => {
     const mail = input();
     const queued = await enqueueMail(mail);
     if (!queued.queued) throw new Error('not queued');
-    let now = NOW;
+    let now = clock();
 
     const job = await claimNextMail(now);
     const first = await markFailed(job!, new Error('450 try later'), {
@@ -140,10 +146,10 @@ describe('mail outbox', () => {
   it('жёсткий bounce сразу попадает в failed', async () => {
     const queued = await enqueueMail(input());
     if (!queued.queued) throw new Error('not queued');
-    const job = await claimNextMail(NOW);
+    const job = await claimNextMail(clock());
     const result = await markFailed(job!, new Error('550 no such user'), {
       hardBounce: true,
-      nowMs: NOW,
+      nowMs: clock(),
     });
     expect(result).toMatchObject({ retry: false, attempts: 1 });
 
@@ -154,8 +160,8 @@ describe('mail outbox', () => {
   it('dropMail снимает письмо без отправки', async () => {
     const queued = await enqueueMail(input());
     if (!queued.queued) throw new Error('not queued');
-    const job = await claimNextMail(NOW);
-    await dropMail(job!, 'contact_email_changed', NOW);
+    const job = await claimNextMail(clock());
+    await dropMail(job!, 'contact_email_changed', clock());
 
     expect(fs.readdirSync(getMailSendingDir())).toHaveLength(0);
     const failed = readJson(path.join(getMailFailedDir(), `${queued.id}.json`));
@@ -168,19 +174,19 @@ describe('mail outbox', () => {
   it('возвращает зависшие sending старше 15 минут', async () => {
     const queued = await enqueueMail(input());
     if (!queued.queued) throw new Error('not queued');
-    await claimNextMail(NOW);
+    await claimNextMail(clock());
 
     const sendingFile = path.join(getMailSendingDir(), `${queued.id}.json`);
-    const old = new Date(NOW - 20 * 60 * 1000);
+    const old = new Date(clock() - 20 * 60 * 1000);
     fs.utimesSync(sendingFile, old, old);
 
-    expect(await recoverStaleSending(NOW)).toBe(1);
+    expect(await recoverStaleSending(clock())).toBe(1);
     expect(fs.readdirSync(getMailOutboxDir())).toHaveLength(1);
     expect(fs.readdirSync(getMailSendingDir())).toHaveLength(0);
   });
 
   it('cleanup соблюдает retention sent/failed/keys/preview и events', async () => {
-    const now = NOW;
+    const now = clock();
     const old = new Date(now - 40 * 24 * 60 * 60 * 1000);
 
     const monthDir = path.join(getMailSentDir(), '2026-01');
