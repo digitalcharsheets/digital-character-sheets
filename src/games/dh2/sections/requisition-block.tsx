@@ -50,7 +50,7 @@ export function RequisitionBlock({ character }: { character: DH2Character }) {
   const populationId = React.useId();
 
   const target = requisitionTarget(character, availability, craftsmanship);
-  const search = acquisitionTime(availability, population, craftsmanship);
+  const search = acquisitionTime(availability, population);
   const signed = (value: number): string =>
     value > 0 ? `+${value}` : value < 0 ? `−${Math.abs(value)}` : '+0';
   const timeText = search
@@ -162,9 +162,6 @@ export function RequisitionBlock({ character }: { character: DH2Character }) {
             </p>
             <p className="text-muted-foreground text-xs">
               {t('dh2.searchTimeHint')}
-            </p>
-            <p className="text-muted-foreground text-xs">
-              {t('dh2.searchTimeCraftsmanshipHint')}
             </p>
             {search && search.multiplier > 1 && (
               <p className="text-muted-foreground text-xs">

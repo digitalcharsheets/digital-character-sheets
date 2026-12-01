@@ -4,8 +4,8 @@ import { acquisitionTime } from '@/games/dh2/acquisition-time';
 
 /**
  * ─── LANDMARK: DH2 ACQUISITION TIME TESTS ─────────────────────────────────
- * Таблица 5-5 книги DH1: время зависит от населения и доступности; качество
- * сдвигает доступность на ступень (Poor быстрее, Good/Best дольше).
+ * Таблица 5-5 книги DH1: время зависит только от населения и доступности;
+ * качество в книге на время не влияет.
  */
 
 describe('время поиска DH2', () => {
@@ -23,26 +23,8 @@ describe('время поиска DH2', () => {
     expect(city?.spec).toEqual({ dice: '1d10', unit: 'week' });
   });
 
-  it('Poor сдвигает доступность на ступень быстрее', () => {
-    expect(acquisitionTime('rare', '100k-plus', 'poor')?.spec).toEqual({
-      dice: '1d10',
-      unit: 'day',
-    });
-  });
-
-  it('Good и Best сдвигают доступность на ступень дольше', () => {
-    expect(acquisitionTime('rare', '100k-plus', 'good')?.spec).toEqual({
-      dice: '1d5',
-      unit: 'month',
-    });
-    expect(acquisitionTime('rare', '100k-plus', 'best')?.spec).toEqual({
-      dice: '1d5',
-      unit: 'month',
-    });
-  });
-
   it('ступени выше Very Rare получают множитель', () => {
-    expect(acquisitionTime('very-rare', '100k-plus', 'good')).toMatchObject({
+    expect(acquisitionTime('extremely-rare', '100k-plus')).toMatchObject({
       multiplier: 2,
     });
     expect(acquisitionTime('near-unique', '100k-plus')).toMatchObject({

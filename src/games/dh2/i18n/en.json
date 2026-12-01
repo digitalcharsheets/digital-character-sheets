@@ -781,6 +781,5 @@
   "dh2.timeUnit.day": "d",
   "dh2.timeUnit.week": "wk",
   "dh2.timeUnit.month": "mo",
-  "dh2.populationHint": "In the book a larger population means a larger search area, so the time grows.",
-  "dh2.searchTimeCraftsmanshipHint": "Craftsmanship shifts availability for time: Poor is one step faster, Good/Best one step slower."
+  "dh2.populationHint": "In the book a larger population means a larger search area, so the time grows."
 }
