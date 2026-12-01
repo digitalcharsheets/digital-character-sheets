@@ -608,7 +608,7 @@ export const InfoSection = ({
               />
             </MetaBlock>
 
-            <MetaBlock title={t('dh2.creationSection')}>
+            <MetaBlock title={t('dh2.creationSection')} collapsible>
               <CreationField
                 label={t('dh2.homeWorld')}
                 value={
