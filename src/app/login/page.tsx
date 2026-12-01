@@ -47,7 +47,7 @@ interface AuthFailure {
 }
 
 export default function LoginPage() {
-  const { login, register, accountExists } = useLocalAuth();
+  const { login, register, accountExists, restoreSession } = useLocalAuth();
   const [consent, setConsent] = useState(false);
   const { language, setLanguage, t } = useTranslation();
   const instance = useInstanceConfig();
@@ -62,10 +62,22 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [recoveryPhrase, setRecoveryPhrase] = useState('');
-  // Второй фактор запрашивается только после верного пароля: сервер отвечает
-  // `totp_required`, и форма показывает поле кода.
-  const [totpCode, setTotpCode] = useState('');
-  const [totpRequired, setTotpRequired] = useState(false);
+  /*
+    Второй фактор: после верного пароля сервер сессии не выдаёт, а присылает
+    список способов. `method === null` — экран выбора (так бывает, когда
+    доступны и приложение, и почта); иначе сразу ввод кода.
+  */
+  const [twoFactor, setTwoFactor] = useState<{
+    methods: Array<'totp' | 'email'>;
+    method: 'totp' | 'email' | null;
+    sentTo: string | null;
+    retryAt: number | null;
+  } | null>(null);
+  const [twoFactorCode, setTwoFactorCode] = useState('');
+  const [twoFactorBusy, setTwoFactorBusy] = useState(false);
+  const [twoFactorNotice, setTwoFactorNotice] = useState('');
+  // Момент кадра для отсчёта: секунда нужна только подписи кнопки повтора.
+  const [nowMs, setNowMs] = useState(() => Date.now());
   // Политика могла обновиться после регистрации: сервер отказывает во входе,
   // пока действующая редакция не принята. Чекбокс показывается только в этот
   // момент — постоянная галочка при входе раздражала бы тех, кто уже принял.
@@ -112,6 +124,20 @@ export default function LoginPage() {
     setReturnTo(safeInternalPath(raw, '') || null);
   }, []);
 
+  // Отсчёт до повторной отправки кода: одна секунда — шаг подписи на кнопке.
+  useEffect(() => {
+    if (!twoFactor?.retryAt) return;
+    const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [twoFactor?.retryAt]);
+
+  const resetTwoFactor = () => {
+    setTwoFactor(null);
+    setTwoFactorCode('');
+    setTwoFactorNotice('');
+    setError('');
+  };
+
   const switchMode = (next: AuthMode) => {
     setMode(next);
     setError('');
@@ -123,13 +149,16 @@ export default function LoginPage() {
     setNewRecoveryPassword('');
     setNewRecoveryPhrase('');
     setRecoveryPhraseInput('');
-    setTotpCode('');
-    setTotpRequired(false);
+    resetTwoFactor();
     setConsentNeeded(false);
     setDeleteConfirm(false);
   };
 
   const isFormLoading = isLoading;
+  // Сколько секунд осталось до повторной отправки кода (0 — можно отправлять).
+  const resendSecondsLeft = twoFactor?.retryAt
+    ? Math.max(0, Math.ceil((twoFactor.retryAt - nowMs) / 1000))
+    : 0;
 
   const afterSuccessfulLogin = (result: {
     isNewUser?: boolean;
@@ -160,6 +189,114 @@ export default function LoginPage() {
       router.push('/?setup_phrase=true');
     } else {
       router.push('/');
+    }
+  };
+
+  // ─── Второй фактор: выбор способа, код, повторная отправка ────────────────
+  const startTwoFactor = (methods: Array<'totp' | 'email'>) => {
+    setTwoFactor({
+      methods,
+      // Один доступный способ — не заставляем нажимать кнопку выбора.
+      method: methods.length === 1 ? methods[0] : null,
+      sentTo: null,
+      retryAt: null,
+    });
+    setTwoFactorCode('');
+    setTwoFactorNotice('');
+    setError('');
+  };
+
+  const twoFactorErrorText = (reason?: string): string => {
+    if (reason === 'challenge_required') return t('auth.twoFactorExpired');
+    if (reason === 'email_otp_invalid' || reason === 'totp_invalid') {
+      return t('auth.twoFactorInvalid');
+    }
+    if (reason === 'email_otp_expired') return t('auth.twoFactorCodeExpired');
+    if (reason === 'email_otp_too_many_attempts' || reason === 'rate_limited') {
+      return t('auth.twoFactorTooMany');
+    }
+    if (reason === 'mail_unavailable' || reason === 'method_unavailable') {
+      return t('auth.twoFactorMailOff');
+    }
+    if (reason === 'totp_unavailable') return t('auth.totpUnavailable');
+    if (reason === 'blocked') return t('auth.accountBlocked');
+    return t('common.serverConnectionFailed');
+  };
+
+  const sendEmailCode = async () => {
+    setError('');
+    setTwoFactorBusy(true);
+    try {
+      const response = await fetch('/api/auth/2fa/request', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ method: 'email' }),
+      });
+      const data = (await response.json().catch(() => null)) as {
+        success?: boolean;
+        sentTo?: string | null;
+        retryAfterSeconds?: number;
+        reason?: string;
+      } | null;
+      if (!response.ok || !data?.success) {
+        setError(twoFactorErrorText(data?.reason));
+        // Просроченный challenge уже не оживить — показываем экран пароля.
+        if (data?.reason === 'challenge_required') resetTwoFactor();
+        return;
+      }
+      // Часы отсчёта фиксируем вместе с состоянием: иначе первый кадр кнопки
+      // считает остаток от момента монтирования и показывает 62 вместо 60.
+      const requestedAt = Date.now();
+      setNowMs(requestedAt);
+      setTwoFactor((current) =>
+        current
+          ? {
+              ...current,
+              method: 'email',
+              sentTo: data.sentTo ?? null,
+              retryAt: requestedAt + (data.retryAfterSeconds ?? 60) * 1000,
+            }
+          : current,
+      );
+      setTwoFactorNotice(
+        t('auth.twoFactorSentTo', { email: data.sentTo ?? '' }),
+      );
+    } catch {
+      setError(t('common.serverConnectionFailed'));
+    } finally {
+      setTwoFactorBusy(false);
+    }
+  };
+
+  const verifyTwoFactor = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const method = twoFactor?.method;
+    if (!method || !twoFactorCode.trim()) return;
+    setError('');
+    setTwoFactorBusy(true);
+    try {
+      const response = await fetch('/api/auth/2fa/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ method, code: twoFactorCode.trim() }),
+      });
+      const data = (await response.json().catch(() => null)) as {
+        success?: boolean;
+        user?: Parameters<typeof restoreSession>[0];
+        reason?: string;
+      } | null;
+      if (!response.ok || !data?.success || !data.user) {
+        setError(twoFactorErrorText(data?.reason));
+        if (data?.reason === 'challenge_required') resetTwoFactor();
+        return;
+      }
+      // Сессию поставил сервер; локальный снимок профиля догоняем здесь.
+      restoreSession(data.user);
+      afterSuccessfulLogin({ user: data.user });
+    } catch {
+      setError(t('common.serverConnectionFailed'));
+    } finally {
+      setTwoFactorBusy(false);
     }
   };
 
@@ -241,12 +378,7 @@ export default function LoginPage() {
       const response = await fetch('/api/auth/pre-consent', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action,
-          username,
-          password,
-          totpCode: totpCode.trim() || undefined,
-        }),
+        body: JSON.stringify({ action, username, password }),
       });
 
       if (!response.ok) {
@@ -319,7 +451,7 @@ export default function LoginPage() {
       username,
       password,
       undefined,
-      totpCode.trim() || undefined,
+      undefined,
       consentNeeded
         ? {
             consent,
@@ -333,20 +465,15 @@ export default function LoginPage() {
 
     if (result.success) {
       afterSuccessfulLogin(result);
+    } else if (result.twoFactorRequired) {
+      startTwoFactor(result.methods ?? []);
+      setIsLoading(false);
     } else if (result.reason === 'privacy_consent_required') {
       setConsentNeeded(true);
       setError(t('auth.consentRequiredLogin'));
       setIsLoading(false);
     } else if (result.reason === 'privacy_version_mismatch') {
       setError(t('auth.consentVersionMismatch'));
-      setIsLoading(false);
-    } else if (result.reason === 'totp_required') {
-      setTotpRequired(true);
-      setError(t('auth.totpRequired'));
-      setIsLoading(false);
-    } else if (result.reason === 'totp_invalid') {
-      setTotpRequired(true);
-      setError(t('auth.totpInvalid'));
       setIsLoading(false);
     } else if (result.reason === 'totp_unavailable') {
       setError(t('auth.totpUnavailable'));
@@ -590,7 +717,163 @@ export default function LoginPage() {
                 </Alert>
               )}
 
-              {mode === 'login' && (
+              {mode === 'login' && twoFactor && (
+                <div className="space-y-4" data-testid="two-factor-step">
+                  <div className="space-y-1">
+                    <h2 className="text-base font-medium">
+                      {t('auth.twoFactorTitle')}
+                    </h2>
+                    <p className="text-muted-foreground text-sm">
+                      {t('auth.twoFactorChoose')}
+                    </p>
+                  </div>
+
+                  {twoFactor.method === null && (
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {twoFactor.methods.includes('totp') && (
+                        <Button
+                          type="button"
+                          onClick={() =>
+                            setTwoFactor({ ...twoFactor, method: 'totp' })
+                          }
+                        >
+                          <KeyRound className="mr-2 h-4 w-4" />
+                          {t('auth.twoFactorApp')}
+                        </Button>
+                      )}
+                      {twoFactor.methods.includes('email') && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() =>
+                            setTwoFactor({ ...twoFactor, method: 'email' })
+                          }
+                        >
+                          <AtSign className="mr-2 h-4 w-4" />
+                          {t('auth.twoFactorEmail')}
+                        </Button>
+                      )}
+                    </div>
+                  )}
+
+                  {twoFactor.method !== null && (
+                    <form onSubmit={verifyTwoFactor} className="space-y-4">
+                      {twoFactor.method === 'email' &&
+                        (twoFactor.sentTo ? (
+                          <p
+                            className="text-sm"
+                            aria-live="polite"
+                            data-testid="two-factor-sent"
+                          >
+                            {twoFactorNotice}
+                          </p>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="w-full"
+                            onClick={sendEmailCode}
+                            disabled={twoFactorBusy}
+                          >
+                            <AtSign className="mr-2 h-4 w-4" />
+                            {t('auth.twoFactorSendCode')}
+                          </Button>
+                        ))}
+
+                      <div className="space-y-2">
+                        <label
+                          htmlFor="auth-second-factor"
+                          className="flex items-center gap-2 text-sm font-medium"
+                        >
+                          <KeyRound className="text-muted-foreground h-4 w-4" />
+                          {t('auth.twoFactorCodeLabel')}
+                        </label>
+                        <Input
+                          id="auth-second-factor"
+                          value={twoFactorCode}
+                          onChange={(event) =>
+                            setTwoFactorCode(event.target.value)
+                          }
+                          autoFocus
+                          inputMode="numeric"
+                          autoComplete="one-time-code"
+                          className="h-10"
+                        />
+                      </div>
+
+                      <Button
+                        type="submit"
+                        className="w-full"
+                        disabled={twoFactorBusy || !twoFactorCode.trim()}
+                      >
+                        <LogIn className="mr-2 h-4 w-4" />
+                        {twoFactorBusy
+                          ? t('common.saving')
+                          : t('auth.twoFactorVerify')}
+                      </Button>
+
+                      {twoFactor.method === 'email' && twoFactor.sentTo && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          className="w-full"
+                          onClick={sendEmailCode}
+                          disabled={twoFactorBusy || resendSecondsLeft > 0}
+                        >
+                          {resendSecondsLeft > 0
+                            ? t('auth.twoFactorResendIn', {
+                                seconds: String(resendSecondsLeft),
+                              })
+                            : t('auth.twoFactorResend')}
+                        </Button>
+                      )}
+
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        {twoFactor.methods.length > 1 && (
+                          <Button
+                            type="button"
+                            variant="link"
+                            className="px-0"
+                            onClick={() =>
+                              setTwoFactor({
+                                ...twoFactor,
+                                method: null,
+                                sentTo: null,
+                                retryAt: null,
+                              })
+                            }
+                          >
+                            {t('auth.twoFactorAnotherMethod')}
+                          </Button>
+                        )}
+                        <Button
+                          type="button"
+                          variant="link"
+                          className="px-0"
+                          onClick={() => {
+                            resetTwoFactor();
+                            switchMode('recover');
+                          }}
+                        >
+                          {t('auth.twoFactorRecoveryHint')}
+                        </Button>
+                      </div>
+
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className="w-full"
+                        onClick={resetTwoFactor}
+                      >
+                        <ArrowLeft className="mr-2 h-4 w-4" />
+                        {t('auth.twoFactorBack')}
+                      </Button>
+                    </form>
+                  )}
+                </div>
+              )}
+
+              {mode === 'login' && !twoFactor && (
                 <form onSubmit={handleLogin} className="space-y-4">
                   <div className="space-y-2">
                     <label
@@ -630,28 +913,6 @@ export default function LoginPage() {
                       className="h-10"
                     />
                   </div>
-
-                  {totpRequired && (
-                    <div className="space-y-2">
-                      <label
-                        htmlFor="auth-totp"
-                        className="flex items-center gap-2 text-sm font-medium"
-                      >
-                        <KeyRound className="text-muted-foreground h-4 w-4" />
-                        {t('auth.totpCode')}
-                      </label>
-                      <Input
-                        id="auth-totp"
-                        value={totpCode}
-                        onChange={(e) => setTotpCode(e.target.value)}
-                        placeholder={t('auth.totpCodePlaceholder')}
-                        autoComplete="one-time-code"
-                        inputMode="numeric"
-                        required
-                        className="h-10"
-                      />
-                    </div>
-                  )}
 
                   {consentNeeded && (
                     <div className="bg-muted/50 rounded-md border p-3">

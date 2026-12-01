@@ -3,11 +3,13 @@ import { expect, test } from '@playwright/test';
 import {
   expectNoHorizontalOverflow,
   getState,
+  mockSecondFactorLogin,
   openApp,
   openDialog,
   prepare,
   screenshotPage,
   sheetPath,
+  submitLoginPassword,
   waitForScrollSettled,
 } from './helpers';
 
@@ -36,6 +38,19 @@ test.describe('планшет 1024x768', () => {
     await openApp(page, '/');
     await screenshotPage(page, 'dashboard-ru.png');
   });
+
+  test(
+    'login — вторая ступень (en)',
+    { tag: '@fast' },
+    async ({ page, context }) => {
+      await mockSecondFactorLogin(context);
+      await prepare(context, { authenticated: false });
+      await openApp(page, '/login');
+      await submitLoginPassword(page);
+      await expect(page.getByTestId('two-factor-step')).toBeVisible();
+      await screenshotPage(page, 'login-second-factor-choose-en.png');
+    },
+  );
 
   test('settings — en', { tag: '@fast' }, async ({ page, context }) => {
     // Логин виден на странице — снимаем под canonical-аккаунтом.

@@ -2,20 +2,25 @@
 
 import { useState } from 'react';
 
-import { Button } from '@/components/ui/button';
+import { MailCheck, MailX, ShieldCheck } from 'lucide-react';
+
+import { useTranslation } from '@/context/language-context';
+import { useLocalAuth } from '@/context/local-auth-context';
+
 import {
+  Alert,
+  AlertDescription,
+  Badge,
+  Button,
   Card,
   CardContent,
   CardDescription,
-  CardFooter,
   CardHeader,
   CardTitle,
-} from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { PasswordInput } from '@/components/ui/password-input';
-import { useTranslation } from '@/context/language-context';
-import { useLocalAuth } from '@/context/local-auth-context';
+  Input,
+  Label,
+  PasswordInput,
+} from './card-kit';
 
 interface TotpResponse {
   success?: boolean;
@@ -29,9 +34,17 @@ interface TotpResponse {
 
 /**
  * ─── LANDMARK: TOTP SETTINGS ───────────────────────────────────────────────
- * Включение второго фактора требует текущий пароль и код; секрет показывается
- * один раз, backup-коды — тоже. Секрет не попадает в лог и не сохраняется в
- * localStorage: пользователь переносит его в authenticator вручную.
+ * Два способа подтверждения входа в одной карточке: приложение (TOTP) и код
+ * на почту. Включение обоих требует текущий пароль, а при включённом TOTP —
+ * и действующий код; поэтому поля пароля и кода общие, а действия — разные.
+ *
+ * Секрет TOTP показывается один раз, backup-коды — тоже. Секрет не попадает в
+ * лог и не сохраняется в localStorage: пользователь переносит его в
+ * authenticator вручную. Код на почту не хранится нигде, кроме письма: сервер
+ * держит только его хэш.
+ *
+ * Почта — резервный способ, и предупреждение об этом стоит прямо в карточке:
+ * если она единственная, потеря ящика оставляет вход только по фразе.
  */
 export function TotpCard() {
   const { t } = useTranslation();
@@ -47,8 +60,20 @@ export function TotpCard() {
   const [backupCodes, setBackupCodes] = useState<string[] | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // Второй способ: свой статус, своё сообщение, та же пара пароль+код.
+  const [emailError, setEmailError] = useState('');
+  const [emailNotice, setEmailNotice] = useState('');
+  const [emailBusy, setEmailBusy] = useState(false);
 
   const enabled = !!user?.totpEnabled;
+  const emailOtpEnabled = !!user?.emailOtpEnabled;
+  const mailEnabled = !!user?.mailEnabled && !!user?.mailAvailable;
+  const contactReady =
+    !!user?.contactEmail &&
+    !!user?.contactEmailVerifiedAt &&
+    user.contactEmailStatus !== 'bounced';
+  const pendingContact = !!user?.pendingContactEmail;
+  const canToggleEmail = mailEnabled && contactReady && !pendingContact;
 
   const message = (data: TotpResponse): string => {
     if (data.reason === 'totp_unavailable') {
@@ -166,20 +191,82 @@ export function TotpCard() {
       setBackupCodes(data.backupCodes);
     });
 
+  const emailReasonText = (data: TotpResponse): string => {
+    if (data.reason === 'mail_unavailable') {
+      return t('settings.secondFactorMailOff');
+    }
+    if (data.reason === 'invalid_password') {
+      return t('settings.currentPasswordRequired');
+    }
+    if (data.reason === 'totp_invalid') return t('settings.twoFactorInvalid');
+    if (data.reason === 'totp_unavailable') {
+      return t('settings.twoFactorUnavailable');
+    }
+    if (
+      data.reason === 'contact_unverified' ||
+      data.reason === 'contact_missing'
+    ) {
+      return t('settings.secondFactorEmailNeedContact');
+    }
+    if (data.reason === 'pending_contact_email') {
+      return t('settings.secondFactorEmailPending');
+    }
+    return data.error || t('settings.secondFactorEmailFailed');
+  };
+
+  const toggleEmailOtp = async () => {
+    setEmailError('');
+    setEmailNotice('');
+    setEmailBusy(true);
+    try {
+      const response = await fetch('/api/auth/email-otp', {
+        method: emailOtpEnabled ? 'DELETE' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          currentPassword: password,
+          ...(enabled && code.trim() ? { code: code.trim() } : {}),
+        }),
+      });
+      const data = (await response
+        .json()
+        .catch(() => null)) as TotpResponse | null;
+      if (!response.ok || !data?.success) {
+        setEmailError(emailReasonText(data ?? {}));
+        return;
+      }
+      setEmailNotice(
+        emailOtpEnabled
+          ? t('settings.secondFactorEmailOff')
+          : t('settings.secondFactorEmailOn'),
+      );
+      if (user) updateUser({ ...user, emailOtpEnabled: !emailOtpEnabled });
+    } catch {
+      setEmailError(t('common.serverConnectionFailed'));
+    } finally {
+      setEmailBusy(false);
+    }
+  };
+
   return (
-    <Card>
+    <Card data-testid="second-factor-card">
       <CardHeader>
-        <CardTitle>{t('settings.twoFactor')}</CardTitle>
-        <CardDescription>{t('settings.twoFactorDesc')}</CardDescription>
+        <CardTitle className="flex items-center gap-2">
+          <ShieldCheck className="h-5 w-5" />
+          {t('settings.secondFactorTitle')}
+        </CardTitle>
+        <CardDescription>{t('settings.secondFactorDesc')}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {error && <p className="text-destructive text-sm">{error}</p>}
 
-        <p className="text-sm font-medium">
-          {enabled
-            ? t('settings.twoFactorEnabled')
-            : t('settings.twoFactorDisabled')}
-        </p>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-sm">{t('settings.secondFactorAppRow')}</span>
+          <Badge variant={enabled ? 'default' : 'secondary'}>
+            {enabled
+              ? t('settings.secondFactorEnabledStatus')
+              : t('settings.secondFactorDisabledStatus')}
+          </Badge>
+        </div>
 
         {backupCodes && (
           <div className="space-y-2 rounded-md border p-3">
@@ -309,43 +396,143 @@ export function TotpCard() {
             />
           </div>
         )}
-      </CardContent>
-      <CardFooter className="flex flex-wrap gap-2">
-        {!enabled && !pendingSecret && (
-          <Button
-            type="button"
-            onClick={startSetup}
-            disabled={busy || !password}
-          >
-            {t('settings.twoFactorSetup')}
-          </Button>
-        )}
-        {pendingSecret && (
-          <Button type="button" onClick={enable} disabled={busy || !code}>
-            {t('settings.twoFactorEnable')}
-          </Button>
-        )}
-        {enabled && (
-          <>
+
+        <div className="flex flex-wrap gap-2">
+          {!enabled && !pendingSecret && (
             <Button
               type="button"
-              variant="outline"
-              onClick={regenerate}
+              onClick={startSetup}
               disabled={busy || !password}
             >
-              {t('settings.twoFactorRegenerate')}
+              {t('settings.twoFactorSetup')}
             </Button>
+          )}
+          {pendingSecret && (
+            <Button type="button" onClick={enable} disabled={busy || !code}>
+              {t('settings.twoFactorEnable')}
+            </Button>
+          )}
+          {enabled && (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={regenerate}
+                disabled={busy || !password}
+              >
+                {t('settings.twoFactorRegenerate')}
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={disable}
+                disabled={busy || !password || !code}
+              >
+                {t('settings.twoFactorDisable')}
+              </Button>
+            </>
+          )}
+        </div>
+
+        {/* LANDMARK: EMAIL OTP SECTION — второй способ в той же карточке */}
+        <div
+          className="space-y-3 border-t pt-4"
+          data-testid="second-factor-email"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="flex items-center gap-2 text-sm">
+              {emailOtpEnabled ? (
+                <MailCheck className="h-4 w-4" />
+              ) : (
+                <MailX className="text-muted-foreground h-4 w-4" />
+              )}
+              {t('settings.secondFactorEmailRow')}
+            </span>
+            <Badge variant={emailOtpEnabled ? 'default' : 'secondary'}>
+              {emailOtpEnabled
+                ? t('settings.secondFactorEnabledStatus')
+                : t('settings.secondFactorDisabledStatus')}
+            </Badge>
+          </div>
+
+          {emailOtpEnabled && user?.contactEmail && (
+            <p className="text-muted-foreground text-sm">
+              {t('settings.secondFactorEmailAddress', {
+                email: user.contactEmail,
+              })}
+            </p>
+          )}
+
+          {!mailEnabled && (
+            <Alert data-testid="second-factor-mail-off">
+              <AlertDescription>
+                {t('settings.secondFactorMailOff')}
+              </AlertDescription>
+            </Alert>
+          )}
+          {mailEnabled && !contactReady && (
+            <Alert>
+              <AlertDescription>
+                {t('settings.secondFactorEmailNeedContact')}
+              </AlertDescription>
+            </Alert>
+          )}
+          {pendingContact && (
+            <Alert>
+              <AlertDescription>
+                {t('settings.secondFactorEmailPending')}
+              </AlertDescription>
+            </Alert>
+          )}
+          {emailOtpEnabled && !enabled && (
+            <Alert data-testid="second-factor-only-email">
+              <AlertDescription>
+                {t('settings.secondFactorEmailOnlyWarning')}
+              </AlertDescription>
+            </Alert>
+          )}
+          {emailOtpEnabled && enabled && (
+            <p className="text-muted-foreground text-sm">
+              {t('settings.secondFactorEmailHint')}
+            </p>
+          )}
+
+          {emailError && (
+            <p
+              className="text-destructive text-sm"
+              data-testid="second-factor-error"
+            >
+              {emailError}
+            </p>
+          )}
+          {emailNotice && (
+            <p
+              className="text-sm text-emerald-700"
+              role="status"
+              aria-live="polite"
+              data-testid="second-factor-notice"
+            >
+              {emailNotice}
+            </p>
+          )}
+
+          {canToggleEmail && (
             <Button
               type="button"
-              variant="destructive"
-              onClick={disable}
-              disabled={busy || !password || !code}
+              variant={emailOtpEnabled ? 'outline' : 'default'}
+              onClick={toggleEmailOtp}
+              disabled={emailBusy || !password}
+              className="w-full"
             >
-              {t('settings.twoFactorDisable')}
+              {emailBusy
+                ? t('common.saving')
+                : emailOtpEnabled
+                  ? t('settings.secondFactorEmailDisable')
+                  : t('settings.secondFactorEmailEnable')}
             </Button>
-          </>
-        )}
-      </CardFooter>
+          )}
+        </div>
+      </CardContent>
     </Card>
   );
 }

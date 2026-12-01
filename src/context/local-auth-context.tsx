@@ -32,6 +32,12 @@ interface LoginResult {
   user?: LocalUser;
   /** Причина отказа от API: no_account / invalid_password / exists / … */
   reason?: string;
+  /**
+   * Пароль верный, но нужен второй фактор: сессии ещё нет, экран входа
+   * переключается на ввод кода. Список способов приходит вместе с ответом.
+   */
+  twoFactorRequired?: boolean;
+  methods?: Array<'totp' | 'email'>;
 }
 
 interface AccountExistsResult {
@@ -45,6 +51,8 @@ interface AuthResponseData {
   error?: string;
   reason?: string;
   isNewUser?: boolean;
+  twoFactorRequired?: boolean;
+  methods?: Array<'totp' | 'email'>;
 }
 
 type PostAuthResult =
@@ -74,6 +82,12 @@ async function postAuth(
           success: false,
           error: data?.error || `Server returned an error (${res.status}).`,
           reason: data?.reason,
+          ...(data?.twoFactorRequired
+            ? {
+                twoFactorRequired: true,
+                methods: data.methods ?? [],
+              }
+            : {}),
         },
       };
     }

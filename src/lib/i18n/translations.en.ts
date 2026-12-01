@@ -411,6 +411,24 @@ export const enTranslations = {
   'auth.totpInvalid': 'The code did not match. Try the next code.',
   'auth.totpUnavailable':
     'Two-factor authentication is temporarily unavailable. Contact the administrator.',
+  'auth.twoFactorTitle': 'Confirm your sign-in',
+  'auth.twoFactorChoose': 'How do you want to confirm?',
+  'auth.twoFactorApp': 'App code',
+  'auth.twoFactorEmail': 'Email code',
+  'auth.twoFactorCodeLabel': 'Confirmation code',
+  'auth.twoFactorSendCode': 'Send code',
+  'auth.twoFactorResend': 'Send again',
+  'auth.twoFactorResendIn': 'Send again in {seconds}s',
+  'auth.twoFactorSentTo': 'Code sent to {email}',
+  'auth.twoFactorVerify': 'Confirm',
+  'auth.twoFactorExpired': 'The sign-in confirmation expired. Sign in again.',
+  'auth.twoFactorInvalid': 'The code did not match.',
+  'auth.twoFactorCodeExpired': 'The code expired. Request a new one.',
+  'auth.twoFactorTooMany': 'Too many attempts. Request a new code.',
+  'auth.twoFactorMailOff': 'Email is unavailable. Use the app code.',
+  'auth.twoFactorBack': 'Back to password',
+  'auth.twoFactorAnotherMethod': 'Another method',
+  'auth.twoFactorRecoveryHint': 'Trouble signing in? Use your recovery phrase',
   'auth.currentPassword': 'Current password',
   'auth.currentPasswordPlaceholder': 'Enter your current password',
   'auth.currentPasswordRequired':
@@ -626,6 +644,31 @@ export const enTranslations = {
     'Two-factor authentication is not configured on this installation.',
   'settings.twoFactorInvalid': 'The code did not match.',
   'settings.twoFactorRequired': 'Enter your password and a current code.',
+  'settings.secondFactorTitle': 'Confirmation methods',
+  'settings.secondFactorDesc':
+    'What confirms a sign-in after the password: an app or a code by email.',
+  'settings.secondFactorEnabledStatus': 'On',
+  'settings.secondFactorDisabledStatus': 'Off',
+  'settings.secondFactorAppRow': 'App code',
+  'settings.secondFactorEmailRow': 'Email code',
+  'settings.secondFactorEmailAddress': 'Email: {email}',
+  'settings.secondFactorEmailHint':
+    'Email is the backup method. If the mailbox is unavailable, use the app code or a backup code.',
+  'settings.secondFactorEmailOnlyWarning':
+    'Email is the only second factor. If you lose access to the mailbox, only the recovery phrase will get you back in.',
+  'settings.secondFactorEmailNeedContact':
+    'Add and confirm an email address first.',
+  'settings.secondFactorEmailPending':
+    'The email change is not finished: confirm the new address before enabling email codes.',
+  'settings.secondFactorMailOff':
+    'Email is disabled on this installation, so email codes are unavailable.',
+  'settings.secondFactorEmailEnable': 'Enable email codes',
+  'settings.secondFactorEmailDisable': 'Disable email codes',
+  'settings.secondFactorEmailOn': 'Email codes enabled.',
+  'settings.secondFactorEmailOff': 'Email codes disabled.',
+  'settings.secondFactorEmailFailed': 'Failed to change the method.',
+  'settings.secondFactorCodeLabel': 'App code',
+  'settings.secondFactorCodePlaceholder': '6 digits or a backup code',
   'settings.security': 'Security',
   'settings.updatePasswordAndRecovery':
     'Update your password and recovery phrase.',

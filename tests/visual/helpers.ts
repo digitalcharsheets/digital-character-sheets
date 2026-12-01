@@ -1016,3 +1016,63 @@ export async function swipeSheet(
     await client.detach();
   }
 }
+
+/**
+ * Подменить auth-ручки так, чтобы форма входа показала вторую ступень.
+ *
+ * Настоящий вход по коду потребовал бы включённого email-OTP у аккаунта и
+ * живого почтового канала, а снимок должен зависеть только от вёрстки:
+ * логику ручек проверяют юнит-тесты, здесь нужны состояния экрана.
+ */
+export async function mockSecondFactorLogin(
+  context: BrowserContext,
+): Promise<void> {
+  await context.route('**/api/auth/exists', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ success: true, exists: true }),
+    }),
+  );
+  await context.route('**/api/auth/email/status', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ enabled: true, available: true }),
+    }),
+  );
+  await context.route('**/api/auth/2fa/request', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        success: true,
+        method: 'email',
+        sentTo: 'h***@example.com',
+        expiresAt: '2026-12-01T12:10:00.000Z',
+        codeLength: 6,
+        retryAfterSeconds: 60,
+      }),
+    }),
+  );
+  await context.route('**/api/auth', (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        success: false,
+        reason: 'two_factor_required',
+        twoFactorRequired: true,
+        methods: ['totp', 'email'],
+      }),
+    });
+  });
+}
+
+/** Заполнить форму входа и отправить её: пароль верный по контракту мока. */
+export async function submitLoginPassword(page: Page): Promise<void> {
+  await page.getByLabel('Username or Email').fill('visual-worker');
+  await page.getByLabel('Password', { exact: true }).fill('visual-pass-1234');
+  await page.getByRole('button', { name: 'Sign In' }).click();
+}

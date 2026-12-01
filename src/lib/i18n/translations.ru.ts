@@ -412,6 +412,24 @@ export const ruTranslations = {
   'auth.totpInvalid': 'Код не подошёл. Попробуйте следующий.',
   'auth.totpUnavailable':
     'Двухфакторная аутентификация временно недоступна. Обратитесь к администратору.',
+  'auth.twoFactorTitle': 'Подтвердите вход',
+  'auth.twoFactorChoose': 'Как подтвердить вход?',
+  'auth.twoFactorApp': 'Код из приложения',
+  'auth.twoFactorEmail': 'Код на почту',
+  'auth.twoFactorCodeLabel': 'Код подтверждения',
+  'auth.twoFactorSendCode': 'Отправить код',
+  'auth.twoFactorResend': 'Отправить ещё раз',
+  'auth.twoFactorResendIn': 'Ещё раз через {seconds} с',
+  'auth.twoFactorSentTo': 'Код отправлен на {email}',
+  'auth.twoFactorVerify': 'Подтвердить',
+  'auth.twoFactorExpired': 'Подтверждение входа истекло. Войдите снова.',
+  'auth.twoFactorInvalid': 'Код не подошёл.',
+  'auth.twoFactorCodeExpired': 'Код просрочен. Запросите новый.',
+  'auth.twoFactorTooMany': 'Слишком много попыток. Запросите новый код.',
+  'auth.twoFactorMailOff': 'Почта недоступна. Используйте код из приложения.',
+  'auth.twoFactorBack': 'Назад к паролю',
+  'auth.twoFactorAnotherMethod': 'Другой способ',
+  'auth.twoFactorRecoveryHint': 'Не получается войти? Войти по фразе',
   'auth.currentPassword': 'Текущий пароль',
   'auth.currentPasswordPlaceholder': 'Введите текущий пароль',
   'auth.currentPasswordRequired':
@@ -629,6 +647,31 @@ export const ruTranslations = {
     'Двухфакторная аутентификация не настроена на этой инсталляции.',
   'settings.twoFactorInvalid': 'Код не подошёл.',
   'settings.twoFactorRequired': 'Введите пароль и текущий код.',
+  'settings.secondFactorTitle': 'Способы подтверждения',
+  'settings.secondFactorDesc':
+    'Чем подтверждать вход после пароля: приложением или кодом на почту.',
+  'settings.secondFactorEnabledStatus': 'Включено',
+  'settings.secondFactorDisabledStatus': 'Выключено',
+  'settings.secondFactorAppRow': 'Код из приложения',
+  'settings.secondFactorEmailRow': 'Код на почту',
+  'settings.secondFactorEmailAddress': 'Почта: {email}',
+  'settings.secondFactorEmailHint':
+    'Почта — резервный способ. Если ящик недоступен, используйте код из приложения или резервный код.',
+  'settings.secondFactorEmailOnlyWarning':
+    'Почта — единственный второй фактор. Если доступ к ящику пропадёт, войти можно будет только по фразе восстановления.',
+  'settings.secondFactorEmailNeedContact':
+    'Сначала добавьте и подтвердите почту.',
+  'settings.secondFactorEmailPending':
+    'Смена почты не завершена: подтвердите новый адрес, чтобы включить код на почту.',
+  'settings.secondFactorMailOff':
+    'Почта выключена на этом инстансе — код на почту недоступен.',
+  'settings.secondFactorEmailEnable': 'Включить код на почту',
+  'settings.secondFactorEmailDisable': 'Выключить код на почту',
+  'settings.secondFactorEmailOn': 'Код на почту включён.',
+  'settings.secondFactorEmailOff': 'Код на почту выключен.',
+  'settings.secondFactorEmailFailed': 'Не удалось изменить способ.',
+  'settings.secondFactorCodeLabel': 'Код из приложения',
+  'settings.secondFactorCodePlaceholder': '6 цифр или резервный код',
   'settings.security': 'Безопасность',
   'settings.updatePasswordAndRecovery':
     'Обновите пароль и фразу для восстановления.',
