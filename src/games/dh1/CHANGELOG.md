@@ -11,6 +11,17 @@ release that introduced it.
 
 ## [Unreleased]
 
+### Added
+
+- Conditions can be reordered with the grip handle in the editing list; the
+  order is saved with the sheet.
+
+### Fixed
+
+- An empty basic/advanced skill category no longer reserves an empty column
+  next to the other table; the grid becomes one wide column, while the add
+  form of the empty category stays available in edit mode.
+
 ## [1.28.0] - 2026-12-01
 
 ### Added

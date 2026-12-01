@@ -11,6 +11,20 @@ release that introduced it.
 
 ## [Unreleased]
 
+### Added
+
+- Conditions can be reordered with the grip handle in the editing list; the
+  order is saved with the sheet.
+- The Aptitudes card collapses: the header keeps a one-line summary and the
+  open card shows the aptitudes as chips instead of one large bold line.
+
+### Fixed
+
+- The condition editor uses a six-column grid so the name and effect get the
+  width, the remove button sits in the card header, and the card no longer
+  leaves a mostly empty row.
+- A single skills column no longer reserves the second half of the grid.
+
 ## [1.27.0] - 2026-12-01
 
 ### Added

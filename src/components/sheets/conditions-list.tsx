@@ -18,6 +18,8 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 
+import { SortableItem, SortableRows } from './sortable-rows';
+
 /**
  * Форма записи состояния. Определения дублируются в типах редакций:
  * компонент общий, но правила и словари остаются у модуля; структурная
@@ -151,6 +153,15 @@ export function ConditionsList<TEntry extends ConditionEntry = ConditionEntry>({
     ]);
   };
 
+  const reorder = (from: number, to: number) => {
+    if (from === to) return;
+    const next = [...list];
+    const [moved] = next.splice(from, 1);
+    if (!moved) return;
+    next.splice(to, 0, moved);
+    onChange(next);
+  };
+
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
@@ -230,116 +241,154 @@ export function ConditionsList<TEntry extends ConditionEntry = ConditionEntry>({
       ) : list.length === 0 ? (
         <p className="text-muted-foreground text-xs">{labels.empty}</p>
       ) : (
-        <div className="space-y-2">
-          {list.map((condition, index) => (
-            <div
-              key={condition.id}
-              className="space-y-2 rounded-md border p-3"
-              data-testid="condition-entry"
-            >
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                <ConditionField label={labels.kind}>
-                  <Select
-                    value={condition.kind}
-                    onValueChange={(value) =>
-                      patch(index, { kind: value } as Partial<TEntry>)
-                    }
-                  >
-                    <SelectTrigger className="h-8" aria-label={labels.kind}>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {kinds.map((kind) => (
-                        <SelectItem key={kind} value={kind}>
-                          {labels.kindLabels[kind]}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </ConditionField>
-                <ConditionField label={labels.name}>
-                  <Input
-                    value={condition.name}
-                    aria-label={labels.name}
-                    onChange={(event) =>
-                      patch(index, {
-                        name: event.target.value,
-                      } as Partial<TEntry>)
-                    }
-                    className="h-8"
-                  />
-                </ConditionField>
-                <ConditionField label={labels.severity}>
-                  <Input
-                    value={condition.severity ?? ''}
-                    aria-label={labels.severity}
-                    onChange={(event) =>
-                      patch(index, {
-                        severity: event.target.value,
-                      } as Partial<TEntry>)
-                    }
-                    className="h-8"
-                  />
-                </ConditionField>
-                <ConditionField label={labels.effect} className="sm:col-span-2">
-                  <Input
-                    value={condition.effect ?? ''}
-                    aria-label={labels.effect}
-                    onChange={(event) =>
-                      patch(index, {
-                        effect: event.target.value,
-                      } as Partial<TEntry>)
-                    }
-                    className="h-8"
-                  />
-                </ConditionField>
-                <ConditionField label={labels.source}>
-                  <Select
-                    value={condition.source ?? sources[0]}
-                    onValueChange={(value) =>
-                      patch(index, { source: value } as Partial<TEntry>)
-                    }
-                  >
-                    <SelectTrigger className="h-8" aria-label={labels.source}>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {sources.map((source) => (
-                        <SelectItem key={source} value={source}>
-                          {labels.sourceLabels[source]}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </ConditionField>
-              </div>
-              <ConditionField label={labels.notes}>
-                <Textarea
-                  value={condition.notes ?? ''}
-                  aria-label={labels.notes}
-                  onChange={(event) =>
-                    patch(index, {
-                      notes: event.target.value,
-                    } as Partial<TEntry>)
-                  }
-                  className="min-h-[56px] text-sm"
-                />
-              </ConditionField>
-              <div className="flex justify-end">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="h-7 w-7 max-md:h-10 max-md:w-10"
-                  aria-label={labels.remove}
-                  onClick={() => remove(index)}
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </Button>
-              </div>
-            </div>
-          ))}
-        </div>
+        <SortableRows
+          ids={list.map((condition) => condition.id)}
+          labelById={Object.fromEntries(
+            list.map((condition) => [
+              condition.id,
+              condition.name || labels.name,
+            ]),
+          )}
+          onReorder={reorder}
+        >
+          <div className="space-y-2">
+            {list.map((condition, index) => (
+              <SortableItem
+                key={condition.id}
+                id={condition.id}
+                label={condition.name || labels.name}
+                className="space-y-2 rounded-md border p-3"
+              >
+                {(handle) => (
+                  <div className="space-y-2" data-testid="condition-entry">
+                    <div className="flex items-center justify-between gap-2">
+                      {handle}
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7 max-md:h-10 max-md:w-10"
+                        aria-label={labels.remove}
+                        onClick={() => remove(index)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-6">
+                      <ConditionField
+                        label={labels.kind}
+                        className="sm:col-span-2"
+                      >
+                        <Select
+                          value={condition.kind}
+                          onValueChange={(value) =>
+                            patch(index, { kind: value } as Partial<TEntry>)
+                          }
+                        >
+                          <SelectTrigger
+                            className="h-8"
+                            aria-label={labels.kind}
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {kinds.map((kind) => (
+                              <SelectItem key={kind} value={kind}>
+                                {labels.kindLabels[kind]}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </ConditionField>
+                      <ConditionField
+                        label={labels.name}
+                        className="sm:col-span-3"
+                      >
+                        <Input
+                          value={condition.name}
+                          aria-label={labels.name}
+                          onChange={(event) =>
+                            patch(index, {
+                              name: event.target.value,
+                            } as Partial<TEntry>)
+                          }
+                          className="h-8"
+                        />
+                      </ConditionField>
+                      <ConditionField
+                        label={labels.severity}
+                        className="sm:col-span-1"
+                      >
+                        <Input
+                          value={condition.severity ?? ''}
+                          aria-label={labels.severity}
+                          onChange={(event) =>
+                            patch(index, {
+                              severity: event.target.value,
+                            } as Partial<TEntry>)
+                          }
+                          className="h-8"
+                        />
+                      </ConditionField>
+                      <ConditionField
+                        label={labels.effect}
+                        className="sm:col-span-4"
+                      >
+                        <Input
+                          value={condition.effect ?? ''}
+                          aria-label={labels.effect}
+                          onChange={(event) =>
+                            patch(index, {
+                              effect: event.target.value,
+                            } as Partial<TEntry>)
+                          }
+                          className="h-8"
+                        />
+                      </ConditionField>
+                      <ConditionField
+                        label={labels.source}
+                        className="sm:col-span-2"
+                      >
+                        <Select
+                          value={condition.source ?? sources[0]}
+                          onValueChange={(value) =>
+                            patch(index, { source: value } as Partial<TEntry>)
+                          }
+                        >
+                          <SelectTrigger
+                            className="h-8"
+                            aria-label={labels.source}
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {sources.map((source) => (
+                              <SelectItem key={source} value={source}>
+                                {labels.sourceLabels[source]}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </ConditionField>
+                    </div>
+                    <ConditionField label={labels.notes}>
+                      <Textarea
+                        value={condition.notes ?? ''}
+                        aria-label={labels.notes}
+                        onChange={(event) =>
+                          patch(index, {
+                            notes: event.target.value,
+                          } as Partial<TEntry>)
+                        }
+                        className="min-h-[56px] text-sm"
+                      />
+                    </ConditionField>
+                  </div>
+                )}
+              </SortableItem>
+            ))}
+          </div>
+        </SortableRows>
       )}
     </div>
   );

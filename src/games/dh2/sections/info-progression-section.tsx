@@ -2,10 +2,25 @@
 
 import * as React from 'react';
 
-import { BookOpen, Lock, Minus, Plus, ScrollText, Trash2 } from 'lucide-react';
+import {
+  BookOpen,
+  ChevronDown,
+  ChevronRight,
+  Lock,
+  Minus,
+  Plus,
+  ScrollText,
+  Trash2,
+} from 'lucide-react';
 
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible';
 import {
   Dialog,
   DialogContent,
@@ -352,6 +367,7 @@ export const InfoSection = ({
    */
   const [isConditionsEditing, setIsConditionsEditing] = React.useState(false);
   const [isBackstoryOpen, setIsBackstoryOpen] = React.useState(false);
+  const [isAptitudesOpen, setIsAptitudesOpen] = React.useState(true);
 
   React.useEffect(() => {
     onEditingChange?.(isInfoEditing || isConditionsEditing);
@@ -707,153 +723,179 @@ export const InfoSection = ({
                 isCompactView={isCompactView}
               />
               <div className="col-span-2 space-y-2 md:col-span-3">
-                <div className="mt-4 space-y-2 rounded-md border p-3 text-sm">
-                  <h4 className="text-sm font-medium">{t('dh2.aptitudes')}</h4>
-                  <p className="text-sm font-medium break-words">
-                    {aptitudeLabels(character.aptitudes.profile, t) || '-'}
-                  </p>
-                  <ul className="space-y-1 text-xs">
-                    {worldEntry && (
-                      <li>
-                        <span className="text-muted-foreground">
-                          {t('dh2.homeWorld')}:{' '}
-                        </span>
-                        {homeWorldLabel(worldEntry.id, t)} —{' '}
-                        {aptitudeLabel(worldEntry.aptitudeId, t)}
-                      </li>
-                    )}
-                    {backgroundEntry && (
-                      <li>
-                        <span className="text-muted-foreground">
-                          {t('dh2.background')}:{' '}
-                        </span>
-                        {backgroundLabel(backgroundEntry.id, t)} —{' '}
-                        {backgroundValue
-                          ? aptitudeLabel(backgroundValue, t)
-                          : '-'}
-                      </li>
-                    )}
-                    {roleEntry && (
-                      <li>
-                        <span className="text-muted-foreground">
-                          {t('dh2.role')}:{' '}
-                        </span>
-                        {roleLabel(roleEntry.id, t)}
-                      </li>
-                    )}
-                  </ul>
-
-                  {backgroundEntry &&
-                    backgroundEntry.aptitudeChoice.length > 1 && (
-                      <CreationField
-                        label={t('dh2.backgroundAptitude')}
-                        value={
-                          backgroundValue
-                            ? aptitudeLabel(backgroundValue, t)
-                            : ''
-                        }
-                        selectedValue={backgroundValue}
-                        placeholder={t('dh2.choosePrompt')}
-                        editing={isInfoEditing}
-                        locked={
-                          !creationReview &&
-                          isAptitudeLocked(character, 'background')
-                        }
-                        lockHintKey="dh2.chosenAptitudeLocked"
-                        isCompactView={isCompactView}
-                        options={backgroundEntry.aptitudeChoice.map((id) => ({
-                          value: id,
-                          label: aptitudeLabel(id, t),
-                        }))}
-                        onSelect={(value) => applyAptitude('background', value)}
-                      />
-                    )}
-
-                  {roleSlots.some((slot) => slot.choice) && (
-                    <div className="space-y-2">
-                      <p className="text-muted-foreground text-xs">
-                        {t('dh2.roleAptitudes')}
+                <Collapsible
+                  open={isAptitudesOpen}
+                  onOpenChange={setIsAptitudesOpen}
+                  className="mt-4 rounded-md border"
+                >
+                  <CollapsibleTrigger className="hover:bg-accent/40 flex w-full items-center justify-between gap-2 rounded-md p-3 text-left transition-colors">
+                    <div className="min-w-0">
+                      <h4 className="text-sm font-semibold">
+                        {t('dh2.aptitudes')}
+                      </h4>
+                      <p className="text-muted-foreground truncate text-xs">
+                        {aptitudeLabels(character.aptitudes.profile, t) || '-'}
                       </p>
-                      <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
-                        {roleSlots
-                          .filter((slot) => slot.choice)
-                          .map((slot) => (
+                    </div>
+                    {isAptitudesOpen ? (
+                      <ChevronDown className="h-4 w-4 shrink-0" />
+                    ) : (
+                      <ChevronRight className="h-4 w-4 shrink-0" />
+                    )}
+                  </CollapsibleTrigger>
+                  <CollapsibleContent className="space-y-2 border-t p-3 text-sm">
+                    <div className="flex flex-wrap gap-1.5">
+                      {character.aptitudes.profile.map((id) => (
+                        <Badge key={id} variant="secondary" className="text-xs">
+                          {aptitudeLabel(id, t)}
+                        </Badge>
+                      ))}
+                    </div>
+                    <ul className="space-y-1 text-xs">
+                      {worldEntry && (
+                        <li>
+                          <span className="text-muted-foreground">
+                            {t('dh2.homeWorld')}:{' '}
+                          </span>
+                          {homeWorldLabel(worldEntry.id, t)} —{' '}
+                          {aptitudeLabel(worldEntry.aptitudeId, t)}
+                        </li>
+                      )}
+                      {backgroundEntry && (
+                        <li>
+                          <span className="text-muted-foreground">
+                            {t('dh2.background')}:{' '}
+                          </span>
+                          {backgroundLabel(backgroundEntry.id, t)} —{' '}
+                          {backgroundValue
+                            ? aptitudeLabel(backgroundValue, t)
+                            : '-'}
+                        </li>
+                      )}
+                      {roleEntry && (
+                        <li>
+                          <span className="text-muted-foreground">
+                            {t('dh2.role')}:{' '}
+                          </span>
+                          {roleLabel(roleEntry.id, t)}
+                        </li>
+                      )}
+                    </ul>
+
+                    {backgroundEntry &&
+                      backgroundEntry.aptitudeChoice.length > 1 && (
+                        <CreationField
+                          label={t('dh2.backgroundAptitude')}
+                          value={
+                            backgroundValue
+                              ? aptitudeLabel(backgroundValue, t)
+                              : ''
+                          }
+                          selectedValue={backgroundValue}
+                          placeholder={t('dh2.choosePrompt')}
+                          editing={isInfoEditing}
+                          locked={
+                            !creationReview &&
+                            isAptitudeLocked(character, 'background')
+                          }
+                          lockHintKey="dh2.chosenAptitudeLocked"
+                          isCompactView={isCompactView}
+                          options={backgroundEntry.aptitudeChoice.map((id) => ({
+                            value: id,
+                            label: aptitudeLabel(id, t),
+                          }))}
+                          onSelect={(value) =>
+                            applyAptitude('background', value)
+                          }
+                        />
+                      )}
+
+                    {roleSlots.some((slot) => slot.choice) && (
+                      <div className="space-y-2">
+                        <p className="text-muted-foreground text-xs">
+                          {t('dh2.roleAptitudes')}
+                        </p>
+                        <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+                          {roleSlots
+                            .filter((slot) => slot.choice)
+                            .map((slot) => (
+                              <CreationField
+                                key={slot.key}
+                                label={`${t('dh2.roleAptitude')} ${slot.index + 1}`}
+                                value={aptitudeLabel(slot.value, t)}
+                                selectedValue={slot.value}
+                                placeholder={t('dh2.choosePrompt')}
+                                editing={isInfoEditing}
+                                locked={
+                                  !creationReview &&
+                                  isAptitudeLocked(character, slot.key)
+                                }
+                                lockHintKey="dh2.chosenAptitudeLocked"
+                                isCompactView={isCompactView}
+                                options={slot.options.map((id) => ({
+                                  value: id,
+                                  label: aptitudeLabel(id, t),
+                                }))}
+                                onSelect={(value) =>
+                                  applyAptitude(slot.key, value)
+                                }
+                              />
+                            ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {duplicateAptitudes.length > 0 && (
+                      <div className="space-y-2">
+                        <p className="text-destructive text-xs">
+                          {t('dh2.duplicates')}:{' '}
+                          {duplicateAptitudes
+                            .map((id) => aptitudeLabel(id, t))
+                            .join(', ')}
+                        </p>
+                        <p className="text-muted-foreground text-xs">
+                          {t('dh2.duplicatesHint')}
+                        </p>
+                        {duplicateAptitudes.map((duplicate) => {
+                          const key = `duplicate.${duplicate}`;
+                          const current = chosenMap[key];
+                          const locked =
+                            !creationReview && isAptitudeLocked(character, key);
+                          // Выбранную замену видно и в режиме чтения (с замком),
+                          // пустую предлагаем только при редактировании.
+                          if (!isInfoEditing && !locked) return null;
+                          const options = characteristicAptitudes().filter(
+                            (id) =>
+                              !derivedAptitudes.profile.includes(id) ||
+                              id === current,
+                          );
+                          return options.length > 0 ? (
                             <CreationField
-                              key={slot.key}
-                              label={`${t('dh2.roleAptitude')} ${slot.index + 1}`}
-                              value={aptitudeLabel(slot.value, t)}
-                              selectedValue={slot.value}
-                              placeholder={t('dh2.choosePrompt')}
+                              key={key}
+                              label={`${t('dh2.duplicateAptitude')}: ${aptitudeLabel(duplicate, t)}`}
+                              value={current ? aptitudeLabel(current, t) : ''}
+                              selectedValue={current}
+                              placeholder={t('dh2.chooseReplacement')}
                               editing={isInfoEditing}
-                              locked={
-                                !creationReview &&
-                                isAptitudeLocked(character, slot.key)
-                              }
+                              locked={locked}
                               lockHintKey="dh2.chosenAptitudeLocked"
                               isCompactView={isCompactView}
-                              options={slot.options.map((id) => ({
+                              options={options.map((id) => ({
                                 value: id,
                                 label: aptitudeLabel(id, t),
                               }))}
-                              onSelect={(value) =>
-                                applyAptitude(slot.key, value)
-                              }
+                              onSelect={(value) => applyAptitude(key, value)}
                             />
-                          ))}
+                          ) : (
+                            <p key={key} className="text-destructive text-xs">
+                              {t('dh2.noFreeAptitudes')}
+                            </p>
+                          );
+                        })}
                       </div>
-                    </div>
-                  )}
-
-                  {duplicateAptitudes.length > 0 && (
-                    <div className="space-y-2">
-                      <p className="text-destructive text-xs">
-                        {t('dh2.duplicates')}:{' '}
-                        {duplicateAptitudes
-                          .map((id) => aptitudeLabel(id, t))
-                          .join(', ')}
-                      </p>
-                      <p className="text-muted-foreground text-xs">
-                        {t('dh2.duplicatesHint')}
-                      </p>
-                      {duplicateAptitudes.map((duplicate) => {
-                        const key = `duplicate.${duplicate}`;
-                        const current = chosenMap[key];
-                        const locked =
-                          !creationReview && isAptitudeLocked(character, key);
-                        // Выбранную замену видно и в режиме чтения (с замком),
-                        // пустую предлагаем только при редактировании.
-                        if (!isInfoEditing && !locked) return null;
-                        const options = characteristicAptitudes().filter(
-                          (id) =>
-                            !derivedAptitudes.profile.includes(id) ||
-                            id === current,
-                        );
-                        return options.length > 0 ? (
-                          <CreationField
-                            key={key}
-                            label={`${t('dh2.duplicateAptitude')}: ${aptitudeLabel(duplicate, t)}`}
-                            value={current ? aptitudeLabel(current, t) : ''}
-                            selectedValue={current}
-                            placeholder={t('dh2.chooseReplacement')}
-                            editing={isInfoEditing}
-                            locked={locked}
-                            lockHintKey="dh2.chosenAptitudeLocked"
-                            isCompactView={isCompactView}
-                            options={options.map((id) => ({
-                              value: id,
-                              label: aptitudeLabel(id, t),
-                            }))}
-                            onSelect={(value) => applyAptitude(key, value)}
-                          />
-                        ) : (
-                          <p key={key} className="text-destructive text-xs">
-                            {t('dh2.noFreeAptitudes')}
-                          </p>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
+                    )}
+                  </CollapsibleContent>
+                </Collapsible>
               </div>
             </MetaBlock>
 

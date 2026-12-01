@@ -671,6 +671,14 @@ export const SkillsTalentsSection = React.forwardRef<
       : (character.skills ?? []);
     const basicSkills = currentSkills.filter((s) => s.type === 'basic');
     const advancedSkills = currentSkills.filter((s) => s.type === 'advanced');
+    // Пустая категория не должна оставлять пустую колонку: одна таблица
+    // занимает всю ширину, две — только когда обе непустые. В правке форма
+    // добавления нужна и у пустой категории, поэтому блок не скрываем.
+    const showBasic =
+      basicSkills.length > 0 || advancedSkills.length === 0 || isSkillsEditing;
+    const showAdvanced = advancedSkills.length > 0 || isSkillsEditing;
+    const singleSkillColumn =
+      basicSkills.length === 0 || advancedSkills.length === 0;
 
     const isAnyEditing = isSkillsEditing || isTalentsEditing;
     React.useEffect(() => {
@@ -733,116 +741,127 @@ export const SkillsTalentsSection = React.forwardRef<
               </div>
 
               <CollapsibleContent className="w-full">
-                <div className={styles.skills}>
+                <div
+                  className={cn(
+                    styles.skills,
+                    singleSkillColumn && styles.skillsSingle,
+                  )}
+                >
                   {/* BASIC SKILLS */}
-                  <div>
-                    <h4 className="text-muted-foreground mb-2 font-semibold">
-                      {t('dh1.basic')} ({basicSkills.length})
-                    </h4>
-                    <SkillTable
-                      skills={basicSkills}
-                      editing={isSkillsEditing}
-                      compact={isCompactView}
-                      hideNotes={hideNotes}
-                      showPlus30={showPlus30}
-                      onNameChange={setSkillName}
-                      onCharacteristicChange={setSkillCharacteristic}
-                      onTrainingChange={handleSkillTrainingUpdate}
-                      onNotesChange={setSkillNotes}
-                      onRemove={removeSkill}
-                      onReorder={reorderSkills('basic')}
-                    />
-                    {isSkillsEditing && (
-                      <div className="bg-background mt-4 flex flex-col gap-2 rounded-md border p-3">
-                        <div className="flex gap-2">
-                          <Input
-                            placeholder={t('dh1.basic')}
-                            value={newBasicSkillName}
-                            onChange={(e) =>
-                              setNewBasicSkillName(e.target.value)
-                            }
-                            className="flex-grow"
-                          />
-                          <select
-                            value={newBasicSkillChar}
-                            onChange={(e) =>
-                              setNewBasicSkillChar(e.target.value)
-                            }
-                            aria-label={t('dh1.characteristic')}
-                            className="border-input bg-background focus-visible:ring-ring flex h-9 w-20 rounded-md border px-2 py-1 text-sm shadow-sm transition-colors focus-visible:ring-1 focus-visible:outline-none"
-                          >
-                            {CHARACTERISTICS.map((code) => (
-                              <option
-                                key={code}
-                                value={code}
-                                title={t(`dh1.${code}`)}
-                              >
-                                {characteristicLabel(code, t)}
-                              </option>
-                            ))}
-                          </select>
-                          <Button onClick={addBasicSkill} size="sm">
-                            <Plus className="mr-2 h-4 w-4" /> {t('common.add')}
-                          </Button>
+                  {showBasic && (
+                    <div>
+                      <h4 className="text-muted-foreground mb-2 font-semibold">
+                        {t('dh1.basic')} ({basicSkills.length})
+                      </h4>
+                      <SkillTable
+                        skills={basicSkills}
+                        editing={isSkillsEditing}
+                        compact={isCompactView}
+                        hideNotes={hideNotes}
+                        showPlus30={showPlus30}
+                        onNameChange={setSkillName}
+                        onCharacteristicChange={setSkillCharacteristic}
+                        onTrainingChange={handleSkillTrainingUpdate}
+                        onNotesChange={setSkillNotes}
+                        onRemove={removeSkill}
+                        onReorder={reorderSkills('basic')}
+                      />
+                      {isSkillsEditing && (
+                        <div className="bg-background mt-4 flex flex-col gap-2 rounded-md border p-3">
+                          <div className="flex gap-2">
+                            <Input
+                              placeholder={t('dh1.basic')}
+                              value={newBasicSkillName}
+                              onChange={(e) =>
+                                setNewBasicSkillName(e.target.value)
+                              }
+                              className="flex-grow"
+                            />
+                            <select
+                              value={newBasicSkillChar}
+                              onChange={(e) =>
+                                setNewBasicSkillChar(e.target.value)
+                              }
+                              aria-label={t('dh1.characteristic')}
+                              className="border-input bg-background focus-visible:ring-ring flex h-9 w-20 rounded-md border px-2 py-1 text-sm shadow-sm transition-colors focus-visible:ring-1 focus-visible:outline-none"
+                            >
+                              {CHARACTERISTICS.map((code) => (
+                                <option
+                                  key={code}
+                                  value={code}
+                                  title={t(`dh1.${code}`)}
+                                >
+                                  {characteristicLabel(code, t)}
+                                </option>
+                              ))}
+                            </select>
+                            <Button onClick={addBasicSkill} size="sm">
+                              <Plus className="mr-2 h-4 w-4" />{' '}
+                              {t('common.add')}
+                            </Button>
+                          </div>
                         </div>
-                      </div>
-                    )}
-                  </div>
+                      )}
+                    </div>
+                  )}
 
                   {/* ADVANCED SKILLS */}
-                  <div>
-                    <h4 className="text-muted-foreground mb-2 font-semibold">
-                      {t('dh1.advanced')} ({advancedSkills.length})
-                    </h4>
-                    <SkillTable
-                      skills={advancedSkills}
-                      editing={isSkillsEditing}
-                      compact={isCompactView}
-                      hideNotes={hideNotes}
-                      showPlus30={showPlus30}
-                      onNameChange={setSkillName}
-                      onCharacteristicChange={setSkillCharacteristic}
-                      onTrainingChange={handleSkillTrainingUpdate}
-                      onNotesChange={setSkillNotes}
-                      onRemove={removeSkill}
-                      onReorder={reorderSkills('advanced')}
-                    />
-                    {isSkillsEditing && (
-                      <div className="bg-background mt-4 flex flex-col gap-2 rounded-md border p-3">
-                        <div className="flex gap-2">
-                          <Input
-                            placeholder={t('dh1.advanced')}
-                            value={newAdvancedSkillName}
-                            onChange={(e) =>
-                              setNewAdvancedSkillName(e.target.value)
-                            }
-                            className="flex-grow"
-                          />
-                          <select
-                            value={newAdvancedSkillChar}
-                            onChange={(e) =>
-                              setNewAdvancedSkillChar(e.target.value)
-                            }
-                            aria-label={t('dh1.characteristic')}
-                            className="border-input bg-background focus-visible:ring-ring flex h-9 w-20 rounded-md border px-2 py-1 text-sm shadow-sm transition-colors focus-visible:ring-1 focus-visible:outline-none"
-                          >
-                            {CHARACTERISTICS.map((code) => (
-                              <option
-                                key={code}
-                                value={code}
-                                title={t(`dh1.${code}`)}
-                              >
-                                {characteristicLabel(code, t)}
-                              </option>
-                            ))}
-                          </select>
-                          <Button onClick={addAdvancedSkill} size="sm">
-                            <Plus className="mr-2 h-4 w-4" /> {t('common.add')}
-                          </Button>
+                  {showAdvanced && (
+                    <div>
+                      <h4 className="text-muted-foreground mb-2 font-semibold">
+                        {t('dh1.advanced')} ({advancedSkills.length})
+                      </h4>
+                      <SkillTable
+                        skills={advancedSkills}
+                        editing={isSkillsEditing}
+                        compact={isCompactView}
+                        hideNotes={hideNotes}
+                        showPlus30={showPlus30}
+                        onNameChange={setSkillName}
+                        onCharacteristicChange={setSkillCharacteristic}
+                        onTrainingChange={handleSkillTrainingUpdate}
+                        onNotesChange={setSkillNotes}
+                        onRemove={removeSkill}
+                        onReorder={reorderSkills('advanced')}
+                      />
+                      {isSkillsEditing && (
+                        <div className="bg-background mt-4 flex flex-col gap-2 rounded-md border p-3">
+                          <div className="flex gap-2">
+                            <Input
+                              placeholder={t('dh1.advanced')}
+                              value={newAdvancedSkillName}
+                              onChange={(e) =>
+                                setNewAdvancedSkillName(e.target.value)
+                              }
+                              className="flex-grow"
+                            />
+                            <select
+                              value={newAdvancedSkillChar}
+                              onChange={(e) =>
+                                setNewAdvancedSkillChar(e.target.value)
+                              }
+                              aria-label={t('dh1.characteristic')}
+                              className="border-input bg-background focus-visible:ring-ring flex h-9 w-20 rounded-md border px-2 py-1 text-sm shadow-sm transition-colors focus-visible:ring-1 focus-visible:outline-none"
+                            >
+                              {CHARACTERISTICS.map((code) => (
+                                <option
+                                  key={code}
+                                  value={code}
+                                  title={t(`dh1.${code}`)}
+                                >
+                                  {characteristicLabel(code, t)}
+                                </option>
+                              ))}
+                            </select>
+                            <Button onClick={addAdvancedSkill} size="sm">
+                              <Plus className="mr-2 h-4 w-4" />{' '}
+                              {t('common.add')}
+                            </Button>
+                          </div>
                         </div>
-                      </div>
-                    )}
-                  </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               </CollapsibleContent>
             </Collapsible>

@@ -699,7 +699,12 @@ export const SkillsTalentsSection = React.forwardRef<
               </div>
 
               <CollapsibleContent className="w-full">
-                <div className={styles.skills}>
+                <div
+                  className={cn(
+                    styles.skills,
+                    skillColumns.length === 1 && styles.skillsSingle,
+                  )}
+                >
                   {skillColumns.map((column, columnIndex) => (
                     <div key={columnIndex}>
                       <SkillTable
