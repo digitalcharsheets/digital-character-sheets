@@ -762,10 +762,16 @@ export const InfoSection = ({
                   className="mt-4 rounded-md border"
                 >
                   <CollapsibleTrigger className="hover:bg-accent/40 flex w-full items-center justify-between gap-2 rounded-md p-3 text-left transition-colors">
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <h4 className="text-sm font-semibold">
                         {t('dh2.aptitudes')}
                       </h4>
+                      {!isAptitudesOpen && (
+                        <p className="text-muted-foreground text-xs break-words">
+                          {aptitudeLabels(character.aptitudes.profile, t) ||
+                            '—'}
+                        </p>
+                      )}
                     </div>
                     {isAptitudesOpen ? (
                       <ChevronDown className="h-4 w-4 shrink-0" />

@@ -35,9 +35,9 @@ release that introduced it.
 
 - Conditions can be reordered with the grip handle in the editing list; the
   order is saved with the sheet.
-- The Aptitudes card collapses: the collapsed header has only the title and
-  the chevron (no list summary), and the open card shows the aptitudes as
-  chips instead of one large bold line.
+- The Aptitudes card collapses: the collapsed header lists the aptitudes and
+  wraps them onto new lines instead of truncating with an ellipsis; the open
+  card shows them as chips.
 
 ### Changed
 
