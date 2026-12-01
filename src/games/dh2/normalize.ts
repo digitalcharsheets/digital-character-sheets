@@ -53,6 +53,27 @@ function asRecord(value: unknown): RawRecord {
   return isRecord(value) ? value : {};
 }
 
+/**
+ * Качество брони 2e — четыре ступени, как у Реквизиции. Значения `Cheap` и
+ * `Master-Crafted` пришли из листов DH1-стиля; сводим их к Poor/Best, чтобы
+ * селект не показывал пустое значение.
+ */
+const ARMOR_QUALITY_ALIASES: Readonly<Record<string, string>> = {
+  Cheap: 'Poor',
+  'Master-Crafted': 'Best',
+};
+
+function normalizeArmorQuality(character: RawRecord): void {
+  const equipment = character.equipment;
+  if (!isRecord(equipment) || !isRecord(equipment.armor)) return;
+  const armor = equipment.armor;
+  for (const [part, piece] of Object.entries(armor)) {
+    if (!isRecord(piece) || typeof piece.quality !== 'string') continue;
+    const mapped = ARMOR_QUALITY_ALIASES[piece.quality];
+    if (mapped) armor[part] = { ...piece, quality: mapped };
+  }
+}
+
 const CORE_STAT_KEYS = [
   'weaponSkill',
   'ballisticSkill',
@@ -379,6 +400,7 @@ export function normalizeDh2(
   migrateLegacyFields(character, warnings);
   enforceDh2Fields(character, warnings);
   ensureConditions(character);
+  normalizeArmorQuality(character);
 
   return {
     character: character as unknown as DH2Character,

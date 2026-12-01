@@ -23,10 +23,8 @@
   "dh2.armorMods": "Модификации",
   "dh2.armorQuality": "Качество",
   "dh2.armorQualityBest": "Превосходное",
-  "dh2.armorQualityCheap": "Дешёвое",
   "dh2.armorQualityCommon": "Обычное",
   "dh2.armorQualityGood": "Хорошее",
-  "dh2.armorQualityMasterCrafted": "Мастерское",
   "dh2.armorQualityNone": "Нет",
   "dh2.armorQualityPoor": "Плохое",
   "dh2.armorRightArm": "Правая рука",
@@ -101,7 +99,6 @@
   "dh2.conditions.title": "Состояния",
   "dh2.corruption": "Порча",
   "dh2.craftsmanship": "Качество",
-  "dh2.creationAcquisitionHint": "При создании — до",
   "dh2.creationHintsIntro": "Сформировано при создании персонажа. Перенесите значения на лист вручную, затем удалите этот блок.",
   "dh2.creationHintsTitle": "Подсказки при создании",
   "dh2.creationSection": "Создание",
@@ -227,7 +224,6 @@
   "dh2.increaseInsanity": "Увеличить Безумие",
   "dh2.influence": "Влияние",
   "dh2.influenceAbbr": "Вл.",
-  "dh2.influenceBonus": "Бонус Влияния",
   "dh2.influenceLimitHint": "При создании можно взять не больше бонуса Влияния приобретений",
   "dh2.insanity": "Безумие",
   "dh2.instantChangesHint": "Изменения показываются памяткой; лист автоматически не меняется.",
@@ -784,5 +780,7 @@
   "dh2.timeUnit.hour": "ч",
   "dh2.timeUnit.day": "дн.",
   "dh2.timeUnit.week": "нед.",
-  "dh2.timeUnit.month": "мес."
+  "dh2.timeUnit.month": "мес.",
+  "dh2.populationHint": "По книге большее население — большая площадь поиска, поэтому время растёт.",
+  "dh2.searchTimeCraftsmanshipHint": "Качество сдвигает доступность для времени: Плохое — на ступень быстрее, Хорошее/Лучшее — на ступень дольше."
 }

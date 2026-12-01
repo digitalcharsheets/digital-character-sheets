@@ -112,12 +112,34 @@ export interface AcquisitionTime {
   multiplier: number;
 }
 
+/**
+ * Качество сдвигает доступность для времени: плохое ищется быстрее, хорошее
+ * и лучшее — дольше. Это та же связка качества и доступности, что в DH1;
+ * целевой тест Реквизиции при этом считает свой модификатор качества.
+ */
+const QUALITY_SHIFT: Readonly<Record<string, number>> = {
+  poor: -1,
+  common: 0,
+  good: 1,
+  best: 1,
+};
+
 export function acquisitionTime(
   availabilityId: string,
   population: PopulationBand,
+  craftsmanshipId: string = 'common',
 ): AcquisitionTime | undefined {
-  const entry = DH2E_AVAILABILITY.find((item) => item.id === availabilityId);
-  if (!entry) return undefined;
+  const index = DH2E_AVAILABILITY.findIndex(
+    (item) => item.id === availabilityId,
+  );
+  if (index < 0) return undefined;
+
+  const shift = QUALITY_SHIFT[craftsmanshipId] ?? 0;
+  const shiftedIndex = Math.min(
+    DH2E_AVAILABILITY.length - 1,
+    Math.max(0, index + shift),
+  );
+  const entry = DH2E_AVAILABILITY[shiftedIndex];
   const tier = TIER_BY_AVAILABILITY[entry.id] ?? 'average';
   return {
     spec: TABLE[population][tier],

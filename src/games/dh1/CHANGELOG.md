@@ -16,6 +16,13 @@ release that introduced it.
 - Conditions can be reordered with the grip handle in the editing list; the
   order is saved with the sheet.
 
+### Changed
+
+- Weapon and armour weight use the same numeric control and «Вес, кг»
+  label/placeholder as the inventory, instead of a free-text field.
+- The armour block on desktop is a card grid (1–3 columns) instead of a
+  seven-column table, so it no longer scrolls horizontally.
+
 ### Fixed
 
 - An empty basic/advanced skill category no longer reserves an empty column

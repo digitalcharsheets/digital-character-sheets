@@ -23,10 +23,8 @@
   "dh2.armorMods": "Mods",
   "dh2.armorQuality": "Quality",
   "dh2.armorQualityBest": "Best",
-  "dh2.armorQualityCheap": "Cheap",
   "dh2.armorQualityCommon": "Common",
   "dh2.armorQualityGood": "Good",
-  "dh2.armorQualityMasterCrafted": "Master-Crafted",
   "dh2.armorQualityNone": "None",
   "dh2.armorQualityPoor": "Poor",
   "dh2.armorRightArm": "Right Arm",
@@ -101,7 +99,6 @@
   "dh2.conditions.title": "Conditions",
   "dh2.corruption": "Corruption",
   "dh2.craftsmanship": "Craftsmanship",
-  "dh2.creationAcquisitionHint": "At creation, up to",
   "dh2.creationHintsIntro": "Generated when the character was created. Copy the values to the sheet manually, then delete this block.",
   "dh2.creationHintsTitle": "Creation hints",
   "dh2.creationSection": "Creation",
@@ -227,7 +224,6 @@
   "dh2.increaseInsanity": "Increase Insanity",
   "dh2.influence": "Influence",
   "dh2.influenceAbbr": "Ifl",
-  "dh2.influenceBonus": "Influence bonus",
   "dh2.influenceLimitHint": "At creation you may take up to Influence bonus acquisitions",
   "dh2.insanity": "Insanity",
   "dh2.instantChangesHint": "Changes are shown as a memo; the sheet is not changed automatically.",
@@ -784,5 +780,7 @@
   "dh2.timeUnit.hour": "h",
   "dh2.timeUnit.day": "d",
   "dh2.timeUnit.week": "wk",
-  "dh2.timeUnit.month": "mo"
+  "dh2.timeUnit.month": "mo",
+  "dh2.populationHint": "In the book a larger population means a larger search area, so the time grows.",
+  "dh2.searchTimeCraftsmanshipHint": "Craftsmanship shifts availability for time: Poor is one step faster, Good/Best one step slower."
 }

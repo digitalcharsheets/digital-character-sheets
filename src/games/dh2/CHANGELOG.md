@@ -18,6 +18,20 @@ release that introduced it.
 - The Aptitudes card collapses: the header keeps a one-line summary and the
   open card shows the aptitudes as chips instead of one large bold line.
 
+### Changed
+
+- Weapon and armour weight use the same numeric control and «Вес, кг»
+  label/placeholder as the inventory, instead of a free-text field.
+- The armour block on desktop is a card grid (1–3 columns) instead of a
+  seven-column table, so it no longer scrolls horizontally.
+- Armour quality in DH2 is the same four-step list as Requisition
+  (Poor/Common/Good/Best); legacy `Cheap`/`Master-Crafted` are normalized to
+  Poor/Best.
+- Requisition search time now shifts availability by craftsmanship: Poor is
+  one step faster, Good/Best one step slower. The population hint explains why
+  a larger population means a longer search, and the redundant
+  «Influence bonus · At creation» line is removed.
+
 ### Fixed
 
 - The condition editor uses a six-column grid so the name and effect get the

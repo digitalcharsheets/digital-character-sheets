@@ -25,7 +25,7 @@ import {
   type PopulationBand,
 } from '../acquisition-time';
 import { DH2E_AVAILABILITY, DH2E_CRAFTSMANSHIP } from '../dh2e-rules';
-import { creationAcquisitionLimit, requisitionTarget } from '../influence';
+import { requisitionTarget } from '../influence';
 import type { DH2Character } from '../types';
 
 /**
@@ -50,8 +50,7 @@ export function RequisitionBlock({ character }: { character: DH2Character }) {
   const populationId = React.useId();
 
   const target = requisitionTarget(character, availability, craftsmanship);
-  const limit = creationAcquisitionLimit(character);
-  const search = acquisitionTime(availability, population);
+  const search = acquisitionTime(availability, population, craftsmanship);
   const signed = (value: number): string =>
     value > 0 ? `+${value}` : value < 0 ? `−${Math.abs(value)}` : '+0';
   const timeText = search
@@ -148,6 +147,9 @@ export function RequisitionBlock({ character }: { character: DH2Character }) {
                 ))}
               </SelectContent>
             </Select>
+            <p className="text-muted-foreground text-xs">
+              {t('dh2.populationHint')}
+            </p>
           </div>
           <div className="space-y-1 rounded-md border p-2 text-sm">
             <p className="font-medium">
@@ -160,6 +162,9 @@ export function RequisitionBlock({ character }: { character: DH2Character }) {
             </p>
             <p className="text-muted-foreground text-xs">
               {t('dh2.searchTimeHint')}
+            </p>
+            <p className="text-muted-foreground text-xs">
+              {t('dh2.searchTimeCraftsmanshipHint')}
             </p>
             {search && search.multiplier > 1 && (
               <p className="text-muted-foreground text-xs">
@@ -181,10 +186,6 @@ export function RequisitionBlock({ character }: { character: DH2Character }) {
               {signed(target.craftsmanship)}
             </p>
           )}
-          <p className="text-muted-foreground text-xs">
-            {t('dh2.influenceBonus')}: {limit} ·{' '}
-            {t('dh2.creationAcquisitionHint')}: {limit}
-          </p>
         </div>
       </CollapsibleContent>
     </Collapsible>

@@ -39,14 +39,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import {
   SortableDropZone,
@@ -57,6 +49,7 @@ import {
 } from '@/games/plugin-host';
 import { CarrySummary } from '@/games/shared/carry-summary';
 import { moveItem } from '@/games/shared/collection';
+import { parseWeightKg } from '@/games/shared/weight';
 import { cn } from '@/lib/utils';
 
 import { carriedWeight, carryLimits, formatKg, isEncumbered } from '../carry';
@@ -183,6 +176,30 @@ function reorderWeaponGroup<T extends WeaponLike>(
     ...hidden,
   ];
 }
+
+const WeightInput = ({
+  value,
+  onChange,
+  className,
+  ariaLabel,
+}: {
+  value?: string;
+  onChange: (value: string) => void;
+  className?: string;
+  ariaLabel: string;
+}) => (
+  <Input
+    type="number"
+    min={0}
+    step={0.1}
+    inputMode="decimal"
+    placeholder="0.0"
+    aria-label={ariaLabel}
+    value={parseWeightKg(value) ?? ''}
+    onChange={(event) => onChange(event.target.value)}
+    className={className}
+  />
+);
 
 interface EquipmentInventorySectionProps {
   character: DH1Character;
@@ -820,372 +837,191 @@ export const EquipmentInventorySection = React.forwardRef<
                     <CollapsibleContent
                       forceMount={!isPhoneView ? true : undefined}
                     >
-                      {isPhoneView ? (
-                        <div className="space-y-2">
-                          {bodyParts.map((part) => {
-                            const armorPiece = currentEquipment.armor[part];
-                            const translatedName = bodyPartTranslations[part];
-                            return (
-                              <div
-                                key={part}
-                                className="bg-background/50 space-y-2 rounded-lg border p-3"
-                              >
-                                <h5 className="font-semibold">
-                                  {translatedName} ({bodyPartLocations[part]})
-                                </h5>
-                                <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
-                                  {isArmorEditing ? (
-                                    <>
-                                      <div className="space-y-1">
-                                        <Label>{t('dh1.armorAp')}</Label>
-                                        <Input
-                                          type="number"
-                                          className="h-7 text-xs"
-                                          value={
-                                            armorPiece?.ap === 0
-                                              ? ''
-                                              : (armorPiece?.ap ?? '')
-                                          }
-                                          onChange={(e) =>
-                                            handleArmorChange(
-                                              part,
-                                              'ap',
-                                              e.target.value,
-                                            )
-                                          }
-                                        />
-                                      </div>
-                                      <div className="space-y-1">
-                                        <Label>{t('dh1.armorType')}</Label>
-                                        <Select
-                                          value={normalizeArmorType(
-                                            armorPiece?.type,
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        {bodyParts.map((part) => {
+                          const armorPiece = currentEquipment.armor[part];
+                          const translatedName = bodyPartTranslations[part];
+                          return (
+                            <div
+                              key={part}
+                              className="bg-background/50 space-y-2 rounded-lg border p-3"
+                            >
+                              <h5 className="font-semibold">
+                                {translatedName} ({bodyPartLocations[part]})
+                              </h5>
+                              <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+                                {isArmorEditing ? (
+                                  <>
+                                    <div className="space-y-1">
+                                      <Label>{t('dh1.armorAp')}</Label>
+                                      <Input
+                                        type="number"
+                                        className="h-7 text-xs"
+                                        value={
+                                          armorPiece?.ap === 0
+                                            ? ''
+                                            : (armorPiece?.ap ?? '')
+                                        }
+                                        onChange={(e) =>
+                                          handleArmorChange(
+                                            part,
+                                            'ap',
+                                            e.target.value,
+                                          )
+                                        }
+                                      />
+                                    </div>
+                                    <div className="space-y-1">
+                                      <Label>{t('dh1.armorType')}</Label>
+                                      <Select
+                                        value={normalizeArmorType(
+                                          armorPiece?.type,
+                                        )}
+                                        onValueChange={(value) =>
+                                          handleArmorChange(part, 'type', value)
+                                        }
+                                      >
+                                        <SelectTrigger className="h-7 text-xs">
+                                          <SelectValue
+                                            placeholder={t('dh1.armorType')}
+                                          />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                          {ARMOR_TYPE_OPTIONS.map((option) => (
+                                            <SelectItem
+                                              key={option.value}
+                                              value={option.value}
+                                            >
+                                              {option.label}
+                                            </SelectItem>
+                                          ))}
+                                        </SelectContent>
+                                      </Select>
+                                    </div>
+                                    <div className="col-span-2 space-y-1">
+                                      <Label>{t('dh1.armorMods')}</Label>
+                                      <Input
+                                        className="h-7 text-xs"
+                                        value={armorPiece?.mods ?? ''}
+                                        onChange={(e) =>
+                                          handleArmorChange(
+                                            part,
+                                            'mods',
+                                            e.target.value,
+                                          )
+                                        }
+                                      />
+                                    </div>
+                                    <div className="col-span-2 space-y-1">
+                                      <Label>{t('dh1.armorQuality')}</Label>
+                                      <Select
+                                        value={armorPiece?.quality ?? 'none'}
+                                        onValueChange={(value) =>
+                                          handleArmorChange(
+                                            part,
+                                            'quality',
+                                            value,
+                                          )
+                                        }
+                                      >
+                                        <SelectTrigger className="h-7 text-xs">
+                                          <SelectValue
+                                            placeholder={t('dh1.armorQuality')}
+                                          />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                          {ARMOR_QUALITY_OPTIONS.map(
+                                            (option) => (
+                                              <SelectItem
+                                                key={option.value}
+                                                value={option.value}
+                                              >
+                                                {option.label}
+                                              </SelectItem>
+                                            ),
                                           )}
-                                          onValueChange={(value) =>
-                                            handleArmorChange(
-                                              part,
-                                              'type',
-                                              value,
-                                            )
-                                          }
-                                        >
-                                          <SelectTrigger className="h-7 text-xs">
-                                            <SelectValue
-                                              placeholder={t('dh1.armorType')}
-                                            />
-                                          </SelectTrigger>
-                                          <SelectContent>
-                                            {ARMOR_TYPE_OPTIONS.map(
-                                              (option) => (
-                                                <SelectItem
-                                                  key={option.value}
-                                                  value={option.value}
-                                                >
-                                                  {option.label}
-                                                </SelectItem>
-                                              ),
-                                            )}
-                                          </SelectContent>
-                                        </Select>
-                                      </div>
-                                      <div className="col-span-2 space-y-1">
-                                        <Label>{t('dh1.armorMods')}</Label>
-                                        <Input
-                                          className="h-7 text-xs"
-                                          value={armorPiece?.mods ?? ''}
-                                          onChange={(e) =>
-                                            handleArmorChange(
-                                              part,
-                                              'mods',
-                                              e.target.value,
-                                            )
-                                          }
-                                        />
-                                      </div>
-                                      <div className="col-span-2 space-y-1">
-                                        <Label>{t('dh1.armorQuality')}</Label>
-                                        <Select
-                                          value={armorPiece?.quality ?? 'none'}
-                                          onValueChange={(value) =>
-                                            handleArmorChange(
-                                              part,
-                                              'quality',
-                                              value,
-                                            )
-                                          }
-                                        >
-                                          <SelectTrigger className="h-7 text-xs">
-                                            <SelectValue
-                                              placeholder={t(
-                                                'dh1.armorQuality',
-                                              )}
-                                            />
-                                          </SelectTrigger>
-                                          <SelectContent>
-                                            {ARMOR_QUALITY_OPTIONS.map(
-                                              (option) => (
-                                                <SelectItem
-                                                  key={option.value}
-                                                  value={option.value}
-                                                >
-                                                  {option.label}
-                                                </SelectItem>
-                                              ),
-                                            )}
-                                          </SelectContent>
-                                        </Select>
-                                      </div>
-                                      <div className="space-y-1">
-                                        <Label>{t('common.weight')}</Label>
-                                        <Input
-                                          className="h-7 text-xs"
-                                          value={armorPiece?.weight ?? ''}
-                                          onChange={(e) =>
-                                            handleArmorChange(
-                                              part,
-                                              'weight',
-                                              e.target.value,
-                                            )
-                                          }
-                                        />
-                                      </div>
-                                      <div className="space-y-1">
-                                        <Label>{t('dh1.inventoryPrice')}</Label>
-                                        <Input
-                                          type="number"
-                                          min={0}
-                                          className="h-7 text-xs"
-                                          value={armorPiece?.price ?? ''}
-                                          onChange={(e) =>
-                                            handleArmorChange(
-                                              part,
-                                              'price',
-                                              e.target.value,
-                                            )
-                                          }
-                                        />
-                                      </div>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <div>
-                                        <strong className="text-muted-foreground">
-                                          {t('dh1.armorAp')}:
-                                        </strong>{' '}
-                                        {armorPiece?.ap ?? '-'}
-                                      </div>
-                                      <div>
-                                        <strong className="text-muted-foreground">
-                                          {t('dh1.armorType')}:
-                                        </strong>{' '}
-                                        {displayArmorType(armorPiece?.type)}
-                                      </div>
-                                      <div className="col-span-2">
-                                        <strong className="text-muted-foreground">
-                                          {t('dh1.armorMods')}:
-                                        </strong>{' '}
-                                        {armorPiece?.mods ?? '-'}
-                                      </div>
-                                      <div className="col-span-2">
-                                        <strong className="text-muted-foreground">
-                                          {t('dh1.armorQuality')}:
-                                        </strong>{' '}
-                                        {displayQuality(armorPiece?.quality)}
-                                      </div>
-                                      <div>
-                                        <strong className="text-muted-foreground">
-                                          {t('common.weight')}:
-                                        </strong>{' '}
-                                        {armorPiece?.weight || '-'}
-                                      </div>
-                                      <div>
-                                        <strong className="text-muted-foreground">
-                                          {t('dh1.inventoryPrice')}:
-                                        </strong>{' '}
-                                        {armorPiece?.price ?? '-'}
-                                      </div>
-                                    </>
-                                  )}
-                                </div>
+                                        </SelectContent>
+                                      </Select>
+                                    </div>
+                                    <div className="space-y-1">
+                                      <Label>
+                                        {t('dh1.inventoryWeightUnit')}
+                                      </Label>
+                                      <WeightInput
+                                        value={armorPiece?.weight}
+                                        onChange={(next) =>
+                                          handleArmorChange(
+                                            part,
+                                            'weight',
+                                            next,
+                                          )
+                                        }
+                                        className="h-7 text-xs"
+                                        ariaLabel={t('dh1.inventoryWeightUnit')}
+                                      />
+                                    </div>
+                                    <div className="space-y-1">
+                                      <Label>{t('dh1.inventoryPrice')}</Label>
+                                      <Input
+                                        type="number"
+                                        min={0}
+                                        className="h-7 text-xs"
+                                        value={armorPiece?.price ?? ''}
+                                        onChange={(e) =>
+                                          handleArmorChange(
+                                            part,
+                                            'price',
+                                            e.target.value,
+                                          )
+                                        }
+                                      />
+                                    </div>
+                                  </>
+                                ) : (
+                                  <>
+                                    <div>
+                                      <strong className="text-muted-foreground">
+                                        {t('dh1.armorAp')}:
+                                      </strong>{' '}
+                                      {armorPiece?.ap ?? '-'}
+                                    </div>
+                                    <div>
+                                      <strong className="text-muted-foreground">
+                                        {t('dh1.armorType')}:
+                                      </strong>{' '}
+                                      {displayArmorType(armorPiece?.type)}
+                                    </div>
+                                    <div className="col-span-2">
+                                      <strong className="text-muted-foreground">
+                                        {t('dh1.armorMods')}:
+                                      </strong>{' '}
+                                      {armorPiece?.mods ?? '-'}
+                                    </div>
+                                    <div className="col-span-2">
+                                      <strong className="text-muted-foreground">
+                                        {t('dh1.armorQuality')}:
+                                      </strong>{' '}
+                                      {displayQuality(armorPiece?.quality)}
+                                    </div>
+                                    <div>
+                                      <strong className="text-muted-foreground">
+                                        {t('dh1.inventoryWeightUnit')}:
+                                      </strong>{' '}
+                                      {armorPiece?.weight || '-'}
+                                    </div>
+                                    <div>
+                                      <strong className="text-muted-foreground">
+                                        {t('dh1.inventoryPrice')}:
+                                      </strong>{' '}
+                                      {armorPiece?.price ?? '-'}
+                                    </div>
+                                  </>
+                                )}
                               </div>
-                            );
-                          })}
-                        </div>
-                      ) : (
-                        <div className="rounded-lg border p-2">
-                          <Table>
-                            <TableHeader>
-                              <TableRow>
-                                <TableHead>{t('dh1.armorLocation')}</TableHead>
-                                <TableHead>{t('dh1.armorAp')}</TableHead>
-                                <TableHead>{t('dh1.armorType')}</TableHead>
-                                <TableHead>{t('dh1.armorMods')}</TableHead>
-                                <TableHead>{t('dh1.armorQuality')}</TableHead>
-                                <TableHead>{t('common.weight')}</TableHead>
-                                <TableHead>{t('dh1.inventoryPrice')}</TableHead>
-                              </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                              {bodyParts.map((part) => {
-                                const armorPiece = currentEquipment.armor[part];
-                                return (
-                                  <TableRow key={part}>
-                                    <TableCell className="font-medium">
-                                      {bodyPartTranslations[part]}
-                                    </TableCell>
-                                    {isArmorEditing ? (
-                                      <>
-                                        <TableCell>
-                                          <Input
-                                            type="number"
-                                            className="h-8 w-16"
-                                            value={armorPiece?.ap ?? ''}
-                                            onChange={(e) =>
-                                              handleArmorChange(
-                                                part,
-                                                'ap',
-                                                e.target.value,
-                                              )
-                                            }
-                                          />
-                                        </TableCell>
-                                        <TableCell>
-                                          <Select
-                                            value={normalizeArmorType(
-                                              armorPiece?.type,
-                                            )}
-                                            onValueChange={(value) =>
-                                              handleArmorChange(
-                                                part,
-                                                'type',
-                                                value,
-                                              )
-                                            }
-                                          >
-                                            <SelectTrigger className="h-8">
-                                              <SelectValue
-                                                placeholder={t('dh1.armorType')}
-                                              />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                              {ARMOR_TYPE_OPTIONS.map(
-                                                (option) => (
-                                                  <SelectItem
-                                                    key={option.value}
-                                                    value={option.value}
-                                                  >
-                                                    {option.label}
-                                                  </SelectItem>
-                                                ),
-                                              )}
-                                            </SelectContent>
-                                          </Select>
-                                        </TableCell>
-                                        <TableCell>
-                                          <Input
-                                            className="h-8"
-                                            value={armorPiece?.mods ?? ''}
-                                            onChange={(e) =>
-                                              handleArmorChange(
-                                                part,
-                                                'mods',
-                                                e.target.value,
-                                              )
-                                            }
-                                          />
-                                        </TableCell>
-                                        <TableCell>
-                                          <Select
-                                            value={
-                                              armorPiece?.quality ?? 'none'
-                                            }
-                                            onValueChange={(value) =>
-                                              handleArmorChange(
-                                                part,
-                                                'quality',
-                                                value,
-                                              )
-                                            }
-                                          >
-                                            <SelectTrigger className="h-8">
-                                              <SelectValue
-                                                placeholder={t(
-                                                  'dh1.armorQuality',
-                                                )}
-                                              />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                              {ARMOR_QUALITY_OPTIONS.map(
-                                                (option) => (
-                                                  <SelectItem
-                                                    key={option.value}
-                                                    value={option.value}
-                                                  >
-                                                    {option.label}
-                                                  </SelectItem>
-                                                ),
-                                              )}
-                                            </SelectContent>
-                                          </Select>
-                                        </TableCell>
-                                        <TableCell>
-                                          <Input
-                                            className="h-8"
-                                            value={armorPiece?.weight ?? ''}
-                                            onChange={(e) =>
-                                              handleArmorChange(
-                                                part,
-                                                'weight',
-                                                e.target.value,
-                                              )
-                                            }
-                                          />
-                                        </TableCell>
-                                        <TableCell>
-                                          <Input
-                                            type="number"
-                                            min={0}
-                                            className="h-8 w-16"
-                                            value={armorPiece?.price ?? ''}
-                                            onChange={(e) =>
-                                              handleArmorChange(
-                                                part,
-                                                'price',
-                                                e.target.value,
-                                              )
-                                            }
-                                          />
-                                        </TableCell>
-                                      </>
-                                    ) : (
-                                      <>
-                                        <TableCell>
-                                          {armorPiece?.ap ?? '-'}
-                                        </TableCell>
-                                        <TableCell>
-                                          {displayArmorType(armorPiece?.type)}
-                                        </TableCell>
-                                        <TableCell>
-                                          {armorPiece?.mods ?? '-'}
-                                        </TableCell>
-                                        <TableCell>
-                                          {displayQuality(armorPiece?.quality)}
-                                        </TableCell>
-                                        <TableCell>
-                                          {armorPiece?.weight || '-'}
-                                        </TableCell>
-                                        <TableCell>
-                                          {armorPiece?.price ?? '-'}
-                                        </TableCell>
-                                      </>
-                                    )}
-                                  </TableRow>
-                                );
-                              })}
-                            </TableBody>
-                          </Table>
-                        </div>
-                      )}
+                            </div>
+                          );
+                        })}
+                      </div>
                     </CollapsibleContent>
                   </Collapsible>
                 </div>
@@ -1433,17 +1269,22 @@ export const EquipmentInventorySection = React.forwardRef<
                                         />{' '}
                                       </div>
                                       <div className="space-y-1">
-                                        <Label>{t('common.weight')}</Label>
-                                        <Input
-                                          defaultValue={weapon.weight ?? ''}
-                                          onChange={(e) =>
+                                        <Label>
+                                          {t('dh1.inventoryWeightUnit')}
+                                        </Label>
+                                        <WeightInput
+                                          value={weapon.weight}
+                                          onChange={(next) =>
                                             handleMeleeWeaponChange(
                                               weapon.id,
                                               'weight',
-                                              e.target.value,
+                                              next,
                                             )
                                           }
                                           className="h-7 text-xs"
+                                          ariaLabel={t(
+                                            'dh1.inventoryWeightUnit',
+                                          )}
                                         />
                                       </div>
                                       <div className="space-y-1">
@@ -1499,7 +1340,7 @@ export const EquipmentInventorySection = React.forwardRef<
                                       </div>
                                       <div>
                                         <strong className="text-muted-foreground">
-                                          {t('common.weight')}:
+                                          {t('dh1.inventoryWeightUnit')}:
                                         </strong>{' '}
                                         {weapon.weight || '-'}
                                       </div>
@@ -1794,17 +1635,22 @@ export const EquipmentInventorySection = React.forwardRef<
                                             />{' '}
                                           </div>
                                           <div className="space-y-1">
-                                            <Label>{t('common.weight')}</Label>
-                                            <Input
-                                              defaultValue={weapon.weight ?? ''}
-                                              onChange={(e) =>
+                                            <Label>
+                                              {t('dh1.inventoryWeightUnit')}
+                                            </Label>
+                                            <WeightInput
+                                              value={weapon.weight}
+                                              onChange={(next) =>
                                                 handleMeleeWeaponChange(
                                                   weapon.id,
                                                   'weight',
-                                                  e.target.value,
+                                                  next,
                                                 )
                                               }
                                               className="h-7 text-xs"
+                                              ariaLabel={t(
+                                                'dh1.inventoryWeightUnit',
+                                              )}
                                             />
                                           </div>
                                           <div className="space-y-1">
@@ -1862,7 +1708,7 @@ export const EquipmentInventorySection = React.forwardRef<
                                           </div>
                                           <div>
                                             <strong className="text-muted-foreground">
-                                              {t('common.weight')}:
+                                              {t('dh1.inventoryWeightUnit')}:
                                             </strong>{' '}
                                             {weapon.weight || '-'}
                                           </div>
@@ -2246,17 +2092,22 @@ export const EquipmentInventorySection = React.forwardRef<
                                         />{' '}
                                       </div>
                                       <div className="space-y-1">
-                                        <Label>{t('common.weight')}</Label>
-                                        <Input
-                                          defaultValue={weapon.weight ?? ''}
-                                          onChange={(e) =>
+                                        <Label>
+                                          {t('dh1.inventoryWeightUnit')}
+                                        </Label>
+                                        <WeightInput
+                                          value={weapon.weight}
+                                          onChange={(next) =>
                                             handleRangedWeaponChange(
                                               weapon.id,
                                               'weight',
-                                              e.target.value,
+                                              next,
                                             )
                                           }
                                           className="h-7 text-xs"
+                                          ariaLabel={t(
+                                            'dh1.inventoryWeightUnit',
+                                          )}
                                         />
                                       </div>
                                       <div className="space-y-1">
@@ -2330,7 +2181,7 @@ export const EquipmentInventorySection = React.forwardRef<
                                       </div>
                                       <div>
                                         <strong className="text-muted-foreground">
-                                          {t('common.weight')}:
+                                          {t('dh1.inventoryWeightUnit')}:
                                         </strong>{' '}
                                         {weapon.weight || '-'}
                                       </div>
@@ -2706,17 +2557,22 @@ export const EquipmentInventorySection = React.forwardRef<
                                             />{' '}
                                           </div>
                                           <div className="space-y-1">
-                                            <Label>{t('common.weight')}</Label>
-                                            <Input
-                                              defaultValue={weapon.weight ?? ''}
-                                              onChange={(e) =>
+                                            <Label>
+                                              {t('dh1.inventoryWeightUnit')}
+                                            </Label>
+                                            <WeightInput
+                                              value={weapon.weight}
+                                              onChange={(next) =>
                                                 handleRangedWeaponChange(
                                                   weapon.id,
                                                   'weight',
-                                                  e.target.value,
+                                                  next,
                                                 )
                                               }
                                               className="h-7 text-xs"
+                                              ariaLabel={t(
+                                                'dh1.inventoryWeightUnit',
+                                              )}
                                             />
                                           </div>
                                           <div className="space-y-1">
@@ -2792,7 +2648,7 @@ export const EquipmentInventorySection = React.forwardRef<
                                           </div>
                                           <div>
                                             <strong className="text-muted-foreground">
-                                              {t('common.weight')}:
+                                              {t('dh1.inventoryWeightUnit')}:
                                             </strong>{' '}
                                             {weapon.weight || '-'}
                                           </div>
