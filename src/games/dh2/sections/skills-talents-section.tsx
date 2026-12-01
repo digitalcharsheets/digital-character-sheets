@@ -62,23 +62,6 @@ import {
 import { EditSaveButton } from './dh-ui-helpers';
 import styles from './skills-talents.module.css';
 
-/**
- * Перестановка внутри одной категории умений (базовые/продвинутые): таблицы
- * показывают категорию отдельно, но массив `skills` общий. Порядок остальных
- * строк не меняется — иначе drag в одной таблице перетасовал бы соседнюю.
- */
-function moveSkillSubset(
-  all: readonly Skill[],
-  type: Skill['type'],
-  from: number,
-  to: number,
-): Skill[] {
-  const subset = all.filter((skill) => skill.type === type);
-  const moved = moveItem(subset, from, to);
-  let index = 0;
-  return all.map((skill) => (skill.type === type ? moved[index++] : skill));
-}
-
 interface SkillTableProps {
   skills: Skill[];
   editing: boolean;
@@ -448,11 +431,8 @@ export const SkillsTalentsSection = React.forwardRef<
     const [editableSkills, setEditableSkills] = React.useState(
       character.skills ?? [],
     );
-    const [newBasicSkillName, setNewBasicSkillName] = React.useState('');
-    const [newBasicSkillChar, setNewBasicSkillChar] =
-      React.useState<string>('agility');
-    const [newAdvancedSkillName, setNewAdvancedSkillName] = React.useState('');
-    const [newAdvancedSkillChar, setNewAdvancedSkillChar] =
+    const [newSkillName, setNewSkillName] = React.useState('');
+    const [newSkillChar, setNewSkillChar] =
       React.useState<string>('intelligence');
     const [editableTalents, setEditableTalents] = React.useState(
       character.talents ?? [],
@@ -476,9 +456,10 @@ export const SkillsTalentsSection = React.forwardRef<
     }, [character.id, editableTalents, updateCharacter]);
 
     /**
-     * Вход в правку умений: характеристика из суффикса названия переезжает в
-     * поле, чтобы «Сохранить» записало чистое имя. На чтении листа данные не
-     * меняются — переписывает только этот явный шаг игрока.
+     * Вход в правку умений: у старой строки без поля характеристика из
+     * суффикса названия переезжает в поле, чтобы «Сохранить» записало её
+     * отдельно. У строк с заполненным полем имя не трогаем: скобки вроде
+     * «(Тзынч)» — часть названия.
      */
     const startSkillsEditing = React.useCallback(() => {
       setEditableSkills(materializeSkills(character.skills ?? []));
@@ -547,18 +528,20 @@ export const SkillsTalentsSection = React.forwardRef<
     /**
      * Порядок — часть листа (D7): в режиме правки перестановка копится в
      * `editableSkills` и сохраняется кнопкой, в просмотре сразу уходит в
-     * очередь сохранений, как любая другая правка.
+     * очередь сохранений, как любая другая правка. Две колонки — это две
+     * половины одного массива, поэтому индекс колонки переводится в общий.
      */
-    const reorderSkills =
-      (type: Skill['type']) => (from: number, to: number) => {
-        if (isSkillsEditing) {
-          setEditableSkills((prev) => moveSkillSubset(prev, type, from, to));
-          return;
-        }
-        updateCharacter(character.id, {
-          skills: moveSkillSubset(character.skills ?? [], type, from, to),
-        });
-      };
+    const reorderSkills = (offset: number) => (from: number, to: number) => {
+      const fromIndex = offset + from;
+      const toIndex = offset + to;
+      if (isSkillsEditing) {
+        setEditableSkills((prev) => moveItem(prev, fromIndex, toIndex));
+        return;
+      }
+      updateCharacter(character.id, {
+        skills: moveItem(character.skills ?? [], fromIndex, toIndex),
+      });
+    };
 
     const reorderTalents = (from: number, to: number) => {
       if (isTalentsEditing) {
@@ -604,50 +587,25 @@ export const SkillsTalentsSection = React.forwardRef<
       }
     };
 
-    const addBasicSkill = () => {
-      if (newBasicSkillName.trim() !== '') {
-        setEditableSkills([
-          ...editableSkills,
-          {
-            id: `new-skill-${Date.now()}`,
-            name: newBasicSkillName.trim(),
-            characteristic: newBasicSkillChar as CharacteristicCode,
-            notes: '',
-            type: 'basic',
-            training: {
-              skilled: false,
-              plus10: false,
-              plus20: false,
-              plus30: false,
-            },
+    const addSkill = () => {
+      if (newSkillName.trim() === '') return;
+      setEditableSkills([
+        ...editableSkills,
+        {
+          id: `new-skill-${Date.now()}`,
+          name: newSkillName.trim(),
+          characteristic: newSkillChar as CharacteristicCode,
+          notes: '',
+          training: {
+            skilled: false,
+            plus10: false,
+            plus20: false,
+            plus30: false,
           },
-        ]);
-        setNewBasicSkillName('');
-        setNewBasicSkillChar('agility');
-      }
-    };
-
-    const addAdvancedSkill = () => {
-      if (newAdvancedSkillName.trim() !== '') {
-        setEditableSkills([
-          ...editableSkills,
-          {
-            id: `new-skill-${Date.now()}`,
-            name: newAdvancedSkillName.trim(),
-            characteristic: newAdvancedSkillChar as CharacteristicCode,
-            notes: '',
-            type: 'advanced',
-            training: {
-              skilled: false,
-              plus10: false,
-              plus20: false,
-              plus30: false,
-            },
-          },
-        ]);
-        setNewAdvancedSkillName('');
-        setNewAdvancedSkillChar('intelligence');
-      }
+        },
+      ]);
+      setNewSkillName('');
+      setNewSkillChar('intelligence');
     };
 
     const addTalent = () => {
@@ -669,8 +627,16 @@ export const SkillsTalentsSection = React.forwardRef<
     const currentSkills = isSkillsEditing
       ? editableSkills
       : (character.skills ?? []);
-    const basicSkills = currentSkills.filter((s) => s.type === 'basic');
-    const advancedSkills = currentSkills.filter((s) => s.type === 'advanced');
+    // Две колонки — две половины одного списка, как карточки талантов: на
+    // узкой панели CSS-сетка складывает их в одну.
+    const skillSplit =
+      currentSkills.length > 1
+        ? Math.ceil(currentSkills.length / 2)
+        : currentSkills.length;
+    const skillColumns =
+      currentSkills.length > 1
+        ? [currentSkills.slice(0, skillSplit), currentSkills.slice(skillSplit)]
+        : [currentSkills];
 
     const isAnyEditing = isSkillsEditing || isTalentsEditing;
     React.useEffect(() => {
@@ -734,116 +700,57 @@ export const SkillsTalentsSection = React.forwardRef<
 
               <CollapsibleContent className="w-full">
                 <div className={styles.skills}>
-                  {/* BASIC SKILLS */}
-                  <div>
-                    <h4 className="text-muted-foreground mb-2 font-semibold">
-                      {t('dh2.basic')}
-                    </h4>
-                    <SkillTable
-                      skills={basicSkills}
-                      editing={isSkillsEditing}
-                      compact={isCompactView}
-                      hideNotes={hideNotes}
-                      showPlus30={showPlus30}
-                      onNameChange={setSkillName}
-                      onCharacteristicChange={setSkillCharacteristic}
-                      onTrainingChange={handleSkillTrainingUpdate}
-                      onNotesChange={setSkillNotes}
-                      onRemove={removeSkill}
-                      onReorder={reorderSkills('basic')}
-                    />
-                    {isSkillsEditing && (
-                      <div className="bg-background mt-4 flex flex-col gap-2 rounded-md border p-3">
-                        <div className="flex gap-2">
-                          <Input
-                            placeholder={t('dh2.basic')}
-                            value={newBasicSkillName}
-                            onChange={(e) =>
-                              setNewBasicSkillName(e.target.value)
-                            }
-                            className="flex-grow"
-                          />
-                          <select
-                            value={newBasicSkillChar}
-                            onChange={(e) =>
-                              setNewBasicSkillChar(e.target.value)
-                            }
-                            aria-label={t('dh2.characteristic')}
-                            className="border-input bg-background focus-visible:ring-ring flex h-9 w-20 rounded-md border px-2 py-1 text-sm shadow-sm transition-colors focus-visible:ring-1 focus-visible:outline-none"
-                          >
-                            {CHARACTERISTICS.map((code) => (
-                              <option
-                                key={code}
-                                value={code}
-                                title={t(`dh2.${code}`)}
-                              >
-                                {characteristicLabel(code, t)}
-                              </option>
-                            ))}
-                          </select>
-                          <Button onClick={addBasicSkill} size="sm">
-                            <Plus className="mr-2 h-4 w-4" /> {t('common.add')}
-                          </Button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* ADVANCED SKILLS */}
-                  <div>
-                    <h4 className="text-muted-foreground mb-2 font-semibold">
-                      {t('dh2.advanced')}
-                    </h4>
-                    <SkillTable
-                      skills={advancedSkills}
-                      editing={isSkillsEditing}
-                      compact={isCompactView}
-                      hideNotes={hideNotes}
-                      showPlus30={showPlus30}
-                      onNameChange={setSkillName}
-                      onCharacteristicChange={setSkillCharacteristic}
-                      onTrainingChange={handleSkillTrainingUpdate}
-                      onNotesChange={setSkillNotes}
-                      onRemove={removeSkill}
-                      onReorder={reorderSkills('advanced')}
-                    />
-                    {isSkillsEditing && (
-                      <div className="bg-background mt-4 flex flex-col gap-2 rounded-md border p-3">
-                        <div className="flex gap-2">
-                          <Input
-                            placeholder={t('dh2.advanced')}
-                            value={newAdvancedSkillName}
-                            onChange={(e) =>
-                              setNewAdvancedSkillName(e.target.value)
-                            }
-                            className="flex-grow"
-                          />
-                          <select
-                            value={newAdvancedSkillChar}
-                            onChange={(e) =>
-                              setNewAdvancedSkillChar(e.target.value)
-                            }
-                            aria-label={t('dh2.characteristic')}
-                            className="border-input bg-background focus-visible:ring-ring flex h-9 w-20 rounded-md border px-2 py-1 text-sm shadow-sm transition-colors focus-visible:ring-1 focus-visible:outline-none"
-                          >
-                            {CHARACTERISTICS.map((code) => (
-                              <option
-                                key={code}
-                                value={code}
-                                title={t(`dh2.${code}`)}
-                              >
-                                {characteristicLabel(code, t)}
-                              </option>
-                            ))}
-                          </select>
-                          <Button onClick={addAdvancedSkill} size="sm">
-                            <Plus className="mr-2 h-4 w-4" /> {t('common.add')}
-                          </Button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
+                  {skillColumns.map((column, columnIndex) => (
+                    <div key={columnIndex}>
+                      <SkillTable
+                        skills={column}
+                        editing={isSkillsEditing}
+                        compact={isCompactView}
+                        hideNotes={hideNotes}
+                        showPlus30={showPlus30}
+                        onNameChange={setSkillName}
+                        onCharacteristicChange={setSkillCharacteristic}
+                        onTrainingChange={handleSkillTrainingUpdate}
+                        onNotesChange={setSkillNotes}
+                        onRemove={removeSkill}
+                        onReorder={reorderSkills(
+                          columnIndex === 0 ? 0 : skillSplit,
+                        )}
+                      />
+                    </div>
+                  ))}
                 </div>
+                {isSkillsEditing && (
+                  <div className="bg-background mt-4 flex flex-col gap-2 rounded-md border p-3">
+                    <div className="flex gap-2">
+                      <Input
+                        placeholder={t('dh2.newSkillPlaceholder')}
+                        value={newSkillName}
+                        onChange={(e) => setNewSkillName(e.target.value)}
+                        className="flex-grow"
+                      />
+                      <select
+                        value={newSkillChar}
+                        onChange={(e) => setNewSkillChar(e.target.value)}
+                        aria-label={t('dh2.characteristic')}
+                        className="border-input bg-background focus-visible:ring-ring flex h-9 w-20 rounded-md border px-2 py-1 text-sm shadow-sm transition-colors focus-visible:ring-1 focus-visible:outline-none"
+                      >
+                        {CHARACTERISTICS.map((code) => (
+                          <option
+                            key={code}
+                            value={code}
+                            title={t(`dh2.${code}`)}
+                          >
+                            {characteristicLabel(code, t)}
+                          </option>
+                        ))}
+                      </select>
+                      <Button onClick={addSkill} size="sm">
+                        <Plus className="mr-2 h-4 w-4" /> {t('common.add')}
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </CollapsibleContent>
             </Collapsible>
           )}

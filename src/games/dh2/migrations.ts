@@ -18,7 +18,9 @@ import {
  *   4 → 5  пол — каноническим кодом (`gender`);
  *   5 → 6  замороженный текст пророчества (бэкфилл 0.22.0) — без правок данных.
  *   6 → 7  ступени Influence перенесены в базовое значение, флаги очищены:
- *          в правилах 2e у Влияния нет покупок за опыт.
+ *          в правилах 2e у Влияния нет покупок за опыт;
+ *   7 → 8  у умений удалено поле `type`: в правилах 2e нет деления
+ *          basic/advanced.
  *
  * Шаги вызывают те же фазовые функции, что и `normalize`, поэтому цепочка и
  * нормализация не могут разойтись.
@@ -119,5 +121,28 @@ export function migrateDh2V6toV7(
     ...(upgrades as RawRecord),
     influence: [false, false, false, false, false],
   };
+  return next;
+}
+
+/**
+ * v7 → v8: у умений 2e нет деления basic/advanced. Поле `type` удаляем,
+ * чтобы лист и экспорт не несли признак, которого нет в правилах.
+ */
+export function migrateDh2V7toV8(
+  character: Readonly<RawRecord>,
+  _warnings: string[],
+): RawRecord {
+  const next: RawRecord = { ...character };
+  const skills = next.skills;
+  if (!Array.isArray(skills)) return next;
+
+  next.skills = skills.map((skill) => {
+    if (!skill || typeof skill !== 'object' || Array.isArray(skill))
+      return skill;
+    if (!('type' in skill)) return skill;
+    const copy = { ...(skill as RawRecord) };
+    delete copy.type;
+    return copy;
+  });
   return next;
 }

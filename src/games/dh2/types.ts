@@ -106,12 +106,14 @@ export interface DH2ExperienceEntry {
  */
 export type CharacteristicCode = DarkHeresyCoreStat | 'influence';
 
-/** Навык DH: тренировки `skilled`/`+10`/`+20`; `+30` использует только dh2. */
+/**
+ * Навык DH2: общего деления basic/advanced в редакции нет, тренировки —
+ * `skilled`/`+10`/`+20`/`+30`.
+ */
 export interface Skill {
   id: string;
   name: string;
   notes: string;
-  type: 'basic' | 'advanced';
   /**
    * Характеристика умения отдельным полем. У строк, заведённых до появления
    * поля, значения нет — её выводит из суффикса названия `(Инт)` только UI;
@@ -139,6 +141,8 @@ export interface ArmorPiece {
   type: string;
   mods: string;
   quality: string;
+  /** Вес предмета по листу (свободная строка: «6 кг», «1,5»). */
+  weight?: string;
 }
 
 export type BodyPart =
@@ -154,6 +158,8 @@ export interface MeleeWeapon {
   penetration: string;
   damage: string;
   traits: string;
+  /** Вес по листу (свободная строка: «1,5 кг»). */
+  weight?: string;
   equipped?: boolean;
   notes?: string;
 }
@@ -171,6 +177,8 @@ export interface RangedWeapon {
   clipSize: number;
   reload: string;
   traits: string;
+  /** Вес по листу (свободная строка: «4 кг»). */
+  weight?: string;
   equipped?: boolean;
   notes?: string;
 }

@@ -1,4 +1,4 @@
-import type { InventoryItem } from './types';
+import type { DarkHeresyEquipment, InventoryItem } from './types';
 
 /**
  * ─── LANDMARK: DH1 INVENTORY DEFAULTS ──────────────────────────────────────
@@ -38,7 +38,7 @@ export function readWeight(item: InventoryItem): number | undefined {
 }
 
 /** Цена строки в целых тронах: неотрицательное число или «не задано». */
-export function readPrice(item: InventoryItem): number | undefined {
+export function readPrice(item: { price?: number }): number | undefined {
   const value = item.price;
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
     return undefined;
@@ -71,4 +71,26 @@ export function inventoryTotals(
     price += (readPrice(item) ?? 0) * quantity;
   }
   return { weight, price };
+}
+
+/**
+ * Цена оружия и брони DH1: в книге у них есть цена, поэтому она входит в
+ * общую стоимость снаряжения. Считаются все карточки, а не только надетые:
+ * цена — свойство имущества, а не переносимого веса.
+ */
+export function equipmentPrice(
+  equipment: DarkHeresyEquipment | undefined,
+): number {
+  if (!equipment) return 0;
+  let total = 0;
+  for (const weapon of [
+    ...(equipment.weapons?.melee ?? []),
+    ...(equipment.weapons?.ranged ?? []),
+  ]) {
+    total += readPrice(weapon) ?? 0;
+  }
+  for (const piece of Object.values(equipment.armor ?? {})) {
+    if (piece) total += typeof piece.price === 'number' ? piece.price : 0;
+  }
+  return total;
 }

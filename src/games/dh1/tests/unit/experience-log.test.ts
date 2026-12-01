@@ -37,6 +37,7 @@ describe('журнал опыта: адаптеры редакций', () => {
         label: 'Dodge',
         cost: 100,
         createdAt: '2026-01-02T10:00:00.000Z',
+        editable: true,
       },
     ]);
     expect(dh1ExperienceRows(undefined)).toEqual([]);

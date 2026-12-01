@@ -88,32 +88,48 @@ export interface ResolvedSkillCharacteristic {
 }
 
 /**
- * Характеристика умения для показа: сначала поле, затем суффикс названия.
- * Неизвестный суффикс (`(Инв)`) кодом не считается — его показывают текстом.
+ * Характеристика умения для показа. Поле — источник истины: если оно
+ * заполнено, название не разбирается, чтобы скобки вроде «(Тзынч)» остались
+ * частью имени. Разбор суффикса нужен только старым листам без поля и только
+ * для известных кодов; незнакомые скобки остаются в названии.
  */
 export function resolveSkillCharacteristic(
   skill: Pick<Skill, 'name' | 'characteristic'>,
 ): ResolvedSkillCharacteristic {
-  const { name, suffix } = splitSkillName(skill.name);
   const stored = skill.characteristic as string | undefined;
+  if (stored) {
+    return {
+      name: skill.name.trim(),
+      code: stored as CharacteristicCode,
+      suffix: null,
+      fromName: false,
+    };
+  }
+
+  const { name, suffix } = splitSkillName(skill.name);
   const parsed = suffix ? ABBR_TO_CODE[suffix] : undefined;
-  // Код из файла может оказаться незнакомым (лист другой редакции): тип
-  // доверяем полю, а подпись для неизвестного кода вернёт сам код.
-  const code = (stored ?? parsed ?? null) as CharacteristicCode | null;
-  return { name, code, suffix, fromName: !stored && Boolean(code) };
+  if (!parsed) {
+    return {
+      name: skill.name.trim(),
+      code: null,
+      suffix: null,
+      fromName: false,
+    };
+  }
+  return { name, code: parsed, suffix, fromName: true };
 }
 
 /**
  * Переносит характеристику из суффикса названия в поле — один раз, когда
- * игрок открывает правку секции. Неизвестный суффикс остаётся в названии:
- * угадывать код нельзя, а терять текст тем более.
+ * игрок открывает правку секции. Работает только со старыми листами без поля
+ * и только с известным кодом: иначе скобки — часть имени, и терять их нельзя.
  */
 export function materializeSkills(skills: readonly Skill[]): Skill[] {
   return skills.map((skill) => {
+    if (skill.characteristic) return skill;
     const { name, suffix } = splitSkillName(skill.name);
     const parsed = suffix ? ABBR_TO_CODE[suffix] : undefined;
-    const code = skill.characteristic ?? parsed;
-    if (!code || !suffix) return skill;
-    return { ...skill, name, characteristic: code };
+    if (!parsed) return skill;
+    return { ...skill, name, characteristic: parsed };
   });
 }

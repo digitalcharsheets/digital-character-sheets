@@ -11,6 +11,28 @@ release that introduced it.
 
 ## [Unreleased]
 
+## [1.28.0] - 2026-12-01
+
+### Added
+
+- The experience journal sorts entries by date (newest first by default) and
+  lets the player edit the description of manual purchases and awards.
+- Weapons and armour carry `weight`; DH1 also carries `price`. The carried
+  weight now includes worn armour and equipped weapons, and the price total
+  includes every weapon and armour card. The fields are additive: older
+  sheets open without a migration.
+
+### Fixed
+
+- A short parenthesis in a skill name that is not a known characteristic
+  (`Язык (Тзынч)`) no longer disappears: the display and Excel keep it in the
+  name, and opening the editor no longer strips it from the saved row.
+  `materializeSkills` moves a suffix into the field only for an old row
+  without a characteristic.
+- Wounds, Fate and Fatigue have separate edit buttons and drafts, and
+  Insanity/Corruption have their own edit mode with a direct total input
+  instead of a read-only stepper.
+
 ## [1.27.0] - 2026-12-01
 
 ### Changed

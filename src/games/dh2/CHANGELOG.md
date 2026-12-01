@@ -11,6 +11,41 @@ release that introduced it.
 
 ## [Unreleased]
 
+## [1.27.0] - 2026-12-01
+
+### Added
+
+- The experience journal sorts entries by date (newest first by default) and
+  lets the player edit the description of manual purchases and awards.
+- Weapons and armour carry `weight`; the carried weight now includes worn
+  armour and equipped weapons. The fields are additive: older sheets open
+  without a migration.
+- The Requisition block collapses and shows the search time from the DH1
+  Table 5-5 by population (under 1,000 / 10,000 / 100,000 / 100,000+), with
+  the dice and the quality multiplier. Very Rare and rarer steps extend the
+  table and are marked as a GM call.
+
+### Changed
+
+- **Breaking (schema 8):** `skills[].type` is removed. The second edition has
+  no basic/advanced split, so the sheet shows one «Skills» list (two columns
+  on a wide panel) and Excel no longer prints the type column.
+
+### Removed
+
+- The «Acquisitions at creation» counter is gone from the creation form. It
+  was only a form self-check and was never written to the sheet; the creation
+  limit remains a hint in the Requisition block.
+
+### Fixed
+
+- A short parenthesis in a skill name that is not a known characteristic
+  (`Язык (Тзынч)`) no longer disappears: the display and Excel keep it in the
+  name, and opening the editor no longer strips it from the saved row.
+- Wounds, Fate and Fatigue have separate edit buttons and drafts, and
+  Insanity/Corruption have their own edit mode with a direct total input
+  instead of a read-only stepper.
+
 ## [1.26.0] - 2026-12-01
 
 ### Changed

@@ -4,7 +4,7 @@
   "id": "dh2",
   "gameId": "darkHeresy",
   "shortCode": "dh2e",
-  "version": "1.26.0",
+  "version": "1.27.0",
   "order": 30,
   "defaultStatus": "published",
   "name": {
@@ -18,7 +18,7 @@
   "tags": ["d100", "grimdark"],
   "author": "Digital Character Sheets",
   "license": "MIT",
-  "schemaVersion": 7,
+  "schemaVersion": 8,
   "game": {
     "id": "darkHeresy",
     "order": 20,
@@ -114,6 +114,13 @@
       "entry": "index.ts#migrateDh2V6toV7",
       "description": "ступени Влияния перенесены в базовое значение, флаги очищены",
       "removes": []
+    },
+    {
+      "from": 7,
+      "to": 8,
+      "entry": "index.ts#migrateDh2V7toV8",
+      "description": "у умений удалено поле type: в правилах 2e нет basic/advanced",
+      "removes": ["skills[].type"]
     }
   ],
   "tests": {

@@ -84,8 +84,8 @@ describe('пол в создании 2e: замок бэкграунда', () =>
 });
 
 describe('версия схемы и отображение', () => {
-  it('DH2 — 7, D&D 5e остаётся 2', () => {
-    expect(DH2_SCHEMA_VERSION).toBe(7);
+  it('DH2 — 8, D&D 5e остаётся 2', () => {
+    expect(DH2_SCHEMA_VERSION).toBe(8);
     expect(getGameModule('dnd5e')?.schemaVersion).toBe(2);
   });
 

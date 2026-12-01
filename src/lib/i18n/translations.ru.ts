@@ -103,6 +103,8 @@ export const ruTranslations = {
   'common.add': 'Добавить',
   'common.save': 'Сохранить',
   'common.edit': 'Редактировать',
+  'common.sortNewestFirst': 'Сначала новые',
+  'common.sortOldestFirst': 'Сначала старые',
   'common.logout': 'Выйти',
   'common.signIn': 'Войти',
   'common.hideNotes': 'Скрыть заметки',

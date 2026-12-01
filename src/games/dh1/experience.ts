@@ -14,6 +14,8 @@ export function dh1ExperienceRows(
     label,
     cost,
     createdAt,
+    // В DH1 журнал пишут только ручная покупка и награда — обе правятся.
+    editable: true,
   }));
 }
 

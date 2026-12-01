@@ -184,7 +184,6 @@ export function buildDh2ExcelSections(
     w.tableHeader([
       'dh2.excel.name',
       'dh2.excel.characteristic',
-      'dh2.excel.skillType',
       'dh2.excel.skilled',
       'dh2.excel.plus10',
       'dh2.excel.plus20',
@@ -193,11 +192,10 @@ export function buildDh2ExcelSections(
     for (const skill of character.skills ?? []) {
       // Характеристика — отдельное поле; у старых строк её выводим из
       // суффикса названия, иначе экспорт потерял бы её после чистого имени.
-      const { name, code, suffix } = resolveSkillCharacteristic(skill);
+      const { name, code } = resolveSkillCharacteristic(skill);
       w.tableRow([
         name,
-        code ? characteristicLabel(code, t) : (suffix ?? ''),
-        skill.type,
+        code ? characteristicLabel(code, t) : '',
         skill.training.skilled,
         skill.training.plus10,
         skill.training.plus20,
@@ -229,7 +227,12 @@ export function buildDh2ExcelSections(
     for (const [part, labelKey] of armorLabels) {
       const piece = character.equipment.armor[part];
       if (!piece) continue;
-      w.row(labelKey, `AP ${piece.ap} · ${piece.type} · ${piece.quality}`);
+      w.row(
+        labelKey,
+        `AP ${piece.ap} · ${piece.type} · ${piece.quality}${
+          piece.weight ? ` · ${t('common.weight')} ${piece.weight}` : ''
+        }`,
+      );
     }
     w.row('dh2.totalCarriedWeight', carry.totalCarriedWeight);
     w.row('dh2.carryWeight', carry.carry);
@@ -243,6 +246,7 @@ export function buildDh2ExcelSections(
       'dh2.weaponPenetration',
       'dh2.excel.damage',
       'dh2.excel.traits',
+      'common.weight',
     ]);
     for (const weapon of character.equipment.weapons.melee) {
       w.tableRow([
@@ -252,6 +256,7 @@ export function buildDh2ExcelSections(
         weapon.penetration,
         weapon.damage,
         weapon.traits,
+        weapon.weight ?? '',
       ]);
     }
     for (const weapon of character.equipment.weapons.ranged) {
@@ -262,6 +267,7 @@ export function buildDh2ExcelSections(
         weapon.penetration ?? '',
         weapon.damage,
         weapon.traits,
+        weapon.weight ?? '',
       ]);
     }
   }

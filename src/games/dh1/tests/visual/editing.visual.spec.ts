@@ -664,7 +664,7 @@ test.describe('Безумие и Порча: плюс и минус', { tag: '@p
 
       await expect(increase).toHaveCount(1);
       await expect(box.locator('input')).toHaveCount(0);
-      await expect(box.getByTestId('edit-button')).toHaveCount(0);
+      await expect(box.getByTestId('edit-button')).toHaveCount(1);
 
       await increase.click();
       await increase.click();

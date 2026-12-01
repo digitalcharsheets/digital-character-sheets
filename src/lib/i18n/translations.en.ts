@@ -103,6 +103,8 @@ export const enTranslations = {
   'common.add': 'Add',
   'common.save': 'Save',
   'common.edit': 'Edit',
+  'common.sortNewestFirst': 'Newest first',
+  'common.sortOldestFirst': 'Oldest first',
   'common.logout': 'Log out',
   'common.signIn': 'Sign In',
   'common.hideNotes': 'Hide Notes',

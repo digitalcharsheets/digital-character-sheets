@@ -58,14 +58,9 @@ import { CarrySummary } from '@/games/shared/carry-summary';
 import { moveItem } from '@/games/shared/collection';
 import { cn } from '@/lib/utils';
 
-import { carryLimits, formatKg, isEncumbered } from '../carry';
+import { carriedWeight, carryLimits, formatKg, isEncumbered } from '../carry';
 import { statBonus, statTotal } from '../dh-stats';
-import {
-  inventoryTotals,
-  readQuantity,
-  readStatus,
-  readWeight,
-} from '../inventory';
+import { readQuantity, readStatus, readWeight } from '../inventory';
 import {
   ArmorPiece,
   BodyPart,
@@ -600,7 +595,6 @@ export const EquipmentInventorySection = React.forwardRef<
     const inventoryLabels = Object.fromEntries(
       currentInventory.map((item) => [item.id, item.name]),
     );
-    const inventoryTotal = inventoryTotals(currentInventory);
     const strengthBonus = statBonus(
       statTotal(character.stats?.strength, character.statUpgrades?.strength),
     );
@@ -608,7 +602,10 @@ export const EquipmentInventorySection = React.forwardRef<
       statTotal(character.stats?.toughness, character.statUpgrades?.toughness),
     );
     const carryValues = carryLimits(strengthBonus + toughnessBonus);
-    const carriedWeightValue = inventoryTotal.weight;
+    const carriedWeightValue = carriedWeight({
+      inventory: currentInventory,
+      equipment: currentEquipment,
+    });
     const carryEncumbered = isEncumbered(carriedWeightValue, carryValues.carry);
     const equippedMeleeWeapons = (currentEquipment.weapons?.melee ?? []).filter(
       (w) => w.equipped,
@@ -894,6 +891,20 @@ export const EquipmentInventorySection = React.forwardRef<
                                           </SelectContent>
                                         </Select>
                                       </div>
+                                      <div className="space-y-1">
+                                        <Label>{t('common.weight')}</Label>
+                                        <Input
+                                          className="h-7 text-xs"
+                                          value={armorPiece?.weight ?? ''}
+                                          onChange={(e) =>
+                                            handleArmorChange(
+                                              part,
+                                              'weight',
+                                              e.target.value,
+                                            )
+                                          }
+                                        />
+                                      </div>
                                     </>
                                   ) : (
                                     <>
@@ -921,6 +932,12 @@ export const EquipmentInventorySection = React.forwardRef<
                                         </strong>{' '}
                                         {displayQuality(armorPiece?.quality)}
                                       </div>
+                                      <div>
+                                        <strong className="text-muted-foreground">
+                                          {t('common.weight')}:
+                                        </strong>{' '}
+                                        {armorPiece?.weight || '-'}
+                                      </div>
                                     </>
                                   )}
                                 </div>
@@ -938,6 +955,7 @@ export const EquipmentInventorySection = React.forwardRef<
                                 <TableHead>{t('dh2.armorType')}</TableHead>
                                 <TableHead>{t('dh2.armorMods')}</TableHead>
                                 <TableHead>{t('dh2.armorQuality')}</TableHead>
+                                <TableHead>{t('common.weight')}</TableHead>
                               </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -1043,6 +1061,19 @@ export const EquipmentInventorySection = React.forwardRef<
                                             </SelectContent>
                                           </Select>
                                         </TableCell>
+                                        <TableCell>
+                                          <Input
+                                            className="h-8"
+                                            value={armorPiece?.weight ?? ''}
+                                            onChange={(e) =>
+                                              handleArmorChange(
+                                                part,
+                                                'weight',
+                                                e.target.value,
+                                              )
+                                            }
+                                          />
+                                        </TableCell>
                                       </>
                                     ) : (
                                       <>
@@ -1057,6 +1088,9 @@ export const EquipmentInventorySection = React.forwardRef<
                                         </TableCell>
                                         <TableCell>
                                           {displayQuality(armorPiece?.quality)}
+                                        </TableCell>
+                                        <TableCell>
+                                          {armorPiece?.weight || '-'}
                                         </TableCell>
                                       </>
                                     )}
@@ -1313,6 +1347,20 @@ export const EquipmentInventorySection = React.forwardRef<
                                           className="h-7 text-xs"
                                         />{' '}
                                       </div>
+                                      <div className="space-y-1">
+                                        <Label>{t('common.weight')}</Label>
+                                        <Input
+                                          defaultValue={weapon.weight ?? ''}
+                                          onChange={(e) =>
+                                            handleMeleeWeaponChange(
+                                              weapon.id,
+                                              'weight',
+                                              e.target.value,
+                                            )
+                                          }
+                                          className="h-7 text-xs"
+                                        />
+                                      </div>
                                     </>
                                   ) : (
                                     <>
@@ -1347,6 +1395,12 @@ export const EquipmentInventorySection = React.forwardRef<
                                         <span className="break-words">
                                           {weapon.traits || '-'}
                                         </span>
+                                      </div>
+                                      <div>
+                                        <strong className="text-muted-foreground">
+                                          {t('common.weight')}:
+                                        </strong>{' '}
+                                        {weapon.weight || '-'}
                                       </div>
                                     </>
                                   )}
@@ -1632,6 +1686,20 @@ export const EquipmentInventorySection = React.forwardRef<
                                               className="h-7 text-xs"
                                             />{' '}
                                           </div>
+                                          <div className="space-y-1">
+                                            <Label>{t('common.weight')}</Label>
+                                            <Input
+                                              defaultValue={weapon.weight ?? ''}
+                                              onChange={(e) =>
+                                                handleMeleeWeaponChange(
+                                                  weapon.id,
+                                                  'weight',
+                                                  e.target.value,
+                                                )
+                                              }
+                                              className="h-7 text-xs"
+                                            />
+                                          </div>
                                         </>
                                       ) : (
                                         <>
@@ -1666,6 +1734,12 @@ export const EquipmentInventorySection = React.forwardRef<
                                             <span className="break-words">
                                               {weapon.traits || '-'}
                                             </span>
+                                          </div>
+                                          <div>
+                                            <strong className="text-muted-foreground">
+                                              {t('common.weight')}:
+                                            </strong>{' '}
+                                            {weapon.weight || '-'}
                                           </div>
                                         </>
                                       )}
@@ -2040,6 +2114,20 @@ export const EquipmentInventorySection = React.forwardRef<
                                           className="h-7 text-xs"
                                         />{' '}
                                       </div>
+                                      <div className="space-y-1">
+                                        <Label>{t('common.weight')}</Label>
+                                        <Input
+                                          defaultValue={weapon.weight ?? ''}
+                                          onChange={(e) =>
+                                            handleRangedWeaponChange(
+                                              weapon.id,
+                                              'weight',
+                                              e.target.value,
+                                            )
+                                          }
+                                          className="h-7 text-xs"
+                                        />
+                                      </div>
                                     </>
                                   ) : (
                                     <>
@@ -2092,6 +2180,12 @@ export const EquipmentInventorySection = React.forwardRef<
                                         <span className="break-words">
                                           {weapon.traits || '-'}
                                         </span>
+                                      </div>
+                                      <div>
+                                        <strong className="text-muted-foreground">
+                                          {t('common.weight')}:
+                                        </strong>{' '}
+                                        {weapon.weight || '-'}
                                       </div>
                                     </>
                                   )}
@@ -2458,6 +2552,20 @@ export const EquipmentInventorySection = React.forwardRef<
                                               className="h-7 text-xs"
                                             />{' '}
                                           </div>
+                                          <div className="space-y-1">
+                                            <Label>{t('common.weight')}</Label>
+                                            <Input
+                                              defaultValue={weapon.weight ?? ''}
+                                              onChange={(e) =>
+                                                handleRangedWeaponChange(
+                                                  weapon.id,
+                                                  'weight',
+                                                  e.target.value,
+                                                )
+                                              }
+                                              className="h-7 text-xs"
+                                            />
+                                          </div>
                                         </>
                                       ) : (
                                         <>
@@ -2510,6 +2618,12 @@ export const EquipmentInventorySection = React.forwardRef<
                                             <span className="break-words">
                                               {weapon.traits || '-'}
                                             </span>
+                                          </div>
+                                          <div>
+                                            <strong className="text-muted-foreground">
+                                              {t('common.weight')}:
+                                            </strong>{' '}
+                                            {weapon.weight || '-'}
                                           </div>
                                         </>
                                       )}

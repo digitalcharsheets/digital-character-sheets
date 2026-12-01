@@ -105,7 +105,6 @@ const skillSchema: z.ZodType<Skill> = z.looseObject({
   id: idString(),
   name: z.string().max(FIELD_LIMITS.name),
   notes: noteString(),
-  type: z.enum(['basic', 'advanced']),
   characteristic: skillCharacteristicSchema,
   training: z.looseObject({
     skilled: z.boolean(),
@@ -127,6 +126,7 @@ const armorPieceSchema = z.looseObject({
   type: shortString(),
   mods: shortString(),
   quality: shortString(),
+  weight: shortString().optional(),
   notes: noteString().optional(),
 });
 
@@ -149,6 +149,7 @@ const meleeWeaponSchema = z.looseObject({
   penetration: shortString(),
   damage: shortString(),
   traits: shortString(),
+  weight: shortString().optional(),
   equipped: z.boolean().optional(),
   notes: noteString().optional(),
 });
@@ -165,6 +166,7 @@ const rangedWeaponSchema = z.looseObject({
   clipSize: z.number().int().min(0).max(FIELD_LIMITS.pool),
   reload: shortString(),
   traits: shortString(),
+  weight: shortString().optional(),
   equipped: z.boolean().optional(),
   notes: noteString().optional(),
 });

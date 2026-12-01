@@ -244,7 +244,6 @@ export const dh2Character: Omit<DH2Character, 'id' | 'userId'> = {
       id: 'awareness',
       name: 'Awareness',
       notes: '',
-      type: 'basic',
       training: {
         skilled: true,
         plus10: true,
@@ -256,7 +255,6 @@ export const dh2Character: Omit<DH2Character, 'id' | 'userId'> = {
       id: 'inquiry',
       name: 'Inquiry',
       notes: 'Known for the underhive',
-      type: 'basic',
       training: {
         skilled: true,
         plus10: true,
@@ -268,7 +266,6 @@ export const dh2Character: Omit<DH2Character, 'id' | 'userId'> = {
       id: 'interrogation',
       name: 'Interrogation',
       notes: '',
-      type: 'advanced',
       training: {
         skilled: true,
         plus10: true,
@@ -280,7 +277,6 @@ export const dh2Character: Omit<DH2Character, 'id' | 'userId'> = {
       id: 'dodge',
       name: 'Dodge',
       notes: '',
-      type: 'basic',
       training: {
         skilled: true,
         plus10: true,
@@ -292,7 +288,6 @@ export const dh2Character: Omit<DH2Character, 'id' | 'userId'> = {
       id: 'stealth',
       name: 'Stealth',
       notes: '',
-      type: 'basic',
       training: {
         skilled: true,
         plus10: false,
@@ -304,7 +299,6 @@ export const dh2Character: Omit<DH2Character, 'id' | 'userId'> = {
       id: 'tech-use',
       name: 'Tech-Use',
       notes: '',
-      type: 'advanced',
       training: {
         skilled: true,
         plus10: true,
@@ -316,7 +310,6 @@ export const dh2Character: Omit<DH2Character, 'id' | 'userId'> = {
       id: 'psychic-discipline-telepathy',
       name: 'Psyniscience',
       notes: '',
-      type: 'advanced',
       training: {
         skilled: true,
         plus10: true,

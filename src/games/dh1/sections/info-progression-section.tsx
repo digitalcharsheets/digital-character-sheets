@@ -941,6 +941,14 @@ export const ProgressionSection = ({
     setAwardWhat('');
   };
 
+  const handleUpdateExperience = (entryId: string, label: string) => {
+    updateCharacter(character.id, {
+      experienceLog: (character.experienceLog ?? []).map((entry) =>
+        entry.id === entryId ? { ...entry, label } : entry,
+      ),
+    });
+  };
+
   const handleDeleteExperience = (entryId: string) => {
     const removal = removeDh1ExperienceEntry(
       { ...character, totalExpSpent: editableTotalExpSpent },
@@ -1317,9 +1325,15 @@ export const ProgressionSection = ({
         description={t('dh1.experienceLogHint')}
         empty={t('dh1.experienceLogEmpty')}
         deleteLabel={t('dh1.deleteExperienceEntry')}
+        editLabel={t('common.edit')}
+        saveLabel={t('common.save')}
+        cancelLabel={t('common.cancel')}
+        sortNewestLabel={t('common.sortNewestFirst')}
+        sortOldestLabel={t('common.sortOldestFirst')}
         language={language}
         rows={dh1ExperienceRows(character.experienceLog)}
         onDelete={handleDeleteExperience}
+        onUpdate={handleUpdateExperience}
       />
     </>
   );

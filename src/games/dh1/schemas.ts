@@ -154,6 +154,7 @@ const armorPieceSchema = z.looseObject({
   mods: shortString(),
   quality: shortString(),
   weight: shortString().optional(),
+  price: z.number().int().min(0).max(FIELD_LIMITS.money).optional(),
   notes: noteString().optional(),
 });
 
@@ -177,6 +178,7 @@ const meleeWeaponSchema = z.looseObject({
   damage: shortString(),
   traits: shortString(),
   weight: shortString().optional(),
+  price: z.number().int().min(0).max(FIELD_LIMITS.money).optional(),
   equipped: z.boolean().optional(),
   notes: noteString().optional(),
 });
@@ -194,6 +196,7 @@ const rangedWeaponSchema = z.looseObject({
   reload: shortString(),
   traits: shortString(),
   weight: shortString().optional(),
+  price: z.number().int().min(0).max(FIELD_LIMITS.money).optional(),
   equipped: z.boolean().optional(),
   notes: noteString().optional(),
 });

@@ -15,6 +15,7 @@ import {
   migrateDh2V4toV5,
   migrateDh2V5toV6,
   migrateDh2V6toV7,
+  migrateDh2V7toV8,
 } from './migrations';
 import { normalizeDh2 } from './normalize';
 import { dh2CharacterSchema } from './schema';
@@ -53,6 +54,7 @@ export {
   migrateDh2V4toV5,
   migrateDh2V5toV6,
   migrateDh2V6toV7,
+  migrateDh2V7toV8,
 } from './migrations';
 export const createDemo = createDh2Demo;
 
@@ -116,6 +118,7 @@ export const dh2Module: GameModule<DH2Character> = {
     { from: 4, to: 5, migrate: migrateDh2V4toV5 },
     { from: 5, to: 6, migrate: migrateDh2V5toV6 },
     { from: 6, to: 7, migrate: migrateDh2V6toV7 },
+    { from: 7, to: 8, migrate: migrateDh2V7toV8 },
   ],
   history: dh2History,
 };

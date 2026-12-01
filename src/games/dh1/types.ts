@@ -110,6 +110,8 @@ export interface ArmorPiece {
   quality: string;
   /** Вес предмета по листу (свободная строка: «6 кг», «1,5»). */
   weight?: string;
+  /** Цена в целых тронах; пусто — не задана. */
+  price?: number;
 }
 
 export type BodyPart =
@@ -125,6 +127,10 @@ export interface MeleeWeapon {
   penetration: string;
   damage: string;
   traits: string;
+  /** Вес по листу (свободная строка: «1,5 кг»). */
+  weight?: string;
+  /** Цена в целых тронах; пусто — не задана. */
+  price?: number;
   equipped?: boolean;
   notes?: string;
 }
@@ -142,6 +148,10 @@ export interface RangedWeapon {
   clipSize: number;
   reload: string;
   traits: string;
+  /** Вес по листу (свободная строка: «4 кг»). */
+  weight?: string;
+  /** Цена в целых тронах; пусто — не задана. */
+  price?: number;
   equipped?: boolean;
   notes?: string;
 }

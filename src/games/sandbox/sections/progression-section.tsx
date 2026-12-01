@@ -193,6 +193,11 @@ export const ProgressionSection = React.forwardRef<
         description={t('sandbox.journalDescription')}
         empty={t('sandbox.journalEmpty')}
         deleteLabel={t('sandbox.removePurchase')}
+        editLabel={t('common.edit')}
+        saveLabel={t('common.save')}
+        cancelLabel={t('common.cancel')}
+        sortNewestLabel={t('common.sortNewestFirst')}
+        sortOldestLabel={t('common.sortOldestFirst')}
         language={language}
         rows={rows}
         onDelete={(id) =>

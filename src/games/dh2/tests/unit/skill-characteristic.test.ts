@@ -26,7 +26,6 @@ function skill(overrides: Partial<Skill> = {}): Skill {
     id: 'skill-1',
     name: 'Акробатика',
     notes: '',
-    type: 'basic',
     training: { skilled: false, plus10: false, plus20: false, plus30: false },
     ...overrides,
   };
@@ -69,12 +68,42 @@ describe('характеристика умения dh2', () => {
     expect(resolved.code).toBe('intelligence');
   });
 
-  it('правка переносит суффикс в поле', () => {
+  it('при заполненном поле название не режется', () => {
+    const resolved = resolveSkillCharacteristic(
+      skill({ name: 'Язык (Тзынч)', characteristic: 'intelligence' }),
+    );
+    expect(resolved).toMatchObject({
+      name: 'Язык (Тзынч)',
+      code: 'intelligence',
+      suffix: null,
+      fromName: false,
+    });
+  });
+
+  it('неизвестный суффикс остаётся частью имени', () => {
+    const resolved = resolveSkillCharacteristic(
+      skill({ name: 'Ритуал (Инв)' }),
+    );
+    expect(resolved).toMatchObject({
+      code: null,
+      suffix: null,
+      fromName: false,
+    });
+    expect(resolved.name).toBe('Ритуал (Инв)');
+  });
+
+  it('правка переносит суффикс в поле только у старой строки', () => {
     const [materialized] = materializeSkills([skill({ name: 'Логика (Инт)' })]);
     expect(materialized).toMatchObject({
       name: 'Логика',
       characteristic: 'intelligence',
     });
+
+    const withField = skill({
+      name: 'Язык (Тзынч)',
+      characteristic: 'intelligence',
+    });
+    expect(materializeSkills([withField])[0]).toEqual(withField);
   });
 
   it('незнакомый код не валит схему, но и не сохраняется', () => {

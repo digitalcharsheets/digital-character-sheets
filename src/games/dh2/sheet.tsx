@@ -104,6 +104,24 @@ const PointsStepper = ({
   );
 };
 
+type PointKey = 'wounds' | 'fatePoints' | 'fatigue' | 'insanity' | 'corruption';
+
+const POINT_KEYS: readonly PointKey[] = [
+  'wounds',
+  'fatePoints',
+  'fatigue',
+  'insanity',
+  'corruption',
+];
+
+const EMPTY_POINT_EDITING: Record<PointKey, boolean> = {
+  wounds: false,
+  fatePoints: false,
+  fatigue: false,
+  insanity: false,
+  corruption: false,
+};
+
 export const Dh2Sheet = React.forwardRef<
   any,
   {
@@ -144,7 +162,8 @@ export const Dh2Sheet = React.forwardRef<
     finishCreationReview(character.id);
     setCreationReview(false);
   };
-  const [isPointsEditing, setIsPointsEditing] = React.useState(false);
+  const [editingPoints, setEditingPoints] =
+    React.useState<Record<PointKey, boolean>>(EMPTY_POINT_EDITING);
   const [isSkillsPanelCollapsed, setIsSkillsPanelCollapsed] =
     React.useState(false);
   const [isEquipmentPanelCollapsed, setIsEquipmentPanelCollapsed] =
@@ -223,31 +242,93 @@ export const Dh2Sheet = React.forwardRef<
     });
   }, [character.wounds, character.fatePoints]);
 
+  const [editableFatigue, setEditableFatigue] = React.useState(
+    Math.max(0, Number(character.fatigue2nd?.current) || 0),
+  );
+  const [editableSimplePoints, setEditableSimplePoints] = React.useState({
+    insanity: getSimplePointsObject(character.insanityPoints).total,
+    corruption: getSimplePointsObject(character.corruptionPoints).total,
+  });
+
+  const isAnyPointsEditing = Object.values(editingPoints).some(Boolean);
   const isAnyEditing =
-    isPointsEditing || Object.values(sectionEditing).some(Boolean);
+    isAnyPointsEditing || Object.values(sectionEditing).some(Boolean);
   React.useEffect(() => {
     setHasUnsavedChanges(isAnyEditing);
   }, [isAnyEditing, setHasUnsavedChanges]);
 
-  const handleSavePoints = React.useCallback(() => {
-    updateCharacter(character.id, {
-      wounds: {
-        ...editablePoints.wounds,
-        current: clampWoundPoints(
-          editablePoints.wounds.current,
-          editablePoints.wounds.max,
-        ),
-      },
-      fatePoints: {
-        ...editablePoints.fatePoints,
-        current: clampResourcePoints(
-          editablePoints.fatePoints.current,
-          editablePoints.fatePoints.max,
-        ),
-      },
-    });
-    setIsPointsEditing(false);
-  }, [character.id, editablePoints, updateCharacter]);
+  const openPointEditing = (key: PointKey) => {
+    // Черновик берём из листа в момент открытия правки, а не эффектом:
+    // иначе сохранение заметки сбрасывало бы недописанное значение.
+    if (key === 'fatigue') {
+      setEditableFatigue(
+        Math.max(0, Number(character.fatigue2nd?.current) || 0),
+      );
+    }
+    if (key === 'insanity' || key === 'corruption') {
+      const field = key === 'insanity' ? 'insanityPoints' : 'corruptionPoints';
+      setEditableSimplePoints((prev) => ({
+        ...prev,
+        [key]: getSimplePointsObject(character[field]).total,
+      }));
+    }
+    setEditingPoints((prev) => ({ ...prev, [key]: true }));
+  };
+  const closePointEditing = (key: PointKey) => {
+    setEditingPoints((prev) => ({ ...prev, [key]: false }));
+  };
+
+  /** Патч одного блока: общий билдер держит сохранение одного и всех вместе. */
+  const pointPatch = (key: PointKey): Partial<DH2Character> => {
+    if (key === 'wounds') {
+      return {
+        wounds: {
+          ...editablePoints.wounds,
+          current: clampWoundPoints(
+            editablePoints.wounds.current,
+            editablePoints.wounds.max,
+          ),
+        },
+      };
+    }
+    if (key === 'fatePoints') {
+      return {
+        fatePoints: {
+          ...editablePoints.fatePoints,
+          current: clampResourcePoints(
+            editablePoints.fatePoints.current,
+            editablePoints.fatePoints.max,
+          ),
+        },
+      };
+    }
+    if (key === 'fatigue') {
+      return {
+        fatigue2nd: {
+          ...(character.fatigue2nd || {}),
+          current: Math.max(0, editableFatigue),
+        },
+      };
+    }
+    const field = key === 'insanity' ? 'insanityPoints' : 'corruptionPoints';
+    const current = getSimplePointsObject(character[field]);
+    const total = Math.min(100, Math.max(0, editableSimplePoints[key]));
+    return { [field]: { ...current, total } } as Partial<DH2Character>;
+  };
+
+  const savePoint = (key: PointKey) => {
+    updateCharacter(character.id, pointPatch(key));
+    closePointEditing(key);
+  };
+
+  const saveAllPoints = () => {
+    const patch: Partial<DH2Character> = {};
+    for (const key of POINT_KEYS) {
+      if (editingPoints[key]) Object.assign(patch, pointPatch(key));
+    }
+    if (Object.keys(patch).length > 0) updateCharacter(character.id, patch);
+    setEditingPoints(EMPTY_POINT_EDITING);
+  };
 
   /** Безумие и Порча меняются сразу на 1, не ниже нуля. */
   const changeSimplePoints = (
@@ -280,12 +361,12 @@ export const Dh2Sheet = React.forwardRef<
     } as Partial<Character>);
   };
 
-  const handleSaveAll = React.useCallback(() => {
-    if (isPointsEditing) handleSavePoints();
+  const handleSaveAll = () => {
+    saveAllPoints();
     characteristicsRef.current?.saveAll();
     skillsTalentsRef.current?.saveAll();
     equipmentInventoryRef.current?.saveAll();
-  }, [isPointsEditing, handleSavePoints]);
+  };
 
   React.useImperativeHandle(ref, () => ({ saveAll: handleSaveAll }));
 
@@ -691,15 +772,15 @@ export const Dh2Sheet = React.forwardRef<
                     },
                   })
                 }
-                editing={isPointsEditing}
-                onEdit={() => setIsPointsEditing(true)}
-                onSave={handleSavePoints}
+                editing={editingPoints.wounds}
+                onEdit={() => openPointEditing('wounds')}
+                onSave={() => savePoint('wounds')}
                 isCompactView={isPhoneView}
                 hideNotes={hideNotes}
                 showEditButtons={showEditButtons}
               >
                 <div className="flex items-center justify-center gap-1">
-                  {isPointsEditing ? (
+                  {editingPoints.wounds ? (
                     <>
                       <Input
                         type="number"
@@ -769,15 +850,15 @@ export const Dh2Sheet = React.forwardRef<
                     },
                   })
                 }
-                editing={isPointsEditing}
-                onEdit={() => setIsPointsEditing(true)}
-                onSave={handleSavePoints}
+                editing={editingPoints.fatePoints}
+                onEdit={() => openPointEditing('fatePoints')}
+                onSave={() => savePoint('fatePoints')}
                 isCompactView={isPhoneView}
                 hideNotes={hideNotes}
                 showEditButtons={showEditButtons}
               >
                 <div className="flex items-center justify-center gap-1">
-                  {isPointsEditing ? (
+                  {editingPoints.fatePoints ? (
                     <>
                       <Input
                         type="number"
@@ -842,29 +923,29 @@ export const Dh2Sheet = React.forwardRef<
                 title={t('dh2.fatigue')}
                 notes={fatigue.notes}
                 onNoteChange={(val) => updateFatigue({ notes: val })}
-                editing={isPointsEditing}
-                onEdit={() => setIsPointsEditing(true)}
-                onSave={handleSavePoints}
+                editing={editingPoints.fatigue}
+                onEdit={() => openPointEditing('fatigue')}
+                onSave={() => savePoint('fatigue')}
                 isCompactView={isPhoneView}
                 hideNotes={hideNotes}
                 showEditButtons={showEditButtons}
               >
                 <div className="flex items-center justify-center gap-1">
-                  {isPointsEditing ? (
+                  {editingPoints.fatigue ? (
                     <>
                       <Input
                         type="number"
-                        value={fatigue.current ?? 0}
+                        value={editableFatigue}
                         onChange={(e) =>
-                          updateFatigue({
-                            current: Math.max(
+                          setEditableFatigue(
+                            Math.max(
                               0,
                               Math.min(
                                 parseInt(e.target.value, 10) || 0,
                                 fatigueMax,
                               ),
                             ),
-                          })
+                          )
                         }
                         className="h-6 w-10 px-1 text-center text-xs"
                       />
@@ -913,26 +994,43 @@ export const Dh2Sheet = React.forwardRef<
                     },
                   })
                 }
-                editing={false}
-                onEdit={() => undefined}
-                onSave={() => undefined}
+                editing={editingPoints.insanity}
+                onEdit={() => openPointEditing('insanity')}
+                onSave={() => savePoint('insanity')}
                 isCompactView={isPhoneView}
                 hideNotes={hideNotes}
-                showEditButtons={false}
+                showEditButtons={showEditButtons}
               >
                 <div className="flex items-center justify-center">
-                  <PointsStepper
-                    value={
-                      getSimplePointsObject(character.insanityPoints).total
-                    }
-                    onChange={(delta) =>
-                      changeSimplePoints('insanityPoints', delta)
-                    }
-                    decreaseLabel={t('dh2.decreaseInsanity')}
-                    increaseLabel={t('dh2.increaseInsanity')}
-                    testId="insanity-points"
-                    size="sm"
-                  />
+                  {editingPoints.insanity ? (
+                    <Input
+                      type="number"
+                      value={editableSimplePoints.insanity}
+                      onChange={(e) =>
+                        setEditableSimplePoints((prev) => ({
+                          ...prev,
+                          insanity: Math.max(
+                            0,
+                            Math.min(100, parseInt(e.target.value, 10) || 0),
+                          ),
+                        }))
+                      }
+                      className="h-7 w-14 text-center text-sm font-bold"
+                    />
+                  ) : (
+                    <PointsStepper
+                      value={
+                        getSimplePointsObject(character.insanityPoints).total
+                      }
+                      onChange={(delta) =>
+                        changeSimplePoints('insanityPoints', delta)
+                      }
+                      decreaseLabel={t('dh2.decreaseInsanity')}
+                      increaseLabel={t('dh2.increaseInsanity')}
+                      testId="insanity-points"
+                      size="sm"
+                    />
+                  )}
                 </div>
               </MetricBox>
               <MetricBox
@@ -946,26 +1044,43 @@ export const Dh2Sheet = React.forwardRef<
                     },
                   })
                 }
-                editing={false}
-                onEdit={() => undefined}
-                onSave={() => undefined}
+                editing={editingPoints.corruption}
+                onEdit={() => openPointEditing('corruption')}
+                onSave={() => savePoint('corruption')}
                 isCompactView={isPhoneView}
                 hideNotes={hideNotes}
-                showEditButtons={false}
+                showEditButtons={showEditButtons}
               >
                 <div className="flex items-center justify-center">
-                  <PointsStepper
-                    value={
-                      getSimplePointsObject(character.corruptionPoints).total
-                    }
-                    onChange={(delta) =>
-                      changeSimplePoints('corruptionPoints', delta)
-                    }
-                    decreaseLabel={t('dh2.decreaseCorruption')}
-                    increaseLabel={t('dh2.increaseCorruption')}
-                    testId="corruption-points"
-                    size="sm"
-                  />
+                  {editingPoints.corruption ? (
+                    <Input
+                      type="number"
+                      value={editableSimplePoints.corruption}
+                      onChange={(e) =>
+                        setEditableSimplePoints((prev) => ({
+                          ...prev,
+                          corruption: Math.max(
+                            0,
+                            Math.min(100, parseInt(e.target.value, 10) || 0),
+                          ),
+                        }))
+                      }
+                      className="h-7 w-14 text-center text-sm font-bold"
+                    />
+                  ) : (
+                    <PointsStepper
+                      value={
+                        getSimplePointsObject(character.corruptionPoints).total
+                      }
+                      onChange={(delta) =>
+                        changeSimplePoints('corruptionPoints', delta)
+                      }
+                      decreaseLabel={t('dh2.decreaseCorruption')}
+                      increaseLabel={t('dh2.increaseCorruption')}
+                      testId="corruption-points"
+                      size="sm"
+                    />
+                  )}
                 </div>
               </MetricBox>
             </div>
@@ -1176,15 +1291,15 @@ export const Dh2Sheet = React.forwardRef<
                           },
                         })
                       }
-                      editing={isPointsEditing}
-                      onEdit={() => setIsPointsEditing(true)}
-                      onSave={handleSavePoints}
+                      editing={editingPoints.wounds}
+                      onEdit={() => openPointEditing('wounds')}
+                      onSave={() => savePoint('wounds')}
                       isCompactView={isPhoneView}
                       hideNotes={hideNotes}
                       showEditButtons={showEditButtons}
                     >
                       <div className="flex h-full flex-col items-center justify-center text-center">
-                        {isPointsEditing ? (
+                        {editingPoints.wounds ? (
                           <div className="flex items-center justify-center gap-2">
                             <Input
                               type="number"
@@ -1251,15 +1366,15 @@ export const Dh2Sheet = React.forwardRef<
                           },
                         })
                       }
-                      editing={isPointsEditing}
-                      onEdit={() => setIsPointsEditing(true)}
-                      onSave={handleSavePoints}
+                      editing={editingPoints.fatePoints}
+                      onEdit={() => openPointEditing('fatePoints')}
+                      onSave={() => savePoint('fatePoints')}
                       isCompactView={isPhoneView}
                       hideNotes={hideNotes}
                       showEditButtons={showEditButtons}
                     >
                       <div className="flex h-full flex-col items-center justify-center text-center">
-                        {isPointsEditing ? (
+                        {editingPoints.fatePoints ? (
                           <div className="flex items-center justify-center gap-2">
                             <Input
                               type="number"
@@ -1336,29 +1451,29 @@ export const Dh2Sheet = React.forwardRef<
                             onNoteChange={(val) =>
                               updateFatigue({ notes: val })
                             }
-                            editing={isPointsEditing}
-                            onEdit={() => setIsPointsEditing(true)}
-                            onSave={handleSavePoints}
+                            editing={editingPoints.fatigue}
+                            onEdit={() => openPointEditing('fatigue')}
+                            onSave={() => savePoint('fatigue')}
                             isCompactView={isPhoneView}
                             hideNotes={hideNotes}
                             showEditButtons={showEditButtons}
                           >
                             <div className="flex h-full flex-col items-center justify-center text-center">
-                              {isPointsEditing ? (
+                              {editingPoints.fatigue ? (
                                 <div className="flex items-center justify-center gap-2">
                                   <Input
                                     type="number"
-                                    value={fatigue.current ?? 0}
+                                    value={editableFatigue}
                                     onChange={(e) =>
-                                      updateFatigue({
-                                        current: Math.max(
+                                      setEditableFatigue(
+                                        Math.max(
                                           0,
                                           Math.min(
                                             parseInt(e.target.value, 10) || 0,
                                             fatigueMax,
                                           ),
                                         ),
-                                      })
+                                      )
                                     }
                                     className="h-8 w-16 text-center text-lg font-bold"
                                   />
@@ -1889,27 +2004,48 @@ export const Dh2Sheet = React.forwardRef<
                         },
                       })
                     }
-                    editing={false}
-                    onEdit={() => undefined}
-                    onSave={() => undefined}
+                    editing={editingPoints.insanity}
+                    onEdit={() => openPointEditing('insanity')}
+                    onSave={() => savePoint('insanity')}
                     isCompactView={isPhoneView}
                     hideNotes={hideNotes}
-                    showEditButtons={false}
+                    showEditButtons={showEditButtons}
                   >
                     {' '}
                     <div className="flex h-full items-center justify-center">
-                      <PointsStepper
-                        value={
-                          getSimplePointsObject(character.insanityPoints).total
-                        }
-                        onChange={(delta) =>
-                          changeSimplePoints('insanityPoints', delta)
-                        }
-                        decreaseLabel={t('dh2.decreaseInsanity')}
-                        increaseLabel={t('dh2.increaseInsanity')}
-                        testId="insanity-points"
-                        size="lg"
-                      />
+                      {editingPoints.insanity ? (
+                        <Input
+                          type="number"
+                          value={editableSimplePoints.insanity}
+                          onChange={(e) =>
+                            setEditableSimplePoints((prev) => ({
+                              ...prev,
+                              insanity: Math.max(
+                                0,
+                                Math.min(
+                                  100,
+                                  parseInt(e.target.value, 10) || 0,
+                                ),
+                              ),
+                            }))
+                          }
+                          className="h-7 w-14 text-center text-sm font-bold"
+                        />
+                      ) : (
+                        <PointsStepper
+                          value={
+                            getSimplePointsObject(character.insanityPoints)
+                              .total
+                          }
+                          onChange={(delta) =>
+                            changeSimplePoints('insanityPoints', delta)
+                          }
+                          decreaseLabel={t('dh2.decreaseInsanity')}
+                          increaseLabel={t('dh2.increaseInsanity')}
+                          testId="insanity-points"
+                          size="lg"
+                        />
+                      )}
                     </div>
                   </MetricBox>
                   <MetricBox
@@ -1925,28 +2061,48 @@ export const Dh2Sheet = React.forwardRef<
                         },
                       })
                     }
-                    editing={false}
-                    onEdit={() => undefined}
-                    onSave={() => undefined}
+                    editing={editingPoints.corruption}
+                    onEdit={() => openPointEditing('corruption')}
+                    onSave={() => savePoint('corruption')}
                     isCompactView={isPhoneView}
                     hideNotes={hideNotes}
-                    showEditButtons={false}
+                    showEditButtons={showEditButtons}
                   >
                     {' '}
                     <div className="flex h-full items-center justify-center">
-                      <PointsStepper
-                        value={
-                          getSimplePointsObject(character.corruptionPoints)
-                            .total
-                        }
-                        onChange={(delta) =>
-                          changeSimplePoints('corruptionPoints', delta)
-                        }
-                        decreaseLabel={t('dh2.decreaseCorruption')}
-                        increaseLabel={t('dh2.increaseCorruption')}
-                        testId="corruption-points"
-                        size="lg"
-                      />
+                      {editingPoints.corruption ? (
+                        <Input
+                          type="number"
+                          value={editableSimplePoints.corruption}
+                          onChange={(e) =>
+                            setEditableSimplePoints((prev) => ({
+                              ...prev,
+                              corruption: Math.max(
+                                0,
+                                Math.min(
+                                  100,
+                                  parseInt(e.target.value, 10) || 0,
+                                ),
+                              ),
+                            }))
+                          }
+                          className="h-7 w-14 text-center text-sm font-bold"
+                        />
+                      ) : (
+                        <PointsStepper
+                          value={
+                            getSimplePointsObject(character.corruptionPoints)
+                              .total
+                          }
+                          onChange={(delta) =>
+                            changeSimplePoints('corruptionPoints', delta)
+                          }
+                          decreaseLabel={t('dh2.decreaseCorruption')}
+                          increaseLabel={t('dh2.increaseCorruption')}
+                          testId="corruption-points"
+                          size="lg"
+                        />
+                      )}
                     </div>
                   </MetricBox>
                 </div>

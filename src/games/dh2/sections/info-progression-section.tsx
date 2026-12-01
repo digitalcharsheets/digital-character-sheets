@@ -1042,6 +1042,14 @@ export const ProgressionSection = ({
     setAwardWhat('');
   };
 
+  const handleUpdateExperience = (entryId: string, label: string) => {
+    updateCharacter(character.id, {
+      experienceLog: character.experienceLog.map((entry) =>
+        entry.id === entryId ? { ...entry, ref: label } : entry,
+      ),
+    });
+  };
+
   const handleDeleteExperience = (entryId: string) => {
     const removal = removeDh2ExperienceEntry(character, entryId);
     if (removal) updateCharacter(character.id, { ...removal });
@@ -1541,9 +1549,15 @@ export const ProgressionSection = ({
         description={t('dh2.experienceLogHint')}
         empty={t('dh2.experienceLogEmpty')}
         deleteLabel={t('dh2.deleteExperienceEntry')}
+        editLabel={t('common.edit')}
+        saveLabel={t('common.save')}
+        cancelLabel={t('common.cancel')}
+        sortNewestLabel={t('common.sortNewestFirst')}
+        sortOldestLabel={t('common.sortOldestFirst')}
         language={language}
         rows={dh2ExperienceRows(character.experienceLog, t)}
         onDelete={handleDeleteExperience}
+        onUpdate={handleUpdateExperience}
       />
     </Card>
   );

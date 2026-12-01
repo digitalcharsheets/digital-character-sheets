@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
+import { createDh1Defaults } from '@/games/dh1/defaults';
 import { buildDh1PortableJson } from '@/games/dh1/export';
 import {
   DEFAULT_ITEM_QUANTITY,
+  equipmentPrice,
   inventoryTotals,
   readPrice,
   readQuantity,
@@ -33,6 +35,32 @@ function legacySheet() {
     inventory: structuredClone(legacyItems),
   };
 }
+
+describe('dh1: цена снаряжения', () => {
+  it('складывает цену оружия и брони', () => {
+    const character = createDh1Defaults();
+    character.equipment.armor.Head = {
+      ap: 4,
+      type: 'Flak',
+      mods: '',
+      quality: 'Common',
+      price: 50,
+    };
+    character.equipment.weapons.melee = [
+      {
+        id: 'm1',
+        name: 'Sword',
+        type: 'Melee',
+        range: '—',
+        penetration: '0',
+        damage: '1d10',
+        traits: '',
+        price: 100,
+      },
+    ];
+    expect(equipmentPrice(character.equipment)).toBe(150);
+  });
+});
 
 describe('dh1: чтение полей инвентаря', () => {
   it('без новых полей подставляет количество 1 и статус «в наличии»', () => {

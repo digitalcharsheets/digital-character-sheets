@@ -1,3 +1,4 @@
+import { parseWeightKg } from '../shared/weight';
 import { statBonus, statTotal } from './dh-stats';
 import { inventoryTotals } from './inventory';
 import type { DH1Character } from './types';
@@ -8,8 +9,9 @@ import type { DH1Character } from './types';
  * Выносливости. Формулы нет: строки неровные (112 → 225), поэтому таблица
  * зашита целиком; DH1 округляет подъём и толкание вверх до целых кг.
  *
- * Фактический вес берётся только из инвентаря: отдельного веса брони в листе
- * больше нет, а оружие попадает в сумму, если добавлено строкой инвентаря.
+ * Фактический вес — сумма инвентаря, надетой брони и экипированного оружия.
+ * Вес оружия и брони хранится свободной строкой, поэтому перед сложением
+ * приводится к килограммам; пустое поле считается нулём.
  */
 
 interface DH1CarryLimits {
@@ -51,9 +53,35 @@ export function carryLimits(sbPlusTb: number): DH1CarryLimits {
   return { carry, lift, push, capped: index > CARRY_TABLE.length - 1 };
 }
 
-/** Фактический вес: только строки инвентаря, «потеряно» не считается. */
-function carriedWeight(character: Pick<DH1Character, 'inventory'>): number {
-  return inventoryTotals(character.inventory ?? []).weight;
+/** Вес экипированного оружия и надетой брони; строки инвентаря — отдельно. */
+function equipmentWeight(character: {
+  equipment?: DH1Character['equipment'];
+}): number {
+  const equipment = character.equipment;
+  if (!equipment) return 0;
+  let total = 0;
+  for (const weapon of [
+    ...(equipment.weapons?.melee ?? []),
+    ...(equipment.weapons?.ranged ?? []),
+  ]) {
+    if (weapon.equipped) total += parseWeightKg(weapon.weight) ?? 0;
+  }
+  for (const piece of Object.values(equipment.armor ?? {})) {
+    if (piece) total += parseWeightKg(piece.weight) ?? 0;
+  }
+  return total;
+}
+
+/** Фактический вес: инвентарь, экипированное оружие и броня. */
+export function carriedWeight(
+  character: Pick<DH1Character, 'inventory'> & {
+    equipment?: DH1Character['equipment'];
+  },
+): number {
+  return (
+    inventoryTotals(character.inventory ?? []).weight +
+    equipmentWeight(character)
+  );
 }
 
 /** Перегруз — строго больше лимита переноса. */
@@ -71,7 +99,9 @@ export function formatKg(value: number): string {
 
 /** Значения `carry` для документа; заметки не трогает. */
 export function carryFromCharacter(
-  character: Pick<DH1Character, 'stats' | 'statUpgrades' | 'inventory'>,
+  character: Pick<DH1Character, 'stats' | 'statUpgrades' | 'inventory'> & {
+    equipment?: DH1Character['equipment'];
+  },
 ): {
   totalCarriedWeight: string;
   carry: string;

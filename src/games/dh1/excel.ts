@@ -214,8 +214,8 @@ export function buildDh1ExcelSections(
       w.row(
         labelKey,
         `AP ${piece.ap} · ${piece.type} · ${piece.quality}${
-          piece.weight ? ` · ${piece.weight}` : ''
-        }`,
+          piece.weight ? ` · ${t('common.weight')} ${piece.weight}` : ''
+        }${piece.price !== undefined ? ` · ${t('dh1.inventoryPrice')} ${piece.price}` : ''}`,
       );
     }
     w.row('dh1.totalCarriedWeight', carry.totalCarriedWeight);
@@ -230,6 +230,8 @@ export function buildDh1ExcelSections(
       'dh1.excel.damage',
       'dh1.weaponPenetration',
       'dh1.excel.traits',
+      'common.weight',
+      'dh1.inventoryPrice',
     ]);
     for (const weapon of character.equipment.weapons.melee) {
       w.tableRow([
@@ -239,6 +241,8 @@ export function buildDh1ExcelSections(
         weapon.damage,
         weapon.penetration,
         weapon.traits,
+        weapon.weight ?? '',
+        weapon.price ?? '',
       ]);
     }
     for (const weapon of character.equipment.weapons.ranged) {
@@ -249,6 +253,8 @@ export function buildDh1ExcelSections(
         weapon.damage,
         weapon.penetration ?? '',
         weapon.traits,
+        weapon.weight ?? '',
+        weapon.price ?? '',
       ]);
     }
   }

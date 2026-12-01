@@ -59,9 +59,10 @@ import { CarrySummary } from '@/games/shared/carry-summary';
 import { moveItem } from '@/games/shared/collection';
 import { cn } from '@/lib/utils';
 
-import { carryLimits, formatKg, isEncumbered } from '../carry';
+import { carriedWeight, carryLimits, formatKg, isEncumbered } from '../carry';
 import { statBonus, statTotal } from '../dh-stats';
 import {
+  equipmentPrice,
   inventoryTotals,
   readPrice,
   readQuantity,
@@ -111,13 +112,6 @@ const ARMOR_TYPE_ALIASES: Readonly<Record<string, string>> = { Flack: 'Flak' };
 function normalizeArmorType(type: string | null | undefined): string {
   if (!type) return '';
   return ARMOR_TYPE_ALIASES[type] ?? type;
-}
-
-/** Вес оружия переехал в инвентарь: при сохранении оружия старое поле убираем. */
-function withoutWeaponWeight<T extends object>(weapon: T): T {
-  const copy = { ...weapon } as T & { weight?: unknown };
-  delete copy.weight;
-  return copy;
 }
 
 /** Разбор чисел инвентаря: пустое поле — «не задано», отрицательное — 0. */
@@ -291,9 +285,7 @@ export const EquipmentInventorySection = React.forwardRef<
           ...base,
           weapons: {
             ...(base.weapons ?? defaultEquipment.weapons),
-            melee: (editableEquipment.weapons?.melee ?? []).map(
-              withoutWeaponWeight,
-            ),
+            melee: editableEquipment.weapons?.melee ?? [],
           },
         },
       });
@@ -306,9 +298,7 @@ export const EquipmentInventorySection = React.forwardRef<
           ...base,
           weapons: {
             ...(base.weapons ?? defaultEquipment.weapons),
-            ranged: (editableEquipment.weapons?.ranged ?? []).map(
-              withoutWeaponWeight,
-            ),
+            ranged: editableEquipment.weapons?.ranged ?? [],
           },
         },
       });
@@ -391,14 +381,10 @@ export const EquipmentInventorySection = React.forwardRef<
                 armor: isArmorEditing ? editableEquipment.armor : base.armor,
                 weapons: {
                   melee: isMeleeWeaponsEditing
-                    ? (editableEquipment.weapons?.melee ?? []).map(
-                        withoutWeaponWeight,
-                      )
+                    ? (editableEquipment.weapons?.melee ?? [])
                     : (base.weapons?.melee ?? []),
                   ranged: isRangedWeaponsEditing
-                    ? (editableEquipment.weapons?.ranged ?? []).map(
-                        withoutWeaponWeight,
-                      )
+                    ? (editableEquipment.weapons?.ranged ?? [])
                     : (base.weapons?.ranged ?? []),
                 },
               },
@@ -437,6 +423,8 @@ export const EquipmentInventorySection = React.forwardRef<
           ? { ...newArmor[part]! }
           : { ap: 0, type: '', mods: '', quality: '' };
         if (field === 'ap') currentPiece.ap = parseInt(value, 10) || 0;
+        else if (field === 'price')
+          currentPiece.price = Math.max(0, parseInt(value, 10) || 0);
         else Object.assign(currentPiece, { [field]: value });
         newArmor[part] = currentPiece;
         return { ...prev, armor: newArmor };
@@ -453,7 +441,15 @@ export const EquipmentInventorySection = React.forwardRef<
         weapons: {
           ...prev.weapons,
           melee: (prev.weapons.melee ?? []).map((w) =>
-            w.id === weaponId ? { ...w, [field]: value } : w,
+            w.id === weaponId
+              ? {
+                  ...w,
+                  [field]:
+                    field === 'price'
+                      ? Math.max(0, parseInt(value as string, 10) || 0)
+                      : value,
+                }
+              : w,
           ),
         },
       }));
@@ -501,9 +497,9 @@ export const EquipmentInventorySection = React.forwardRef<
           ranged: (prev.weapons.ranged ?? []).map((w) => {
             if (w.id === weaponId) {
               const updated = { ...w };
-              if (field === 'clip' || field === 'clipSize')
+              if (field === 'clip' || field === 'clipSize' || field === 'price')
                 Object.assign(updated, {
-                  [field]: parseInt(value as string, 10) || 0,
+                  [field]: Math.max(0, parseInt(value as string, 10) || 0),
                 });
               else Object.assign(updated, { [field]: value });
               return updated;
@@ -643,6 +639,7 @@ export const EquipmentInventorySection = React.forwardRef<
       currentInventory.map((item) => [item.id, item.name]),
     );
     const inventoryTotal = inventoryTotals(currentInventory);
+    const totalPrice = inventoryTotal.price + equipmentPrice(currentEquipment);
     const strengthBonus = statBonus(
       statTotal(character.stats?.strength, character.statUpgrades?.strength),
     );
@@ -650,7 +647,10 @@ export const EquipmentInventorySection = React.forwardRef<
       statTotal(character.stats?.toughness, character.statUpgrades?.toughness),
     );
     const carryValues = carryLimits(strengthBonus + toughnessBonus);
-    const carriedWeightValue = inventoryTotal.weight;
+    const carriedWeightValue = carriedWeight({
+      inventory: currentInventory,
+      equipment: currentEquipment,
+    });
     const carryEncumbered = isEncumbered(carriedWeightValue, carryValues.carry);
     const equippedMeleeWeapons = (currentEquipment.weapons?.melee ?? []).filter(
       (w) => w.equipped,
@@ -935,6 +935,36 @@ export const EquipmentInventorySection = React.forwardRef<
                                           </SelectContent>
                                         </Select>
                                       </div>
+                                      <div className="space-y-1">
+                                        <Label>{t('common.weight')}</Label>
+                                        <Input
+                                          className="h-7 text-xs"
+                                          value={armorPiece?.weight ?? ''}
+                                          onChange={(e) =>
+                                            handleArmorChange(
+                                              part,
+                                              'weight',
+                                              e.target.value,
+                                            )
+                                          }
+                                        />
+                                      </div>
+                                      <div className="space-y-1">
+                                        <Label>{t('dh1.inventoryPrice')}</Label>
+                                        <Input
+                                          type="number"
+                                          min={0}
+                                          className="h-7 text-xs"
+                                          value={armorPiece?.price ?? ''}
+                                          onChange={(e) =>
+                                            handleArmorChange(
+                                              part,
+                                              'price',
+                                              e.target.value,
+                                            )
+                                          }
+                                        />
+                                      </div>
                                     </>
                                   ) : (
                                     <>
@@ -962,6 +992,18 @@ export const EquipmentInventorySection = React.forwardRef<
                                         </strong>{' '}
                                         {displayQuality(armorPiece?.quality)}
                                       </div>
+                                      <div>
+                                        <strong className="text-muted-foreground">
+                                          {t('common.weight')}:
+                                        </strong>{' '}
+                                        {armorPiece?.weight || '-'}
+                                      </div>
+                                      <div>
+                                        <strong className="text-muted-foreground">
+                                          {t('dh1.inventoryPrice')}:
+                                        </strong>{' '}
+                                        {armorPiece?.price ?? '-'}
+                                      </div>
                                     </>
                                   )}
                                 </div>
@@ -979,6 +1021,8 @@ export const EquipmentInventorySection = React.forwardRef<
                                 <TableHead>{t('dh1.armorType')}</TableHead>
                                 <TableHead>{t('dh1.armorMods')}</TableHead>
                                 <TableHead>{t('dh1.armorQuality')}</TableHead>
+                                <TableHead>{t('common.weight')}</TableHead>
+                                <TableHead>{t('dh1.inventoryPrice')}</TableHead>
                               </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -1084,6 +1128,34 @@ export const EquipmentInventorySection = React.forwardRef<
                                             </SelectContent>
                                           </Select>
                                         </TableCell>
+                                        <TableCell>
+                                          <Input
+                                            className="h-8"
+                                            value={armorPiece?.weight ?? ''}
+                                            onChange={(e) =>
+                                              handleArmorChange(
+                                                part,
+                                                'weight',
+                                                e.target.value,
+                                              )
+                                            }
+                                          />
+                                        </TableCell>
+                                        <TableCell>
+                                          <Input
+                                            type="number"
+                                            min={0}
+                                            className="h-8 w-16"
+                                            value={armorPiece?.price ?? ''}
+                                            onChange={(e) =>
+                                              handleArmorChange(
+                                                part,
+                                                'price',
+                                                e.target.value,
+                                              )
+                                            }
+                                          />
+                                        </TableCell>
                                       </>
                                     ) : (
                                       <>
@@ -1098,6 +1170,12 @@ export const EquipmentInventorySection = React.forwardRef<
                                         </TableCell>
                                         <TableCell>
                                           {displayQuality(armorPiece?.quality)}
+                                        </TableCell>
+                                        <TableCell>
+                                          {armorPiece?.weight || '-'}
+                                        </TableCell>
+                                        <TableCell>
+                                          {armorPiece?.price ?? '-'}
                                         </TableCell>
                                       </>
                                     )}
@@ -1354,6 +1432,36 @@ export const EquipmentInventorySection = React.forwardRef<
                                           className="h-7 text-xs"
                                         />{' '}
                                       </div>
+                                      <div className="space-y-1">
+                                        <Label>{t('common.weight')}</Label>
+                                        <Input
+                                          defaultValue={weapon.weight ?? ''}
+                                          onChange={(e) =>
+                                            handleMeleeWeaponChange(
+                                              weapon.id,
+                                              'weight',
+                                              e.target.value,
+                                            )
+                                          }
+                                          className="h-7 text-xs"
+                                        />
+                                      </div>
+                                      <div className="space-y-1">
+                                        <Label>{t('dh1.inventoryPrice')}</Label>
+                                        <Input
+                                          type="number"
+                                          min={0}
+                                          defaultValue={weapon.price ?? ''}
+                                          onChange={(e) =>
+                                            handleMeleeWeaponChange(
+                                              weapon.id,
+                                              'price',
+                                              e.target.value,
+                                            )
+                                          }
+                                          className="h-7 text-xs"
+                                        />
+                                      </div>
                                     </>
                                   ) : (
                                     <>
@@ -1388,6 +1496,18 @@ export const EquipmentInventorySection = React.forwardRef<
                                         <span className="break-words">
                                           {weapon.traits || '-'}
                                         </span>
+                                      </div>
+                                      <div>
+                                        <strong className="text-muted-foreground">
+                                          {t('common.weight')}:
+                                        </strong>{' '}
+                                        {weapon.weight || '-'}
+                                      </div>
+                                      <div>
+                                        <strong className="text-muted-foreground">
+                                          {t('dh1.inventoryPrice')}:
+                                        </strong>{' '}
+                                        {weapon.price ?? '-'}
                                       </div>
                                     </>
                                   )}
@@ -1673,6 +1793,38 @@ export const EquipmentInventorySection = React.forwardRef<
                                               className="h-7 text-xs"
                                             />{' '}
                                           </div>
+                                          <div className="space-y-1">
+                                            <Label>{t('common.weight')}</Label>
+                                            <Input
+                                              defaultValue={weapon.weight ?? ''}
+                                              onChange={(e) =>
+                                                handleMeleeWeaponChange(
+                                                  weapon.id,
+                                                  'weight',
+                                                  e.target.value,
+                                                )
+                                              }
+                                              className="h-7 text-xs"
+                                            />
+                                          </div>
+                                          <div className="space-y-1">
+                                            <Label>
+                                              {t('dh1.inventoryPrice')}
+                                            </Label>
+                                            <Input
+                                              type="number"
+                                              min={0}
+                                              defaultValue={weapon.price ?? ''}
+                                              onChange={(e) =>
+                                                handleMeleeWeaponChange(
+                                                  weapon.id,
+                                                  'price',
+                                                  e.target.value,
+                                                )
+                                              }
+                                              className="h-7 text-xs"
+                                            />
+                                          </div>
                                         </>
                                       ) : (
                                         <>
@@ -1707,6 +1859,18 @@ export const EquipmentInventorySection = React.forwardRef<
                                             <span className="break-words">
                                               {weapon.traits || '-'}
                                             </span>
+                                          </div>
+                                          <div>
+                                            <strong className="text-muted-foreground">
+                                              {t('common.weight')}:
+                                            </strong>{' '}
+                                            {weapon.weight || '-'}
+                                          </div>
+                                          <div>
+                                            <strong className="text-muted-foreground">
+                                              {t('dh1.inventoryPrice')}:
+                                            </strong>{' '}
+                                            {weapon.price ?? '-'}
                                           </div>
                                         </>
                                       )}
@@ -2081,6 +2245,36 @@ export const EquipmentInventorySection = React.forwardRef<
                                           className="h-7 text-xs"
                                         />{' '}
                                       </div>
+                                      <div className="space-y-1">
+                                        <Label>{t('common.weight')}</Label>
+                                        <Input
+                                          defaultValue={weapon.weight ?? ''}
+                                          onChange={(e) =>
+                                            handleRangedWeaponChange(
+                                              weapon.id,
+                                              'weight',
+                                              e.target.value,
+                                            )
+                                          }
+                                          className="h-7 text-xs"
+                                        />
+                                      </div>
+                                      <div className="space-y-1">
+                                        <Label>{t('dh1.inventoryPrice')}</Label>
+                                        <Input
+                                          type="number"
+                                          min={0}
+                                          defaultValue={weapon.price ?? ''}
+                                          onChange={(e) =>
+                                            handleRangedWeaponChange(
+                                              weapon.id,
+                                              'price',
+                                              e.target.value,
+                                            )
+                                          }
+                                          className="h-7 text-xs"
+                                        />
+                                      </div>
                                     </>
                                   ) : (
                                     <>
@@ -2133,6 +2327,18 @@ export const EquipmentInventorySection = React.forwardRef<
                                         <span className="break-words">
                                           {weapon.traits || '-'}
                                         </span>
+                                      </div>
+                                      <div>
+                                        <strong className="text-muted-foreground">
+                                          {t('common.weight')}:
+                                        </strong>{' '}
+                                        {weapon.weight || '-'}
+                                      </div>
+                                      <div>
+                                        <strong className="text-muted-foreground">
+                                          {t('dh1.inventoryPrice')}:
+                                        </strong>{' '}
+                                        {weapon.price ?? '-'}
                                       </div>
                                     </>
                                   )}
@@ -2499,6 +2705,38 @@ export const EquipmentInventorySection = React.forwardRef<
                                               className="h-7 text-xs"
                                             />{' '}
                                           </div>
+                                          <div className="space-y-1">
+                                            <Label>{t('common.weight')}</Label>
+                                            <Input
+                                              defaultValue={weapon.weight ?? ''}
+                                              onChange={(e) =>
+                                                handleRangedWeaponChange(
+                                                  weapon.id,
+                                                  'weight',
+                                                  e.target.value,
+                                                )
+                                              }
+                                              className="h-7 text-xs"
+                                            />
+                                          </div>
+                                          <div className="space-y-1">
+                                            <Label>
+                                              {t('dh1.inventoryPrice')}
+                                            </Label>
+                                            <Input
+                                              type="number"
+                                              min={0}
+                                              defaultValue={weapon.price ?? ''}
+                                              onChange={(e) =>
+                                                handleRangedWeaponChange(
+                                                  weapon.id,
+                                                  'price',
+                                                  e.target.value,
+                                                )
+                                              }
+                                              className="h-7 text-xs"
+                                            />
+                                          </div>
                                         </>
                                       ) : (
                                         <>
@@ -2551,6 +2789,18 @@ export const EquipmentInventorySection = React.forwardRef<
                                             <span className="break-words">
                                               {weapon.traits || '-'}
                                             </span>
+                                          </div>
+                                          <div>
+                                            <strong className="text-muted-foreground">
+                                              {t('common.weight')}:
+                                            </strong>{' '}
+                                            {weapon.weight || '-'}
+                                          </div>
+                                          <div>
+                                            <strong className="text-muted-foreground">
+                                              {t('dh1.inventoryPrice')}:
+                                            </strong>{' '}
+                                            {weapon.price ?? '-'}
                                           </div>
                                         </>
                                       )}
@@ -3166,7 +3416,7 @@ export const EquipmentInventorySection = React.forwardRef<
                           <span>
                             {t('dh1.inventoryPrice')}:{' '}
                             <span className="text-foreground">
-                              {formatPrice(inventoryTotal.price)}
+                              {formatPrice(totalPrice)}
                             </span>
                           </span>
                         </div>

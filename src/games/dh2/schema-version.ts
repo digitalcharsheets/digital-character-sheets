@@ -7,5 +7,6 @@
  * 6 — замороженный текст пророчества и его эффекта.
  * 7 — у Влияния больше нет ступеней повышения: прибавка за старые галочки
  * переносится в базовое значение миграцией `migrateDh2V6toV7`.
+ * 8 — у умений удалено поле `type`: в правилах 2e нет basic/advanced.
  */
-export const DH2_SCHEMA_VERSION = 7 as const;
+export const DH2_SCHEMA_VERSION = 8 as const;

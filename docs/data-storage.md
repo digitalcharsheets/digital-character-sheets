@@ -236,13 +236,14 @@ migration and the docs:
 | 7 | DH1 freezes the divination name/effect text in both locales (`divinationText`, `divinationEffectText`); the step itself adds nothing | `migrateDh1V6toV7` |
 | 8 | DH1 `rank` and `characterClass` become derived from career, spent XP and chosen paths; the step touches no data, `derive` recomputes on startup and save | `migrateDh1V7toV8` |
 | 9 | DH1 path choices move to `rankChoices` (fork node id → chosen node id); `advancedPath`/`alternatePath` stay as legacy for old exports | `migrateDh1V8toV9` |
-| 10 | DH1 `equipment.armorWeight` is removed: the carried weight lives in the inventory, like weapon weight; the old value is not migrated and the step warns | `migrateDh1V9toV10` |
+| 10 | DH1 `equipment.armorWeight` is removed: the old total is not migrated and the step warns | `migrateDh1V9toV10` |
 
-DH2 has two more steps after the shared five: `6` freezes the divination
-text (the step itself changes no data), and `7` folds the old Influence
+DH2 has three more steps after the shared five: `6` freezes the divination
+text (the step itself changes no data), `7` folds the old Influence
 advance flags into `stats.influence` — 2e Influence has no advancement steps,
-it changes through play, so the sheet edits it with a `−/+` stepper. The
-value is preserved and the flags are cleared.
+it changes through play, so the sheet edits it with a `−/+` stepper — and `8`
+removes `skills[].type`: the second edition has no basic/advanced split, so
+the step deletes the field and the value is not migrated.
 
 `dnd5e` has a single step (`1 → 2`): the same edition discriminator, nothing
 else. The steps call the same phase functions as `normalize`, so the chain and
@@ -289,8 +290,9 @@ Dark Heresy editions `movement` follows the effective Agility (base + 5 per
 advance): `walkHalf` is the Agility Bonus, and its zero row is ½, so the field
 can be fractional. JSON and Excel recompute it from the sheet's characteristics,
 so an export cannot carry a creation-time snapshot. Carrying capacity is derived too: `carry` follows the SB+TB table
-(DH1 Table 7-31, DH2 Table 7-26) and `totalCarriedWeight` is the inventory sum;
-`carry.notes` is the only free-text part. The same recomputation runs on save
+(DH1 Table 7-31, DH2 Table 7-26) and `totalCarriedWeight` is the sum of the
+inventory, worn armour and equipped weapons; `carry.notes` is the only
+free-text part. The same recomputation runs on save
 and at export. Sheets saved under an older
 `schemaVersion` are recomputed on read and persist through the startup scan
 (again with `.bak` and a history marker). `DCS_SERVER_DERIVE=0` disables the
@@ -381,12 +383,19 @@ of the other edition:
   (Influence is the resource). `influence.ts` computes the creation limit and
   the Requisition target from the availability/craftsmanship tables.
 
-`skills: [{ id, name, notes, type, characteristic?, training }]` is a list
-of basic and advanced skills: `type` is `basic`/`advanced`, `training`
-keeps `skilled`/`+10`/`+20`/`+30`, and `characteristic` is the stat code
-the skill rolls against. The field is additive: absent on older sheets, where
-the characteristic lives in the name (`Логика (Инт)`) and is resolved for
-display only. The array order is the display order.
+`skills: [{ id, name, notes, characteristic?, training }]` keeps
+`skilled`/`+10`/`+20`/`+30` and the stat code the skill rolls against. DH1
+also keeps `type` (`basic`/`advanced`); DH2 removed it in schema 8 because the
+second edition has no such split, and its sheet shows one list. The
+`characteristic` field is additive: absent on older sheets, where the
+characteristic lives in the name (`Логика (Инт)`) and is resolved for display
+only; a name with any other short parenthesis stays intact. The array order is
+the display order.
+
+Weapons and armour keep `weight` as a free string; DH1 also keeps `price` as
+integer thrones. These are separate from inventory rows: `totalCarriedWeight`
+counts the inventory plus worn armour and equipped weapons, while the DH1 price
+total adds every weapon and armour card to the inventory price.
 
 Both editions also carry `conditions: ConditionEntry[]` (added in schema 4): the
 structured list of disorders, defilements, mutations, rudiments, implants and

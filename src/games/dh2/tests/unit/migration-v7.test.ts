@@ -73,14 +73,14 @@ describe('DH2 v6 → v7: ступени Влияния', () => {
     expect(migrateDh2V6toV7(raw, [])).toEqual(raw);
   });
 
-  it('normalize доводит версию до 7 и сохраняет итоговое Влияние', () => {
+  it('normalize доводит версию до 8 и сохраняет итоговое Влияние', () => {
     const { character, changed, migrationsApplied } = normalizeCharacterRecord(
       sheetWithInfluenceAdvances(),
     );
     const dh = character as unknown as RawRecord;
 
     expect(changed).toBe(true);
-    expect(migrationsApplied).toBe(1);
+    expect(migrationsApplied).toBe(2);
     expect(dh.schemaVersion).toBe(DH2_SCHEMA_VERSION);
     expect((dh.stats as RawRecord).influence).toBe(40);
     expect((dh.statUpgrades as RawRecord).influence).toEqual([
@@ -92,10 +92,10 @@ describe('DH2 v6 → v7: ступени Влияния', () => {
     ]);
   });
 
-  it('модуль объявляет версию 7 и шаг 6 → 7', () => {
+  it('модуль объявляет версию 8 и шаг 6 → 7', () => {
     const gameModule = getGameModule('dh2');
 
-    expect(gameModule?.schemaVersion).toBe(7);
+    expect(gameModule?.schemaVersion).toBe(8);
     expect(
       gameModule?.migrations?.some((step) => step.from === 6 && step.to === 7),
     ).toBe(true);

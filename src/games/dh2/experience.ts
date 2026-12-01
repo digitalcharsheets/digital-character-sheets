@@ -23,6 +23,9 @@ export function dh2ExperienceRows(
       kind: kindLabel,
       cost: entry.cost,
       createdAt: entry.createdAt,
+      // Автопокупки (характеристики, умения, силы) собирает правила; править
+      // их подпись нельзя, ручную покупку и награду — можно.
+      editable: entry.kind === 'other' || entry.kind === 'award',
     };
   });
 }

@@ -90,6 +90,47 @@ describe('DH1: грузоподъёмность по таблице 7-31', () =>
     expect(carryFromCharacter(character).totalCarriedWeight).toBe('7');
   });
 
+  it('вес экипированного оружия и надетой брони входит в общий вес', () => {
+    const character = sheetWithSum(6);
+    character.equipment.armor.Head = {
+      ap: 4,
+      type: 'Flak',
+      mods: '',
+      quality: 'Common',
+      weight: '2 кг',
+    };
+    character.equipment.weapons.melee = [
+      {
+        id: 'm1',
+        name: 'Sword',
+        type: 'Melee',
+        range: '—',
+        penetration: '0',
+        damage: '1d10',
+        traits: '',
+        weight: '1,5',
+        equipped: true,
+      },
+    ];
+    character.equipment.weapons.ranged = [
+      {
+        id: 'r1',
+        name: 'Lasgun',
+        type: 'Basic',
+        range: '100 m',
+        rof: 'S/3/—',
+        damage: '1d10+3 E',
+        clip: 60,
+        clipSize: 60,
+        reload: 'Full',
+        traits: '',
+        weight: '4',
+        equipped: false,
+      },
+    ];
+    expect(carryFromCharacter(character).totalCarriedWeight).toBe('3.5');
+  });
+
   it('derive пишет carry и сохраняет заметку', () => {
     const character = sheetWithSum(6);
     character.carry = { notes: 'Unnatural Strength' };

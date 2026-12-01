@@ -347,13 +347,16 @@ export function enforceDh2Fields(
   if (typeof character.divination !== 'string') character.divination = '';
   migrateGender(character, warnings);
 
-  // Тренировка навыка: `plus30` стало обязательным в типе v2.
+  // Умение 2e не делится на basic/advanced: поле `type` из старых листов и
+  // импорта удаляем здесь, чтобы оно не вернулось в файл мимо миграции.
   if (Array.isArray(character.skills)) {
     character.skills = character.skills.map((skill) => {
       if (!isRecord(skill)) return skill;
+      const next = { ...skill };
+      delete next.type;
       const training = asRecord(skill.training);
       return {
-        ...skill,
+        ...next,
         training: {
           skilled: Boolean(training.skilled),
           plus10: Boolean(training.plus10),

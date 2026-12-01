@@ -46,14 +46,14 @@ describe('характеристика умения dh1', () => {
     }
   });
 
-  it('поле важнее суффикса названия', () => {
+  it('при заполненном поле название не режется', () => {
     const resolved = resolveSkillCharacteristic(
       skill({ name: 'Акробатика (Инт)', characteristic: 'agility' }),
     );
     expect(resolved).toMatchObject({
-      name: 'Акробатика',
+      name: 'Акробатика (Инт)',
       code: 'agility',
-      suffix: 'Инт',
+      suffix: null,
       fromName: false,
     });
   });
@@ -73,12 +73,28 @@ describe('характеристика умения dh1', () => {
     );
   });
 
-  it('неизвестный суффикс остаётся текстом, а не выдуманным кодом', () => {
+  it('неизвестный суффикс остаётся частью имени', () => {
     const resolved = resolveSkillCharacteristic(
       skill({ name: 'Ритуал (Инв)' }),
     );
-    expect(resolved).toMatchObject({ code: null, suffix: 'Инв' });
-    expect(resolved.name).toBe('Ритуал');
+    expect(resolved).toMatchObject({
+      code: null,
+      suffix: null,
+      fromName: false,
+    });
+    expect(resolved.name).toBe('Ритуал (Инв)');
+  });
+
+  it('незнакомая скобка не теряется при заполненной характеристике', () => {
+    const resolved = resolveSkillCharacteristic(
+      skill({ name: 'Язык (Тзынч)', characteristic: 'intelligence' }),
+    );
+    expect(resolved).toMatchObject({
+      name: 'Язык (Тзынч)',
+      code: 'intelligence',
+      suffix: null,
+      fromName: false,
+    });
   });
 
   it('название без суффикса и поля не даёт характеристики', () => {
@@ -89,11 +105,17 @@ describe('характеристика умения dh1', () => {
     });
   });
 
-  it('правка переносит суффикс в поле и очищает имя один раз', () => {
+  it('правка переносит только известный суффикс старой строки', () => {
     const source = [
       skill({ id: 'a', name: 'Логика (Инт)' }),
       skill({ id: 'b', name: 'Язык (Низкий Готик)' }),
       skill({ id: 'c', name: 'Ритуал (Инв)' }),
+      skill({
+        id: 'd',
+        name: 'Язык (Тзынч)',
+        characteristic: 'intelligence',
+      }),
+      skill({ id: 'e', name: 'Акробатика (Лов)', characteristic: 'agility' }),
     ];
     const materialized = materializeSkills(source);
 
@@ -103,6 +125,8 @@ describe('характеристика умения dh1', () => {
     });
     expect(materialized[1]).toEqual(source[1]);
     expect(materialized[2]).toEqual(source[2]);
+    expect(materialized[3]).toEqual(source[3]);
+    expect(materialized[4]).toEqual(source[4]);
     expect(materializeSkills(materialized)).toEqual(materialized);
   });
 
