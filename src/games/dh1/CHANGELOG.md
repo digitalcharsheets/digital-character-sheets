@@ -13,8 +13,8 @@ release that introduced it.
 
 ### Added
 
-- The «Personal data» and «Creation» blocks of «Information» can be
-  collapsed; the edit action stays in the header where present.
+- The «Personal data», «Creation» and «Conditions» blocks of «Information»
+  can be collapsed; the edit action stays in the header.
 
 ### Fixed
 

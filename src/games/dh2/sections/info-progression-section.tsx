@@ -937,6 +937,7 @@ export const InfoSection = ({
 
             <MetaBlock
               title={t('dh2.condition')}
+              collapsible
               action={
                 (showEditButtons || isConditionsEditing) && (
                   <EditSaveButton

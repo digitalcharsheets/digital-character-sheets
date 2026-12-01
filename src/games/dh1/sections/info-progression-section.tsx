@@ -700,6 +700,7 @@ export const InfoSection = ({
                 переносит значения во вкладку заметок «Наследие». */}
             <MetaBlock
               title={t('dh1.condition')}
+              collapsible
               action={
                 (showEditButtons || isConditionsEditing) && (
                   <EditSaveButton
