@@ -15,8 +15,9 @@ release that introduced it.
 
 - Conditions can be reordered with the grip handle in the editing list; the
   order is saved with the sheet.
-- The Aptitudes card collapses: the header keeps a one-line summary and the
-  open card shows the aptitudes as chips instead of one large bold line.
+- The Aptitudes card collapses: the header shows a compact count (so a long
+  list cannot overflow the collapsed header) and the open card shows the
+  aptitudes as chips instead of one large bold line.
 
 ### Changed
 
@@ -34,6 +35,9 @@ release that introduced it.
 
 ### Fixed
 
+- Skills are one sortable list again: the two visual tables created two
+  independent drag contexts, so a row could not be moved from one half to the
+  other. One table keeps the order and drag across all rows.
 - The condition editor uses a six-column grid so the name and effect get the
   width, the remove button sits in the card header, and the card no longer
   leaves a mostly empty row.
@@ -56,8 +60,8 @@ release that introduced it.
 ### Changed
 
 - **Breaking (schema 8):** `skills[].type` is removed. The second edition has
-  no basic/advanced split, so the sheet shows one «Skills» list (two columns
-  on a wide panel) and Excel no longer prints the type column.
+  no basic/advanced split, so the sheet shows one «Skills» list, rows can be
+  dragged across the whole list, and Excel no longer prints the type column.
 
 ### Removed
 

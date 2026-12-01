@@ -781,5 +781,6 @@
   "dh2.timeUnit.day": "d",
   "dh2.timeUnit.week": "wk",
   "dh2.timeUnit.month": "mo",
-  "dh2.populationHint": "In the book a larger population means a larger search area, so the time grows."
+  "dh2.populationHint": "In the book a larger population means a larger search area, so the time grows.",
+  "dh2.aptitudesCount": "Aptitudes: {count}"
 }

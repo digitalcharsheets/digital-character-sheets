@@ -528,18 +528,16 @@ export const SkillsTalentsSection = React.forwardRef<
     /**
      * Порядок — часть листа (D7): в режиме правки перестановка копится в
      * `editableSkills` и сохраняется кнопкой, в просмотре сразу уходит в
-     * очередь сохранений, как любая другая правка. Две колонки — это две
-     * половины одного массива, поэтому индекс колонки переводится в общий.
+     * очередь сохранений, как любая другая правка. Список один, поэтому
+     * перетаскивание работает по всем строкам без деления на контейнеры.
      */
-    const reorderSkills = (offset: number) => (from: number, to: number) => {
-      const fromIndex = offset + from;
-      const toIndex = offset + to;
+    const reorderSkills = (from: number, to: number) => {
       if (isSkillsEditing) {
-        setEditableSkills((prev) => moveItem(prev, fromIndex, toIndex));
+        setEditableSkills((prev) => moveItem(prev, from, to));
         return;
       }
       updateCharacter(character.id, {
-        skills: moveItem(character.skills ?? [], fromIndex, toIndex),
+        skills: moveItem(character.skills ?? [], from, to),
       });
     };
 
@@ -699,31 +697,20 @@ export const SkillsTalentsSection = React.forwardRef<
               </div>
 
               <CollapsibleContent className="w-full">
-                <div
-                  className={cn(
-                    styles.skills,
-                    skillColumns.length === 1 && styles.skillsSingle,
-                  )}
-                >
-                  {skillColumns.map((column, columnIndex) => (
-                    <div key={columnIndex}>
-                      <SkillTable
-                        skills={column}
-                        editing={isSkillsEditing}
-                        compact={isCompactView}
-                        hideNotes={hideNotes}
-                        showPlus30={showPlus30}
-                        onNameChange={setSkillName}
-                        onCharacteristicChange={setSkillCharacteristic}
-                        onTrainingChange={handleSkillTrainingUpdate}
-                        onNotesChange={setSkillNotes}
-                        onRemove={removeSkill}
-                        onReorder={reorderSkills(
-                          columnIndex === 0 ? 0 : skillSplit,
-                        )}
-                      />
-                    </div>
-                  ))}
+                <div className={cn(styles.skills, styles.skillsSingle)}>
+                  <SkillTable
+                    skills={currentSkills}
+                    editing={isSkillsEditing}
+                    compact={isCompactView}
+                    hideNotes={hideNotes}
+                    showPlus30={showPlus30}
+                    onNameChange={setSkillName}
+                    onCharacteristicChange={setSkillCharacteristic}
+                    onTrainingChange={handleSkillTrainingUpdate}
+                    onNotesChange={setSkillNotes}
+                    onRemove={removeSkill}
+                    onReorder={reorderSkills}
+                  />
                 </div>
                 {isSkillsEditing && (
                   <div className="bg-background mt-4 flex flex-col gap-2 rounded-md border p-3">
