@@ -88,3 +88,19 @@ export function normalizeEmail(input: unknown): string | null {
 export function hashEmail(email: string): string {
   return crypto.createHash('sha256').update(email, 'utf8').digest('hex');
 }
+
+/**
+ * Маска для показа: `a***@example.com`. Полный адрес не возвращается даже
+ * владельцу сессии — страница входа и карточка настроек должны назвать ящик,
+ * не превращаясь в листинг адресов в истории экрана. Домен оставляем: по нему
+ * человек узнаёт свой ящик.
+ */
+export function maskEmail(input: unknown): string | null {
+  const email = normalizeEmail(input);
+  if (!email) return null;
+  const at = email.lastIndexOf('@');
+  if (at <= 0) return null;
+  const local = email.slice(0, at);
+  const domain = email.slice(at + 1);
+  return `${local.slice(0, 1)}***@${domain}`;
+}

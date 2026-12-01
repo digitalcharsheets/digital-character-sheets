@@ -127,9 +127,13 @@ describe('почтовый контакт (v7)', () => {
       schemaVersion: 7,
     });
 
+    // Профиль уже прошёл миграцию контакта: файл обновляется только до
+    // текущей версии схемы, а адрес из логина заново не подставляется.
     const report = await normalizeUserProfiles();
-    expect(report.updated).toBe(0);
-    expect(readJson(paths.userFile)).not.toHaveProperty('contactEmail');
+    expect(report.updated).toBe(1);
+    const stored = readJson(paths.userFile);
+    expect(stored.schemaVersion).toBe(USER_SCHEMA_VERSION);
+    expect(stored).not.toHaveProperty('contactEmail');
   });
 
   it('снимает невалидный contactEmail вместе с зависимыми полями', async () => {

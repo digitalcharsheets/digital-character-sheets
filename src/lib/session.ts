@@ -48,7 +48,24 @@ interface CachedSecret {
 
 let cachedSecret: CachedSecret | null = null;
 
-async function getSecret(): Promise<string> {
+/**
+ * Сравнение подписи без утечки по времени. Вынесено, чтобы вторая ступень
+ * входа проверяла подпись тем же кодом, а не своей копией `timingSafeEqual`.
+ */
+export function signatureMatches(given: string, expected: string): boolean {
+  const a = Buffer.from(given);
+  const b = Buffer.from(expected);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+/**
+ * Ключ подписи cookie: `DCS_SESSION_SECRET` или `<data-dir>/.session-secret`.
+ * Отдельные ключи на каждую подпись не заводим: один секрет на инстанс проще
+ * бэкапить, а доменный префикс в сообщении разделяет назначения
+ * (`email-otp:`, `2fa:`), чтобы подпись из одной подсистемы не подошла к
+ * другой.
+ */
+export async function getSessionSecret(): Promise<string> {
   const dataDir = getDataDir();
   if (cachedSecret && cachedSecret.dataDir === dataDir)
     return cachedSecret.secret;
@@ -114,7 +131,7 @@ export async function createSession(uid: string): Promise<CreatedSession> {
   const { jti } = await createSessionRecord(uid, {
     ttlMs: SESSION_TTL_SECONDS * 1000,
   });
-  const secret = await getSecret();
+  const secret = await getSessionSecret();
   return {
     value: `${uid}.${exp}.${jti}.${sign(secret, uid, exp, jti)}`,
     maxAge: SESSION_TTL_SECONDS,
@@ -144,12 +161,8 @@ export async function verifySession(
   if (!uid || !jti || !signature || !Number.isFinite(exp)) return null;
   if (exp * 1000 <= Date.now()) return null;
 
-  const secret = await getSecret();
-  const expected = sign(secret, uid, exp, jti);
-  const given = Buffer.from(signature);
-  const want = Buffer.from(expected);
-  if (given.length !== want.length) return null;
-  if (!crypto.timingSafeEqual(given, want)) return null;
+  const secret = await getSessionSecret();
+  if (!signatureMatches(signature, sign(secret, uid, exp, jti))) return null;
 
   // Подпись верна, но сессию могли погасить явно (logout, смена пароля).
   if (!(await isSessionActive(jti, uid))) return null;
@@ -238,25 +251,36 @@ export function sessionCookieName(): string {
   return cookieSecureFlag() ? SESSION_COOKIE_HOST : SESSION_COOKIE;
 }
 
-/** Заголовок Set-Cookie, который ставит сессию после входа. */
-export async function sessionCookieHeader(uid: string): Promise<string> {
-  const { value, maxAge } = await createSession(uid);
+/**
+ * Собрать `Set-Cookie` в одном формате для всех подписанных cookie инстанса:
+ * `HttpOnly; SameSite=Lax; Path=/`, `Secure` в production. Вторая ступень входа
+ * пользуется тем же строителем, чтобы атрибуты не разъезжались.
+ */
+export function buildCookieHeader(
+  name: string,
+  value: string,
+  maxAgeSeconds: number,
+): string {
   const parts = [
-    `${sessionCookieName()}=${value}`,
+    `${name}=${value}`,
     'Path=/',
     'HttpOnly',
     'SameSite=Lax',
-    `Max-Age=${maxAge}`,
+    `Max-Age=${maxAgeSeconds}`,
   ];
   if (cookieSecureFlag()) parts.push('Secure');
   return parts.join('; ');
 }
 
+/** Заголовок Set-Cookie, который ставит сессию после входа. */
+export async function sessionCookieHeader(uid: string): Promise<string> {
+  const { value, maxAge } = await createSession(uid);
+  return buildCookieHeader(sessionCookieName(), value, maxAge);
+}
+
 /** Значение Set-Cookie, стирающее одну сессионную cookie. */
 function clearCookieValue(name: string): string {
-  const parts = [`${name}=`, 'Path=/', 'HttpOnly', 'SameSite=Lax', 'Max-Age=0'];
-  if (cookieSecureFlag()) parts.push('Secure');
-  return parts.join('; ');
+  return buildCookieHeader(name, '', 0);
 }
 
 /** Заголовок Set-Cookie, который стирает текущую сессию при выходе. */

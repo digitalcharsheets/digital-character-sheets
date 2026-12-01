@@ -27,6 +27,19 @@ export function jsonError(
   );
 }
 
+/**
+ * Единый ответ на превышение лимита: одинаковый текст и `Retry-After` во всех
+ * auth-роутах, чтобы клиент не разбирал разные формулировки.
+ */
+export function rateLimited(
+  retryAfterSeconds: number,
+  message = 'Too many attempts. Try again later.',
+): NextResponse {
+  return jsonError(429, message, 'rate_limited', {
+    'Retry-After': String(retryAfterSeconds),
+  });
+}
+
 export function unauthorized(): NextResponse {
   return jsonError(401, 'Unauthorized.', 'unauthorized');
 }

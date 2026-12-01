@@ -85,11 +85,23 @@ describe('TOTP-роуты', () => {
     const enabledBody = await enabled.json();
     expect(enabledBody.backupCodes).toHaveLength(10);
 
+    // Пароль верный, но сессии нет: сервер отдаёт challenge и список способов.
     const withoutCode = await loginRoute(
       json({ username: 'totp-cycle', password }),
     );
-    expect(withoutCode.status).toBe(401);
-    expect((await withoutCode.json()).reason).toBe('totp_required');
+    expect(withoutCode.status).toBe(200);
+    const challengeBody = await withoutCode.json();
+    expect(challengeBody.reason).toBe('two_factor_required');
+    expect(challengeBody.twoFactorRequired).toBe(true);
+    expect(challengeBody.methods).toEqual(['totp']);
+    expect(challengeBody.user).toBeUndefined();
+    const challengeCookie = (withoutCode.headers.get('set-cookie') || '').split(
+      ';',
+    )[0];
+    expect(challengeCookie).toMatch(/dcs_2fa=/);
+    expect(withoutCode.headers.get('set-cookie') || '').not.toMatch(
+      /dcs_session=|__Host-dcs_session=/,
+    );
 
     const withCode = await loginRoute(
       json({

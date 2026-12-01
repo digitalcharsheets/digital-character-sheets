@@ -12,6 +12,10 @@ import { getMailRuntimeConfig } from './mail/config';
 import { readEmailIndexForUpdate, writeEmailIndex } from './mail/email-index';
 import { applyLoginChangeToContact } from './mail/login-change';
 import {
+  revokeEmailOtpCode,
+  verifyEmailOtpCode,
+} from './security/email-otp-store';
+import {
   hashPassword,
   hashPasswordAsync,
   passwordPolicyError,
@@ -25,6 +29,12 @@ import {
 } from './security/phrase';
 import { phrasePolicyError } from './security/phrase-policy';
 import { isCurrentScryptParams } from './security/scrypt';
+import {
+  availableSecondFactors,
+  emailOtpBinding,
+  isEmailOtpUsable,
+  type SecondFactorMethod,
+} from './security/second-factors';
 import { revokeAllSessionsForUser } from './security/sessions';
 import {
   consumeRecoveryToken,
@@ -88,9 +98,11 @@ interface AuthResult {
    *   blocked          — аккаунт заблокирован администратором;
    *   exists           — регистрация отклонена: логин уже занят;
    *   invalid_phrase   — не прошла политика recovery-фразы;
-   *   totp_required    — пароль верный, но нужен второй фактор;
+   *   two_factor_required — пароль верный, но нужен второй фактор;
    *   totp_invalid     — код/backup-код не подошёл или уже использован;
    *   totp_unavailable — TOTP включён, но ключ `DCS_TOTP_KEY` недоступен;
+   *   method_unavailable — второй фактор настроен, но сейчас недоступен
+   *                        (почта выключена, адрес не подтверждён);
    *   invalid_input    — не прошли серверные проверки полей.
    */
   reason?:
@@ -99,10 +111,17 @@ interface AuthResult {
     | 'blocked'
     | 'exists'
     | 'invalid_phrase'
-    | 'totp_required'
+    | 'two_factor_required'
     | 'totp_invalid'
     | 'totp_unavailable'
+    | 'method_unavailable'
     | 'invalid_input';
+  /**
+   * Доступные способы второго фактора — только вместе с
+   * `two_factor_required`: до верного пароля список не отдаётся, иначе он
+   * рассказал бы о настройках чужого аккаунта.
+   */
+  methods?: SecondFactorMethod[];
 }
 
 export interface AuthenticateOptions {
@@ -141,6 +160,7 @@ export function toLocalUser(user: StoredUser): LocalUser {
     isBlocked: !!user.isBlocked,
     mustChangePassword: !!user.mustChangePassword,
     totpEnabled: !!user.totp?.enabledAt,
+    emailOtpEnabled: !!user.emailOtpEnabled,
     language: user.language,
     contactEmail: user.contactEmail,
     contactEmailVerifiedAt: user.contactEmailVerifiedAt,
@@ -244,66 +264,62 @@ async function authenticateExisting(
       reason: 'blocked',
     };
   }
-  // Второй фактор проверяется только после верного пароля: иначе ответ
-  // `totp_required` выдавал бы существование аккаунта.
-  if (stored.totp?.enabledAt) {
-    const key = getTotpKey();
-    if (!key) {
+  /*
+    Второй фактор проверяется только после верного пароля: иначе и сам ответ,
+    и список способов выдавали бы существование аккаунта.
+
+    Сессия здесь не создаётся. Вход двухступенчатый: роут выпускает короткий
+    challenge, а способ и код проверяет `verifySecondFactor`. Исключение —
+    старый клиент, который присылает TOTP-код сразу с паролем: он проходит
+    в один шаг, пока TOTP доступен.
+  */
+  const methods = availableSecondFactors(stored);
+  /*
+    Второй фактор настроен, но ни один способ сейчас не работает (ключ TOTP
+    пропал, почта выключена, адрес не подтверждён). Пароль в одиночку вход не
+    открывает: молчаливое понижение до «только пароль» — это обход второго
+    фактора, а не удобство. Восстановление доступа остаётся по фразе.
+  */
+  if (methods.length === 0) {
+    if (stored.totp?.enabledAt) {
       return {
         success: false,
         error: 'Two-factor authentication is temporarily unavailable.',
         reason: 'totp_unavailable',
       };
     }
-    const code = (options.totpCode ?? '').trim();
-    if (!code) {
+    if (stored.emailOtpEnabled) {
       return {
         success: false,
-        error: 'Two-factor authentication code is required.',
-        reason: 'totp_required',
+        error:
+          'Sign-in by email is unavailable. Use your recovery phrase to restore access.',
+        reason: 'method_unavailable',
       };
     }
-    const secret = decryptTotpSecret(stored.totp.secret, key, stored.uid);
-    if (!secret) {
-      return {
-        success: false,
-        error: 'Two-factor authentication is temporarily unavailable.',
-        reason: 'totp_unavailable',
-      };
-    }
-    const step = verifyTotpCode(secret, code, Date.now());
-    if (step !== null) {
-      if (stored.totp.lastStep !== undefined && step <= stored.totp.lastStep) {
-        return {
-          success: false,
-          error: 'Two-factor authentication code has already been used.',
-          reason: 'totp_invalid',
-        };
-      }
-      stored = await updateTotpState(
+  }
+  if (methods.length > 0) {
+    const inlineCode = (options.totpCode ?? '').trim();
+    if (inlineCode && methods.includes('totp')) {
+      const outcome = await verifyTotpForLogin(
         stored,
-        { lastStep: step },
+        inlineCode,
         options.locked,
       );
+      if (!outcome.success) return outcome.failure;
+      stored = outcome.user;
     } else {
-      const backupIndex = findBackupCodeIndex(
-        code,
-        stored.totpBackupCodes ?? [],
-        key,
-        stored.uid,
-      );
-      if (backupIndex === -1) {
-        return {
-          success: false,
-          error: 'Invalid two-factor authentication code.',
-          reason: 'totp_invalid',
-        };
-      }
-      stored = await updateTotpState(
-        stored,
-        { usedBackupIndex: backupIndex },
-        options.locked,
-      );
+      return {
+        success: false,
+        error: 'Two-factor authentication is required.',
+        reason: 'two_factor_required',
+        methods,
+        /*
+          Снимок нужен роуту: без него не прогнать гейты согласия и роли и не
+          выпустить challenge. Наружу он не уходит — клиент получает только
+          `twoFactorRequired` и список способов.
+        */
+        user: toLocalUser(stored),
+      };
     }
   }
 
@@ -316,6 +332,197 @@ async function authenticateExisting(
     success: true,
     isNewUser: false,
     user: toLocalUser(await touchLastLogin(stored)),
+  };
+}
+
+type TotpLoginOutcome =
+  { success: true; user: StoredUser } | { success: false; failure: AuthResult };
+
+/**
+ * Проверить TOTP-код (или backup-код) и сжечь его: последний принятый шаг
+ * защищает от повторного использования, backup-код гасится навсегда.
+ * Общая часть одношагового входа и второй ступени двухшагового.
+ */
+async function verifyTotpForLogin(
+  stored: StoredUser,
+  code: string,
+  locked?: boolean,
+): Promise<TotpLoginOutcome> {
+  const key = getTotpKey();
+  const failure = (
+    reason: 'totp_invalid' | 'totp_unavailable',
+    error: string,
+  ) =>
+    ({
+      success: false as const,
+      failure: { success: false, error, reason } satisfies AuthResult,
+    }) as const;
+  if (!key) {
+    return failure(
+      'totp_unavailable',
+      'Two-factor authentication is temporarily unavailable.',
+    );
+  }
+  const secret = stored.totp
+    ? decryptTotpSecret(stored.totp.secret, key, stored.uid)
+    : null;
+  if (!secret) {
+    return failure(
+      'totp_unavailable',
+      'Two-factor authentication is temporarily unavailable.',
+    );
+  }
+  const step = verifyTotpCode(secret, code, Date.now());
+  if (step !== null) {
+    if (stored.totp?.lastStep !== undefined && step <= stored.totp.lastStep) {
+      return failure(
+        'totp_invalid',
+        'Two-factor authentication code has already been used.',
+      );
+    }
+    return {
+      success: true,
+      user: await updateTotpState(stored, { lastStep: step }, locked),
+    };
+  }
+  const backupIndex = findBackupCodeIndex(
+    code,
+    stored.totpBackupCodes ?? [],
+    key,
+    stored.uid,
+  );
+  if (backupIndex === -1) {
+    return failure('totp_invalid', 'Invalid two-factor authentication code.');
+  }
+  return {
+    success: true,
+    user: await updateTotpState(
+      stored,
+      { usedBackupIndex: backupIndex },
+      locked,
+    ),
+  };
+}
+
+/** Итог второй ступени: сессию выдаёт роут, здесь только проверка. */
+export type SecondFactorVerifyResult =
+  | { success: true; user: LocalUser }
+  | {
+      success: false;
+      reason:
+        | 'blocked'
+        | 'method_unavailable'
+        | 'totp_invalid'
+        | 'totp_unavailable'
+        | 'email_otp_invalid'
+        | 'email_otp_expired'
+        | 'email_otp_too_many_attempts';
+      error: string;
+    };
+
+/**
+ * Проверить второй фактор по uid из подписанного challenge.
+ * `method` пришёл из тела запроса, но доступность способа проверяется здесь
+ * заново: клиент мог соврать, а настройки — измениться за 5 минут challenge.
+ */
+export async function verifySecondFactor(
+  uid: string,
+  method: string,
+  code: string | undefined,
+  nowMs: number = Date.now(),
+): Promise<SecondFactorVerifyResult> {
+  const stored = await getStoredUser(uid);
+  if (!stored) {
+    return {
+      success: false,
+      reason: 'method_unavailable',
+      error: 'This sign-in method is not available.',
+    };
+  }
+  if (stored.isBlocked) {
+    return {
+      success: false,
+      reason: 'blocked',
+      error: 'This account is blocked by an administrator.',
+    };
+  }
+
+  if (method === 'totp') {
+    if (!stored.totp?.enabledAt) {
+      return {
+        success: false,
+        reason: 'method_unavailable',
+        error: 'This sign-in method is not available.',
+      };
+    }
+    const outcome = await verifyTotpForLogin(stored, (code ?? '').trim());
+    if (!outcome.success) {
+      const reason = outcome.failure.reason;
+      if (reason !== 'totp_invalid' && reason !== 'totp_unavailable') {
+        return {
+          success: false,
+          reason: 'method_unavailable',
+          error: 'This sign-in method is not available.',
+        };
+      }
+      return {
+        success: false,
+        reason,
+        error:
+          outcome.failure.error ?? 'Invalid two-factor authentication code.',
+      };
+    }
+    return {
+      success: true,
+      user: toLocalUser(await touchLastLogin(outcome.user)),
+    };
+  }
+
+  if (method === 'email') {
+    if (!isEmailOtpUsable(stored)) {
+      return {
+        success: false,
+        reason: 'method_unavailable',
+        error: 'This sign-in method is not available.',
+      };
+    }
+    const result = await verifyEmailOtpCode(
+      uid,
+      code ?? '',
+      emailOtpBinding(stored),
+      nowMs,
+    );
+    if (result === 'ok') {
+      return {
+        success: true,
+        user: toLocalUser(await touchLastLogin(stored)),
+      };
+    }
+    if (result === 'too_many_attempts') {
+      return {
+        success: false,
+        reason: 'email_otp_too_many_attempts',
+        error: 'Too many wrong codes. Request a new one.',
+      };
+    }
+    if (result === 'invalid') {
+      return {
+        success: false,
+        reason: 'email_otp_invalid',
+        error: 'Invalid sign-in code.',
+      };
+    }
+    return {
+      success: false,
+      reason: 'email_otp_expired',
+      error: 'The sign-in code has expired. Request a new one.',
+    };
+  }
+
+  return {
+    success: false,
+    reason: 'method_unavailable',
+    error: 'This sign-in method is not available.',
   };
 }
 
@@ -930,6 +1137,9 @@ export async function deleteUserAccount(
         await revokeRecoveryTokensForUser(uid);
         await revokeAllSessionsForUser(uid);
         await revokeSharesForUser(uid);
+        // Активный код входа лежит в общем файле, а не в каталоге аккаунта, и
+        // пережил бы удаление профиля.
+        await revokeEmailOtpCode(uid);
       } catch (e) {
         console.error('Failed to revoke credentials after deletion:', e);
       }
@@ -1262,10 +1472,13 @@ export async function resetCredentialsWithToken(
         delete updated.email;
         // Временный пароль, выданный администратором, больше не действует.
         delete updated.mustChangePassword;
-        // Восстановление доступа отключает второй фактор: иначе потеря
-        // устройства оставила бы аккаунт без входа даже после сброса пароля.
+        // Восстановление доступа отключает оба способа второго фактора: иначе
+        // потеря устройства или почты оставила бы аккаунт без входа даже
+        // после сброса пароля.
         delete updated.totp;
         delete updated.totpBackupCodes;
+        updated.emailOtpEnabled = false;
+        delete updated.emailOtpEnabledAt;
 
         await writeStoredUser(consumed.uid, updated);
         return { success: true, uid: consumed.uid };
@@ -1279,6 +1492,7 @@ export async function resetCredentialsWithToken(
       try {
         await revokeRecoveryTokensForUser(consumed.uid);
         await revokeAllSessionsForUser(consumed.uid);
+        await revokeEmailOtpCode(consumed.uid);
       } catch (e) {
         console.error('Failed to revoke recovery credentials:', e);
       }

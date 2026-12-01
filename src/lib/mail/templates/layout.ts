@@ -19,6 +19,13 @@ export interface MailLayoutInput {
   publicName: string;
   heading: string;
   paragraphs: string[];
+  /**
+   * Код подтверждения: крупно и моноширинно. Отдельное поле, а не абзац,
+   * потому что код читают с экрана телефона и копируют глазами.
+   */
+  code?: string;
+  /** Абзацы после кода (предупреждения «если это не вы»). */
+  notes?: string[];
   button?: { label: string; url: string };
   fallbackLinkLabel?: string;
   footer: string;
@@ -30,6 +37,19 @@ export function renderMailHtml(input: MailLayoutInput): string {
     .map(
       (paragraph) =>
         `<p style="margin:0 0 14px;line-height:1.5;color:#222">${escapeHtml(paragraph)}</p>`,
+    )
+    .join('');
+
+  const code = input.code
+    ? `<p style="margin:22px 0;font-family:ui-monospace,SFMono-Regular,Menlo,` +
+      'Consolas,monospace;font-size:30px;letter-spacing:8px;font-weight:700;' +
+      `color:#111">${escapeHtml(input.code)}</p>`
+    : '';
+
+  const notes = (input.notes ?? [])
+    .map(
+      (note) =>
+        `<p style="margin:0 0 14px;font-size:13px;line-height:1.5;color:#555">${escapeHtml(note)}</p>`,
     )
     .join('');
 
@@ -59,6 +79,8 @@ export function renderMailHtml(input: MailLayoutInput): string {
       input.heading,
     )}</h1>` +
     paragraphs +
+    code +
+    notes +
     button +
     `<hr style="border:none;border-top:1px solid #e5e5e5;margin:26px 0 14px">` +
     `<p style="margin:0;font-size:12px;color:#777;line-height:1.5">${escapeHtml(
@@ -71,6 +93,12 @@ export function renderMailHtml(input: MailLayoutInput): string {
 /** Простой текст: те же абзацы, ссылка отдельной строкой. */
 export function renderMailText(input: MailLayoutInput): string {
   const lines = input.paragraphs.slice();
+  if (input.code) {
+    lines.push('');
+    lines.push(input.code);
+    lines.push('');
+  }
+  for (const note of input.notes ?? []) lines.push(note);
   if (input.button) {
     lines.push('');
     lines.push(input.button.label);

@@ -1306,10 +1306,14 @@ if (opts.dataDir) {
       const raw = fs.readFileSync(userFile, 'utf8');
       const parsed = JSON.parse(raw);
       assert(parsed.uid === userId, `user.json: uid = ${parsed.uid}`);
-      // Версия схемы профиля: растёт вместе с полями (v7 — contactEmail).
+      // Версия схемы профиля: растёт вместе с полями (v8 — emailOtpEnabled).
       assert(
-        parsed.schemaVersion === 7,
+        parsed.schemaVersion === 8,
         `user.json: schemaVersion = ${parsed.schemaVersion}`,
+      );
+      assert(
+        parsed.emailOtpEnabled === false,
+        `user.json: emailOtpEnabled = ${parsed.emailOtpEnabled}`,
       );
       assert(parsed.role === 'user', `user.json: role = ${parsed.role}`);
       assert(
@@ -1859,11 +1863,22 @@ await check('TOTP: setup/enable/вход/backup-код/disable', async () => {
     body: { username: totpUser, password: totpPassword },
     auth: false,
   });
-  assertStatus(withoutCode, 401, 'TOTP: вход без кода');
-  assert(
-    assertJson(withoutCode, 'TOTP: вход без кода').reason === 'totp_required',
-    'TOTP: reason != totp_required',
-  );
+  assertStatus(withoutCode, 200, 'TOTP: вход без кода');
+  {
+    const body = assertJson(withoutCode, 'TOTP: вход без кода');
+    assert(
+      body.reason === 'two_factor_required' && body.twoFactorRequired === true,
+      'TOTP: ответ без кода не просит второй фактор',
+    );
+    assert(
+      Array.isArray(body.methods) && body.methods.includes('totp'),
+      'TOTP: в списке способов нет totp',
+    );
+    assert(
+      String(withoutCode.headers.get('set-cookie') || '').includes('dcs_2fa='),
+      'TOTP: нет challenge-cookie',
+    );
+  }
 
   const withCode = await api('/auth', {
     method: 'POST',

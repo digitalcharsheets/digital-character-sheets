@@ -12,13 +12,14 @@ import { readThroughCache } from './read-cache';
 import { isUserRole, type UserRole } from './user-role';
 
 /**
- * ─── LANDMARK: USER PROFILE SCHEMA v7 ──────────────────────────────────────
+ * ─── LANDMARK: USER PROFILE SCHEMA v8 ──────────────────────────────────────
  * `users/<uid>/user.json` — источник истины по аккаунту. v4 добавила роль
  * `tester` (видит test-редакции, но не админку); v5 — опциональный TOTP
  * (`totp` и `totpBackupCodes`); v6 — выбранный язык интерфейса (`language`),
  * который переживает очистку cookie и переезд на другое устройство; v7 —
  * почтовый контакт (`contactEmail*`) и подтверждение смены адреса
- * (`pendingContactEmail*`).
+ * (`pendingContactEmail*`); v8 — второй фактор по почте (`emailOtpEnabled`,
+ * `emailOtpEnabledAt`).
  *
  * `contactEmail` не участвует в аутентификации: логин остаётся `username`.
  * Миграция только копирует email-логин в контакт и никогда не выдумывает
@@ -39,7 +40,15 @@ import { isUserRole, type UserRole } from './user-role';
  * /admin, а вход по пустому хешу и так невозможен.
  */
 
-export const USER_SCHEMA_VERSION = 7;
+export const USER_SCHEMA_VERSION = 8;
+
+/**
+ * Версия, в которой появился почтовый контакт. Копия адреса из логина делается
+ * только при переходе с более старой версии: сравнение с текущей
+ * `USER_SCHEMA_VERSION` повторяло бы копирование на каждом будущем шаге и
+ * возвращало адрес тем, кто его осознанно удалил.
+ */
+const CONTACT_EMAIL_SCHEMA_VERSION = 7;
 
 /** Состояние доставляемости адреса: `bounced` запрещает письма до сброса. */
 export type ContactEmailStatus = 'ok' | 'bounced';
@@ -122,6 +131,13 @@ export interface StoredUser {
   /** Новый email при смене логина; до подтверждения контакт — старый. */
   pendingContactEmail?: string;
   pendingContactEmailRequestedAt?: string;
+  /**
+   * Второй фактор по почте включён. Почта остаётся контактом, а не логином:
+   * вход по-прежнему начинается с пароля.
+   */
+  emailOtpEnabled?: boolean;
+  /** Момент включения; без него флаг не считается подтверждённым. */
+  emailOtpEnabledAt?: string;
   createdAt?: string;
   updatedAt?: string;
   originalFirebaseId?: string;
@@ -242,7 +258,10 @@ export function normalizeStoredUser(
       }
     }
 
-    if (rawVersion < USER_SCHEMA_VERSION && user.contactEmail === undefined) {
+    if (
+      rawVersion < CONTACT_EMAIL_SCHEMA_VERSION &&
+      user.contactEmail === undefined
+    ) {
       // `raw.username`, не `user.username`: нормализация уже могла подставить
       // сюда legacy `email`, а он контактом не становится.
       const fromLogin = normalizeEmail(
@@ -303,6 +322,28 @@ export function normalizeStoredUser(
         missing.push('pendingContactEmailRequestedAt');
         delete user.pendingContactEmailRequestedAt;
       }
+    }
+
+    /*
+      Второй фактор по почте (v8). Отсутствие флага означает «выключено»: это
+      не выбор пользователя, а состояние до появления поля, и придумывать
+      включённый второй фактор нельзя. Флаг не снимаем, даже если контакт
+      позже пропал: вход в таком состоянии закрывается на проверке условий, а
+      тихое выключение второго фактора было бы ослаблением защиты без ведома
+      владельца.
+    */
+    if (typeof user.emailOtpEnabled !== 'boolean') {
+      missing.push('emailOtpEnabled');
+      user.emailOtpEnabled = false;
+    }
+    if (user.emailOtpEnabled) {
+      if (!isTimestamp(user.emailOtpEnabledAt)) {
+        missing.push('emailOtpEnabledAt');
+        delete user.emailOtpEnabledAt;
+      }
+    } else if (user.emailOtpEnabledAt !== undefined) {
+      missing.push('emailOtpEnabledAt');
+      delete user.emailOtpEnabledAt;
     }
   }
 

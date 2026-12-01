@@ -197,6 +197,7 @@ describe('normalizeUserProfiles', () => {
       displayName: 'No Pass',
       role: 'user',
       isBlocked: false,
+      emailOtpEnabled: false,
       createdAt: '2025-01-01T00:00:00.000Z',
       updatedAt: '2025-01-01T00:00:00.000Z',
     });

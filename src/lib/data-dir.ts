@@ -252,6 +252,33 @@ export function getSessionsFile(): string {
 }
 
 /**
+ * Каталог второй ступени входа: `<data-dir>/security`.
+ * Здесь только служебные записи второй ступени (хэши кодов и одноразовые
+ * challenge-записи); профили и листы остаются в своих каталогах.
+ */
+export function getSecurityDir(): string {
+  return path.join(getDataDir(), 'security');
+}
+
+/**
+ * Активные коды входа на почту: `security/email-otp.json`.
+ * Хранится только HMAC-хэш кода, срок и счётчик попыток; сам код на диск не
+ * попадает (см. `src/lib/security/email-otp-store.ts`).
+ */
+export function getEmailOtpFile(): string {
+  return path.join(getSecurityDir(), 'email-otp.json');
+}
+
+/**
+ * Живые challenge-записи второй ступени: `security/two-factor-challenges.json`.
+ * Подпись cookie самодостаточна, но одноразовость проверяется по записи
+ * (см. `src/lib/security/two-factor-challenge.ts`).
+ */
+export function getTwoFactorChallengesFile(): string {
+  return path.join(getSecurityDir(), 'two-factor-challenges.json');
+}
+
+/**
  * Служебное состояние процесса, которое не является данными пользователя:
  * `<data-dir>/.state`. Здесь живёт снапшот лимитера; каталог не бэкапится
  * отдельно и может быть потерян без потери аккаунтов.

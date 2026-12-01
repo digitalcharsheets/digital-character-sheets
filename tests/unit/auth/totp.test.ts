@@ -6,7 +6,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { issueRecoveryToken } from '@/lib/security/tokens';
 import { totpCodeForStep } from '@/lib/security/totp';
-import { authenticateUser, resetCredentialsWithToken } from '@/lib/server-auth';
+import {
+  authenticateUser,
+  resetCredentialsWithToken,
+  verifySecondFactor,
+} from '@/lib/server-auth';
 import {
   disableTotp,
   enableTotp,
@@ -59,7 +63,8 @@ describe('TOTP: enrollment, вход и backup-коды', () => {
 
     const withoutCode = await authenticateUser('totp-user', PASSWORD);
     expect(withoutCode.success).toBe(false);
-    expect(withoutCode.reason).toBe('totp_required');
+    expect(withoutCode.reason).toBe('two_factor_required');
+    expect(withoutCode.methods).toEqual(['totp']);
 
     const withCode = await authenticateUser('totp-user', PASSWORD, undefined, {
       totpCode: codeFor(setup.secret, 1),
@@ -153,15 +158,34 @@ describe('TOTP: enrollment, вход и backup-коды', () => {
     ).toBe(true);
   });
 
-  it('без DCS_TOTP_KEY вход не обходится паролем', async () => {
+  it('без доступного ключа вход не обходится паролем', async () => {
     const uid = await createUser('totp-nokey');
     const setup = await startTotpSetup(uid, PASSWORD);
     if (!setup.success) throw new Error('setup failed');
     await enableTotp(uid, codeFor(setup.secret, 0));
 
-    delete process.env.DCS_TOTP_KEY;
-    const unavailable = await authenticateUser('totp-nokey', PASSWORD);
-    expect(unavailable.success).toBe(false);
-    expect(unavailable.reason).toBe('totp_required');
+    // Другой ключ: секрет в профиле есть, расшифровать нечем.
+    process.env.DCS_TOTP_KEY = Buffer.alloc(32, 7).toString('base64');
+    const withoutCode = await authenticateUser('totp-nokey', PASSWORD);
+    expect(withoutCode.success).toBe(false);
+    // Сессии нет и близко: пароль открывает только вторую ступень.
+    expect(withoutCode.reason).toBe('two_factor_required');
+    expect(withoutCode.methods).toEqual(['totp']);
+
+    const second = await verifySecondFactor(uid, 'totp', '123456');
+    expect(second.success).toBe(false);
+    expect(second.success === false && second.reason).toBe('totp_unavailable');
+  });
+
+  it('битый ключ не превращает вход в 500', async () => {
+    const uid = await createUser('totp-broken-key');
+    const setup = await startTotpSetup(uid, PASSWORD);
+    if (!setup.success) throw new Error('setup failed');
+    await enableTotp(uid, codeFor(setup.secret, 0));
+
+    process.env.DCS_TOTP_KEY = 'not-a-valid-key';
+    const attempt = await authenticateUser('totp-broken-key', PASSWORD);
+    expect(attempt.success).toBe(false);
+    expect(attempt.reason).toBe('totp_unavailable');
   });
 });

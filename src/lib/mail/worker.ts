@@ -1,4 +1,5 @@
 import { withDataLock } from '../data-lock';
+import { EMAIL_OTP_TTL_MS } from '../security/email-otp-store';
 import { getStoredUser } from '../server-auth';
 import { readSiteSettingsCached } from '../site-settings';
 import { writeStoredUser, type StoredUser } from '../user-schema';
@@ -55,6 +56,7 @@ function recipientProblem(
     recipientKind: string;
     to: string;
     tokenHash?: string;
+    createdAt: string;
   },
   user: StoredUser,
 ): string | null {
@@ -83,8 +85,20 @@ function recipientProblem(
     job.kind === 'reset' ||
     job.kind === 'security' ||
     job.kind === 'service' ||
-    job.kind === 'test';
+    job.kind === 'test' ||
+    job.kind === 'email_otp';
   if (needsVerified && !user.contactEmailVerifiedAt) return 'not_verified';
+  /*
+    Код входа живёт десять минут. Письмо, которое пролежало в очереди дольше,
+    содержит мёртвый код: отправлять его — только путать человека, поэтому
+    снимаем его так же, как письмо выключенного способа.
+  */
+  if (job.kind === 'email_otp') {
+    if (!user.emailOtpEnabled) return 'email_otp_disabled';
+    const createdAt = Date.parse(job.createdAt);
+    if (!Number.isFinite(createdAt)) return 'invalid_job';
+    if (Date.now() - createdAt > EMAIL_OTP_TTL_MS) return 'code_expired';
+  }
   return null;
 }
 

@@ -29,6 +29,14 @@ export const en = {
   service: {
     heading: 'Service notice',
   },
+  loginCode: {
+    subject: (publicName: string) => `Sign-in code for ${publicName}`,
+    heading: 'Your sign-in code',
+    intro: (ttlMinutes: number) =>
+      `Enter this code to finish signing in. It is valid for ${ttlMinutes} minutes and can be used once.`,
+    ignore:
+      'If you were not trying to sign in, do not share this code with anyone and change your password: someone knows it.',
+  },
   security: {
     heading: 'Security notice',
     advice:
@@ -82,6 +90,18 @@ export const en = {
         subject: (publicName: string) => `Email removed from ${publicName}`,
         intro:
           'The mail contact was removed from your account. Address verification, password reset by email and security notices are now off.',
+      },
+      email_otp_enabled: {
+        subject: (publicName: string) =>
+          `Email sign-in code enabled in ${publicName}`,
+        intro:
+          'Sign-in by a code sent to this address is now enabled. Keep access to this mailbox: without it, sign-in may require your recovery phrase.',
+      },
+      email_otp_disabled: {
+        subject: (publicName: string) =>
+          `Email sign-in code disabled in ${publicName}`,
+        intro:
+          'Sign-in by a code sent to this address is now disabled and pending codes were cancelled.',
       },
     },
   },

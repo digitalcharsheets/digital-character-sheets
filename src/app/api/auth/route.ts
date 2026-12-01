@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
 
-import { jsonError } from '@/lib/api/respond';
-import { getInstanceConfig } from '@/lib/config';
-import { languageCookieHeader } from '@/lib/language';
-import { isConsentCurrent, requiredDocuments } from '@/lib/legal/consent-gate';
-import { appendConsent, latestConsent } from '@/lib/legal/consents';
-import { PRIVACY_VERSION } from '@/lib/legal/privacy';
+import { jsonError, NO_STORE } from '@/lib/api/respond';
+import {
+  completeLoginResponse,
+  consentGate,
+  loginRestriction,
+} from '@/lib/auth/login-gates';
 import { readAuthJson } from '@/lib/security/payload';
 import {
   accountRateLimitKey,
@@ -13,9 +13,8 @@ import {
   LOGIN_RATE_LIMIT,
   rateLimitKey,
 } from '@/lib/security/rate-limit';
+import { createTwoFactorChallenge } from '@/lib/security/two-factor-challenge';
 import { authenticateUser } from '@/lib/server-auth';
-import { sessionCookieHeader } from '@/lib/session';
-import { readSiteSettingsCached } from '@/lib/site-settings';
 
 /**
  * ─── LANDMARK: LOGIN (только существующие аккаунты) ─────────────────────────
@@ -28,6 +27,11 @@ import { readSiteSettingsCached } from '@/lib/site-settings';
  * пароль» неразличимы; 403 — аккаунт заблокирован (виден только после верного
  * пароля) или не принята действующая редакция политики; 429 — превышен лимит
  * попыток; 200 — сессия в httpOnly-cookie.
+ *
+ * Верный пароль при включённом втором факторе сессии не даёт: ответ
+ * `200 { twoFactorRequired: true, methods }` и короткий challenge в cookie
+ * `dcs_2fa`. Сессию выдаёт `POST /api/auth/2fa/verify` после кода. Клиент,
+ * который присылает TOTP-код сразу с паролем, проходит в один шаг.
  *
  * Длину пароля вход НЕ проверяет: политика (минимум 12) действует в момент
  * установки пароля, иначе аккаунты, созданные раньше, потеряли бы доступ.
@@ -93,7 +97,15 @@ export async function POST(request: Request) {
       totpCode,
     });
 
-    if (!result.success || !result.user) {
+    /*
+      Пароль верный, но второй фактор ещё не проверен: вместо сессии — короткий
+      challenge. Гейты роли и согласия прогоняются здесь же: незачем выдавать
+      challenge тому, кому вход всё равно закрыт.
+    */
+    const twoFactorPending =
+      !result.success && result.reason === 'two_factor_required';
+
+    if ((!result.success && !twoFactorPending) || !result.user) {
       // В журнал — только причина: логин и пароль в лог не попадают.
       console.warn(
         `[security] login rejected: reason=${result.reason ?? 'unknown'}`,
@@ -117,7 +129,8 @@ export async function POST(request: Request) {
       const status =
         result.reason === 'invalid_input'
           ? 400
-          : result.reason === 'blocked'
+          : result.reason === 'blocked' ||
+              result.reason === 'method_unavailable'
             ? 403
             : result.reason === 'totp_unavailable'
               ? 503
@@ -126,64 +139,34 @@ export async function POST(request: Request) {
     }
 
     // Вход может быть временно закрыт для всех, кроме админов и тестеров.
-    const siteSettings = await readSiteSettingsCached();
-    if (
-      siteSettings.access.loginRestrictedToStaff &&
-      result.user.role !== 'admin' &&
-      result.user.role !== 'tester'
-    ) {
-      return jsonError(
-        403,
-        'Sign-in is temporarily limited to administrators and testers.',
-        'login_restricted',
-      );
-    }
+    const restricted = await loginRestriction(result.user);
+    if (restricted) return restricted;
 
-    // Политика могла измениться, пока аккаунт жил: без принятой действующей
-    // редакции сессию не выдаём. Аккаунты, созданные до появления лога
-    // согласий, не имеют ни одной записи, поэтому проходят тот же путь.
-    const privacyEnabled = getInstanceConfig().legal.privacy.enabled;
-    const required = requiredDocuments();
-    const accepted = privacyEnabled
-      ? await latestConsent(result.user.uid)
-      : {
-          policyVersion: required.policyVersion,
-          termsVersion: required.termsVersion,
-        };
-    if (privacyEnabled && !isConsentCurrent(accepted, required)) {
-      if (consent !== true) {
-        return jsonError(
-          403,
-          'Accept the privacy policy and the terms to sign in.',
-          'privacy_consent_required',
-        );
-      }
-      if (privacyVersion !== PRIVACY_VERSION) {
-        return jsonError(
-          400,
-          'The privacy policy has changed. Reload the page and try again.',
-          'privacy_version_mismatch',
-        );
-      }
-      if (required.termsVersion && termsVersion !== required.termsVersion) {
-        return jsonError(
-          400,
-          'The terms of use have changed. Reload the page and try again.',
-          'terms_version_mismatch',
-        );
-      }
-      try {
-        await appendConsent({
-          uid: result.user.uid,
-          version: privacyVersion,
-          ...(required.termsVersion
-            ? { termsVersion: required.termsVersion }
-            : {}),
-          source: 'login',
-        });
-      } catch (error) {
-        console.error('[dcs] consents.jsonl: запись не удалась', error);
-      }
+    // Согласие принимается на этой ступени: только здесь есть галочка и
+    // версии документов.
+    const consentFailure = await consentGate({
+      uid: result.user.uid,
+      consent,
+      privacyVersion,
+      termsVersion,
+    });
+    if (consentFailure) return consentFailure;
+
+    if (twoFactorPending) {
+      // Challenge живёт 5 минут, одноразовый, и новый гасит предыдущий
+      // challenge того же аккаунта.
+      const challenge = await createTwoFactorChallenge(result.user.uid);
+      const response = NextResponse.json(
+        {
+          success: false,
+          reason: 'two_factor_required',
+          twoFactorRequired: true,
+          methods: result.methods ?? [],
+        },
+        { headers: NO_STORE },
+      );
+      response.headers.append('Set-Cookie', challenge.cookieHeader);
+      return response;
     }
 
     // Успешный вход обнуляет счётчик неудач и для пары IP+логин, и для
@@ -191,28 +174,10 @@ export async function POST(request: Request) {
     authLimiter.reset(loginKey);
     authLimiter.reset(accountKey);
 
-    // Сессия — подписанная httpOnly-cookie; дальше uid берётся только из неё.
-    const response = NextResponse.json({
-      success: true,
+    return completeLoginResponse(result.user, {
       isNewUser: result.isNewUser,
       user: result.user,
     });
-    response.headers.append(
-      'Set-Cookie',
-      await sessionCookieHeader(result.user.uid),
-    );
-    /*
-      Язык из профиля переносим в cookie: он выбран на другом устройстве, а
-      первый HTML этого — cookie или `Accept-Language`. Профиль без языка
-      (старый аккаунт) ничего не навязывает.
-    */
-    if (result.user.language) {
-      response.headers.append(
-        'Set-Cookie',
-        languageCookieHeader(result.user.language),
-      );
-    }
-    return response;
   } catch (error) {
     return jsonError(500, 'An unexpected error occurred.');
   }

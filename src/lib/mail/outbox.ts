@@ -34,7 +34,14 @@ import { normalizeEmail } from './address';
  *   • `events.jsonl` хранит uid, kind, status — без адреса и тела.
  */
 
-export type MailKind = 'verify' | 'reset' | 'security' | 'service' | 'test';
+export type MailKind =
+  | 'verify'
+  | 'reset'
+  | 'security'
+  | 'service'
+  | 'test'
+  /** Код второй ступени входа: письмо на каждый запрос, до 10 минут жизни. */
+  | 'email_otp';
 export type MailRecipientKind = 'contact' | 'pending' | 'former';
 
 export interface MailJob {
@@ -83,6 +90,9 @@ const URGENT_KINDS: ReadonlySet<MailKind> = new Set([
   'verify',
   'reset',
   'security',
+  // Без этого письма вход не завершить, поэтому переполнение очереди его не
+  // отбрасывает: иначе пользователь с одним email-OTP остался бы без входа.
+  'email_otp',
 ]);
 
 const MAIL_KINDS: ReadonlySet<MailKind> = new Set([
@@ -91,6 +101,7 @@ const MAIL_KINDS: ReadonlySet<MailKind> = new Set([
   'security',
   'service',
   'test',
+  'email_otp',
 ]);
 
 const RECIPIENT_KINDS: ReadonlySet<MailRecipientKind> = new Set([

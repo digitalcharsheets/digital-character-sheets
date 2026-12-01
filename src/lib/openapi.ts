@@ -379,6 +379,62 @@ export const openApiDocument = {
         },
         additionalProperties: false,
       },
+      TwoFactorCodeRequest: {
+        type: 'object',
+        properties: {
+          method: {
+            type: 'string',
+            enum: ['email'],
+            description: 'Only email delivers a code; TOTP needs no request.',
+          },
+        },
+        additionalProperties: false,
+      },
+      TwoFactorCodeSentResponse: {
+        type: 'object',
+        required: ['success', 'method', 'sentTo', 'expiresAt'],
+        properties: {
+          success: { type: 'boolean' },
+          method: { type: 'string', enum: ['email'] },
+          sentTo: {
+            type: 'string',
+            description: 'Masked address, e.g. `a***@example.com`.',
+          },
+          expiresAt: { type: 'string', format: 'date-time' },
+          codeLength: { type: 'integer', enum: [6] },
+          retryAfterSeconds: {
+            type: 'integer',
+            description: 'How long the resend button stays disabled.',
+          },
+        },
+        additionalProperties: false,
+      },
+      TwoFactorVerifyRequest: {
+        type: 'object',
+        required: ['method', 'code'],
+        properties: {
+          method: { type: 'string', enum: ['totp', 'email'] },
+          code: {
+            type: 'string',
+            description:
+              'Six digits for email, six digits or a backup code for TOTP.',
+          },
+        },
+        additionalProperties: false,
+      },
+      EmailOtpToggleRequest: {
+        type: 'object',
+        required: ['currentPassword'],
+        properties: {
+          currentPassword: { type: 'string' },
+          code: {
+            type: 'string',
+            description:
+              'Current TOTP or backup code; required only when TOTP is enabled.',
+          },
+        },
+        additionalProperties: false,
+      },
       TotpSetupRequest: {
         type: 'object',
         required: ['currentPassword'],
@@ -1623,6 +1679,111 @@ export const openApiDocument = {
           409: errorResponse('Two-factor authentication is not enabled.'),
           429: { $ref: '#/components/responses/RateLimited' },
           503: errorResponse('DCS_TOTP_KEY is not configured.'),
+        },
+      },
+    },
+    '/api/auth/2fa/request': {
+      post: {
+        tags: ['Authentication'],
+        operationId: 'requestSecondFactorCode',
+        summary: 'Send a sign-in code by email',
+        description:
+          'Second step of the two-factor sign-in. Requires the `dcs_2fa` challenge cookie issued by `POST /api/auth` after a correct password; the uid comes only from that cookie. Sends a six-digit code that lives 10 minutes, works once and is stored only as an HMAC hash. Rate limited: one send per 60 seconds, 5 per 15 minutes and 5 per day per account, 20 per hour per IP. The full address never leaves the server — the response names `a***@domain`.',
+        security: [],
+        requestBody: jsonBody(ref('TwoFactorCodeRequest')),
+        responses: {
+          200: jsonResponse(
+            'Code queued for delivery.',
+            ref('TwoFactorCodeSentResponse'),
+          ),
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: errorResponse(
+            'No live challenge: sign in with the password again (`reason: challenge_required`).',
+          ),
+          403: errorResponse(
+            'Account is blocked, or email sign-in is not enabled (`reason: method_unavailable`).',
+          ),
+          429: { $ref: '#/components/responses/RateLimited' },
+          503: errorResponse(
+            'The mail channel is not available (`reason: mail_unavailable`).',
+          ),
+        },
+      },
+    },
+    '/api/auth/2fa/verify': {
+      post: {
+        tags: ['Authentication'],
+        operationId: 'verifySecondFactor',
+        summary: 'Finish the two-factor sign-in',
+        description:
+          'Second step: checks the TOTP or email code against the uid from the `dcs_2fa` challenge cookie and only then sets the session cookie. The challenge is single-use and lives five minutes; a successful code is consumed. An email code can be tried five times, then it is deleted. Rate limited to 10 attempts per 15 minutes per account and 30 per IP.',
+        security: [],
+        requestBody: jsonBody(ref('TwoFactorVerifyRequest')),
+        responses: {
+          200: {
+            ...jsonResponse('Session cookie set.', ref('AuthSessionResponse')),
+            headers: {
+              'Set-Cookie': {
+                description:
+                  '`__Host-dcs_session` in production; the `dcs_2fa` challenge cookie is cleared in the same response.',
+                schema: { type: 'string' },
+              },
+            },
+          },
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: errorResponse(
+            'No live challenge, a wrong code (`totp_invalid`, `email_otp_invalid`) or an expired code (`email_otp_expired`).',
+          ),
+          403: errorResponse(
+            'Method unavailable, account blocked, or the current privacy policy has not been accepted (`privacy_consent_required`).',
+          ),
+          429: errorResponse(
+            'Too many attempts, or the code was deleted after five wrong ones (`email_otp_too_many_attempts`).',
+          ),
+          503: errorResponse('`DCS_TOTP_KEY` is not configured.'),
+        },
+      },
+    },
+    '/api/auth/email-otp': {
+      post: {
+        tags: ['Authentication'],
+        operationId: 'enableEmailOtp',
+        summary: 'Enable sign-in codes by email',
+        description:
+          'Requires the current password and, when TOTP is enabled, a valid TOTP or backup code. Needs a verified contact address that is not bounced, no pending address change, and a ready mail channel. Enabling alone is enough: TOTP is not a precondition, but losing the mailbox may then require the recovery phrase. Other sessions are revoked; the owner receives a security notice.',
+        requestBody: jsonBody(ref('EmailOtpToggleRequest')),
+        responses: {
+          200: jsonResponse(
+            'Email sign-in codes enabled.',
+            ref('SimpleSuccess'),
+          ),
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          403: errorResponse(
+            'Wrong password or code, no verified address, the address bounced, or the mail channel is off (`mail_unavailable`).',
+          ),
+          409: errorResponse('Already enabled.'),
+          429: { $ref: '#/components/responses/RateLimited' },
+          503: errorResponse('Mail channel is not available.'),
+        },
+      },
+      delete: {
+        tags: ['Authentication'],
+        operationId: 'disableEmailOtp',
+        summary: 'Disable sign-in codes by email',
+        description:
+          'Requires the current password and, when TOTP is enabled, a valid code. Pending sign-in codes are revoked and other sessions are ended; TOTP and backup codes keep working.',
+        requestBody: jsonBody(ref('EmailOtpToggleRequest')),
+        responses: {
+          200: jsonResponse(
+            'Email sign-in codes disabled.',
+            ref('SimpleSuccess'),
+          ),
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          403: errorResponse('Wrong password or code.'),
+          409: errorResponse('Not enabled.'),
+          429: { $ref: '#/components/responses/RateLimited' },
         },
       },
     },

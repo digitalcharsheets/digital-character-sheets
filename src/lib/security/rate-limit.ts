@@ -145,6 +145,47 @@ export const AUTH_MUTATION_RATE_LIMIT: RateLimitRule = {
   windowMs: 10 * 60_000,
 };
 
+/**
+ * Код входа на почту — письмо на каждый запрос, поэтому отправка ограничена
+ * четвёркой окон: минутная пауза от «нажал ещё раз», пять за 15 минут, пять в
+ * сутки на аккаунт и двадцать в час на адрес. Сутки и IP считаются отдельно:
+ * смена сетей не должна обходить дневной потолок письма.
+ */
+export const EMAIL_OTP_SEND_COOLDOWN_RATE_LIMIT: RateLimitRule = {
+  limit: 1,
+  windowMs: 60_000,
+};
+
+export const EMAIL_OTP_SEND_RATE_LIMIT: RateLimitRule = {
+  limit: 5,
+  windowMs: 15 * 60_000,
+};
+
+export const EMAIL_OTP_DAILY_RATE_LIMIT: RateLimitRule = {
+  limit: 5,
+  windowMs: 24 * 60 * 60_000,
+};
+
+export const EMAIL_OTP_IP_RATE_LIMIT: RateLimitRule = {
+  limit: 20,
+  windowMs: 60 * 60_000,
+};
+
+/**
+ * Проверка кода: пять неверных попыток на код уже удаляют код, лимитер
+ * добавляет потолок на перебор многих кодов — 10 проверок за 15 минут на
+ * аккаунт и 30 на адрес.
+ */
+export const EMAIL_OTP_VERIFY_RATE_LIMIT: RateLimitRule = {
+  limit: 10,
+  windowMs: 15 * 60_000,
+};
+
+export const EMAIL_OTP_VERIFY_IP_RATE_LIMIT: RateLimitRule = {
+  limit: 30,
+  windowMs: 15 * 60_000,
+};
+
 const MAX_STORE_KEYS = 10_000;
 
 export function createMemoryRateLimitStore(): RateLimitStore {

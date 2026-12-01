@@ -16,6 +16,7 @@ import { isUid, normalizeLogin } from './ids';
 import { getMailRuntimeConfig } from './mail/config';
 import { readEmailIndexForUpdate, writeEmailIndex } from './mail/email-index';
 import { applyLoginChangeToContact } from './mail/login-change';
+import { revokeEmailOtpCode } from './security/email-otp-store';
 import { hashPasswordAsync, passwordPolicyError } from './security/password';
 import { revokeAllSessionsForUser } from './security/sessions';
 import { type StoredUser } from './server-auth';
@@ -202,6 +203,9 @@ export async function updateUserByAdmin(
     // Флаг нужен снаружи лока: после записи профиля гасим сессии, уже не
     // держа файловый мьютекс.
     let passwordChanged = false;
+    // Блокировка тоже снимает выданный код входа, а пишется код в другой файл:
+    // делать это внутри лока нельзя (он не реентрантный).
+    let blocked = false;
     const result = await withDataLock(
       async (): Promise<AdminActionResponse> => {
         const stored = await readStoredUser(targetUid);
@@ -318,6 +322,7 @@ export async function updateUserByAdmin(
             } as AdminActionResponse;
           }
           updated.isBlocked = patch.isBlocked;
+          blocked = patch.isBlocked === true;
           if (patch.isBlocked) {
             updated.blockedAt = new Date().toISOString();
           } else {
@@ -378,6 +383,19 @@ export async function updateUserByAdmin(
         };
       },
     );
+
+    /*
+      Пароль сменил администратор или аккаунт заблокировали: выданный код
+      входа больше не должен действовать. Пароль меняет привязку кода сам, но
+      при блокировке пароль тот же — там нужен явный отзыв.
+    */
+    if (result.success && (passwordChanged || blocked)) {
+      try {
+        await revokeEmailOtpCode(targetUid);
+      } catch (e) {
+        console.error('Failed to revoke email OTP code:', e);
+      }
+    }
 
     // Пароль сменил администратор: все живые сессии пользователя гасим —
     // старый пароль больше не действует, значит и старые сессии не должны.

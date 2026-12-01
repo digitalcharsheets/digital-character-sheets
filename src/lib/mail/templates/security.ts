@@ -14,7 +14,9 @@ export type SecurityEvent =
   | 'recovery_used'
   | 'account_blocked'
   | 'account_unblocked'
-  | 'email_removed';
+  | 'email_removed'
+  | 'email_otp_enabled'
+  | 'email_otp_disabled';
 
 export interface RenderedSecurityMail {
   subject: string;
