@@ -328,25 +328,58 @@ const CreationField = ({
 const MetaBlock = ({
   title,
   action,
+  collapsible = false,
   children,
 }: {
   title: string;
   /** Кнопка правки блока: у состояний она своя, отдельно от всей «Информации». */
   action?: React.ReactNode;
+  /** Заголовок можно свернуть: блок остаётся в дереве, контент прячется. */
+  collapsible?: boolean;
   children: React.ReactNode;
-}) => (
-  <div className="space-y-2">
+}) => {
+  const [open, setOpen] = React.useState(true);
+  const header = (
     <div className="flex items-center justify-between gap-2">
-      <h4 className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
-        {title}
-      </h4>
+      {collapsible ? (
+        <CollapsibleTrigger className="hover:text-foreground flex items-center gap-1 text-left transition-colors">
+          <h4 className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
+            {title}
+          </h4>
+          {open ? (
+            <ChevronDown className="h-3.5 w-3.5" />
+          ) : (
+            <ChevronRight className="h-3.5 w-3.5" />
+          )}
+        </CollapsibleTrigger>
+      ) : (
+        <h4 className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
+          {title}
+        </h4>
+      )}
       {action}
     </div>
+  );
+  const content = (
     <div className="grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-3">
       {children}
     </div>
-  </div>
-);
+  );
+  if (!collapsible) {
+    return (
+      <div className="space-y-2">
+        {header}
+        {content}
+      </div>
+    );
+  }
+  return (
+    <Collapsible open={open} onOpenChange={setOpen} className="space-y-2">
+      {header}
+      <CollapsibleContent>{content}</CollapsibleContent>
+    </Collapsible>
+  );
+};
 
 export const InfoSection = ({
   character,
@@ -494,7 +527,7 @@ export const InfoSection = ({
       <CardContent className="pt-0">
         <TooltipProvider delayDuration={150}>
           <div className="space-y-5">
-            <MetaBlock title={t('dh2.personalSection')}>
+            <MetaBlock title={t('dh2.personalSection')} collapsible>
               <DetailField
                 label={t('common.characterName')}
                 value={character.name}

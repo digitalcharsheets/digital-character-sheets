@@ -11,6 +11,11 @@ release that introduced it.
 
 ## [Unreleased]
 
+### Added
+
+- The «Personal data» block of «Information» can be collapsed; the edit
+  action stays in its header.
+
 ### Fixed
 
 - On the phone, armour AP/type values are centred like on desktop.
