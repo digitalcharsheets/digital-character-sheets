@@ -1103,12 +1103,12 @@ export const SkillsTalentsSection = React.forwardRef<
                                     </Popover>
                                   )}
                                   <div className="flex-grow">
-                                    <CollapsibleTrigger className="hover:bg-accent/50 -mx-2 flex w-full items-center justify-between rounded px-2 py-1 text-left transition-colors">
+                                    <CollapsibleTrigger className="hover:bg-accent/50 -mx-2 flex w-full items-center justify-between rounded px-2 py-1 text-left transition-colors [&[data-state=open]>svg]:rotate-180">
                                       <p className="text-foreground flex-grow font-medium break-words">
                                         {talent.name}
                                       </p>
                                       {talent.description && (
-                                        <ChevronDown className="ml-2 h-4 w-4 shrink-0 transition-transform duration-200 data-[state=open]:rotate-180" />
+                                        <ChevronDown className="ml-2 h-4 w-4 shrink-0 transition-transform duration-200" />
                                       )}
                                     </CollapsibleTrigger>
                                     {talent.description && (

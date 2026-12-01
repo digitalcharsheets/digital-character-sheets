@@ -18,6 +18,9 @@ release that introduced it.
 
 ### Fixed
 
+- The talent description chevron now rotates when the card is opened: the
+  rotation selector was on the icon itself instead of the trigger state.
+
 - On the phone, armour AP/type values are centred like on desktop.
 - The phone vitals block follows the desktop order: Wounds/Fate in one row,
   Fatigue full width, Critical conditions under it, Insanity/Corruption in
