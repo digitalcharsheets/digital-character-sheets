@@ -11,6 +11,11 @@ release that introduced it.
 
 ## [Unreleased]
 
+### Fixed
+
+- The skill name column now absorbs the table width, and the delete column is
+  fixed; the empty strip on the right in edit mode is gone.
+
 ### Added
 
 - Conditions can be reordered with the grip handle in the editing list; the

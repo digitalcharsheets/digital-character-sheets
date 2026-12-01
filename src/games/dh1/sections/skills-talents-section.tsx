@@ -147,13 +147,13 @@ const SkillTable = ({
   return (
     <SortableRows ids={skillIds} labelById={labelsById} onReorder={onReorder}>
       <div className="overflow-hidden rounded-lg border">
-        <Table>
+        <Table className="table-fixed">
           <TableHeader>
             <TableRow>
               {!readOnly && <TableHead className="w-8 p-0" aria-hidden />}
               <TableHead className="w-8 p-0" aria-hidden />
               <TableHead
-                className={cn('w-2/5 px-2 text-xs', compact && 'w-[35%] p-1')}
+                className={cn('px-2 text-xs', compact && 'w-[35%] p-1')}
               >
                 {t('common.name')}
               </TableHead>
@@ -208,7 +208,9 @@ const SkillTable = ({
                 </TableHead>
               )}
               {editing && (
-                <TableHead className={cn(compact && 'p-1')}></TableHead>
+                <TableHead
+                  className={cn('w-10 p-0', compact && 'p-1')}
+                ></TableHead>
               )}
             </TableRow>
           </TableHeader>
@@ -266,7 +268,9 @@ const SkillTable = ({
                           </Popover>
                         )}
                       </TableCell>
-                      <TableCell className={cn('px-2', compact && 'p-1')}>
+                      <TableCell
+                        className={cn('w-full px-2', compact && 'p-1')}
+                      >
                         {editing ? (
                           <Input
                             defaultValue={skill.name}
@@ -388,7 +392,12 @@ const SkillTable = ({
                         </TableCell>
                       )}
                       {editing && (
-                        <TableCell className={cn(compact && 'p-1')}>
+                        <TableCell
+                          className={cn(
+                            'w-10 p-0 text-center',
+                            compact && 'p-1',
+                          )}
+                        >
                           <Button
                             variant="ghost"
                             size="icon"
