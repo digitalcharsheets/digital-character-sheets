@@ -641,163 +641,169 @@ export const Dh1Sheet = React.forwardRef<
                 })}
               </div>
             </div>
-            <div className="mt-1 grid grid-cols-2 gap-1 px-1 md:col-span-2">
-              <MetricBox
-                title={t('dh1.wounds')}
-                notes={getPointsObject(character.wounds).notes}
-                onNoteChange={(val) =>
-                  updateCharacter(character.id, {
-                    wounds: {
-                      ...getPointsObject(character.wounds),
-                      notes: val,
-                    },
-                  })
-                }
-                editing={editingPoints.wounds}
-                onEdit={() => openPointEditing('wounds')}
-                onSave={() => savePoint('wounds')}
-                isCompactView={isPhoneView}
-                hideNotes={hideNotes}
-                showEditButtons={showEditButtons}
-              >
-                <div className="flex items-center justify-center gap-1">
-                  {editingPoints.wounds ? (
-                    <>
-                      <Input
-                        type="number"
-                        value={editablePoints.wounds.current}
-                        onChange={(e) =>
-                          handleNestedPointsChange(
-                            'wounds',
-                            'current',
-                            e.target.value,
-                          )
-                        }
-                        className="h-6 w-10 px-1 text-center text-xs"
-                      />
-                      <span className="text-muted-foreground text-10px">/</span>
-                      <Input
-                        type="number"
-                        value={editablePoints.wounds.max}
-                        onChange={(e) =>
-                          handleNestedPointsChange(
-                            'wounds',
-                            'max',
-                            e.target.value,
-                          )
-                        }
-                        className="h-6 w-10 px-1 text-center text-xs"
-                      />
-                    </>
-                  ) : (
-                    <div className="flex items-center justify-center gap-1">
-                      <Button
-                        size="icon"
-                        variant="outline"
-                        className="h-5 w-5"
-                        onClick={() => handlePointChange('wounds', -1)}
-                      >
-                        <Minus className="h-3 w-3" />
-                      </Button>
-                      <span className="min-w-[1.2rem] text-center text-sm font-bold">
-                        {getPointsObject(character.wounds).current}
-                      </span>
-                      <Button
-                        size="icon"
-                        variant="outline"
-                        className="h-5 w-5"
-                        onClick={() => handlePointChange('wounds', 1)}
-                      >
-                        <Plus className="h-3 w-3" />
-                      </Button>
-                      <span className="text-muted-foreground text-10px mx-0.5">
-                        /
-                      </span>
-                      <span className="text-sm">
-                        {getPointsObject(character.wounds).max}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </MetricBox>
-              <MetricBox
-                title={t('dh1.fatePoints')}
-                notes={getPointsObject(character.fatePoints).notes}
-                onNoteChange={(val) =>
-                  updateCharacter(character.id, {
-                    fatePoints: {
-                      ...getPointsObject(character.fatePoints),
-                      notes: val,
-                    },
-                  })
-                }
-                editing={editingPoints.fatePoints}
-                onEdit={() => openPointEditing('fatePoints')}
-                onSave={() => savePoint('fatePoints')}
-                isCompactView={isPhoneView}
-                hideNotes={hideNotes}
-                showEditButtons={showEditButtons}
-              >
-                <div className="flex items-center justify-center gap-1">
-                  {editingPoints.fatePoints ? (
-                    <>
-                      <Input
-                        type="number"
-                        value={editablePoints.fatePoints.current}
-                        onChange={(e) =>
-                          handleNestedPointsChange(
-                            'fatePoints',
-                            'current',
-                            e.target.value,
-                          )
-                        }
-                        className="h-6 w-10 px-1 text-center text-xs"
-                      />
-                      <span className="text-muted-foreground text-10px">/</span>
-                      <Input
-                        type="number"
-                        value={editablePoints.fatePoints.max}
-                        onChange={(e) =>
-                          handleNestedPointsChange(
-                            'fatePoints',
-                            'max',
-                            e.target.value,
-                          )
-                        }
-                        className="h-6 w-10 px-1 text-center text-xs"
-                      />
-                    </>
-                  ) : (
-                    <div className="flex items-center justify-center gap-1">
-                      <Button
-                        size="icon"
-                        variant="outline"
-                        className="h-5 w-5"
-                        onClick={() => handlePointChange('fatePoints', -1)}
-                      >
-                        <Minus className="h-3 w-3" />
-                      </Button>
-                      <span className="min-w-[1.2rem] text-center text-sm font-bold">
-                        {getPointsObject(character.fatePoints).current}
-                      </span>
-                      <Button
-                        size="icon"
-                        variant="outline"
-                        className="h-5 w-5"
-                        onClick={() => handlePointChange('fatePoints', 1)}
-                      >
-                        <Plus className="h-3 w-3" />
-                      </Button>
-                      <span className="text-muted-foreground text-10px mx-0.5">
-                        /
-                      </span>
-                      <span className="text-sm">
-                        {getPointsObject(character.fatePoints).max}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </MetricBox>
+            <div className="mt-1 space-y-1 px-1 md:col-span-2">
+              <div className="grid grid-cols-2 gap-1">
+                <MetricBox
+                  title={t('dh1.wounds')}
+                  notes={getPointsObject(character.wounds).notes}
+                  onNoteChange={(val) =>
+                    updateCharacter(character.id, {
+                      wounds: {
+                        ...getPointsObject(character.wounds),
+                        notes: val,
+                      },
+                    })
+                  }
+                  editing={editingPoints.wounds}
+                  onEdit={() => openPointEditing('wounds')}
+                  onSave={() => savePoint('wounds')}
+                  isCompactView={isPhoneView}
+                  hideNotes={hideNotes}
+                  showEditButtons={showEditButtons}
+                >
+                  <div className="flex items-center justify-center gap-1">
+                    {editingPoints.wounds ? (
+                      <>
+                        <Input
+                          type="number"
+                          value={editablePoints.wounds.current}
+                          onChange={(e) =>
+                            handleNestedPointsChange(
+                              'wounds',
+                              'current',
+                              e.target.value,
+                            )
+                          }
+                          className="h-6 w-10 px-1 text-center text-xs"
+                        />
+                        <span className="text-muted-foreground text-10px">
+                          /
+                        </span>
+                        <Input
+                          type="number"
+                          value={editablePoints.wounds.max}
+                          onChange={(e) =>
+                            handleNestedPointsChange(
+                              'wounds',
+                              'max',
+                              e.target.value,
+                            )
+                          }
+                          className="h-6 w-10 px-1 text-center text-xs"
+                        />
+                      </>
+                    ) : (
+                      <div className="flex items-center justify-center gap-1">
+                        <Button
+                          size="icon"
+                          variant="outline"
+                          className="h-5 w-5"
+                          onClick={() => handlePointChange('wounds', -1)}
+                        >
+                          <Minus className="h-3 w-3" />
+                        </Button>
+                        <span className="min-w-[1.2rem] text-center text-sm font-bold">
+                          {getPointsObject(character.wounds).current}
+                        </span>
+                        <Button
+                          size="icon"
+                          variant="outline"
+                          className="h-5 w-5"
+                          onClick={() => handlePointChange('wounds', 1)}
+                        >
+                          <Plus className="h-3 w-3" />
+                        </Button>
+                        <span className="text-muted-foreground text-10px mx-0.5">
+                          /
+                        </span>
+                        <span className="text-sm">
+                          {getPointsObject(character.wounds).max}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </MetricBox>
+                <MetricBox
+                  title={t('dh1.fatePoints')}
+                  notes={getPointsObject(character.fatePoints).notes}
+                  onNoteChange={(val) =>
+                    updateCharacter(character.id, {
+                      fatePoints: {
+                        ...getPointsObject(character.fatePoints),
+                        notes: val,
+                      },
+                    })
+                  }
+                  editing={editingPoints.fatePoints}
+                  onEdit={() => openPointEditing('fatePoints')}
+                  onSave={() => savePoint('fatePoints')}
+                  isCompactView={isPhoneView}
+                  hideNotes={hideNotes}
+                  showEditButtons={showEditButtons}
+                >
+                  <div className="flex items-center justify-center gap-1">
+                    {editingPoints.fatePoints ? (
+                      <>
+                        <Input
+                          type="number"
+                          value={editablePoints.fatePoints.current}
+                          onChange={(e) =>
+                            handleNestedPointsChange(
+                              'fatePoints',
+                              'current',
+                              e.target.value,
+                            )
+                          }
+                          className="h-6 w-10 px-1 text-center text-xs"
+                        />
+                        <span className="text-muted-foreground text-10px">
+                          /
+                        </span>
+                        <Input
+                          type="number"
+                          value={editablePoints.fatePoints.max}
+                          onChange={(e) =>
+                            handleNestedPointsChange(
+                              'fatePoints',
+                              'max',
+                              e.target.value,
+                            )
+                          }
+                          className="h-6 w-10 px-1 text-center text-xs"
+                        />
+                      </>
+                    ) : (
+                      <div className="flex items-center justify-center gap-1">
+                        <Button
+                          size="icon"
+                          variant="outline"
+                          className="h-5 w-5"
+                          onClick={() => handlePointChange('fatePoints', -1)}
+                        >
+                          <Minus className="h-3 w-3" />
+                        </Button>
+                        <span className="min-w-[1.2rem] text-center text-sm font-bold">
+                          {getPointsObject(character.fatePoints).current}
+                        </span>
+                        <Button
+                          size="icon"
+                          variant="outline"
+                          className="h-5 w-5"
+                          onClick={() => handlePointChange('fatePoints', 1)}
+                        >
+                          <Plus className="h-3 w-3" />
+                        </Button>
+                        <span className="text-muted-foreground text-10px mx-0.5">
+                          /
+                        </span>
+                        <span className="text-sm">
+                          {getPointsObject(character.fatePoints).max}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </MetricBox>
+              </div>
               {/* ─── LANDMARK: COMPACT VIEW FATIGUE COUNTERS ─── */}
               {/* У 1-й редакции одно поле усталости — fatigue1st. */}
               <MetricBox
@@ -863,107 +869,155 @@ export const Dh1Sheet = React.forwardRef<
                 </div>
               </MetricBox>
               {/* ─── END COMPACT VIEW FATIGUE COUNTERS ─── */}
-
-              <MetricBox
-                title={t('dh1.insanity')}
-                notes={getSimplePointsObject(character.insanityPoints).notes}
-                onNoteChange={(val) =>
-                  updateCharacter(character.id, {
-                    insanityPoints: {
-                      ...getSimplePointsObject(character.insanityPoints),
-                      notes: val,
-                    },
-                  })
-                }
-                editing={editingPoints.insanity}
-                onEdit={() => openPointEditing('insanity')}
-                onSave={() => savePoint('insanity')}
-                isCompactView={isPhoneView}
-                hideNotes={hideNotes}
-                showEditButtons={showEditButtons}
-              >
-                <div className="flex items-center justify-center">
-                  {editingPoints.insanity ? (
-                    <Input
-                      type="number"
-                      value={editableSimplePoints.insanity}
-                      onChange={(e) =>
-                        setEditableSimplePoints((prev) => ({
-                          ...prev,
-                          insanity: Math.max(
-                            0,
-                            Math.min(100, parseInt(e.target.value, 10) || 0),
-                          ),
-                        }))
-                      }
-                      className="h-7 w-14 text-center text-sm font-bold"
-                    />
-                  ) : (
-                    <PointsStepper
-                      value={
-                        getSimplePointsObject(character.insanityPoints).total
-                      }
-                      onChange={(delta) =>
-                        changeSimplePoints('insanityPoints', delta)
-                      }
-                      decreaseLabel={t('dh1.decreaseInsanity')}
-                      increaseLabel={t('dh1.increaseInsanity')}
-                      testId="insanity-points"
-                      size="sm"
-                    />
+              <div className="rounded-lg border p-2">
+                <h4 className="mb-2 text-sm font-semibold">
+                  {t('dh1.criticalConditions')}
+                </h4>
+                <div className="space-y-2">
+                  {(character.criticalConditions || []).map((condition) => (
+                    <div
+                      key={condition.id}
+                      className="bg-muted/50 flex items-center justify-between gap-2 rounded-md p-2"
+                    >
+                      <span className="flex-1 text-sm break-words">
+                        {condition.name}
+                      </span>
+                      {showEditButtons && (
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="text-destructive hover:text-destructive h-6 w-6"
+                          onClick={() => removeCriticalCondition(condition.id)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </div>
+                  ))}
+                  {showEditButtons && (
+                    <div className="flex gap-2 pt-2">
+                      <Input
+                        placeholder={t('dh1.addCriticalCondition')}
+                        value={newCriticalCondition}
+                        onChange={(e) =>
+                          setNewCriticalCondition(e.target.value)
+                        }
+                        onKeyDown={(e) =>
+                          e.key === 'Enter' && addCriticalCondition()
+                        }
+                      />
+                      <Button onClick={addCriticalCondition} size="sm">
+                        <Plus className="mr-2 h-4 w-4" /> {t('common.add')}
+                      </Button>
+                    </div>
                   )}
                 </div>
-              </MetricBox>
-              <MetricBox
-                title={t('dh1.corruption')}
-                notes={getSimplePointsObject(character.corruptionPoints).notes}
-                onNoteChange={(val) =>
-                  updateCharacter(character.id, {
-                    corruptionPoints: {
-                      ...getSimplePointsObject(character.corruptionPoints),
-                      notes: val,
-                    },
-                  })
-                }
-                editing={editingPoints.corruption}
-                onEdit={() => openPointEditing('corruption')}
-                onSave={() => savePoint('corruption')}
-                isCompactView={isPhoneView}
-                hideNotes={hideNotes}
-                showEditButtons={showEditButtons}
-              >
-                <div className="flex items-center justify-center">
-                  {editingPoints.corruption ? (
-                    <Input
-                      type="number"
-                      value={editableSimplePoints.corruption}
-                      onChange={(e) =>
-                        setEditableSimplePoints((prev) => ({
-                          ...prev,
-                          corruption: Math.max(
-                            0,
-                            Math.min(100, parseInt(e.target.value, 10) || 0),
-                          ),
-                        }))
-                      }
-                      className="h-7 w-14 text-center text-sm font-bold"
-                    />
-                  ) : (
-                    <PointsStepper
-                      value={
-                        getSimplePointsObject(character.corruptionPoints).total
-                      }
-                      onChange={(delta) =>
-                        changeSimplePoints('corruptionPoints', delta)
-                      }
-                      decreaseLabel={t('dh1.decreaseCorruption')}
-                      increaseLabel={t('dh1.increaseCorruption')}
-                      testId="corruption-points"
-                      size="sm"
-                    />
-                  )}
-                </div>
-              </MetricBox>
+              </div>
+              <div className="grid grid-cols-2 gap-1">
+                <MetricBox
+                  title={t('dh1.insanity')}
+                  notes={getSimplePointsObject(character.insanityPoints).notes}
+                  onNoteChange={(val) =>
+                    updateCharacter(character.id, {
+                      insanityPoints: {
+                        ...getSimplePointsObject(character.insanityPoints),
+                        notes: val,
+                      },
+                    })
+                  }
+                  editing={editingPoints.insanity}
+                  onEdit={() => openPointEditing('insanity')}
+                  onSave={() => savePoint('insanity')}
+                  isCompactView={isPhoneView}
+                  hideNotes={hideNotes}
+                  showEditButtons={showEditButtons}
+                >
+                  <div className="flex items-center justify-center">
+                    {editingPoints.insanity ? (
+                      <Input
+                        type="number"
+                        value={editableSimplePoints.insanity}
+                        onChange={(e) =>
+                          setEditableSimplePoints((prev) => ({
+                            ...prev,
+                            insanity: Math.max(
+                              0,
+                              Math.min(100, parseInt(e.target.value, 10) || 0),
+                            ),
+                          }))
+                        }
+                        className="h-7 w-14 text-center text-sm font-bold"
+                      />
+                    ) : (
+                      <PointsStepper
+                        value={
+                          getSimplePointsObject(character.insanityPoints).total
+                        }
+                        onChange={(delta) =>
+                          changeSimplePoints('insanityPoints', delta)
+                        }
+                        decreaseLabel={t('dh1.decreaseInsanity')}
+                        increaseLabel={t('dh1.increaseInsanity')}
+                        testId="insanity-points"
+                        size="sm"
+                      />
+                    )}
+                  </div>
+                </MetricBox>
+                <MetricBox
+                  title={t('dh1.corruption')}
+                  notes={
+                    getSimplePointsObject(character.corruptionPoints).notes
+                  }
+                  onNoteChange={(val) =>
+                    updateCharacter(character.id, {
+                      corruptionPoints: {
+                        ...getSimplePointsObject(character.corruptionPoints),
+                        notes: val,
+                      },
+                    })
+                  }
+                  editing={editingPoints.corruption}
+                  onEdit={() => openPointEditing('corruption')}
+                  onSave={() => savePoint('corruption')}
+                  isCompactView={isPhoneView}
+                  hideNotes={hideNotes}
+                  showEditButtons={showEditButtons}
+                >
+                  <div className="flex items-center justify-center">
+                    {editingPoints.corruption ? (
+                      <Input
+                        type="number"
+                        value={editableSimplePoints.corruption}
+                        onChange={(e) =>
+                          setEditableSimplePoints((prev) => ({
+                            ...prev,
+                            corruption: Math.max(
+                              0,
+                              Math.min(100, parseInt(e.target.value, 10) || 0),
+                            ),
+                          }))
+                        }
+                        className="h-7 w-14 text-center text-sm font-bold"
+                      />
+                    ) : (
+                      <PointsStepper
+                        value={
+                          getSimplePointsObject(character.corruptionPoints)
+                            .total
+                        }
+                        onChange={(delta) =>
+                          changeSimplePoints('corruptionPoints', delta)
+                        }
+                        decreaseLabel={t('dh1.decreaseCorruption')}
+                        increaseLabel={t('dh1.increaseCorruption')}
+                        testId="corruption-points"
+                        size="sm"
+                      />
+                    )}
+                  </div>
+                </MetricBox>
+              </div>
             </div>
             <div className="mt-2 grid grid-cols-4 gap-1 px-1 md:col-span-2">
               {(() => {

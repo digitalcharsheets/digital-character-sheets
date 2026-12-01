@@ -13,6 +13,13 @@ release that introduced it.
 
 ### Fixed
 
+- On the phone, armour AP/type values are centred like on desktop.
+- The phone vitals block follows the desktop order: Wounds/Fate in one row,
+  Fatigue full width, Critical conditions under it, Insanity/Corruption in
+  one row. Critical conditions were missing on the phone.
+
+### Fixed
+
 - The skill name column now absorbs the table width, and the delete column is
   fixed; the empty strip on the right in edit mode is gone.
 

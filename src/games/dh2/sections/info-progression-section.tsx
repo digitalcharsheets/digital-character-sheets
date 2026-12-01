@@ -733,11 +733,6 @@ export const InfoSection = ({
                       <h4 className="text-sm font-semibold">
                         {t('dh2.aptitudes')}
                       </h4>
-                      <p className="text-muted-foreground text-xs">
-                        {t('dh2.aptitudesCount', {
-                          count: character.aptitudes.profile.length,
-                        })}
-                      </p>
                     </div>
                     {isAptitudesOpen ? (
                       <ChevronDown className="h-4 w-4 shrink-0" />

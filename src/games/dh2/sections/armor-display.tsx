@@ -82,7 +82,7 @@ export const ArmorDisplay = ({
         <div
           className={cn(
             'w-full space-y-0.5',
-            isCompactView ? 'text-9px' : 'text-10px text-center',
+            isCompactView ? 'text-9px text-center' : 'text-10px text-center',
           )}
         >
           <p className="truncate">

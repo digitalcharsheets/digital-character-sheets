@@ -13,6 +13,13 @@ release that introduced it.
 
 ### Fixed
 
+- On the phone, armour AP/type values are centred like on desktop.
+- The phone vitals block follows the desktop order: Wounds/Fate in one row,
+  Fatigue full width, Critical conditions under it, Insanity/Corruption in
+  one row. Critical conditions were missing on the phone.
+
+### Fixed
+
 - The skill name column now absorbs the table width, and the delete column is
   fixed; the empty strip on the right in edit mode is gone.
 
@@ -20,9 +27,9 @@ release that introduced it.
 
 - Conditions can be reordered with the grip handle in the editing list; the
   order is saved with the sheet.
-- The Aptitudes card collapses: the header shows a compact count (so a long
-  list cannot overflow the collapsed header) and the open card shows the
-  aptitudes as chips instead of one large bold line.
+- The Aptitudes card collapses: the collapsed header has only the title and
+  the chevron (no list summary), and the open card shows the aptitudes as
+  chips instead of one large bold line.
 
 ### Changed
 
