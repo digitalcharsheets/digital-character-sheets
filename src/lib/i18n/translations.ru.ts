@@ -1092,6 +1092,20 @@ export const ruTranslations = {
   'settings.emailAdded': 'Письмо с подтверждением отправлено на новый адрес.',
   'settings.emailAddFailed':
     'Не удалось добавить адрес. Проверьте пароль и код.',
+  'settings.emailAddInvalidPassword':
+    'Текущий пароль не подошёл. Проверьте раскладку и Caps Lock.',
+  'settings.emailAddTotpInvalid':
+    'Код из приложения не подошёл. Введите новый или резервный.',
+  'settings.emailAddTotpUnavailable':
+    'Второй фактор временно недоступен. Попробуйте позже.',
+  'settings.emailAddRateLimited': 'Слишком часто. Повторите через {seconds} с.',
+  'settings.emailAddAddressTaken':
+    'Этот адрес уже занят или недоступен. Укажите другой.',
+  'settings.emailAddExists':
+    'У аккаунта уже есть почта. Сначала удалите текущую.',
+  'settings.emailAddMailFailed':
+    'Письмо не отправлено. Адрес сохранён, попробуйте ещё раз.',
+  'settings.emailAddInvalidAddress': 'Проверьте адрес: похоже, в нём опечатка.',
   'settings.resendEmailHint':
     'Письмо не пришло? Отправьте новую ссылку после отсчёта; повторный запрос гасит предыдущую ссылку.',
   'settings.changeEmail': 'Заменить почту',

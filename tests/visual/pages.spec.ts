@@ -1041,6 +1041,75 @@ test.describe('демо и настройки профиля', () => {
 
     await screenshotPage(page, 'settings-delete-account-ru.png');
   });
+
+  test('settings — у общей информации и безопасности свои формы', async ({
+    page,
+    context,
+  }) => {
+    const state = getState();
+    await prepare(context, { account: 'worker' });
+    const bodies: Array<Record<string, unknown>> = [];
+    await context.route('**/api/auth/profile', async (route) => {
+      bodies.push(route.request().postDataJSON() as Record<string, unknown>);
+      if (bodies.length === 1) {
+        await route.fulfill({
+          status: 403,
+          json: { success: false, error: 'blocked by test' },
+        });
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        json: {
+          success: true,
+          user: {
+            ...state.user,
+            mailEnabled: false,
+            mailAvailable: false,
+            totpEnabled: false,
+            emailOtpEnabled: false,
+          },
+        },
+      });
+    });
+
+    await openApp(page, '/settings');
+    const general = page
+      .locator('form')
+      .filter({ hasText: 'General Information' });
+    const security = page.locator('form').filter({ hasText: 'Security' });
+
+    // Общая карточка не тянет пароль: у неё свои поля и своя кнопка.
+    await general.getByLabel('Display Name').fill('Renamed Tester');
+    await general.getByRole('button', { name: 'Save Changes' }).click();
+    await expect.poll(() => bodies.length).toBe(1);
+    expect(bodies[0]).toMatchObject({
+      newDisplayName: 'Renamed Tester',
+      newUsername: state.username,
+    });
+    expect(bodies[0]).not.toHaveProperty('newPassword');
+    expect(bodies[0]).not.toHaveProperty('currentPassword');
+
+    // Безопасность шлёт сохранённые имя/логин, а не несохранённую правку выше.
+    await security.getByLabel('Current password').fill(state.password);
+    await security.getByLabel('New password').fill('new-password-1234');
+    await security.getByRole('button', { name: 'Save Changes' }).click();
+    await expect.poll(() => bodies.length).toBe(2);
+    expect(bodies[1]).toMatchObject({
+      newUsername: state.username,
+      newDisplayName: state.user.displayName,
+      newPassword: 'new-password-1234',
+      currentPassword: state.password,
+    });
+    expect(bodies[1].newDisplayName).not.toBe('Renamed Tester');
+
+    // Успех в «Безопасности» не сбрасывает несохранённое имя в «Общей
+    // информации»: поля засеяны один раз на uid.
+    await expect(page.getByText('Settings saved successfully!')).toBeVisible();
+    await expect(general.getByLabel('Display Name')).toHaveValue(
+      'Renamed Tester',
+    );
+  });
 });
 
 /**

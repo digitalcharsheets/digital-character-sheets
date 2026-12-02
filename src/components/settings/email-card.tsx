@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { Mail, ShieldAlert, Trash2 } from 'lucide-react';
 
@@ -19,6 +19,12 @@ import { Label } from '@/components/ui/label';
 import { PasswordInput } from '@/components/ui/password-input';
 import { useTranslation } from '@/context/language-context';
 import { useLocalAuth } from '@/context/local-auth-context';
+import { useEmailCooldown } from '@/hooks/use-email-cooldown';
+import {
+  emailAddError,
+  retryAfterSeconds,
+  type EmailAddErrorField,
+} from '@/lib/settings/email-add-error';
 
 /**
  * ─── LANDMARK: EMAIL CARD (/settings) ───────────────────────────────────────
@@ -27,6 +33,10 @@ import { useLocalAuth } from '@/context/local-auth-context';
  * Карточка даёт четыре операции: добавить, подтвердить, отправить ещё раз и
  * удалить. Добавление и удаление требуют пароль и, если включён, код второго
  * фактора; удаление работает и при выключенной почте.
+ *
+ * У добавления своя `<form>`: карточка живёт вне формы профиля, поэтому Enter
+ * в поле пароля отправляет адрес, а не сохраняет никнейм и логин. Ошибки
+ * показываются рядом с действием, фокус уходит в поле из `reason`.
  */
 export function EmailVerifyBanner() {
   const { t } = useTranslation();
@@ -55,28 +65,69 @@ export function EmailCard() {
   const [sending, setSending] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [removeOpen, setRemoveOpen] = useState(false);
-  const [password, setPassword] = useState('');
-  const [code, setCode] = useState('');
-  const [error, setError] = useState('');
+  const [removePassword, setRemovePassword] = useState('');
+  const [removeCode, setRemoveCode] = useState('');
+  const [removeError, setRemoveError] = useState('');
+  const [requestError, setRequestError] = useState('');
   const [success, setSuccess] = useState('');
-  const [cooldown, setCooldown] = useState(0);
   const [sentOnce, setSentOnce] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [newEmail, setNewEmail] = useState('');
   const [addPassword, setAddPassword] = useState('');
   const [addCode, setAddCode] = useState('');
   const [adding, setAdding] = useState(false);
+  const [addError, setAddError] = useState('');
+  const [addErrorField, setAddErrorField] = useState<EmailAddErrorField | null>(
+    null,
+  );
+  const cooldown = useEmailCooldown();
 
-  useEffect(() => {
-    if (cooldown <= 0) return;
-    const timer = setTimeout(() => setCooldown((value) => value - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [cooldown]);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const addPasswordRef = useRef<HTMLInputElement>(null);
+  const addCodeRef = useRef<HTMLInputElement>(null);
+  const removePasswordRef = useRef<HTMLInputElement>(null);
+  const removeCodeRef = useRef<HTMLInputElement>(null);
 
   if (!user) return null;
 
+  const focusAddField = (field: EmailAddErrorField | null) => {
+    if (field === 'email') emailRef.current?.focus();
+    if (field === 'password') addPasswordRef.current?.focus();
+    if (field === 'code') addCodeRef.current?.focus();
+  };
+
+  const focusRemoveField = (field: EmailAddErrorField | null) => {
+    if (field === 'password') removePasswordRef.current?.focus();
+    if (field === 'code') removeCodeRef.current?.focus();
+  };
+
+  const showAddError = (reason: unknown, seconds = 0) => {
+    const info = emailAddError(reason);
+    setAddError(t(info.key, { seconds: seconds || cooldown.seconds }));
+    setAddErrorField(info.field);
+    focusAddField(info.field);
+  };
+
+  const requestFailureText = (reason: unknown, seconds: number) => {
+    if (reason === 'rate_limited') {
+      return t('settings.emailAddRateLimited', { seconds });
+    }
+    if (reason === 'mail_disabled') return t('settings.emailDisabled');
+    if (reason === 'mail_unavailable') return t('settings.emailUnavailable');
+    return t('settings.emailRequestFailed');
+  };
+
+  const removeFailureText = (reason: unknown, seconds: number) => {
+    const info = emailAddError(reason);
+    // Invalid password/TOTP и лимит общие у добавления и удаления; остальные
+    // причины добавления к удалению не относятся, поэтому общий текст свой.
+    return info.key === 'settings.emailAddFailed'
+      ? t('settings.emailRemoveFailed')
+      : t(info.key, { seconds });
+  };
+
   const requestVerification = async () => {
-    setError('');
+    setRequestError('');
     setSuccess('');
     setSending(true);
     try {
@@ -84,40 +135,48 @@ export function EmailCard() {
         method: 'POST',
       });
       if (!response.ok) {
-        setError(t('settings.emailRequestFailed'));
+        const data = await response.json().catch(() => ({}));
+        const seconds = retryAfterSeconds(response.headers.get('Retry-After'));
+        if (data.reason === 'rate_limited') cooldown.start(seconds);
+        setRequestError(requestFailureText(data.reason, seconds));
         return;
       }
       setSuccess(t('settings.emailSent'));
       setSentOnce(true);
-      setCooldown(60);
+      cooldown.start(60);
     } catch {
-      setError(t('settings.emailRequestFailed'));
+      setRequestError(t('settings.emailRequestFailed'));
     } finally {
       setSending(false);
     }
   };
 
-  const addEmail = async () => {
-    setError('');
+  const addEmail = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (adding || cooldown.active) return;
+    setAddError('');
+    setAddErrorField(null);
     setSuccess('');
+    if (!newEmail.trim()) {
+      showAddError('invalid_email');
+      return;
+    }
     setAdding(true);
     try {
       const response = await fetch('/api/auth/email/add', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          email: newEmail,
+          email: newEmail.trim(),
           currentPassword: addPassword,
           code: addCode,
         }),
       });
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
-        setError(
-          data.reason === 'email_unavailable'
-            ? t('settings.emailNoAddressHint')
-            : t('settings.emailAddFailed'),
-        );
+        const seconds = retryAfterSeconds(response.headers.get('Retry-After'));
+        if (data.reason === 'rate_limited') cooldown.start(seconds);
+        showAddError(data.reason, seconds);
         return;
       }
       const data = (await response.json()) as { pendingContactEmail?: string };
@@ -126,35 +185,44 @@ export function EmailCard() {
       setAddCode('');
       setSuccess(t('settings.emailAdded'));
       setSentOnce(true);
-      setCooldown(60);
+      cooldown.start(60);
       updateUser({
         ...user,
-        pendingContactEmail: data.pendingContactEmail ?? newEmail,
+        pendingContactEmail: data.pendingContactEmail ?? newEmail.trim(),
       });
     } catch {
-      setError(t('settings.emailAddFailed'));
+      showAddError(null);
     } finally {
       setAdding(false);
     }
   };
 
-  const removeEmail = async () => {
-    setError('');
+  const removeEmail = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (removing) return;
+    setRemoveError('');
     setSuccess('');
     setRemoving(true);
     try {
       const response = await fetch('/api/auth/email/remove', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ currentPassword: password, code }),
+        body: JSON.stringify({
+          currentPassword: removePassword,
+          code: removeCode,
+        }),
       });
       if (!response.ok) {
-        setError(t('settings.emailRemoveFailed'));
+        const data = await response.json().catch(() => ({}));
+        const seconds = retryAfterSeconds(response.headers.get('Retry-After'));
+        const info = emailAddError(data.reason);
+        setRemoveError(removeFailureText(data.reason, seconds));
+        focusRemoveField(info.field);
         return;
       }
       setRemoveOpen(false);
-      setPassword('');
-      setCode('');
+      setRemovePassword('');
+      setRemoveCode('');
       setSuccess(t('settings.emailRemoved'));
       updateUser({
         ...user,
@@ -164,7 +232,7 @@ export function EmailCard() {
         pendingContactEmail: undefined,
       });
     } catch {
-      setError(t('settings.emailRemoveFailed'));
+      setRemoveError(t('settings.emailRemoveFailed'));
     } finally {
       setRemoving(false);
     }
@@ -173,6 +241,7 @@ export function EmailCard() {
   const hasEmail = !!user.contactEmail;
   const verified = !!user.contactEmailVerifiedAt;
   const hasPending = !!user.pendingContactEmail;
+  const cooldownSuffix = cooldown.seconds > 0 ? ` (${cooldown.seconds})` : '';
 
   return (
     <Card data-testid="settings-email-card">
@@ -184,6 +253,12 @@ export function EmailCard() {
         <CardDescription>{t('settings.emailDesc')}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        {success && (
+          <p className="text-success text-sm" role="status" aria-live="polite">
+            {success}
+          </p>
+        )}
+
         {!hasEmail && (
           <div className="space-y-3">
             <div className="space-y-1">
@@ -199,19 +274,27 @@ export function EmailCard() {
                 variant="outline"
                 onClick={() => {
                   setAddOpen(true);
+                  setAddError('');
+                  setAddErrorField(null);
                   setSuccess('');
-                  setError('');
                   if (user.username.includes('@')) setNewEmail(user.username);
                 }}
+                disabled={cooldown.active}
               >
                 {hasPending
                   ? t('settings.changeEmail')
                   : t('settings.addEmail')}
+                {cooldownSuffix}
               </Button>
             )}
 
             {user.mailEnabled && user.mailAvailable && addOpen && (
-              <div className="space-y-3 rounded-md border p-3">
+              <form
+                onSubmit={addEmail}
+                noValidate
+                data-testid="settings-add-email-form"
+                className="space-y-3 rounded-md border p-3"
+              >
                 <p className="text-muted-foreground text-xs">
                   {t('settings.addEmailHint')}
                 </p>
@@ -221,11 +304,13 @@ export function EmailCard() {
                   </Label>
                   <Input
                     id="add-email-address"
+                    ref={emailRef}
                     type="email"
                     autoComplete="email"
                     value={newEmail}
                     onChange={(event) => setNewEmail(event.target.value)}
                     required
+                    aria-invalid={addErrorField === 'email' || undefined}
                   />
                 </div>
                 <div className="space-y-1">
@@ -234,9 +319,12 @@ export function EmailCard() {
                   </Label>
                   <PasswordInput
                     id="add-email-password"
+                    ref={addPasswordRef}
                     autoComplete="current-password"
                     value={addPassword}
                     onChange={(event) => setAddPassword(event.target.value)}
+                    required
+                    aria-invalid={addErrorField === 'password' || undefined}
                   />
                 </div>
                 {user.totpEnabled && (
@@ -246,20 +334,33 @@ export function EmailCard() {
                     </Label>
                     <Input
                       id="add-email-code"
+                      ref={addCodeRef}
                       inputMode="numeric"
                       autoComplete="one-time-code"
                       value={addCode}
                       onChange={(event) => setAddCode(event.target.value)}
+                      required
+                      aria-invalid={addErrorField === 'code' || undefined}
                     />
                   </div>
                 )}
+                {addError && (
+                  <p className="text-destructive text-sm" role="alert">
+                    {addError}
+                  </p>
+                )}
                 <div className="flex flex-wrap gap-2">
                   <Button
-                    type="button"
-                    onClick={addEmail}
-                    disabled={adding || addPassword.trim() === ''}
+                    type="submit"
+                    disabled={
+                      adding ||
+                      cooldown.active ||
+                      addPassword.trim() === '' ||
+                      (user.totpEnabled && addCode.trim() === '')
+                    }
                   >
                     {t('settings.addEmail')}
+                    {cooldownSuffix}
                   </Button>
                   <Button
                     type="button"
@@ -268,13 +369,15 @@ export function EmailCard() {
                       setAddOpen(false);
                       setAddPassword('');
                       setAddCode('');
+                      setAddError('');
+                      setAddErrorField(null);
                     }}
                     disabled={adding}
                   >
                     {t('common.cancel')}
                   </Button>
                 </div>
-              </div>
+              </form>
             )}
           </div>
         )}
@@ -304,17 +407,24 @@ export function EmailCard() {
               </span>
             </p>
             {!hasEmail && user.mailEnabled && user.mailAvailable && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={requestVerification}
-                disabled={sending || cooldown > 0}
-              >
-                {cooldown > 0
-                  ? `${t('settings.resendEmail')} (${cooldown})`
-                  : t('settings.resendEmail')}
-              </Button>
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={requestVerification}
+                  disabled={sending || cooldown.active}
+                >
+                  {cooldown.seconds > 0
+                    ? `${t('settings.resendEmail')} (${cooldown.seconds})`
+                    : t('settings.resendEmail')}
+                </Button>
+                {requestError && (
+                  <p className="text-destructive text-sm" role="alert">
+                    {requestError}
+                  </p>
+                )}
+              </>
             )}
           </div>
         )}
@@ -333,40 +443,36 @@ export function EmailCard() {
         {user.mailEnabled && user.mailAvailable && hasEmail && !verified && (
           <div className="space-y-1">
             <Button
+              type="button"
               onClick={requestVerification}
-              disabled={sending || cooldown > 0}
+              disabled={sending || cooldown.active}
             >
-              {cooldown > 0
-                ? `${t('settings.resendEmail')} (${cooldown})`
+              {cooldown.seconds > 0
+                ? `${t('settings.resendEmail')} (${cooldown.seconds})`
                 : sentOnce
                   ? t('settings.resendEmail')
                   : t('settings.confirmEmail')}
             </Button>
+            {requestError && (
+              <p className="text-destructive text-sm" role="alert">
+                {requestError}
+              </p>
+            )}
             <p className="text-muted-foreground text-xs">
               {t('settings.resendEmailHint')}
             </p>
           </div>
         )}
 
-        {success && (
-          <p className="text-success text-sm" role="status">
-            {success}
-          </p>
-        )}
-        {error && (
-          <p className="text-destructive text-sm" role="alert">
-            {error}
-          </p>
-        )}
-
         {hasEmail && !removeOpen && (
           <div className="space-y-2">
             <Button
+              type="button"
               variant="outline"
               onClick={() => {
                 setRemoveOpen(true);
+                setRemoveError('');
                 setSuccess('');
-                setError('');
               }}
             >
               <Trash2 className="mr-2 h-4 w-4" />
@@ -379,7 +485,12 @@ export function EmailCard() {
         )}
 
         {hasEmail && removeOpen && (
-          <div className="space-y-3 rounded-md border p-3">
+          <form
+            onSubmit={removeEmail}
+            noValidate
+            data-testid="settings-remove-email-form"
+            className="space-y-3 rounded-md border p-3"
+          >
             <p className="text-sm font-medium">
               {t('settings.removeEmailConfirm')}
             </p>
@@ -389,9 +500,11 @@ export function EmailCard() {
               </Label>
               <PasswordInput
                 id="remove-email-password"
+                ref={removePasswordRef}
                 autoComplete="current-password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
+                value={removePassword}
+                onChange={(event) => setRemovePassword(event.target.value)}
+                required
               />
             </div>
             {user.totpEnabled && (
@@ -401,34 +514,47 @@ export function EmailCard() {
                 </Label>
                 <Input
                   id="remove-email-code"
+                  ref={removeCodeRef}
                   inputMode="numeric"
                   autoComplete="one-time-code"
-                  value={code}
-                  onChange={(event) => setCode(event.target.value)}
+                  value={removeCode}
+                  onChange={(event) => setRemoveCode(event.target.value)}
+                  required
                 />
               </div>
             )}
+            {removeError && (
+              <p className="text-destructive text-sm" role="alert">
+                {removeError}
+              </p>
+            )}
             <div className="flex flex-wrap gap-2">
               <Button
+                type="submit"
                 variant="destructive"
-                onClick={removeEmail}
-                disabled={removing || password.trim() === ''}
+                disabled={
+                  removing ||
+                  removePassword.trim() === '' ||
+                  (user.totpEnabled && removeCode.trim() === '')
+                }
               >
                 {t('settings.removeEmail')}
               </Button>
               <Button
+                type="button"
                 variant="ghost"
                 onClick={() => {
                   setRemoveOpen(false);
-                  setPassword('');
-                  setCode('');
+                  setRemovePassword('');
+                  setRemoveCode('');
+                  setRemoveError('');
                 }}
                 disabled={removing}
               >
                 {t('common.cancel')}
               </Button>
             </div>
-          </div>
+          </form>
         )}
       </CardContent>
     </Card>

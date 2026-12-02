@@ -65,6 +65,13 @@ confirmed. The same strong re-authentication applies. The profile card also
 offers «send again» after the 60-second cooldown, so a lost letter does not
 require a new login change.
 
+Adding an address is a form of its own, so Enter in the password field submits
+`email/add` instead of the profile. A rejected request names the actual reason
+(wrong password, wrong second-factor code, taken address, rate limit, queue
+failure) and focuses the field at fault; «add/replace» and «send again» share
+the same cooldown (`Retry-After` on 429, otherwise 60 seconds), so a repeated
+click is not shown as a wrong password.
+
 ## Sign-in codes (second factor by mail)
 
 A verified, non-bounced `contactEmail` can act as the second sign-in factor.

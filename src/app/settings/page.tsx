@@ -2,7 +2,7 @@
 
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 
 import { AlertCircle, CheckCircle2, Save } from 'lucide-react';
@@ -53,57 +53,56 @@ export default function ProfileSettingsPage() {
   const [password, setPassword] = useState('');
   const [recoveryPhrase, setRecoveryPhrase] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
-  const [totpCode, setTotpCode] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [loginTotpCode, setLoginTotpCode] = useState('');
   const [loginError, setLoginError] = useState('');
-  const [isSaving, setIsSaving] = useState(false);
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
+  const [generalError, setGeneralError] = useState('');
+  const [generalSuccess, setGeneralSuccess] = useState('');
+  const [securityError, setSecurityError] = useState('');
+  const [securitySuccess, setSecuritySuccess] = useState('');
+  const [savingGeneral, setSavingGeneral] = useState(false);
+  const [savingSecurity, setSavingSecurity] = useState(false);
+
+  // Сохранение «Безопасности» обновляет user, но не должно затирать
+  // несохранённую правку имени в соседней форме. Флаг пропускает ровно одно
+  // обновление; обычная сверка сессии по-прежнему подставляет серверные
+  // значения.
+  const keepGeneralFields = useRef(false);
 
   useEffect(() => {
     if (!isUserLoading && !user) {
       router.push(loginPath(currentPathname()));
-    } else if (user) {
-      setDisplayName(user.displayName || '');
-      setUsername(user.username || '');
+      return;
     }
+    if (!user) return;
+    if (keepGeneralFields.current) {
+      keepGeneralFields.current = false;
+      return;
+    }
+    setDisplayName(user.displayName || '');
+    setUsername(user.username || '');
   }, [user, isUserLoading, router]);
 
-  const handleSave = async (e: React.FormEvent) => {
+  const saveGeneral = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
-    setLoginError('');
-    setSuccess('');
     if (!user) return;
-
-    if (password && password.length < MIN_PASSWORD_LENGTH) {
-      setError(t('common.passwordMinLength'));
-      return;
-    }
-
-    const changesPassword = password.trim() !== '';
-    const changesPhrase = recoveryPhrase.trim() !== '';
-    if (changesPhrase && phrasePolicyError(recoveryPhrase)) {
-      setError(t('auth.phrasePolicy'));
-      return;
-    }
-    if ((changesPassword || changesPhrase) && !currentPassword) {
-      setError(t('settings.currentPasswordRequired'));
-      return;
-    }
+    setGeneralError('');
+    setGeneralSuccess('');
+    setLoginError('');
 
     const emailLoginChange =
       (username.includes('@') || user.username.includes('@')) &&
       username.trim().toLowerCase() !== user.username;
-    if (emailLoginChange && !currentPassword) {
+    if (emailLoginChange && !loginPassword) {
       setLoginError(t('settings.currentPasswordRequired'));
       return;
     }
-    if (emailLoginChange && user.totpEnabled && !totpCode.trim()) {
+    if (emailLoginChange && user.totpEnabled && !loginTotpCode.trim()) {
       setLoginError(t('settings.twoFactorRequired'));
       return;
     }
 
-    setIsSaving(true);
+    setSavingGeneral(true);
     try {
       const res = await fetch('/api/auth/profile', {
         method: 'PUT',
@@ -111,26 +110,19 @@ export default function ProfileSettingsPage() {
         body: JSON.stringify({
           newUsername: username,
           newDisplayName: displayName,
-          newPassword: password || undefined,
-          newRecoveryPhrase: recoveryPhrase || undefined,
-          // Пароль нужен только при смене секрета: смена имени/логина его
-          // не требует.
-          currentPassword:
-            changesPassword || changesPhrase || emailLoginChange
-              ? currentPassword
-              : undefined,
-          totpCode: emailLoginChange ? totpCode || undefined : undefined,
+          // Пароль нужен только при смене логина на email или с него: смена
+          // имени и обычного логина его не требует.
+          currentPassword: emailLoginChange ? loginPassword : undefined,
+          totpCode: emailLoginChange ? loginTotpCode || undefined : undefined,
         }),
       });
 
       const data = await res.json();
       if (data.success) {
         restoreSession(data.user);
-        setSuccess(t('settings.saved'));
-        setPassword('');
-        setRecoveryPhrase('');
-        setCurrentPassword('');
-        setTotpCode('');
+        setGeneralSuccess(t('settings.saved'));
+        setLoginPassword('');
+        setLoginTotpCode('');
         setLoginError('');
       } else if (
         emailLoginChange &&
@@ -140,12 +132,69 @@ export default function ProfileSettingsPage() {
       ) {
         setLoginError(data.error || t('settings.saveFailed'));
       } else {
-        setError(data.error || t('settings.saveFailed'));
+        setGeneralError(data.error || t('settings.saveFailed'));
       }
     } catch (err) {
-      setError(t('common.serverConnectionFailed'));
+      setGeneralError(t('common.serverConnectionFailed'));
     } finally {
-      setIsSaving(false);
+      setSavingGeneral(false);
+    }
+  };
+
+  const saveSecurity = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    setSecurityError('');
+    setSecuritySuccess('');
+
+    if (password && password.length < MIN_PASSWORD_LENGTH) {
+      setSecurityError(t('common.passwordMinLength'));
+      return;
+    }
+
+    const changesPassword = password.trim() !== '';
+    const changesPhrase = recoveryPhrase.trim() !== '';
+    if (changesPhrase && phrasePolicyError(recoveryPhrase)) {
+      setSecurityError(t('auth.phrasePolicy'));
+      return;
+    }
+    if ((changesPassword || changesPhrase) && !currentPassword) {
+      setSecurityError(t('settings.currentPasswordRequired'));
+      return;
+    }
+
+    setSavingSecurity(true);
+    try {
+      const res = await fetch('/api/auth/profile', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          // API требует оба поля; шлём сохранённые значения, а не
+          // несохранённую правку из соседней карточки.
+          newUsername: user.username,
+          newDisplayName: user.displayName || '',
+          newPassword: password || undefined,
+          newRecoveryPhrase: recoveryPhrase || undefined,
+          currentPassword:
+            changesPassword || changesPhrase ? currentPassword : undefined,
+        }),
+      });
+
+      const data = await res.json();
+      if (data.success) {
+        keepGeneralFields.current = true;
+        restoreSession(data.user);
+        setSecuritySuccess(t('settings.saved'));
+        setPassword('');
+        setRecoveryPhrase('');
+        setCurrentPassword('');
+      } else {
+        setSecurityError(data.error || t('settings.saveFailed'));
+      }
+    } catch (err) {
+      setSecurityError(t('common.serverConnectionFailed'));
+    } finally {
+      setSavingSecurity(false);
     }
   };
 
@@ -166,19 +215,6 @@ export default function ProfileSettingsPage() {
           title={t('settings.profileSettings')}
           description={t('settings.profileSettingsDesc')}
         />
-        {error && (
-          <Alert variant="destructive">
-            <AlertCircle className="h-4 w-4" />
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
-        {success && (
-          <Alert variant="success">
-            <CheckCircle2 className="h-4 w-4" />
-            <AlertDescription>{success}</AlertDescription>
-          </Alert>
-        )}
-
         <EmailVerifyBanner />
 
         {/*
@@ -194,7 +230,7 @@ export default function ProfileSettingsPage() {
           </Alert>
         )}
 
-        <form onSubmit={handleSave} className="space-y-6">
+        <form onSubmit={saveGeneral}>
           <Card>
             <CardHeader>
               <CardTitle>{t('settings.generalInformation')}</CardTitle>
@@ -203,6 +239,18 @@ export default function ProfileSettingsPage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
+              {generalError && (
+                <Alert variant="destructive">
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertDescription>{generalError}</AlertDescription>
+                </Alert>
+              )}
+              {generalSuccess && (
+                <Alert variant="success">
+                  <CheckCircle2 className="h-4 w-4" />
+                  <AlertDescription>{generalSuccess}</AlertDescription>
+                </Alert>
+              )}
               {user.role && user.role !== 'user' && (
                 <p className="text-muted-foreground text-right text-xs">
                   {t('settings.role')}:{' '}
@@ -242,8 +290,8 @@ export default function ProfileSettingsPage() {
                     </Label>
                     <PasswordInput
                       id="email-change-password"
-                      value={currentPassword}
-                      onChange={(e) => setCurrentPassword(e.target.value)}
+                      value={loginPassword}
+                      onChange={(e) => setLoginPassword(e.target.value)}
                       placeholder={t('settings.currentPasswordPlaceholder')}
                       autoComplete="current-password"
                     />
@@ -257,8 +305,8 @@ export default function ProfileSettingsPage() {
                         id="email-change-totp"
                         inputMode="numeric"
                         autoComplete="one-time-code"
-                        value={totpCode}
-                        onChange={(e) => setTotpCode(e.target.value)}
+                        value={loginTotpCode}
+                        onChange={(e) => setLoginTotpCode(e.target.value)}
                       />
                     </div>
                   )}
@@ -270,23 +318,37 @@ export default function ProfileSettingsPage() {
                 </div>
               )}
             </CardContent>
+            <CardFooter>
+              <Button type="submit" className="w-full" disabled={savingGeneral}>
+                {savingGeneral ? (
+                  t('common.saving')
+                ) : (
+                  <>
+                    <Save className="mr-2 h-4 w-4" />
+                    {t('common.saveChanges')}
+                  </>
+                )}
+              </Button>
+            </CardFooter>
           </Card>
+        </form>
 
-          <EmailCard />
+        <EmailCard />
 
-          {/* LANDMARK: DISPLAY_SETTINGS_CARD */}
-          <Card>
-            <CardHeader>
-              <CardTitle>{t('settings.displaySettings')}</CardTitle>
-              <CardDescription>
-                {t('settings.adjustUiAppearance')}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <DisplaySettingsControls resetClassName="w-full sm:w-auto" />
-            </CardContent>
-          </Card>
+        {/* LANDMARK: DISPLAY_SETTINGS_CARD */}
+        <Card>
+          <CardHeader>
+            <CardTitle>{t('settings.displaySettings')}</CardTitle>
+            <CardDescription>
+              {t('settings.adjustUiAppearance')}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <DisplaySettingsControls resetClassName="w-full sm:w-auto" />
+          </CardContent>
+        </Card>
 
+        <form onSubmit={saveSecurity}>
           <Card>
             <CardHeader>
               <CardTitle>{t('settings.security')}</CardTitle>
@@ -295,6 +357,18 @@ export default function ProfileSettingsPage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
+              {securityError && (
+                <Alert variant="destructive">
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertDescription>{securityError}</AlertDescription>
+                </Alert>
+              )}
+              {securitySuccess && (
+                <Alert variant="success">
+                  <CheckCircle2 className="h-4 w-4" />
+                  <AlertDescription>{securitySuccess}</AlertDescription>
+                </Alert>
+              )}
               <div className="space-y-2">
                 <Label htmlFor="currentPassword">
                   {t('settings.currentPassword')}
@@ -336,8 +410,12 @@ export default function ProfileSettingsPage() {
               </div>
             </CardContent>
             <CardFooter>
-              <Button type="submit" className="w-full" disabled={isSaving}>
-                {isSaving ? (
+              <Button
+                type="submit"
+                className="w-full"
+                disabled={savingSecurity}
+              >
+                {savingSecurity ? (
                   t('common.saving')
                 ) : (
                   <>

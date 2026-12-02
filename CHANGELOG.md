@@ -36,6 +36,15 @@ of the app release and remain in the history below.
   is no longer clipped; error screens and `/settings`, `/new`, `/archive`,
   `/stats-editor` use the same `PageHeader` and width contract.
 
+### Fixed
+
+- Adding an email in `/settings` is a form of its own: Enter in the password
+  field sends `POST /api/auth/email/add` instead of saving the profile. The
+  card names the real reason (wrong password, wrong app code, taken address,
+  rate limit, queue failure), moves focus to the field at fault, and holds
+  «Add/Replace email» and «Send again» for the cooldown returned by the
+  server.
+
 ## [0.31.0] - 2026-12-02
 
 Signing in becomes a two-step flow: the password can be followed by a code from

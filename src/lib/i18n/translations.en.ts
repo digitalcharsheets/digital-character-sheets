@@ -1090,6 +1090,20 @@ export const enTranslations = {
   'settings.emailAdded': 'Verification email sent to the new address.',
   'settings.emailAddFailed':
     'Could not add the address. Check the password and code.',
+  'settings.emailAddInvalidPassword':
+    'The current password did not match. Check the keyboard layout and Caps Lock.',
+  'settings.emailAddTotpInvalid':
+    'The app code did not match. Enter a new or a backup code.',
+  'settings.emailAddTotpUnavailable':
+    'Two-factor authentication is temporarily unavailable. Try again later.',
+  'settings.emailAddRateLimited': 'Too many attempts. Try again in {seconds}s.',
+  'settings.emailAddAddressTaken':
+    'This address is already taken or unavailable. Enter another one.',
+  'settings.emailAddExists':
+    'The account already has an email. Remove the current one first.',
+  'settings.emailAddMailFailed':
+    'The letter was not sent. The address is saved; try again.',
+  'settings.emailAddInvalidAddress': 'Check the address: it looks like a typo.',
   'settings.resendEmailHint':
     'Did not arrive? Send a new link after the countdown; a repeated request revokes the previous link.',
   'settings.changeEmail': 'Change email',
