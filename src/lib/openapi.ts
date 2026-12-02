@@ -359,7 +359,7 @@ export const openApiDocument = {
           totpCode: {
             type: 'string',
             description:
-              'TOTP code or one-time backup code. Required when the account has two-factor authentication enabled; a missing code answers `401 totp_required`, a wrong one `401 totp_invalid`.',
+              'TOTP code or one-time backup code, sent inline for the one-step flow. Without it an account with a second factor gets `200 twoFactorRequired` plus the `dcs_2fa` challenge cookie instead of a session; a wrong code answers `401 totp_invalid`.',
           },
           consent: {
             type: 'boolean',
