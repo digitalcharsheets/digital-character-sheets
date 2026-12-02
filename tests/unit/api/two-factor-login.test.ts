@@ -226,6 +226,26 @@ describe('вход с кодом на почту', () => {
     expect(body.methods).toBeUndefined();
   });
 
+  it('неверный пароль не раскрывает способы и наличие почты', async () => {
+    env.setMail(true);
+    const { uid } = await registerAs('otp-hero@example.com');
+    await enableEmailOtpFor(uid);
+
+    const response = await loginRoute(
+      json({
+        username: 'otp-hero@example.com',
+        password: 'definitely-wrong-1234',
+      }),
+    );
+    expect(response.status).toBe(401);
+    const body = await response.json();
+    expect(body.reason).toBe('invalid_credentials');
+    // Ни способов, ни признака «почта настроена» до верного пароля.
+    expect(body.methods).toBeUndefined();
+    expect(body.twoFactorRequired).toBeUndefined();
+    expect(JSON.stringify(body)).not.toContain('email');
+  });
+
   it('запрос кода без challenge отклоняется', async () => {
     const response = await requestRoute(json({ method: 'email' }));
     expect(response.status).toBe(401);
