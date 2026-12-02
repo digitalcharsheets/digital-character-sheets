@@ -28,7 +28,8 @@ async function openUserMenu(
 ): Promise<void> {
   await page
     .getByRole('button', {
-      name: language === 'ru' ? 'Открыть меню пользователя' : 'Open user menu',
+      name:
+        language === 'ru' ? /Открыть меню пользователя/i : /Open user menu/i,
     })
     .click();
   await expect(page.getByRole('menu')).toBeVisible();

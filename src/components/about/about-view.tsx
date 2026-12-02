@@ -4,6 +4,7 @@
 import Link from 'next/link';
 
 import { AppFrame } from '@/components/layout/app-frame';
+import { PageHeader } from '@/components/layout/page-header';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useTranslation } from '@/context/language-context';
 
@@ -40,12 +41,10 @@ export function AboutView() {
       header={{ authAction: 'login' }}
     >
       <div className="mx-auto max-w-3xl space-y-6">
-        <div className="space-y-2">
-          <h1 className="font-headline text-2xl font-bold tracking-tight md:text-3xl">
-            {t('about.title')}
-          </h1>
-          <p className="text-muted-foreground">{t('about.subtitle')}</p>
-        </div>
+        <PageHeader
+          title={t('about.title')}
+          description={t('about.subtitle')}
+        />
 
         {blocks.map((block) => (
           <Card key={block.title}>

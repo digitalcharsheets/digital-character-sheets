@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useTranslation } from '@/context/language-context';
 import { useLocalAuth } from '@/context/local-auth-context';
+import { userInitials } from '@/lib/user-initials';
 
 import { Skeleton } from '../ui/skeleton';
 import { DisplaySettingsModal } from './display-settings-modal';
@@ -54,6 +55,11 @@ export function UserNav() {
     pathname && pathname !== '/' && pathname !== '/settings'
       ? `/settings?from=${pathname}`
       : '/settings';
+  const displayName = user.displayName?.trim();
+  const initials = userInitials(displayName);
+  const profileLabel = displayName
+    ? `${t('common.openUserMenu')}: ${displayName}`
+    : t('common.openUserMenu');
 
   return (
     <>
@@ -64,10 +70,17 @@ export function UserNav() {
             ref={menuTriggerRef}
             variant="ghost"
             size="icon"
-            className="h-9 w-9 rounded-full"
+            className="bg-primary/10 hover:bg-primary/15 text-foreground h-9 w-9 rounded-full"
+            aria-label={profileLabel}
+            title={displayName || undefined}
           >
-            <CircleUserRound className="h-6 w-6" />
-            <span className="sr-only">{t('common.openUserMenu')}</span>
+            {initials ? (
+              <span aria-hidden className="text-xs font-semibold">
+                {initials}
+              </span>
+            ) : (
+              <CircleUserRound className="h-6 w-6" />
+            )}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent className="w-56" align="end" forceMount>

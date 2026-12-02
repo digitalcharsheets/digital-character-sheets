@@ -345,7 +345,7 @@ test.describe('адаптивность', () => {
 
     // «Настройки» из меню профиля: возврат ведёт на дашборд, поэтому
     // ?from=%2F не нужен — URL остаётся чистым, шапка та же.
-    await header.getByRole('button', { name: 'Open user menu' }).click();
+    await header.getByRole('button', { name: /Open user menu/i }).click();
     await page.getByRole('menuitem', { name: 'Settings', exact: true }).click();
     await page.waitForURL((url) => url.pathname === '/settings');
     expect(new URL(page.url()).search, 'без ?from для возврата на /').toBe('');
@@ -366,7 +366,7 @@ test.describe('адаптивность', () => {
       const header = page.locator('header.app-header');
       const sheetActions = header.locator('.header-sheet-actions');
       const viewActions = header.locator('.header-view-actions');
-      const account = header.getByRole('button', { name: 'Open user menu' });
+      const account = header.getByRole('button', { name: /Open user menu/i });
 
       // После перехода инструментов листа на иконки группа занимает ~180px
       // (было 414–493px), поэтому шапка листа укладывается в ОДНУ строку
@@ -1137,7 +1137,7 @@ test.describe('адаптивность', () => {
       // (125dvh при 80%) и корень можно сдвинуть — тогда «уезжают» шапка
       // и левое меню. Оболочка вынесена из потока (position: fixed),
       // поэтому сдвигать нечего.
-      await page.getByRole('button', { name: 'Open user menu' }).click();
+      await page.getByRole('button', { name: /Open user menu/i }).click();
       await page.getByRole('menuitem', { name: /Display Settings/i }).click();
       const dialog = page.getByRole('dialog');
       await dialog.waitFor();
@@ -1458,7 +1458,7 @@ test('фокус: Escape закрывает Display Settings и возвраща
   await prepare(context);
   await openApp(page, '/');
 
-  await page.getByRole('button', { name: 'Open user menu' }).click();
+  await page.getByRole('button', { name: /Open user menu/i }).click();
   await page.getByRole('menuitem', { name: /Display Settings/i }).click();
   const dialog = page.getByRole('dialog');
   await dialog.waitFor();
@@ -1480,7 +1480,7 @@ test('фокус: Escape закрывает Display Settings и возвраща
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(
-    page.getByRole('button', { name: 'Open user menu' }),
+    page.getByRole('button', { name: /Open user menu/i }),
   ).toBeFocused();
 });
 
