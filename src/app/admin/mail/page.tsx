@@ -3,7 +3,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
-import { Mail, Pause, Play, Send } from 'lucide-react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  Mail,
+  Pause,
+  Play,
+  Send,
+} from 'lucide-react';
 
 import { AppFrame } from '@/components/layout/app-frame';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -198,14 +205,16 @@ export default function AdminMailPage() {
     >
       <div className="mx-auto max-w-3xl space-y-6">
         {error && (
-          <div className="bg-destructive/15 text-destructive rounded-md p-3 text-sm">
-            {error}
-          </div>
+          <Alert variant="destructive">
+            <AlertCircle className="h-4 w-4" />
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
         )}
         {message && (
-          <div className="rounded-md bg-green-100 p-3 text-sm text-green-800 dark:bg-green-900/30 dark:text-green-300">
-            {message}
-          </div>
+          <Alert variant="success">
+            <CheckCircle2 className="h-4 w-4" />
+            <AlertDescription>{message}</AlertDescription>
+          </Alert>
         )}
 
         <Card>

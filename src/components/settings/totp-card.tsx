@@ -343,7 +343,7 @@ export function TotpCard() {
                     </button>
                   )}
                   {copied && (
-                    <p className="text-sm text-emerald-700" role="status">
+                    <p className="text-success text-sm" role="status">
                       {copied === 'secret'
                         ? t('settings.twoFactorSecretCopied')
                         : t('settings.twoFactorLinkCopied')}
@@ -507,7 +507,7 @@ export function TotpCard() {
           )}
           {emailNotice && (
             <p
-              className="text-sm text-emerald-700"
+              className="text-success text-sm"
               role="status"
               aria-live="polite"
               data-testid="second-factor-notice"

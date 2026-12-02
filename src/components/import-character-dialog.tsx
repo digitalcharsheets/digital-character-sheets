@@ -213,7 +213,7 @@ export function ImportCharacterDialog({
           )}
 
           {importSuccess && (
-            <Alert className="border-green-200 bg-green-50 text-green-800 dark:border-green-800 dark:bg-green-900/20 dark:text-green-300">
+            <Alert variant="success">
               <CheckCircle2 className="h-4 w-4" />
               <AlertDescription>
                 {t('io.importSuccessDashboard')}

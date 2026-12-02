@@ -75,9 +75,9 @@ function KindBadge({ kind }: { kind: HistoryChange['kind'] }) {
           : t('history.changed');
   const tone =
     kind === 'added' || kind === 'array-add'
-      ? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200'
+      ? 'bg-success-soft text-success-soft-foreground'
       : kind === 'removed' || kind === 'array-remove'
-        ? 'bg-rose-100 text-rose-900 dark:bg-rose-950 dark:text-rose-200'
+        ? 'bg-destructive-soft text-destructive-soft-foreground'
         : 'bg-muted text-muted-foreground';
 
   return (
@@ -151,9 +151,9 @@ function TextDiffView({ diff }: { diff: TextDiff }) {
               className={cn(
                 'break-words whitespace-pre-wrap',
                 line.kind === 'add' &&
-                  'bg-emerald-100/70 text-emerald-950 dark:bg-emerald-950/50 dark:text-emerald-100',
+                  'bg-success-soft/70 text-success-soft-foreground',
                 line.kind === 'remove' &&
-                  'bg-rose-100/70 text-rose-950 dark:bg-rose-950/50 dark:text-rose-100',
+                  'bg-destructive-soft/70 text-destructive-soft-foreground',
               )}
             >
               <span className="text-muted-foreground mr-1 select-none">

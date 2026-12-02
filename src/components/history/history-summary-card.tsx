@@ -66,9 +66,7 @@ export function HistorySummaryCard({
         </div>
         <p className="text-muted-foreground text-xs">{note}</p>
         {storage?.truncated && (
-          <p className="text-xs text-amber-700 dark:text-amber-300">
-            {t('history.truncatedNotice')}
-          </p>
+          <p className="text-warning text-xs">{t('history.truncatedNotice')}</p>
         )}
         {children}
       </CardContent>

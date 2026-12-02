@@ -5,7 +5,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 
-import { AlertCircle, Save } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Save } from 'lucide-react';
 
 import { AppFrame } from '@/components/layout/app-frame';
 import { DeleteAccountCard } from '@/components/settings/delete-account-card';
@@ -13,6 +13,7 @@ import { DisplaySettingsControls } from '@/components/settings/display-settings-
 import { EmailCard, EmailVerifyBanner } from '@/components/settings/email-card';
 import { SessionsCard } from '@/components/settings/sessions-card';
 import { TotpCard } from '@/components/settings/totp-card';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -163,15 +164,16 @@ export default function ProfileSettingsPage() {
     >
       <div className="mx-auto max-w-2xl space-y-6">
         {error && (
-          <div className="bg-destructive/15 text-destructive flex items-center gap-2 rounded-md p-3 text-sm">
+          <Alert variant="destructive">
             <AlertCircle className="h-4 w-4" />
-            <span>{error}</span>
-          </div>
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
         )}
         {success && (
-          <div className="rounded-md bg-green-100 p-3 text-sm text-green-800 dark:bg-green-900/30 dark:text-green-300">
-            {success}
-          </div>
+          <Alert variant="success">
+            <CheckCircle2 className="h-4 w-4" />
+            <AlertDescription>{success}</AlertDescription>
+          </Alert>
         )}
 
         <EmailVerifyBanner />
@@ -183,9 +185,10 @@ export default function ProfileSettingsPage() {
             Security; после сохранения с новым паролем флаг снимается.
           */}
         {user.mustChangePassword && (
-          <div className="rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm">
-            {t('admin.mustChangePassword')}
-          </div>
+          <Alert variant="warning">
+            <AlertCircle className="h-4 w-4" />
+            <AlertDescription>{t('admin.mustChangePassword')}</AlertDescription>
+          </Alert>
         )}
 
         <form onSubmit={handleSave} className="space-y-6">

@@ -39,7 +39,7 @@ export function EmailVerifyBanner() {
     : Boolean(user.pendingContactEmail);
   if (!needsVerify) return null;
   return (
-    <Alert className="border-amber-300 bg-amber-50 text-amber-950">
+    <Alert variant="warning">
       <ShieldAlert className="h-4 w-4" />
       <AlertDescription>
         <p className="font-medium">{t('settings.emailUnverified')}</p>
@@ -349,7 +349,7 @@ export function EmailCard() {
         )}
 
         {success && (
-          <p className="text-sm text-emerald-700" role="status">
+          <p className="text-success text-sm" role="status">
             {success}
           </p>
         )}
