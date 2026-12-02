@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 
 import { formatAdminDate } from '@/components/admin/admin-helpers';
+import { AdminTabs } from '@/components/admin/admin-tabs';
 import { AdminGamesSection } from '@/components/admin/games-section';
 import { SiteSettingsSection } from '@/components/admin/site-settings-section';
 import { UserBlockDialog } from '@/components/admin/user-block-dialog';
@@ -25,6 +26,7 @@ import { UserCharactersDialog } from '@/components/admin/user-characters-dialog'
 import { UserDeleteDialog } from '@/components/admin/user-delete-dialog';
 import { UserEditDialog } from '@/components/admin/user-edit-dialog';
 import { AppFrame } from '@/components/layout/app-frame';
+import { PageHeader } from '@/components/layout/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -250,20 +252,18 @@ export default function AdminPage() {
   }
 
   return (
-    <AppFrame
-      variant="wide"
-      width="standard"
-      header={{
-        title: t('admin.panel'),
-        subtitle: t('admin.panelSubtitle'),
-      }}
-    >
+    <AppFrame variant="wide" width="standard" header={{}}>
       <div className="mx-auto max-w-6xl space-y-6">
-        <div className="flex justify-end">
-          <Button asChild variant="outline" size="sm">
-            <Link href="/admin/mail">{t('admin.mailLinked')}</Link>
-          </Button>
-        </div>
+        <PageHeader
+          title={t('admin.panel')}
+          description={t('admin.panelSubtitle')}
+          actions={
+            <Button asChild variant="outline" size="sm">
+              <Link href="/admin/mail">{t('admin.mailLinked')}</Link>
+            </Button>
+          }
+        />
+        <AdminTabs active="overview" />
         {error && (
           <div className="bg-destructive/15 text-destructive rounded-md p-3 text-sm">
             {error}
@@ -283,7 +283,7 @@ export default function AdminPage() {
               <Card key={card.key}>
                 <CardContent className="flex items-center justify-between p-4">
                   <div className="min-w-0">
-                    <p className="text-muted-foreground truncate text-xs font-medium tracking-wide uppercase">
+                    <p className="text-muted-foreground text-xs leading-tight font-medium tracking-wide break-words uppercase">
                       {card.label}
                     </p>
                     <p

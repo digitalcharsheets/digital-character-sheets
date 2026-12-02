@@ -1050,6 +1050,7 @@ export const ruTranslations = {
   'auth.resetEmailInvalid':
     'Ссылка недействительна или истекла. Запросите новую.',
   'auth.resetEmailBackToLogin': 'Вернуться ко входу',
+  'admin.tabOverview': 'Обзор',
   'admin.mail': 'Почта',
   'admin.mailTitle': 'Почтовый канал',
   'admin.mailDesc':

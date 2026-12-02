@@ -1049,6 +1049,7 @@ export const enTranslations = {
   'auth.resetEmailInvalid':
     'This link is invalid or has expired. Request a new one.',
   'auth.resetEmailBackToLogin': 'Back to sign-in',
+  'admin.tabOverview': 'Overview',
   'admin.mail': 'Mail channel',
   'admin.mailTitle': 'Mail channel',
   'admin.mailDesc': 'Queue status, pause, test letter and service campaign.',
