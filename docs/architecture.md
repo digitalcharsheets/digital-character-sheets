@@ -164,17 +164,52 @@ src/lib/* (server-only)
   files, exports and the DATA `rev` contract are untouched. The drag layer is
   `@dnd-kit` (pointer + keyboard sensors); the pointer activator is the handle,
   so clicking a card still opens the sheet.
-- Pages are capped by `--content-max` (1760px) in `AppFrame` and the header;
-  the card grid uses `repeat(auto-fill, minmax(18rem, 1fr))`, so the number of
-  columns follows the available width (up to five) instead of a breakpoint
-  ladder.
-- The core footer (`SiteFooter`: version, commit, branch, repository, license,
 
-  `/about`) is rendered at the end of each page's scrollable `main`, not in the
-  root layout: pages own `h-dvh` shells and scroll their own `main`, so a bar
-  under `{children}` would sit outside the viewport and never appear. A shared
-  `AppFrame` that would unify these shells is a separate task (see
-  `_BACKLOG.md`).
+### Page shell and widths
+
+Every core page renders through `AppFrame`
+(`src/components/layout/app-frame.tsx`). It owns the skip-link, the scrollable
+`main`, `Header` and `SiteFooter`; the root layout keeps the document at
+`100dvh`. The shell is capped by `--shell-max` (1152px), and the header,
+content and footer share that container, so on 1440 they start at x=144, on
+1024 at x=32 and on 390 at x=16.
+
+Content widths are tokens, not page-local `max-w-*` values:
+
+| Token | Width | Pages |
+| --- | --- | --- |
+| `--content-auth` | 448 | `/login`, `/reset-password`, `/verify-email` |
+| `--content-compact` | 512 | `/error/[code]`, 404 |
+| `--content-narrow` | 672 | `/settings` |
+| `--content-reading` | 768 | `/about`, `/privacy`, `/terms`, `/admin/mail`; the article of the legal pages |
+| `--content-wide` | 896 | `/new`, `/archive` |
+| `--content-standard` | 1152 | `/`, `/demo`, `/admin`, `/stats-editor` |
+
+A narrow column is centered inside the shell (D20); `standard` matches the
+shell edge. `/privacy` and `/terms` keep a 768px article and put the sticky
+ToC in the free 160px gutter on desktop; below 1024 the ToC becomes
+`<details>`.
+
+`PageHeader` (`src/components/layout/page-header.tsx`) is the single page
+heading: an `h1`, optional eyebrow, description, meta badges and actions. It
+lives in the content, stacks on mobile, and is the only `h1` on a core page.
+`Header.title` remains for the character sheet and the transition period; the
+core no longer passes a title to the header.
+
+`--content-max` (1760px) is unchanged: character sheets and public share pages
+use `AppFrame width="full"`, keep the game theme and the same slots, and are
+not part of the core width scale (D3).
+
+The dashboard grid uses `repeat(auto-fill, minmax(18rem, 1fr))` (16rem in
+compact view), so the 1152 shell shows three columns normally and four in
+compact mode instead of a breakpoint ladder.
+
+The core footer (`SiteFooter`: version, commit, branch, repository, license,
+`/about`) is rendered at the end of each page's scrollable `main`, not in the
+root layout: pages own `h-dvh` shells and scroll their own `main`, so a bar
+under `{children}` would sit outside the viewport and never appear. `AppFrame`
+keeps that contract and supplies the footer to every core page.
+
 - `GET /admin` is a public HTML shell, but all data comes from `/api/admin/*`,
   which returns 401/403 without an active administrator. Client-side role is
   only used to show/hide the menu item.

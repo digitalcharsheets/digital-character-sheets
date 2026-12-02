@@ -37,6 +37,9 @@ data directory on the host you control.
 - English/Russian UI, light/dark/warm themes, compact sheet view, independent
   text and UI scaling, and an optional «keep the screen on» toggle in the display
   settings for long sessions.
+- **One core UI:** a 1152px shell, one `PageHeader` per page, the width scale
+  448/512/672/768/896/1152, centered narrow columns and semantic status
+  colours; character sheets keep their own game themes and slots.
 - **Self-hosted:** run it on your own server or local machine. The app itself
   needs no database, cloud account or external service.
 

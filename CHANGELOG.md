@@ -20,8 +20,21 @@ of the app release and remain in the history below.
 
 ## [Unreleased]
 
-No core changes yet. Game plugin changes are listed in the edition changelogs
-above.
+### Changed
+
+- The core UI now uses one 1152px shell for the header, content and footer,
+  one `PageHeader` with a single `h1` in the content, and a shared width scale:
+  auth 448, compact 512, narrow 672, reading 768, wide 896, standard 1152.
+  Narrow columns are centered inside the shell; `--content-max` (1760px) and
+  game sheets/share pages are unchanged.
+- A unified palette for light, dark and warm themes, with semantic
+  success/warning/info/destructive tokens and soft badge/alert surfaces.
+- The legal pages keep their text and versions but gain a sticky table of
+  contents (a `<details>` list on mobile) and anchored headings; `/admin` and
+  `/admin/mail` share the same local tabs.
+- The dashboard character card stacks its actions on 390 so «Просмотр листа»
+  is no longer clipped; error screens and `/settings`, `/new`, `/archive`,
+  `/stats-editor` use the same `PageHeader` and width contract.
 
 ## [0.31.0] - 2026-12-02
 

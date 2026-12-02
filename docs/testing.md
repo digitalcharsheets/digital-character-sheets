@@ -307,6 +307,22 @@ baselines in `tests/visual/__screenshots__/`.
   fixture is simply skipped. The legacy `dndId` / `dhId` fields stay as
   aliases of `characters.dnd` / `characters.dh` for host specs.
 
+### Core UI contract in visual tests
+
+The core shell is part of the screenshots, not just of the CSS:
+
+- `--shell-max` is 1152px; the header, content and footer share the same left
+  edge (144/32/16 at 1440/1024/390), while the narrow columns are centered
+  inside it. `layout-width.spec.ts` pins the shell and the dashboard grid:
+  three columns normally, four in compact view.
+- Every core page has exactly one `h1` in `PageHeader`; screenshots cover
+  `/login`, `/demo`, `/privacy`, `/terms`, `/about`, `/new`, `/archive`,
+  `/settings`, `/stats-editor`, `/admin`, `/admin/mail`,
+  `/reset-password`, `/verify-email`, errors and 404. The legal pages keep
+  their text/version SHA: adding the ToC changed anchors, not the article.
+- The full suite is 471 tests and 307 baselines across desktop/mobile/tablet
+  and plugin projects. `npm run test:visual:update` rewrites baselines; update
+  them deliberately after a shell/width/theme change, never to hide a diff.
 - `scripts/visual.sh` builds the app (unless `--skip-build`), starts a temporary
   production server with a temporary data directory, and runs Playwright.
 - The script also checks for JS errors, horizontal overflow and mobile
