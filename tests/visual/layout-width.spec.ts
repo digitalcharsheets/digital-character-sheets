@@ -4,10 +4,10 @@ import { openApp, prepare } from './helpers';
 
 /**
  * ─── LANDMARK: CONTENT WIDTH ───────────────────────────────────────────────
- * Ширина контента ограничена `--content-max` (1760), а карточки занимают
- * столько колонок, сколько помещается при минимальной ширине 18rem. Тест
- * фиксирует обе границы: на 1440 и уже раскладка прежняя (4/3/2/1), на 1760+
- * появляется пятая колонка и дальше контент не растёт.
+ * Ширина контента ядра — `--shell-max` (1152), карточки занимают столько
+ * колонок, сколько помещается при минимальной ширине 18rem (16rem в компакте).
+ * Тест фиксирует ширину shell и лестницу колонок: 1152 → 3/4, 960 → 3,
+ * 720 → 2. До 1760 контент больше не растёт — это отдельный `full`-режим листов.
  */
 
 /** Сколько колонок в первом ряду сетки карточек. */
@@ -45,12 +45,12 @@ test.describe('ширина контента и сетка карточек', { 
     await prepare(context);
     await openApp(page, '/');
 
-    const cases: { width: number; columns: number }[] = [
-      { width: 1920, columns: 5 },
-      { width: 1760, columns: 5 },
-      { width: 1440, columns: 4 },
-      { width: 1024, columns: 3 },
-      { width: 768, columns: 2 },
+    const cases: { width: number; columns: number; shell: number }[] = [
+      { width: 1920, columns: 3, shell: 1152 },
+      { width: 1760, columns: 3, shell: 1152 },
+      { width: 1440, columns: 3, shell: 1152 },
+      { width: 1024, columns: 3, shell: 960 },
+      { width: 768, columns: 2, shell: 720 },
     ];
 
     for (const entry of cases) {
@@ -59,22 +59,15 @@ test.describe('ширина контента и сетка карточек', { 
         .poll(() => columnCount(page), { timeout: 5_000 })
         .toBe(entry.columns);
       const shell = await contentWidth(page);
-      expect(shell, `${entry.width}: контейнер ≤ 1760`).toBeLessThanOrEqual(
-        1760,
-      );
-      // До 1760 контейнер занимает всю доступную ширину, после — стоит по
-      // центру и не растёт.
-      if (entry.width > 1760) {
-        expect(shell, `${entry.width}: поля симметричны`).toBe(1760);
-      }
+      expect(shell, `${entry.width}: shell 1152/960/720`).toBe(entry.shell);
     }
   });
 
   /*
     На дашборде компакт — это плотная сетка, а не одна колонка: минимальная
-    ширина карточки падает с 18rem до 16rem, поэтому на 1440 появляется пятая
-    колонка, на 1760 — шестая. Лист живёт по другому правилу (одна колонка),
-    его проверяют сценарии листа.
+    ширина карточки падает с 18rem до 16rem, поэтому в shell 1152 появляется
+    четвёртая колонка (в обычном виде — три). Лист живёт по другому правилу
+    (одна колонка), его проверяют сценарии листа.
   */
   test('компактный вид: карточки мельче, колонок больше', async ({
     page,
@@ -84,17 +77,15 @@ test.describe('ширина контента и сетка карточек', { 
     await openApp(page, '/');
 
     for (const entry of [
-      { width: 1440, columns: 5 },
-      { width: 1760, columns: 6 },
+      { width: 1440, columns: 4 },
+      { width: 1760, columns: 4 },
     ]) {
       await page.setViewportSize({ width: entry.width, height: 900 });
       await expect
         .poll(() => columnCount(page), { timeout: 5_000 })
         .toBe(entry.columns);
       const shell = await contentWidth(page);
-      expect(shell, `${entry.width}: контейнер ≤ 1760`).toBeLessThanOrEqual(
-        1760,
-      );
+      expect(shell, `${entry.width}: shell 1152`).toBe(1152);
     }
   });
 

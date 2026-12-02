@@ -474,7 +474,9 @@ test.describe('адаптивность', () => {
                 (await account.boundingBox())!.width),
           ),
         )
-        .toBeLessThanOrEqual(24);
+        // 24 px — гуттер full-шапки на xl; ещё 8 px может добавить
+        // вертикальный скролбар, который входит в ширину header.
+        .toBeLessThanOrEqual(32);
     },
   );
 

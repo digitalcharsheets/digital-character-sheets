@@ -295,7 +295,7 @@ test.describe('журнал опыта DH1', { tag: '@plugin:dh1' }, () => {
       await signInViaUI(page, { username, password });
       await openApp(page, sheetPath(id));
 
-      await page.getByRole('button', { name: 'XP log' }).click();
+      await page.getByRole('button', { name: 'XP log', exact: true }).click();
       const sheet = page.getByRole('dialog');
       await expect(
         sheet.getByRole('heading', { name: 'XP log' }),
@@ -313,7 +313,7 @@ test.describe('журнал опыта DH1', { tag: '@plugin:dh1' }, () => {
       await saved;
 
       await openApp(page, sheetPath(id));
-      await page.getByRole('button', { name: 'XP log' }).click();
+      await page.getByRole('button', { name: 'XP log', exact: true }).click();
       await expect(
         page.getByRole('dialog').getByTestId('experience-row'),
       ).toHaveCount(1);

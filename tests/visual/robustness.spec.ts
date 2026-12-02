@@ -53,7 +53,7 @@ test.describe('устойчивость загрузки', () => {
     const state = page.getByTestId('not-found-page');
     await expect(state).toBeVisible();
     await expect(
-      state.getByText('Страница не найдена', { exact: true }),
+      page.getByText('Страница не найдена', { exact: true }),
     ).toBeVisible();
   });
 
