@@ -33,9 +33,9 @@ test.describe('устойчивость загрузки', () => {
     const state = page.getByTestId('not-found-page');
     await expect(state).toBeVisible();
     await expect(
-      state.getByText('Страница не найдена', { exact: true }),
+      page.getByText('Страница не найдена', { exact: true }),
     ).toBeVisible();
-    await expect(state.getByText('HTTP 404', { exact: true })).toBeVisible();
+    await expect(page.getByText('HTTP 404', { exact: true })).toBeVisible();
     await expectNoRawI18nKeys(page, 'not-found-page (ru)');
   });
 
@@ -86,9 +86,9 @@ test.describe('устойчивость загрузки', () => {
     const state = page.getByTestId('error-page-403');
     await expect(state).toBeVisible();
     await expect(
-      state.getByText('Access denied', { exact: true }),
+      page.getByText('Access denied', { exact: true }),
     ).toBeVisible();
-    await expect(state.getByText('HTTP 403', { exact: true })).toBeVisible();
+    await expect(page.getByText('HTTP 403', { exact: true })).toBeVisible();
     await expect(
       state.getByRole('link', { name: 'Back to Dashboard' }),
     ).toBeVisible();

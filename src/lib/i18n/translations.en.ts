@@ -619,6 +619,7 @@ export const enTranslations = {
     'You are using a generated administrator password. Change it in Security below.',
   'settings.addRecoveryPhrase': 'Add Recovery Phrase',
   'settings.title': 'Settings',
+  'settings.profileSettingsDesc': 'Profile, security and appearance.',
   'settings.profileSettings': 'Profile Settings',
   'settings.generalInformation': 'General Information',
   'settings.updateYourDisplayNameAndLogin':

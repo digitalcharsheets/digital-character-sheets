@@ -623,6 +623,7 @@ export const ruTranslations = {
     'Вы используете сгенерированный пароль администратора. Смените его в разделе «Безопасность» ниже.',
   'settings.addRecoveryPhrase': 'Добавить фразу восстановления',
   'settings.title': 'Настройки',
+  'settings.profileSettingsDesc': 'Профиль, безопасность и внешний вид.',
   'settings.profileSettings': 'Настройки профиля',
   'settings.generalInformation': 'Общая информация',
   'settings.updateYourDisplayNameAndLogin': 'Обновить никнейм и логин',

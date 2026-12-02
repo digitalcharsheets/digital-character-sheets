@@ -16,14 +16,9 @@ import {
 } from 'lucide-react';
 
 import { AppFrame } from '@/components/layout/app-frame';
+import { PageHeader } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { useTranslation } from '@/context/language-context';
 import {
   ERROR_PAGE_ACTIONS,
@@ -73,61 +68,66 @@ export function ErrorScreen({
       width="compact"
       header={{ backHref: '/', authAction: errorHeaderAction(code) }}
     >
-      <div className="flex flex-1 items-center justify-center">
-        <Card
-          className="w-full max-w-lg"
-          data-testid={testId ?? `error-page-${code}`}
-          data-error-code={code}
-        >
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
+      <div className="flex flex-1 items-center justify-center py-6">
+        <div className="w-full max-w-lg">
+          <div className="mb-4 flex justify-center">
+            <div className="border-destructive/20 bg-destructive/10 inline-flex h-12 w-12 items-center justify-center rounded-full border">
               {errorIcon(code)}
-              {heading}
-            </CardTitle>
-            <CardDescription className="space-y-2">
-              <span className="block">{hint}</span>
+            </div>
+          </div>
+          <PageHeader
+            center
+            title={heading}
+            description={hint}
+            meta={
               <span
-                className="text-muted-foreground/70 block font-mono text-xs"
+                className="text-muted-foreground/70 font-mono text-xs"
                 aria-label={t('error.statusLabel')}
               >
                 {`HTTP ${code}`}
               </span>
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-wrap gap-2">
-            {actions.retry && onRetry && (
-              <Button onClick={onRetry}>{t('common.retry')}</Button>
+            }
+          />
+          <Card
+            className="w-full"
+            data-testid={testId ?? `error-page-${code}`}
+            data-error-code={code}
+          >
+            <CardContent className="flex flex-wrap gap-2">
+              {actions.retry && onRetry && (
+                <Button onClick={onRetry}>{t('common.retry')}</Button>
+              )}
+              {actions.reload && (
+                <Button
+                  variant={actions.retry && onRetry ? 'outline' : 'default'}
+                  onClick={() => window.location.reload()}
+                >
+                  {t('common.reloadPage')}
+                </Button>
+              )}
+              {actions.login && (
+                <Button asChild>
+                  <Link href="/login">{t('common.signIn')}</Link>
+                </Button>
+              )}
+              {actions.home && (
+                <Button variant="outline" asChild>
+                  <Link href="/">{t('common.backToDashboard')}</Link>
+                </Button>
+              )}
+              {actions.back && (
+                <Button variant="ghost" onClick={() => router.back()}>
+                  {t('common.back')}
+                </Button>
+              )}
+            </CardContent>
+            {digest && (
+              <p className="text-muted-foreground/70 px-6 pb-4 font-mono text-xs">
+                <span data-testid="error-digest">{`digest: ${digest}`}</span>
+              </p>
             )}
-            {actions.reload && (
-              <Button
-                variant={actions.retry && onRetry ? 'outline' : 'default'}
-                onClick={() => window.location.reload()}
-              >
-                {t('common.reloadPage')}
-              </Button>
-            )}
-            {actions.login && (
-              <Button asChild>
-                <Link href="/login">{t('common.signIn')}</Link>
-              </Button>
-            )}
-            {actions.home && (
-              <Button variant="outline" asChild>
-                <Link href="/">{t('common.backToDashboard')}</Link>
-              </Button>
-            )}
-            {actions.back && (
-              <Button variant="ghost" onClick={() => router.back()}>
-                {t('common.back')}
-              </Button>
-            )}
-          </CardContent>
-          {digest && (
-            <p className="text-muted-foreground/70 px-6 pb-4 font-mono text-xs">
-              <span data-testid="error-digest">{`digest: ${digest}`}</span>
-            </p>
-          )}
-        </Card>
+          </Card>
+        </div>
       </div>
     </AppFrame>
   );

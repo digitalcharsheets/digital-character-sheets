@@ -8,6 +8,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { AlertCircle, CheckCircle2, Save } from 'lucide-react';
 
 import { AppFrame } from '@/components/layout/app-frame';
+import { PageHeader } from '@/components/layout/page-header';
 import { DeleteAccountCard } from '@/components/settings/delete-account-card';
 import { DisplaySettingsControls } from '@/components/settings/display-settings-controls';
 import { EmailCard, EmailVerifyBanner } from '@/components/settings/email-card';
@@ -158,12 +159,13 @@ export default function ProfileSettingsPage() {
     <AppFrame
       variant="wide"
       width="narrow"
-      header={{
-        title: t('settings.profileSettings'),
-        backHref: !isFromDashboard ? backTarget : undefined,
-      }}
+      header={{ backHref: !isFromDashboard ? backTarget : undefined }}
     >
       <div className="mx-auto max-w-2xl space-y-6">
+        <PageHeader
+          title={t('settings.profileSettings')}
+          description={t('settings.profileSettingsDesc')}
+        />
         {error && (
           <Alert variant="destructive">
             <AlertCircle className="h-4 w-4" />

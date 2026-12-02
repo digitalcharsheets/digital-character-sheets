@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { Check, Save } from 'lucide-react';
 
 import { AppFrame } from '@/components/layout/app-frame';
+import { PageHeader } from '@/components/layout/page-header';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -414,15 +415,12 @@ export default function StatsEditorPage() {
     );
 
   return (
-    <AppFrame
-      variant="stats"
-      width="standard"
-      header={{
-        title: t('common.bulkEditor'),
-        subtitle: t('common.bulkEditorDesc'),
-      }}
-    >
+    <AppFrame variant="stats" width="standard" header={{}}>
       <div className="mx-auto max-w-7xl space-y-6">
+        <PageHeader
+          title={t('common.bulkEditor')}
+          description={t('common.bulkEditorDesc')}
+        />
         <div className="flex flex-wrap gap-2">
           {tabs.map((tab) => (
             <Button
