@@ -28,6 +28,7 @@ import { DemoLandingView } from '@/components/demo-landing-view';
 import { DynamicFavicon } from '@/components/dynamic-favicon';
 import { ImportCharacterDialog } from '@/components/import-character-dialog';
 import { AppFrame } from '@/components/layout/app-frame';
+import { PageHeader } from '@/components/layout/page-header';
 import { PageLoader } from '@/components/loader';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -194,35 +195,28 @@ export default function DashboardPage() {
           </Alert>
         )}
 
-        <div className="mb-6 flex flex-col gap-4 sm:mb-8">
-          <div className="flex flex-col gap-2">
-            <h1 className="font-headline text-2xl font-bold sm:text-3xl">
-              {t('common.existingCharacters')}
-            </h1>
-            <p className="text-muted-foreground max-w-2xl text-sm sm:text-base">
-              {t('common.companionText')}
-            </p>
-          </div>
-        </div>
-
-        <Card>
-          <CardHeader className="flex flex-row items-start justify-between gap-3">
-            <div className="min-w-0">
-              <CardTitle>{t('common.myCharacters')}</CardTitle>
-              <CardDescription>{t('common.allHeroes')}</CardDescription>
-            </div>
+        <PageHeader
+          title={t('common.existingCharacters')}
+          description={t('common.companionText')}
+          actions={
             <Button
               variant="outline"
               size="sm"
               asChild
-              className="shrink-0"
               data-testid="open-archive"
             >
-              <Link href="/archive" aria-label={t('common.archive')}>
-                <Archive className="h-4 w-4 sm:mr-2" />
-                <span className="hidden sm:inline">{t('common.archive')}</span>
+              <Link href="/archive">
+                <Archive className="h-4 w-4" />
+                {t('common.archive')}
               </Link>
             </Button>
+          }
+        />
+
+        <Card>
+          <CardHeader>
+            <CardTitle>{t('common.myCharacters')}</CardTitle>
+            <CardDescription>{t('common.allHeroes')}</CardDescription>
           </CardHeader>
           <CardContent>
             {loadError && characters.length === 0 ? (

@@ -166,7 +166,7 @@ export function CharacterCard({
     return (
       <Card
         className={cn(
-          'compact-mobile-card hover:shadow-primary/10 group relative flex h-full flex-row items-stretch overflow-hidden p-2 transition-shadow duration-300 hover:shadow-lg sm:flex-row',
+          'compact-mobile-card hover:shadow-primary/10 group relative flex h-full flex-col overflow-hidden p-2 transition-shadow duration-300 hover:shadow-lg',
           accent && 'border-l-4',
         )}
         data-card-accent={accent ? systemId : undefined}
@@ -197,13 +197,18 @@ export function CharacterCard({
             className="system-badge mt-2 w-fit text-xs"
           />
         </div>
-        <div className="actions-wrapper flex min-w-0 flex-1 items-center justify-end gap-1 p-2 sm:gap-2">
-          <Button asChild size="sm" className="h-8 min-w-0 flex-1 px-2 sm:h-9">
+        <div
+          className={cn(
+            'actions-wrapper flex flex-wrap items-center justify-end gap-1 p-2 pt-0',
+            dragHandle && 'pl-10',
+          )}
+        >
+          <Button asChild size="sm" className="h-10 min-w-0 basis-full px-3">
             <Link
               href={characterPath(character.id)}
               className="block w-full truncate text-center"
             >
-              {t('common.view')}
+              {t('common.viewSheet')}
             </Link>
           </Button>
           {/* Как на десктопе (ручка/архив в углу): архив — вторичное
