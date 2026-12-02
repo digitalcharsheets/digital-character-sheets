@@ -217,6 +217,15 @@ the operator — the app does not parse incoming bounces. The operator can pause
 last error and the audience size at `/admin/mail`; the pause is stored in
 `<data-dir>/site-settings.json` and acts immediately.
 
+**Mail off means email codes off.** The optional second sign-in factor by mail
+(`emailOtpEnabled` in the profile) needs the channel: with `mail.enabled=false`
+the method is neither offered nor accepted and letters are not queued, while
+TOTP and backup codes keep working. The profile flag is kept, so turning the
+channel back on restores the method without re-enrolling. An account that has
+email codes as its **only** second factor cannot sign in while the channel is
+down — that is deliberate (fail closed) and the recovery phrase remains the way
+back; see [security.md](security.md).
+
 ## Health checks
 
 `GET /api/health` is meant for Docker `HEALTHCHECK`, reverse proxies and

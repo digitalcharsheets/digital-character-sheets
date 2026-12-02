@@ -24,7 +24,7 @@ files are served from a process-local cache (see
 <data-dir>/
   users/
     <uid>/
-      user.json                 profile (schema v7, source of truth)
+      user.json                 profile (schema v8, source of truth)
       characters/
         <character-id>.json     one file per character sheet (per-module schema)
       archive/
@@ -42,6 +42,9 @@ files are served from a process-local cache (see
   tokens.json                   single-use recovery tokens (hashed)
   email-tokens.json             single-use verify/reset tokens (hashed)
   sessions.json                 live session records (uid per `jti`)
+  security/
+    email-otp.json              active sign-in codes by uid (HMAC hash only)
+    two-factor-challenges.json  live sign-in challenges by `jti` (5 minutes)
   shares.json                   read-only share links (hashed tokens)
   mail/
     outbox/<id>.json            queued letter (address + rendered body)
@@ -106,11 +109,11 @@ data-directory backup: it contains no passwords, no e-mail and no content.
 renaming an account only rewrites `user.json` and the index entry — the
 directory and sheets stay where they are.
 
-## `user.json` (schema v7)
+## `user.json` (schema v8)
 
 ```json
 {
-  "schemaVersion": 7,
+  "schemaVersion": 8,
   "uid": "9d1f0d4e-2c0f-4b5e-9f8a-4a1b2c3d4e5f",
   "username": "hero@example.com",
   "displayName": "Hero",
@@ -123,6 +126,8 @@ directory and sheets stay where they are.
   "contactEmailVerifiedAt": "2026-12-01T12:00:00.000Z",
   "contactEmailStatus": "ok",
   "contactEmailSource": "login-registration",
+  "emailOtpEnabled": false,
+  "emailOtpEnabledAt": "2026-12-01T12:00:00.000Z",
   "createdAt": "2026-01-01T00:00:00.000Z",
   "updatedAt": "2026-01-01T00:00:00.000Z"
 }
@@ -149,6 +154,7 @@ directory and sheets stay where they are.
 | `contactEmailStatus` | `ok` or `bounced`. Missing means `ok`; a hard bounce stops mail until an administrator resets the status or the address changes. |
 | `contactEmailSource` | `login-registration`, `login-migration`, `login-change` or `manual-add`; the UI uses it to explain where the address came from. |
 | `pendingContactEmail` / `pendingContactEmailRequestedAt` | Candidate address during an email-login change; the current `contactEmail` stays the contact until confirmation. |
+| `emailOtpEnabled` / `emailOtpEnabledAt` | Second factor by email is on, and when it was switched on (v8). Missing means off. The flag is not cleared automatically when the address changes or bounces: sign-in then refuses the method instead of silently falling back to the password, and the recovery phrase is the way back in. |
 | `createdAt`/`updatedAt` | ISO timestamps; missing values are filled from file mtime. |
 | `originalFirebaseId` | Present only on accounts imported from the old Firebase export. |
 
@@ -185,6 +191,24 @@ verification (24 h) and password reset (30 min) tokens, together with `uid`,
 revokes the old. A successful exchange deletes the record, so a copied data
 directory cannot confirm an address or reset a password.
 
+`security/email-otp.json` holds the active sign-in code per account:
+`{ "version": 1, "codes": { "<uid>": { "hash", "createdAt", "expiresAt",
+"attempts" } } }`. `hash` is `HMAC-SHA256(secret, "email-otp:<uid>:<binding>:<code>")`
+in base64url; the code itself is never written, logged or returned by an API.
+`binding` is a digest of the contact address and the password hash at the moment
+the code was issued, so changing either one invalidates outstanding codes
+without a separate revocation step. One active code per account, 10 minutes, at
+most five wrong attempts (the fifth deletes the record), and an accepted code is
+deleted immediately. Expired records are pruned on every read and write.
+
+`security/two-factor-challenges.json` holds the live second-step challenges:
+`{ "version": 1, "challenges": { "<jti>": { "uid", "expiresAt" } } }`. The
+cookie `dcs_2fa` carries `<uid>.<exp>.<jti>.<hmac>`, signed with the same secret
+and the `2fa:` domain; the record makes the challenge single-use, and a new
+challenge for the same account deletes the previous one. Records live five
+minutes and are pruned on write, so a restart only invalidates pending
+sign-ins — the password step is repeated.
+
 `index/emails.json` maps a verified `contactEmail` to its owner:
 `{ "version": 1, "emails": { "hero@example.com": "<uid>" } }`. It is derived
 from profiles and rebuilt on startup; an address enters it only with
@@ -200,7 +224,7 @@ hashes for 30 days; `events.jsonl` records status changes without address or
 body. With `mail.enabled=false` the worker does not run and the queue freezes —
 the files stay untouched.
 
-Startup normalization (`src/lib/user-schema.ts`) fills missing fields up to v7
+Startup normalization (`src/lib/user-schema.ts`) fills missing fields up to v8
 without overwriting existing values (including an existing `tester` role). The
 v6→v7 step copies an email-looking `username` into `contactEmail` once and
 leaves `contactEmailVerifiedAt` absent; the legacy `email` field is not treated

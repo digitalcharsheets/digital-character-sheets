@@ -6,6 +6,7 @@
     "0003-derived-values-authority",
     "0004-legacy-aliases",
     "0005-scrypt-parameters",
+    "0007-two-step-sign-in",
     "0006-mail-channel"
   ]
 }

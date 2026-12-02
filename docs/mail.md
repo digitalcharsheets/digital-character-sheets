@@ -65,6 +65,40 @@ confirmed. The same strong re-authentication applies. The profile card also
 offers «send again» after the 60-second cooldown, so a lost letter does not
 require a new login change.
 
+## Sign-in codes (second factor by mail)
+
+A verified, non-bounced `contactEmail` can act as the second sign-in factor.
+The password step never creates a session on its own: with a second factor
+configured, `POST /api/auth` answers `200 { twoFactorRequired: true, methods }`
+and sets a five-minute `dcs_2fa` challenge cookie. `methods` lists only what
+works right now (`totp` first, then `email`); the TOTP code sent inline with the
+password still signs in at once for old clients.
+
+`POST /api/auth/2fa/request` sends the code. It requires the live challenge, so
+the account is never revealed before the password. Limits: one letter per 60
+seconds, five per 15 minutes, five per day per account, twenty per hour per IP.
+A new code replaces the previous one, so only the last letter works. The answer
+names the masked address (`a***@example.com`), the expiry and the resend delay —
+never the full address and never the code.
+
+`POST /api/auth/2fa/verify` checks the code and only then creates the session.
+The code lives ten minutes, is accepted once and allows five attempts; the
+record is deleted when it is used, after the fifth miss, or when the password or
+address changes. `POST`/`DELETE /api/auth/email-otp` enable and disable the
+method: both need the current password, and with TOTP enabled a current code as
+well. Enabling requires a verified address, no pending address change and a
+ready channel; disabling revokes outstanding codes. TOTP is not a precondition —
+the method can be the only second factor, which is why the settings card warns
+that losing the mailbox leaves only the recovery phrase.
+
+The letter (`kind: email_otp`) contains the code and the expiry, has no links
+and no attachments: a link would turn the factor into a magic link with a
+different risk profile. The worker drops a letter whose code has already
+expired or whose method was disabled after it was queued. Turning the channel
+off (`mail.enabled=false`) does not delete the flag and does not weaken
+anything: the method is simply not offered and not accepted, while TOTP and
+backup codes keep working.
+
 ## Queue and worker
 
 The outbox is file-based (`<data-dir>/mail/`): `outbox/` holds the address and

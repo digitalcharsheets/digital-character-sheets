@@ -290,6 +290,57 @@ hashes do use the key). Keeping the key in the data directory is the default
 trade-off for an out-of-the-box feature; set the environment variable to keep it
 outside the backup.
 
+### Email sign-in codes (second factor by mail)
+
+A verified contact address can be a second factor: after the password the user
+asks for a six-digit code and finishes the sign-in with it. The code is
+generated with `crypto.randomInt`, lives ten minutes, is accepted once, and only
+its keyed hash is written (`security/email-otp.json`); the plaintext exists in
+the letter and in memory for one request. Five wrong attempts delete the code,
+so a six-digit space cannot be walked; the request and the check are rate
+limited separately (60 s / 5 per 15 min / 5 per day per account, 20 per hour per
+IP for sending; 10 per 15 min per account, 30 per IP for checking).
+
+The code hash includes a `binding` digest of the contact address and the
+password hash at issue time. Changing the password or the address therefore
+invalidates outstanding codes without a separate revocation step; disabling the
+method, a recovery reset, an administrator password reset and blocking an
+account also revoke them explicitly.
+
+Sign-in is two-step and the session is created only on the second step:
+
+1. `POST /api/auth` with a correct password answers
+   `200 { twoFactorRequired: true, methods }` and sets a five-minute `dcs_2fa`
+   challenge cookie (`<uid>.<exp>.<jti>.<hmac>`, `HttpOnly`, `SameSite=Lax`,
+   `Secure` and the `__Host-` prefix in production).
+2. `POST /api/auth/2fa/verify` takes the uid from that signed cookie — never from
+   the body — checks the code, burns the challenge and only then sets the
+   session cookie.
+
+The challenge is single-use through `security/two-factor-challenges.json`; a new
+challenge for the same account deletes the previous one. The client that sends
+`totpCode` together with the password still signs in at once, which keeps old
+clients working.
+
+**No enumeration before the password.** The methods list, the presence of a
+contact address and any `two_factor_required` answer exist only after a correct
+password; a wrong password keeps the single `401 invalid_credentials`. The
+request endpoint names only a masked address (`a***@domain`) and the expiry.
+
+**Fail closed, never silently weaker.** If a second factor is configured but
+cannot be used right now — mail disabled on the instance, address unverified or
+bounced, `DCS_TOTP_KEY` missing, a pending address change — the password alone
+does not open the account: the answer is `503 totp_unavailable` or
+`403 method_unavailable`.
+
+**Residual risk: the mailbox becomes a factor.** With email codes enabled and no
+TOTP, access to the mailbox is enough to complete a stolen-password sign-in;
+whoever controls the domain of the address could also complete it. Enabling the
+method without TOTP is allowed by an explicit product decision and the settings
+card warns that losing the mailbox leaves only the recovery phrase. Recovery by
+phrase (and an administrator password reset) disable every second factor, which
+is the way back in; keep the phrase somewhere that is not the mailbox.
+
 ### CSRF and session cookie
 
 Mutations under `/api/*` pass through `src/proxy.ts` (`Origin` + `Sec-Fetch-Site`

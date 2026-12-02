@@ -24,6 +24,14 @@ client-side copy in localStorage only controls whether the menu item is visible.
 
 The API behind it is documented in [api.md](api.md).
 
+**Second factors are the owner's business.** The panel cannot enable or disable
+email sign-in codes for somebody else, cannot see a code in flight and cannot
+read a TOTP secret or backup code. An administrator password reset and blocking
+an account do revoke outstanding sign-in codes, and a password reset also
+removes TOTP: the owner must then enrol again. `/settings` shows the status of
+both methods to the owner only; nothing about the second factor is exposed to
+other roles through the admin API beyond the existing `totpEnabled` summary.
+
 ## Roles and guards
 
 - `role: "admin" | "tester" | "user"` is stored in `user.json`; a missing or invalid value

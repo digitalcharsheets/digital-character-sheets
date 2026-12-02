@@ -25,6 +25,24 @@ of the app release and remain in the history below.
   update callback. Game plugin changes are listed in the edition changelogs
   above.
 
+### Added
+
+- Email sign-in codes as an optional second factor: a verified `contactEmail`
+  can confirm a sign-in with a six-digit code (ten minutes, one use, five
+  attempts, hash-only storage, send limits per account and IP). `/settings`
+  shows both methods and switches the email method on and off with the password
+  and, when TOTP is enabled, a current code.
+- Two-step sign-in: a correct password for an account with a second factor
+  answers `twoFactorRequired` and a five-minute `dcs_2fa` challenge cookie
+  instead of a session; `POST /api/auth/2fa/{request,verify}` finish the
+  sign-in. The password-only path and the inline `totpCode` remain for clients
+  that send the code in one step.
+- `/login` gains a confirmation step: method choice, code entry, resend with a
+  countdown, masked address and a link to the recovery-phrase flow.
+- Profile schema v8 (`emailOtpEnabled`, `emailOtpEnabledAt`) and two files under
+  `<data-dir>/security/` (code store, challenge registry). See
+  [ADR 0007](docs/adr/0007-two-step-sign-in.md).
+
 ## [0.30.0] - 2026-12-01
 
 The logo becomes a system instead of one drawing: a product mark, a matching
