@@ -1082,7 +1082,6 @@ export const enTranslations = {
   'admin.mailSendFailed': 'Could not queue the campaign.',
   'admin.mailResult': 'Recipients: {recipients}, queued: {queued}.',
   'admin.mailNoAudience': 'There are no confirmed addresses yet.',
-  'admin.mailLinked': 'Open mail channel',
   'settings.addEmail': 'Add email',
   'settings.addEmailHint':
     'You can add a contact without changing the login. It must be confirmed; the current password and, with two-factor authentication, a code are required.',

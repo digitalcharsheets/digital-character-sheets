@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
 import {
@@ -257,11 +256,6 @@ export default function AdminPage() {
         <PageHeader
           title={t('admin.panel')}
           description={t('admin.panelSubtitle')}
-          actions={
-            <Button asChild variant="outline" size="sm">
-              <Link href="/admin/mail">{t('admin.mailLinked')}</Link>
-            </Button>
-          }
         />
         <AdminTabs active="overview" />
         {error && (

@@ -1084,7 +1084,6 @@ export const ruTranslations = {
   'admin.mailSendFailed': 'Не удалось поставить рассылку в очередь.',
   'admin.mailResult': 'Получателей: {recipients}, в очереди: {queued}.',
   'admin.mailNoAudience': 'Подтверждённых адресов пока нет.',
-  'admin.mailLinked': 'Открыть почтовый канал',
   'settings.addEmail': 'Добавить почту',
   'settings.addEmailHint':
     'Адрес можно добавить без смены логина. Его нужно подтвердить: понадобится текущий пароль и, при двухфакторной аутентификации, код.',
