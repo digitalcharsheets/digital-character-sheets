@@ -109,104 +109,146 @@ body > div:first-child {
 
 @layer base {
   :root {
-    --background: 240 28% 91.8%;
-    --foreground: 228 10% 12%;
-    --card: 264 16% 93.9%;
-    --card-foreground: 228 10% 12%;
-    --popover: 264 16% 93.9%;
-    --popover-foreground: 228 10% 12%;
-    --primary: 232 53% 55%;
+    --background: 240 18% 94%;
+    --foreground: 228 12% 13%;
+    --card: 240 12% 96%;
+    --card-foreground: 228 12% 13%;
+    --popover: 240 12% 96%;
+    --popover-foreground: 228 12% 13%;
+    --primary: 232 53% 50%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 210 24% 91%;
-    --secondary-foreground: 228 10% 12%;
-    --muted: 210 24% 91%;
-    --muted-foreground: 228 10% 40%;
-    --accent: 210 24% 89%;
-    --accent-foreground: 228 10% 12%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 232 53% 55%;
-    --input: 210 20% 85%;
-    --ring: 232 53% 63%;
+    --secondary: 240 12% 91%;
+    --secondary-foreground: 228 12% 13%;
+    --muted: 240 12% 91%;
+    --muted-foreground: 228 10% 42%;
+    --accent: 240 12% 89%;
+    --accent-foreground: 228 12% 13%;
+    --destructive: 0 60% 44%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 152 45% 22%;
+    --success-foreground: 0 0% 100%;
+    --success-soft: 150 30% 94%;
+    --success-soft-foreground: 152 45% 22%;
+    --warning: 32 65% 22%;
+    --warning-foreground: 0 0% 100%;
+    --warning-soft: 40 60% 93%;
+    --warning-soft-foreground: 32 65% 22%;
+    --info: 232 50% 28%;
+    --info-foreground: 0 0% 100%;
+    --info-soft: 230 50% 95%;
+    --info-soft-foreground: 232 50% 28%;
+    --destructive-soft: 0 55% 94%;
+    --destructive-soft-foreground: 0 60% 32%;
+    --border: 235 12% 78%;
+    --input: 235 10% 55%;
+    --ring: 232 53% 50%;
     --chart-1: 127 6% 61%;
     --chart-2: 173 58% 39%;
     --chart-3: 197 37% 24%;
     --chart-4: 43 74% 66%;
     --chart-5: 27 87% 67%;
     --radius: 0.5rem;
-    --sidebar-background: 240 28% 91.8%;
-    --sidebar-foreground: 228 10% 12%;
-    --sidebar-primary: 232 53% 63%;
+    --sidebar-background: 240 18% 94%;
+    --sidebar-foreground: 228 12% 13%;
+    --sidebar-primary: 232 53% 50%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 264 16% 93.9%;
-    --sidebar-accent-foreground: 228 10% 10%;
-    --sidebar-border: 228 10% 55%;
-    --sidebar-ring: 232 53% 63%;
+    --sidebar-accent: 240 12% 96%;
+    --sidebar-accent-foreground: 228 12% 13%;
+    --sidebar-border: 235 12% 78%;
+    --sidebar-ring: 232 53% 50%;
   }
 
   .warm {
-    --background: 40 64% 92%;
-    --foreground: 228 10% 12%;
-    --card: 65 33% 94%;
-    --card-foreground: 228 10% 12%;
-    --popover: 65 33% 94%;
-    --popover-foreground: 228 10% 12%;
-    --primary: 232 53% 55%;
+    --background: 38 38% 92%;
+    --foreground: 28 18% 16%;
+    --card: 38 30% 95%;
+    --card-foreground: 28 18% 16%;
+    --popover: 38 30% 95%;
+    --popover-foreground: 28 18% 16%;
+    --primary: 232 38% 42%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 60 20% 90%;
-    --secondary-foreground: 228 10% 12%;
-    --muted: 60 20% 90%;
-    --muted-foreground: 228 10% 40%;
-    --accent: 60 20% 88%;
-    --accent-foreground: 228 10% 12%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 232 53% 55%;
-    --input: 60 20% 85%;
-    --ring: 232 53% 63%;
-    --sidebar-background: 40 64% 92%;
-    --sidebar-foreground: 228 10% 12%;
-    --sidebar-primary: 232 53% 63%;
+    --secondary: 38 22% 89%;
+    --secondary-foreground: 28 18% 16%;
+    --muted: 38 22% 89%;
+    --muted-foreground: 28 12% 38%;
+    --accent: 38 24% 87%;
+    --accent-foreground: 28 18% 16%;
+    --destructive: 8 55% 40%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 145 30% 22%;
+    --success-foreground: 0 0% 100%;
+    --success-soft: 80 25% 92%;
+    --success-soft-foreground: 145 30% 22%;
+    --warning: 32 65% 22%;
+    --warning-foreground: 0 0% 100%;
+    --warning-soft: 38 55% 92%;
+    --warning-soft-foreground: 32 65% 22%;
+    --info: 220 25% 30%;
+    --info-foreground: 0 0% 100%;
+    --info-soft: 220 20% 92%;
+    --info-soft-foreground: 220 25% 30%;
+    --destructive-soft: 12 45% 92%;
+    --destructive-soft-foreground: 8 55% 30%;
+    --border: 35 15% 72%;
+    --input: 35 12% 52%;
+    --ring: 232 38% 42%;
+    --sidebar-background: 38 38% 92%;
+    --sidebar-foreground: 28 18% 16%;
+    --sidebar-primary: 232 38% 42%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 65 33% 94%;
-    --sidebar-accent-foreground: 228 10% 10%;
-    --sidebar-border: 228 10% 55%;
-    --sidebar-ring: 232 53% 63%;
+    --sidebar-accent: 38 30% 95%;
+    --sidebar-accent-foreground: 28 18% 16%;
+    --sidebar-border: 35 15% 72%;
+    --sidebar-ring: 232 38% 42%;
   }
 
   .dark {
-    --background: 228 10% 12%;
-    --foreground: 0 0% 98%;
-    --card: 227 12% 15%;
-    --card-foreground: 0 0% 98%;
-    --popover: 227 12% 15%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 232 53% 55%;
+    --background: 228 10% 11%;
+    --foreground: 40 8% 96%;
+    --card: 228 9% 15%;
+    --card-foreground: 40 8% 96%;
+    --popover: 228 9% 15%;
+    --popover-foreground: 40 8% 96%;
+    --primary: 232 55% 55%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 0 0% 14.9%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 0 0% 14.9%;
-    --muted-foreground: 0 0% 63.9%;
-    --accent: 200 70% 50%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 225 16% 20%;
-    --input: 225 16% 20%;
-    --ring: 232 53% 63%;
+    --secondary: 228 8% 20%;
+    --secondary-foreground: 40 8% 96%;
+    --muted: 228 8% 20%;
+    --muted-foreground: 228 8% 64%;
+    --accent: 228 8% 24%;
+    --accent-foreground: 40 8% 96%;
+    --destructive: 0 55% 48%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 152 35% 82%;
+    --success-foreground: 152 25% 14%;
+    --success-soft: 152 25% 18%;
+    --success-soft-foreground: 152 35% 82%;
+    --warning: 40 65% 82%;
+    --warning-foreground: 40 30% 14%;
+    --warning-soft: 40 30% 18%;
+    --warning-soft-foreground: 40 65% 82%;
+    --info: 230 60% 85%;
+    --info-foreground: 230 30% 14%;
+    --info-soft: 230 30% 20%;
+    --info-soft-foreground: 230 60% 85%;
+    --destructive-soft: 0 30% 20%;
+    --destructive-soft-foreground: 0 55% 82%;
+    --border: 228 8% 30%;
+    --input: 228 8% 46%;
+    --ring: 232 60% 66%;
     --chart-1: 220 70% 50%;
     --chart-2: 160 60% 45%;
     --chart-3: 30 80% 55%;
     --chart-4: 280 65% 60%;
     --chart-5: 340 75% 55%;
-    --sidebar-background: 227 12% 15%;
-    --sidebar-foreground: 0 0% 98%;
-    --sidebar-primary: 232 53% 63%;
+    --sidebar-background: 228 9% 15%;
+    --sidebar-foreground: 40 8% 96%;
+    --sidebar-primary: 232 55% 55%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 228 10% 20%;
-    --sidebar-accent-foreground: 0 0% 98%;
-    --sidebar-border: 225 16% 20%;
-    --sidebar-ring: 232 53% 63%;
+    --sidebar-accent: 228 8% 20%;
+    --sidebar-accent-foreground: 40 8% 96%;
+    --sidebar-border: 228 8% 30%;
+    --sidebar-ring: 232 60% 66%;
   }
 }
 
@@ -440,6 +482,21 @@ body > div:first-child {
     Значение выше всех снимаемых ширин (1440), поэтому эталоны не меняются.
   */
   --content-max: calc(1760px / var(--ui-scale));
+
+  /*
+    ─── CORE_UI_WIDTHS ───
+    Ширины ядра живут отдельно от `--content-max`: его используют шапка и
+    листы персонажей, менять его глобально нельзя. `--shell-max` — общая
+    сетка шапки/подвала/контейнера; `--content-*` — колонка страницы внутри
+    неё. Узкие колонки центрируются в shell (D20), `standard` совпадает.
+  */
+  --shell-max: 1152px;
+  --content-auth: 448px;
+  --content-compact: 512px;
+  --content-narrow: 672px;
+  --content-reading: 768px;
+  --content-wide: 896px;
+  --content-standard: 1152px;
 }
 
 /* Наследуемый текст масштабируется один раз, на body: без компаундинга. */
