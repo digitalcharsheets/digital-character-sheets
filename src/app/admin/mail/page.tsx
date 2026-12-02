@@ -12,7 +12,9 @@ import {
   Send,
 } from 'lucide-react';
 
+import { AdminTabs } from '@/components/admin/admin-tabs';
 import { AppFrame } from '@/components/layout/app-frame';
+import { PageHeader } from '@/components/layout/page-header';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -199,12 +201,13 @@ export default function AdminMailPage() {
   const disabled = !status?.enabled || !status.available;
 
   return (
-    <AppFrame
-      variant="wide"
-      width="reading"
-      header={{ title: t('admin.mailTitle'), backHref: '/admin' }}
-    >
+    <AppFrame variant="wide" width="reading" header={{ backHref: '/admin' }}>
       <div className="mx-auto max-w-3xl space-y-6">
+        <PageHeader
+          title={t('admin.mailTitle')}
+          description={t('admin.mailDesc')}
+        />
+        <AdminTabs active="mail" />
         {error && (
           <Alert variant="destructive">
             <AlertCircle className="h-4 w-4" />
