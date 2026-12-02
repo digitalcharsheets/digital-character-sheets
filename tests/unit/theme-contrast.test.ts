@@ -75,6 +75,8 @@ function contrast(foreground: string, background: string): number {
 const textPairs: Array<[string, string, string]> = [
   ['background', 'foreground', 'фон / текст'],
   ['card', 'foreground', 'карточка / текст'],
+  ['muted-foreground', 'background', 'muted-текст / фон'],
+  ['muted-foreground', 'card', 'muted-текст / карточка'],
   ['primary', 'primary-foreground', 'primary / primary-foreground'],
   ['destructive', 'destructive-foreground', 'destructive / foreground'],
   ['success-soft', 'success-soft-foreground', 'success-soft / fg'],
@@ -100,6 +102,22 @@ describe('контраст трёх тем ядра', () => {
       expect(
         Math.round(ratio * 100) / 100,
         `${theme} input/card = ${ratio.toFixed(2)}`,
+      ).toBeGreaterThanOrEqual(3);
+    });
+
+    it(`${theme}: граница поля input / background ≥ 3:1`, () => {
+      const ratio = contrast(vars.input, vars.background);
+      expect(
+        Math.round(ratio * 100) / 100,
+        `${theme} input/background = ${ratio.toFixed(2)}`,
+      ).toBeGreaterThanOrEqual(3);
+    });
+
+    it(`${theme}: focus ring / background ≥ 3:1`, () => {
+      const ratio = contrast(vars.ring, vars.background);
+      expect(
+        Math.round(ratio * 100) / 100,
+        `${theme} ring/background = ${ratio.toFixed(2)}`,
       ).toBeGreaterThanOrEqual(3);
     });
 

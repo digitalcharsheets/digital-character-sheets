@@ -403,6 +403,7 @@ export function TotpCard() {
               type="button"
               onClick={startSetup}
               disabled={busy || !password}
+              className="h-auto w-full py-2 whitespace-normal sm:w-auto"
             >
               {t('settings.twoFactorSetup')}
             </Button>
