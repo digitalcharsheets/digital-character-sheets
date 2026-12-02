@@ -228,7 +228,11 @@ test.describe('состояния Безумия/Порчи', { tag: '@plugin:dh
 
       const entry = info.getByTestId('condition-entry').last();
       // Поля подписаны aria-label — их же проверяем как доступные имена.
-      await entry.getByLabel('Name').fill('Проверка состояния');
+      // Берём именно текстовое поле: у ручки перетаскивания в той же строке
+      // тоже есть подпись «Name», и `getByLabel` находил две цели.
+      await entry
+        .getByRole('textbox', { name: 'Name' })
+        .fill('Проверка состояния');
       await entry.getByLabel('Severity').fill('2');
       await entry.getByLabel('Notes').fill('Заметка');
 

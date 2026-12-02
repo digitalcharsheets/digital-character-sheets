@@ -141,7 +141,15 @@ test.describe(
       await expect(
         info.getByText('Duplicate replacement: Perception', { exact: true }),
       ).toBeVisible();
-      await expect(info.getByText('Strength', { exact: true })).toBeVisible();
+      // Проверяем именно значение поля замены: «Strength» на листе есть ещё
+      // и чипом в списке склонностей, поэтому ищем внутри того же блока,
+      // где стоит подпись поля (`label` → `span` → контейнер поля).
+      await expect(
+        info
+          .getByText('Duplicate replacement: Perception', { exact: true })
+          .locator('xpath=../..')
+          .getByText('Strength', { exact: true }),
+      ).toBeVisible();
       await info.getByTestId('save-button').click();
       expect((await fetchCharacters(page))[0].aptitudes.chosen).toMatchObject({
         'duplicate.perception': 'strength',

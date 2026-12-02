@@ -24,26 +24,42 @@ test.describe('Sandbox: мобильный лист', () => {
         await expect(page.getByTestId('sandbox-sheet')).toBeVisible();
 
         const nav = page.getByRole('navigation');
+        // Подпись пункта рейла берётся из `sandbox.infoSection` («Character»):
+        // после пересборки песочницы секции называются по-своему, а не
+        // заголовком плагина.
         await nav
-          .getByRole('button', { name: 'Sandbox sheet', exact: true })
+          .getByRole('button', { name: 'Character', exact: true })
           .click();
         await expect(page.locator('#info-section')).toHaveCount(1);
         expect(warnings.join(' ')).not.toContain('[sheet]');
 
-        const rank = page.getByLabel('Rank', { exact: true });
-        const notes = page.getByRole('textbox', { name: 'Notes', exact: true });
-        // По умолчанию режим редактирования включён; переключатель в рейле
-        // должен запирать оба поля, как это делают кнопки реальных редакций.
-        await expect(rank).not.toHaveAttribute('readonly', '');
+        const info = page.locator('#info-section');
+        const editButton = info.getByTestId('sandbox-info-edit');
+
+        // Лист песочницы — набор секций со своим Edit/Save: в просмотре
+        // значение это текст, а не `readonly`-поле, поэтому ввода нет.
+        await expect(info.getByLabel('Rank', { exact: true })).toHaveCount(0);
+        await expect(info).toContainText('Novice');
+        await expect(editButton).toBeVisible();
+
+        // «Edit Buttons» в рейле скрывает кнопки правки и возвращает их.
         await nav
           .getByRole('button', { name: 'Edit Buttons', exact: true })
           .click();
-        await expect(rank).toHaveAttribute('readonly', '');
-        await expect(notes).toHaveAttribute('readonly', '');
+        await expect(editButton).toHaveCount(0);
         await nav
           .getByRole('button', { name: 'Edit Buttons', exact: true })
           .click();
-        await expect(rank).not.toHaveAttribute('readonly', '');
+        await expect(editButton).toBeVisible();
+
+        // Кнопка секции открывает ввод, Save возвращает чтение.
+        await editButton.click();
+        const rankField = info.getByLabel('Rank', { exact: true });
+        await expect(rankField).toHaveValue('Novice');
+        await rankField.fill('Sergeant');
+        await info.getByTestId('sandbox-info-save').click();
+        await expect(info.getByLabel('Rank', { exact: true })).toHaveCount(0);
+        await expect(info.getByText('Sergeant', { exact: true })).toBeVisible();
       } finally {
         await page.request.delete(`/api/characters/${id}`);
       }
