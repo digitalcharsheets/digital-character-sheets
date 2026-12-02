@@ -233,6 +233,12 @@ test.describe('состояния Безумия/Порчи', { tag: '@plugin:dh
       await entry
         .getByRole('textbox', { name: 'Name' })
         .fill('Проверка состояния');
+      // Ручка перетаскивания названа действием, а не именем поля: раньше её
+      // доступное имя совпадало с подписью соседнего текстового поля.
+      await expect(entry.getByTestId('reorder-handle')).toHaveAttribute(
+        'aria-label',
+        /^Reorder /,
+      );
       await entry.getByLabel('Severity').fill('2');
       await entry.getByLabel('Notes').fill('Заметка');
 

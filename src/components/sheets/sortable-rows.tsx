@@ -75,14 +75,18 @@ function DragHandle({
   listeners: SortableListeners;
   setActivatorNodeRef: ActivatorRef;
 }) {
+  const { t } = useTranslation();
+  // Имя строки само по себе не говорит, что кнопка перетаскивает: у пустого
+  // состояния подпись была просто «Name» — как у соседнего текстового поля.
+  const handleLabel = t('common.reorderNamed', { name: label });
   return (
     <button
       ref={setActivatorNodeRef}
       type="button"
       {...attributes}
       {...listeners}
-      aria-label={label}
-      title={label}
+      aria-label={handleLabel}
+      title={handleLabel}
       data-testid="reorder-handle"
       // `touch-none` обязателен: иначе на телефоне drag начинается вместе со
       // скроллом страницы. На телефоне цель не меньше 32 px (§9 AGENTS).
