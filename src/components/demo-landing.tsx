@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { Sparkles, Sword, UserPlus } from 'lucide-react';
 
 import { GameThemeScope } from '@/components/layout/game-theme-scope';
+import { PageHeader } from '@/components/layout/page-header';
 import { CharacterSheet } from '@/components/sheets/character-sheet';
 import { Button } from '@/components/ui/button';
 import {
@@ -122,14 +123,11 @@ export function DemoLanding({ createHref = '/new' }: DemoLandingProps) {
   return (
     <>
       {/* LANDMARK: DEMO_HERO */}
-      <div className="mb-10 space-y-4 text-center">
-        <h1 className="font-headline text-4xl font-bold tracking-tight">
-          {t('demo.heroTitle')}
-        </h1>
-        <p className="text-muted-foreground mx-auto max-w-2xl text-lg">
-          {t('demo.heroSubtitle')}
-        </p>
-      </div>
+      <PageHeader
+        center
+        title={t('demo.heroTitle')}
+        description={t('demo.heroSubtitle')}
+      />
 
       {/* LANDMARK: DEMO_ACTION_CARDS */}
       <div className="mb-12 grid gap-6 md:grid-cols-2">

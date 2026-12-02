@@ -35,7 +35,7 @@ const STYLES = {
   document: {
     root: 'text-15px leading-7 break-words md:text-base md:leading-8',
     h1: 'mt-8 mb-3 text-2xl font-bold text-balance first:mt-0',
-    h2: 'border-border mt-8 mb-3 border-t pt-6 text-xl font-semibold text-balance first:mt-0 first:border-t-0 first:pt-0',
+    h2: 'border-border mt-8 mb-3 scroll-mt-24 border-t pt-6 text-xl font-semibold text-balance first:mt-0 first:border-t-0 first:pt-0',
     h3: 'mt-5 mb-2 text-base font-semibold',
     p: 'my-3 first:mt-0',
     ul: 'my-3 list-disc space-y-1.5 pl-5',
@@ -63,7 +63,18 @@ export function NarrativeMarkdown({
         remarkPlugins={[remarkGfm]}
         components={{
           h1: ({ children }) => <h1 className={s.h1}>{children}</h1>,
-          h2: ({ children }) => <h2 className={s.h2}>{children}</h2>,
+          h2: ({ children, node }) => (
+            <h2
+              className={s.h2}
+              id={
+                variant === 'document' && node?.position
+                  ? `legal-${node.position.start.line}`
+                  : undefined
+              }
+            >
+              {children}
+            </h2>
+          ),
           h3: ({ children }) => <h3 className={s.h3}>{children}</h3>,
           p: ({ children }) => <p className={s.p}>{children}</p>,
           ul: ({ children }) => <ul className={s.ul}>{children}</ul>,

@@ -3,7 +3,6 @@
 import { Mail } from 'lucide-react';
 
 import { LegalDocument } from '@/components/legal/legal-document';
-import { NarrativeMarkdown } from '@/components/sheets/narrative-markdown';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useTranslation } from '@/context/language-context';
 
@@ -37,11 +36,9 @@ export function PrivacyView({
       versionTestId="privacy-version"
       registryNumber={registryNumber}
       registryTestId="privacy-registry"
+      documentTestId="privacy-policy"
+      markdown={policy[language]}
     >
-      <article data-testid="privacy-policy">
-        <NarrativeMarkdown variant="document" value={policy[language]} />
-      </article>
-
       <Card data-testid="privacy-contact">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">

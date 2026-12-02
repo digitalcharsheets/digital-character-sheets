@@ -22,9 +22,7 @@ export function DemoLandingView() {
       className="bg-background"
       header={{ authAction: 'login' }}
     >
-      <div className="container mx-auto max-w-6xl">
-        <DemoLanding createHref="/new" />
-      </div>
+      <DemoLanding createHref="/new" />
     </AppFrame>
   );
 }

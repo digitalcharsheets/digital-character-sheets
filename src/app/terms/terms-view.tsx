@@ -3,7 +3,6 @@
 import { Mail } from 'lucide-react';
 
 import { LegalDocument } from '@/components/legal/legal-document';
-import { NarrativeMarkdown } from '@/components/sheets/narrative-markdown';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useTranslation } from '@/context/language-context';
 
@@ -29,11 +28,9 @@ export function TermsView({
       title={t('terms.title')}
       version={version}
       versionTestId="terms-version"
+      documentTestId="terms-document"
+      markdown={terms[language]}
     >
-      <article data-testid="terms-document">
-        <NarrativeMarkdown variant="document" value={terms[language]} />
-      </article>
-
       <Card data-testid="terms-contact">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
