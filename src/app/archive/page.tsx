@@ -3,9 +3,10 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
-import { Archive, ArchiveRestore, Loader2, Trash2, Undo2 } from 'lucide-react';
+import { ArchiveRestore, Loader2, Trash2, Undo2 } from 'lucide-react';
 
 import { AppFrame } from '@/components/layout/app-frame';
+import { PageHeader } from '@/components/layout/page-header';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -206,15 +207,10 @@ export default function ArchivePage() {
   return (
     <AppFrame width="wide" header={{ backHref: '/' }}>
       <div className="mx-auto max-w-4xl space-y-4" data-testid="archive-page">
-        <div className="flex flex-col gap-1">
-          <h1 className="font-headline flex items-center gap-2 text-2xl font-bold">
-            <Archive className="h-6 w-6" />
-            {t('common.archiveTitle')}
-          </h1>
-          <p className="text-muted-foreground text-sm">
-            {t('common.archiveDescription')}
-          </p>
-        </div>
+        <PageHeader
+          title={t('common.archiveTitle')}
+          description={t('common.archiveDescription')}
+        />
 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex gap-2" role="tablist">

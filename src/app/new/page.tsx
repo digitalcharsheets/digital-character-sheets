@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 
 import { AppFrame } from '@/components/layout/app-frame';
+import { PageHeader } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -188,16 +189,10 @@ export default function ManualCharacterCreationPage() {
 
   return (
     <AppFrame width="wide" header={{}}>
-      <div className="mb-6 flex flex-col justify-between gap-4 sm:mb-8 sm:flex-row sm:items-center">
-        <div className="flex flex-col gap-1">
-          <h1 className="font-headline text-2xl font-bold tracking-tight sm:text-3xl">
-            {t('common.createNew')}
-          </h1>
-          <p className="text-muted-foreground text-sm sm:text-base">
-            {t('common.buildCharacterDesc')}
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        title={t('common.createNew')}
+        description={t('common.buildCharacterDesc')}
+      />
 
       <div className="mx-auto max-w-4xl">
         {/* ─── LANDMARK: WIZARD_STEPS ─── */}
