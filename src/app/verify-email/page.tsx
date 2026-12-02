@@ -6,14 +6,9 @@ import Link from 'next/link';
 import { CheckCircle2, MailQuestion, XCircle } from 'lucide-react';
 
 import { AppFrame } from '@/components/layout/app-frame';
+import { PageHeader } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { useTranslation } from '@/context/language-context';
 
 type VerifyState = 'idle' | 'working' | 'success' | 'error';
@@ -87,29 +82,32 @@ export default function VerifyEmailPage() {
     <AppFrame variant="compact" width="auth" header={{ authAction: 'none' }}>
       <div className="flex flex-1 items-center justify-center">
         <div className="w-full max-w-md py-6">
+          <div className="mb-4 flex justify-center">
+            <div className="border-primary/20 bg-primary/10 inline-flex h-12 w-12 items-center justify-center rounded-full border">
+              {state === 'success' ? (
+                <CheckCircle2 className="text-primary h-6 w-6" />
+              ) : state === 'error' ? (
+                <XCircle className="text-destructive h-6 w-6" />
+              ) : (
+                <MailQuestion className="text-primary h-6 w-6" />
+              )}
+            </div>
+          </div>
+          <PageHeader
+            center
+            title={t('auth.verifyEmail.title')}
+            description={
+              state === 'success'
+                ? t('auth.verifyEmail.success')
+                : state === 'error'
+                  ? t(
+                      REASON_KEYS[reason as keyof typeof REASON_KEYS] ??
+                        'auth.verifyEmail.invalid',
+                    )
+                  : t('auth.verifyEmail.ready')
+            }
+          />
           <Card className="border-primary/10 shadow-lg">
-            <CardHeader className="space-y-1 pb-4">
-              <div className="border-primary/20 bg-primary/10 mb-3 inline-flex h-12 w-12 items-center justify-center rounded-full border">
-                {state === 'success' ? (
-                  <CheckCircle2 className="text-primary h-6 w-6" />
-                ) : state === 'error' ? (
-                  <XCircle className="text-destructive h-6 w-6" />
-                ) : (
-                  <MailQuestion className="text-primary h-6 w-6" />
-                )}
-              </div>
-              <CardTitle>{t('auth.verifyEmail.title')}</CardTitle>
-              <CardDescription>
-                {state === 'success'
-                  ? t('auth.verifyEmail.success')
-                  : state === 'error'
-                    ? t(
-                        REASON_KEYS[reason as keyof typeof REASON_KEYS] ??
-                          'auth.verifyEmail.invalid',
-                      )
-                    : t('auth.verifyEmail.ready')}
-              </CardDescription>
-            </CardHeader>
             <CardContent className="space-y-4">
               {state === 'idle' && (
                 <Button onClick={confirm} disabled={!token} className="w-full">
