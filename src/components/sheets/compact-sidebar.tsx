@@ -72,8 +72,12 @@ export function CompactSidebar({
 
   const showNotes = mode === 'shared' ? sharedNotes : true;
   const showJournal = mode === 'shared' ? sharedJournal : true;
+  // Плагин может сам объявить пункт «Заметки» в своём `CompactNav` (так делает
+  // песочница): тогда ядро не добавляет второй с тем же id, иначе в рейле
+  // оказываются две кнопки с одинаковым доступным именем и одной целью.
+  const pluginNavIds = new Set(navItems.map((item) => item.id));
   const extraSidebarItems = [
-    ...(showNotes
+    ...(showNotes && !pluginNavIds.has('notes-section')
       ? [
           {
             labelKey: 'common.notes',
@@ -82,7 +86,7 @@ export function CompactSidebar({
           },
         ]
       : []),
-    ...(showJournal
+    ...(showJournal && !pluginNavIds.has('journal-section')
       ? [
           {
             labelKey: 'common.questJournal',

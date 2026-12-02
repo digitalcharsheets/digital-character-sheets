@@ -33,6 +33,12 @@ test.describe('Sandbox: мобильный лист', () => {
         await expect(page.locator('#info-section')).toHaveCount(1);
         expect(warnings.join(' ')).not.toContain('[sheet]');
 
+        // Плагин объявляет пункт «Notes» сам, поэтому ядро не добавляет
+        // второй: иначе в рейле две кнопки с одним именем и одной целью.
+        await expect(
+          nav.getByRole('button', { name: 'Notes', exact: true }),
+        ).toHaveCount(1);
+
         const info = page.locator('#info-section');
         const editButton = info.getByTestId('sandbox-info-edit');
 
