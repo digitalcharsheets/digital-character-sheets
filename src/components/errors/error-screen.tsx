@@ -16,7 +16,6 @@ import {
 } from 'lucide-react';
 
 import { AppFrame } from '@/components/layout/app-frame';
-import { PageHeader } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useTranslation } from '@/context/language-context';
@@ -69,65 +68,74 @@ export function ErrorScreen({
       header={{ backHref: '/', authAction: errorHeaderAction(code) }}
     >
       <div className="flex flex-1 items-center justify-center py-6">
-        <div className="w-full max-w-lg">
-          <div className="mb-4 flex justify-center">
+        <Card
+          className="w-full max-w-lg"
+          data-testid={testId ?? `error-page-${code}`}
+          data-error-code={code}
+        >
+          <CardContent className="flex flex-col items-center gap-4 p-6 text-center sm:p-8">
             <div className="border-destructive/20 bg-destructive/10 inline-flex h-12 w-12 items-center justify-center rounded-full border">
               {errorIcon(code)}
             </div>
-          </div>
-          <PageHeader
-            center
-            title={heading}
-            description={hint}
-            meta={
-              <span
+
+            <div className="space-y-2">
+              <h1 className="font-headline text-2xl font-bold tracking-tight text-balance sm:text-3xl">
+                {heading}
+              </h1>
+              <p className="text-muted-foreground text-sm text-pretty sm:text-base">
+                {hint}
+              </p>
+              <p
                 className="text-muted-foreground/70 font-mono text-xs"
                 aria-label={t('error.statusLabel')}
               >
                 {`HTTP ${code}`}
-              </span>
-            }
-          />
-          <Card
-            className="w-full"
-            data-testid={testId ?? `error-page-${code}`}
-            data-error-code={code}
-          >
-            <CardContent className="flex flex-wrap gap-2">
+              </p>
+            </div>
+
+            <div className="mt-2 flex w-full flex-col gap-2 border-t pt-4 sm:flex-row sm:flex-wrap sm:justify-center">
               {actions.retry && onRetry && (
-                <Button onClick={onRetry}>{t('common.retry')}</Button>
+                <Button onClick={onRetry} className="w-full sm:w-auto">
+                  {t('common.retry')}
+                </Button>
               )}
               {actions.reload && (
                 <Button
                   variant={actions.retry && onRetry ? 'outline' : 'default'}
                   onClick={() => window.location.reload()}
+                  className="w-full sm:w-auto"
                 >
                   {t('common.reloadPage')}
                 </Button>
               )}
               {actions.login && (
-                <Button asChild>
+                <Button asChild className="w-full sm:w-auto">
                   <Link href="/login">{t('common.signIn')}</Link>
                 </Button>
               )}
               {actions.home && (
-                <Button variant="outline" asChild>
+                <Button variant="outline" asChild className="w-full sm:w-auto">
                   <Link href="/">{t('common.backToDashboard')}</Link>
                 </Button>
               )}
               {actions.back && (
-                <Button variant="ghost" onClick={() => router.back()}>
+                <Button
+                  variant="ghost"
+                  onClick={() => router.back()}
+                  className="w-full sm:w-auto"
+                >
                   {t('common.back')}
                 </Button>
               )}
-            </CardContent>
+            </div>
+
             {digest && (
-              <p className="text-muted-foreground/70 px-6 pb-4 font-mono text-xs">
+              <p className="text-muted-foreground/70 font-mono text-xs">
                 <span data-testid="error-digest">{`digest: ${digest}`}</span>
               </p>
             )}
-          </Card>
-        </div>
+          </CardContent>
+        </Card>
       </div>
     </AppFrame>
   );
