@@ -11,58 +11,6 @@ release that introduced it.
 
 ## [Unreleased]
 
-### Added
-
-- The «Personal data», «Creation» and «Conditions» blocks of «Information»
-  can be collapsed; the edit action stays in the header.
-
-### Fixed
-
-- The talent description chevron now rotates when the card is opened: the
-  rotation selector was on the icon itself instead of the trigger state.
-
-- On the phone, armour AP/type values are centred like on desktop.
-- The phone vitals block follows the desktop order: Wounds/Fate in one row,
-  Fatigue full width, Critical conditions under it, Insanity/Corruption in
-  one row. Critical conditions were missing on the phone.
-
-### Fixed
-
-- The skill name column now absorbs the table width, and the delete column is
-  fixed; the empty strip on the right in edit mode is gone.
-
-### Added
-
-- Conditions can be reordered with the grip handle in the editing list; the
-  order is saved with the sheet.
-- The Aptitudes card collapses: the collapsed header lists the aptitudes and
-  wraps them onto new lines instead of truncating with an ellipsis; the open
-  card shows them as chips.
-
-### Changed
-
-- Weapon and armour weight use the same numeric control and «Вес, кг»
-  label/placeholder as the inventory, instead of a free-text field.
-- The armour block on desktop is a card grid (1–3 columns) instead of a
-  seven-column table, so it no longer scrolls horizontally.
-- Armour quality in DH2 is the same four-step list as Requisition
-  (Poor/Common/Good/Best); legacy `Cheap`/`Master-Crafted` are normalized to
-  Poor/Best.
-- Requisition search time depends only on availability and population: the
-  DH2 book has no quality/time rule, so quality stays in the target test. The
-  population hint explains why a larger population means a longer search, and
-  the redundant «Influence bonus · At creation» line is removed.
-
-### Fixed
-
-- Skills are one sortable list again: the two visual tables created two
-  independent drag contexts, so a row could not be moved from one half to the
-  other. One table keeps the order and drag across all rows.
-- The condition editor uses a six-column grid so the name and effect get the
-  width, the remove button sits in the card header, and the card no longer
-  leaves a mostly empty row.
-- A single skills column no longer reserves the second half of the grid.
-
 ## [1.27.0] - 2026-12-01
 
 ### Added
@@ -76,12 +24,30 @@ release that introduced it.
   Table 5-5 by population (under 1,000 / 10,000 / 100,000 / 100,000+), with
   the dice and the quality multiplier. Very Rare and rarer steps extend the
   table and are marked as a GM call.
+- The «Personal data», «Creation» and «Conditions» blocks of «Information»
+  can be collapsed; the edit action stays in the header.
+- Conditions can be reordered with the grip handle in the editing list; the
+  order is saved with the sheet.
+- The Aptitudes card collapses: the collapsed header lists the aptitudes and
+  wraps them onto new lines instead of truncating with an ellipsis; the open
+  card shows them as chips.
 
 ### Changed
 
 - **Breaking (schema 8):** `skills[].type` is removed. The second edition has
   no basic/advanced split, so the sheet shows one «Skills» list, rows can be
   dragged across the whole list, and Excel no longer prints the type column.
+- Weapon and armour weight use the same numeric control and «Вес, кг»
+  label/placeholder as the inventory, instead of a free-text field.
+- The armour block on desktop is a card grid (1–3 columns) instead of a
+  seven-column table, so it no longer scrolls horizontally.
+- Armour quality in DH2 is the same four-step list as Requisition
+  (Poor/Common/Good/Best); legacy `Cheap`/`Master-Crafted` are normalized to
+  Poor/Best.
+- Requisition search time depends only on availability and population: the
+  DH2 book has no quality/time rule, so quality stays in the target test. The
+  population hint explains why a larger population means a longer search, and
+  the redundant «Influence bonus · At creation» line is removed.
 
 ### Removed
 
@@ -97,6 +63,21 @@ release that introduced it.
 - Wounds, Fate and Fatigue have separate edit buttons and drafts, and
   Insanity/Corruption have their own edit mode with a direct total input
   instead of a read-only stepper.
+- The talent description chevron now rotates when the card is opened: the
+  rotation selector was on the icon itself instead of the trigger state.
+- On the phone, armour AP/type values are centred like on desktop.
+- The phone vitals block follows the desktop order: Wounds/Fate in one row,
+  Fatigue full width, Critical conditions under it, Insanity/Corruption in
+  one row. Critical conditions were missing on the phone.
+- The skill name column now absorbs the table width, and the delete column is
+  fixed; the empty strip on the right in edit mode is gone.
+- Skills are one sortable list again: the two visual tables created two
+  independent drag contexts, so a row could not be moved from one half to the
+  other. One table keeps the order and drag across all rows.
+- The condition editor uses a six-column grid so the name and effect get the
+  width, the remove button sits in the card header, and the card no longer
+  leaves a mostly empty row.
+- A single skills column no longer reserves the second half of the grid.
 
 ## [1.26.0] - 2026-12-01
 

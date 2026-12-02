@@ -20,10 +20,13 @@ of the app release and remain in the history below.
 
 ## [Unreleased]
 
-- The shared experience log sheet sorts rows by date and edits the description
-  of player-entered rows; plugins mark which rows are editable and provide the
-  update callback. Game plugin changes are listed in the edition changelogs
-  above.
+No core changes yet. Game plugin changes are listed in the edition changelogs
+above.
+
+## [0.31.0] - 2026-12-02
+
+Signing in becomes a two-step flow: the password can be followed by a code from
+an authenticator app or from the account's own e-mail.
 
 ### Added
 
@@ -42,6 +45,12 @@ of the app release and remain in the history below.
 - Profile schema v8 (`emailOtpEnabled`, `emailOtpEnabledAt`) and two files under
   `<data-dir>/security/` (code store, challenge registry). See
   [ADR 0007](docs/adr/0007-two-step-sign-in.md).
+
+### Changed
+
+- The shared experience log sheet sorts rows by date and edits the description
+  of player-entered rows; plugins mark which rows are editable and provide the
+  update callback.
 
 ## [0.30.0] - 2026-12-01
 

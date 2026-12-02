@@ -11,6 +11,15 @@ release that introduced it.
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-02
+
+### Changed
+
+- The experience journal uses the host's new labels: rows are sorted by date,
+  and the description of a player-entered purchase can be edited in place. The
+  sandbox marks its purchase rows as editable, so the reference plugin covers
+  the callback the host added.
+
 ## [1.10.0] - 2026-12-01
 
 ### Changed

@@ -4,7 +4,7 @@
   "id": "sandbox",
   "gameId": "sandbox",
   "shortCode": "sandbox",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "order": 900,
   "defaultStatus": "test",
   "name": {

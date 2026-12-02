@@ -11,28 +11,18 @@ release that introduced it.
 
 ## [Unreleased]
 
+## [1.28.0] - 2026-12-01
+
 ### Added
 
+- The experience journal sorts entries by date (newest first by default) and
+  lets the player edit the description of manual purchases and awards.
+- Weapons and armour carry `weight`; DH1 also carries `price`. The carried
+  weight now includes worn armour and equipped weapons, and the price total
+  includes every weapon and armour card. The fields are additive: older
+  sheets open without a migration.
 - The «Personal data», «Creation» and «Conditions» blocks of «Information»
   can be collapsed; the edit action stays in the header.
-
-### Fixed
-
-- The talent description chevron now rotates when the card is opened: the
-  rotation selector was on the icon itself instead of the trigger state.
-
-- On the phone, armour AP/type values are centred like on desktop.
-- The phone vitals block follows the desktop order: Wounds/Fate in one row,
-  Fatigue full width, Critical conditions under it, Insanity/Corruption in
-  one row. Critical conditions were missing on the phone.
-
-### Fixed
-
-- The skill name column now absorbs the table width, and the delete column is
-  fixed; the empty strip on the right in edit mode is gone.
-
-### Added
-
 - Conditions can be reordered with the grip handle in the editing list; the
   order is saved with the sheet.
 
@@ -45,23 +35,6 @@ release that introduced it.
 
 ### Fixed
 
-- An empty basic/advanced skill category no longer reserves an empty column
-  next to the other table; the grid becomes one wide column, while the add
-  form of the empty category stays available in edit mode.
-
-## [1.28.0] - 2026-12-01
-
-### Added
-
-- The experience journal sorts entries by date (newest first by default) and
-  lets the player edit the description of manual purchases and awards.
-- Weapons and armour carry `weight`; DH1 also carries `price`. The carried
-  weight now includes worn armour and equipped weapons, and the price total
-  includes every weapon and armour card. The fields are additive: older
-  sheets open without a migration.
-
-### Fixed
-
 - A short parenthesis in a skill name that is not a known characteristic
   (`Язык (Тзынч)`) no longer disappears: the display and Excel keep it in the
   name, and opening the editor no longer strips it from the saved row.
@@ -70,6 +43,17 @@ release that introduced it.
 - Wounds, Fate and Fatigue have separate edit buttons and drafts, and
   Insanity/Corruption have their own edit mode with a direct total input
   instead of a read-only stepper.
+- The talent description chevron now rotates when the card is opened: the
+  rotation selector was on the icon itself instead of the trigger state.
+- On the phone, armour AP/type values are centred like on desktop.
+- The phone vitals block follows the desktop order: Wounds/Fate in one row,
+  Fatigue full width, Critical conditions under it, Insanity/Corruption in
+  one row. Critical conditions were missing on the phone.
+- The skill name column now absorbs the table width, and the delete column is
+  fixed; the empty strip on the right in edit mode is gone.
+- An empty basic/advanced skill category no longer reserves an empty column
+  next to the other table; the grid becomes one wide column, while the add
+  form of the empty category stays available in edit mode.
 
 ## [1.27.0] - 2026-12-01
 
