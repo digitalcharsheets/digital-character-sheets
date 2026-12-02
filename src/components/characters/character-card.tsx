@@ -199,7 +199,7 @@ export function CharacterCard({
         </div>
         <div
           className={cn(
-            'actions-wrapper flex flex-wrap items-center justify-end gap-1 p-2 pt-0',
+            'actions-wrapper flex flex-wrap items-center justify-end gap-1 p-2 pt-2',
             dragHandle && 'pl-10',
           )}
         >
