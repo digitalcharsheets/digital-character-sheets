@@ -16,15 +16,10 @@ import {
 } from 'lucide-react';
 
 import { AppFrame } from '@/components/layout/app-frame';
+import { PageHeader } from '@/components/layout/page-header';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { PasswordInput } from '@/components/ui/password-input';
@@ -656,12 +651,7 @@ export default function LoginPage() {
           : t('auth.recoverDesc');
 
   return (
-    <AppFrame
-      variant="compact"
-      width="auth"
-      className="from-background via-background to-primary/5 bg-gradient-to-br"
-      header={{ authAction: 'none' }}
-    >
+    <AppFrame variant="compact" width="auth" header={{ authAction: 'none' }}>
       {/* Карточка центрируется в свободном месте, футер всегда внизу
             прокрутки: в строковом flex он встал бы рядом с карточкой. */}
       <div className="flex flex-1 items-center justify-center">
@@ -670,38 +660,37 @@ export default function LoginPage() {
             <div className="border-primary/20 bg-primary/10 mb-4 inline-flex h-16 w-16 items-center justify-center rounded-full border">
               <Scroll className="text-primary h-8 w-8" />
             </div>
-            <h1 className="font-headline text-3xl font-bold tracking-tight">
+            <div className="font-headline text-2xl font-bold tracking-tight">
               Digital Character Sheets
-            </h1>
+            </div>
             <p className="text-muted-foreground mt-2">
               {t('auth.brandTagline')}
             </p>
           </div>
 
-          <Card className="border-primary/10 shadow-lg">
-            <CardHeader className="space-y-1 pb-4">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <CardTitle className="text-xl" data-testid="auth-card-title">
-                    {modeTitle}
-                  </CardTitle>
-                  <CardDescription>{modeDescription}</CardDescription>
-                </div>
-                {mode !== 'login' && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => switchMode('login')}
-                    title={t('auth.backToLogin')}
-                    aria-label={t('auth.backToLogin')}
-                  >
-                    <ArrowLeft className="h-4 w-4" />
-                  </Button>
-                )}
-              </div>
-            </CardHeader>
+          <PageHeader
+            center
+            title={modeTitle}
+            description={modeDescription}
+            titleTestId="auth-card-title"
+          />
 
-            <CardContent>
+          <Card className="border-primary/10 shadow-lg">
+            {mode !== 'login' && (
+              <CardHeader className="flex flex-row justify-end pt-4 pb-0">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => switchMode('login')}
+                  title={t('auth.backToLogin')}
+                  aria-label={t('auth.backToLogin')}
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                </Button>
+              </CardHeader>
+            )}
+
+            <CardContent className={mode === 'login' ? 'pt-6' : undefined}>
               {notice && (
                 <Alert className="mb-4" data-testid="auth-notice">
                   <AlertDescription>{notice}</AlertDescription>

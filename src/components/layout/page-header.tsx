@@ -16,6 +16,7 @@ export function PageHeader({
   meta,
   center = false,
   className,
+  titleTestId,
 }: {
   eyebrow?: ReactNode;
   title: ReactNode;
@@ -24,6 +25,8 @@ export function PageHeader({
   meta?: ReactNode;
   center?: boolean;
   className?: string;
+  /** data-testid для h1: на него смотрят smoke/visual login-сценарии. */
+  titleTestId?: string;
 }) {
   return (
     <div
@@ -41,7 +44,10 @@ export function PageHeader({
             {eyebrow}
           </p>
         )}
-        <h1 className="font-headline mt-0.5 text-2xl font-bold tracking-tight text-balance sm:text-3xl">
+        <h1
+          className="font-headline mt-0.5 text-2xl font-bold tracking-tight text-balance sm:text-3xl"
+          data-testid={titleTestId}
+        >
           {title}
         </h1>
         {description && (

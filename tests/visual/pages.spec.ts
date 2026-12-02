@@ -70,7 +70,7 @@ test.describe('login: вход, регистрация, восстановлен
     await openApp(page, '/login');
 
     await expect(
-      page.getByRole('heading', { name: 'Digital Character Sheets', level: 1 }),
+      page.getByRole('heading', { name: 'Welcome Back', level: 1 }),
     ).toBeVisible();
     await expect(page.getByTestId('auth-card-title')).toHaveText(
       'Welcome Back',

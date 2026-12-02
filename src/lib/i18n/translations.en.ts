@@ -449,7 +449,7 @@ export const enTranslations = {
   'auth.registerDesc':
     'Pick a login, a display name and a memorable recovery phrase.',
   'auth.usernameOrEmail': 'Username or Email',
-  'auth.usernamePlaceholder': 'e.g., your@email.com or username',
+  'auth.usernamePlaceholder': 'you@example.com or username',
   'auth.accountUsernameOrEmail': 'Account Username or Email',
   'auth.password': 'Password',
   'auth.passwordPlaceholder': '••••••••',

@@ -450,7 +450,7 @@ export const ruTranslations = {
   'auth.registerDesc':
     'Укажите логин, отображаемое имя и запоминающуюся фразу восстановления.',
   'auth.usernameOrEmail': 'Логин или Email',
-  'auth.usernamePlaceholder': 'например, your@email.com или логин',
+  'auth.usernamePlaceholder': 'you@example.com или логин',
   'auth.accountUsernameOrEmail': 'Логин или Email аккаунта',
   'auth.password': 'Пароль',
   'auth.passwordPlaceholder': '••••••••',
