@@ -180,14 +180,14 @@ export default function ManualCharacterCreationPage() {
 
   if (!games) {
     return (
-      <AppFrame variant="centered" header={{}} footer={false}>
+      <AppFrame variant="centered" width="wide" header={{}} footer={false}>
         <Loader2 className="text-muted-foreground h-8 w-8 animate-spin" />
       </AppFrame>
     );
   }
 
   return (
-    <AppFrame header={{}}>
+    <AppFrame width="wide" header={{}}>
       <div className="mb-6 flex flex-col justify-between gap-4 sm:mb-8 sm:flex-row sm:items-center">
         <div className="flex flex-col gap-1">
           <h1 className="font-headline text-2xl font-bold tracking-tight sm:text-3xl">

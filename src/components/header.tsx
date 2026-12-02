@@ -96,6 +96,11 @@ interface HeaderProps {
   /** Куда ведёт стрелка «назад»; без неё остаётся только бренд-ссылка домой. */
   backHref?: string;
   /**
+   * Ширина внутреннего контейнера: `shell` — `--shell-max` для ядра,
+   * `full` — `--content-max` для листов и `/share` (текущий контракт).
+   */
+  width?: 'shell' | 'full';
+  /**
    * Лист в режиме только чтения (игра отключена или плагин не установлен):
    * скрываем действия, которые меняют данные.
    */
@@ -114,6 +119,7 @@ export function Header({
   title,
   subtitle,
   backHref,
+  width = 'shell',
   readOnly = false,
 }: HeaderProps) {
   const {
@@ -219,17 +225,27 @@ export function Header({
       <header
         data-testid={isGuest ? 'guest-header' : 'app-header'}
         className={cn(
-          'app-header bg-background/95 supports-[backdrop-filter]:bg-background/60 sticky top-0 z-50 border-b p-3 backdrop-blur md:p-4 xl:p-6',
+          'app-header bg-background/95 supports-[backdrop-filter]:bg-background/60 sticky top-0 z-50 border-b backdrop-blur',
+          width === 'full'
+            ? 'p-3 md:p-4 xl:p-6'
+            : 'px-4 py-3 md:px-6 md:py-4 lg:px-8',
           params.id && 'is-character-sheet',
         )}
       >
         {/*
-          Внутренний контейнер той же ширины, что и контент `AppFrame`: фон и
-          нижняя граница шапки тянутся на всю ширину, а бренд и действия
-          выровнены по контенту. На ширинах до `--content-max` это ничего не
-          меняет.
+          Внутренний контейнер — общий shell ядра (`--shell-max`), поэтому
+          бренд и действия стоят на одной левой границе с контентом и
+          подвалом. Для листов/share (`width="full"`) остаётся текущий
+          `--content-max`: их сетку не меняем.
         */}
-        <div className="header-inner mx-auto flex w-full max-w-[var(--content-max)] flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div
+          className={cn(
+            'header-inner mx-auto flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-2',
+            width === 'full'
+              ? 'max-w-[var(--content-max)]'
+              : 'max-w-[var(--shell-max)]',
+          )}
+        >
           {/* ─── LANDMARK: HEADER_IDENTITY ─── */}
           <div className="header-identity flex min-w-0 flex-1 items-center gap-2 md:gap-4">
             {backHref && (

@@ -70,6 +70,7 @@ export function ErrorScreen({
   return (
     <AppFrame
       variant="plain"
+      width="compact"
       header={{ backHref: '/', authAction: errorHeaderAction(code) }}
     >
       <div className="flex flex-1 items-center justify-center">

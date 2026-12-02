@@ -11,6 +11,7 @@ import {
   formatVersionNumber,
   useAppVersion,
 } from '@/lib/use-app-version';
+import { cn } from '@/lib/utils';
 
 /**
  * ─── LANDMARK: SITE_FOOTER ──────────────────────────────────────────────────
@@ -29,7 +30,12 @@ const LICENSE_URL = `${REPOSITORY_URL}/blob/main/LICENSE`;
 const linkClass =
   'hover:text-foreground inline-flex min-h-8 items-center whitespace-nowrap underline underline-offset-2';
 
-export function SiteFooter() {
+export function SiteFooter({
+  width = 'shell',
+}: {
+  /** `shell` — общая сетка ядра; `full` — текущий контракт листов/share. */
+  width?: 'shell' | 'full';
+}) {
   const { t } = useTranslation();
   const instance = useInstanceConfig();
   const info = useAppVersion();
@@ -40,6 +46,7 @@ export function SiteFooter() {
         .join(' · ')
     : '';
 
+  const shell = width === 'shell';
   return (
     // Обёртка — flex-элемент страницы: `mt-auto` прижимает футер к низу
     // экрана на короткой странице, а `shrink-0` не даёт ему схлопнуться.
@@ -47,53 +54,80 @@ export function SiteFooter() {
       <footer
         data-testid="site-footer"
         aria-label={t('footer.label')}
-        className="text-muted-foreground text-11px border-t px-4 pt-3 pb-4 sm:text-xs"
+        className={cn(
+          'text-muted-foreground text-11px border-t pt-3 pb-4 sm:text-xs',
+          shell ? 'px-4 md:px-6 lg:px-8' : 'px-4',
+        )}
       >
-        <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-center sm:gap-x-3">
-          {info && (
-            <span
-              className="text-11px font-mono tracking-tight tabular-nums"
-              title={details}
-              data-testid="site-footer-version"
-            >
-              {formatVersionNumber(info)}
-              {/* На телефоне оставляем только номер: с хешем строка ссылок
-                  уезжает во вторую строку и «Конфиденциальность» теряется. */}
-              {formatVersionCommit(info) && (
-                <span className="hidden sm:inline">
-                  {' '}
-                  · {formatVersionCommit(info)}
-                </span>
-              )}
-            </span>
+        <div
+          className={cn(
+            'mx-auto flex flex-wrap items-center gap-x-1.5 gap-y-1 sm:gap-x-3',
+            shell
+              ? 'max-w-[var(--shell-max)] flex-col text-center md:flex-row md:justify-between md:text-left'
+              : 'max-w-3xl justify-center text-center',
           )}
-          {info?.branch && (
-            <span className="hidden md:inline" data-testid="site-footer-branch">
-              {info.branch}
-            </span>
-          )}
-          <a
-            className={linkClass}
-            href={REPOSITORY_URL}
-            target="_blank"
-            rel="noopener noreferrer"
+        >
+          <span
+            className={cn(
+              'flex flex-wrap items-center gap-x-1.5 gap-y-1 sm:gap-x-3',
+              shell ? 'justify-center md:justify-start' : 'justify-center',
+            )}
           >
-            {t('footer.repository')}
-          </a>
-          <a
-            className={linkClass}
-            href={LICENSE_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {t('footer.license')}
-          </a>
+            {info && (
+              <span
+                className="text-11px font-mono tracking-tight tabular-nums"
+                title={details}
+                data-testid="site-footer-version"
+              >
+                {formatVersionNumber(info)}
+                {/* На телефоне оставляем только номер: с хешем строка ссылок
+                    уезжает во вторую строку и «Конфиденциальность» теряется. */}
+                {formatVersionCommit(info) && (
+                  <span className="hidden sm:inline">
+                    {' '}
+                    · {formatVersionCommit(info)}
+                  </span>
+                )}
+              </span>
+            )}
+            {info?.branch && (
+              <span
+                className="hidden md:inline"
+                data-testid="site-footer-branch"
+              >
+                {info.branch}
+              </span>
+            )}
+          </span>
+
           {/*
-            Правовые ссылки — отдельной группой: с третьей ссылкой (Terms) одна
-            строка на телефоне перестаёт помещаться, и группа сама уходит на
-            вторую строку целиком, а не рвётся посередине.
+            Ссылки — одной группой: на мобильном она переносится целиком,
+            на desktop прижата к правому краю shell, как в макете.
           */}
-          <span className="flex basis-full items-center justify-center gap-x-2 sm:basis-auto sm:gap-x-3">
+          <span
+            className={cn(
+              'flex flex-wrap items-center gap-x-2 gap-y-1 sm:gap-x-3',
+              shell
+                ? 'justify-center md:justify-end'
+                : 'basis-full justify-center',
+            )}
+          >
+            <a
+              className={linkClass}
+              href={REPOSITORY_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {t('footer.repository')}
+            </a>
+            <a
+              className={linkClass}
+              href={LICENSE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {t('footer.license')}
+            </a>
             <Link className={linkClass} href="/privacy">
               {t('footer.privacy')}
             </Link>

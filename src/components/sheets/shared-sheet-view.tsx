@@ -101,6 +101,7 @@ export function SharedSheetView({
       <DynamicFavicon href={getGameFavicon(systemId)} />
 
       <AppFrame
+        width="full"
         header={{
           characterOverride: character,
           readOnly: true,

@@ -157,6 +157,7 @@ export default function ProfileSettingsPage() {
   return (
     <AppFrame
       variant="wide"
+      width="narrow"
       header={{
         title: t('settings.profileSettings'),
         backHref: !isFromDashboard ? backTarget : undefined,

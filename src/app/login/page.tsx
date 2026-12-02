@@ -658,6 +658,7 @@ export default function LoginPage() {
   return (
     <AppFrame
       variant="compact"
+      width="auth"
       className="from-background via-background to-primary/5 bg-gradient-to-br"
       header={{ authAction: 'none' }}
     >

@@ -416,6 +416,7 @@ export default function StatsEditorPage() {
   return (
     <AppFrame
       variant="stats"
+      width="standard"
       header={{
         title: t('common.bulkEditor'),
         subtitle: t('common.bulkEditorDesc'),

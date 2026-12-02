@@ -252,6 +252,7 @@ export default function AdminPage() {
   return (
     <AppFrame
       variant="wide"
+      width="standard"
       header={{
         title: t('admin.panel'),
         subtitle: t('admin.panelSubtitle'),

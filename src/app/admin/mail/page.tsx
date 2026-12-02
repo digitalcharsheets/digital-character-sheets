@@ -201,6 +201,7 @@ export default function AdminMailPage() {
   return (
     <AppFrame
       variant="wide"
+      width="reading"
       header={{ title: t('admin.mailTitle'), backHref: '/admin' }}
     >
       <div className="mx-auto max-w-3xl space-y-6">

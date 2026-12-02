@@ -9,21 +9,41 @@ import { cn } from '@/lib/utils';
 
 const MAIN_CLASS = {
   default:
-    'safe-area-bottom flex flex-1 flex-col overflow-y-auto p-3 sm:p-4 md:p-6 lg:p-8 [&>*]:w-full [&>*]:min-w-0',
-  wide: 'safe-area-bottom flex flex-1 flex-col overflow-y-auto p-4 md:p-8 [&>*]:w-full [&>*]:min-w-0',
-  compact:
-    'safe-area-bottom flex flex-1 flex-col overflow-y-auto p-4 [&>*]:w-full [&>*]:min-w-0',
-  stats:
     'safe-area-bottom flex flex-1 flex-col overflow-y-auto p-4 md:p-6 lg:p-8 [&>*]:w-full [&>*]:min-w-0',
+  wide: 'safe-area-bottom flex flex-1 flex-col overflow-y-auto px-4 py-4 md:px-6 md:py-8 lg:px-8 [&>*]:w-full [&>*]:min-w-0',
+  compact:
+    'safe-area-bottom flex flex-1 flex-col overflow-y-auto p-4 md:px-6 lg:px-8 [&>*]:w-full [&>*]:min-w-0',
+  stats:
+    'safe-area-bottom flex flex-1 flex-col overflow-y-auto px-4 py-4 md:px-6 md:py-6 lg:px-8 lg:py-8 [&>*]:w-full [&>*]:min-w-0',
   sheet:
     'flex flex-1 flex-col overflow-y-auto p-4 md:p-6 lg:p-8 [&>*]:w-full [&>*]:min-w-0',
   centered: 'safe-area-bottom flex flex-1 items-center justify-center',
-  plain: 'flex flex-1 flex-col p-4 md:p-6 [&>*]:w-full [&>*]:min-w-0',
-  document: 'safe-area-bottom flex-1 overflow-y-auto p-4 md:p-8',
-  demo: 'safe-area-bottom flex flex-1 flex-col overflow-y-auto px-4 py-8 pb-20 [&>*]:w-full [&>*]:min-w-0',
+  plain:
+    'flex flex-1 flex-col px-4 py-4 md:px-6 md:py-6 lg:px-8 [&>*]:w-full [&>*]:min-w-0',
+  document:
+    'safe-area-bottom flex-1 overflow-y-auto px-4 py-4 md:px-6 md:py-8 lg:px-8',
+  demo: 'safe-area-bottom flex flex-1 flex-col overflow-y-auto px-4 py-8 pb-20 md:px-6 lg:px-8 [&>*]:w-full [&>*]:min-w-0',
 } as const;
 
 export type AppFrameVariant = keyof typeof MAIN_CLASS;
+
+/**
+ * Ширина колонки контента. `full` — листы/share: текущий `--content-max`;
+ * остальные — токены ядра из globals.css. Шапка/подвал при этом всегда
+ * `--shell-max`, кроме `full`.
+ */
+export type AppFrameWidth =
+  'auth' | 'narrow' | 'reading' | 'wide' | 'standard' | 'compact' | 'full';
+
+const CONTENT_MAX: Record<AppFrameWidth, string> = {
+  auth: 'max-w-[var(--content-auth)]',
+  narrow: 'max-w-[var(--content-narrow)]',
+  reading: 'max-w-[var(--content-reading)]',
+  wide: 'max-w-[var(--content-wide)]',
+  standard: 'max-w-[var(--content-standard)]',
+  compact: 'max-w-[var(--content-compact)]',
+  full: 'max-w-[var(--content-max)]',
+};
 
 /**
  * Отрицательные поля подвала: он живёт внутри `main` (страницы скроллят свой
@@ -32,15 +52,15 @@ export type AppFrameVariant = keyof typeof MAIN_CLASS;
  * обрывалась на отступе, тогда как линия шапки идёт от края до края.
  */
 const FOOTER_BLEED: Record<AppFrameVariant, string> = {
-  default: '-mx-3 sm:-mx-4 md:-mx-6 lg:-mx-8',
-  wide: '-mx-4 md:-mx-8',
-  compact: '-mx-4',
+  default: '-mx-4 md:-mx-6 lg:-mx-8',
+  wide: '-mx-4 md:-mx-6 lg:-mx-8',
+  compact: '-mx-4 md:-mx-6 lg:-mx-8',
   stats: '-mx-4 md:-mx-6 lg:-mx-8',
   sheet: '-mx-4 md:-mx-6 lg:-mx-8',
   centered: '',
-  plain: '-mx-4 md:-mx-6',
-  document: '-mx-4 md:-mx-8',
-  demo: '-mx-4',
+  plain: '-mx-4 md:-mx-6 lg:-mx-8',
+  document: '-mx-4 md:-mx-6 lg:-mx-8',
+  demo: '-mx-4 md:-mx-6 lg:-mx-8',
 };
 
 /**
@@ -54,6 +74,7 @@ const FOOTER_BLEED: Record<AppFrameVariant, string> = {
 export function AppFrame({
   header,
   variant = 'default',
+  width = 'standard',
   className,
   mainClassName,
   children,
@@ -64,6 +85,8 @@ export function AppFrame({
   /** Пропсы `Header`; сам `Header` рендерится только здесь. */
   header: ComponentProps<typeof Header>;
   variant?: AppFrameVariant;
+  /** Ширина колонки контента; шапка/подвал — shell, кроме `full`. */
+  width?: AppFrameWidth;
   className?: string;
   mainClassName?: string;
   children: ReactNode;
@@ -74,8 +97,14 @@ export function AppFrame({
   footer?: boolean;
 }) {
   const { t } = useTranslation();
+  const shellWidth = width === 'full' ? 'full' : 'shell';
   const content = (
-    <div className="mx-auto flex w-full max-w-[var(--content-max)] flex-1 flex-col [&>*]:w-full [&>*]:min-w-0">
+    <div
+      className={cn(
+        'mx-auto flex w-full flex-1 flex-col [&>*]:w-full [&>*]:min-w-0',
+        CONTENT_MAX[width],
+      )}
+    >
       {children}
     </div>
   );
@@ -89,7 +118,7 @@ export function AppFrame({
       {variant === 'centered' ? (
         <>
           {children}
-          {footer && <SiteFooter />}
+          {footer && <SiteFooter width={shellWidth} />}
         </>
       ) : (
         <>
@@ -106,7 +135,7 @@ export function AppFrame({
                 элементу явно, и на нём поля только сдвигали бы линию.
               */}
               <div className={cn(FOOTER_BLEED[variant])}>
-                <SiteFooter />
+                <SiteFooter width={shellWidth} />
               </div>
             </div>
           )}
@@ -123,7 +152,7 @@ export function AppFrame({
       >
         {t('common.skipToContent')}
       </a>
-      <Header {...header} />
+      <Header {...header} width={shellWidth} />
       {sidebar ? (
         <div className="flex flex-1 overflow-hidden">
           {sidebar}

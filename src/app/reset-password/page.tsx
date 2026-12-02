@@ -112,7 +112,7 @@ export default function ResetPasswordPage() {
   };
 
   return (
-    <AppFrame variant="compact" header={{ authAction: 'none' }}>
+    <AppFrame variant="compact" width="auth" header={{ authAction: 'none' }}>
       <div className="flex flex-1 items-center justify-center">
         <div className="w-full max-w-md py-6">
           <Card className="border-primary/10 shadow-lg">

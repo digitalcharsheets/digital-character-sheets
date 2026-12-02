@@ -18,6 +18,7 @@ export function DemoLandingView() {
   return (
     <AppFrame
       variant="demo"
+      width="standard"
       className="bg-background"
       header={{ authAction: 'login' }}
     >

@@ -204,7 +204,7 @@ export default function ArchivePage() {
   };
 
   return (
-    <AppFrame header={{ backHref: '/' }}>
+    <AppFrame width="wide" header={{ backHref: '/' }}>
       <div className="mx-auto max-w-4xl space-y-4" data-testid="archive-page">
         <div className="flex flex-col gap-1">
           <h1 className="font-headline flex items-center gap-2 text-2xl font-bold">

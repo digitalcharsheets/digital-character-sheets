@@ -149,7 +149,7 @@ export default function DashboardPage() {
   return (
     <>
       <DynamicFavicon />
-      <AppFrame header={{}}>
+      <AppFrame width="standard" header={{}}>
         {/* LANDMARK: PENDING_DRAFT_BANNER
               Персонаж, начерченный гостем до входа, не создаётся автоматически
               в существующем аккаунте: он ждёт здесь явного решения. Иначе после

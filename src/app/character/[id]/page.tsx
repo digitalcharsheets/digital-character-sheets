@@ -222,6 +222,7 @@ export default function CharacterPage() {
         <AppFrame
           className="h-full"
           variant="sheet"
+          width="full"
           header={{
             readOnly: isReadOnly,
             onNotesClick: isReadOnly ? undefined : () => setNotesOpen(true),

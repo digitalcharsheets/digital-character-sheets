@@ -34,7 +34,11 @@ export function AboutView() {
   ];
 
   return (
-    <AppFrame variant="document" header={{ authAction: 'login' }}>
+    <AppFrame
+      variant="document"
+      width="reading"
+      header={{ authAction: 'login' }}
+    >
       <div className="mx-auto max-w-3xl space-y-6">
         <div className="space-y-2">
           <h1 className="font-headline text-2xl font-bold tracking-tight md:text-3xl">

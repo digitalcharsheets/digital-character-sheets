@@ -2,7 +2,7 @@
 
 import { Mail } from 'lucide-react';
 
-import { AppFrame } from '@/components/layout/app-frame';
+import { LegalDocument } from '@/components/legal/legal-document';
 import { NarrativeMarkdown } from '@/components/sheets/narrative-markdown';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useTranslation } from '@/context/language-context';
@@ -31,49 +31,34 @@ export function PrivacyView({
   const { language, t } = useTranslation();
 
   return (
-    <AppFrame variant="document" header={{ authAction: 'login' }}>
-      <div className="mx-auto max-w-3xl space-y-6">
-        <header className="space-y-3">
-          <h1 className="font-headline text-2xl font-bold tracking-tight text-balance md:text-3xl">
-            {t('privacy.title')}
-          </h1>
-          <p className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-            <span data-testid="privacy-version">
-              {t('privacy.revision')}: {version}
-            </span>
-            {registryNumber && (
-              <>
-                <span aria-hidden>·</span>
-                <span data-testid="privacy-registry">
-                  {t('privacy.registry')}: {registryNumber}
-                </span>
-              </>
-            )}
-          </p>
-        </header>
+    <LegalDocument
+      title={t('privacy.title')}
+      version={version}
+      versionTestId="privacy-version"
+      registryNumber={registryNumber}
+      registryTestId="privacy-registry"
+    >
+      <article data-testid="privacy-policy">
+        <NarrativeMarkdown variant="document" value={policy[language]} />
+      </article>
 
-        <article data-testid="privacy-policy">
-          <NarrativeMarkdown variant="document" value={policy[language]} />
-        </article>
-
-        <Card data-testid="privacy-contact">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Mail aria-hidden className="h-4 w-4" />
-              {t('privacy.contactTitle')}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-muted-foreground space-y-2 text-sm leading-relaxed">
-            <p>{t('privacy.contactBody')}</p>
-            <a
-              className="text-primary inline-flex min-h-8 items-center underline underline-offset-2"
-              href={`mailto:${contactEmail}`}
-            >
-              {contactEmail}
-            </a>
-          </CardContent>
-        </Card>
-      </div>
-    </AppFrame>
+      <Card data-testid="privacy-contact">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Mail aria-hidden className="h-4 w-4" />
+            {t('privacy.contactTitle')}
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="text-muted-foreground space-y-2 text-sm leading-relaxed">
+          <p>{t('privacy.contactBody')}</p>
+          <a
+            className="text-primary inline-flex min-h-8 items-center underline underline-offset-2"
+            href={`mailto:${contactEmail}`}
+          >
+            {contactEmail}
+          </a>
+        </CardContent>
+      </Card>
+    </LegalDocument>
   );
 }
