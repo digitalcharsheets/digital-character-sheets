@@ -311,6 +311,10 @@ baselines in `tests/visual/__screenshots__/`.
 
 The core shell is part of the screenshots, not just of the CSS:
 
+- `/settings` visual scenarios follow the four tabs (`?tab=account/security/
+  interface/danger`) and the sudo access panel; current-password inputs exist
+  only in the re-auth and delete dialogs, not on the page itself.
+
 - `--shell-max` is 1152px; the header, content and footer share the same left
   edge (144/32/16 at 1440/1024/390), while the narrow columns are centered
   inside it. `layout-width.spec.ts` pins the shell and the dashboard grid:
