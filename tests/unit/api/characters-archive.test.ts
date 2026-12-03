@@ -144,6 +144,12 @@ describe('архив и корзина через API', () => {
     );
     expect(cleared.status).toBe(200);
     expect((await cleared.json()).removed).toBe(1);
+    const afterClear = await archiveList(
+      req('http://localhost/api/characters/archive', 'GET', headers),
+    );
+    const afterClearBody = await afterClear.json();
+    expect(afterClearBody.archive).toHaveLength(0);
+    expect(afterClearBody.trash).toHaveLength(1);
   });
 
   it('возвращает из корзины и очищает её', async () => {

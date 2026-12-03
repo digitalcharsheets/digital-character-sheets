@@ -226,6 +226,15 @@ export default function ArchivePage() {
         { method: 'DELETE' },
       );
       if (!response.ok) throw new Error(`clear_failed_${response.status}`);
+      // Архив переезжает в корзину, поэтому перечитываем обе вкладки:
+      // счётчики и срок 14 дней должны появиться без перезагрузки.
+      const fresh = await fetch('/api/characters/archive', {
+        cache: 'no-store',
+      });
+      if (fresh.ok) {
+        setData((await fresh.json()) as ArchiveResponse);
+        return;
+      }
       setData((previous) =>
         previous
           ? {
@@ -402,6 +411,7 @@ export default function ArchivePage() {
                         <DeleteCharacterDialog
                           name={entry.name}
                           onDelete={() => void trash(entry)}
+                          triggerVariant="ghost"
                         />
                       )}
                     </div>

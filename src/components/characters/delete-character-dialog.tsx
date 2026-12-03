@@ -25,11 +25,14 @@ export function DeleteCharacterDialog({
   name,
   onDelete,
   dense = false,
+  triggerVariant = 'destructive',
 }: {
   name: string;
   onDelete: () => void;
   /** Плотный вид карточки: кнопка ниже 36 px, иначе она не влезает в ряд. */
   dense?: boolean;
+  /** В архиве хватает тихой иконки: красная заливка слишком акцентна. */
+  triggerVariant?: 'destructive' | 'ghost';
 }) {
   const { t } = useTranslation();
 
@@ -37,11 +40,13 @@ export function DeleteCharacterDialog({
     <AlertDialog>
       <AlertDialogTrigger asChild>
         <Button
-          variant="destructive"
+          variant={triggerVariant}
           size="icon"
           className={cn(
-            'h-11 w-11 shrink-0 sm:h-9 sm:w-9',
-            dense && 'sm:h-8 sm:w-8',
+            triggerVariant === 'ghost'
+              ? 'text-destructive h-8 w-8 shrink-0'
+              : 'h-11 w-11 shrink-0 sm:h-9 sm:w-9',
+            triggerVariant === 'destructive' && dense && 'sm:h-8 sm:w-8',
           )}
           title={t('common.delete')}
           aria-label={t('common.delete')}

@@ -2,9 +2,9 @@ import { NextResponse } from 'next/server';
 
 import { jsonError, NO_STORE, unauthorized } from '@/lib/api/respond';
 import {
-  clearArchive,
   listArchivedCharacters,
   listTrashedCharacters,
+  trashAllArchived,
 } from '@/lib/server-storage';
 import { getSessionUid } from '@/lib/session';
 import { cleanupExpiredTrash, TRASH_RETENTION_DAYS } from '@/lib/trash';
@@ -16,8 +16,8 @@ import { cleanupExpiredTrash, TRASH_RETENTION_DAYS } from '@/lib/trash';
  * вызывается лениво (не чаще раза в час), чтобы давно работающий процесс
  * тоже убирал просроченное без перезапуска.
  *
- * DELETE очищает архив навсегда. Корзина очищается отдельным маршрутом:
- * смешивать «убрал с глаз» и «удалил безвозвратно» в одной кнопке нельзя.
+ * DELETE переносит весь архив в корзину на 14 дней, а не удаляет файлы
+ * безвозвратно: «очистить архив» не должно обходить корзину.
  */
 export async function GET(request: Request) {
   const uid = await getSessionUid(request);
@@ -50,6 +50,6 @@ export async function DELETE(request: Request) {
   const uid = await getSessionUid(request);
   if (!uid) return unauthorized();
 
-  const removed = await clearArchive(uid);
+  const removed = await trashAllArchived(uid);
   return NextResponse.json({ success: true, removed }, { headers: NO_STORE });
 }

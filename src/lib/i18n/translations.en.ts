@@ -50,7 +50,7 @@ export const enTranslations = {
   'common.clearTrash': 'Clear trash',
   'common.clearArchiveConfirmTitle': 'Clear the archive?',
   'common.clearArchiveConfirmDesc':
-    'All archived sheets and their history will be deleted permanently.',
+    'All archived sheets will be moved to the trash for 14 days; their history is kept.',
   'common.clearTrashConfirmTitle': 'Clear the trash?',
   'common.clearTrashConfirmDesc':
     'All deleted sheets and their history will be deleted permanently.',
@@ -874,8 +874,8 @@ export const enTranslations = {
     'Visibility of editions in the creation wizard and menus.',
   'admin.gameColumn': 'Game',
   'admin.editionColumn': 'Edition',
-  'admin.defaultStatusColumn': 'Default',
-  'admin.currentStatusColumn': 'Current',
+  'admin.statusColumn': 'Status',
+  'admin.publicationMode': 'Publication mode',
   'admin.versionColumn': 'Version',
   'admin.schemaColumn': 'Schema',
   'admin.enabledColumn': 'Enabled',
@@ -891,11 +891,11 @@ export const enTranslations = {
   'admin.usePluginThemeHint':
     'Colors and font come from the game. Turn off to use the core palette and font.',
   'admin.resetTheme': 'Reset to the game theme',
-  'admin.openDemo': 'Open demo',
   'admin.hostApiLabel': 'host API',
   'admin.gamesEnabledNote':
     'A disabled plugin disappears from creation and menus; its existing sheets open read-only (JSON export still works).',
   'admin.statusPublished': 'Published',
+  'admin.defaultStatusLabel': 'Manifest default',
   'admin.statusTest': 'Test',
   'admin.statusHidden': 'Hidden',
   'admin.gamesVisibilityNote':

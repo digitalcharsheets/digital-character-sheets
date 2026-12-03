@@ -636,30 +636,21 @@ export async function listArchivedCharacters(
 }
 
 /** Очистить архив навсегда: файлы, история и (на всякий случай) ссылки. */
-export async function clearArchive(userId: string): Promise<number> {
-  const dir = getArchiveDir(userId);
-  const files = await listJsonFileNames(dir);
-  if (files.length === 0) return 0;
-
-  return withDataLock(async () => {
-    let removed = 0;
-    for (const file of files) {
-      const characterId = file.slice(0, -'.json'.length);
-      try {
-        await fs.unlink(path.join(dir, file));
-        invalidateCachedFile(path.join(dir, file));
-        await deleteCharacterHistory(userId, characterId);
-        await revokeShareForCharacter(userId, characterId, { locked: true });
-        removed += 1;
-      } catch (error) {
-        console.error(
-          `Failed to clear archived character ${userId}/${characterId}:`,
-          error,
-        );
-      }
-    }
-    return removed;
-  });
+export async function trashAllArchived(
+  userId: string,
+  now: number = Date.now(),
+): Promise<number> {
+  const archived = await listArchivedCharacters(userId);
+  let moved = 0;
+  for (const entry of archived) {
+    const trashed = await trashArchivedCharacterFromServer(
+      userId,
+      entry.id,
+      now,
+    );
+    if (trashed) moved += 1;
+  }
+  return moved;
 }
 
 async function readTrashedEntry(

@@ -164,7 +164,7 @@ Accounts already over a limit keep read/save-without-growth access.
 | `DELETE` | `/api/characters/{id}/archive` | cookie | Restore the sheet from the archive; the limit is checked again (`409 quota_exceeded`). |
 | `POST` | `/api/characters/{id}/restore` | cookie | Restore a sheet from the trash within the 14-day window; an expired entry answers `404` (`409 quota_exceeded` when full). |
 | `GET` | `/api/characters/archive` | cookie | Archive and trash summaries for `/archive` (`archive`, `trash`, `retentionDays`); expired trash entries are cleaned lazily at most once an hour. |
-| `DELETE` | `/api/characters/archive` | cookie | Clear the archive permanently, including histories; the trash is cleared separately. |
+| `DELETE` | `/api/characters/archive` | cookie | Move every archived sheet to the trash for 14 days, keeping histories; the trash is cleared separately. |
 | `GET` | `/api/characters/trash` | cookie | Trash summaries (`trash`, `retentionDays`). |
 | `DELETE` | `/api/characters/trash` | cookie | Purge the trash permanently without waiting for the retention period. |
 | `DELETE` | `/api/characters/trash/{id}` | cookie | Purge one trashed sheet; `404` when it is gone or expired. |

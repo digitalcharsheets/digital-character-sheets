@@ -2261,11 +2261,11 @@ export const openApiDocument = {
       delete: {
         tags: ['Characters'],
         operationId: 'clearArchive',
-        summary: 'Clear the archive permanently',
+        summary: 'Move the archive to trash',
         description:
-          'Deletes every archived sheet and its history. The trash is cleared separately.',
+          'Moves every archived sheet to the trash for 14 days instead of deleting it; history is kept. The trash is cleared separately.',
         responses: {
-          200: jsonResponse('Archive cleared.', ref('SimpleSuccess')),
+          200: jsonResponse('Archive moved to trash.', ref('SimpleSuccess')),
           401: { $ref: '#/components/responses/Unauthorized' },
         },
       },

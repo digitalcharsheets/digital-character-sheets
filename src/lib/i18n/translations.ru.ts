@@ -50,7 +50,7 @@ export const ruTranslations = {
   'common.clearTrash': 'Очистить корзину',
   'common.clearArchiveConfirmTitle': 'Очистить архив?',
   'common.clearArchiveConfirmDesc':
-    'Все архивные листы и их история будут удалены безвозвратно.',
+    'Все архивные листы будут перемещены в корзину на 14 дней; история сохранится.',
   'common.clearTrashConfirmTitle': 'Очистить корзину?',
   'common.clearTrashConfirmDesc':
     'Все удалённые листы и их история будут удалены безвозвратно.',
@@ -877,8 +877,8 @@ export const ruTranslations = {
   'admin.gamesDescription': 'Видимость редакций в мастере создания и меню.',
   'admin.gameColumn': 'Игра',
   'admin.editionColumn': 'Редакция',
-  'admin.defaultStatusColumn': 'По умолчанию',
-  'admin.currentStatusColumn': 'Сейчас',
+  'admin.statusColumn': 'Статус',
+  'admin.publicationMode': 'Режим публикации',
   'admin.versionColumn': 'Версия',
   'admin.schemaColumn': 'Схема',
   'admin.enabledColumn': 'Включён',
@@ -894,11 +894,11 @@ export const ruTranslations = {
   'admin.usePluginThemeHint':
     'Цвета и шрифт берутся из игры. Выключите, чтобы использовать палитру и шрифт ядра.',
   'admin.resetTheme': 'Сбросить к теме игры',
-  'admin.openDemo': 'Открыть демо',
   'admin.hostApiLabel': 'API хоста',
   'admin.gamesEnabledNote':
     'Отключённый плагин исчезает из создания и меню; его существующие листы открываются только для чтения (JSON-экспорт работает).',
   'admin.statusPublished': 'Опубликована',
+  'admin.defaultStatusLabel': 'По умолчанию в манифесте',
   'admin.statusTest': 'Тест',
   'admin.statusHidden': 'Скрыта',
   'admin.gamesVisibilityNote':
