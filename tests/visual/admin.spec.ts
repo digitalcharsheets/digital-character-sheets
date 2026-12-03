@@ -87,8 +87,10 @@ test.describe('admin', () => {
       });
       expect(offscreen, 'в карточке нет элементов за экраном').toEqual([]);
 
-      await expect(cards.first().getByRole('combobox')).toBeVisible();
       await expect(cards.first().getByRole('switch')).toBeVisible();
+      await expect(
+        cards.first().getByText('Published', { exact: true }),
+      ).toBeVisible();
     },
   );
 
@@ -308,8 +310,8 @@ test.describe('admin — игры и редакции', () => {
         'xpath=ancestor::*[@data-testid][starts-with(@data-testid,"admin-game-card-")]',
       );
       await expect(card).toHaveCount(1);
-      await expect(card.getByRole('combobox')).toBeVisible();
       await expect(card.getByRole('switch')).toBeVisible();
+      await expect(card.getByText('Published', { exact: true })).toBeVisible();
     } else {
       await expect(
         page.getByRole('columnheader', { name: 'Game' }),
@@ -325,10 +327,14 @@ test.describe('admin — игры и редакции', () => {
     await settingsButton.click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('combobox')).toBeVisible();
     await expect(
       dialog.getByRole('switch', { name: "Use the game's theme" }),
     ).toBeChecked();
-    await expect(dialog.getByRole('link', { name: /Open demo/ })).toBeVisible();
+    await expect(dialog.getByText('Manifest default: Published')).toBeVisible();
+    await expect(dialog.getByRole('link', { name: /Open demo/ })).toHaveCount(
+      0,
+    );
 
     await screenshotPage(page, 'admin-game-settings-en.png');
     await page.keyboard.press('Escape');
@@ -342,8 +348,13 @@ test.describe('admin — игры и редакции', () => {
     await prepare(context, { account: 'admin', theme: 'light' });
     await openApp(page, '/admin');
 
-    const combo = page.getByRole('combobox').first();
-    await combo.scrollIntoViewIfNeeded();
+    await page
+      .getByRole('button', { name: /Game settings:/ })
+      .first()
+      .click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    const combo = dialog.getByRole('combobox');
     const listbox = page.getByRole('listbox');
 
     await combo.click();

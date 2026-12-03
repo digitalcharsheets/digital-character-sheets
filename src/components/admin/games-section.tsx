@@ -1,15 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
 
-import {
-  ExternalLink,
-  Loader2,
-  Save,
-  Settings,
-  ShieldAlert,
-} from 'lucide-react';
+import { Gamepad2, Loader2, Save, Settings, Type } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -166,7 +159,12 @@ export function AdminGamesSection() {
   };
 
   const updateStatus = (systemId: string, next: ModuleStatus) =>
-    saveGames({ systemId, status: next });
+    saveGames({ systemId, status: next }, (data) => {
+      setSettingsGame(
+        (current) =>
+          data.games?.find((game) => game.id === current?.id) ?? null,
+      );
+    });
 
   const updateEnabled = (systemId: string, enabled: boolean) =>
     saveGames({ systemId, enabled });
@@ -212,7 +210,7 @@ export function AdminGamesSection() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <ShieldAlert className="h-5 w-5" />
+            <Gamepad2 className="h-5 w-5" />
             {t('admin.gamesTitle')}
           </CardTitle>
           <CardDescription>{t('admin.gamesDescription')}</CardDescription>
@@ -257,33 +255,13 @@ export function AdminGamesSection() {
                       : ''}
                   </p>
                   <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant={statusBadgeVariant(game.defaultStatus)}>
-                      {statusLabel(game.defaultStatus)}
+                    <Badge variant={statusBadgeVariant(game.status)}>
+                      {statusLabel(game.status)}
                     </Badge>
-                    <Select
-                      value={game.status}
-                      disabled={isSaving}
-                      onValueChange={(value) =>
-                        void updateStatus(game.id, value as ModuleStatus)
-                      }
-                    >
-                      <SelectTrigger
-                        className={cn(
-                          'h-9 flex-1 rounded-full border px-3 text-xs font-semibold',
-                          statusTriggerClass(game.status),
-                        )}
-                        aria-label={`${t('admin.currentStatusColumn')}: ${tUnsafe(game.nameKey)}`}
-                      >
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {STATUSES.map((value) => (
-                          <SelectItem key={value} value={value}>
-                            {statusLabel(value)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <span className="text-muted-foreground text-xs">
+                      {t('admin.defaultStatusLabel')}:{' '}
+                      {statusLabel(game.defaultStatus)}
+                    </span>
                   </div>
                   <div className="flex items-center justify-between gap-2">
                     <label className="flex items-center gap-2 text-sm">
@@ -327,10 +305,7 @@ export function AdminGamesSection() {
                       {t('admin.versionColumn')}
                     </th>
                     <th className="py-2 pr-3 font-semibold">
-                      {t('admin.defaultStatusColumn')}
-                    </th>
-                    <th className="py-2 pr-3 font-semibold">
-                      {t('admin.currentStatusColumn')}
+                      {t('admin.statusColumn')}
                     </th>
                     <th className="py-2 pr-3 font-semibold">
                       {t('admin.enabledColumn')}
@@ -358,35 +333,9 @@ export function AdminGamesSection() {
                         </span>
                       </td>
                       <td className="py-2 pr-3">
-                        <Badge variant={statusBadgeVariant(game.defaultStatus)}>
-                          {statusLabel(game.defaultStatus)}
+                        <Badge variant={statusBadgeVariant(game.status)}>
+                          {statusLabel(game.status)}
                         </Badge>
-                      </td>
-                      <td className="py-2 pr-3">
-                        <Select
-                          value={game.status}
-                          disabled={isSaving}
-                          onValueChange={(value) =>
-                            void updateStatus(game.id, value as ModuleStatus)
-                          }
-                        >
-                          <SelectTrigger
-                            className={cn(
-                              'h-8 w-[150px] rounded-full border px-3 text-xs font-semibold',
-                              statusTriggerClass(game.status),
-                            )}
-                            aria-label={t('admin.currentStatusColumn')}
-                          >
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {STATUSES.map((value) => (
-                              <SelectItem key={value} value={value}>
-                                {statusLabel(value)}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
                       </td>
                       <td className="py-2 pr-3">
                         <Switch
@@ -426,7 +375,10 @@ export function AdminGamesSection() {
 
       <Card>
         <CardHeader>
-          <CardTitle>{t('admin.siteTitle')}</CardTitle>
+          <CardTitle className="flex items-center gap-2">
+            <Type className="h-5 w-5" />
+            {t('admin.siteTitle')}
+          </CardTitle>
           <CardDescription>{t('admin.siteTitleDescription')}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -497,6 +449,40 @@ export function AdminGamesSection() {
                 />
               </div>
 
+              <div className="space-y-2">
+                <Label htmlFor={`publication-status-${settingsGame.id}`}>
+                  {t('admin.publicationMode')}
+                </Label>
+                <Select
+                  value={settingsGame.status}
+                  disabled={isSaving}
+                  onValueChange={(value) =>
+                    void updateStatus(settingsGame.id, value as ModuleStatus)
+                  }
+                >
+                  <SelectTrigger
+                    id={`publication-status-${settingsGame.id}`}
+                    className={cn(
+                      'h-9 w-full rounded-full border px-3 text-xs font-semibold',
+                      statusTriggerClass(settingsGame.status),
+                    )}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {STATUSES.map((value) => (
+                      <SelectItem key={value} value={value}>
+                        {statusLabel(value)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-muted-foreground text-xs">
+                  {t('admin.defaultStatusLabel')}:{' '}
+                  {statusLabel(settingsGame.defaultStatus)}
+                </p>
+              </div>
+
               <div className="space-y-1">
                 <p className="text-sm font-medium">
                   {t('admin.appearanceSection')}
@@ -531,15 +517,6 @@ export function AdminGamesSection() {
                   </Button>
                 )}
               </div>
-
-              {settingsGame.demo && (
-                <Button variant="outline" asChild>
-                  <Link href="/demo">
-                    <ExternalLink className="mr-2 h-4 w-4" />
-                    {t('admin.openDemo')}
-                  </Link>
-                </Button>
-              )}
             </div>
           </DialogContent>
         )}

@@ -12,6 +12,7 @@ import {
   Search,
   ShieldCheck,
   Trash2,
+  Type,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -304,7 +305,10 @@ export default function AdminPage() {
         <Card>
           <CardHeader className="flex flex-col gap-3 space-y-0 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
-              <CardTitle>{t('admin.usersTitle')}</CardTitle>
+              <CardTitle className="flex items-center gap-2">
+                <Users className="h-5 w-5" />
+                {t('admin.usersTitle')}
+              </CardTitle>
               <CardDescription>
                 {isFiltered
                   ? t('admin.filteredDescription')

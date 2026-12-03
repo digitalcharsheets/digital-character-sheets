@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
-import { Loader2 } from 'lucide-react';
+import { Loader2, SlidersHorizontal } from 'lucide-react';
 
 import {
   Card,
@@ -138,7 +138,10 @@ export function SiteSettingsSection() {
   return (
     <Card data-testid="admin-site-settings">
       <CardHeader>
-        <CardTitle>{t('admin.settingsTitle')}</CardTitle>
+        <CardTitle className="flex items-center gap-2">
+          <SlidersHorizontal className="h-5 w-5" />
+          {t('admin.settingsTitle')}
+        </CardTitle>
         <CardDescription>{t('admin.settingsDescription')}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

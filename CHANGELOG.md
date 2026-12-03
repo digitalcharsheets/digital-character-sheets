@@ -39,12 +39,18 @@ of the app release and remain in the history below.
   same confirmation as the dashboard delete; restoring first is no longer
   required. `DELETE /api/characters/{id}` accepts an archived sheet.
 - Site modes in `/admin` use switches and apply immediately; the Save button is
-  gone. Games & editions use switches for enabled show-on-demo and plugin
-  theme, while published/test/hidden status is a coloured pill. User status and
-  role badges use the semantic success/destructive/primary palette.
+  gone. Games & editions use switches for enabled, show-on-demo and plugin
+  theme; the publication mode moved into the gear dialog with the manifest
+  default as a hint, while the table shows a coloured status pill. The Open
+  demo action was removed from the dialog. Admin sections gained thematic
+  icons. User status and role badges use the semantic
+  success/destructive/primary palette.
+- “Clear archive” now moves every archived sheet to the trash for 14 days
+  instead of deleting it permanently; the archive row delete is a quiet icon
+  instead of a filled red button.
 - Main settings actions (save, remove email, set up 2FA, sign out everywhere,
-  delete account, reset display settings) share one full-width size; only the
-  accent colour differs.
+  delete account, reset display settings) and the inline Cancel buttons share
+  one full-width size; only the accent colour differs.
 - `/admin/mail` uses the same 1152/960/720 standard width as `/admin`, so the
   local tabs do not shift when switching between Overview and Mail channel.
 
