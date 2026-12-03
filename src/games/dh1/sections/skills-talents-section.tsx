@@ -242,9 +242,9 @@ const SkillTable = ({
                             <PopoverTrigger asChild>
                               <Button
                                 variant="ghost"
-                                size="icon"
+                                size="icon-sm"
                                 className={cn(
-                                  'h-7 w-7 shrink-0',
+                                  'shrink-0',
                                   skill.notes && 'text-primary',
                                 )}
                                 aria-label={`${t('common.notesFor')} ${displayName}`}
@@ -400,8 +400,7 @@ const SkillTable = ({
                         >
                           <Button
                             variant="ghost"
-                            size="icon"
-                            className="h-7 w-7"
+                            size="icon-sm"
                             aria-label={t('common.delete')}
                             onClick={() => onRemove(skill.id)}
                           >
@@ -934,9 +933,9 @@ export const SkillsTalentsSection = React.forwardRef<
                                       <PopoverTrigger asChild>
                                         <Button
                                           variant="ghost"
-                                          size="icon"
+                                          size="icon-md"
                                           className={cn(
-                                            'h-9 w-9 shrink-0',
+                                            'shrink-0',
                                             talent.notes && 'text-primary',
                                           )}
                                         >
@@ -982,8 +981,8 @@ export const SkillsTalentsSection = React.forwardRef<
                                   />
                                   <Button
                                     variant="ghost"
-                                    size="icon"
-                                    className="h-7 w-7 shrink-0"
+                                    size="icon-sm"
+                                    className="shrink-0"
                                     onClick={() =>
                                       setEditableTalents(
                                         editableTalents.filter(
@@ -1067,9 +1066,9 @@ export const SkillsTalentsSection = React.forwardRef<
                                       <PopoverTrigger asChild>
                                         <Button
                                           variant="ghost"
-                                          size="icon"
+                                          size="icon-xs"
                                           className={cn(
-                                            'mt-0.5 h-6 w-6 shrink-0',
+                                            'mt-0.5 shrink-0',
                                             talent.notes && 'text-primary',
                                           )}
                                         >

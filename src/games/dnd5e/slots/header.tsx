@@ -93,10 +93,10 @@ export function DndHeaderActions({
         </span>
         <div className="flex items-center gap-1">
           <Button
-            size="icon"
+            size="icon-md"
             variant="ghost"
             aria-label={t('common.decrease')}
-            className="text-primary hover:bg-primary/20 h-8 w-8 md:h-6 md:w-6"
+            className="text-primary hover:bg-primary/20 md:h-6 md:w-6"
             onClick={() => handleInspirationChange(-1)}
           >
             <Minus className="h-3 w-3" />
@@ -105,10 +105,10 @@ export function DndHeaderActions({
             {character.inspiration || '0'}
           </span>
           <Button
-            size="icon"
+            size="icon-md"
             variant="ghost"
             aria-label={t('common.increase')}
-            className="text-primary hover:bg-primary/20 h-8 w-8 md:h-6 md:w-6"
+            className="text-primary hover:bg-primary/20 md:h-6 md:w-6"
             onClick={() => handleInspirationChange(1)}
           >
             <Plus className="h-3 w-3" />

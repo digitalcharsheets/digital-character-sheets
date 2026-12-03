@@ -170,12 +170,28 @@ marker, not a filled badge.
 
 | Element | Default | Compact | Notes |
 | --- | --- | --- | --- |
-| Button | 40px (`h-10`) | 36px (`size="sm"`), 32px table icon | table rows use a 32px ghost icon with a 16px glyph; phone touch target ≥40px |
+| Button | 40px (`h-10`) | 36px (`size="sm"`) for text | icon-only sizes are separate; phone touch target ≥40px |
 | Input / Select | 40px | — | border `--input`, focus ring `--ring`, 16px font on phones |
 | Badge | 20px pill | `text-10px` for dense sheet rows | full radius, soft fill, 25% hairline border |
 | Table header | 48px (`h-12`) | — | `text-muted-foreground`, left aligned, no fill |
 | Table row | `p-4` | `p-2` in sheet dialogs | bottom border, hover `muted/50` |
 | Card | radius 8px, `p-6` | `p-4` for stat cards | surface `--card`, border `--border` |
+
+### Icon-only sizes
+
+| Variant | Size | Use |
+| --- | --- | --- |
+| `icon-xs` | 24 | dense sheet rows, counters, conditions |
+| `icon-sm` | 28 | DH equipment/skills, dense dnd5e steppers |
+| `icon-md` | 32 | admin/archive tables, dialogs, notes |
+| `icon` | 40 | header, toolbars, default actions |
+| `sm` (text) | 36 | text buttons, not icon-only |
+
+The base size comes from the variant: a raw `h-6`/`h-7`/`h-8`/`h-9` on a
+`Button` is a defect. Responsive and density overrides are still allowed on
+top of the variant and must be documented by the component: `max-sm:h-11` for
+the 44px card touch target, `sm:h-8` for the dense card mode, `md:h-9` for the
+header actions, `md:h-6` for the compact tablet inspiration stepper.
 
 ### Board
 

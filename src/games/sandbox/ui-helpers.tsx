@@ -49,8 +49,7 @@ export function EditSaveButton({
     <Button
       data-testid={testId ? `${testId}-save` : 'save-button'}
       aria-label={t('common.save')}
-      size="icon"
-      className="h-7 w-7"
+      size="icon-sm"
       onClick={onSave}
     >
       <Save className="h-3.5 w-3.5" />
@@ -59,9 +58,8 @@ export function EditSaveButton({
     <Button
       data-testid={testId ? `${testId}-edit` : 'edit-button'}
       aria-label={t('common.edit')}
-      size="icon"
+      size="icon-sm"
       variant="outline"
-      className="h-7 w-7"
       onClick={onEdit}
     >
       <Edit className="h-3.5 w-3.5" />

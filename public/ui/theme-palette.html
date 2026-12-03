@@ -95,6 +95,8 @@
   .t-caption { font-size:11.5px; font-weight:700; color:#6f7286; }
   .shapes { display:flex; align-items:center; gap:9px; margin:2px 0 8px; }
   .shape { width:30px; height:30px; background:#d9dbef; border:1px solid #b9bcd2; }
+  .icon-sizes { display:flex; align-items:flex-end; gap:7px; margin:4px 0 6px; }
+  .isize { display:grid; place-items:center; border:1px solid #b9bcd2; border-radius:5px; background:#e2e4f4; color:#35418f; font-size:8px; font-weight:700; }
   .heights { display:flex; align-items:flex-end; gap:7px; margin:2px 0 4px; }
   .heights i { display:block; width:22px; background:#c9ccdf; border-radius:4px 4px 0 0; }
   .heights span { font-family:ui-monospace, monospace; font-size:8px; color:#6f7286; }
@@ -448,6 +450,13 @@
       <div class="shape-row"><span>Бейдж</span><code>radius full · height 20</code></div>
       <div class="heights"><i style="height:16px"></i><i style="height:22px"></i><i style="height:28px"></i><i style="height:34px"></i><i style="height:42px"></i></div>
       <div class="shape-row"><span>Высоты контролов</span><code>28 · 32 · 36 · 40 · 44</code></div>
+      <div class="icon-sizes">
+        <span class="isize" style="width:24px;height:24px">24</span>
+        <span class="isize" style="width:28px;height:28px">28</span>
+        <span class="isize" style="width:32px;height:32px">32</span>
+        <span class="isize" style="width:40px;height:40px">40</span>
+      </div>
+      <div class="shape-row"><span>Иконочные кнопки</span><code>xs 24 · sm 28 · md 32 · icon 40</code></div>
       <div class="shape-row"><span>Шаг сетки</span><code>4 · 8 · 12 · 16 · 24 · 32</code></div>
     </div>
     <div class="panel">
@@ -460,6 +469,7 @@
         <li>Смысл не только цветом: у статуса есть текст, у уведомления — иконка; цвет лишь усиливает.</li>
         <li>Новый компонент сначала появляется здесь, потом в коде; изменили токен — обновите доску и <code>docs/ui-contract.md</code>.</li>
         <li>Плотность таблиц: <code>p-4</code> в списках, <code>p-2</code> в диалогах листов; на телефоне цель нажатия ≥ 40px.</li>
+        <li>Иконочная кнопка берёт размер из варианта (<code>icon-xs/sm/md/icon</code>); базовый <code>h-6…h-9</code> — ошибка, отзывчивые <code>max-sm:h-11</code>/<code>sm:h-8</code>/<code>md:h-9</code> — только для тач-цели и плотных режимов.</li>
       </ul>
     </div>
   </div>

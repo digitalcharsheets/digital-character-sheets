@@ -217,7 +217,7 @@ export function CharacterCard({
             variant="ghost"
             size="icon"
             className={cn(
-              'h-11 w-11 shrink-0 sm:h-9 sm:w-9',
+              'shrink-0 max-sm:h-11 max-sm:w-11',
               isDense && 'sm:h-8 sm:w-8',
             )}
             onClick={() => archiveCharacter(character.id)}
@@ -231,7 +231,7 @@ export function CharacterCard({
             variant="outline"
             size="icon"
             className={cn(
-              'h-11 w-11 shrink-0 sm:h-9 sm:w-9',
+              'shrink-0 max-sm:h-11 max-sm:w-11',
               isDense && 'sm:h-8 sm:w-8',
             )}
             onClick={handleExportJSON}
@@ -245,7 +245,7 @@ export function CharacterCard({
             variant="outline"
             size="icon"
             className={cn(
-              'h-11 w-11 shrink-0 sm:h-9 sm:w-9',
+              'shrink-0 max-sm:h-11 max-sm:w-11',
               isDense && 'sm:h-8 sm:w-8',
             )}
             onClick={handleExportExcel}
@@ -281,7 +281,7 @@ export function CharacterCard({
         variant="ghost"
         size="icon"
         className={cn(
-          'absolute top-2 right-2 z-10 h-11 w-11 sm:h-9 sm:w-9',
+          'absolute top-2 right-2 z-10 max-sm:h-11 max-sm:w-11',
           isDense && 'sm:h-8 sm:w-8',
         )}
         onClick={() => archiveCharacter(character.id)}
@@ -325,7 +325,7 @@ export function CharacterCard({
           variant="outline"
           size="icon"
           className={cn(
-            'h-11 w-11 shrink-0 sm:h-9 sm:w-9',
+            'shrink-0 max-sm:h-11 max-sm:w-11',
             isDense && 'sm:h-8 sm:w-8',
           )}
           onClick={handleExportJSON}
@@ -339,7 +339,7 @@ export function CharacterCard({
           variant="outline"
           size="icon"
           className={cn(
-            'h-11 w-11 shrink-0 sm:h-9 sm:w-9',
+            'shrink-0 max-sm:h-11 max-sm:w-11',
             isDense && 'sm:h-8 sm:w-8',
           )}
           onClick={handleExportExcel}

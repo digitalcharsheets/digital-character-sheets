@@ -1003,9 +1003,9 @@ export const Dh2Sheet = React.forwardRef<
                       </span>
                       {showEditButtons && (
                         <Button
-                          size="icon"
+                          size="icon-xs"
                           variant="ghost"
-                          className="text-destructive-soft-foreground hover:text-destructive-soft-foreground h-6 w-6"
+                          className="text-destructive-soft-foreground hover:text-destructive-soft-foreground"
                           onClick={() => removeCriticalCondition(condition.id)}
                         >
                           <Trash2 className="h-4 w-4" />
@@ -1384,9 +1384,8 @@ export const Dh2Sheet = React.forwardRef<
                         ) : (
                           <div className="flex items-center justify-center gap-2">
                             <Button
-                              size="icon"
+                              size="icon-xs"
                               variant="outline"
-                              className="h-6 w-6"
                               onClick={() => handlePointChange('wounds', -1)}
                             >
                               <Minus className="h-4 w-4" />
@@ -1395,9 +1394,8 @@ export const Dh2Sheet = React.forwardRef<
                               {getPointsObject(character.wounds).current}
                             </p>
                             <Button
-                              size="icon"
+                              size="icon-xs"
                               variant="outline"
-                              className="h-6 w-6"
                               onClick={() => handlePointChange('wounds', 1)}
                             >
                               <Plus className="h-4 w-4" />
@@ -1459,9 +1457,8 @@ export const Dh2Sheet = React.forwardRef<
                         ) : (
                           <div className="flex items-center justify-center gap-2">
                             <Button
-                              size="icon"
+                              size="icon-xs"
                               variant="outline"
-                              className="h-6 w-6"
                               onClick={() =>
                                 handlePointChange('fatePoints', -1)
                               }
@@ -1472,9 +1469,8 @@ export const Dh2Sheet = React.forwardRef<
                               {getPointsObject(character.fatePoints).current}
                             </p>
                             <Button
-                              size="icon"
+                              size="icon-xs"
                               variant="outline"
-                              className="h-6 w-6"
                               onClick={() => handlePointChange('fatePoints', 1)}
                             >
                               <Plus className="h-4 w-4" />
@@ -1541,9 +1537,8 @@ export const Dh2Sheet = React.forwardRef<
                               ) : (
                                 <div className="flex items-center justify-center gap-2">
                                   <Button
-                                    size="icon"
+                                    size="icon-xs"
                                     variant="outline"
-                                    className="h-6 w-6"
                                     onClick={() => handleFatigueChange(-1)}
                                   >
                                     <Minus className="h-4 w-4" />
@@ -1552,9 +1547,8 @@ export const Dh2Sheet = React.forwardRef<
                                     {fatigue.current ?? 0}
                                   </p>
                                   <Button
-                                    size="icon"
+                                    size="icon-xs"
                                     variant="outline"
-                                    className="h-6 w-6"
                                     onClick={() => handleFatigueChange(1)}
                                   >
                                     <Plus className="h-4 w-4" />
@@ -1585,9 +1579,9 @@ export const Dh2Sheet = React.forwardRef<
                                 </span>
                                 {showEditButtons && (
                                   <Button
-                                    size="icon"
+                                    size="icon-xs"
                                     variant="ghost"
-                                    className="text-destructive-soft-foreground hover:text-destructive-soft-foreground h-6 w-6"
+                                    className="text-destructive-soft-foreground hover:text-destructive-soft-foreground"
                                     onClick={() =>
                                       removeCriticalCondition(condition.id)
                                     }

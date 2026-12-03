@@ -27,6 +27,10 @@ of the app release and remain in the history below.
   dark-theme contrast is 8.87:1 instead of 2.79:1, and the strong
   `destructive` colour is reserved for fills. Game plugins carry their own
   notes in the edition changelogs.
+- Icon-only buttons use named sizes (`icon-xs` 24, `icon-sm` 28, `icon-md`
+  32, `icon` 40) instead of 152 ad-hoc `h-6..h-9` overrides. Responsive
+  touch and density overrides (`max-sm:h-11`, `sm:h-8`, `md:h-9`) stay
+  explicit; the base size comes from the variant.
 
 ## [0.32.0] - 2026-12-04
 

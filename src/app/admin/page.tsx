@@ -489,8 +489,7 @@ export default function AdminPage() {
                               <Button
                                 type="button"
                                 variant="ghost"
-                                size="icon"
-                                className="h-8 w-8"
+                                size="icon-md"
                                 onClick={() => setEditTarget(item)}
                                 aria-label={`${t('admin.editUser')}: ${item.displayName}`}
                                 title={t('admin.editUser')}
@@ -505,8 +504,7 @@ export default function AdminPage() {
                                   <Button
                                     type="button"
                                     variant="ghost"
-                                    size="icon"
-                                    className="h-8 w-8"
+                                    size="icon-md"
                                     onClick={() => setBlockTarget(item)}
                                     aria-label={`${item.isBlocked ? t('admin.unblock') : t('admin.block')}: ${item.displayName}`}
                                     title={
@@ -530,8 +528,8 @@ export default function AdminPage() {
                                   <Button
                                     type="button"
                                     variant="ghost"
-                                    size="icon"
-                                    className="text-destructive-soft-foreground h-8 w-8"
+                                    size="icon-md"
+                                    className="text-destructive-soft-foreground"
                                     onClick={() => setDeleteTarget(item)}
                                     aria-label={`${t('common.delete')}: ${item.displayName}`}
                                     title={t('common.delete')}

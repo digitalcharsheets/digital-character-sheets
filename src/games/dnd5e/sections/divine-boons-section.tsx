@@ -164,8 +164,8 @@ export const DndDivineBoonsSection = React.forwardRef<
                                 {showEditButtons && (
                                   <Button
                                     variant="ghost"
-                                    size="icon"
-                                    className="text-destructive-soft-foreground hover:text-destructive-soft-foreground ml-2 h-6 w-6 shrink-0"
+                                    size="icon-xs"
+                                    className="text-destructive-soft-foreground hover:text-destructive-soft-foreground ml-2 shrink-0"
                                     aria-label={t('common.delete')}
                                     onClick={(e) => {
                                       e.stopPropagation();

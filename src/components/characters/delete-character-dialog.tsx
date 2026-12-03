@@ -44,8 +44,8 @@ export function DeleteCharacterDialog({
           size="icon"
           className={cn(
             triggerVariant === 'ghost'
-              ? 'text-destructive-soft-foreground h-8 w-8 shrink-0'
-              : 'h-11 w-11 shrink-0 sm:h-9 sm:w-9',
+              ? 'text-destructive-soft-foreground shrink-0'
+              : 'shrink-0 max-sm:h-11 max-sm:w-11',
             triggerVariant === 'destructive' && dense && 'sm:h-8 sm:w-8',
           )}
           title={t('common.delete')}

@@ -186,8 +186,8 @@ export function CustomResourceCounter({
                               <PopoverTrigger asChild>
                                 <Button
                                   variant={res.notes ? 'secondary' : 'ghost'}
-                                  size="icon"
-                                  className="h-6 w-6 shrink-0"
+                                  size="icon-xs"
+                                  className="shrink-0"
                                 >
                                   <Info className="h-3 w-3" />
                                 </Button>
@@ -270,9 +270,8 @@ export function CustomResourceCounter({
                     )}
                     <div className="flex items-center gap-2">
                       <Button
-                        size="icon"
+                        size="icon-xs"
                         variant="outline"
-                        className="h-6 w-6"
                         onClick={() => handleChangeCurrent(res.id, -1)}
                         disabled={res.current <= 0}
                       >
@@ -282,9 +281,8 @@ export function CustomResourceCounter({
                         {res.current} / {res.max}
                       </span>
                       <Button
-                        size="icon"
+                        size="icon-xs"
                         variant="outline"
-                        className="h-6 w-6"
                         onClick={() => handleChangeCurrent(res.id, 1)}
                         disabled={res.current >= res.max}
                       >
@@ -293,8 +291,8 @@ export function CustomResourceCounter({
                       {isEditing && (
                         <Button
                           variant="ghost"
-                          size="icon"
-                          className="text-destructive-soft-foreground h-6 w-6 max-md:h-10 max-md:w-10"
+                          size="icon-xs"
+                          className="text-destructive-soft-foreground max-md:h-10 max-md:w-10"
                           onClick={() => removeResource(res.id)}
                           aria-label={t('dh1.removeResource')}
                         >
@@ -394,8 +392,8 @@ export function CustomResourceCounter({
                               <PopoverTrigger asChild>
                                 <Button
                                   variant="ghost"
-                                  size="icon"
-                                  className="h-6 w-6 shrink-0"
+                                  size="icon-xs"
+                                  className="shrink-0"
                                   aria-label={`${t('common.notes')}: ${res.description}`}
                                 >
                                   <Info className="h-3 w-3" />

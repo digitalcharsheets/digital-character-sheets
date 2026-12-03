@@ -407,10 +407,9 @@ export function CompanionSheet({
             <Button
               data-testid={isEditing ? 'save-button' : 'edit-button'}
               aria-label={isEditing ? t('common.save') : t('common.edit')}
-              size="icon"
+              size="icon-md"
               variant={isEditing ? 'default' : 'outline'}
               onClick={onToggleEdit}
-              className="h-9 w-9"
             >
               {isEditing ? (
                 <Save className="h-4 w-4" />
@@ -421,8 +420,8 @@ export function CompanionSheet({
           )}
           <Button
             variant="ghost"
-            size="icon"
-            className="text-destructive-soft-foreground hover:bg-destructive/10 h-9 w-9"
+            size="icon-md"
+            className="text-destructive-soft-foreground hover:bg-destructive/10"
             onClick={onDelete}
           >
             <Trash2 className="h-4 w-4" />

@@ -136,8 +136,7 @@ export const DerivedSection = React.forwardRef<
                 <Button
                   type="button"
                   variant="ghost"
-                  size="icon"
-                  className="h-8 w-8"
+                  size="icon-md"
                   aria-label={t('sandbox.resetTotal')}
                   title={t('sandbox.resetTotal')}
                   onClick={() =>

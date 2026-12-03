@@ -249,12 +249,7 @@ export function Header({
           {/* ─── LANDMARK: HEADER_IDENTITY ─── */}
           <div className="header-identity flex min-w-0 flex-1 items-center gap-2 md:gap-4">
             {backHref && (
-              <Button
-                variant="ghost"
-                size="icon"
-                asChild
-                className="h-9 w-9 shrink-0"
-              >
+              <Button variant="ghost" size="icon" asChild className="shrink-0">
                 <Link href={backHref} aria-label={t('common.back')}>
                   <ArrowLeft className="h-5 w-5" />
                 </Link>
@@ -346,7 +341,7 @@ export function Header({
                   <Button
                     variant="outline"
                     size="icon"
-                    className="border-border h-9 w-9 sm:hidden"
+                    className="border-border sm:hidden"
                   >
                     <Menu className="h-4 w-4" />
                     <span className="sr-only">{t('common.openMenu')}</span>
@@ -379,10 +374,10 @@ export function Header({
                           <TooltipTrigger asChild>
                             <Button
                               variant="outline"
-                              size="icon"
+                              size="icon-md"
                               onClick={onNotesClick}
                               aria-label={t('common.notes')}
-                              className="border-border h-8 w-8 md:h-9 md:w-9"
+                              className="border-border md:h-9 md:w-9"
                             >
                               <BookText className="h-4 w-4" />
                             </Button>
@@ -397,10 +392,10 @@ export function Header({
                           <TooltipTrigger asChild>
                             <Button
                               variant="outline"
-                              size="icon"
+                              size="icon-md"
                               onClick={onJournalClick}
                               aria-label={t('common.questJournalTitle')}
-                              className="border-border h-8 w-8 md:h-9 md:w-9"
+                              className="border-border md:h-9 md:w-9"
                             >
                               <Scroll className="h-4 w-4" />
                             </Button>
@@ -418,11 +413,11 @@ export function Header({
                         <TooltipTrigger asChild>
                           <Button
                             variant="outline"
-                            size="icon"
+                            size="icon-md"
                             onClick={onShareClick}
                             aria-label={t('share.button')}
                             data-testid="share-button"
-                            className="border-border h-8 w-8 md:h-9 md:w-9"
+                            className="border-border md:h-9 md:w-9"
                           >
                             <Share2 className="h-4 w-4" />
                           </Button>
@@ -439,11 +434,11 @@ export function Header({
                         <TooltipTrigger asChild>
                           <Button
                             variant="outline"
-                            size="icon"
+                            size="icon-md"
                             onClick={onHistoryClick}
                             aria-label={t('history.button')}
                             data-testid="history-button"
-                            className="border-border h-8 w-8 md:h-9 md:w-9"
+                            className="border-border md:h-9 md:w-9"
                           >
                             <HistoryIcon className="h-4 w-4" />
                           </Button>
@@ -460,7 +455,7 @@ export function Header({
                         <TooltipTrigger asChild>
                           <Button
                             variant={hideNotes ? 'ghost' : 'secondary'}
-                            size="icon"
+                            size="icon-md"
                             onClick={() => setHideNotes(!hideNotes)}
                             aria-label={
                               hideNotes
@@ -468,7 +463,7 @@ export function Header({
                                 : t('common.hideNotes')
                             }
                             aria-pressed={!hideNotes}
-                            className="border-border h-8 w-8 md:h-9 md:w-9"
+                            className="border-border md:h-9 md:w-9"
                           >
                             {hideNotes ? (
                               <EyeOff className="h-4 w-4" />
@@ -489,7 +484,7 @@ export function Header({
                         <TooltipTrigger asChild>
                           <Button
                             variant={showEditButtons ? 'secondary' : 'ghost'}
-                            size="icon"
+                            size="icon-md"
                             onClick={() => setShowEditButtons(!showEditButtons)}
                             aria-label={
                               showEditButtons
@@ -497,7 +492,7 @@ export function Header({
                                 : t('common.showEditButtons')
                             }
                             aria-pressed={showEditButtons}
-                            className="border-border h-8 w-8 md:h-9 md:w-9"
+                            className="border-border md:h-9 md:w-9"
                           >
                             {showEditButtons ? (
                               <Pencil className="h-4 w-4" />

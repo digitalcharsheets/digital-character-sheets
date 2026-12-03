@@ -70,7 +70,7 @@ export function UserNav() {
             ref={menuTriggerRef}
             variant="ghost"
             size="icon"
-            className="bg-primary/10 hover:bg-primary/15 text-foreground h-9 w-9 rounded-full"
+            className="bg-primary/10 hover:bg-primary/15 text-foreground rounded-full"
             aria-label={profileLabel}
             title={displayName || undefined}
           >

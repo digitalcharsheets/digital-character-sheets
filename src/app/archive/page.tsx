@@ -400,8 +400,8 @@ export default function ArchivePage() {
                         <Button
                           type="button"
                           variant="ghost"
-                          size="icon"
-                          className="text-destructive-soft-foreground h-8 w-8"
+                          size="icon-md"
+                          className="text-destructive-soft-foreground"
                           onClick={() => void purge(entry)}
                           disabled={busyId === entry.id}
                           title={t('common.deleteForever')}

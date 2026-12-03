@@ -119,10 +119,9 @@ const EditSaveButton = ({
     <Button
       data-testid="save-button"
       aria-label={t('common.save')}
-      size="icon"
+      size="icon-sm"
       variant="ghost"
       onClick={onSave}
-      className="h-7 w-7"
     >
       <Save className="h-4 w-4" />
     </Button>
@@ -130,10 +129,9 @@ const EditSaveButton = ({
     <Button
       data-testid="edit-button"
       aria-label={t('common.edit')}
-      size="icon"
+      size="icon-sm"
       variant="outline"
       onClick={onEdit}
-      className="h-7 w-7"
     >
       <Edit className="h-4 w-4" />
     </Button>
@@ -460,8 +458,8 @@ export function DndProgressionSection({
                               />
                               <Button
                                 variant="ghost"
-                                size="icon"
-                                className="text-destructive-soft-foreground h-8 w-8 shrink-0"
+                                size="icon-md"
+                                className="text-destructive-soft-foreground shrink-0"
                                 onClick={() =>
                                   setProgressionData({
                                     ...progressionData,

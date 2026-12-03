@@ -56,10 +56,9 @@ const EditSaveButton = ({
     <Button
       data-testid="save-button"
       aria-label={t('common.save')}
-      size="icon"
+      size="icon-sm"
       variant="ghost"
       onClick={onSave}
-      className="h-7 w-7"
     >
       <Save className="h-4 w-4" />
     </Button>
@@ -67,10 +66,9 @@ const EditSaveButton = ({
     <Button
       data-testid="edit-button"
       aria-label={t('common.edit')}
-      size="icon"
+      size="icon-sm"
       variant="outline"
       onClick={onEdit}
-      className="h-7 w-7"
     >
       <Edit className="h-4 w-4" />
     </Button>
@@ -278,9 +276,8 @@ export function DndSpellsSection({
           {level > 0 && slots.max > 0 && (
             <div className="mt-1 flex items-center justify-center gap-2">
               <Button
-                size="icon"
+                size="icon-xs"
                 variant="outline"
-                className="h-6 w-6"
                 onClick={() => {
                   const n = {
                     ...spellSlots,
@@ -308,9 +305,8 @@ export function DndSpellsSection({
                 ))}
               </div>
               <Button
-                size="icon"
+                size="icon-xs"
                 variant="outline"
-                className="h-6 w-6"
                 onClick={() => {
                   const n = {
                     ...spellSlots,
@@ -386,8 +382,8 @@ export function DndSpellsSection({
                     />
                     <Button
                       variant="ghost"
-                      size="icon"
-                      className="text-destructive-soft-foreground h-7 w-7"
+                      size="icon-sm"
+                      className="text-destructive-soft-foreground"
                       onClick={() =>
                         setSpells(spells.filter((s) => s.id !== spell.id))
                       }
@@ -624,8 +620,8 @@ export function DndSpellsSection({
                     {isSpellcastingEditing && (
                       <Button
                         variant="ghost"
-                        size="icon"
-                        className="text-destructive-soft-foreground h-8 w-8 shrink-0"
+                        size="icon-md"
+                        className="text-destructive-soft-foreground shrink-0"
                         onClick={() => removeSpellcastingEntry(entry.id)}
                       >
                         <Trash2 className="h-3 w-3" />

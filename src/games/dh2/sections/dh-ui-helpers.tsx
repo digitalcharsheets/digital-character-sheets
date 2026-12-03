@@ -36,9 +36,8 @@ export const EditSaveButton = ({
     <Button
       data-testid={testId ? `${testId}-save` : 'save-button'}
       aria-label={t('common.save')}
-      size="icon"
+      size="icon-sm"
       onClick={onSave}
-      className="h-7 w-7"
     >
       <Save className="h-3.5 w-3.5" />
     </Button>
@@ -46,10 +45,9 @@ export const EditSaveButton = ({
     <Button
       data-testid={testId ? `${testId}-edit` : 'edit-button'}
       aria-label={t('common.edit')}
-      size="icon"
+      size="icon-sm"
       variant="outline"
       onClick={onEdit}
-      className="h-7 w-7"
     >
       <Edit className="h-3.5 w-3.5" />
     </Button>
@@ -95,8 +93,8 @@ export const MetricBox = ({
               <PopoverTrigger asChild>
                 <Button
                   variant={notes ? 'secondary' : 'ghost'}
-                  size="icon"
-                  className="h-6 w-6 shrink-0"
+                  size="icon-xs"
+                  className="shrink-0"
                 >
                   <Info className="h-3 w-3" />
                 </Button>

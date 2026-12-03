@@ -244,8 +244,8 @@ export function NotesSheet({ character, open, onOpenChange }: NotesSheetProps) {
             <Button
               type="button"
               variant="ghost"
-              size="icon"
-              className="h-8 w-8 shrink-0"
+              size="icon-md"
+              className="shrink-0"
               onClick={() => setAdding(true)}
               title={t('common.addNoteTab')}
               aria-label={t('common.addNoteTab')}
@@ -259,8 +259,8 @@ export function NotesSheet({ character, open, onOpenChange }: NotesSheetProps) {
               <Button
                 type="button"
                 variant="ghost"
-                size="icon"
-                className="h-8 w-8 shrink-0"
+                size="icon-md"
+                className="shrink-0"
                 onClick={startRename}
                 title={t('common.renameNoteTab')}
                 aria-label={t('common.renameNoteTab')}
@@ -271,8 +271,8 @@ export function NotesSheet({ character, open, onOpenChange }: NotesSheetProps) {
               <Button
                 type="button"
                 variant="ghost"
-                size="icon"
-                className="text-destructive-soft-foreground h-8 w-8 shrink-0"
+                size="icon-md"
+                className="text-destructive-soft-foreground shrink-0"
                 onClick={() => setTabToDelete(activeTab)}
                 title={t('common.deleteNoteTab')}
                 aria-label={t('common.deleteNoteTab')}

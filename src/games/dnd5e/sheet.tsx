@@ -342,9 +342,8 @@ export const DndSheet = React.forwardRef<any, DndSheetProps>(
               {(showEditButtons || isStatsEditing) && (
                 <Button
                   data-testid="compact-stats-edit-button"
-                  size="icon"
+                  size="icon-xs"
                   variant="ghost"
-                  className="h-6 w-6"
                   aria-label={
                     isStatsEditing ? t('common.save') : t('common.edit')
                   }
@@ -564,9 +563,8 @@ export const DndSheet = React.forwardRef<any, DndSheetProps>(
                 </CardTitle>
                 {(showEditButtons || isOtherProficienciesEditing) && (
                   <Button
-                    size="icon"
+                    size="icon-sm"
                     variant="ghost"
-                    className="h-7 w-7"
                     aria-label={
                       isOtherProficienciesEditing
                         ? t('common.save')

@@ -60,10 +60,9 @@ const EditSaveButton = ({
     <Button
       data-testid="save-button"
       aria-label={t('common.save')}
-      size="icon"
+      size="icon-sm"
       variant="ghost"
       onClick={onSave}
-      className="h-7 w-7"
     >
       <Save className="h-4 w-4" />
     </Button>
@@ -71,10 +70,9 @@ const EditSaveButton = ({
     <Button
       data-testid="edit-button"
       aria-label={t('common.edit')}
-      size="icon"
+      size="icon-sm"
       variant="outline"
       onClick={onEdit}
-      className="h-7 w-7"
     >
       <Edit className="h-4 w-4" />
     </Button>
@@ -863,9 +861,8 @@ export const DndCombatSection = React.forwardRef<
                 </Label>
                 <div className="flex items-center gap-2">
                   <Button
-                    size="icon"
+                    size="icon-xs"
                     variant="outline"
-                    className="h-6 w-6"
                     aria-label={`${t('dnd.successes')} −`}
                     onClick={() =>
                       handleDeathSaveChange(
@@ -890,9 +887,8 @@ export const DndCombatSection = React.forwardRef<
                     ))}
                   </div>
                   <Button
-                    size="icon"
+                    size="icon-xs"
                     variant="outline"
-                    className="h-6 w-6"
                     aria-label={`${t('dnd.successes')} +`}
                     onClick={() =>
                       handleDeathSaveChange(
@@ -911,9 +907,8 @@ export const DndCombatSection = React.forwardRef<
                 </Label>
                 <div className="flex items-center gap-2">
                   <Button
-                    size="icon"
+                    size="icon-xs"
                     variant="outline"
-                    className="h-6 w-6"
                     aria-label={`${t('dnd.failures')} −`}
                     onClick={() =>
                       handleDeathSaveChange(
@@ -938,9 +933,8 @@ export const DndCombatSection = React.forwardRef<
                     ))}
                   </div>
                   <Button
-                    size="icon"
+                    size="icon-xs"
                     variant="outline"
-                    className="h-6 w-6"
                     aria-label={`${t('dnd.failures')} +`}
                     onClick={() =>
                       handleDeathSaveChange(
@@ -961,9 +955,8 @@ export const DndCombatSection = React.forwardRef<
                 </Label>
                 <div className="flex items-center gap-2">
                   <Button
-                    size="icon"
+                    size="icon-xs"
                     variant="outline"
-                    className="h-6 w-6"
                     onClick={() => handleExhaustionChange(-1)}
                     disabled={exhaustion <= 0}
                   >
@@ -984,9 +977,8 @@ export const DndCombatSection = React.forwardRef<
                     {exhaustion}
                   </span>
                   <Button
-                    size="icon"
+                    size="icon-xs"
                     variant="outline"
-                    className="h-6 w-6"
                     onClick={() => handleExhaustionChange(1)}
                     disabled={exhaustion >= 6}
                   >
@@ -1084,9 +1076,8 @@ export const DndCombatSection = React.forwardRef<
                       )}
 
                     <Button
-                      size="icon"
+                      size="icon-xs"
                       variant="outline"
-                      className="h-6 w-6"
                       onClick={() => handleHitDiceUse(entry.className, 1)}
                       disabled={remaining <= 0}
                     >
@@ -1096,9 +1087,8 @@ export const DndCombatSection = React.forwardRef<
                       {remaining} / {entry.level}
                     </span>
                     <Button
-                      size="icon"
+                      size="icon-xs"
                       variant="outline"
-                      className="h-6 w-6"
                       onClick={() => handleHitDiceUse(entry.className, -1)}
                       disabled={used <= 0}
                     >
@@ -1306,8 +1296,8 @@ export const DndCombatSection = React.forwardRef<
                   {isSpellcastingEditing && (
                     <Button
                       variant="ghost"
-                      size="icon"
-                      className="text-destructive-soft-foreground h-8 w-8 shrink-0 max-md:h-10 max-md:w-10"
+                      size="icon-md"
+                      className="text-destructive-soft-foreground shrink-0 max-md:h-10 max-md:w-10"
                       onClick={() => removeSpellcastingEntry(entry.id)}
                     >
                       <Trash2 className="h-3 w-3" />
@@ -1512,8 +1502,8 @@ export const DndCombatSection = React.forwardRef<
                     {isAttacksEditing && (
                       <Button
                         variant="ghost"
-                        size="icon"
-                        className="text-destructive-soft-foreground h-8 w-8 shrink-0 max-md:h-10 max-md:w-10"
+                        size="icon-md"
+                        className="text-destructive-soft-foreground shrink-0 max-md:h-10 max-md:w-10"
                         onClick={() => removeAttack(atk.id)}
                       >
                         <Trash2 className="h-3 w-3" />
@@ -1597,8 +1587,8 @@ export const DndCombatSection = React.forwardRef<
                           <PopoverTrigger asChild>
                             <Button
                               variant={res.notes ? 'secondary' : 'ghost'}
-                              size="icon"
-                              className="h-6 w-6 shrink-0"
+                              size="icon-xs"
+                              className="shrink-0"
                             >
                               <Info className="h-3 w-3" />
                             </Button>
@@ -1667,9 +1657,8 @@ export const DndCombatSection = React.forwardRef<
                 )}
                 <div className="flex items-center gap-2">
                   <Button
-                    size="icon"
+                    size="icon-xs"
                     variant="outline"
-                    className="h-6 w-6"
                     onClick={() => handleResourceCurrentChange(res.id, -1)}
                     disabled={res.current <= 0}
                   >
@@ -1679,9 +1668,8 @@ export const DndCombatSection = React.forwardRef<
                     {res.current} / {res.max}
                   </span>
                   <Button
-                    size="icon"
+                    size="icon-xs"
                     variant="outline"
-                    className="h-6 w-6"
                     onClick={() => handleResourceCurrentChange(res.id, 1)}
                     disabled={res.current >= res.max}
                   >
@@ -1690,8 +1678,8 @@ export const DndCombatSection = React.forwardRef<
                   {isResourcesEditing && (
                     <Button
                       variant="ghost"
-                      size="icon"
-                      className="text-destructive-soft-foreground h-6 w-6 max-md:h-10 max-md:w-10"
+                      size="icon-xs"
+                      className="text-destructive-soft-foreground max-md:h-10 max-md:w-10"
                       onClick={() => removeResource(res.id)}
                     >
                       <Trash2 className="h-3 w-3" />
