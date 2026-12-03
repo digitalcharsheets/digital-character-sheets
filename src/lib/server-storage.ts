@@ -698,12 +698,12 @@ async function readTrashedEntry(
  * функцию; `deleteCharacterFromServer` остаётся окончательным удалением для
  * очистки корзины и тестов.
  */
-export async function trashCharacterFromServer(
+async function trashFromSource(
   userId: string,
   characterId: string,
-  now: number = Date.now(),
+  source: string | null,
+  now: number,
 ): Promise<TrashedCharacterSummary | null> {
-  const source = resolveCharacterFile(getCharactersDir(userId), characterId);
   const destination = getTrashFile(userId, characterId);
   const metaFile = getTrashMetaFile(userId, characterId);
   if (!source || !destination || !metaFile) return null;
@@ -743,6 +743,38 @@ export async function trashCharacterFromServer(
     }
     return readTrashedEntry(userId, characterId, now);
   });
+}
+
+/**
+ * Удалить лист в корзину. `DELETE /api/characters/[id]` использует эту
+ * функцию; `deleteCharacterFromServer` остаётся окончательным удалением для
+ * очистки корзины и тестов.
+ */
+export async function trashCharacterFromServer(
+  userId: string,
+  characterId: string,
+  now: number = Date.now(),
+): Promise<TrashedCharacterSummary | null> {
+  return trashFromSource(
+    userId,
+    characterId,
+    resolveCharacterFile(getCharactersDir(userId), characterId),
+    now,
+  );
+}
+
+/** Удалить в корзину лист, который уже лежит в архиве. */
+export async function trashArchivedCharacterFromServer(
+  userId: string,
+  characterId: string,
+  now: number = Date.now(),
+): Promise<TrashedCharacterSummary | null> {
+  return trashFromSource(
+    userId,
+    characterId,
+    getArchiveFile(userId, characterId),
+    now,
+  );
 }
 
 export async function listTrashedCharacters(

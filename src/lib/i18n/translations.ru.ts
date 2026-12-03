@@ -56,6 +56,7 @@ export const ruTranslations = {
     'Все удалённые листы и их история будут удалены безвозвратно.',
   'common.clearArchiveFailed': 'Не удалось очистить архив.',
   'common.clearTrashFailed': 'Не удалось очистить корзину.',
+  'common.trashFailed': 'Не удалось переместить персонажа в корзину.',
   'common.archivedAt': 'В архиве с',
   'common.deletedAt': 'Удалён',
   'common.expiresAt': 'Хранится до',

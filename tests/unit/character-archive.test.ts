@@ -20,6 +20,7 @@ import {
   purgeTrashEntry,
   restoreCharacterFromTrash,
   saveCharacterToServer,
+  trashArchivedCharacterFromServer,
   trashCharacterFromServer,
   unarchiveCharacterFromServer,
 } from '@/lib/server-storage';
@@ -91,6 +92,22 @@ describe('архив персонажа', () => {
 
     expect(again?.name).toBe('Archivable');
     expect(await listArchivedCharacters(uid)).toHaveLength(1);
+  });
+
+  it('удаляет архивный лист сразу в корзину', async () => {
+    const { uid, characterId } = await seedCharacter();
+    await archiveCharacterFromServer(uid, characterId);
+
+    const trashed = await trashArchivedCharacterFromServer(uid, characterId);
+
+    expect(trashed?.name).toBe('Archivable');
+    expect(trashed?.expiresAt).toBeTruthy();
+    expect(await listArchivedCharacters(uid)).toHaveLength(0);
+    expect(await listTrashedCharacters(uid)).toHaveLength(1);
+    expect(fs.existsSync(getTrashFile(uid, characterId)!)).toBe(true);
+
+    const restored = await restoreCharacterFromTrash(uid, characterId);
+    expect(restored?.name).toBe('Archivable');
   });
 
   it('очистка архива удаляет файл, историю и архивный каталог', async () => {

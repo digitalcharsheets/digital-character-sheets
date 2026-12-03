@@ -153,7 +153,7 @@ Accounts already over a limit keep read/save-without-growth access.
 | `POST` | `/api/characters` | cookie | Create a sheet; the server assigns `id`/`userId`, fills missing fields from the edition defaults and validates the payload by the edition schema. |
 | `PUT` | `/api/characters/order` | cookie | Save the dashboard order: `{ "order": ["id", …] }` (≤500). Unknown ids are ignored, omitted sheets go last; stored in `user.json#characterOrder`. |
 | `PUT` | `/api/characters/{id}` | cookie | Partial update; optional `__page`/`__seq` tokens drop late writes. |
-| `DELETE` | `/api/characters/{id}` | cookie | Delete a sheet. |
+| `DELETE` | `/api/characters/{id}` | cookie | Move an active or archived sheet to the trash for 14 days; idempotent, permanent removal is `DELETE /api/characters/trash/{id}`. |
 | `GET` | `/api/characters/{id}/share` | cookie | Status of the read-only link, without the token (`active`, `createdAt`, `expiresAt`, `includeHistory`, `permissions`). |
 | `POST` | `/api/characters/{id}/share` | cookie | Create or rotate the read-only link. Body `{ "expiresInDays": 7/30/90/null, "includeHistory": false, "permissions": { "notes": true, "sheetNotes": true, "backstory": true, "quests": true } }`; the token is returned once and only its hash is stored. `includeHistory` is opt-in and defaults to `false`; omitted permission keys default to `true`. |
 | `PATCH` | `/api/characters/{id}/share` | cookie | Update the active link without rotating the token: body `{ "permissions"?: {...}, "includeHistory"?: boolean }`, at least one field. Omitted permission keys keep their current values. `404 share_not_found` when no link is active. |

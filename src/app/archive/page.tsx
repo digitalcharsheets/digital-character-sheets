@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 
 import { ArchiveRestore, Loader2, Trash2, Undo2 } from 'lucide-react';
 
+import { DeleteCharacterDialog } from '@/components/characters/delete-character-dialog';
 import { AppFrame } from '@/components/layout/app-frame';
 import { PageHeader } from '@/components/layout/page-header';
 import {
@@ -144,6 +145,50 @@ export default function ArchivePage() {
         variant: 'destructive',
         title: t('common.error'),
         description: t('common.restoreFailed'),
+      });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const trash = async (entry: ArchiveEntry) => {
+    if (busyId) return;
+    setBusyId(entry.id);
+    try {
+      const response = await fetch(
+        `/api/characters/${encodeURIComponent(entry.id)}`,
+        { method: 'DELETE' },
+      );
+      const body = (await response.json().catch(() => null)) as {
+        deletedAt?: string;
+        expiresAt?: string;
+      } | null;
+      if (!response.ok) throw new Error(`trash_failed_${response.status}`);
+      setData((previous) =>
+        previous
+          ? {
+              ...previous,
+              archive: previous.archive.filter((item) => item.id !== entry.id),
+              trash: [
+                {
+                  ...entry,
+                  deletedAt: body?.deletedAt,
+                  expiresAt: body?.expiresAt,
+                },
+                ...previous.trash,
+              ],
+            }
+          : previous,
+      );
+      toast({
+        title: t('common.characterDeleted'),
+        description: `${entry.name} ${t('common.characterDeletedDesc')}`,
+      });
+    } catch {
+      toast({
+        variant: 'destructive',
+        title: t('common.error'),
+        description: t('common.trashFailed'),
       });
     } finally {
       setBusyId(null);
@@ -339,7 +384,7 @@ export default function ArchivePage() {
                         )}
                         {t('common.restore')}
                       </Button>
-                      {tab === 'trash' && (
+                      {tab === 'trash' ? (
                         <Button
                           type="button"
                           variant="ghost"
@@ -353,6 +398,11 @@ export default function ArchivePage() {
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>
+                      ) : (
+                        <DeleteCharacterDialog
+                          name={entry.name}
+                          onDelete={() => void trash(entry)}
+                        />
                       )}
                     </div>
                   </div>

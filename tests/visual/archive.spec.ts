@@ -86,6 +86,32 @@ test.describe('архив и корзина', () => {
     },
   );
 
+  test(
+    'архив: удаление перемещает лист в корзину без восстановления',
+    { tag: ['@fast', '@desktop'] },
+    async ({ page, context }) => {
+      await prepare(context);
+      const account = await registerTempAccount(page, 'archive-delete');
+      const { archivedId } = await seedArchive(page);
+      await signInViaUI(page, account);
+      await openApp(page, '/archive');
+
+      const item = page.getByTestId(`archive-item-${archivedId}`);
+      await expect(item).toBeVisible();
+      await item.getByTestId('delete-character').click();
+      const dialog = page.getByRole('alertdialog');
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByText(/14 days/i)).toBeVisible();
+      await dialog.getByRole('button', { name: 'Delete' }).click();
+
+      await expect(item).toHaveCount(0);
+      await page.getByTestId('trash-tab').click();
+      await expect(
+        page.getByTestId(`archive-item-${archivedId}`),
+      ).toBeVisible();
+    },
+  );
+
   test('mobile: архив (en)', { tag: '@mobile' }, async ({ page, context }) => {
     await prepare(context);
     const account = await registerTempAccount(page, 'archive-mobile');

@@ -56,6 +56,7 @@ export const enTranslations = {
     'All deleted sheets and their history will be deleted permanently.',
   'common.clearArchiveFailed': 'Failed to clear the archive.',
   'common.clearTrashFailed': 'Failed to clear the trash.',
+  'common.trashFailed': 'Could not move the character to the trash.',
   'common.archivedAt': 'Archived at',
   'common.deletedAt': 'Deleted',
   'common.expiresAt': 'Kept until',

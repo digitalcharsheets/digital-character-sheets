@@ -2175,7 +2175,7 @@ export const openApiDocument = {
         operationId: 'deleteCharacter',
         summary: 'Move a character sheet to trash',
         description:
-          'Moves the sheet to `trash/` for 14 days instead of deleting it. Repeated calls are idempotent and return the same `expiresAt`; permanent removal is `DELETE /api/characters/trash/{id}`.',
+          'Moves an active or archived sheet to `trash/` for 14 days instead of deleting it. Repeated calls are idempotent and return the same `expiresAt`; permanent removal is `DELETE /api/characters/trash/{id}`.',
         parameters: [paramRef('CharacterId')],
         responses: {
           200: jsonResponse('Moved to trash.', ref('SimpleSuccess')),

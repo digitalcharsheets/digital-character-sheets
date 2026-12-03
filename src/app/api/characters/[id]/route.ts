@@ -7,6 +7,7 @@ import { isSafeId } from '@/lib/security/paths';
 import { readJsonObject } from '@/lib/security/payload';
 import {
   getCharacterFromServer,
+  trashArchivedCharacterFromServer,
   trashCharacterFromServer,
   updateCharacterOnServer,
   type WriteToken,
@@ -176,7 +177,9 @@ export async function DELETE(
     );
   }
 
-  const trashed = await trashCharacterFromServer(uid, id);
+  const trashed =
+    (await trashCharacterFromServer(uid, id)) ??
+    (await trashArchivedCharacterFromServer(uid, id));
   if (!trashed) {
     return NextResponse.json({ error: 'Character not found' }, { status: 404 });
   }
