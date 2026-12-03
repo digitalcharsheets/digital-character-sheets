@@ -144,7 +144,11 @@ test.describe('admin', () => {
       page.getByRole('heading', { name: 'Administration' }),
     ).toBeVisible();
 
-    const table = page.getByRole('table');
+    // На странице две таблицы (игры и пользователи), поэтому берём ту,
+    // в которой есть строки пользователей.
+    const table = page
+      .locator('table')
+      .filter({ has: page.getByTestId('admin-user-row') });
     await expect(table.getByText('Alice Ashford')).toBeVisible();
     await expect(table.getByText('Bob Brannigan')).toBeVisible();
     await expect(table.getByText('Carol Voss')).toBeVisible();
@@ -159,7 +163,8 @@ test.describe('admin', () => {
         .filter({ visible: true }),
     ).toBeVisible();
     // Статусы и роли используют семантические токены палитры, а не серый
-    // outline: активен — success, заблокирован — destructive, админ — primary.
+    // outline и не сплошную заливку: активен — success-soft, заблокирован —
+    // destructive-soft, админ — primary-soft.
     await expect(
       table
         .getByText('Active', { exact: true })
@@ -171,17 +176,21 @@ test.describe('admin', () => {
         .getByText('Blocked', { exact: true })
         .filter({ visible: true })
         .first(),
-    ).toHaveClass(/bg-destructive/);
+    ).toHaveClass(/bg-destructive-soft/);
     await expect(
       table
         .getByText('Administrator', { exact: true })
         .filter({ visible: true })
         .first(),
-    ).toHaveClass(/bg-primary/);
+    ).toHaveClass(/bg-primary-soft/);
 
     // Таблица со скроллом не должна растягивать страницу по горизонтали.
     await expectNoHorizontalOverflow(page);
 
+    // Карточка «Пользователи» начинается ниже первого экрана, поэтому
+    // снимок сверху её обрезал: бейджи ролей и статусов в эталон не попадали.
+    // Прокручиваем таблицу в кадр, иначе регрессия цвета снова пройдёт мимо.
+    await table.scrollIntoViewIfNeeded();
     await screenshotPage(page, 'admin-users-en.png');
   });
 
@@ -194,6 +203,10 @@ test.describe('admin', () => {
     ).toBeVisible();
     await expect(page.getByTestId('admin-user-row')).toHaveCount(3);
 
+    await page
+      .locator('table')
+      .filter({ has: page.getByTestId('admin-user-row') })
+      .scrollIntoViewIfNeeded();
     await screenshotPage(page, 'admin-users-ru.png');
   });
 

@@ -84,9 +84,9 @@ test.describe('положительные состояния dh1', { tag: '@plug
         section.getByText('Emperor’s blessing', { exact: true }),
       ).toBeVisible();
 
-      // Бейдж положительного типа — спокойный зелёный, а не «проблемный».
-      await expect(implant).toHaveClass(/emerald/);
-      await expect(blessing).toHaveClass(/emerald/);
+      // Бейдж положительного типа — soft-пара success, а не «проблемный».
+      await expect(implant).toHaveClass(/bg-success-soft/);
+      await expect(blessing).toHaveClass(/bg-success-soft/);
 
       const restored = await page.request.put(`/api/characters/${id}`, {
         data: { conditions: original },
