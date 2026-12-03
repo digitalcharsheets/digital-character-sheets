@@ -1227,7 +1227,7 @@ export const ProgressionSection = ({
                       )}
                       <span>{t(node.labelKey)}</span>
                       {node.gmApproval && (
-                        <span className="text-[10px] font-semibold uppercase">
+                        <span className="text-10px font-semibold uppercase">
                           {t('dh1.gmApprovalShort')}
                         </span>
                       )}
