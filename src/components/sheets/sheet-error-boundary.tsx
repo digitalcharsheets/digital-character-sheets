@@ -58,7 +58,7 @@ export function SheetErrorBoundary({
     <Card data-testid="sheet-unavailable">
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
-          <AlertTriangle className="text-destructive h-5 w-5" />
+          <AlertTriangle className="text-destructive-soft-foreground h-5 w-5" />
           {t('common.sheetUnavailable')}
         </CardTitle>
       </CardHeader>

@@ -112,7 +112,7 @@ export function DeleteAccountCard() {
     <>
       <Card className="border-destructive/60" data-testid="danger-zone-card">
         <CardHeader>
-          <CardTitle className="text-destructive flex items-center gap-2">
+          <CardTitle className="text-destructive-soft-foreground flex items-center gap-2">
             <AlertTriangle className="h-5 w-5" />
             {t('settings.dangerZone')}
           </CardTitle>
@@ -203,7 +203,7 @@ export function DeleteAccountCard() {
               <p
                 role="alert"
                 data-testid="delete-account-error"
-                className="text-destructive text-sm font-medium"
+                className="text-destructive-soft-foreground text-sm font-medium"
               >
                 {error}
               </p>

@@ -387,7 +387,7 @@ export function DndSpellsSection({
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="text-destructive h-7 w-7"
+                      className="text-destructive-soft-foreground h-7 w-7"
                       onClick={() =>
                         setSpells(spells.filter((s) => s.id !== spell.id))
                       }
@@ -625,7 +625,7 @@ export function DndSpellsSection({
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="text-destructive h-8 w-8 shrink-0"
+                        className="text-destructive-soft-foreground h-8 w-8 shrink-0"
                         onClick={() => removeSpellcastingEntry(entry.id)}
                       >
                         <Trash2 className="h-3 w-3" />

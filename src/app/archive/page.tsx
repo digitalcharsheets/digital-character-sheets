@@ -311,7 +311,7 @@ export default function ArchivePage() {
         {error && (
           <Card>
             <CardContent className="pt-6">
-              <p className="text-destructive text-sm" role="alert">
+              <p className="text-destructive-soft-foreground text-sm" role="alert">
                 {error}
               </p>
             </CardContent>
@@ -398,7 +398,7 @@ export default function ArchivePage() {
                           type="button"
                           variant="ghost"
                           size="icon"
-                          className="text-destructive h-8 w-8"
+                          className="text-destructive-soft-foreground h-8 w-8"
                           onClick={() => void purge(entry)}
                           disabled={busyId === entry.id}
                           title={t('common.deleteForever')}

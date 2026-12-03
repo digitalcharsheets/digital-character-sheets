@@ -251,7 +251,7 @@ export function TotpCard() {
         <CardDescription>{t('settings.secondFactorDesc')}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        {error && <p className="text-destructive text-sm">{error}</p>}
+        {error && <p className="text-destructive-soft-foreground text-sm">{error}</p>}
 
         <div className="flex items-center justify-between gap-2">
           <span className="text-sm">{t('settings.secondFactorAppRow')}</span>
@@ -346,7 +346,7 @@ export function TotpCard() {
                     </p>
                   )}
                   {copyError && (
-                    <p className="text-destructive text-sm" role="alert">
+                    <p className="text-destructive-soft-foreground text-sm" role="alert">
                       {copyError}
                     </p>
                   )}
@@ -492,7 +492,7 @@ export function TotpCard() {
 
           {emailError && (
             <p
-              className="text-destructive text-sm"
+              className="text-destructive-soft-foreground text-sm"
               data-testid="second-factor-error"
             >
               {emailError}

@@ -1124,7 +1124,7 @@ export const EquipmentInventorySection = React.forwardRef<
                                           removeMeleeWeapon(weapon.id)
                                         }
                                       >
-                                        <Trash2 className="text-destructive h-4 w-4" />
+                                        <Trash2 className="text-destructive-soft-foreground h-4 w-4" />
                                       </Button>
                                     )}
                                   </div>
@@ -1468,7 +1468,7 @@ export const EquipmentInventorySection = React.forwardRef<
                                               removeMeleeWeapon(weapon.id)
                                             }
                                           >
-                                            <Trash2 className="text-destructive h-4 w-4" />
+                                            <Trash2 className="text-destructive-soft-foreground h-4 w-4" />
                                           </Button>
                                         )}
                                       </div>
@@ -1825,7 +1825,7 @@ export const EquipmentInventorySection = React.forwardRef<
                                           removeRangedWeapon(weapon.id)
                                         }
                                       >
-                                        <Trash2 className="text-destructive h-4 w-4" />
+                                        <Trash2 className="text-destructive-soft-foreground h-4 w-4" />
                                       </Button>
                                     )}
                                   </div>
@@ -2264,7 +2264,7 @@ export const EquipmentInventorySection = React.forwardRef<
                                               removeRangedWeapon(weapon.id)
                                             }
                                           >
-                                            <Trash2 className="text-destructive h-4 w-4" />
+                                            <Trash2 className="text-destructive-soft-foreground h-4 w-4" />
                                           </Button>
                                         )}
                                       </div>
@@ -2787,7 +2787,7 @@ export const EquipmentInventorySection = React.forwardRef<
                                       )
                                     }
                                   >
-                                    <Trash2 className="text-destructive h-4 w-4" />
+                                    <Trash2 className="text-destructive-soft-foreground h-4 w-4" />
                                   </Button>
                                 </div>
                               </>

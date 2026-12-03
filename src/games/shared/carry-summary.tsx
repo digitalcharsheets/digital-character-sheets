@@ -77,7 +77,7 @@ export function CarrySummary({
           {title}
         </h4>
         {encumbered && (
-          <span className="bg-destructive/10 text-destructive text-10px rounded px-2 py-0.5 font-bold uppercase">
+          <span className="bg-destructive/10 text-destructive-soft-foreground text-10px rounded px-2 py-0.5 font-bold uppercase">
             {labels.encumbered}
           </span>
         )}

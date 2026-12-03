@@ -20,8 +20,13 @@ of the app release and remain in the history below.
 
 ## [Unreleased]
 
-No core changes yet. Game plugin changes are listed in the edition changelogs
-above.
+### Changed
+
+- Danger text and icons use the readable `destructive-soft-foreground` token
+  on every surface (96 call sites in the core and the game plugins): the
+  dark-theme contrast is 8.87:1 instead of 2.79:1, and the strong
+  `destructive` colour is reserved for fills. Game plugins carry their own
+  notes in the edition changelogs.
 
 ## [0.32.0] - 2026-12-04
 

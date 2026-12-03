@@ -330,7 +330,7 @@ export default function ManualCharacterCreationPage() {
                 }
               />
             ) : (
-              <p className="text-destructive text-sm">{t('common.error')}</p>
+              <p className="text-destructive-soft-foreground text-sm">{t('common.error')}</p>
             )}
           </div>
         )}

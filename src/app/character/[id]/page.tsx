@@ -292,7 +292,7 @@ export default function CharacterPage() {
                     </AlertDialogCancel>
                     <AlertDialogAction
                       onClick={() => confirmFailsafe(false)}
-                      className="border-destructive text-destructive hover:bg-destructive hover:text-destructive-foreground"
+                      className="border-destructive text-destructive-soft-foreground hover:bg-destructive hover:text-destructive-foreground"
                     >
                       {t('common.discardAndContinue')}
                     </AlertDialogAction>

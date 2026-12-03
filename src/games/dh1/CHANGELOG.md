@@ -11,6 +11,12 @@ release that introduced it.
 
 ## [Unreleased]
 
+### Changed
+
+- Danger text and icons on the sheet use the shared
+  `destructive-soft-foreground` token: readable in dark (8.87:1) and
+  consistent with the core UI.
+
 ## [1.29.0] - 2026-12-04
 
 ### Changed

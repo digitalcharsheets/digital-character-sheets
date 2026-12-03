@@ -188,7 +188,7 @@ export const CollectionSection = React.forwardRef<
                         type="button"
                         variant="ghost"
                         size="icon"
-                        className="text-destructive h-8 w-8"
+                        className="text-destructive-soft-foreground h-8 w-8"
                         aria-label={t('sandbox.removeItem')}
                         onClick={() => setRemoveId(item.id)}
                       >

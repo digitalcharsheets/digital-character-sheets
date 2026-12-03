@@ -531,7 +531,7 @@ export default function AdminPage() {
                                     type="button"
                                     variant="ghost"
                                     size="icon"
-                                    className="text-destructive h-8 w-8"
+                                    className="text-destructive-soft-foreground h-8 w-8"
                                     onClick={() => setDeleteTarget(item)}
                                     aria-label={`${t('common.delete')}: ${item.displayName}`}
                                     title={t('common.delete')}

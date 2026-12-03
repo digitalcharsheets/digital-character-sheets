@@ -334,7 +334,7 @@ test.describe('блок опыта', { tag: '@plugin:dh1' }, () => {
       const progression = page.locator('#progression-section:visible').first();
       const available = progression.getByTestId('available-exp');
       await expect(available).toHaveText('-150');
-      await expect(available).toHaveClass(/text-destructive/);
+      await expect(available).toHaveClass(/text-destructive-soft-foreground/);
 
       // Вне Edit оба поля — текст, полей ввода опыта нет.
       await expect(progression.getByTestId('current-exp-value')).toHaveText(

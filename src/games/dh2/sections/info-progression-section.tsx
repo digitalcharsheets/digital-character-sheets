@@ -883,7 +883,7 @@ export const InfoSection = ({
 
                     {duplicateAptitudes.length > 0 && (
                       <div className="space-y-2">
-                        <p className="text-destructive text-xs">
+                        <p className="text-destructive-soft-foreground text-xs">
                           {t('dh2.duplicates')}:{' '}
                           {duplicateAptitudes
                             .map((id) => aptitudeLabel(id, t))
@@ -923,7 +923,7 @@ export const InfoSection = ({
                               onSelect={(value) => applyAptitude(key, value)}
                             />
                           ) : (
-                            <p key={key} className="text-destructive text-xs">
+                            <p key={key} className="text-destructive-soft-foreground text-xs">
                               {t('dh2.noFreeAptitudes')}
                             </p>
                           );
@@ -1055,7 +1055,7 @@ const EliteRequirementWarnings = ({
 
   return (
     <div
-      className="text-destructive space-y-1 text-xs"
+      className="text-destructive-soft-foreground space-y-1 text-xs"
       data-testid="elite-warning"
     >
       <p className="font-medium">{t('dh2.eliteWarningTitle')}</p>
@@ -1334,7 +1334,7 @@ export const ProgressionSection = ({
               data-testid="available-exp"
               className={cn(
                 'text-sm font-semibold',
-                available < 0 ? 'text-destructive' : 'text-primary',
+                available < 0 ? 'text-destructive-soft-foreground' : 'text-primary',
               )}
             >
               {available}

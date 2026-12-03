@@ -1005,7 +1005,7 @@ export const Dh2Sheet = React.forwardRef<
                         <Button
                           size="icon"
                           variant="ghost"
-                          className="text-destructive hover:text-destructive h-6 w-6"
+                          className="text-destructive-soft-foreground hover:text-destructive-soft-foreground h-6 w-6"
                           onClick={() => removeCriticalCondition(condition.id)}
                         >
                           <Trash2 className="h-4 w-4" />
@@ -1587,7 +1587,7 @@ export const Dh2Sheet = React.forwardRef<
                                   <Button
                                     size="icon"
                                     variant="ghost"
-                                    className="text-destructive hover:text-destructive h-6 w-6"
+                                    className="text-destructive-soft-foreground hover:text-destructive-soft-foreground h-6 w-6"
                                     onClick={() =>
                                       removeCriticalCondition(condition.id)
                                     }

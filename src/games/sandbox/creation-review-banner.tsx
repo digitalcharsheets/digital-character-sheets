@@ -55,7 +55,7 @@ export function CreationReviewBanner({
       <CardContent className="space-y-2 text-sm">
         <p className="text-muted-foreground">{t('sandbox.reviewBody')}</p>
         {missing.length > 0 && (
-          <p className="text-destructive">
+          <p className="text-destructive-soft-foreground">
             {t('sandbox.reviewMissing', { fields: missing.join(', ') })}
           </p>
         )}

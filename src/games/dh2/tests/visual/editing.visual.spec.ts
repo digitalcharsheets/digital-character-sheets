@@ -156,7 +156,7 @@ test.describe('блок опыта', { tag: '@plugin:dh2' }, () => {
       const progression = page.locator('#progression-section:visible').first();
       const available = progression.getByTestId('available-exp');
       await expect(available).toHaveText('-150');
-      await expect(available).toHaveClass(/text-destructive/);
+      await expect(available).toHaveClass(/text-destructive-soft-foreground/);
 
       await startEditing(progression);
       const spent = progression.locator('input[type="number"]').nth(1);

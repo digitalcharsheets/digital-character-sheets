@@ -136,7 +136,7 @@ export function DhHouseRulesDialog({
                         variant="ghost"
                         size="icon"
                         aria-label={t('common.delete')}
-                        className="text-destructive hover:text-destructive h-6 w-6 shrink-0"
+                        className="text-destructive-soft-foreground hover:text-destructive-soft-foreground h-6 w-6 shrink-0"
                         onClick={() => handleDeleteCustomRule(index)}
                       >
                         <Trash2 className="h-3 w-3" />

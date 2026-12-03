@@ -140,7 +140,7 @@ export function DisplaySettingsControls({
           </p>
         )}
         {wakeState.supported && wakeState.error && (
-          <p className="text-destructive text-xs">
+          <p className="text-destructive-soft-foreground text-xs">
             {t('settings.keepScreenAwakeError')}
           </p>
         )}

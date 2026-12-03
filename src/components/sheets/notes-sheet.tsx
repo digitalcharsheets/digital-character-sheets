@@ -272,7 +272,7 @@ export function NotesSheet({ character, open, onOpenChange }: NotesSheetProps) {
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="text-destructive h-8 w-8 shrink-0"
+                className="text-destructive-soft-foreground h-8 w-8 shrink-0"
                 onClick={() => setTabToDelete(activeTab)}
                 title={t('common.deleteNoteTab')}
                 aria-label={t('common.deleteNoteTab')}

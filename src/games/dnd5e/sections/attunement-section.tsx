@@ -217,7 +217,7 @@ export const DndAttunementSection = React.forwardRef<
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="text-destructive ml-1 h-5 w-5"
+                  className="text-destructive-soft-foreground ml-1 h-5 w-5"
                   onClick={() =>
                     setAttunementItems(
                       attunementItems.filter((item) => item.id !== it.id),

@@ -478,7 +478,7 @@ export function QuestJournalSheet({
                                       <Button
                                         variant="ghost"
                                         size="icon"
-                                        className="text-destructive/70 hover:text-destructive h-6 w-6 shrink-0 max-md:h-10 max-md:w-10"
+                                        className="text-destructive-soft-foreground/70 hover:text-destructive-soft-foreground h-6 w-6 shrink-0 max-md:h-10 max-md:w-10"
                                         onClick={() =>
                                           deleteObjective(quest.id, obj.id)
                                         }
@@ -615,7 +615,7 @@ export function QuestJournalSheet({
                                   <Button
                                     variant="ghost"
                                     size="icon"
-                                    className="text-destructive h-6 w-6 max-md:h-10 max-md:w-10"
+                                    className="text-destructive-soft-foreground h-6 w-6 max-md:h-10 max-md:w-10"
                                     onClick={() => setQuestToDelete(quest)}
                                     title={t('common.deleteQuest')}
                                     aria-label={t('common.deleteQuest')}

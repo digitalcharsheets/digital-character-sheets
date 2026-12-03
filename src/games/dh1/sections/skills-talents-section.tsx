@@ -405,7 +405,7 @@ const SkillTable = ({
                             aria-label={t('common.delete')}
                             onClick={() => onRemove(skill.id)}
                           >
-                            <Trash2 className="text-destructive h-4 w-4" />
+                            <Trash2 className="text-destructive-soft-foreground h-4 w-4" />
                           </Button>
                         </TableCell>
                       )}
@@ -992,7 +992,7 @@ export const SkillsTalentsSection = React.forwardRef<
                                       )
                                     }
                                   >
-                                    <Trash2 className="text-destructive h-4 w-4" />
+                                    <Trash2 className="text-destructive-soft-foreground h-4 w-4" />
                                   </Button>
                                 </div>
                                 <Textarea

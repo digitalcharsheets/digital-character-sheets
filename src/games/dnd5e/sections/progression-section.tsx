@@ -262,7 +262,7 @@ export function DndProgressionSection({
           <div className="flex w-full items-center justify-between">
             <span>{t(CLASS_TRANSLATION_KEYS[c])}</span>
             {!meetsRequirements && (
-              <span className="text-destructive text-10px ml-2 font-semibold">
+              <span className="text-destructive-soft-foreground text-10px ml-2 font-semibold">
                 13+
               </span>
             )}
@@ -461,7 +461,7 @@ export function DndProgressionSection({
                               <Button
                                 variant="ghost"
                                 size="icon"
-                                className="text-destructive h-8 w-8 shrink-0"
+                                className="text-destructive-soft-foreground h-8 w-8 shrink-0"
                                 onClick={() =>
                                   setProgressionData({
                                     ...progressionData,
@@ -486,7 +486,7 @@ export function DndProgressionSection({
                                 ({t('dnd.lvl')} {mc.level})
                               </span>
                               {mc.isDisabled && (
-                                <span className="border-destructive/20 bg-destructive/10 text-destructive text-10px rounded border px-1.5 py-0.5 font-semibold">
+                                <span className="border-destructive/20 bg-destructive/10 text-destructive-soft-foreground text-10px rounded border px-1.5 py-0.5 font-semibold">
                                   {t('dnd.disabled')}
                                 </span>
                               )}

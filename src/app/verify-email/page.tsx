@@ -87,7 +87,7 @@ export default function VerifyEmailPage() {
               {state === 'success' ? (
                 <CheckCircle2 className="text-primary h-6 w-6" />
               ) : state === 'error' ? (
-                <XCircle className="text-destructive h-6 w-6" />
+                <XCircle className="text-destructive-soft-foreground h-6 w-6" />
               ) : (
                 <MailQuestion className="text-primary h-6 w-6" />
               )}

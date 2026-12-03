@@ -164,7 +164,7 @@ export function ReauthDialog({
           )}
 
           {error && (
-            <p role="alert" className="text-destructive text-sm">
+            <p role="alert" className="text-destructive-soft-foreground text-sm">
               {error}
             </p>
           )}

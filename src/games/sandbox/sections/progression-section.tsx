@@ -153,7 +153,7 @@ export const ProgressionSection = React.forwardRef<
           <div
             className={cn(
               'text-lg font-semibold',
-              character.xpFree < 0 && 'text-destructive',
+              character.xpFree < 0 && 'text-destructive-soft-foreground',
             )}
             data-testid="sandbox-xp-free"
           >
@@ -270,7 +270,7 @@ export const ProgressionSection = React.forwardRef<
 
             {issues.length > 0 && (
               <ul
-                className="text-destructive space-y-1 text-xs"
+                className="text-destructive-soft-foreground space-y-1 text-xs"
                 data-testid="purchase-issues"
               >
                 {issues.map((issue) => (

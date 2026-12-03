@@ -528,7 +528,7 @@ export function DarkHeresyCreateForm({ onCreated }: CreateFormProps) {
                   {aptitudeLabels(aptitudes.profile, t) || '—'}
                 </span>
                 {aptitudes.unresolved.length > 0 && (
-                  <span className="text-destructive">
+                  <span className="text-destructive-soft-foreground">
                     {' · '}
                     {t('dh2.unresolvedChoices')}
                   </span>
@@ -712,7 +712,7 @@ export function DarkHeresyCreateForm({ onCreated }: CreateFormProps) {
                               }
                             />
                           ) : (
-                            <p key={key} className="text-destructive text-xs">
+                            <p key={key} className="text-destructive-soft-foreground text-xs">
                               {t('dh2.noFreeAptitudes')}
                             </p>
                           );

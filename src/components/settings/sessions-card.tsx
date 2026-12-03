@@ -88,7 +88,7 @@ export function SessionsCard() {
             </DialogDescription>
           </DialogHeader>
 
-          {error && <p className="text-destructive text-sm">{error}</p>}
+          {error && <p className="text-destructive-soft-foreground text-sm">{error}</p>}
 
           <DialogFooter>
             <Button

@@ -201,7 +201,7 @@ export function HouseRulesDialog({
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="text-destructive hover:text-destructive h-6 w-6 shrink-0"
+                          className="text-destructive-soft-foreground hover:text-destructive-soft-foreground h-6 w-6 shrink-0"
                           aria-label={t('common.delete')}
                           onClick={() => handleDeleteCustomRule(index)}
                         >

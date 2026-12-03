@@ -243,7 +243,7 @@ export const DndInventorySection = React.forwardRef<
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="text-destructive h-6 w-6"
+                      className="text-destructive-soft-foreground h-6 w-6"
                       onClick={() =>
                         setEquipment(equipment.filter((i) => i.id !== it.id))
                       }

@@ -446,7 +446,7 @@ export function HistoryView({ character }: { character: Character }) {
         {error && (
           <Card>
             <CardContent className="flex flex-wrap items-center gap-3 pt-6">
-              <p className="text-destructive text-sm" role="alert">
+              <p className="text-destructive-soft-foreground text-sm" role="alert">
                 {error}
               </p>
               <Button

@@ -104,7 +104,7 @@ export function UserBlockDialog({
         </AlertDialogHeader>
 
         {error && (
-          <p className="text-destructive text-sm" role="alert">
+          <p className="text-destructive-soft-foreground text-sm" role="alert">
             {error}
           </p>
         )}

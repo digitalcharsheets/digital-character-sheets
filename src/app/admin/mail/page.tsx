@@ -306,12 +306,12 @@ export default function AdminMailPage() {
                 </div>
 
                 {status.reason && (
-                  <p className="text-destructive text-xs break-all">
+                  <p className="text-destructive-soft-foreground text-xs break-all">
                     {t('admin.mailReason')}: {status.reason}
                   </p>
                 )}
                 {status.lastError && (
-                  <p className="text-destructive text-xs break-all">
+                  <p className="text-destructive-soft-foreground text-xs break-all">
                     {t('admin.mailLastError')}: {status.lastError}
                   </p>
                 )}

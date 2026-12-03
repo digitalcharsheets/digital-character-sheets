@@ -51,6 +51,10 @@ green, and the visual baselines are updated deliberately.
 8. **Change is paired.** If a value changes, update this page, the palette
    board (`npm run ui:palette`), `globals.css` and the contrast test in the
    same change.
+9. **Danger text is not a fill.** Text and icons on any surface use
+   `destructive-soft-foreground`; the strong `destructive` is a fill for
+   buttons and dots. A literal `text-destructive` class is a defect — the
+   color gate rejects it.
 
 ## Surfaces, fields and borders
 

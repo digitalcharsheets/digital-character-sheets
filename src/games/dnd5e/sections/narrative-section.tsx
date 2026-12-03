@@ -109,7 +109,7 @@ const NarrativeListCard = ({
               <Button
                 variant="ghost"
                 size="icon"
-                className="text-destructive h-5 w-5"
+                className="text-destructive-soft-foreground h-5 w-5"
                 onClick={() =>
                   onItemsChange(items.filter((_, idx) => idx !== i))
                 }

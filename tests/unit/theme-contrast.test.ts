@@ -84,6 +84,8 @@ const textPairs: Array<[string, string, string]> = [
   ['warning-soft', 'warning-soft-foreground', 'warning-soft / fg'],
   ['info-soft', 'info-soft-foreground', 'info-soft / fg'],
   ['destructive-soft', 'destructive-soft-foreground', 'destructive-soft / fg'],
+  ['destructive-soft-foreground', 'card', 'danger-текст / карточка'],
+  ['destructive-soft-foreground', 'background', 'danger-текст / фон'],
 ];
 
 describe('контраст трёх тем ядра', () => {

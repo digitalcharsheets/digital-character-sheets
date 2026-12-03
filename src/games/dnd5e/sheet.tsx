@@ -613,7 +613,7 @@ export const DndSheet = React.forwardRef<any, DndSheetProps>(
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="text-destructive h-5 w-5"
+                        className="text-destructive-soft-foreground h-5 w-5"
                         onClick={() =>
                           setOtherProficienciesAndLanguages(
                             otherProficienciesAndLanguages.filter(

@@ -426,7 +426,7 @@ export function CompanionSheet({
           <Button
             variant="ghost"
             size="icon"
-            className="text-destructive hover:bg-destructive/10 h-9 w-9"
+            className="text-destructive-soft-foreground hover:bg-destructive/10 h-9 w-9"
             onClick={onDelete}
           >
             <Trash2 className="h-4 w-4" />

@@ -294,7 +294,7 @@ export function CustomResourceCounter({
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="text-destructive h-6 w-6 max-md:h-10 max-md:w-10"
+                          className="text-destructive-soft-foreground h-6 w-6 max-md:h-10 max-md:w-10"
                           onClick={() => removeResource(res.id)}
                           aria-label={t('dh1.removeResource')}
                         >
@@ -503,7 +503,7 @@ export function CustomResourceCounter({
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="text-destructive h-5 w-5"
+                          className="text-destructive-soft-foreground h-5 w-5"
                           onClick={() => removeResource(res.id)}
                           aria-label={t('dh1.removeResource')}
                         >
