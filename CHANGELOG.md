@@ -35,6 +35,16 @@ of the app release and remain in the history below.
 
 ### Changed
 
+- The UI kit is one board again: `/ui/theme-palette.html` shows buttons,
+  fields, role/status badges, a table row, alerts and the type/shape scale in
+  all three themes, and `npm run ui:palette` regenerates the PNG. Role and
+  status badges use the semantic soft fills everywhere (`primary-soft` is now
+  a real token): the administration list no longer paints “Administrator” and
+  “Blocked” as solid blue/red pills.
+- Status colours are tokens end to end: condition badges use success/secondary,
+  quest priorities use destructive/warning/info, and danger panels, banners and
+  the error screen use the soft pair instead of `bg-destructive/10
+  text-destructive` (2.79:1 on the dark card).
 - Archived sheets can be moved straight to the trash from `/archive` with the
   same confirmation as the dashboard delete; restoring first is no longer
   required. `DELETE /api/characters/{id}` accepts an archived sheet.

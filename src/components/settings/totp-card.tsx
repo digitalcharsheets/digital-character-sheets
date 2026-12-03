@@ -286,6 +286,8 @@ export function TotpCard() {
                 className="bg-muted/30 mx-auto w-full max-w-sm rounded-xl p-4"
                 data-testid="totp-qr-frame"
               >
+                {/* QR обязан оставаться тёмным на белом в любой теме: сканер
+                    не читает инвертированный код на тонированной карточке. */}
                 <div className="mx-auto w-fit rounded-lg bg-white p-3 shadow-sm">
                   {/* eslint-disable-next-line @next/next/no-img-element -- QR is a local data URL, next/image optimizer is disabled */}
                   <img

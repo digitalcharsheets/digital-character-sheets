@@ -67,6 +67,7 @@ Deployment details, reverse proxy and environment variables:
 | `npm run plugins:check` | Compare the generated files on disk with the manifests (drift check after manual edits). |
 | `npm run icons:build` | Render tab icons from the SVG masters (`assets/brand/icon.svg`, `src/games/*/assets/favicon.svg`) and regenerate `src/games/favicons.generated.ts` (also `predev`, `prebuild`, `pretest`, `pretypecheck`). |
 | `npm run icons:check` | Re-render in memory; fail when a PNG/ICO lags behind its master (a step of `npm run verify`). |
+| `npm run ui:palette` | Re-render `public/ui/theme-palette.png` from the static UI-kit board; run it after a token or component change. |
 | `npm run docs:generate` | Regenerate `docs/meta.json` and `docs/adr/meta.json` from the map in `docs/README.md` (also `predev`). |
 | `npm run docs:check` | Compare the documentation meta files with the map (a step of `npm run verify`). |
 | `npm test` | Unit tests (Vitest). |

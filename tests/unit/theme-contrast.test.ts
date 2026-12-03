@@ -78,6 +78,7 @@ const textPairs: Array<[string, string, string]> = [
   ['muted-foreground', 'background', 'muted-текст / фон'],
   ['muted-foreground', 'card', 'muted-текст / карточка'],
   ['primary', 'primary-foreground', 'primary / primary-foreground'],
+  ['primary-soft', 'primary-soft-foreground', 'primary-soft / fg'],
   ['destructive', 'destructive-foreground', 'destructive / foreground'],
   ['success-soft', 'success-soft-foreground', 'success-soft / fg'],
   ['warning-soft', 'warning-soft-foreground', 'warning-soft / fg'],
@@ -127,6 +128,8 @@ describe('контраст трёх тем ядра', () => {
 
     it(`${theme}: семантические токены объявлены`, () => {
       for (const name of [
+        'primary-soft',
+        'primary-soft-foreground',
         'success',
         'success-foreground',
         'success-soft',

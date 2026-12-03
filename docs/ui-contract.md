@@ -21,7 +21,8 @@ The agreed board is served with the app:
 
 - Any new page, card, dialog, alert, toast, badge, form field or table.
 - Any change to `src/app/globals.css`, `tailwind.config.mts`, `Alert`, `Badge`,
-  `Toast`, `Button`, `Input`, `Card` or `PageHeader`.
+  `Toast`, `Button`, `Input`, `Card`, `PageHeader` or the board
+  (`public/ui/theme-palette.{html,png}`).
 - Any light/dark/warm or width change: a token change is never “just CSS” — it
   needs the three themes and the visual matrix.
 
@@ -41,12 +42,15 @@ green, and the visual baselines are updated deliberately.
    `--background`; focus uses `--ring` at least 3:1 against `--background`.
 5. **Text is readable.** Normal text is at least 4.5:1; `muted-foreground` is
    for secondary text, never for the only label of a control.
-6. **No colour-only meaning.** A status has text and an icon as well as colour.
+6. **No colour-only meaning.** A status always carries text; an icon is added
+   where the surface has room for it (alerts, toasts). A badge never encodes
+   state by fill colour alone.
 7. **Shell and heading.** Page width and one `h1` follow
    [architecture.md](architecture.md#page-shell-and-widths); narrow columns are
    centered (D35).
 8. **Change is paired.** If a value changes, update this page, the palette
-   board, `globals.css` and the contrast test in the same change.
+   board (`npm run ui:palette`), `globals.css` and the contrast test in the
+   same change.
 
 ## Surfaces, fields and borders
 
@@ -60,19 +64,19 @@ green, and the visual baselines are updated deliberately.
 | Field border | `--input` | `235 10% 55%` | `228 8% 46%` | `35 12% 52%` |
 | Primary action | `--primary` | `232 53% 50%` | `232 55% 55%` | `232 38% 42%` |
 | On primary | `--primary-foreground` | `0 0% 100%` | `0 0% 100%` | `0 0% 100%` |
+| Soft primary | `--primary-soft` | `232 53% 91%` | `232 55% 22%` | `232 30% 90%` |
+| On soft primary | `--primary-soft-foreground` | `232 45% 34%` | `232 70% 86%` | `232 35% 30%` |
 | Focus ring | `--ring` | `232 53% 50%` | `232 60% 66%` | `232 38% 42%` |
 
-The palette board also shows a soft indigo “cancel” button. In the app the
-neutral secondary/outline variant is `--secondary`/`--accent`; the board’s
-`primary-soft` is a reference for a soft primary action, not a separate
-production token. Do not invent a local indigo; use `bg-primary/10 text-primary`
-if a soft primary action is genuinely needed.
+`primary-soft` is a real token, not a board-only reference: role badges and any
+soft primary emphasis use it. Do not approximate it with `bg-primary/10` — the
+alpha mix drifts between themes and fails the contrast test in dark.
 
 ## Status families
 
 ### Deltas from the board worth knowing
 
-The board is the agreed visual reference; three role-specific values differ
+The board is the agreed visual reference; a few role-specific values differ
 from the start values:
 
 - `muted-foreground` is slightly adjusted per theme (`228 10% 42%` light,
@@ -82,17 +86,15 @@ from the start values:
   `destructive-soft-foreground`.
 - Warm `--destructive` is `8 55% 40%` for the filled button; the text colour
   on the soft surface is `8 55% 30%`.
-
-The neutral “cancel” button is `secondary`/`outline`; the board’s
-`primary-soft` is a reference for a soft primary action, not a production
-token.
-
+- `primary-soft` is a production token (the board's lavender pill); the
+  neutral “cancel” button is still `secondary`/`outline`, not a soft primary.
 
 Each family has a strong colour for icons/emphasis, a soft surface and a text
 colour for that surface.
 
 | Family | Strong | Soft | On soft |
 | --- | --- | --- | --- |
+| Primary | `232 53% 50%` | `232 53% 91%` | `232 45% 34%` |
 | Success | `152 45% 22%` | `150 30% 94%` | `152 45% 22%` |
 | Warning | `32 65% 22%` | `40 60% 93%` | `32 65% 22%` |
 | Info | `232 50% 28%` | `230 50% 95%` | `232 50% 28%` |
@@ -102,6 +104,7 @@ Dark theme:
 
 | Family | Strong | Soft | On soft |
 | --- | --- | --- | --- |
+| Primary | `232 55% 55%` | `232 55% 22%` | `232 70% 86%` |
 | Success | `152 35% 82%` | `152 25% 18%` | `152 35% 82%` |
 | Warning | `40 65% 82%` | `40 30% 18%` | `40 65% 82%` |
 | Info | `230 60% 85%` | `230 30% 20%` | `230 60% 85%` |
@@ -111,6 +114,7 @@ Warm theme:
 
 | Family | Strong | Soft | On soft |
 | --- | --- | --- | --- |
+| Primary | `232 38% 42%` | `232 30% 90%` | `232 35% 30%` |
 | Success | `145 30% 22%` | `80 25% 92%` | `145 30% 22%` |
 | Warning | `32 65% 22%` | `38 55% 92%` | `32 65% 22%` |
 | Info | `220 25% 30%` | `220 20% 92%` | `220 25% 30%` |
@@ -121,17 +125,59 @@ text/icon colour on the soft surface. Warm/dark destructive values are
 deliberately role-specific: `--destructive` for a filled button,
 `--destructive-soft-foreground` for text.
 
+The same split applies to plain surfaces: on the dark card `destructive` is
+2.79:1, so danger text and icons use `destructive-soft-foreground` (8.87:1).
+Older `text-destructive` call sites are tracked debt; new code must not copy
+that pattern.
+
 ## Components
 
 | Component | Contract |
 | --- | --- |
 | `Alert` | `variant="success" / "warning" / "info" / "destructive"`, soft surface + matching icon; text is not colour-only |
-| `Badge` | same families, `soft`/outline; status badges use the family pairs, not `bg-green-100` |
+| `Badge` | soft fill only: `default` = primary-soft role, `success`/`warning`/`info`/`destructive` = status families, `secondary` = neutral, `outline` = marker such as “you”. Never `bg-primary`/`bg-destructive` on a badge |
 | `Toast` | semantic variant, soft surface, strong icon; destructive keeps a clear action |
 | `Button` | `default` = primary, `destructive` = strong danger, `outline`/`secondary` = neutral surface; no ad-hoc hex |
 | `Input`/`Textarea` | `--input` border, `--ring` focus, `--background`/`--card` surface; 16px on mobile |
 | `Card` | `--card` surface, `--border`; do not tint a card with a status colour except via the semantic soft surface |
 | `PageHeader` | one `h1`, title/description/meta/actions; width from the shell contract |
+
+### Role and status badges
+
+One mapping, shared by the admin user list, dialogs and plugin surfaces. A
+badge carries text; colour and the hairline border only reinforce it.
+
+| Meaning | Variant | Fill | Text |
+| --- | --- | --- | --- |
+| Administrator | `default` | `primary-soft` | `primary-soft-foreground` |
+| Tester | `info` | `info-soft` | `info-soft-foreground` |
+| User | `secondary` | `secondary` | `secondary-foreground` |
+| You (marker) | `outline` | transparent | `foreground` |
+| Active / confirmed | `success` | `success-soft` | `success-soft-foreground` |
+| Pending / test | `warning` | `warning-soft` | `warning-soft-foreground` |
+| Blocked / bounced / lost | `destructive` | `destructive-soft` | `destructive-soft-foreground` |
+| Hidden / archived | `secondary` | `secondary` | `secondary-foreground` |
+
+Soft fills keep the list scannable: a solid primary or red pill is a call to
+action, not a state. If a state needs stronger emphasis, add an icon or a row
+marker, not a filled badge.
+
+### Component scale
+
+| Element | Default | Compact | Notes |
+| --- | --- | --- | --- |
+| Button | 40px (`h-10`) | 36px (`size="sm"`), 32px table icon | table rows use a 32px ghost icon with a 16px glyph; phone touch target ≥40px |
+| Input / Select | 40px | — | border `--input`, focus ring `--ring`, 16px font on phones |
+| Badge | 20px pill | `text-10px` for dense sheet rows | full radius, soft fill, 25% hairline border |
+| Table header | 48px (`h-12`) | — | `text-muted-foreground`, left aligned, no fill |
+| Table row | `p-4` | `p-2` in sheet dialogs | bottom border, hover `muted/50` |
+| Card | radius 8px, `p-6` | `p-4` for stat cards | surface `--card`, border `--border` |
+
+### Board
+
+The palette board mirrors this page and the tokens above; open it
+when building a new screen, and copy the component anatomy rather than a
+one-off class: [theme-palette.html](/ui/theme-palette.html).
 
 ## Drift guard
 
@@ -151,6 +197,8 @@ the CSS together; the test fails on a mismatch.
     "input": "235 10% 55%",
     "primary": "232 53% 50%",
     "primary-foreground": "0 0% 100%",
+    "primary-soft": "232 53% 91%",
+    "primary-soft-foreground": "232 45% 34%",
     "ring": "232 53% 50%",
     "success": "152 45% 22%",
     "success-soft": "150 30% 94%",
@@ -174,6 +222,8 @@ the CSS together; the test fails on a mismatch.
     "input": "228 8% 46%",
     "primary": "232 55% 55%",
     "primary-foreground": "0 0% 100%",
+    "primary-soft": "232 55% 22%",
+    "primary-soft-foreground": "232 70% 86%",
     "ring": "232 60% 66%",
     "success": "152 35% 82%",
     "success-soft": "152 25% 18%",
@@ -197,6 +247,8 @@ the CSS together; the test fails on a mismatch.
     "input": "35 12% 52%",
     "primary": "232 38% 42%",
     "primary-foreground": "0 0% 100%",
+    "primary-soft": "232 30% 90%",
+    "primary-soft-foreground": "232 35% 30%",
     "ring": "232 38% 42%",
     "success": "145 30% 22%",
     "success-soft": "80 25% 92%",

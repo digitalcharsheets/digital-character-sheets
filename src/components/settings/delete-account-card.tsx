@@ -154,8 +154,8 @@ export function DeleteAccountCard() {
             </DialogDescription>
           </DialogHeader>
 
-          <div className="border-destructive/50 bg-destructive/10 flex gap-3 rounded-md border p-3 text-sm">
-            <AlertTriangle className="text-destructive mt-0.5 h-4 w-4 shrink-0" />
+          <div className="border-destructive/25 bg-destructive-soft text-destructive-soft-foreground flex gap-3 rounded-md border p-3 text-sm">
+            <AlertTriangle className="text-destructive-soft-foreground mt-0.5 h-4 w-4 shrink-0" />
             <p>{t('settings.deleteAccountWarning')}</p>
           </div>
 

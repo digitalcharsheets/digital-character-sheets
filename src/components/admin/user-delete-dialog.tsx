@@ -108,7 +108,7 @@ export function UserDeleteDialog({
         </DialogHeader>
 
         <form onSubmit={handleDelete} className="space-y-4">
-          <div className="bg-destructive/10 text-destructive rounded-md p-3 text-sm">
+          <div className="bg-destructive-soft text-destructive-soft-foreground rounded-md p-3 text-sm">
             {user ? `${user.displayName} (@${user.username})` : ''}
           </div>
 

@@ -10,9 +10,7 @@ import {
   MapPin,
   PlusCircle,
   ScrollText,
-  Star,
   StickyNote,
-  Swords,
   Trash2,
   User,
 } from 'lucide-react';
@@ -194,19 +192,13 @@ export function QuestJournalSheet({
         );
       case 'personal':
         return (
-          <Badge
-            variant="secondary"
-            className="text-9px h-4 border-yellow-500/50 bg-yellow-500/20 px-1.5 text-yellow-600"
-          >
+          <Badge variant="warning" className="text-9px h-4 px-1.5">
             {t('common.personalQuest')}
           </Badge>
         );
       default:
         return (
-          <Badge
-            variant="outline"
-            className="text-9px h-4 border-blue-500/50 px-1.5 text-blue-500"
-          >
+          <Badge variant="info" className="text-9px h-4 px-1.5">
             {t('common.sideQuest')}
           </Badge>
         );
@@ -455,7 +447,7 @@ export function QuestJournalSheet({
                                         }
                                       >
                                         {obj.completed ? (
-                                          <CheckCircle2 className="h-4 w-4 text-green-500" />
+                                          <CheckCircle2 className="text-success h-4 w-4" />
                                         ) : (
                                           <Circle className="text-muted-foreground h-4 w-4" />
                                         )}

@@ -74,7 +74,7 @@ export function ErrorScreen({
           data-error-code={code}
         >
           <CardContent className="flex flex-col items-center gap-4 p-6 text-center sm:p-8">
-            <div className="border-destructive/20 bg-destructive/10 inline-flex h-12 w-12 items-center justify-center rounded-full border">
+            <div className="border-destructive/25 bg-destructive-soft inline-flex h-12 w-12 items-center justify-center rounded-full border">
               {errorIcon(code)}
             </div>
 
@@ -143,7 +143,8 @@ export function ErrorScreen({
 
 /** Иконка по смыслу статуса; импорт статический — экран грузится только на ошибке. */
 function errorIcon(code: ErrorPageCode) {
-  const className = 'text-destructive h-5 w-5 shrink-0';
+  // Сильный destructive — заливка кнопки; на мягком фоне читается его soft-пара.
+  const className = 'text-destructive-soft-foreground h-5 w-5 shrink-0';
   switch (code) {
     case 401:
       return <LogIn className={className} />;

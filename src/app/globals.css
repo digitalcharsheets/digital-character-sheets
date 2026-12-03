@@ -117,6 +117,8 @@ body > div:first-child {
     --popover-foreground: 228 12% 13%;
     --primary: 232 53% 50%;
     --primary-foreground: 0 0% 100%;
+    --primary-soft: 232 53% 91%;
+    --primary-soft-foreground: 232 45% 34%;
     --secondary: 240 12% 91%;
     --secondary-foreground: 228 12% 13%;
     --muted: 240 12% 91%;
@@ -167,6 +169,8 @@ body > div:first-child {
     --popover-foreground: 28 18% 16%;
     --primary: 232 38% 42%;
     --primary-foreground: 0 0% 100%;
+    --primary-soft: 232 30% 90%;
+    --primary-soft-foreground: 232 35% 30%;
     --secondary: 38 22% 89%;
     --secondary-foreground: 28 18% 16%;
     --muted: 38 22% 89%;
@@ -211,6 +215,8 @@ body > div:first-child {
     --popover-foreground: 40 8% 96%;
     --primary: 232 55% 55%;
     --primary-foreground: 0 0% 100%;
+    --primary-soft: 232 55% 22%;
+    --primary-soft-foreground: 232 70% 86%;
     --secondary: 228 8% 20%;
     --secondary-foreground: 40 8% 96%;
     --muted: 228 8% 20%;

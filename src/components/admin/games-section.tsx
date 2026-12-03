@@ -209,7 +209,7 @@ export function AdminGamesSection() {
         </CardHeader>
         <CardContent className="space-y-4">
           {error && (
-            <p className="bg-destructive/15 text-destructive rounded-md p-3 text-sm">
+            <p className="bg-destructive-soft text-destructive-soft-foreground rounded-md p-3 text-sm">
               {error}
             </p>
           )}

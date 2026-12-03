@@ -12,7 +12,6 @@ import {
   Search,
   ShieldCheck,
   Trash2,
-  Type,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -260,7 +259,7 @@ export default function AdminPage() {
         />
         <AdminTabs active="overview" />
         {error && (
-          <div className="bg-destructive/15 text-destructive rounded-md p-3 text-sm">
+          <div className="bg-destructive-soft text-destructive-soft-foreground rounded-md p-3 text-sm">
             {error}
           </div>
         )}

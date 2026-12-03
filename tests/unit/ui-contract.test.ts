@@ -45,6 +45,52 @@ const selectors: Record<Theme, string> = {
   warm: '.warm',
 };
 
+/**
+ * Переменные доски — локальные имена её макета. Сверяем только те, что
+ * совпадают с контрактом по смыслу; `--bg`/`--fg` — это background/foreground.
+ */
+const boardAliases: Record<string, string> = {
+  bg: 'background',
+  fg: 'foreground',
+  card: 'card',
+  'muted-foreground': 'muted-foreground',
+  border: 'border',
+  input: 'input',
+  ring: 'ring',
+  primary: 'primary',
+  'primary-soft': 'primary-soft',
+  'primary-soft-foreground': 'primary-soft-foreground',
+  success: 'success',
+  'success-soft': 'success-soft',
+  'success-soft-foreground': 'success-soft-foreground',
+  warning: 'warning',
+  'warning-soft': 'warning-soft',
+  'warning-soft-foreground': 'warning-soft-foreground',
+  info: 'info',
+  'info-soft': 'info-soft',
+  'info-soft-foreground': 'info-soft-foreground',
+  destructive: 'destructive',
+  'destructive-soft': 'destructive-soft',
+  'destructive-soft-foreground': 'destructive-soft-foreground',
+};
+
+function boardTokens(theme: Theme): Tokens {
+  const html = fs.readFileSync(boardHtml, 'utf8');
+  const block = new RegExp(`\\.${theme}\\s*\\{([^}]*)\\}`).exec(html);
+  if (!block) throw new Error(`на доске нет блока .${theme}`);
+  const values = Object.fromEntries(
+    [...block[1].matchAll(/--([\w-]+):\s*hsl\(([^)]+)\)/g)].map((match) => [
+      match[1],
+      match[2].trim(),
+    ]),
+  );
+  return Object.fromEntries(
+    Object.entries(boardAliases)
+      .filter(([alias]) => values[alias] !== undefined)
+      .map(([alias, token]) => [token, values[alias]]),
+  );
+}
+
 describe('контракт палитры ядра', () => {
   for (const theme of ['light', 'dark', 'warm'] as const) {
     it(`${theme}: docs/ui-contract.md совпадает с globals.css`, () => {
@@ -58,6 +104,53 @@ describe('контракт палитры ядра', () => {
   it('палитра-доска лежит в репозитории и открывается как статика', () => {
     expect(fs.existsSync(boardHtml)).toBe(true);
     expect(fs.existsSync(boardPng)).toBe(true);
-    expect(fs.readFileSync(boardHtml, 'utf8')).toContain('--primary');
+    const board = fs.readFileSync(boardHtml, 'utf8');
+    expect(board).toContain('--primary');
+    /*
+      Доска — входная точка для новых экранов, поэтому на ней обязаны быть
+     families, из которых собираются статусы, и сами примеры ролей. Значения
+      токенов проверяет таблица выше; здесь сторожим, что раздел не потеряли
+      при перерисовке макета.
+    */
+    for (const token of [
+      '--primary-soft',
+      '--primary-soft-foreground',
+      '--success-soft',
+      '--warning-soft',
+      '--info-soft',
+      '--destructive-soft',
+    ]) {
+      expect(board, token).toContain(token);
+    }
+    for (const sample of ['Администратор', 'Заблокирован', 'Активен']) {
+      expect(board, sample).toContain(sample);
+    }
   });
+
+  for (const theme of ['light', 'dark', 'warm'] as const) {
+    it(`${theme}: значения на доске совпадают с docs/ui-contract.md`, () => {
+      const documented = documentedTokens()[theme];
+      const board = boardTokens(theme);
+      // Доска обязана покрывать все ключевые роли, иначе она снова станет
+      // «картинкой про другое».
+      for (const name of [
+        'background',
+        'card',
+        'border',
+        'input',
+        'primary',
+        'primary-soft',
+        'primary-soft-foreground',
+        'success-soft',
+        'warning-soft',
+        'info-soft',
+        'destructive-soft',
+        'destructive-soft-foreground',
+      ]) {
+        expect(board[name], `${theme}: доска не показывает ${name}`).toBe(
+          documented[name],
+        );
+      }
+    });
+  }
 });

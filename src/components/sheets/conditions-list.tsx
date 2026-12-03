@@ -202,12 +202,8 @@ export function ConditionsList<TEntry extends ConditionEntry = ConditionEntry>({
                 <li key={condition.id} className="space-y-0.5">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge
-                      variant={positive ? 'outline' : 'secondary'}
-                      className={cn(
-                        'text-10px',
-                        positive &&
-                          'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
-                      )}
+                      variant={positive ? 'success' : 'secondary'}
+                      className="text-10px"
                     >
                       {/* Незнакомый тип (лист новее нас) показываем кодом. */}
                       {labels.kindLabels[condition.kind] ?? condition.kind}
