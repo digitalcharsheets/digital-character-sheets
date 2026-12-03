@@ -13,7 +13,7 @@
  * сведений о защите), ст. 18.1 ч. 1 п. 2 (цели, категории данных и субъектов,
  * способы, сроки, порядок уничтожения), Рекомендации РКН от 31.07.2017.
  */
-export const PRIVACY_VERSION = '2026-12-02';
+export const PRIVACY_VERSION = '2026-12-03';
 
 /** Данные оператора и хостинга, подставляемые в текст. */
 export interface PolicyContext {
@@ -182,9 +182,12 @@ than 30 days after the deletion.
 ## Cookies
 
 - \`__Host-dcs_session\` — the session, httpOnly, 14 days;
+- \`__Host-dcs_2fa\` — the five-minute two-factor challenge during sign-in;
+- \`__Host-dcs_sudo\` — the ten-minute confirmation window for protected
+  settings actions, httpOnly;
 - \`dcs_language\` — the interface language, 1 year.
 
-Both are strictly necessary: without them the service cannot work. There are no
+All are strictly necessary: without them the service cannot work. There are no
 tracking, advertising or third-party cookies.
 
 ## Your rights
@@ -361,9 +364,12 @@ ${hostingRu(ctx)} Другим лицам данные не передаются
 ## Cookie
 
 - \`__Host-dcs_session\` — сессия, httpOnly, 14 дней;
+- \`__Host-dcs_2fa\` — пятиминутный challenge второго фактора при входе;
+- \`__Host-dcs_sudo\` — десятиминутное окно подтверждения защищённых
+  действий, httpOnly;
 - \`dcs_language\` — язык интерфейса, 1 год.
 
-Оба строго необходимые: без них сервис не работает. Отслеживающих, рекламных и
+Все строго необходимые: без них сервис не работает. Отслеживающих, рекламных и
 сторонних cookie нет.
 
 ## Ваши права

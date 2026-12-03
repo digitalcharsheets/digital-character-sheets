@@ -20,7 +20,23 @@ of the app release and remain in the history below.
 
 ## [Unreleased]
 
+### Added
+
+- `/settings` is split into four tabs (Account, Sign-in & security, Interface,
+  Danger zone) with a sticky access panel and `?tab=` links. The panel is the
+  shared local-tabs pattern used by `/admin`.
+- A 10-minute sudo confirmation window for protected settings actions:
+  `POST/GET/DELETE /api/auth/re-auth`, `dcs_sudo`/`__Host-dcs_sudo`, and
+  `sudoUntil` on the session record. Email, password, recovery phrase, TOTP,
+  email-OTP and email-login changes use the window; account deletion keeps its
+  own password + TOTP confirmation and does not accept sudo.
+- The privacy policy lists the `__Host-dcs_2fa` and `__Host-dcs_sudo` cookies;
+  `PRIVACY_VERSION` moves to `2026-12-03`.
+
 ### Changed
+
+- `/admin/mail` uses the same 1152/960/720 standard width as `/admin`, so the
+  local tabs do not shift when switching between Overview and Mail channel.
 
 - The core UI now uses one 1152px shell for the header, content and footer,
   one `PageHeader` with a single `h1` in the content, and a shared width scale:
