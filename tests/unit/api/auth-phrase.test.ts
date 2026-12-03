@@ -135,7 +135,7 @@ describe('recovery-фраза из сессии (SEC-21, SEC-14)', () => {
 
     expect(res.status).toBe(403);
     const body = await res.json();
-    expect(body.reason).toBe('invalid_password');
+    expect(body.reason).toBe('sudo_required');
     expect(storedPhrase(uid)).toBe(before);
   });
 

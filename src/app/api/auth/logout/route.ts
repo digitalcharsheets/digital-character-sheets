@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { readAuthJson } from '@/lib/security/payload';
 import { revokeAllSessionsForUser } from '@/lib/security/sessions';
+import { clearSudoCookieHeaders } from '@/lib/security/sudo';
 import {
   clearSessionCookieHeaders,
   getSessionUid,
@@ -33,7 +34,10 @@ export async function POST(request: Request) {
   }
 
   const response = NextResponse.json({ success: true });
-  for (const header of clearSessionCookieHeaders()) {
+  for (const header of [
+    ...clearSessionCookieHeaders(),
+    ...clearSudoCookieHeaders(),
+  ]) {
     response.headers.append('Set-Cookie', header);
   }
   return response;

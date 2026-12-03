@@ -39,6 +39,8 @@ export interface SessionRecord {
   createdAt: string;
   expiresAt: string;
   revokedAt?: string;
+  /** Конец окна sudo; отсутствует — подтверждения нет. */
+  sudoUntil?: string;
 }
 
 interface SessionsFile {
@@ -96,6 +98,10 @@ function parseSessionsFile(raw: string): SessionsFile {
       ...(typeof record.revokedAt === 'string'
         ? { revokedAt: record.revokedAt }
         : {}),
+      ...(typeof record.sudoUntil === 'string' &&
+      Number.isFinite(Date.parse(record.sudoUntil))
+        ? { sudoUntil: record.sudoUntil }
+        : {}),
     };
   }
 
@@ -119,10 +125,19 @@ function pruneSessions(
   sessions: Record<string, SessionRecord>,
   nowMs: number,
 ): Record<string, SessionRecord> {
-  const alive = Object.entries(sessions).filter(([, record]) => {
-    if (record.revokedAt) return false;
-    return Date.parse(record.expiresAt) > nowMs;
-  });
+  const alive = Object.entries(sessions)
+    .filter(([, record]) => {
+      if (record.revokedAt) return false;
+      return Date.parse(record.expiresAt) > nowMs;
+    })
+    .map(([jti, record]) => {
+      // Просроченное окно sudo не храним: запись остаётся, флаг уходит.
+      const next = { ...record };
+      if (next.sudoUntil && Date.parse(next.sudoUntil) <= nowMs) {
+        delete next.sudoUntil;
+      }
+      return [jti, next] as const;
+    });
 
   alive.sort((a, b) => Date.parse(a[1].createdAt) - Date.parse(b[1].createdAt));
   if (alive.length > MAX_SESSIONS) {
@@ -167,6 +182,72 @@ export async function isSessionActive(
   if (Date.parse(record.expiresAt) <= nowMs) return false;
   if (uid !== undefined && record.uid !== uid) return false;
   return true;
+}
+
+/**
+ * Действующее окно sudo для живой сессии. `null` — записи нет, сессия
+ * погашена/просрочена, `sudoUntil` не задан или уже прошёл.
+ */
+export async function getSessionSudoUntil(
+  jti: string,
+  uid?: string,
+  nowMs: number = Date.now(),
+): Promise<string | null> {
+  if (typeof jti !== 'string' || jti === '') return null;
+  const record = (await readSessionsFile()).sessions[jti];
+  if (!record) return null;
+  if (record.revokedAt) return null;
+  if (Date.parse(record.expiresAt) <= nowMs) return null;
+  if (uid !== undefined && record.uid !== uid) return null;
+  if (!record.sudoUntil) return null;
+  if (Date.parse(record.sudoUntil) <= nowMs) return null;
+  return record.sudoUntil;
+}
+
+/** Открыть окно sudo. `false` — сессии уже нет или срок в прошлом. */
+export async function setSessionSudo(
+  jti: string,
+  sudoUntil: string,
+  nowMs: number = Date.now(),
+): Promise<boolean> {
+  if (typeof jti !== 'string' || jti === '') return false;
+  const untilMs = Date.parse(sudoUntil);
+  if (!Number.isFinite(untilMs) || untilMs <= nowMs) return false;
+  return withDataLock(async () => {
+    const file = await readSessionsFile();
+    const record = file.sessions[jti];
+    if (!record || record.revokedAt) return false;
+    if (Date.parse(record.expiresAt) <= nowMs) return false;
+    file.sessions[jti] = {
+      ...record,
+      sudoUntil: new Date(untilMs).toISOString(),
+    };
+    await writeSessionsFile({
+      version: FILE_VERSION,
+      sessions: pruneSessions(file.sessions, nowMs),
+    });
+    return true;
+  });
+}
+
+/** Снять окно sudo; сессия остаётся живой. `false` — записи уже нет. */
+export async function clearSessionSudo(
+  jti: string,
+  nowMs: number = Date.now(),
+): Promise<boolean> {
+  if (typeof jti !== 'string' || jti === '') return false;
+  return withDataLock(async () => {
+    const file = await readSessionsFile();
+    const record = file.sessions[jti];
+    if (!record) return false;
+    if (record.sudoUntil === undefined) return true;
+    delete record.sudoUntil;
+    await writeSessionsFile({
+      version: FILE_VERSION,
+      sessions: pruneSessions(file.sessions, nowMs),
+    });
+    return true;
+  });
 }
 
 /**

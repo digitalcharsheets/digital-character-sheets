@@ -74,7 +74,8 @@ describe('recovery-фраза через профиль (SEC-21, SEC-14)', () =>
       ),
     );
     expect(denied.status).toBe(403);
-    expect((await denied.json()).reason).toBe('invalid_password');
+    // Без пароля и без sudo — не «неверный пароль», а требование подтверждения.
+    expect((await denied.json()).reason).toBe('sudo_required');
 
     const allowed = await profileRoute(
       json(

@@ -5,7 +5,6 @@ import { toPortableCharacter } from '@/lib/character-portable';
 import { buildBackupEnvelope } from '@/lib/export-shared';
 import { isConsentCurrent } from '@/lib/legal/consent-gate';
 import { latestConsent } from '@/lib/legal/consents';
-import { PRIVACY_VERSION } from '@/lib/legal/privacy';
 import { readAuthJson } from '@/lib/security/payload';
 import {
   getAuthRateLimiter,
@@ -95,7 +94,16 @@ export async function POST(request: Request) {
     }
 
     if (action === 'delete') {
-      const result = await deleteUserAccount(auth.user.uid, password);
+      // authenticateUser уже проверил пароль и второй фактор (и погасил
+      // использованный backup-код), поэтому второй раз код не проверяем.
+      const result = await deleteUserAccount(
+        auth.user.uid,
+        password,
+        totpCode,
+        {
+          secondFactorAlreadyVerified: true,
+        },
+      );
       if (!result.success) {
         const status =
           result.reason === 'invalid_password'

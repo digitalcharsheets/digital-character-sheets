@@ -76,7 +76,7 @@ describe('сессии: отзыв и повторная аутентифика�
       ),
     );
     expect(noCurrent.status).toBe(403);
-    expect((await noCurrent.json()).reason).toBe('invalid_password');
+    expect((await noCurrent.json()).reason).toBe('sudo_required');
 
     // Неверный текущий пароль — тоже 403.
     const wrongCurrent = await profileRoute(

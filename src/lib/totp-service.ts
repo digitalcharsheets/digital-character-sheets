@@ -67,12 +67,14 @@ function failure(reason: TotpFailureReason, error: string): TotpFailure {
 async function verifyCurrentPassword(
   uid: string,
   password: string | undefined,
+  reauthenticated = false,
 ): Promise<{ ok: true; user: StoredUser } | TotpFailure> {
+  const user = await readStoredUser(uid);
+  if (!user) return failure('not_found', 'User not found.');
+  if (reauthenticated) return { ok: true, user };
   if (!password) {
     return failure('invalid_password', 'Current password is incorrect.');
   }
-  const user = await readStoredUser(uid);
-  if (!user) return failure('not_found', 'User not found.');
   const check = await verifyPasswordAsync(user.passwordHash, password);
   if (!check.valid) {
     return failure('invalid_password', 'Current password is incorrect.');
@@ -84,6 +86,7 @@ async function verifyCurrentPassword(
 export async function startTotpSetup(
   uid: string,
   currentPassword: string | undefined,
+  options: { reauthenticated?: boolean } = {},
 ): Promise<Result<TotpSetupSuccess>> {
   const key = getTotpKey();
   if (!key) {
@@ -92,7 +95,11 @@ export async function startTotpSetup(
       'Two-factor authentication is not configured on this installation.',
     );
   }
-  const passwordCheck = await verifyCurrentPassword(uid, currentPassword);
+  const passwordCheck = await verifyCurrentPassword(
+    uid,
+    currentPassword,
+    options.reauthenticated,
+  );
   if ('success' in passwordCheck) return passwordCheck;
   if (passwordCheck.user.totp?.enabledAt) {
     return failure(
@@ -182,6 +189,7 @@ export async function disableTotp(
   uid: string,
   currentPassword: string | undefined,
   code: string | undefined,
+  options: { reauthenticated?: boolean } = {},
 ): Promise<Result<TotpDisabledSuccess>> {
   const key = getTotpKey();
   if (!key) {
@@ -190,7 +198,11 @@ export async function disableTotp(
       'Two-factor authentication is not configured on this installation.',
     );
   }
-  const passwordCheck = await verifyCurrentPassword(uid, currentPassword);
+  const passwordCheck = await verifyCurrentPassword(
+    uid,
+    currentPassword,
+    options.reauthenticated,
+  );
   if ('success' in passwordCheck) return passwordCheck;
   if (!passwordCheck.user.totp?.enabledAt) {
     return failure(
@@ -234,6 +246,7 @@ export async function disableTotp(
 export async function regenerateBackupCodes(
   uid: string,
   currentPassword: string | undefined,
+  options: { reauthenticated?: boolean } = {},
 ): Promise<Result<TotpEnabledSuccess>> {
   const key = getTotpKey();
   if (!key) {
@@ -242,7 +255,11 @@ export async function regenerateBackupCodes(
       'Two-factor authentication is not configured on this installation.',
     );
   }
-  const passwordCheck = await verifyCurrentPassword(uid, currentPassword);
+  const passwordCheck = await verifyCurrentPassword(
+    uid,
+    currentPassword,
+    options.reauthenticated,
+  );
   if ('success' in passwordCheck) return passwordCheck;
   if (!passwordCheck.user.totp?.enabledAt) {
     return failure(

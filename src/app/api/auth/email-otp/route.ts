@@ -1,29 +1,24 @@
 import { NextResponse } from 'next/server';
 
-import { jsonError, rateLimited } from '@/lib/api/respond';
+import { jsonError } from '@/lib/api/respond';
+import {
+  appendSetCookies,
+  appendSudoCookie,
+  beginSudoRequest,
+} from '@/lib/api/sudo';
 import { disableEmailOtp, enableEmailOtp } from '@/lib/email-otp-service';
 import { notifyUserSecurityEvent } from '@/lib/mail/notify-user';
-import { readAuthJson } from '@/lib/security/payload';
-import {
-  AUTH_MUTATION_RATE_LIMIT,
-  getAuthRateLimiter,
-  rateLimitKey,
-} from '@/lib/security/rate-limit';
 import { revokeAllSessionsForUser } from '@/lib/security/sessions';
-import { getSessionUid, readSession } from '@/lib/session';
+import { clearSudo } from '@/lib/security/sudo';
 
 /**
  * ─── LANDMARK: EMAIL OTP API ────────────────────────────────────────────────
  * POST   /api/auth/email-otp — включить второй фактор по почте;
  * DELETE /api/auth/email-otp — выключить.
  *
- * Оба действия требуют пароль и, если TOTP включён, действующий код: одной
- * сессии мало, иначе украденная cookie добавляла бы или убирала второй фактор.
- * После смены набора факторов остальные сессии гасятся — они проходили вход по
- * старым правилам.
- *
- * Событие фиксируется в журнале причины (без кодов и адресов) и уходит
- * владельцу письмом: включение чужой рукой — заметное изменение защиты.
+ * Оба действия принимают действующее окно sudo или, переходно, пароль и код.
+ * После смены набора факторов остальные сессии гасятся, а окно sudo
+ * снимается: они проходили вход по старым правилам.
  */
 export async function POST(request: Request) {
   return mutate(request, enableEmailOtp, 'email-otp-enable', true);
@@ -39,33 +34,23 @@ async function mutate(
     uid: string,
     password: string | undefined,
     code: string | undefined,
+    options: { reauthenticated?: boolean },
   ) => Promise<Awaited<ReturnType<typeof enableEmailOtp>>>,
   limitAction: string,
   enabling: boolean,
 ): Promise<NextResponse> {
-  const uid = await getSessionUid(request);
-  if (!uid) {
-    return jsonError(401, 'Unauthorized.', 'unauthorized');
-  }
-
-  const limiter = getAuthRateLimiter().check(
-    rateLimitKey(limitAction, request, uid),
-    AUTH_MUTATION_RATE_LIMIT,
-  );
-  if (!limiter.allowed) {
-    return rateLimited(limiter.retryAfterSeconds);
-  }
-
-  const parsedBody = await readAuthJson(request);
-  if (!parsedBody.ok) {
-    return jsonError(parsedBody.status, parsedBody.error, parsedBody.reason);
-  }
-  const { currentPassword, code } = parsedBody.body as {
+  const start = await beginSudoRequest<{
     currentPassword?: string;
     code?: string;
-  };
+  }>(request, limitAction);
+  if (!start.ok) return start.response;
 
-  const result = await action(uid, currentPassword, code);
+  const result = await action(
+    start.session.uid,
+    start.body.currentPassword,
+    start.body.code,
+    { reauthenticated: true },
+  );
   if (!result.success) {
     const status =
       result.reason === 'not_found' || result.reason === 'invalid_password'
@@ -84,14 +69,17 @@ async function mutate(
   }
 
   // Набор факторов изменился — остальные устройства должны пройти вход заново.
-  await revokeAllSessionsForUser(uid, (await readSession(request))?.jti);
+  await revokeAllSessionsForUser(start.session.uid, start.session.jti);
   await notifyUserSecurityEvent(
     request,
-    uid,
+    start.session.uid,
     enabling ? 'email_otp_enabled' : 'email_otp_disabled',
   );
   console.info(
     `[security] ${enabling ? 'email-otp_enabled' : 'email-otp_disabled'}`,
   );
-  return NextResponse.json({ success: true });
+  const response = NextResponse.json({ success: true });
+  appendSudoCookie(response, start.guard.issued);
+  // Набор факторов изменился: окно sudo снимаем.
+  return appendSetCookies(response, await clearSudo(start.session));
 }

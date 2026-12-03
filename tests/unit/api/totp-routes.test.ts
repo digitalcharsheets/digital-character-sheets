@@ -47,7 +47,7 @@ describe('TOTP-роуты', () => {
     const { uid } = await loginAs('totp-route');
     const res = await setupRoute(json({}, await sessionHeaders(uid)));
     expect(res.status).toBe(403);
-    expect((await res.json()).reason).toBe('invalid_password');
+    expect((await res.json()).reason).toBe('sudo_required');
   });
 
   it('setup без DCS_TOTP_KEY создаёт ключ в data-dir', async () => {

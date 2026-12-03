@@ -1494,6 +1494,90 @@ export const openApiDocument = {
         },
       },
     },
+    '/api/auth/re-auth': {
+      get: {
+        tags: ['Authentication'],
+        operationId: 'getReauthState',
+        summary: 'Sudo window state',
+        description:
+          'Returns whether the current session has an active 10-minute sudo window and when it ends. The sudo cookie is httpOnly and is not readable by page scripts; this endpoint is the only state source for the settings access panel. `Cache-Control: no-store`.',
+        responses: {
+          200: jsonResponse('Sudo state.', {
+            type: 'object',
+            required: ['success', 'active', 'expiresAt'],
+            properties: {
+              success: { type: 'boolean' },
+              active: { type: 'boolean' },
+              expiresAt: {
+                type: ['string', 'null'],
+                format: 'date-time',
+                description: 'End of the window, or null when inactive.',
+              },
+            },
+          }),
+          401: { $ref: '#/components/responses/Unauthorized' },
+        },
+      },
+      post: {
+        tags: ['Authentication'],
+        operationId: 'createReauth',
+        summary: 'Confirm identity for 10 minutes',
+        description:
+          'Checks the current password and, when TOTP is enabled, a current code or backup code, then sets the httpOnly sudo cookie (`__Host-dcs_sudo` in production) and writes `sudoUntil` to the session record. The window is fixed at 10 minutes and is not extended by actions; no automatic sudo after login. Rate limited 10/10 min per account and IP.',
+        requestBody: jsonBody({
+          type: 'object',
+          required: ['currentPassword'],
+          properties: {
+            currentPassword: { type: 'string' },
+            code: {
+              type: 'string',
+              description:
+                'TOTP or backup code; required when TOTP is enabled.',
+            },
+          },
+        }),
+        responses: {
+          200: {
+            ...jsonResponse('Sudo window opened.', {
+              type: 'object',
+              required: ['success', 'active', 'expiresAt'],
+              properties: {
+                success: { type: 'boolean' },
+                active: { type: 'boolean' },
+                expiresAt: { type: 'string', format: 'date-time' },
+              },
+            }),
+            headers: {
+              'Set-Cookie': {
+                description:
+                  '`__Host-dcs_sudo=<uid>.<exp>.<jti>.<hmac>` in production (dev `dcs_sudo`); HttpOnly, SameSite=Lax, Max-Age=600.',
+                schema: { type: 'string' },
+              },
+            },
+          },
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          403: errorResponse(
+            'Wrong password or TOTP code (`reason: invalid_password`, `totp_invalid`), or confirmation is required (`reason: sudo_required`).',
+          ),
+          429: { $ref: '#/components/responses/RateLimited' },
+          503: errorResponse(
+            'TOTP is configured but unavailable (`reason: totp_unavailable`); the password alone does not open the window.',
+          ),
+        },
+      },
+      delete: {
+        tags: ['Authentication'],
+        operationId: 'deleteReauth',
+        summary: 'Lock the sudo window',
+        description:
+          'Clears `sudoUntil` for the current session and erases both sudo cookie names. The session itself stays alive.',
+        responses: {
+          200: jsonResponse('Sudo window closed.', ref('SimpleSuccess')),
+          401: { $ref: '#/components/responses/Unauthorized' },
+        },
+      },
+    },
     '/api/auth/session': {
       get: {
         tags: ['Authentication'],

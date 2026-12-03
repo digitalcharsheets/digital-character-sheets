@@ -1,15 +1,22 @@
 import { NextResponse } from 'next/server';
 
 import { jsonError, unauthorized } from '@/lib/api/respond';
+import {
+  appendSetCookies,
+  appendSudoCookie,
+  sudoFailureResponse,
+} from '@/lib/api/sudo';
 import { readAuthJson } from '@/lib/security/payload';
 import {
   AUTH_MUTATION_RATE_LIMIT,
   getAuthRateLimiter,
   rateLimitKey,
 } from '@/lib/security/rate-limit';
+import { requireSudo } from '@/lib/security/require-sudo';
 import { revokeAllSessionsForUser } from '@/lib/security/sessions';
+import { clearSudo } from '@/lib/security/sudo';
 import { changeRecoveryPhrase } from '@/lib/server-auth';
-import { getSessionUid, readSession } from '@/lib/session';
+import { getActiveSession } from '@/lib/session';
 
 /**
  * Установка recovery-фразы. Раньше сюда приходил `username` и uid вычислялся
@@ -22,8 +29,9 @@ import { getSessionUid, readSession } from '@/lib/session';
  */
 export async function POST(request: Request) {
   try {
-    const uid = await getSessionUid(request);
-    if (!uid) return unauthorized();
+    const session = await getActiveSession(request);
+    if (!session) return unauthorized();
+    const uid = session.uid;
 
     const limiter = getAuthRateLimiter().check(
       rateLimitKey('phrase', request, uid),
@@ -42,16 +50,25 @@ export async function POST(request: Request) {
     if (!parsedBody.ok) {
       return jsonError(parsedBody.status, parsedBody.error, parsedBody.reason);
     }
-    const { phrase, currentPassword } = parsedBody.body as {
+    const { phrase, currentPassword, code } = parsedBody.body as {
       phrase?: string;
       currentPassword?: string;
+      code?: string;
     };
 
     if (!phrase) {
       return jsonError(400, 'Phrase is required.');
     }
 
-    const result = await changeRecoveryPhrase(uid, phrase, currentPassword);
+    const guard = await requireSudo(request, session, {
+      currentPassword,
+      code,
+    });
+    if (!guard.ok) return sudoFailureResponse(guard);
+
+    const result = await changeRecoveryPhrase(uid, phrase, currentPassword, {
+      reauthenticated: true,
+    });
 
     if (!result.success) {
       const status =
@@ -71,9 +88,12 @@ export async function POST(request: Request) {
 
     // Новая фраза — новый секрет: чужие сессии (старые устройства) гасим,
     // текущую оставляем.
-    await revokeAllSessionsForUser(uid, (await readSession(request))?.jti);
+    await revokeAllSessionsForUser(uid, session.jti);
 
-    return NextResponse.json({ success: true });
+    const response = NextResponse.json({ success: true });
+    appendSudoCookie(response, guard.issued);
+    // Фраза — второй ключ: окно снимаем вместе со старыми сессиями.
+    return appendSetCookies(response, await clearSudo(session));
   } catch (error) {
     return jsonError(500, 'An unexpected error occurred.');
   }

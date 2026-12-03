@@ -2,6 +2,11 @@ import { NextResponse } from 'next/server';
 
 import { tooManyRequests } from '@/lib/api/rate-limit';
 import { jsonError, unauthorized } from '@/lib/api/respond';
+import {
+  appendSetCookies,
+  appendSudoCookie,
+  sudoFailureResponse,
+} from '@/lib/api/sudo';
 import { getInstanceConfig } from '@/lib/config';
 import { withDataLock } from '@/lib/data-lock';
 import { normalizeEmail } from '@/lib/mail/address';
@@ -21,9 +26,10 @@ import {
   EMAIL_REMOVE_RATE_LIMIT,
   getAuthRateLimiter,
 } from '@/lib/security/rate-limit';
-import { verifyPasswordAndSecondFactor } from '@/lib/security/re-auth';
+import { requireSudo } from '@/lib/security/require-sudo';
+import { clearSudo } from '@/lib/security/sudo';
 import { getStoredUser } from '@/lib/server-auth';
-import { getSessionUid } from '@/lib/session';
+import { getActiveSession } from '@/lib/session';
 import { writeStoredUser } from '@/lib/user-schema';
 
 /**
@@ -38,8 +44,9 @@ import { writeStoredUser } from '@/lib/user-schema';
  * поэтому worker проверяет его как явный `former`-получатель.
  */
 export async function POST(request: Request) {
-  const uid = await getSessionUid(request);
-  if (!uid) return unauthorized();
+  const session = await getActiveSession(request);
+  if (!session) return unauthorized();
+  const uid = session.uid;
 
   const limiter = getAuthRateLimiter().check(
     accountRateLimitKey('email-remove', uid),
@@ -56,16 +63,11 @@ export async function POST(request: Request) {
     code?: string;
   };
 
-  const auth = await verifyPasswordAndSecondFactor(uid, currentPassword, code);
-  if (!auth.success) {
-    const status =
-      auth.reason === 'not_found'
-        ? 404
-        : auth.reason === 'totp_unavailable'
-          ? 503
-          : 403;
-    return jsonError(status, auth.error, auth.reason);
-  }
+  const guard = await requireSudo(request, session, {
+    currentPassword,
+    code,
+  });
+  if (!guard.ok) return sudoFailureResponse(guard);
 
   const mail = getMailRuntimeConfig();
   const removed = await withDataLock(async () => {
@@ -104,14 +106,14 @@ export async function POST(request: Request) {
     mail.available
   ) {
     const rendered = renderSecurityMail({
-      locale: mailLocale(request, auth.user),
+      locale: mailLocale(request, guard.user),
       publicName: getInstanceConfig().instance.publicName,
       event: 'email_removed',
     });
     const queued = await enqueueMail({
       uid,
       to: removed.contact,
-      locale: mailLocale(request, auth.user),
+      locale: mailLocale(request, guard.user),
       kind: 'security',
       event: 'email_removed',
       recipientKind: 'former',
@@ -127,5 +129,8 @@ export async function POST(request: Request) {
     }
   }
 
-  return NextResponse.json({ success: true });
+  const response = NextResponse.json({ success: true });
+  appendSudoCookie(response, guard.issued);
+  // Контакт восстановления изменился: окно sudo снимаем.
+  return appendSetCookies(response, await clearSudo(session));
 }

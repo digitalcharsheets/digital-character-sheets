@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { jsonError, unauthorized } from '@/lib/api/respond';
+import { appendSetCookies } from '@/lib/api/sudo';
 import { totpFailureResponse } from '@/lib/api/totp';
 import { notifyUserSecurityEvent } from '@/lib/mail/notify-user';
 import { readAuthJson } from '@/lib/security/payload';
@@ -10,13 +11,15 @@ import {
   rateLimitKey,
 } from '@/lib/security/rate-limit';
 import { revokeAllSessionsForUser } from '@/lib/security/sessions';
-import { getSessionUid, readSession } from '@/lib/session';
+import { clearSudo } from '@/lib/security/sudo';
+import { getActiveSession } from '@/lib/session';
 import { enableTotp } from '@/lib/totp-service';
 
 /** Подтвердить код, включить TOTP и выдать backup-коды один раз. */
 export async function POST(request: Request) {
-  const uid = await getSessionUid(request);
-  if (!uid) return unauthorized();
+  const session = await getActiveSession(request);
+  if (!session) return unauthorized();
+  const uid = session.uid;
 
   const limiter = getAuthRateLimiter().check(
     rateLimitKey('totp-enable', request, uid),
@@ -42,7 +45,9 @@ export async function POST(request: Request) {
   if (!result.success) return totpFailureResponse(result);
 
   // Второй фактор сменился — старые устройства должны подтвердить его заново.
-  await revokeAllSessionsForUser(uid, (await readSession(request))?.jti);
+  await revokeAllSessionsForUser(uid, session.jti);
   await notifyUserSecurityEvent(request, uid, 'totp_enabled');
-  return NextResponse.json(result);
+  const response = NextResponse.json(result);
+  // Набор факторов изменился: текущее окно sudo больше не действует.
+  return appendSetCookies(response, await clearSudo(session));
 }

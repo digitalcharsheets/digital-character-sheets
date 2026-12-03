@@ -217,12 +217,18 @@ export async function readSession(
  * следующем запросе, поэтому «заблокировать» в админке сразу выкидывает
  * пользователя из всех вкладок.
  */
-export async function getSessionUid(request: Request): Promise<string | null> {
+export async function getActiveSession(
+  request: Request,
+): Promise<VerifiedSession | null> {
   const session = await readSession(request);
   if (!session) return null;
   const user = await readStoredUser(session.uid);
   if (!user || user.isBlocked) return null;
-  return session.uid;
+  return session;
+}
+
+export async function getSessionUid(request: Request): Promise<string | null> {
+  return (await getActiveSession(request))?.uid ?? null;
 }
 
 /** Погасить сессию из запроса (logout). `false` — сессии уже нет. */
@@ -240,7 +246,7 @@ export async function revokeSessionFromRequest(
  * Отключение — только явным `DCS_COOKIE_INSECURE=1` для локальной разработки.
  * `DCS_COOKIE_SECURE=1` оставлен как совместимый способ включить флаг в dev.
  */
-function cookieSecureFlag(): boolean {
+export function cookieSecureFlag(): boolean {
   if (process.env.DCS_COOKIE_INSECURE === '1') return false;
   if (process.env.DCS_COOKIE_SECURE === '1') return true;
   return process.env.NODE_ENV === 'production';

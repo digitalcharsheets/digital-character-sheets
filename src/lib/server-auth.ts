@@ -28,6 +28,7 @@ import {
   recoveryPhraseMatchesAsync,
 } from './security/phrase';
 import { phrasePolicyError } from './security/phrase-policy';
+import { verifySecondFactor as verifySecondFactorForAccount } from './security/re-auth';
 import { isCurrentScryptParams } from './security/scrypt';
 import {
   availableSecondFactors,
@@ -808,6 +809,12 @@ export interface UpdateProfileOptions {
    * (unlocked-устройство не должно терять аккаунт одним запросом).
    */
   currentPassword?: string;
+  /**
+   * Подтверждение личности уже выполнено маршрутом (sudo-cookie или
+   * переходный пароль). Маршрут передаёт флаг только после requireSudo;
+   * клиент не может прислать его в теле.
+   */
+  reauthenticated?: boolean;
 }
 
 export interface UpdateProfileResult {
@@ -941,7 +948,10 @@ export async function updateUserProfile(
 
       // Новый пароль или новая фраза — это смена секрета аккаунта: одной
       // живой cookie для неё мало (SEC-21). Логин/имя меняются без пароля.
-      if (changesPassword || newRecoveryPhrase !== undefined) {
+      if (
+        (changesPassword || newRecoveryPhrase !== undefined) &&
+        !options.reauthenticated
+      ) {
         const check = await verifyPasswordAsync(
           current.passwordHash,
           options.currentPassword ?? '',
@@ -1060,12 +1070,20 @@ export async function updateUserProfile(
 export interface DeleteAccountResult {
   success: boolean;
   error?: string;
-  reason?: 'invalid_input' | 'invalid_password' | 'not_found' | 'failed';
+  reason?:
+    | 'invalid_input'
+    | 'invalid_password'
+    | 'totp_invalid'
+    | 'totp_unavailable'
+    | 'not_found'
+    | 'failed';
 }
 
 export async function deleteUserAccount(
   uid: string,
   password: string,
+  code?: string,
+  options: { secondFactorAlreadyVerified?: boolean } = {},
 ): Promise<DeleteAccountResult> {
   if (!isUid(uid)) {
     return { success: false, error: 'User not found.', reason: 'not_found' };
@@ -1095,6 +1113,17 @@ export async function deleteUserAccount(
             error: 'Incorrect password.',
             reason: 'invalid_password',
           };
+        }
+
+        if (!options.secondFactorAlreadyVerified) {
+          const second = await verifySecondFactorForAccount(stored, code);
+          if (!second.ok) {
+            return {
+              success: false,
+              error: second.error,
+              reason: second.reason,
+            };
+          }
         }
 
         // Убираем из индекса все логины, указывающие на этот uid (обычно один).
@@ -1220,8 +1249,12 @@ export async function changeRecoveryPhrase(
   uid: string,
   phrase: string,
   currentPassword: string | undefined,
+  options: { reauthenticated?: boolean } = {},
 ): Promise<ChangeRecoveryPhraseResult> {
-  if (!currentPassword || currentPassword === '') {
+  if (
+    !options.reauthenticated &&
+    (!currentPassword || currentPassword === '')
+  ) {
     return {
       success: false,
       reason: 'invalid_password',
@@ -1253,16 +1286,18 @@ export async function changeRecoveryPhrase(
           error: 'User not found.',
         };
       }
-      const check = await verifyPasswordAsync(
-        stored.passwordHash,
-        currentPassword,
-      );
-      if (!check.valid) {
-        return {
-          success: false,
-          reason: 'invalid_password',
-          error: 'Current password is incorrect.',
-        };
+      if (!options.reauthenticated) {
+        const check = await verifyPasswordAsync(
+          stored.passwordHash,
+          currentPassword,
+        );
+        if (!check.valid) {
+          return {
+            success: false,
+            reason: 'invalid_password',
+            error: 'Current password is incorrect.',
+          };
+        }
       }
       await writeStoredUser(uid, {
         ...stored,

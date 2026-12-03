@@ -3,6 +3,11 @@ import { NextResponse } from 'next/server';
 import { mailChannelError } from '@/lib/api/mail';
 import { tooManyRequests } from '@/lib/api/rate-limit';
 import { jsonError, unauthorized } from '@/lib/api/respond';
+import {
+  appendSetCookies,
+  appendSudoCookie,
+  sudoFailureResponse,
+} from '@/lib/api/sudo';
 import { getInstanceConfig } from '@/lib/config';
 import { withDataLock } from '@/lib/data-lock';
 import { normalizeEmail } from '@/lib/mail/address';
@@ -24,9 +29,10 @@ import {
   getAuthRateLimiter,
   rateLimitKey,
 } from '@/lib/security/rate-limit';
-import { verifyPasswordAndSecondFactor } from '@/lib/security/re-auth';
+import { requireSudo } from '@/lib/security/require-sudo';
+import { clearSudo } from '@/lib/security/sudo';
 import { getStoredUser } from '@/lib/server-auth';
-import { getSessionUid } from '@/lib/session';
+import { getActiveSession } from '@/lib/session';
 import { writeStoredUser } from '@/lib/user-schema';
 
 /**
@@ -41,8 +47,9 @@ import { writeStoredUser } from '@/lib/user-schema';
  * (60 секунд, 5 за 15 минут и 5 в сутки на аккаунт, 20 в час на IP).
  */
 export async function POST(request: Request) {
-  const uid = await getSessionUid(request);
-  if (!uid) return unauthorized();
+  const session = await getActiveSession(request);
+  if (!session) return unauthorized();
+  const uid = session.uid;
 
   const mail = getMailRuntimeConfig();
   const mailError = mailChannelError(mail);
@@ -69,16 +76,11 @@ export async function POST(request: Request) {
     return jsonError(400, 'Enter a valid email address.', 'invalid_email');
   }
 
-  const auth = await verifyPasswordAndSecondFactor(uid, currentPassword, code);
-  if (!auth.success) {
-    const status =
-      auth.reason === 'not_found'
-        ? 404
-        : auth.reason === 'totp_unavailable'
-          ? 503
-          : 403;
-    return jsonError(status, auth.error, auth.reason);
-  }
+  const guard = await requireSudo(request, session, {
+    currentPassword,
+    code,
+  });
+  if (!guard.ok) return sudoFailureResponse(guard);
 
   // Те же окна, что у кнопки подтверждения: добавление не должно обходить
   // ограничения на частоту писем.
@@ -155,5 +157,11 @@ export async function POST(request: Request) {
     );
   }
 
-  return NextResponse.json({ success: true, pendingContactEmail: normalized });
+  const response = NextResponse.json({
+    success: true,
+    pendingContactEmail: normalized,
+  });
+  appendSudoCookie(response, guard.issued);
+  // Контакт восстановления изменился: окно sudo больше не действует.
+  return appendSetCookies(response, await clearSudo(session));
 }

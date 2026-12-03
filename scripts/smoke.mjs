@@ -177,8 +177,20 @@ async function request(
     signal: AbortSignal.timeout(opts.timeout),
   });
 
-  const setCookie = response.headers.get('set-cookie');
-  if (setCookie) sessionCookie = setCookie.split(';')[0];
+  // Ответ может нести несколько Set-Cookie (сессия + sudo). Cookie-jar здесь
+  // ручной, поэтому сессией считаем только пару `dcs_session`/`__Host-dcs_session`:
+  // иначе очистка sudo подменяла бы сессионную cookie пустым `dcs_sudo=`.
+  const setCookies =
+    typeof response.headers.getSetCookie === 'function'
+      ? response.headers.getSetCookie()
+      : [response.headers.get('set-cookie') ?? ''];
+  for (const raw of setCookies) {
+    const pair = raw.split(';')[0];
+    if (/^(__Host-)?dcs_session=/.test(pair)) {
+      sessionCookie = pair;
+      break;
+    }
+  }
 
   const text = await response.text();
   let parsed = null;
@@ -1483,17 +1495,20 @@ await check('POST /api/auth/phrase без фразы → 400', async () => {
   assertStatus(res, 400, 'phrase без фразы');
 });
 
-await check('POST /api/auth/phrase без пароля → 403', async () => {
-  const res = await api('/auth/phrase', {
-    method: 'POST',
-    body: { phrase: 'another quiet phrase' },
-  });
-  assertStatus(res, 403, 'phrase без текущего пароля');
-  assert(
-    assertJson(res, 'phrase без пароля').reason === 'invalid_password',
-    'phrase без пароля: reason не invalid_password',
-  );
-});
+await check(
+  'POST /api/auth/phrase без пароля → 403 sudo_required',
+  async () => {
+    const res = await api('/auth/phrase', {
+      method: 'POST',
+      body: { phrase: 'another quiet phrase' },
+    });
+    assertStatus(res, 403, 'phrase без текущего пароля');
+    assert(
+      assertJson(res, 'phrase без пароля').reason === 'sudo_required',
+      'phrase без пароля: reason не sudo_required',
+    );
+  },
+);
 
 await check('POST /api/auth/recover/verify без полей → 400', async () => {
   const res = await api('/auth/recover/verify', {

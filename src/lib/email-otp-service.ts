@@ -72,10 +72,17 @@ export async function enableEmailOtp(
   uid: string,
   currentPassword: string | undefined,
   code: string | undefined,
+  options: { reauthenticated?: boolean } = {},
 ): Promise<EmailOtpResult> {
-  const auth = await verifyPasswordAndSecondFactor(uid, currentPassword, code);
-  if (!auth.success) {
-    return failure(auth.reason, auth.error);
+  if (!options.reauthenticated) {
+    const auth = await verifyPasswordAndSecondFactor(
+      uid,
+      currentPassword,
+      code,
+    );
+    if (!auth.success) {
+      return failure(auth.reason, auth.error);
+    }
   }
   const mail = getMailRuntimeConfig();
   if (!mail.enabled || !mail.available) {
@@ -105,10 +112,17 @@ export async function disableEmailOtp(
   uid: string,
   currentPassword: string | undefined,
   code: string | undefined,
+  options: { reauthenticated?: boolean } = {},
 ): Promise<EmailOtpResult> {
-  const auth = await verifyPasswordAndSecondFactor(uid, currentPassword, code);
-  if (!auth.success) {
-    return failure(auth.reason, auth.error);
+  if (!options.reauthenticated) {
+    const auth = await verifyPasswordAndSecondFactor(
+      uid,
+      currentPassword,
+      code,
+    );
+    if (!auth.success) {
+      return failure(auth.reason, auth.error);
+    }
   }
 
   const result = await withDataLock(async (): Promise<EmailOtpResult> => {

@@ -177,6 +177,15 @@ Password hashing rules
 - Session lifetime is 14 days. «Sign out everywhere» on `/settings` calls
   `POST /api/auth/logout` with `{ "all": true }` and revokes every session of the
   account.
+- A protected settings action (email add/remove, password/phrase change,
+  TOTP/email-OTP setup, login change) accepts a **10-minute sudo window**:
+  `POST /api/auth/re-auth` checks the password and, with TOTP, a current or
+  backup code, writes `sudoUntil` to the session record and sets the httpOnly
+  `__Host-dcs_sudo` cookie (dev `dcs_sudo`). The cookie is bound to the session
+  `jti`; `revokeSession` kills it, `DELETE /api/auth/re-auth` clears it, and
+  the window is not extended by actions. No sudo is issued automatically after
+  login. Account deletion deliberately does **not** accept sudo: it always
+  requires the password and, with TOTP, a current code.
 - Upgrading from a version without `jti` invalidates old cookies once: users
   sign in again, which is expected after a session-format change.
 
@@ -226,6 +235,7 @@ window, so only failures count):
 | `POST /api/auth/recover/verify` | 5 failures / 15 min | `429`, `Retry-After` |
 | `POST /api/auth/recover/update` | 5 / 15 min | `429`, `Retry-After` |
 | `PUT /api/auth/profile`, `POST /api/auth/phrase` | 10 / 10 min | `429`, `Retry-After` |
+| `POST /api/auth/re-auth`, `DELETE /api/auth/profile` | 10 / 10 min | `429`, `Retry-After` |
 
 The limiter keeps a debounced snapshot in `<data-dir>/.state/rate-limit.json`, so
 a restart does not reset the windows. Logins and recovery also have a

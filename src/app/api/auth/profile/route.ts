@@ -1,6 +1,11 @@
 import { NextResponse } from 'next/server';
 
 import { jsonError, unauthorized } from '@/lib/api/respond';
+import {
+  appendSetCookies,
+  appendSudoCookie,
+  sudoFailureResponse,
+} from '@/lib/api/sudo';
 import { getInstanceConfig } from '@/lib/config';
 import { normalizeLogin } from '@/lib/ids';
 import { normalizeEmail } from '@/lib/mail/address';
@@ -13,18 +18,19 @@ import {
   getAuthRateLimiter,
   rateLimitKey,
 } from '@/lib/security/rate-limit';
-import { verifyPasswordAndSecondFactor } from '@/lib/security/re-auth';
+import { requireSudo } from '@/lib/security/require-sudo';
 import { revokeAllSessionsForUser } from '@/lib/security/sessions';
+import {
+  clearSudo,
+  clearSudoCookieHeaders,
+  type IssuedSudo,
+} from '@/lib/security/sudo';
 import {
   deleteUserAccount,
   getStoredUser,
   updateUserProfile,
 } from '@/lib/server-auth';
-import {
-  clearSessionCookieHeaders,
-  getSessionUid,
-  readSession,
-} from '@/lib/session';
+import { clearSessionCookieHeaders, getActiveSession } from '@/lib/session';
 
 /**
  * ─── LANDMARK: PROFILE (uid из сессии) ──────────────────────────────────────
@@ -33,8 +39,9 @@ import {
  */
 export async function PUT(request: Request) {
   try {
-    const uid = await getSessionUid(request);
-    if (!uid) return unauthorized();
+    const session = await getActiveSession(request);
+    if (!session) return unauthorized();
+    const uid = session.uid;
 
     const limiter = getAuthRateLimiter().check(
       rateLimitKey('profile-update', request, uid),
@@ -80,21 +87,24 @@ export async function PUT(request: Request) {
     const emailLoginChange =
       nextLogin !== oldLogin &&
       (normalizeEmail(oldLogin) !== null || normalizeEmail(nextLogin) !== null);
-    if (emailLoginChange) {
-      // Старый или новый логин — email: украденной cookie мало, нужен
-      // текущий пароль и второй фактор (если он включён).
-      const auth = await verifyPasswordAndSecondFactor(
-        uid,
+    const changesPassword =
+      typeof newPassword === 'string' && newPassword.trim() !== '';
+    const changesPhrase = newRecoveryPhrase !== undefined;
+    const protectedChange =
+      emailLoginChange || changesPassword || changesPhrase;
+
+    let protectedSudo = false;
+    let issuedSudo: IssuedSudo | undefined;
+    if (protectedChange) {
+      // Пароль/фраза/email-логин — одно подтверждение личности: действующая
+      // sudo-cookie или (переходно) currentPassword + TOTP из тела.
+      const guard = await requireSudo(request, session, {
         currentPassword,
-        totpCode,
-      );
-      if (!auth.success) {
-        return jsonError(
-          auth.reason === 'totp_unavailable' ? 503 : 403,
-          auth.error,
-          auth.reason,
-        );
-      }
+        code: totpCode,
+      });
+      if (!guard.ok) return sudoFailureResponse(guard);
+      protectedSudo = true;
+      issuedSudo = guard.issued;
     }
 
     const result = await updateUserProfile(
@@ -103,7 +113,7 @@ export async function PUT(request: Request) {
       newDisplayName,
       newPassword,
       newRecoveryPhrase,
-      { currentPassword },
+      { currentPassword, reauthenticated: protectedChange },
     );
 
     if (!result.success || !result.user) {
@@ -120,12 +130,9 @@ export async function PUT(request: Request) {
 
     // Пароль/фраза сменились — гасим остальные устройства, оставляя текущую
     // сессию: пользователь не должен вылетать с той вкладки, где менял пароль.
-    const credentialsChanged =
-      (typeof newPassword === 'string' && newPassword.trim() !== '') ||
-      newRecoveryPhrase !== undefined;
+    const credentialsChanged = changesPassword || changesPhrase;
     if (credentialsChanged) {
-      const session = await readSession(request);
-      await revokeAllSessionsForUser(uid, session?.jti);
+      await revokeAllSessionsForUser(uid, session.jti);
     }
 
     const after = await getStoredUser(uid);
@@ -144,7 +151,16 @@ export async function PUT(request: Request) {
       }
     }
 
-    return NextResponse.json({ success: true, user: result.user });
+    const response = NextResponse.json({
+      success: true,
+      user: result.user,
+    });
+    if (protectedSudo) {
+      appendSudoCookie(response, issuedSudo);
+      // Смена секрета/контакта снимает окно: cookie выдана на старые правила.
+      return appendSetCookies(response, await clearSudo(session));
+    }
+    return response;
   } catch (error) {
     console.error('Profile update error:', error);
     return jsonError(500, 'An unexpected error occurred.');
@@ -165,10 +181,25 @@ export async function PUT(request: Request) {
  */
 export async function DELETE(request: Request) {
   try {
-    const uid = await getSessionUid(request);
-    if (!uid) return unauthorized();
+    const session = await getActiveSession(request);
+    if (!session) return unauthorized();
+    const uid = session.uid;
+
+    const limiter = getAuthRateLimiter().check(
+      rateLimitKey('profile-delete', request, uid),
+      AUTH_MUTATION_RATE_LIMIT,
+    );
+    if (!limiter.allowed) {
+      return jsonError(
+        429,
+        'Too many attempts. Try again later.',
+        'rate_limited',
+        { 'Retry-After': String(limiter.retryAfterSeconds) },
+      );
+    }
 
     let password = '';
+    let code = '';
     const parsedBody = await readAuthJson(request);
     if (!parsedBody.ok && parsedBody.status === 413) {
       return jsonError(parsedBody.status, parsedBody.error, parsedBody.reason);
@@ -178,23 +209,29 @@ export async function DELETE(request: Request) {
         typeof parsedBody.body.password === 'string'
           ? parsedBody.body.password
           : '';
+      code =
+        typeof parsedBody.body.code === 'string' ? parsedBody.body.code : '';
     }
 
     if (!password.trim()) {
       return jsonError(400, 'Password is required.', 'invalid_input');
     }
 
-    const result = await deleteUserAccount(uid, password);
+    // Удаление всегда сильнее sudo: requireSudo здесь не вызывается, нужен
+    // отдельный пароль и код второго фактора (если он включён).
+    const result = await deleteUserAccount(uid, password, code);
 
     if (!result.success) {
       const status =
-        result.reason === 'invalid_password'
+        result.reason === 'invalid_password' || result.reason === 'totp_invalid'
           ? 403
-          : result.reason === 'not_found'
-            ? 404
-            : result.reason === 'failed'
-              ? 500
-              : 400;
+          : result.reason === 'totp_unavailable'
+            ? 503
+            : result.reason === 'not_found'
+              ? 404
+              : result.reason === 'failed'
+                ? 500
+                : 400;
       return jsonError(
         status,
         result.error || 'Failed to delete the account.',
@@ -204,7 +241,10 @@ export async function DELETE(request: Request) {
 
     const response = NextResponse.json({ success: true });
     // Сессия больше не нужна: профиля нет, cookie стираем сразу.
-    for (const header of clearSessionCookieHeaders()) {
+    for (const header of [
+      ...clearSessionCookieHeaders(),
+      ...clearSudoCookieHeaders(),
+    ]) {
       response.headers.append('Set-Cookie', header);
     }
     return response;
