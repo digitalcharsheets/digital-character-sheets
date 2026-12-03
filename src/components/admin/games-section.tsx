@@ -33,7 +33,6 @@ import { Switch } from '@/components/ui/switch';
 import { useTranslation } from '@/context/language-context';
 import type { ModuleStatus } from '@/games/types';
 import { useViewportFlags } from '@/hooks/use-viewport-flags';
-import { cn } from '@/lib/utils';
 
 interface AdminGame {
   id: string;
@@ -71,13 +70,6 @@ const statusBadgeVariant = (value: ModuleStatus) =>
     : value === 'test'
       ? ('warning' as const)
       : ('secondary' as const);
-
-const statusTriggerClass = (value: ModuleStatus) =>
-  value === 'published'
-    ? 'border-success/30 bg-success-soft text-success-soft-foreground'
-    : value === 'test'
-      ? 'border-warning/30 bg-warning-soft text-warning-soft-foreground'
-      : 'border-border bg-secondary text-secondary-foreground';
 
 /**
  * ─── LANDMARK: ADMIN GAMES SECTION ────────────────────────────────────────
@@ -460,13 +452,7 @@ export function AdminGamesSection() {
                     void updateStatus(settingsGame.id, value as ModuleStatus)
                   }
                 >
-                  <SelectTrigger
-                    id={`publication-status-${settingsGame.id}`}
-                    className={cn(
-                      'h-9 w-full rounded-full border px-3 text-xs font-semibold',
-                      statusTriggerClass(settingsGame.status),
-                    )}
-                  >
+                  <SelectTrigger id={`publication-status-${settingsGame.id}`}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
