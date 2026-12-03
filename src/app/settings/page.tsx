@@ -35,13 +35,23 @@ import { PasswordInput } from '@/components/ui/password-input';
 import { Separator } from '@/components/ui/separator';
 import { useTranslation } from '@/context/language-context';
 import { useLocalAuth } from '@/context/local-auth-context';
+import { SudoProvider, useSudo } from '@/context/sudo-context';
 import { useUISettings } from '@/hooks/use-ui-settings';
 import { currentPathname, loginPath, safeInternalPath } from '@/lib/routes';
 import { MIN_PASSWORD_LENGTH } from '@/lib/security/password-policy';
 import { phrasePolicyError } from '@/lib/security/phrase-policy';
 
 export default function ProfileSettingsPage() {
+  return (
+    <SudoProvider>
+      <ProfileSettingsContent />
+    </SudoProvider>
+  );
+}
+
+function ProfileSettingsContent() {
   const { user, isUserLoading, restoreSession } = useLocalAuth();
+  const { sudoFetch } = useSudo();
   const { t } = useTranslation();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -59,10 +69,6 @@ export default function ProfileSettingsPage() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [recoveryPhrase, setRecoveryPhrase] = useState('');
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [loginPassword, setLoginPassword] = useState('');
-  const [loginTotpCode, setLoginTotpCode] = useState('');
-  const [loginError, setLoginError] = useState('');
   const [generalError, setGeneralError] = useState('');
   const [generalSuccess, setGeneralSuccess] = useState('');
   const [securityError, setSecurityError] = useState('');
@@ -95,32 +101,15 @@ export default function ProfileSettingsPage() {
     if (!user) return;
     setGeneralError('');
     setGeneralSuccess('');
-    setLoginError('');
-
-    const emailLoginChange =
-      (username.includes('@') || user.username.includes('@')) &&
-      username.trim().toLowerCase() !== user.username;
-    if (emailLoginChange && !loginPassword) {
-      setLoginError(t('settings.currentPasswordRequired'));
-      return;
-    }
-    if (emailLoginChange && user.totpEnabled && !loginTotpCode.trim()) {
-      setLoginError(t('settings.twoFactorRequired'));
-      return;
-    }
 
     setSavingGeneral(true);
     try {
-      const res = await fetch('/api/auth/profile', {
+      const res = await sudoFetch('/api/auth/profile', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           newUsername: username,
           newDisplayName: displayName,
-          // Пароль нужен только при смене логина на email или с него: смена
-          // имени и обычного логина его не требует.
-          currentPassword: emailLoginChange ? loginPassword : undefined,
-          totpCode: emailLoginChange ? loginTotpCode || undefined : undefined,
         }),
       });
 
@@ -128,20 +117,12 @@ export default function ProfileSettingsPage() {
       if (data.success) {
         restoreSession(data.user);
         setGeneralSuccess(t('settings.saved'));
-        setLoginPassword('');
-        setLoginTotpCode('');
-        setLoginError('');
-      } else if (
-        emailLoginChange &&
-        ['invalid_password', 'totp_invalid', 'totp_unavailable'].includes(
-          data.reason,
-        )
-      ) {
-        setLoginError(data.error || t('settings.saveFailed'));
+      } else if (data.reason === 'sudo_required') {
+        setGeneralError(t('settings.reauthLocked'));
       } else {
         setGeneralError(data.error || t('settings.saveFailed'));
       }
-    } catch (err) {
+    } catch {
       setGeneralError(t('common.serverConnectionFailed'));
     } finally {
       setSavingGeneral(false);
@@ -165,14 +146,10 @@ export default function ProfileSettingsPage() {
       setSecurityError(t('auth.phrasePolicy'));
       return;
     }
-    if ((changesPassword || changesPhrase) && !currentPassword) {
-      setSecurityError(t('settings.currentPasswordRequired'));
-      return;
-    }
 
     setSavingSecurity(true);
     try {
-      const res = await fetch('/api/auth/profile', {
+      const res = await sudoFetch('/api/auth/profile', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -182,8 +159,6 @@ export default function ProfileSettingsPage() {
           newDisplayName: user.displayName || '',
           newPassword: password || undefined,
           newRecoveryPhrase: recoveryPhrase || undefined,
-          currentPassword:
-            changesPassword || changesPhrase ? currentPassword : undefined,
         }),
       });
 
@@ -194,7 +169,8 @@ export default function ProfileSettingsPage() {
         setSecuritySuccess(t('settings.saved'));
         setPassword('');
         setRecoveryPhrase('');
-        setCurrentPassword('');
+      } else if (data.reason === 'sudo_required') {
+        setSecurityError(t('settings.reauthLocked'));
       } else {
         setSecurityError(data.error || t('settings.saveFailed'));
       }
@@ -297,42 +273,9 @@ export default function ProfileSettingsPage() {
                   />
                 </div>
                 {emailLoginChange && (
-                  <div className="space-y-3 rounded-md border p-3">
-                    <p className="text-muted-foreground text-xs">
-                      {t('settings.emailChangeHint')}
-                    </p>
-                    <div className="space-y-2">
-                      <Label htmlFor="email-change-password">
-                        {t('settings.currentPassword')}
-                      </Label>
-                      <PasswordInput
-                        id="email-change-password"
-                        value={loginPassword}
-                        onChange={(e) => setLoginPassword(e.target.value)}
-                        placeholder={t('settings.currentPasswordPlaceholder')}
-                        autoComplete="current-password"
-                      />
-                    </div>
-                    {user.totpEnabled && (
-                      <div className="space-y-2">
-                        <Label htmlFor="email-change-totp">
-                          {t('settings.emailChangeTotp')}
-                        </Label>
-                        <Input
-                          id="email-change-totp"
-                          inputMode="numeric"
-                          autoComplete="one-time-code"
-                          value={loginTotpCode}
-                          onChange={(e) => setLoginTotpCode(e.target.value)}
-                        />
-                      </div>
-                    )}
-                    {loginError && (
-                      <p className="text-destructive text-sm" role="alert">
-                        {loginError}
-                      </p>
-                    )}
-                  </div>
+                  <p className="text-muted-foreground text-xs">
+                    {t('settings.emailChangeHint')}
+                  </p>
                 )}
               </CardContent>
               <CardFooter>
@@ -402,21 +345,6 @@ export default function ProfileSettingsPage() {
                     <AlertDescription>{securitySuccess}</AlertDescription>
                   </Alert>
                 )}
-                <div className="space-y-2">
-                  <Label htmlFor="currentPassword">
-                    {t('settings.currentPassword')}
-                  </Label>
-                  <PasswordInput
-                    id="currentPassword"
-                    value={currentPassword}
-                    onChange={(e) => setCurrentPassword(e.target.value)}
-                    placeholder={t('settings.currentPasswordPlaceholder')}
-                    autoComplete="current-password"
-                  />
-                  <p className="text-muted-foreground text-xs">
-                    {t('settings.currentPasswordHint')}
-                  </p>
-                </div>
                 <div className="space-y-2">
                   <Label htmlFor="password">{t('common.newPassword')}</Label>
                   <PasswordInput

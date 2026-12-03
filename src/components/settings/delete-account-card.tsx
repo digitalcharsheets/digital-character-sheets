@@ -44,10 +44,13 @@ export function DeleteAccountCard() {
 
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
   const [error, setError] = useState('');
 
   const passwordRef = useRef<HTMLInputElement>(null);
+
+  if (!user) return null;
 
   const handleOpenChange = (next: boolean) => {
     // Во время удаления диалог не закрываем: запрос уже ушёл.
@@ -55,6 +58,7 @@ export function DeleteAccountCard() {
     setOpen(next);
     if (!next) {
       setPassword('');
+      setCode('');
       setError('');
     }
   };
@@ -65,6 +69,12 @@ export function DeleteAccountCard() {
     }
     if (reason === 'invalid_input') {
       return t('settings.deleteAccountPasswordRequired');
+    }
+    if (reason === 'totp_invalid') {
+      return t('settings.twoFactorInvalid');
+    }
+    if (reason === 'totp_unavailable') {
+      return t('settings.twoFactorUnavailable');
     }
     return message || t('settings.deleteAccountFailed');
   };
@@ -77,11 +87,15 @@ export function DeleteAccountCard() {
       setError(t('settings.deleteAccountPasswordRequired'));
       return;
     }
+    if (user.totpEnabled && !code.trim()) {
+      setError(t('settings.twoFactorRequired'));
+      return;
+    }
 
     setError('');
     setIsDeleting(true);
 
-    const result = await deleteAccount(password);
+    const result = await deleteAccount(password, code);
 
     if (result.success) {
       // Аккаунта больше нет: сервер уже стёр cookie, контекст — localStorage.
@@ -164,6 +178,26 @@ export function DeleteAccountCard() {
               </p>
             </div>
 
+            {user.totpEnabled && (
+              <div className="space-y-2">
+                <Label htmlFor="delete-account-code">
+                  {t('settings.secondFactorCodeLabel')}
+                </Label>
+                <Input
+                  id="delete-account-code"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  value={code}
+                  onChange={(event) => setCode(event.target.value)}
+                  placeholder={t('settings.secondFactorCodePlaceholder')}
+                  disabled={isDeleting}
+                />
+                <p className="text-muted-foreground text-xs">
+                  {t('settings.deleteAccountTotpHint')}
+                </p>
+              </div>
+            )}
+
             {error && (
               <p
                 role="alert"
@@ -186,7 +220,11 @@ export function DeleteAccountCard() {
               <Button
                 type="submit"
                 variant="destructive"
-                disabled={!password.trim() || isDeleting}
+                disabled={
+                  !password.trim() ||
+                  (user.totpEnabled && !code.trim()) ||
+                  isDeleting
+                }
                 data-testid="delete-account-confirm"
               >
                 {isDeleting

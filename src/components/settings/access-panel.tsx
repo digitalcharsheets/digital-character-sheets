@@ -7,9 +7,8 @@ import { Clock, Lock, LockOpen } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/context/language-context';
+import { useSudo } from '@/context/sudo-context';
 import { cn } from '@/lib/utils';
-
-import { ReauthDialog } from './reauth-dialog';
 
 type AccessState = 'loading' | 'locked' | 'unlocked' | 'expired';
 
@@ -29,10 +28,10 @@ interface ReauthStateResponse {
  */
 export function AccessPanel() {
   const { t, language } = useTranslation();
+  const { requestSudo } = useSudo();
   const [state, setState] = useState<AccessState>('loading');
   const [expiresAt, setExpiresAt] = useState<string | null>(null);
   const [error, setError] = useState('');
-  const [reauthOpen, setReauthOpen] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -63,10 +62,13 @@ export function AccessPanel() {
     const onVisible = () => {
       if (document.visibilityState === 'visible') void load();
     };
+    const onSudoChanged = () => void load();
     window.addEventListener('focus', onFocus);
+    window.addEventListener('dcs:sudo-changed', onSudoChanged);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       window.removeEventListener('focus', onFocus);
+      window.removeEventListener('dcs:sudo-changed', onSudoChanged);
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [load]);
@@ -121,7 +123,8 @@ export function AccessPanel() {
   const action = async () => {
     setError('');
     if (!unlocked) {
-      setReauthOpen(true);
+      const confirmed = await requestSudo();
+      if (confirmed) await load();
       return;
     }
     try {
@@ -135,63 +138,51 @@ export function AccessPanel() {
   };
 
   return (
-    <>
-      <section
-        aria-live="polite"
-        data-testid="access-panel"
-        className={cn(
-          'sticky top-0 z-20 mb-6 rounded-lg border p-3 shadow-sm',
-          unlocked
-            ? 'border-success/40 bg-success-soft text-success-soft-foreground'
-            : 'border-warning/40 bg-warning-soft text-warning-soft-foreground',
-        )}
-      >
-        <div className="flex flex-wrap items-start gap-3">
-          <div
-            className={cn(
-              'grid h-9 w-9 shrink-0 place-items-center rounded-md',
-              unlocked ? 'bg-success/15' : 'bg-warning/15',
-            )}
-          >
-            <Icon className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="font-headline text-sm font-bold">{copy.title}</h2>
-              <Badge variant={unlocked ? 'success' : 'warning'}>
-                {copy.badge}
-              </Badge>
-            </div>
-            <p className="mt-1 text-xs leading-relaxed opacity-80">
-              {copy.description}
-            </p>
-          </div>
-          <Button
-            type="button"
-            size="sm"
-            variant={unlocked ? 'outline' : 'default'}
-            className="w-full sm:w-auto"
-            onClick={action}
-          >
-            {copy.action}
-          </Button>
+    <section
+      aria-live="polite"
+      data-testid="access-panel"
+      className={cn(
+        'sticky top-0 z-20 mb-6 rounded-lg border p-3 shadow-sm',
+        unlocked
+          ? 'border-success/40 bg-success-soft text-success-soft-foreground'
+          : 'border-warning/40 bg-warning-soft text-warning-soft-foreground',
+      )}
+    >
+      <div className="flex flex-wrap items-start gap-3">
+        <div
+          className={cn(
+            'grid h-9 w-9 shrink-0 place-items-center rounded-md',
+            unlocked ? 'bg-success/15' : 'bg-warning/15',
+          )}
+        >
+          <Icon className="h-5 w-5" aria-hidden="true" />
         </div>
-        {error && (
-          <p role="alert" className="mt-2 text-xs font-medium">
-            {error}
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="font-headline text-sm font-bold">{copy.title}</h2>
+            <Badge variant={unlocked ? 'success' : 'warning'}>
+              {copy.badge}
+            </Badge>
+          </div>
+          <p className="mt-1 text-xs leading-relaxed opacity-80">
+            {copy.description}
           </p>
-        )}
-      </section>
-
-      <ReauthDialog
-        open={reauthOpen}
-        onOpenChange={setReauthOpen}
-        onSuccess={(nextExpiresAt) => {
-          setState('unlocked');
-          setExpiresAt(nextExpiresAt);
-          setError('');
-        }}
-      />
-    </>
+        </div>
+        <Button
+          type="button"
+          size="sm"
+          variant={unlocked ? 'outline' : 'default'}
+          className="w-full sm:w-auto"
+          onClick={action}
+        >
+          {copy.action}
+        </Button>
+      </div>
+      {error && (
+        <p role="alert" className="mt-2 text-xs font-medium">
+          {error}
+        </p>
+      )}
+    </section>
   );
 }

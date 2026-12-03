@@ -757,6 +757,8 @@ export const enTranslations = {
     'Your profile, every character sheet and the recovery phrase of this account will be erased. The login will become free again, and a new account registered under it will receive a new identifier. Right after deletion the account is gone, while the sheets and the profile go to a service trash for 14 days and are then destroyed. Only the operator can restore the account, and only within those 14 days.',
   'settings.deleteAccountPasswordLabel': 'Confirm your password',
   'settings.deleteAccountPasswordPlaceholder': 'Enter your current password',
+  'settings.deleteAccountTotpHint':
+    'A current app or backup code is required even when the access panel is green.',
   'settings.deleteAccountPasswordHint':
     'Enter your current password to confirm that this is your account.',
   'settings.deleteAccountConfirmAction': 'Delete Account Permanently',
@@ -1039,13 +1041,12 @@ export const enTranslations = {
   'settings.emailRequestFailed': 'Could not send the email. Try again later.',
   'settings.removeEmail': 'Remove email',
   'settings.removeEmailHint':
-    'Requires the current password and, if enabled, a two-factor code.',
+    'Confirms your identity in the access dialog when the window is locked.',
   'settings.removeEmailConfirm': 'Remove the mail contact and queued letters?',
   'settings.removeEmailPassword': 'Current password',
   'settings.removeEmailCode': 'Two-factor code',
   'settings.emailRemoved': 'Email removed.',
-  'settings.emailRemoveFailed':
-    'Could not remove the email. Check the password and code.',
+  'settings.emailRemoveFailed': 'Could not remove the email. Try again.',
   'auth.verifyEmail.title': 'Email confirmation',
   'auth.verifyEmail.verifying': 'Confirming the address…',
   'auth.verifyEmail.success':
@@ -1066,7 +1067,7 @@ export const enTranslations = {
   'settings.emailChangeTotp':
     'Two-factor code (required when changing an email login)',
   'settings.emailChangeHint':
-    'Changing a login to or from an email requires the current password and, with two-factor authentication, a code.',
+    'Changing a login to or from an email asks for confirmation in the access dialog.',
   'auth.resetByEmail': 'Reset by email',
   'auth.resetEmailTitle': 'Reset password',
   'auth.resetEmailRequestDesc':
@@ -1121,11 +1122,10 @@ export const enTranslations = {
   'admin.mailNoAudience': 'There are no confirmed addresses yet.',
   'settings.addEmail': 'Add email',
   'settings.addEmailHint':
-    'You can add a contact without changing the login. It must be confirmed; the current password and, with two-factor authentication, a code are required.',
+    'Add a contact without changing the login. It still needs email confirmation; the access dialog opens if the window is locked.',
   'settings.emailInput': 'Email address',
   'settings.emailAdded': 'Verification email sent to the new address.',
-  'settings.emailAddFailed':
-    'Could not add the address. Check the password and code.',
+  'settings.emailAddFailed': 'Could not add the address. Try again.',
   'settings.emailAddInvalidPassword':
     'The current password did not match. Check the keyboard layout and Caps Lock.',
   'settings.emailAddTotpInvalid':

@@ -6,6 +6,7 @@ import { MailCheck, MailX, ShieldCheck } from 'lucide-react';
 
 import { useTranslation } from '@/context/language-context';
 import { useLocalAuth } from '@/context/local-auth-context';
+import { useSudo } from '@/context/sudo-context';
 
 import {
   Alert,
@@ -19,7 +20,6 @@ import {
   CardTitle,
   Input,
   Label,
-  PasswordInput,
 } from './card-kit';
 
 interface TotpResponse {
@@ -35,8 +35,8 @@ interface TotpResponse {
 /**
  * ─── LANDMARK: TOTP SETTINGS ───────────────────────────────────────────────
  * Два способа подтверждения входа в одной карточке: приложение (TOTP) и код
- * на почту. Включение обоих требует текущий пароль, а при включённом TOTP —
- * и действующий код; поэтому поля пароля и кода общие, а действия — разные.
+ * на почту. Защищённые действия идут через sudo-окно; действующий код TOTP
+ * нужен только для включения/выключения второго фактора.
  *
  * Секрет TOTP показывается один раз, backup-коды — тоже. Секрет не попадает в
  * лог и не сохраняется в localStorage: пользователь переносит его в
@@ -49,7 +49,7 @@ interface TotpResponse {
 export function TotpCard() {
   const { t } = useTranslation();
   const { user, updateUser } = useLocalAuth();
-  const [password, setPassword] = useState('');
+  const { sudoFetch } = useSudo();
   const [code, setCode] = useState('');
   const [pendingSecret, setPendingSecret] = useState<string | null>(null);
   const [pendingQr, setPendingQr] = useState<string | null>(null);
@@ -83,6 +83,9 @@ export function TotpCard() {
     if (data.reason === 'invalid_password') {
       return t('settings.currentPasswordRequired');
     }
+    if (data.reason === 'sudo_required') {
+      return t('settings.reauthLocked');
+    }
     return data.error || t('settings.saveFailed');
   };
 
@@ -90,7 +93,7 @@ export function TotpCard() {
     path: string,
     body: Record<string, unknown>,
   ): Promise<TotpResponse> => {
-    const res = await fetch(path, {
+    const res = await sudoFetch(path, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
@@ -115,9 +118,7 @@ export function TotpCard() {
 
   const startSetup = () =>
     run(async () => {
-      const data = await post('/api/auth/totp/setup', {
-        currentPassword: password,
-      });
+      const data = await post('/api/auth/totp/setup', {});
       if (!data.success || !data.secret) {
         setError(message(data));
         return;
@@ -144,17 +145,13 @@ export function TotpCard() {
       setPendingUri(null);
       setSecretVisible(false);
       setBackupCodes(data.backupCodes);
-      setPassword('');
       setCode('');
       if (user) updateUser({ ...user, totpEnabled: true });
     });
 
   const disable = () =>
     run(async () => {
-      const data = await post('/api/auth/totp/disable', {
-        currentPassword: password,
-        code,
-      });
+      const data = await post('/api/auth/totp/disable', { code });
       if (!data.success) {
         setError(message(data));
         return;
@@ -164,7 +161,6 @@ export function TotpCard() {
       setPendingUri(null);
       setSecretVisible(false);
       setBackupCodes(null);
-      setPassword('');
       setCode('');
       if (user) updateUser({ ...user, totpEnabled: false });
     });
@@ -181,9 +177,7 @@ export function TotpCard() {
 
   const regenerate = () =>
     run(async () => {
-      const data = await post('/api/auth/totp/backup-codes', {
-        currentPassword: password,
-      });
+      const data = await post('/api/auth/totp/backup-codes', {});
       if (!data.success || !data.backupCodes) {
         setError(message(data));
         return;
@@ -197,6 +191,9 @@ export function TotpCard() {
     }
     if (data.reason === 'invalid_password') {
       return t('settings.currentPasswordRequired');
+    }
+    if (data.reason === 'sudo_required') {
+      return t('settings.reauthLocked');
     }
     if (data.reason === 'totp_invalid') return t('settings.twoFactorInvalid');
     if (data.reason === 'totp_unavailable') {
@@ -219,13 +216,10 @@ export function TotpCard() {
     setEmailNotice('');
     setEmailBusy(true);
     try {
-      const response = await fetch('/api/auth/email-otp', {
+      const response = await sudoFetch('/api/auth/email-otp', {
         method: emailOtpEnabled ? 'DELETE' : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          currentPassword: password,
-          ...(enabled && code.trim() ? { code: code.trim() } : {}),
-        }),
+        body: JSON.stringify({}),
       });
       const data = (await response
         .json()
@@ -372,17 +366,6 @@ export function TotpCard() {
           </div>
         )}
 
-        <div className="space-y-2">
-          <Label htmlFor="totp-password">{t('settings.currentPassword')}</Label>
-          <PasswordInput
-            id="totp-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder={t('settings.currentPasswordPlaceholder')}
-            autoComplete="current-password"
-          />
-        </div>
-
         {(pendingSecret || enabled) && (
           <div className="space-y-2">
             <Label htmlFor="totp-code">{t('auth.totpCode')}</Label>
@@ -402,7 +385,7 @@ export function TotpCard() {
             <Button
               type="button"
               onClick={startSetup}
-              disabled={busy || !password}
+              disabled={busy}
               className="h-auto w-full py-2 whitespace-normal sm:w-auto"
             >
               {t('settings.twoFactorSetup')}
@@ -419,7 +402,7 @@ export function TotpCard() {
                 type="button"
                 variant="outline"
                 onClick={regenerate}
-                disabled={busy || !password}
+                disabled={busy}
               >
                 {t('settings.twoFactorRegenerate')}
               </Button>
@@ -427,7 +410,7 @@ export function TotpCard() {
                 type="button"
                 variant="destructive"
                 onClick={disable}
-                disabled={busy || !password || !code}
+                disabled={busy || !code}
               >
                 {t('settings.twoFactorDisable')}
               </Button>
@@ -522,7 +505,7 @@ export function TotpCard() {
               type="button"
               variant={emailOtpEnabled ? 'outline' : 'default'}
               onClick={toggleEmailOtp}
-              disabled={emailBusy || !password}
+              disabled={emailBusy}
               className="w-full"
             >
               {emailBusy

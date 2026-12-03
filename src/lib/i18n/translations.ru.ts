@@ -763,6 +763,8 @@ export const ruTranslations = {
     'Профиль, все листы персонажей и фраза восстановления этого аккаунта будут стёрты. Логин снова станет свободным, а новый аккаунт под ним получит новый идентификатор. Сразу после удаления аккаунт недоступен, а листы и профиль попадают в служебную корзину на 14 дней; затем они уничтожаются. Вернуть аккаунт может только оператор и только в эти 14 дней.',
   'settings.deleteAccountPasswordLabel': 'Подтвердите пароль',
   'settings.deleteAccountPasswordPlaceholder': 'Введите текущий пароль',
+  'settings.deleteAccountTotpHint':
+    'Нужен действующий код из приложения или резервный — даже если панель доступа зелёная.',
   'settings.deleteAccountPasswordHint':
     'Введите текущий пароль, чтобы подтвердить, что это ваш аккаунт.',
   'settings.deleteAccountConfirmAction': 'Удалить аккаунт навсегда',
@@ -1042,13 +1044,12 @@ export const ruTranslations = {
     'Не удалось отправить письмо. Повторите позже.',
   'settings.removeEmail': 'Удалить почту',
   'settings.removeEmailHint':
-    'Нужен текущий пароль и, если включён, код второго фактора.',
+    'Подтверждение личности откроется в диалоге доступа, если окно заблокировано.',
   'settings.removeEmailConfirm': 'Удалить почтовый контакт и письма в очереди?',
   'settings.removeEmailPassword': 'Текущий пароль',
   'settings.removeEmailCode': 'Код двухфакторной аутентификации',
   'settings.emailRemoved': 'Почта удалена.',
-  'settings.emailRemoveFailed':
-    'Не удалось удалить почту. Проверьте пароль и код.',
+  'settings.emailRemoveFailed': 'Не удалось удалить почту. Повторите попытку.',
   'auth.verifyEmail.title': 'Подтверждение почты',
   'auth.verifyEmail.verifying': 'Подтверждаем адрес…',
   'auth.verifyEmail.success':
@@ -1069,7 +1070,7 @@ export const ruTranslations = {
   'settings.emailChangeTotp':
     'Код второго фактора (нужен при смене email-логина)',
   'settings.emailChangeHint':
-    'Смена логина на email или с email требует текущий пароль и, при двухфакторной аутентификации, код.',
+    'Смена логина на email или с email откроет подтверждение личности в диалоге доступа.',
   'auth.resetByEmail': 'Сбросить по почте',
   'auth.resetEmailTitle': 'Сброс пароля',
   'auth.resetEmailRequestDesc':
@@ -1125,11 +1126,10 @@ export const ruTranslations = {
   'admin.mailNoAudience': 'Подтверждённых адресов пока нет.',
   'settings.addEmail': 'Добавить почту',
   'settings.addEmailHint':
-    'Адрес можно добавить без смены логина. Его нужно подтвердить: понадобится текущий пароль и, при двухфакторной аутентификации, код.',
+    'Адрес можно добавить без смены логина. Его нужно подтвердить по ссылке; если окно доступа заблокировано, откроется диалог подтверждения.',
   'settings.emailInput': 'Адрес почты',
   'settings.emailAdded': 'Письмо с подтверждением отправлено на новый адрес.',
-  'settings.emailAddFailed':
-    'Не удалось добавить адрес. Проверьте пароль и код.',
+  'settings.emailAddFailed': 'Не удалось добавить адрес. Повторите попытку.',
   'settings.emailAddInvalidPassword':
     'Текущий пароль не подошёл. Проверьте раскладку и Caps Lock.',
   'settings.emailAddTotpInvalid':

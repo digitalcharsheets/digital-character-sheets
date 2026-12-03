@@ -16,9 +16,9 @@ import {
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { PasswordInput } from '@/components/ui/password-input';
 import { useTranslation } from '@/context/language-context';
 import { useLocalAuth } from '@/context/local-auth-context';
+import { useSudo } from '@/context/sudo-context';
 import { useEmailCooldown } from '@/hooks/use-email-cooldown';
 import {
   emailAddError,
@@ -31,8 +31,9 @@ import {
  * Почта появляется из email-логина, но после удаления её можно добавить снова
  * без переименования: адрес уходит в pending и подтверждается ссылкой.
  * Карточка даёт четыре операции: добавить, подтвердить, отправить ещё раз и
- * удалить. Добавление и удаление требуют пароль и, если включён, код второго
- * фактора; удаление работает и при выключенной почте.
+ * удалить. Добавление и удаление требуют подтверждения личности (sudo-окно),
+ * пароль спрашивается только в диалоге; удаление работает и при выключенной
+ * почте.
  *
  * У добавления своя `<form>`: карточка живёт вне формы профиля, поэтому Enter
  * в поле пароля отправляет адрес, а не сохраняет никнейм и логин. Ошибки
@@ -62,19 +63,16 @@ export function EmailVerifyBanner() {
 export function EmailCard() {
   const { t } = useTranslation();
   const { user, updateUser } = useLocalAuth();
+  const { sudoFetch } = useSudo();
   const [sending, setSending] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [removeOpen, setRemoveOpen] = useState(false);
-  const [removePassword, setRemovePassword] = useState('');
-  const [removeCode, setRemoveCode] = useState('');
   const [removeError, setRemoveError] = useState('');
   const [requestError, setRequestError] = useState('');
   const [success, setSuccess] = useState('');
   const [sentOnce, setSentOnce] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [newEmail, setNewEmail] = useState('');
-  const [addPassword, setAddPassword] = useState('');
-  const [addCode, setAddCode] = useState('');
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState('');
   const [addErrorField, setAddErrorField] = useState<EmailAddErrorField | null>(
@@ -83,22 +81,11 @@ export function EmailCard() {
   const cooldown = useEmailCooldown();
 
   const emailRef = useRef<HTMLInputElement>(null);
-  const addPasswordRef = useRef<HTMLInputElement>(null);
-  const addCodeRef = useRef<HTMLInputElement>(null);
-  const removePasswordRef = useRef<HTMLInputElement>(null);
-  const removeCodeRef = useRef<HTMLInputElement>(null);
 
   if (!user) return null;
 
   const focusAddField = (field: EmailAddErrorField | null) => {
     if (field === 'email') emailRef.current?.focus();
-    if (field === 'password') addPasswordRef.current?.focus();
-    if (field === 'code') addCodeRef.current?.focus();
-  };
-
-  const focusRemoveField = (field: EmailAddErrorField | null) => {
-    if (field === 'password') removePasswordRef.current?.focus();
-    if (field === 'code') removeCodeRef.current?.focus();
   };
 
   const showAddError = (reason: unknown, seconds = 0) => {
@@ -163,26 +150,24 @@ export function EmailCard() {
     }
     setAdding(true);
     try {
-      const response = await fetch('/api/auth/email/add', {
+      const response = await sudoFetch('/api/auth/email/add', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email: newEmail.trim(),
-          currentPassword: addPassword,
-          code: addCode,
-        }),
+        body: JSON.stringify({ email: newEmail.trim() }),
       });
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
         const seconds = retryAfterSeconds(response.headers.get('Retry-After'));
         if (data.reason === 'rate_limited') cooldown.start(seconds);
+        if (data.reason === 'sudo_required') {
+          setAddError(t('settings.reauthLocked'));
+          return;
+        }
         showAddError(data.reason, seconds);
         return;
       }
       const data = (await response.json()) as { pendingContactEmail?: string };
       setAddOpen(false);
-      setAddPassword('');
-      setAddCode('');
       setSuccess(t('settings.emailAdded'));
       setSentOnce(true);
       cooldown.start(60);
@@ -204,25 +189,22 @@ export function EmailCard() {
     setSuccess('');
     setRemoving(true);
     try {
-      const response = await fetch('/api/auth/email/remove', {
+      const response = await sudoFetch('/api/auth/email/remove', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          currentPassword: removePassword,
-          code: removeCode,
-        }),
+        body: JSON.stringify({}),
       });
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
         const seconds = retryAfterSeconds(response.headers.get('Retry-After'));
-        const info = emailAddError(data.reason);
-        setRemoveError(removeFailureText(data.reason, seconds));
-        focusRemoveField(info.field);
+        setRemoveError(
+          data.reason === 'sudo_required'
+            ? t('settings.reauthLocked')
+            : removeFailureText(data.reason, seconds),
+        );
         return;
       }
       setRemoveOpen(false);
-      setRemovePassword('');
-      setRemoveCode('');
       setSuccess(t('settings.emailRemoved'));
       updateUser({
         ...user,
@@ -313,52 +295,13 @@ export function EmailCard() {
                     aria-invalid={addErrorField === 'email' || undefined}
                   />
                 </div>
-                <div className="space-y-1">
-                  <Label htmlFor="add-email-password">
-                    {t('settings.removeEmailPassword')}
-                  </Label>
-                  <PasswordInput
-                    id="add-email-password"
-                    ref={addPasswordRef}
-                    autoComplete="current-password"
-                    value={addPassword}
-                    onChange={(event) => setAddPassword(event.target.value)}
-                    required
-                    aria-invalid={addErrorField === 'password' || undefined}
-                  />
-                </div>
-                {user.totpEnabled && (
-                  <div className="space-y-1">
-                    <Label htmlFor="add-email-code">
-                      {t('settings.removeEmailCode')}
-                    </Label>
-                    <Input
-                      id="add-email-code"
-                      ref={addCodeRef}
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
-                      value={addCode}
-                      onChange={(event) => setAddCode(event.target.value)}
-                      required
-                      aria-invalid={addErrorField === 'code' || undefined}
-                    />
-                  </div>
-                )}
                 {addError && (
                   <p className="text-destructive text-sm" role="alert">
                     {addError}
                   </p>
                 )}
                 <div className="flex flex-wrap gap-2">
-                  <Button
-                    type="submit"
-                    disabled={
-                      adding ||
-                      cooldown.active ||
-                      addPassword.trim() === '' ||
-                      (user.totpEnabled && addCode.trim() === '')
-                    }
-                  >
+                  <Button type="submit" disabled={adding || cooldown.active}>
                     {t('settings.addEmail')}
                     {cooldownSuffix}
                   </Button>
@@ -367,8 +310,6 @@ export function EmailCard() {
                     variant="ghost"
                     onClick={() => {
                       setAddOpen(false);
-                      setAddPassword('');
-                      setAddCode('');
                       setAddError('');
                       setAddErrorField(null);
                     }}
@@ -494,50 +435,13 @@ export function EmailCard() {
             <p className="text-sm font-medium">
               {t('settings.removeEmailConfirm')}
             </p>
-            <div className="space-y-1">
-              <Label htmlFor="remove-email-password">
-                {t('settings.removeEmailPassword')}
-              </Label>
-              <PasswordInput
-                id="remove-email-password"
-                ref={removePasswordRef}
-                autoComplete="current-password"
-                value={removePassword}
-                onChange={(event) => setRemovePassword(event.target.value)}
-                required
-              />
-            </div>
-            {user.totpEnabled && (
-              <div className="space-y-1">
-                <Label htmlFor="remove-email-code">
-                  {t('settings.removeEmailCode')}
-                </Label>
-                <Input
-                  id="remove-email-code"
-                  ref={removeCodeRef}
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  value={removeCode}
-                  onChange={(event) => setRemoveCode(event.target.value)}
-                  required
-                />
-              </div>
-            )}
             {removeError && (
               <p className="text-destructive text-sm" role="alert">
                 {removeError}
               </p>
             )}
             <div className="flex flex-wrap gap-2">
-              <Button
-                type="submit"
-                variant="destructive"
-                disabled={
-                  removing ||
-                  removePassword.trim() === '' ||
-                  (user.totpEnabled && removeCode.trim() === '')
-                }
-              >
+              <Button type="submit" variant="destructive" disabled={removing}>
                 {t('settings.removeEmail')}
               </Button>
               <Button
@@ -545,8 +449,6 @@ export function EmailCard() {
                 variant="ghost"
                 onClick={() => {
                   setRemoveOpen(false);
-                  setRemovePassword('');
-                  setRemoveCode('');
                   setRemoveError('');
                 }}
                 disabled={removing}

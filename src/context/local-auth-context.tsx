@@ -141,7 +141,7 @@ interface LocalAuthContextType {
    * Удалить СВОЙ аккаунт. Требует текущий пароль; при успехе сервер стирает
    * каталог и cookie, а контекст — локальный снимок профиля.
    */
-  deleteAccount: (password: string) => Promise<LoginResult>;
+  deleteAccount: (password: string, code?: string) => Promise<LoginResult>;
   logout: () => void;
   /** Выход на всех устройствах: гасит все сессии uid на сервере. */
   logoutEverywhere: () => Promise<boolean>;
@@ -332,12 +332,15 @@ export function LocalAuthProvider({ children }: { children: ReactNode }) {
    * приложение продолжило бы показывать «удалённого» пользователя до reload.
    */
   const deleteAccount = useCallback(
-    async (password: string): Promise<LoginResult> => {
+    async (password: string, code?: string): Promise<LoginResult> => {
       try {
         const res = await fetch('/api/auth/profile', {
           method: 'DELETE',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ password }),
+          body: JSON.stringify({
+            password,
+            ...(code ? { code } : {}),
+          }),
         });
 
         const data = await res.json().catch(() => null);
