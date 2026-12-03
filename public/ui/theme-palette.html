@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Три темы: палитра, статусы, уведомления</title>
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; background:#e9e9ef; color:#1c1d22; font-family:Inter, system-ui, sans-serif; }
+  .board { max-width:1440px; margin:0 auto; padding:28px 30px 36px; }
+  .head { display:flex; align-items:flex-end; justify-content:space-between; gap:20px; margin-bottom:18px; }
+  h1 { margin:0; font-family:Manrope, system-ui, sans-serif; font-size:30px; font-weight:800; letter-spacing:-.02em; }
+  .sub { color:#6f7286; font-size:12px; text-align:right; line-height:1.45; }
+  .grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; align-items:start; }
+  .theme { border:1px solid #c7c8d6; border-radius:12px; overflow:hidden; background:var(--bg); color:var(--fg); box-shadow:0 18px 40px -32px rgba(20,20,40,.55); }
+  .theme__head { padding:13px 16px 11px; border-bottom:1px solid var(--border); display:flex; align-items:baseline; justify-content:space-between; gap:10px; }
+  .theme__title { font-family:Manrope, system-ui, sans-serif; font-size:17px; font-weight:800; }
+  .theme__note { font-size:10px; color:var(--muted); }
+  .theme__body { padding:14px 16px 16px; display:flex; flex-direction:column; gap:12px; }
+  .surface { background:var(--card); border:1px solid var(--border); border-radius:9px; padding:12px; }
+  .row { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .label { font-size:10px; font-weight:700; letter-spacing:.09em; text-transform:uppercase; color:var(--muted); }
+  .btn { display:inline-flex; align-items:center; gap:6px; height:32px; padding:0 12px; border-radius:7px; border:1px solid var(--primary); background:var(--primary); color:var(--primary-fg); font-size:11.5px; font-weight:700; }
+  .btn--soft { background:var(--primary-soft); border-color:transparent; color:var(--primary-soft-fg); }
+  .input { height:34px; border:1px solid var(--input); border-radius:7px; background:var(--card); color:var(--fg); display:flex; align-items:center; padding:0 10px; font-size:11.5px; }
+  .input span { color:var(--muted); }
+  .focus { outline:2px solid var(--primary); outline-offset:2px; border-radius:7px; }
+  .swatches { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
+  .swatch { border:1px solid var(--border); border-radius:6px; overflow:hidden; font-size:8px; }
+  .swatch i { display:block; height:26px; background:var(--c); }
+  .swatch b { display:block; padding:3px 4px; font-weight:600; color:var(--muted); background:var(--card); }
+  .alerts { display:flex; flex-direction:column; gap:7px; }
+  .alert { display:flex; gap:8px; align-items:flex-start; padding:8px 9px; border-radius:7px; border:1px solid var(--a-border); background:var(--a-bg); color:var(--a-fg); font-size:10.5px; line-height:1.35; }
+  .alert .icon { width:16px; height:16px; flex:none; display:grid; place-items:center; border-radius:50%; background:var(--a-icon-bg); color:var(--a-icon); font-size:10px; font-weight:800; }
+  .alert b { display:block; font-size:10.5px; }
+  .alert span { display:block; opacity:.92; }
+  .badges { display:flex; gap:5px; flex-wrap:wrap; }
+  .badge { padding:2px 7px; border-radius:999px; font-size:9px; font-weight:700; background:var(--b-bg); color:var(--b-fg); border:1px solid var(--b-border); }
+  .contrast { display:grid; grid-template-columns:1fr 1fr; gap:4px 10px; font-size:9.5px; color:var(--muted); }
+  .contrast b { color:var(--fg); font-variant-numeric:tabular-nums; }
+  .ratio-ok { color:var(--success); font-weight:700; }
+  .icons { display:flex; gap:8px; align-items:center; }
+  .icons span { width:26px; height:26px; border-radius:7px; display:grid; place-items:center; background:var(--card); border:1px solid var(--border); font-size:12px; font-weight:800; }
+
+  .light {
+    --bg:hsl(240 18% 94%); --fg:hsl(228 12% 13%); --card:hsl(240 12% 96%); --muted:hsl(228 10% 38%);
+    --border:hsl(235 12% 78%); --input:hsl(235 10% 55%); --primary:hsl(232 53% 50%); --primary-fg:#fff;
+    --primary-soft:hsl(232 53% 91%); --primary-soft-fg:hsl(232 45% 34%);
+    --success:hsl(152 45% 22%); --success-bg:hsl(150 30% 94%); --success-fg:hsl(152 45% 22%);
+    --warning:hsl(32 65% 22%); --warning-bg:hsl(40 60% 93%); --warning-fg:hsl(32 65% 22%);
+    --info:hsl(232 50% 28%); --info-bg:hsl(230 50% 95%); --info-fg:hsl(232 50% 28%);
+    --danger:hsl(0 60% 44%); --danger-bg:hsl(0 55% 94%); --danger-fg:hsl(0 60% 32%);
+  }
+  .dark {
+    --bg:hsl(228 10% 11%); --fg:hsl(40 8% 96%); --card:hsl(228 9% 15%); --muted:hsl(40 6% 68%);
+    --border:hsl(228 8% 30%); --input:hsl(228 8% 46%); --primary:hsl(232 55% 55%); --primary-fg:#fff;
+    --primary-soft:hsl(232 55% 22%); --primary-soft-fg:hsl(232 70% 86%);
+    --success:hsl(152 35% 82%); --success-bg:hsl(152 25% 18%); --success-fg:hsl(152 35% 82%);
+    --warning:hsl(40 65% 82%); --warning-bg:hsl(40 30% 18%); --warning-fg:hsl(40 65% 82%);
+    --info:hsl(230 60% 85%); --info-bg:hsl(230 30% 20%); --info-fg:hsl(230 60% 85%);
+    --danger:hsl(0 55% 82%); --danger-bg:hsl(0 30% 20%); --danger-fg:hsl(0 55% 82%);
+  }
+  .warm {
+    --bg:hsl(38 38% 92%); --fg:hsl(28 18% 16%); --card:hsl(38 30% 95%); --muted:hsl(30 10% 38%);
+    --border:hsl(35 15% 72%); --input:hsl(35 12% 52%); --primary:hsl(232 38% 42%); --primary-fg:#fff;
+    --primary-soft:hsl(232 30% 90%); --primary-soft-fg:hsl(232 35% 30%);
+    --success:hsl(145 30% 22%); --success-bg:hsl(80 25% 92%); --success-fg:hsl(145 30% 22%);
+    --warning:hsl(32 65% 22%); --warning-bg:hsl(38 55% 92%); --warning-fg:hsl(32 65% 22%);
+    --info:hsl(220 25% 30%); --info-bg:hsl(220 20% 92%); --info-fg:hsl(220 25% 30%);
+    --danger:hsl(8 55% 30%); --danger-bg:hsl(12 45% 92%); --danger-fg:hsl(8 55% 30%);
+  }
+</style>
+</head>
+<body>
+<div class="board">
+  <div class="head">
+    <div>
+      <h1>Три темы: палитра, статусы, уведомления</h1>
+      <div class="sub">Стартовые значения для макета · WCAG: текст ≥4.5:1, иконки/границы ≥3:1<br>светлая — меньше синевы · тёмная — приподнятые поверхности · тёплая — бумага для чтения</div>
+    </div>
+    <div class="sub">v0.31.0 · cadad55<br>Digital Character Sheets · core UI</div>
+  </div>
+
+  <div class="grid">
+    <!-- LIGHT -->
+    <section class="theme light">
+      <div class="theme__head"><div class="theme__title">Светлая</div><div class="theme__note">лаванда · индиго</div></div>
+      <div class="theme__body">
+        <div class="surface">
+          <div class="row"><span class="label">Primary</span><span class="badge" style="--b-bg:var(--primary-soft);--b-fg:var(--primary-soft-fg);--b-border:transparent">Администратор</span></div>
+          <div class="row" style="margin-top:9px"><button class="btn">Сохранить</button><button class="btn btn--soft">Отмена</button></div>
+          <div class="input focus" style="margin-top:9px"><span>Поле в фокусе</span></div>
+        </div>
+        <div class="surface">
+          <div class="row"><span class="label">Поверхности</span><span class="theme__note">нейтральные рамки</span></div>
+          <div class="swatches" style="margin-top:8px">
+            <div class="swatch" style="--c:var(--bg)"><i></i><b>bg</b></div>
+            <div class="swatch" style="--c:var(--card)"><i></i><b>card</b></div>
+            <div class="swatch" style="--c:var(--border)"><i></i><b>border</b></div>
+            <div class="swatch" style="--c:var(--input)"><i></i><b>input</b></div>
+          </div>
+        </div>
+        <div class="alerts">
+          <div class="alert" style="--a-bg:var(--success-bg);--a-fg:var(--success-fg);--a-border:color-mix(in srgb,var(--success) 25%,transparent);--a-icon:var(--success);--a-icon-bg:color-mix(in srgb,var(--success) 14%,transparent)"><span class="icon">✓</span><div><b>Успех</b><span>Настройки сохранены.</span></div></div>
+          <div class="alert" style="--a-bg:var(--warning-bg);--a-fg:var(--warning-fg);--a-border:color-mix(in srgb,var(--warning) 25%,transparent);--a-icon:var(--warning);--a-icon-bg:color-mix(in srgb,var(--warning) 14%,transparent)"><span class="icon">!</span><div><b>Внимание</b><span>Почта не подтверждена.</span></div></div>
+          <div class="alert" style="--a-bg:var(--danger-bg);--a-fg:var(--danger-fg);--a-border:color-mix(in srgb,var(--danger) 25%,transparent);--a-icon:var(--danger);--a-icon-bg:color-mix(in srgb,var(--danger) 14%,transparent)"><span class="icon">×</span><div><b>Ошибка</b><span>Пароль не подошёл.</span></div></div>
+          <div class="alert" style="--a-bg:var(--info-bg);--a-fg:var(--info-fg);--a-border:color-mix(in srgb,var(--info) 25%,transparent);--a-icon:var(--info);--a-icon-bg:color-mix(in srgb,var(--info) 14%,transparent)"><span class="icon">i</span><div><b>Инфо</b><span>Понадобится текущий пароль.</span></div></div>
+        </div>
+        <div class="badges">
+          <span class="badge" style="--b-bg:var(--success-bg);--b-fg:var(--success-fg);--b-border:color-mix(in srgb,var(--success) 25%,transparent)">Подтверждён</span>
+          <span class="badge" style="--b-bg:var(--warning-bg);--b-fg:var(--warning-fg);--b-border:color-mix(in srgb,var(--warning) 25%,transparent)">Ожидает</span>
+          <span class="badge" style="--b-bg:var(--danger-bg);--b-fg:var(--danger-fg);--b-border:color-mix(in srgb,var(--danger) 25%,transparent)">Заблокирован</span>
+        </div>
+        <div class="contrast"><span>bg/fg <b class="ratio-ok">14.13</b></span><span>primary <b class="ratio-ok">6.84</b></span><span>input/card <b class="ratio-ok">3.40</b></span><span>danger <b class="ratio-ok">6.29</b></span></div>
+      </div>
+    </section>
+
+    <!-- DARK -->
+    <section class="theme dark">
+      <div class="theme__head"><div class="theme__title">Тёмная</div><div class="theme__note">графит · индиго</div></div>
+      <div class="theme__body">
+        <div class="surface">
+          <div class="row"><span class="label">Primary</span><span class="badge" style="--b-bg:var(--primary-soft);--b-fg:var(--primary-soft-fg);--b-border:transparent">Администратор</span></div>
+          <div class="row" style="margin-top:9px"><button class="btn">Сохранить</button><button class="btn btn--soft">Отмена</button></div>
+          <div class="input focus" style="margin-top:9px"><span>Поле в фокусе</span></div>
+        </div>
+        <div class="surface">
+          <div class="row"><span class="label">Поверхности</span><span class="theme__note">видны границы</span></div>
+          <div class="swatches" style="margin-top:8px">
+            <div class="swatch" style="--c:var(--bg)"><i></i><b>bg</b></div>
+            <div class="swatch" style="--c:var(--card)"><i></i><b>card</b></div>
+            <div class="swatch" style="--c:var(--border)"><i></i><b>border</b></div>
+            <div class="swatch" style="--c:var(--input)"><i></i><b>input</b></div>
+          </div>
+        </div>
+        <div class="alerts">
+          <div class="alert" style="--a-bg:var(--success-bg);--a-fg:var(--success-fg);--a-border:color-mix(in srgb,var(--success) 25%,transparent);--a-icon:var(--success);--a-icon-bg:color-mix(in srgb,var(--success) 14%,transparent)"><span class="icon">✓</span><div><b>Успех</b><span>Настройки сохранены.</span></div></div>
+          <div class="alert" style="--a-bg:var(--warning-bg);--a-fg:var(--warning-fg);--a-border:color-mix(in srgb,var(--warning) 25%,transparent);--a-icon:var(--warning);--a-icon-bg:color-mix(in srgb,var(--warning) 14%,transparent)"><span class="icon">!</span><div><b>Внимание</b><span>Почта не подтверждена.</span></div></div>
+          <div class="alert" style="--a-bg:var(--danger-bg);--a-fg:var(--danger-fg);--a-border:color-mix(in srgb,var(--danger) 25%,transparent);--a-icon:var(--danger);--a-icon-bg:color-mix(in srgb,var(--danger) 14%,transparent)"><span class="icon">×</span><div><b>Ошибка</b><span>Пароль не подошёл.</span></div></div>
+          <div class="alert" style="--a-bg:var(--info-bg);--a-fg:var(--info-fg);--a-border:color-mix(in srgb,var(--info) 25%,transparent);--a-icon:var(--info);--a-icon-bg:color-mix(in srgb,var(--info) 14%,transparent)"><span class="icon">i</span><div><b>Инфо</b><span>Понадобится текущий пароль.</span></div></div>
+        </div>
+        <div class="badges">
+          <span class="badge" style="--b-bg:var(--success-bg);--b-fg:var(--success-fg);--b-border:color-mix(in srgb,var(--success) 25%,transparent)">Подтверждён</span>
+          <span class="badge" style="--b-bg:var(--warning-bg);--b-fg:var(--warning-fg);--b-border:color-mix(in srgb,var(--warning) 25%,transparent)">Ожидает</span>
+          <span class="badge" style="--b-bg:var(--danger-bg);--b-fg:var(--danger-fg);--b-border:color-mix(in srgb,var(--danger) 25%,transparent)">Заблокирован</span>
+        </div>
+        <div class="contrast"><span>bg/fg <b class="ratio-ok">15.90</b></span><span>primary <b class="ratio-ok">5.55</b></span><span>input/card <b class="ratio-ok">3.12</b></span><span>danger <b class="ratio-ok">5.55</b></span></div>
+      </div>
+    </section>
+
+    <!-- WARM -->
+    <section class="theme warm">
+      <div class="theme__head"><div class="theme__title">Тёплая</div><div class="theme__note">бумага · чтение</div></div>
+      <div class="theme__body">
+        <div class="surface">
+          <div class="row"><span class="label">Primary</span><span class="badge" style="--b-bg:var(--primary-soft);--b-fg:var(--primary-soft-fg);--b-border:transparent">Администратор</span></div>
+          <div class="row" style="margin-top:9px"><button class="btn">Сохранить</button><button class="btn btn--soft">Отмена</button></div>
+          <div class="input focus" style="margin-top:9px"><span>Поле в фокусе</span></div>
+        </div>
+        <div class="surface">
+          <div class="row"><span class="label">Поверхности</span><span class="theme__note">тёплые нейтральные</span></div>
+          <div class="swatches" style="margin-top:8px">
+            <div class="swatch" style="--c:var(--bg)"><i></i><b>bg</b></div>
+            <div class="swatch" style="--c:var(--card)"><i></i><b>card</b></div>
+            <div class="swatch" style="--c:var(--border)"><i></i><b>border</b></div>
+            <div class="swatch" style="--c:var(--input)"><i></i><b>input</b></div>
+          </div>
+        </div>
+        <div class="alerts">
+          <div class="alert" style="--a-bg:var(--success-bg);--a-fg:var(--success-fg);--a-border:color-mix(in srgb,var(--success) 25%,transparent);--a-icon:var(--success);--a-icon-bg:color-mix(in srgb,var(--success) 14%,transparent)"><span class="icon">✓</span><div><b>Успех</b><span>Настройки сохранены.</span></div></div>
+          <div class="alert" style="--a-bg:var(--warning-bg);--a-fg:var(--warning-fg);--a-border:color-mix(in srgb,var(--warning) 25%,transparent);--a-icon:var(--warning);--a-icon-bg:color-mix(in srgb,var(--warning) 14%,transparent)"><span class="icon">!</span><div><b>Внимание</b><span>Почта не подтверждена.</span></div></div>
+          <div class="alert" style="--a-bg:var(--danger-bg);--a-fg:var(--danger-fg);--a-border:color-mix(in srgb,var(--danger) 25%,transparent);--a-icon:var(--danger);--a-icon-bg:color-mix(in srgb,var(--danger) 14%,transparent)"><span class="icon">×</span><div><b>Ошибка</b><span>Пароль не подошёл.</span></div></div>
+          <div class="alert" style="--a-bg:var(--info-bg);--a-fg:var(--info-fg);--a-border:color-mix(in srgb,var(--info) 25%,transparent);--a-icon:var(--info);--a-icon-bg:color-mix(in srgb,var(--info) 14%,transparent)"><span class="icon">i</span><div><b>Инфо</b><span>Понадобится текущий пароль.</span></div></div>
+        </div>
+        <div class="badges">
+          <span class="badge" style="--b-bg:var(--success-bg);--b-fg:var(--success-fg);--b-border:color-mix(in srgb,var(--success) 25%,transparent)">Подтверждён</span>
+          <span class="badge" style="--b-bg:var(--warning-bg);--b-fg:var(--warning-fg);--b-border:color-mix(in srgb,var(--warning) 25%,transparent)">Ожидает</span>
+          <span class="badge" style="--b-bg:var(--danger-bg);--b-fg:var(--danger-fg);--b-border:color-mix(in srgb,var(--danger) 25%,transparent)">Заблокирован</span>
+        </div>
+        <div class="contrast"><span>bg/fg <b class="ratio-ok">12.34</b></span><span>primary <b class="ratio-ok">7.69</b></span><span>input/card <b class="ratio-ok">3.18</b></span><span>danger <b class="ratio-ok">6.65</b></span></div>
+      </div>
+    </section>
+  </div>
+</div>
+</body>
+</html>

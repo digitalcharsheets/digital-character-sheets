@@ -2,6 +2,7 @@
   "title": "Documentation",
   "pages": [
     "architecture",
+    "ui-contract",
     "plugin-sdk",
     "game-modules",
     "plugin-layout",
