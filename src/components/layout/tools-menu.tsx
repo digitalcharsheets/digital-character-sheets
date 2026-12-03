@@ -16,6 +16,7 @@ import { useLocalAuth } from '@/context/local-auth-context';
 import { downloadJSON } from '@/lib/download';
 import { buildBackupExport, exportFileName } from '@/lib/export-utils';
 import { type Character } from '@/lib/types';
+import { cn } from '@/lib/utils';
 
 /**
  * ─── LANDMARK: TOOLS MENU ──────────────────────────────────────────────────
@@ -24,7 +25,7 @@ import { type Character } from '@/lib/types';
  * доступен с любого экрана; на телефоне — та же кнопка, а не отдельные пункты
  * в нижней панели.
  */
-export function ToolsMenu() {
+export function ToolsMenu({ className }: { className?: string }) {
   const { t } = useTranslation();
   const { user } = useLocalAuth();
 
@@ -59,6 +60,7 @@ export function ToolsMenu() {
           aria-label={t('common.tools')}
           title={t('common.tools')}
           data-testid="tools-menu-trigger"
+          className={cn(className)}
         >
           <Wrench className="h-4 w-4" />
         </Button>

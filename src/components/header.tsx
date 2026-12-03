@@ -346,7 +346,7 @@ export function Header({
                   <Button
                     variant="outline"
                     size="icon"
-                    className="h-9 w-9 sm:hidden"
+                    className="border-border h-9 w-9 sm:hidden"
                   >
                     <Menu className="h-4 w-4" />
                     <span className="sr-only">{t('common.openMenu')}</span>
@@ -382,7 +382,7 @@ export function Header({
                               size="icon"
                               onClick={onNotesClick}
                               aria-label={t('common.notes')}
-                              className="h-8 w-8 md:h-9 md:w-9"
+                              className="border-border h-8 w-8 md:h-9 md:w-9"
                             >
                               <BookText className="h-4 w-4" />
                             </Button>
@@ -400,7 +400,7 @@ export function Header({
                               size="icon"
                               onClick={onJournalClick}
                               aria-label={t('common.questJournalTitle')}
-                              className="h-8 w-8 md:h-9 md:w-9"
+                              className="border-border h-8 w-8 md:h-9 md:w-9"
                             >
                               <Scroll className="h-4 w-4" />
                             </Button>
@@ -422,7 +422,7 @@ export function Header({
                             onClick={onShareClick}
                             aria-label={t('share.button')}
                             data-testid="share-button"
-                            className="h-8 w-8 md:h-9 md:w-9"
+                            className="border-border h-8 w-8 md:h-9 md:w-9"
                           >
                             <Share2 className="h-4 w-4" />
                           </Button>
@@ -443,7 +443,7 @@ export function Header({
                             onClick={onHistoryClick}
                             aria-label={t('history.button')}
                             data-testid="history-button"
-                            className="h-8 w-8 md:h-9 md:w-9"
+                            className="border-border h-8 w-8 md:h-9 md:w-9"
                           >
                             <HistoryIcon className="h-4 w-4" />
                           </Button>
@@ -468,7 +468,7 @@ export function Header({
                                 : t('common.hideNotes')
                             }
                             aria-pressed={!hideNotes}
-                            className="h-8 w-8 md:h-9 md:w-9"
+                            className="border-border h-8 w-8 md:h-9 md:w-9"
                           >
                             {hideNotes ? (
                               <EyeOff className="h-4 w-4" />
@@ -497,7 +497,7 @@ export function Header({
                                 : t('common.showEditButtons')
                             }
                             aria-pressed={showEditButtons}
-                            className="h-8 w-8 md:h-9 md:w-9"
+                            className="border-border h-8 w-8 md:h-9 md:w-9"
                           >
                             {showEditButtons ? (
                               <Pencil className="h-4 w-4" />
@@ -534,6 +534,7 @@ export function Header({
                         onClick={onShareClick}
                         aria-label={t('share.button')}
                         data-testid="share-button"
+                        className="border-border"
                       >
                         <Share2 className="h-4 w-4" />
                       </Button>
@@ -555,6 +556,7 @@ export function Header({
                         onClick={onHistoryClick}
                         aria-label={t('history.button')}
                         data-testid="history-button"
+                        className="border-border"
                       >
                         <HistoryIcon className="h-4 w-4" />
                       </Button>
@@ -572,6 +574,7 @@ export function Header({
                   aria-label={compactLabel}
                   title={compactLabel}
                   data-testid={isGuest ? 'guest-compact-toggle' : undefined}
+                  className="border-border"
                 >
                   {isCompactView ? (
                     <Monitor className="h-4 w-4" />
@@ -583,12 +586,12 @@ export function Header({
               )}
               {/* На листе инструменты не дублируются: у него свои действия, а
                 лишняя кнопка в шапке ломала «одну строку» на планшете. */}
-              {!displayCharacter && <ToolsMenu />}
+              {!displayCharacter && <ToolsMenu className="border-border" />}
               {/* LANDMARK: SMART_LANGUAGE_TOGGLE */}
               {(!displayCharacter || !isCompactView || !isSmallScreen) && (
-                <LanguageToggle />
+                <LanguageToggle className="border-border" />
               )}
-              <ThemeToggle />
+              <ThemeToggle className="border-border" />
               {authControls}
             </div>
           </div>
