@@ -43,6 +43,19 @@ test.describe('темы', () => {
   );
 
   test(
+    'тёплая тема — в шапке иконка кофе, а не солнце',
+    { tag: '@fast' },
+    async ({ page, context }) => {
+      await prepare(context, { theme: 'warm' });
+      await openApp(page, '/');
+      const toggle = page.getByRole('button', { name: /toggle theme/i });
+      await expect(toggle.locator('.lucide-coffee')).toHaveCSS('scale', '1');
+      await expect(toggle.locator('.lucide-sun')).toHaveCSS('scale', '0');
+      await expect(toggle.locator('.lucide-moon')).toHaveCSS('scale', '0');
+    },
+  );
+
+  test(
     'переключатель темы — все варианты (en)',
     { tag: '@fast' },
     async ({ page, context }) => {
