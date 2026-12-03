@@ -1,25 +1,17 @@
 # Digital Character Sheets
 
-A **self-hosted** web app for creating, editing and playing with **Dungeons &
-Dragons 5e** and **Dark Heresy** character sheets. Run it on your own server or
-local machine — your data stays under your control.
+**Free, open-source (MIT), self-hosted character sheet app for tabletop RPGs.**
+D&D 5e and Dark Heresy 1e/2e in your browser, on your own server: JSON files on
+disk, no database, no cloud account. English and Russian UI.
 
-It started as a Firebase Studio prototype, was finished with Qwen assistance, and
-is now a Next.js App Router application that keeps everything in JSON files in a
-data directory on the host you control.
+**[Live demo](https://dcsheets.space/demo)** · [Quick start](#quick-start) ·
+[Documentation](docs/README.md)
 
 ## Features
 
-- Full character sheets for D&D 5e and Dark Heresy (stats, skills, combat,
-  inventory, spells, psychic powers, quest journal, notes).
-- **Games are plugins:** a game/edition is a folder + `plugin.json` + custom
-  React sheet/form, discovered at build time. Adding one needs no core edits —
-  see [docs/plugin-sdk.md](docs/plugin-sdk.md).
-- Local accounts with a recovery phrase, password change and account deletion.
-- **Optional email channel:** a login that is an email can be confirmed, used
-  for password reset and security notices; an administrator can send a service
-  letter. Off by default and switched per instance; see
-  [docs/mail.md](docs/mail.md).
+- Full character sheets for D&D 5e and Dark Heresy (1st and 2nd Edition):
+  stats, skills, combat, inventory, spells, psychic powers, quest journal and
+  notes.
 - **Read-only guest links:** share one sheet with a game master or friend; the
   link needs no account, is revocable and expires, and the sheet cannot be
   edited. History can be included per link (off by default). See
@@ -27,21 +19,23 @@ data directory on the host you control.
 - **Change history:** every save leaves a readable diff, grouped by game
   sessions, for long campaigns. It is owner-only and bounded; see
   [docs/character-history.md](docs/character-history.md).
-- Admin panel at `/admin`: users, roles, password resets, blocking, deletion, a
-  read-only list of a user's sheets, plugin management (visibility, enabled,
-  versions, conformance, demo links) and the mail queue page at
-  `/admin/mail` (status, pause, test letter, service campaign).
-- Portable JSON export/import for one sheet or a full backup, plus Excel export.
-- Optional two-factor authentication (TOTP) with QR enrollment and one-time
+- Local accounts with a recovery phrase, password change and account deletion;
+  optional TOTP two-factor authentication with QR enrollment and one-time
   backup codes.
+- Portable JSON export/import for one sheet or a full backup, plus Excel
+  export.
 - English/Russian UI, light/dark/warm themes, compact sheet view, independent
-  text and UI scaling, and an optional «keep the screen on» toggle in the display
-  settings for long sessions.
-- **One core UI:** a 1152px shell, one `PageHeader` per page, the width scale
-  448/512/672/768/896/1152, centered narrow columns and semantic status
-  colours; character sheets keep their own game themes and slots.
-- **Self-hosted:** run it on your own server or local machine. The app itself
-  needs no database, cloud account or external service.
+  text and UI scaling, and an optional «keep the screen on» toggle for long
+  sessions.
+- Admin panel at `/admin`: users, roles, password resets, blocking, deletion,
+  plugin management and the mail queue. See [docs/admin.md](docs/admin.md).
+- **Optional email channel:** a login that is an email can be confirmed, used
+  for password reset and security notices; an administrator can send a service
+  letter. Off by default and switched per instance; see
+  [docs/mail.md](docs/mail.md).
+- **Games and editions are plugins:** a folder with a `plugin.json` and a
+  custom React sheet/form, discovered at build time. Adding one needs no core
+  edits — see [docs/plugin-sdk.md](docs/plugin-sdk.md).
 
 ## Quick start
 
@@ -102,6 +96,12 @@ rules for adding documentation. The same pages are rendered by the app at
 
 Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · Radix/shadcn ·
 local JSON storage · Vitest · Playwright.
+
+## Acknowledgements
+
+The project began as a Firebase Studio prototype. The current Next.js App Router
+implementation was completed with assistance from Qwen. Thanks to the Next.js,
+React, Tailwind CSS and Radix UI maintainers.
 
 ## License
 
