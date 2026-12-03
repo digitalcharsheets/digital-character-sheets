@@ -11,7 +11,18 @@ test.beforeEach(async ({ context }) => {
 });
 
 test('admin — почтовый канал (en)', async ({ page }) => {
+  // Та же ширина, что у /admin (standard 1152): вкладки не прыгают при
+  // переключении «Обзор ↔ Почта». Сравниваем две страницы на одном вьюпорте,
+  // а не фиксированное число: мобильный проект даёт полную ширину.
+  const contentWidth = () =>
+    page
+      .locator('main > div')
+      .first()
+      .evaluate((element) => Math.round(element.getBoundingClientRect().width));
+  await openApp(page, '/admin');
+  const adminWidth = await contentWidth();
   await openApp(page, '/admin/mail');
+  expect(await contentWidth()).toBe(adminWidth);
   await expect(page.getByText('Mail channel').first()).toBeVisible();
   await expect(
     page.getByText('Mail is disabled in the instance config.').first(),

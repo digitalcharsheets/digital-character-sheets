@@ -181,9 +181,9 @@ Content widths are tokens, not page-local `max-w-*` values:
 | `--content-auth` | 448 | `/login`, `/reset-password`, `/verify-email` |
 | `--content-compact` | 512 | `/error/[code]`, 404 |
 | `--content-narrow` | 672 | `/settings` |
-| `--content-reading` | 768 | `/about`, `/privacy`, `/terms`, `/admin/mail`; the article of the legal pages |
+| `--content-reading` | 768 | `/about`, `/privacy`, `/terms`; the article of the legal pages |
 | `--content-wide` | 896 | `/new`, `/archive` |
-| `--content-standard` | 1152 | `/`, `/demo`, `/admin`, `/stats-editor` |
+| `--content-standard` | 1152 | `/`, `/demo`, `/admin`, `/admin/mail`, `/stats-editor` |
 
 A narrow column is centered inside the shell (D20); `standard` matches the
 shell edge. `/privacy` and `/terms` keep a 768px article and put the sticky

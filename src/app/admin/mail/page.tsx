@@ -201,8 +201,8 @@ export default function AdminMailPage() {
   const disabled = !status?.enabled || !status.available;
 
   return (
-    <AppFrame variant="wide" width="reading" header={{ backHref: '/admin' }}>
-      <div className="mx-auto max-w-3xl space-y-6">
+    <AppFrame variant="wide" width="standard" header={{ backHref: '/admin' }}>
+      <div className="mx-auto max-w-6xl space-y-6">
         <PageHeader
           title={t('admin.mailTitle')}
           description={t('admin.mailDesc')}
