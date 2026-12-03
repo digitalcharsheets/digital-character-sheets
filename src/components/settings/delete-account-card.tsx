@@ -129,6 +129,7 @@ export function DeleteAccountCard() {
             variant="destructive"
             onClick={() => setOpen(true)}
             data-testid="delete-account-open"
+            className="w-full"
           >
             <Trash2 className="mr-2 h-4 w-4" />
             {t('settings.deleteAccount')}

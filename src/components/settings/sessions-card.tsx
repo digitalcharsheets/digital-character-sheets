@@ -72,6 +72,7 @@ export function SessionsCard() {
             setError('');
             setIsOpen(true);
           }}
+          className="w-full"
         >
           <LogOut className="mr-2 h-4 w-4" />
           {t('settings.signOutEverywhere')}

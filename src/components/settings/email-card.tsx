@@ -262,6 +262,7 @@ export function EmailCard() {
                   if (user.username.includes('@')) setNewEmail(user.username);
                 }}
                 disabled={cooldown.active}
+                className="w-full"
               >
                 {hasPending
                   ? t('settings.changeEmail')
@@ -301,7 +302,11 @@ export function EmailCard() {
                   </p>
                 )}
                 <div className="flex flex-wrap gap-2">
-                  <Button type="submit" disabled={adding || cooldown.active}>
+                  <Button
+                    type="submit"
+                    disabled={adding || cooldown.active}
+                    className="w-full"
+                  >
                     {t('settings.addEmail')}
                     {cooldownSuffix}
                   </Button>
@@ -352,9 +357,9 @@ export function EmailCard() {
                 <Button
                   type="button"
                   variant="outline"
-                  size="sm"
                   onClick={requestVerification}
                   disabled={sending || cooldown.active}
+                  className="w-full"
                 >
                   {cooldown.seconds > 0
                     ? `${t('settings.resendEmail')} (${cooldown.seconds})`
@@ -387,6 +392,7 @@ export function EmailCard() {
               type="button"
               onClick={requestVerification}
               disabled={sending || cooldown.active}
+              className="w-full"
             >
               {cooldown.seconds > 0
                 ? `${t('settings.resendEmail')} (${cooldown.seconds})`
@@ -415,6 +421,7 @@ export function EmailCard() {
                 setRemoveError('');
                 setSuccess('');
               }}
+              className="w-full"
             >
               <Trash2 className="mr-2 h-4 w-4" />
               {t('settings.removeEmail')}
@@ -441,7 +448,12 @@ export function EmailCard() {
               </p>
             )}
             <div className="flex flex-wrap gap-2">
-              <Button type="submit" variant="destructive" disabled={removing}>
+              <Button
+                type="submit"
+                variant="destructive"
+                disabled={removing}
+                className="w-full"
+              >
                 {t('settings.removeEmail')}
               </Button>
               <Button

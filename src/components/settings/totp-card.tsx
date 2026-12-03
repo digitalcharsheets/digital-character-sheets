@@ -386,13 +386,18 @@ export function TotpCard() {
               type="button"
               onClick={startSetup}
               disabled={busy}
-              className="h-auto w-full py-2 whitespace-normal sm:w-auto"
+              className="w-full whitespace-normal"
             >
               {t('settings.twoFactorSetup')}
             </Button>
           )}
           {pendingSecret && (
-            <Button type="button" onClick={enable} disabled={busy || !code}>
+            <Button
+              type="button"
+              onClick={enable}
+              disabled={busy || !code}
+              className="w-full"
+            >
               {t('settings.twoFactorEnable')}
             </Button>
           )}
@@ -403,6 +408,7 @@ export function TotpCard() {
                 variant="outline"
                 onClick={regenerate}
                 disabled={busy}
+                className="w-full"
               >
                 {t('settings.twoFactorRegenerate')}
               </Button>
@@ -411,6 +417,7 @@ export function TotpCard() {
                 variant="destructive"
                 onClick={disable}
                 disabled={busy || !code}
+                className="w-full"
               >
                 {t('settings.twoFactorDisable')}
               </Button>

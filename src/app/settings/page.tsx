@@ -314,7 +314,7 @@ function ProfileSettingsContent() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <DisplaySettingsControls resetClassName="w-full sm:w-auto" />
+              <DisplaySettingsControls resetClassName="w-full" />
             </CardContent>
           </Card>
         </div>

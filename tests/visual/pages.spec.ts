@@ -1098,6 +1098,39 @@ test.describe('демо и настройки профиля', () => {
     });
     expect(bodies[1]).not.toHaveProperty('currentPassword');
   });
+
+  test(
+    'settings — основные действия одной ширины',
+    { tag: '@fast' },
+    async ({ page, context }) => {
+      await prepare(context, { account: 'canonical' });
+      await openApp(page, '/settings?tab=security');
+
+      const widths: number[] = [];
+      const record = async (locator: ReturnType<typeof page.getByRole>) => {
+        await expect(locator).toBeVisible();
+        const box = await locator.boundingBox();
+        expect(box).not.toBeNull();
+        widths.push(box!.width);
+      };
+
+      await record(page.getByRole('button', { name: 'Save Changes' }));
+      await record(
+        page.getByRole('button', {
+          name: 'Set up two-factor authentication',
+        }),
+      );
+      await record(page.getByRole('button', { name: 'Sign out everywhere' }));
+
+      await page.getByRole('link', { name: 'Interface' }).click();
+      await record(page.getByRole('button', { name: 'Reset to Defaults' }));
+
+      await page.getByRole('link', { name: 'Danger zone' }).click();
+      await record(page.getByRole('button', { name: 'Delete Account' }));
+
+      expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
+    },
+  );
 });
 
 /**

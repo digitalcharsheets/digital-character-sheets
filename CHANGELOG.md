@@ -35,6 +35,16 @@ of the app release and remain in the history below.
 
 ### Changed
 
+- Archived sheets can be moved straight to the trash from `/archive` with the
+  same confirmation as the dashboard delete; restoring first is no longer
+  required. `DELETE /api/characters/{id}` accepts an archived sheet.
+- Site modes in `/admin` use switches and apply immediately; the Save button is
+  gone. Games & editions use switches for enabled show-on-demo and plugin
+  theme, while published/test/hidden status is a coloured pill. User status and
+  role badges use the semantic success/destructive/primary palette.
+- Main settings actions (save, remove email, set up 2FA, sign out everywhere,
+  delete account, reset display settings) share one full-width size; only the
+  accent colour differs.
 - `/admin/mail` uses the same 1152/960/720 standard width as `/admin`, so the
   local tabs do not shift when switching between Overview and Mail channel.
 
