@@ -63,7 +63,7 @@ export function DisplaySettingsControls({
           >
             <Minus className="h-4 w-4" />
           </Button>
-          <div className="flex-1 text-center font-medium tabular-nums">
+          <div className="min-w-0 flex-1 text-center font-medium tabular-nums">
             {Math.round(textScale * 100)}% ({(12 * textScale).toFixed(1)} pt)
           </div>
           <Button
@@ -97,7 +97,7 @@ export function DisplaySettingsControls({
           >
             <Minus className="h-4 w-4" />
           </Button>
-          <div className="flex-1 text-center font-medium tabular-nums">
+          <div className="min-w-0 flex-1 text-center font-medium tabular-nums">
             {Math.round(uiScale * 100)}%
           </div>
           <Button
@@ -151,7 +151,10 @@ export function DisplaySettingsControls({
           type="button"
           variant="secondary"
           onClick={resetSettings}
-          className={resetClassName}
+          className={cn(
+            'h-auto py-2 text-center whitespace-normal',
+            resetClassName,
+          )}
         >
           <RotateCcw className="mr-2 h-4 w-4" />
           {t('settings.resetToDefaults')}
