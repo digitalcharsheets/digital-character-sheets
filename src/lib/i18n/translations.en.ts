@@ -621,6 +621,42 @@ export const enTranslations = {
   'settings.title': 'Settings',
   'settings.profileSettingsDesc': 'Profile, security and appearance.',
   'settings.profileSettings': 'Profile Settings',
+  'settings.tabAccount': 'Account',
+  'settings.tabSecurity': 'Sign-in & security',
+  'settings.tabInterface': 'Interface',
+  'settings.tabDanger': 'Danger zone',
+  'settings.accessLockedTitle': 'Access locked',
+  'settings.accessLockedDesc':
+    'Confirm your identity once to change email, password, 2FA and login for 10 minutes.',
+  'settings.accessLockedAction': 'Confirm identity',
+  'settings.accessBadgeRequired': 'confirmation required',
+  'settings.accessUnlockedTitle': 'Access confirmed',
+  'settings.accessUnlockedDesc':
+    'No password until {time}. The window is not extended by actions.',
+  'settings.accessBadgeUntil': 'until {time}',
+  'settings.accessUnlockedAction': 'Lock',
+  'settings.accessExpiredTitle': 'Confirmation expired',
+  'settings.accessExpiredDesc': '10 minutes passed. Confirm again to continue.',
+  'settings.accessBadgeExpired': 'expired',
+  'settings.accessExpiredAction': 'Confirm again',
+  'settings.accessHint':
+    'The panel stays under the tabs. Locking it closes the window immediately.',
+  'settings.accessLoadError': 'Could not read the access state.',
+  'settings.reauthTitle': 'Confirm your identity',
+  'settings.reauthDescription':
+    'Once for 10 minutes. Password and app code protect email, password, 2FA and login changes.',
+  'settings.reauthPassword': 'Current password',
+  'settings.reauthCode': 'App code',
+  'settings.reauthCodeHint':
+    'TOTP is enabled, so the code is required. A backup code also works.',
+  'settings.reauthSubmit': 'Confirm for 10 minutes',
+  'settings.reauthInvalidPassword': 'Incorrect password.',
+  'settings.reauthTotpInvalid': 'The code did not match.',
+  'settings.reauthTotpUnavailable':
+    'Two-factor authentication is temporarily unavailable.',
+  'settings.reauthRateLimited': 'Too many attempts. Try again in {seconds} s.',
+  'settings.reauthFailed': 'Could not confirm identity.',
+  'settings.reauthLocked': 'Access locked. Confirm again to continue.',
   'settings.generalInformation': 'General Information',
   'settings.updateYourDisplayNameAndLogin':
     'Update your display name and login',

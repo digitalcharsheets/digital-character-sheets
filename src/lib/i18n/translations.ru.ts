@@ -625,6 +625,44 @@ export const ruTranslations = {
   'settings.title': 'Настройки',
   'settings.profileSettingsDesc': 'Профиль, безопасность и внешний вид.',
   'settings.profileSettings': 'Настройки профиля',
+  'settings.tabAccount': 'Аккаунт',
+  'settings.tabSecurity': 'Вход и защита',
+  'settings.tabInterface': 'Интерфейс',
+  'settings.tabDanger': 'Опасная зона',
+  'settings.accessLockedTitle': 'Доступ заблокирован',
+  'settings.accessLockedDesc':
+    'Подтвердите личность один раз, чтобы менять почту, пароль, 2FA и логин 10 минут.',
+  'settings.accessLockedAction': 'Подтвердить личность',
+  'settings.accessBadgeRequired': 'нужно подтверждение',
+  'settings.accessUnlockedTitle': 'Доступ подтверждён',
+  'settings.accessUnlockedDesc':
+    'Пароль не спросим до {time}. Окно не продлевается действиями.',
+  'settings.accessBadgeUntil': 'до {time}',
+  'settings.accessUnlockedAction': 'Заблокировать',
+  'settings.accessExpiredTitle': 'Подтверждение истекло',
+  'settings.accessExpiredDesc':
+    '10 минут прошли. Подтвердите личность, чтобы продолжить.',
+  'settings.accessBadgeExpired': 'истекло',
+  'settings.accessExpiredAction': 'Подтвердить снова',
+  'settings.accessHint':
+    'Панель закреплена под вкладками. Блокировка закрывает окно сразу.',
+  'settings.accessLoadError': 'Не удалось прочитать состояние доступа.',
+  'settings.reauthTitle': 'Подтвердите личность',
+  'settings.reauthDescription':
+    'Один раз на 10 минут. Пароль и код из приложения защищают почту, пароль, 2FA и смену логина.',
+  'settings.reauthPassword': 'Текущий пароль',
+  'settings.reauthCode': 'Код из приложения',
+  'settings.reauthCodeHint':
+    'TOTP включён, поэтому код обязателен. Резервный код тоже подойдёт.',
+  'settings.reauthSubmit': 'Подтвердить на 10 минут',
+  'settings.reauthInvalidPassword': 'Неверный пароль.',
+  'settings.reauthTotpInvalid': 'Код не подошёл.',
+  'settings.reauthTotpUnavailable':
+    'Двухфакторная аутентификация временно недоступна.',
+  'settings.reauthRateLimited':
+    'Слишком много попыток. Повторите через {seconds} с.',
+  'settings.reauthFailed': 'Не удалось подтвердить личность.',
+  'settings.reauthLocked': 'Доступ заблокирован. Подтвердите ещё раз.',
   'settings.generalInformation': 'Общая информация',
   'settings.updateYourDisplayNameAndLogin': 'Обновить никнейм и логин',
   'settings.twoFactor': 'Двухфакторная аутентификация',

@@ -9,10 +9,15 @@ import { AlertCircle, CheckCircle2, Save } from 'lucide-react';
 
 import { AppFrame } from '@/components/layout/app-frame';
 import { PageHeader } from '@/components/layout/page-header';
+import { AccessPanel } from '@/components/settings/access-panel';
 import { DeleteAccountCard } from '@/components/settings/delete-account-card';
 import { DisplaySettingsControls } from '@/components/settings/display-settings-controls';
 import { EmailCard, EmailVerifyBanner } from '@/components/settings/email-card';
 import { SessionsCard } from '@/components/settings/sessions-card';
+import {
+  isSettingsTab,
+  SettingsTabs,
+} from '@/components/settings/settings-tabs';
 import { TotpCard } from '@/components/settings/totp-card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -40,6 +45,8 @@ export default function ProfileSettingsPage() {
   const { t } = useTranslation();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const rawTab = searchParams.get('tab');
+  const tab = isSettingsTab(rawTab) ? rawTab : 'account';
 
   // LANDMARK: BACK_NAVIGATION_LOGIC
   // Только внутренний путь: `//evil.example` — уже внешний URL.
@@ -210,12 +217,14 @@ export default function ProfileSettingsPage() {
       width="narrow"
       header={{ backHref: !isFromDashboard ? backTarget : undefined }}
     >
-      <div className="mx-auto max-w-2xl space-y-6">
+      <div className="mx-auto max-w-2xl">
         <PageHeader
           title={t('settings.profileSettings')}
           description={t('settings.profileSettingsDesc')}
         />
-        <EmailVerifyBanner />
+        <div className="mb-6 empty:hidden">
+          <EmailVerifyBanner />
+        </div>
 
         {/*
             ─── LANDMARK: GENERATED_ADMIN_PASSWORD_WARNING ───
@@ -230,212 +239,243 @@ export default function ProfileSettingsPage() {
           </Alert>
         )}
 
-        <form onSubmit={saveGeneral}>
-          <Card>
-            <CardHeader>
-              <CardTitle>{t('settings.generalInformation')}</CardTitle>
-              <CardDescription>
-                {t('settings.updateYourDisplayNameAndLogin')}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {generalError && (
-                <Alert variant="destructive">
-                  <AlertCircle className="h-4 w-4" />
-                  <AlertDescription>{generalError}</AlertDescription>
-                </Alert>
-              )}
-              {generalSuccess && (
-                <Alert variant="success">
-                  <CheckCircle2 className="h-4 w-4" />
-                  <AlertDescription>{generalSuccess}</AlertDescription>
-                </Alert>
-              )}
-              {user.role && user.role !== 'user' && (
-                <p className="text-muted-foreground text-right text-xs">
-                  {t('settings.role')}:{' '}
-                  {t(
-                    user.role === 'admin'
-                      ? 'admin.roleAdmin'
-                      : 'admin.roleTester',
-                  )}
-                </p>
-              )}
-              <div className="space-y-2">
-                <Label htmlFor="displayName">{t('common.displayName')}</Label>
-                <Input
-                  id="displayName"
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder={t('settings.usernamePlaceholder')}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="username">{t('auth.login')}</Label>
-                <Input
-                  id="username"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  placeholder={t('settings.emailPlaceholder')}
-                />
-              </div>
-              {emailLoginChange && (
-                <div className="space-y-3 rounded-md border p-3">
-                  <p className="text-muted-foreground text-xs">
-                    {t('settings.emailChangeHint')}
+        <SettingsTabs active={tab} />
+        <AccessPanel />
+
+        <div
+          className="space-y-6"
+          hidden={tab !== 'account'}
+          data-testid="settings-panel-account"
+        >
+          <form onSubmit={saveGeneral}>
+            <Card>
+              <CardHeader>
+                <CardTitle>{t('settings.generalInformation')}</CardTitle>
+                <CardDescription>
+                  {t('settings.updateYourDisplayNameAndLogin')}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {generalError && (
+                  <Alert variant="destructive">
+                    <AlertCircle className="h-4 w-4" />
+                    <AlertDescription>{generalError}</AlertDescription>
+                  </Alert>
+                )}
+                {generalSuccess && (
+                  <Alert variant="success">
+                    <CheckCircle2 className="h-4 w-4" />
+                    <AlertDescription>{generalSuccess}</AlertDescription>
+                  </Alert>
+                )}
+                {user.role && user.role !== 'user' && (
+                  <p className="text-muted-foreground text-right text-xs">
+                    {t('settings.role')}:{' '}
+                    {t(
+                      user.role === 'admin'
+                        ? 'admin.roleAdmin'
+                        : 'admin.roleTester',
+                    )}
                   </p>
-                  <div className="space-y-2">
-                    <Label htmlFor="email-change-password">
-                      {t('settings.currentPassword')}
-                    </Label>
-                    <PasswordInput
-                      id="email-change-password"
-                      value={loginPassword}
-                      onChange={(e) => setLoginPassword(e.target.value)}
-                      placeholder={t('settings.currentPasswordPlaceholder')}
-                      autoComplete="current-password"
-                    />
-                  </div>
-                  {user.totpEnabled && (
+                )}
+                <div className="space-y-2">
+                  <Label htmlFor="displayName">{t('common.displayName')}</Label>
+                  <Input
+                    id="displayName"
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    placeholder={t('settings.usernamePlaceholder')}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="username">{t('auth.login')}</Label>
+                  <Input
+                    id="username"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    placeholder={t('settings.emailPlaceholder')}
+                  />
+                </div>
+                {emailLoginChange && (
+                  <div className="space-y-3 rounded-md border p-3">
+                    <p className="text-muted-foreground text-xs">
+                      {t('settings.emailChangeHint')}
+                    </p>
                     <div className="space-y-2">
-                      <Label htmlFor="email-change-totp">
-                        {t('settings.emailChangeTotp')}
+                      <Label htmlFor="email-change-password">
+                        {t('settings.currentPassword')}
                       </Label>
-                      <Input
-                        id="email-change-totp"
-                        inputMode="numeric"
-                        autoComplete="one-time-code"
-                        value={loginTotpCode}
-                        onChange={(e) => setLoginTotpCode(e.target.value)}
+                      <PasswordInput
+                        id="email-change-password"
+                        value={loginPassword}
+                        onChange={(e) => setLoginPassword(e.target.value)}
+                        placeholder={t('settings.currentPasswordPlaceholder')}
+                        autoComplete="current-password"
                       />
                     </div>
-                  )}
-                  {loginError && (
-                    <p className="text-destructive text-sm" role="alert">
-                      {loginError}
-                    </p>
-                  )}
-                </div>
-              )}
-            </CardContent>
-            <CardFooter>
-              <Button type="submit" className="w-full" disabled={savingGeneral}>
-                {savingGeneral ? (
-                  t('common.saving')
-                ) : (
-                  <>
-                    <Save className="mr-2 h-4 w-4" />
-                    {t('common.saveChanges')}
-                  </>
+                    {user.totpEnabled && (
+                      <div className="space-y-2">
+                        <Label htmlFor="email-change-totp">
+                          {t('settings.emailChangeTotp')}
+                        </Label>
+                        <Input
+                          id="email-change-totp"
+                          inputMode="numeric"
+                          autoComplete="one-time-code"
+                          value={loginTotpCode}
+                          onChange={(e) => setLoginTotpCode(e.target.value)}
+                        />
+                      </div>
+                    )}
+                    {loginError && (
+                      <p className="text-destructive text-sm" role="alert">
+                        {loginError}
+                      </p>
+                    )}
+                  </div>
                 )}
-              </Button>
-            </CardFooter>
-          </Card>
-        </form>
+              </CardContent>
+              <CardFooter>
+                <Button
+                  type="submit"
+                  className="w-full"
+                  disabled={savingGeneral}
+                >
+                  {savingGeneral ? (
+                    t('common.saving')
+                  ) : (
+                    <>
+                      <Save className="mr-2 h-4 w-4" />
+                      {t('common.saveChanges')}
+                    </>
+                  )}
+                </Button>
+              </CardFooter>
+            </Card>
+          </form>
 
-        <EmailCard />
+          <EmailCard />
+        </div>
 
-        {/* LANDMARK: DISPLAY_SETTINGS_CARD */}
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('settings.displaySettings')}</CardTitle>
-            <CardDescription>
-              {t('settings.adjustUiAppearance')}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <DisplaySettingsControls resetClassName="w-full sm:w-auto" />
-          </CardContent>
-        </Card>
-
-        <form onSubmit={saveSecurity}>
+        <div
+          className="space-y-6"
+          hidden={tab !== 'interface'}
+          data-testid="settings-panel-interface"
+        >
+          {/* LANDMARK: DISPLAY_SETTINGS_CARD */}
           <Card>
             <CardHeader>
-              <CardTitle>{t('settings.security')}</CardTitle>
+              <CardTitle>{t('settings.displaySettings')}</CardTitle>
               <CardDescription>
-                {t('settings.updatePasswordAndRecovery')}
+                {t('settings.adjustUiAppearance')}
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
-              {securityError && (
-                <Alert variant="destructive">
-                  <AlertCircle className="h-4 w-4" />
-                  <AlertDescription>{securityError}</AlertDescription>
-                </Alert>
-              )}
-              {securitySuccess && (
-                <Alert variant="success">
-                  <CheckCircle2 className="h-4 w-4" />
-                  <AlertDescription>{securitySuccess}</AlertDescription>
-                </Alert>
-              )}
-              <div className="space-y-2">
-                <Label htmlFor="currentPassword">
-                  {t('settings.currentPassword')}
-                </Label>
-                <PasswordInput
-                  id="currentPassword"
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                  placeholder={t('settings.currentPasswordPlaceholder')}
-                  autoComplete="current-password"
-                />
-                <p className="text-muted-foreground text-xs">
-                  {t('settings.currentPasswordHint')}
-                </p>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="password">{t('common.newPassword')}</Label>
-                <PasswordInput
-                  id="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder={t('settings.leaveBlankToKeepCurrent')}
-                  autoComplete="new-password"
-                />
-              </div>
-              <Separator />
-              <div className="space-y-2">
-                <Label htmlFor="recoveryPhrase">{t('auth.phrase')}</Label>
-                <Input
-                  id="recoveryPhrase"
-                  value={recoveryPhrase}
-                  onChange={(e) => setRecoveryPhrase(e.target.value)}
-                  placeholder={
-                    user.hasRecoveryPhrase
-                      ? t('settings.updateRecoveryPhrase')
-                      : t('settings.addRecoveryPhrase')
-                  }
-                />
-              </div>
+            <CardContent>
+              <DisplaySettingsControls resetClassName="w-full sm:w-auto" />
             </CardContent>
-            <CardFooter>
-              <Button
-                type="submit"
-                className="w-full"
-                disabled={savingSecurity}
-              >
-                {savingSecurity ? (
-                  t('common.saving')
-                ) : (
-                  <>
-                    <Save className="mr-2 h-4 w-4" />
-                    {t('common.saveChanges')}
-                  </>
-                )}
-              </Button>
-            </CardFooter>
           </Card>
-        </form>
+        </div>
 
-        <TotpCard />
+        <div
+          className="space-y-6"
+          hidden={tab !== 'security'}
+          data-testid="settings-panel-security"
+        >
+          <form onSubmit={saveSecurity}>
+            <Card>
+              <CardHeader>
+                <CardTitle>{t('settings.security')}</CardTitle>
+                <CardDescription>
+                  {t('settings.updatePasswordAndRecovery')}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {securityError && (
+                  <Alert variant="destructive">
+                    <AlertCircle className="h-4 w-4" />
+                    <AlertDescription>{securityError}</AlertDescription>
+                  </Alert>
+                )}
+                {securitySuccess && (
+                  <Alert variant="success">
+                    <CheckCircle2 className="h-4 w-4" />
+                    <AlertDescription>{securitySuccess}</AlertDescription>
+                  </Alert>
+                )}
+                <div className="space-y-2">
+                  <Label htmlFor="currentPassword">
+                    {t('settings.currentPassword')}
+                  </Label>
+                  <PasswordInput
+                    id="currentPassword"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    placeholder={t('settings.currentPasswordPlaceholder')}
+                    autoComplete="current-password"
+                  />
+                  <p className="text-muted-foreground text-xs">
+                    {t('settings.currentPasswordHint')}
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="password">{t('common.newPassword')}</Label>
+                  <PasswordInput
+                    id="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder={t('settings.leaveBlankToKeepCurrent')}
+                    autoComplete="new-password"
+                  />
+                </div>
+                <Separator />
+                <div className="space-y-2">
+                  <Label htmlFor="recoveryPhrase">{t('auth.phrase')}</Label>
+                  <Input
+                    id="recoveryPhrase"
+                    value={recoveryPhrase}
+                    onChange={(e) => setRecoveryPhrase(e.target.value)}
+                    placeholder={
+                      user.hasRecoveryPhrase
+                        ? t('settings.updateRecoveryPhrase')
+                        : t('settings.addRecoveryPhrase')
+                    }
+                  />
+                </div>
+              </CardContent>
+              <CardFooter>
+                <Button
+                  type="submit"
+                  className="w-full"
+                  disabled={savingSecurity}
+                >
+                  {savingSecurity ? (
+                    t('common.saving')
+                  ) : (
+                    <>
+                      <Save className="mr-2 h-4 w-4" />
+                      {t('common.saveChanges')}
+                    </>
+                  )}
+                </Button>
+              </CardFooter>
+            </Card>
+          </form>
 
-        <SessionsCard />
+          <TotpCard />
 
-        {/* LANDMARK: DANGER_ZONE_OUTSIDE_PROFILE_FORM
+          <SessionsCard />
+        </div>
+
+        <div
+          className="space-y-6"
+          hidden={tab !== 'danger'}
+          data-testid="settings-panel-danger"
+        >
+          {/* LANDMARK: DANGER_ZONE_OUTSIDE_PROFILE_FORM
               Вне <form>: у карточки свой диалог со своей формой; вложенные
               формы недопустимы и сломали бы submit профиля. */}
-        <DeleteAccountCard />
+          <DeleteAccountCard />
+        </div>
       </div>
     </AppFrame>
   );
