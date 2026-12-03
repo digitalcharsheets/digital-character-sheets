@@ -319,6 +319,7 @@ export function EmailCard() {
                       setAddErrorField(null);
                     }}
                     disabled={adding}
+                    className="w-full"
                   >
                     {t('common.cancel')}
                   </Button>
@@ -464,6 +465,7 @@ export function EmailCard() {
                   setRemoveError('');
                 }}
                 disabled={removing}
+                className="w-full"
               >
                 {t('common.cancel')}
               </Button>
