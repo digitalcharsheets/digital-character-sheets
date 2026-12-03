@@ -858,7 +858,7 @@ export const DndCombatSection = React.forwardRef<
           <CardContent className="space-y-4 p-4 pt-0">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label className="text-10px font-bold text-green-600 uppercase">
+                <Label className="text-10px text-success font-bold uppercase">
                   {t('dnd.successes')}
                 </Label>
                 <div className="flex items-center gap-2">
@@ -883,7 +883,7 @@ export const DndCombatSection = React.forwardRef<
                         className={cn(
                           'h-4 w-4 rounded-full border-2',
                           i < combatStats.deathSaves.successes
-                            ? 'border-green-500 bg-green-500'
+                            ? 'dnd-fill-ok'
                             : 'border-muted-foreground/30',
                         )}
                       />
@@ -906,7 +906,7 @@ export const DndCombatSection = React.forwardRef<
                 </div>
               </div>
               <div className="space-y-2">
-                <Label className="text-10px font-bold text-red-600 uppercase">
+                <Label className="text-10px text-destructive-soft-foreground font-bold uppercase">
                   {t('dnd.failures')}
                 </Label>
                 <div className="flex items-center gap-2">
@@ -931,7 +931,7 @@ export const DndCombatSection = React.forwardRef<
                         className={cn(
                           'h-4 w-4 rounded-full border-2',
                           i < combatStats.deathSaves.failures
-                            ? 'border-red-500 bg-red-500'
+                            ? 'dnd-fill-fail'
                             : 'border-muted-foreground/30',
                         )}
                       />
@@ -973,12 +973,12 @@ export const DndCombatSection = React.forwardRef<
                     className={cn(
                       'w-6 text-center text-lg font-black',
                       exhaustion >= 5
-                        ? 'text-red-500'
+                        ? 'dnd-severity-critical'
                         : exhaustion >= 3
-                          ? 'text-orange-500'
+                          ? 'dnd-severity-serious'
                           : exhaustion >= 1
-                            ? 'text-yellow-500'
-                            : 'text-green-500',
+                            ? 'dnd-severity-mild'
+                            : 'dnd-severity-ok',
                     )}
                   >
                     {exhaustion}
@@ -996,7 +996,7 @@ export const DndCombatSection = React.forwardRef<
               </div>
 
               {exhaustion === 0 ? (
-                <p className="text-10px text-center font-medium text-green-500">
+                <p className="text-10px dnd-severity-ok text-center font-medium">
                   {t('dnd.noExhaustionEffects')}
                 </p>
               ) : (
@@ -1009,10 +1009,10 @@ export const DndCombatSection = React.forwardRef<
                         className={cn(
                           'text-10px flex items-start gap-1.5',
                           exhaustion >= 5
-                            ? 'text-red-500'
+                            ? 'dnd-severity-critical'
                             : exhaustion >= 3
-                              ? 'text-orange-500'
-                              : 'text-yellow-500',
+                              ? 'dnd-severity-serious'
+                              : 'dnd-severity-mild',
                         )}
                       >
                         <span className="min-w-[12px] font-bold">

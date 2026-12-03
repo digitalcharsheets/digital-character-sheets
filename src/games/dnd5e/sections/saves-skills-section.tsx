@@ -250,7 +250,7 @@ export function DndSavesSkillsSection({
                     <span
                       className={cn(
                         'text-sm font-bold',
-                        hasModifier && 'text-amber-600 dark:text-amber-400',
+                        hasModifier && 'text-warning',
                       )}
                     >
                       {st.value >= 0 ? '+' : ''}
@@ -370,7 +370,7 @@ export function DndSavesSkillsSection({
                     <span
                       className={cn(
                         'text-sm font-black',
-                        hasModifier && 'text-amber-600 dark:text-amber-400',
+                        hasModifier && 'text-warning',
                       )}
                     >
                       {displayValue >= 0 ? '+' : ''}

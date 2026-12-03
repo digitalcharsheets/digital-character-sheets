@@ -10,7 +10,6 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useCharacterContext, useTranslation } from '@/games/plugin-host';
-import { cn } from '@/lib/utils';
 
 import { abilityModifier } from '../derive';
 import type { DnDCompanion, DnDSavingThrow, DnDSkill } from '../types';
@@ -411,10 +410,7 @@ export function CompanionSheet({
               size="icon"
               variant={isEditing ? 'default' : 'outline'}
               onClick={onToggleEdit}
-              className={cn(
-                'h-9 w-9',
-                isEditing && 'bg-green-600 hover:bg-green-700',
-              )}
+              className="h-9 w-9"
             >
               {isEditing ? (
                 <Save className="h-4 w-4" />

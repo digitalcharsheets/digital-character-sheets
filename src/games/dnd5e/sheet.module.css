@@ -81,3 +81,48 @@
 :global([data-system='dnd5e']) :global(.text-2xl) {
   font-family: 'DHForum', var(--font-headline), sans-serif;
 }
+
+/*
+  ─── LANDMARK: DND_SEVERITY ───
+  Игровая шкала exhaustion и заливки спасбросков живут в CSS плагина: ядро не
+  знает про механику, но цвета берут его токены там, где смысл совпадает.
+  Serious — оранжевый между warning и danger, свои значения на каждую тему.
+*/
+:global(.dnd-severity-ok) {
+  color: hsl(var(--success));
+}
+
+:global(.dnd-severity-mild) {
+  color: hsl(var(--warning));
+}
+
+:global(.dnd-severity-serious) {
+  color: hsl(24 75% 38%);
+}
+
+:global(.dark) :global(.dnd-severity-serious) {
+  color: hsl(32 85% 70%);
+}
+
+:global(.warm) :global(.dnd-severity-serious) {
+  color: hsl(24 70% 35%);
+}
+
+:global(.dnd-severity-critical) {
+  color: hsl(var(--destructive-soft-foreground));
+}
+
+:global(.dnd-fill-ok) {
+  border-color: hsl(var(--success));
+  background-color: hsl(var(--success));
+}
+
+:global(.dnd-fill-fail) {
+  border-color: hsl(var(--destructive));
+  background-color: hsl(var(--destructive));
+}
+
+:global(.dark) :global(.dnd-fill-fail) {
+  border-color: hsl(var(--destructive-soft-foreground));
+  background-color: hsl(var(--destructive-soft-foreground));
+}
