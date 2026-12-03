@@ -41,6 +41,7 @@ function applyToDocument() {
   const root = document.documentElement;
   root.style.setProperty('--text-scale', String(state.textScale));
   root.style.setProperty('--ui-scale', String(state.uiScale));
+  root.style.setProperty('--ui-scale-inverse', String(1 / state.uiScale));
   // Clean up leftovers from the first implementation, if any.
   root.style.removeProperty('zoom');
   root.style.removeProperty('font-size');

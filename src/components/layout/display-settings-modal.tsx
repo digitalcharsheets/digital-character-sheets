@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useTranslation } from '@/context/language-context';
+import { OVERLAY_MAX_HEIGHT_STYLE } from '@/lib/overlay-scale';
 
 interface DisplaySettingsModalProps {
   open: boolean;
@@ -33,6 +34,7 @@ export function DisplaySettingsModal({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className="sm:max-w-[425px]"
+        style={OVERLAY_MAX_HEIGHT_STYLE}
         onCloseAutoFocus={(event) => {
           if (!returnFocusRef?.current) return;
           event.preventDefault();
