@@ -388,7 +388,7 @@ export default function AdminPage() {
                             item.role === 'admin'
                               ? 'default'
                               : item.role === 'tester'
-                                ? 'outline'
+                                ? 'info'
                                 : 'secondary'
                           }
                         >
@@ -401,7 +401,7 @@ export default function AdminPage() {
                       );
                       const statusBadge = (
                         <Badge
-                          variant={item.isBlocked ? 'destructive' : 'outline'}
+                          variant={item.isBlocked ? 'destructive' : 'success'}
                         >
                           {item.isBlocked
                             ? t('admin.statusBlocked')

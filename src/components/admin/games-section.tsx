@@ -20,7 +20,6 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
 import {
   Dialog,
   DialogContent,
@@ -37,9 +36,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
 import { useTranslation } from '@/context/language-context';
 import type { ModuleStatus } from '@/games/types';
 import { useViewportFlags } from '@/hooks/use-viewport-flags';
+import { cn } from '@/lib/utils';
 
 interface AdminGame {
   id: string;
@@ -70,6 +71,20 @@ interface AdminGamesResponse {
 }
 
 const STATUSES: ModuleStatus[] = ['published', 'test', 'hidden'];
+
+const statusBadgeVariant = (value: ModuleStatus) =>
+  value === 'published'
+    ? ('success' as const)
+    : value === 'test'
+      ? ('warning' as const)
+      : ('secondary' as const);
+
+const statusTriggerClass = (value: ModuleStatus) =>
+  value === 'published'
+    ? 'border-success/30 bg-success-soft text-success-soft-foreground'
+    : value === 'test'
+      ? 'border-warning/30 bg-warning-soft text-warning-soft-foreground'
+      : 'border-border bg-secondary text-secondary-foreground';
 
 /**
  * ─── LANDMARK: ADMIN GAMES SECTION ────────────────────────────────────────
@@ -242,7 +257,7 @@ export function AdminGamesSection() {
                       : ''}
                   </p>
                   <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant="outline">
+                    <Badge variant={statusBadgeVariant(game.defaultStatus)}>
                       {statusLabel(game.defaultStatus)}
                     </Badge>
                     <Select
@@ -253,7 +268,10 @@ export function AdminGamesSection() {
                       }
                     >
                       <SelectTrigger
-                        className="h-9 flex-1"
+                        className={cn(
+                          'h-9 flex-1 rounded-full border px-3 text-xs font-semibold',
+                          statusTriggerClass(game.status),
+                        )}
                         aria-label={`${t('admin.currentStatusColumn')}: ${tUnsafe(game.nameKey)}`}
                       >
                         <SelectValue />
@@ -269,11 +287,11 @@ export function AdminGamesSection() {
                   </div>
                   <div className="flex items-center justify-between gap-2">
                     <label className="flex items-center gap-2 text-sm">
-                      <Checkbox
+                      <Switch
                         checked={game.enabled}
                         disabled={isSaving}
                         onCheckedChange={(checked) =>
-                          void updateEnabled(game.id, checked === true)
+                          void updateEnabled(game.id, checked)
                         }
                         aria-label={`${t('admin.enabledColumn')}: ${tUnsafe(game.nameKey)}`}
                       />
@@ -340,7 +358,7 @@ export function AdminGamesSection() {
                         </span>
                       </td>
                       <td className="py-2 pr-3">
-                        <Badge variant="outline">
+                        <Badge variant={statusBadgeVariant(game.defaultStatus)}>
                           {statusLabel(game.defaultStatus)}
                         </Badge>
                       </td>
@@ -353,7 +371,10 @@ export function AdminGamesSection() {
                           }
                         >
                           <SelectTrigger
-                            className="h-8 w-[150px]"
+                            className={cn(
+                              'h-8 w-[150px] rounded-full border px-3 text-xs font-semibold',
+                              statusTriggerClass(game.status),
+                            )}
                             aria-label={t('admin.currentStatusColumn')}
                           >
                             <SelectValue />
@@ -368,11 +389,11 @@ export function AdminGamesSection() {
                         </Select>
                       </td>
                       <td className="py-2 pr-3">
-                        <Checkbox
+                        <Switch
                           checked={game.enabled}
                           disabled={isSaving}
                           onCheckedChange={(checked) =>
-                            void updateEnabled(game.id, checked === true)
+                            void updateEnabled(game.id, checked)
                           }
                           aria-label={`${t('admin.enabledColumn')}: ${tUnsafe(game.nameKey)}`}
                         />
@@ -465,12 +486,12 @@ export function AdminGamesSection() {
                     {t('admin.showOnDemoHint')}
                   </p>
                 </div>
-                <Checkbox
+                <Switch
                   id={`show-on-demo-${settingsGame.id}`}
                   checked={settingsGame.showOnDemo}
                   disabled={isSaving}
                   onCheckedChange={(checked) =>
-                    void saveShowOnDemo(settingsGame.id, checked === true)
+                    void saveShowOnDemo(settingsGame.id, checked)
                   }
                   aria-label={t('admin.showOnDemo')}
                 />
@@ -489,12 +510,12 @@ export function AdminGamesSection() {
                       {t('admin.usePluginThemeHint')}
                     </p>
                   </div>
-                  <Checkbox
+                  <Switch
                     id={`use-plugin-theme-${settingsGame.id}`}
                     checked={!settingsGame.useHostTheme}
                     disabled={isSaving}
                     onCheckedChange={(checked) =>
-                      void saveHostTheme(settingsGame.id, checked !== true)
+                      void saveHostTheme(settingsGame.id, !checked)
                     }
                     aria-label={t('admin.usePluginTheme')}
                   />

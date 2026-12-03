@@ -88,28 +88,51 @@ test.describe('admin', () => {
       expect(offscreen, 'в карточке нет элементов за экраном').toEqual([]);
 
       await expect(cards.first().getByRole('combobox')).toBeVisible();
-      await expect(cards.first().getByRole('checkbox')).toBeVisible();
+      await expect(cards.first().getByRole('switch')).toBeVisible();
     },
   );
 
-  test('admin — режимы сайта: три тумблера и сохранение', async ({
+  test('admin — режимы сайта: три тумблера без кнопки сохранения', async ({
     page,
     context,
   }) => {
     await prepare(context, { account: 'admin', language: 'en' });
+    await page.route('**/api/admin/settings', async (route) => {
+      if (route.request().method() !== 'PUT') {
+        await route.continue();
+        return;
+      }
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      await route.fulfill({ json: { success: true, settings: body } });
+    });
     await openApp(page, '/admin');
 
     const card = page.getByTestId('admin-site-settings');
     await card.scrollIntoViewIfNeeded();
     await expect(card).toBeVisible();
+    await expect(card.getByRole('switch')).toHaveCount(3);
     // Тумблеры обязаны быть в состоянии «сайт открыт»: тестовый инстанс
     // стартует с умолчаний, а не с чужого site-settings.json.
-    await expect(page.getByTestId('settings-registration')).toBeChecked();
-    await expect(
-      page.getByTestId('settings-login-restricted'),
-    ).not.toBeChecked();
-    await expect(page.getByTestId('settings-maintenance')).not.toBeChecked();
-    await expect(page.getByTestId('settings-save')).toBeDisabled();
+    await expect(page.getByTestId('settings-registration')).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await expect(page.getByTestId('settings-login-restricted')).toHaveAttribute(
+      'aria-checked',
+      'false',
+    );
+    await expect(page.getByTestId('settings-maintenance')).toHaveAttribute(
+      'aria-checked',
+      'false',
+    );
+    await expect(page.getByTestId('settings-save')).toHaveCount(0);
+
+    // Изменение применяется сразу, без отдельного «Сохранить».
+    await page.getByTestId('settings-maintenance').click();
+    await expect(page.getByTestId('settings-maintenance')).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
   });
 
   test('admin — список пользователей (en)', async ({ page, context }) => {
@@ -133,6 +156,26 @@ test.describe('admin', () => {
         .getByText('Administrator', { exact: true })
         .filter({ visible: true }),
     ).toBeVisible();
+    // Статусы и роли используют семантические токены палитры, а не серый
+    // outline: активен — success, заблокирован — destructive, админ — primary.
+    await expect(
+      table
+        .getByText('Active', { exact: true })
+        .filter({ visible: true })
+        .first(),
+    ).toHaveClass(/bg-success-soft/);
+    await expect(
+      table
+        .getByText('Blocked', { exact: true })
+        .filter({ visible: true })
+        .first(),
+    ).toHaveClass(/bg-destructive/);
+    await expect(
+      table
+        .getByText('Administrator', { exact: true })
+        .filter({ visible: true })
+        .first(),
+    ).toHaveClass(/bg-primary/);
 
     // Таблица со скроллом не должна растягивать страницу по горизонтали.
     await expectNoHorizontalOverflow(page);
@@ -266,7 +309,7 @@ test.describe('admin — игры и редакции', () => {
       );
       await expect(card).toHaveCount(1);
       await expect(card.getByRole('combobox')).toBeVisible();
-      await expect(card.getByRole('checkbox')).toBeVisible();
+      await expect(card.getByRole('switch')).toBeVisible();
     } else {
       await expect(
         page.getByRole('columnheader', { name: 'Game' }),
@@ -283,7 +326,7 @@ test.describe('admin — игры и редакции', () => {
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
     await expect(
-      dialog.getByRole('checkbox', { name: "Use the game's theme" }),
+      dialog.getByRole('switch', { name: "Use the game's theme" }),
     ).toBeChecked();
     await expect(dialog.getByRole('link', { name: /Open demo/ })).toBeVisible();
 
