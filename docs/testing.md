@@ -417,7 +417,11 @@ bash scripts/visual.sh --base-url http://127.0.0.1:3000
   shell; `--content-max` is expressed in visual pixels. Two scenarios guard the
   ends: `масштаб 150%` (a 1440 window must switch to the tablet band, tables
   must fit) and `масштаб 80%` (a 1920 window keeps the 1760 visual cap but fills
-  the screen). Font sizes below the base step are theme tokens
+  the screen). Radix menus and dialogs live in portals outside the shell, so
+  `DialogContent`/popper content receive `scale: var(--ui-scale)` themselves;
+  dialog width and max-height are expressed in pre-scale units with
+  `--ui-scale-inverse`, so at 150% they still fit `100vw - 2rem`. A 390px
+  regression scenario combines 140% text and 150% UI. Font sizes below the base step are theme tokens
   (`text-8px`…`text-15px`), so «Размер шрифта» reaches dense sheet labels too;
   `cn` knows them as font sizes (see `src/lib/utils.ts`).
 - Mobile baselines live in two projects: `mobile` (host screens) and
@@ -556,7 +560,7 @@ OS or missing fonts.
 | `locale.spec.ts` | Russian locale for both sheets |
 | `dialogs.spec.ts` | Host-level dialog geometry only (centered, inside the viewport); the dialog screens themselves live with the games |
 | `themes.spec.ts` | Light / dark / warm themes |
-| `user-menu.spec.ts` | Profile menu (user, admin, RU), display settings, 80% UI scale |
+| `user-menu.spec.ts` | Profile menu (user, admin, RU), display settings, 80% UI scale, 140% text + 150% UI at 390 |
 | `admin.spec.ts` | `/admin`: users, edit/block/delete dialogs, sheet list, games & editions |
 | `share.spec.ts` | Guest read-only share link, optional history tab, invalid link, owner dialog |
 | `history.spec.ts` | Character history timeline, empty state, and DH1/DH2 label/code checks |

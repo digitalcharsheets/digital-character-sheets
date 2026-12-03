@@ -93,6 +93,60 @@ test.describe('profile menu', () => {
   );
 
   test(
+    'display settings — 140% текста и 150% UI не выносят «+» за экран',
+    { tag: '@mobile' },
+    async ({ page, context }) => {
+      await context.addInitScript(() => {
+        localStorage.setItem('ui-text-scale', '1.4');
+        localStorage.setItem('ui-scale', '1.5');
+      });
+      await prepare(context, { account: 'canonical', theme: 'light' });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await openApp(page, '/');
+      await openUserMenu(page);
+
+      const menu = page.locator('[data-radix-popper-content-wrapper]').first();
+      await expect(menu).toBeVisible();
+      await expect(menu.locator(':scope > *').first()).toHaveCSS(
+        'scale',
+        '1.5',
+      );
+      const menuBox = await menu.boundingBox();
+      expect(menuBox).not.toBeNull();
+      expect(menuBox!.x).toBeGreaterThanOrEqual(0);
+      expect(menuBox!.y).toBeGreaterThanOrEqual(0);
+      expect(menuBox!.x + menuBox!.width).toBeLessThanOrEqual(390.5);
+      expect(menuBox!.y + menuBox!.height).toBeLessThanOrEqual(844.5);
+
+      await page.getByRole('menuitem', { name: 'Display Settings' }).click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog).toBeVisible();
+      await expect(dialog).toHaveCSS('scale', '1.5');
+
+      const layout = await dialog.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const plus = el.querySelector<HTMLElement>(
+          'button[aria-label="Increase text size"]',
+        )!;
+        const plusBox = plus.getBoundingClientRect();
+        return {
+          box: box.toJSON(),
+          plus: plusBox.toJSON(),
+          scrollWidth: el.scrollWidth,
+          clientWidth: el.clientWidth,
+        };
+      });
+      expect(layout.box.x).toBeGreaterThanOrEqual(0);
+      expect(layout.box.y).toBeGreaterThanOrEqual(0);
+      expect(layout.box.right).toBeLessThanOrEqual(390.5);
+      expect(layout.box.bottom).toBeLessThanOrEqual(844.5);
+      expect(layout.plus.left).toBeGreaterThanOrEqual(layout.box.left);
+      expect(layout.plus.right).toBeLessThanOrEqual(layout.box.right);
+      expect(layout.scrollWidth).toBeLessThanOrEqual(layout.clientWidth + 8);
+    },
+  );
+
+  test(
     'ui scale 80% — dashboard (en)',
     { tag: '@fast' },
     async ({ page, context }) => {
