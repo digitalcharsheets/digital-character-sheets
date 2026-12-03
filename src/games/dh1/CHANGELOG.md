@@ -11,6 +11,14 @@ release that introduced it.
 
 ## [Unreleased]
 
+## [1.29.0] - 2026-12-04
+
+### Changed
+
+- The «Requires GM approval» mark on a career node uses the shared `text-10px`
+  theme token instead of a hardcoded `10px`, so «Font size» reaches it like the
+  other dense labels.
+
 ## [1.28.0] - 2026-12-01
 
 ### Added

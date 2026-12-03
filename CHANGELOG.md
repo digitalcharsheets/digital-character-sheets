@@ -20,6 +20,14 @@ of the app release and remain in the history below.
 
 ## [Unreleased]
 
+No core changes yet. Game plugin changes are listed in the edition changelogs
+above.
+
+## [0.32.0] - 2026-12-04
+
+The interface gets one shell and one palette, and the settings cabinet gets
+four tabs plus a short sudo window for protected actions.
+
 ### Added
 
 - `/settings` is split into four tabs (Account, Sign-in & security, Interface,
