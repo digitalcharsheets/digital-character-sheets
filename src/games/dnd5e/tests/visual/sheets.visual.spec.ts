@@ -58,6 +58,12 @@ test.describe('лист D&D — чтение', { tag: '@plugin:dnd5e' }, () => {
         page.locator('#hit-points-card:visible').first(),
         'sheet-dnd-combat-en.png',
       );
+      // Смерть/спасброски и истощение — отдельная карточка ниже HP; без неё
+      // цветовая шкала не попадала ни в один эталон.
+      await screenshotElement(
+        page.locator('#death-saves-exhaustion-card:visible').first(),
+        'sheet-dnd-death-saves-en.png',
+      );
       await screenshotElement(
         page.locator('#attacks-and-spellcasting-box:visible').first(),
         'sheet-dnd-attacks-en.png',
@@ -122,6 +128,10 @@ test.describe('лист D&D — чтение', { tag: '@plugin:dnd5e' }, () => {
         page.locator('#hit-points-card:visible').first(),
       ).toBeVisible();
       await screenshotPage(page, 'sheet-dnd-mobile-combat-en.png');
+      await screenshotElement(
+        page.locator('#death-saves-exhaustion-card:visible').first(),
+        'sheet-dnd-mobile-death-saves-en.png',
+      );
 
       await openMobileSection(
         page,
