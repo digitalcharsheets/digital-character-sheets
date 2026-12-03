@@ -1212,5 +1212,10 @@ test('settings — QR двухфакторной аутентификации (e
   await expect(frame).toBeVisible();
   await frame.scrollIntoViewIfNeeded();
   await expectNoRawI18nKeys(page, 'QR TOTP (en)');
-  await screenshotPage(page, 'settings-totp-qr-en.png');
+  // Панель доступа показывает живой отсчёт «до HH:MM:SS»: в снимке она
+  // меняется каждую секунду. Маска делает эталон детерминированным, а сам
+  // отсчёт проверяется отдельно в second-factor-сценарии.
+  await screenshotPage(page, 'settings-totp-qr-en.png', {
+    mask: [page.getByTestId('access-panel')],
+  });
 });
