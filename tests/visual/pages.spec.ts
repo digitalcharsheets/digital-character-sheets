@@ -259,7 +259,7 @@ test.describe('login: вход, регистрация, восстановлен
     };
 
     await registerViaUI(page, account);
-    await openApp(page, '/settings');
+    await openApp(page, '/settings?tab=danger');
 
     await page.getByTestId('delete-account-open').click();
     const dialog = page.getByTestId('delete-account-dialog');
@@ -929,9 +929,11 @@ test.describe('демо и настройки профиля', () => {
         page.getByRole('heading', { name: 'Profile Settings' }),
       ).toBeVisible();
       await expect(page.getByText('General Information')).toBeVisible();
-      await expect(page.getByText('Display Settings')).toBeVisible();
-      await expect(page.getByText('Security', { exact: true })).toBeVisible();
+      await expect(page.getByText('Display Settings')).not.toBeVisible();
       await screenshotPage(page, 'settings-en.png');
+
+      await page.getByRole('link', { name: 'Interface' }).click();
+      await expect(page.getByText('Display Settings')).toBeVisible();
 
       // Масштаб текста реально доезжает до документа и сбрасывается.
       const textScale = () =>
@@ -985,8 +987,10 @@ test.describe('демо и настройки профиля', () => {
     await expect(
       page.getByRole('heading', { name: 'Настройки профиля' }),
     ).toBeVisible();
-    await expect(page.getByText('Настройки отображения')).toBeVisible();
+    await expect(page.getByText('Настройки отображения')).not.toBeVisible();
     await screenshotPage(page, 'settings-ru.png');
+    await page.getByRole('link', { name: 'Интерфейс' }).click();
+    await expect(page.getByText('Настройки отображения')).toBeVisible();
   });
 
   // ─── Danger Zone: удаление аккаунта ─────────────────────────────────────
@@ -997,7 +1001,7 @@ test.describe('демо и настройки профиля', () => {
     context,
   }) => {
     await prepare(context, { account: 'canonical' });
-    await openApp(page, '/settings');
+    await openApp(page, '/settings?tab=danger');
 
     await page.getByTestId('delete-account-open').click();
     const dialog = page.getByTestId('delete-account-dialog');
@@ -1022,7 +1026,7 @@ test.describe('демо и настройки профиля', () => {
     context,
   }) => {
     await prepare(context, { language: 'ru', account: 'canonical' });
-    await openApp(page, '/settings');
+    await openApp(page, '/settings?tab=danger');
 
     await page.getByTestId('delete-account-open').click();
     const dialog = page.getByTestId('delete-account-dialog');
@@ -1051,13 +1055,6 @@ test.describe('демо и настройки профиля', () => {
     const bodies: Array<Record<string, unknown>> = [];
     await context.route('**/api/auth/profile', async (route) => {
       bodies.push(route.request().postDataJSON() as Record<string, unknown>);
-      if (bodies.length === 1) {
-        await route.fulfill({
-          status: 403,
-          json: { success: false, error: 'blocked by test' },
-        });
-        return;
-      }
       await route.fulfill({
         status: 200,
         json: {
@@ -1073,13 +1070,10 @@ test.describe('демо и настройки профиля', () => {
       });
     });
 
-    await openApp(page, '/settings');
+    await openApp(page, '/settings?tab=account');
     const general = page
       .locator('form')
       .filter({ hasText: 'General Information' });
-    const security = page.locator('form').filter({ hasText: 'Security' });
-
-    // Общая карточка не тянет пароль: у неё свои поля и своя кнопка.
     await general.getByLabel('Display Name').fill('Renamed Tester');
     await general.getByRole('button', { name: 'Save Changes' }).click();
     await expect.poll(() => bodies.length).toBe(1);
@@ -1090,8 +1084,10 @@ test.describe('демо и настройки профиля', () => {
     expect(bodies[0]).not.toHaveProperty('newPassword');
     expect(bodies[0]).not.toHaveProperty('currentPassword');
 
-    // Безопасность шлёт сохранённые имя/логин, а не несохранённую правку выше.
-    await security.getByLabel('Current password').fill(state.password);
+    // Безопасность — отдельная панель: пароль уже не спрашивается полем,
+    // подтверждение личности идёт через sudo-диалог.
+    await page.getByRole('link', { name: 'Sign-in & security' }).click();
+    const security = page.locator('form').filter({ hasText: 'Security' });
     await security.getByLabel('New password').fill('new-password-1234');
     await security.getByRole('button', { name: 'Save Changes' }).click();
     await expect.poll(() => bodies.length).toBe(2);
@@ -1099,16 +1095,8 @@ test.describe('демо и настройки профиля', () => {
       newUsername: state.username,
       newDisplayName: state.user.displayName,
       newPassword: 'new-password-1234',
-      currentPassword: state.password,
     });
-    expect(bodies[1].newDisplayName).not.toBe('Renamed Tester');
-
-    // Успех в «Безопасности» не сбрасывает несохранённое имя в «Общей
-    // информации»: поля засеяны один раз на uid.
-    await expect(page.getByText('Settings saved successfully!')).toBeVisible();
-    await expect(general.getByLabel('Display Name')).toHaveValue(
-      'Renamed Tester',
-    );
+    expect(bodies[1]).not.toHaveProperty('currentPassword');
   });
 });
 
@@ -1154,7 +1142,7 @@ test('settings — QR двухфакторной аутентификации (e
   await prepare(context, { authenticated: false });
   const account = await registerAccount(page, 'totp', 'TOTP Visual');
   await signInViaUI(page, account);
-  await openApp(page, '/settings');
+  await openApp(page, '/settings?tab=security');
 
   // Секрет и QR генерируются на сервере заново; для эталона подменяем
   // ответ setup фиксированными значениями, иначе снимок меняется от запуска
@@ -1174,13 +1162,18 @@ test('settings — QR двухфакторной аутентификации (e
     });
   });
 
-  await page.locator('#totp-password').fill(account.password);
   await page
     .getByRole('button', {
       name: 'Set up two-factor authentication',
       exact: true,
     })
     .click();
+
+  const reauth = page.getByTestId('reauth-dialog');
+  await reauth.waitFor({ state: 'visible' });
+  await page.locator('#reauth-password').fill(account.password);
+  await page.getByRole('button', { name: 'Confirm for 10 minutes' }).click();
+  await reauth.waitFor({ state: 'hidden' });
 
   const frame = page.getByTestId('totp-qr-frame');
   await expect(frame).toBeVisible();

@@ -82,13 +82,8 @@ async function openAddEmailForm(page: Page) {
   return form;
 }
 
-async function fillAddEmailForm(
-  form: Locator,
-  email = 'new@example.com',
-  password = 'correct-horse-battery',
-) {
+async function fillAddEmailForm(form: Locator, email = 'new@example.com') {
   await form.getByLabel('Email address').fill(email);
-  await form.getByLabel('Current password').fill(password);
 }
 
 /** Открывает форму, заполняет её и отвечает заданной ошибкой email/add. */
@@ -116,7 +111,7 @@ async function submitAddEmail(
 }
 
 test.describe('settings — добавление почты', () => {
-  test('Enter в пароле отправляет email/add, а не профиль', async ({
+  test('Enter в адресе отправляет email/add, а не профиль', async ({
     page,
     context,
   }) => {
@@ -144,16 +139,14 @@ test.describe('settings — добавление почты', () => {
     await openApp(page, '/settings');
     const form = await openAddEmailForm(page);
     await expect(form.locator('#add-email-code')).toHaveCount(0);
+    await expect(form.locator('#add-email-password')).toHaveCount(0);
     await fillAddEmailForm(form);
-    await form.getByLabel('Current password').press('Enter');
+    await form.getByLabel('Email address').press('Enter');
 
     await expect(
       page.getByText('Verification email sent to the new address.'),
     ).toBeVisible();
-    expect(addBody).toMatchObject({
-      email: 'new@example.com',
-      currentPassword: 'correct-horse-battery',
-    });
+    expect(addBody).toMatchObject({ email: 'new@example.com' });
     expect(profileCalls).toBe(0);
     await expect(page.getByText(/Pending confirmation:/)).toContainText(
       'new@example.com',
@@ -204,59 +197,21 @@ test.describe('settings — добавление почты', () => {
       ),
     ).toBeVisible();
     await expect(
-      page.getByText('Could not add the address. Check the password and code.'),
+      page.getByText('Could not add the address. Try again.'),
     ).toHaveCount(0);
     await expect(form.locator('#add-email-address')).toBeFocused();
   });
 
-  test('неверный пароль называет причину и фокусирует поле', async ({
-    page,
-    context,
-  }) => {
-    await withMailSession(context);
-    const form = await submitAddEmail(page, context, {
-      status: 403,
-      reason: 'invalid_password',
-    });
-
-    await expect(
-      form.getByText(
-        'The current password did not match. Check the keyboard layout and Caps Lock.',
-      ),
-    ).toBeVisible();
-    await expect(form.locator('#add-email-password')).toBeFocused();
-  });
-
-  test('с TOTP код обязателен и уходит в email/add', async ({
+  test('в форме добавления нет полей пароля и кода', async ({
     page,
     context,
   }) => {
     await withMailSession(context, { totpEnabled: true });
-    let addBody: Record<string, unknown> | null = null;
-    await context.route('**/api/auth/email/add', async (route) => {
-      addBody = route.request().postDataJSON() as Record<string, unknown>;
-      await route.fulfill({
-        status: 200,
-        json: { success: true, pendingContactEmail: addBody?.email },
-      });
-    });
-
     await openApp(page, '/settings');
     const form = await openAddEmailForm(page);
-    const code = form.locator('#add-email-code');
-    await expect(code).toBeVisible();
-    await expect(code).toHaveAttribute('required', '');
-    await fillAddEmailForm(form);
-    const submit = form.getByRole('button', { name: /^Add email/ });
-    await expect(submit).toBeDisabled();
-    await code.fill('123456');
-    await expect(submit).toBeEnabled();
-    await submit.click();
-
-    await expect(
-      page.getByText('Verification email sent to the new address.'),
-    ).toBeVisible();
-    expect(addBody).toMatchObject({ code: '123456' });
+    await expect(form.locator('#add-email-password')).toHaveCount(0);
+    await expect(form.locator('#add-email-code')).toHaveCount(0);
+    await expect(form.getByLabel('Email address')).toBeVisible();
   });
 });
 

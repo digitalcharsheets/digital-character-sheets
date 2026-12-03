@@ -23,7 +23,7 @@ test.beforeEach(async ({ context }) => {
 });
 
 test('settings — карточка способов подтверждения (en)', async ({ page }) => {
-  await openApp(page, '/settings');
+  await openApp(page, '/settings?tab=security');
   const card = page.getByTestId('second-factor-card');
   await expect(card).toBeVisible();
   await expect(
