@@ -194,7 +194,10 @@ export default function ResetPasswordPage() {
                 </p>
               )}
               {error && (
-                <p className="text-destructive-soft-foreground text-sm" role="alert">
+                <p
+                  className="text-destructive-soft-foreground text-sm"
+                  role="alert"
+                >
                   {error}
                 </p>
               )}

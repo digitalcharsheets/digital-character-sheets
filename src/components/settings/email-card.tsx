@@ -297,7 +297,10 @@ export function EmailCard() {
                   />
                 </div>
                 {addError && (
-                  <p className="text-destructive-soft-foreground text-sm" role="alert">
+                  <p
+                    className="text-destructive-soft-foreground text-sm"
+                    role="alert"
+                  >
                     {addError}
                   </p>
                 )}
@@ -367,7 +370,10 @@ export function EmailCard() {
                     : t('settings.resendEmail')}
                 </Button>
                 {requestError && (
-                  <p className="text-destructive-soft-foreground text-sm" role="alert">
+                  <p
+                    className="text-destructive-soft-foreground text-sm"
+                    role="alert"
+                  >
                     {requestError}
                   </p>
                 )}
@@ -402,7 +408,10 @@ export function EmailCard() {
                   : t('settings.confirmEmail')}
             </Button>
             {requestError && (
-              <p className="text-destructive-soft-foreground text-sm" role="alert">
+              <p
+                className="text-destructive-soft-foreground text-sm"
+                role="alert"
+              >
                 {requestError}
               </p>
             )}
@@ -444,7 +453,10 @@ export function EmailCard() {
               {t('settings.removeEmailConfirm')}
             </p>
             {removeError && (
-              <p className="text-destructive-soft-foreground text-sm" role="alert">
+              <p
+                className="text-destructive-soft-foreground text-sm"
+                role="alert"
+              >
                 {removeError}
               </p>
             )}

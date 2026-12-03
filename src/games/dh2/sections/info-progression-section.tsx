@@ -923,7 +923,10 @@ export const InfoSection = ({
                               onSelect={(value) => applyAptitude(key, value)}
                             />
                           ) : (
-                            <p key={key} className="text-destructive-soft-foreground text-xs">
+                            <p
+                              key={key}
+                              className="text-destructive-soft-foreground text-xs"
+                            >
                               {t('dh2.noFreeAptitudes')}
                             </p>
                           );
@@ -1334,7 +1337,9 @@ export const ProgressionSection = ({
               data-testid="available-exp"
               className={cn(
                 'text-sm font-semibold',
-                available < 0 ? 'text-destructive-soft-foreground' : 'text-primary',
+                available < 0
+                  ? 'text-destructive-soft-foreground'
+                  : 'text-primary',
               )}
             >
               {available}

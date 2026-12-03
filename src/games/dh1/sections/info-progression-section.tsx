@@ -1192,7 +1192,9 @@ export const ProgressionSection = ({
                 data-testid="available-exp"
                 className={cn(
                   'text-sm font-semibold',
-                  availableExp < 0 ? 'text-destructive-soft-foreground' : 'text-primary',
+                  availableExp < 0
+                    ? 'text-destructive-soft-foreground'
+                    : 'text-primary',
                 )}
               >
                 {availableExp}

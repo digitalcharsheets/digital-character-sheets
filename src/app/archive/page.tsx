@@ -311,7 +311,10 @@ export default function ArchivePage() {
         {error && (
           <Card>
             <CardContent className="pt-6">
-              <p className="text-destructive-soft-foreground text-sm" role="alert">
+              <p
+                className="text-destructive-soft-foreground text-sm"
+                role="alert"
+              >
                 {error}
               </p>
             </CardContent>

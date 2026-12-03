@@ -712,7 +712,10 @@ export function DarkHeresyCreateForm({ onCreated }: CreateFormProps) {
                               }
                             />
                           ) : (
-                            <p key={key} className="text-destructive-soft-foreground text-xs">
+                            <p
+                              key={key}
+                              className="text-destructive-soft-foreground text-xs"
+                            >
                               {t('dh2.noFreeAptitudes')}
                             </p>
                           );
