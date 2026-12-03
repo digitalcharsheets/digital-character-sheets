@@ -63,6 +63,7 @@ export async function POST(request: Request) {
     const guard = await requireSudo(request, session, {
       currentPassword,
       code,
+      allowPasswordOnly: true,
     });
     if (!guard.ok) return sudoFailureResponse(guard);
 

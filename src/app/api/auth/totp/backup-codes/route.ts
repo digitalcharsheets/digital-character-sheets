@@ -15,7 +15,7 @@ export async function POST(request: Request) {
   const start = await beginSudoRequest<{
     currentPassword?: string;
     code?: string;
-  }>(request, 'totp-backup-codes');
+  }>(request, 'totp-backup-codes', { allowPasswordOnly: true });
   if (!start.ok) return start.response;
 
   const result = await regenerateBackupCodes(

@@ -101,6 +101,9 @@ export async function PUT(request: Request) {
       const guard = await requireSudo(request, session, {
         currentPassword,
         code: totpCode,
+        // Старый клиент меняет пароль/фразу без поля кода; email-логин
+        // исторически требовал TOTP, поэтому для него фолбэк строгий.
+        allowPasswordOnly: !emailLoginChange,
       });
       if (!guard.ok) return sudoFailureResponse(guard);
       protectedSudo = true;

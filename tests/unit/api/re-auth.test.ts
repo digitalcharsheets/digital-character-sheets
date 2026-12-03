@@ -212,6 +212,38 @@ describe('TOTP и удаление', () => {
     expect(withCode.status).toBe(200);
   });
 
+  it('старый клиент меняет пароль/фразу без кода при включённом TOTP', async () => {
+    const login = await loginAs('legacy-totp-password');
+    await enableTotpForUser(login.uid, TEST_PASSWORD);
+
+    const changed = await profileRoute(
+      json(
+        {
+          newUsername: 'legacy-totp-password',
+          newDisplayName: 'Name',
+          newPassword: 'new-pass-12345',
+          currentPassword: TEST_PASSWORD,
+        },
+        { cookie: login.cookie },
+      ),
+    );
+    expect(changed.status).toBe(200);
+    // Парольный фолбэк при включённом TOTP не открывает sudo-окно.
+    const state = await reauthGet(getReq(login.cookie));
+    expect((await state.json()).active).toBe(false);
+
+    const phrase = await phraseRoute(
+      json(
+        {
+          phrase: 'amber cobalt lantern silver ember frost',
+          currentPassword: 'new-pass-12345',
+        },
+        { cookie: login.cookie },
+      ),
+    );
+    expect(phrase.status).toBe(200);
+  });
+
   it('DELETE profile не принимает sudo вместо пароля и TOTP', async () => {
     const login = await loginAs('delete-totp');
     const setup = await enableTotpForUser(login.uid, TEST_PASSWORD);

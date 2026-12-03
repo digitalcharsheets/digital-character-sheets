@@ -14,7 +14,7 @@ export async function POST(request: Request) {
   const start = await beginSudoRequest<{
     currentPassword?: string;
     code?: string;
-  }>(request, 'totp-setup');
+  }>(request, 'totp-setup', { allowPasswordOnly: true });
   if (!start.ok) return start.response;
 
   const result = await startTotpSetup(

@@ -71,6 +71,7 @@ export type BeginSudoResult<T extends SudoBody> =
 export async function beginSudoRequest<T extends SudoBody>(
   request: Request,
   action: string,
+  options: { allowPasswordOnly?: boolean } = {},
 ): Promise<BeginSudoResult<T>> {
   const session = await getActiveSession(request);
   if (!session) return { ok: false, response: unauthorized() };
@@ -107,6 +108,7 @@ export async function beginSudoRequest<T extends SudoBody>(
   const guard = await requireSudo(request, session, {
     currentPassword: body.currentPassword,
     code: body.code,
+    allowPasswordOnly: options.allowPasswordOnly,
   });
   if (!guard.ok) {
     return { ok: false, response: sudoFailureResponse(guard) };

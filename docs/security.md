@@ -186,6 +186,13 @@ Password hashing rules
   the window is not extended by actions. No sudo is issued automatically after
   login. Account deletion deliberately does **not** accept sudo: it always
   requires the password and, with TOTP, a current code.
+  During the transition the password fallback preserves the pre-sudo rule per
+  route: email add/remove, an email-login change and email-OTP still require a
+  TOTP/backup code when TOTP is on, while password/phrase/backup-code/setup
+  routes historically accepted the password alone. A password-only fallback
+  does **not** open a sudo window when TOTP is enabled: otherwise the password
+  without a code would unlock every protected action for 10 minutes. The new
+  UI always uses the sudo window, which checks TOTP at `re-auth`.
 - Upgrading from a version without `jti` invalidates old cookies once: users
   sign in again, which is expected after a session-format change.
 

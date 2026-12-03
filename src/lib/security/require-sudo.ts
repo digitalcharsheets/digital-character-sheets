@@ -1,5 +1,6 @@
 import type { VerifiedSession } from '../session';
 import { readStoredUser, type StoredUser } from '../user-schema';
+import { verifyPasswordAsync } from './password';
 import { verifyPasswordAndSecondFactor } from './re-auth';
 import { issueSudo, readSudo, type IssuedSudo } from './sudo';
 
@@ -25,6 +26,12 @@ export type SudoFailureReason =
 export interface RequireSudoCredentials {
   currentPassword?: string;
   code?: string;
+  /**
+   * Переходный фолбэк для ручек, которые до sudo требовали только пароль
+   * (смена пароля/фразы, backup-коды, setup TOTP). Сохраняет поведение
+   * старого клиента; новый клиент идёт через окно, где TOTP уже проверен.
+   */
+  allowPasswordOnly?: boolean;
 }
 
 export type RequireSudoResult =
@@ -33,7 +40,7 @@ export type RequireSudoResult =
       user: StoredUser;
       reauthenticated: true;
       issued?: IssuedSudo;
-      expiresAt: string;
+      expiresAt?: string;
     }
   | {
       ok: false;
@@ -74,6 +81,30 @@ export async function requireSudo(
     return failure('sudo_required', 'Re-authentication required.');
   }
 
+  if (credentials.allowPasswordOnly) {
+    const check = await verifyPasswordAsync(
+      user.passwordHash,
+      credentials.currentPassword,
+    );
+    if (!check.valid) {
+      return failure('invalid_password', 'Current password is incorrect.');
+    }
+    // Сохраняем поведение старого клиента, но не выдаём окно, если включён
+    // TOTP: иначе пароль без кода открыл бы все защищённые действия на 10 мин.
+    if (user.totp?.enabledAt) {
+      return { ok: true, user, reauthenticated: true };
+    }
+    const issued = await issueSudo(session);
+    if (!issued) return failure('unauthorized', 'Unauthorized.');
+    return {
+      ok: true,
+      user,
+      reauthenticated: true,
+      issued,
+      expiresAt: issued.expiresAt,
+    };
+  }
+
   const auth = await verifyPasswordAndSecondFactor(
     session.uid,
     credentials.currentPassword,
@@ -91,7 +122,7 @@ export async function requireSudo(
 
   return {
     ok: true,
-    user: auth.user,
+    user,
     reauthenticated: true,
     issued,
     expiresAt: issued.expiresAt,
