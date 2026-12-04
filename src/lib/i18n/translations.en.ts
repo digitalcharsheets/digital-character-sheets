@@ -279,6 +279,12 @@ export const enTranslations = {
   'common.reload': 'Refresh',
   'common.reloadBlocked':
     'Some edits are still not saved. Refresh the page manually after the connection is back.',
+  'common.unsavedIndicator': 'Some changes are not saved yet.',
+  'common.unsavedRestoreTitle': 'You have unsaved edits from last session',
+  'common.unsavedRestoreDesc':
+    'The sheet was changed elsewhere since then. Apply the edits on top of the current version, or discard them.',
+  'common.unsavedApply': 'Apply',
+  'common.unsavedDiscard': 'Discard',
   'common.saveFailed': 'Could not save changes',
   'common.saveFailedDesc':
     'The latest edits are not on the server. Check your connection — they will be resent automatically.',

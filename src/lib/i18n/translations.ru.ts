@@ -285,6 +285,12 @@ export const ruTranslations = {
   'common.reload': 'Обновить',
   'common.reloadBlocked':
     'Часть правок не сохранилась. Обновите страницу вручную, когда связь восстановится.',
+  'common.unsavedIndicator': 'Часть правок ещё не сохранена.',
+  'common.unsavedRestoreTitle': 'Есть несохранённые правки с прошлой сессии',
+  'common.unsavedRestoreDesc':
+    'Лист с тех пор изменился в другом месте. Примените правки поверх текущей версии или отбросьте их.',
+  'common.unsavedApply': 'Применить',
+  'common.unsavedDiscard': 'Отбросить',
   'common.saveFailed': 'Не удалось сохранить изменения',
   'common.saveFailedDesc':
     'Последние правки не попали на сервер. Проверьте соединение — отправка повторится автоматически.',

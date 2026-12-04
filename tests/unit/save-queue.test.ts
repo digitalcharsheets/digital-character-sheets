@@ -304,3 +304,41 @@ describe('createSaveQueue', () => {
     expect(sent[1].data).toMatchObject({ experiencePoints: 900 });
   });
 });
+
+describe('hasPending и retryAll', () => {
+  it('окончательная ошибка видна по листу, retryAll досылает без ожидания таймера', async () => {
+    let ok = false;
+    const statuses: boolean[] = [];
+    const queue = createSaveQueue<Sheet>({
+      settleMs: 0,
+      maxAttempts: 1,
+      // Таймер повтора не должен успеть сработать сам: проверяем кнопку.
+      retryDelayMs: 60_000,
+      send: async () => (ok ? 200 : 500),
+      onChange: (pending) => statuses.push(pending),
+    });
+
+    queue.enqueue('sheet-1', { name: 'A' });
+    await until(() => queue.hasPending('sheet-1'));
+
+    expect(queue.hasPending()).toBe(true);
+    expect(queue.hasPending('other')).toBe(false);
+
+    ok = true;
+    queue.retryAll();
+    await queue.idle();
+
+    expect(queue.hasPending()).toBe(false);
+    expect(statuses).toContain(true);
+    expect(statuses[statuses.length - 1]).toBe(false);
+  });
+
+  it('retryAll не трогает пустую очередь', () => {
+    const queue = createSaveQueue<Sheet>({
+      settleMs: 0,
+      send: async () => 200,
+    });
+    expect(() => queue.retryAll()).not.toThrow();
+    expect(queue.hasPending()).toBe(false);
+  });
+});

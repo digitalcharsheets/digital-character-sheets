@@ -183,7 +183,13 @@ export function UserNav() {
 
           <DropdownMenuSeparator />
 
-          <DropdownMenuItem onClick={logout}>
+          <DropdownMenuItem
+            onClick={async () => {
+              // Сначала досылаем очередь: выход не должен молча терять правки.
+              await flushSaves();
+              logout();
+            }}
+          >
             {t('common.logout')}
           </DropdownMenuItem>
         </DropdownMenuContent>

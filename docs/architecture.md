@@ -303,6 +303,11 @@ does not prevent the server from starting.
 - `CharacterProvider` loads the user's sheets from `/api/characters`, applies
   pending drafts/edits and saves through a queue. The server additionally drops
   late writes using `__page`/`__seq` tokens.
+- The only sheet data kept in the browser is a patch that could not be sent:
+  `localStorage` key `dcs:unsaved:v1:<uid>` holds the changed fields, the base
+  `rev` and the time for at most 24 hours. It is removed once the save reaches
+  the server, on sign-out or on TTL expiry; it is never rendered as the sheet
+  itself and never leaves the device.
 - Windows of one device stay in sync through `BroadcastChannel`
   (`dcs:characters`): a save sends `{ type: "character", id, rev }`, and a
   create/delete/archive/order sends `{ type: "list" }`; the receiving tab

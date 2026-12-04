@@ -7,6 +7,8 @@ import './globals.css';
 
 import { BuildWatcher } from '@/components/layout/build-watcher';
 import { ClientErrorGuard } from '@/components/layout/client-error-guard';
+import { UnsavedIndicator } from '@/components/layout/unsaved-indicator';
+import { UnsavedRestoreBanner } from '@/components/layout/unsaved-restore-banner';
 import { RecoveryModalWrapper } from '@/components/recovery-modal-wrapper';
 import { ThemeProvider } from '@/components/theme-provider';
 import { UIScaleWrapper } from '@/components/ui-scale-wrapper';
@@ -236,6 +238,8 @@ export default async function RootLayout({
                     <RecoveryModalWrapper />
                     <Toaster />
                     <BuildWatcher ownBuildId={buildId} />
+                    <UnsavedRestoreBanner />
+                    <UnsavedIndicator />
                     <ClientErrorGuard />
                   </UIScaleWrapper>
                 </CharacterProvider>

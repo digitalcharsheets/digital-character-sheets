@@ -38,6 +38,8 @@ export interface SaveQueueOptions<T extends object> {
   /** Инъекция таймеров — нужна только в тестах. */
   setTimeoutFn?: typeof setTimeout;
   clearTimeoutFn?: typeof clearTimeout;
+  /** Уведомление об изменении «есть несохранённое» (индикатор в UI). */
+  onChange?: (pending: boolean) => void;
 }
 
 /**
@@ -65,8 +67,10 @@ export interface SaveQueue<T extends object> {
   enqueue: (id: string, data: Partial<T>, meta?: SaveMeta) => void;
   /** Снимок всего несохранённого (без изменения очереди) — для `beforeunload`. */
   snapshotAll: () => PendingSave<T>[];
-  /** Есть ли что-то, что ещё не подтверждено сервером. */
-  hasPending: () => boolean;
+  /** Есть ли что-то, что ещё не подтверждено сервером (или по одному листу). */
+  hasPending: (id?: string) => boolean;
+  /** Повторить все окончательно неудачные сохранения (кнопка «Повторить»). */
+  retryAll: () => void;
   /** Дождаться, пока очередь опустеет (в тестах). */
   idle: () => Promise<void>;
 }
@@ -116,6 +120,7 @@ export function createSaveQueue<T extends object>(
     retryDelayMs = 5000,
     setTimeoutFn = setTimeout,
     clearTimeoutFn = clearTimeout,
+    onChange,
   } = options;
 
   const queues = new Map<string, QueueEntry<T>>();
@@ -142,6 +147,10 @@ export function createSaveQueue<T extends object>(
       queues.set(id, entry);
     }
     return entry;
+  };
+
+  const notifyChange = () => {
+    onChange?.(hasPending());
   };
 
   const notifyIfIdle = () => {
@@ -178,6 +187,7 @@ export function createSaveQueue<T extends object>(
         entry.inFlight = null;
         entry.inFlightMeta = null;
 
+        notifyChange();
         if (!isSuccessStatus(status)) {
           // Не теряем правку: держим до следующей попытки.
           entry.failed = { ...batch, ...(entry.failed ?? {}) } as Partial<T>;
@@ -206,6 +216,7 @@ export function createSaveQueue<T extends object>(
       }
     } finally {
       entry.running = false;
+      notifyChange();
       notifyIfIdle();
     }
   };
@@ -224,6 +235,7 @@ export function createSaveQueue<T extends object>(
       clearTimeoutFn(entry.retryTimer);
       entry.retryTimer = null;
     }
+    notifyChange();
     void run(id);
   };
 
@@ -247,7 +259,29 @@ export function createSaveQueue<T extends object>(
     return snapshot;
   };
 
-  const hasPending = (): boolean => snapshotAll().length > 0;
+  const hasPending = (id?: string): boolean =>
+    id === undefined
+      ? snapshotAll().length > 0
+      : snapshotAll().some((item) => item.id === id);
+
+  const retryAll = () => {
+    queues.forEach((entry, id) => {
+      if (!entry.failed) return;
+      entry.pending = {
+        ...entry.failed,
+        ...(entry.pending ?? {}),
+      } as Partial<T>;
+      entry.pendingMeta = newestMeta(entry.pendingMeta, entry.failedMeta);
+      entry.failed = null;
+      entry.failedMeta = null;
+      if (entry.retryTimer) {
+        clearTimeoutFn(entry.retryTimer);
+        entry.retryTimer = null;
+      }
+      notifyChange();
+      void run(id);
+    });
+  };
 
   const idle = (): Promise<void> =>
     new Promise<void>((resolve) => {
@@ -255,5 +289,5 @@ export function createSaveQueue<T extends object>(
       notifyIfIdle();
     });
 
-  return { enqueue, snapshotAll, hasPending, idle };
+  return { enqueue, snapshotAll, hasPending, retryAll, idle };
 }

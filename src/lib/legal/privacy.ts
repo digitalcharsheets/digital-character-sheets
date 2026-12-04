@@ -13,7 +13,7 @@
  * сведений о защите), ст. 18.1 ч. 1 п. 2 (цели, категории данных и субъектов,
  * способы, сроки, порядок уничтожения), Рекомендации РКН от 31.07.2017.
  */
-export const PRIVACY_VERSION = '2026-12-03';
+export const PRIVACY_VERSION = '2026-12-04';
 
 /** Данные оператора и хостинга, подставляемые в текст. */
 export interface PolicyContext {
@@ -189,6 +189,12 @@ than 30 days after the deletion.
 
 All are strictly necessary: without them the service cannot work. There are no
 tracking, advertising or third-party cookies.
+
+Besides cookies, the browser keeps edits that could not be sent to the server:
+the changed fields of one sheet, its base revision and the time are stored in
+\`localStorage\` under \`dcs:unsaved:v1:<account id>\` for no more than 24 hours.
+The entry is deleted when the edit reaches the server, when you sign out or
+after that period; it never leaves the device and is not part of the sheet.
 
 ## Your rights
 
@@ -371,6 +377,12 @@ ${hostingRu(ctx)} Другим лицам данные не передаются
 
 Все строго необходимые: без них сервис не работает. Отслеживающих, рекламных и
 сторонних cookie нет.
+
+Кроме cookie, браузер хранит правки, которые не удалось отправить на сервер:
+изменённые поля одного листа, его базовую версию и время — в \`localStorage\` под
+ключом \`dcs:unsaved:v1:<id аккаунта>\` не дольше 24 часов. Запись удаляется,
+когда правка дошла до сервера, при выходе из аккаунта или по истечении срока; с
+устройства она никуда не отправляется и частью листа не является.
 
 ## Ваши права
 

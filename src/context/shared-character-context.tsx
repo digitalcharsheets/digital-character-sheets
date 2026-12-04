@@ -70,6 +70,10 @@ export function SharedCharacterProvider({
       shareAccess: permissions,
       flushSaves: async () => undefined,
       hasPendingSaves: () => false,
+      retryPendingSaves: () => undefined,
+      restoredPatchCount: 0,
+      applyRestoredPatches: () => undefined,
+      discardRestoredPatches: () => undefined,
     }),
     [character, isSmallScreen, isTabletScreen, permissions],
   );

@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 
+import { ToastAction } from '@/components/ui/toast';
 import { getCharacterModule } from '@/games/character-system';
 import { useSheetView } from '@/hooks/use-sheet-view';
 import { useToast } from '@/hooks/use-toast';
@@ -21,6 +22,7 @@ import {
   mergeServerCharacters,
   shouldApplyServerCharacter,
 } from '@/lib/character-freshness';
+import { readCharacterRevision } from '@/lib/character-revision';
 import {
   CHARACTERS_CHANNEL,
   parseCharacterChannelMessage,
@@ -42,6 +44,14 @@ import {
 } from '@/lib/save-queue';
 import type { SharePermissions } from '@/lib/share-permissions';
 import { Character } from '@/lib/types';
+import {
+  appendUnsaved,
+  classifyRestoredEntry,
+  clearUnsaved,
+  readUnsaved,
+  removeUnsaved,
+  type UnsavedEntry,
+} from '@/lib/unsaved-store';
 
 import { useTranslation } from './language-context';
 import { useLocalAuth } from './local-auth-context';
@@ -145,6 +155,12 @@ export interface CharacterContextType {
   flushSaves: () => Promise<void>;
   /** Есть ли в очереди несохранённое или окончательно неудачное сохранение. */
   hasPendingSaves: () => boolean;
+  /** Повторить окончательно неудачные сохранения (кнопка индикатора/тоста). */
+  retryPendingSaves: () => void;
+  /** Сколько патчей с прошлой сессии ждёт выбора «Применить/Отбросить». */
+  restoredPatchCount: number;
+  applyRestoredPatches: () => void;
+  discardRestoredPatches: () => void;
 }
 
 export const CharacterContext = createContext<CharacterContextType | undefined>(
@@ -295,6 +311,11 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
     ((id: string, reason?: RefreshReason) => Promise<RefreshResult>) | null
   >(null);
   const channelRef = useRef<BroadcastChannel | null>(null);
+  // Значение не читается: состояние нужно, чтобы провайдер перерисовался
+  // и индикатор пересчитал `hasPendingSaves()`.
+  const [, setPendingSaves] = useState(false);
+  const [restoredPatches, setRestoredPatches] = useState<UnsavedEntry[]>([]);
+  const previousUidRef = useRef<string | null>(null);
   /** Листы, где двойной авто-повтор после `409` не помог: для текста тоста. */
   const revConflictRef = useRef<Set<string>>(new Set());
 
@@ -361,6 +382,29 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
     },
     [applyCharacters, notifyChannel],
   );
+
+  /**
+   * Сохранить неудачный патч листа на устройстве. Вызывается после
+   * окончательной ошибки и на `pagehide` при непустой очереди; копия листа не
+   * пишется — только патч, версия и метки записи.
+   */
+  const persistUnsaved = useCallback((id: string) => {
+    const uid = userRef.current?.uid;
+    if (!uid) return;
+    const snapshot = saveQueueRef.current
+      ?.snapshotAll()
+      .find((item) => item.id === id);
+    if (!snapshot) return;
+    const local = charactersRef.current.find((item) => item.id === id);
+    appendUnsaved(uid, {
+      id,
+      page: snapshot.meta?.page ?? PAGE_ID,
+      seq: snapshot.meta?.seq ?? 0,
+      data: snapshot.data as Record<string, unknown>,
+      baseRev: local ? readCharacterRevision(local) : 0,
+      savedAt: Date.now(),
+    });
+  }, []);
 
   /**
    * ─── LANDMARK: CHARACTERS_CROSS_TAB_REFRESH ───────────────────────────────
@@ -589,6 +633,10 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
               );
             }
             revConflictRef.current.delete(id);
+            if (!saveQueueRef.current?.hasPending(id)) {
+              const uid = userRef.current?.uid;
+              if (uid) removeUnsaved(uid, id);
+            }
             notifyChannel({
               type: 'character',
               id,
@@ -623,8 +671,12 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
       settleMs: SAVE_SETTLE_MS,
       maxAttempts: SAVE_MAX_ATTEMPTS,
       retryDelayMs: SAVE_RETRY_DELAY_MS,
+      onChange: (pending) => setPendingSaves(pending),
       onError: (id, _data, status) => {
         const conflict = revConflictRef.current.has(id);
+        // Неудачная правка переживает закрытие приложения: кладём патч на
+        // устройство и предлагаем повтор из тоста/индикатора.
+        persistUnsaved(id);
         toastRef.current({
           variant: 'destructive',
           title: tRef.current('common.saveFailed'),
@@ -633,6 +685,14 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
             : status === 409
               ? tRef.current('common.quotaExceeded')
               : tRef.current('common.saveFailedDesc'),
+          action: (
+            <ToastAction
+              altText={tRef.current('common.retry')}
+              onClick={() => saveQueueRef.current?.retryAll()}
+            >
+              {tRef.current('common.retry')}
+            </ToastAction>
+          ),
         });
       },
     });
@@ -722,6 +782,41 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
   }, []);
 
   /**
+   * Восстановление патчей с прошлой сессии. Сверяемся с сервером, а не с
+   * локальным снимком: если правка уже там — запись тихо удаляется; если
+   * версия совпала — досылаем обычной очередью; если сервер ушёл вперёд —
+   * оставляем выбор «Применить/Отбросить» (один баннер, один UX с 409).
+   */
+  const restoreUnsavedPatches = useCallback(
+    (uid: string, loaded: Character[]) => {
+      const entries = readUnsaved(uid);
+      if (entries.length === 0) return;
+      const resend: UnsavedEntry[] = [];
+      const conflicts: UnsavedEntry[] = [];
+      for (const entry of entries) {
+        const character = loaded.find((item) => item.id === entry.id);
+        const decision = classifyRestoredEntry(entry, character);
+        if (decision === 'applied') removeUnsaved(uid, entry.id);
+        else if (decision === 'resend') resend.push(entry);
+        else conflicts.push(entry);
+      }
+      for (const entry of resend) {
+        // Показываем правку сразу: очередь отправит её и обновит rev.
+        applyCharacters((prev) =>
+          prev.map((item) =>
+            item.id === entry.id
+              ? ({ ...item, ...entry.data } as Character)
+              : item,
+          ),
+        );
+        enqueueSave(entry.id, entry.data as Partial<Character>);
+      }
+      if (conflicts.length > 0) setRestoredPatches(conflicts);
+    },
+    [enqueueSave, applyCharacters],
+  );
+
+  /**
    * ─── LANDMARK: FLUSH ON UNLOAD / HIDE ───
    * Если вкладку закрывают/перезагружают/прячут с несохранёнными правками —
    * досылаем их через keepalive (fetch без await, браузер не обрывает такой
@@ -769,14 +864,18 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
               }),
               keepalive: true,
             }).catch(() => undefined);
+            // Даже если keepalive уйдёт, при следующем старте запись сверяется
+            // с сервером и исчезает, когда патч уже применён.
+            persistUnsaved(id);
           } catch {
             // keepalive может быть недоступен — тогда сработает диалог ниже.
+            persistUnsaved(id);
           }
         }
       }
       return snapshot.length;
     },
-    [],
+    [persistUnsaved],
   );
 
   useEffect(() => {
@@ -917,6 +1016,7 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
           lastCharactersLoadRef.current = Date.now();
           refreshPendingDraft();
           applyPendingUpdate(data as Character[]);
+          restoreUnsavedPatches(user.uid, data as Character[]);
         })
         .catch((err) => {
           console.error('Failed to load characters:', err);
@@ -979,6 +1079,7 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
     lastAuthKind,
     applyCharacters,
     enqueueSave,
+    restoreUnsavedPatches,
     router,
     logout,
   ]);
@@ -1373,6 +1474,45 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
     applyDeferredRef.current();
   }, []);
 
+  const retryPendingSaves = useCallback(() => {
+    saveQueueRef.current?.retryAll();
+  }, []);
+
+  const applyRestoredPatches = useCallback(() => {
+    if (!userRef.current?.uid) return;
+    for (const entry of restoredPatches) {
+      applyCharacters((prev) =>
+        prev.map((item) =>
+          item.id === entry.id
+            ? ({ ...item, ...entry.data } as Character)
+            : item,
+        ),
+      );
+      enqueueSave(entry.id, entry.data as Partial<Character>);
+    }
+    setRestoredPatches([]);
+  }, [restoredPatches, enqueueSave, applyCharacters]);
+
+  const discardRestoredPatches = useCallback(() => {
+    const uid = userRef.current?.uid;
+    if (uid) {
+      for (const entry of restoredPatches) removeUnsaved(uid, entry.id);
+    }
+    setRestoredPatches([]);
+  }, [restoredPatches]);
+
+  // Смена аккаунта/выход: ключ неудачных патчей принадлежит прошлому uid.
+  // Очередь перед выходом досылает меню профиля; здесь только очистка.
+  useEffect(() => {
+    const uid = user?.uid ?? null;
+    const previous = previousUidRef.current;
+    if (previous && previous !== uid) {
+      clearUnsaved(previous);
+      setRestoredPatches([]);
+    }
+    previousUidRef.current = uid;
+  }, [user?.uid]);
+
   const value = {
     characters,
     reorderCharacters,
@@ -1404,6 +1544,10 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
     readOnly: false,
     flushSaves,
     hasPendingSaves,
+    retryPendingSaves,
+    restoredPatchCount: restoredPatches.length,
+    applyRestoredPatches,
+    discardRestoredPatches,
   };
 
   return (
