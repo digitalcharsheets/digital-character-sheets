@@ -1,6 +1,11 @@
 import fs from 'fs/promises';
 import path from 'path';
 
+import {
+  matchesIfMatch,
+  RevisionMismatchError,
+  type IfMatch,
+} from './character-conflict';
 import { applyCharacterDerive, healCharacterDerive } from './character-derive';
 import {
   appendCreateMarker,
@@ -413,12 +418,17 @@ export async function saveCharacterToServer(
  *
  * `options.writeToken` — пара `__page`/`__seq` из тела PUT: защита от того,
  * что запоздавший запрос перетрёт более свежие данные.
+ *
+ * `options.ifMatch` — версия, на которой клиент сделал правку. Сравнение идёт
+ * под per-sheet lock с файлом на диске: несовпадение бросает
+ * `RevisionMismatchError` (роут → `409 rev_mismatch`), файл и история не
+ * меняются.
  */
 export async function updateCharacterOnServer(
   userId: string,
   characterId: string,
   data: Partial<Character>,
-  options: { writeToken?: WriteToken } = {},
+  options: { writeToken?: WriteToken; ifMatch?: IfMatch } = {},
 ): Promise<Character | null> {
   const filePath = resolveCharacterFile(getCharactersDir(userId), characterId);
   // Небезопасный id роут отсекает сам (400) — здесь он просто не даёт пути.
@@ -453,6 +463,23 @@ export async function updateCharacterOnServer(
           e instanceof Error ? e.message : 'файл не разобрался как JSON-лист',
         );
         throw new Error(`Character file ${characterId} is corrupted`);
+      }
+
+      // Проверка версии — до stale-write и до любых записей: клиент,
+      // работавший на устаревшей версии, должен получить 409, а не «200,
+      // но ничего не сохранено».
+      const currentRevision = readCharacterRevision(character);
+      if (
+        options.ifMatch &&
+        !matchesIfMatch(options.ifMatch, currentRevision)
+      ) {
+        throw new RevisionMismatchError(
+          currentRevision,
+          setCharacterRevision(
+            character as unknown as Record<string, unknown>,
+            currentRevision,
+          ) as unknown as Character,
+        );
       }
 
       if (isStaleWrite(userId, characterId, options.writeToken)) {

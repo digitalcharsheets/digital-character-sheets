@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 
+import { deleteOwnAccount } from '@/lib/api/profile-delete';
 import { jsonError, unauthorized } from '@/lib/api/respond';
 import {
   appendSetCookies,
@@ -20,17 +21,9 @@ import {
 } from '@/lib/security/rate-limit';
 import { requireSudo } from '@/lib/security/require-sudo';
 import { revokeAllSessionsForUser } from '@/lib/security/sessions';
-import {
-  clearSudo,
-  clearSudoCookieHeaders,
-  type IssuedSudo,
-} from '@/lib/security/sudo';
-import {
-  deleteUserAccount,
-  getStoredUser,
-  updateUserProfile,
-} from '@/lib/server-auth';
-import { clearSessionCookieHeaders, getActiveSession } from '@/lib/session';
+import { clearSudo, type IssuedSudo } from '@/lib/security/sudo';
+import { getStoredUser, updateUserProfile } from '@/lib/server-auth';
+import { getActiveSession } from '@/lib/session';
 
 /**
  * ─── LANDMARK: PROFILE (uid из сессии) ──────────────────────────────────────
@@ -171,88 +164,14 @@ export async function PUT(request: Request) {
 }
 
 /**
- * ─── LANDMARK: DELETE ACCOUNT ───────────────────────────────────────────────
- * DELETE /api/auth/profile — удаление СВОЕГО аккаунта. uid, как и в PUT,
- * берётся из сессии, поэтому чужой профиль по этому маршруту не удалить.
- *
- * Требуется текущий пароль (повторная аутентификация): одной живой cookie
- * мало — иначе unlocked-устройство теряло бы аккаунт одним кликом.
- *
- * Статусы: 401 — нет сессии (в т.ч. аккаунт уже удалён); 400 — пароль не
- * передан; 403 — пароль неверный; 404 — профиля нет; 200 — каталог и запись
- * в индексе удалены, cookie стёрта.
+ * Deprecated на один релиз: тело `DELETE` теряется на части прокси, поэтому
+ * удаление переехало в `POST /api/auth/profile/delete`. Логика и статусы —
+ * `src/lib/api/profile-delete.ts`; здесь только обёртка с `Deprecation`.
  */
 export async function DELETE(request: Request) {
-  try {
-    const session = await getActiveSession(request);
-    if (!session) return unauthorized();
-    const uid = session.uid;
-
-    const limiter = getAuthRateLimiter().check(
-      rateLimitKey('profile-delete', request, uid),
-      AUTH_MUTATION_RATE_LIMIT,
-    );
-    if (!limiter.allowed) {
-      return jsonError(
-        429,
-        'Too many attempts. Try again later.',
-        'rate_limited',
-        { 'Retry-After': String(limiter.retryAfterSeconds) },
-      );
-    }
-
-    let password = '';
-    let code = '';
-    const parsedBody = await readAuthJson(request);
-    if (!parsedBody.ok && parsedBody.status === 413) {
-      return jsonError(parsedBody.status, parsedBody.error, parsedBody.reason);
-    }
-    if (parsedBody.ok) {
-      password =
-        typeof parsedBody.body.password === 'string'
-          ? parsedBody.body.password
-          : '';
-      code =
-        typeof parsedBody.body.code === 'string' ? parsedBody.body.code : '';
-    }
-
-    if (!password.trim()) {
-      return jsonError(400, 'Password is required.', 'invalid_input');
-    }
-
-    // Удаление всегда сильнее sudo: requireSudo здесь не вызывается, нужен
-    // отдельный пароль и код второго фактора (если он включён).
-    const result = await deleteUserAccount(uid, password, code);
-
-    if (!result.success) {
-      const status =
-        result.reason === 'invalid_password' || result.reason === 'totp_invalid'
-          ? 403
-          : result.reason === 'totp_unavailable'
-            ? 503
-            : result.reason === 'not_found'
-              ? 404
-              : result.reason === 'failed'
-                ? 500
-                : 400;
-      return jsonError(
-        status,
-        result.error || 'Failed to delete the account.',
-        result.reason,
-      );
-    }
-
-    const response = NextResponse.json({ success: true });
-    // Сессия больше не нужна: профиля нет, cookie стираем сразу.
-    for (const header of [
-      ...clearSessionCookieHeaders(),
-      ...clearSudoCookieHeaders(),
-    ]) {
-      response.headers.append('Set-Cookie', header);
-    }
-    return response;
-  } catch (error) {
-    console.error('Account deletion error:', error);
-    return jsonError(500, 'An unexpected error occurred.');
-  }
+  // Тело DELETE теряется на прокси: путь оставлен deprecated на один релиз,
+  // актуальный — `POST /api/auth/profile/delete`.
+  const response = await deleteOwnAccount(request);
+  response.headers.set('Deprecation', 'true');
+  return response;
 }

@@ -1211,6 +1211,22 @@ export const openApiDocument = {
         },
         anyOf: sheetSchemas.map((entry) => ref(entry.outputRef)),
       },
+      RevisionConflict: {
+        type: 'object',
+        required: ['success', 'error', 'reason', 'rev', 'character'],
+        properties: {
+          success: { type: 'boolean', enum: [false] },
+          error: { type: 'string' },
+          reason: { type: 'string', enum: ['rev_mismatch'] },
+          rev: {
+            type: 'integer',
+            minimum: 0,
+            description: 'Current revision stored on the server.',
+          },
+          character: ref('Character'),
+        },
+        additionalProperties: false,
+      },
       CharacterInput: {
         type: 'object',
         description:
@@ -1641,9 +1657,10 @@ export const openApiDocument = {
       delete: {
         tags: ['Authentication'],
         operationId: 'deleteProfile',
-        summary: 'Delete own account',
+        deprecated: true,
+        summary: 'Delete own account (deprecated)',
         description:
-          'Irreversibly removes the profile, all character sheets and the login index entry. Requires the current password.',
+          'Deprecated: a request body on `DELETE` is dropped by some proxies, so the removal moved to `POST /api/auth/profile/delete` for one release. Same logic and responses; the answer carries `Deprecation: true`.',
         requestBody: jsonBody(ref('DeleteAccountRequest')),
         responses: {
           200: jsonResponse('Account deleted.', ref('SimpleSuccess')),
@@ -1651,6 +1668,25 @@ export const openApiDocument = {
           401: { $ref: '#/components/responses/Unauthorized' },
           403: errorResponse('Incorrect password.'),
           404: { $ref: '#/components/responses/NotFound' },
+          500: { $ref: '#/components/responses/ServerError' },
+        },
+      },
+    },
+    '/api/auth/profile/delete': {
+      post: {
+        tags: ['Authentication'],
+        operationId: 'deleteProfilePost',
+        summary: 'Delete own account',
+        description:
+          'Irreversibly removes the profile, all character sheets and the login index entry. Requires the current password and, when two-factor authentication is enabled, a code. The session and sudo cookies are cleared in the same response. Replaces `DELETE /api/auth/profile`, whose body is dropped by some proxies.',
+        requestBody: jsonBody(ref('DeleteAccountRequest')),
+        responses: {
+          200: jsonResponse('Account deleted.', ref('SimpleSuccess')),
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          403: errorResponse('Incorrect password.'),
+          404: { $ref: '#/components/responses/NotFound' },
+          429: { $ref: '#/components/responses/RateLimited' },
           500: { $ref: '#/components/responses/ServerError' },
         },
       },
@@ -2174,8 +2210,18 @@ export const openApiDocument = {
         operationId: 'updateCharacter',
         summary: 'Update a character sheet',
         description:
-          'Partial update, validated against the edition schema on top of the current sheet: unknown fields and `id`/`userId` are dropped, an invalid structure is rejected with `400` and `issues`. Optional `__page`/`__seq` fields let the server discard a late write.',
-        parameters: [paramRef('CharacterId')],
+          'Partial update, validated against the edition schema on top of the current sheet: unknown fields and `id`/`userId` are dropped, an invalid structure is rejected with `400` and `issues`. Optional `__page`/`__seq` fields let the server discard a late write. `If-Match` carries the revision the patch is based on; a mismatch answers `409 rev_mismatch` with the current `rev` and sheet and writes nothing (no history entry). A missing `If-Match` is accepted during the transition release and answered with a `Warning` header; a malformed one answers `400 invalid_if_match`.',
+        parameters: [
+          paramRef('CharacterId'),
+          {
+            name: 'If-Match',
+            in: 'header',
+            required: false,
+            description:
+              'Revision the patch is based on, as a quoted integer (`"7"`), or `*` for any existing sheet. Missing is accepted during the transition release (the response carries `Warning: 299`); in the next release a missing header will answer `428`.',
+            schema: { type: 'string', example: '"7"' },
+          },
+        ],
         requestBody: jsonBody(
           {
             type: 'object',
@@ -2192,8 +2238,11 @@ export const openApiDocument = {
           400: { $ref: '#/components/responses/BadRequest' },
           401: { $ref: '#/components/responses/Unauthorized' },
           404: { $ref: '#/components/responses/NotFound' },
-          409: errorResponse(
-            'Account quota exceeded: 100 sheets or 50 MiB of data.',
+          409: jsonResponse(
+            'Either the revision in `If-Match` no longer matches (`rev_mismatch`, with the current `rev` and sheet) or the account quota is exceeded (`quota_exceeded`). Nothing is written.',
+            {
+              oneOf: [ref('RevisionConflict'), ref('ErrorResponse')],
+            },
           ),
           413: errorResponse('Request body exceeds 1 MiB.'),
           500: { $ref: '#/components/responses/ServerError' },

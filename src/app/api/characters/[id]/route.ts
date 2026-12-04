@@ -2,7 +2,12 @@ import { NextResponse } from 'next/server';
 
 import { getCharacterModule } from '@/games/character-system';
 import { entityTag, respondWithEntityTag } from '@/lib/api/etag';
-import { withOwnedCharacter } from '@/lib/api/respond';
+import { jsonError, withOwnedCharacter } from '@/lib/api/respond';
+import {
+  parseIfMatchHeader,
+  RevisionMismatchError,
+  type IfMatch,
+} from '@/lib/character-conflict';
 import { validateCharacterPatch } from '@/lib/character-payload';
 import { QuotaExceededError } from '@/lib/quotas';
 import { isSafeId } from '@/lib/security/paths';
@@ -100,6 +105,23 @@ export async function PUT(
     );
   }
 
+  // `If-Match` — версия, на которой клиент сделал правку. Отсутствие пока
+  // допустимо: старые клиенты работают, но получают `Warning`; следующий
+  // релиз ответит на пропуск `428`.
+  const ifMatchHeader = request.headers.get('if-match');
+  let ifMatch: IfMatch | undefined;
+  if (ifMatchHeader !== null) {
+    const parsed = parseIfMatchHeader(ifMatchHeader);
+    if (!parsed) {
+      return jsonError(
+        400,
+        'If-Match must be a quoted revision (for example "7") or *.',
+        'invalid_if_match',
+      );
+    }
+    ifMatch = parsed;
+  }
+
   // keepalive-запрос при уходе со страницы может прийти без тела —
   // это не повод для 500 со стектрейсом, отвечаем понятным 400.
   const parsedBody = await readJsonObject(request);
@@ -164,9 +186,20 @@ export async function PUT(
       uid,
       id,
       validatedPatch.data as Partial<Character>,
-      { writeToken },
+      { writeToken, ifMatch },
     );
   } catch (error) {
+    if (error instanceof RevisionMismatchError) {
+      // Не 5xx: повторять вслепую нельзя. Лист отдаём целиком, чтобы клиент
+      // мог показать диалог или повторить патч без отдельного GET.
+      return jsonError(
+        409,
+        'The sheet was changed by another save.',
+        'rev_mismatch',
+        undefined,
+        { rev: error.rev, character: error.character },
+      );
+    }
     if (error instanceof QuotaExceededError) {
       return NextResponse.json(
         {
@@ -190,7 +223,15 @@ export async function PUT(
     return NextResponse.json({ error: 'Character not found' }, { status: 404 });
   }
 
-  return NextResponse.json(updated);
+  if (ifMatch) return NextResponse.json(updated);
+  // Переходный период: предупреждаем клиента, что защита от конфликта пока
+  // не обязательна, но скоро станет.
+  return NextResponse.json(updated, {
+    headers: {
+      Warning:
+        '299 - "If-Match is not required yet; it will be required in the next release"',
+    },
+  });
 }
 
 // DELETE: перенести лист в корзину; окончательное удаление — trash/archive API.
