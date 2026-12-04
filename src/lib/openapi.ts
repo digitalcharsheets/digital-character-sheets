@@ -1659,23 +1659,6 @@ export const openApiDocument = {
           500: { $ref: '#/components/responses/ServerError' },
         },
       },
-      delete: {
-        tags: ['Authentication'],
-        operationId: 'deleteProfile',
-        deprecated: true,
-        summary: 'Delete own account (deprecated)',
-        description:
-          'Deprecated: a request body on `DELETE` is dropped by some proxies, so the removal moved to `POST /api/auth/profile/delete` for one release. Same logic and responses; the answer carries `Deprecation: true`.',
-        requestBody: jsonBody(ref('DeleteAccountRequest')),
-        responses: {
-          200: jsonResponse('Account deleted.', ref('SimpleSuccess')),
-          400: { $ref: '#/components/responses/BadRequest' },
-          401: { $ref: '#/components/responses/Unauthorized' },
-          403: errorResponse('Incorrect password.'),
-          404: { $ref: '#/components/responses/NotFound' },
-          500: { $ref: '#/components/responses/ServerError' },
-        },
-      },
     },
     '/api/auth/profile/delete': {
       post: {
@@ -1683,7 +1666,7 @@ export const openApiDocument = {
         operationId: 'deleteProfilePost',
         summary: 'Delete own account',
         description:
-          'Irreversibly removes the profile, all character sheets and the login index entry. Requires the current password and, when two-factor authentication is enabled, a code. The session and sudo cookies are cleared in the same response. Replaces `DELETE /api/auth/profile`, whose body is dropped by some proxies.',
+          'Irreversibly removes the profile, all character sheets and the login index entry. Requires the current password and, when two-factor authentication is enabled, a code. The session and sudo cookies are cleared in the same response.',
         requestBody: jsonBody(ref('DeleteAccountRequest')),
         responses: {
           200: jsonResponse('Account deleted.', ref('SimpleSuccess')),
@@ -2215,15 +2198,15 @@ export const openApiDocument = {
         operationId: 'updateCharacter',
         summary: 'Update a character sheet',
         description:
-          'Partial update, validated against the edition schema on top of the current sheet: unknown fields and `id`/`userId` are dropped, an invalid structure is rejected with `400` and `issues`. Optional `__page`/`__seq` fields let the server discard a late write. `If-Match` carries the revision the patch is based on; a mismatch answers `409 rev_mismatch` with the current `rev` and sheet and writes nothing (no history entry). A missing `If-Match` is accepted during the transition release and answered with a `Warning` header; a malformed one answers `400 invalid_if_match`.',
+          'Partial update, validated against the edition schema on top of the current sheet: unknown fields and `id`/`userId` are dropped, an invalid structure is rejected with `400` and `issues`. Optional `__page`/`__seq` fields let the server discard a late write. `If-Match` is required and carries the revision the patch is based on: missing answers `428 if_match_required`, malformed answers `400 invalid_if_match`, a mismatch answers `409 rev_mismatch` with the current `rev` and sheet and writes nothing (no history entry).',
         parameters: [
           paramRef('CharacterId'),
           {
             name: 'If-Match',
             in: 'header',
-            required: false,
+            required: true,
             description:
-              'Revision the patch is based on, as a quoted integer (`"7"`), or `*` for any existing sheet. Missing is accepted during the transition release (the response carries `Warning: 299`); in the next release a missing header will answer `428`.',
+              'Revision the patch is based on, as a quoted integer (`"7"`), or `*` for any existing sheet. A missing header answers `428 if_match_required`.',
             schema: { type: 'string', example: '"7"' },
           },
         ],
@@ -2243,6 +2226,9 @@ export const openApiDocument = {
           400: { $ref: '#/components/responses/BadRequest' },
           401: { $ref: '#/components/responses/Unauthorized' },
           404: { $ref: '#/components/responses/NotFound' },
+          428: errorResponse(
+            'A partial update without `If-Match`; nothing is written.',
+          ),
           409: jsonResponse(
             'Either the revision in `If-Match` no longer matches (`rev_mismatch`, with the current `rev` and sheet) or the account quota is exceeded (`quota_exceeded`). Nothing is written.',
             {

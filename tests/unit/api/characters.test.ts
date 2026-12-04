@@ -27,6 +27,7 @@ import {
   sessionHeaders,
   userPaths,
   useTempDataDir,
+  writeHeaders,
 } from '@tests/support';
 import { loginAs, registerAs } from '@tests/support/api-auth';
 import { json, params, req } from '@tests/support/http';
@@ -64,7 +65,7 @@ describe('/api/characters', () => {
     const payload = { ...makeCharacter('dnd5e'), userId: 'чужой-uid' };
     delete (payload as any).id;
 
-    const res = await charactersPost(json(payload, await sessionHeaders(uid)));
+    const res = await charactersPost(json(payload, await writeHeaders(uid)));
     expect(res.status).toBe(201);
     const character = await res.json();
     expect(character.id).toBeTruthy();
@@ -72,7 +73,7 @@ describe('/api/characters', () => {
     expect(character.userId).toBe(uid);
 
     const list = await charactersGet(
-      req('http://localhost/api/characters', 'GET', await sessionHeaders(uid)),
+      req('http://localhost/api/characters', 'GET', await writeHeaders(uid)),
     );
     expect(list.status).toBe(200);
     const characters = await list.json();
@@ -81,7 +82,7 @@ describe('/api/characters', () => {
 
   it('rev: создание — 1, PUT — +1, отброшенная запись не растёт, rev из тела игнорируется', async () => {
     const { uid } = await loginAs('rev-api');
-    const headers = await sessionHeaders(uid);
+    const headers = await writeHeaders(uid);
     const created = await (
       await charactersPost(json({ ...makeCharacter('dh1') }, headers))
     ).json();
@@ -125,19 +126,19 @@ describe('/api/characters', () => {
     const { uid } = await loginAs('user-api');
     const created = await (
       await charactersPost(
-        json({ ...makeCharacter('dh1') }, await sessionHeaders(uid)),
+        json({ ...makeCharacter('dh1') }, await writeHeaders(uid)),
       )
     ).json();
 
     const updated = await characterPut(
-      json({ name: 'Updated Vex' }, await sessionHeaders(uid)),
+      json({ name: 'Updated Vex' }, await writeHeaders(uid)),
       params(created.id),
     );
     expect(updated.status).toBe(200);
     expect((await updated.json()).name).toBe('Updated Vex');
 
     const missing = await characterPut(
-      json({ name: 'X' }, await sessionHeaders(uid)),
+      json({ name: 'X' }, await writeHeaders(uid)),
       params('nope'),
     );
     expect(missing.status).toBe(404);
@@ -147,7 +148,7 @@ describe('/api/characters', () => {
     const { uid } = await loginAs('user-api');
     const created = await (
       await charactersPost(
-        json({ ...makeCharacter('dh1') }, await sessionHeaders(uid)),
+        json({ ...makeCharacter('dh1') }, await writeHeaders(uid)),
       )
     ).json();
 
@@ -162,7 +163,7 @@ describe('/api/characters', () => {
       await charactersPost(
         json(
           { ...makeCharacter('dh1', { experience: 0 }) },
-          await sessionHeaders(uid),
+          await writeHeaders(uid),
         ),
       )
     ).json();
@@ -170,7 +171,7 @@ describe('/api/characters', () => {
     const fresh = await characterPut(
       json(
         { experience: 500, __page: 'page-x', __seq: 2 },
-        await sessionHeaders(uid),
+        await writeHeaders(uid),
       ),
       params(created.id),
     );
@@ -180,7 +181,7 @@ describe('/api/characters', () => {
     const stale = await characterPut(
       json(
         { experience: 100, __page: 'page-x', __seq: 1 },
-        await sessionHeaders(uid),
+        await writeHeaders(uid),
       ),
       params(created.id),
     );
@@ -188,11 +189,7 @@ describe('/api/characters', () => {
 
     const list = await (
       await charactersGet(
-        req(
-          'http://localhost/api/characters',
-          'GET',
-          await sessionHeaders(uid),
-        ),
+        req('http://localhost/api/characters', 'GET', await writeHeaders(uid)),
       )
     ).json();
     expect(list.find((c: any) => c.id === created.id).experience).toBe(500);
@@ -202,25 +199,21 @@ describe('/api/characters', () => {
     const { uid } = await loginAs('user-api');
     const created = await (
       await charactersPost(
-        json({ ...makeCharacter('dh1') }, await sessionHeaders(uid)),
+        json({ ...makeCharacter('dh1') }, await writeHeaders(uid)),
       )
     ).json();
 
     await characterPut(
       json(
         { experience: 7, __page: 'page-y', __seq: 3, userId: 'чужой-uid' },
-        await sessionHeaders(uid),
+        await writeHeaders(uid),
       ),
       params(created.id),
     );
 
     const list = await (
       await charactersGet(
-        req(
-          'http://localhost/api/characters',
-          'GET',
-          await sessionHeaders(uid),
-        ),
+        req('http://localhost/api/characters', 'GET', await writeHeaders(uid)),
       )
     ).json();
     const saved = list.find((c: any) => c.id === created.id);
@@ -234,14 +227,14 @@ describe('/api/characters', () => {
     const { uid } = await loginAs('user-api');
     const created = await (
       await charactersPost(
-        json({ ...makeCharacter('dh1') }, await sessionHeaders(uid)),
+        json({ ...makeCharacter('dh1') }, await writeHeaders(uid)),
       )
     ).json();
 
     const empty = await characterPut(
       new Request('http://localhost/api/test', {
         method: 'PUT',
-        headers: await sessionHeaders(uid),
+        headers: await writeHeaders(uid),
       }),
       params(created.id),
     );
@@ -252,7 +245,7 @@ describe('/api/characters', () => {
         method: 'PUT',
         headers: {
           'content-type': 'application/json',
-          ...(await sessionHeaders(uid)),
+          ...(await writeHeaders(uid)),
         },
         body: '{ broken',
       }),
@@ -276,7 +269,7 @@ describe('path traversal в /api/characters/[id] (SEC-3, SEC-3b)', () => {
     const created = await charactersPost(
       json(
         { ...makeCharacter('dnd5e', { name: `${username} sheet` }) },
-        await sessionHeaders(uid),
+        await writeHeaders(uid),
       ),
     );
     const sheet = await created.json();
@@ -292,7 +285,7 @@ describe('path traversal в /api/characters/[id] (SEC-3, SEC-3b)', () => {
     const res = await characterPut(
       json(
         { passwordHash: 'pwned', name: 'hijacked-pass-1234' },
-        await sessionHeaders(uid),
+        await writeHeaders(uid),
       ),
       params('../user'),
     );
@@ -316,7 +309,7 @@ describe('path traversal в /api/characters/[id] (SEC-3, SEC-3b)', () => {
     const before = profileOf(victim.uid);
 
     const res = await characterPut(
-      json({ passwordHash: 'pwned' }, await sessionHeaders(attacker.uid)),
+      json({ passwordHash: 'pwned' }, await writeHeaders(attacker.uid)),
       params(`../${victim.uid}/user`),
     );
 
@@ -336,7 +329,7 @@ describe('path traversal в /api/characters/[id] (SEC-3, SEC-3b)', () => {
       req(
         'http://localhost/api/characters/x',
         'DELETE',
-        await sessionHeaders(attacker.uid),
+        await writeHeaders(attacker.uid),
       ),
       params(`../${victim.uid}/user`),
     );
@@ -358,7 +351,7 @@ describe('path traversal в /api/characters/[id] (SEC-3, SEC-3b)', () => {
       '',
     ]) {
       const put = await characterPut(
-        json({ passwordHash: 'pwned' }, await sessionHeaders(uid)),
+        json({ passwordHash: 'pwned' }, await writeHeaders(uid)),
         params(id),
       );
       expect({ id, status: put.status }).toEqual({ id, status: 400 });
@@ -367,7 +360,7 @@ describe('path traversal в /api/characters/[id] (SEC-3, SEC-3b)', () => {
         req(
           'http://localhost/api/characters/x',
           'DELETE',
-          await sessionHeaders(uid),
+          await writeHeaders(uid),
         ),
         params(id),
       );
@@ -384,7 +377,7 @@ describe('path traversal в /api/characters/[id] (SEC-3, SEC-3b)', () => {
     const usersBefore = fs.readdirSync(path.join(dataDir, 'users')).sort();
 
     const res = await characterPut(
-      json({ passwordHash: 'pwned' }, await sessionHeaders(uid)),
+      json({ passwordHash: 'pwned' }, await writeHeaders(uid)),
       params('../../escaped/characters/pwned'),
     );
     expect(res.status).toBe(400);

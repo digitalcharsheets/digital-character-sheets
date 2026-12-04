@@ -33,9 +33,9 @@ describe('ifMatchHeaders', () => {
     expect(ifMatchHeaders(-2)).toEqual({ 'If-Match': '"0"' });
   });
 
-  it('без версии заголовка не ставит (переходный период)', () => {
-    expect(ifMatchHeaders(undefined)).toEqual({});
-    expect(ifMatchHeaders(Number.NaN)).toEqual({});
+  it('без версии ставит `*`, но не оставляет запрос без заголовка', () => {
+    expect(ifMatchHeaders(undefined)).toEqual({ 'If-Match': '*' });
+    expect(ifMatchHeaders(Number.NaN)).toEqual({ 'If-Match': '*' });
   });
 });
 

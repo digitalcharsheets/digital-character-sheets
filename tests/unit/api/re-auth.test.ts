@@ -1,10 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { POST as phraseRoute } from '@/app/api/auth/phrase/route';
-import {
-  DELETE as profileDelete,
-  PUT as profileRoute,
-} from '@/app/api/auth/profile/route';
+import { POST as profileDelete } from '@/app/api/auth/profile/delete/route';
+import { PUT as profileRoute } from '@/app/api/auth/profile/route';
 import {
   DELETE as reauthDelete,
   GET as reauthGet,
@@ -25,13 +23,13 @@ import {
 let dataDir: string;
 let factory: ReturnType<typeof createTwoFactorHarness>;
 
-const delJson = (
+const postJson = (
   url: string,
   body: unknown,
   headers: Record<string, string> = {},
 ) =>
   new Request(url, {
-    method: 'DELETE',
+    method: 'POST',
     headers: { 'content-type': 'application/json', ...headers },
     body: JSON.stringify(body),
   });
@@ -244,7 +242,7 @@ describe('TOTP и удаление', () => {
     expect(phrase.status).toBe(200);
   });
 
-  it('DELETE profile не принимает sudo вместо пароля и TOTP', async () => {
+  it('POST profile/delete не принимает sudo вместо пароля и TOTP', async () => {
     const login = await loginAs('delete-totp');
     const setup = await enableTotpForUser(login.uid, TEST_PASSWORD);
     const code = totpCodeForStep(
@@ -258,8 +256,8 @@ describe('TOTP и удаление', () => {
     expect(sudoCookie).toBeTruthy();
 
     const withoutCode = await profileDelete(
-      delJson(
-        'http://localhost/api/auth/profile',
+      postJson(
+        'http://localhost/api/auth/profile/delete',
         { password: TEST_PASSWORD },
         { cookie: `${login.cookie}; ${sudoCookie}` },
       ),
@@ -268,8 +266,8 @@ describe('TOTP и удаление', () => {
     expect((await withoutCode.json()).reason).toBe('totp_invalid');
 
     const withCode = await profileDelete(
-      delJson(
-        'http://localhost/api/auth/profile',
+      postJson(
+        'http://localhost/api/auth/profile/delete',
         { password: TEST_PASSWORD, code },
         { cookie: `${login.cookie}; ${sudoCookie}` },
       ),

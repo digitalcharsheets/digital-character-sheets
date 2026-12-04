@@ -18,3 +18,10 @@ export async function sessionHeaders(
 ): Promise<Record<string, string>> {
   return { cookie: await sessionCookie(uid) };
 }
+
+/** Заголовки сессии и обязательный `If-Match` для PUT листа. */
+export async function writeHeaders(
+  uid: string,
+): Promise<Record<string, string>> {
+  return { ...(await sessionHeaders(uid)), 'If-Match': '*' };
+}

@@ -24,6 +24,7 @@ import {
   sessionHeaders,
   userPaths,
   useTempDataDir,
+  writeHeaders,
 } from '@tests/support';
 import { loginAs } from '@tests/support/api-auth';
 import { json, params } from '@tests/support/http';
@@ -71,7 +72,7 @@ describe('валидация payload листа (SEC-10)', () => {
           evil: 'pwned',
           nestedExtra: { deep: true },
         },
-        await sessionHeaders(uid),
+        await writeHeaders(uid),
       ),
     );
 
@@ -92,7 +93,7 @@ describe('валидация payload листа (SEC-10)', () => {
     const res = await charactersPost(
       json(
         { ...sheet(), stats: 'строка вместо блока' },
-        await sessionHeaders(uid),
+        await writeHeaders(uid),
       ),
     );
 
@@ -107,12 +108,12 @@ describe('валидация payload листа (SEC-10)', () => {
   it('PUT с неверным типом → 400 и файл не меняется', async () => {
     const { uid } = await loginAs('payload-put-bad');
     const created = await (
-      await charactersPost(json({ ...sheet() }, await sessionHeaders(uid)))
+      await charactersPost(json({ ...sheet() }, await writeHeaders(uid)))
     ).json();
     const before = readJson(sheetFile(uid, created.id));
 
     const res = await characterPut(
-      json({ stats: 'строка вместо блока' }, await sessionHeaders(uid)),
+      json({ stats: 'строка вместо блока' }, await writeHeaders(uid)),
       params(created.id),
     );
 
@@ -124,7 +125,7 @@ describe('валидация payload листа (SEC-10)', () => {
   it('слишком длинное имя → 400 и лист не создаётся', async () => {
     const { uid } = await loginAs('payload-long-name');
     const res = await charactersPost(
-      json({ ...sheet(), name: 'x'.repeat(201) }, await sessionHeaders(uid)),
+      json({ ...sheet(), name: 'x'.repeat(201) }, await writeHeaders(uid)),
     );
 
     expect(res.status).toBe(400);
@@ -145,7 +146,7 @@ describe('валидация payload листа (SEC-10)', () => {
       { hitPoints: { current: 5, max: -1 } },
     ]) {
       const res = await charactersPost(
-        json({ ...sheet(), ...patch }, await sessionHeaders(uid)),
+        json({ ...sheet(), ...patch }, await writeHeaders(uid)),
       );
       expect(res.status, JSON.stringify(patch)).toBe(400);
       expect((await res.json()).reason).toBe('invalid_payload');
@@ -160,7 +161,7 @@ describe('валидация payload листа (SEC-10)', () => {
       status: 'default',
     }));
     const res = await charactersPost(
-      json({ ...sheet(), inventory }, await sessionHeaders(uid)),
+      json({ ...sheet(), inventory }, await writeHeaders(uid)),
     );
 
     expect(res.status).toBe(400);
@@ -173,7 +174,7 @@ describe('валидация payload листа (SEC-10)', () => {
     await saveCharacterToServer(uid, existing as Character);
 
     const bad = await characterPut(
-      json({ name: 'y'.repeat(300) }, await sessionHeaders(uid)),
+      json({ name: 'y'.repeat(300) }, await writeHeaders(uid)),
       params(existing.id),
     );
     expect(bad.status).toBe(400);
@@ -181,7 +182,7 @@ describe('валидация payload листа (SEC-10)', () => {
 
     // Несвязанное поле по-прежнему можно сохранить: старый лист не заперт.
     const good = await characterPut(
-      json({ notes: 'Still editable' }, await sessionHeaders(uid)),
+      json({ notes: 'Still editable' }, await writeHeaders(uid)),
       params(existing.id),
     );
     expect(good.status).toBe(200);
@@ -190,12 +191,12 @@ describe('валидация payload листа (SEC-10)', () => {
   it('PUT с именем сверх лимита → 400 и файл не меняется', async () => {
     const { uid } = await loginAs('payload-put-long-name');
     const created = await (
-      await charactersPost(json({ ...sheet() }, await sessionHeaders(uid)))
+      await charactersPost(json({ ...sheet() }, await writeHeaders(uid)))
     ).json();
     const before = readJson(sheetFile(uid, created.id));
 
     const res = await characterPut(
-      json({ name: 'x'.repeat(201) }, await sessionHeaders(uid)),
+      json({ name: 'x'.repeat(201) }, await writeHeaders(uid)),
       params(created.id),
     );
 
@@ -207,13 +208,13 @@ describe('валидация payload листа (SEC-10)', () => {
   it('PUT отбрасывает поля вне схемы и служебные ключи', async () => {
     const { uid } = await loginAs('payload-put-extra');
     const created = await (
-      await charactersPost(json({ ...sheet() }, await sessionHeaders(uid)))
+      await charactersPost(json({ ...sheet() }, await writeHeaders(uid)))
     ).json();
 
     const res = await characterPut(
       json(
         { name: 'Renamed Sheet', evil: 'pwned', userId: 'someone-else' },
-        await sessionHeaders(uid),
+        await writeHeaders(uid),
       ),
       params(created.id),
     );
@@ -230,16 +231,16 @@ describe('валидация payload листа (SEC-10)', () => {
     const huge = 'x'.repeat(1_100_000);
 
     const post = await charactersPost(
-      json({ ...sheet(), backstory: huge }, await sessionHeaders(uid)),
+      json({ ...sheet(), backstory: huge }, await writeHeaders(uid)),
     );
     expect(post.status).toBe(413);
     expect((await post.json()).reason).toBe('payload_too_large');
 
     const created = await (
-      await charactersPost(json({ ...sheet() }, await sessionHeaders(uid)))
+      await charactersPost(json({ ...sheet() }, await writeHeaders(uid)))
     ).json();
     const put = await characterPut(
-      json({ backstory: huge }, await sessionHeaders(uid)),
+      json({ backstory: huge }, await writeHeaders(uid)),
       params(created.id),
     );
     expect(put.status).toBe(413);

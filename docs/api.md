@@ -100,7 +100,6 @@ contract version in [`src/lib/openapi.ts`](../src/lib/openapi.ts)
 | `POST` | `/api/auth/re-auth` | cookie | Confirm identity for protected settings actions: `{currentPassword, code?}`. Checks the password and, with TOTP, a current or backup code; sets the httpOnly sudo cookie (`__Host-dcs_sudo` in production) and writes `sudoUntil`. `403 invalid_password`/`totp_invalid`, `503 totp_unavailable`, `429` with `Retry-After`; the window is fixed at 10 minutes and is not extended by actions. |
 | `DELETE` | `/api/auth/re-auth` | cookie | Lock the sudo window: clears `sudoUntil` for the current session and erases the sudo cookie; the session stays alive. |
 | `PUT` | `/api/auth/profile` | cookie | Update own login, display name, password, recovery phrase. Protected changes (password, recovery phrase, an email-login change) accept an active sudo window or, transitionally, `currentPassword`; an email-login change also needs `totpCode` when TOTP is on, while password/phrase fallback keeps the pre-sudo password-only behaviour. Without either the answer is `403 sudo_required`. A new address is stored in `pendingContactEmail` until confirmed; `409 email_unavailable` when it belongs to another account. Credential changes revoke the account's other sessions and clear the sudo window. | Changing the password or the recovery phrase requires `currentPassword`; changing a login where the old or the new login is an email also requires `currentPassword` and, with TOTP enabled, `totpCode`. A new address is stored in `pendingContactEmail` until confirmed; `409 email_unavailable` when it belongs to another account. Credential changes revoke the account's other sessions. |
-| `DELETE` | `/api/auth/profile` | cookie | **Deprecated** (a request body on `DELETE` is dropped by some proxies): use `POST /api/auth/profile/delete`. Same checks and responses; the answer carries `Deprecation: true`. |
 | `POST` | `/api/auth/profile/delete` | cookie | Delete own account and all sheets; always requires the current password and, with TOTP enabled, a current/backup code. An active sudo window does **not** replace this check. Session and sudo cookies are cleared in the same response. |
 | `POST` | `/api/auth/phrase` | cookie | Set own recovery phrase; accepts an active sudo window or, transitionally, `currentPassword` (password-only, as before sudo; `403 sudo_required` without either, `403 invalid_password` for a wrong password). Revokes the account's other sessions and clears sudo. |
 | `PUT` | `/api/auth/preferences` | cookie | Save own interface language (`{"language": "en"}` or `"ru"`); written to the profile and repeated in the `dcs_language` cookie. `400 invalid_language` for any other value. |
@@ -154,7 +153,7 @@ Accounts already over a limit keep read/save-without-growth access.
 | `POST` | `/api/characters` | cookie | Create a sheet; the server assigns `id`/`userId`, fills missing fields from the edition defaults and validates the payload by the edition schema. |
 | `PUT` | `/api/characters/order` | cookie | Save the dashboard order: `{ "order": ["id", …] }` (≤500). Unknown ids are ignored, omitted sheets go last; stored in `user.json#characterOrder`. |
 | `GET` | `/api/characters/{id}` | cookie | One stored sheet, including `rev` (`0` for a legacy file). `ETag` hashes the body without `rev`; a matching `If-None-Match` answers `304`. `Cache-Control: private, no-cache`. |
-| `PUT` | `/api/characters/{id}` | cookie | Partial update; optional `__page`/`__seq` tokens drop late writes. `If-Match: "<rev>"` is compared with the sheet under the per-sheet lock: a mismatch answers `409 rev_mismatch` with the current `rev` and sheet and writes nothing. The response returns the stored sheet with the new `rev`. |
+| `PUT` | `/api/characters/{id}` | cookie | Partial update; optional `__page`/`__seq` tokens drop late writes. `If-Match: "<rev>"` is **required**; a missing header answers `428 if_match_required`. It is compared with the sheet under the per-sheet lock: a mismatch answers `409 rev_mismatch` with the current `rev` and sheet and writes nothing. The response returns the stored sheet with the new `rev`. |
 | `DELETE` | `/api/characters/{id}` | cookie | Move an active or archived sheet to the trash for 14 days; idempotent, permanent removal is `DELETE /api/characters/trash/{id}`. |
 | `GET` | `/api/characters/{id}/share` | cookie | Status of the read-only link, without the token (`active`, `createdAt`, `expiresAt`, `includeHistory`, `permissions`). |
 | `POST` | `/api/characters/{id}/share` | cookie | Create or rotate the read-only link. Body `{ "expiresInDays": 7/30/90/null, "includeHistory": false, "permissions": { "notes": true, "sheetNotes": true, "backstory": true, "quests": true } }`; the token is returned once and only its hash is stored. `includeHistory` is opt-in and defaults to `false`; omitted permission keys default to `true`. |
@@ -200,22 +199,19 @@ validator even when the counter did not move.
 
 ### Write conflicts
 
-`PUT /api/characters/{id}` accepts an `If-Match` header with the revision the
+`PUT /api/characters/{id}` requires an `If-Match` header with the revision the
 patch is based on, as a quoted integer (`If-Match: "7"`); `*` means "any existing
 sheet". The comparison runs under the per-sheet lock against the file on disk:
 
 - match → the patch is applied, `rev` grows by one, history gets the diff;
 - mismatch → `409 { "success": false, "reason": "rev_mismatch", "rev": <current>,
   "character": { … } }`; nothing is written and no history revision is added;
+- missing header → `428 { "success": false, "reason": "if_match_required" }`;
 - malformed header → `400 invalid_if_match`.
 
 The conflict response carries the current sheet, so a client can re-read it and
 retry its partial patch without another request. `409` is not a transient error:
 it must not be retried like a `5xx`.
-
-Transitional period: a `PUT` without `If-Match` is still accepted (old clients
-keep working) and the `200` answer carries `Warning: 299`. The next release will
-require the header and answer `428` when it is missing.
 
 Request bodies for sheets are validated against the edition schema
 (`src/games/<id>/schema.ts`): server-owned fields (`id`, `userId`, `systemId`)
@@ -317,6 +313,7 @@ Rules and invariants: [admin.md](admin.md).
   | `invalid_payload` | body does not match the edition schema |
   | `invalid_invariant` | body passes the schema but breaks a game rule (`validate`) |
   | `payload_too_large` | body over 1 MiB |
+  | `if_match_required` | `PUT` without `If-Match`; the patch could overwrite a newer revision |
   | `invalid_if_match` | `If-Match` is not a quoted revision or `*` |
   | `rev_mismatch` | `If-Match` does not match the stored `rev`; nothing is written |
   | `quota_exceeded` | 100 sheets or 50 MiB per account (`limit: sheets \| bytes`) |

@@ -1,6 +1,6 @@
 /**
  * Сессии: смена пароля и восстановление гасят чужие сессии, logout {all:true}
- * гасит все устройства, DELETE профиля удаляет каталог и индекс.
+ * гасит все устройства, удаление профиля удаляет каталог и индекс.
  */
 
 import fs from 'node:fs';
@@ -8,10 +8,8 @@ import fs from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { POST as logoutRoute } from '@/app/api/auth/logout/route';
-import {
-  DELETE as profileDelete,
-  PUT as profileRoute,
-} from '@/app/api/auth/profile/route';
+import { POST as profileDelete } from '@/app/api/auth/profile/delete/route';
+import { PUT as profileRoute } from '@/app/api/auth/profile/route';
 import { POST as recoverUpdateRoute } from '@/app/api/auth/recover/update/route';
 import { POST as recoverVerifyRoute } from '@/app/api/auth/recover/verify/route';
 import { POST as loginRoute } from '@/app/api/auth/route';
@@ -180,10 +178,10 @@ describe('сессии: отзыв и повторная аутентифика�
   });
 });
 
-describe('DELETE /api/auth/profile', () => {
+describe('POST /api/auth/profile/delete', () => {
   const deleteReq = (password: unknown, headers: Record<string, string> = {}) =>
-    new Request('http://localhost/api/auth/profile', {
-      method: 'DELETE',
+    new Request('http://localhost/api/auth/profile/delete', {
+      method: 'POST',
       headers: { 'content-type': 'application/json', ...headers },
       body: JSON.stringify({ password }),
     });

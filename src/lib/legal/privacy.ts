@@ -13,7 +13,9 @@
  * сведений о защите), ст. 18.1 ч. 1 п. 2 (цели, категории данных и субъектов,
  * способы, сроки, порядок уничтожения), Рекомендации РКН от 31.07.2017.
  */
-export const PRIVACY_VERSION = '2026-12-04';
+import privacyVersion from './privacy-version.json';
+
+export const PRIVACY_VERSION: string = privacyVersion.version;
 
 /** Данные оператора и хостинга, подставляемые в текст. */
 export interface PolicyContext {

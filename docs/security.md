@@ -242,7 +242,7 @@ window, so only failures count):
 | `POST /api/auth/recover/verify` | 5 failures / 15 min | `429`, `Retry-After` |
 | `POST /api/auth/recover/update` | 5 / 15 min | `429`, `Retry-After` |
 | `PUT /api/auth/profile`, `POST /api/auth/phrase` | 10 / 10 min | `429`, `Retry-After` |
-| `POST /api/auth/re-auth`, `DELETE /api/auth/profile` | 10 / 10 min | `429`, `Retry-After` |
+| `POST /api/auth/re-auth`, `POST /api/auth/profile/delete` | 10 / 10 min | `429`, `Retry-After` |
 
 The limiter keeps a debounced snapshot in `<data-dir>/.state/rate-limit.json`, so
 a restart does not reset the windows. Logins and recovery also have a

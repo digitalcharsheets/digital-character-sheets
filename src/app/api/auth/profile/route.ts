@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
 
-import { deleteOwnAccount } from '@/lib/api/profile-delete';
 import { jsonError, unauthorized } from '@/lib/api/respond';
 import {
   appendSetCookies,
@@ -161,17 +160,4 @@ export async function PUT(request: Request) {
     console.error('Profile update error:', error);
     return jsonError(500, 'An unexpected error occurred.');
   }
-}
-
-/**
- * Deprecated на один релиз: тело `DELETE` теряется на части прокси, поэтому
- * удаление переехало в `POST /api/auth/profile/delete`. Логика и статусы —
- * `src/lib/api/profile-delete.ts`; здесь только обёртка с `Deprecation`.
- */
-export async function DELETE(request: Request) {
-  // Тело DELETE теряется на прокси: путь оставлен deprecated на один релиз,
-  // актуальный — `POST /api/auth/profile/delete`.
-  const response = await deleteOwnAccount(request);
-  response.headers.set('Deprecation', 'true');
-  return response;
 }

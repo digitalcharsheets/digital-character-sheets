@@ -20,13 +20,16 @@ export function ifNoneMatchHeaders(
 }
 
 /**
- * `If-Match` по версии, на которой сделана правка. Без `rev` заголовок не
- * ставим: сервер в переходный период примет запрос и ответит `Warning`.
+ * `If-Match` по версии, на которой сделана правка. Если `rev` ещё неизвестен
+ * (старый лист без поля), ставим `*`: заголовок обязателен, но конкретную
+ * версию проверить не с чем.
  */
 export function ifMatchHeaders(
   revision: number | undefined,
 ): Record<string, string> {
-  if (typeof revision !== 'number' || !Number.isFinite(revision)) return {};
+  if (typeof revision !== 'number' || !Number.isFinite(revision)) {
+    return { 'If-Match': '*' };
+  }
   return { 'If-Match': `"${Math.max(0, Math.trunc(revision))}"` };
 }
 

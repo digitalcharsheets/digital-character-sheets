@@ -13,9 +13,8 @@ import { clearSessionCookieHeaders, getActiveSession } from '@/lib/session';
 
 /**
  * ─── LANDMARK: DELETE OWN ACCOUNT ──────────────────────────────────────────
- * Тело `DELETE /api/auth/profile` теряется на части прокси и клиентов,
- * поэтому удаление переехало в `POST /api/auth/profile/delete`. Общая логика
- * живёт здесь, а старый роут остаётся тонкой обёрткой на один релиз.
+ * Тело `DELETE` теряется на части прокси и клиентов, поэтому удаление
+ * аккаунта — `POST /api/auth/profile/delete`; старый `DELETE` удалён.
  *
  * Удаление сильнее sudo: нужен текущий пароль и, при включённом втором
  * факторе, код. После успеха cookie сессии и sudo стираются в том же ответе.

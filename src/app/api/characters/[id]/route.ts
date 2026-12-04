@@ -11,7 +11,6 @@ import {
 import {
   parseIfMatchHeader,
   RevisionMismatchError,
-  type IfMatch,
 } from '@/lib/character-conflict';
 import { validateCharacterPatch } from '@/lib/character-payload';
 import { QuotaExceededError } from '@/lib/quotas';
@@ -110,21 +109,23 @@ export async function PUT(
     );
   }
 
-  // `If-Match` — версия, на которой клиент сделал правку. Отсутствие пока
-  // допустимо: старые клиенты работают, но получают `Warning`; следующий
-  // релиз ответит на пропуск `428`.
+  // `If-Match` — версия, на которой клиент сделал правку. Без неё патч
+  // может затереть чужое изменение, поэтому пропуск — `428`, а не `Warning`.
   const ifMatchHeader = request.headers.get('if-match');
-  let ifMatch: IfMatch | undefined;
-  if (ifMatchHeader !== null) {
-    const parsed = parseIfMatchHeader(ifMatchHeader);
-    if (!parsed) {
-      return jsonError(
-        400,
-        'If-Match must be a quoted revision (for example "7") or *.',
-        'invalid_if_match',
-      );
-    }
-    ifMatch = parsed;
+  if (ifMatchHeader === null) {
+    return jsonError(
+      428,
+      'If-Match is required for a partial update.',
+      'if_match_required',
+    );
+  }
+  const ifMatch = parseIfMatchHeader(ifMatchHeader);
+  if (!ifMatch) {
+    return jsonError(
+      400,
+      'If-Match must be a quoted revision (for example "7") or *.',
+      'invalid_if_match',
+    );
   }
 
   // keepalive-запрос при уходе со страницы может прийти без тела —
@@ -229,15 +230,7 @@ export async function PUT(
     return characterNotFound();
   }
 
-  if (ifMatch) return NextResponse.json(updated);
-  // Переходный период: предупреждаем клиента, что защита от конфликта пока
-  // не обязательна, но скоро станет.
-  return NextResponse.json(updated, {
-    headers: {
-      Warning:
-        '299 - "If-Match is not required yet; it will be required in the next release"',
-    },
-  });
+  return NextResponse.json(updated);
 }
 
 // DELETE: перенести лист в корзину; окончательное удаление — trash/archive API.

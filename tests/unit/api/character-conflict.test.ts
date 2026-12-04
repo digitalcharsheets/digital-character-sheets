@@ -3,7 +3,7 @@
  *
  * Повторная запись с той же версии получает `409 rev_mismatch` с текущим
  * листом и не трогает файл, историю и счётчик. Missing header пока допустим
- * (переходный период) и помечается `Warning`; битый — `400`.
+ * пока допустим и помечается `Warning`; битый — `400`.
  */
 
 import fs from 'node:fs';
@@ -123,7 +123,7 @@ describe('If-Match по rev', () => {
     expect(JSON.stringify(history.revisions)).not.toContain('Вторая правка');
   });
 
-  it('без If-Match старый клиент работает, ответ помечен Warning', async () => {
+  it('без If-Match — 428, файл не тронут', async () => {
     const { uid } = await loginAs('conflict-legacy-client');
     const created = await createSheet(uid);
 
@@ -133,9 +133,13 @@ describe('If-Match по rev', () => {
       await sessionHeaders(uid),
     );
 
-    expect(response.status).toBe(200);
-    expect(body.rev).toBe(2);
-    expect(response.headers.get('warning')).toContain('299');
+    expect(response.status).toBe(428);
+    expect(body.reason).toBe('if_match_required');
+    const stored = JSON.parse(
+      fs.readFileSync(sheetFile(uid, created.id), 'utf8'),
+    );
+    expect(stored.name).toBe('Кайн');
+    expect(stored.rev).toBe(1);
   });
 
   it('If-Match * принимает любую существующую версию', async () => {

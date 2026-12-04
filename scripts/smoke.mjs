@@ -30,7 +30,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 // ── разбор аргументов ───────────────────────────────────────────────────────
-const PRIVACY_VERSION = '2026-12-04';
+const PRIVACY_VERSION = JSON.parse(
+  fs.readFileSync(
+    path.join(process.cwd(), 'src/lib/legal/privacy-version.json'),
+    'utf8',
+  ),
+).version;
 const TERMS_VERSION = '2026-12-02';
 
 const argv = process.argv.slice(2);
@@ -1223,10 +1228,24 @@ await check(
   },
 );
 
+await check('PUT /api/characters/<id> без If-Match → 428', async () => {
+  const res = await api(`/characters/${encodeURIComponent(characterId)}`, {
+    method: 'PUT',
+    body: { name: 'Без версии' },
+  });
+  assertStatus(res, 428, 'PUT /api/characters/<id> без If-Match');
+  const body = assertJson(res, 'PUT /api/characters/<id> без If-Match');
+  assert(
+    body.reason === 'if_match_required',
+    `PUT: reason = ${body.reason}, ожидали if_match_required`,
+  );
+});
+
 // SEC-10: тело листа проверяется схемой редакции и ограничено по размеру.
 await check('PUT /api/characters/<id> с `stats` строкой → 400', async () => {
   const res = await api(`/characters/${encodeURIComponent(characterId)}`, {
     method: 'PUT',
+    headers: { 'if-match': '*' },
     body: { stats: 'строка вместо блока' },
   });
   assertStatus(res, 400, 'PUT /api/characters/<id> (неверная структура)');
@@ -1242,6 +1261,7 @@ await check(
   async () => {
     const res = await api(`/characters/${encodeURIComponent(characterId)}`, {
       method: 'PUT',
+      headers: { 'if-match': '*' },
       body: { evil: 'pwned', userId: 'someone-else' },
     });
     assertStatus(res, 200, 'PUT /api/characters/<id> (лишнее поле)');
@@ -1254,6 +1274,7 @@ await check(
 await check('PUT /api/characters/<id> с телом > 1 МБ → 413', async () => {
   const res = await api(`/characters/${encodeURIComponent(characterId)}`, {
     method: 'PUT',
+    headers: { 'if-match': '*' },
     body: { backstory: 'x'.repeat(1_100_000) },
   });
   assertStatus(res, 413, 'PUT /api/characters/<id> (тело > 1 МБ)');
@@ -1267,6 +1288,7 @@ await check('PUT /api/characters/<id> с телом > 1 МБ → 413', async () 
 await check('PUT /api/characters/<id> → правка сохраняется', async () => {
   const res = await api(`/characters/${encodeURIComponent(characterId)}`, {
     method: 'PUT',
+    headers: { 'if-match': '*' },
     body: { name: 'Smoke Tester Renamed', level: 4 },
   });
   assertStatus(res, 200, 'PUT /api/characters/<id>');
@@ -1320,6 +1342,7 @@ await check('GET history без cookie → 401', async () => {
 await check('PUT /api/characters/<нет такого> → 404', async () => {
   const res = await api('/characters/missing-id', {
     method: 'PUT',
+    headers: { 'if-match': '*' },
     body: { name: 'X' },
   });
   assertStatus(res, 404, 'PUT несуществующего');
@@ -1662,39 +1685,45 @@ await check('вход с паролем после восстановления 
 });
 
 // 6. Удаление аккаунта (danger zone на /settings)
-await check('DELETE /api/auth/profile без сессии → 401', async () => {
-  const res = await api('/auth/profile', {
-    method: 'DELETE',
+await check('POST /api/auth/profile/delete без сессии → 401', async () => {
+  const res = await api('/auth/profile/delete', {
+    method: 'POST',
     body: { password },
     auth: false,
   });
-  assertStatus(res, 401, 'DELETE /api/auth/profile без сессии');
+  assertStatus(res, 401, 'POST /api/auth/profile/delete без сессии');
 });
 
-await check('DELETE /api/auth/profile с неверным паролем → 403', async () => {
-  const res = await api('/auth/profile', {
-    method: 'DELETE',
-    body: { password: 'definitely-wrong' },
-  });
-  assertStatus(res, 403, 'DELETE /api/auth/profile (неверный пароль)');
-  const body = assertJson(res, 'DELETE /api/auth/profile (неверный пароль)');
-  assert(
-    body.reason === 'invalid_password',
-    `DELETE: reason = ${body.reason}, ожидали invalid_password`,
-  );
-});
+await check(
+  'POST /api/auth/profile/delete с неверным паролем → 403',
+  async () => {
+    const res = await api('/auth/profile/delete', {
+      method: 'POST',
+      body: { password: 'definitely-wrong' },
+    });
+    assertStatus(res, 403, 'POST /api/auth/profile/delete (неверный пароль)');
+    const body = assertJson(
+      res,
+      'POST /api/auth/profile/delete (неверный пароль)',
+    );
+    assert(
+      body.reason === 'invalid_password',
+      `POST delete: reason = ${body.reason}, ожидали invalid_password`,
+    );
+  },
+);
 
-await check('DELETE /api/auth/profile → 200 и cookie стёрта', async () => {
-  const res = await api('/auth/profile', {
-    method: 'DELETE',
+await check('POST /api/auth/profile/delete → 200 и cookie стёрта', async () => {
+  const res = await api('/auth/profile/delete', {
+    method: 'POST',
     body: { password },
   });
-  assertStatus(res, 200, 'DELETE /api/auth/profile');
-  const body = assertJson(res, 'DELETE /api/auth/profile');
-  assert(body.success === true, 'DELETE /api/auth/profile: success !== true');
+  assertStatus(res, 200, 'POST /api/auth/profile/delete');
+  const body = assertJson(res, 'POST /api/auth/profile/delete');
+  assert(body.success === true, 'POST delete: success !== true');
   assert(
     /dcs_session=;/.test(res.headers.get('set-cookie') || ''),
-    'DELETE /api/auth/profile: cookie не стёрта',
+    'POST /api/auth/profile/delete: cookie не стёрта',
   );
 });
 
@@ -1714,14 +1743,14 @@ if (opts.dataDir) {
       const userDir = path.join(opts.dataDir, 'users', userId);
       assert(
         !fs.existsSync(userDir),
-        `DELETE /api/auth/profile: каталог остался (${userDir})`,
+        `POST /api/auth/profile/delete: каталог остался (${userDir})`,
       );
       const indexFile = path.join(opts.dataDir, 'index', 'logins.json');
       if (fs.existsSync(indexFile)) {
         const index = JSON.parse(fs.readFileSync(indexFile, 'utf8'));
         assert(
           index.logins?.[username.toLowerCase()] === undefined,
-          'DELETE /api/auth/profile: запись в индексе осталась',
+          'POST /api/auth/profile/delete: запись в индексе осталась',
         );
       }
     },
