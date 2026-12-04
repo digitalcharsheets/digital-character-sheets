@@ -1,0 +1,75 @@
+name: Bug report
+description: Report a reproducible problem in the app, API or a game sheet.
+title: '[bug]: '
+labels: ['bug']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Remove personal data, session cookies and
+        data-directory contents before submitting. Security issues must be
+        reported privately — see SECURITY.md, not this form.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you see, and what did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open …
+        2. Click …
+        3. See …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version and commit
+      description: The version line in the profile menu, or the response of GET /api/version.
+      placeholder: '0.32.0 · b44663e9'
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: How is the app running?
+      options:
+        - Self-hosted production
+        - Local development (npm run dev)
+        - Container (community recipe)
+        - Demo at dcsheets.space
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Core UI
+        - Authentication and sessions
+        - API, storage and export
+        - Dark Heresy 1e
+        - Dark Heresy 2e
+        - D&D 5e
+        - Sandbox
+        - Documentation and deployment
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Browser console or server log excerpt, redacted. Screenshots help for UI bugs.
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues and the documentation.
+          required: true
+        - label: I removed personal data, tokens and data-directory contents.
+          required: true

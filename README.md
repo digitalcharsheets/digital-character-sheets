@@ -91,6 +91,16 @@ rules for adding documentation. The same pages are rendered by the app at
 - [Deployment](docs/deployment.md) — production start, env vars, backups.
 - [Security policy](SECURITY.md) — reporting a vulnerability, scope, secure
   configuration and known residual risks.
+- [Accessibility](ACCESSIBILITY.md) — supported environments, automated axe
+  checks and how to report a barrier.
+
+## Contributing
+
+Bug reports, feature requests and pull requests are welcome. Start with
+[CONTRIBUTING.md](CONTRIBUTING.md); participation is covered by the
+[Code of Conduct](CODE_OF_CONDUCT.md). Report security issues privately as
+described in [SECURITY.md](SECURITY.md). Content and licensing boundaries are
+in [CONTENT-POLICY.md](CONTENT-POLICY.md) and [NOTICE](NOTICE).
 
 ## Tech stack
 

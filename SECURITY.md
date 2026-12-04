@@ -7,9 +7,9 @@ default configuration shipped in this repository.
 
 ## Supported versions
 
-Security fixes are made on the current release line (`0.18.x`) and on `main`.
-Older versions are not supported; the operator should upgrade to the latest
-release.
+Security fixes are made on the latest released version and on `main`. Older
+versions are not supported; upgrade to the latest
+[release](https://github.com/digitalcharsheets/digital-character-sheets/releases).
 
 ## Reporting a vulnerability
 

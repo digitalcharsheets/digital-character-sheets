@@ -1,0 +1,50 @@
+name: Feature request
+description: Suggest a change to the app, a game sheet, the docs or the plugin SDK.
+title: '[feat]: '
+labels: ['enhancement']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For large changes, describe the problem before the solution: it is
+        easier to agree on the approach than on a finished patch.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What are you trying to do, and what gets in the way?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: What should change? Keep it concrete.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Workarounds, existing plugins or configuration options.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Core UI
+        - Authentication and sessions
+        - API, storage and export
+        - Game plugins
+        - Plugin SDK
+        - Documentation and deployment
+        - Build and release
+    validations:
+      required: true
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope
+      options:
+        - label: This changes the HTTP API, stored data or export format.
+        - label: I can help with a pull request.
