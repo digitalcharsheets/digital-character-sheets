@@ -62,6 +62,11 @@ Commit `keys/allowed_signers`. The workflow fails if the secret is missing, so
 an unsigned release cannot be published by accident. Rotate the CI key on
 compromise; the owner key stays the source of truth for manual verification.
 
+The repository secret `DCS_RELEASE_SIGNING_KEY` is set (2026-12-05); the CI
+public key is the second line of `keys/allowed_signers`
+(`SHA256:DtLgQFjwFNojchpHnt09UHx/wCkbuitbrSivrt0d2TQ`). The next `v*` tag is the
+end-to-end check of `.github/workflows/release.yml`.
+
 ## Verify
 
 From the directory with the archives, `SHA256SUMS` and `SHA256SUMS.sig`:
