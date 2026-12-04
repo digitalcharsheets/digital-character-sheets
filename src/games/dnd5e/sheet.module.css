@@ -97,19 +97,15 @@
 }
 
 :global(.dnd-severity-serious) {
-  color: hsl(24 75% 38%); /* ui-color-guard: allow — игровая шкала serious */
+  color: hsl(24 75% 38%); /* ui-color-guard: allow */
 }
 
 :global(.dark) :global(.dnd-severity-serious) {
-  color: hsl(
-    32 85% 70%
-  ); /* ui-color-guard: allow — игровая шкала serious (dark) */
+  color: hsl(32 85% 70%); /* ui-color-guard: allow */
 }
 
 :global(.warm) :global(.dnd-severity-serious) {
-  color: hsl(
-    24 70% 35%
-  ); /* ui-color-guard: allow — игровая шкала serious (warm) */
+  color: hsl(24 70% 35%); /* ui-color-guard: allow */
 }
 
 :global(.dnd-severity-critical) {
