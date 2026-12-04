@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { POST as registerRoute } from '@/app/api/auth/register/route';
 import { POST as loginRoute } from '@/app/api/auth/route';
+import { getInstanceConfig } from '@/lib/config';
 import { PRIVACY_VERSION } from '@/lib/legal/privacy';
 import { TERMS_VERSION } from '@/lib/legal/terms';
 import { resetAuthRateLimits } from '@/lib/security/rate-limit';
@@ -21,6 +22,7 @@ import { json } from '@tests/support/http';
  */
 
 let dataDir: string;
+const savedConfig = process.env.DCS_CONFIG;
 
 const base = {
   username: 'terms-user',
@@ -40,6 +42,10 @@ const login = (extra: Record<string, unknown>) =>
 const consentsFile = () => path.join(dataDir, 'consents.jsonl');
 
 beforeEach(() => {
+  process.env.DCS_CONFIG = JSON.stringify({
+    legal: { terms: { enabled: true } },
+  });
+  getInstanceConfig({ fresh: true });
   dataDir = useTempDataDir();
   resetAuthRateLimits();
   resetWriteSeqGuard();
@@ -48,6 +54,9 @@ beforeEach(() => {
 afterEach(() => {
   removeDir(dataDir);
   resetWriteSeqGuard();
+  if (savedConfig === undefined) delete process.env.DCS_CONFIG;
+  else process.env.DCS_CONFIG = savedConfig;
+  getInstanceConfig({ fresh: true });
 });
 
 describe('соглашение при регистрации и входе', () => {

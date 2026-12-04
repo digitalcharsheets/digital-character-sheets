@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import os from 'node:os';
+import path from 'node:path';
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { API_VERSION } from '@/lib/api-version';
 import { openApiDocument } from '@/lib/openapi';
-
-import nextConfig from '../../next.config';
 
 /**
  * Регрессия Next 16: dev-сервер блокирует cross-origin запросы к dev-ресурсам
@@ -12,17 +13,48 @@ import nextConfig from '../../next.config';
  * (scripts/dev-smoke.mjs), а этот тест в быстром гейте ловит случайное
  * удаление/сужение списка.
  */
-describe('next.config: allowedDevOrigins для стендов за реверс-прокси', () => {
-  const origins = nextConfig.allowedDevOrigins ?? [];
+let nextConfig: typeof import('../../next.config').default;
+let savedConfigPath: string | undefined;
+let savedConfig: string | undefined;
 
+beforeAll(async () => {
+  savedConfigPath = process.env.DCS_CONFIG_PATH;
+  savedConfig = process.env.DCS_CONFIG;
+  process.env.DCS_CONFIG_PATH = path.join(
+    os.tmpdir(),
+    'dcs-no-local-config.json',
+  );
+  process.env.DCS_CONFIG = JSON.stringify({
+    dev: {
+      allowedOrigins: [
+        'localhost',
+        '127.0.0.1',
+        'dev.dcsheets.space',
+        'dcsheets.space',
+      ],
+    },
+  });
+  nextConfig = (await import('../../next.config')).default;
+});
+
+afterAll(() => {
+  if (savedConfigPath === undefined) delete process.env.DCS_CONFIG_PATH;
+  else process.env.DCS_CONFIG_PATH = savedConfigPath;
+  if (savedConfig === undefined) delete process.env.DCS_CONFIG;
+  else process.env.DCS_CONFIG = savedConfig;
+});
+
+describe('next.config: allowedDevOrigins для стендов за реверс-прокси', () => {
   it('разрешает домены дев- и прод-стенда', () => {
-    expect(origins).toEqual(
+    expect(nextConfig.allowedDevOrigins ?? []).toEqual(
       expect.arrayContaining(['dev.dcsheets.space', 'dcsheets.space']),
     );
   });
 
   it('разрешает локальную разработку', () => {
-    expect(origins).toEqual(expect.arrayContaining(['localhost', '127.0.0.1']));
+    expect(nextConfig.allowedDevOrigins ?? []).toEqual(
+      expect.arrayContaining(['localhost', '127.0.0.1']),
+    );
   });
 });
 
