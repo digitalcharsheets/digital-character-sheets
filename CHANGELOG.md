@@ -26,7 +26,7 @@ of the app release and remain in the history below.
 
 - Sheets carry a server-owned `rev`, and `GET /api/characters/{id}` returns one
   sheet with an `ETag` (hash of the body without `rev`) and `304`, so the sheet
-  page no longer downloads the whole list. `PUT` accepts `If-Match`; a stale
+  page no longer downloads the whole list. `PUT` requires `If-Match`; a stale
   write answers `409 rev_mismatch` with the current sheet and writes nothing.
 - The app re-reads data when a tab comes back (`visibilitychange`, `pageshow`
   from bfcache, `focus`, `online`) and refreshes only the affected sheet; two
