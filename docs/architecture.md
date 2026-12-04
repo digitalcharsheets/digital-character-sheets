@@ -302,6 +302,16 @@ does not prevent the server from starting.
 - `CharacterProvider` loads the user's sheets from `/api/characters`, applies
   pending drafts/edits and saves through a queue. The server additionally drops
   late writes using `__page`/`__seq` tokens.
+- Returning to the app re-reads data: `visibilitychange`, `focus`, `pageshow`
+  with `persisted` (bfcache) and `online`. The dashboard refreshes the list, a
+  sheet page refreshes only that sheet; both send `If-None-Match` and treat
+  `304` as "nothing changed". Unsaved forms and a non-empty save queue defer
+  the incoming update instead of overwriting it — it is applied once, after the
+  queue drains. A `409 rev_mismatch` from a save is not retried as `5xx`: the
+  client takes the current `rev` from the response and repeats its partial
+  patch once, leaving the rest of the sheet untouched. Its own `PUT` updates
+  only the stored `rev`; the keepalive flush at `pagehide` carries `If-Match`
+  for the same reason.
 - The UI language is a `dcs_language` cookie (`en`/`ru`, one year,
   `SameSite=Lax`, not `HttpOnly`) mirrored into `user.json#language`; the theme
   stays in localStorage. The root layout reads the cookie and

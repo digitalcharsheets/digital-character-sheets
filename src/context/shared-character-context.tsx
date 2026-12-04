@@ -57,6 +57,8 @@ export function SharedCharacterProvider({
       hasUnsavedChanges: false,
       setHasUnsavedChanges: () => undefined,
       refreshCharacters: async () => undefined,
+      // Гостевой лист не перечитывается: сессии нет, ссылка отдаёт одну версию.
+      refreshCharacter: async () => undefined,
       // Заметки внутри элементов листа — отдельное право: владелец может
       // открыть диалог «Заметки», но закрыть подписи к предметам и ресурсам.
       hideNotes: !permissions.sheetNotes,

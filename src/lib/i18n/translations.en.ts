@@ -274,6 +274,8 @@ export const enTranslations = {
   'common.saveFailed': 'Could not save changes',
   'common.saveFailedDesc':
     'The latest edits are not on the server. Check your connection — they will be resent automatically.',
+  'common.saveConflictDesc':
+    'The sheet was changed in another window or on another device. Reload the sheet and repeat the edit.',
   'common.characterDeleted': 'Character Deleted',
   'common.characterDeletedDesc': 'has been removed from your list.',
   'common.notesFor': 'Notes for',

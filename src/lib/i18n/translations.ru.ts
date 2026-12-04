@@ -281,6 +281,8 @@ export const ruTranslations = {
   'common.saveFailed': 'Не удалось сохранить изменения',
   'common.saveFailedDesc':
     'Последние правки не попали на сервер. Проверьте соединение — отправка повторится автоматически.',
+  'common.saveConflictDesc':
+    'Лист изменили в другом окне или на другом устройстве. Обновите лист и повторите правку.',
   'common.characterDeleted': 'Персонаж удален',
   'common.characterDeletedDesc': 'был удален из вашего списка.',
   'common.notesFor': 'Заметки для',
