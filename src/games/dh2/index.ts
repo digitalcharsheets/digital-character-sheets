@@ -1,4 +1,9 @@
-import type { ExportTranslate, GameExportConfig, GameModule } from '../types';
+import type {
+  CharacterInvariantIssue,
+  ExportTranslate,
+  GameExportConfig,
+  GameModule,
+} from '../types';
 import { createDh2Defaults } from './defaults';
 import { createDh2Demo } from './demo';
 import { deriveDh2 } from './derive';
@@ -37,6 +42,31 @@ function auditCharacter(character: DH2Character): readonly string[] {
   return [
     `пророчество ${character.divination} без замороженного текста: в листе будет образец`,
   ];
+}
+
+/**
+ * Игровые инварианты 2e: один навык не может занимать две строки списка.
+ * Схема проверяет типы и отдельные поля, но не перекрёстные повторы; лист с
+ * двумя «Awareness» — это уже невозможные данные, а не выбор игрока.
+ */
+function validateCharacter(
+  character: DH2Character,
+): readonly CharacterInvariantIssue[] {
+  const seen = new Set<string>();
+  const issues: CharacterInvariantIssue[] = [];
+  character.skills.forEach((skill, index) => {
+    const key = skill.name.trim().toLocaleLowerCase('en');
+    if (!key) return;
+    if (seen.has(key)) {
+      issues.push({
+        path: `skills.${index}.name`,
+        message: `Duplicate skill "${skill.name}"`,
+      });
+      return;
+    }
+    seen.add(key);
+  });
+  return issues;
 }
 
 export const createDefaults = createDh2Defaults;
@@ -100,6 +130,7 @@ export const dh2Module: GameModule<DH2Character> = {
   createDefaults,
   createDemo,
   auditCharacter,
+  validate: validateCharacter,
   normalize: normalizeDh2,
   merge: mergeDh2Data,
   components: {

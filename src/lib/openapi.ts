@@ -15,6 +15,8 @@ import { z } from 'zod';
 import type { GeneratedPluginRegistration } from '@/games/plugin-api';
 import { listGameModules, listGamePlugins } from '@/games/registry';
 
+import { API_VERSION } from './api-version';
+
 /**
  * ─── LANDMARK: SHEET SCHEMAS FROM PLUGINS ──────────────────────────────────
  * Поля листа описывает плагин (`GameModule.schema`, zod), поэтому спека
@@ -112,13 +114,16 @@ export const openApiDocument = {
   openapi: '3.1.0',
   info: {
     title: 'Digital Character Sheets API',
-    version: '1.0.0',
+    version: API_VERSION,
     description: [
       `REST API for Digital Character Sheets — ${GAME_TITLES.join(' and ')} sheets.`,
       '',
       'Authentication uses the HttpOnly `__Host-dcs_session` cookie in production (`dcs_session` is still accepted for 14 days after the transition). Obtain it via',
       '`POST /api/auth` (login) or `POST /api/auth/register`, then send it with',
       '`credentials: include` / the browser cookie jar.',
+      '',
+      'Every response carries the `X-API-Version` header with the same version as',
+      '`info.version`; it changes with the public contract, not with the package.',
     ].join('\n'),
   },
   servers: [{ url: '/', description: 'Same origin (relative URLs)' }],

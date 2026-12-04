@@ -27,9 +27,16 @@ export interface PayloadIssue {
   message: string;
 }
 
+/** Машинная причина отказа: структура или игровое правило. */
+export type PayloadFailureReason = 'invalid_payload' | 'invalid_invariant';
+
 export type CharacterPayloadResult =
   | { ok: true; data: Record<string, unknown>; dropped: string[] }
-  | { ok: false; issues: PayloadIssue[] };
+  | {
+      ok: false;
+      issues: PayloadIssue[];
+      reason: PayloadFailureReason;
+    };
 
 /**
  * Поля, которыми владеет сервер: из тела они не принимаются.
@@ -95,10 +102,14 @@ export function validateCharacterData(
   raw: Record<string, unknown>,
 ):
   | { ok: true; data: Record<string, unknown> }
-  | { ok: false; issues: PayloadIssue[] } {
+  | { ok: false; issues: PayloadIssue[]; reason: PayloadFailureReason } {
   const parsed = module.schema.safeParse(raw);
   if (!parsed.success) {
-    return { ok: false, issues: toIssues(parsed.error) };
+    return {
+      ok: false,
+      issues: toIssues(parsed.error),
+      reason: 'invalid_payload',
+    };
   }
   // Имя — единственное поле, которое ядро знает у всех редакций: лист без
   // имени нельзя отличить в списке. Пустое имя в черновике допустимо, в
@@ -108,6 +119,21 @@ export function validateCharacterData(
     return {
       ok: false,
       issues: [{ path: 'name', message: 'Name must not be empty' }],
+      reason: 'invalid_payload',
+    };
+  }
+  // Игровые инварианты — после схемы: структура уже проверена, плагин может
+  // смотреть на согласованные поля (перекрёстные правила, которые zod не
+  // выражает). Пустой список или отсутствующий хук — норма.
+  const invariantIssues = module.validate?.(parsed.data as never) ?? [];
+  if (invariantIssues.length > 0) {
+    return {
+      ok: false,
+      issues: invariantIssues.map((issue) => ({
+        path: issue.path,
+        message: issue.message,
+      })),
+      reason: 'invalid_invariant',
     };
   }
   // `looseObject` возвращает данные с сохранёнными неизвестными вложенными
@@ -138,15 +164,17 @@ export function validateCharacterPatch(
   // Лист мог быть неполным ещё до патча (старая запись, миграция): такие
   // проблемы не наша забота, иначе правка «одного поля» падала бы навсегда.
   // Отклоняем только те, которые появятся именно из-за патча.
-  const baseline = module.schema.safeParse(
-    normalizeCharacterRecord(current).character,
+  const baseline = validateCharacterData(
+    module,
+    normalizeCharacterRecord(current).character as unknown as Record<
+      string,
+      unknown
+    >,
   );
   const preexisting = new Set(
-    baseline.success
+    baseline.ok
       ? []
-      : baseline.error.issues.map(
-          (issue) => `${issue.path.map(String).join('.')}|${issue.message}`,
-        ),
+      : baseline.issues.map((issue) => `${issue.path}|${issue.message}`),
   );
   // Патч, который трогает корень ошибочного поля, не может «спрятаться» за
   // уже существующей ошибкой: иначе лист с именем в 300 символов принимал
@@ -158,7 +186,7 @@ export function validateCharacterPatch(
     return !preexisting.has(`${issue.path}|${issue.message}`);
   });
   if (introduced.length === 0) return { ok: true, data, dropped };
-  return { ok: false, issues: introduced };
+  return { ok: false, issues: introduced, reason: validated.reason };
 }
 
 /**
@@ -172,7 +200,7 @@ export function prepareNewCharacter(
   serverFields: Record<string, unknown>,
 ):
   | { ok: true; character: Record<string, unknown> }
-  | { ok: false; issues: PayloadIssue[] } {
+  | { ok: false; issues: PayloadIssue[]; reason: PayloadFailureReason } {
   const defaults = module.createDefaults() as Record<string, unknown>;
   const merged = { ...defaults, ...data, ...serverFields };
   const normalized = normalizeCharacterRecord(merged)

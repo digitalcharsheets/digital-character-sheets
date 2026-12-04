@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { getGameModule } from '@/games/registry';
 import { entityTag, respondWithEntityTag } from '@/lib/api/etag';
-import { jsonError } from '@/lib/api/respond';
+import { jsonError, unauthorized } from '@/lib/api/respond';
 import { applyCharacterOrder } from '@/lib/character-order';
 import {
   prepareNewCharacter,
@@ -49,7 +49,7 @@ import { Character } from '@/lib/types';
 export async function GET(request: Request) {
   const uid = await getSessionUid(request);
   if (!uid) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return unauthorized();
   }
 
   const { searchParams } = new URL(request.url);
@@ -110,8 +110,10 @@ export async function POST(request: Request) {
   if (!prepared.ok) {
     return jsonError(
       400,
-      'Character data does not match the game schema.',
-      'invalid_payload',
+      prepared.reason === 'invalid_invariant'
+        ? 'Character data violates a game rule.'
+        : 'Character data does not match the game schema.',
+      prepared.reason,
       undefined,
       { issues: prepared.issues },
     );

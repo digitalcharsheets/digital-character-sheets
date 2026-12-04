@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
+import { API_VERSION } from '@/lib/api-version';
+import { openApiDocument } from '@/lib/openapi';
+
 import nextConfig from '../../next.config';
 
 /**
@@ -126,6 +129,13 @@ describe('next.config: кэш API списка', () => {
       broad,
       'широкое правило перекрыло бы GET одного листа',
     ).toBeUndefined();
+  });
+
+  it('все ответы /api несут X-API-Version из версии контракта', async () => {
+    expect((await getRule('/api/:path*')).get('X-API-Version')).toBe(
+      API_VERSION,
+    );
+    expect(openApiDocument.info.version).toBe(API_VERSION);
   });
 
   it('HTML не попал под API-правило', async () => {

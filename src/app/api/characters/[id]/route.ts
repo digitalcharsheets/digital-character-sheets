@@ -2,7 +2,12 @@ import { NextResponse } from 'next/server';
 
 import { getCharacterModule } from '@/games/character-system';
 import { entityTag, respondWithEntityTag } from '@/lib/api/etag';
-import { jsonError, withOwnedCharacter } from '@/lib/api/respond';
+import {
+  characterNotFound,
+  jsonError,
+  unauthorized,
+  withOwnedCharacter,
+} from '@/lib/api/respond';
 import {
   parseIfMatchHeader,
   RevisionMismatchError,
@@ -95,7 +100,7 @@ export async function PUT(
 
   const uid = await getSessionUid(request);
   if (!uid) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return unauthorized();
   }
 
   if (!isSafeId(id)) {
@@ -151,7 +156,7 @@ export async function PUT(
 
   const current = await getCharacterFromServer(uid, id);
   if (!current) {
-    return NextResponse.json({ error: 'Character not found' }, { status: 404 });
+    return characterNotFound();
   }
 
   const gameModule = getCharacterModule(
@@ -170,13 +175,14 @@ export async function PUT(
     patch,
   );
   if (!validatedPatch.ok) {
-    return NextResponse.json(
-      {
-        error: 'Character data does not match the game schema.',
-        reason: 'invalid_payload',
-        issues: validatedPatch.issues,
-      },
-      { status: 400 },
+    return jsonError(
+      400,
+      validatedPatch.reason === 'invalid_invariant'
+        ? 'Character data violates a game rule.'
+        : 'Character data does not match the game schema.',
+      validatedPatch.reason,
+      undefined,
+      { issues: validatedPatch.issues },
     );
   }
 
@@ -220,7 +226,7 @@ export async function PUT(
   }
 
   if (!updated) {
-    return NextResponse.json({ error: 'Character not found' }, { status: 404 });
+    return characterNotFound();
   }
 
   if (ifMatch) return NextResponse.json(updated);
@@ -243,7 +249,7 @@ export async function DELETE(
 
   const uid = await getSessionUid(request);
   if (!uid) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return unauthorized();
   }
 
   if (!isSafeId(id)) {
@@ -257,7 +263,7 @@ export async function DELETE(
     (await trashCharacterFromServer(uid, id)) ??
     (await trashArchivedCharacterFromServer(uid, id));
   if (!trashed) {
-    return NextResponse.json({ error: 'Character not found' }, { status: 404 });
+    return characterNotFound();
   }
 
   return NextResponse.json({

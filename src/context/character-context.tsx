@@ -806,6 +806,11 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
             router.push(loginPath(currentPathname()));
             return null;
           }
+          if (!res.ok) {
+            // 500/503 не должны выглядеть как «пустой список»: дашборд
+            // покажет экран ошибки с повтором.
+            throw new Error(`HTTP ${res.status}`);
+          }
           listEtagRef.current = res.headers.get('etag');
           return res.json();
         })

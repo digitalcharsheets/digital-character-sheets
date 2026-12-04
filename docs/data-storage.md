@@ -336,7 +336,10 @@ Sheet payloads are untrusted input. `POST /api/characters` and `PUT
 /api/characters/<id>` validate the body against the edition's zod schema before
 writing: wrong types, fractional values in integer fields, negative values where
 the field is a counter or money, over-long strings and oversized arrays return
-`400` with `reason: invalid_payload` and an `issues` list. The shared bounds live
+`400` with `reason: invalid_payload` and an `issues` list. After the schema and
+the derived values the plugin's optional `validate` hook checks cross-field game
+rules and answers `400 reason: invalid_invariant`; a pre-existing violation does
+not block an unrelated save. The shared bounds live
 in [`src/games/shared/limits.ts`](../src/games/shared/limits.ts); each edition
 adds its own context (characteristics 0–100, level 1–20, ability scores 1–30,
 money and experience ranges).

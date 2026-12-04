@@ -21,9 +21,31 @@ import fs from 'node:fs/promises';
 interface CacheEntry {
   signature: string;
   value: unknown;
+  /** Когда значение попало в кэш: по TTL запись вытесняется. */
+  storedAt: number;
 }
 
+/**
+ * Потолок памяти: один процесс обслуживает несколько аккаунтов, и кэш не
+ * должен расти до рестарта. LRU по порядку вставки (`Map` сохраняет его),
+ * TTL — на случай, если подпись файла не изменилась (внешний редактор с
+ * сохранением mtime), и просто чтобы давно не читанное не висело вечно.
+ */
+const MAX_CACHE_ENTRIES = 512;
+const CACHE_TTL_MS = 5 * 60_000;
+
 const cache = new Map<string, CacheEntry>();
+
+function remember(key: string, entry: CacheEntry): void {
+  // Повторная вставка переносит ключ в конец — это и есть LRU-порядок.
+  cache.delete(key);
+  cache.set(key, entry);
+  while (cache.size > MAX_CACHE_ENTRIES) {
+    const oldest = cache.keys().next().value;
+    if (oldest === undefined) break;
+    cache.delete(oldest);
+  }
+}
 
 function signature(stat: {
   ino: number;
@@ -62,7 +84,12 @@ export async function readThroughCache<T>(
   const beforeSignature = signature(before);
   const cached = cache.get(filePath);
   if (cached && cached.signature === beforeSignature) {
-    return cached.value as T | null;
+    if (Date.now() - cached.storedAt <= CACHE_TTL_MS) {
+      remember(filePath, cached);
+      return cached.value as T | null;
+    }
+    // Просроченная запись: перечитываем файл, а не отдаём старое значение.
+    cache.delete(filePath);
   }
 
   let raw: string;
@@ -86,7 +113,11 @@ export async function readThroughCache<T>(
   // Если подпись не совпала — значение возвращаем, но не кэшируем.
   const after = await statOrNull(filePath);
   if (after && signature(after) === beforeSignature) {
-    cache.set(filePath, { signature: beforeSignature, value });
+    remember(filePath, {
+      signature: beforeSignature,
+      value,
+      storedAt: Date.now(),
+    });
   } else {
     cache.delete(filePath);
   }

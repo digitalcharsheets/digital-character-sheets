@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 
+import { unauthorized } from '@/lib/api/respond';
 import { toPortableCharacter } from '@/lib/character-portable';
 import { getCharactersFromServer } from '@/lib/server-storage';
 import { getSessionUid } from '@/lib/session';
@@ -17,7 +18,7 @@ import { getSessionUid } from '@/lib/session';
 export async function GET(request: Request) {
   const uid = await getSessionUid(request);
   if (!uid) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return unauthorized();
   }
 
   const { searchParams } = new URL(request.url);

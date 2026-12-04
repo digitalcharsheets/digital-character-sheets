@@ -47,12 +47,19 @@ export function getLocalUser(): LocalUser | null {
   if (typeof window === 'undefined') return null;
   const userStr = localStorage.getItem(STORAGE_KEYS.USER);
   if (!userStr) return null;
-  const user = JSON.parse(userStr);
-  // Backward compatibility: map old 'email' field to 'username'
-  if (user.email && !user.username) {
-    user.username = user.email;
+  try {
+    const user = JSON.parse(userStr);
+    // Backward compatibility: map old 'email' field to 'username'
+    if (user.email && !user.username) {
+      user.username = user.email;
+    }
+    return user;
+  } catch {
+    // Битый localStorage (обрыв записи, ручная правка, смена формата) не
+    // должен ронять старт: считаем, что снимка нет, и ждём ответ сессии.
+    localStorage.removeItem(STORAGE_KEYS.USER);
+    return null;
   }
-  return user;
 }
 
 export function setLocalUser(user: LocalUser): void {

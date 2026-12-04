@@ -96,9 +96,17 @@ interface CharacterListEntry {
   updatedAt: string | null;
 }
 
+/**
+ * Потолок списка: один кэш на каталог пользователя. LRU по вставке и TTL
+ * ограничивают память при многих аккаунтах; подпись каталога всё равно
+ * проверяется на каждое чтение, поэтому TTL — только гигиена памяти.
+ */
+const CHARACTER_LIST_CACHE_MAX = 64;
+const CHARACTER_LIST_CACHE_TTL_MS = 60_000;
+
 const characterListCache = new Map<
   string,
-  { signature: string; entries: CharacterListEntry[] }
+  { signature: string; entries: CharacterListEntry[]; storedAt: number }
 >();
 
 function invalidateCharacterList(userId: string): void {
@@ -251,7 +259,13 @@ async function loadCharacterList(
   const signature = `${dirStat.ino}:${dirStat.mtimeMs}`;
   const cachedList = characterListCache.get(charsDir);
   if (cachedList && cachedList.signature === signature) {
-    return cachedList.entries;
+    if (Date.now() - cachedList.storedAt <= CHARACTER_LIST_CACHE_TTL_MS) {
+      // LRU: поднимаем запись в конец, чтобы вытеснялись давно не читанные.
+      characterListCache.delete(charsDir);
+      characterListCache.set(charsDir, cachedList);
+      return cachedList.entries;
+    }
+    characterListCache.delete(charsDir);
   }
 
   let files: string[];
@@ -293,7 +307,16 @@ async function loadCharacterList(
     // произвольном (хотя и стабильном) порядке, и карточки прыгали после
     // пересоздания каталога. Пользовательский порядок накладывается поверх.
     .sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''));
-  characterListCache.set(charsDir, { signature, entries });
+  characterListCache.set(charsDir, {
+    signature,
+    entries,
+    storedAt: Date.now(),
+  });
+  while (characterListCache.size > CHARACTER_LIST_CACHE_MAX) {
+    const oldest = characterListCache.keys().next().value;
+    if (oldest === undefined) break;
+    characterListCache.delete(oldest);
+  }
   return entries;
 }
 

@@ -303,6 +303,13 @@ Rules:
   (`plugins-registry.test.ts`).
 - `merge(target, source, config)` — **required.** Import merge; the host only
   checks that both sides are the same edition. Same gate as `normalize`.
+- `validate(character, issues)` — **optional.** Cross-field game invariants that
+  the zod schema cannot express (for example, one skill must not occupy two
+  rows). The host calls it after `schema`/`normalize`/`derive` on creation and
+  save; a violation answers `400 invalid_invariant` with `{ path, message }`
+  entries. Only new violations are rejected: a legacy sheet that already breaks
+  the rule still saves as long as the patch does not worsen it. Adding the hook
+  is a minor Plugin API change (`PLUGIN_API_VERSION` 1.5.0).
 - `migrations` — ordered chain (see above).
 - `derive` — optional pure function that recomputes derivative fields from the
   primary ones (`index.ts#deriveCharacter`). It is declared in the manifest as

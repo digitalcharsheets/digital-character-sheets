@@ -82,6 +82,16 @@ export type PluginLocalizedMessages = Partial<
  * (`DnD5eCharacter`, `DH1Character`, `DH2Character`) расширяют её и
  * добавляют `systemId`.
  */
+/**
+ * Нарушение игрового инварианта: путь в форме `skills.3.name` и сообщение для
+ * логов/`issues`. Текст не показывается пользователю напрямую: API отдаёт
+ * машинный `reason` и путь, а перевод — дело клиента.
+ */
+export interface CharacterInvariantIssue {
+  path: string;
+  message: string;
+}
+
 export interface CharacterRecord {
   id: string;
   name: string;
@@ -602,6 +612,15 @@ export interface GameModule<
    * предупреждения, ядро пишет их в лог. Ничего не меняет.
    */
   auditCharacter?(character: TCharacter): readonly string[];
+
+  /**
+   * Игровые инварианты, которые нельзя выразить zod-схемой (перекрёстные
+   * правила). Сервер вызывает после `schema`/`normalize`/`derive` при создании
+   * и сохранении: нарушение — `400 invalid_invariant` с путём. Старый лист,
+   * уже нарушающий правило, можно сохранить без ухудшения: отклоняются только
+   * новые нарушения.
+   */
+  validate?(character: TCharacter): readonly CharacterInvariantIssue[];
 
   /** Узнаёт ли плагин legacy-запись (по её `gameSystem`/полям). */
   matchesLegacyImport?(raw: Readonly<Record<string, unknown>>): boolean;

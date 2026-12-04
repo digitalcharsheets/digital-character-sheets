@@ -2,6 +2,7 @@ import type { NextConfig } from 'next';
 
 import { createMDX } from 'fumadocs-mdx/next';
 
+import { API_VERSION } from './src/lib/api-version';
 import { loadInstanceConfig } from './src/lib/config';
 import { readGitCheckoutSync } from './src/lib/git-commit';
 import { buildContentSecurityPolicy } from './src/lib/security/csp';
@@ -107,6 +108,11 @@ const nextConfig: NextConfig = {
         */
         source: '/((?!_next/static|api/characters).*)',
         headers: [{ key: 'Cache-Control', value: 'no-store' }],
+      },
+      {
+        /* Версия контракта API — одним заголовком на всех ответах /api. */
+        source: '/api/:path*',
+        headers: [{ key: 'X-API-Version', value: API_VERSION }],
       },
       {
         /*

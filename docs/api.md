@@ -286,20 +286,43 @@ Rules and invariants: [admin.md](admin.md).
 ## Response conventions
 
 - Success responses are JSON; most use `{ "success": true, ... }`.
-- Errors are JSON. Session/profile routes use
-  `{ "success": false, "error": "...", "reason": "..." }`; character/export
-  routes may use `{ "error": "..." }`.
+- Errors are JSON with one envelope:
+  `{ "success": false, "error": "...", "reason": "..." }` (plus `issues` for a
+  rejected sheet). A machine `reason` is always present on new responses;
+  character and export routes use the same shape as session/profile ones.
 - Common status codes: `400` invalid input, `401` no/expired/blocked session,
   `403` wrong role or wrong password, `404` not found, `409` conflict (taken
   login, last administrator, `rev_mismatch` on a stale sheet write),
   `429` rate limited (with `Retry-After`), `500` unexpected server error.
+- Every `/api/*` response carries `X-API-Version` with the contract version
+  (the same number as `info.version` in the OpenAPI document). It changes when
+  the public contract does, not with the package version.
 - Character bodies (`POST`/`PUT /api/characters`) are validated against the
   edition schema: wrong types, fractional integers, negative counters/money,
   over-long strings and oversized arrays return `400` with
-  `reason: "invalid_payload"` and an `issues` list (`path`, `message`). The
-  shared limits are in
-  [`src/games/shared/limits.ts`](../src/games/shared/limits.ts); a body over
-  1 MiB returns `413 reason: "payload_too_large"`.
+  `reason: "invalid_payload"` and an `issues` list (`path`, `message`). A sheet
+  that passes the schema but breaks a game rule (the plugin's `validate` hook,
+  for example two identical skills) returns `400 reason: "invalid_invariant"`
+  with the same `issues` shape; a sheet that already broke the rule before the
+  patch is still saveable when the patch does not make it worse. The shared
+  limits are in [`src/games/shared/limits.ts`](../src/games/shared/limits.ts); a
+  body over 1 MiB returns `413 reason: "payload_too_large"`.
+- `reason` codes used by the contract (the list is not closed):
+
+  | `reason` | Where |
+  | --- | --- |
+  | `unauthorized` | no, expired or revoked session |
+  | `invalid_id` | a sheet id that does not match `^[A-Za-z0-9_-]{1,64}$` |
+  | `not_found` | no such sheet, profile, share link or trash entry |
+  | `invalid_payload` | body does not match the edition schema |
+  | `invalid_invariant` | body passes the schema but breaks a game rule (`validate`) |
+  | `payload_too_large` | body over 1 MiB |
+  | `invalid_if_match` | `If-Match` is not a quoted revision or `*` |
+  | `rev_mismatch` | `If-Match` does not match the stored `rev`; nothing is written |
+  | `quota_exceeded` | 100 sheets or 50 MiB per account (`limit: sheets \| bytes`) |
+  | `rate_limited` | too many attempts (`429`, `Retry-After`) |
+  | `invalid_credentials` | login failed (same answer for unknown login and wrong password) |
+
 - Passwords: stored as salted `scrypt`; the policy is **12–128 characters** and
   applies when a password is set (registration, recovery, profile, admin).
   Login accepts any non-empty password and only checks the credential, so

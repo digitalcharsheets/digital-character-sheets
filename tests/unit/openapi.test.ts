@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { GET as docsRoute } from '@/app/api/docs/route';
 import { GET as specRoute } from '@/app/api/openapi.json/route';
 import { listGameModules, listGamePlugins } from '@/games/registry';
+import { API_VERSION } from '@/lib/api-version';
 import { openApiDocument } from '@/lib/openapi';
 
 /** Ajv по схеме из спеки: проверяет, что документ роута пройдёт спеку. */
@@ -120,7 +121,7 @@ describe('openApiDocument', () => {
   it('это OpenAPI 3.1 с cookie-сессией и основными тегами', () => {
     expect(openApiDocument.openapi).toBe('3.1.0');
     expect(openApiDocument.info.title).toBe('Digital Character Sheets API');
-    expect(openApiDocument.info.version).toBe('1.0.0');
+    expect(openApiDocument.info.version).toBe(API_VERSION);
     expect(openApiDocument.components.securitySchemes.cookieAuth).toMatchObject(
       {
         type: 'apiKey',
