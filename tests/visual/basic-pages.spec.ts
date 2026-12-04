@@ -2007,3 +2007,26 @@ test.describe('содержимое листа', () => {
     }
   });
 });
+
+/**
+ * Знак в шапке — 40×40 на десктопе и телефоне, как соседние иконочные
+ * кнопки. Проверка ловит две регрессии сразу: знак снова стал 24 px или
+ * flex-строка сплющила его по ширине (`max-w-none`).
+ */
+test('шапка: знак 40×40 и остаётся квадратным', async ({ page, context }) => {
+  await prepare(context);
+
+  for (const path of ['/', sheetPath(getState().dhId)]) {
+    await openApp(page, path);
+    const mark = page.locator('header img').first();
+    await expect(mark).toBeVisible();
+    const box = await mark.boundingBox();
+    expect(box, `знак шапки на ${path}`).not.toBeNull();
+    expect(box!.width, `ширина знака на ${path}`).toBeCloseTo(40, 0);
+    expect(box!.height, `высота знака на ${path}`).toBeCloseTo(40, 0);
+    expect(
+      Math.abs(box!.width - box!.height),
+      `знак не сплющен на ${path}`,
+    ).toBeLessThanOrEqual(0.5);
+  }
+});

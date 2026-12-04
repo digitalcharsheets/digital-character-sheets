@@ -32,6 +32,13 @@ of the app release and remain in the history below.
   touch and density overrides (`max-sm:h-11`, `sm:h-8`, `md:h-9`) stay
   explicit; the base size comes from the variant.
 
+### Fixed
+
+- The header brand mark is a 40×40 square that matches the 40px icon buttons
+  and keeps its aspect ratio in a narrow header: `max-w-none` stops the flex
+  row from squeezing the image, and the explicit width/height keep it square
+  on mobile.
+
 ## [0.32.0] - 2026-12-04
 
 The interface gets one shell and one palette, and the settings cabinet gets

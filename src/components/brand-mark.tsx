@@ -22,8 +22,8 @@ export function BrandMark({
       src={src}
       alt=""
       aria-hidden="true"
-      width={24}
-      height={24}
+      width={40}
+      height={40}
       draggable={false}
       className={className}
     />

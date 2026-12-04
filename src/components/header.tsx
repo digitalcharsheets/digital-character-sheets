@@ -267,7 +267,7 @@ export function Header({
                 о приложении и менял узнаваемость с каждой страницы. */}
               <BrandMark
                 src={getGameMark(displayCharacter ? systemId : null)}
-                className="h-6 w-6 shrink-0"
+                className="h-10 w-10 max-w-none shrink-0"
               />
               {/*
             На широких экранах бренд виден всегда; на листе персонажа текст
