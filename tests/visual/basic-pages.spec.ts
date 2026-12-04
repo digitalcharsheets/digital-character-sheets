@@ -730,6 +730,43 @@ test.describe('адаптивность', () => {
   );
 
   test(
+    'футер: одинаковая раскладка у ядра и листа (desktop)',
+    { tag: '@desktop' },
+    async ({ page, context }) => {
+      await prepare(context);
+
+      const layout = async (path: string) => {
+        await openApp(page, path);
+        const footer = page.getByTestId('site-footer');
+        await footer.scrollIntoViewIfNeeded();
+        await expect(footer).toBeVisible();
+        return page.evaluate(() => {
+          const footer = document.querySelector('[data-testid="site-footer"]');
+          const row = footer?.firstElementChild as HTMLElement | null;
+          if (!row) return null;
+          const style = getComputedStyle(row);
+          return {
+            direction: style.flexDirection,
+            justify: style.justifyContent,
+            align: style.alignItems,
+            textAlign: style.textAlign,
+          };
+        });
+      };
+
+      const core = await layout('/');
+      const sheet = await layout(sheetPath(getState().dhId));
+
+      expect(core).not.toBeNull();
+      expect(sheet).not.toBeNull();
+      // Ширина контейнера у семейств разная (shell vs full), но внутренняя
+      // раскладка обязана совпадать: колонка на телефоне, строка с версией
+      // слева и ссылками справа на desktop.
+      expect(sheet).toEqual(core);
+    },
+  );
+
+  test(
     'футер ядра: версия, репозиторий, лицензия и /about',
     { tag: '@mobile' },
     async ({ page, context }) => {

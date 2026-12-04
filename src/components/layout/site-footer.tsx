@@ -61,18 +61,15 @@ export function SiteFooter({
       >
         <div
           className={cn(
+            // Раскладка данных одна для ядра и листов/share: на телефоне
+            // центрированная колонка, с `md` — версия слева, ссылки справа.
+            // Разной остаётся только ширина контейнера (shell vs full).
             'mx-auto flex flex-wrap items-center gap-x-1.5 gap-y-1 sm:gap-x-3',
-            shell
-              ? 'max-w-[var(--shell-max)] flex-col text-center md:flex-row md:justify-between md:text-left'
-              : 'max-w-3xl justify-center text-center',
+            'flex-col text-center md:flex-row md:justify-between md:text-left',
+            shell ? 'max-w-[var(--shell-max)]' : 'max-w-3xl',
           )}
         >
-          <span
-            className={cn(
-              'flex flex-wrap items-center gap-x-1.5 gap-y-1 sm:gap-x-3',
-              shell ? 'justify-center md:justify-start' : 'justify-center',
-            )}
-          >
+          <span className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 sm:gap-x-3 md:justify-start">
             {info && (
               <span
                 className="text-11px font-mono tracking-tight tabular-nums"
@@ -104,14 +101,7 @@ export function SiteFooter({
             Ссылки — одной группой: на мобильном она переносится целиком,
             на desktop прижата к правому краю shell, как в макете.
           */}
-          <span
-            className={cn(
-              'flex flex-wrap items-center gap-x-2 gap-y-1 sm:gap-x-3',
-              shell
-                ? 'justify-center md:justify-end'
-                : 'basis-full justify-center',
-            )}
-          >
+          <span className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 sm:gap-x-3 md:justify-end">
             <a
               className={linkClass}
               href={REPOSITORY_URL}
