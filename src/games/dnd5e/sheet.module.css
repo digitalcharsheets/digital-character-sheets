@@ -101,11 +101,15 @@
 }
 
 :global(.dark) :global(.dnd-severity-serious) {
-  color: hsl(32 85% 70%); /* ui-color-guard: allow — игровая шкала serious (dark) */
+  color: hsl(
+    32 85% 70%
+  ); /* ui-color-guard: allow — игровая шкала serious (dark) */
 }
 
 :global(.warm) :global(.dnd-severity-serious) {
-  color: hsl(24 70% 35%); /* ui-color-guard: allow — игровая шкала serious (warm) */
+  color: hsl(
+    24 70% 35%
+  ); /* ui-color-guard: allow — игровая шкала serious (warm) */
 }
 
 :global(.dnd-severity-critical) {
