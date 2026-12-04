@@ -271,6 +271,9 @@ export const enTranslations = {
     'Character limit reached (100 sheets). Delete a sheet to create a new one.',
   'common.quotaExceededBytes':
     'Account storage limit reached (50 MiB). Delete sheets or history to free space.',
+  'common.reload': 'Refresh',
+  'common.reloadBlocked':
+    'Some edits are still not saved. Refresh the page manually after the connection is back.',
   'common.saveFailed': 'Could not save changes',
   'common.saveFailedDesc':
     'The latest edits are not on the server. Check your connection — they will be resent automatically.',

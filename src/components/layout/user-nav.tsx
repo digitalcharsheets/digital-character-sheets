@@ -6,7 +6,13 @@ import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
-import { CircleUserRound, Settings, Shield, Type } from 'lucide-react';
+import {
+  CircleUserRound,
+  RefreshCw,
+  Settings,
+  Shield,
+  Type,
+} from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -17,6 +23,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useCharacterContext } from '@/context/character-context';
 import { useTranslation } from '@/context/language-context';
 import { useLocalAuth } from '@/context/local-auth-context';
 import { userInitials } from '@/lib/user-initials';
@@ -26,8 +33,10 @@ import { DisplaySettingsModal } from './display-settings-modal';
 
 export function UserNav() {
   const { user, isUserLoading, logout } = useLocalAuth();
+  const { flushSaves, hasPendingSaves, toast } = useCharacterContext();
   const { t } = useTranslation();
   const pathname = usePathname();
+  const [isReloading, setIsReloading] = useState(false);
 
   // LANDMARK: DISPLAY_SETTINGS_MODAL_STATE
   const [isDisplaySettingsOpen, setIsDisplaySettingsOpen] = useState(false);
@@ -93,6 +102,38 @@ export function UserNav() {
             </div>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
+
+          {/*
+            Ручной путь обновления: в standalone нет адресной строки, и без
+            пункта меню вкладку можно обновить только перезапуском приложения.
+            Сначала досылаем очередь: перезагрузка с несохранённым потеряла бы
+            правки, поэтому при неудаче показываем тост и не трогаем страницу.
+          */}
+          <DropdownMenuItem
+            disabled={isReloading}
+            onClick={async () => {
+              if (isReloading) return;
+              setIsReloading(true);
+              try {
+                await flushSaves();
+                if (hasPendingSaves()) {
+                  toast({
+                    variant: 'destructive',
+                    title: t('common.saveFailed'),
+                    description: t('common.reloadBlocked'),
+                  });
+                  return;
+                }
+                window.location.reload();
+              } finally {
+                setIsReloading(false);
+              }
+            }}
+            className="flex w-full cursor-pointer items-center"
+          >
+            <RefreshCw className="mr-2 h-4 w-4" />
+            <span>{t('common.reload')}</span>
+          </DropdownMenuItem>
 
           {/* LANDMARK: DISPLAY_SETTINGS_MENU_ITEM */}
           <DropdownMenuItem

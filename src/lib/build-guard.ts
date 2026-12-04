@@ -60,6 +60,31 @@ export function nextPollDelay(
   return intervalMs - Math.floor(intervalMs * JITTER_RATIO * sample);
 }
 
+/** Задержка авто-перезагрузки: даём вкладке закончить текущий кадр/запрос. */
+export const AUTO_RELOAD_DELAY_MS = 3_000;
+
+interface AutoReloadInput {
+  pathname: string | null;
+  visible: boolean;
+  hasUnsavedChanges: boolean;
+  hasPendingSaves: boolean;
+}
+
+/**
+ * Можно ли перезагрузить вкладку автоматически. Только дашборд (`/`):
+ * на форме, в настройках, админке и на листе ввод может быть несохранён,
+ * поэтому там остаётся плашка и ручной пункт «Обновить». Видимая вкладка —
+ * чтобы перезагрузка не случилась «в фоне» посреди работы в другом окне.
+ */
+export function shouldAutoReload(input: AutoReloadInput): boolean {
+  return (
+    input.pathname === '/' &&
+    input.visible &&
+    !input.hasUnsavedChanges &&
+    !input.hasPendingSaves
+  );
+}
+
 /** `buildId` из ответа `/api/version`: ответ — внешние данные, поэтому проверка. */
 export function readBuildId(raw: unknown): string | null {
   if (!raw || typeof raw !== 'object') return null;

@@ -53,6 +53,9 @@ test.describe('profile menu', () => {
     await expect(
       menu.getByRole('menuitem', { name: 'Settings', exact: true }),
     ).toBeVisible();
+    await expect(
+      menu.getByRole('menuitem', { name: 'Refresh', exact: true }),
+    ).toBeVisible();
     await expect(menu.getByRole('menuitem', { name: 'Log out' })).toBeVisible();
     // У обычного пользователя пункта админки быть не должно.
     await expect(

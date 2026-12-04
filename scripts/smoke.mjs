@@ -569,34 +569,55 @@ await check('GET /api/version → 200 (JSON, без сессии)', async () => 
   return `${body.name} ${body.version}`;
 });
 
-// Id сборки в HTML и в /api/version — один и тот же: клиент сравнивает именно
-// его, а `?dpl=` доказывает, что Next подписал статику тем же deploymentId.
-await check('GET / → data-dpl-id совпадает с buildId', async () => {
-  const html = await request('/', { auth: false });
-  assertStatus(html, 200, 'GET / (dpl)');
+// Два разных идентификатора: `buildId` — конкретная сборка (`.next/BUILD_ID`,
+// меняется при пересборке того же коммита), `data-dpl-id` — deploymentId
+// (коммит), которым Next подписывает статику. Раньше они совпадали, теперь
+// сторож должен видеть пересборку, поэтому равенства больше нет: проверяем
+// каждый по своему источнику.
+await check(
+  'GET / → buildId из BUILD_ID, статика подписана deploymentId',
+  async () => {
+    const html = await request('/', { auth: false });
+    assertStatus(html, 200, 'GET / (dpl)');
 
-  const version = assertJson(
-    await request('/api/version', { auth: false }),
-    'GET /api/version (dpl)',
-  );
-  const injected = /data-dpl-id="([^"]+)"/.exec(html.text);
+    const version = assertJson(
+      await request('/api/version', { auth: false }),
+      'GET /api/version (dpl)',
+    );
+    const injected = /data-dpl-id="([^"]+)"/.exec(html.text);
 
-  if (!injected) {
-    // deploymentId не задан (образ без `.git` и без env): id остаётся за
-    // `.next/BUILD_ID`, но подписывать статику нечем.
-    return `buildId ${version.buildId} (без ?dpl=: deploymentId не задан)`;
-  }
+    let expectedBuildId = null;
+    try {
+      expectedBuildId = fs
+        .readFileSync(path.join(process.cwd(), '.next', 'BUILD_ID'), 'utf8')
+        .trim();
+    } catch {
+      // Образ без `.next` (редкий стенд): buildId законно случайный на процесс.
+    }
+    if (expectedBuildId) {
+      assert(
+        version.buildId === expectedBuildId,
+        `buildId (${version.buildId}) не совпал с .next/BUILD_ID (${expectedBuildId})`,
+      );
+    }
 
-  assert(
-    injected[1] === version.buildId,
-    `data-dpl-id (${injected[1]}) не совпал с buildId (${version.buildId})`,
-  );
-  assert(
-    html.text.includes('dpl='),
-    'GET /: нет ни одной ссылки на статику с ?dpl=',
-  );
-  return `buildId ${version.buildId}, статика подписана`;
-});
+    if (!injected) {
+      // deploymentId не задан (образ без `.git` и без env): подписывать статику
+      // нечем, но buildId всё равно обязан быть.
+      return `buildId ${version.buildId} (без ?dpl=: deploymentId не задан)`;
+    }
+
+    assert(
+      /^[0-9a-f]{7,40}$/i.test(injected[1]),
+      `data-dpl-id (${injected[1]}) не похож на коммит`,
+    );
+    assert(
+      html.text.includes('dpl='),
+      'GET /: нет ни одной ссылки на статику с ?dpl=',
+    );
+    return `buildId ${version.buildId} из BUILD_ID, статика подписана ${injected[1].slice(0, 7)}`;
+  },
+);
 
 // 1.1 Браузерные границы (SEC-11)
 await check('GET /login → заголовки безопасности', async () => {

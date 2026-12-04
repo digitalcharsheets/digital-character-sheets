@@ -130,31 +130,44 @@ describe('GET /api/version', () => {
 });
 
 describe('buildId', () => {
-  it('в production — deploymentId из окружения (его выставляет next start)', async () => {
+  function emptyCheckout(): string {
+    return fs.mkdtempSync(path.join(os.tmpdir(), 'dcs-build-id-'));
+  }
+
+  it('в production без .next/BUILD_ID — deploymentId из окружения', async () => {
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv(
       'NEXT_DEPLOYMENT_ID',
       'abfe32f5ccc8f430a4d695c7b13deff4522e0546',
     );
-
-    expect((await getAppInfo()).buildId).toBe(
-      'abfe32f5ccc8f430a4d695c7b13deff4522e0546',
-    );
-  });
-
-  it('в production без deploymentId — .next/BUILD_ID с диска', async () => {
-    vi.stubEnv('NODE_ENV', 'production');
-    vi.stubEnv('NEXT_DEPLOYMENT_ID', '');
-
-    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'dcs-build-id-'));
-    fs.mkdirSync(path.join(cwd, '.next'));
-    fs.writeFileSync(
-      path.join(cwd, '.next', 'BUILD_ID'),
-      'icxnjkkrBwwuT9xbHVJN6\n',
-    );
+    const cwd = emptyCheckout();
 
     try {
-      expect((await getAppInfo({ cwd })).buildId).toBe('icxnjkkrBwwuT9xbHVJN6');
+      expect((await getAppInfo({ cwd })).buildId).toBe(
+        'abfe32f5ccc8f430a4d695c7b13deff4522e0546',
+      );
+    } finally {
+      removeDir(cwd);
+    }
+  });
+
+  it('в production пересборка того же коммита меняет buildId', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    // Коммит один и тот же, а сборок две: сторож должен увидеть вторую.
+    vi.stubEnv(
+      'NEXT_DEPLOYMENT_ID',
+      'abfe32f5ccc8f430a4d695c7b13deff4522e0546',
+    );
+    const cwd = emptyCheckout();
+    fs.mkdirSync(path.join(cwd, '.next'));
+    const buildIdFile = path.join(cwd, '.next', 'BUILD_ID');
+
+    try {
+      fs.writeFileSync(buildIdFile, 'first-build-id\n');
+      expect((await getAppInfo({ cwd })).buildId).toBe('first-build-id');
+
+      fs.writeFileSync(buildIdFile, 'second-build-id\n');
+      expect((await getAppInfo({ cwd })).buildId).toBe('second-build-id');
     } finally {
       removeDir(cwd);
     }

@@ -281,10 +281,14 @@ watcher below still works).
 **Client side: the watcher.** A component mounted in the root layout compares
 the `buildId` it was rendered with against the running server — every 15 s on a
 dev server, every 60 s in production, only while the tab is visible, and
-immediately on focus, visibility change and `online`. When the ids differ it
-shows a banner: the app has been updated, save your changes and reload the page.
-Nothing reloads automatically — the tab may hold unsaved input, and
-`beforeunload` would cancel the navigation anyway. Chunk-load failures
+immediately on focus, visibility change and `online`. `buildId` is
+`.next/BUILD_ID` (so rebuilding the same commit is visible), with the
+`deploymentId` commit and a per-process id as fallbacks for images without
+`.next`. When the ids differ on `/` and the tab is visible with no unsaved input
+and an empty save queue, the page reloads itself after 3 s; on `/new`,
+`/settings`, `/admin` and a sheet page it only shows a banner, and the profile
+menu always has a manual **Refresh** item (it flushes the save queue first and
+refuses to reload while something is still unsaved). Chunk-load failures
 (`ChunkLoadError`, `Failed to fetch dynamically imported module`, `module
 factory is not available`, a request to `/_next/static/`) show the same banner
 through `error.tsx`, `global-error.tsx`, `SheetErrorBoundary` and the `window`
@@ -296,8 +300,10 @@ Check a running server from outside:
 npm run check:build-id -- https://<host>
 ```
 
-It requires `buildId`, `data-dpl-id` and at least one `?dpl=` static URL to
-match; a server without a deployment id says so instead of failing.
+It requires a non-empty `buildId`, a commit-shaped `data-dpl-id` and at least
+one `?dpl=` static URL; the two ids are no longer compared, because a build id
+is per build and `data-dpl-id` is the commit. A server without a deployment id
+says so instead of failing.
 
 What this does not do: no blue-green deploys and no `?dpl=` routing on the proxy
 (hosting level), no service worker or offline mode, and no fix for the

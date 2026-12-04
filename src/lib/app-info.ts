@@ -101,17 +101,22 @@ async function buildIdFromDisk(cwd: string): Promise<string | null> {
 }
 
 /**
- * Id сборки. Файл `.next/BUILD_ID` читается на каждый вызов: это несколько
- * микросекунд, зато значение не кешируется в модуле и не расходится с текущим
- * содержимым диска (тесты подменяют `cwd`).
+ * Id сборки. Сначала `.next/BUILD_ID`: он уникален для каждой сборки, поэтому
+ * пересборка того же коммита видна сторожу. `NEXT_DEPLOYMENT_ID` (коммит из
+ * `next.config.ts`) остаётся фолбэком для образа без `.next` — он нужен Next
+ * для жёстких переходов, но как идентификатор сборки слишком грубый.
+ *
+ * Файл читается на каждый вызов: это несколько микросекунд, зато значение не
+ * кешируется в модуле и не расходится с текущим содержимым диска (тесты
+ * подменяют `cwd`).
  */
 export async function getBuildId(
   options: AppInfoOptions = {},
 ): Promise<string> {
   if (process.env.NODE_ENV !== 'production') return bootId();
   return (
-    firstNonEmpty(process.env.NEXT_DEPLOYMENT_ID) ??
     (await buildIdFromDisk(options.cwd ?? process.cwd())) ??
+    firstNonEmpty(process.env.NEXT_DEPLOYMENT_ID) ??
     bootId()
   );
 }

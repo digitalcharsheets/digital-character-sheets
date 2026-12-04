@@ -3,7 +3,9 @@
 //  scripts/check-build-id.mjs — проверка идентификатора сборки по HTTP
 //
 //  Что проверяет: HTML отдаёт `data-dpl-id`, ссылки на `/_next/static`
-//  подписаны `?dpl=`, и `GET /api/version` возвращает тот же `buildId`.
+//  подписаны `?dpl=`, а `GET /api/version` возвращает непустой `buildId`.
+//  Равенства между ними нет: `buildId` — конкретная сборка (`.next/BUILD_ID`),
+//  `data-dpl-id` — deploymentId (коммит), которым Next подписывает статику.
 //  Это контракт, по которому клиентский сторож понимает, что сервер стал
 //  другой сборкой; проба смотрит на него снаружи и годится для любого стенда —
 //  локального `next start`, dev-стенда и прода.
@@ -92,8 +94,8 @@ if (!injected) {
   process.exit(0);
 }
 
-if (injected[1] !== version.buildId) {
-  fail(`data-dpl-id (${injected[1]}) не совпал с buildId (${version.buildId})`);
+if (!/^[0-9a-f]{7,40}$/i.test(injected[1])) {
+  fail(`data-dpl-id (${injected[1]}) не похож на коммит`);
 }
 
 if (staticRefs.total === 0) {
@@ -104,4 +106,4 @@ if (staticRefs.withDpl === 0) {
   fail('GET /: ни одна ссылка на /_next/static не подписана ?dpl=');
 }
 
-console.log('✓ buildId, data-dpl-id и подпись статики совпадают');
+console.log('✓ buildId есть, data-dpl-id и подпись статики на месте');

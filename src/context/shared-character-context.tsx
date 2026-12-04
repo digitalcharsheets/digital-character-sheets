@@ -69,6 +69,7 @@ export function SharedCharacterProvider({
       readOnly: true,
       shareAccess: permissions,
       flushSaves: async () => undefined,
+      hasPendingSaves: () => false,
     }),
     [character, isSmallScreen, isTabletScreen, permissions],
   );

@@ -143,6 +143,8 @@ export interface CharacterContextType {
    * историю): иначе они увидят версию до последней правки.
    */
   flushSaves: () => Promise<void>;
+  /** Есть ли в очереди несохранённое или окончательно неудачное сохранение. */
+  hasPendingSaves: () => boolean;
 }
 
 export const CharacterContext = createContext<CharacterContextType | undefined>(
@@ -1354,6 +1356,11 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
    * часть полей пишет данные только по onBlur, и без blur последняя правка
    * не попадёт даже в очередь.
    */
+  const hasPendingSaves = useCallback(
+    () => saveQueueRef.current?.hasPending() ?? false,
+    [],
+  );
+
   const flushSaves = useCallback(async () => {
     if (typeof document !== 'undefined') {
       const active = document.activeElement;
@@ -1396,6 +1403,7 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
     setShowEditButtons,
     readOnly: false,
     flushSaves,
+    hasPendingSaves,
   };
 
   return (
