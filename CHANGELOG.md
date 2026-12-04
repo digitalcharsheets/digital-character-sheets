@@ -20,6 +20,22 @@ of the app release and remain in the history below.
 
 ## [Unreleased]
 
+## [0.33.1] - 2026-12-05
+
+### Added
+
+- CI on pull requests and a tag-driven release workflow: GitHub Actions runs
+  `verify`, builds the archives and `SHA256SUMS`, signs the checksums with the
+  CI key and publishes the GitHub Release; Dependabot keeps npm and actions
+  current.
+
+### Changed
+
+- `npm run verify` generates `next-env.d.ts` and `.next/types` before
+  typecheck, so a clean clone (CI) also checks the generated icon imports.
+- Tests that need the instance config set `DCS_CONFIG` themselves instead of
+  depending on the operator's local `dcs.config.json`.
+
 ## [0.33.0] - 2026-12-04
 
 ### Added
