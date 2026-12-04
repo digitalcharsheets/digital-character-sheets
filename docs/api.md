@@ -149,10 +149,11 @@ Accounts already over a limit keep read/save-without-growth access.
 
 | Method | Path | Auth | Purpose |
 | --- | --- | --- | --- |
-| `GET` | `/api/characters` | cookie | List the current user's sheets; `?view=summary` returns cards (`id`, `name`, `systemId`, `updatedAt`). The order follows `PUT /api/characters/order`, otherwise the most recently modified sheet comes first. |
+| `GET` | `/api/characters` | cookie | List the current user's sheets; `?view=summary` returns cards (`id`, `name`, `systemId`, `updatedAt`). Without the parameter each sheet carries the server-owned `rev`. The order follows `PUT /api/characters/order`, otherwise the most recently modified sheet comes first. |
 | `POST` | `/api/characters` | cookie | Create a sheet; the server assigns `id`/`userId`, fills missing fields from the edition defaults and validates the payload by the edition schema. |
 | `PUT` | `/api/characters/order` | cookie | Save the dashboard order: `{ "order": ["id", …] }` (≤500). Unknown ids are ignored, omitted sheets go last; stored in `user.json#characterOrder`. |
-| `PUT` | `/api/characters/{id}` | cookie | Partial update; optional `__page`/`__seq` tokens drop late writes. |
+| `GET` | `/api/characters/{id}` | cookie | One stored sheet, including `rev` (`0` for a legacy file). `ETag` hashes the body without `rev`; a matching `If-None-Match` answers `304`. `Cache-Control: private, no-cache`. |
+| `PUT` | `/api/characters/{id}` | cookie | Partial update; optional `__page`/`__seq` tokens drop late writes. The response returns the stored sheet with the new `rev`. |
 | `DELETE` | `/api/characters/{id}` | cookie | Move an active or archived sheet to the trash for 14 days; idempotent, permanent removal is `DELETE /api/characters/trash/{id}`. |
 | `GET` | `/api/characters/{id}/share` | cookie | Status of the read-only link, without the token (`active`, `createdAt`, `expiresAt`, `includeHistory`, `permissions`). |
 | `POST` | `/api/characters/{id}/share` | cookie | Create or rotate the read-only link. Body `{ "expiresInDays": 7/30/90/null, "includeHistory": false, "permissions": { "notes": true, "sheetNotes": true, "backstory": true, "quests": true } }`; the token is returned once and only its hash is stored. `includeHistory` is opt-in and defaults to `false`; omitted permission keys default to `true`. |
@@ -180,11 +181,21 @@ Account deletion keeps a shadow copy under
 `..%2Fuser`) is rejected with `400` before the file system is touched. See
 [security.md](security.md) § Invariants.
 
-`GET /api/characters` sends an `ETag` and `Cache-Control: private, no-cache`.
-A repeated GET with a matching `If-None-Match` answers `304` without a body,
-so the dashboard does not re-download an unchanged list. The full response is
-the default; `?view=summary` is additive and returns one card per sheet, without
-the sheet body. HTML and `/share/*` keep `no-store`.
+`GET /api/characters` and `GET /api/characters/{id}` send an `ETag` and
+`Cache-Control: private, no-cache`. A repeated GET with a matching
+`If-None-Match` answers `304` without a body, so the dashboard does not
+re-download an unchanged list and the sheet page does not re-download an
+unchanged sheet. The full response is the default; `?view=summary` is additive
+and returns one card per sheet, without the sheet body. HTML and `/share/*` keep
+`no-store`, and the sub-paths of a sheet (`/history`, `/share`, `/archive`,
+`/restore`) stay `no-store` too.
+
+`rev` is the server-owned content revision of a sheet: an integer starting at
+`0` for a legacy file and incremented by one on every accepted write. Request
+bodies may not set it (it is dropped like `id`/`userId`), it is not exported and
+is ignored on import. The single-sheet `ETag` deliberately hashes the body
+**without** `rev`, so a manual file edit or a restore from a backup changes the
+validator even when the counter did not move.
 
 Request bodies for sheets are validated against the edition schema
 (`src/games/<id>/schema.ts`): server-owned fields (`id`, `userId`, `systemId`)

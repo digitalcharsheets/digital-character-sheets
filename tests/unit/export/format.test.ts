@@ -78,8 +78,8 @@ describe('export format', () => {
   it('buildBackupExport: список целиком, account и characterCount', () => {
     const payload = buildBackupExport(
       [
-        makeCharacter('dnd5e', { id: 'a' }),
-        makeCharacter('dh1', { id: 'b' }),
+        makeCharacter('dnd5e', { id: 'a', rev: 3 }),
+        makeCharacter('dh1', { id: 'b', rev: 8 }),
       ] as any,
       'petya',
       date,
@@ -93,6 +93,9 @@ describe('export format', () => {
     });
     expect(payload.characters).toHaveLength(2);
     expect((payload.characters[0] as any).userId).toBeUndefined();
+    // `rev` относится к файлу на сервере: в переносимый JSON он не попадает.
+    expect((payload.characters[0] as any).rev).toBeUndefined();
+    expect((payload.characters[1] as any).rev).toBeUndefined();
   });
 
   it('build отказывается экспортировать лист без имени', () => {

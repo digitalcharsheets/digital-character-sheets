@@ -56,6 +56,9 @@ describe('GET /api/characters', () => {
     const sheets = (await full.json()) as Array<Record<string, unknown>>;
     expect(sheets).toHaveLength(2);
     expect(sheets[0]).toHaveProperty('stats');
+    // Полный GET отдаёт серверный счётчик, сводка — нет: клиенту карточек он
+    // не нужен, а форма ответа остаётся прежней.
+    expect(sheets[0].rev).toBe(1);
 
     const summary = await charactersGet(
       req(`${URL}?view=summary`, 'GET', await sessionHeaders(uid)),
@@ -74,6 +77,7 @@ describe('GET /api/characters', () => {
       updatedAt: expect.any(String),
     });
     expect(cards[0]).not.toHaveProperty('stats');
+    expect(cards[0]).not.toHaveProperty('rev');
   });
 
   it('ETag: повторный GET с If-None-Match — 304 без тела', async () => {

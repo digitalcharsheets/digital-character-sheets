@@ -112,15 +112,24 @@ const nextConfig: NextConfig = {
         /*
           Список листов — единственный API GET с валидатором: ETag/304
           разрешают браузеру хранить копию, но требуют ревалидации. HTML и
-          остальные API остаются no-store (правило выше). Подпути
-          /api/characters/* — ссылки и история — по-прежнему no-store: в них
-          токен/приватные данные.
+          остальные API остаются no-store (правило выше).
         */
         source: '/api/characters',
         headers: [{ key: 'Cache-Control', value: 'private, no-cache' }],
       },
       {
-        source: '/api/characters/:path+',
+        /*
+          Один лист (`GET /api/characters/<id>`) сам ставит `private, no-cache`
+          и ETag по телу без `rev`. Поэтому общее правило сужено до подпутей:
+          история, ссылка, архив и восстановление несут токен/приватные данные
+          и остаются no-store.
+        */
+        source: '/api/characters/:id/:rest+',
+        headers: [{ key: 'Cache-Control', value: 'no-store' }],
+      },
+      {
+        /* Порядок карточек — мутация профиля, кэшировать ответ нечего. */
+        source: '/api/characters/order',
         headers: [{ key: 'Cache-Control', value: 'no-store' }],
       },
       {

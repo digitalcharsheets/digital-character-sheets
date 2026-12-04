@@ -5,6 +5,10 @@ import path from 'path';
 import { healCharacterDerive } from './character-derive';
 import { appendMigrationMarker } from './character-history';
 import {
+  readCharacterRevision,
+  stampCharacterRevision,
+} from './character-revision';
+import {
   normalizeCharacterRecord,
   type ParsedCharacterRecord,
 } from './character-version';
@@ -111,6 +115,13 @@ export async function normalizeAllCharacters(): Promise<NormalizeCharactersRepor
 
       const rewritten = derivedChanged ? healed : normalized.character;
       const rewroteValues = normalized.migrationsApplied > 0 || derivedChanged;
+      // Перезапись файла — это запись содержимого, поэтому `rev` растёт и в
+      // миграции: для событий и проверки конфликта лист изменился, даже если
+      // команду сохранения никто не посылал.
+      const stamped = stampCharacterRevision(
+        rewritten as unknown as Record<string, unknown>,
+        readCharacterRevision(parsed),
+      );
 
       try {
         // Перед первой перезаписью листа, у которого меняются значения,
@@ -126,7 +137,7 @@ export async function normalizeAllCharacters(): Promise<NormalizeCharactersRepor
             await fs.copyFile(full, backupPath);
           }
         }
-        await withDataLock(() => writeJsonAtomic(full, rewritten));
+        await withDataLock(() => writeJsonAtomic(full, stamped));
         report.updated += 1;
         // Маркер пишется после лока: appendHistory при компакции берёт тот же
         // data-lock, вложенный лок — взаимоблокировка.

@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 
 import { getCharacterModule } from '@/games/character-system';
+import { entityTag, respondWithEntityTag } from '@/lib/api/etag';
+import { withOwnedCharacter } from '@/lib/api/respond';
 import { validateCharacterPatch } from '@/lib/character-payload';
 import { QuotaExceededError } from '@/lib/quotas';
 import { isSafeId } from '@/lib/security/paths';
@@ -14,6 +16,39 @@ import {
 } from '@/lib/server-storage';
 import { getSessionUid } from '@/lib/session';
 import type { Character } from '@/lib/types';
+
+/**
+ * ─── LANDMARK: GET /api/characters/[id] ─────────────────────────────────────
+ * Один лист целиком, включая серверный `rev`.
+ *
+ * `ETag` считается по телу **без** `rev`: сильный валидатор «номер версии»
+ * держался бы на инварианте «одна версия — одно содержимое», а любая запись
+ * мимо штампа (ручная правка, восстановление из бэкапа, скрипт) молча ломала
+ * бы его — клиент получал бы `304` и не видел правку. Хэш тела стоит
+ * микросекунды и снимает этот класс отказа; `rev` остаётся для событий,
+ * порядка и проверки конфликта.
+ *
+ * `Cache-Control: private, no-cache` разрешает браузеру хранить копию, но
+ * требует ревалидации; подпути (`/history`, `/share`) остаются `no-store`.
+ * Коды: 200 — лист; 304 — не изменился; 400 — небезопасный id; 401 — нет
+ * сессии; 404 — листа нет.
+ */
+export async function GET(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  return withOwnedCharacter(request, params, async ({ character }) => {
+    const body = JSON.stringify(character);
+    const withoutRevision = { ...character } as Record<string, unknown>;
+    delete withoutRevision.rev;
+    return respondWithEntityTag(
+      request,
+      body,
+      entityTag(JSON.stringify(withoutRevision)),
+      'private, no-cache',
+    );
+  });
+}
 
 /**
  * ─── LANDMARK: PUT /api/characters/[id] ─────────────────────────────────────

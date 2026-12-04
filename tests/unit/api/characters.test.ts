@@ -79,6 +79,48 @@ describe('/api/characters', () => {
     expect(characters.map((c: any) => c.id)).toContain(character.id);
   });
 
+  it('rev: создание — 1, PUT — +1, отброшенная запись не растёт, rev из тела игнорируется', async () => {
+    const { uid } = await loginAs('rev-api');
+    const headers = await sessionHeaders(uid);
+    const created = await (
+      await charactersPost(json({ ...makeCharacter('dh1') }, headers))
+    ).json();
+    expect(created.rev).toBe(1);
+
+    // Клиент прислал свой `rev` — сервер его не принимает: версию штампует
+    // запись, иначе проверку конфликта можно было бы подделать.
+    const put = await characterPut(
+      json({ experience: 50, rev: 999 }, headers),
+      params(created.id),
+    );
+    expect(put.status).toBe(200);
+    expect((await put.json()).rev).toBe(2);
+
+    const onDisk = readJson(
+      path.join(userPaths(dataDir, uid).charactersDir, `${created.id}.json`),
+    );
+    expect(onDisk.rev).toBe(2);
+
+    const fresh = await characterPut(
+      json({ experience: 500, __page: 'rev-page', __seq: 2 }, headers),
+      params(created.id),
+    );
+    expect((await fresh.json()).rev).toBe(3);
+
+    // Запоздавшая правка отбрасывается: файл не перезаписан, счётчик стоит.
+    const stale = await characterPut(
+      json({ experience: 1, __page: 'rev-page', __seq: 1 }, headers),
+      params(created.id),
+    );
+    expect(stale.status).toBe(200);
+    expect((await stale.json()).rev).toBe(3);
+    expect(
+      readJson(
+        path.join(userPaths(dataDir, uid).charactersDir, `${created.id}.json`),
+      ).rev,
+    ).toBe(3);
+  });
+
   it('PUT обновляет персонажа, неизвестный id даёт 404', async () => {
     const { uid } = await loginAs('user-api');
     const created = await (

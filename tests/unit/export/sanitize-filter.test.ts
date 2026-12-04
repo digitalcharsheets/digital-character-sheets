@@ -51,6 +51,7 @@ describe('sanitizeData', () => {
       _key: 'old',
       __page: 'p',
       __seq: 3,
+      rev: 5,
       character: {
         userId: 'user-y',
         name: 'A',
@@ -73,7 +74,7 @@ describe('sanitizeData', () => {
 describe('filterCharacterForExport', () => {
   it('при всех выключенных флагах оставляет только id и gameSystem', () => {
     const filtered = filterCharacterForExport(
-      makeCharacter('dnd5e', { id: 'dnd-1' }) as any,
+      makeCharacter('dnd5e', { id: 'dnd-1', rev: 4 }) as any,
       allOff,
     );
     expect(filtered).toEqual({

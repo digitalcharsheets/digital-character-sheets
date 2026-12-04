@@ -67,6 +67,22 @@ describe('history recording', () => {
     });
   });
 
+  it('rev растёт при записи, но в diff истории не попадает', async () => {
+    await updateCharacterOnServer(uid, CHARACTER_ID, { name: 'Renamed' });
+
+    const read = await readHistory(uid, CHARACTER_ID);
+    const last = read.revisions[read.revisions.length - 1];
+    expect(last.source).toBe('save');
+    // Счётчик штампуется после diff: иначе каждая правка давала бы «rev 1 → 2».
+    expect(JSON.stringify(last.changes)).not.toContain('"rev"');
+    expect(last.changes).toContainEqual({
+      kind: 'changed',
+      path: 'name',
+      before: { value: 'Test Character' },
+      after: { value: 'Renamed' },
+    });
+  });
+
   it('не пишет ревизию для пустого патча и stale-записи', async () => {
     await updateCharacterOnServer(uid, CHARACTER_ID, {
       name: 'Test Character',

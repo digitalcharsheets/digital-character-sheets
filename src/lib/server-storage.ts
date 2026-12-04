@@ -7,6 +7,11 @@ import {
   appendHistory,
   deleteCharacterHistory,
 } from './character-history';
+import {
+  readCharacterRevision,
+  setCharacterRevision,
+  stampCharacterRevision,
+} from './character-revision';
 import { normalizeCharacterRecord } from './character-version';
 import {
   getArchiveDir,
@@ -168,9 +173,15 @@ function readCharacterFile(
     try {
       const parsed = JSON.parse(raw) as Record<string, unknown>;
       const normalized = normalizeCharacterRecord(parsed);
-      return healCharacterDerive(
+      const healed = healCharacterDerive(
         normalized.character as unknown as Record<string, unknown>,
         typeof parsed.schemaVersion === 'number' ? parsed.schemaVersion : 0,
+      );
+      // Файл без `rev` читается как версия 0: клиент и серверная проверка
+      // конфликта получают число даже у legacy-листа, а миграция не нужна.
+      return setCharacterRevision(
+        healed,
+        readCharacterRevision(parsed),
       ) as unknown as Character;
     } catch (error) {
       console.error(`Character file ${characterId} is corrupted:`, error);
@@ -278,7 +289,7 @@ export async function getCharacterFromServer(
 export async function saveCharacterToServer(
   userId: string,
   character: Character,
-): Promise<void> {
+): Promise<Character> {
   const charsDir = getCharactersDir(userId);
   const filePath = resolveCharacterFile(charsDir, character.id);
   if (!filePath) {
@@ -303,15 +314,29 @@ export async function saveCharacterToServer(
   const derived = applyCharacterDerive(
     normalized as unknown as Record<string, unknown>,
   );
+  // `rev` штампуется только здесь и в updateCharacterOnServer: создание
+  // начинает счёт с 1, а перезапись существующего файла — +1 к версии на
+  // диске, иначе повторная запись через серверный helper откатила бы счётчик.
+  let baseRevision = 0;
+  if (existed) {
+    try {
+      baseRevision = readCharacterRevision(
+        JSON.parse(await fs.readFile(filePath, 'utf8')),
+      );
+    } catch {
+      baseRevision = 0;
+    }
+  }
+  const stamped = stampCharacterRevision(derived, baseRevision);
   // Квота проверяется до записи: новый лист или рост объёма сверх лимита
   // получают 409, а существующее превышение можно править без роста.
   await enforceCharacterQuota(userId, {
     isNewSheet: !existed,
     currentFileBytes: currentBytes,
-    nextFileBytes: Buffer.byteLength(JSON.stringify(derived), 'utf8'),
+    nextFileBytes: Buffer.byteLength(JSON.stringify(stamped), 'utf8'),
   });
   await withSheetLock(sheetLockKey(userId, character.id), () =>
-    writeJsonAtomic(filePath, derived as unknown as Character),
+    writeJsonAtomic(filePath, stamped as unknown as Character),
   );
   invalidateCharacterList(userId);
   if (!existed) {
@@ -329,6 +354,7 @@ export async function saveCharacterToServer(
       }
     }
   }
+  return stamped as unknown as Character;
 }
 
 /**
@@ -415,15 +441,23 @@ export async function updateCharacterOnServer(
         withOwner.userId = userId;
       }
 
+      // Штамп — после diff: иначе каждая правка писала бы в историю
+      // «rev: 5 → 6». Запись, отброшенная как устаревшая, сюда не доходит:
+      // файл не перезаписывается, счётчик не растёт.
+      const stamped = stampCharacterRevision(
+        withOwner,
+        readCharacterRevision(character),
+      ) as unknown as Character;
+
       await enforceCharacterQuota(userId, {
         isNewSheet: false,
         currentFileBytes: Buffer.byteLength(content, 'utf8'),
-        nextFileBytes: Buffer.byteLength(JSON.stringify(derived), 'utf8'),
+        nextFileBytes: Buffer.byteLength(JSON.stringify(stamped), 'utf8'),
       });
 
-      await writeJsonAtomic(filePath, derived);
+      await writeJsonAtomic(filePath, stamped);
       invalidateCharacterList(userId);
-      return { character: derived, diff };
+      return { character: stamped, diff };
     },
   );
 

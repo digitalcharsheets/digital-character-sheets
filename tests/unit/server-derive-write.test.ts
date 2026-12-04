@@ -104,6 +104,8 @@ describe('пересчёт производных при записи', () => {
 
     expect(updated?.proficiencyBonus).toBe(4);
     expect(savedSheet().proficiencyBonus).toBe(4);
+    // Перезапись — это запись содержимого: создание дало 1, update — 2.
+    expect(savedSheet().rev).toBe(2);
   });
 
   it('аварийный тормоз сохраняет лист как есть', async () => {
@@ -126,7 +128,10 @@ describe('лечение отставших версий схемы', () => {
 
     const healed = await getCharacterFromServer(uid, 'char-derive');
     expect(healed?.proficiencyBonus).toBe(3);
+    // Чтение не пишет файл — и не двигает счётчик.
+    expect(healed?.rev).toBe(1);
     expect((readJson(file) as Record<string, any>).proficiencyBonus).toBe(77);
+    expect((readJson(file) as Record<string, any>).rev).toBe(1);
   });
 
   it('startup-обход сохраняет пересчёт с .bak и без него не переписывает свежий лист', async () => {
@@ -143,7 +148,12 @@ describe('лечение отставших версий схемы', () => {
     expect((readJson(file) as Record<string, any>).proficiencyBonus).toBe(3);
 
     // Повторный прогон ничего не меняет: значение уже согласовано.
+    // Перезапись миграции/пересчёта — тоже запись содержимого.
+    expect((readJson(file) as Record<string, any>).rev).toBe(2);
+
     const second = await normalizeAllCharacters();
     expect(second.derived).toBe(0);
+    // Второй прогон файл не переписывает — счётчик не растёт.
+    expect((readJson(file) as Record<string, any>).rev).toBe(2);
   });
 });

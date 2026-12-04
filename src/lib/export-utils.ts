@@ -486,10 +486,11 @@ export const filterCharacterForExport = (
   const gameModule = getCharacterModule(normalized);
   if (!gameModule) {
     // Плагин не установлен (удалён из сборки): отдаём переносимые поля
-    // как есть, чтобы JSON-экспорт работал.
-    return {
-      ...(normalized as unknown as Record<string, unknown>),
-    } as Partial<Character>;
+    // как есть, чтобы JSON-экспорт работал. Служебные поля (включая `rev`)
+    // отсекает тот же список, что и для установленной редакции.
+    return toPortableCharacter(
+      normalized as unknown as Record<string, unknown>,
+    ) as unknown as Partial<Character>;
   }
 
   const fields = gameModule.export.toPortableJson(normalized, config);

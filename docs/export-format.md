@@ -65,6 +65,10 @@ The sheet is named after the character.
 The user-facing import accepts only the `dcs-export` format and validates
 `appName`, `format`, version, `kind`, character fields and `characterCount`.
 
+The server-owned `rev` counter of a sheet is not exported and is ignored on
+import: the revision belongs to one file on one server, and a sheet written into
+another account starts its own count.
+
 Exports always use format **3.0**. Each character has a machine `systemId`
 (`dnd5e`, `dh1`, `dh2`), the module `schemaVersion` (`2` for `dnd5e`, `10` for
 `dh1`, `6` for `dh2`), and the legacy `gameSystem` mirror

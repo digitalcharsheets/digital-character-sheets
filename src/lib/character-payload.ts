@@ -31,8 +31,12 @@ export type CharacterPayloadResult =
   | { ok: true; data: Record<string, unknown>; dropped: string[] }
   | { ok: false; issues: PayloadIssue[] };
 
-/** Поля, которыми владеет сервер: из тела они не принимаются. */
-const SERVER_OWNED_KEYS = new Set(['id', 'userId', 'systemId']);
+/**
+ * Поля, которыми владеет сервер: из тела они не принимаются.
+ * `rev` — счётчик содержимого: его штампует запись листа, а клиент, приславший
+ * свою версию, мог бы подделать проверку конфликта.
+ */
+const SERVER_OWNED_KEYS = new Set(['id', 'userId', 'systemId', 'rev']);
 
 function isServerManaged(key: string): boolean {
   return key.startsWith('__') || SERVER_OWNED_KEYS.has(key);

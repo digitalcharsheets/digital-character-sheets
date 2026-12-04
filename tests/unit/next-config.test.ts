@@ -102,13 +102,30 @@ describe('next.config: кэш API списка', () => {
     return new Map(entry!.headers.map((header) => [header.key, header.value]));
   };
 
-  it('список листов — private, no-cache; подпути — no-store', async () => {
+  it('список листов — private, no-cache; подпути и order — no-store', async () => {
     expect((await getRule('/api/characters')).get('Cache-Control')).toBe(
       'private, no-cache',
     );
-    expect((await getRule('/api/characters/:path+')).get('Cache-Control')).toBe(
+    // Подпути листа (история, ссылка, архив) остаются no-store.
+    expect(
+      (await getRule('/api/characters/:id/:rest+')).get('Cache-Control'),
+    ).toBe('no-store');
+    expect((await getRule('/api/characters/order')).get('Cache-Control')).toBe(
       'no-store',
     );
+  });
+
+  it('один лист не накрыт правилом no-store: он ставит ETag и no-cache сам', async () => {
+    const rules = (await nextConfig.headers?.()) ?? [];
+    const broad = rules.find(
+      (item) =>
+        item.source === '/api/characters/:path+' ||
+        item.source === '/api/characters/:id',
+    );
+    expect(
+      broad,
+      'широкое правило перекрыло бы GET одного листа',
+    ).toBeUndefined();
   });
 
   it('HTML не попал под API-правило', async () => {

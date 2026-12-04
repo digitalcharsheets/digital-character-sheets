@@ -1197,8 +1197,18 @@ export const openApiDocument = {
         description:
           'A character sheet. Fields depend on the game/edition: the schema is ' +
           '`Sheet_<systemId>` (zod schema of the plugin, converted to JSON Schema), ' +
-          'and `schemaVersion` belongs to that plugin. Server-owned `id`/`userId` ' +
-          'are allowed in addition because plugin schemas are loose objects.',
+          'and `schemaVersion` belongs to that plugin. Server-owned `id`/`userId`/' +
+          '`rev` are allowed in addition because plugin schemas are loose objects. ' +
+          '`rev` is the content counter: 0 for a legacy file, +1 for every accepted ' +
+          'write; clients never send it.',
+        properties: {
+          rev: {
+            type: 'integer',
+            minimum: 0,
+            description:
+              'Server-owned content revision. Not exported and not accepted from request bodies.',
+          },
+        },
         anyOf: sheetSchemas.map((entry) => ref(entry.outputRef)),
       },
       CharacterInput: {
@@ -2063,7 +2073,7 @@ export const openApiDocument = {
         operationId: 'listCharacters',
         summary: 'List own character sheets',
         description:
-          'With `view=summary` returns only card fields (`id`, `name`, `systemId`, `updatedAt`); without it the full sheets are returned. The list follows the order saved by `PUT /api/characters/order`; with no saved order, the most recently modified sheet comes first. The response carries an `ETag` and `Cache-Control: private, no-cache`: a repeated GET with a matching `If-None-Match` answers `304` without a body.',
+          'With `view=summary` returns only card fields (`id`, `name`, `systemId`, `updatedAt`); without it the full sheets are returned, including the server-owned `rev` (`0` for a legacy file). The list follows the order saved by `PUT /api/characters/order`; with no saved order, the most recently modified sheet comes first. The response carries an `ETag` and `Cache-Control: private, no-cache`: a repeated GET with a matching `If-None-Match` answers `304` without a body.',
         parameters: [
           {
             name: 'view',
@@ -2140,6 +2150,25 @@ export const openApiDocument = {
       },
     },
     '/api/characters/{id}': {
+      get: {
+        tags: ['Characters'],
+        operationId: 'getCharacter',
+        summary: 'Read one character sheet',
+        description:
+          'Returns the stored sheet, including the server-owned `rev` (`0` for a legacy file without the field). The `ETag` hashes the body **without** `rev`, so a manual file edit or a restore from a backup changes the validator even when the counter did not move. `Cache-Control: private, no-cache`; a matching `If-None-Match` answers `304` without a body. Sub-paths (`/history`, `/share`, `/archive`) stay `no-store`.',
+        parameters: [paramRef('CharacterId')],
+        responses: {
+          200: jsonResponse('The stored sheet.', ref('Character')),
+          304: {
+            description:
+              'The sheet did not change since the `ETag` in `If-None-Match`.',
+            headers: { ETag: { schema: { type: 'string' } } },
+          },
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          404: { $ref: '#/components/responses/NotFound' },
+        },
+      },
       put: {
         tags: ['Characters'],
         operationId: 'updateCharacter',

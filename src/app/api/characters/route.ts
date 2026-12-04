@@ -1,8 +1,7 @@
-import crypto from 'node:crypto';
-
 import { NextResponse } from 'next/server';
 
 import { getGameModule } from '@/games/registry';
+import { entityTag, respondWithEntityTag } from '@/lib/api/etag';
 import { jsonError } from '@/lib/api/respond';
 import { applyCharacterOrder } from '@/lib/character-order';
 import {
@@ -63,31 +62,12 @@ export async function GET(request: Request) {
     ? applyCharacterOrder(await getCharacterSummariesFromServer(uid), order)
     : applyCharacterOrder(await getCharactersFromServer(uid), order);
   const body = JSON.stringify(data);
-  const etag = `"${crypto
-    .createHash('sha256')
-    .update(body)
-    .digest('base64url')
-    .slice(0, 27)}"`;
-  const headers = {
-    'Cache-Control': 'private, no-cache',
-    ETag: etag,
-  };
-
-  const ifNoneMatch = request.headers.get('if-none-match');
-  if (
-    ifNoneMatch &&
-    ifNoneMatch
-      .split(',')
-      .map((value) => value.trim())
-      .includes(etag)
-  ) {
-    return new NextResponse(null, { status: 304, headers });
-  }
-
-  return new NextResponse(body, {
-    status: 200,
-    headers: { ...headers, 'Content-Type': 'application/json' },
-  });
+  return respondWithEntityTag(
+    request,
+    body,
+    entityTag(body),
+    'private, no-cache',
+  );
 }
 
 // Создание листа: владелец — из сессии, доступ к редакции — по роли.
@@ -138,8 +118,11 @@ export async function POST(request: Request) {
   }
 
   const character = prepared.character as unknown as Character;
+  let created: Character;
   try {
-    await saveCharacterToServer(access.uid, character);
+    // Сервер возвращает запись с уже проставленным `rev`: клиент не должен
+    // угадывать версию или присылать её обратно.
+    created = await saveCharacterToServer(access.uid, character);
   } catch (error) {
     if (error instanceof QuotaExceededError) {
       return jsonError(409, error.message, 'quota_exceeded', undefined, {
@@ -150,5 +133,5 @@ export async function POST(request: Request) {
     }
     throw error;
   }
-  return NextResponse.json(character, { status: 201 });
+  return NextResponse.json(created, { status: 201 });
 }

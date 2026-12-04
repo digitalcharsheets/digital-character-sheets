@@ -101,6 +101,8 @@ describe.each(CREATABLE_MODULES)(
         id: created.id,
         userId: user.uid,
         schemaVersion: gameModule.schemaVersion,
+        // Версия содержимого: у нового листа она 1 и в экспорт не попадает.
+        rev: 1,
       });
     });
 
