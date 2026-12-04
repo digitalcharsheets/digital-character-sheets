@@ -4,6 +4,12 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing signed tag to release (for example v0.33.1)'
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -17,9 +23,13 @@ jobs:
     name: release
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -49,15 +59,16 @@ jobs:
 
       - name: Build release notes
         run: |
-          version="${GITHUB_REF_NAME#v}"
-          awk -v v="$version" \
-            '$0 ~ "^## \\[" v "\\]" {flag=1; next} flag && /^## \\[/ {exit} flag' \
-            CHANGELOG.md > dist/RELEASE_NOTES.md
+          version="${TAG#v}"
+          awk -v v="$version" '
+            index($0, "## [" v "]") == 1 { flag = 1; next }
+            flag && /^## \[/ { exit }
+            flag
+          ' CHANGELOG.md > dist/RELEASE_NOTES.md
 
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.ref_name }}
         run: |
           assets=(
             dist/dcs-*-node.tar.gz
