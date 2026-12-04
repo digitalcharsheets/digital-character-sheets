@@ -213,7 +213,10 @@ describe('server-storage (файловое хранилище листов)', ()
     await updateCharacterOnServer(uid, 'atomic', { name: 'Atomic Renamed' });
 
     const charsDir = userPaths(dataDir, uid).charactersDir;
-    expect(fs.readdirSync(charsDir)).toEqual(['atomic.json']);
+    expect(fs.readdirSync(charsDir).sort()).toEqual([
+      'atomic.json',
+      'atomic.json.bak',
+    ]);
     expect(readJson(path.join(charsDir, 'atomic.json')).name).toBe(
       'Atomic Renamed',
     );
@@ -240,7 +243,10 @@ describe('server-storage (файловое хранилище листов)', ()
     }
 
     // Временный файл убран, оригинал не тронут.
-    expect(fs.readdirSync(charsDir)).toEqual(['safe.json']);
+    expect(fs.readdirSync(charsDir).sort()).toEqual([
+      'safe.json',
+      'safe.json.bak',
+    ]);
     expect(readJson(path.join(charsDir, 'safe.json')).name).toBe('Before');
   });
 

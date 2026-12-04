@@ -61,7 +61,9 @@ async function readIndexFile(): Promise<LoginIndex | null> {
 
 async function writeIndexFile(index: LoginIndex): Promise<void> {
   await fs.mkdir(path.dirname(getLoginIndexFile()), { recursive: true });
-  await writeJsonAtomic(getLoginIndexFile(), index);
+  // Индекс производный (пересобирается сканом профилей), но `.bak` даёт
+  // оператору увидеть, что именно поменялось в отображении логинов.
+  await writeJsonAtomic(getLoginIndexFile(), index, { backup: true });
 }
 
 /**

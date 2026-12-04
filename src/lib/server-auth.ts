@@ -332,7 +332,9 @@ async function authenticateExisting(
   return {
     success: true,
     isNewUser: false,
-    user: toLocalUser(await touchLastLogin(stored)),
+    user: toLocalUser(
+      await touchLastLogin(stored, { locked: options.locked === true }),
+    ),
   };
 }
 
@@ -577,8 +579,13 @@ async function updateTotpState(
  * сужается до минимума, а чужие изменения не затираются снимком из начала
  * входа.
  */
-async function touchLastLogin(stored: StoredUser): Promise<StoredUser> {
-  try {
+async function touchLastLogin(
+  stored: StoredUser,
+  options: { locked?: boolean } = {},
+): Promise<StoredUser> {
+  const write = async (): Promise<StoredUser> => {
+    // Перечитывание под локом, а не поверх снимка из входа: параллельная
+    // админская правка профиля иначе потерялась бы (read → write).
     const fresh = (await readStoredUser(stored.uid)) ?? stored;
     const updated: StoredUser = {
       ...fresh,
@@ -586,6 +593,9 @@ async function touchLastLogin(stored: StoredUser): Promise<StoredUser> {
     };
     await writeStoredUser(stored.uid, updated);
     return updated;
+  };
+  try {
+    return options.locked ? await write() : await withDataLock(write);
   } catch (error) {
     console.error('Failed to update last login time:', error);
     return stored;

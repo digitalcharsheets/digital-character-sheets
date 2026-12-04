@@ -25,8 +25,10 @@ files are served from a process-local cache (see
   users/
     <uid>/
       user.json                 profile (schema v8, source of truth)
+      user.json.bak             previous profile version (one copy)
       characters/
         <character-id>.json     one file per character sheet (per-module schema)
+        <character-id>.json.bak previous sheet version (one copy)
       archive/
         <character-id>.json     manually archived sheet (not in the active list)
       trash/
@@ -66,6 +68,9 @@ files are served from a process-local cache (see
     users/
       <uid>-<timestamp>/        shadow copy of a deleted account (14 days)
         meta.json               deletedAt/expiresAt/uid
+  .quarantine/
+    <uid>/<id>-<timestamp>.json copy of a sheet that could not be parsed
+    report.jsonl                one line per quarantined file
   .initial-admin.txt            generated bootstrap admin (0600, optional)
 ```
 
@@ -283,6 +288,8 @@ import (`applyDefaults`). The migration is idempotent and writes a file only
 when it changes. A rewrite caused by a migration or by a derived-value
 recalculation always leaves a `.bak` next to the sheet and appends a
 `migration` marker to its history, so a user can see why the numbers changed.
+There is exactly one `.bak` per file: it holds the version immediately before
+the last write that created it, and the next backed-up write replaces it.
 
 ### Notes tabs
 
@@ -598,6 +605,11 @@ bypass the limit). Checks live in [`src/lib/quotas.ts`](../src/lib/quotas.ts) an
 run before a sheet is written; the API answers `409 quota_exceeded` with
 `limit: "sheets" | "bytes"`.
 
+`user.json.bak` and `<id>.json.bak` live inside the account directory, so their
+bytes count toward the 50 MiB limit; they do not count as sheets (the 100-sheet
+cap looks only at `*.json` in `characters/`). The quarantine lives outside
+`users/` and is not charged to the account.
+
 Accounts that already exceed a limit (created before the cap) are grandfathered:
 reading and saving without growing the total still work, but creating a new
 sheet or growing past the limit returns `409`. Deleting sheets or history frees
@@ -612,19 +624,55 @@ lock, at most about once per second.
 ## Write safety
 
 - **Atomic writes** — `writeJsonAtomic()` writes a temp file in the same
-  directory, fsyncs and renames it over the target. Readers see either the old
-  complete file or the new complete file. If `rename` fails with `EXDEV`, the
-  helper falls back to a direct write (documented in
-  `src/lib/fs-atomic.ts`). The file is written as compact JSON (no indentation):
-  the schema and fields are unchanged, old pretty-printed files are still read,
-  and the user-facing export stays pretty.
+  directory, fsyncs it and renames it over the target; after the rename it
+  fsyncs the directory, so the replacement itself survives a power loss. The
+  directory fsync is best effort: file systems that cannot open or sync a
+  directory (Windows, some FUSE mounts) skip it instead of failing a write that
+  already happened. Readers see either the old complete file or the new complete
+  file. If `rename` fails with `EXDEV`, the helper falls back to a direct write
+  (documented in `src/lib/fs-atomic.ts`). The file is written as compact JSON
+  (no indentation): the schema and fields are unchanged, old pretty-printed
+  files are still read, and the user-facing export stays pretty.
+- **Backups** — sheets, `user.json` and `index/logins.json` are written with
+  `{ backup: true }`: the previous version is copied to `<file>.bak` before the
+  rename. There is one copy per file, replaced by the next backed-up write; a
+  brand-new file gets none. Sessions, tokens, mail, site settings and the
+  rate-limit snapshot are not backed up. A `.bak` that belongs to a sheet is
+  removed when the sheet is archived, trashed or deleted — it never outlives the
+  file it describes.
 - **Data lock** — `withDataLock()` creates `<data-dir>/.lock` with `mkdir`
   (atomic) for operations that touch more than one file (register, rename,
   delete, admin updates). Stale locks older than 30 seconds are removed; the
-  wait is capped at 2 seconds.
+  wait is capped at 2 seconds. The `lastLoginAt` touch after a successful sign-in
+  also runs under this lock: it re-reads the profile before writing, so a
+  concurrent administrator edit is not overwritten by a stale login snapshot.
 - **Stale-write guard** — the client sends `__page`/`__seq` with sheet updates;
   the server drops writes that arrive out of order. This state is in memory and
   is not persisted.
+
+## Broken sheets and quarantine
+
+A sheet file that cannot be parsed is skipped by the list (one broken file does
+not hide the others), and its content is copied to `.quarantine/<uid>/<id>-<timestamp>.json`
+before anything can overwrite it. The original stays where it is: the
+quarantine copies, it never moves. One line is appended to
+`.quarantine/report.jsonl`:
+
+```json
+{"at":"2026-12-04T12:00:00.000Z","uid":"…","id":"m3k2-7f3c","file":"users/…/characters/m3k2-7f3c.json","reason":"Unexpected end of JSON input"}
+```
+
+The copy and the report line are made once per file signature
+`(path, inode, mtime, size)`; the signatures are kept in process memory, so a
+restart may add one more copy for the same file. The report is diagnostic: a
+failed append is logged and never turns a read into a `500`. Startup
+normalization reports the same class of problems through the startup log; the
+quarantine is the persistent copy an operator can inspect.
+
+`GET /api/characters`, `GET /api/characters/<id>`, and a `PUT` whose current
+file cannot be parsed all use this path. Archiving, trashing and deleting leave
+the quarantined copies untouched (they live outside `users/` and do not count
+toward the account quota).
 
 ## Backup and restore
 

@@ -20,6 +20,7 @@ import { isSafeId, resolveInside } from './security/paths';
  *   <data-dir>/shares.json                    — хэши токенов гостевых ссылок
  *   <data-dir>/.session-secret                — ключ подписи cookie (0600)
  *   <data-dir>/.lock                          — каталог-мьютекс для операций записи
+ *   <data-dir>/.quarantine/                   — копии битых листов + report.jsonl
  *
  * `<uid>` — случайный UUID из `ids.ts`, а не хеш логина. Логин меняется без
  * переноса каталога: достаточно обновить `user.json` и запись в индексе.
@@ -117,6 +118,22 @@ export function getTrashMetaFile(
  */
 export function getAccountTrashDir(): string {
   return path.join(getDataDir(), '.trash', 'users');
+}
+
+/**
+ * Карантин битых листов: `<data-dir>/.quarantine/<uid>/`.
+ * Лежит рядом с `.trash/`, а не внутри `users/<uid>/`: копия не попадает ни в
+ * квоту, ни в экспорт, ни в список листов. Оригинал при карантине остаётся на
+ * месте — копируем, а не перемещаем.
+ */
+export function getQuarantineDir(uid?: string): string {
+  const base = path.join(getDataDir(), '.quarantine');
+  return uid ? path.join(base, uid) : base;
+}
+
+/** Отчёт карантина: `<data-dir>/.quarantine/report.jsonl`, одна строка на файл. */
+export function getQuarantineReportFile(): string {
+  return path.join(getQuarantineDir(), 'report.jsonl');
 }
 
 /**

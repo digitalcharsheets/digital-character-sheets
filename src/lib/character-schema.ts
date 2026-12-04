@@ -124,20 +124,15 @@ export async function normalizeAllCharacters(): Promise<NormalizeCharactersRepor
       );
 
       try {
-        // Перед первой перезаписью листа, у которого меняются значения,
-        // кладём рядом .bak: миграция и пересчёт необратимы, а данные
-        // пользователя — нет.
+        // Миграция и пересчёт необратимы, а данные пользователя — нет:
+        // предыдущая версия уходит в `.bak` той же записью.
         if (rewroteValues) {
           report.migrations += normalized.migrationsApplied;
           if (derivedChanged) report.derived += 1;
-          const backupPath = `${full}.bak`;
-          try {
-            await fs.access(backupPath);
-          } catch {
-            await fs.copyFile(full, backupPath);
-          }
         }
-        await withDataLock(() => writeJsonAtomic(full, stamped));
+        await withDataLock(() =>
+          writeJsonAtomic(full, stamped, { backup: true }),
+        );
         report.updated += 1;
         // Маркер пишется после лока: appendHistory при компакции берёт тот же
         // data-lock, вложенный лок — взаимоблокировка.

@@ -7,6 +7,7 @@ import {
   appendHistory,
   deleteCharacterHistory,
 } from './character-history';
+import { quarantineBrokenCharacter } from './character-quarantine';
 import {
   readCharacterRevision,
   setCharacterRevision,
@@ -165,11 +166,34 @@ export function resetWriteSeqGuard(
  * записи через `writeJsonAtomic` (rename даёт новый inode), поэтому кэш не
  * отдаёт старые данные после сохранения.
  */
-function readCharacterFile(
+async function fileExists(filePath: string): Promise<boolean> {
+  try {
+    await fs.access(filePath);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * `.bak` относится к живому файлу листа. Когда лист уезжает в архив/корзину
+ * или удаляется, копия больше не нужна: иначе она осталась бы сиротой в
+ * каталоге листов и продолжала занимать квоту.
+ */
+async function removeSheetBackup(filePath: string): Promise<void> {
+  try {
+    await fs.unlink(`${filePath}.bak`);
+  } catch {
+    /* копии не было */
+  }
+}
+
+async function readCharacterFile(
+  userId: string,
   filePath: string,
   characterId: string,
 ): Promise<Character | null> {
-  return readThroughCache<Character>(filePath, (raw) => {
+  const character = await readThroughCache<Character>(filePath, (raw) => {
     try {
       const parsed = JSON.parse(raw) as Record<string, unknown>;
       const normalized = normalizeCharacterRecord(parsed);
@@ -188,6 +212,19 @@ function readCharacterFile(
       return null;
     }
   });
+  if (character) return character;
+
+  // `null` — либо файла нет, либо он не разобрался. Карантин нужен только
+  // второму случаю: копия делается один раз на подпись файла.
+  if (await fileExists(filePath)) {
+    await quarantineBrokenCharacter(
+      userId,
+      characterId,
+      filePath,
+      'файл не разобрался как JSON-лист',
+    );
+  }
+  return null;
 }
 
 // ЧТЕНИЕ: все листы пользователя; битый файл пропускается, а не роняет список.
@@ -229,7 +266,11 @@ async function loadCharacterList(
   const loaded = await Promise.all(
     files.map(async (file) => {
       const filePath = path.join(charsDir, file);
-      const character = await readCharacterFile(filePath, file.slice(0, -5));
+      const character = await readCharacterFile(
+        userId,
+        filePath,
+        file.slice(0, -5),
+      );
       if (!character) return null;
       let updatedAt: string | null = null;
       try {
@@ -281,7 +322,7 @@ export async function getCharacterFromServer(
   const filePath = resolveCharacterFile(getCharactersDir(userId), characterId);
   if (!filePath) return null;
 
-  return readCharacterFile(filePath, characterId);
+  return readCharacterFile(userId, filePath, characterId);
 }
 
 // ЗАПИСЬ: лист всегда живёт в своём файле, поэтому конфликтов между
@@ -335,8 +376,12 @@ export async function saveCharacterToServer(
     currentFileBytes: currentBytes,
     nextFileBytes: Buffer.byteLength(JSON.stringify(stamped), 'utf8'),
   });
+  // `.bak` — предыдущая версия листа: одна копия рядом с файлом, в квоту
+  // входит как байты, но не как лист (см. docs/data-storage.md).
   await withSheetLock(sheetLockKey(userId, character.id), () =>
-    writeJsonAtomic(filePath, stamped as unknown as Character),
+    writeJsonAtomic(filePath, stamped as unknown as Character, {
+      backup: true,
+    }),
   );
   invalidateCharacterList(userId);
   if (!existed) {
@@ -401,6 +446,12 @@ export async function updateCharacterOnServer(
       } catch (e) {
         // Битый файл: НЕ перезаписываем его молча — иначе потеряем остатки данных.
         console.error(`Character file ${characterId} is corrupted:`, e);
+        await quarantineBrokenCharacter(
+          userId,
+          characterId,
+          filePath,
+          e instanceof Error ? e.message : 'файл не разобрался как JSON-лист',
+        );
         throw new Error(`Character file ${characterId} is corrupted`);
       }
 
@@ -455,7 +506,7 @@ export async function updateCharacterOnServer(
         nextFileBytes: Buffer.byteLength(JSON.stringify(stamped), 'utf8'),
       });
 
-      await writeJsonAtomic(filePath, stamped);
+      await writeJsonAtomic(filePath, stamped, { backup: true });
       invalidateCharacterList(userId);
       return { character: stamped, diff };
     },
@@ -494,6 +545,7 @@ export async function deleteCharacterFromServer(
     } catch {
       return false;
     }
+    await removeSheetBackup(filePath);
     invalidateCharacterList(userId);
 
     resetWriteSeqGuard(userId, characterId);
@@ -599,6 +651,7 @@ export async function archiveCharacterFromServer(
 
     await fs.mkdir(getArchiveDir(userId), { recursive: true });
     await moveFileOrDir(source, destination);
+    await removeSheetBackup(source);
     const archivedAt = new Date().toISOString();
     const summary = await readFileSummary(destination, characterId);
     invalidateCharacterList(userId);
@@ -744,6 +797,7 @@ async function trashFromSource(
 
     await fs.mkdir(getTrashDir(userId), { recursive: true });
     await moveFileOrDir(source, destination);
+    await removeSheetBackup(source);
     const meta = createCharacterTrashMeta(characterId, now);
     try {
       await writeJsonAtomic(metaFile, meta);

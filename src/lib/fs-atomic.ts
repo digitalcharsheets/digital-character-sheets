@@ -1,4 +1,5 @@
 import fs from 'fs/promises';
+import path from 'path';
 
 import { invalidateCachedFile } from './read-cache';
 
@@ -13,15 +14,69 @@ import { invalidateCachedFile } from './read-cache';
  * `rename` — на одной ФС это атомарная операция. Читатель видит либо старую
  * версию целиком, либо новую целиком, но никогда — половину.
  *
+ * `rename` сам по себе ещё не гарантирует, что запись переживёт отключение
+ * питания: обновлённому каталогу нужен `fsync`. Он делается best effort —
+ * на части ФС (Windows, FUSE) каталог не открывается или не синхронизируется,
+ * и падать из-за этого нельзя: файл уже подменён.
+ *
  * Вынесено из server-storage.ts, чтобы тем же способом писать `user.json`
  * и индекс логинов: и то, и другое нельзя оставлять обрезанным.
  */
+
+export interface WriteJsonAtomicOptions {
+  /**
+   * Сохранить предыдущую версию файла в `<file>.bak` перед подменой.
+   * Копия — одна: каждая следующая запись заменяет её (см.
+   * docs/data-storage.md). Новый файл бэкапа не получает.
+   */
+  backup?: boolean;
+}
+
+/**
+ * `rename` обновляет запись каталога, но не гарантирует её на диске. `fsync`
+ * каталога best effort: на Windows/FUSE открытие каталога или синхронизация
+ * может не поддерживаться — запись уже состоялась, откатывать её нельзя.
+ */
+async function syncDirectory(dirPath: string): Promise<void> {
+  let handle: Awaited<ReturnType<typeof fs.open>> | null = null;
+  try {
+    handle = await fs.open(dirPath, 'r');
+    await handle.sync();
+  } catch {
+    /* ФС не умеет fsync каталога — атомарной подмены это не отменяет. */
+  } finally {
+    if (handle !== null) {
+      try {
+        await handle.close();
+      } catch {
+        /* уже закрыт */
+      }
+    }
+  }
+}
+
+/**
+ * Копия предыдущей версии рядом с файлом. Ошибка копирования не отменяет
+ * запись: исходный файл на диске цел до `rename`, а без `.bak` сохранение
+ * всё равно безопасно. Причины пишем в лог, чтобы оператор их видел.
+ */
+async function backupPreviousVersion(filePath: string): Promise<void> {
+  try {
+    await fs.copyFile(filePath, `${filePath}.bak`);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') return;
+    console.warn(`Failed to back up ${filePath}.bak:`, error);
+  }
+}
+
 export async function writeJsonAtomic(
   filePath: string,
   data: unknown,
+  options: WriteJsonAtomicOptions = {},
 ): Promise<void> {
   const tmpPath = `${filePath}.${process.pid.toString(36)}.${Date.now().toString(36)}.${Math.random().toString(36).slice(2, 8)}.tmp`;
   const json = JSON.stringify(data);
+  const dirPath = path.dirname(filePath);
   let handle: Awaited<ReturnType<typeof fs.open>> | null = null;
   try {
     handle = await fs.open(tmpPath, 'w');
@@ -34,8 +89,12 @@ export async function writeJsonAtomic(
     }
     await handle.close();
     handle = null;
+    // Бэкап — строго до подмены: `.bak` должен содержать версию, которую
+    // читатель увидел бы, если бы процесс упал между копией и `rename`.
+    if (options.backup) await backupPreviousVersion(filePath);
     await fs.rename(tmpPath, filePath);
     invalidateCachedFile(filePath);
+    await syncDirectory(dirPath);
   } catch (error) {
     if (handle !== null) {
       try {
@@ -56,8 +115,10 @@ export async function writeJsonAtomic(
     // остаются целыми (лучше, чем 500 и потерянная правка).
     // Покрыто тестами tests/unit/exdev-storage.test.ts.
     if ((error as NodeJS.ErrnoException)?.code === 'EXDEV') {
+      if (options.backup) await backupPreviousVersion(filePath);
       await fs.writeFile(filePath, json, 'utf8');
       invalidateCachedFile(filePath);
+      await syncDirectory(dirPath);
       try {
         await fs.unlink(tmpPath);
       } catch {

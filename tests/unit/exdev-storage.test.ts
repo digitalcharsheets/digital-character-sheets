@@ -69,7 +69,10 @@ describe('writeJsonAtomic: фолбэк при EXDEV', () => {
     // Главное: на диске именно новое значение, а не «Before» (тихая потеря).
     expect(readJson(path.join(charsDir, 'exdev-ok.json')).name).toBe('After');
     // И никаких .tmp-огрызков рядом.
-    expect(fs.readdirSync(charsDir)).toEqual(['exdev-ok.json']);
+    expect(fs.readdirSync(charsDir).sort()).toEqual([
+      'exdev-ok.json',
+      'exdev-ok.json.bak',
+    ]);
   });
 
   it('EXDEV + отказ прямой записи: ошибка наружу, оригинал цел, .tmp убран', async () => {
@@ -110,6 +113,9 @@ describe('writeJsonAtomic: фолбэк при EXDEV', () => {
 
     // Оригинал не тронут и не обрезан, временный файл убран.
     expect(readJson(filePath).name).toBe('Before');
-    expect(fs.readdirSync(charsDir)).toEqual(['exdev-fail.json']);
+    expect(fs.readdirSync(charsDir).sort()).toEqual([
+      'exdev-fail.json',
+      'exdev-fail.json.bak',
+    ]);
   });
 });

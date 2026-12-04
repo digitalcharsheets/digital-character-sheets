@@ -385,7 +385,9 @@ export async function writeStoredUser(
   data: StoredUser,
 ): Promise<void> {
   await fs.mkdir(getUserDir(uid), { recursive: true });
-  await writeJsonAtomic(getUserFile(uid), data);
+  // Профиль — источник истины для входа и ролей: предыдущая версия остаётся
+  // в `user.json.bak` (одна копия, заменяется следующей записью).
+  await writeJsonAtomic(getUserFile(uid), data, { backup: true });
 }
 
 export interface ScanUserRecordsResult {
