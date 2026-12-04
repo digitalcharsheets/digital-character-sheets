@@ -9,6 +9,14 @@ plugin. The format follows
 when the stored character format changes, and the migration is listed with the
 release that introduced it.
 
+## [1.21.0] - 2026-12-04
+
+### Changed
+
+- Icon-only controls use the host's named sizes (`icon-xs`…`icon`) instead of
+  ad-hoc heights.
+- The colour-gate markers are shorter and formatted; no behaviour change.
+
 ## [1.20.1] - 2026-12-04
 
 ### Changed

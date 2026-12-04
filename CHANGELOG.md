@@ -20,6 +20,8 @@ of the app release and remain in the history below.
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-04
+
 ### Added
 
 - Sheets carry a server-owned `rev`, and `GET /api/characters/{id}` returns one
@@ -58,6 +60,8 @@ of the app release and remain in the history below.
 
 ### Changed
 
+- `PUT /api/characters/{id}` now requires `If-Match`: a missing header answers
+  `428 if_match_required` instead of the transition `Warning: 299`.
 - The production build uses local `next/font/local` files instead of Google
   Fonts, and `xlsx` comes from a vendored tarball instead of
   `cdn.sheetjs.com`; `npm ci` and `next build` work without network access.
@@ -71,6 +75,11 @@ of the app release and remain in the history below.
   32, `icon` 40) instead of 152 ad-hoc `h-6..h-9` overrides. Responsive
   touch and density overrides (`max-sm:h-11`, `sm:h-8`, `md:h-9`) stay
   explicit; the base size comes from the variant.
+
+### Removed
+
+- `DELETE /api/auth/profile` was removed after the transition release; use
+  `POST /api/auth/profile/delete`.
 
 ### Fixed
 

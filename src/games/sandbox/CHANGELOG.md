@@ -9,13 +9,15 @@ reference plugin. The format follows
 when the stored character format changes, and the migration is listed with the
 release that introduced it.
 
-## [Unreleased]
+## [1.12.0] - 2026-12-04
 
 ### Changed
 
 - Danger text and icons on the sheet use the shared
   `destructive-soft-foreground` token: readable in dark (8.87:1) and
   consistent with the core UI.
+- Icon-only controls use the host's named sizes (`icon-xs`…`icon`) instead of
+  ad-hoc heights.
 
 ## [1.11.0] - 2026-12-02
 
