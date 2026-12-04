@@ -74,6 +74,10 @@ of the app release and remain in the history below.
   of showing a `500` as an empty list.
 - The privacy policy names the unsaved-edit storage in the browser; its version
   is 2026-12-04.
+- The footer uses one internal layout on core pages and on sheets/share:
+  a centered column on phones, version on the left and links on the right from
+  `md`. Container widths stay page-specific (`--shell-max` vs `max-w-3xl`), so
+  the sheet/share full-width contract is unchanged.
 
 ## [0.32.0] - 2026-12-04
 
