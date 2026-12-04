@@ -41,6 +41,27 @@ git -c gpg.format=ssh \
     tag -s v0.33.0 -m "0.33.0"
 ```
 
+## CI release workflow
+
+`.github/workflows/release.yml` builds and signs a tag release. It needs a
+private key without a passphrase in the repository secret
+`DCS_RELEASE_SIGNING_KEY`; the matching public key must be in
+`keys/allowed_signers`. Keep the manual key above for owner-signed releases.
+
+```bash
+# once: separate CI key (no passphrase — Actions cannot type one)
+ssh-keygen -t ed25519 -N "" -C "release-ci@digitalcharsheets" \
+  -f ../.secrets/dcs-release-signing-ci
+printf 'release@digitalcharsheets %s\n' \
+  "$(cat ../.secrets/dcs-release-signing-ci.pub)" >> keys/allowed_signers
+gh secret set DCS_RELEASE_SIGNING_KEY \
+  < ../.secrets/dcs-release-signing-ci
+```
+
+Commit `keys/allowed_signers`. The workflow fails if the secret is missing, so
+an unsigned release cannot be published by accident. Rotate the CI key on
+compromise; the owner key stays the source of truth for manual verification.
+
 ## Verify
 
 From the directory with the archives, `SHA256SUMS` and `SHA256SUMS.sig`:
