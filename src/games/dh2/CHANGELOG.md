@@ -11,6 +11,13 @@ release that introduced it.
 
 ## [Unreleased]
 
+### Added
+
+- The sheet rejects a second row with the same skill name (`400
+  invalid_invariant` on save). A legacy sheet that already contains duplicates
+  still opens and accepts unrelated edits; only a new duplicate is rejected.
+  This uses the host `validate` hook (Plugin SDK 1.5).
+
 ### Changed
 
 - Danger text and icons on the sheet use the shared

@@ -1,20 +1,21 @@
 ---
-title: "Plugin SDK (v1.4)"
+title: "Plugin SDK (v1.5)"
 description: "SDK v1: manifest, entry points, sheet/form, UI slots, i18n, migrations, conformance"
 ---
 
-# Plugin SDK (v1.4)
+# Plugin SDK (v1.5)
 
 How to add a game or an edition to Digital Character Sheets. Everything
 game-specific lives in one folder under `src/games/<id>/`; the core only talks
 to the generated registry and the plugin contracts. A plugin is a folder plus a
 manifest plus a rebuild — no runtime code loading (D1), no ZIP/upload (D5).
 
-Status: **v1.4**, manifest `manifestVersion: 2`, `pluginApi: ^1.0.0`
+Status: **v1.5**, manifest `manifestVersion: 2`, `pluginApi: ^1.0.0`
 (1.1 added optional history labels; 1.2 adds `CreateFormCompletion` and
 generated game metadata; 1.3 allows a plugin to declare only one of the site
 languages and additional locale dictionaries; 1.4 adds the scoped
-`ui.theme` block. `manifestVersion 2` makes `game.description` required —
+`ui.theme` block; 1.5 adds the optional `validate` hook for cross-field game
+invariants. `manifestVersion 2` makes `game.description` required —
 manifests without it must be updated).
 
 ## Quick start (new plugin in an evening)
@@ -644,10 +645,10 @@ and that the schema token list matches the types.
   generation step with an explicit error instead of being reinterpreted; `^`
   is defined for major >= 1 only, because npm's `0.x` caret means something
   else. The check runs at generation time (`npm run plugins:check`), so an
-  unsupported range cannot reach a build. Host **1.4** remains compatible with
+  unsupported range cannot reach a build. Host **1.5** remains compatible with
   a `^1.0.0` manifest; partial locales (1.3), `history` labels (1.1),
-  `CreateFormCompletion` (1.2) and `ui.theme` (1.4) are additive and do not
-  change the manifest format.
+  `CreateFormCompletion` (1.2), `ui.theme` (1.4) and `validate` (1.5) are
+  additive and do not change the manifest format.
 - `schemaVersion` — the sheet format written by the plugin; bump it together
   with a migration step when the sheet shape changes.
 - `version` — the plugin's own semver, shown in admin. It is a plugin axis:

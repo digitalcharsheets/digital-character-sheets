@@ -397,6 +397,7 @@ per-game save handlers out of the page.
 | `export.buildExcelSections` | Localized Excel sections. |
 | `normalize(raw, options?)` | **Required.** Legacy normalization: remaps fields per edition and (with `applyDefaults`) fills missing structures. The core has no per-game branches. |
 | `merge(target, source, config)` | **Required.** Import merge; the host checks only that both sides are the same edition. |
+| `validate(character)` | **Optional (SDK 1.5).** Cross-field game invariants that the zod schema cannot express; the server calls it after schema/derive and answers `400 invalid_invariant` with `path`/`message`. Pre-existing violations do not block an unrelated save. |
 | `migrations` | Per-module chain; `schemaVersion > 1` requires a non-empty chain `1 → … → schemaVersion`. |
 
 ## Adding a new edition (example: `dh3`)
