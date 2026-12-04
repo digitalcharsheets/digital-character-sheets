@@ -20,6 +20,13 @@ of the app release and remain in the history below.
 
 ## [Unreleased]
 
+### Added
+
+- `scripts/dcs-backup.sh` archives the data directory with rotation and a
+  SHA-256 sidecar; `scripts/dcs-restore-test.sh` unpacks a backup into a
+  temporary data directory and checks `/api/health`; `dcs-prod.sh deploy
+  --backup` takes a backup before an upgrade.
+
 ## [0.33.1] - 2026-12-05
 
 ### Added

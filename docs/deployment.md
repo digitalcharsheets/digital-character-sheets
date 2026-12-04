@@ -104,6 +104,20 @@ Neither script runs on Windows. For a local test bench there,
 [development.md](development.md#windows-dev-server). Production has no Windows
 variant: the deploy path stays Linux with systemd.
 
+## Backups
+
+`scripts/dcs-backup.sh` archives the whole data directory with rotation and a
+SHA-256 sidecar; `scripts/dcs-restore-test.sh` checks that an archive starts a
+server and answers `/api/health`. Before an upgrade:
+
+```bash
+bash scripts/dcs-prod.sh deploy --backup
+```
+
+The deploy stops if the backup fails. A daily cron entry and the restore
+procedure are in [data-storage.md](data-storage.md#backup-and-restore); copy
+the archive off the host and treat it as personal data.
+
 ## Environment variables
 
 | Variable | Default | Purpose |
