@@ -277,6 +277,14 @@ node scripts/legal/scan.mjs \
 ok "книжного текста в отслеживаемых файлах нет"
 
 # ── 5. typecheck ────────────────────────────────────────────────────────────
+# `next-env.d.ts` и `.next/types` создаются `next dev/build`, а не `npm ci`.
+# В чистом клоне (CI) без них tsc не видит импорты `.png`; typegen дешёвый и
+# не запускает сборку.
+step "5/9 next typegen (next-env.d.ts)"
+./node_modules/.bin/next typegen >/dev/null \
+  || die "next typegen упал: tsc не увидит типы Next"
+ok "типы Next сгенерированы"
+
 step "5/9 typecheck ($TSC --noEmit)"
 "$TSC" --noEmit || die "TypeScript-ошибки. Почините их или запустите с --skip-unit? (см. вывод выше)"
 ok "типы сходятся"
