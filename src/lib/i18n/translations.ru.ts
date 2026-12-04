@@ -152,6 +152,10 @@ export const ruTranslations = {
   'maintenance.title': 'Сайт на обслуживании',
   'maintenance.body':
     'Сервер обновляется. Загляните через несколько минут — данные и аккаунты на месте.',
+  'maintenance.checkStatus': 'Проверить статус',
+  'maintenance.checking': 'Проверяем…',
+  'maintenance.stillDown': 'Обслуживание ещё идёт — сайт вернётся сам.',
+  'maintenance.unavailable': 'Не удалось проверить статус. Сервис недоступен?',
   'maintenance.contact': 'Если это надолго — напишите оператору.',
   'footer.privacy': 'Конфиденциальность',
   'terms.title': 'Пользовательское соглашение',

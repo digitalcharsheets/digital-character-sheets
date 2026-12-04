@@ -152,6 +152,11 @@ export const enTranslations = {
   'maintenance.title': 'Down for maintenance',
   'maintenance.body':
     'The server is being updated. Check back in a few minutes — data and accounts are safe.',
+  'maintenance.checkStatus': 'Check status',
+  'maintenance.checking': 'Checking…',
+  'maintenance.stillDown':
+    'Still under maintenance — the site will come back on its own.',
+  'maintenance.unavailable': 'Could not check the status. Is the service down?',
   'maintenance.contact': 'If this takes long, write to the operator.',
   'footer.privacy': 'Privacy',
   'terms.title': 'Terms of use',

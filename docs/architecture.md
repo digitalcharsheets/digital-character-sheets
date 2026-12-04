@@ -122,6 +122,7 @@ docs/                  This documentation
 | `/login` | Sign in, registration and the two-step recovery |
 | `/settings` | Profile, sessions («sign out everywhere»), account deletion |
 | `/admin` | Administrator panel (HTML shell; data via `/api/admin/*`) |
+| `/maintenance` | Maintenance screen: probes `/api/health` on load, every 10 s and on return, and goes back to `/` when the site answers `200`; a `503` without `reason: maintenance` keeps the screen. |
 | `/demo` | Demo landing, always the guest view |
 | `/stats-editor` | Bulk stats editor |
 | `/docs`, `/docs/<slug>` | Engineering documentation rendered from `docs/*.md` (public) |
