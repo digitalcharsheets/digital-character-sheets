@@ -274,6 +274,21 @@ To watch it by hand, open the app, restart the server that serves it, and wait
 one interval: the tab shows the "the app has been updated" banner. Nothing
 reloads automatically — reload the tab yourself.
 
+## Data freshness and unsaved edits
+
+These suites cover the sheet revision, conflict and freshness behaviour:
+
+- unit — `character-revision`, `character-freshness`, `character-conflict`,
+  `freshness-channel`, `freshness-poll`, `unsaved-store`, `storage-durability`,
+  `cache-bounds`, `maintenance-probe`, plus the `save-queue` retry and the DH2
+  invariant test in `src/games/dh2/tests/unit/invariants.test.ts`;
+- Playwright — `tests/visual/freshness.spec.ts` (dashboard `pageshow` + ETag),
+  `tests/visual/maintenance.spec.ts` (probe, button, return), and in the DH1
+  plugin: `freshness.visual.spec.ts` (single-sheet `304`, `409` auto-retry,
+  two windows under 2 s, polling with a hidden tab) and
+  `unsaved.visual.spec.ts` (a failed save survives a reload and is resent;
+  a `baseRev` conflict offers Apply/Discard).
+
 ## Visual regression
 
 Playwright renders the app in Chromium and compares screenshots with the

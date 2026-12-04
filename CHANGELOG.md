@@ -20,6 +20,37 @@ of the app release and remain in the history below.
 
 ## [Unreleased]
 
+### Added
+
+- Sheets carry a server-owned `rev`, and `GET /api/characters/{id}` returns one
+  sheet with an `ETag` (hash of the body without `rev`) and `304`, so the sheet
+  page no longer downloads the whole list. `PUT` accepts `If-Match`; a stale
+  write answers `409 rev_mismatch` with the current sheet and writes nothing.
+- The app re-reads data when a tab comes back (`visibilitychange`, `pageshow`
+  from bfcache, `focus`, `online`) and refreshes only the affected sheet; two
+  windows of one device sync through `BroadcastChannel`, other devices through
+  a 20-second conditional poll that backs off to 300 s after errors.
+- A failed save now survives closing the app: the changed fields, base `rev`
+  and time are kept in `localStorage` for at most 24 hours, shown by an
+  unsaved indicator with **Retry**, and replayed on the next visit (or offered
+  as Apply/Discard when the server moved on).
+- The build watcher uses `.next/BUILD_ID`, so rebuilding the same commit is
+  visible; `/` reloads itself after 3 s when the input is clean, and the
+  profile menu has a **Refresh** item that flushes the save queue first.
+- `/maintenance` probes `/api/health` and returns to `/` when the site is back,
+  with a manual **Check status** button; a broken data directory stays on the
+  screen instead of redirecting.
+- Storage durability: the data directory is fsynced after a rename, sheets,
+  profiles and the login index keep one `.bak` of the previous version, and an
+  unparsable sheet is copied to `.quarantine/<uid>/` with a `report.jsonl`
+  line instead of silently disappearing.
+- Every `/api` response carries `X-API-Version` (also `info.version` in
+  OpenAPI); plugins can declare a `validate(character)` hook for game
+  invariants (`400 invalid_invariant`, Plugin API 1.5.0); `POST
+  /api/auth/profile/delete` replaces a body-bearing `DELETE`.
+- Read caches are bounded (LRU 512 entries / 5 min for files, 64 users / 60 s
+  for sheet lists), so memory does not grow until restart.
+
 ### Changed
 
 - Danger text and icons use the readable `destructive-soft-foreground` token
@@ -38,6 +69,11 @@ of the app release and remain in the history below.
   and keeps its aspect ratio in a narrow header: `max-w-none` stops the flex
   row from squeezing the image, and the explicit width/height keep it square
   on mobile.
+- Character and export errors use the same `{success:false, error, reason}`
+  envelope as the rest of the API, and `loadCharacters` checks `res.ok` instead
+  of showing a `500` as an empty list.
+- The privacy policy names the unsaved-edit storage in the browser; its version
+  is 2026-12-04.
 
 ## [0.32.0] - 2026-12-04
 

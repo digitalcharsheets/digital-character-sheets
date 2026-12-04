@@ -294,6 +294,15 @@ classes, literal `hex`/`rgb()`/`hsl()` colours and the strong
 ```
 <!-- /ui-tokens -->
 
+## 2026-12 freshness additions
+
+The sheet-freshness UI introduces no new colours or tokens. The **Refresh**
+item reuses the existing dropdown item, the maintenance **Check status**
+button is `Button variant="outline"` with a 32 px target, and the unsaved
+indicator/restore banner use `bg-card`, the standard border and
+`text-muted-foreground` only. The palette board and the contrast matrix are
+unchanged.
+
 ## Related
 
 - [architecture.md](architecture.md) — shell, widths, `PageHeader`.
