@@ -205,6 +205,13 @@ The table below is machine-readable and checked against `src/app/globals.css`
 by `tests/unit/ui-contract.test.ts`. If a token changes, update this JSON and
 the CSS together; the test fails on a mismatch.
 
+Two more gates keep the direction:
+`tests/unit/theme-contrast.test.ts` checks text and border contrast in all
+three themes, and `tests/unit/ui-color-guard.test.ts` rejects raw palette
+classes, literal `hex`/`rgb()`/`hsl()` colours and the strong
+`text-destructive` in production `src/` (standalone files and an explicit
+`ui-color-guard: allow — <reason>` line are the only exceptions).
+
 <!-- ui-tokens -->
 ```json
 {
