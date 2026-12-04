@@ -22,6 +22,12 @@ import {
   shouldApplyServerCharacter,
 } from '@/lib/character-freshness';
 import {
+  CHARACTERS_CHANNEL,
+  parseCharacterChannelMessage,
+  type CharacterChannelMessage,
+} from '@/lib/freshness-channel';
+import { pollDelay } from '@/lib/freshness-poll';
+import {
   parsePendingCharacter,
   PENDING_CHARACTER_KEY,
   PENDING_UPDATE_KEY,
@@ -41,7 +47,15 @@ import { useTranslation } from './language-context';
 import { useLocalAuth } from './local-auth-context';
 
 export type RefreshReason =
-  'bootstrap' | 'dashboard' | 'focus' | 'cross-tab' | 'retry';
+  'bootstrap' | 'dashboard' | 'focus' | 'cross-tab' | 'retry' | 'poll';
+
+/**
+ * Чем закончилось перечитывание. Нужен опросу: `error` включает backoff,
+ * `not-modified`/`ok` его сбрасывают, `skipped` (грязная форма, очередь,
+ * уже идущий запрос) не считается ошибкой, `unauthorized` останавливает опрос.
+ */
+export type RefreshResult =
+  'ok' | 'not-modified' | 'missing' | 'error' | 'skipped' | 'unauthorized';
 
 export interface CharacterContextType {
   characters: Character[];
@@ -95,14 +109,17 @@ export interface CharacterContextType {
    * на страницу и при возврате фокуса в окно). Пропускает обновление, если
    * есть несохранённые правки или очередь сохранений.
    */
-  refreshCharacters: (reason?: RefreshReason) => Promise<void>;
+  refreshCharacters: (reason?: RefreshReason) => Promise<RefreshResult>;
   /**
    * Перечитать один лист с сервера: `ETag`/`304` и замена только этого листа.
    * `404` убирает лист из состояния (страница покажет «не найден»).
    * Возврат фокуса/видимости и bfcache на странице листа вызывают её сами;
    * встроенные спутники не перечитываются.
    */
-  refreshCharacter: (id: string, reason?: RefreshReason) => Promise<void>;
+  refreshCharacter: (
+    id: string,
+    reason?: RefreshReason,
+  ) => Promise<RefreshResult>;
   hideNotes: boolean;
   setHideNotes: (val: boolean) => void;
   showEditButtons: boolean;
@@ -270,11 +287,12 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
   >(null);
   const applyDeferredRef = useRef<() => void>(() => undefined);
   const refreshCharactersRef = useRef<
-    ((reason?: RefreshReason) => Promise<void>) | null
+    ((reason?: RefreshReason) => Promise<RefreshResult>) | null
   >(null);
   const refreshCharacterRef = useRef<
-    ((id: string, reason?: RefreshReason) => Promise<void>) | null
+    ((id: string, reason?: RefreshReason) => Promise<RefreshResult>) | null
   >(null);
+  const channelRef = useRef<BroadcastChannel | null>(null);
   /** Листы, где двойной авто-повтор после `409` не помог: для текста тоста. */
   const revConflictRef = useRef<Set<string>>(new Set());
 
@@ -300,6 +318,15 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  /** Сообщить другим окнам, что данные изменились. Нет канала — тихо. */
+  const notifyChannel = useCallback((message: CharacterChannelMessage) => {
+    try {
+      channelRef.current?.postMessage(message);
+    } catch {
+      /* канал уже закрыт (размонтирование) */
+    }
+  }, []);
+
   const reorderCharacters = useCallback(
     async (order: string[]) => {
       const previous = charactersRef.current;
@@ -323,13 +350,14 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
           body: JSON.stringify({ order: next.map((char) => char.id) }),
         });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        notifyChannel({ type: 'list' });
         return true;
       } catch {
         applyCharacters(() => previous);
         return false;
       }
     },
-    [applyCharacters],
+    [applyCharacters, notifyChannel],
   );
 
   /**
@@ -346,8 +374,8 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
    * правки, которые ещё летят на сервер.
    */
   const refreshCharacters = useCallback(
-    async (reason: RefreshReason = 'focus') => {
-      if (!userRef.current) return;
+    async (reason: RefreshReason = 'focus'): Promise<RefreshResult> => {
+      if (!userRef.current) return 'skipped';
       // Чужое обновление при грязной форме или непустой очереди не применяем
       // и не показываем баннер: оно применится одно, после сохранения.
       if (hasUnsavedChangesRef.current || saveQueueRef.current?.hasPending()) {
@@ -355,14 +383,14 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
         void saveQueueRef.current
           ?.idle()
           .then(() => applyDeferredRef.current());
-        return;
+        return 'skipped';
       }
-      if (refreshInFlightRef.current) return;
+      if (refreshInFlightRef.current) return 'skipped';
       // Повторный GET в пределах 300 мс после загрузки не нужен; возврат на
       // дашборд и явный retry передают причину, которая это окно обходит.
       const bypassDedupe = reason === 'dashboard' || reason === 'retry';
       if (!bypassDedupe && Date.now() - lastCharactersLoadRef.current < 300) {
-        return;
+        return 'skipped';
       }
 
       refreshInFlightRef.current = true;
@@ -376,25 +404,28 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
         // 304 — список не изменился: тело не читаем и состояние не трогаем.
         if (res.status === 304) {
           lastCharactersLoadRef.current = Date.now();
-          return;
+          return 'not-modified';
         }
         // 401 не разлогиниваем отсюда: сессией владеет bootstrap-эффект.
+        if (res.status === 401) return 'unauthorized';
         if (!res.ok) {
           if (charactersRef.current.length === 0) setLoadError(true);
-          return;
+          return 'error';
         }
         const data = (await res.json()) as Character[];
-        if (!Array.isArray(data)) return;
+        if (!Array.isArray(data)) return 'error';
         listEtagRef.current = res.headers.get('etag');
         // Запоздавший GET не должен откатить уже показанную версию листа.
         applyCharacters((prev) => mergeServerCharacters(data, prev));
         setLoadError(false);
         lastCharactersLoadRef.current = Date.now();
+        return 'ok';
       } catch (error) {
         console.error('Failed to refresh characters:', error);
         // Не прячем уже показанные листы из-за разового сбоя — экран ошибки
         // нужен только когда показать нечего.
         if (charactersRef.current.length === 0) setLoadError(true);
+        return 'error';
       } finally {
         timeout.clear();
         refreshInFlightRef.current = false;
@@ -414,24 +445,28 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
    * откладывается и применяется после сохранения.
    */
   const refreshCharacter = useCallback(
-    async (id: string, reason: RefreshReason = 'focus') => {
-      if (!userRef.current) return;
+    async (
+      id: string,
+      reason: RefreshReason = 'focus',
+    ): Promise<RefreshResult> => {
+      if (!userRef.current) return 'skipped';
       if (hasUnsavedChangesRef.current || saveQueueRef.current?.hasPending()) {
         remotePendingRef.current = { kind: 'character', id };
         void saveQueueRef.current
           ?.idle()
           .then(() => applyDeferredRef.current());
-        return;
+        return 'skipped';
       }
-      if (characterRefreshInFlightRef.current.has(id)) return;
+      if (characterRefreshInFlightRef.current.has(id)) return 'skipped';
       // Листа нет в аккаунте (например, демо-лист): перечитывать нечего.
-      if (!charactersRef.current.some((item) => item.id === id)) return;
+      if (!charactersRef.current.some((item) => item.id === id))
+        return 'skipped';
       const bypassDedupe = reason === 'dashboard' || reason === 'retry';
       if (
         !bypassDedupe &&
         Date.now() - (characterLoadedAtRef.current.get(id) ?? 0) < 300
       ) {
-        return;
+        return 'skipped';
       }
 
       characterRefreshInFlightRef.current.add(id);
@@ -442,13 +477,14 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
           headers: ifNoneMatchHeaders(characterEtagsRef.current.get(id)),
           signal: timeout.signal,
         });
-        if (res.status === 304) return;
+        if (res.status === 304) return 'not-modified';
         if (res.status === 404) {
           characterEtagsRef.current.delete(id);
           applyCharacters((prev) => prev.filter((item) => item.id !== id));
-          return;
+          return 'missing';
         }
-        if (!res.ok) return;
+        if (res.status === 401) return 'unauthorized';
+        if (!res.ok) return 'error';
         const incoming = (await res.json()) as Character;
         const etag = res.headers.get('etag');
         if (etag) characterEtagsRef.current.set(id, etag);
@@ -462,8 +498,10 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
           ),
         );
         characterLoadedAtRef.current.set(id, Date.now());
+        return 'ok';
       } catch (error) {
         console.error('Failed to refresh character:', error);
+        return 'error';
       } finally {
         timeout.clear();
         characterRefreshInFlightRef.current.delete(id);
@@ -549,6 +587,11 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
               );
             }
             revConflictRef.current.delete(id);
+            notifyChannel({
+              type: 'character',
+              id,
+              ...(typeof stored?.rev === 'number' ? { rev: stored.rev } : {}),
+            });
             // Своё сохранение могло снять гейт — применяем отложенное чужое.
             // Именно макрозадача: в микрозадаче очередь ещё держит `inFlight`,
             // и проверка `hasPending()` не пропустила бы обновление.
@@ -567,7 +610,7 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
       if (retry.conflict) revConflictRef.current.add(id);
       return retry.status;
     },
-    [applyCharacters],
+    [applyCharacters, notifyChannel],
   );
 
   // Очередь создаётся один раз: sendSave стабилен (useCallback с []),
@@ -628,6 +671,53 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
     refreshCharactersRef.current = refreshCharacters;
     refreshCharacterRef.current = refreshCharacter;
   }, [applyDeferredRemote, refreshCharacters, refreshCharacter]);
+
+  /**
+   * LANDMARK: CHARACTERS_CHANNEL
+   * Приём сообщений другой вкладки: список перечитывается целиком, лист —
+   * только этот. Гейт грязных форм и очереди живёт в refresh-функциях, поэтому
+   * чужое сообщение не затирает ввод; нет `BroadcastChannel` — живём на опросе.
+   * Своё сообщение отправителю не приходит (поведение API), эха нет.
+   */
+  useEffect(() => {
+    if (
+      typeof window === 'undefined' ||
+      typeof BroadcastChannel === 'undefined'
+    ) {
+      return;
+    }
+    const channel = new BroadcastChannel(CHARACTERS_CHANNEL);
+    channel.onmessage = (event: MessageEvent) => {
+      const message = parseCharacterChannelMessage(event.data);
+      if (!message || !userRef.current) return;
+      if (message.type === 'list') {
+        void refreshCharactersRef.current?.('cross-tab');
+        return;
+      }
+      const local = charactersRef.current.find(
+        (item) => item.id === message.id,
+      );
+      // Новый лист, о котором эта вкладка ещё не знает: обновляем список.
+      if (!local) {
+        void refreshCharactersRef.current?.('cross-tab');
+        return;
+      }
+      // Уже показана та же или более новая версия — запрос не нужен.
+      if (
+        typeof message.rev === 'number' &&
+        typeof local.rev === 'number' &&
+        local.rev >= message.rev
+      ) {
+        return;
+      }
+      void refreshCharacterRef.current?.(message.id, 'cross-tab');
+    };
+    channelRef.current = channel;
+    return () => {
+      channelRef.current = null;
+      channel.close();
+    };
+  }, []);
 
   /**
    * ─── LANDMARK: FLUSH ON UNLOAD / HIDE ───
@@ -944,6 +1034,83 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
     };
   }, [pathname, user, refreshCharacters, refreshCharacter]);
 
+  /**
+   * LANDMARK: CHARACTERS_POLLING
+   * Телефон и ПК не делят ни канал, ни bfcache: изменения приходят опросом.
+   * Опрашиваются только `/` и страница листа, только авторизованный
+   * пользователь и видимая вкладка. Интервал 20 с с разбросом ±20 % даёт не
+   * больше трёх запросов в минуту; `304` почти ничего не стоит. Ошибки и 5xx
+   * растягивают паузу до 300 с, успех возвращает обычный ритм, `401`
+   * останавливает опрос до следующего монтирования.
+   */
+  useEffect(() => {
+    if (!user || typeof window === 'undefined') return;
+    const sheetId = /^\/character\/([^/]+)/.exec(pathname ?? '')?.[1];
+    const isDashboard = pathname === '/';
+    if (!isDashboard && !sheetId) return;
+
+    let stopped = false;
+    let attempt = 0;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    const clear = () => {
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
+    };
+
+    const schedule = (immediate = false) => {
+      clear();
+      if (stopped) return;
+      // Скрытая вкладка не опрашивает; возврат видимости запустит заново.
+      if (document.visibilityState === 'hidden') return;
+      timer = setTimeout(
+        () => void tick(),
+        immediate ? 0 : pollDelay(attempt, Math.random()),
+      );
+    };
+
+    const tick = async () => {
+      timer = null;
+      if (stopped || document.visibilityState === 'hidden') return;
+      const result = isDashboard
+        ? await refreshCharacters('poll')
+        : sheetId
+          ? await refreshCharacter(sheetId, 'poll')
+          : 'skipped';
+      if (stopped) return;
+      if (result === 'unauthorized') {
+        stopped = true;
+        return;
+      }
+      if (result === 'error') {
+        attempt = Math.min(attempt + 1, 8);
+      } else if (result !== 'skipped') {
+        attempt = 0;
+      }
+      schedule();
+    };
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        clear();
+        return;
+      }
+      // Вернулись — проверяем сразу, не дожидаясь остатка интервала.
+      attempt = 0;
+      schedule(true);
+    };
+
+    document.addEventListener('visibilitychange', onVisibility);
+    schedule();
+    return () => {
+      stopped = true;
+      clear();
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [pathname, user, refreshCharacters, refreshCharacter]);
+
   const quotaToast = useCallback(
     async (res: Response): Promise<boolean> => {
       if (res.status !== 409) return false;
@@ -986,6 +1153,7 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
         }
         const newCharacter: Character = await res.json();
         applyCharacters((prev) => [...prev, newCharacter]);
+        notifyChannel({ type: 'list' });
         return newCharacter;
       } catch (error) {
         console.error('Failed to create character:', error);
@@ -997,7 +1165,7 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
         return undefined;
       }
     },
-    [user, toast, t, router, applyCharacters, quotaToast],
+    [user, toast, t, router, applyCharacters, quotaToast, notifyChannel],
   );
 
   const updateCharacter = useCallback(
@@ -1075,6 +1243,7 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
       removeSession(PENDING_CHARACTER_KEY);
       setPendingDraft(null);
       applyCharacters((prev) => [...prev, newCharacter]);
+      notifyChannel({ type: 'list' });
       const needsSetup = !user.hasRecoveryPhrase ? '?setup_phrase=true' : '';
       router.push(`${characterPath(newCharacter.id)}${needsSetup}`);
     } catch (error) {
@@ -1085,7 +1254,7 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
         description: t('io.failedToCreateCharacter'),
       });
     }
-  }, [user, applyCharacters, router, toast, t, quotaToast]);
+  }, [user, applyCharacters, router, toast, t, quotaToast, notifyChannel]);
 
   const discardPendingDraft = useCallback(() => {
     removeSession(PENDING_CHARACTER_KEY);
@@ -1102,6 +1271,7 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
       })
         .then(async (res) => {
           if (!res.ok) throw new Error(`archive_failed_${res.status}`);
+          notifyChannel({ type: 'list' });
           if (characterToArchive) {
             toast({
               title: t('common.characterArchived'),
@@ -1121,7 +1291,7 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
           void refreshCharacters('retry');
         });
     },
-    [user, applyCharacters, toast, t, refreshCharacters],
+    [user, applyCharacters, toast, t, refreshCharacters, notifyChannel],
   );
 
   const deleteCharacter = useCallback(
@@ -1130,7 +1300,8 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
       const characterToDelete = charactersRef.current.find((c) => c.id === id);
       applyCharacters((prev) => prev.filter((c) => c.id !== id));
       fetch(`/api/characters/${id}`, { method: 'DELETE' })
-        .then(() => {
+        .then((res) => {
+          if (res.ok) notifyChannel({ type: 'list' });
           if (characterToDelete) {
             toast({
               title: t('common.characterDeleted'),
@@ -1140,7 +1311,7 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
         })
         .catch((err) => console.error('Failed to delete character:', err));
     },
-    [user, applyCharacters, toast, t],
+    [user, applyCharacters, toast, t, notifyChannel],
   );
 
   /**

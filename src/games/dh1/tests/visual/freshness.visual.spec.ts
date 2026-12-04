@@ -180,4 +180,152 @@ test.describe('свежесть листа Dark Heresy', { tag: '@plugin:dh1' },
       expect(getStatuses[getStatuses.length - 1]).toBe(200);
     },
   );
+
+  test(
+    'два окна: сохранение видно без фокуса',
+    { tag: '@desktop' },
+    async ({ context }) => {
+      await prepare(context);
+      const id = gameCharacterId('dh');
+      const dashboard = await context.newPage();
+      await openApp(dashboard, '/');
+      const sheet = await context.newPage();
+      await openApp(sheet, sheetPath(id));
+
+      const watcher = await context.newPage();
+      await openApp(watcher, sheetPath(id));
+      const watchedInfo = watcher.locator('#info-section:visible').first();
+
+      const info = sheet.locator('#info-section:visible').first();
+      await startEditing(info);
+      const freshName = `Окна ${Date.now().toString(36)}`;
+      await info.getByRole('textbox', { name: 'Name' }).fill(freshName);
+
+      const started = Date.now();
+      await info.getByTestId('save-button').first().click();
+
+      // Остальные окна получают сообщение канала и перечитывают данные без
+      // возврата фокуса и без перезагрузки.
+      await expect(
+        dashboard.getByText(freshName).first(),
+        'карточка на дашборде обновилась по BroadcastChannel',
+      ).toBeVisible({ timeout: 3_000 });
+      await expect(watchedInfo).toContainText(freshName, { timeout: 3_000 });
+      expect(
+        Date.now() - started,
+        'оба окна сходятся по каналу быстрее 2 с',
+      ).toBeLessThan(2_000);
+    },
+  );
+
+  test(
+    'видимая вкладка сходится опросом без событий',
+    { tag: '@desktop' },
+    async ({ page, context }) => {
+      await prepare(context);
+      const id = gameCharacterId('dh');
+      await openApp(page, sheetPath(id));
+
+      const freshName = `Опрос-тик ${Date.now().toString(36)}`;
+      const status = await page.evaluate(
+        async ({ id, name }) => {
+          const current = (await (
+            await fetch(`/api/characters/${id}`, { cache: 'no-store' })
+          ).json()) as { rev?: number };
+          return (
+            await fetch(`/api/characters/${id}`, {
+              method: 'PUT',
+              headers: {
+                'content-type': 'application/json',
+                'if-match': `"${current.rev ?? 0}"`,
+              },
+              body: JSON.stringify({ name }),
+            })
+          ).status;
+        },
+        { id, name: freshName },
+      );
+      expect(status).toBe(200);
+
+      // Никаких фокусов и visibilitychange: только тик опроса (≤ 25 с).
+      const started = Date.now();
+      const info = page.locator('#info-section:visible').first();
+      await expect(info).toContainText(freshName, { timeout: 30_000 });
+      expect(
+        Date.now() - started,
+        'один опрос укладывается в 25 с',
+      ).toBeLessThan(25_000);
+    },
+  );
+
+  test(
+    'скрытая вкладка не опрашивает, видимая сходится по внешней правке',
+    { tag: '@desktop' },
+    async ({ page, context }) => {
+      await prepare(context);
+      const id = gameCharacterId('dh');
+      await openApp(page, sheetPath(id));
+
+      const getStatuses: number[] = [];
+      page.on('response', (response) => {
+        const url = new URL(response.url());
+        if (
+          url.pathname === `/api/characters/${id}` &&
+          response.request().method() === 'GET'
+        ) {
+          getStatuses.push(response.status());
+        }
+      });
+
+      // Скрываем вкладку так, как это видит код (visibilityState).
+      await page.evaluate(() => {
+        Object.defineProperty(document, 'visibilityState', {
+          configurable: true,
+          get: () => 'hidden',
+        });
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      const beforeHidden = getStatuses.length;
+      await page.waitForTimeout(21_000);
+      expect(
+        getStatuses.length,
+        'скрытая вкладка не должна опрашивать лист',
+      ).toBe(beforeHidden);
+
+      // Внешняя правка «с другого устройства»: без канала и без фокуса.
+      const freshName = `Опрос ${Date.now().toString(36)}`;
+      const status = await page.evaluate(
+        async ({ id, name }) => {
+          const current = (await (
+            await fetch(`/api/characters/${id}`, { cache: 'no-store' })
+          ).json()) as { rev?: number };
+          return (
+            await fetch(`/api/characters/${id}`, {
+              method: 'PUT',
+              headers: {
+                'content-type': 'application/json',
+                'if-match': `"${current.rev ?? 0}"`,
+              },
+              body: JSON.stringify({ name }),
+            })
+          ).status;
+        },
+        { id, name: freshName },
+      );
+      expect(status).toBe(200);
+
+      // Возврат видимости: немедленная проверка и обычный интервал опроса.
+      await page.evaluate(() => {
+        delete (document as unknown as { visibilityState?: string })
+          .visibilityState;
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      const info = page.locator('#info-section:visible').first();
+      await expect(info, 'лист сходится опросом ≤ 25 с').toContainText(
+        freshName,
+        { timeout: 30_000 },
+      );
+      expect(getStatuses.length).toBeGreaterThan(beforeHidden);
+    },
+  );
 });

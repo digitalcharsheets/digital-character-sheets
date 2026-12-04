@@ -9,6 +9,7 @@ import type { Character } from '@/lib/types';
 import {
   CharacterContext,
   type CharacterContextType,
+  type RefreshResult,
 } from './character-context';
 
 /**
@@ -56,9 +57,9 @@ export function SharedCharacterProvider({
       toggleCompactView: () => undefined,
       hasUnsavedChanges: false,
       setHasUnsavedChanges: () => undefined,
-      refreshCharacters: async () => undefined,
+      refreshCharacters: async (): Promise<RefreshResult> => 'skipped',
       // Гостевой лист не перечитывается: сессии нет, ссылка отдаёт одну версию.
-      refreshCharacter: async () => undefined,
+      refreshCharacter: async (): Promise<RefreshResult> => 'skipped',
       // Заметки внутри элементов листа — отдельное право: владелец может
       // открыть диалог «Заметки», но закрыть подписи к предметам и ресурсам.
       hideNotes: !permissions.sheetNotes,

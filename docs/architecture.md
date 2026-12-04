@@ -302,6 +302,14 @@ does not prevent the server from starting.
 - `CharacterProvider` loads the user's sheets from `/api/characters`, applies
   pending drafts/edits and saves through a queue. The server additionally drops
   late writes using `__page`/`__seq` tokens.
+- Windows of one device stay in sync through `BroadcastChannel`
+  (`dcs:characters`): a save sends `{ type: "character", id, rev }`, and a
+  create/delete/archive/order sends `{ type: "list" }`; the receiving tab
+  re-reads through the same unsaved-input gate, and a message for a revision
+  the tab already shows is ignored. Across devices the fallback is polling:
+  every 20 s with ±20 % jitter while the tab is visible and on `/` or a sheet
+  page, `304` keeping it cheap, a backoff up to 300 s after errors, and no
+  requests at all from a hidden tab.
 - Returning to the app re-reads data: `visibilitychange`, `focus`, `pageshow`
   with `persisted` (bfcache) and `online`. The dashboard refreshes the list, a
   sheet page refreshes only that sheet; both send `If-None-Match` and treat
