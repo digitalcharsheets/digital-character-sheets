@@ -35,6 +35,8 @@ const IGNORE = [
   '**/node_modules/**',
   '**/.next/**',
   '**/public/vendor/**',
+  // лицензии OFL у двух шрифтов совпадают по тексту; это не дублирование кода
+  '**/OFL-*.txt',
 ];
 
 function isAllowed(file) {

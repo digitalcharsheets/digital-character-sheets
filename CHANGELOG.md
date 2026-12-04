@@ -50,8 +50,17 @@ of the app release and remain in the history below.
   /api/auth/profile/delete` replaces a body-bearing `DELETE`.
 - Read caches are bounded (LRU 512 entries / 5 min for files, 64 users / 60 s
   for sheet lists), so memory does not grow until restart.
+- A standalone release archive (`npm run release`) with `.tar.gz`, `.zip` and
+  `SHA256SUMS`; it runs with Node.js only, without `npm install` or network.
+- Release artifacts are signed with SSH Ed25519: `SHA256SUMS.sig` covers both
+  archives, and `vX.Y.Z` tags are signed with the same key; `keys/` publishes
+  the verification key and `allowed_signers`.
 
 ### Changed
+
+- The production build uses local `next/font/local` files instead of Google
+  Fonts, and `xlsx` comes from a vendored tarball instead of
+  `cdn.sheetjs.com`; `npm ci` and `next build` work without network access.
 
 - Danger text and icons use the readable `destructive-soft-foreground` token
   on every surface (96 call sites in the core and the game plugins): the

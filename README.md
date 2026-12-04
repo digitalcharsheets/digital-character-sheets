@@ -93,6 +93,8 @@ rules for adding documentation. The same pages are rendered by the app at
   configuration and known residual risks.
 - [Accessibility](ACCESSIBILITY.md) — supported environments, automated axe
   checks and how to report a barrier.
+- [Release signing](keys/README.md) — SSH Ed25519 signatures for archives and
+  tags.
 
 ## Contributing
 

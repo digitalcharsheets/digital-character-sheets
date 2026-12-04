@@ -82,6 +82,7 @@ Deployment details, reverse proxy and environment variables:
 | `npm run test:visual:update` | Rewrite visual baselines. |
 | `npm run test:visual:report` | Open the Playwright HTML report. |
 | `npm run verify` | Full pre-deploy gate: lockfile + line endings + format + lint + typecheck + dead code + unit + build + smoke. |
+| `npm run release` | Build the standalone release archive in `dist/`: `.tar.gz`, `.zip`, `SHA256SUMS`; with `DCS_RELEASE_SIGNING_KEY` also `SHA256SUMS.sig` (see [deployment.md](deployment.md#release-archive)). |
 
 Testing details: [testing.md](testing.md).
 

@@ -65,6 +65,11 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   deploymentId,
   /*
+    Standalone-сборка кладёт `server.js` и трассированные node_modules в
+    `.next/standalone`: релизный архив запускается без `npm install`.
+  */
+  output: 'standalone',
+  /*
     Next 16 по умолчанию блокирует cross-origin обращения к dev-ресурсам
     (/_next/hmr и т.п.). Хосты стенда перечислены в локальном
     `dcs.config.json` (`dev.allowedOrigins`): у каждого инстанса свои, и

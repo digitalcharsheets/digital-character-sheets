@@ -22,6 +22,47 @@ The server listens on port `3000` by default; set `PORT` to change it.
 The build needs the dev dependencies; the runtime needs the production
 dependencies and the generated `.next/` directory.
 
+## Release archive
+
+`npm run release` builds the app and writes a self-contained archive to
+`dist/`:
+
+- `dcs-<version>-node.tar.gz`
+- `dcs-<version>-node.zip`
+- `SHA256SUMS` (both files)
+- `SHA256SUMS.sig` (when `DCS_RELEASE_SIGNING_KEY` is set)
+
+The archive contains `server.js`, `start.js`, the traced `node_modules`,
+`.next/server`, `.next/static`, `public/`, `dcs.config.example.json` and this
+page. It runs with Node.js >= 22.12 and needs neither `npm install` nor a
+network connection:
+
+```bash
+tar -xzf dcs-<version>-node.tar.gz
+cd dcs-<version>
+DCS_DATA_DIR=/var/lib/dcs PORT=3000 HOSTNAME=127.0.0.1 node start.js
+```
+
+Verify the archives (the public key is in `keys/` in the repository and in the unpacked archive):
+
+```bash
+sha256sum -c SHA256SUMS
+ssh-keygen -Y verify -f keys/allowed_signers \
+  -I release@digitalcharsheets -n file \
+  -s SHA256SUMS.sig < SHA256SUMS
+```
+
+`start.js` sets `DCS_GIT_COMMIT` and `DCS_BUILD_DATE` for `/api/version`; the
+data directory, `dcs.config.json` and the session secret stay outside the
+archive. `data/`, `.git` and the local config are never packed. Fonts
+(`next/font/local`) and `xlsx` are vendored, so the build does not depend on
+Google Fonts or `cdn.sheetjs.com`.
+
+`node scripts/release.mjs --skip-build` reuses an existing `.next`. The zip
+step needs `zip` or Python 3. Signing, key generation and rotation are in
+[keys/README.md](../keys/README.md); the archive ships the public key and
+`allowed_signers`.
+
 ## Deploy scripts
 
 Two operator scripts live in `scripts/` and are versioned with the code; run them

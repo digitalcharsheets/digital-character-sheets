@@ -1,8 +1,8 @@
 // src/app/layout.tsx
 import type { Metadata, Viewport } from 'next';
-import { Inter, Manrope } from 'next/font/google';
 import { cookies, headers } from 'next/headers';
 
+import './fonts/fonts.css';
 import './globals.css';
 
 import { BuildWatcher } from '@/components/layout/build-watcher';
@@ -32,18 +32,10 @@ import { readSiteSettingsCached } from '@/lib/site-settings';
 import splashScreens from './splash.generated.json';
 
 /*
-  Обе гарнитуры — с кириллицей: `Space Grotesk` её не содержит, и русские
-  заголовки рисовались системным фолбэком с другими метриками. `Manrope` —
-  геометрический гротеск, ближайший к прежнему заголовочному шрифту.
+  Шрифты лежат рядом, а не тянутся с `fonts.googleapis.com`: production-сборка
+  обязана проходить без сети (DEP-9). `fonts.css` объявляет Inter и Manrope
+  для латиницы и кириллицы; лицензия OFL — в `fonts/OFL-*.txt`.
 */
-const inter = Inter({
-  subsets: ['latin', 'cyrillic'],
-  variable: '--font-inter',
-});
-const manrope = Manrope({
-  subsets: ['latin', 'cyrillic'],
-  variable: '--font-headline',
-});
 
 // Названия игр — из манифестов: новая игра не требует правок layout.
 const GAME_TITLES = [
@@ -197,11 +189,7 @@ export default async function RootLayout({
   };
 
   return (
-    <html
-      lang={language}
-      suppressHydrationWarning
-      className={`${inter.variable} ${manrope.variable} h-full`}
-    >
+    <html lang={language} suppressHydrationWarning className="h-full">
       {/*
         Ни `<title>`, ни `<meta name="viewport">` здесь не дублируются: их
         отдают `metadata` и `viewport` выше. App Router вставляет их в <head>

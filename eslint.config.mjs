@@ -16,6 +16,10 @@ const eslintConfig = [
       'playwright-report/**',
       'test-results/**',
       'blob-report/**',
+      // артефакты сборки и релизные архивы не линтуем
+      '.next/**',
+      'dist/**',
+      '.temp/**',
       '.chromium-deps/**',
       '.playwright-browsers/**',
       '.npm-cache/**',

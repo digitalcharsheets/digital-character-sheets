@@ -109,6 +109,9 @@ body > div:first-child {
 
 @layer base {
   :root {
+    /* Семейства объявлены в `fonts/fonts.css`; здесь — только имена и фолбэк. */
+    --font-inter: 'Inter', sans-serif;
+    --font-headline: 'Manrope', sans-serif;
     --background: 240 18% 94%;
     --foreground: 228 12% 13%;
     --card: 240 12% 96%;

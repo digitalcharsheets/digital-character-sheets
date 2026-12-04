@@ -48,6 +48,7 @@
     "test:stand": "node scripts/stand-smoke.mjs",
     "trash": "node scripts/trash.mjs",
     "verify": "bash scripts/predeploy.sh",
+    "release": "node scripts/release.mjs",
     "plugins:generate": "node scripts/plugins/generate.mjs",
     "plugins:scaffold": "node scripts/plugins/scaffold.mjs",
     "icons:build": "node scripts/icons/build.mjs",
@@ -112,7 +113,7 @@
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
     "tailwind-merge": "^3.7.0",
-    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
+    "xlsx": "file:vendor/xlsx-0.20.3.tgz",
     "zod": "^4.6.7"
   },
   "devDependencies": {

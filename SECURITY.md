@@ -11,6 +11,13 @@ Security fixes are made on the latest released version and on `main`. Older
 versions are not supported; upgrade to the latest
 [release](https://github.com/digitalcharsheets/digital-character-sheets/releases).
 
+## Verifying a release
+
+Release archives are signed with a dedicated SSH Ed25519 key: `SHA256SUMS.sig`
+covers both archives, and the `vX.Y.Z` tag is signed with the same key. The
+public key, `allowed_signers` and verification commands are in
+[keys/README.md](keys/README.md).
+
 ## Reporting a vulnerability
 
 Please report suspected vulnerabilities **privately**:
