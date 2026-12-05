@@ -48,6 +48,18 @@ afterEach(() => {
 });
 
 describe('proxy: режим обслуживания', () => {
+  it('отдаёт x-request-id и сохраняет входящий', async () => {
+    const response = await proxy(
+      new NextRequest('http://localhost/', {
+        headers: { 'x-request-id': 'req-12345678' },
+      }),
+    );
+    expect(response.headers.get('x-request-id')).toBe('req-12345678');
+
+    const generated = await proxy(request('/'));
+    expect(generated.headers.get('x-request-id')).toMatch(/^[0-9a-f-]{36}$/i);
+  });
+
   it('выключен — пропускает страницы', async () => {
     const response = await proxy(request('/'));
     expect(response.headers.get('x-middleware-next')).toBe('1');

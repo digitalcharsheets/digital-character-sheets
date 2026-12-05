@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
+import { createRequestId, logEvent, safeLogPath } from '@/lib/log';
 import { csrfOriginRejected } from '@/lib/security/csrf';
 import { getSessionUid } from '@/lib/session';
 import { readSiteSettingsCached } from '@/lib/site-settings';
@@ -28,15 +29,44 @@ const MAINTENANCE_OPEN_PATHS = new Set(['/login', '/maintenance']);
 const MAINTENANCE_OPEN_API = ['/api/auth/', '/api/version'];
 
 export async function proxy(request: NextRequest): Promise<NextResponse> {
+  const requestId = createRequestId(request.headers.get('x-request-id'));
+  const response = await handleRequest(request, requestId);
+
+  response.headers.set('x-request-id', requestId);
+  // Health-пробники ходят каждые несколько секунд; их шум не нужен в журнале
+  // запросов, но заголовок для корреляции всё равно отдаём.
+  if (request.nextUrl.pathname !== '/api/health') {
+    logEvent('info', 'http.request', {
+      requestId,
+      method: request.method,
+      path: safeLogPath(request.nextUrl.pathname),
+      status: response.status,
+    });
+  }
+  return response;
+}
+
+async function handleRequest(
+  request: NextRequest,
+  requestId: string,
+): Promise<NextResponse> {
   if (MUTATION_METHODS.has(request.method)) {
     const rejected = guardCsrf(request);
     if (rejected) return rejected;
   }
 
-  const maintenance = await maintenanceResponse(request);
+  const maintenance = await maintenanceResponse(request, requestId);
   if (maintenance) return maintenance;
 
-  return NextResponse.next();
+  return NextResponse.next({
+    request: { headers: withRequestId(request.headers, requestId) },
+  });
+}
+
+function withRequestId(source: Headers, requestId: string): Headers {
+  const headers = new Headers(source);
+  headers.set('x-request-id', requestId);
+  return headers;
 }
 
 function guardCsrf(request: NextRequest): NextResponse | null {
@@ -67,6 +97,7 @@ function guardCsrf(request: NextRequest): NextResponse | null {
  */
 async function maintenanceResponse(
   request: NextRequest,
+  requestId: string,
 ): Promise<NextResponse | null> {
   const settings = await readSiteSettingsCached();
   if (!settings.access.maintenance) return null;
@@ -98,7 +129,9 @@ async function maintenanceResponse(
     );
   }
 
-  return NextResponse.rewrite(new URL('/maintenance', request.url));
+  return NextResponse.rewrite(new URL('/maintenance', request.url), {
+    request: { headers: withRequestId(request.headers, requestId) },
+  });
 }
 
 export const config = {

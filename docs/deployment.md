@@ -323,6 +323,33 @@ Example:
 curl -fsS http://127.0.0.1:3000/api/health
 ```
 
+## Logs, request IDs and shutdown
+
+Application logs are one JSON object per line (`src/lib/log.ts`). The proxy
+adds `x-request-id` to every response and logs `http.request` with that id,
+method, path and status; an incoming `x-request-id` from the reverse proxy is
+preserved. Health probes are excluded from the request log so `/api/health`
+polling does not flood journald.
+
+```text
+{"ts":"2026-12-05T01:02:03.004Z","severity":"info","event":"http.request","requestId":"...","method":"GET","path":"/character/abc","status":200}
+```
+
+Passwords, cookies, tokens and email fields are replaced with `[redacted]`
+(including nested objects). Do not add request bodies to logs.
+
+`release.yml` builds a `start.js` wrapper for the standalone server. On
+`SIGTERM`/`SIGINT` it stops accepting connections, waits for in-flight
+responses and exits; after 10 seconds it force-closes connections and exits
+non-zero. `systemctl stop dcs-prod` therefore lets current writes finish instead
+of cutting the process. The wrapper is in the release archive, not in
+`npm start` (which is a developer shortcut).
+
+Alert on `/api/health`: a probe should require `200` with `status: "ok"` for
+three consecutive checks; `503`/`degraded` means the data directory is missing
+or read-only. Keep the access-log and journald retention at 14 days
+(see [Retention](#retention-the-policy-promises)).
+
 ## New build and stale tabs
 
 A tab left open across a deploy or a dev-server restart must not keep running

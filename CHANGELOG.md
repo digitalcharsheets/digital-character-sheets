@@ -29,6 +29,8 @@ of the app release and remain in the history below.
 - `src/lib/env.ts` validates all runtime `DCS_*` values at startup; malformed
   numbers, URLs, cookie flags, TOTP keys or inline config now abort the boot.
   `.env.example` documents the variables.
+- Structured JSON logs with `x-request-id` (`src/lib/log.ts`, proxy), and a
+  graceful `SIGTERM`/`SIGINT` shutdown in the standalone release `start.js`.
 
 ### Changed
 
