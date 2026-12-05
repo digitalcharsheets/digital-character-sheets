@@ -118,6 +118,8 @@ The deploy stops if the backup fails. A daily cron entry and the restore
 procedure are in [data-storage.md](data-storage.md#backup-and-restore); copy
 the archive off the host and treat it as personal data.
 
+Before the first public start, walk through [go-live.md](go-live.md).
+
 ## Environment variables
 
 The app validates the form of runtime `DCS_*` values in `src/lib/env.ts` on

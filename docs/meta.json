@@ -21,6 +21,7 @@
     "i18n",
     "testing",
     "deployment",
+    "go-live",
     "external:[API reference](/api/docs)"
   ]
 }
