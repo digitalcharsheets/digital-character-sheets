@@ -20,7 +20,20 @@ of the app release and remain in the history below.
 
 ## [Unreleased]
 
+### Added
+
+- Dependency licence gate: `npm run licenses:check` reads `package-lock.json`,
+  applies the allowlist from `scripts/quality/licenses/policy.mjs` and keeps
+  `THIRD-PARTY-NOTICES.md` in sync (`npm run licenses:write`). The pre-deploy
+  gate fails on GPL/AGPL, an unknown licence or a stale notices file.
+- Content similarity scan `scripts/legal/shingles.mjs`: word shingles against a
+  private corpus index (`DCS_LEGAL_SHINGLES`) catch reprints that the marker
+  list does not know; without the variable the step is skipped.
+
 ### Changed
+
+- The takedown procedure and the repeated-infringer rule are public in
+  `SECURITY.md`, and `CONTENT-POLICY.md` links to them.
 
 - Header profile badge: initials on a deterministic colour derived from the
   login (`src/lib/avatar.ts`, `src/components/ui/avatar.tsx`). No network call

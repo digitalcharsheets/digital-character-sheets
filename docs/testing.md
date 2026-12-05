@@ -637,7 +637,9 @@ filtered with `grepInvert`, so the report has no skipped duplicates.
    plugin registry/dictionaries from the manifests (the files are not tracked);
    check that `docs/meta.json` matches the map in `docs/README.md`; legal scan
    (`scripts/legal/scan.mjs`) — skipped unless `DCS_LEGAL_MARKERS` points to a
-   private list of phrases;
+   private list of phrases; similarity scan against a private index
+   (`scripts/legal/shingles.mjs`) — skipped unless `DCS_LEGAL_SHINGLES` points
+   to it; dependency licences (`npm run licenses:check`);
 5. TypeScript;
 6. dead code: dead exports and files without importers
    (`npm run deadcode:check`);
@@ -660,6 +662,28 @@ The list is never committed: point `DCS_LEGAL_MARKERS` at it before running
 `npm run verify` or `npm run legal:scan`. Without the variable the step is
 skipped, so CI without secrets stays green; add `--build .next` to scan the
 built client bundles as well.
+
+The similarity scan covers what markers cannot: a reprint with reworded or
+reordered sentences. It compares word shingles (n-grams) of the shipped text
+with an index built from a private corpus. The corpus and the index stay
+outside the repository; the project only receives a path:
+
+```bash
+node scripts/legal/shingles.mjs index --corpus <private-corpus> --out <index>
+DCS_LEGAL_SHINGLES=<index> npm run legal:shingles
+```
+
+Without `DCS_LEGAL_SHINGLES` the gate step prints a skip and exits 0. The index
+is a build artifact of the operator's private data: do not commit it, and
+rebuild it when the corpus changes.
+
+Dependency licences are checked against
+[`scripts/quality/licenses/policy.mjs`](../scripts/quality/licenses/policy.mjs):
+permissive licences pass, GPL/AGPL fail, LGPL passes only for the native
+`sharp`/libvips binaries, and MPL/CC-BY require attribution.
+`npm run licenses:check` also verifies that
+[`THIRD-PARTY-NOTICES.md`](../THIRD-PARTY-NOTICES.md) matches
+`package-lock.json`; after a dependency change run `npm run licenses:write`.
 
 Useful flags: `--skip-build`, `--skip-unit`, `--skip-smoke`, `--base-url URL`,
 `--keep` (keep the temp data/logs). The real `./data` is never touched.
