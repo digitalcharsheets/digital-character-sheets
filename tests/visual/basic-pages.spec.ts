@@ -958,6 +958,26 @@ test.describe('адаптивность', () => {
       expect(await statusOf(dhIcon), 'лист DH: иконка отдаётся').toBe(200);
       expect(dhIcon, 'у редакций разные иконки').not.toBe(dndIcon);
 
+      // Размер объявлен: без него Chromium считает иконку 16×16 и может
+      // предпочесть кадр 16 из favicon.ico.
+      expect(
+        await page.evaluate(
+          () =>
+            document.getElementById('dynamic-favicon')?.getAttribute('sizes') ??
+            null,
+        ),
+        'у иконки вкладки объявлен размер',
+      ).toBe('32x32');
+
+      // Метка на текущем узле: после SPA-перехода узла быть не должно.
+      // Chromium не перечитывает иконку при смене href, поэтому компонент
+      // обязан пересоздавать link, а не переписывать его.
+      await page.evaluate(() => {
+        document
+          .getElementById('dynamic-favicon')
+          ?.setAttribute('data-favicon-probe', 'dh');
+      });
+
       // SPA-переход: со листа на дашборд иконка возвращается к ядру.
       await page
         .getByRole('link', { name: /Back to dashboard/i })
@@ -967,6 +987,15 @@ test.describe('адаптивность', () => {
       // Эффект `DynamicFavicon` выполняется после коммита: даём ему кадр,
       // иначе читаем ещё старую иконку.
       await expect.poll(async () => (await iconHrefs())[0]).not.toBe(dhIcon);
+      expect(
+        await page.evaluate(
+          () =>
+            document
+              .getElementById('dynamic-favicon')
+              ?.hasAttribute('data-favicon-probe') ?? false,
+        ),
+        'узел иконки пересоздан, а не переписан',
+      ).toBe(false);
       const coreIcon = (await iconHrefs())[0];
       expect(coreIcon, 'на дашборде иконка ядра').toBeTruthy();
       expect(await statusOf(coreIcon), 'иконка ядра отдаётся').toBe(200);
