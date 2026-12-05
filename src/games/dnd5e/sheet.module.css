@@ -97,15 +97,15 @@
 }
 
 :global(.dnd-severity-serious) {
-  color: hsl(24 75% 38%); /* ui-color-guard: allow */
+  color: hsl(24 75% 38%); /* ui-kit: allow */
 }
 
 :global(.dark) :global(.dnd-severity-serious) {
-  color: hsl(32 85% 70%); /* ui-color-guard: allow */
+  color: hsl(32 85% 70%); /* ui-kit: allow */
 }
 
 :global(.warm) :global(.dnd-severity-serious) {
-  color: hsl(24 70% 35%); /* ui-color-guard: allow */
+  color: hsl(24 70% 35%); /* ui-kit: allow */
 }
 
 :global(.dnd-severity-critical) {

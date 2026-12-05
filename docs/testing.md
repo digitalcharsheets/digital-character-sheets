@@ -138,11 +138,11 @@ Plugin-specific checks (bulk-editor table columns, custom slots) belong in
   this run.
 - They create a temporary data directory (`DCS_DATA_DIR`) per test and remove it
   afterwards; they never read or write the real data directory.
-- `tests/unit/ui-color-guard.test.ts` is the palette gate: production `src/`
+- `tests/unit/ui-kit.test.ts` is the palette gate: production `src/`
   must not contain Tailwind palette classes, literal `hex`/`rgb()`/`hsl()`
   colours or the strong `text-destructive`. Standalone files (error page,
   mail templates, QR, brand) are allowlisted, and a line can opt out with
-  `ui-color-guard: allow — <reason>`.
+  `ui-kit: allow — <reason>`.
 - API route handlers are imported and called as ordinary functions with a
   `Request`; no HTTP server is started.
 - Covered areas: auth and profile updates, account deletion, recovery, file

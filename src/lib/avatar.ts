@@ -17,17 +17,17 @@
   Идентификационные цвета — не семантика и не статус (primary/success/...):
   это палитра «кто это», одинаковая во всех трёх темах, потому что заливка
   задаётся абсолютным значением, а не токеном темы. Гейт палитры
-  (`ui-color-guard`) разрешает такие значения только явной пометкой строки.
+  (`ui-kit`) разрешает такие значения только явной пометкой строки.
 */
 const PALETTE = [
-  '#3B5BDB', // ui-color-guard: allow — identity: индиго
-  '#0B7285', // ui-color-guard: allow — identity: бирюза
-  '#7048E8', // ui-color-guard: allow — identity: фиолетовый
-  '#C92A2A', // ui-color-guard: allow — identity: красный
-  '#B34700', // ui-color-guard: allow — identity: охра
-  '#087F5B', // ui-color-guard: allow — identity: зелёный
-  '#A61E4D', // ui-color-guard: allow — identity: малина
-  '#9C36B5', // ui-color-guard: allow — identity: пурпур
+  '#3B5BDB', // ui-kit: allow — identity: индиго
+  '#0B7285', // ui-kit: allow — identity: бирюза
+  '#7048E8', // ui-kit: allow — identity: фиолетовый
+  '#C92A2A', // ui-kit: allow — identity: красный
+  '#B34700', // ui-kit: allow — identity: охра
+  '#087F5B', // ui-kit: allow — identity: зелёный
+  '#A61E4D', // ui-kit: allow — identity: малина
+  '#9C36B5', // ui-kit: allow — identity: пурпур
 ];
 
 /**

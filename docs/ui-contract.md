@@ -179,8 +179,8 @@ eight-value identity palette (`src/lib/avatar.ts`) instead of a status family.
 - They are deliberately not tokens. A token per identity colour would triple
   the board for values that must stay identical across themes, so the palette
   board does not list them.
-- `ui-color-guard` rejects raw literals, so every palette line in
-  `src/lib/avatar.ts` carries `ui-color-guard: allow` with the reason.
+- `ui-kit` rejects raw literals, so every palette line in
+  `src/lib/avatar.ts` carries `ui-kit: allow` with the reason.
 - The colour is a secondary cue: eight buckets collide, so the initials stay
   the primary signal and nothing may encode meaning in the fill alone.
 
@@ -225,10 +225,10 @@ the CSS together; the test fails on a mismatch.
 
 Two more gates keep the direction:
 `tests/unit/theme-contrast.test.ts` checks text and border contrast in all
-three themes, and `tests/unit/ui-color-guard.test.ts` rejects raw palette
+three themes, and `tests/unit/ui-kit.test.ts` rejects raw palette
 classes, literal `hex`/`rgb()`/`hsl()` colours and the strong
 `text-destructive` in production `src/` (standalone files and an explicit
-`ui-color-guard: allow — <reason>` line are the only exceptions).
+`ui-kit: allow — <reason>` line are the only exceptions).
 
 <!-- ui-tokens -->
 ```json
