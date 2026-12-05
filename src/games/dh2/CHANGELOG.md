@@ -9,6 +9,15 @@ plugin. The format follows
 when the stored character format changes, and the migration is listed with the
 release that introduced it.
 
+## [Unreleased]
+
+### Changed
+
+- Divination effects are written in original mechanical wording in both locales:
+  the numbers and conditions are unchanged, while book phrasing, flavour and
+  page references are gone (`src/games/dh2/i18n/{en,ru}.json`). The test that
+  pinned the old verbatim text now checks the new wording.
+
 ## [1.28.0] - 2026-12-04
 
 ### Added
