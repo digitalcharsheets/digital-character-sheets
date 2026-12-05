@@ -21,7 +21,7 @@
     "dev": "next dev --turbopack",
     "prebuild": "npm run plugins:generate && npm run icons:build && npm run docs:check && npm run vendor:xlsx",
     "build": "next build",
-    "start": "next start",
+    "start": "node scripts/start.mjs",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "eol:check": "node scripts/check-eol.mjs",

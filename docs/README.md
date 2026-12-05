@@ -40,6 +40,7 @@ deploying lives here, one topic per page.
 | [i18n.md](i18n.md) | Translation keys, naming conventions, RU/EN rules and i18n tests |
 | [testing.md](testing.md) | Unit, smoke, visual regression, authoring rules and the pre-deploy gate |
 | [deployment.md](deployment.md) | Production start, environment variables, data dir, HTTPS, backups |
+| [go-live.md](go-live.md) | Pre-flight and post-deploy checklist for a public launch |
 
 ## What belongs where
 
