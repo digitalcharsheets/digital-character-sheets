@@ -91,7 +91,7 @@ test.describe('ширина контента и сетка карточек', { 
     // Плотная карточка — единственный вид, где текстовая кнопка и иконки
     // должны быть одной высоты (32 px). Снимок фиксирует именно этот ряд.
     await page.setViewportSize({ width: 1440, height: 900 });
-    await screenshotPage(page, 'dashboard-compact.png');
+    await screenshotPage(page, 'dashboard-compact-en.png');
   });
 
   test('на телефоне карточки в одну колонку', async ({ page, context }) => {
