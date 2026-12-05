@@ -31,6 +31,8 @@ of the app release and remain in the history below.
   `.env.example` documents the variables.
 - Structured JSON logs with `x-request-id` (`src/lib/log.ts`, proxy), and a
   graceful `SIGTERM`/`SIGINT` shutdown in the standalone release `start.js`.
+- The browser SheetJS bundle is generated from the pinned npm package
+  (`scripts/vendor-xlsx.mjs`) instead of being committed as a second copy.
 
 ### Changed
 
