@@ -20,7 +20,9 @@ mechanical statements. It does not contain text copied from rulebooks.
   belong to their owners. This project is unofficial and not affiliated with or
   endorsed by them.
 - **Reports**: if you believe something here infringes your rights, write to
-  the address in `SECURITY.md`; we remove or change the material.
+  the address in `SECURITY.md`; we remove or change the material. The takedown
+  procedure and the repeated-infringement rule are in
+  [SECURITY.md](SECURITY.md#copyright-and-takedown).
 
 ## Русский
 
@@ -43,3 +45,5 @@ mechanical statements. It does not contain text copied from rulebooks.
   одобрен ими.
 - **Обращения**: если вы считаете, что материал нарушает ваши права,
   напишите на адрес из `SECURITY.md`; мы удалим или изменим материал.
+  Процедура и правило о повторных нарушениях — в
+  [SECURITY.md](SECURITY.md#copyright-and-takedown).

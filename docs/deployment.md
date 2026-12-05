@@ -262,8 +262,7 @@ so changing it needs a rebuild.
 `legal.privacy.enabled: false` hides `/privacy`, the consent checkbox and the
 consent gate. That is meant for a private instance with no outside users: any
 instance that collects accounts still processes personal data, so hiding the
-policy does not remove the obligation — see
-`docs/operator-kit/` when it lands and the tracker in the workspace.
+policy does not remove the obligation — see `docs/operator-kit/` when it lands.
 
 Runtime switches that an administrator flips on a live site (registration,
 sign-in for staff only, maintenance) live in `<data-dir>/site-settings.json`

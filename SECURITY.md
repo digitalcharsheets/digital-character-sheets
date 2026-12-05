@@ -18,6 +18,29 @@ covers both archives, and the `vX.Y.Z` tag is signed with the same key. The
 public key, `allowed_signers` and verification commands are in
 [keys/README.md](keys/README.md).
 
+## Copyright and takedown
+
+If you believe material in this repository or on an instance infringes your
+copyright, write to **ruslan@thfree.ru** with `COPYRIGHT` in the subject and
+include the URLs, the work you own, and a statement that you are authorised to
+act for the rightsholder. For the repository itself, GitHub's DMCA process is
+the fastest route: a notice filed there reaches us and the hosting provider at
+the same time.
+
+What happens next:
+
+- we acknowledge the notice within 3 working days and remove or replace the
+  reported material while the claim is checked;
+- we keep a record of the notice and of what was removed;
+- we do not publish the reporter's identity without permission;
+- we file a counter-notice only when there is a concrete legal ground (a
+  licence or a misidentification); for game-book text there is none.
+
+Repeated infringement is not tolerated: a contributor whose material we had to
+remove more than once loses write access, and an account that keeps re-adding
+it is blocked. Instances run by other operators are their responsibility —
+report to the operator of that instance.
+
 ## Reporting a vulnerability
 
 Please report suspected vulnerabilities **privately**:

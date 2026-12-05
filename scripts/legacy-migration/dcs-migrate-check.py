@@ -23,7 +23,7 @@ types.ts: покрывает то, что реально используетс�
 
 ПРИМЕРЫ
   ./dcs-migrate-check.py --data-dir .tmp-migrate/data \
-      --types DigitalCharsheets-qwen/src/lib/types.ts
+      --types src/lib/types.ts
 
   # кратко: только ошибки и итог
   ./dcs-migrate-check.py --data-dir data --brief
@@ -648,8 +648,8 @@ def main(argv=None):
     parser.add_argument("--data-dir", required=True, help="каталог данных (data/)")
     parser.add_argument(
         "--types",
-        default="DigitalCharsheets-qwen/src/lib/types.ts",
-        help="путь к types.ts (по умолчанию DigitalCharsheets-qwen/src/lib/types.ts)",
+        default="src/lib/types.ts",
+        help="путь к types.ts (по умолчанию src/lib/types.ts)",
     )
     parser.add_argument("--brief", action="store_true", help="не печатать лишние поля")
     parser.add_argument(

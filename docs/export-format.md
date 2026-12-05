@@ -17,7 +17,7 @@ Both JSON exports (one character and the full backup) use the same envelope:
 ```json
 {
   "metadata": {
-    "appName": "DigitalCharsheets-qwen",
+    "appName": "Digital Character Sheets",
     "format": "dcs-export",
     "version": "3.0",
     "kind": "character",
@@ -37,6 +37,10 @@ Both JSON exports (one character and the full backup) use the same envelope:
 
 A full backup uses `"kind": "backup"`, `"characters": [...]` and
 `"account": "<login>"`.
+
+Import accepts older `appName` values (`DigitalCharsheets-qwen`) because the
+application name is not part of the format version: backups made before the
+rename must keep opening. New exports always write `Digital Character Sheets`.
 
 ## File names
 
