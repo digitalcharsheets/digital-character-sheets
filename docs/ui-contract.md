@@ -188,7 +188,7 @@ eight-value identity palette (`src/lib/avatar.ts`) instead of a status family.
 
 | Element | Default | Compact | Notes |
 | --- | --- | --- | --- |
-| Button | 40px (`h-10`) | 36px (`size="sm"`) for text | icon-only sizes are separate; phone touch target ≥40px |
+| Button | 40px (`h-10`) | 36px (`size="sm"`) for text; 32px (`dense`) in dense rows | icon-only sizes are separate; phone touch target ≥40px |
 | Input / Select | 40px | — | border `--input`, focus ring `--ring`, 16px font on phones |
 | Badge | 20px pill | `text-10px` for dense sheet rows | full radius, soft fill, 25% hairline border |
 | Table header | 48px (`h-12`) | — | `text-muted-foreground`, left aligned, no fill |
@@ -204,12 +204,18 @@ eight-value identity palette (`src/lib/avatar.ts`) instead of a status family.
 | `icon-md` | 32 | admin/archive tables, dialogs, notes |
 | `icon` | 40 | header, toolbars, default actions |
 | `sm` (text) | 36 | text buttons, not icon-only |
+| `dense` / `dense-icon` | 32 (44 on phones) | dense card rows; paired with each other |
+| `touch` / `touch-icon` | 44 on phones, 40 above | card actions and any touch target |
+| `xs` (text) | 28 | dense filters and list rows; paired with `icon-sm` |
 
-The base size comes from the variant: a raw `h-6`/`h-7`/`h-8`/`h-9` on a
-`Button` is a defect. Responsive and density overrides are still allowed on
-top of the variant and must be documented by the component: `max-sm:h-11` for
-the 44px card touch target, `sm:h-8` for the dense card mode, `md:h-9` for the
-header actions, `md:h-6` for the compact tablet inspiration stepper.
+Sizes come in pairs: a mixed row uses `default`+`icon`, `dense`+`dense-icon`,
+`touch`+`touch-icon` or `xs`+`icon-sm`. The base size comes from the variant: a
+raw `h-6`/`h-7`/`h-8`/`h-9` on a `Button` is a defect — density and touch
+targets live in the variant, and `tests/unit/ui-kit.test.ts` fails on any
+height class left in `className`. Until the core is migrated, the remaining
+height classes are listed in the kit registry (`ALLOWANCES.buttonHeights`) with
+a reason and a removal target; the gate fails both on a new one and on a stale
+entry, so the list can only shrink.
 
 ### Board
 
