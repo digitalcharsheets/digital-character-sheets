@@ -20,6 +20,8 @@ of the app release and remain in the history below.
 
 ## [Unreleased]
 
+## [0.33.2] - 2026-12-05
+
 ### Added
 
 - `scripts/dcs-backup.sh` archives the data directory with rotation and a
