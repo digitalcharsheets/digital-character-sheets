@@ -71,12 +71,14 @@ describe('sudo: cookie, TTL и привязка к сессии', () => {
     );
     const issued = await issueSudo(session!);
     const sudoPair = valueOf(issued!.cookieHeader);
-    const nowMs = Date.now();
+    // exp округляется вниз до секунды; берём точку отсчёта от самого exp,
+    // иначе вызов на границе секунды попадает ровно в exp и тест флапает.
+    const nowMs = Date.parse(issued!.expiresAt) - 600_000;
 
     const still = await readSudo(
       requestWith(`dcs_session=${created.value}; ${sudoPair}`),
       session!,
-      nowMs + 599_000,
+      nowMs + 599_999,
     );
     expect(still.active).toBe(true);
 
