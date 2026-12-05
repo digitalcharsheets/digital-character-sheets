@@ -33,6 +33,8 @@ of the app release and remain in the history below.
   graceful `SIGTERM`/`SIGINT` shutdown in the standalone release `start.js`.
 - The browser SheetJS bundle is generated from the pinned npm package
   (`scripts/vendor-xlsx.mjs`) instead of being committed as a second copy.
+- Next's build id is explicit (commit + release date), so a rebuilt server is
+  visible to already-open tabs instead of reusing `.next/BUILD_ID`.
 
 ### Changed
 
