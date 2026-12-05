@@ -125,8 +125,9 @@ Before the first public start, walk through [go-live.md](go-live.md).
 The release archive is self-contained: Node.js and `node start.js`, no
 `npm install`, no `.git`. To update a server that runs from an archive:
 
-1. Back up the data directory (`scripts/dcs-backup.sh` or the operator's own
-   backup) and keep the archive's `SHA256SUMS`/`SHA256SUMS.sig`.
+1. Back up the data directory with the operator's own tooling (`tar`, restic,
+   snapshots — the archive does not contain `scripts/`) and keep the archive's
+   `SHA256SUMS`/`SHA256SUMS.sig`.
 2. Download the new `.tar.gz`/`.zip`, verify `sha256sum -c` and
    `ssh-keygen -Y verify`, and unpack it beside the current version, for
    example `/opt/dcs/releases/dcs-X.Y.Z/`.
