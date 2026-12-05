@@ -1,0 +1,110 @@
+import { describe, expect, it } from 'vitest';
+
+import { EnvConfigError, parseRuntimeEnv } from '@/lib/env';
+
+/**
+ * ─── LANDMARK: RUNTIME ENV ──────────────────────────────────────────────────
+ * Схема должна ловить опечатки в `DCS_*` до старта сервера, но не требовать
+ * необязательные переменные и не трогать `process.env` в тестах.
+ */
+
+const base: Record<string, string | undefined> = {};
+
+describe('runtime env', () => {
+  it('пустое окружение допустимо: всё необязательное', () => {
+    expect(parseRuntimeEnv(base)).toEqual({});
+  });
+
+  it('принимает валидные значения', () => {
+    const env = parseRuntimeEnv({
+      DCS_DATA_DIR: '/var/lib/dcs',
+      DCS_HISTORY_MAX_BYTES: '1048576',
+      DCS_COOKIE_SECURE: '1',
+      DCS_PUBLIC_URL: 'https://dcs.example.org',
+      DCS_ADMIN_USERNAME: 'admin',
+      DCS_GIT_COMMIT: 'A1B2C3D',
+      DCS_GIT_BRANCH: 'main',
+      DCS_BUILD_DATE: '2026-12-05T00:00:00Z',
+      DCS_CONFIG: '{"instance":{"publicUrl":"https://dcs.example.org"}}',
+      DCS_CONFIG_PATH: './dcs.config.json',
+      DCS_TOTP_KEY: Buffer.alloc(32, 1).toString('base64'),
+    });
+
+    expect(env.DCS_HISTORY_MAX_BYTES).toBe(1048576);
+    expect(env.DCS_GIT_COMMIT).toBe('A1B2C3D');
+  });
+
+  it('пустые строки считаются незаданными', () => {
+    const env = parseRuntimeEnv({
+      DCS_DATA_DIR: '   ',
+      DCS_HISTORY_MAX_BYTES: '',
+      DCS_COOKIE_SECURE: '',
+    });
+    expect(env.DCS_DATA_DIR).toBeUndefined();
+    expect(env.DCS_HISTORY_MAX_BYTES).toBeUndefined();
+    expect(env.DCS_COOKIE_SECURE).toBeUndefined();
+  });
+
+  it('падает на нечисловом лимите истории', () => {
+    expect(() => parseRuntimeEnv({ DCS_HISTORY_MAX_BYTES: '2MB' })).toThrow(
+      EnvConfigError,
+    );
+
+    try {
+      parseRuntimeEnv({ DCS_HISTORY_MAX_BYTES: '2MB' });
+    } catch (error) {
+      expect(error).toBeInstanceOf(EnvConfigError);
+      expect((error as EnvConfigError).issues.join('\n')).toContain(
+        'DCS_HISTORY_MAX_BYTES',
+      );
+    }
+  });
+
+  it('падает на нечисловом лимите истории: ноль и отрицательное', () => {
+    expect(() => parseRuntimeEnv({ DCS_HISTORY_MAX_BYTES: '0' })).toThrow(
+      EnvConfigError,
+    );
+    expect(() => parseRuntimeEnv({ DCS_HISTORY_MAX_BYTES: '-1' })).toThrow(
+      EnvConfigError,
+    );
+  });
+
+  it('запрещает одновременно Secure и Insecure cookie', () => {
+    try {
+      parseRuntimeEnv({
+        DCS_COOKIE_SECURE: '1',
+        DCS_COOKIE_INSECURE: '1',
+      });
+      throw new Error('ожидалась ошибка');
+    } catch (error) {
+      expect(error).toBeInstanceOf(EnvConfigError);
+      expect((error as EnvConfigError).issues.join('\n')).toContain(
+        'DCS_COOKIE_INSECURE',
+      );
+    }
+  });
+
+  it('падает на битом TOTP-ключе', () => {
+    expect(() => parseRuntimeEnv({ DCS_TOTP_KEY: 'not-base64' })).toThrow(
+      EnvConfigError,
+    );
+    expect(() =>
+      parseRuntimeEnv({ DCS_TOTP_KEY: Buffer.alloc(16).toString('base64') }),
+    ).toThrow(EnvConfigError);
+  });
+
+  it('падает на невалидном URL и JSON конфиге', () => {
+    expect(() =>
+      parseRuntimeEnv({ DCS_PUBLIC_URL: 'ftp://example.org' }),
+    ).toThrow(EnvConfigError);
+    expect(() => parseRuntimeEnv({ DCS_CONFIG: '{not-json' })).toThrow(
+      EnvConfigError,
+    );
+  });
+
+  it('падает на невалидном commit', () => {
+    expect(() => parseRuntimeEnv({ DCS_GIT_COMMIT: 'not-a-sha' })).toThrow(
+      EnvConfigError,
+    );
+  });
+});

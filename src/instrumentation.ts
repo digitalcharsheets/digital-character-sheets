@@ -16,6 +16,12 @@
 export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME !== 'nodejs') return;
 
+  // Форма всех `DCS_*` проверяется до файловых операций: опечатка в
+  // `DCS_HISTORY_MAX_BYTES` или `DCS_PUBLIC_URL` должна падать на старте, а
+  // не тихо подменяться default при первом запросе.
+  const { validateRuntimeEnv } = await import('./lib/env');
+  validateRuntimeEnv();
+
   // Битый `DCS_TOTP_KEY` должен падать на старте, а не при первом входе
   // пользователя с включённым вторым фактором.
   const { validateTotpKeyConfig } = await import('./lib/security/totp');

@@ -679,12 +679,47 @@ toward the account quota).
 
 ## Backup and restore
 
-The whole account state is the data directory. To back up:
+The whole account state is the data directory. `scripts/dcs-backup.sh`
+archives it with rotation and a checksum:
 
-1. Stop the server (or at least avoid writes) and copy the entire data
-   directory, including hidden files (`.session-secret`).
-2. To restore, place it back and start the server with the same `DCS_DATA_DIR`.
-   `index/logins.json` can be deleted and will be rebuilt.
+```bash
+bash scripts/dcs-backup.sh \
+  --data-dir /opt/dcs-prod/data \
+  --out-dir /var/backups/dcs \
+  --keep 14
+```
+
+The archive is `dcs-backup-<UTC>.tar.gz` (mode `0600`) with a
+`.sha256` sidecar; rotation removes only older `dcs-backup-*.tar.gz` files in
+that directory. A lock prevents two backups at once. Hidden files such as
+`.session-secret` and `.totp-key` are included, so treat every archive as a
+secret. The tar is a point-in-time copy of files, not a transaction across all
+files: stop the service (or quiesce writes) when a consistent cross-file
+snapshot is required.
+
+Copy the archive off the host (rsync/scp/object storage) and keep another copy
+on a different disk. A daily cron entry:
+
+```text
+15 3 * * * cd /opt/dcs-prod && bash scripts/dcs-backup.sh \
+  --data-dir /opt/dcs-prod/data --out-dir /var/backups/dcs --keep 14
+```
+
+Check the restore before relying on it:
+
+```bash
+bash scripts/dcs-restore-test.sh \
+  --backup /var/backups/dcs/dcs-backup-2026-12-05T00-15-00Z.tar.gz
+```
+
+The test unpacks into a temporary directory, starts a production server on a
+random port and requires `/api/health` 200/`ok`; the real data directory is not
+touched. To restore manually, extract the archive into an empty data directory
+and start the app with that `DCS_DATA_DIR`; `index/logins.json` can be deleted
+and will be rebuilt.
+
+`scripts/dcs-prod.sh deploy --backup` takes a backup before an upgrade and
+stops if the backup fails.
 
 Per-user JSON/Excel exports are a separate feature; see
 [export-format.md](export-format.md).

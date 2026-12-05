@@ -20,6 +20,30 @@ of the app release and remain in the history below.
 
 ## [Unreleased]
 
+### Added
+
+- `scripts/dcs-backup.sh` archives the data directory with rotation and a
+  SHA-256 sidecar; `scripts/dcs-restore-test.sh` unpacks a backup into a
+  temporary data directory and checks `/api/health`; `dcs-prod.sh deploy
+  --backup` takes a backup before an upgrade.
+- `src/lib/env.ts` validates all runtime `DCS_*` values at startup; malformed
+  numbers, URLs, cookie flags, TOTP keys or inline config now abort the boot.
+  `.env.example` documents the variables.
+- Structured JSON logs with `x-request-id` (`src/lib/log.ts`, proxy), and a
+  graceful `SIGTERM`/`SIGINT` shutdown in the standalone release `start.js`.
+- The browser SheetJS bundle is generated from the pinned npm package
+  (`scripts/vendor-xlsx.mjs`) instead of being committed as a second copy.
+- Next's build id is explicit (commit + release date), so a rebuilt server is
+  visible to already-open tabs instead of reusing `.next/BUILD_ID`.
+- `npm start` now runs through `scripts/start.mjs` with a `SIGTERM`/`SIGINT`
+  graceful shim, so source checkouts get the same shutdown as the release
+  archive.
+
+### Changed
+
+- `npm run build` no longer prefixes `NODE_ENV=production`: Next sets it, so
+  the same command works in PowerShell and POSIX shells.
+
 ## [0.33.1] - 2026-12-05
 
 ### Added

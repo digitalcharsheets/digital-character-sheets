@@ -42,6 +42,9 @@ SKIP_BUILD=0
 NO_RESTART=0
 NO_HEALTH=0
 ALLOW_DIRTY=0
+BACKUP=0
+BACKUP_DIR="${DCS_PROD_BACKUP_DIR:-$APP_DIR/backups}"
+BACKUP_KEEP="${DCS_PROD_BACKUP_KEEP:-7}"
 COMMAND=""
 LOG_LINES=100
 ORIG_ARGS=("$@")
@@ -71,16 +74,31 @@ ${C_BOLD}Флаги:${C_RESET}
       --no-restart      не перезапускать сервис
       --no-health       не проверять /api/health
       --allow-dirty     не падать на незакоммиченных изменениях
+      --backup          сделать бэкап data-dir перед обновлением
+      --backup-dir DIR  каталог бэкапов (по умолчанию \$APP_DIR/backups)
+      --backup-keep N   сколько архивов хранить (по умолчанию 7)
   -h, --help            эта справка
 
 ${C_BOLD}Сценарии:${C_RESET}
   после правки конфига без изменения кода — deploy --skip-pull
+  с бэкапом данных перед обновлением — deploy --backup
   обновить код, собрать и проверить, но перезапустить позже — deploy --no-restart
   откатиться: git reset --hard <старый-коммит> && bash scripts/dcs-prod.sh restart
 EOF
 }
 
 git_repo() { git -C "$APP_DIR" "$@"; }
+
+# Бэкап data-dir до любых изменений кода. Падение бэкапа останавливает deploy:
+# лучше не обновляться, чем обновиться без точки восстановления.
+backup_data() {
+  step "бэкап data-dir"
+  bash "$APP_DIR/scripts/dcs-backup.sh" \
+    --data-dir "${DCS_DATA_DIR:-$APP_DIR/data}" \
+    --out-dir "$BACKUP_DIR" \
+    --keep "$BACKUP_KEEP" \
+    || die "бэкап не удался — обновление остановлено"
+}
 
 current_branch() { git_repo rev-parse --abbrev-ref HEAD 2>/dev/null || echo ""; }
 
@@ -229,6 +247,7 @@ cmd_deploy() {
 $(git_repo status --short | sed 's/^/  /')
 Закоммитьте/уберите их или запустите с --allow-dirty."
   fi
+  if [ "$BACKUP" -eq 1 ]; then backup_data; fi
   [ "$SKIP_PULL" -eq 1 ] && dim "--skip-pull: код не обновляю" || pull_code
   [ "$SKIP_BUILD" -eq 1 ] && dim "--skip-build: npm ci и build пропущены" || build_app
   [ "$NO_RESTART" -eq 1 ] && dim "--no-restart: сервис не перезапускаю" || restart_service
@@ -270,6 +289,9 @@ while [ $# -gt 0 ]; do
     --no-restart)    NO_RESTART=1; shift ;;
     --no-health)     NO_HEALTH=1; shift ;;
     --allow-dirty)   ALLOW_DIRTY=1; shift ;;
+    --backup)        BACKUP=1; shift ;;
+    --backup-dir)    BACKUP_DIR="${2:?--backup-dir требует значение}"; shift 2 ;;
+    --backup-keep)   BACKUP_KEEP="${2:?--backup-keep требует значение}"; shift 2 ;;
     -h|--help)       usage; exit 0 ;;
     [0-9]*)          LOG_LINES="$1"; shift ;;
     *)

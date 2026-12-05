@@ -128,3 +128,6 @@ __pycache__/
 # сгенерированные из манифестов: npm run plugins:generate (postinstall, prebuild, predev)
 src/games/*.generated.ts
 src/app/*.generated.json
+
+# Generated from vendor/xlsx-<version>.tgz by scripts/vendor-xlsx.mjs
+public/vendor/xlsx/xlsx.full.min.js

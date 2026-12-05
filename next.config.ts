@@ -4,8 +4,13 @@ import { createMDX } from 'fumadocs-mdx/next';
 
 import { API_VERSION } from './src/lib/api-version';
 import { loadInstanceConfig } from './src/lib/config';
+import { validateRuntimeEnv } from './src/lib/env';
 import { readGitCheckoutSync } from './src/lib/git-commit';
 import { buildContentSecurityPolicy } from './src/lib/security/csp';
+
+// next.config.ts загружается до старта сервера и при сборке: битый DCS_* должен
+// останавливать процесс здесь, а не оставлять полу-запущенный Next.
+validateRuntimeEnv();
 
 /**
  * ─── LANDMARK: SECURITY HEADERS ─────────────────────────────────────────────
@@ -64,6 +69,22 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   deploymentId,
+  /*
+    Явный build id: без него Turbopack переиспользует прежний `.next/BUILD_ID`,
+    и открытая вкладка не замечает новую сборку. Релизный скрипт передаёт
+    commit и дату, поэтому id меняется на каждом релизе; локальная сборка без
+    env получает отметку времени.
+  */
+  generateBuildId: async () => {
+    const commit =
+      process.env.DCS_GIT_COMMIT?.trim() || readGitCheckoutSync()?.commit;
+    const buildDate = process.env.DCS_BUILD_DATE?.trim();
+    const stamp = buildDate ? Date.parse(buildDate) : Number.NaN;
+    const suffix = Number.isFinite(stamp)
+      ? stamp.toString(36)
+      : Date.now().toString(36);
+    return `${commit ? commit.slice(0, 7) : 'build'}-${suffix}`;
+  },
   /*
     Standalone-сборка кладёт `server.js` и трассированные node_modules в
     `.next/standalone`: релизный архив запускается без `npm install`.

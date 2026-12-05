@@ -191,6 +191,45 @@ writeFileSync(
   join(stageDir, 'start.js'),
   `process.env.DCS_GIT_COMMIT ||= ${JSON.stringify(releaseCommit)};\n` +
     `process.env.DCS_BUILD_DATE ||= ${JSON.stringify(buildDate)};\n` +
+    `// Standalone server.js не вешает SIGTERM сам. Перехватываем startServer,\n` +
+    `// чтобы закрыть listener, дать текущим ответам дописаться и выйти.\n` +
+    `const http = require('http');\n` +
+    `const startServerModule = require('next/dist/server/lib/start-server');\n` +
+    `const originalStartServer = startServerModule.startServer;\n` +
+    `let httpServer = null;\n` +
+    `// startServer не возвращает http.Server, поэтому ловим его при создании.\n` +
+    `const originalCreateServer = http.createServer;\n` +
+    `http.createServer = (...args) => {\n` +
+    `  httpServer = originalCreateServer(...args);\n` +
+    `  return httpServer;\n` +
+    `};\n` +
+    `startServerModule.startServer = async (...args) => {\n` +
+    `  const result = await originalStartServer(...args);\n` +
+    `  httpServer = result && typeof result.close === 'function' ? result : result?.server ?? null;\n` +
+    `  return result;\n` +
+    `};\n` +
+    `let shuttingDown = false;\n` +
+    `function shutdown(signal) {\n` +
+    `  if (shuttingDown) return;\n` +
+    `  shuttingDown = true;\n` +
+    `  console.log(JSON.stringify({ ts: new Date().toISOString(), level: 'info', event: 'shutdown.start', signal }));\n` +
+    `  if (!httpServer || typeof httpServer.close !== 'function') {\n` +
+    `    console.error(JSON.stringify({ ts: new Date().toISOString(), level: 'error', event: 'shutdown.no_server', signal }));\n` +
+    `    process.exit(1);\n` +
+    `  }\n` +
+    `  httpServer.close(() => {\n` +
+    `    console.log(JSON.stringify({ ts: new Date().toISOString(), level: 'info', event: 'shutdown.done', signal }));\n` +
+    `    process.exit(0);\n` +
+    `  });\n` +
+    `  if (typeof httpServer.closeIdleConnections === 'function') httpServer.closeIdleConnections();\n` +
+    `  setTimeout(() => {\n` +
+    `    console.error(JSON.stringify({ ts: new Date().toISOString(), level: 'error', event: 'shutdown.timeout', signal }));\n` +
+    `    if (typeof httpServer.closeAllConnections === 'function') httpServer.closeAllConnections();\n` +
+    `    process.exit(1);\n` +
+    `  }, 10000).unref();\n` +
+    `}\n` +
+    `process.on('SIGTERM', () => shutdown('SIGTERM'));\n` +
+    `process.on('SIGINT', () => shutdown('SIGINT'));\n` +
     `require('./server.js');\n`,
 );
 

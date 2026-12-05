@@ -104,7 +104,29 @@ Neither script runs on Windows. For a local test bench there,
 [development.md](development.md#windows-dev-server). Production has no Windows
 variant: the deploy path stays Linux with systemd.
 
+## Backups
+
+`scripts/dcs-backup.sh` archives the whole data directory with rotation and a
+SHA-256 sidecar; `scripts/dcs-restore-test.sh` checks that an archive starts a
+server and answers `/api/health`. Before an upgrade:
+
+```bash
+bash scripts/dcs-prod.sh deploy --backup
+```
+
+The deploy stops if the backup fails. A daily cron entry and the restore
+procedure are in [data-storage.md](data-storage.md#backup-and-restore); copy
+the archive off the host and treat it as personal data.
+
+Before the first public start, walk through [go-live.md](go-live.md).
+
 ## Environment variables
+
+The app validates the form of runtime `DCS_*` values in `src/lib/env.ts` on
+startup (`instrumentation.ts`): a typo such as `DCS_HISTORY_MAX_BYTES=2MB`, a
+malformed `DCS_PUBLIC_URL` or both cookie flags at once aborts the boot instead
+of silently falling back to a default. Start from
+[`.env.example`](../.env.example) and keep the file out of the repository.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
@@ -302,6 +324,33 @@ Example:
 ```bash
 curl -fsS http://127.0.0.1:3000/api/health
 ```
+
+## Logs, request IDs and shutdown
+
+Application logs are one JSON object per line (`src/lib/log.ts`). The proxy
+adds `x-request-id` to every response and logs `http.request` with that id,
+method, path and status; an incoming `x-request-id` from the reverse proxy is
+preserved. Health probes are excluded from the request log so `/api/health`
+polling does not flood journald.
+
+```text
+{"ts":"2026-12-05T01:02:03.004Z","severity":"info","event":"http.request","requestId":"...","method":"GET","path":"/character/abc","status":200}
+```
+
+Passwords, cookies, tokens and email fields are replaced with `[redacted]`
+(including nested objects). Do not add request bodies to logs.
+
+`npm start` runs `scripts/start.mjs`, which preloads `graceful-shim.cjs` into
+Next: on `SIGTERM`/`SIGINT` it stops accepting connections, waits for
+in-flight responses and exits; after 10 seconds it force-closes connections and
+exits non-zero. The release archive has the same behaviour in `start.js`, so
+`systemctl stop dcs-prod` lets current writes finish instead of cutting the
+process.
+
+Alert on `/api/health`: a probe should require `200` with `status: "ok"` for
+three consecutive checks; `503`/`degraded` means the data directory is missing
+or read-only. Keep the access-log and journald retention at 14 days
+(see [Retention](#retention-the-policy-promises)).
 
 ## New build and stale tabs
 
