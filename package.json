@@ -135,7 +135,7 @@
     "eslint": "^9.39.5",
     "eslint-config-next": "16.4.6",
     "eslint-plugin-jsx-a11y": "^6.10.2",
-    "jscpd": "^4.3.0",
+    "jscpd": "^5.4.3",
     "postcss": "^8",
     "prettier": "^3.9.10",
     "prettier-plugin-tailwindcss": "^0.8.1",
