@@ -340,12 +340,12 @@ polling does not flood journald.
 Passwords, cookies, tokens and email fields are replaced with `[redacted]`
 (including nested objects). Do not add request bodies to logs.
 
-`release.yml` builds a `start.js` wrapper for the standalone server. On
-`SIGTERM`/`SIGINT` it stops accepting connections, waits for in-flight
-responses and exits; after 10 seconds it force-closes connections and exits
-non-zero. `systemctl stop dcs-prod` therefore lets current writes finish instead
-of cutting the process. The wrapper is in the release archive, not in
-`npm start` (which is a developer shortcut).
+`npm start` runs `scripts/start.mjs`, which preloads `graceful-shim.cjs` into
+Next: on `SIGTERM`/`SIGINT` it stops accepting connections, waits for
+in-flight responses and exits; after 10 seconds it force-closes connections and
+exits non-zero. The release archive has the same behaviour in `start.js`, so
+`systemctl stop dcs-prod` lets current writes finish instead of cutting the
+process.
 
 Alert on `/api/health`: a probe should require `200` with `status: "ok"` for
 three consecutive checks; `503`/`degraded` means the data directory is missing

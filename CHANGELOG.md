@@ -35,6 +35,9 @@ of the app release and remain in the history below.
   (`scripts/vendor-xlsx.mjs`) instead of being committed as a second copy.
 - Next's build id is explicit (commit + release date), so a rebuilt server is
   visible to already-open tabs instead of reusing `.next/BUILD_ID`.
+- `npm start` now runs through `scripts/start.mjs` with a `SIGTERM`/`SIGINT`
+  graceful shim, so source checkouts get the same shutdown as the release
+  archive.
 
 ### Changed
 
