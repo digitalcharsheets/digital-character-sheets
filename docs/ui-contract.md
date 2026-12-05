@@ -166,6 +166,24 @@ Soft fills keep the list scannable: a solid primary or red pill is a call to
 action, not a state. If a state needs stronger emphasis, add an icon or a row
 marker, not a filled badge.
 
+### Identity colours (avatars)
+
+The profile avatar is the only element whose colour carries no status meaning:
+it answers "who is this", not "what state". It therefore uses a separate
+eight-value identity palette (`src/lib/avatar.ts`) instead of a status family.
+
+- The same eight values are used in light, dark and warm: the fill must not
+  change with the theme, only the surface around it.
+- White initials on any of the eight stay at or above 4.5:1 (5.0:1 at the
+  darkest end); `tests/unit/avatar.test.ts` enforces it over the whole palette.
+- They are deliberately not tokens. A token per identity colour would triple
+  the board for values that must stay identical across themes, so the palette
+  board does not list them.
+- `ui-color-guard` rejects raw literals, so every palette line in
+  `src/lib/avatar.ts` carries `ui-color-guard: allow` with the reason.
+- The colour is a secondary cue: eight buckets collide, so the initials stay
+  the primary signal and nothing may encode meaning in the fill alone.
+
 ### Component scale
 
 | Element | Default | Compact | Notes |

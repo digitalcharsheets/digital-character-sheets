@@ -14,6 +14,7 @@ import {
   Type,
 } from 'lucide-react';
 
+import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -79,14 +80,12 @@ export function UserNav() {
             ref={menuTriggerRef}
             variant="ghost"
             size="icon"
-            className="bg-primary/10 hover:bg-primary/15 text-foreground rounded-full"
+            className="rounded-full p-0"
             aria-label={profileLabel}
             title={displayName || undefined}
           >
             {initials ? (
-              <span aria-hidden className="text-xs font-semibold">
-                {initials}
-              </span>
+              <Avatar seed={user.username} name={displayName} size="lg" />
             ) : (
               <CircleUserRound className="h-6 w-6" />
             )}

@@ -20,6 +20,15 @@ of the app release and remain in the history below.
 
 ## [Unreleased]
 
+### Changed
+
+- Header profile badge: initials on a deterministic colour derived from the
+  login (`src/lib/avatar.ts`, `src/components/ui/avatar.tsx`). No network call
+  and no stored file; the same login keeps its colour across display-name
+  renames and across the three themes. The colour is a secondary cue —
+  collisions are expected — and every palette value keeps white initials at
+  >= 4.5:1 (`tests/unit/avatar.test.ts`).
+
 ## [0.33.2] - 2026-12-05
 
 ### Added
