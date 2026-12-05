@@ -202,6 +202,15 @@ tests extract the link from the delivered letter and complete verify/reset
 flows. `npm run verify` never contacts an external SMTP server. What cannot be
 tested without the owner's mailbox is listed in [testing.md](testing.md).
 
+## Turning the channel on is a privacy change
+
+The policy describes mail processing only when `mail.enabled` is true: it gains a
+"mail contact" row, its retention bullet and the SMTP sentence in both locales.
+Switching the channel on therefore changes the published document, so treat it as
+a new revision: bump `PRIVACY_VERSION` (and `TERMS_VERSION` if the terms change),
+deploy, and let the consent gate ask existing accounts once on their next
+sign-in. Switching it off is the same change in reverse.
+
 ## Related
 
 - [data-storage.md](data-storage.md) — profile fields, index, tokens and `mail/`

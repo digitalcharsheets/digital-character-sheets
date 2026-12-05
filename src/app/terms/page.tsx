@@ -33,6 +33,7 @@ export default function TermsPage() {
     hostingProvider: config.hosting.provider,
     hostingCountry: config.hosting.country,
     ageMinimum: config.legal.ageMinimum,
+    mailEnabled: config.mail.enabled,
   };
 
   return (

@@ -26,6 +26,8 @@ export interface PolicyContext {
   hostingProvider: string;
   hostingCountry: string;
   ageMinimum: number;
+  /** Почтовый канал включён на инстансе (`mail.enabled`). */
+  mailEnabled: boolean;
 }
 
 function operatorRu(ctx: PolicyContext): string {
@@ -61,6 +63,81 @@ function registryRu(ctx: PolicyContext): string {
 function registryEn(ctx: PolicyContext): string {
   return ctx.registryNumber
     ? `\n\nThe operator is entered in the Russian personal data operators register under ${ctx.registryNumber}.`
+    : '';
+}
+
+/**
+ * Почтовый канал — опция инстанса (`mail.enabled`). Политика описывает его
+ * только когда он включён: обещать обработку адреса на инстансе без почты
+ * так же неверно, как молчать о ней там, где почта работает.
+ */
+function mailShortRu(ctx: PolicyContext): string {
+  return ctx.mailEnabled
+    ? `- E-mail — только если вы указали его как логин. Адрес хранится как контакт
+  для подтверждения, сброса пароля и сервисных уведомлений о безопасности;
+  вход по нему не выполняется, рекламных писем нет. Почту можно удалить в
+  настройках.
+`
+    : `- E-mail мы не запрашиваем и писем не отправляем. Если вы указали e-mail
+  как логин, он хранится только как логин.
+`;
+}
+
+function mailShortEn(ctx: PolicyContext): string {
+  return ctx.mailEnabled
+    ? `- An e-mail address is used only if you typed it as your login. It is kept as
+  a contact for verification, password reset and security notices; you never
+  sign in with it, and there are no marketing letters. You can delete the
+  address in settings.
+`
+    : `- We do not ask for an e-mail address and we do not send mail. If you typed an
+  e-mail address as your login, it is stored only as a login.
+`;
+}
+
+function mailRowRu(ctx: PolicyContext): string {
+  return ctx.mailEnabled
+    ? `- **Почтовый контакт.** Адрес из email-логина, отметка о подтверждении,
+  статус доставки и одноразовые токены подтверждения/сброса (только хэши).
+  Основание: п. 5 ч. 1 ст. 6, исполнение соглашения с вами. Срок: до удаления
+  почты или аккаунта; письма в очереди — до отправки или истечения срока.
+`
+    : '';
+}
+
+function mailRowEn(ctx: PolicyContext): string {
+  return ctx.mailEnabled
+    ? `- **Mail contact.** The address taken from an e-mail login, the verification
+  mark, delivery status and one-time verification/reset tokens (hashes only).
+  Basis: art. 6(1)(5), performance of our agreement with you. Retention: until
+  the address or the account is deleted; queued letters — until sent or expired.
+`
+    : '';
+}
+
+function mailRetentionRu(ctx: PolicyContext): string {
+  return ctx.mailEnabled
+    ? '- почтовый контакт и одноразовые токены — до удаления почты или аккаунта;\n'
+    : '';
+}
+
+function mailRetentionEn(ctx: PolicyContext): string {
+  return ctx.mailEnabled
+    ? '- the mail contact and one-time tokens — until the address or the account\n  is deleted;\n'
+    : '';
+}
+
+function mailNotDoRu(ctx: PolicyContext): string {
+  return ctx.mailEnabled
+    ? ` Сервисные письма отправляются только через SMTP самого оператора и содержат
+лишь ссылку на этот сайт.`
+    : '';
+}
+
+function mailNotDoEn(ctx: PolicyContext): string {
+  return ctx.mailEnabled
+    ? ` Service letters go only through the operator's own SMTP and contain nothing but
+a link to this site.`
     : '';
 }
 
@@ -107,8 +184,7 @@ to you.${postalEn(ctx)}${registryEn(ctx)}
 
 - We store the minimum: login, display name, hashes of your password and recovery
   phrase, your sheets and their history.
-- We do not ask for an e-mail address and we do not send mail. If you typed an
-  e-mail address as your login, it is stored only as a login.
+${mailShortEn(ctx)}
 - No analytics, no advertising, no third-party CDN, no selling of data.
 - The data lives on a server in Russia.
 - Deleting an account deletes it at once; a shadow copy lives for 14 days and is
@@ -119,7 +195,7 @@ to you.${postalEn(ctx)}${registryEn(ctx)}
 We do not use analytics or trackers (Google Analytics, Yandex Metrica, pixels), we
 do not show ads, we do not sell or share data with advertising partners, and we do
 not load third-party fonts, CDNs or widgets. Only strictly necessary cookies are
-set. The running server makes no outbound calls: your data is not sent anywhere.
+set. The running server makes no outbound calls: your data is not sent anywhere.${mailNotDoEn(ctx)}
 Fonts are downloaded once at build time and served from this server, not from a
 third-party CDN while you browse.
 
@@ -132,7 +208,7 @@ how long.
   phrase hash, TOTP secret and backup codes if you enable two-factor
   authentication. Basis: art. 6(1)(5), performance of our agreement with you.
   Retention: until the account is deleted.
-- **Your sheets.** Character sheets, notes, change history, guest links. Basis:
+${mailRowEn(ctx)}- **Your sheets.** Character sheets, notes, change history, guest links. Basis:
   art. 6(1)(5). Retention: until the sheet or the account is deleted.
 - **Protection from password guessing and overload.** IP address and login in the
   rate-limit window of sign-in, registration and search. Basis: art. 6(1)(7), our
@@ -165,7 +241,7 @@ abroad.
   at the next cleanup. The copy exists so that an accidental deletion can be
   undone;
 - sessions — 14 days or until you sign out;
-- IP address and login in the rate-limit window — up to 60 minutes;
+${mailRetentionEn(ctx)}- IP address and login in the rate-limit window — up to 60 minutes;
 - IP address in the web server access logs — up to 14 days (diagnostics and
   protection against attacks);
 - the record that you accepted this policy — while the account exists. After
@@ -291,10 +367,7 @@ ${operatorRu(ctx)} Это не компания: инстанс ведёт од�
 
 - Храним минимум: логин, отображаемое имя, хэши пароля и фразы восстановления,
   ваши листы и их историю.
-- E-mail — только если вы указали его как логин. Адрес хранится как контакт
-  для подтверждения, сброса пароля и сервисных уведомлений о безопасности;
-  вход по нему не выполняется, рекламных писем нет. Почту можно удалить в
-  настройках.
+${mailShortRu(ctx)}
 - Аналитики, рекламы, сторонних CDN и продажи данных нет.
 - Данные лежат на сервере в России.
 - Удаление аккаунта удаляет его сразу; теневая копия живёт 14 дней, затем
@@ -306,8 +379,7 @@ ${operatorRu(ctx)} Это не компания: инстанс ведёт од�
 показываем рекламу, не продаём и не передаём данные рекламным партнёрам, не
 подключаем сторонние шрифты, CDN и виджеты. Cookie — только строго необходимые.
 Сервер не обращается к сторонним сервисам: ваши данные не уходят рекламным или
-аналитическим партнёрам. Сервисные письма отправляются только через SMTP самого
-оператора и содержат лишь ссылку на этот сайт. Шрифты скачиваются один раз при
+аналитическим партнёрам.${mailNotDoRu(ctx)} Шрифты скачиваются один раз при
 сборке и отдаются с этого же сервера, а не со стороннего CDN во время просмотра.
 
 ## Какие данные и зачем
@@ -319,11 +391,7 @@ ${operatorRu(ctx)} Это не компания: инстанс ведёт од�
   восстановления, секрет двухфакторной аутентификации и резервные коды — если вы
   её включили. Основание: п. 5 ч. 1 ст. 6, исполнение соглашения с вами. Срок:
   до удаления аккаунта.
-- **Почтовый контакт.** Адрес из email-логина, отметка о подтверждении, статус
-  доставки и одноразовые токены подтверждения/сброса (только хэши). Основание:
-  п. 5 ч. 1 ст. 6, исполнение соглашения с вами. Срок: до удаления почты или
-  аккаунта; письма в очереди — до отправки или истечения срока.
-- **Ваши листы.** Листы персонажей, заметки, история изменений, гостевые ссылки.
+${mailRowRu(ctx)}- **Ваши листы.** Листы персонажей, заметки, история изменений, гостевые ссылки.
   Основание: п. 5 ч. 1 ст. 6. Срок: до удаления листа или аккаунта.
 - **Защита от подбора пароля и перегрузки.** IP-адрес и логин в окне ограничения
   попыток входа, регистрации и поиска. Основание: п. 7 ч. 1 ст. 6, законный
@@ -353,7 +421,7 @@ ${hostingRu(ctx)} Другим лицам данные не передаются
 - удалённые листы и аккаунты — 14 дней в корзине, затем сервис удаляет их при
   ближайшей очистке. Копия нужна, чтобы случайное удаление можно было отменить;
 - сессии — 14 дней или до выхода;
-- почтовый контакт и одноразовые токены — до удаления почты или аккаунта;
+${mailRetentionRu(ctx)}
 - IP-адрес и логин в окне ограничения — до 60 минут;
 - IP-адрес в журналах веб-сервера — до 14 дней (диагностика и защита от атак);
 - запись о том, что вы приняли политику, — пока существует аккаунт. После

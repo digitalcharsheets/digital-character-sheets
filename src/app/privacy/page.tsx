@@ -33,6 +33,7 @@ export default function PrivacyPage() {
     hostingProvider: config.hosting.provider,
     hostingCountry: config.hosting.country,
     ageMinimum: config.legal.ageMinimum,
+    mailEnabled: config.mail.enabled,
   };
 
   return (
