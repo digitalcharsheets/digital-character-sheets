@@ -120,6 +120,12 @@ the archive off the host and treat it as personal data.
 
 ## Environment variables
 
+The app validates the form of runtime `DCS_*` values in `src/lib/env.ts` on
+startup (`instrumentation.ts`): a typo such as `DCS_HISTORY_MAX_BYTES=2MB`, a
+malformed `DCS_PUBLIC_URL` or both cookie flags at once aborts the boot instead
+of silently falling back to a default. Start from
+[`.env.example`](../.env.example) and keep the file out of the repository.
+
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `DCS_DATA_DIR` | `./data` | Directory with users, sheets and the login index. Must be writable. |

@@ -4,8 +4,13 @@ import { createMDX } from 'fumadocs-mdx/next';
 
 import { API_VERSION } from './src/lib/api-version';
 import { loadInstanceConfig } from './src/lib/config';
+import { validateRuntimeEnv } from './src/lib/env';
 import { readGitCheckoutSync } from './src/lib/git-commit';
 import { buildContentSecurityPolicy } from './src/lib/security/csp';
+
+// next.config.ts загружается до старта сервера и при сборке: битый DCS_* должен
+// останавливать процесс здесь, а не оставлять полу-запущенный Next.
+validateRuntimeEnv();
 
 /**
  * ─── LANDMARK: SECURITY HEADERS ─────────────────────────────────────────────

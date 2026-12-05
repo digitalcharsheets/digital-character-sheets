@@ -20,7 +20,7 @@
     "predev": "npm run plugins:generate && npm run icons:build && npm run docs:generate",
     "dev": "next dev --turbopack",
     "prebuild": "npm run plugins:generate && npm run icons:build && npm run docs:check",
-    "build": "NODE_ENV=production next build",
+    "build": "next build",
     "start": "next start",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",

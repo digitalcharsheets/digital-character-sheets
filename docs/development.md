@@ -53,7 +53,7 @@ Deployment details, reverse proxy and environment variables:
 | Script | What it does |
 | --- | --- |
 | `npm run dev` | Next.js dev server with Turbopack. |
-| `npm run build` | Production build (`NODE_ENV=production`). |
+| `npm run build` | Production build; Next sets `NODE_ENV=production`, so the command also works in PowerShell. |
 | `npm start` | Start the production server. |
 | `npm run lint` | ESLint (flat config, `next/core-web-vitals` + `next/typescript`). |
 | `npm run lint:fix` | Safe ESLint autofixes. |

@@ -1,0 +1,129 @@
+import { z } from 'zod';
+
+/**
+ * ─── LANDMARK: RUNTIME ENV ──────────────────────────────────────────────────
+ * Единая схема `DCS_*` для серверного процесса. Значения по умолчанию и
+ * поведение остаются в модулях-потребителях (data-dir, session, history,
+ * mail), но форма проверяется здесь и вызывается из `instrumentation.ts` на
+ * старте: опечатка в `DCS_HISTORY_MAX_BYTES=2MB` должна падать сразу, а не
+ * превращаться в тихий default при первом запросе.
+ *
+ * Переменные deploy/CI (`DCS_PROD_*`, `DCS_BACKUP_*`, `DCS_RELEASE_*`,
+ * `DCS_LIB_DIR`, `DCS_LEGAL_MARKERS`) сюда не входят: их читают shell-скрипты,
+ * а не приложение. `DCS_TOTP_KEY` дополнительно проверяется
+ * `validateTotpKeyConfig()` (тот же контракт 32 байта base64).
+ */
+
+const optionalString = z.preprocess(
+  (value) =>
+    typeof value === 'string' && value.trim() === '' ? undefined : value,
+  z.string().min(1).optional(),
+);
+
+const optionalFlag = z.preprocess(
+  (value) =>
+    typeof value === 'string' && value.trim() === '' ? undefined : value,
+  z.enum(['0', '1']).optional(),
+);
+
+const optionalPositiveInteger = z.preprocess(
+  (value) =>
+    typeof value === 'string' && value.trim() === '' ? undefined : value,
+  z.coerce.number().int().positive().optional(),
+);
+
+const gitCommit = optionalString.refine(
+  (value) => value === undefined || /^[0-9a-f]{7,64}$/i.test(value),
+  'DCS_GIT_COMMIT: ожидается hex-коммит длиной 7–64 символа',
+);
+
+const publicUrl = optionalString.refine((value) => {
+  if (value === undefined) return true;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' || url.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}, 'DCS_PUBLIC_URL: ожидается абсолютный http(s)-URL');
+
+const totpKey = optionalString.refine(
+  (value) => value === undefined || Buffer.from(value, 'base64').length === 32,
+  'DCS_TOTP_KEY: ожидается 32 байта в base64',
+);
+
+const inlineConfig = optionalString.refine((value) => {
+  if (value === undefined) return true;
+  try {
+    JSON.parse(value);
+    return true;
+  } catch {
+    return false;
+  }
+}, 'DCS_CONFIG: ожидается валидный JSON');
+
+export const runtimeEnvSchema = z
+  .object({
+    DCS_DATA_DIR: optionalString,
+    DCS_CONTENT_DIR: optionalString,
+    DCS_SESSION_SECRET: optionalString,
+    DCS_TOTP_KEY: totpKey,
+    DCS_COOKIE_SECURE: optionalFlag,
+    DCS_COOKIE_INSECURE: optionalFlag,
+    DCS_HISTORY_MAX_BYTES: optionalPositiveInteger,
+    DCS_PUBLIC_URL: publicUrl,
+    DCS_ADMIN_USERNAME: optionalString,
+    DCS_GIT_COMMIT: gitCommit,
+    DCS_GIT_BRANCH: optionalString,
+    DCS_BUILD_DATE: optionalString,
+    DCS_CONFIG: inlineConfig,
+    DCS_CONFIG_PATH: optionalString,
+  })
+  .superRefine((env, ctx) => {
+    if (env.DCS_COOKIE_SECURE === '1' && env.DCS_COOKIE_INSECURE === '1') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['DCS_COOKIE_INSECURE'],
+        message:
+          'DCS_COOKIE_SECURE=1 и DCS_COOKIE_INSECURE=1 взаимоисключающие',
+      });
+    }
+  });
+
+export type RuntimeEnv = z.infer<typeof runtimeEnvSchema>;
+
+/** Источник значений: `process.env`, тестовая карта или systemd-окружение. */
+export type RuntimeEnvSource = Record<string, string | undefined>;
+
+export class EnvConfigError extends Error {
+  readonly issues: string[];
+
+  constructor(issues: string[]) {
+    super(`Некорректная конфигурация окружения:\n${issues.join('\n')}`);
+    this.name = 'EnvConfigError';
+    this.issues = issues;
+  }
+}
+
+function formatIssues(error: z.ZodError): string[] {
+  return error.issues.map((issue) => {
+    const path = issue.path.join('.') || '(env)';
+    return `${path}: ${issue.message}`;
+  });
+}
+
+/** Разобрать окружение без побочных эффектов (тесты, диагностика). */
+export function parseRuntimeEnv(
+  source: RuntimeEnvSource = process.env,
+): RuntimeEnv {
+  const result = runtimeEnvSchema.safeParse(source);
+  if (!result.success) throw new EnvConfigError(formatIssues(result.error));
+  return result.data;
+}
+
+/** Стартовая проверка: бросить `EnvConfigError`, если форма env битая. */
+export function validateRuntimeEnv(
+  source: RuntimeEnvSource = process.env,
+): void {
+  parseRuntimeEnv(source);
+}

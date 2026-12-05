@@ -26,6 +26,14 @@ of the app release and remain in the history below.
   SHA-256 sidecar; `scripts/dcs-restore-test.sh` unpacks a backup into a
   temporary data directory and checks `/api/health`; `dcs-prod.sh deploy
   --backup` takes a backup before an upgrade.
+- `src/lib/env.ts` validates all runtime `DCS_*` values at startup; malformed
+  numbers, URLs, cookie flags, TOTP keys or inline config now abort the boot.
+  `.env.example` documents the variables.
+
+### Changed
+
+- `npm run build` no longer prefixes `NODE_ENV=production`: Next sets it, so
+  the same command works in PowerShell and POSIX shells.
 
 ## [0.33.1] - 2026-12-05
 
