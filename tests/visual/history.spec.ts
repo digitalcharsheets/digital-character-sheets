@@ -114,6 +114,7 @@ test.describe('история DH: подписи и значения без ко
       const { id } = (await created.json()) as { id: string };
 
       const updated = await page.request.put(`/api/characters/${id}`, {
+        headers: { 'If-Match': '*' },
         data: {
           divination: 'sinsHidden',
           statUpgrades: { weaponSkill: [false, true, false, false] },
@@ -157,6 +158,7 @@ test.describe('история DH: подписи и значения без ко
       const { id } = (await created.json()) as { id: string };
 
       const updated = await page.request.put(`/api/characters/${id}`, {
+        headers: { 'If-Match': '*' },
         data: {
           gender: 'female',
           eliteAdvances: ['psyker'],

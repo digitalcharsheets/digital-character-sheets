@@ -91,6 +91,7 @@ test.describe(
           ]);
 
         const restored = await page.request.put(`/api/characters/${id}`, {
+          headers: { 'If-Match': '*' },
           data: { customResources: original },
         });
         expect(restored.status(), 'возврат порядка ресурсов').toBe(200);

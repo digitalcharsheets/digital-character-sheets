@@ -132,6 +132,7 @@ test.describe('перестановка строк листа dh1', { tag: '@plu
       ).toEqual([]);
 
       const restored = await page.request.put(`/api/characters/${id}`, {
+        headers: { 'If-Match': '*' },
         data: { skills: original.skills ?? [] },
       });
       expect(restored.status(), 'возврат порядка навыков').toBe(200);
@@ -205,6 +206,7 @@ test.describe('перестановка строк листа dh1', { tag: '@plu
         .toEqual(expected);
 
       const restored = await page.request.put(`/api/characters/${id}`, {
+        headers: { 'If-Match': '*' },
         data: { inventory: original.inventory ?? [] },
       });
       expect(restored.status(), 'возврат порядка предметов').toBe(200);
@@ -244,6 +246,7 @@ test.describe('перестановка строк листа dh1', { tag: '@plu
         ...originalQuests,
       ];
       const seededResponse = await page.request.put(`/api/characters/${id}`, {
+        headers: { 'If-Match': '*' },
         data: { questLog: seeded },
       });
       expect(seededResponse.status(), 'подготовка журнала').toBe(200);
@@ -303,6 +306,7 @@ test.describe('перестановка строк листа dh1', { tag: '@plu
         .toEqual(expected);
 
       const restored = await page.request.put(`/api/characters/${id}`, {
+        headers: { 'If-Match': '*' },
         data: { questLog: originalQuests },
       });
       expect(restored.status(), 'возврат журнала').toBe(200);

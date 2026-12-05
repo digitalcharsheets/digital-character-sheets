@@ -162,6 +162,7 @@ test.describe('диалоги DH1 — домашние правила', { tag: '
       await dialog.getByRole('button', { name: 'Close' }).first().click();
 
       const restored = await page.request.put(`/api/characters/${id}`, {
+        headers: { 'If-Match': '*' },
         data: { customHouseRules: original },
       });
       expect(restored.status(), 'возврат домашних правил').toBe(200);

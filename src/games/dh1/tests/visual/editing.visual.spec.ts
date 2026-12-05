@@ -416,6 +416,7 @@ test.describe(
       const { id } = (await created.json()) as { id: string };
 
       const updated = await page.request.put(`/api/characters/${id}`, {
+        headers: { 'If-Match': '*' },
         data: { equipment },
       });
       expect(updated.status(), 'запись оружия').toBe(200);

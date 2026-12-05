@@ -96,6 +96,7 @@ test.describe('оружие dh1', { tag: '@plugin:dh1' }, () => {
 
       // Возвращаем оружие и флаги как было.
       const restored = await page.request.put(`/api/characters/${id}`, {
+        headers: { 'If-Match': '*' },
         data: { equipment: original },
       });
       expect(restored.status(), 'возврат снаряжения').toBe(200);
@@ -218,6 +219,7 @@ test.describe('оружие dh1', { tag: '@plugin:dh1' }, () => {
 
       // Возвращаем снаряжение как было.
       const restored = await page.request.put(`/api/characters/${id}`, {
+        headers: { 'If-Match': '*' },
         data: { equipment: original },
       });
       expect(restored.status(), 'возврат снаряжения').toBe(200);

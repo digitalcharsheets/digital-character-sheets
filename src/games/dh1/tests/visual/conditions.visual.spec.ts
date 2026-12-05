@@ -66,6 +66,7 @@ test.describe('положительные состояния dh1', { tag: '@plug
         },
       ];
       const seededResponse = await page.request.put(`/api/characters/${id}`, {
+        headers: { 'If-Match': '*' },
         data: { conditions: [...original, ...seeded] },
       });
       expect(seededResponse.status(), 'подготовка состояний').toBe(200);
@@ -89,6 +90,7 @@ test.describe('положительные состояния dh1', { tag: '@plug
       await expect(blessing).toHaveClass(/bg-success-soft/);
 
       const restored = await page.request.put(`/api/characters/${id}`, {
+        headers: { 'If-Match': '*' },
         data: { conditions: original },
       });
       expect(restored.status(), 'возврат состояний').toBe(200);
