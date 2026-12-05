@@ -70,17 +70,25 @@ export const KIT: readonly KitPrimitive[] = [
         default: ['h-10'],
         sm: ['h-9'],
         lg: ['h-11'],
+        dense: ['h-11', 'sm:h-8'],
+        touch: ['h-11', 'sm:h-10'],
+        xs: ['h-7'],
       },
       icon: {
         icon: ['h-10'],
         'icon-xs': ['h-6'],
         'icon-sm': ['h-7'],
         'icon-md': ['h-8'],
+        'dense-icon': ['h-11', 'sm:h-8'],
+        'touch-icon': ['h-11', 'sm:h-10'],
       },
     },
-    // Единственная пара, которая есть в `cva` сегодня. `dense`/`dense-icon`
-    // появятся в этапе 2 плана UIKIT и добавятся сюда же.
-    pairs: [{ text: 'default', icon: 'icon' }],
+    pairs: [
+      { text: 'default', icon: 'icon' },
+      { text: 'dense', icon: 'dense-icon' },
+      { text: 'touch', icon: 'touch-icon' },
+      { text: 'xs', icon: 'icon-sm' },
+    ],
     textOnly: ['sm', 'lg'],
   },
   { id: 'card', file: 'card.tsx' },
@@ -133,12 +141,6 @@ export const ALLOWANCES = {
   /** Height-класс (`h-*`, `sm:h-*`, `md:h-*`) в открывающем теге `Button`. */
   buttonHeights: [
     {
-      file: 'src/components/characters/character-card.tsx',
-      count: 7,
-      reason: 'плотная карточка задаёт высоту классами на каждой кнопке',
-      until: 'размеры dense/dense-icon (этап 2 UIKIT)',
-    },
-    {
       file: 'src/components/header.tsx',
       count: 6,
       reason: 'действия шапки переопределяют иконочную высоту на md',
@@ -179,12 +181,6 @@ export const ALLOWANCES = {
       count: 1,
       reason: 'кнопка пустого состояния на дашборде',
       until: 'вариант dense (этап 3 UIKIT)',
-    },
-    {
-      file: 'src/components/characters/delete-character-dialog.tsx',
-      count: 1,
-      reason: 'иконка удаления в плотной карточке',
-      until: 'размер dense-icon (этап 2 UIKIT)',
     },
     {
       file: 'src/components/import-character-dialog.tsx',

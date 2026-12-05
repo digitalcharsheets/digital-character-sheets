@@ -28,6 +28,13 @@ const buttonVariants = cva(
         'icon-xs': 'h-6 w-6',
         'icon-sm': 'h-7 w-7',
         'icon-md': 'h-8 w-8',
+        // Плотные и тач-размеры: телефон получает 44 px, на sm+ элемент
+        // сжимается. Плотность живёт в варианте, а не в `className` кнопки.
+        dense: 'h-11 px-3 text-xs sm:h-8 sm:px-2',
+        'dense-icon': 'h-11 w-11 sm:h-8 sm:w-8',
+        touch: 'h-11 px-4 text-sm sm:h-10 sm:px-4',
+        'touch-icon': 'h-11 w-11 sm:h-10 sm:w-10',
+        xs: 'h-7 px-2 text-xs',
       },
     },
     defaultVariants: {

@@ -24,13 +24,16 @@ import { cn } from '@/lib/utils';
 export function DeleteCharacterDialog({
   name,
   onDelete,
-  dense = false,
+  size = 'icon',
   triggerVariant = 'destructive',
 }: {
   name: string;
   onDelete: () => void;
-  /** Плотный вид карточки: кнопка ниже 36 px, иначе она не влезает в ряд. */
-  dense?: boolean;
+  /**
+   * Размер иконки-триггера. Карточка сама решает, плотная она или тач-цель;
+   * диалог не угадывает это по булеву флагу.
+   */
+  size?: 'icon' | 'dense-icon' | 'touch-icon';
   /** В архиве хватает тихой иконки: красная заливка слишком акцентна. */
   triggerVariant?: 'destructive' | 'ghost';
 }) {
@@ -41,12 +44,10 @@ export function DeleteCharacterDialog({
       <AlertDialogTrigger asChild>
         <Button
           variant={triggerVariant}
-          size="icon"
+          size={size}
           className={cn(
-            triggerVariant === 'ghost'
-              ? 'text-destructive-soft-foreground shrink-0'
-              : 'shrink-0 max-sm:h-11 max-sm:w-11',
-            triggerVariant === 'destructive' && dense && 'sm:h-8 sm:w-8',
+            'shrink-0',
+            triggerVariant === 'ghost' && 'text-destructive-soft-foreground',
           )}
           title={t('common.delete')}
           aria-label={t('common.delete')}

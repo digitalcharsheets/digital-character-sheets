@@ -203,7 +203,7 @@ export function CharacterCard({
             dragHandle && 'pl-10',
           )}
         >
-          <Button asChild size="sm" className="h-10 min-w-0 basis-full px-3">
+          <Button asChild size="touch" className="min-w-0 basis-full px-3">
             <Link
               href={characterPath(character.id)}
               className="block w-full truncate text-center"
@@ -215,11 +215,8 @@ export function CharacterCard({
               действие, поэтому ghost, а не такая же обводка, как у экспорта. */}
           <Button
             variant="ghost"
-            size="icon"
-            className={cn(
-              'shrink-0 max-sm:h-11 max-sm:w-11',
-              isDense && 'sm:h-8 sm:w-8',
-            )}
+            size="touch-icon"
+            className="shrink-0"
             onClick={() => archiveCharacter(character.id)}
             title={t('common.archiveCharacter')}
             aria-label={t('common.archiveCharacter')}
@@ -229,11 +226,8 @@ export function CharacterCard({
           </Button>
           <Button
             variant="outline"
-            size="icon"
-            className={cn(
-              'shrink-0 max-sm:h-11 max-sm:w-11',
-              isDense && 'sm:h-8 sm:w-8',
-            )}
+            size="touch-icon"
+            className="shrink-0"
             onClick={handleExportJSON}
             title={t('io.exportJSON')}
             aria-label={t('io.exportJSON')}
@@ -243,11 +237,8 @@ export function CharacterCard({
           </Button>
           <Button
             variant="outline"
-            size="icon"
-            className={cn(
-              'shrink-0 max-sm:h-11 max-sm:w-11',
-              isDense && 'sm:h-8 sm:w-8',
-            )}
+            size="touch-icon"
+            className="shrink-0"
             onClick={handleExportExcel}
             title={t('io.exportSheet')}
             aria-label={t('io.exportSheet')}
@@ -258,6 +249,7 @@ export function CharacterCard({
           <DeleteCharacterDialog
             name={character.name}
             onDelete={handleDelete}
+            size="touch-icon"
           />
         </div>
       </Card>
@@ -279,11 +271,8 @@ export function CharacterCard({
       )}
       <Button
         variant="ghost"
-        size="icon"
-        className={cn(
-          'absolute top-2 right-2 z-10 max-sm:h-11 max-sm:w-11',
-          isDense && 'sm:h-8 sm:w-8',
-        )}
+        size={isDense ? 'dense-icon' : 'icon'}
+        className="absolute top-2 right-2 z-10"
         onClick={() => archiveCharacter(character.id)}
         title={t('common.archiveCharacter')}
         aria-label={t('common.archiveCharacter')}
@@ -315,6 +304,7 @@ export function CharacterCard({
       >
         <Button
           asChild
+          size={isDense ? 'dense' : 'default'}
           className={cn('w-full text-xs sm:text-sm', isDense && 'px-2')}
         >
           <Link href={characterPath(character.id)}>
@@ -323,11 +313,8 @@ export function CharacterCard({
         </Button>
         <Button
           variant="outline"
-          size="icon"
-          className={cn(
-            'shrink-0 max-sm:h-11 max-sm:w-11',
-            isDense && 'sm:h-8 sm:w-8',
-          )}
+          size={isDense ? 'dense-icon' : 'icon'}
+          className="shrink-0"
           onClick={handleExportJSON}
           title={t('io.exportJSON')}
           aria-label={t('io.exportJSON')}
@@ -337,11 +324,8 @@ export function CharacterCard({
         </Button>
         <Button
           variant="outline"
-          size="icon"
-          className={cn(
-            'shrink-0 max-sm:h-11 max-sm:w-11',
-            isDense && 'sm:h-8 sm:w-8',
-          )}
+          size={isDense ? 'dense-icon' : 'icon'}
+          className="shrink-0"
           onClick={handleExportExcel}
           title={t('io.exportSheet')}
           aria-label={t('io.exportSheet')}
@@ -352,7 +336,7 @@ export function CharacterCard({
         <DeleteCharacterDialog
           name={character.name}
           onDelete={handleDelete}
-          dense={isDense}
+          size={isDense ? 'dense-icon' : 'icon'}
         />
       </CardFooter>
     </Card>
