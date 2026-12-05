@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { openApp, prepare } from './helpers';
+import { openApp, prepare, screenshotPage } from './helpers';
 
 /**
  * ─── LANDMARK: CONTENT WIDTH ───────────────────────────────────────────────
@@ -87,6 +87,11 @@ test.describe('ширина контента и сетка карточек', { 
       const shell = await contentWidth(page);
       expect(shell, `${entry.width}: shell 1152`).toBe(1152);
     }
+
+    // Плотная карточка — единственный вид, где текстовая кнопка и иконки
+    // должны быть одной высоты (32 px). Снимок фиксирует именно этот ряд.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await screenshotPage(page, 'dashboard-compact.png');
   });
 
   test('на телефоне карточки в одну колонку', async ({ page, context }) => {
