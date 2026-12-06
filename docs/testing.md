@@ -168,6 +168,27 @@ Plugin-specific checks (bulk-editor table columns, custom slots) belong in
   import two editions at once (DH parity, shared labels, schema versions) stay
   in `tests/unit`: a plugin test may not import another plugin.
 
+### Scripts and launchers
+
+Two host suites exercise the operations side of the repository, because a
+broken shell helper or launcher is otherwise found only on a deploy:
+
+- `tests/unit/scripts-lib.test.ts` runs `scripts/lib/*.sh` for real. It starts a
+  temporary HTTP server in a child process, spawns an already dead process, and
+  re-executes a fixture through `guard_self_copy`, so a broken port wait,
+  process kill, temp-copy cleanup or recursion guard fails the suite instead of
+  a stand. The `self-copy` case is the deploy-catalog regression: a script that
+  updates the checkout it lives in must continue from a temporary copy.
+- `tests/unit/scripts-launchers.test.ts` executes `scripts/dcs-dev.mjs`
+  (`--help`, argument validation, and `status`/`logs`/`stop` with `-p`), checks
+  that `dcs-dev.sh`/`dcs-prod.sh` honour `--dir`, and pins the Windows launcher:
+  `scripts/dcs-dev.bat` is exactly one LF line that passes `%*` to
+  `%~dp0dcs-dev.mjs`. `cmd.exe` misparses a multi-line LF batch file, so the
+  one-line shape is a contract, not a style choice.
+
+Bash-dependent suites are skipped with an explicit reason when bash is absent;
+Node-only checks still run.
+
 ### Writing a unit test
 
 - Name the file `tests/unit/<topic>.test.ts` or, for an edition-specific
