@@ -207,6 +207,8 @@ eight-value identity palette (`src/lib/avatar.ts`) instead of a status family.
 | `dense` / `dense-icon` | 32 (44 on phones) | dense card rows; paired with each other |
 | `touch` / `touch-icon` | 44 on phones, 40 above | card actions and any touch target |
 | `xs` (text) | 28 | dense filters and list rows; paired with `icon-sm` |
+| `icon-header` | 32, 36 from `md` | header actions |
+| `icon-xs-touch` / `icon-sm-touch` | 24 / 28, 40 below `md` | dialog and list rows that need a phone touch target |
 
 Sizes come in pairs: a mixed row uses `default`+`icon`, `dense`+`dense-icon`,
 `touch`+`touch-icon` or `xs`+`icon-sm`. The base size comes from the variant: a
