@@ -36,6 +36,8 @@
     "licenses:write": "node scripts/quality/check-licenses.mjs --write",
     "typecheck": "tsc --noEmit",
     "deadcode:check": "node scripts/quality/check-dead-code.mjs",
+    "deps:check": "knip --no-progress",
+    "assets:check": "node scripts/quality/check-assets.mjs",
     "dedupe:check": "node scripts/quality/check-duplicates.mjs",
     "test": "vitest run",
     "test:plugin": "node scripts/tests/test-plugin.mjs",

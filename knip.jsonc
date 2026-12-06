@@ -1,0 +1,41 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  // Гейт отвечает только за зависимости: мёртвые экспорты и файлы ловит
+  // check-dead-code.mjs, ассеты и CSS — check-assets.mjs. Иначе knip повторял
+  // бы их находки и тонул в ложных срабатываниях вендорного ui-кита.
+  "entry": [
+    "scripts/**/*.{mjs,cjs}",
+    "src/games/*/scripts/*.mjs",
+    "tests/**/*.{ts,tsx,cjs}",
+    "tests/fixtures/example-plugin/**/*.{ts,tsx}",
+    "playwright.perf.config.ts",
+  ],
+  "project": [
+    "src/**/*.{ts,tsx,mdx,css}",
+    "tests/**/*.{ts,tsx,cjs}",
+    "scripts/**/*.{mjs,cjs}",
+    "*.{ts,mts,mjs,cjs}",
+  ],
+  "ignore": [
+    ".next/**",
+    ".source/**",
+    "dist/**",
+    "public/**",
+    "src/games/*.generated.ts",
+    "src/app/*.generated.json",
+  ],
+  // @types/smtp-server — типы dev-зависимости smtp-server (тестовый SMTP-сервер);
+  // eslint-plugin-jsx-a11y подключает eslint-config-next, мы задаём только
+  // правила и пиним версию; jscpd запускается бинарником из
+  // check-duplicates.mjs, статического импорта у него нет.
+  "ignoreDependencies": [
+    "@types/smtp-server",
+    "eslint-plugin-jsx-a11y",
+    "jscpd",
+  ],
+  // openssl — системный бинарник для самоподписанного сертификата в тестах;
+  // tasklist/netstat/ss — системные утилиты поиска процесса по порту в
+  // dcs-dev.mjs (Windows и Linux), в репозиторий они не устанавливаются.
+  "ignoreBinaries": ["openssl", "tasklist", "netstat", "ss"],
+  "include": ["dependencies", "devDependencies", "unlisted", "binaries"],
+}

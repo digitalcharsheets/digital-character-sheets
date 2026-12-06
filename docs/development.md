@@ -63,6 +63,8 @@ Deployment details, reverse proxy and environment variables:
 | `npm run eol:fix` | Rewrite CRLF → LF in the working tree; nothing else changes (`format` runs it first). |
 | `npm run typecheck` | `tsc --noEmit`. |
 | `npm run deadcode:check` | Dead exports and files without importers; allowlist with reasons and a `test-only` cap (also a step of `npm run verify`). |
+| `npm run deps:check` | `knip`: unused/undeclared dependencies and binaries; exceptions with reasons live in `knip.jsonc` (also a step of `npm run verify`). |
+| `npm run assets:check` | Assets in `public/` without a reference and CSS classes without a consumer; allowlist with reasons in `scripts/quality/asset-allowlist.json` (also a step of `npm run verify`). |
 | `npm run plugins:generate` | Regenerate `src/games/*.generated.ts` from the manifests (also `postinstall`, `predev`, `prebuild`, `pretest`). |
 | `npm run plugins:check` | Compare the generated files on disk with the manifests (drift check after manual edits). |
 | `npm run icons:build` | Render tab icons from the SVG masters (`assets/brand/icon.svg`, `src/games/*/assets/favicon.svg`) and regenerate `src/games/favicons.generated.ts` (also `predev`, `prebuild`, `pretest`, `pretypecheck`). |
@@ -136,6 +138,21 @@ symbol with no references outside its declaration file, and on a `src/` file
 nobody imports. It also keeps two ratchets: every allowlist entry needs a
 `reason` and must still be needed, and `test-only` exports may not exceed
 `TEST_ONLY_MAX`.
+
+Two neighbouring gates cover what the TypeScript program cannot see:
+
+- `npm run deps:check` runs `knip` over imports, `package.json` and npm
+  scripts. A dependency that nobody imports, an import that is not declared
+  (a transitive package) or a tool binary without a package fails the gate.
+  Deliberate exceptions (type packages for a dev dependency, a plugin loaded
+  by the linter, a binary invoked by a script) live in `knip.jsonc` with a
+  comment explaining why.
+- `npm run assets:check` walks `public/` and `src/**/*.css`. An asset needs a
+  reference from source, docs or a generated registry; a CSS class needs a
+  consumer outside its own stylesheet. Both allowlists require a `reason` and
+  reject an entry that is no longer needed. Generated icons are found through
+  the registry the icon build writes, so run `npm run icons:build` before the
+  gate (verify does it earlier).
 
 Deliberate exclusions — entry points and vendored code, not dead code:
 

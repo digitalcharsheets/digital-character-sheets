@@ -278,10 +278,6 @@ body > div:first-child {
   .safe-area-bottom {
     padding-bottom: env(safe-area-inset-bottom, 1rem);
   }
-
-  .safe-area-top {
-    padding-top: env(safe-area-top, 0px);
-  }
 }
 
 /*
@@ -368,19 +364,6 @@ body > div:first-child {
     flex-direction: row !important;
     justify-content: space-between !important;
     gap: 0.5rem !important;
-  }
-
-  /* Make view button smaller on mobile */
-  .compact-mobile-card .view-btn-mobile {
-    min-width: auto !important;
-    padding: 0 0.75rem !important;
-    font-size: 0.875rem !important;
-  }
-
-  /* Reduce icon button size on mobile */
-  .compact-mobile-card .icon-btn-mobile {
-    height: 2.25rem !important;
-    width: 2.25rem !important;
   }
 
   /* Make badge text wrap better */

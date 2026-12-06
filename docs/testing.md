@@ -16,6 +16,8 @@ npm test                    # unit tests (Vitest)
 npm run test:plugin -- dh1  # unit tests of one plugin (id, fixture name or path)
 npm run plugins:layout      # plugin folder skeleton and test naming
 npm run deadcode:check      # dead exports / files without importers
+npm run deps:check          # unused/undeclared packages and binaries (knip)
+npm run assets:check        # dead public assets and CSS classes
 npm run verify              # full pre-deploy gate
 npm run test:visual         # Playwright screenshot regression (full)
 npm run test:visual:full    # explicit alias for the full visual run
@@ -663,7 +665,9 @@ filtered with `grepInvert`, so the report has no skipped duplicates.
    to it; dependency licences (`npm run licenses:check`);
 5. TypeScript;
 6. dead code: dead exports and files without importers
-   (`npm run deadcode:check`);
+   (`npm run deadcode:check`), unused/undeclared dependencies
+   (`npm run deps:check`) and dead public assets/CSS classes
+   (`npm run assets:check`);
 7. unit tests, including documentation integrity (`docs-integrity`),
    the meta generator (`docs-meta`) and the link rewriter (`docs-links`);
 8. production build;
@@ -677,6 +681,16 @@ entry that is no longer needed is itself an error. `test-only` exports are
 capped by `TEST_ONLY_MAX` in `scripts/quality/check-dead-code.mjs`: a new test
 seam must be a deliberate change (drop a production-dead export or raise the
 cap in the same commit).
+
+The dependency and asset gates work the same way. `knip.jsonc` holds the
+dependency exceptions (a plugin loaded by `eslint-config-next`, type packages
+for a dev dependency, a binary started by a script) and the entry points for
+scripts, tests and the example plugin. `scripts/quality/asset-allowlist.json`
+holds the asset/CSS exceptions; the vendored Scalar bundle is one, because its
+URL is assembled from `SCALAR_VERSION` at runtime. Both gates reject an entry
+without a `reason` and an entry that is no longer needed. Generated icons are
+resolved through the registry `npm run icons:build` writes, so run that first
+when calling `npm run assets:check` on a clean checkout.
 
 The legal scan searches tracked files for phrases from a private marker list.
 The list is never committed: point `DCS_LEGAL_MARKERS` at it before running

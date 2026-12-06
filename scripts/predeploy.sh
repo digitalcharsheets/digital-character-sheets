@@ -118,6 +118,7 @@ bin() {
 
 TSC="$(bin tsc)"
 VITEST="$(bin vitest)"
+KNIP="$(bin knip)"
 NEXT="$(bin next)"
 PRETTIER="$(bin prettier)"
 ESLINT="$(bin eslint)"
@@ -325,6 +326,20 @@ step "6/9 дублирование (scripts/quality/check-duplicates.mjs)"
 node scripts/quality/check-duplicates.mjs \
   || die "Дублирование выросло сверх baseline (см. вывод; разберите клон)"
 ok "дублирование в пределах baseline"
+
+# Пакеты, которые никто не импортирует, не видны ни ESLint, ни tsc: они просто
+# лежат в node_modules и попадают в поставку. knip читает импорты и package.json,
+# а его исключения объяснены в knip.jsonc. Ассеты и CSS проверяет отдельный
+# обход: deadcode работает только по TypeScript.
+step "6/9 неиспользуемые зависимости (knip)"
+"$KNIP" \
+  || die "Появились неиспользуемые/необъявленные зависимости или бинарники (см. вывод; knip.jsonc)"
+ok "зависимости востребованы и объявлены"
+
+step "6/9 мёртвые ассеты и CSS (scripts/quality/check-assets.mjs)"
+node scripts/quality/check-assets.mjs \
+  || die "Мёртвый ассет или CSS-селектор (см. вывод; scripts/quality/asset-allowlist.json)"
+ok "ассеты и CSS используются"
 
 # ── 7. unit-тесты ───────────────────────────────────────────────────────────
 if [ "$SKIP_UNIT" -eq 0 ]; then

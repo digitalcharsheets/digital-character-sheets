@@ -18,8 +18,8 @@
  *
  *  Чего скрипт НЕ видит (осознанно, см. docs/development.md):
  *    • мёртвые локальные функции и переменные — это ESLint no-unused-vars;
- *    • неиспользуемые npm-зависимости — отдельная задача;
- *    • мёртвые ассеты (PNG/ICO/CSS) — гейт работает по TypeScript.
+ *    • неиспользуемые npm-зависимости — `npm run deps:check` (knip);
+ *    • мёртвые ассеты (PNG/ICO/CSS) — `npm run assets:check`.
  *
  *  Исключения (без них гейт ложно падал бы на точках входа):
  *    • `src/app/**`, `instrumentation.ts`, `middleware.ts` — Next;

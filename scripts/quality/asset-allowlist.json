@@ -1,0 +1,13 @@
+{
+  "assets": [
+    {
+      "path": "public/vendor/scalar/api-reference-1.78.0.js",
+      "reason": "путь собирается в src/app/api/docs/route.ts из SCALAR_VERSION и отдаётся с того же origin; статическая ссылка на версионный файл завела бы вторую точку правды"
+    },
+    {
+      "path": "public/vendor/xlsx/README.md",
+      "reason": "инструкция обновления рядом с вендорным файлом; сам xlsx.full.min.js используется ленивым import('xlsx') и scripts/vendor-xlsx.mjs"
+    }
+  ],
+  "css": []
+}
