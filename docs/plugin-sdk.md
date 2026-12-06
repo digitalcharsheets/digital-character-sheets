@@ -572,7 +572,8 @@ core. It is data in the manifest, not code and not selectors:
   "theme": {
     "tokens": {
       "light": { "primary": "18 62% 40%", "radius": "0.25rem" },
-      "dark": { "primary": "18 62% 58%" }
+      "dark": { "primary": "18 62% 58%" },
+      "warm": { "primary": "18 64% 38%", "background": "32 30% 93%" }
     },
     "font": "fonts.ts#pluginFont"
   }
@@ -586,11 +587,13 @@ core. It is data in the manifest, not code and not selectors:
   `plugin.schema.json`). An unknown token fails generation.
 - Colour values are HSL triplets (`8 70% 45%`), exactly like `globals.css`;
   `radius` is a length (`0.25rem`, `4px`, `0`).
-- `tokens.light` and `tokens.dark` are independent: the host renders
-  `[data-system="<id>"]` for the light set and `html.dark [data-system="<id>"]`
-  for the dark one (`src/lib/game-theme.ts`). A missing set or token keeps the
-  host value in that mode, so declare both sets if the sheet should look
-  themed in both.
+- `tokens.light`, `tokens.dark` and `tokens.warm` are independent: the host
+  renders `[data-system="<id>"]` for the light set, `html.dark
+  [data-system="<id>"]` for the dark one and `html.warm
+  [data-system="<id>"]` for the warm one (`src/lib/game-theme.ts`). A missing
+  set or token keeps the host value in that mode. `warm` is optional: without
+  it the light set keeps applying in the warm mode, so old manifests do not
+  change. Declare all three if the sheet should look themed everywhere.
 - The scope is the sheet page: header plus `<main>` (and the shared, read-only
   page). The dashboard, settings, dialogs and other games never see the
   tokens. Without a theme the host renders the page exactly as before.

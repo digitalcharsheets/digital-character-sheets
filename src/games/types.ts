@@ -455,6 +455,11 @@ export interface GameTheme {
   readonly tokens: {
     readonly light?: GameThemeTokenSet;
     readonly dark?: GameThemeTokenSet;
+    /**
+     * Тёплый режим сайта. Необязателен: без него игра рисует светлый набор,
+     * как раньше — добавление warm не ломает старые манифесты.
+     */
+    readonly warm?: GameThemeTokenSet;
   };
   /** Точка входа `<файл>#плагинФонт`; применяется как класс на той же обёртке. */
   readonly font?: string;

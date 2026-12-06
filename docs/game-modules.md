@@ -518,7 +518,7 @@ core?" and is intentionally small:
 - a custom React sheet and creation form, all six UI slots and its own tab
   icon (`assets/favicon.svg`, rendered to PNG by `npm run icons:build`);
 - a layout CSS module (`sheet.module.css`) with its own breakpoints, and a
-  scoped `ui.theme` (light and dark tokens) — both without a single line in
+  scoped `ui.theme` (light, dark and warm tokens) — all without a single line in
   `src/app/globals.css`;
 - a custom font (Forum): two `woff2` subsets and `OFL.txt` in `assets/`,
   `@font-face` in `sheet.module.css` and `ui.theme.font` in the manifest; the

@@ -33,7 +33,8 @@ function declarations(
 }
 
 /**
- * CSS темы игры: светлый набор — на обёртке, тёмный — под `html.dark`.
+ * CSS темы игры: светлый набор — на обёртке, тёмный — под `html.dark`,
+ * тёплый — под `html.warm`.
  * Пустая строка, если темы нет или объявлять нечего (тогда хост рисует
  * нейтральный вид и обёртка не нужна).
  *
@@ -48,11 +49,15 @@ export function gameThemeCss(
   if (!systemId || !SYSTEM_ID_RE.test(systemId) || !theme) return '';
   const light = declarations(theme.tokens?.light);
   const dark = declarations(theme.tokens?.dark);
-  if (!light && !dark) return '';
+  const warm = declarations(theme.tokens?.warm);
+  if (!light && !dark && !warm) return '';
   const scope = `[data-system="${systemId}"]`;
   const rules: string[] = [];
   if (light) rules.push(`${scope}{${light}}`);
   if (dark) rules.push(`html.dark ${scope}{${dark}}`);
+  // Без warm-набора правило не пишется: светлый набор с обёртки продолжает
+  // действовать и в тёплом режиме — старые манифесты не меняют вид.
+  if (warm) rules.push(`html.warm ${scope}{${warm}}`);
   return rules.join('');
 }
 
@@ -93,6 +98,7 @@ export function gameAccentCss(
   if (!systemId || !SYSTEM_ID_RE.test(systemId) || !theme) return '';
   const light = theme.tokens?.light?.primary;
   const dark = theme.tokens?.dark?.primary ?? light;
+  const warm = theme.tokens?.warm?.primary ?? light;
   const scope = `[data-card-accent="${systemId}"]`;
   const rules: string[] = [];
   if (light) {
@@ -105,6 +111,12 @@ export function gameAccentCss(
     const strong = contrastColor(dark, 12);
     rules.push(
       `html.dark ${scope}{--card-accent:${dark};${strong ? `--card-accent-strong:${strong};` : ''}}`,
+    );
+  }
+  if (warm) {
+    const strong = contrastColor(warm, -12);
+    rules.push(
+      `html.warm ${scope}{--card-accent:${warm};${strong ? `--card-accent-strong:${strong};` : ''}}`,
     );
   }
   return rules.join('');

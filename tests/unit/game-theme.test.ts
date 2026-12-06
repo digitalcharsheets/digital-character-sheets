@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { GAME_THEME_TOKENS } from '@/games/types';
-import { gameThemeCss } from '@/lib/game-theme';
+import { gameAccentCss, gameThemeCss } from '@/lib/game-theme';
 
 /**
  * ─── LANDMARK: GAME THEME CONTRACT ────────────────────────────────────────
@@ -56,6 +56,36 @@ describe('gameThemeCss', () => {
     );
   });
 
+  it('тёплый режим получает своё правило, а без набора — светлый', () => {
+    const withWarm = gameThemeCss('demo', {
+      tokens: {
+        light: { primary: '42 55% 31%' },
+        dark: { primary: '42 70% 62%' },
+        warm: { primary: '42 58% 30%', background: '38 30% 93%' },
+      },
+    });
+    expect(withWarm).toBe(
+      '[data-system="demo"]{--primary: 42 55% 31%;}' +
+        'html.dark [data-system="demo"]{--primary: 42 70% 62%;}' +
+        'html.warm [data-system="demo"]{--background: 38 30% 93%; --primary: 42 58% 30%;}',
+    );
+
+    const withoutWarm = gameThemeCss('demo', {
+      tokens: { light: { primary: '42 55% 31%' } },
+    });
+    expect(withoutWarm).toBe('[data-system="demo"]{--primary: 42 55% 31%;}');
+  });
+
+  it('акцент карточки учитывает тёплую тему', () => {
+    const css = gameAccentCss('demo', {
+      tokens: {
+        light: { primary: '42 55% 31%' },
+        warm: { primary: '42 58% 30%' },
+      },
+    });
+    expect(css).toContain('html.warm [data-card-accent="demo"]');
+  });
+
   it('не подставляет пустые значения и не знает лишних токенов', () => {
     const css = gameThemeCss('dh1', {
       tokens: {
@@ -92,6 +122,26 @@ describe('схема манифеста: ui.theme', () => {
       theme: { tokens: { light: { sidebar: '1 1% 1%' } } },
     };
     const errors = validate(manifest);
+    expect(errors.length).toBeGreaterThan(0);
+    expect(errors.join('\n')).toContain('sidebar');
+  });
+
+  it('тёплый набор проходит схему и отвергает неизвестный токен', async () => {
+    const validate = await manifestValidator();
+
+    const valid = fixtureManifest();
+    valid.ui = {
+      theme: {
+        tokens: { warm: { primary: '42 58% 30%', radius: '0.25rem' } },
+      },
+    };
+    expect(validate(valid)).toEqual([]);
+
+    const invalid = fixtureManifest();
+    invalid.ui = {
+      theme: { tokens: { warm: { sidebar: '1 1% 1%' } } },
+    };
+    const errors = validate(invalid);
     expect(errors.length).toBeGreaterThan(0);
     expect(errors.join('\n')).toContain('sidebar');
   });
