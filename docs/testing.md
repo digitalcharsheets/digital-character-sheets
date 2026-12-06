@@ -70,10 +70,10 @@ Plugins never import the kit from production files: ESLint
 `vitest`, `@playwright/test`, `@tests/*` and `node:fs` only under
 `src/games/<id>/tests/**`. Cross-plugin imports are forbidden there too, so a
 DH1 test cannot build on DH2's internals. The minimal fixture
-(`tests/fixtures/example-plugin`) has no tests of its own by design: it is
-copied by `plugins:scaffold` and by `plugin-template.test.ts`, and the host
-suites run its contract. A real plugin keeps tests in
-`src/games/<id>/tests/`.
+(`tests/fixtures/example-plugin`) carries a small `tests/unit/plugin.test.ts`
+so `npm run test:plugin -- example` proves the command works end to end.
+`plugins:scaffold` and `plugin-template.test.ts` skip the fixture's `tests/`
+directory: a real plugin keeps its tests in `src/games/<id>/tests/`.
 
 Host tests may use a live edition as a fixture (D24): a scenario about the API,
 storage, export, history or admin pipeline stays in `tests/unit`, with the sheet

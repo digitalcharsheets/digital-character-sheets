@@ -29,7 +29,9 @@ when you want to see a finished plugin instead of a template.
 1. **Copy a template.** The smallest complete plugin is the conformance fixture
    [`tests/fixtures/example-plugin/`](../tests/fixtures/example-plugin): types,
    zod schema, defaults, demo, export/Excel, JSON dictionaries, a custom React
-   sheet and form, UI slots and `plugin.json`.
+   sheet and form, UI slots and `plugin.json`. The scaffold copies everything
+   except its `tests/` directory: real plugin tests live in
+   `src/games/<id>/tests/`.
 2. **Create the folder** `src/games/<id>/` (the folder name must equal `plugin.json#id`).
 3. **Write `plugin.json`** (see [Manifest](#manifest)): `id`, `gameId`,
    `shortCode`, `version`, `order`, `name`/`description` (at least one of
