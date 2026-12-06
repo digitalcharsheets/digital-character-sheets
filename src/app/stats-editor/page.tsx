@@ -153,7 +153,7 @@ function BulkTableCard({
                     size="sm"
                     variant={edit.saved ? 'outline' : 'default'}
                     onClick={() => onSave(character.id)}
-                    className="h-9 w-full"
+                    className="w-full"
                   >
                     {edit.saved ? (
                       <Check className="h-4 w-4" />
@@ -217,7 +217,6 @@ function BulkTableCard({
                       size="sm"
                       variant={edit.saved ? 'outline' : 'default'}
                       onClick={() => onSave(character.id)}
-                      className="h-8"
                     >
                       {edit.saved ? (
                         <Check className="h-4 w-4" />

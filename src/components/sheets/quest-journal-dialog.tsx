@@ -236,8 +236,8 @@ export function QuestJournalSheet({
               <Button
                 key={f}
                 variant={filter === f ? 'default' : 'outline'}
-                size="sm"
-                className="h-8 flex-1 text-xs capitalize"
+                size="dense"
+                className="flex-1 capitalize"
                 onClick={() => setFilter(f)}
               >
                 {f === 'all'
@@ -392,8 +392,8 @@ export function QuestJournalSheet({
                                 </Select>
                                 <Button
                                   variant="outline"
-                                  size="sm"
-                                  className="h-8 flex-1 text-xs"
+                                  size="dense"
+                                  className="flex-1"
                                   onClick={() =>
                                     updateQuest(quest.id, {
                                       status: isCompleted
@@ -477,8 +477,8 @@ export function QuestJournalSheet({
                                       />
                                       <Button
                                         variant="ghost"
-                                        size="icon-xs"
-                                        className="text-destructive-soft-foreground/70 hover:text-destructive-soft-foreground shrink-0 max-md:h-10 max-md:w-10"
+                                        size="icon-xs-touch"
+                                        className="text-destructive-soft-foreground/70 hover:text-destructive-soft-foreground shrink-0"
                                         onClick={() =>
                                           deleteObjective(quest.id, obj.id)
                                         }
@@ -510,9 +510,8 @@ export function QuestJournalSheet({
                                     className="h-7 flex-1 text-xs"
                                   />
                                   <Button
-                                    size="sm"
+                                    size="xs"
                                     variant="outline"
-                                    className="h-7 px-2"
                                     onClick={() => addObjective(quest.id)}
                                   >
                                     <PlusCircle className="h-3 w-3" />
@@ -614,8 +613,8 @@ export function QuestJournalSheet({
                                 <div className="flex items-center gap-1">
                                   <Button
                                     variant="ghost"
-                                    size="icon-xs"
-                                    className="text-destructive-soft-foreground max-md:h-10 max-md:w-10"
+                                    size="icon-xs-touch"
+                                    className="text-destructive-soft-foreground"
                                     onClick={() => setQuestToDelete(quest)}
                                     title={t('common.deleteQuest')}
                                     aria-label={t('common.deleteQuest')}

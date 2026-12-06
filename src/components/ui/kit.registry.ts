@@ -81,6 +81,9 @@ export const KIT: readonly KitPrimitive[] = [
         'icon-md': ['h-8'],
         'dense-icon': ['h-11', 'sm:h-8'],
         'touch-icon': ['h-11', 'sm:h-10'],
+        'icon-xs-touch': ['h-6', 'max-md:h-10'],
+        'icon-header': ['h-8', 'md:h-9'],
+        'icon-sm-touch': ['h-7', 'max-md:h-10'],
       },
     },
     pairs: [
@@ -141,58 +144,16 @@ export const ALLOWANCES = {
   /** Height-класс (`h-*`, `sm:h-*`, `md:h-*`) в открывающем теге `Button`. */
   buttonHeights: [
     {
-      file: 'src/components/header.tsx',
-      count: 6,
-      reason: 'действия шапки переопределяют иконочную высоту на md',
-      until: 'вариант размера для шапки или правило контракта',
-    },
-    {
-      file: 'src/app/login/page.tsx',
-      count: 5,
-      reason: 'кнопки формы задают h-10, совпадающий с дефолтом',
-      until: 'снос избыточного класса (этап 3 UIKIT)',
-    },
-    {
-      file: 'src/components/sheets/quest-journal-dialog.tsx',
-      count: 5,
-      reason: 'плотные фильтры и кнопки диалога журнала',
-      until: 'вариант xs/dense (этап 3 UIKIT)',
-    },
-    {
-      file: 'src/app/stats-editor/page.tsx',
-      count: 2,
-      reason: 'кнопки сохранения строки в массовом редакторе',
-      until: 'вариант dense (этап 3 UIKIT)',
-    },
-    {
-      file: 'src/components/sheets/conditions-list.tsx',
-      count: 2,
-      reason: 'плотный список состояний листа',
-      until: 'вариант xs (этап 3 UIKIT)',
-    },
-    {
-      file: 'src/app/admin/page.tsx',
-      count: 1,
-      reason: 'плотная кнопка списка листов в админке',
-      until: 'вариант dense (этап 3 UIKIT)',
-    },
-    {
       file: 'src/app/page.tsx',
       count: 1,
-      reason: 'кнопка пустого состояния на дашборде',
-      until: 'вариант dense (этап 3 UIKIT)',
+      reason: 'CTA-плитка пустого состояния 64 px, не размер контрола',
+      until: 'не снимается: плитка, а не кнопка строки',
     },
     {
       file: 'src/components/import-character-dialog.tsx',
       count: 1,
-      reason: 'кнопка выбора файла в диалоге импорта',
-      until: 'вариант dense (этап 3 UIKIT)',
-    },
-    {
-      file: 'src/components/sheets/shared-quest-journal.tsx',
-      count: 1,
-      reason: 'фильтры гостевого журнала заданий',
-      until: 'вариант xs (этап 3 UIKIT)',
+      reason: 'drop-зона 80 px в диалоге импорта, не размер контрола',
+      until: 'не снимается: drop-зона, а не кнопка строки',
     },
   ] satisfies readonly Allowance[],
 

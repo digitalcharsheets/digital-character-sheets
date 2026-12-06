@@ -131,8 +131,8 @@ export function SharedQuestJournal({
               <Button
                 key={value}
                 variant={filter === value ? 'default' : 'outline'}
-                size="sm"
-                className="h-8 flex-1 text-xs capitalize"
+                size="dense"
+                className="flex-1 capitalize"
                 onClick={() => setFilter(value)}
               >
                 {value === 'all'

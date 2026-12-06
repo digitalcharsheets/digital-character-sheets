@@ -1016,7 +1016,7 @@ export default function LoginPage() {
 
                   <Button
                     type="submit"
-                    className="mt-2 h-10 w-full"
+                    className="mt-2 w-full"
                     disabled={isFormLoading}
                   >
                     {isFormLoading ? (
@@ -1040,7 +1040,7 @@ export default function LoginPage() {
                     <Button
                       type="button"
                       variant="outline"
-                      className="h-10 w-full"
+                      className="w-full"
                       onClick={() => switchMode('register')}
                       data-testid="open-register"
                     >
@@ -1198,7 +1198,7 @@ export default function LoginPage() {
                   )}
                   <Button
                     type="submit"
-                    className="mt-2 h-10 w-full"
+                    className="mt-2 w-full"
                     disabled={isFormLoading}
                   >
                     {isFormLoading ? (
@@ -1271,7 +1271,7 @@ export default function LoginPage() {
 
                   <Button
                     type="submit"
-                    className="mt-2 h-10 w-full"
+                    className="mt-2 w-full"
                     disabled={isFormLoading}
                   >
                     {isFormLoading ? (
@@ -1350,7 +1350,7 @@ export default function LoginPage() {
 
                   <Button
                     type="submit"
-                    className="mt-2 h-10 w-full"
+                    className="mt-2 w-full"
                     disabled={isFormLoading}
                   >
                     {isFormLoading ? (

@@ -415,8 +415,8 @@ export default function AdminPage() {
                         <Button
                           type="button"
                           variant="ghost"
-                          size="sm"
-                          className="h-8 gap-1 px-2"
+                          size="dense"
+                          className="gap-1"
                           onClick={() => setSheetsTarget(item)}
                           aria-label={`${t('admin.viewSheets')}: ${item.displayName}`}
                           title={t('admin.viewSheets')}

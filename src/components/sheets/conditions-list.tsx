@@ -181,8 +181,8 @@ export function ConditionsList<TEntry extends ConditionEntry = ConditionEntry>({
           <Button
             type="button"
             variant="outline"
-            size="sm"
-            className="h-7 gap-1.5 px-2 text-xs"
+            size="xs"
+            className="gap-1.5"
             onClick={add}
           >
             <Plus className="h-3.5 w-3.5" />
@@ -262,8 +262,7 @@ export function ConditionsList<TEntry extends ConditionEntry = ConditionEntry>({
                       <Button
                         type="button"
                         variant="ghost"
-                        size="icon-sm"
-                        className="max-md:h-10 max-md:w-10"
+                        size="icon-sm-touch"
                         aria-label={labels.remove}
                         onClick={() => remove(index)}
                       >
