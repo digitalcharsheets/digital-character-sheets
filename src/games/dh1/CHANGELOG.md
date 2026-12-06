@@ -9,6 +9,15 @@ plugin. The format follows
 when the stored character format changes, and the migration is listed with the
 release that introduced it.
 
+## [1.31.0] - 2026-12-06
+
+### Changed
+
+- Collapsible headers, list rows and icon toggles in the information,
+  skills/talents and equipment sections are composed from the plugin's local
+  kit (`src/games/dh1/kit/`). Hover and chevron behaviour is now identical
+  across the three sections; no user-facing behaviour or data changes.
+
 ## [1.30.0] - 2026-12-04
 
 ### Added
