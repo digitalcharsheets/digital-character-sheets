@@ -6,7 +6,6 @@ import * as React from 'react';
 import {
   Check,
   ChevronDown,
-  ChevronRight,
   Info as InfoIcon,
   Plus,
   Trash2,
@@ -14,11 +13,7 @@ import {
 
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '@/components/ui/collapsible';
+import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -47,6 +42,7 @@ import { moveItem } from '@/games/shared/collection';
 import { cn } from '@/lib/utils';
 
 import { getDarkHeresyCapabilities } from '../capabilities';
+import { RowTrigger, SectionTrigger } from '../kit';
 import {
   characteristicLabel,
   CHARACTERISTICS,
@@ -685,16 +681,11 @@ export const SkillsTalentsSection = React.forwardRef<
               className="w-full"
             >
               <div className="mb-2 flex flex-row items-center justify-between">
-                <CollapsibleTrigger className="hover:bg-accent hover:text-accent-foreground -ml-2 flex items-center gap-2 rounded-md px-2 py-1 transition-colors focus:outline-none">
-                  {isSkillsOpen ? (
-                    <ChevronDown className="h-5 w-5" />
-                  ) : (
-                    <ChevronRight className="h-5 w-5" />
-                  )}
+                <SectionTrigger open={isSkillsOpen}>
                   <h3 className="font-headline text-lg font-semibold">
                     {t('dh2.skills')}
                   </h3>
-                </CollapsibleTrigger>
+                </SectionTrigger>
                 {(showEditButtons || isSkillsEditing) && (
                   <EditSaveButton
                     editing={isSkillsEditing}
@@ -768,16 +759,11 @@ export const SkillsTalentsSection = React.forwardRef<
               className="w-full"
             >
               <div className="mb-2 flex flex-row items-center justify-between">
-                <CollapsibleTrigger className="hover:bg-accent hover:text-accent-foreground -ml-2 flex items-center gap-2 rounded-md px-2 py-1 transition-colors focus:outline-none">
-                  {isTalentsOpen ? (
-                    <ChevronDown className="h-5 w-5" />
-                  ) : (
-                    <ChevronRight className="h-5 w-5" />
-                  )}
+                <SectionTrigger open={isTalentsOpen}>
                   <h3 className="font-headline text-lg font-semibold">
                     {t('dh2.talentsAndTraits')}
                   </h3>
-                </CollapsibleTrigger>
+                </SectionTrigger>
                 {(showEditButtons || isTalentsEditing) && (
                   <EditSaveButton
                     editing={isTalentsEditing}
@@ -982,14 +968,14 @@ export const SkillsTalentsSection = React.forwardRef<
                                     </Popover>
                                   )}
                                   <div className="flex-grow">
-                                    <CollapsibleTrigger className="hover:bg-accent/50 -mx-2 flex w-full items-center justify-between rounded px-2 py-1 text-left transition-colors [&[data-state=open]>svg]:rotate-180">
+                                    <RowTrigger>
                                       <p className="text-foreground flex-grow font-medium break-words">
                                         {talent.name}
                                       </p>
                                       {talent.description && (
                                         <ChevronDown className="ml-2 h-4 w-4 shrink-0 transition-transform duration-200" />
                                       )}
-                                    </CollapsibleTrigger>
+                                    </RowTrigger>
                                     {talent.description && (
                                       <CollapsibleContent className="pt-2">
                                         <p

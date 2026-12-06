@@ -4,13 +4,7 @@
 import * as React from 'react';
 
 import * as AccordionPrimitive from '@radix-ui/react-accordion';
-import {
-  ChevronDown,
-  ChevronRight,
-  Info as InfoIcon,
-  Plus,
-  Trash2,
-} from 'lucide-react';
+import { ChevronDown, Info as InfoIcon, Plus, Trash2 } from 'lucide-react';
 
 import {
   Accordion,
@@ -54,6 +48,7 @@ import { cn } from '@/lib/utils';
 import { carriedWeight, carryLimits, formatKg, isEncumbered } from '../carry';
 import { statBonus, statTotal } from '../dh-stats';
 import { readQuantity, readStatus, readWeight } from '../inventory';
+import { IconTrigger } from '../kit';
 import {
   ArmorPiece,
   BodyPart,
@@ -750,17 +745,10 @@ export const EquipmentInventorySection = React.forwardRef<
               <h3 className="font-headline flex-1 px-6 py-4 text-lg leading-none font-semibold tracking-tight">
                 {t('dh2.equipment')}
               </h3>
-              <CollapsibleTrigger asChild>
-                <Button size="icon" variant="ghost">
-                  <ChevronRight
-                    className={cn(
-                      'h-4 w-4 transition-transform',
-                      isEquipmentSectionOpen && 'rotate-90',
-                    )}
-                  />
-                  <span className="sr-only">{t('dh2.toggleEquipment')}</span>
-                </Button>
-              </CollapsibleTrigger>
+              <IconTrigger
+                open={isEquipmentSectionOpen}
+                label={t('dh2.toggleEquipment')}
+              />
             </div>
             <CollapsibleContent>
               <div className={cn('space-y-6', isCompactView ? 'p-3' : 'p-6')}>
@@ -2593,17 +2581,10 @@ export const EquipmentInventorySection = React.forwardRef<
               <h3 className="font-headline flex-1 px-6 py-4 text-lg leading-none font-semibold tracking-tight">
                 {t('common.inventory')}
               </h3>
-              <CollapsibleTrigger asChild>
-                <Button size="icon" variant="ghost">
-                  <ChevronRight
-                    className={cn(
-                      'h-4 w-4 transition-transform',
-                      isInventorySectionOpen && 'rotate-90',
-                    )}
-                  />
-                  <span className="sr-only">{t('dh2.toggleInventory')}</span>
-                </Button>
-              </CollapsibleTrigger>
+              <IconTrigger
+                open={isInventorySectionOpen}
+                label={t('dh2.toggleInventory')}
+              />
             </div>
             <CollapsibleContent>
               <div className={cn('space-y-8', isCompactView ? 'p-3' : 'p-6')}>

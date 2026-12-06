@@ -215,6 +215,13 @@ const GAME_MENTION_ALLOWANCE = {
       'паритет двух редакций DH — host-level тест; модули перебираются по реестру',
     removeBy: 'остаётся: кросс-эдишн тест',
   },
+
+  'tests/unit/kit-parity.test.ts': {
+    max: 12,
+    reason:
+      'паритет API локальных китов DH1/DH2 — host-level тест, как dh-family-parity',
+    removeBy: 'остаётся: кросс-эдишн контракт китов',
+  },
   'tests/unit/exdev-storage.test.ts': {
     max: 2,
     reason:

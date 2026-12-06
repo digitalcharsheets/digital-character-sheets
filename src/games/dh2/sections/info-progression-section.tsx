@@ -86,6 +86,7 @@ import {
 import { dh2ExperienceRows, removeDh2ExperienceEntry } from '../experience';
 import { isCreationFieldLocked } from '../field-policy';
 import { genderLabel, genderOptions, toGenderCode } from '../gender';
+import { SectionTrigger } from '../kit';
 import {
   buyPsyRating,
   formatPsyList,
@@ -342,16 +343,11 @@ const MetaBlock = ({
   const header = (
     <div className="flex items-center justify-between gap-2">
       {collapsible ? (
-        <CollapsibleTrigger className="hover:text-foreground flex items-center gap-1 text-left transition-colors">
+        <SectionTrigger open={open} variant="label">
           <h4 className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
             {title}
           </h4>
-          {open ? (
-            <ChevronDown className="h-3.5 w-3.5" />
-          ) : (
-            <ChevronRight className="h-3.5 w-3.5" />
-          )}
-        </CollapsibleTrigger>
+        </SectionTrigger>
       ) : (
         <h4 className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
           {title}
