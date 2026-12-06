@@ -1,4 +1,4 @@
-/** @type {import('postcss-load-config').Config} */
+/** @type {import('postcss').Config} */
 const config = {
   plugins: {
     // Tailwind CSS v4: отдельный PostCSS-плагин вместо `tailwindcss`.

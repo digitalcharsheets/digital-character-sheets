@@ -8,7 +8,7 @@ Digital Character Sheets распространяется по лицензии 
 Полные тексты лицензий лежат в самих пакетах
 (`node_modules/<пакет>/LICENSE*`).
 
-Всего пакетов: 879.
+Всего пакетов: 933.
 
 ## Сводка
 
@@ -23,12 +23,12 @@ Digital Character Sheets распространяется по лицензии 
 | Apache-2.0 AND LGPL-3.0-or-later AND MIT | 1 |
 | BlueOak-1.0.0 | 2 |
 | BSD-2-Clause | 8 |
-| BSD-3-Clause | 5 |
+| BSD-3-Clause | 6 |
 | CC-BY-4.0 | 1 |
 | CC0-1.0 | 1 |
-| ISC | 25 |
+| ISC | 29 |
 | LGPL-3.0-or-later | 10 |
-| MIT | 758 |
+| MIT | 807 |
 | MIT-0 | 2 |
 | MPL-2.0 | 14 |
 | Python-2.0 | 1 |
@@ -62,8 +62,11 @@ Digital Character Sheets распространяется по лицензии 
 | @dnd-kit/sortable | 10.0.0 | MIT | production |
 | @dnd-kit/utilities | 3.2.2 | MIT | production |
 | @emnapi/core | 1.11.3 | MIT | development, optional |
+| @emnapi/core | 2.0.0-beta.3 | MIT | development, optional |
 | @emnapi/runtime | 1.11.3 | MIT | production, optional + development, optional |
+| @emnapi/runtime | 2.0.0-beta.3 | MIT | development, optional |
 | @emnapi/wasi-threads | 1.2.3 | MIT | development, optional |
+| @emnapi/wasi-threads | 2.2.0 | MIT | development, optional |
 | @esbuild/aix-ppc64 | 0.28.2 | MIT | production, optional |
 | @esbuild/android-arm | 0.28.2 | MIT | production, optional |
 | @esbuild/android-arm64 | 0.28.2 | MIT | production, optional |
@@ -155,6 +158,7 @@ Digital Character Sheets распространяется по лицензии 
 | @mdx-js/mdx | 3.1.1 | MIT | production |
 | @minimistjs/subarg | 1.0.0 | MIT | development |
 | @napi-rs/wasm-runtime | 1.2.2 | MIT | development, optional |
+| @napi-rs/wasm-runtime | 1.2.7 | MIT | development, optional |
 | @next/env | 16.4.6 | MIT | production |
 | @next/eslint-plugin-next | 16.4.6 | MIT | development |
 | @next/swc-darwin-arm64 | 16.4.6 | MIT | production, optional |
@@ -169,12 +173,50 @@ Digital Character Sheets распространяется по лицензии 
 | @nodelib/fs.stat | 2.0.5 | MIT | development |
 | @nodelib/fs.walk | 1.2.8 | MIT | development |
 | @nolyfill/is-core-module | 1.0.39 | MIT | development |
+| @oxc-parser/binding-android-arm-eabi | 0.161.0 | MIT | development, optional |
+| @oxc-parser/binding-android-arm64 | 0.161.0 | MIT | development, optional |
+| @oxc-parser/binding-darwin-arm64 | 0.161.0 | MIT | development, optional |
+| @oxc-parser/binding-darwin-x64 | 0.161.0 | MIT | development, optional |
+| @oxc-parser/binding-freebsd-x64 | 0.161.0 | MIT | development, optional |
+| @oxc-parser/binding-linux-arm-gnueabihf | 0.161.0 | MIT | development, optional |
+| @oxc-parser/binding-linux-arm-musleabihf | 0.161.0 | MIT | development, optional |
+| @oxc-parser/binding-linux-arm64-gnu | 0.161.0 | MIT | development, optional |
+| @oxc-parser/binding-linux-arm64-musl | 0.161.0 | MIT | development, optional |
+| @oxc-parser/binding-linux-ppc64-gnu | 0.161.0 | MIT | development, optional |
+| @oxc-parser/binding-linux-riscv64-gnu | 0.161.0 | MIT | development, optional |
+| @oxc-parser/binding-linux-riscv64-musl | 0.161.0 | MIT | development, optional |
+| @oxc-parser/binding-linux-s390x-gnu | 0.161.0 | MIT | development, optional |
+| @oxc-parser/binding-linux-x64-gnu | 0.161.0 | MIT | development, optional |
+| @oxc-parser/binding-linux-x64-musl | 0.161.0 | MIT | development, optional |
+| @oxc-parser/binding-openharmony-arm64 | 0.161.0 | MIT | development, optional |
+| @oxc-parser/binding-win32-arm64-msvc | 0.161.0 | MIT | development, optional |
+| @oxc-parser/binding-win32-ia32-msvc | 0.161.0 | MIT | development, optional |
+| @oxc-parser/binding-win32-x64-msvc | 0.161.0 | MIT | development, optional |
 | @oxc-project/types | 0.156.0 | MIT | production |
+| @oxc-project/types | 0.161.0 | MIT | development |
+| @oxc-resolver/binding-android-arm-eabi | 11.25.0 | MIT | development, optional |
+| @oxc-resolver/binding-android-arm64 | 11.25.0 | MIT | development, optional |
+| @oxc-resolver/binding-darwin-arm64 | 11.25.0 | MIT | development, optional |
+| @oxc-resolver/binding-darwin-x64 | 11.25.0 | MIT | development, optional |
+| @oxc-resolver/binding-freebsd-x64 | 11.25.0 | MIT | development, optional |
+| @oxc-resolver/binding-linux-arm-gnueabihf | 11.25.0 | MIT | development, optional |
+| @oxc-resolver/binding-linux-arm-musleabihf | 11.25.0 | MIT | development, optional |
+| @oxc-resolver/binding-linux-arm64-gnu | 11.25.0 | MIT | development, optional |
+| @oxc-resolver/binding-linux-arm64-musl | 11.25.0 | MIT | development, optional |
+| @oxc-resolver/binding-linux-ppc64-gnu | 11.25.0 | MIT | development, optional |
+| @oxc-resolver/binding-linux-riscv64-gnu | 11.25.0 | MIT | development, optional |
+| @oxc-resolver/binding-linux-riscv64-musl | 11.25.0 | MIT | development, optional |
+| @oxc-resolver/binding-linux-s390x-gnu | 11.25.0 | MIT | development, optional |
+| @oxc-resolver/binding-linux-x64-gnu | 11.25.0 | MIT | development, optional |
+| @oxc-resolver/binding-linux-x64-musl | 11.25.0 | MIT | development, optional |
+| @oxc-resolver/binding-openharmony-arm64 | 11.25.0 | MIT | development, optional |
+| @oxc-resolver/binding-wasm32-wasi | 11.25.0 | MIT | development, optional |
+| @oxc-resolver/binding-win32-arm64-msvc | 11.25.0 | MIT | development, optional |
+| @oxc-resolver/binding-win32-x64-msvc | 11.25.0 | MIT | development, optional |
 | @playwright/test | 1.65.2 | Apache-2.0 | production |
 | @radix-ui/number | 1.1.3 | MIT | production |
 | @radix-ui/primitive | 1.2.0 | MIT | production |
 | @radix-ui/react-accordion | 1.3.1 | MIT | production |
-| @radix-ui/react-alert-dialog | 1.2.1 | MIT | production |
 | @radix-ui/react-arrow | 1.1.17 | MIT | production |
 | @radix-ui/react-checkbox | 1.4.1 | MIT | production |
 | @radix-ui/react-collapsible | 1.2.1 | MIT | production |
@@ -264,6 +306,7 @@ Digital Character Sheets распространяется по лицензии 
 | @tailwindcss/oxide-win32-x64-msvc | 4.3.5 | MIT | development, optional |
 | @tailwindcss/postcss | 4.3.5 | MIT | development |
 | @tybys/wasm-util | 0.10.3 | MIT | development, optional |
+| @tybys/wasm-util | 0.10.5 | MIT | development, optional |
 | @types/chai | 5.2.3 | MIT | development |
 | @types/debug | 4.1.13 | MIT | production |
 | @types/deep-eql | 4.0.2 | MIT | development |
@@ -412,7 +455,6 @@ Digital Character Sheets распространяется по лицензии 
 | data-view-buffer | 1.0.2 | MIT | development |
 | data-view-byte-length | 1.0.2 | MIT | development |
 | data-view-byte-offset | 1.0.1 | MIT | development |
-| date-fns | 4.4.0 | MIT | production |
 | debug | 3.2.7 | MIT | development |
 | debug | 4.4.3 | MIT | production |
 | decode-named-character-reference | 1.3.0 | MIT | production |
@@ -485,6 +527,7 @@ Digital Character Sheets распространяется по лицензии 
 | fast-levenshtein | 2.0.6 | MIT | development |
 | fast-uri | 3.1.9 | BSD-3-Clause | production |
 | fastq | 1.20.3 | ISC | development |
+| fd-package-json | 2.0.0 | MIT | development |
 | fdir | 6.5.0 | MIT | production |
 | file-entry-cache | 8.0.0 | MIT | development |
 | fill-range | 7.1.1 | MIT | development |
@@ -493,6 +536,7 @@ Digital Character Sheets распространяется по лицензии 
 | flatted | 3.4.4 | ISC | development |
 | for-each | 0.3.5 | MIT | development |
 | form-data | 4.0.6 | MIT | development |
+| formatly | 0.12.3 | MIT | development |
 | framer-motion | 14.14.0 | MIT | production |
 | fs-extra | 11.4.1 | MIT | development |
 | fsevents | 2.3.3 | MIT | production, optional |
@@ -516,6 +560,7 @@ Digital Character Sheets распространяется по лицензии 
 | globals | 14.0.0 | MIT | development |
 | globals | 16.4.0 | MIT | development |
 | globalthis | 1.0.4 | MIT | development |
+| globster | 1.0.1 | ISC | development |
 | gopd | 1.2.0 | MIT | development |
 | graceful-fs | 4.2.11 | ISC | development |
 | has-async-hooks | 1.0.0 | Apache-2.0 | development |
@@ -606,6 +651,7 @@ Digital Character Sheets распространяется по лицензии 
 | jstransformer | 1.0.0 | MIT | development |
 | jsx-ast-utils | 3.3.5 | MIT | development |
 | keyv | 4.5.4 | MIT | development |
+| knip | 6.53.0 | ISC | development |
 | language-subtag-registry | 0.3.23 | CC0-1.0 | development |
 | language-tags | 1.0.9 | MIT | development |
 | levn | 0.4.1 | MIT | development |
@@ -729,11 +775,15 @@ Digital Character Sheets распространяется по лицензии 
 | oniguruma-to-es | 4.3.6 | MIT | production |
 | optionator | 0.9.4 | MIT | development |
 | own-keys | 1.0.2 | MIT | development |
+| oxc-parser | 0.161.0 | MIT | development |
+| oxc-resolver | 11.25.0 | MIT | development |
 | p-limit | 3.1.0 | MIT | development |
 | p-locate | 5.0.0 | MIT | development |
+| package-manager-detector | 1.10.0 | MIT | development |
 | pako | 1.0.11 | (MIT AND Zlib) | development |
 | parent-module | 1.0.1 | MIT | development |
 | parse-entities | 4.0.2 | MIT | production |
+| parse-standard-args | 0.3.0 | MIT | development |
 | path-exists | 4.0.0 | MIT | development |
 | path-key | 3.1.1 | MIT | development |
 | path-parse | 1.0.7 | MIT | development |
@@ -824,6 +874,7 @@ Digital Character Sheets распространяется по лицензии 
 | side-channel-map | 1.0.1 | MIT | development |
 | side-channel-weakmap | 1.0.2 | MIT | development |
 | signal-exit | 3.0.7 | ISC | development |
+| smol-toml | 1.9.1 | BSD-3-Clause | development |
 | smtp-server | 3.21.8 | MIT-0 | development |
 | source-map | 0.7.6 | BSD-3-Clause | production |
 | source-map-js | 1.3.0 | BSD-3-Clause | production |
@@ -844,6 +895,7 @@ Digital Character Sheets распространяется по лицензии 
 | strip-bom | 3.0.0 | MIT | development |
 | strip-final-newline | 2.0.0 | MIT | development |
 | strip-json-comments | 3.1.1 | MIT | development |
+| strip-json-comments | 5.0.3 | MIT | development |
 | style-to-js | 1.1.21 | MIT | production |
 | style-to-object | 1.0.14 | MIT | production |
 | style-to-object | 2.0.2 | MIT | production |
@@ -874,6 +926,7 @@ Digital Character Sheets распространяется по лицензии 
 | typed-array-length | 1.0.8 | MIT | development |
 | typescript | 6.0.3 | Apache-2.0 | development |
 | typescript-eslint | 8.72.2 | MIT | development |
+| unbash | 6.0.6 | ISC | development |
 | unbox-primitive | 1.1.0 | MIT | development |
 | undici-types | 7.24.6 | MIT | production |
 | unified | 11.0.5 | MIT | production |
@@ -895,6 +948,7 @@ Digital Character Sheets распространяется по лицензии 
 | vite | 8.3.7 | MIT | production |
 | vitest | 5.1.2 | MIT | development |
 | void-elements | 3.1.0 | MIT | development |
+| walk-up-path | 4.0.0 | ISC | development |
 | web-namespaces | 2.0.1 | MIT | production |
 | which | 2.0.2 | ISC | development |
 | which-boxed-primitive | 1.1.1 | MIT | development |

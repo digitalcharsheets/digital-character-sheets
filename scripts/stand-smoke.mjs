@@ -60,7 +60,7 @@ function ok(message) {
   console.log(`[stand-smoke] ✓ ${message}`);
 }
 
-const { chromium } = await import('playwright');
+const { chromium } = await import('@playwright/test');
 
 const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext({
