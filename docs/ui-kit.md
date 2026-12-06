@@ -90,6 +90,10 @@ compares counts exactly: adding a site or leaving a stale entry fails.
 | `src/components/import-character-dialog.tsx` | 1 | скрытый нативный file input | не снимается: input[type=file] нельзя заменить |
 | `src/components/sheets/narrative-markdown.tsx` | 1 | GFM-чекбокс рендерит react-markdown | не снимается: часть markdown-рендера |
 
+## Plugins
+
+The kit is available to plugins (`@/components/ui/*` is in the pluginimport allowlist) but not required: `npm run verify` does not scan gamesources, and a plugin may keep its own local `kit/`. See[plugin-sdk.md](plugin-sdk.md#local-kit).
+
 ## Related
 
 - [ui-contract.md](ui-contract.md) — palette, surfaces and status families.
