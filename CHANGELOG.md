@@ -20,6 +20,8 @@ of the app release and remain in the history below.
 
 ## [Unreleased]
 
+## [0.34.0] - 2026-12-06
+
 ### Added
 
 - Dependency licence gate: `npm run licenses:check` reads `package-lock.json`,
@@ -29,18 +31,48 @@ of the app release and remain in the history below.
 - Content similarity scan `scripts/legal/shingles.mjs`: word shingles against a
   private corpus index (`DCS_LEGAL_SHINGLES`) catch reprints that the marker
   list does not know; without the variable the step is skipped.
-
-### Changed
-
-- The takedown procedure and the repeated-infringer rule are public in
-  `SECURITY.md`, and `CONTENT-POLICY.md` links to them.
-
 - Header profile badge: initials on a deterministic colour derived from the
   login (`src/lib/avatar.ts`, `src/components/ui/avatar.tsx`). No network call
   and no stored file; the same login keeps its colour across display-name
   renames and across the three themes. The colour is a secondary cue —
   collisions are expected — and every palette value keeps white initials at
   >= 4.5:1 (`tests/unit/avatar.test.ts`).
+- UI kit contract: `src/components/ui/kit.registry.ts` lists every primitive,
+  its sizes and the allowed one-off overrides, and `tests/unit/ui-kit.test.ts`
+  enforces it. Buttons gain `dense`, `dense-icon`, `touch`, `touch-icon` and
+  `xs` sizes, so height comes from a variant instead of `className`;
+  `ChoiceTile` replaces the raw card buttons on the create page.
+- Game theme: a plugin may declare its own warm token set
+  (`GameTheme.tokens.warm`); manifests without it keep the light set in the
+  warm theme. DH1, DH2, D&D 5e and Sandbox ship warm palettes.
+- Plugin template: a new plugin gets a local `kit/` entry (`index.ts`,
+  `tokens.ts`); `docs/plugin-sdk.md` documents when to reuse it and why the
+  gate does not require it.
+
+### Changed
+
+- The takedown procedure and the repeated-infringer rule are public in
+  `SECURITY.md`, and `CONTENT-POLICY.md` links to them.
+- `docs/deployment.md` and the archive `RUNNING.md` describe an upgrade from a
+  release archive without git: back up the data directory, verify
+  `SHA256SUMS` and its signature, unpack beside the current release, switch
+  the symlink or `WorkingDirectory`, and keep data and config outside.
+- Dependencies updated: the npm minor/patch group and the GitHub Actions group.
+- Game plugins: [DH1 1.32.0](src/games/dh1/CHANGELOG.md),
+  [DH2 1.30.0](src/games/dh2/CHANGELOG.md),
+  [D&D 5e 1.23.0](src/games/dnd5e/CHANGELOG.md) and
+  [Sandbox 1.14.0](src/games/sandbox/CHANGELOG.md) build their collapsible
+  triggers from the local kit and add warm palettes; every plugin keeps its
+  own changelog and version.
+
+### Fixed
+
+- Account deletion calls `POST /api/auth/profile/delete`; the client used the
+  removed endpoint and showed a 405 instead of the password check.
+- The tab icon is rebuilt when the game changes, so the sheet shows its own
+  icon without a reload.
+- The privacy policy describes the mail channel in both languages and only
+  when `mail.enabled`; the text changed, so `PRIVACY_VERSION` is `2026-12-05`.
 
 ## [0.33.2] - 2026-12-05
 
