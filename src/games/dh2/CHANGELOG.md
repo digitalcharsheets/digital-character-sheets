@@ -18,6 +18,16 @@ release that introduced it.
   page references are gone (`src/games/dh2/i18n/{en,ru}.json`). The test that
   pinned the old verbatim text now checks the new wording.
 
+## [1.29.0] - 2026-12-06
+
+### Changed
+
+- Collapsible section headers, the talent row expander and the equipment
+  icon toggles are composed from the plugin's local kit
+  (`src/games/dh2/kit/`), with the same component names and props as DH1.
+  Hover and chevron behaviour is identical across sections; no user-facing
+  behaviour or data changes.
+
 ## [1.28.0] - 2026-12-04
 
 ### Added
