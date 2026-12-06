@@ -9,6 +9,14 @@ plugin. The format follows
 when the stored character format changes, and the migration is listed with the
 release that introduced it.
 
+## [1.22.0] - 2026-12-06
+
+### Changed
+
+- The companions and spell-list section headers are composed from the plugin's
+  local kit (`src/games/dnd5e/kit/`) instead of two inline copies. Visual
+  behaviour is unchanged; the header markup now has one owner.
+
 ## [1.21.0] - 2026-12-04
 
 ### Changed
