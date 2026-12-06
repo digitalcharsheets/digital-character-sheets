@@ -2,24 +2,12 @@
 
 import * as React from 'react';
 
-import {
-  BookOpen,
-  ChevronDown,
-  ChevronRight,
-  Lock,
-  Minus,
-  Plus,
-  ScrollText,
-} from 'lucide-react';
+import { BookOpen, Lock, Minus, Plus, ScrollText } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ChoiceDialog } from '@/components/ui/choice-dialog';
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '@/components/ui/collapsible';
+import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible';
 import {
   Dialog,
   DialogContent,
@@ -76,6 +64,7 @@ import {
 import { dh1ExperienceRows, removeDh1ExperienceEntry } from '../experience';
 import { isCreationFieldLocked } from '../field-policy';
 import { genderLabel, genderOptions, toGenderCode } from '../gender';
+import { SectionTrigger } from '../kit';
 import { DarkHeresyCareerPaths, type DH1Character } from '../types';
 import { EditSaveButton } from './dh-ui-helpers';
 
@@ -292,16 +281,11 @@ const MetaBlock = ({
   const header = (
     <div className="flex items-center justify-between gap-2">
       {collapsible ? (
-        <CollapsibleTrigger className="hover:text-foreground flex items-center gap-1 text-left transition-colors">
+        <SectionTrigger open={open} variant="label">
           <h4 className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
             {title}
           </h4>
-          {open ? (
-            <ChevronDown className="h-3.5 w-3.5" />
-          ) : (
-            <ChevronRight className="h-3.5 w-3.5" />
-          )}
-        </CollapsibleTrigger>
+        </SectionTrigger>
       ) : (
         <h4 className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
           {title}
