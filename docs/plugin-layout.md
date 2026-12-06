@@ -41,6 +41,8 @@ src/games/<id>/
   i18n/ru.json             same key set as en.json
   sections/*.tsx           sheet blocks and dialogs
   slots/*.tsx              slot components/functions used by ui.ts
+  kit/index.ts             local sheet primitives: the only entry sections import
+  kit/tokens.ts            the sheet's density scale (micro/dense/base/touch)
   tests/unit/*.test.ts     plugin contract and mechanics tests (see below)
   tests/visual/*.visual.spec.ts  screenshots of this plugin (optional)
   tests/visual.json        visual coverage requirements (with visual specs)
@@ -49,7 +51,7 @@ src/games/<id>/
 ```
 
 Every path in the tree above is required by the gate except `sections/`,
-`slots/`, `CHANGELOG.md` (documentation, not gated), the visual trio (which
+`slots/`, `kit/`, `CHANGELOG.md` (documentation, not gated), the visual trio (which
 becomes required as a set as soon as one of its files exists) and
 `tests/fixtures/*.json`, which is optional data for the edition's own unit
 tests. `tests/unit/module.test.ts` and
@@ -98,6 +100,12 @@ belongs where.
   hand.
 - **Sections are `sections/<topic>.tsx`; slots are `slots/<slot>.tsx`.**
   `ui.ts` is the only place that assembles the `GameUiSlots` object.
+- **A repeated sheet pattern moves to `kit/`.** `kit/index.ts` is the only
+  entry sections import from; `kit/tokens.ts` declares the sheet's density
+  scale. The kit composes `@/components/ui/*` and the game theme tokens — it
+  never forks them and never imports another game. The second copy of a
+  pattern may stay inline, the third belongs in `kit/`. This is guidance, not
+  a gate: core `verify` does not scan game sources.
 - **Tests are `<topic>.test.ts` under `tests/unit/`.** The folder already says
   which edition it is, so `dh1-fields`/`dh2-psy` become `fields`/`psy`. Visual
   specs are `<page>.visual.spec.ts` under `tests/visual/`.
