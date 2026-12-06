@@ -23,6 +23,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { ChoiceTile } from '@/components/ui/choice-tile';
 import { useTranslation } from '@/context/language-context';
 import { useLocalAuth } from '@/context/local-auth-context';
 import { listCatalog } from '@/games/character-system';
@@ -235,27 +236,18 @@ export default function ManualCharacterCreationPage() {
             <Card data-testid="create-step-game">
               <CardContent className="grid gap-3 pt-6 sm:grid-cols-2">
                 {games.map((catalogGame) => (
-                  <button
+                  <ChoiceTile
                     key={catalogGame.id}
-                    type="button"
+                    title={tUnsafe(catalogGame.nameKey)}
+                    description={tUnsafe(catalogGame.descriptionKey)}
+                    meta={catalogGame.editions
+                      .map((item) => tUnsafe(item.nameKey))
+                      .join(' · ')}
+                    testId={`create-game-${catalogGame.id}`}
                     onClick={() =>
                       go(`?game=${encodeURIComponent(catalogGame.id)}`)
                     }
-                    className="hover:border-primary hover:bg-accent/40 focus-visible:ring-ring rounded-lg border p-4 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
-                    data-testid={`create-game-${catalogGame.id}`}
-                  >
-                    <div className="font-semibold">
-                      {tUnsafe(catalogGame.nameKey)}
-                    </div>
-                    <p className="text-muted-foreground mt-1 text-sm">
-                      {tUnsafe(catalogGame.descriptionKey)}
-                    </p>
-                    <p className="text-muted-foreground mt-3 text-xs">
-                      {catalogGame.editions
-                        .map((item) => tUnsafe(item.nameKey))
-                        .join(' · ')}
-                    </p>
-                  </button>
+                  />
                 ))}
               </CardContent>
             </Card>
@@ -275,24 +267,17 @@ export default function ManualCharacterCreationPage() {
               <CardContent className="space-y-4 pt-6">
                 <div className="grid gap-3 sm:grid-cols-2">
                   {game.editions.map((item) => (
-                    <button
+                    <ChoiceTile
                       key={item.id}
-                      type="button"
+                      title={tUnsafe(item.nameKey)}
+                      description={tUnsafe(item.descriptionKey)}
+                      testId={`create-edition-${item.id}`}
                       onClick={() =>
                         go(
                           `?game=${encodeURIComponent(game.id)}&edition=${encodeURIComponent(item.id)}`,
                         )
                       }
-                      className="hover:border-primary hover:bg-accent/40 focus-visible:ring-ring rounded-lg border p-4 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
-                      data-testid={`create-edition-${item.id}`}
-                    >
-                      <div className="font-semibold">
-                        {tUnsafe(item.nameKey)}
-                      </div>
-                      <p className="text-muted-foreground mt-1 text-sm">
-                        {tUnsafe(item.descriptionKey)}
-                      </p>
-                    </button>
+                    />
                   ))}
                 </div>
               </CardContent>

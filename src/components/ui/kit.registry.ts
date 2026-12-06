@@ -97,6 +97,7 @@ export const KIT: readonly KitPrimitive[] = [
   { id: 'card', file: 'card.tsx' },
   { id: 'checkbox', file: 'checkbox.tsx' },
   { id: 'choice-dialog', file: 'choice-dialog.tsx' },
+  { id: 'choice-tile', file: 'choice-tile.tsx' },
   { id: 'collapsible', file: 'collapsible.tsx' },
   { id: 'dialog', file: 'dialog.tsx' },
   { id: 'dropdown-menu', file: 'dropdown-menu.tsx' },
@@ -166,12 +167,6 @@ export const ALLOWANCES = {
       until: 'не снимается: тема недоступна',
     },
     {
-      file: 'src/app/new/page.tsx',
-      count: 2,
-      reason: 'плитки выбора игры и редакции',
-      until: 'компонент ChoiceTile (этап 4 UIKIT)',
-    },
-    {
       file: 'src/components/settings/totp-card.tsx',
       count: 2,
       reason: 'копируемое значение секрета и URI, а не действие',
@@ -200,12 +195,6 @@ export const ALLOWANCES = {
       count: 1,
       reason: 'GFM-чекбокс рендерит react-markdown',
       until: 'не снимается: часть markdown-рендера',
-    },
-    {
-      file: 'src/app/admin/mail/page.tsx',
-      count: 1,
-      reason: 'сырой чекбокс подтверждения отправки',
-      until: 'компонент Checkbox (этап 4 UIKIT)',
     },
   ] satisfies readonly Allowance[],
 };

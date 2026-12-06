@@ -24,6 +24,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -438,12 +439,15 @@ export default function AdminMailPage() {
                 {t('admin.mailAudience')}: {status.audience}
               </p>
 
-              <label className="flex items-start gap-2 text-sm">
-                <input
-                  type="checkbox"
+              <label
+                htmlFor="mail-confirm-send"
+                className="flex items-start gap-2 text-sm"
+              >
+                <Checkbox
+                  id="mail-confirm-send"
                   className="mt-1"
                   checked={confirmed}
-                  onChange={(event) => setConfirmed(event.target.checked)}
+                  onCheckedChange={(value) => setConfirmed(value === true)}
                 />
                 <span>{t('admin.mailConfirmSend')}</span>
               </label>
