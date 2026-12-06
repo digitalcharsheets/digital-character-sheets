@@ -42,7 +42,6 @@ src/games/<id>/
   sections/*.tsx           sheet blocks and dialogs
   slots/*.tsx              slot components/functions used by ui.ts
   kit/index.ts             local sheet primitives: the only entry sections import
-  kit/tokens.ts            the sheet's density scale (micro/dense/base/touch)
   tests/unit/*.test.ts     plugin contract and mechanics tests (see below)
   tests/visual/*.visual.spec.ts  screenshots of this plugin (optional)
   tests/visual.json        visual coverage requirements (with visual specs)
@@ -101,8 +100,9 @@ belongs where.
 - **Sections are `sections/<topic>.tsx`; slots are `slots/<slot>.tsx`.**
   `ui.ts` is the only place that assembles the `GameUiSlots` object.
 - **A repeated sheet pattern moves to `kit/`.** `kit/index.ts` is the only
-  entry sections import from; `kit/tokens.ts` declares the sheet's density
-  scale. The kit composes `@/components/ui/*` and the game theme tokens — it
+  entry sections import from; a `kit/tokens.ts` scale may join it once a
+  primitive actually needs those numbers (an unused export fails `deadcode`).
+  The kit composes `@/components/ui/*` and the game theme tokens — it
   never forks them and never imports another game. The second copy of a
   pattern may stay inline, the third belongs in `kit/`. This is guidance, not
   a gate: core `verify` does not scan game sources.

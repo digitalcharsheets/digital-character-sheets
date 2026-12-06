@@ -410,8 +410,9 @@ kit (`@/components/ui/*`) and `useTranslation()`.
 
 When several sections repeat the same row, field, collapsible header or
 counter, keep them in `kit/` next to the sheet. `kit/index.ts` is the only
-entry sections import from, and `kit/tokens.ts` declares the sheet's density
-scale (for example `micro 20 / dense 32 / base 40 / touch 44`). The kit
+entry sections import from; when a primitive needs the sheet's density scale
+(for example `micro 20 / dense 32 / base 40 / touch 44`), it moves into a
+`kit/tokens.ts` file that the primitive actually imports. The kit
 composes the host components and `ui.theme` tokens; it must not fork them, add
 its own colour variables or import another game. The third copy of a pattern
 moves into the kit — this is guidance, not a gate, because `npm run verify`
