@@ -2,25 +2,12 @@
 
 import * as React from 'react';
 
-import {
-  ChevronDown,
-  ChevronUp,
-  Edit,
-  Info,
-  Minus,
-  Plus,
-  Save,
-  Trash2,
-} from 'lucide-react';
+import { Edit, Info, Minus, Plus, Save, Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '@/components/ui/collapsible';
+import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -40,6 +27,7 @@ import { useCharacterContext, useTranslation } from '@/games/plugin-host';
 import { cn } from '@/lib/utils';
 
 import { spellAttackBonus, spellSaveDc } from '../derive';
+import { SectionHeader } from '../kit';
 import type { DnDAbility, Spell, SpellcastingEntry } from '../types';
 
 const EditSaveButton = ({
@@ -445,22 +433,7 @@ export function DndSpellsSection({
       )}
     >
       <div className="mb-4 flex items-center justify-center">
-        <CollapsibleTrigger asChild>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="flex h-auto items-center gap-2 p-0 hover:bg-transparent"
-          >
-            <h2 className="font-headline text-2xl font-bold">
-              {t('dnd.spellList')}
-            </h2>
-            {isSpellsOpen ? (
-              <ChevronUp className="h-5 w-5" />
-            ) : (
-              <ChevronDown className="h-5 w-5" />
-            )}
-          </Button>
-        </CollapsibleTrigger>
+        <SectionHeader open={isSpellsOpen} title={t('dnd.spellList')} />
       </div>
 
       <CollapsibleContent className="space-y-6">

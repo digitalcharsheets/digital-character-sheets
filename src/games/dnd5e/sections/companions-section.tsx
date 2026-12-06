@@ -2,17 +2,14 @@
 
 import * as React from 'react';
 
-import { ChevronDown, ChevronUp, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '@/components/ui/collapsible';
+import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible';
 import { useCharacterContext, useTranslation } from '@/games/plugin-host';
 import { cn } from '@/lib/utils';
 
+import { SectionHeader } from '../kit';
 import type { DnDCompanion } from '../types';
 import { CompanionSheet } from './companion-sheet';
 
@@ -120,22 +117,7 @@ export function DndCompanionsSection({
         его до «Comp…». С md заголовок снова по центру, кнопка — справа.
       */}
       <div className="relative mb-6 flex flex-wrap items-center justify-between gap-2 md:justify-center">
-        <CollapsibleTrigger asChild>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="flex h-auto items-center gap-2 p-0 hover:bg-transparent"
-          >
-            <h2 className="font-headline text-2xl font-bold">
-              {t('dnd.companions')}
-            </h2>
-            {isCompanionsOpen ? (
-              <ChevronUp className="h-5 w-5" />
-            ) : (
-              <ChevronDown className="h-5 w-5" />
-            )}
-          </Button>
-        </CollapsibleTrigger>
+        <SectionHeader open={isCompanionsOpen} title={t('dnd.companions')} />
         {showEditButtons && (
           <div className="md:absolute md:top-1/2 md:right-0 md:-translate-y-1/2">
             <Button size="sm" variant="outline" onClick={handleAddCompanion}>
