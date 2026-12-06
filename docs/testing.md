@@ -318,7 +318,11 @@ Playwright renders the app in Chromium and compares screenshots with the
 baselines in `tests/visual/__screenshots__/`.
 
 - Projects: `desktop` (1440×900) and `mobile` (Pixel 7); host `tablet`
-  (1024×768) only for `tests/visual/tablet.spec.ts` (dashboard, settings).
+  (1024×768) only for `tests/visual/tablet.spec.ts`, which covers dashboard,
+  settings, new, admin, archive and the guest share link. The same file has a
+  768×1024 portrait block (`dashboard`, `settings`, `new`, `admin`, `archive`,
+  `share`) because the narrow tablet reflows those screens; portrait PNGs use
+  the `*-portrait-*` suffix so they do not collide with the landscape set.
   Plugin specs run in `desktop-games` / `mobile-games` / `tablet-games`: their
   own `testDir` is `src/games`, a project-level `snapshotPathTemplate` keeps
   the baselines under the same `tests/visual/__screenshots__/` root, and the
@@ -367,7 +371,7 @@ The core shell is part of the screenshots, not just of the CSS:
   `/settings`, `/stats-editor`, `/admin`, `/admin/mail`,
   `/reset-password`, `/verify-email`, errors and 404. The legal pages keep
   their text/version SHA: adding the ToC changed anchors, not the article.
-- The full suite is 471 tests and 307 baselines across desktop/mobile/tablet
+- The full suite is 512 tests and 326 baselines across desktop/mobile/tablet
   and plugin projects. `npm run test:visual:update` rewrites baselines; update
   them deliberately after a shell/width/theme change, never to hide a diff.
 - `scripts/visual.sh` builds the app (unless `--skip-build`), starts a temporary

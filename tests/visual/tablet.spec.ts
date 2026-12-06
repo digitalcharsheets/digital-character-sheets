@@ -1,28 +1,36 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 import {
-  expectNoHorizontalOverflow,
-  getState,
+  expectNoRawI18nKeys,
   mockSecondFactorLogin,
   openApp,
-  openDialog,
   prepare,
   screenshotPage,
-  sheetPath,
   submitLoginPassword,
-  waitForScrollSettled,
 } from './helpers';
+import { readAdminState, readGuestShare } from './state';
 
 /**
  * ─── LANDMARK: HOST TABLET BASELINES ──────────────────────────────────────
- * Планшетные эталоны **хоста** (1024x768): дашборд и настройки. Сценарии
- * листов переехали в свои игры — `src/games/<id>/tests/visual/*.visual.spec.ts`
- * с тегом `@tablet` (проект `tablet-games`), потому что раскладка и тема
- * листа принадлежат редакции.
+ * Планшетные эталоны **хоста**: 1024x768 для дашборда, настроек, создания,
+ * админки, архива и гостевой ссылки; 768x1024 — для экранов, у которых на
+ * узком планшете меняется раскладка (дашборд, настройки, создание, админка,
+ * архив, гостевая ссылка). Сценарии листов переехали в свои игры —
+ * `src/games/<id>/tests/visual/*.visual.spec.ts` с тегом `@tablet` (проект
+ * `tablet-games`), потому что раскладка и тема листа принадлежат редакции.
  *
  * Проект `tablet` ограничен этим файлом (`testMatch` в playwright.config.ts),
  * поэтому остальные host-спеки не порождают третий набор PNG.
  */
+
+/** Вернуть страницу в начало: `fill` поля поиска прокручивает её вниз. */
+async function scrollPageTop(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    document.querySelector('main')?.scrollTo(0, 0);
+    window.scrollTo(0, 0);
+  });
+}
+
 test.describe('планшет 1024x768', () => {
   test('dashboard — en', { tag: '@fast' }, async ({ page, context }) => {
     await prepare(context);
@@ -60,5 +68,157 @@ test.describe('планшет 1024x768', () => {
       page.getByRole('heading', { name: 'Profile Settings' }),
     ).toBeVisible();
     await screenshotPage(page, 'settings-en.png');
+  });
+
+  test('new — en', { tag: '@fast' }, async ({ page, context }) => {
+    await prepare(context);
+    await openApp(page, '/new');
+    await expect(
+      page.getByRole('heading', { name: 'Create New Character', level: 1 }),
+    ).toBeVisible();
+    await screenshotPage(page, 'new-en.png');
+  });
+
+  test('new — ru', { tag: '@fast' }, async ({ page, context }) => {
+    await prepare(context, { language: 'ru' });
+    await openApp(page, '/new');
+    await expect(
+      page.getByRole('heading', { name: 'Создать нового персонажа', level: 1 }),
+    ).toBeVisible();
+    await screenshotPage(page, 'new-ru.png');
+  });
+
+  test('admin — en', { tag: '@fast' }, async ({ page, context }) => {
+    test.skip(
+      !readAdminState(),
+      'нет админского аккаунта в .visual-state.json',
+    );
+
+    await prepare(context, { account: 'admin' });
+    await openApp(page, '/admin');
+    // Числа в карточках статистики глобальные (зависят от числа аккаунтов),
+    // поэтому фильтр оставляет только служебные visual-admin-*: три строки
+    // и стабильные счётчики.
+    await page.getByTestId('admin-search').fill('visual-admin-');
+    await expect(page.getByTestId('admin-user-row')).toHaveCount(3);
+    await scrollPageTop(page);
+    await screenshotPage(page, 'admin-en.png');
+  });
+
+  test('admin — ru', { tag: '@fast' }, async ({ page, context }) => {
+    test.skip(
+      !readAdminState(),
+      'нет админского аккаунта в .visual-state.json',
+    );
+
+    await prepare(context, { account: 'admin', language: 'ru' });
+    await openApp(page, '/admin');
+    await page.getByTestId('admin-search').fill('visual-admin-');
+    await expect(page.getByTestId('admin-user-row')).toHaveCount(3);
+    await scrollPageTop(page);
+    await screenshotPage(page, 'admin-ru.png');
+  });
+
+  test('archive — en', { tag: '@fast' }, async ({ page, context }) => {
+    await prepare(context);
+    await openApp(page, '/archive');
+    await expect(page.getByTestId('archive-page')).toBeVisible();
+    await expectNoRawI18nKeys(page, 'архив tablet (en)');
+    await screenshotPage(page, 'archive-en.png');
+  });
+
+  test('archive — ru', { tag: '@fast' }, async ({ page, context }) => {
+    await prepare(context, { language: 'ru' });
+    await openApp(page, '/archive');
+    await expect(page.getByTestId('archive-page')).toBeVisible();
+    await expectNoRawI18nKeys(page, 'архив tablet (ru)');
+    await screenshotPage(page, 'archive-ru.png');
+  });
+
+  test('share — en', { tag: '@fast' }, async ({ page, context }) => {
+    const share = readGuestShare();
+    test.skip(!share, 'нет DCS_VISUAL_DATA_DIR: ссылка не засеяна');
+
+    await prepare(context, { authenticated: false });
+    await openApp(page, `/share/${share!.token}`);
+    await expect(page.getByTestId('shared-read-only-banner')).toBeVisible();
+    await expectNoRawI18nKeys(page, 'гостевая ссылка tablet (en)');
+    await screenshotPage(page, 'share-sheet-en.png');
+  });
+
+  test('share — ru', { tag: '@fast' }, async ({ page, context }) => {
+    const share = readGuestShare();
+    test.skip(!share, 'нет DCS_VISUAL_DATA_DIR: ссылка не засеяна');
+
+    await prepare(context, { authenticated: false, language: 'ru' });
+    await openApp(page, `/share/${share!.token}`);
+    await expect(page.getByTestId('shared-read-only-banner')).toBeVisible();
+    await expectNoRawI18nKeys(page, 'гостевая ссылка tablet (ru)');
+    await screenshotPage(page, 'share-sheet-ru.png');
+  });
+});
+
+/**
+ * Узкий планшет 768x1024: та же полоса `tablet` (ниже 768 начинается
+ * телефонный React-режим), но раскладка уже другая — шапка, сетки карточек
+ * и формы в одну колонку. Снимки отличаются суффиксом `portrait`, иначе они
+ * перезаписали бы альбомные эталоны того же проекта.
+ */
+test.describe('планшет 768x1024 (портрет)', () => {
+  test.use({ viewport: { width: 768, height: 1024 } });
+
+  test('dashboard — en', { tag: '@fast' }, async ({ page, context }) => {
+    await prepare(context);
+    await openApp(page, '/');
+    await screenshotPage(page, 'dashboard-portrait-en.png');
+  });
+
+  test('settings — en', { tag: '@fast' }, async ({ page, context }) => {
+    await prepare(context, { account: 'canonical' });
+    await openApp(page, '/settings');
+    await expect(
+      page.getByRole('heading', { name: 'Profile Settings' }),
+    ).toBeVisible();
+    await screenshotPage(page, 'settings-portrait-en.png');
+  });
+
+  test('new — en', { tag: '@fast' }, async ({ page, context }) => {
+    await prepare(context);
+    await openApp(page, '/new');
+    await expect(
+      page.getByRole('heading', { name: 'Create New Character', level: 1 }),
+    ).toBeVisible();
+    await screenshotPage(page, 'new-portrait-en.png');
+  });
+
+  test('admin — en', { tag: '@fast' }, async ({ page, context }) => {
+    test.skip(
+      !readAdminState(),
+      'нет админского аккаунта в .visual-state.json',
+    );
+
+    await prepare(context, { account: 'admin' });
+    await openApp(page, '/admin');
+    await page.getByTestId('admin-search').fill('visual-admin-');
+    await expect(page.getByTestId('admin-user-row')).toHaveCount(3);
+    await scrollPageTop(page);
+    await screenshotPage(page, 'admin-portrait-en.png');
+  });
+
+  test('archive — en', { tag: '@fast' }, async ({ page, context }) => {
+    await prepare(context);
+    await openApp(page, '/archive');
+    await expect(page.getByTestId('archive-page')).toBeVisible();
+    await screenshotPage(page, 'archive-portrait-en.png');
+  });
+
+  test('share — en', { tag: '@fast' }, async ({ page, context }) => {
+    const share = readGuestShare();
+    test.skip(!share, 'нет DCS_VISUAL_DATA_DIR: ссылка не засеяна');
+
+    await prepare(context, { authenticated: false });
+    await openApp(page, `/share/${share!.token}`);
+    await expect(page.getByTestId('shared-read-only-banner')).toBeVisible();
+    await screenshotPage(page, 'share-sheet-portrait-en.png');
   });
 });
