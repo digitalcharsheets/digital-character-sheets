@@ -9,6 +9,15 @@ reference plugin. The format follows
 when the stored character format changes, and the migration is listed with the
 release that introduced it.
 
+## [1.13.0] - 2026-12-06
+
+### Changed
+
+- The sheet helpers (`SectionCard`, `EditSaveButton`, section prop and handle
+  types) moved to `kit/`, the single entry sections import from. The reference
+  plugin now shows the same local-kit shape a new game should copy; behaviour
+  is unchanged.
+
 ## [1.12.0] - 2026-12-04
 
 ### Changed
