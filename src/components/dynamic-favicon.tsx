@@ -3,6 +3,8 @@
 
 import { useEffect } from 'react';
 
+import { faviconHref } from '@/lib/favicon-href';
+
 /**
  * ─── LANDMARK: DYNAMIC_FAVICON ──────────────────────────────────────────────
  * Иконка вкладки выбранной игры. Путь приходит из слота плагина
@@ -15,7 +17,6 @@ import { useEffect } from 'react';
  * узлами: после удаления следующий переход по SPA падал с `removeChild of
  * null`.
  */
-const DEFAULT_ICON = '/favicon-default.png';
 const LINK_ID = 'dynamic-favicon';
 
 /**
@@ -35,8 +36,9 @@ function createIconLink(href?: string): HTMLLinkElement {
   // Без sizes Chromium считает иконку 16×16 и может предпочесть кадр 16 из
   // favicon.ico; мастер игры — 32×32, объявляем честно.
   link.setAttribute('sizes', '32x32');
-  // Кэш-баст: браузер держит иконку по URL, смена игры должна её обновить.
-  link.href = `${href || DEFAULT_ICON}?v=${Date.now()}`;
+  // Ревизия кэша детерминирована: URL меняется вместе с мастерами иконок,
+  // а не на каждый маунт.
+  link.href = faviconHref(href);
   return link;
 }
 
