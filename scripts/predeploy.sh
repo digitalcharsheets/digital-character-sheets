@@ -255,6 +255,13 @@ node scripts/docs/meta.mjs --check \
   || die "docs/meta.json расходится с картой docs/README.md (запустите npm run docs:generate)"
 ok "карта документации и meta.json в синхроне"
 
+# Каталог кита генерится из реестра примитивов: страница не должна расходиться
+# с кодом, иначе описание размеров и allowance-ов снова станет ручным.
+step "4/9 каталог кита (scripts/ui/kit-doc.mjs --check)"
+node --no-warnings scripts/ui/kit-doc.mjs --check \
+  || die "docs/ui-kit.md расходится с kit.registry.ts (запустите npm run ui:kit)"
+ok "каталог кита и реестр в синхроне"
+
 # Раскладка тестов: лимит 400 строк на файл в tests/unit и запрет тестов одной
 # редакции в хосте (их место — src/games/<id>/tests/unit).
 step "4/9 раскладка тестов (scripts/tests/check-test-layout.mjs)"

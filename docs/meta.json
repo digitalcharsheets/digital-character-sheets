@@ -3,6 +3,7 @@
   "pages": [
     "architecture",
     "ui-contract",
+    "ui-kit",
     "plugin-sdk",
     "game-modules",
     "plugin-layout",

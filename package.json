@@ -60,6 +60,7 @@
     "plugins:scaffold": "node scripts/plugins/scaffold.mjs",
     "icons:build": "node scripts/icons/build.mjs",
     "icons:check": "node scripts/icons/build.mjs --check",
+    "ui:kit": "node --no-warnings scripts/ui/kit-doc.mjs",
     "ui:palette": "node scripts/ui/palette-shot.mjs",
     "plugins:check": "node scripts/plugins/generate.mjs --check",
     "plugins:layout": "node scripts/plugins/check-layout.mjs",

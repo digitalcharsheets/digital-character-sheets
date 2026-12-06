@@ -332,5 +332,6 @@ unchanged.
 ## Related
 
 - [architecture.md](architecture.md) — shell, widths, `PageHeader`.
+- [ui-kit.md](ui-kit.md) — component inventory, size pairs and open allowances.
 - [testing.md](testing.md) — visual contract and the 144 matrix.
 - [decisions.md](decisions.md#related) — D35.
