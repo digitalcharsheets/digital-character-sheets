@@ -48,6 +48,7 @@ export function Avatar({ seed, name, size, className }: AvatarProps) {
   return (
     <span
       aria-hidden
+      data-testid="user-avatar"
       className={cn(avatarVariants({ size }), className)}
       style={{ backgroundColor: avatarColor(seed || name || '') }}
     >

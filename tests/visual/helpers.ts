@@ -345,7 +345,13 @@ export async function screenshotPage(
 ): Promise<void> {
   await settle(page);
   await expect(page).toHaveScreenshot(name, {
-    ...(options.mask ? { mask: options.mask } : {}),
+    // Аватар в шапке окрашен по логину, а логин визуальных аккаунтов зависит
+    // от номера воркера: под параллельной нагрузкой он меняется от запуска к
+    // запуску. Цвет — украшение личности, не предмет снимка, поэтому маска.
+    mask: [
+      page.locator('[data-testid="user-avatar"]'),
+      ...(options.mask ?? []),
+    ],
     ...(options.maxDiffPixelRatio !== undefined
       ? { maxDiffPixelRatio: options.maxDiffPixelRatio }
       : {}),
