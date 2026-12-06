@@ -9,6 +9,12 @@ reference plugin. The format follows
 when the stored character format changes, and the migration is listed with the
 release that introduced it.
 
+## [1.14.0] - 2026-12-06
+
+### Added
+
+- Warm theme tokens for the sheet: the reference plugin now shows the same three-theme shape a new game should copy.
+
 ## [1.13.0] - 2026-12-06
 
 ### Changed

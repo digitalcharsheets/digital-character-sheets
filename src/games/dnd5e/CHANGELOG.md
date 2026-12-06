@@ -9,6 +9,12 @@ plugin. The format follows
 when the stored character format changes, and the migration is listed with the
 release that introduced it.
 
+## [1.23.0] - 2026-12-06
+
+### Added
+
+- Warm theme tokens for the sheet: the plugin now has its own warm palette in addition to light and dark.
+
 ## [1.22.0] - 2026-12-06
 
 ### Changed

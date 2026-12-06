@@ -4,7 +4,7 @@
   "id": "sandbox",
   "gameId": "sandbox",
   "shortCode": "sandbox",
-  "version": "1.13.0",
+  "version": "1.14.0",
   "order": 900,
   "defaultStatus": "test",
   "name": {
@@ -125,6 +125,20 @@
           "muted": "160 15% 18%",
           "border": "160 15% 28%",
           "ring": "150 45% 58%",
+          "radius": "0.25rem"
+        },
+        "warm": {
+          "background": "42 30% 95%",
+          "foreground": "35 25% 14%",
+          "card": "42 28% 97%",
+          "card-foreground": "35 25% 14%",
+          "primary": "150 40% 30%",
+          "primary-foreground": "40 30% 98%",
+          "accent": "40 35% 88%",
+          "accent-foreground": "30 25% 15%",
+          "muted": "40 20% 91%",
+          "border": "38 20% 78%",
+          "ring": "150 40% 30%",
           "radius": "0.25rem"
         }
       },

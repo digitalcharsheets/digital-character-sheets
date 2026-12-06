@@ -18,6 +18,12 @@ release that introduced it.
   page references are gone (`src/games/dh2/i18n/{en,ru}.json`). The test that
   pinned the old verbatim text now checks the new wording.
 
+## [1.30.0] - 2026-12-06
+
+### Added
+
+- Warm theme tokens for the sheet: the plugin now has its own warm palette in addition to light and dark.
+
 ## [1.29.0] - 2026-12-06
 
 ### Changed

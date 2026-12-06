@@ -4,7 +4,7 @@
   "id": "dh2",
   "gameId": "darkHeresy",
   "shortCode": "dh2e",
-  "version": "1.29.0",
+  "version": "1.30.0",
   "order": 30,
   "defaultStatus": "published",
   "name": {
@@ -161,6 +161,17 @@
           "radius": "0.25rem",
           "card": "30 12% 18%",
           "border": "26 20% 40%"
+        },
+        "warm": {
+          "background": "32 30% 93%",
+          "card": "32 26% 96%",
+          "primary": "18 64% 38%",
+          "primary-foreground": "40 40% 97%",
+          "accent": "30 42% 85%",
+          "accent-foreground": "20 30% 15%",
+          "border": "28 24% 72%",
+          "ring": "18 64% 38%",
+          "radius": "0.25rem"
         }
       },
       "font": "fonts.ts#pluginFont"

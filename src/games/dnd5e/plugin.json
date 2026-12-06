@@ -4,7 +4,7 @@
   "id": "dnd5e",
   "gameId": "dnd",
   "shortCode": "dnd5e",
-  "version": "1.22.0",
+  "version": "1.23.0",
   "order": 10,
   "defaultStatus": "published",
   "name": {
@@ -109,6 +109,16 @@
           "accent-foreground": "40 30% 95%",
           "border": "350 20% 32%",
           "ring": "355 60% 60%"
+        },
+        "warm": {
+          "background": "35 30% 94%",
+          "card": "35 26% 96%",
+          "primary": "355 58% 38%",
+          "primary-foreground": "30 30% 97%",
+          "accent": "30 42% 88%",
+          "accent-foreground": "20 30% 15%",
+          "border": "24 20% 78%",
+          "ring": "355 58% 38%"
         }
       },
       "font": "fonts.ts#pluginFont"
