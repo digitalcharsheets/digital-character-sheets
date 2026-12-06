@@ -334,8 +334,8 @@ export function LocalAuthProvider({ children }: { children: ReactNode }) {
   const deleteAccount = useCallback(
     async (password: string, code?: string): Promise<LoginResult> => {
       try {
-        const res = await fetch('/api/auth/profile', {
-          method: 'DELETE',
+        const res = await fetch('/api/auth/profile/delete', {
+          method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             password,
