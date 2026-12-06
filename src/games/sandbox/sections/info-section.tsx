@@ -9,12 +9,12 @@ import { Label } from '@/components/ui/label';
 import { useCharacterContext, useTranslation } from '@/games/plugin-host';
 
 import { isCreationFieldLocked } from '../field-policy';
-import type { SandboxCharacter } from '../types';
 import {
   SectionCard,
   type SandboxSectionProps,
   type SectionHandle,
-} from '../ui-helpers';
+} from '../kit';
+import type { SandboxCharacter } from '../types';
 
 /**
  * ─── PATTERN: SECTION SAVE (P02) ──────────────────────────────────────────

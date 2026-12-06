@@ -9,17 +9,17 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useCharacterContext, useTranslation } from '@/games/plugin-host';
 
+import {
+  SectionCard,
+  type SandboxSectionProps,
+  type SectionHandle,
+} from '../kit';
 import { totalScore } from '../rules';
 import {
   SANDBOX_STATS,
   type SandboxCharacter,
   type SandboxStat,
 } from '../types';
-import {
-  SectionCard,
-  type SandboxSectionProps,
-  type SectionHandle,
-} from '../ui-helpers';
 
 /**
  * ─── PATTERN: DERIVED + MANUAL OVERRIDE (P04) ─────────────────────────────

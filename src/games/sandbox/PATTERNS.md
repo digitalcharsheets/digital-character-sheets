@@ -12,7 +12,7 @@
 | № | Паттерн | Файл | Что показывает | Тест | Статус |
 | --- | --- | --- | --- | --- | --- |
 | P01 | Коллекция и перетаскивание | `sections/collection-section.tsx` | `SortableRows`, `moveItem`, read-only | `collections.test.ts` | готов |
-| P02 | Секционное сохранение | `ui-helpers.tsx`, `sheet.tsx`, `sections/info-section.tsx` | Edit/Save секции, `saveAll`, несохранённые правки | `section-contract.test.ts` + visual | готов |
+| P02 | Секционное сохранение | `kit/ui-helpers.tsx`, `kit/index.ts`, `sheet.tsx`, `sections/info-section.tsx` | Edit/Save секции, `saveAll`, несохранённые правки | `section-contract.test.ts` + visual | готов |
 | P03 | Вложенная сущность | `sections/companion-section.tsx` | виртуальный id, `updateEmbedded` | `legacy.test.ts` | готов |
 | P04 | Производные и ручная поправка | `derive.ts`, `sections/derived-section.tsx` | `derive`, `derived`, сброс к формуле | `derive.test.ts` | готов |
 | P05 | Прогрессия и журнал | `sections/progression-section.tsx` | `ExperienceLogSheet`, покупка-патч, симметричное удаление | `progression.test.ts` | готов |

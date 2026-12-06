@@ -416,7 +416,9 @@ entry sections import from; when a primitive needs the sheet's density scale
 composes the host components and `ui.theme` tokens; it must not fork them, add
 its own colour variables or import another game. The third copy of a pattern
 moves into the kit — this is guidance, not a gate, because `npm run verify`
-does not scan game sources (the core kit guard stops at the core). Layout bands in
+does not scan game sources (the core kit guard stops at the core). The
+`sandbox` plugin is the reference sample: its `kit/` is small on purpose and
+shows the shape a new game should copy. Layout bands in
 `sheet.module.css` must be **container queries** (`@container`), not `@media`:
 the host shell is laid out in `100/scale vw`, and only the container sees how
 much room the sheet actually has at «Масштаб интерфейса» ≠ 100%. If a section is

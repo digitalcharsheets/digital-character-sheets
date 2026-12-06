@@ -7,6 +7,7 @@ import type { GameSheetProps, SheetHandle } from '@/games/types';
 import { cn } from '@/lib/utils';
 
 import { CreationReviewBanner } from './creation-review-banner';
+import type { SectionHandle } from './kit';
 import { CollectionSection } from './sections/collection-section';
 import { CompanionSection } from './sections/companion-section';
 import { ConditionsSection } from './sections/conditions-section';
@@ -17,7 +18,6 @@ import { NarrativeSection } from './sections/narrative-section';
 import { ProgressionSection } from './sections/progression-section';
 import styles from './sheet.module.css';
 import type { SandboxCharacter } from './types';
-import type { SectionHandle } from './ui-helpers';
 
 /**
  * Лист песочницы — композиция секций, а не один компонент.

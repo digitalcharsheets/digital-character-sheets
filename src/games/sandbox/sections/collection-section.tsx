@@ -32,13 +32,13 @@ import {
   reorderItems,
   updateItem,
 } from '../items';
-import { carryWeightOf } from '../rules';
-import type { SandboxItem } from '../types';
 import {
   SectionCard,
   type SandboxSectionProps,
   type SectionHandle,
-} from '../ui-helpers';
+} from '../kit';
+import { carryWeightOf } from '../rules';
+import type { SandboxItem } from '../types';
 
 /**
  * ─── PATTERN: SORTABLE COLLECTION (P01) ───────────────────────────────────

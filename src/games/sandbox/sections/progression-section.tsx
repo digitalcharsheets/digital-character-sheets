@@ -30,15 +30,15 @@ import {
 import { cn } from '@/lib/utils';
 
 import { FIELD_LIMITS } from '../../shared/limits';
-import { purchaseKindKey } from '../labels';
-import { buyPurchase, purchaseIssues, removePurchase } from '../progression';
-import { freeExperience } from '../rules';
-import { SANDBOX_PURCHASE_KINDS, type SandboxPurchaseKind } from '../types';
 import {
   SectionCard,
   type SandboxSectionProps,
   type SectionHandle,
-} from '../ui-helpers';
+} from '../kit';
+import { purchaseKindKey } from '../labels';
+import { buyPurchase, purchaseIssues, removePurchase } from '../progression';
+import { freeExperience } from '../rules';
+import { SANDBOX_PURCHASE_KINDS, type SandboxPurchaseKind } from '../types';
 
 /**
  * ─── PATTERN: PROGRESSION JOURNAL (P05) ───────────────────────────────────

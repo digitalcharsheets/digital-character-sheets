@@ -8,17 +8,17 @@ import {
   useTranslation,
 } from '@/games/plugin-host';
 
+import {
+  SectionCard,
+  type SandboxSectionProps,
+  type SectionHandle,
+} from '../kit';
 import { conditionKindKey } from '../labels';
 import {
   SANDBOX_CONDITION_KINDS,
   type SandboxCondition,
   type SandboxConditionKind,
 } from '../types';
-import {
-  SectionCard,
-  type SandboxSectionProps,
-  type SectionHandle,
-} from '../ui-helpers';
 
 /**
  * ─── PATTERN: STRUCTURED CONDITIONS (P06) ─────────────────────────────────

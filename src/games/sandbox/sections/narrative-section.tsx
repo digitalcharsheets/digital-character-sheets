@@ -11,12 +11,12 @@ import {
   useTranslation,
 } from '@/games/plugin-host';
 
-import { addNoteTab, updateNoteTab } from '../narrative';
 import {
   SectionCard,
   type SandboxSectionProps,
   type SectionHandle,
-} from '../ui-helpers';
+} from '../kit';
+import { addNoteTab, updateNoteTab } from '../narrative';
 
 /**
  * ─── PATTERN: NOTE TABS + NARRATIVE SHEET (P07) ───────────────────────────

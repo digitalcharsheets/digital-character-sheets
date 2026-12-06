@@ -10,12 +10,12 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useCharacterContext, useTranslation } from '@/games/plugin-host';
 
-import type { SandboxCompanion } from '../types';
 import {
   SectionCard,
   type SandboxSectionProps,
   type SectionHandle,
-} from '../ui-helpers';
+} from '../kit';
+import type { SandboxCompanion } from '../types';
 
 /**
  * ─── PATTERN: NESTED ENTITY (P03) ─────────────────────────────────────────
