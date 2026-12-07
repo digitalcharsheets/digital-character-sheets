@@ -281,7 +281,10 @@ export default function DashboardPage() {
                           key={character.id}
                           character={character}
                           accent={Boolean(
-                            themeFlags && systemId && !themeFlags[systemId],
+                            themeFlags &&
+                            gameThemeEnabled &&
+                            systemId &&
+                            !themeFlags[systemId],
                           )}
                         />
                       );

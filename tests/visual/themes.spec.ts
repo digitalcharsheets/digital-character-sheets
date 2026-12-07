@@ -22,18 +22,28 @@ test.describe('темы', () => {
     async ({ page, context }) => {
       const state = getState();
       await prepare(context, { gameTheme: false });
+
+      // Дашборд без акцента редакции: атрибут рисует и рамку, и полосу
+      // слева, поэтому при выключенном оформлении его не должно быть вовсе —
+      // иначе цвета берутся из неопределённой `--card-accent` и карточка чернеет.
+      await openApp(page, '/');
+      await expect(page.getByTestId('character-card').first()).toBeVisible();
+      await expect(page.locator('[data-card-accent]')).toHaveCount(0);
+
+      // Лист: обёртки темы игры тоже нет.
       await openApp(page, sheetPath(state.dndId));
       await expect(
         page.getByRole('heading', { name: 'Seraphina Vael' }),
       ).toBeVisible();
-      // Игрок не включал оформление: обёртки темы игры нет вовсе.
       await expect(page.locator('[data-system]')).toHaveCount(0);
 
-      // Тот же лист после включения глобальной настройки получает тему игры.
+      // После включения глобальной настройки акцент и тема возвращаются.
       await page.evaluate(
         (key) => localStorage.setItem(key, '1'),
         GAME_THEME_STORAGE_KEY,
       );
+      await openApp(page, '/');
+      await expect(page.locator('[data-card-accent]').first()).toBeVisible();
       await openApp(page, sheetPath(state.dndId));
       await expect(page.locator('[data-system]')).toHaveCount(1);
     },
