@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { dh2BulkEditor } from '@/games/dh2/bulk-editor';
+import { PSY_RATING_MAX } from '@/games/dh2/psy';
 import type { BulkEditorTable } from '@/games/types';
 
 /**
@@ -50,6 +51,9 @@ describe('таблицы жизненных показателей', () => {
   it('dh2: psy rating в колонках и патче, элитные/аптитюды — не bulk', () => {
     const table = tableOf('dh2-vitals');
     expect(table.columns.map((column) => column.key)).toContain('psyRating');
+    expect(
+      table.columns.find((column) => column.key === 'psyRating')?.max,
+    ).toBe(PSY_RATING_MAX);
     const character = {
       wounds: { current: 5, max: 12, notes: '' },
       fatePoints: { current: 1, max: 3, notes: '' },
@@ -75,6 +79,17 @@ describe('таблицы жизненных показателей', () => {
     });
     expect(patch.wounds.max).toBe(20);
     expect(patch.experience).toBe(900);
+
+    // Потолок рейтинга 10 держит и массовый редактор.
+    const clamped = table.apply(character as never, {
+      woundsMax: 12,
+      fateMax: 3,
+      insanity: 2,
+      corruption: 0,
+      psyRating: 14,
+      experience: 500,
+    }) as Record<string, any>;
+    expect(clamped.psy.rating).toBe(PSY_RATING_MAX);
   });
 
   it('dh2: таблицы и вкладки редакции', () => {

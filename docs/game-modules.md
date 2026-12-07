@@ -195,7 +195,7 @@ sheet follows the edition instead of sharing a switch:
 | Progression | career path, rank graph and `rankChoices` (fork → chosen node); `rank` and `characterClass` are derived from career and spent XP | no ranks or paths; manual XP journal |
 | Wealth | throne gelt and monthly income on the sheet; the "Collect salary" button adds the monthly income to the current capital | wealth hidden; Influence is the resource |
 | Requisition | not a rule | Influence + availability/craftsmanship target (`influence.ts`) |
-| Psychic | one discipline plus a power list (`psy.discipline`) | free-text disciplines/powers, psy rating purchase hint, elite advances |
+| Psychic | one discipline plus a power list (`psy.discipline`) | psyker-only psy rating (1→10, 200 × new rating), free-text disciplines/powers, elite advances |
 | Identity | `identity.gender`/`build`/`handedness`; legacy `identity.playerName` is not a sheet field and is dropped from export | `gender` is shown; no player name |
 | Creation hints | world starting profile and starting packages | aptitude choices, wound/fate ranges, Influence acquisition limit |
 
@@ -231,14 +231,18 @@ The 2e module owns the rules that only exist in that edition:
   from world, background and role; `chosen` keeps the player's background/role
   picks and duplicate replacements. The sheet block with sources and
   duplicates is editable (`aptitudes-sheet.ts`).
-- **Psychic** — free-text disciplines and powers; `psy.ts` computes the
-  rating price (200 × new rating) and writes a `psy-rating` journal entry. The
-  Focus Power hint shows Willpower with purchases.
+- **Psychic** — the block appears for characters with the Psyker elite
+  advance (or with psy data already on the sheet, so legacy sheets keep it);
+  `psy.ts` computes the rating price (200 × new rating, steps 1→10) and writes
+  a `psy-rating` journal entry. Buying «Псайкер» sets the rating to 1, and the
+  Mystic role takes that advance for free. Disciplines and powers are free
+  text; the Focus Power hint shows Willpower with purchases.
 - **Elite advances** — `elite.ts` lists available advances, their
   prerequisites and cost; purchase writes `elite-advance` to the journal.
   Removing the advance from the block or deleting its journal row is symmetric:
   both drop the id and the row and return the cost to `totalExpSpent` (a legacy
-  sheet without a row loses only the id). Instant changes are a memo only.
+  sheet without a row loses only the id). Instant changes are a memo only; the
+  psy rating 1 of «Псайкер» is the exception because the Psychic block reads it.
 - **Starting package** — `Dh2eBackground` may carry optional
   `startingTraits`, `startingCorruption` and `startingMalignancy`; the creation
   form shows them as hints and the player applies them to the sheet manually.

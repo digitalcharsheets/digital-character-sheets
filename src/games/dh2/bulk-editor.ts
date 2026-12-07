@@ -1,5 +1,6 @@
 import type { BulkEditorTab, BulkEditorTable } from '@/games/types';
 
+import { PSY_RATING_MAX } from './psy';
 import type { DH2Character } from './types';
 
 /**
@@ -106,6 +107,7 @@ export const dh2BulkEditor: readonly BulkEditorTable<DH2Character>[] = [
         key: 'psyRating',
         labelKey: 'dh2.psyRating',
         min: 0,
+        max: PSY_RATING_MAX,
         value: (character) => character.psy?.rating ?? 0,
       },
       {
@@ -129,7 +131,13 @@ export const dh2BulkEditor: readonly BulkEditorTable<DH2Character>[] = [
         ...character.corruptionPoints,
         total: Number(values.corruption) || 0,
       },
-      psy: { ...character.psy, rating: Number(values.psyRating) || 0 },
+      psy: {
+        ...character.psy,
+        rating: Math.min(
+          PSY_RATING_MAX,
+          Math.max(0, Number(values.psyRating) || 0),
+        ),
+      },
       experience: Number(values.experience) || 0,
     }),
   },

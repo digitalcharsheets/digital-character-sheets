@@ -6,6 +6,7 @@ import {
   availableEliteAdvances,
   buyEliteAdvance,
   eliteById,
+  eliteCostFor,
   eliteIdFromEntry,
   eliteRequirementIssues,
   removeEliteAdvance,
@@ -192,7 +193,7 @@ describe('структурные требования', () => {
 });
 
 describe('покупка и удаление', () => {
-  it('покупка пишет id, цену и строку журнала, но не трогает характеристики', () => {
+  it('покупка пишет id, цену и строку журнала; «Псайкер» ставит рейтинг 1', () => {
     const character = draft();
     const purchase = buyEliteAdvance(
       character,
@@ -209,12 +210,57 @@ describe('покупка и удаление', () => {
       cost: 300,
       createdAt: '2026-11-16T00:00:00Z',
     });
-    // instant changes — только памятка, поле характеристик не меняется.
+    // Рейтинг 1 — машинное значение блока «Психика», остальное — памятка.
+    expect(purchase!.patch.psy).toEqual({
+      rating: 1,
+      disciplines: [],
+      powers: [],
+    });
     expect(Object.keys(purchase!.patch).sort()).toEqual([
       'eliteAdvances',
       'experienceLog',
+      'psy',
       'totalExpSpent',
     ]);
+  });
+
+  it('уже поднятый рейтинг элитка не понижает', () => {
+    const character = {
+      ...draft(),
+      psy: { rating: 3, disciplines: [], powers: [] },
+    };
+    const purchase = buyEliteAdvance(character, 'psyker', 'Psyker');
+    expect(purchase!.patch.psy?.rating).toBe(3);
+  });
+
+  it('остальные элитные «Психику» не трогают', () => {
+    const purchase = buyEliteAdvance(draft(), 'inquisitor', 'Inquisitor');
+    expect(purchase).toBeDefined();
+    expect(purchase!.patch).not.toHaveProperty('psy');
+  });
+
+  it('Мистик получает «Псайкера» бесплатно по роли', () => {
+    const character = createDh2Defaults({ name: 'Mystic', role: 'mystic' });
+    const psyker = eliteById('psyker')!;
+    expect(eliteCostFor(character, psyker)).toBe(0);
+
+    const purchase = buyEliteAdvance(
+      character,
+      'psyker',
+      'Psyker',
+      '2026-11-16T00:00:00Z',
+    );
+    expect(purchase!.patch.totalExpSpent).toBe(0);
+    expect(purchase!.patch.experienceLog[0]).toMatchObject({
+      kind: 'elite-advance',
+      cost: 0,
+    });
+    expect(purchase!.patch.psy?.rating).toBe(1);
+
+    // Бесплатен только «Псайкер» и только у Мистика.
+    const inquisitor = eliteById('inquisitor')!;
+    expect(eliteCostFor(character, inquisitor)).toBe(inquisitor.cost);
+    expect(eliteCostFor(draft(), psyker)).toBe(psyker.cost);
   });
 
   it('повтор и неизвестный id не добавляются', () => {

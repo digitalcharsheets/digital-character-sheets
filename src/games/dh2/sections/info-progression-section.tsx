@@ -80,6 +80,7 @@ import {
   availableEliteAdvances,
   buyEliteAdvance,
   eliteById,
+  eliteCostFor,
   eliteRequirementIssues,
   removeEliteAdvance,
 } from '../elite';
@@ -89,8 +90,13 @@ import { genderLabel, genderOptions, toGenderCode } from '../gender';
 import { SectionTrigger } from '../kit';
 import {
   buyPsyRating,
+  canBuyPsyRating,
   formatPsyList,
+  hasPsyData,
+  isPsyker,
   parsePsyList,
+  PSY_RATING_MAX,
+  psyAdvanceState,
   psyRatingCost,
 } from '../psy';
 import { statTotal } from '../stats';
@@ -1156,12 +1162,24 @@ export const ProgressionSection = ({
 
   // Следующая ступень пси-рейтинга: цена — подсказка, списание — в журнал.
   // Доступный опыт не блокирует покупку: это решает стол.
-  const nextPsyRating = (character.psy?.rating ?? 0) + 1;
+  const psyState = psyAdvanceState(character);
+  const psyker = isPsyker(character);
+  const showPsyBlock = psyker || hasPsyData(character);
+  const nextPsyRating = Math.floor(character.psy?.rating ?? 0) + 1;
   const nextPsyCost = psyRatingCost(nextPsyRating);
+  const psyStateHint =
+    psyState === 'max'
+      ? t('dh2.psyMaxHint')
+      : psyState === 'no-rating'
+        ? t('dh2.psyNoRatingHint')
+        : character.role === 'mystic'
+          ? t('dh2.psyMysticHint')
+          : t('dh2.psyNoPsykerHint');
   const willpowerTotal = statTotal(character, 'willpower');
 
   const handleRaisePsyRating = () => {
     const purchase = buyPsyRating(character, t('dh2.psyRating'));
+    if (!purchase) return;
     updateCharacter(character.id, purchase.patch);
   };
 
@@ -1173,6 +1191,11 @@ export const ProgressionSection = ({
 
   const availableElites = availableEliteAdvances(character.eliteAdvances);
   const selectedElite = eliteToAdd ? eliteById(eliteToAdd) : undefined;
+  // Бесплатное элитное роль/фон выдаёт без требований и разрешения МИ (с. 88
+  // англ.), поэтому предупреждения для него не показываем.
+  const selectedEliteFree = selectedElite
+    ? eliteCostFor(character, selectedElite) === 0
+    : false;
 
   const handleAddElite = () => {
     if (!selectedElite) return;
@@ -1346,105 +1369,123 @@ export const ProgressionSection = ({
         <div className="space-y-3 border-t pt-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="text-sm font-medium">{t('dh2.psySection')}</h4>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleRaisePsyRating}
-            >
-              {t('dh2.raisePsyRating')}
-            </Button>
-          </div>
-          <p className="text-muted-foreground text-xs">
-            {t('dh2.nextPsyRating')}: {nextPsyRating} · {nextPsyCost}{' '}
-            {t('dh2.xpAbbr')}. {t('dh2.psyPurchaseHint')}
-          </p>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <div className="space-y-1">
-              <Label
-                htmlFor={`${psyFieldId}-rating`}
-                className="text-muted-foreground text-xs"
+            {psyker && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleRaisePsyRating}
+                disabled={!canBuyPsyRating(character)}
               >
-                {t('dh2.psyRating')}
-              </Label>
-              {isProgressionEditing ? (
-                <Input
-                  id={`${psyFieldId}-rating`}
-                  key={character.psy.rating}
-                  type="number"
-                  min={0}
-                  defaultValue={character.psy.rating}
-                  onBlur={(e) =>
-                    updateCharacter(character.id, {
-                      psy: {
-                        ...character.psy,
-                        rating: Math.max(0, parseInt(e.target.value, 10) || 0),
-                      },
-                    })
-                  }
-                  className="h-8"
-                />
-              ) : (
-                <p className="text-sm font-medium">
-                  {character.psy.rating || '-'}
-                </p>
-              )}
-            </div>
-            <div className="space-y-1">
-              <Label className="text-muted-foreground text-xs">
-                {t('dh2.focusPowerTest')}
-              </Label>
-              <p className="text-sm font-medium">
-                {t('dh2.willpower')} {willpowerTotal}
-              </p>
+                {t('dh2.raisePsyRating')}
+              </Button>
+            )}
+          </div>
+          {showPsyBlock ? (
+            <>
               <p className="text-muted-foreground text-xs">
-                {t('dh2.focusPowerHint')}
+                {psyState === 'available'
+                  ? `${t('dh2.nextPsyRating')}: ${nextPsyRating} · ${nextPsyCost} ${t('dh2.xpAbbr')}. ${t('dh2.psyPurchaseHint')}`
+                  : psyStateHint}
               </p>
-            </div>
-            <div className="space-y-1">
-              <Label
-                htmlFor={`${psyFieldId}-disciplines`}
-                className="text-muted-foreground text-xs"
-              >
-                {t('dh2.psyDisciplines')}
-              </Label>
-              {isProgressionEditing ? (
-                <Input
-                  id={`${psyFieldId}-disciplines`}
-                  defaultValue={formatPsyList(character.psy.disciplines)}
-                  onBlur={(e) => savePsyList('disciplines', e.target.value)}
-                  className="h-8"
-                />
-              ) : (
-                <p className="text-sm font-medium break-words">
-                  {formatPsyList(character.psy.disciplines) || '-'}
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <div className="space-y-1">
+                  <Label
+                    htmlFor={`${psyFieldId}-rating`}
+                    className="text-muted-foreground text-xs"
+                  >
+                    {t('dh2.psyRating')}
+                  </Label>
+                  {isProgressionEditing ? (
+                    <Input
+                      id={`${psyFieldId}-rating`}
+                      key={character.psy.rating}
+                      type="number"
+                      min={0}
+                      max={PSY_RATING_MAX}
+                      defaultValue={character.psy.rating}
+                      onBlur={(e) =>
+                        updateCharacter(character.id, {
+                          psy: {
+                            ...character.psy,
+                            rating: Math.min(
+                              PSY_RATING_MAX,
+                              Math.max(0, parseInt(e.target.value, 10) || 0),
+                            ),
+                          },
+                        })
+                      }
+                      className="h-8"
+                    />
+                  ) : (
+                    <p className="text-sm font-medium">
+                      {character.psy.rating || '-'}
+                    </p>
+                  )}
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-muted-foreground text-xs">
+                    {t('dh2.focusPowerTest')}
+                  </Label>
+                  <p className="text-sm font-medium">
+                    {t('dh2.willpower')} {willpowerTotal}
+                  </p>
+                  <p className="text-muted-foreground text-xs">
+                    {t('dh2.focusPowerHint')}
+                  </p>
+                </div>
+                <div className="space-y-1">
+                  <Label
+                    htmlFor={`${psyFieldId}-disciplines`}
+                    className="text-muted-foreground text-xs"
+                  >
+                    {t('dh2.psyDisciplines')}
+                  </Label>
+                  {isProgressionEditing ? (
+                    <Input
+                      id={`${psyFieldId}-disciplines`}
+                      defaultValue={formatPsyList(character.psy.disciplines)}
+                      onBlur={(e) => savePsyList('disciplines', e.target.value)}
+                      className="h-8"
+                    />
+                  ) : (
+                    <p className="text-sm font-medium break-words">
+                      {formatPsyList(character.psy.disciplines) || '-'}
+                    </p>
+                  )}
+                </div>
+                <div className="space-y-1">
+                  <Label
+                    htmlFor={`${psyFieldId}-powers`}
+                    className="text-muted-foreground text-xs"
+                  >
+                    {t('dh2.psyPowers')}
+                  </Label>
+                  {isProgressionEditing ? (
+                    <Input
+                      id={`${psyFieldId}-powers`}
+                      defaultValue={formatPsyList(character.psy.powers)}
+                      onBlur={(e) => savePsyList('powers', e.target.value)}
+                      className="h-8"
+                    />
+                  ) : (
+                    <p className="text-sm font-medium break-words">
+                      {formatPsyList(character.psy.powers) || '-'}
+                    </p>
+                  )}
+                </div>
+              </div>
+              {isProgressionEditing && (
+                <p className="text-muted-foreground text-xs">
+                  {t('dh2.psyFreeTextHint')}
                 </p>
               )}
-            </div>
-            <div className="space-y-1">
-              <Label
-                htmlFor={`${psyFieldId}-powers`}
-                className="text-muted-foreground text-xs"
-              >
-                {t('dh2.psyPowers')}
-              </Label>
-              {isProgressionEditing ? (
-                <Input
-                  id={`${psyFieldId}-powers`}
-                  defaultValue={formatPsyList(character.psy.powers)}
-                  onBlur={(e) => savePsyList('powers', e.target.value)}
-                  className="h-8"
-                />
-              ) : (
-                <p className="text-sm font-medium break-words">
-                  {formatPsyList(character.psy.powers) || '-'}
-                </p>
-              )}
-            </div>
-          </div>
-          {isProgressionEditing && (
+            </>
+          ) : (
             <p className="text-muted-foreground text-xs">
-              {t('dh2.psyFreeTextHint')}
+              {character.role === 'mystic'
+                ? t('dh2.psyMysticHint')
+                : t('dh2.psyNoPsykerHint')}
             </p>
           )}
         </div>
@@ -1459,12 +1500,17 @@ export const ProgressionSection = ({
             <ul className="space-y-2">
               {character.eliteAdvances.map((eliteId) => {
                 const elite = eliteById(eliteId);
+                const free = elite
+                  ? eliteCostFor(character, elite) === 0
+                  : false;
                 return (
                   <li key={eliteId} className="rounded-md border p-2 text-sm">
                     <div className="flex items-center justify-between gap-2">
                       <p className="font-medium">
                         {elite ? t(elite.labelKey) : eliteId}
-                        {elite ? ` · ${elite.cost} ${t('dh2.xpAbbr')}` : ''}
+                        {elite
+                          ? ` · ${eliteCostFor(character, elite)} ${t('dh2.xpAbbr')}`
+                          : ''}
                       </p>
                       <Button
                         type="button"
@@ -1478,13 +1524,21 @@ export const ProgressionSection = ({
                     </div>
                     {elite && (
                       <>
-                        <p className="text-muted-foreground text-xs">
-                          {t(`dh2.elitePrereq.${elite.id}`)}
-                        </p>
-                        <EliteRequirementWarnings
-                          character={character}
-                          elite={elite}
-                        />
+                        {free ? (
+                          <p className="text-muted-foreground text-xs">
+                            {t('dh2.eliteFreeByRole')}
+                          </p>
+                        ) : (
+                          <>
+                            <p className="text-muted-foreground text-xs">
+                              {t(`dh2.elitePrereq.${elite.id}`)}
+                            </p>
+                            <EliteRequirementWarnings
+                              character={character}
+                              elite={elite}
+                            />
+                          </>
+                        )}
                         <p className="text-muted-foreground text-xs">
                           {t('dh2.instantChangesHint')}
                         </p>
@@ -1514,21 +1568,32 @@ export const ProgressionSection = ({
                 <SelectContent>
                   {availableElites.map((elite) => (
                     <SelectItem key={elite.id} value={elite.id}>
-                      {t(elite.labelKey)} · {elite.cost} {t('dh2.xpAbbr')}
+                      {t(elite.labelKey)} · {eliteCostFor(character, elite)}{' '}
+                      {t('dh2.xpAbbr')}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
               {selectedElite && (
                 <div className="space-y-1 text-xs">
-                  <p className="font-medium">{t('dh2.gmApprovalRequired')}</p>
-                  <p className="text-muted-foreground">
-                    {t(`dh2.elitePrereq.${selectedElite.id}`)}
-                  </p>
-                  <EliteRequirementWarnings
-                    character={character}
-                    elite={selectedElite}
-                  />
+                  {selectedEliteFree ? (
+                    <p className="text-muted-foreground">
+                      {t('dh2.eliteFreeByRole')}
+                    </p>
+                  ) : (
+                    <>
+                      <p className="font-medium">
+                        {t('dh2.gmApprovalRequired')}
+                      </p>
+                      <p className="text-muted-foreground">
+                        {t(`dh2.elitePrereq.${selectedElite.id}`)}
+                      </p>
+                      <EliteRequirementWarnings
+                        character={character}
+                        elite={selectedElite}
+                      />
+                    </>
+                  )}
                   <p className="text-muted-foreground">
                     {t('dh2.instantChangesHint')}
                   </p>

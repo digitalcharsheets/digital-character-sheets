@@ -9,10 +9,21 @@
 import { DH2E_ELITES } from './dh2e-reference';
 import type { Dh2eEliteAdvance, Dh2eEliteRequirement } from './dh2e-types';
 import { statTotal, type DarkHeresyStatKey } from './stats';
-import type { DH2Character, DH2ExperienceEntry } from './types';
+import type { DH2Character, DH2ExperienceEntry, DH2PsyProfile } from './types';
 
 export function eliteById(id: string): Dh2eEliteAdvance | undefined {
   return DH2E_ELITES.find((elite) => elite.id === id);
+}
+
+/**
+ * Цена элитного для конкретного листа: роль «Мистик» начинает игру с
+ * «Псайкером» (с. 74), поэтому он бесплатен, а не 300 ОП из каталога.
+ */
+export function eliteCostFor(
+  character: Pick<DH2Character, 'role'>,
+  elite: Dh2eEliteAdvance,
+): number {
+  return character.role === 'mystic' && elite.id === 'psyker' ? 0 : elite.cost;
 }
 
 /** Элитные, которых у персонажа ещё нет. */
@@ -92,11 +103,20 @@ export function eliteRequirementIssues(
 export interface ElitePurchase {
   elite: Dh2eEliteAdvance;
   entry: DH2ExperienceEntry;
-  patch: Pick<
-    DH2Character,
-    'eliteAdvances' | 'totalExpSpent' | 'experienceLog'
-  >;
+  patch: ElitePurchasePatch;
 }
+
+/**
+ * Патч покупки. `psy` появляется только у «Псайкера»: рейтинг 1 — машинное
+ * значение, от которого зависит блок «Психика», поэтому его применяем сразу,
+ * в отличие от остальных памяток.
+ */
+export type ElitePurchasePatch = Pick<
+  DH2Character,
+  'eliteAdvances' | 'totalExpSpent' | 'experienceLog'
+> & {
+  psy?: DH2PsyProfile;
+};
 
 /**
  * Покупка элитного продвижения: id в `eliteAdvances`, цена в журнал.
@@ -105,7 +125,7 @@ export interface ElitePurchase {
 export function buyEliteAdvance(
   character: Pick<
     DH2Character,
-    'eliteAdvances' | 'totalExpSpent' | 'experienceLog'
+    'eliteAdvances' | 'totalExpSpent' | 'experienceLog' | 'psy' | 'role'
   >,
   eliteId: string,
   label: string,
@@ -114,21 +134,26 @@ export function buyEliteAdvance(
   const elite = eliteById(eliteId);
   if (!elite || character.eliteAdvances.includes(eliteId)) return undefined;
 
+  const cost = eliteCostFor(character, elite);
   const entry: DH2ExperienceEntry = {
     id: `elite-advance:${now}:${eliteId}`,
     kind: 'elite-advance',
     ref: label,
-    cost: elite.cost,
+    cost,
     createdAt: now,
   };
+  const patch: ElitePurchasePatch = {
+    eliteAdvances: [...character.eliteAdvances, eliteId],
+    totalExpSpent: (character.totalExpSpent ?? 0) + cost,
+    experienceLog: [...(character.experienceLog ?? []), entry],
+  };
+  if (eliteId === 'psyker') {
+    patch.psy = { ...character.psy, rating: Math.max(1, character.psy.rating) };
+  }
   return {
     elite,
     entry,
-    patch: {
-      eliteAdvances: [...character.eliteAdvances, eliteId],
-      totalExpSpent: (character.totalExpSpent ?? 0) + elite.cost,
-      experienceLog: [...(character.experienceLog ?? []), entry],
-    },
+    patch,
   };
 }
 

@@ -406,14 +406,17 @@ of the other edition:
   the player's choices from the starting package ("one of two"); the package
   remains a hint and is entered on the sheet manually. Empty strings mark an
   unchosen slot.
-- `psy: { rating, disciplines: string[], powers: string[] }` — rating is
-  bought with the manual XP journal (`psy-rating`, 200 × new rating); the
+- `psy: { rating, disciplines: string[], powers: string[] }` — only characters
+  with the Psyker elite advance have psy rating; purchases go through the
+  manual XP journal (`psy-rating`, 200 × new rating, steps 1→10). The
   discipline/power lists are free text from the book.
 - `eliteAdvances: string[]` — purchased elite advances (`elite-advance`
   journal entries). Instant changes are shown as a memo and are not applied to
-  the sheet automatically. The catalog requirements (characteristic minimum,
-  background, gender, another elite) are checked against the sheet and shown
-  as red warnings; the purchase itself is never blocked.
+  the sheet automatically, except the Psyker's psy rating 1 (the Psychic block
+  reads it); the Mystic role takes the Psyker advance for free. The catalog
+  requirements (characteristic minimum, background, gender, another elite) are
+  checked against the sheet and shown as red warnings; the purchase itself is
+  never blocked.
 - `influence` is part of `stats`; wealth is stored but hidden in the 2e UI
   (Influence is the resource). `influence.ts` computes the creation limit and
   the Requisition target from the availability/craftsmanship tables.

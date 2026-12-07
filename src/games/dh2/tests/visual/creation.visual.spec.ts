@@ -155,8 +155,8 @@ test.describe(
         'duplicate.perception': 'strength',
       });
 
-      // Пси: повышение рейтинга подсказывает цену и пишет покупку в журнал;
-      // дисциплины и силы вносятся свободным текстом.
+      // Пси: у не-псайкера блока нет — только пояснение; повышение рейтинга
+      // доступно после элитного улучшения «Псайкер», которое и даёт рейтинг 1.
       // На мобильном лист компактный: сначала открываем секцию прогрессии.
       if ((await page.locator('#progression-section').count()) === 0) {
         await page
@@ -165,44 +165,15 @@ test.describe(
       }
       const progression = page.locator('#progression-section');
       await expect(progression).toBeVisible();
-      await progression
-        .getByRole('button', { name: 'Raise psy rating' })
-        .click();
-      await expect
-        .poll(async () => (await fetchCharacters(page))[0].psy)
-        .toEqual({ rating: 1, disciplines: [], powers: [] });
-      await expect
-        .poll(async () => (await fetchCharacters(page))[0].experienceLog[0])
-        .toMatchObject({ kind: 'psy-rating', cost: 200, ref: 'Psy rating 1' });
-      await expect
-        .poll(async () => (await fetchCharacters(page))[0].totalExpSpent)
-        .toBe(200);
-
-      await progression.getByTestId('edit-button').click();
-      await progression.getByLabel('Psy rating').fill('2');
-      await progression.getByLabel('Disciplines').fill('Telepathy, Divination');
-      await progression
-        .getByLabel('Psychic powers')
-        .fill('Mind Link, Astral Tether');
-      await progression.getByTestId('save-button').click();
-      await expect
-        .poll(async () => (await fetchCharacters(page))[0].psy)
-        .toEqual({
-          rating: 2,
-          disciplines: ['Telepathy', 'Divination'],
-          powers: ['Mind Link', 'Astral Tether'],
-        });
-
-      await progression.getByRole('button', { name: 'XP log' }).click();
-      const journal = page.getByRole('dialog');
       await expect(
-        journal.getByText('Psy rating 1', { exact: true }),
+        progression.getByText(/Psy rating, disciplines and powers are only/),
       ).toBeVisible();
-      await expect(journal.getByText('200', { exact: true })).toBeVisible();
-      await page.keyboard.press('Escape');
+      await expect(
+        progression.getByRole('button', { name: 'Raise psy rating' }),
+      ).toHaveCount(0);
 
       // Элитное продвижение: пререквизиты и разрешение ГМ видны, покупка
-      // пишется в журнал, удаление симметрично возвращает опыт.
+      // пишется в журнал и сразу ставит пси-рейтинг 1.
       await progression
         .getByRole('combobox', { name: 'Choose an elite advance' })
         .click();
@@ -220,26 +191,71 @@ test.describe(
         .poll(async () => (await fetchCharacters(page))[0].eliteAdvances)
         .toEqual(['psyker']);
       await expect
+        .poll(async () => (await fetchCharacters(page))[0].psy)
+        .toEqual({ rating: 1, disciplines: [], powers: [] });
+      await expect
         .poll(async () => (await fetchCharacters(page))[0].totalExpSpent)
-        .toBe(500);
+        .toBe(300);
+
+      // Блок «Психика» появился: следующая ступень — 2 за 400.
+      await expect(
+        progression.getByText(/Next rating: 2 · 400 XP/),
+      ).toBeVisible();
+      await progression
+        .getByRole('button', { name: 'Raise psy rating' })
+        .click();
+      await expect
+        .poll(async () => (await fetchCharacters(page))[0].psy.rating)
+        .toBe(2);
+      await expect
+        .poll(async () => (await fetchCharacters(page))[0].totalExpSpent)
+        .toBe(700);
       await expect
         .poll(async () => (await fetchCharacters(page))[0].experienceLog[1])
-        .toMatchObject({ kind: 'elite-advance', cost: 300, ref: 'Psyker' });
+        .toMatchObject({ kind: 'psy-rating', cost: 400, ref: 'Psy rating 2' });
 
+      await progression.getByTestId('edit-button').click();
+      await progression.getByLabel('Disciplines').fill('Telepathy, Divination');
+      await progression
+        .getByLabel('Psychic powers')
+        .fill('Mind Link, Astral Tether');
+      await progression.getByTestId('save-button').click();
+      await expect
+        .poll(async () => (await fetchCharacters(page))[0].psy)
+        .toEqual({
+          rating: 2,
+          disciplines: ['Telepathy', 'Divination'],
+          powers: ['Mind Link', 'Astral Tether'],
+        });
+
+      await progression.getByRole('button', { name: 'XP log' }).click();
+      const journal = page.getByRole('dialog');
+      await expect(
+        journal.getByText('Psy rating 2', { exact: true }),
+      ).toBeVisible();
+      await expect(journal.getByText('400', { exact: true })).toBeVisible();
+      await page.keyboard.press('Escape');
+
+      // Удаление симметрично возвращает 300 опыта элитки; купленный рейтинг
+      // остаётся памяткой, поэтому блок виден, но повышение снова закрыто.
       await progression
         .getByRole('button', { name: 'Remove elite advance' })
         .click();
       await expect
         .poll(async () => (await fetchCharacters(page))[0].eliteAdvances)
         .toEqual([]);
-      // Удаление симметрично: элитное, его строка журнала и 300 опыта
-      // возвращаются; остаётся только покупка пси-рейтинга за 200.
       await expect
         .poll(async () => (await fetchCharacters(page))[0].totalExpSpent)
-        .toBe(200);
+        .toBe(400);
       await expect
         .poll(async () => (await fetchCharacters(page))[0].experienceLog.length)
         .toBe(1);
+      await expect(
+        progression.getByText(/Psy rating, disciplines and powers are only/),
+      ).toBeVisible();
+      await expect(
+        progression.getByRole('button', { name: 'Raise psy rating' }),
+      ).toHaveCount(0);
 
       // Реквизиция: Influence + доступность + качество, без авто-броска.
       const equipment = page.locator('#equipment-section');

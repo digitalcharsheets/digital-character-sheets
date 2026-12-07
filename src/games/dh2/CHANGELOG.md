@@ -11,6 +11,19 @@ release that introduced it.
 
 ## [Unreleased]
 
+### Fixed
+
+- Psychic block follows the rules again: psykers only — the raise button and
+  the price hint appear only for a character with the Psyker elite advance,
+  the first purchasable step is 1→2 (400 XP, not the phantom rating 1 for
+  200 XP), and the rating is capped at 10 (`psy.ts`,
+  `sections/info-progression-section.tsx`). Without the advance the block is
+  replaced by a note explaining how to become a psyker; sheets that already
+  have psy data keep the block as a memo.
+- The Psyker elite advance now sets psy rating 1 when purchased, and the
+  Mystic role takes that advance for free (`elite.ts`), so the Psychic block
+  and the elite advance no longer disagree.
+
 ### Changed
 
 - Divination effects are written in original mechanical wording in both locales:
