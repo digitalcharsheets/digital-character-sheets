@@ -23,7 +23,11 @@ import { LocalAuthProvider } from '@/context/local-auth-context';
 import { listGamePlugins } from '@/games/registry';
 import { getAppInfo } from '@/lib/app-info';
 import { getInstanceConfig } from '@/lib/config';
-import { LANGUAGE_COOKIE, resolveLanguage, type Language } from '@/lib/language';
+import {
+  LANGUAGE_COOKIE,
+  resolveLanguage,
+  type Language,
+} from '@/lib/language';
 import { PRIVACY_VERSION } from '@/lib/legal/privacy';
 import { TERMS_VERSION } from '@/lib/legal/terms';
 import { resolveSiteName } from '@/lib/site-name';
