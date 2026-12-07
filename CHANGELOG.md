@@ -22,6 +22,12 @@ of the app release and remain in the history below.
 
 ### Changed
 
+- The product mark gets a second sheet behind the page (0.55 units up and
+  right, `#E6DEC6`) and the portrait is inset by 1.2 units from the page
+  edges. The bust used to end exactly on the bottom edge, where the clipped
+  fill and the clip boundary left a half-transparent pixel row - at 16-32 px
+  it read as a stray light strip under the portrait. The 16 px master keeps a
+  single sheet: there the offset would be a quarter of a pixel.
 - The header tools menu is hidden for guests. Both entries need a session:
   the stats editor redirects to login and the full backup belongs to the
   owner, so the wrench only offered a dead end.

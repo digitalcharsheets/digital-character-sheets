@@ -17,7 +17,13 @@ the portrait silhouette survives at 16 px where three text lines do not.
 - grid - 32×32, the same as every plugin master;
 - tile - rounded square, `rx 7`, filled with `--primary` (`#4F60C9`);
 - page - `#F8F3E6` (the app paper), with the top-right corner cut;
-- portrait - the tile colour, so it reads as a knockout, not a second colour;
+- stack - a second sheet `#E6DEC6` behind the page, shifted 0.55 units up and
+  right: into the same corner as the cut, so the two quirks read as one
+  gesture and the mark looks like a pad of sheets rather than a single card;
+- portrait - the tile colour, inset 1.2 units from the page edges. The inset
+  is why the bust never ends exactly on the bottom edge: two coincident
+  edges (clip and fill) leave a half-transparent pixel row, which at 16-32 px
+  reads as a stray light strip under the portrait;
 - game marks - the same frame and page, and instead of the portrait the game's
   own sign (d20 for D&D 5e, `I` and `II` for the Dark Heresy editions, a flask
   for Sandbox). The tile colour comes from the plugin manifest, so a game keeps
