@@ -719,6 +719,7 @@ export const ruTranslations = {
   'settings.accessUnlockedDesc':
     'Пароль не спросим до {time}. Окно не продлевается действиями.',
   'settings.accessBadgeUntil': 'до {time}',
+  'settings.accessBadgeRemaining': 'осталось {time}',
   'settings.accessUnlockedAction': 'Заблокировать',
   'settings.accessExpiredTitle': 'Подтверждение истекло',
   'settings.accessExpiredDesc':

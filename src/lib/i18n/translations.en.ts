@@ -716,6 +716,7 @@ export const enTranslations = {
   'settings.accessUnlockedDesc':
     'No password until {time}. The window is not extended by actions.',
   'settings.accessBadgeUntil': 'until {time}',
+  'settings.accessBadgeRemaining': 'left {time}',
   'settings.accessUnlockedAction': 'Lock',
   'settings.accessExpiredTitle': 'Confirmation expired',
   'settings.accessExpiredDesc': '10 minutes passed. Confirm again to continue.',

@@ -21,7 +21,9 @@ interface ReauthStateResponse {
 /**
  * ─── LANDMARK: ACCESS PANEL (/settings) ─────────────────────────────────────
  * Закреплённая панель под вкладками: locked → «Подтвердить личность»,
- * unlocked → «до HH:MM» и «Заблокировать», expired → снова locked. Состояние
+ * unlocked → обратный отсчёт MM:SS и «Заблокировать», expired → снова locked.
+ * Точное время окончания остаётся в title бейджа, чтобы не дублировать его
+ * в тексте. Состояние
  * читается только с сервера (`GET /api/auth/re-auth`), cookie не читается JS;
  * на focus и visibilitychange панель перепроверяется, чтобы вкладка не врала
  * после окна в другой вкладке (D8).
@@ -37,6 +39,7 @@ export function AccessPanel({
   const { requestSudo } = useSudo();
   const [state, setState] = useState<AccessState>('loading');
   const [expiresAt, setExpiresAt] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
@@ -81,9 +84,14 @@ export function AccessPanel({
 
   useEffect(() => {
     if (state !== 'unlocked' || !expiresAt) return;
+    setNow(Date.now());
     const remaining = Math.max(0, Date.parse(expiresAt) - Date.now());
     const timer = setTimeout(() => setState('expired'), remaining);
-    return () => clearTimeout(timer);
+    const tick = setInterval(() => setNow(Date.now()), 1000);
+    return () => {
+      clearTimeout(timer);
+      clearInterval(tick);
+    };
   }, [state, expiresAt]);
 
   if (state === 'loading') return null;
@@ -104,12 +112,17 @@ export function AccessPanel({
       ? t('admin.accessUnlockedDesc', { time })
       : t('settings.accessUnlockedDesc', { time });
 
+  const remainingMs = expiresAt ? Math.max(0, Date.parse(expiresAt) - now) : 0;
+  const remaining = `${Math.floor(remainingMs / 60_000)}:${String(
+    Math.floor((remainingMs % 60_000) / 1000),
+  ).padStart(2, '0')}`;
+
   const copy =
     state === 'unlocked'
       ? {
           title: t('settings.accessUnlockedTitle'),
           description: unlockedDescription,
-          badge: t('settings.accessBadgeUntil', { time }),
+          badge: t('settings.accessBadgeRemaining', { time: remaining }),
           action: t('settings.accessUnlockedAction'),
           icon: LockOpen,
           tone: 'success' as const,
@@ -154,7 +167,6 @@ export function AccessPanel({
 
   return (
     <section
-      aria-live="polite"
       data-testid="access-panel"
       className={cn(
         'z-20 mb-6 rounded-lg border p-3 shadow-sm',
@@ -164,6 +176,9 @@ export function AccessPanel({
           : 'border-warning/40 bg-warning-soft text-warning-soft-foreground',
       )}
     >
+      <span className="sr-only" role="status" aria-live="polite">
+        {copy.title}
+      </span>
       <div className="flex flex-wrap items-start gap-3">
         <div
           className={cn(
@@ -176,7 +191,14 @@ export function AccessPanel({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="font-headline text-sm font-bold">{copy.title}</h2>
-            <Badge variant={unlocked ? 'success' : 'warning'}>
+            <Badge
+              variant={unlocked ? 'success' : 'warning'}
+              title={
+                state === 'unlocked'
+                  ? t('settings.accessBadgeUntil', { time })
+                  : undefined
+              }
+            >
               {copy.badge}
             </Badge>
           </div>

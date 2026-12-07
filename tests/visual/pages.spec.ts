@@ -1243,10 +1243,16 @@ test('settings — QR двухфакторной аутентификации (e
   await expect(frame).toBeVisible();
   await frame.scrollIntoViewIfNeeded();
   await expectNoRawI18nKeys(page, 'QR TOTP (en)');
-  // Панель доступа показывает живой отсчёт «до HH:MM:SS»: в снимке она
-  // меняется каждую секунду. Маска делает эталон детерминированным, а сам
-  // отсчёт проверяется отдельно в second-factor-сценарии.
+  // Панель доступа показывает живой отсчёт «осталось MM:SS»; проверяем, что
+  // он действительно тикает, а в снимке маскируем, чтобы эталон был
+  // детерминированным.
+  const accessPanel = page.getByTestId('access-panel');
+  await expect(accessPanel).toContainText(/left \d+:\d{2}/);
+  await expect(accessPanel).toContainText(/until /i);
+  const firstTick = await accessPanel.innerText();
+  await page.waitForTimeout(1100);
+  expect(await accessPanel.innerText()).not.toBe(firstTick);
   await screenshotPage(page, 'settings-totp-qr-en.png', {
-    mask: [page.getByTestId('access-panel')],
+    mask: [accessPanel],
   });
 });
