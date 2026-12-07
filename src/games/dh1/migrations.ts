@@ -125,7 +125,7 @@ export function migrateDh1V5toV6(
   const traits = joinEntryNames(next.traits);
   if (traits) lines.push(`Черты: ${traits}`);
   const elite = joinEntryNames(next.eliteAdvances);
-  if (elite) lines.push(`Элитные наборы: ${elite}`);
+  if (elite) lines.push(`Элитные улучшения: ${elite}`);
   const insanityDegree = rawText(insanity.degree);
   if (insanityDegree) lines.push(`Степень безумия: ${insanityDegree}`);
   const traumaModifier = rawText(insanity.traumaModifier);

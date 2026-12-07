@@ -209,6 +209,11 @@ not shown by the sheet, JSON or Excel, and the workspace field inventory marks
 them `missing`. `psy.testedAgainst` deliberately stays one free-text line
 instead of the paper sheet's nine characteristic cells.
 
+**Terminology (RU).** Both editions call the advance «элитное улучшение» /
+«элитные улучшения»; the Peer talent is «Связи (X)», as in the DH2 book (EN
+keeps `Peer`); psy rating is «Пси-рейтинг». The DH1 paper sheet's collection
+label «Взятые наборы элитных улучшений» stays as the sheet wording.
+
 The experience block works the same in both editions: current and spent XP are
 read-only text until Edit, and the derived free XP (`experience −
 totalExpSpent`) turns `text-destructive` when negative. The value is a

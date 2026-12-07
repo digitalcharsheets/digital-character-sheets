@@ -18,6 +18,11 @@ release that introduced it.
   modifier, corruption degree/test); JSON already skipped them. The workspace
   field inventory now marks them `missing`.
 
+### Changed
+
+- The RU label «Элитные наборы» is now «Элитные улучшения» (sheet, history,
+  Excel, new «Наследие» notes); old notes are not rewritten.
+
 ### Added
 
 - Creation hint for Sanctioning Side Effects (Table 1-5, 1d100) for the

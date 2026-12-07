@@ -37,6 +37,8 @@ release that introduced it.
 
 ### Changed
 
+- The RU Peer talent is «Связи» (the book's term), so the talent list and the
+  elite memos agree; EN keeps `Peer`.
 - Divination effects are written in original mechanical wording in both locales:
   the numbers and conditions are unchanged, while book phrasing, flavour and
   page references are gone (`src/games/dh2/i18n/{en,ru}.json`). The test that
