@@ -45,6 +45,12 @@ of the app release and remain in the history below.
   active-only.
 - Admin games show the `pluginApi` range that the generator actually checks,
   not the duplicate `dependencies.host` value.
+- Every page carries its own `<title>` from the site-name template, and the
+  metadata gets `og:url` plus `og:locale`/`og:locale:alternate` from the page
+  language; documentation pages keep the site name in their titles.
+- The access-confirmation badge counts down the remaining sudo time (`MM:SS`)
+  and keeps the exact end time in its tooltip; the ticking text is not an
+  `aria-live` region, so screen readers announce the state once.
 
 ### Changed
 
@@ -56,6 +62,10 @@ of the app release and remain in the history below.
 - Deleting an account releases its verified e-mail index entry immediately;
   the address is held by the trash reservation, so it cannot be taken by a new
   account and is restored with the account.
+- The user table no longer collapses to a spinner on every search, filter or
+  sort, so the scroll position survives; sorting keeps the current page.
+
+## [0.35.0] - 2026-12-07
 
 ### Added
 
