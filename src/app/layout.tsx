@@ -23,7 +23,7 @@ import { LocalAuthProvider } from '@/context/local-auth-context';
 import { listGamePlugins } from '@/games/registry';
 import { getAppInfo } from '@/lib/app-info';
 import { getInstanceConfig } from '@/lib/config';
-import { LANGUAGE_COOKIE, resolveLanguage } from '@/lib/language';
+import { LANGUAGE_COOKIE, resolveLanguage, type Language } from '@/lib/language';
 import { PRIVACY_VERSION } from '@/lib/legal/privacy';
 import { TERMS_VERSION } from '@/lib/legal/terms';
 import { resolveSiteName } from '@/lib/site-name';
@@ -41,6 +41,13 @@ import splashScreens from './splash.generated.json';
 const GAME_TITLES = [
   ...new Set(listGamePlugins().map((plugin) => plugin.manifest.game.name.en)),
 ];
+
+/*
+  `og:locale` пишется как язык_территория, а `lib/language.ts` регион не
+  различает: сайту нужны ровно две локали, поэтому соответствие объявлено
+  здесь, рядом с местом, где выбирается язык.
+*/
+const OG_LOCALE: Record<Language, string> = { en: 'en_US', ru: 'ru_RU' };
 
 /**
  * ─── LANDMARK: PAGE_METADATA ───────────────────────────────────────────────
@@ -72,6 +79,21 @@ export async function generateMetadata(): Promise<Metadata> {
   const siteName = await resolveSiteName();
   const description = `Character sheets for ${GAME_TITLES.join(', ')}`;
 
+  /*
+    Язык карточки ссылки читается там же, где язык разметки: страница на
+    русском не должна объявлять себя английской. Это те же динамические API,
+    что уже читает `RootLayout`, поэтому пререндер от новой пары вызовов не
+    страдает — документы и так рендерятся на запрос.
+  */
+  const [cookieStore, requestHeaders] = await Promise.all([
+    cookies(),
+    headers(),
+  ]);
+  const language = resolveLanguage({
+    cookie: cookieStore.get(LANGUAGE_COOKIE)?.value,
+    acceptLanguage: requestHeaders.get('accept-language'),
+  });
+
   return {
     metadataBase,
     title: siteName,
@@ -79,12 +101,21 @@ export async function generateMetadata(): Promise<Metadata> {
     applicationName: siteName,
     /*
       Превью ссылки: картинка одна на инстанс, а подпись к ней берётся из того
-      же имени, что в шапке и во вкладке. `og:type` до этого не выводился —
-      теперь он есть, мессенджерам он нужен для крупной карточки.
+      же имени, что в шапке и во вкладке. `og:type` мессенджеры читают, чтобы
+      выбрать крупную карточку вместо строки со ссылкой.
     */
     openGraph: {
       type: 'website',
+      /*
+        `og:url` — четвёртый обязательный тег OGP рядом с title, type и image.
+        Адрес относительный: Next достраивает его от `metadataBase`. Если
+        publicUrl не задан, тега не будет вовсе: относительный `og:url`
+        мессенджеры не принимают, а неверный адрес хуже отсутствующего.
+      */
+      url: metadataBase ? '/' : undefined,
       siteName,
+      locale: OG_LOCALE[language],
+      alternateLocale: [OG_LOCALE[language === 'ru' ? 'en' : 'ru']],
       title: siteName,
       description,
       images: [
