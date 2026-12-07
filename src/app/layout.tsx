@@ -96,7 +96,12 @@ export async function generateMetadata(): Promise<Metadata> {
 
   return {
     metadataBase,
-    title: siteName,
+    /*
+      Шаблон применяется к заголовкам вложенных страниц; `default` — то, что
+      видит главная. Имя инстанса подставляется одно на всё: иначе оператор,
+      переименовавший сайт, получал бы свой бренд в шапке и чужой во вкладке.
+    */
+    title: { default: siteName, template: `%s — ${siteName}` },
     description,
     applicationName: siteName,
     /*

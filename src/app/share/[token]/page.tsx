@@ -38,9 +38,7 @@ export async function generateMetadata({
   const character = shared?.character;
 
   return {
-    title: character
-      ? `${character.name} — Digital Character Sheets`
-      : 'Shared character sheet — Digital Character Sheets',
+    title: character ? character.name : 'Shared character sheet',
     robots: { index: false, follow: false },
     referrer: 'no-referrer',
   };

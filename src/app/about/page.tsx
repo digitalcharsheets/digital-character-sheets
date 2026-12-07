@@ -10,9 +10,10 @@ import { AboutView } from '@/components/about/about-view';
  * берёт язык и версию из контекстов приложения (как остальные экраны).
  */
 export const metadata: Metadata = {
-  title: 'About — Digital Character Sheets',
+  title: 'About',
   description:
     'Self-hosted character sheets for tabletop RPGs: stack, license, data storage and credits.',
+  alternates: { canonical: '/about' },
 };
 
 export default function AboutPage() {

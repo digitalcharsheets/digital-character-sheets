@@ -29,7 +29,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { code } = await params;
   return {
-    title: `HTTP ${code} — Digital Character Sheets`,
+    title: `HTTP ${code}`,
   };
 }
 

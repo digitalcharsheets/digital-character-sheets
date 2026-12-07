@@ -31,7 +31,7 @@ export async function generateMetadata({
   if (!page) return {};
 
   return {
-    title: `${page.data.title} — Digital Character Sheets`,
+    title: page.data.title,
     description: page.data.description,
   };
 }

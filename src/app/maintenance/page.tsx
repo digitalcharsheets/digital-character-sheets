@@ -11,7 +11,7 @@ import { MaintenanceView } from './maintenance-view';
  * отдаёт API, а для страниц достаточно `Retry-After` в заголовках прокси.
  */
 export const metadata: Metadata = {
-  title: 'Maintenance — Digital Character Sheets',
+  title: 'Maintenance',
   robots: { index: false, follow: false },
 };
 

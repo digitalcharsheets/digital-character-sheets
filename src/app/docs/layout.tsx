@@ -17,7 +17,7 @@ import { DocsLayoutShell } from './docs-shell';
  * приходят из её frontmatter в `page.tsx`.
  */
 export const metadata: Metadata = {
-  title: 'Documentation — Digital Character Sheets',
+  title: 'Documentation',
   description:
     'Engineering documentation: architecture, storage, HTTP API, plugin SDK, testing and deployment.',
 };

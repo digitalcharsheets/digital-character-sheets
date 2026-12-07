@@ -7,9 +7,10 @@ import { buildPrivacyPolicy, PRIVACY_VERSION } from '@/lib/legal/privacy';
 import { PrivacyView } from './privacy-view';
 
 export const metadata: Metadata = {
-  title: 'Privacy policy — Digital Character Sheets',
+  title: 'Privacy policy',
   description:
     'How this instance processes personal data: what is stored, why, for how long and how to exercise your rights.',
+  alternates: { canonical: '/privacy' },
 };
 
 /**

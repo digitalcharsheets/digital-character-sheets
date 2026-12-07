@@ -7,9 +7,10 @@ import { buildTerms, TERMS_VERSION } from '@/lib/legal/terms';
 import { TermsView } from './terms-view';
 
 export const metadata: Metadata = {
-  title: 'Terms of use — Digital Character Sheets',
+  title: 'Terms of use',
   description:
     'Conditions of use for this instance: account, your content, liability, suspension and applicable law.',
+  alternates: { canonical: '/terms' },
 };
 
 /**
