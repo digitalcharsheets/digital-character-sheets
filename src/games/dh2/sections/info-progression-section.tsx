@@ -81,6 +81,7 @@ import {
   buyEliteAdvance,
   eliteById,
   eliteCostFor,
+  eliteMemoKeys,
   eliteRequirementIssues,
   removeEliteAdvance,
 } from '../elite';
@@ -1540,10 +1541,14 @@ export const ProgressionSection = ({
                           </>
                         )}
                         <p className="text-muted-foreground text-xs">
-                          {t('dh2.instantChangesHint')}
+                          {t(
+                            elite.id === 'psyker'
+                              ? 'dh2.instantChangesHintPsyker'
+                              : 'dh2.instantChangesHint',
+                          )}
                         </p>
                         <ul className="mt-1 space-y-0.5 text-xs">
-                          {elite.changeKeys.map((key) => (
+                          {eliteMemoKeys(elite).map((key) => (
                             <li key={key}>• {t(key)}</li>
                           ))}
                         </ul>
@@ -1595,10 +1600,14 @@ export const ProgressionSection = ({
                     </>
                   )}
                   <p className="text-muted-foreground">
-                    {t('dh2.instantChangesHint')}
+                    {t(
+                      selectedElite.id === 'psyker'
+                        ? 'dh2.instantChangesHintPsyker'
+                        : 'dh2.instantChangesHint',
+                    )}
                   </p>
                   <ul className="space-y-0.5">
-                    {selectedElite.changeKeys.map((key) => (
+                    {eliteMemoKeys(selectedElite).map((key) => (
                       <li key={key}>• {t(key)}</li>
                     ))}
                   </ul>

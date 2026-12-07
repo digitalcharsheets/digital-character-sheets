@@ -24,6 +24,17 @@ release that introduced it.
   Mystic role takes that advance for free (`elite.ts`), so the Psychic block
   and the elite advance no longer disagree.
 
+### Fixed
+
+- Elite advance memos are complete and no longer come from the generated
+  catalog: the Untouchable list gains the missing "no benefit from positive
+  psychic effects" bullet, its first bullet speaks of the Psyker elite advance
+  rather than the trait, the Sister of Battle memo mentions the granted
+  equipment, and the Astropath memo keeps the permanent sight loss
+  (`elite.ts`, `i18n/{en,ru}.json`). The remove hint now says that the XP is
+  returned, and the Psyker memo explains that the sheet applies psy rating 1
+  itself.
+
 ### Changed
 
 - Divination effects are written in original mechanical wording in both locales:

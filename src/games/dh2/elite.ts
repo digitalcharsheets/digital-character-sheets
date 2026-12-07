@@ -1,9 +1,9 @@
 /**
  * ─── LANDMARK: DH2 ELITE ADVANCES ─────────────────────────────────────────
- * Элитные продвижения 2e (с. 86): пререквизиты и разрешение ГМ показываем, но
- * автоматически применяем только то, что игрок вносит на лист вручную.
- * Покупка пишется в журнал опыта; удаление не откатывает характеристики и
- * опыт — это осознанно.
+ * Элитные продвижения 2e (с. 86): пререквизиты и разрешение ГМ показываем,
+ * покупка пишется в журнал опыта и сразу ставит пси-рейтинг 1 («Псайкер»),
+ * остальные изменения остаются памяткой. Удаление возвращает опыт и убирает
+ * строку журнала, но не откатывает характеристики — это осознанно.
  */
 
 import { DH2E_ELITES } from './dh2e-reference';
@@ -24,6 +24,45 @@ export function eliteCostFor(
   elite: Dh2eEliteAdvance,
 ): number {
   return character.role === 'mystic' && elite.id === 'psyker' ? 0 : elite.cost;
+}
+
+/**
+ * Памятки элитных сверены с книгами (DH2 core с. 104–110; дополнения — EW/EB)
+ * и живут в i18n плагина, а не в `dh2.catalog.*`: каталог workspace не
+ * санитизирован, и генератор вернул бы книжную прозу (J-02/L-03). Для
+ * неизвестного id остаётся сгенерированный `changeKeys`.
+ */
+const ELITE_MEMO_KEYS: Readonly<Record<string, readonly string[]>> = {
+  inquisitor: [
+    'dh2.eliteMemo.inquisitor.0',
+    'dh2.eliteMemo.inquisitor.1',
+    'dh2.eliteMemo.inquisitor.2',
+  ],
+  psyker: [
+    'dh2.eliteMemo.psyker.0',
+    'dh2.eliteMemo.psyker.1',
+    'dh2.eliteMemo.psyker.2',
+  ],
+  untouchable: [
+    'dh2.eliteMemo.untouchable.0',
+    'dh2.eliteMemo.untouchable.1',
+    'dh2.eliteMemo.untouchable.2',
+    'dh2.eliteMemo.untouchable.3',
+    'dh2.eliteMemo.untouchable.4',
+  ],
+  'sister-of-battle': [
+    'dh2.eliteMemo.sister-of-battle.0',
+    'dh2.eliteMemo.sister-of-battle.1',
+    'dh2.eliteMemo.sister-of-battle.2',
+    'dh2.eliteMemo.sister-of-battle.3',
+    'dh2.eliteMemo.sister-of-battle.4',
+  ],
+  astropath: ['dh2.eliteMemo.astropath.0', 'dh2.eliteMemo.astropath.1'],
+};
+
+/** Строки памятки элитного: рукописный список или сгенерированный fallback. */
+export function eliteMemoKeys(elite: Dh2eEliteAdvance): readonly string[] {
+  return ELITE_MEMO_KEYS[elite.id] ?? elite.changeKeys;
 }
 
 /** Элитные, которых у персонажа ещё нет. */

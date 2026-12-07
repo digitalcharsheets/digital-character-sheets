@@ -413,10 +413,12 @@ of the other edition:
 - `eliteAdvances: string[]` — purchased elite advances (`elite-advance`
   journal entries). Instant changes are shown as a memo and are not applied to
   the sheet automatically, except the Psyker's psy rating 1 (the Psychic block
-  reads it); the Mystic role takes the Psyker advance for free. The catalog
-  requirements (characteristic minimum, background, gender, another elite) are
-  checked against the sheet and shown as red warnings; the purchase itself is
-  never blocked.
+  reads it); the Mystic role takes the Psyker advance for free. The memo
+  bullets are hand-written in `elite.ts` (`eliteMemoKeys`) and keep working if
+  the generated catalog is regenerated; `changeKeys` is the fallback. The
+  catalog requirements (characteristic minimum, background, gender, another
+  elite) are checked against the sheet and shown as red warnings; the purchase
+  itself is never blocked.
 - `influence` is part of `stats`; wealth is stored but hidden in the 2e UI
   (Influence is the resource). `influence.ts` computes the creation limit and
   the Requisition target from the availability/craftsmanship tables.

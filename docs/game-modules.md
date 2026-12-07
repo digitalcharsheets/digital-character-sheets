@@ -243,6 +243,9 @@ The 2e module owns the rules that only exist in that edition:
   both drop the id and the row and return the cost to `totalExpSpent` (a legacy
   sheet without a row loses only the id). Instant changes are a memo only; the
   psy rating 1 of «Псайкер» is the exception because the Psychic block reads it.
+  The memo bullets are hand-written in `elite.ts` (`eliteMemoKeys`) and live in
+  the plugin's i18n, not in the generated `dh2.catalog.*` (the catalog is still
+  unsanitized); `changeKeys` stays as a fallback for unknown ids.
 - **Starting package** — `Dh2eBackground` may carry optional
   `startingTraits`, `startingCorruption` and `startingMalignancy`; the creation
   form shows them as hints and the player applies them to the sheet manually.

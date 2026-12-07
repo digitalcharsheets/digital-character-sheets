@@ -8,12 +8,15 @@ import {
   eliteById,
   eliteCostFor,
   eliteIdFromEntry,
+  eliteMemoKeys,
   eliteRequirementIssues,
   removeEliteAdvance,
   removeEliteJournalEntry,
 } from '@/games/dh2/elite';
 import { buildDh2ExcelSections } from '@/games/dh2/excel';
 import { dh2History } from '@/games/dh2/history';
+import dh2En from '@/games/dh2/i18n/en.json';
+import dh2Ru from '@/games/dh2/i18n/ru.json';
 import type { GameExportConfig } from '@/games/types';
 
 /**
@@ -76,6 +79,34 @@ describe('данные элитных продвижений', () => {
       DH2E_ELITES.filter((elite) => elite.id !== 'psyker').map(
         (elite) => elite.id,
       ),
+    );
+  });
+});
+
+describe('памятки элитных', () => {
+  it('рукописные списки полные и есть в обеих локалях', () => {
+    const en = dh2En as Record<string, string>;
+    const ru = dh2Ru as Record<string, string>;
+    for (const elite of DH2E_ELITES) {
+      const keys = eliteMemoKeys(elite);
+      expect(keys.length, elite.id).toBeGreaterThan(0);
+      expect(keys, elite.id).not.toEqual(elite.changeKeys);
+      for (const key of keys) {
+        expect(en[key], `${key} (en)`).toBeTruthy();
+        expect(ru[key], `${key} (ru)`).toBeTruthy();
+      }
+    }
+
+    // Книга: у «Неприкасаемого» 5 пунктов, у Сестры Битвы — 4 + снаряжение.
+    expect(eliteMemoKeys(eliteById('untouchable')!)).toHaveLength(5);
+    expect(eliteMemoKeys(eliteById('sister-of-battle')!)).toHaveLength(5);
+    expect(eliteMemoKeys(eliteById('astropath')!)).toHaveLength(2);
+  });
+
+  it('неизвестный id падает на сгенерированный changeKeys', () => {
+    const psyker = eliteById('psyker')!;
+    expect(eliteMemoKeys({ ...psyker, id: 'unknown' })).toEqual(
+      psyker.changeKeys,
     );
   });
 });
