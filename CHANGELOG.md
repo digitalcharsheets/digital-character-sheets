@@ -20,6 +20,20 @@ of the app release and remain in the history below.
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-12-07
+
+### Added
+
+- Player-chosen game styling: `/settings?tab=interface` gets a "Use game
+  styles" switch (`ui-game-theme` in localStorage). The sheet and the dashboard
+  card accents follow the plugin palette only when an admin allows it and the
+  player turns it on; the host resolves the theme, so plugins need no change.
+- Build gate against dead weight: `knip` plus
+  `scripts/quality/check-dead-code.mjs` and
+  `scripts/quality/check-assets.mjs` make `npm run verify` fail on an
+  unreferenced export, asset, CSS selector or unused npm dependency. The asset
+  allowlist carries a reason and a removal date.
+
 ### Changed
 
 - The product mark gets a second sheet behind the page (0.55 units up and
@@ -31,6 +45,17 @@ of the app release and remain in the history below.
 - The header tools menu is hidden for guests. Both entries need a session:
   the stats editor redirects to login and the full backup belongs to the
   owner, so the wrench only offered a dead end.
+- Dependencies removed: `@radix-ui/react-alert-dialog` (the dialog is built on
+  `@radix-ui/react-dialog`) and `date-fns`; `knip` is a dev dependency and
+  `THIRD-PARTY-NOTICES.md` is rebuilt for the new lock.
+
+### Fixed
+
+- The tab icon cache-buster is a static revision (`ICON_CACHE_VERSION`) instead
+  of `Date.now()`, so the icon URL stays the same between mounts and the
+  browser cache is not defeated on every render.
+- Dashboard cards show no game accent while game styling is off: the accent
+  attribute and border were emitted even though the accent variable was not.
 
 ## [0.34.0] - 2026-12-06
 
