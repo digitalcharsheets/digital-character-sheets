@@ -32,6 +32,7 @@ import {
   removeDir,
   sessionCookie,
   sessionHeaders,
+  sudoHeaders,
   userPaths,
   useTempDataDir,
 } from '@tests/support';
@@ -84,7 +85,7 @@ describe('GET /api/admin/users', () => {
     );
 
     const res = await adminUsersGet(
-      get('http://localhost/api/admin/users', await sessionHeaders(admin.uid)),
+      get('http://localhost/api/admin/users', await sudoHeaders(admin.uid)),
     );
     expect(res.status).toBe(200);
     const body = await res.json();
@@ -95,6 +96,7 @@ describe('GET /api/admin/users', () => {
       totalUsers: 2,
       admins: 1,
       blocked: 0,
+      deletedUsers: 0,
       totalCharacters: 2,
     });
 
@@ -128,10 +130,7 @@ describe('PATCH /api/admin/users/[uid] (SEC-6)', () => {
     expect(before.status).toBe(200);
 
     const res = await adminUserPatch(
-      patch(
-        { password: 'admin-set-pass-1234' },
-        await sessionHeaders(admin.uid),
-      ),
+      patch({ password: 'admin-set-pass-1234' }, await sudoHeaders(admin.uid)),
       params(user.uid),
     );
     expect(res.status).toBe(200);
@@ -170,7 +169,7 @@ describe('PATCH /api/admin/users/[uid]', () => {
           password: 'new-pass-1234',
           role: 'admin',
         },
-        await sessionHeaders(admin.uid),
+        await sudoHeaders(admin.uid),
       ),
       params(user.uid),
     );
@@ -206,7 +205,7 @@ describe('PATCH /api/admin/users/[uid]', () => {
     await seedUser('second');
 
     const res = await adminUserPatch(
-      patch({ username: 'second' }, await sessionHeaders(admin.uid)),
+      patch({ username: 'second' }, await sudoHeaders(admin.uid)),
       params(first.uid),
     );
     expect(res.status).toBe(409);
@@ -219,7 +218,7 @@ describe('PATCH /api/admin/users/[uid]', () => {
     const user = await seedUser();
 
     const blocked = await adminUserPatch(
-      patch({ isBlocked: true }, await sessionHeaders(admin.uid)),
+      patch({ isBlocked: true }, await sudoHeaders(admin.uid)),
       params(user.uid),
     );
     expect(blocked.status).toBe(200);
@@ -243,7 +242,7 @@ describe('PATCH /api/admin/users/[uid]', () => {
 
     // Разблокировка возвращает доступ.
     const unblocked = await adminUserPatch(
-      patch({ isBlocked: false }, await sessionHeaders(admin.uid)),
+      patch({ isBlocked: false }, await sudoHeaders(admin.uid)),
       params(user.uid),
     );
     expect(unblocked.status).toBe(200);
@@ -257,14 +256,14 @@ describe('PATCH /api/admin/users/[uid]', () => {
     const admin = await seedAdmin();
 
     const selfRole = await adminUserPatch(
-      patch({ role: 'user' }, await sessionHeaders(admin.uid)),
+      patch({ role: 'user' }, await sudoHeaders(admin.uid)),
       params(admin.uid),
     );
     expect(selfRole.status).toBe(400);
     expect((await selfRole.json()).reason).toBe('self');
 
     const selfBlock = await adminUserPatch(
-      patch({ isBlocked: true }, await sessionHeaders(admin.uid)),
+      patch({ isBlocked: true }, await sudoHeaders(admin.uid)),
       params(admin.uid),
     );
     expect(selfBlock.status).toBe(400);
@@ -288,27 +287,27 @@ describe('PATCH /api/admin/users/[uid]', () => {
     const admin = await seedAdmin();
 
     const missing = await adminUserPatch(
-      patch({ displayName: '   ' }, await sessionHeaders(admin.uid)),
+      patch({ displayName: '   ' }, await sudoHeaders(admin.uid)),
       params('00000000-0000-4000-8000-000000000001'),
     );
     expect(missing.status).toBe(404);
 
     const user = await seedUser();
     const shortPassword = await adminUserPatch(
-      patch({ password: '123' }, await sessionHeaders(admin.uid)),
+      patch({ password: '123' }, await sudoHeaders(admin.uid)),
       params(user.uid),
     );
     expect(shortPassword.status).toBe(400);
     expect((await shortPassword.json()).reason).toBe('invalid_input');
 
     const emptyPatch = await adminUserPatch(
-      patch({}, await sessionHeaders(admin.uid)),
+      patch({}, await sudoHeaders(admin.uid)),
       params(user.uid),
     );
     expect(emptyPatch.status).toBe(400);
 
     const badRole = await adminUserPatch(
-      patch({ role: 'root' }, await sessionHeaders(admin.uid)),
+      patch({ role: 'root' }, await sudoHeaders(admin.uid)),
       params(user.uid),
     );
     expect(badRole.status).toBe(400);
@@ -327,7 +326,7 @@ describe('DELETE /api/admin/users/[uid]', () => {
     const res = await adminUserDelete(
       del(
         `http://localhost/api/admin/users/${user.uid}`,
-        await sessionHeaders(admin.uid),
+        await sudoHeaders(admin.uid),
       ),
       params(user.uid),
     );
@@ -347,7 +346,7 @@ describe('DELETE /api/admin/users/[uid]', () => {
     const self = await adminUserDelete(
       del(
         `http://localhost/api/admin/users/${admin.uid}`,
-        await sessionHeaders(admin.uid),
+        await sudoHeaders(admin.uid),
       ),
       params(admin.uid),
     );
@@ -357,7 +356,7 @@ describe('DELETE /api/admin/users/[uid]', () => {
     const missing = await adminUserDelete(
       del(
         'http://localhost/api/admin/users/00000000-0000-4000-8000-000000000002',
-        await sessionHeaders(admin.uid),
+        await sudoHeaders(admin.uid),
       ),
       params('00000000-0000-4000-8000-000000000002'),
     );

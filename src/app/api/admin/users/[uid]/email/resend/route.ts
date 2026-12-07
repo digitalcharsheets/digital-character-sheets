@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-import { requireAdmin } from '@/lib/admin-auth';
+import { requireAdminSudo } from '@/lib/admin-auth';
 import { mailChannelError } from '@/lib/api/mail';
 import { jsonError } from '@/lib/api/respond';
 import { getInstanceConfig } from '@/lib/config';
@@ -22,7 +22,7 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ uid: string }> },
 ) {
-  const auth = await requireAdmin(request);
+  const auth = await requireAdminSudo(request);
   if (!auth.ok) return auth.response;
 
   const mail = getMailRuntimeConfig();

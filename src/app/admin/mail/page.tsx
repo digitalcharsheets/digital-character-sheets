@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 
 import {
   AlertCircle,
@@ -12,9 +11,7 @@ import {
   Send,
 } from 'lucide-react';
 
-import { AdminTabs } from '@/components/admin/admin-tabs';
-import { AppFrame } from '@/components/layout/app-frame';
-import { PageHeader } from '@/components/layout/page-header';
+import { AdminShell } from '@/components/admin/admin-shell';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -29,7 +26,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useTranslation } from '@/context/language-context';
-import { useLocalAuth } from '@/context/local-auth-context';
+import { useSudo } from '@/context/sudo-context';
 
 interface MailStatus {
   enabled: boolean;
@@ -49,8 +46,7 @@ interface MailStatus {
  */
 export default function AdminMailPage() {
   const { t } = useTranslation();
-  const { user, isUserLoading } = useLocalAuth();
-  const router = useRouter();
+  const { sudoFetch } = useSudo();
 
   const [status, setStatus] = useState<MailStatus | null>(null);
   const [loading, setLoading] = useState(true);
@@ -62,12 +58,6 @@ export default function AdminMailPage() {
   const [textEn, setTextEn] = useState('');
   const [textRu, setTextRu] = useState('');
   const [confirmed, setConfirmed] = useState(false);
-
-  useEffect(() => {
-    if (!isUserLoading && (!user || user.role !== 'admin')) {
-      router.replace('/error/403');
-    }
-  }, [isUserLoading, user, router]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -100,7 +90,7 @@ export default function AdminMailPage() {
     setError('');
     setMessage('');
     try {
-      const response = await fetch('/api/admin/mail/pause', {
+      const response = await sudoFetch('/api/admin/mail/pause', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ paused: !status.paused }),
@@ -122,7 +112,9 @@ export default function AdminMailPage() {
     setError('');
     setMessage('');
     try {
-      const response = await fetch('/api/admin/mail/test', { method: 'POST' });
+      const response = await sudoFetch('/api/admin/mail/test', {
+        method: 'POST',
+      });
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
         setError(
@@ -147,7 +139,7 @@ export default function AdminMailPage() {
     setError('');
     setMessage('');
     try {
-      const response = await fetch('/api/admin/mail/clear', {
+      const response = await sudoFetch('/api/admin/mail/clear', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ scope }),
@@ -173,7 +165,7 @@ export default function AdminMailPage() {
     setError('');
     setMessage('');
     try {
-      const response = await fetch('/api/admin/mail/campaigns', {
+      const response = await sudoFetch('/api/admin/mail/campaigns', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ subjectEn, subjectRu, textEn, textRu }),
@@ -202,13 +194,13 @@ export default function AdminMailPage() {
   const disabled = !status?.enabled || !status.available;
 
   return (
-    <AppFrame variant="wide" width="standard" header={{ backHref: '/admin' }}>
-      <div className="mx-auto max-w-6xl space-y-6">
-        <PageHeader
-          title={t('admin.mailTitle')}
-          description={t('admin.mailDesc')}
-        />
-        <AdminTabs active="mail" />
+    <AdminShell
+      active="mail"
+      title={t('admin.mailTitle')}
+      description={t('admin.mailDesc')}
+      backHref="/admin"
+    >
+      <div className="space-y-6">
         {error && (
           <Alert variant="destructive">
             <AlertCircle className="h-4 w-4" />
@@ -472,6 +464,6 @@ export default function AdminMailPage() {
           </Card>
         )}
       </div>
-    </AppFrame>
+    </AdminShell>
   );
 }

@@ -73,3 +73,48 @@ export function adminGameBadge(
     .join(' · ');
   return { code: gameModule.shortCode, title };
 }
+
+/** Дата и время в коротком формате текущей локали; null/мусор — прочерк. */
+export function formatAdminDateTime(
+  iso: string | null,
+  language: Language,
+): string {
+  if (!iso) return '—';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '—';
+  try {
+    return new Intl.DateTimeFormat(language === 'ru' ? 'ru-RU' : 'en-GB', {
+      year: 'numeric',
+      month: 'short',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(date);
+  } catch {
+    return '—';
+  }
+}
+
+/** Байты в человекочитаемую строку без зависимости от i18n. */
+export function formatAdminBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+  const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  return `${value >= 10 || unit === 0 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
+}
+
+/** Сколько целых дней осталось до срока; просроченное — 0. */
+export function adminDaysLeft(
+  expiresAt: string | null,
+  now = Date.now(),
+): number {
+  if (!expiresAt) return 0;
+  const time = Date.parse(expiresAt);
+  if (!Number.isFinite(time)) return 0;
+  return Math.max(0, Math.ceil((time - now) / (24 * 60 * 60 * 1000)));
+}

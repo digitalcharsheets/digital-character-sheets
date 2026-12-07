@@ -311,7 +311,7 @@ Rules:
 - `entry.module` is `<file>#<export>`; `demo`/`export`/`migrations` are entry
   points too. The manifest member must be a real named export — the
   `plugins-registry` test checks every reference against the module namespace.
-- `dependencies.plugins` is reserved (D14); `dependencies.host` is the Plugin
+- `dependencies.plugins` is reserved (D14); `pluginApi` (mirrored by `dependencies.host`) is the Plugin
   API range checked by the generator.
 - `pluginApi` is checked against the host version (`^`, `~`, `>=`, exact, `*`).
 - `aliases` maps legacy `gameSystem`/`edition` values to the plugin; the most

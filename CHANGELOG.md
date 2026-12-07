@@ -20,7 +20,42 @@ of the app release and remain in the history below.
 
 ## [Unreleased]
 
-## [0.35.0] - 2026-12-07
+### Added
+
+- Admin panel is split into **Overview**, **Users**, **Management** and
+  **Mail** tabs (`/admin`, `/admin/users`, `/admin/manage`, `/admin/mail`).
+- Every admin mutation now requires the same 10-minute sudo window as
+  `/settings`; `requireAdminSudo` returns `403 reason: sudo_required`, and the
+  UI retries through the shared re-auth dialog. Reads stay sudo-free.
+- Users can be created from `/admin/users` with a role, generated 20-character
+  password and generated 8-word English recovery phrase; both are shown once
+  and copyable. Generated passwords set `mustChangePassword`.
+- Deleted accounts stay visible with status `Deleted`, a remaining-days hint
+  and a **Restore** action. The login and verified e-mail of a trashed account
+  are reserved in `index/reservations.json` until the trash copy is purged;
+  registration, admin creation and login rename cannot take them.
+- User list filters by role/status, sorts by user/role/status/sheets/created/
+  login and pages server-side 25/50/100. `GET /api/admin/users` returns
+  `total`, `page` and `pageSize`.
+- `/api/admin/stats` shows active/deleted counts, sign-ins 24 h/7 d, live
+  sessions, sessions in the last hour and server load without collecting new
+  personal data.
+- The per-user sheets dialog shows active, archived and trashed sheets with
+  status badges and trash deadlines; the overview sheet counter stays
+  active-only.
+- Admin games show the `pluginApi` range that the generator actually checks,
+  not the duplicate `dependencies.host` value.
+
+### Changed
+
+- Admin delete now describes the 14-day trash instead of “deleted forever”.
+- “Last login” now shows date and time; active activity remains separate.
+
+### Fixed
+
+- Deleting an account releases its verified e-mail index entry immediately;
+  the address is held by the trash reservation, so it cannot be taken by a new
+  account and is restored with the account.
 
 ### Added
 

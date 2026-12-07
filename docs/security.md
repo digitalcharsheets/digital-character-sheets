@@ -184,8 +184,8 @@ Password hashing rules
   `__Host-dcs_sudo` cookie (dev `dcs_sudo`). The cookie is bound to the session
   `jti`; `revokeSession` kills it, `DELETE /api/auth/re-auth` clears it, and
   the window is not extended by actions. No sudo is issued automatically after
-  login. Account deletion deliberately does **not** accept sudo: it always
-  requires the password and, with TOTP, a current code.
+  login. Self-service account deletion deliberately does **not** accept sudo:
+  it always requires the password and, with TOTP, a current code.
   During the transition the password fallback preserves the pre-sudo rule per
   route: email add/remove, an email-login change and email-OTP still require a
   TOTP/backup code when TOTP is on, while password/phrase/backup-code/setup
@@ -193,6 +193,13 @@ Password hashing rules
   does **not** open a sudo window when TOTP is enabled: otherwise the password
   without a code would unlock every protected action for 10 minutes. The new
   UI always uses the sudo window, which checks TOTP at `re-auth`.
+- **Admin panel.** `requireAdmin` guards reads; every `POST`/`PATCH`/`DELETE`/
+  `PUT` under `/api/admin/*` uses `requireAdminSudo`, which adds the same
+  10-minute window. The admin request body is never used as proof of
+  re-authentication: `sudoFetch` gets `403 reason: sudo_required`, shows the
+  shared dialog and repeats the request once with the httpOnly cookie. This
+  covers user creation/edit/block/delete/restore, site modes, games/title and
+  all mail actions (test, pause, clear, campaign).
 - Upgrading from a version without `jti` invalidates old cookies once: users
   sign in again, which is expected after a session-format change.
 

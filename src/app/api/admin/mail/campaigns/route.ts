@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-import { requireAdmin } from '@/lib/admin-auth';
+import { requireAdminSudo } from '@/lib/admin-auth';
 import { mailChannelError } from '@/lib/api/mail';
 import { jsonError } from '@/lib/api/respond';
 import { sendServiceCampaign } from '@/lib/mail/campaign';
@@ -9,7 +9,7 @@ import { readAuthJson } from '@/lib/security/payload';
 
 /** Отправить сервисную рассылку подтверждённым адресам (сейчас, без расписания). */
 export async function POST(request: Request) {
-  const auth = await requireAdmin(request);
+  const auth = await requireAdminSudo(request);
   if (!auth.ok) return auth.response;
 
   const mail = getMailRuntimeConfig();

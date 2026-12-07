@@ -41,6 +41,7 @@ files are served from a process-local cache (see
   index/
     logins.json                 derived: normalized login → uid
     emails.json                 derived: verified contactEmail → uid
+    reservations.json           derived: logins/emails of trashed accounts
   tokens.json                   single-use recovery tokens (hashed)
   email-tokens.json             single-use verify/reset tokens (hashed)
   sessions.json                 live session records (uid per `jti`)
@@ -513,10 +514,18 @@ Two separate mechanisms keep a sheet out of the active list:
   on startup, and lazily (at most once an hour) when the archive API is read.
 
 Deleting an account no longer removes the directory: `moveAccountToTrash`
-moves it to `.trash/users/<uid>-<timestamp>` and writes `meta.json`. The login
-index entry, sessions, recovery tokens and share links are revoked immediately,
-so the account cannot log in while the copy exists. The copy is purged after
-the same 14 days. Restoration is an operator action:
+moves it to `.trash/users/<uid>-<timestamp>` and writes `meta.json`. Sessions,
+recovery tokens and share links are revoked immediately, so the account cannot
+log in while the copy exists. The copy is purged after the same 14 days.
+
+While the copy exists, the account's login and verified `contactEmail` are
+reserved in `index/reservations.json`; registration, admin creation and login
+rename cannot take them. The reservation is live exactly while the trash
+directory exists, so it survives a restart and disappears after purge even if
+the derived file has not been rebuilt yet.
+
+Restoration is available in `/admin` (and remains possible with the operator
+script):
 
 ```bash
 npm run trash -- list
@@ -525,11 +534,12 @@ npm run trash -- purge [--all] [--yes]
 ```
 
 `restore-account` moves the directory back to `users/<uid>`, removes the
-service `meta.json` and deletes the derived login index; it is rebuilt on the
-next login. The password, TOTP secret and sheets come back with the directory.
-The user-facing “delete account” dialog still says the action is irreversible:
-the account is inaccessible and cannot be restored by the user, while the
-operator copy is a safety net, not a feature promise.
+service `meta.json`, returns the login to `index/logins.json` and the verified
+address to `index/emails.json`, and drops the reservation. Guest share links
+and sessions are not restored: they were revoked on deletion. The password,
+TOTP secret and sheets come back with the directory. The user-facing “delete
+account” dialog describes a 14-day safety copy, not a promise of restoration;
+the operator copy remains the safety net.
 
 ## Character history (change log)
 
@@ -599,6 +609,33 @@ creation/menus, not to reading or exporting existing sheets.
 It is safe to delete: `resolveLogin()` rebuilds it by scanning
 `users/*/user.json`. Mutations happen under the data-dir lock. `user.json`
 remains the source of truth if the index write fails.
+
+## Account reservations
+
+`index/reservations.json` is **derived** from `.trash/users`:
+
+```json
+{
+  "version": 1,
+  "accounts": {
+    "<uid>": {
+      "uid": "<uid>",
+      "login": "hero",
+      "email": "hero@example.com",
+      "deletedAt": "2026-12-07T12:00:00.000Z",
+      "expiresAt": "2026-12-21T12:00:00.000Z",
+      "trashEntry": "<uid>-2026-12-07T12-00-00-000Z-a1b2c3"
+    }
+  }
+}
+```
+
+The file keeps the login and verified mail contact of an account that is still
+in the trash. A reservation is live only while its `trashEntry` directory
+exists; after `cleanupExpiredTrash` removes the directory, the entry stops
+blocking even before the file is rebuilt. `rebuildAccountReservations()` runs
+on startup and after delete/restore; the file can be deleted at any time and is
+rebuilt by scanning the trash.
 
 ## Account limits
 

@@ -29,7 +29,13 @@ const SudoContext = createContext<SudoContextValue | undefined>(undefined);
  * после успеха повторяет тот же запрос один раз. Пароль не хранится: его
  * держит только форма диалога до закрытия.
  */
-export function SudoProvider({ children }: { children: ReactNode }) {
+export function SudoProvider({
+  children,
+  scope = 'settings',
+}: {
+  children: ReactNode;
+  scope?: 'settings' | 'admin';
+}) {
   const [open, setOpen] = useState(false);
   const resolver = useRef<((confirmed: boolean) => void) | null>(null);
 
@@ -67,6 +73,7 @@ export function SudoProvider({ children }: { children: ReactNode }) {
           else settle(false);
         }}
         onSuccess={() => settle(true)}
+        scope={scope}
       />
     </SudoContext.Provider>
   );

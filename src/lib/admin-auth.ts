@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 
-import { getSessionUid } from './session';
+import { sudoFailureResponse } from './api/sudo';
+import { requireSudo } from './security/require-sudo';
+import { getActiveSession, getSessionUid } from './session';
 import { readStoredUser } from './user-schema';
 
 /**
@@ -42,4 +44,46 @@ export async function requireAdmin(request: Request): Promise<AdminAuthResult> {
   }
 
   return { ok: true, uid };
+}
+
+/**
+ * ─── LANDMARK: ADMIN SUDO GATE ──────────────────────────────────────────────
+ * Мутации админки требуют не только роль, но и действующее 10-минутное окно
+ * подтверждения. Пароль из тела здесь не принимается: клиент идёт через
+ * `sudoFetch`, получает `403 sudo_required`, открывает общий диалог и
+ * повторяет запрос с httpOnly-cookie.
+ *
+ * Чтение (`GET`) остаётся на `requireAdmin`: просмотр не должен требовать
+ * повторного ввода пароля.
+ */
+export async function requireAdminSudo(
+  request: Request,
+): Promise<AdminAuthResult> {
+  const session = await getActiveSession(request);
+  if (!session) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { success: false, error: 'Unauthorized.', reason: 'unauthorized' },
+        { status: 401 },
+      ),
+    };
+  }
+
+  const user = await readStoredUser(session.uid);
+  if (!user || user.isBlocked || user.role !== 'admin') {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { success: false, error: 'Forbidden.', reason: 'forbidden' },
+        { status: 403 },
+      ),
+    };
+  }
+
+  const guard = await requireSudo(request, session);
+  if (!guard.ok) {
+    return { ok: false, response: sudoFailureResponse(guard) };
+  }
+  return { ok: true, uid: session.uid };
 }

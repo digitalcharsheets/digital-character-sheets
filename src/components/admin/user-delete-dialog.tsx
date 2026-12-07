@@ -2,23 +2,23 @@
 
 import { useEffect, useState } from 'react';
 
-import { Loader2, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/context/language-context';
+import { useSudo } from '@/context/sudo-context';
 import { useToast } from '@/hooks/use-toast';
 import type { AdminUserSummary } from '@/lib/admin-types';
 
+import { AdminDialogActions } from './admin-dialog-actions';
 import { adminReasonMessage } from './admin-helpers';
 
 interface UserDeleteDialogProps {
@@ -29,7 +29,7 @@ interface UserDeleteDialogProps {
 
 /**
  * ─── LANDMARK: ADMIN_USER_DELETE ────────────────────────────────────────────
- * Удаление чужого аккаунта необратимо (каталог с листами стирается), поэтому
+ * Удаление чужого аккаунта перемещает каталог в корзину на 14 дней;
  * подтверждение — ввод логина целиком, а не один клик. Себя удалить нельзя:
  * сервер вернёт reason `self`, для своего аккаунта есть /settings.
  */
@@ -40,6 +40,7 @@ export function UserDeleteDialog({
 }: UserDeleteDialogProps) {
   const { t, tUnsafe } = useTranslation();
   const { toast } = useToast();
+  const { sudoFetch } = useSudo();
 
   const [confirmName, setConfirmName] = useState('');
   const [isSaving, setIsSaving] = useState(false);
@@ -73,7 +74,7 @@ export function UserDeleteDialog({
     setIsSaving(true);
 
     try {
-      const res = await fetch(`/api/admin/users/${user.uid}`, {
+      const res = await sudoFetch(`/api/admin/users/${user.uid}`, {
         method: 'DELETE',
       });
       const data = await res.json().catch(() => null);
@@ -135,28 +136,14 @@ export function UserDeleteDialog({
             </p>
           )}
 
-          <DialogFooter className="gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => handleOpenChange(false)}
-              disabled={isSaving}
-            >
-              {t('common.cancel')}
-            </Button>
-            <Button
-              type="submit"
-              variant="destructive"
-              disabled={isSaving || !matches}
-            >
-              {isSaving ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <Trash2 className="mr-2 h-4 w-4" />
-              )}
-              {t('common.delete')}
-            </Button>
-          </DialogFooter>
+          <AdminDialogActions
+            busy={isSaving}
+            submitLabel={t('common.delete')}
+            submitVariant="destructive"
+            submitIcon={<Trash2 className="mr-2 h-4 w-4" />}
+            submitDisabled={!matches}
+            onCancel={() => handleOpenChange(false)}
+          />
         </form>
       </DialogContent>
     </Dialog>

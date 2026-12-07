@@ -266,7 +266,8 @@ Rules:
   has no `systemId`) is **not** guessed: it opens read-only with the
   `plugin_missing` banner (ADR 0004). Declare a bare `gameSystem` alias only if
   that name really is unambiguous for your game.
-- `dependencies.host` is the Plugin API range checked by the generator;
+- `pluginApi` is the Plugin API range checked by the generator;
+  `dependencies.host` mirrors it for older manifests/UI and is kept in sync.
   `dependencies.plugins` is reserved (D14).
 - `migrations` order is the apply order; the chain must cover
   `1 → … → schemaVersion` without gaps. **`schemaVersion > 1` with an empty

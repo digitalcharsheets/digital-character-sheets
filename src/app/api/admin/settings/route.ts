@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-import { requireAdmin } from '@/lib/admin-auth';
+import { requireAdmin, requireAdminSudo } from '@/lib/admin-auth';
 import { jsonError } from '@/lib/api/respond';
 import { readAuthJson } from '@/lib/security/payload';
 import {
@@ -34,7 +34,7 @@ export async function GET(request: Request) {
 }
 
 export async function PUT(request: Request) {
-  const auth = await requireAdmin(request);
+  const auth = await requireAdminSudo(request);
   if (!auth.ok) return auth.response;
 
   const parsedBody = await readAuthJson(request);

@@ -7,7 +7,7 @@ import {
   listGameModules,
 } from '@/games/registry';
 import type { SystemId } from '@/games/types';
-import { requireAdmin } from '@/lib/admin-auth';
+import { requireAdmin, requireAdminSudo } from '@/lib/admin-auth';
 import { jsonError } from '@/lib/api/respond';
 import {
   getModuleStatus,
@@ -54,6 +54,7 @@ async function catalogResponse() {
       schemaVersion: manifest?.schemaVersion ?? gameModule.schemaVersion,
       tags: manifest?.tags ?? [],
       dependencies: manifest?.dependencies ?? null,
+      pluginApi: manifest?.pluginApi ?? null,
       conformance: manifest?.tests?.conformance ?? null,
       demo: Boolean(manifest?.demo),
     });
@@ -72,7 +73,7 @@ export async function GET(request: Request) {
 }
 
 export async function PUT(request: Request) {
-  const auth = await requireAdmin(request);
+  const auth = await requireAdminSudo(request);
   if (!auth.ok) return auth.response;
 
   const body = (await request.json().catch(() => null)) as Record<

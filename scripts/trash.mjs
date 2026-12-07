@@ -11,8 +11,9 @@
  *   node scripts/trash.mjs purge [--all] [--yes]
  *
  * `restore-account` возвращает каталог в `users/<uid>`, убирает служебный
- * `meta.json` и удаляет производный индекс логинов: он пересоберётся при
- * первом входе. Пароль, TOTP и листы восстанавливаются вместе с каталогом.
+ * `meta.json` и удаляет производные индексы логинов/почты/резервов: они
+ * пересоберутся при старте или первом входе. Пароль, TOTP и листы
+ * восстанавливаются вместе с каталогом; гостевые ссылки и сессии — нет.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -151,10 +152,12 @@ function cmdRestore(target) {
   } catch {
     // Служебный файл мог не записаться — не мешает восстановлению.
   }
-  try {
-    fs.unlinkSync(path.join(dataDir(), 'index', 'logins.json'));
-  } catch {
-    // Индекс производный и так пересоберётся.
+  for (const indexFile of ['logins.json', 'emails.json', 'reservations.json']) {
+    try {
+      fs.unlinkSync(path.join(dataDir(), 'index', indexFile));
+    } catch {
+      // Индексы производные и пересоберутся на старте.
+    }
   }
   console.log(`Восстановлен аккаунт ${uid} → users/${uid}.`);
 }

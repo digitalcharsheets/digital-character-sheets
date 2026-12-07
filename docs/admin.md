@@ -11,16 +11,36 @@ without a session and `403` for a non-admin, so opening the URL as a regular use
 redirects to `/`. The role is read from `users/<uid>/user.json` — the
 client-side copy in localStorage only controls whether the menu item is visible.
 
+## Tabs
+
+The panel is split into four real URLs:
+
+| Tab | URL | Contents |
+| --- | --- | --- |
+| Overview | `/admin` | Active/deleted counts, sign-ins 24 h/7 d, live sessions and server load. |
+| Users | `/admin/users` | Search, role/status filters, sorting, pagination, create/restore, edit/block/delete. |
+| Management | `/admin/manage` | Site modes, games and editions, site title. |
+| Mail | `/admin/mail` | Mail queue, pause, test letter and service campaign. |
+
+All four tabs share the `SudoProvider`, the same access panel and the same
+server-side checks.
+
 ## What the panel can do
 
-- list users with role / block status / character-sheet count and search them;
-- manage **Games & editions** visibility (`published` / `test` / `hidden`) and
-  the optional site-title override;
-- edit display name and login, reset a password, promote or demote;
+- list users with role / status / sheet count, filter by role and status, sort
+  by user, role, status, sheets, creation date or last login, and page through
+  results 25/50/100 at a time;
+- create a user with a role, generated password and generated English recovery
+  phrase (shown once, copyable);
+- restore an account from the 14-day trash, with a remaining-days hint;
+- manage **Games & editions** visibility (`published` / `test` / `hidden`), the
+  per-edition theme/demo flags and the optional site-title override;
+- edit display name and login, reset a password, promote or demote, toggle
+  `mustChangePassword`;
 - block or unblock — blocking invalidates existing sessions on the next request;
-- delete an account together with all of its sheets (typed-login confirmation);
-- open a read-only list of a user's character sheets (name, system, class,
-  level/rank, file date).
+- delete an account into the trash (typed-login confirmation);
+- open a read-only list of a user's sheets: active, archived and trashed, with
+  status badges and the trash deadline.
 
 The API behind it is documented in [api.md](api.md).
 
@@ -37,35 +57,52 @@ other roles through the admin API beyond the existing `totpEnabled` summary.
 - `role: "admin" | "tester" | "user"` is stored in `user.json`; a missing or invalid value
   is treated as `user`.
 - `requireAdmin(request)` in [`src/lib/admin-auth.ts`](../src/lib/admin-auth.ts)
-  is the only server-side gate. It calls `getSessionUid()` (cookie, profile
+  is the read-only server-side gate. It calls `getSessionUid()` (cookie, profile
   existence, block state) and then checks the role.
+- `requireAdminSudo(request)` is the mutation gate: the same role check plus
+  `requireSudo()` — an active 10-minute window in `sessions.json` and the
+  httpOnly `__Host-dcs_sudo` cookie. The password is never read from the admin
+  request body; the UI uses `sudoFetch`, gets `403 reason: sudo_required`, opens
+  the shared dialog and retries once.
 - Invariants enforced by [`src/lib/admin-users.ts`](../src/lib/admin-users.ts):
   - you cannot demote or block your own account;
   - you cannot delete your own account from `/admin` (use `/settings`);
   - you cannot demote, block or delete the **last active administrator**;
-  - deleting an account removes its directory, sheets and login-index entries.
+  - deleting an account moves its directory and sheets to the trash for 14
+    days, revokes sessions and share links, and reserves its login and verified
+    e-mail until the trash is purged;
+  - restoring an account returns the newest non-expired trash copy, the login
+    index and the verified e-mail; guest links and sessions do not come back;
+  - the reserved login/e-mail cannot be used by registration, admin creation or
+    a login rename while the trash copy exists.
 
 ## Character rows in the admin dialog
 
 The per-user "sheets" dialog lists generic fields only: id, name, `systemId`,
-legacy `gameSystem`, the raw sheet and the file mtime. The label in the details
-column is built by the plugin (`CardSummary` slot), so the admin panel does not
-know what a level, a rank or a class is — the same rule as the rest of the core
+legacy `gameSystem`, the raw sheet, the file mtime and a status (`active`,
+`archived`, `trashed`). Trashed rows carry `deletedAt`/`expiresAt` from the
+sheet's `meta.json`; if the whole account is in the trash, its rows are shown
+as trashed with the account deadline. The label in the details column is built
+by the plugin (`CardSummary` slot), so the admin panel does not know what a
+level, a rank or a class is — the same rule as the rest of the core
 (see [architecture.md](architecture.md)).
+
+The top of the dialog shows counts for active, archived and trashed sheets.
+The **Character sheets** card on the overview still counts active sheets only.
 
 ## Game visibility
 
-`/admin` has a **Games & editions** section backed by
-`GET/PUT /api/admin/games` (admin only). For every installed plugin it shows
+`/admin/manage` has a **Games & editions** section backed by
+`GET/PUT /api/admin/games` (admin only; `PUT` requires sudo). For every installed plugin it shows
 the manifest data — version, sheet schema version, conformance tag and host API
 dependency — plus independent switches stored in
 `<data-dir>/settings/game-catalog.json` (v2):
 
 The line under the version badge reads `Schema <schemaVersion> · <conformance>
-· host API <host>` (labels follow the UI language): the sheet format the
+· host API <pluginApi>` (labels follow the UI language): the sheet format the
 plugin writes, the `tests.conformance` tag (CI/admin metadata, never executed
-at runtime), and the Plugin API range from `dependencies.host` that the
-generator checks against the host. Version axes and their bump rules are in
+at runtime), and the Plugin API range from `pluginApi` that the generator
+actually checks against the host. Version axes and their bump rules are in
 [development.md](development.md); manifest fields are in
 [plugin-sdk.md](plugin-sdk.md).
 
@@ -118,10 +155,38 @@ The credentials file and password stay as they are on later restarts while an
 active admin exists. Change the password after the first login and delete the
 file. The data-dir layout is described in [data-storage.md](data-storage.md).
 
+## Creating a user
+
+`POST /api/admin/users` (sudo) creates the account immediately, bypassing the
+public registration switch. The dialog offers a 20-character CSPRNG password
+and an 8-word English recovery phrase from a built-in 256-word list; both are
+shown once with copy buttons. The password is validated by the same 12–128
+policy, the phrase by the same “6 words or 24 characters” policy. By default
+the account gets `mustChangePassword`; an explicit checkbox can turn it off.
+The client generates the values, the server re-validates them and stores only
+password/phrase hashes.
+
+## Trash and restore
+
+Deleting an account moves `users/<uid>` to `.trash/users/<uid>-<timestamp>`,
+writes `meta.json` and reserves the login and verified `contactEmail` in
+`index/reservations.json`. The row stays in the users table with status
+`Deleted`, a remaining-days hint and a **Restore** action; edit/block/delete
+actions are hidden. Restore returns the newest non-expired copy, drops
+`meta.json`, restores the login and verified e-mail indexes and removes the
+reservation. Guest links and sessions are revoked on delete and are not
+restored.
+
+The reservation is live only while the trash directory exists: after
+`cleanupExpiredTrash` removes it, the login and e-mail become free even if the
+derived reservation file has not been rebuilt yet. A login/email conflict on
+restore is an explicit `409`, not a silent rename.
+
 ## Blocking
 
 **Block** sets `isBlocked` in `user.json`. The next request from any existing
-cookie fails (`401`), so the user is effectively signed out everywhere.
+cookie fails (`401`), so the user is effectively signed out everywhere. The
+mutation requires sudo.
 
 ## Email contact and verification
 
@@ -139,6 +204,15 @@ to or from an email follows the same rules as the user's own change: the new
 address waits in `pendingContactEmail`, the old contact gets an `email_changed`
 notice, and password/block changes send their security notices — all only while
 the mail channel is enabled and configured.
+
+## Overview
+
+`GET /api/admin/stats` (admin, read-only) returns active/deleted counts,
+active-only sheet count, sign-ins in the last 24 hours/7 days (based on
+`lastLoginAt`), live sessions and sessions created in the last hour (based on
+`sessions.json`), plus uptime, load average, RSS memory and free disk
+space. There is no per-user activity log: “sessions in the last hour” is a
+login-based approximation, not per-action analytics.
 
 ## Mail page (`/admin/mail`)
 

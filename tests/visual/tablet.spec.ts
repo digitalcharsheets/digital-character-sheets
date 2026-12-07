@@ -95,10 +95,9 @@ test.describe('планшет 1024x768', () => {
     );
 
     await prepare(context, { account: 'admin' });
-    await openApp(page, '/admin');
-    // Числа в карточках статистики глобальные (зависят от числа аккаунтов),
-    // поэтому фильтр оставляет только служебные visual-admin-*: три строки
-    // и стабильные счётчики.
+    await openApp(page, '/admin/users');
+    // Фильтр оставляет только служебные visual-admin-*: три строки и
+    // стабильные счётчики, независимые от числа воркеров.
     await page.getByTestId('admin-search').fill('visual-admin-');
     await expect(page.getByTestId('admin-user-row')).toHaveCount(3);
     await scrollPageTop(page);
@@ -112,7 +111,7 @@ test.describe('планшет 1024x768', () => {
     );
 
     await prepare(context, { account: 'admin', language: 'ru' });
-    await openApp(page, '/admin');
+    await openApp(page, '/admin/users');
     await page.getByTestId('admin-search').fill('visual-admin-');
     await expect(page.getByTestId('admin-user-row')).toHaveCount(3);
     await scrollPageTop(page);
@@ -198,7 +197,7 @@ test.describe('планшет 768x1024 (портрет)', () => {
     );
 
     await prepare(context, { account: 'admin' });
-    await openApp(page, '/admin');
+    await openApp(page, '/admin/users');
     await page.getByTestId('admin-search').fill('visual-admin-');
     await expect(page.getByTestId('admin-user-row')).toHaveCount(3);
     await scrollPageTop(page);

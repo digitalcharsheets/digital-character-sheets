@@ -2,35 +2,28 @@
 
 import { useEffect, useState } from 'react';
 
-import { Loader2 } from 'lucide-react';
-
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { PasswordInput } from '@/components/ui/password-input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { useTranslation } from '@/context/language-context';
+import { useSudo } from '@/context/sudo-context';
 import { useToast } from '@/hooks/use-toast';
 import type { AdminUserSummary } from '@/lib/admin-types';
 import { MIN_PASSWORD_LENGTH } from '@/lib/security/password-policy';
 import type { UserRole } from '@/lib/user-role';
 
+import { AdminCredentialsFields } from './admin-credentials-fields';
+import { AdminDialogActions } from './admin-dialog-actions';
 import { adminReasonMessage } from './admin-helpers';
+import { AdminRoleSelect } from './admin-role-select';
 
 interface UserEditDialogProps {
   user: AdminUserSummary | null;
@@ -53,10 +46,12 @@ export function UserEditDialog({
 }: UserEditDialogProps) {
   const { t, tUnsafe } = useTranslation();
   const { toast } = useToast();
+  const { sudoFetch } = useSudo();
 
   const [displayName, setDisplayName] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [mustChangePassword, setMustChangePassword] = useState(false);
   const [role, setRole] = useState<UserRole>('user');
   const [isSaving, setIsSaving] = useState(false);
   const [isResending, setIsResending] = useState(false);
@@ -67,6 +62,7 @@ export function UserEditDialog({
     setDisplayName(user.displayName);
     setUsername(user.username);
     setPassword('');
+    setMustChangePassword(user.mustChangePassword);
     setRole(user.role);
     setError('');
     setIsSaving(false);
@@ -77,7 +73,7 @@ export function UserEditDialog({
     if (!user || isResending) return;
     setIsResending(true);
     try {
-      const response = await fetch(
+      const response = await sudoFetch(
         `/api/admin/users/${user.uid}/email/resend`,
         { method: 'POST' },
       );
@@ -125,8 +121,11 @@ export function UserEditDialog({
         role,
       };
       if (password) payload.password = password;
+      if (password || mustChangePassword !== user.mustChangePassword) {
+        payload.mustChangePassword = mustChangePassword;
+      }
 
-      const res = await fetch(`/api/admin/users/${user.uid}`, {
+      const res = await sudoFetch(`/api/admin/users/${user.uid}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -232,39 +231,21 @@ export function UserEditDialog({
             )}
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="admin-edit-password">
-              {t('common.newPassword')}
-            </Label>
-            <PasswordInput
-              id="admin-edit-password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              disabled={isSaving}
-              autoComplete="new-password"
-            />
-            <p className="text-muted-foreground text-xs">
-              {t('admin.newPasswordHint')}
-            </p>
-          </div>
+          <AdminCredentialsFields
+            idPrefix="admin-edit"
+            password={password}
+            onPasswordChange={setPassword}
+            mustChangePassword={mustChangePassword}
+            onMustChangePasswordChange={setMustChangePassword}
+            disabled={isSaving}
+          />
 
-          <div className="space-y-2">
-            <Label htmlFor="admin-edit-role">{t('admin.columnRole')}</Label>
-            <Select
-              value={role}
-              onValueChange={(value) => setRole(value as UserRole)}
-              disabled={isSaving}
-            >
-              <SelectTrigger id="admin-edit-role">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="user">{t('admin.roleUser')}</SelectItem>
-                <SelectItem value="tester">{t('admin.roleTester')}</SelectItem>
-                <SelectItem value="admin">{t('admin.roleAdmin')}</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+          <AdminRoleSelect
+            id="admin-edit-role"
+            value={role}
+            onChange={setRole}
+            disabled={isSaving}
+          />
 
           {error && (
             <p
@@ -275,20 +256,11 @@ export function UserEditDialog({
             </p>
           )}
 
-          <DialogFooter className="gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => handleOpenChange(false)}
-              disabled={isSaving}
-            >
-              {t('common.cancel')}
-            </Button>
-            <Button type="submit" disabled={isSaving}>
-              {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {t('admin.save')}
-            </Button>
-          </DialogFooter>
+          <AdminDialogActions
+            busy={isSaving}
+            submitLabel={t('admin.save')}
+            onCancel={() => handleOpenChange(false)}
+          />
         </form>
       </DialogContent>
     </Dialog>

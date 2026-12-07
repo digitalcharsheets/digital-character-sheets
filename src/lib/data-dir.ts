@@ -159,6 +159,15 @@ export function getLoginIndexFile(): string {
 }
 
 /**
+ * Резервы удалённых аккаунтов: `index/reservations.json`. Логин и
+ * подтверждённый email из корзины нельзя занять, пока аккаунт не удалён
+ * окончательно (docs/data-storage.md).
+ */
+export function getAccountReservationsFile(): string {
+  return path.join(getIndexDir(), 'reservations.json');
+}
+
+/**
  * Индекс «подтверждённый contactEmail → uid»: `index/emails.json`.
  * Производный, как и индекс логинов: источник истины — профили с
  * `contactEmailVerifiedAt`. Уникальность подтверждённого адреса проверяется

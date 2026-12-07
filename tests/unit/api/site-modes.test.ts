@@ -19,7 +19,7 @@ import {
   writeSiteSettings,
 } from '@/lib/site-settings';
 
-import { removeDir, useTempDataDir } from '@tests/support';
+import { removeDir, sudoHeaders, useTempDataDir } from '@tests/support';
 import { registerAs, TEST_PASSWORD } from '@tests/support/api-auth';
 import { json } from '@tests/support/http';
 
@@ -159,9 +159,8 @@ describe('GET/PUT /api/admin/settings', () => {
       JSON.stringify({ ...profile, role: 'admin' }),
     );
 
-    // Админская сессия: входим тем же аккаунтом.
-    const auth = await loginRoute(login('admin-user'));
-    const cookie = (auth.headers.get('set-cookie') || '').split(';')[0];
+    // Админская сессия и sudo: PUT — мутация, пароль из тела не принимается.
+    const cookie = (await sudoHeaders(uid)).cookie;
     expect(cookie).toContain('dcs_session');
 
     const bad = await settingsPut(

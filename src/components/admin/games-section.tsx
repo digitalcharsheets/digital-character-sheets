@@ -31,6 +31,7 @@ import {
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { useTranslation } from '@/context/language-context';
+import { useSudo } from '@/context/sudo-context';
 import type { ModuleStatus } from '@/games/types';
 import { useViewportFlags } from '@/hooks/use-viewport-flags';
 
@@ -48,6 +49,8 @@ interface AdminGame {
   schemaVersion: number;
   tags: string[];
   dependencies: { host: string; plugins: Record<string, string> } | null;
+  /** Реально проверяемый генератором диапазон Plugin API. */
+  pluginApi: string | null;
   conformance: string | null;
   /** У редакции есть демо-персонаж (манифест). */
   demo: boolean;
@@ -79,6 +82,7 @@ const statusBadgeVariant = (value: ModuleStatus) =>
  */
 export function AdminGamesSection() {
   const { t, tUnsafe } = useTranslation();
+  const { sudoFetch } = useSudo();
   const { isSmallScreen } = useViewportFlags();
   const [games, setGames] = useState<AdminGame[]>([]);
   const [siteTitle, setSiteTitle] = useState('');
@@ -128,7 +132,7 @@ export function AdminGamesSection() {
     setStatus('');
     setError('');
     try {
-      const res = await fetch('/api/admin/games', {
+      const res = await sudoFetch('/api/admin/games', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(patch),
@@ -242,8 +246,8 @@ export function AdminGamesSection() {
                   <p className="text-muted-foreground text-11px">
                     {t('admin.schemaColumn')} {game.schemaVersion}
                     {game.conformance ? ` · ${game.conformance}` : ''}
-                    {game.dependencies
-                      ? ` · ${t('admin.hostApiLabel')} ${game.dependencies.host}`
+                    {game.pluginApi
+                      ? ` · ${t('admin.hostApiLabel')} ${game.pluginApi}`
                       : ''}
                   </p>
                   <div className="flex flex-wrap items-center gap-2">
@@ -319,8 +323,8 @@ export function AdminGamesSection() {
                         <span className="text-muted-foreground text-11px mt-1 block">
                           {t('admin.schemaColumn')} {game.schemaVersion}
                           {game.conformance ? ` · ${game.conformance}` : ''}
-                          {game.dependencies
-                            ? ` · ${t('admin.hostApiLabel')} ${game.dependencies.host}`
+                          {game.pluginApi
+                            ? ` · ${t('admin.hostApiLabel')} ${game.pluginApi}`
                             : ''}
                         </span>
                       </td>

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-import { requireAdmin } from '@/lib/admin-auth';
+import { requireAdminSudo } from '@/lib/admin-auth';
 import type {
   AdminActionReason,
   AdminUserUpdatePatch,
@@ -47,7 +47,7 @@ export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ uid: string }> },
 ) {
-  const auth = await requireAdmin(request);
+  const auth = await requireAdminSudo(request);
   if (!auth.ok) return auth.response;
 
   const { uid } = await params;
@@ -117,7 +117,7 @@ export async function DELETE(
   request: Request,
   { params }: { params: Promise<{ uid: string }> },
 ) {
-  const auth = await requireAdmin(request);
+  const auth = await requireAdminSudo(request);
   if (!auth.ok) return auth.response;
 
   const { uid } = await params;

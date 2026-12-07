@@ -26,7 +26,13 @@ interface ReauthStateResponse {
  * на focus и visibilitychange панель перепроверяется, чтобы вкладка не врала
  * после окна в другой вкладке (D8).
  */
-export function AccessPanel() {
+export function AccessPanel({
+  scope = 'settings',
+  sticky = true,
+}: {
+  scope?: 'settings' | 'admin';
+  sticky?: boolean;
+} = {}) {
   const { t, language } = useTranslation();
   const { requestSudo } = useSudo();
   const [state, setState] = useState<AccessState>('loading');
@@ -89,11 +95,20 @@ export function AccessPanel() {
       }).format(new Date(expiresAt))
     : '';
 
+  const lockedDescription =
+    scope === 'admin'
+      ? t('admin.accessLockedDesc')
+      : t('settings.accessLockedDesc');
+  const unlockedDescription =
+    scope === 'admin'
+      ? t('admin.accessUnlockedDesc', { time })
+      : t('settings.accessUnlockedDesc', { time });
+
   const copy =
     state === 'unlocked'
       ? {
           title: t('settings.accessUnlockedTitle'),
-          description: t('settings.accessUnlockedDesc', { time }),
+          description: unlockedDescription,
           badge: t('settings.accessBadgeUntil', { time }),
           action: t('settings.accessUnlockedAction'),
           icon: LockOpen,
@@ -110,7 +125,7 @@ export function AccessPanel() {
           }
         : {
             title: t('settings.accessLockedTitle'),
-            description: t('settings.accessLockedDesc'),
+            description: lockedDescription,
             badge: t('settings.accessBadgeRequired'),
             action: t('settings.accessLockedAction'),
             icon: Lock,
@@ -142,7 +157,8 @@ export function AccessPanel() {
       aria-live="polite"
       data-testid="access-panel"
       className={cn(
-        'sticky top-0 z-20 mb-6 rounded-lg border p-3 shadow-sm',
+        'z-20 mb-6 rounded-lg border p-3 shadow-sm',
+        sticky && 'sticky top-0',
         unlocked
           ? 'border-success/40 bg-success-soft text-success-soft-foreground'
           : 'border-warning/40 bg-warning-soft text-warning-soft-foreground',

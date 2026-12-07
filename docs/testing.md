@@ -368,7 +368,7 @@ The core shell is part of the screenshots, not just of the CSS:
   three columns normally, four in compact view.
 - Every core page has exactly one `h1` in `PageHeader`; screenshots cover
   `/login`, `/demo`, `/privacy`, `/terms`, `/about`, `/new`, `/archive`,
-  `/settings`, `/stats-editor`, `/admin`, `/admin/mail`,
+  `/settings`, `/stats-editor`, `/admin`, `/admin/users`, `/admin/manage`, `/admin/mail`,
   `/reset-password`, `/verify-email`, errors and 404. The legal pages keep
   their text/version SHA: adding the ToC changed anchors, not the article.
 - The full suite is 512 tests and 326 baselines across desktop/mobile/tablet
@@ -525,8 +525,9 @@ bash scripts/visual.sh --base-url http://127.0.0.1:3000
 ### Admin screenshots
 
 [`tests/visual/admin.spec.ts`](../tests/visual/admin.spec.ts) covers the user
-list (en/ru), edit dialog, sheet list, block dialog, delete dialog and the
-Games & editions section on desktop and mobile. It uses three deterministic `visual-admin-*` demo accounts with
+list at `/admin/users` (en/ru), create/edit dialogs, sheet list with statuses,
+block/delete dialogs and the access panel on desktop and mobile;
+`/admin/manage` covers site modes, games and the game-settings dialog. It uses three deterministic `visual-admin-*` demo accounts with
 fixed dates/roles/blocks and sheet mtimes, seeded by `scripts/visual.sh` into the
 temporary data directory. When running against an external server
 (`--base-url`) there is no data directory to seed, so only the admin tests are
@@ -612,7 +613,7 @@ OS or missing fonts.
 | `dialogs.spec.ts` | Host-level dialog geometry only (centered, inside the viewport); the dialog screens themselves live with the games |
 | `themes.spec.ts` | Light / dark / warm themes; game-theme opt-in and the default core palette |
 | `user-menu.spec.ts` | Profile menu (user, admin, RU), display settings, 80% UI scale, 140% text + 150% UI at 390 |
-| `admin.spec.ts` | `/admin`: users, edit/block/delete dialogs, sheet list, games & editions |
+| `admin.spec.ts` | `/admin/users`: list, create/edit/block/delete dialogs, sheet statuses, access panel; `/admin/manage`: games & editions |
 | `share.spec.ts` | Guest read-only share link, optional history tab, invalid link, owner dialog |
 | `history.spec.ts` | Character history timeline, empty state, and DH1/DH2 label/code checks |
 | `robustness.spec.ts` | Load failures: not-found and retry screens |

@@ -269,13 +269,24 @@ describe('схемы листов собираются из схем плаги�
       properties: Record<string, unknown>;
     };
     expect(summary.required).toEqual(
-      expect.arrayContaining(['id', 'name', 'gameSystem', 'updatedAt']),
+      expect.arrayContaining([
+        'id',
+        'name',
+        'status',
+        'gameSystem',
+        'updatedAt',
+        'deletedAt',
+        'expiresAt',
+      ]),
     );
     expect(Object.keys(summary.properties).sort()).toEqual([
+      'deletedAt',
+      'expiresAt',
       'gameSystem',
       'id',
       'name',
       'sheet',
+      'status',
       'systemId',
       'updatedAt',
     ]);

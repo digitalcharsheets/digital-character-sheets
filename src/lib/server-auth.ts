@@ -1,5 +1,6 @@
 import fs from 'fs/promises';
 
+import { isEmailReserved, isLoginReserved } from './account-reservations';
 import { normalizeCharacterOrder } from './character-order';
 import { getUserFile } from './data-dir';
 import { withDataLock } from './data-lock';
@@ -16,7 +17,6 @@ import {
   verifyEmailOtpCode,
 } from './security/email-otp-store';
 import {
-  hashPassword,
   hashPasswordAsync,
   passwordPolicyError,
   verifyPasswordAsync,
@@ -604,7 +604,9 @@ async function touchLastLogin(
 
 /** Есть ли аккаунт с таким логином (регистр/пробелы нормализуются). */
 export async function accountExists(username: string): Promise<boolean> {
-  return (await resolveLogin(username)) !== null;
+  return (
+    (await resolveLogin(username)) !== null || (await isLoginReserved(username))
+  );
 }
 
 interface NewAccountOptions {
@@ -628,12 +630,29 @@ async function persistNewAccount(
 ): Promise<AuthResult> {
   const uid = newUid();
   const now = new Date().toISOString();
+  // Логин и подтверждённый адрес удалённого аккаунта остаются занятыми, пока
+  // каталог лежит в корзине: иначе восстановление упрётся в чужую запись.
+  if (await isLoginReserved(login)) {
+    return {
+      success: false,
+      error: 'This login is already registered.',
+      reason: 'exists',
+    };
+  }
+
   // Email-логин сразу становится почтовым контактом, но без подтверждения.
   // Занятый подтверждённый адрес — нейтральный отказ, аккаунт не создаётся.
   const contactEmail = normalizeEmail(login);
   if (contactEmail) {
     const emailIndex = await readEmailIndexForUpdate();
     if (emailIndex.emails[contactEmail]) {
+      return {
+        success: false,
+        error: 'This login is already registered.',
+        reason: 'exists',
+      };
+    }
+    if (await isEmailReserved(contactEmail)) {
       return {
         success: false,
         error: 'This login is already registered.',
@@ -689,11 +708,19 @@ async function persistNewAccount(
  * 'exists'`), а не вход в существующий аккаунт. Вызывается из
  * `POST /api/auth/register`.
  */
+export interface RegisterUserOptions {
+  /** Роль выдаёт только админская ручка; обычная регистрация — `user`. */
+  role?: UserRole;
+  /** Пароль сгенерирован администратором — попросить сменить при входе. */
+  mustChangePassword?: boolean;
+}
+
 export async function registerUser(
   username: string,
   password: string,
   displayName: string | undefined,
   recoveryPhrase: string,
+  options: RegisterUserOptions = {},
 ): Promise<AuthResult> {
   const login = normalizeLogin(username);
   if (!login) {
@@ -732,7 +759,7 @@ export async function registerUser(
   // аккаунта с одним логином.
   return withDataLock(async () => {
     const index = await readLoginIndexForUpdate();
-    if (index.logins[login]) {
+    if (index.logins[login] || (await isLoginReserved(login))) {
       return {
         success: false,
         error: 'This login is already registered.',
@@ -744,6 +771,10 @@ export async function registerUser(
       await hashPasswordAsync(password),
       displayName,
       recoveryPhrase,
+      {
+        role: options.role,
+        mustChangePassword: options.mustChangePassword,
+      },
     );
   });
 }
@@ -777,6 +808,17 @@ export async function authenticateUser(
     return authenticateExisting(existingUid, password, {
       totpCode: options.totpCode,
     });
+  }
+
+  // Удалённый аккаунт ещё в корзине: логин зарезервирован, новый аккаунт на
+  // него не создаём даже в режиме «первый вход создаёт профиль».
+  if (await isLoginReserved(login)) {
+    return {
+      success: false,
+      error:
+        'No account found with this username/email. Create an account first.',
+      reason: 'no_account',
+    };
   }
 
   if (options.allowRegistration === false) {
@@ -1645,7 +1687,7 @@ export async function createServiceAdmin(
   try {
     return withDataLock(async () => {
       const index = await readLoginIndexForUpdate();
-      if (index.logins[login]) {
+      if (index.logins[login] || (await isLoginReserved(login))) {
         return {
           success: false,
           error: 'This login is already registered.',

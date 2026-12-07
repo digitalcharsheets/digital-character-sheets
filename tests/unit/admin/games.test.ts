@@ -213,6 +213,7 @@ describe('админский API: метаданные плагинов и enabl
         conformance: entry.manifest.tests?.conformance,
         tags: entry.manifest.tags,
         dependencies: entry.manifest.dependencies,
+        pluginApi: entry.manifest.pluginApi,
         demo: Boolean(entry.manifest.demo),
       });
     }

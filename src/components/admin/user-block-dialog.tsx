@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/context/language-context';
+import { useSudo } from '@/context/sudo-context';
 import { useToast } from '@/hooks/use-toast';
 import type { AdminUserSummary } from '@/lib/admin-types';
 
@@ -38,6 +39,7 @@ export function UserBlockDialog({
 }: UserBlockDialogProps) {
   const { t, tUnsafe } = useTranslation();
   const { toast } = useToast();
+  const { sudoFetch } = useSudo();
 
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');
@@ -61,7 +63,7 @@ export function UserBlockDialog({
     setIsSaving(true);
 
     try {
-      const res = await fetch(`/api/admin/users/${user.uid}`, {
+      const res = await sudoFetch(`/api/admin/users/${user.uid}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ isBlocked: blocking }),

@@ -3,15 +3,19 @@
 import { LocalTabs } from '@/components/layout/local-tabs';
 import { useTranslation } from '@/context/language-context';
 
+export type AdminTab = 'overview' | 'users' | 'manage' | 'mail';
+
 /**
- * Локальные вкладки админки: «Обзор» и «Почта». Это не глобальная навигация
- * ядра, а разделы одного консольного экрана (D12); ссылки остаются настоящими
- * URL, чтобы вкладку можно было открыть и перезагрузить.
+ * Локальные вкладки админки. Ссылки остаются настоящими URL, чтобы вкладку
+ * можно было открыть и перезагрузить; состояние раздела живёт в пути, а не в
+ * query-параметре.
  */
-export function AdminTabs({ active }: { active: 'overview' | 'mail' }) {
+export function AdminTabs({ active }: { active: AdminTab }) {
   const { t } = useTranslation();
   const tabs = [
     { id: 'overview', href: '/admin', label: t('admin.tabOverview') },
+    { id: 'users', href: '/admin/users', label: t('admin.tabUsers') },
+    { id: 'manage', href: '/admin/manage', label: t('admin.tabManage') },
     { id: 'mail', href: '/admin/mail', label: t('admin.mail') },
   ];
 

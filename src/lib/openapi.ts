@@ -1294,6 +1294,9 @@ export const openApiDocument = {
           'displayName',
           'role',
           'isBlocked',
+          'status',
+          'deletedAt',
+          'expiresAt',
           'characterCount',
           'hasRecoveryPhrase',
           'mustChangePassword',
@@ -1304,6 +1307,22 @@ export const openApiDocument = {
           displayName: { type: 'string' },
           role: { type: 'string', enum: ['user', 'tester', 'admin'] },
           isBlocked: { type: 'boolean' },
+          status: {
+            type: 'string',
+            enum: ['active', 'blocked', 'deleted'],
+            description: 'Deleted wins over blocked for a trashed account.',
+          },
+          deletedAt: {
+            type: ['string', 'null'],
+            format: 'date-time',
+            description:
+              'Deletion moment; null for active and blocked accounts.',
+          },
+          expiresAt: {
+            type: ['string', 'null'],
+            format: 'date-time',
+            description: 'Trash retention end; restore is impossible after it.',
+          },
           createdAt: { type: ['string', 'null'], format: 'date-time' },
           updatedAt: { type: ['string', 'null'], format: 'date-time' },
           lastLoginAt: { type: ['string', 'null'], format: 'date-time' },
@@ -1315,12 +1334,28 @@ export const openApiDocument = {
       },
       AdminStats: {
         type: 'object',
-        required: ['totalUsers', 'admins', 'blocked', 'totalCharacters'],
+        required: [
+          'totalUsers',
+          'admins',
+          'blocked',
+          'deletedUsers',
+          'totalCharacters',
+        ],
         properties: {
-          totalUsers: { type: 'integer' },
+          totalUsers: {
+            type: 'integer',
+            description: 'Active profiles only; trashed accounts are excluded.',
+          },
           admins: { type: 'integer' },
           blocked: { type: 'integer' },
-          totalCharacters: { type: 'integer' },
+          deletedUsers: {
+            type: 'integer',
+            description: 'Accounts in the trash; not included in totalUsers.',
+          },
+          totalCharacters: {
+            type: 'integer',
+            description: 'Active sheets of active accounts only.',
+          },
         },
         additionalProperties: false,
       },
@@ -1331,6 +1366,12 @@ export const openApiDocument = {
           success: { type: 'boolean' },
           users: { type: 'array', items: ref('AdminUser') },
           stats: ref('AdminStats'),
+          total: {
+            type: 'integer',
+            description: 'Rows after filters; omitted by older clients only.',
+          },
+          page: { type: 'integer', minimum: 1 },
+          pageSize: { type: 'integer', enum: [25, 50, 100] },
         },
         additionalProperties: false,
       },
@@ -1352,17 +1393,99 @@ export const openApiDocument = {
           password: { type: 'string', minLength: 12, maxLength: 128 },
           role: { type: 'string', enum: ['user', 'tester', 'admin'] },
           isBlocked: { type: 'boolean' },
+          mustChangePassword: { type: 'boolean' },
         },
         additionalProperties: false,
         description:
-          'At least one field. You cannot demote/block yourself or remove the last active administrator.',
+          'At least one field. You cannot demote/block yourself or remove the last active administrator. Mutations require an active 10-minute sudo window.',
+      },
+      AdminUserCreate: {
+        type: 'object',
+        required: ['username', 'password', 'recoveryPhrase'],
+        properties: {
+          username: { type: 'string' },
+          displayName: { type: 'string' },
+          role: { type: 'string', enum: ['user', 'tester', 'admin'] },
+          password: { type: 'string', minLength: 12, maxLength: 128 },
+          recoveryPhrase: { type: 'string' },
+          mustChangePassword: { type: 'boolean' },
+        },
+        additionalProperties: false,
+        description:
+          'Admin-only creation. The login and verified e-mail of a trashed account are reserved and rejected.',
+      },
+      AdminOverviewResponse: {
+        type: 'object',
+        required: ['success', 'stats', 'activity', 'server'],
+        properties: {
+          success: { type: 'boolean' },
+          stats: ref('AdminStats'),
+          activity: {
+            type: 'object',
+            required: [
+              'logins24h',
+              'logins7d',
+              'sessionsActive',
+              'sessionsLastHour',
+              'uniqueUsersLastHour',
+            ],
+            properties: {
+              logins24h: { type: 'integer' },
+              logins7d: { type: 'integer' },
+              sessionsActive: { type: 'integer' },
+              sessionsLastHour: { type: 'integer' },
+              uniqueUsersLastHour: { type: 'integer' },
+            },
+            additionalProperties: false,
+          },
+          server: {
+            type: 'object',
+            required: [
+              'uptimeSeconds',
+              'load1',
+              'load5',
+              'load15',
+              'cpuCount',
+              'memoryRss',
+              'heapUsed',
+              'diskTotal',
+              'diskFree',
+            ],
+            properties: {
+              uptimeSeconds: { type: 'integer' },
+              load1: { type: 'number' },
+              load5: { type: 'number' },
+              load15: { type: 'number' },
+              cpuCount: { type: 'integer' },
+              memoryRss: { type: 'integer' },
+              heapUsed: { type: 'integer' },
+              diskTotal: { type: 'integer' },
+              diskFree: { type: 'integer' },
+            },
+            additionalProperties: false,
+          },
+        },
+        additionalProperties: false,
       },
       AdminCharacterSummary: {
         type: 'object',
-        required: ['id', 'name', 'gameSystem', 'sheet', 'updatedAt'],
+        required: [
+          'id',
+          'name',
+          'status',
+          'gameSystem',
+          'sheet',
+          'updatedAt',
+          'deletedAt',
+          'expiresAt',
+        ],
         properties: {
           id: { type: 'string' },
           name: { type: 'string' },
+          status: {
+            type: 'string',
+            enum: ['active', 'archived', 'trashed'],
+          },
           systemId: { type: ['string', 'null'] },
           gameSystem: { type: 'string' },
           sheet: {
@@ -1372,10 +1495,12 @@ export const openApiDocument = {
               'Raw sheet. The core does not read its fields: the row label is built by the plugin (`CardSummary` slot).',
           },
           updatedAt: { type: ['string', 'null'], format: 'date-time' },
+          deletedAt: { type: ['string', 'null'], format: 'date-time' },
+          expiresAt: { type: ['string', 'null'], format: 'date-time' },
         },
         additionalProperties: false,
         description:
-          'Admin list row: generic metadata plus the raw sheet; no game-specific columns.',
+          'Admin list row: generic metadata plus the raw sheet; no game-specific columns. Trashed rows carry the trash retention dates.',
       },
       AdminCharactersResponse: {
         type: 'object',
@@ -2612,20 +2737,101 @@ export const openApiDocument = {
         },
       },
     },
+    '/api/admin/stats': {
+      get: {
+        tags: ['Admin'],
+        operationId: 'adminStats',
+        summary: 'Admin overview aggregates',
+        description:
+          'Counts, sign-ins in the last 24 hours/7 days, live sessions and server load. Aggregates only: no uid, login, IP or per-user activity.',
+        responses: {
+          200: jsonResponse(
+            'Overview aggregates.',
+            ref('AdminOverviewResponse'),
+          ),
+          401: { $ref: '#/components/responses/Unauthorized' },
+          403: { $ref: '#/components/responses/Forbidden' },
+        },
+      },
+    },
     '/api/admin/users': {
       get: {
         tags: ['Admin'],
         operationId: 'adminListUsers',
         summary: 'List users (admin)',
         description:
-          'Returns every valid profile with role, block state, last login and character count.',
+          'Returns active, blocked and trashed profiles. Filters, sorting and pagination are server-side; without `page`/`pageSize` the whole filtered list is returned for backward compatibility. Totals in `stats` count active accounts only.',
+        parameters: [
+          {
+            name: 'page',
+            in: 'query',
+            schema: { type: 'integer', minimum: 1, default: 1 },
+          },
+          {
+            name: 'pageSize',
+            in: 'query',
+            schema: { type: 'integer', enum: [25, 50, 100], default: 25 },
+          },
+          { name: 'q', in: 'query', schema: { type: 'string' } },
+          {
+            name: 'role',
+            in: 'query',
+            schema: { type: 'string', enum: ['user', 'tester', 'admin'] },
+          },
+          {
+            name: 'status',
+            in: 'query',
+            schema: {
+              type: 'string',
+              enum: ['all', 'active', 'blocked', 'deleted'],
+            },
+          },
+          {
+            name: 'sort',
+            in: 'query',
+            schema: {
+              type: 'string',
+              enum: ['user', 'role', 'status', 'sheets', 'created', 'login'],
+            },
+          },
+          {
+            name: 'order',
+            in: 'query',
+            schema: { type: 'string', enum: ['asc', 'desc'] },
+          },
+        ],
         responses: {
           200: jsonResponse(
-            'Users and aggregate stats.',
+            'Users page and aggregate stats.',
             ref('AdminUsersResponse'),
           ),
+          400: { $ref: '#/components/responses/BadRequest' },
           401: { $ref: '#/components/responses/Unauthorized' },
           403: { $ref: '#/components/responses/Forbidden' },
+        },
+      },
+      post: {
+        tags: ['Admin'],
+        operationId: 'adminCreateUser',
+        summary: 'Create a user (admin)',
+        description:
+          'Creates an account immediately, even when public registration is closed. Requires an active sudo window; the login and verified e-mail of a trashed account are rejected.',
+        requestBody: jsonBody(ref('AdminUserCreate')),
+        responses: {
+          200: jsonResponse('Created user.', ref('AdminUserResponse')),
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          403: {
+            description:
+              'Not an administrator, or no active sudo window (`reason: sudo_required`).',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorResponse' },
+              },
+            },
+          },
+          409: { $ref: '#/components/responses/Conflict' },
+          500: { $ref: '#/components/responses/ServerError' },
         },
       },
     },
@@ -2653,7 +2859,7 @@ export const openApiDocument = {
         operationId: 'adminDeleteUser',
         summary: 'Delete a user (admin)',
         description:
-          'Deletes the profile, its sheets and login index entries. You cannot delete yourself or the last active administrator.',
+          'Moves the profile and its sheets to the trash for 14 days, revokes sessions and share links, and reserves the login/e-mail until the trash copy is purged. You cannot delete yourself or the last active administrator. Requires sudo.',
         parameters: [paramRef('UserUid')],
         responses: {
           200: jsonResponse('User deleted.', ref('SimpleSuccess')),
@@ -2662,6 +2868,26 @@ export const openApiDocument = {
           403: { $ref: '#/components/responses/Forbidden' },
           404: { $ref: '#/components/responses/NotFound' },
           409: { $ref: '#/components/responses/Conflict' },
+          500: { $ref: '#/components/responses/ServerError' },
+        },
+      },
+    },
+    '/api/admin/users/{uid}/restore': {
+      post: {
+        tags: ['Admin'],
+        operationId: 'adminRestoreUser',
+        summary: 'Restore a trashed user (admin)',
+        description:
+          'Moves the newest non-expired trash copy back, removes the service metadata and restores login/e-mail indexes. Guest links and sessions are not restored. Requires sudo.',
+        parameters: [paramRef('UserUid')],
+        responses: {
+          200: jsonResponse('Restored user.', ref('AdminUserResponse')),
+          401: { $ref: '#/components/responses/Unauthorized' },
+          403: { $ref: '#/components/responses/Forbidden' },
+          404: errorResponse('Trash entry not found or already expired.'),
+          409: errorResponse(
+            'Login or verified e-mail is taken (reason `username_taken`/`email_unavailable`).',
+          ),
           500: { $ref: '#/components/responses/ServerError' },
         },
       },

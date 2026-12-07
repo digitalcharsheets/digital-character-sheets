@@ -5,7 +5,8 @@
  * иметь возможности «представиться» чужим uid.
  */
 
-import { createSession } from '@/lib/session';
+import { issueSudo } from '@/lib/security/sudo';
+import { createSession, readSession } from '@/lib/session';
 
 /** Значение cookie-сессии для uid — то, что поставил бы `/api/auth`. */
 export async function sessionCookie(uid: string): Promise<string> {
@@ -24,4 +25,21 @@ export async function writeHeaders(
   uid: string,
 ): Promise<Record<string, string>> {
   return { ...(await sessionHeaders(uid)), 'If-Match': '*' };
+}
+
+/**
+ * Заголовки сессии с действующим 10-минутным sudo-окном. Нужны админским
+ * мутациям: `requireAdminSudo` не принимает пароль из тела.
+ */
+export async function sudoHeaders(
+  uid: string,
+): Promise<Record<string, string>> {
+  const cookie = await sessionCookie(uid);
+  const session = await readSession(
+    new Request('http://localhost', { headers: { cookie } }),
+  );
+  if (!session) throw new Error(`No session for ${uid}`);
+  const issued = await issueSudo(session);
+  if (!issued) throw new Error(`No sudo for ${uid}`);
+  return { cookie: `${cookie}; ${issued.cookieHeader.split(';')[0]}` };
 }

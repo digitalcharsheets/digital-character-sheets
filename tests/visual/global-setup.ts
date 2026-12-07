@@ -642,6 +642,35 @@ async function signIn(
 }
 
 /**
+ * Открыть 10-минутное sudo-окно для служебного админа и вернуть cookie,
+ * пригодную для PATCH в сиде. Админские мутации больше не принимают пароль
+ * из тела.
+ */
+async function openSudoCookie(
+  baseURL: string,
+  cookie: string,
+  password: string,
+): Promise<string> {
+  const response = await requestJson<{ success: boolean; error?: string }>(
+    baseURL,
+    '/api/auth/re-auth',
+    {
+      method: 'POST',
+      headers: { cookie },
+      body: JSON.stringify({ currentPassword: password }),
+    },
+  );
+  if (response.status !== 200 || !response.body.success) {
+    throw new Error(
+      `не удалось открыть sudo: HTTP ${response.status} ${JSON.stringify(response.body)}`,
+    );
+  }
+  const sudo = (response.headers.get('set-cookie') || '').split(';')[0];
+  if (!sudo) throw new Error('нет sudo-cookie');
+  return `${cookie}; ${sudo}`;
+}
+
+/**
  * Демо-пользователь для /admin. Профиль и листы пишутся напрямую в data-dir:
  * публичный API не позволяет задать createdAt/lastLoginAt, а от них зависит
  * детерминизм снимка. Для заблокированного пользователя это ещё и
@@ -897,7 +926,12 @@ async function seedAdminFixtures(
 
     let sandboxAdmin: VisualAccount | null = null;
     try {
-      sandboxAdmin = await ensureSandboxAdmin(baseURL, first.cookie, fixtures);
+      const sudoCookie = await openSudoCookie(
+        baseURL,
+        first.cookie,
+        credentials.password,
+      );
+      sandboxAdmin = await ensureSandboxAdmin(baseURL, sudoCookie, fixtures);
     } catch (error) {
       console.warn(
         '[visual] Sandbox: отдельный админ не подготовлен —',

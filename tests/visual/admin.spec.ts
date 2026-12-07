@@ -39,7 +39,7 @@ async function openAdminUsers(
   language: Language = 'en',
 ): Promise<void> {
   await prepare(context, { account: 'admin', theme: 'light', language });
-  await openApp(page, '/admin');
+  await openApp(page, '/admin/users');
 
   await expect(page.getByTestId('admin-search')).toBeVisible();
   await page.getByTestId('admin-search').fill('visual-admin-');
@@ -65,7 +65,7 @@ test.describe('admin', () => {
         theme: 'light',
         language: 'en',
       });
-      await openApp(page, '/admin');
+      await openApp(page, '/admin/manage');
 
       const cards = page.locator('[data-testid^="admin-game-card-"]');
       await expect(cards.first()).toBeVisible();
@@ -107,7 +107,7 @@ test.describe('admin', () => {
       const body = route.request().postDataJSON() as Record<string, unknown>;
       await route.fulfill({ json: { success: true, settings: body } });
     });
-    await openApp(page, '/admin');
+    await openApp(page, '/admin/manage');
 
     const card = page.getByTestId('admin-site-settings');
     await card.scrollIntoViewIfNeeded();
@@ -140,12 +140,9 @@ test.describe('admin', () => {
   test('admin — список пользователей (en)', async ({ page, context }) => {
     await openAdminUsers(page, context, 'en');
 
-    await expect(
-      page.getByRole('heading', { name: 'Administration' }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Users' })).toBeVisible();
 
-    // На странице две таблицы (игры и пользователи), поэтому берём ту,
-    // в которой есть строки пользователей.
+    // На вкладке одна таблица — строки пользователей.
     const table = page
       .locator('table')
       .filter({ has: page.getByTestId('admin-user-row') });
@@ -197,7 +194,9 @@ test.describe('admin', () => {
   test('admin — список пользователей (ru)', async ({ page, context }) => {
     await openAdminUsers(page, context, 'ru');
 
-    await expect(page.getByRole('heading', { name: 'Админка' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Пользователи' }),
+    ).toBeVisible();
     await expect(
       page.getByRole('columnheader', { name: 'Пользователь' }),
     ).toBeVisible();
@@ -208,6 +207,49 @@ test.describe('admin', () => {
       .filter({ has: page.getByTestId('admin-user-row') })
       .scrollIntoViewIfNeeded();
     await screenshotPage(page, 'admin-users-ru.png');
+  });
+
+  test('admin — создание пользователя: генераторы и предупреждение (en)', async ({
+    page,
+    context,
+  }) => {
+    await openAdminUsers(page, context);
+
+    await page.getByTestId('admin-create-user').click();
+    const dialog = page.getByTestId('admin-create-dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByLabel('Display Name')).toBeVisible();
+    await expect(dialog.getByLabel('Login')).toBeVisible();
+    // Пароль и фраза сгенерированы заранее и не пустые.
+    await expect(dialog.getByLabel(/new password/i)).not.toHaveValue('');
+    await expect(dialog.getByLabel(/recovery phrase/i)).not.toHaveValue('');
+    await expect(
+      dialog.getByRole('checkbox', {
+        name: /Require a password change/i,
+      }),
+    ).toBeChecked();
+
+    await screenshotPage(page, 'admin-create-en.png');
+    await page.keyboard.press('Escape');
+    await expect(dialog).not.toBeVisible();
+  });
+
+  test('admin — панель подтверждения открывает общий диалог (en)', async ({
+    page,
+    context,
+  }) => {
+    await openAdminUsers(page, context);
+
+    await page
+      .getByTestId('access-panel')
+      .getByRole('button', { name: 'Confirm identity' })
+      .click();
+
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText('Confirm your identity')).toBeVisible();
+    await screenshotPage(page, 'admin-reauth-en.png');
+    await page.keyboard.press('Escape');
   });
 
   test('admin — диалог редактирования (en)', async ({ page, context }) => {
@@ -308,7 +350,7 @@ test.describe('admin — игры и редакции', () => {
     context,
   }) => {
     await prepare(context, { account: 'admin', theme: 'light' });
-    await openApp(page, '/admin');
+    await openApp(page, '/admin/manage');
 
     const heading = page.getByText('Games & editions').first();
     await heading.scrollIntoViewIfNeeded();
@@ -359,7 +401,7 @@ test.describe('admin — игры и редакции', () => {
     context,
   }) => {
     await prepare(context, { account: 'admin', theme: 'light' });
-    await openApp(page, '/admin');
+    await openApp(page, '/admin/manage');
 
     await page
       .getByRole('button', { name: /Game settings:/ })

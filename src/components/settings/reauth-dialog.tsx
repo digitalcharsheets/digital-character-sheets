@@ -43,10 +43,12 @@ export function ReauthDialog({
   open,
   onOpenChange,
   onSuccess,
+  scope = 'settings',
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSuccess: (expiresAt: string) => void;
+  scope?: 'settings' | 'admin';
 }) {
   const { t } = useTranslation();
   const { user } = useLocalAuth();
@@ -127,7 +129,9 @@ export function ReauthDialog({
             {t('settings.reauthTitle')}
           </DialogTitle>
           <DialogDescription>
-            {t('settings.reauthDescription')}
+            {scope === 'admin'
+              ? t('admin.reauthDescription')
+              : t('settings.reauthDescription')}
           </DialogDescription>
         </DialogHeader>
 

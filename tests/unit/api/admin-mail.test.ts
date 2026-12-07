@@ -10,7 +10,7 @@ import { claimNextMail, markFailed, markSent } from '@/lib/mail/outbox';
 import { getStoredUser } from '@/lib/server-auth';
 import { writeStoredUser } from '@/lib/user-schema';
 
-import { sessionHeaders } from '@tests/support';
+import { sessionHeaders, sudoHeaders } from '@tests/support';
 import { loginAs } from '@tests/support/api-auth';
 import { json } from '@tests/support/http';
 import { setupMailApiTest } from '@tests/support/mail-api';
@@ -32,7 +32,7 @@ async function verifiedUser(username: string, role: 'user' | 'admin' = 'user') {
 }
 
 function adminHeaders(uid: string) {
-  return sessionHeaders(uid);
+  return sudoHeaders(uid);
 }
 
 describe('admin mail API', () => {

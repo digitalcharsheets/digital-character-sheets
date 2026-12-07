@@ -13,7 +13,7 @@ import { authenticateUser } from '@/lib/server-auth';
 import type { UserRole } from '@/lib/user-role';
 import { readStoredUser, writeStoredUser } from '@/lib/user-schema';
 
-import { sessionHeaders } from './auth';
+import { sessionHeaders, sudoHeaders } from './auth';
 
 export const MODULES = listGameModules();
 export const [FIRST_MODULE, SECOND_MODULE] = MODULES;
@@ -45,7 +45,11 @@ export async function jsonRequest(
     method,
     headers: {
       'content-type': 'application/json',
-      ...(uid ? await sessionHeaders(uid) : {}),
+      ...(uid
+        ? url.startsWith('/api/admin')
+          ? await sudoHeaders(uid)
+          : await sessionHeaders(uid)
+        : {}),
     },
     body: JSON.stringify(body),
   });

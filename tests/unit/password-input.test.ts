@@ -33,7 +33,7 @@ function read(relativePath: string): string {
 const PASSWORD_FILES = [
   'src/app/login/page.tsx',
   'src/app/settings/page.tsx',
-  'src/components/admin/user-edit-dialog.tsx',
+  'src/components/admin/admin-credentials-fields.tsx',
   'src/components/settings/delete-account-card.tsx',
 ];
 

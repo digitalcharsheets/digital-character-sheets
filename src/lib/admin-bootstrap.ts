@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import fs from 'fs/promises';
 import path from 'path';
 
+import { isLoginReserved } from './account-reservations';
 import { getDataDir } from './data-dir';
 import { normalizeLogin } from './ids';
 import { createServiceAdmin } from './server-auth';
@@ -92,7 +93,9 @@ export async function ensureServiceAdmin(): Promise<ServiceAdminReport> {
   const password = crypto.randomBytes(12).toString('base64url');
 
   for (const login of candidateLogins(requested)) {
-    if (await resolveLogin(login)) continue;
+    if ((await resolveLogin(login)) || (await isLoginReserved(login))) {
+      continue;
+    }
 
     const created = await createServiceAdmin(login, password, 'Administrator');
     if (!created.success) {

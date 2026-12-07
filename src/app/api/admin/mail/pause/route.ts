@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-import { requireAdmin } from '@/lib/admin-auth';
+import { requireAdminSudo } from '@/lib/admin-auth';
 import { jsonError } from '@/lib/api/respond';
 import { readAuthJson } from '@/lib/security/payload';
 import {
@@ -11,7 +11,7 @@ import {
 
 /** Пауза очереди: worker не берёт новые письма, уже взятые досылает. */
 export async function POST(request: Request) {
-  const auth = await requireAdmin(request);
+  const auth = await requireAdminSudo(request);
   if (!auth.ok) return auth.response;
 
   const parsedBody = await readAuthJson(request);

@@ -257,17 +257,22 @@ endpoint that created accounts with a shared default password; it is **removed**
 ### Admin
 
 All admin endpoints go through `requireAdmin()`: no session → `401`, non-admin
-role → `403` (`tester` is not an administrator).
+role → `403` (`tester` is not an administrator). Every mutation additionally
+requires an active 10-minute sudo window (`requireAdminSudo`); without it the
+answer is `403 reason: sudo_required`. `GET` never requires sudo.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `GET` | `/api/admin/users` | Users, roles, block state, last login, sheet counts, stats. |
+| `GET` | `/api/admin/users` | Users page: filters (`q`, `role`, `status`), sorting (`sort`, `order`), pagination (`page`, `pageSize`), roles, block/deleted state, last login, sheet counts and active-only stats. |
+| `POST` | `/api/admin/users` | Create a user with role, password and recovery phrase; works even when public registration is closed. |
 | `GET` | `/api/admin/settings` | Site modes: registration, sign-in for staff only, maintenance. |
 | `PUT` | `/api/admin/settings` | Replace the whole site-modes object; a partial body is rejected. |
 | `GET` | `/api/admin/games` | Game catalog with default/current visibility and site title. |
 | `PUT` | `/api/admin/games` | Set one edition status (`published`/`test`/`hidden`), its `useHostTheme`/`showOnDemo` flags and/or the site title. |
-| `PATCH` | `/api/admin/users/{uid}` | Update fields / password / role / block state. |
-| `DELETE` | `/api/admin/users/{uid}` | Delete the account, its sheets and index entries. |
+| `PATCH` | `/api/admin/users/{uid}` | Update fields / password / role / block state / `mustChangePassword`. |
+| `DELETE` | `/api/admin/users/{uid}` | Move the account and its sheets to the 14-day trash; sessions and share links are revoked; login/e-mail stay reserved. |
+| `POST` | `/api/admin/users/{uid}/restore` | Restore the newest non-expired trash copy; rejects login/e-mail conflicts. |
+| `GET` | `/api/admin/stats` | Overview aggregates: counts, sign-ins 24 h/7 d, live sessions, server load. No per-user data. |
 | `GET` | `/api/admin/mail/status` | Enabled/available/paused flags, queue counters, audience size, last worker error. |
 | `POST` | `/api/admin/mail/test` | Queue a test letter to the administrator's own verified address; `400 no_verified_email` otherwise. |
 | `POST` | `/api/admin/mail/clear` | Manual cleanup: `queue` drops unsent letters, `failed` drops the failed list, `stats` deletes the `sent/` metadata, resets counters and the last error; idempotency keys are kept. |
@@ -275,7 +280,7 @@ role → `403` (`tester` is not an administrator).
 | `POST` | `/api/admin/mail/campaigns` | Queue a bilingual service campaign to confirmed, non-blocked, healthy addresses; returns audience and queued counts. |
 | `POST` | `/api/admin/users/{uid}/email/reset-bounce` | Clear a `bounced` status after the address was fixed or changed. |
 | `POST` | `/api/admin/users/{uid}/email/resend` | Resend address verification to the user's address; only when mail is enabled and configured. |
-| `GET` | `/api/admin/users/{uid}/characters` | Read-only sheet summaries for one user. |
+| `GET` | `/api/admin/users/{uid}/characters` | Read-only sheet summaries for one user: active, archived and trashed rows with status and trash dates. |
 
 Rules and invariants: [admin.md](admin.md).
 
@@ -286,6 +291,8 @@ Rules and invariants: [admin.md](admin.md).
   `{ "success": false, "error": "...", "reason": "..." }` (plus `issues` for a
   rejected sheet). A machine `reason` is always present on new responses;
   character and export routes use the same shape as session/profile ones.
+- Admin mutations use `403 reason: sudo_required` when the 10-minute window
+  is missing; the client opens the shared re-auth dialog and retries once.
 - Common status codes: `400` invalid input, `401` no/expired/blocked session,
   `403` wrong role or wrong password, `404` not found, `409` conflict (taken
   login, last administrator, `rev_mismatch` on a stale sheet write),

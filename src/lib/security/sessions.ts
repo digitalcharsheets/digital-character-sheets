@@ -184,6 +184,39 @@ export async function isSessionActive(
   return true;
 }
 
+export interface SessionActivitySummary {
+  /** Живые сессии (не отозванные и не просроченные). */
+  active: number;
+  /** Сессии, созданные за последний час. */
+  lastHour: number;
+  /** Уникальные uid среди сессий за последний час. */
+  uniqueUsersLastHour: number;
+}
+
+/**
+ * Сводка по живым сессиям для админского обзора. Это не «активность каждого
+ * действия»: запись создаётся при входе и живёт до выхода/истечения, поэтому
+ * цифра честно называется «сессии за час», а не DAU.
+ */
+export async function summarizeSessions(
+  nowMs: number = Date.now(),
+): Promise<SessionActivitySummary> {
+  const file = await readSessionsFile();
+  const alive = Object.values(file.sessions).filter((record) => {
+    if (record.revokedAt) return false;
+    return Date.parse(record.expiresAt) > nowMs;
+  });
+  const hourAgo = nowMs - 60 * 60 * 1000;
+  const lastHour = alive.filter(
+    (record) => Date.parse(record.createdAt) >= hourAgo,
+  );
+  return {
+    active: alive.length,
+    lastHour: lastHour.length,
+    uniqueUsersLastHour: new Set(lastHour.map((record) => record.uid)).size,
+  };
+}
+
 /**
  * Действующее окно sudo для живой сессии. `null` — записи нет, сессия
  * погашена/просрочена, `sudoUntil` не задан или уже прошёл.

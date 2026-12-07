@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
 import { useTranslation } from '@/context/language-context';
+import { useSudo } from '@/context/sudo-context';
 import { useToast } from '@/hooks/use-toast';
 import type { SiteSettings } from '@/lib/site-settings';
 
@@ -28,6 +29,7 @@ import type { SiteSettings } from '@/lib/site-settings';
 export function SiteSettingsSection() {
   const { t } = useTranslation();
   const { toast } = useToast();
+  const { sudoFetch } = useSudo();
 
   const [settings, setSettings] = useState<SiteSettings | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -61,7 +63,7 @@ export function SiteSettingsSection() {
       setSettings(next);
       setSavingKey(key);
       try {
-        const response = await fetch('/api/admin/settings', {
+        const response = await sudoFetch('/api/admin/settings', {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(next),
@@ -84,7 +86,7 @@ export function SiteSettingsSection() {
         setSavingKey(null);
       }
     },
-    [savingKey, settings, t, toast],
+    [savingKey, settings, sudoFetch, t, toast],
   );
 
   const rows: Array<{

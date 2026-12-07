@@ -35,7 +35,11 @@ import type {
   AdminUserSummary,
 } from '@/lib/admin-types';
 
-import { adminGameBadge, formatAdminDate } from './admin-helpers';
+import {
+  adminDaysLeft,
+  adminGameBadge,
+  formatAdminDate,
+} from './admin-helpers';
 
 /**
  * Подпись листа в таблице: её собирает плагин слотом `CardSummary`. Ядро
@@ -124,7 +128,18 @@ export function UserCharactersDialog({
             {t('admin.sheetsTitle', { name: user?.displayName ?? '' })}
           </DialogTitle>
           <DialogDescription>
-            {user ? `@${user.username} · ${user.characterCount}` : ''}
+            {user
+              ? `@${user.username} · ${t('admin.sheetsCounts', {
+                  active: characters.filter((item) => item.status === 'active')
+                    .length,
+                  archived: characters.filter(
+                    (item) => item.status === 'archived',
+                  ).length,
+                  trashed: characters.filter(
+                    (item) => item.status === 'trashed',
+                  ).length,
+                })}`
+              : ''}
           </DialogDescription>
         </DialogHeader>
 
@@ -149,6 +164,7 @@ export function UserCharactersDialog({
                     <TableHead>{t('admin.columnCharacter')}</TableHead>
                     <TableHead>{t('admin.gameSystem')}</TableHead>
                     <TableHead>{t('admin.details')}</TableHead>
+                    <TableHead>{t('admin.sheetsStatus')}</TableHead>
                     <TableHead>{t('admin.updated')}</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -177,6 +193,31 @@ export function UserCharactersDialog({
                           )}
                         </TableCell>
                         <AdminCharacterDetails character={character} />
+                        <TableCell>
+                          <Badge
+                            variant={
+                              character.status === 'active'
+                                ? 'success'
+                                : character.status === 'archived'
+                                  ? 'secondary'
+                                  : 'warning'
+                            }
+                            data-testid="admin-sheet-status"
+                          >
+                            {character.status === 'active'
+                              ? t('admin.sheetStatusActive')
+                              : character.status === 'archived'
+                                ? t('admin.sheetStatusArchived')
+                                : t('admin.sheetStatusTrashed')}
+                          </Badge>
+                          {character.status === 'trashed' && (
+                            <span className="text-muted-foreground text-11px mt-1 block whitespace-nowrap">
+                              {t('admin.sheetExpiresIn', {
+                                days: adminDaysLeft(character.expiresAt),
+                              })}
+                            </span>
+                          )}
+                        </TableCell>
                         <TableCell className="text-muted-foreground text-xs whitespace-nowrap">
                           {formatAdminDate(character.updatedAt, language)}
                         </TableCell>

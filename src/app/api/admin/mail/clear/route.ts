@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-import { requireAdmin } from '@/lib/admin-auth';
+import { requireAdminSudo } from '@/lib/admin-auth';
 import { jsonError } from '@/lib/api/respond';
 import {
   clearFailedMail,
@@ -17,7 +17,7 @@ import { readAuthJson } from '@/lib/security/payload';
  * отправок и защита от повторной кампании сохраняются.
  */
 export async function POST(request: Request) {
-  const auth = await requireAdmin(request);
+  const auth = await requireAdminSudo(request);
   if (!auth.ok) return auth.response;
 
   const parsedBody = await readAuthJson(request);

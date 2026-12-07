@@ -1,3 +1,7 @@
+import {
+  pruneAccountReservations,
+  rebuildAccountReservations,
+} from './account-reservations';
 import { ensureServiceAdmin, type ServiceAdminReport } from './admin-bootstrap';
 import {
   normalizeAllCharacters,
@@ -172,6 +176,16 @@ export async function runStartupMaintenance(
     console.error('[dcs] startup: email index rebuild failed:', error);
   }
 
+  // Резервы логинов/почты нужны до создания служебного админа: занятый
+  // логин удалённого аккаунта не должен достаться новому.
+  try {
+    await rebuildAccountReservations();
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    report.errors.push(`account reservations rebuild failed: ${message}`);
+    console.error('[dcs] startup: account reservations rebuild failed:', error);
+  }
+
   try {
     report.mailTokens = await pruneEmailTokens();
   } catch (error) {
@@ -232,6 +246,15 @@ export async function runStartupMaintenance(
     const message = error instanceof Error ? error.message : String(error);
     report.errors.push(`trash cleanup failed: ${message}`);
     console.error('[dcs] startup: trash cleanup failed:', error);
+  }
+
+  // Очистка корзины могла удалить каталоги — убираем мёртвые резервы.
+  try {
+    await pruneAccountReservations();
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    report.errors.push(`account reservations prune failed: ${message}`);
+    console.error('[dcs] startup: account reservations prune failed:', error);
   }
 
   cachedDataDir = dataDir;

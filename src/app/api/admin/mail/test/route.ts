@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 
 import { NextResponse } from 'next/server';
 
-import { requireAdmin } from '@/lib/admin-auth';
+import { requireAdminSudo } from '@/lib/admin-auth';
 import { mailChannelError } from '@/lib/api/mail';
 import { jsonError } from '@/lib/api/respond';
 import { getInstanceConfig } from '@/lib/config';
@@ -18,7 +18,7 @@ import { getStoredUser } from '@/lib/server-auth';
  * Это единственный «тестовый» получатель, реальные адреса не затрагиваются.
  */
 export async function POST(request: Request) {
-  const auth = await requireAdmin(request);
+  const auth = await requireAdminSudo(request);
   if (!auth.ok) return auth.response;
 
   const mail = getMailRuntimeConfig();
