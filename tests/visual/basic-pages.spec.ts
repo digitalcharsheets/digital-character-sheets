@@ -47,6 +47,9 @@ test.describe('гостевая шапка (главная и /login)', () => {
     await expect(
       header.getByRole('link', { name: 'Login / Register' }),
     ).toBeVisible();
+    // Инструменты требуют сессии: редактор уводит на логин, резервная копия
+    // принадлежит владельцу. Гостю кнопка не рендерится.
+    await expect(header.getByTestId('tools-menu-trigger')).toHaveCount(0);
 
     const compactToggle = header.getByTestId('guest-compact-toggle');
     if (isMobile()) {

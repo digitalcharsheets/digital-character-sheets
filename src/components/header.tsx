@@ -580,7 +580,8 @@ export function Header({
                 </Button>
               )}
               {/* На листе инструменты не дублируются: у него свои действия, а
-                лишняя кнопка в шапке ломала «одну строку» на планшете. */}
+                лишняя кнопка в шапке ломала «одну строку» на планшете.
+                Гостю меню не рендерится: оба входа требуют сессии. */}
               {!displayCharacter && <ToolsMenu className="border-border" />}
               {/* LANDMARK: SMART_LANGUAGE_TOGGLE */}
               {(!displayCharacter || !isCompactView || !isSmallScreen) && (

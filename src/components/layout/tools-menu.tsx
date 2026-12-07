@@ -29,10 +29,13 @@ export function ToolsMenu({ className }: { className?: string }) {
   const { t } = useTranslation();
   const { user } = useLocalAuth();
 
+  // Оба инструмента требуют сессии: редактор уводит на логин, резервная копия
+  // без владельца бессмысленна. У гостя меню обещало бы действия, которых нет.
+  if (!user) return null;
+
   // «Backup All»: сервер отдаёт листы, клиент упаковывает их в стандартный
   // конверт и называет файл по шаблону dcs_characters_all_<логин>_<дата>.json.
   const handleBackupAll = async () => {
-    if (!user) return;
     try {
       const response = await fetch('/api/export');
       if (!response.ok) {
@@ -77,7 +80,6 @@ export function ToolsMenu({ className }: { className?: string }) {
         </DropdownMenuItem>
         <DropdownMenuItem
           className="flex cursor-pointer items-center"
-          disabled={!user}
           onSelect={() => {
             void handleBackupAll();
           }}

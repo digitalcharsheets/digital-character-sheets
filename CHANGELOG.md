@@ -20,6 +20,12 @@ of the app release and remain in the history below.
 
 ## [Unreleased]
 
+### Changed
+
+- The header tools menu is hidden for guests. Both entries need a session:
+  the stats editor redirects to login and the full backup belongs to the
+  owner, so the wrench only offered a dead end.
+
 ## [0.34.0] - 2026-12-06
 
 ### Added
