@@ -562,7 +562,6 @@ function buildRules(rules, i18n) {
     talentTiers,
     costTables,
     startingXp: rules.startingXp,
-    eliteCosts: rules.eliteAdvances.costs,
     psyRatingMultiplier: 200,
     availabilityModifiers,
     craftsmanshipModifiers,
@@ -744,11 +743,8 @@ export const DH2E_XP_COST_TABLES: Readonly<{
 
 export const DH2E_STARTING_XP = ${rulesData.startingXp};
 
-export const DH2E_ELITE_COSTS: Readonly<Record<string, number>> = ${JSON.stringify(
-    rulesData.eliteCosts,
-    null,
-    2,
-  )};
+// DH2E_ELITE_COSTS не генерируется: цены живут в dh2e-reference.ts
+// (DH2E_ELITES), а отдельная константа была мёртвой (J-35).
 
 /** Стоимость повышения пси-рейтинга: 200 × новый рейтинг (с. 90). */
 export const DH2E_PSY_RATING_MULTIPLIER = ${rulesData.psyRatingMultiplier};

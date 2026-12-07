@@ -117,12 +117,6 @@ export const DH2E_XP_COST_TABLES: Readonly<{
 
 export const DH2E_STARTING_XP = 1000;
 
-export const DH2E_ELITE_COSTS: Readonly<Record<string, number>> = {
-  inquisitor: 1000,
-  psyker: 300,
-  untouchable: 300,
-};
-
 /** Стоимость повышения пси-рейтинга: 200 × новый рейтинг (с. 90). */
 export const DH2E_PSY_RATING_MULTIPLIER = 200;
 
