@@ -148,8 +148,8 @@ export function UsersSection() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [sort, setSort] = useState<SortKey>('created');
   const [order, setOrder] = useState<'asc' | 'desc'>('desc');
-  const [isLoading, setIsLoading] = useState(true);
-  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
+  const [isFetching, setIsFetching] = useState(false);
   const [error, setError] = useState('');
 
   const [createOpen, setCreateOpen] = useState(false);
@@ -178,71 +178,72 @@ export function UsersSection() {
     return () => clearTimeout(timer);
   }, [query]);
 
-  const load = useCallback(
-    async (silent = false) => {
-      if (silent) setIsRefreshing(true);
-      else setIsLoading(true);
-      setError('');
-      try {
-        const params = new URLSearchParams({
-          page: String(page),
-          pageSize: String(pageSize),
-          sort,
-          order,
-        });
-        if (appliedQuery) params.set('q', appliedQuery);
-        if (roleFilter !== 'all') params.set('role', roleFilter);
-        if (statusFilter !== 'all') params.set('status', statusFilter);
+  const load = useCallback(async () => {
+    // Не заменяем таблицу спиннером на каждый поиск/фильтр/сортировку:
+    // исчезновение строк схлопывает высоту, и браузер сбрасывает скролл
+    // вверх. Первая загрузка — отдельное состояние.
+    setIsFetching(true);
+    setError('');
+    try {
+      const params = new URLSearchParams({
+        page: String(page),
+        pageSize: String(pageSize),
+        sort,
+        order,
+      });
+      if (appliedQuery) params.set('q', appliedQuery);
+      if (roleFilter !== 'all') params.set('role', roleFilter);
+      if (statusFilter !== 'all') params.set('status', statusFilter);
 
-        const response = await fetch(`/api/admin/users?${params.toString()}`, {
-          cache: 'no-store',
-        });
-        if (response.status === 401) {
-          router.replace(loginPath(currentPathname()));
-          return;
-        }
-        if (response.status === 403) {
-          router.replace('/error/403');
-          return;
-        }
-        const data = (await response
-          .json()
-          .catch(() => null)) as AdminUsersResponse | null;
-        if (!response.ok || !data?.success) {
-          setError(data?.error || tRef.current('admin.usersLoadFailed'));
-          return;
-        }
-        setUsers(data.users);
-        setStats(data.stats);
-        const nextTotal = data.total ?? data.users.length;
-        setTotal(nextTotal);
-        const lastPage = Math.max(1, Math.ceil(nextTotal / pageSize));
-        if (page > lastPage) setPage(lastPage);
-      } catch {
-        setError(tRef.current('admin.usersLoadFailed'));
-      } finally {
-        setIsLoading(false);
-        setIsRefreshing(false);
+      const response = await fetch(`/api/admin/users?${params.toString()}`, {
+        cache: 'no-store',
+      });
+      if (response.status === 401) {
+        router.replace(loginPath(currentPathname()));
+        return;
       }
-    },
-    [
-      appliedQuery,
-      order,
-      page,
-      pageSize,
-      roleFilter,
-      router,
-      sort,
-      statusFilter,
-    ],
-  );
+      if (response.status === 403) {
+        router.replace('/error/403');
+        return;
+      }
+      const data = (await response
+        .json()
+        .catch(() => null)) as AdminUsersResponse | null;
+      if (!response.ok || !data?.success) {
+        setError(data?.error || tRef.current('admin.usersLoadFailed'));
+        return;
+      }
+      setUsers(data.users);
+      setStats(data.stats);
+      const nextTotal = data.total ?? data.users.length;
+      setTotal(nextTotal);
+      const lastPage = Math.max(1, Math.ceil(nextTotal / pageSize));
+      if (page > lastPage) setPage(lastPage);
+    } catch {
+      setError(tRef.current('admin.usersLoadFailed'));
+    } finally {
+      setIsFetching(false);
+      setIsInitialLoading(false);
+    }
+  }, [
+    appliedQuery,
+    order,
+    page,
+    pageSize,
+    roleFilter,
+    router,
+    sort,
+    statusFilter,
+  ]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
   const sortBy = (key: SortKey) => {
-    setPage(1);
+    // Сортировка не должна выбрасывать со страницы N на первую: сохраняем
+    // позицию, а если после пересортировки страница стала последней —
+    // load() поправит её по total.
     if (sort === key) {
       setOrder((current) => (current === 'asc' ? 'desc' : 'asc'));
       return;
@@ -296,13 +297,13 @@ export function UsersSection() {
                 type="button"
                 variant="outline"
                 size="icon"
-                onClick={() => void load(true)}
-                disabled={isRefreshing}
+                onClick={() => void load()}
+                disabled={isFetching}
                 aria-label={t('admin.refresh')}
                 title={t('admin.refresh')}
               >
                 <RefreshCw
-                  className={isRefreshing ? 'h-4 w-4 animate-spin' : 'h-4 w-4'}
+                  className={isFetching ? 'h-4 w-4 animate-spin' : 'h-4 w-4'}
                 />
               </Button>
             </div>
@@ -384,7 +385,7 @@ export function UsersSection() {
             </p>
           )}
 
-          {isLoading ? (
+          {isInitialLoading ? (
             <div className="flex items-center justify-center py-16">
               <Loader2 className="text-muted-foreground h-6 w-6 animate-spin" />
             </div>
@@ -398,7 +399,14 @@ export function UsersSection() {
               </p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <div
+              className={
+                isFetching
+                  ? 'pointer-events-none overflow-x-auto opacity-60 transition-opacity'
+                  : 'overflow-x-auto transition-opacity'
+              }
+              aria-busy={isFetching}
+            >
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -647,7 +655,7 @@ export function UsersSection() {
             </div>
           )}
 
-          {!isLoading && total > 0 && (
+          {!isInitialLoading && total > 0 && (
             <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-muted-foreground text-xs">
                 {t('admin.showingRange', { from, to, total })}
@@ -701,7 +709,7 @@ export function UsersSection() {
       <UserCreateDialog
         open={createOpen}
         onOpenChange={setCreateOpen}
-        onCreated={() => void load(true)}
+        onCreated={() => void load()}
       />
       <UserEditDialog
         user={editTarget}
@@ -710,7 +718,7 @@ export function UsersSection() {
         }}
         onSaved={() => {
           setEditTarget(null);
-          void load(true);
+          void load();
         }}
       />
       <UserBlockDialog
@@ -720,7 +728,7 @@ export function UsersSection() {
         }}
         onDone={() => {
           setBlockTarget(null);
-          void load(true);
+          void load();
         }}
       />
       <UserDeleteDialog
@@ -730,7 +738,7 @@ export function UsersSection() {
         }}
         onDone={() => {
           setDeleteTarget(null);
-          void load(true);
+          void load();
         }}
       />
       <UserRestoreDialog
@@ -740,7 +748,7 @@ export function UsersSection() {
         }}
         onDone={() => {
           setRestoreTarget(null);
-          void load(true);
+          void load();
         }}
       />
       <UserCharactersDialog
