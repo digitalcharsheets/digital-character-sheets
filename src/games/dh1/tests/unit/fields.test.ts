@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { createDh1Defaults } from '@/games/dh1/defaults';
+import { buildDh1ExcelSections } from '@/games/dh1/excel';
 import { buildDh1PortableJson } from '@/games/dh1/export';
 import { dh1CharacterSchema } from '@/games/dh1/schema';
 import { dh1IdentitySchema } from '@/games/dh1/schemas';
@@ -266,6 +267,38 @@ describe('DH1: новые блоки в JSON-экспорте', () => {
       lift: '72',
       push: '144',
     });
+  });
+});
+
+describe('DH1: наследие и Excel', () => {
+  it('Excel не печатает вытесненные в «Наследие» поля', () => {
+    const character = baseDh1({
+      traits: [{ id: 't1', name: 'Железное Нутро' }],
+      eliteAdvances: [{ id: 'e1', name: 'Присяга Радикала' }],
+      insanityDetails: { degree: '2', traumaModifier: '1', severity: '3' },
+      corruptionDetails: { degree: '1', test: '53', defilements: [] },
+    });
+    const cells = buildDh1ExcelSections(
+      character as never,
+      EXPORT_ALL,
+      (key) => key,
+    )
+      .flatMap((section) => section.rows)
+      .flat()
+      .map((cell) => String(cell ?? '').trim());
+
+    for (const legacy of [
+      'dh1.traits',
+      'dh1.eliteAdvances',
+      'dh1.insanityDegree',
+      'dh1.traumaModifier',
+      'dh1.corruptionDegree',
+      'dh1.corruptionTest',
+    ]) {
+      expect(cells).not.toContain(legacy);
+    }
+    // Мутации остаются в модели и в Excel.
+    expect(cells).toContain('dh1.mutations');
   });
 });
 

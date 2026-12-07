@@ -9,6 +9,22 @@ plugin. The format follows
 when the stored character format changes, and the migration is listed with the
 release that introduced it.
 
+## [Unreleased]
+
+### Fixed
+
+- The Excel export no longer prints the six fields that migration v6 moved to
+  the «Наследие» notes tab (`traits`, `eliteAdvances`, insanity degree/trauma
+  modifier, corruption degree/test); JSON already skipped them. The workspace
+  field inventory now marks them `missing`.
+
+### Added
+
+- Creation hint for Sanctioning Side Effects (Table 1-5, 1d100) for the
+  Imperial Psyker career, with a short mechanical list of the thirteen effects.
+- Edit-mode hint under `psy.testedAgainst`: the paper sheet has nine
+  characteristic cells, so the single free-text line should list the used ones.
+
 ## [1.32.0] - 2026-12-06
 
 ### Added

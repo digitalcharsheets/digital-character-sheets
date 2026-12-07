@@ -458,10 +458,13 @@ Schema 6 (DH1 only) moves the six legacy fields to a notes tab:
   `corruptionDetails.test`;
 - the values are written line by line (`Черты: …`, `Степень безумия: …`) into a
   `noteTabs` entry with the stable id `dh1-legacy` and the title «Наследие»;
-- the fields are then removed from the sheet, so the UI and the JSON export no
-  longer show them, while the import still accepts old files. A second run is a
-  no-op; if the sheet already has ten note tabs, the text goes to `notes` so
-  nothing is lost.
+- the fields are then removed from the sheet, so the UI, the JSON export and
+  the Excel export no longer show them, while the import still accepts old
+  files. A second run is a no-op; if the sheet already has ten note tabs, the
+  text goes to `notes` so nothing is lost. The workspace inventory
+  (`content/dh1/fields.json`) marks these six fields as `missing` with the same
+  «Наследие» note, and `psy.testedAgainst` as `partial`: one free-text line
+  instead of the paper sheet's nine characteristic cells.
 
 Migration rules (`v0/v1 → v2`):
 

@@ -96,9 +96,7 @@ export function buildDh1ExcelSections(
     w.row('dh1.excel.insanityNotes', character.insanityPoints.notes);
     w.row('dh1.excel.corruptionPoints', character.corruptionPoints.total);
     w.row('dh1.excel.corruptionNotes', character.corruptionPoints.notes);
-    w.row('dh1.traits', w.list(character.traits ?? []));
     w.row('dh1.mutations', w.list(character.mutations ?? []));
-    w.row('dh1.eliteAdvances', w.list(character.eliteAdvances ?? []));
     if (character.psy) {
       w.row('dh1.psyRating', character.psy.rating ?? '');
       w.row('dh1.discipline', character.psy.discipline ?? '');
@@ -106,17 +104,10 @@ export function buildDh1ExcelSections(
       w.row('dh1.testedAgainst', character.psy.testedAgainst ?? '');
     }
     if (character.insanityDetails) {
-      w.row('dh1.insanityDegree', character.insanityDetails.degree ?? '');
-      w.row(
-        'dh1.traumaModifier',
-        character.insanityDetails.traumaModifier ?? '',
-      );
       w.row('dh1.disorders', character.insanityDetails.disorders ?? '');
       w.row('dh1.severity', character.insanityDetails.severity ?? '');
     }
     if (character.corruptionDetails) {
-      w.row('dh1.corruptionDegree', character.corruptionDetails.degree ?? '');
-      w.row('dh1.corruptionTest', character.corruptionDetails.test ?? '');
       w.row('dh1.defilements', character.corruptionDetails.defilements ?? '');
     }
     w.row('dh1.excel.fatigue', fatigue.current);

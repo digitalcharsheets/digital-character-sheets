@@ -786,17 +786,24 @@ export const InfoSection = ({
                 }
                 isCompactView={isCompactView}
               />
-              <DetailField
-                label={t('dh1.testedAgainst')}
-                value={character.psy?.testedAgainst ?? ''}
-                editing={isInfoEditing}
-                onBlur={(e) =>
-                  updateCharacter(character.id, {
-                    psy: { ...character.psy, testedAgainst: e.target.value },
-                  })
-                }
-                isCompactView={isCompactView}
-              />
+              <div className="space-y-1">
+                <DetailField
+                  label={t('dh1.testedAgainst')}
+                  value={character.psy?.testedAgainst ?? ''}
+                  editing={isInfoEditing}
+                  onBlur={(e) =>
+                    updateCharacter(character.id, {
+                      psy: { ...character.psy, testedAgainst: e.target.value },
+                    })
+                  }
+                  isCompactView={isCompactView}
+                />
+                {isInfoEditing && (
+                  <p className="text-muted-foreground text-xs">
+                    {t('dh1.testedAgainstHint')}
+                  </p>
+                )}
+              </div>
             </MetaBlock>
           )}
         </div>

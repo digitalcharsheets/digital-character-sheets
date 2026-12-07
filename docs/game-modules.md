@@ -203,6 +203,12 @@ Common behaviour is mirrored on purpose: creation fields, the XP journal,
 history labels, compact view and the export channels (JSON/Excel). Rules are
 kept in the module, not in the core; see `docs/data-storage.md` for fields.
 
+DH1 keeps its v6 legacy in the «Наследие» notes tab: `traits`,
+`eliteAdvances`, insanity degree/trauma modifier and corruption degree/test are
+not shown by the sheet, JSON or Excel, and the workspace field inventory marks
+them `missing`. `psy.testedAgainst` deliberately stays one free-text line
+instead of the paper sheet's nine characteristic cells.
+
 The experience block works the same in both editions: current and spent XP are
 read-only text until Edit, and the derived free XP (`experience −
 totalExpSpent`) turns `text-destructive` when negative. The value is a

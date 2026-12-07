@@ -53,6 +53,7 @@ import {
   getQuirksForHomeWorld,
   HOME_WORLD_KEYS,
   QUIRK_KEYS,
+  SANCTIONING_SIDE_EFFECTS,
   STARTING_EXPERIENCE,
   STARTING_WEALTH,
   VARIANT_KEYS,
@@ -594,9 +595,27 @@ export function DarkHeresyCreateForm({
                   {STARTING_EXPERIENCE}
                 </p>
                 {watchedCareer === 'Imperial Psyker' && (
-                  <p className="text-muted-foreground pt-1">
-                    {t('dh1.psykerStartHint')}
-                  </p>
+                  <>
+                    <p className="text-muted-foreground pt-1">
+                      {t('dh1.psykerStartHint')}
+                    </p>
+                    <div className="pt-2">
+                      <p className="text-muted-foreground">
+                        {t('dh1.sanctioningHint')}
+                      </p>
+                      <ul className="text-muted-foreground mt-1 space-y-0.5 text-xs">
+                        {SANCTIONING_SIDE_EFFECTS.map((effect) => (
+                          <li key={effect.id}>
+                            <span className="text-foreground">
+                              {effect.roll}
+                            </span>
+                            {' — '}
+                            {t(effect.labelKey)}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </>
                 )}
               </div>
             )}

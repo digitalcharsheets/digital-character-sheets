@@ -1042,3 +1042,20 @@ export const STARTING_WEALTH: Record<string, string> = {
   'Tech-Priest': '150+1d10',
   'Adepta Sororitas': '70+2d10',
 };
+
+/** Побочные эффекты санкционирования (таблица 1-5, стр. 26): бросок 1d100. */
+export const SANCTIONING_SIDE_EFFECTS = [
+  { id: 'skull', roll: '01–08', labelKey: 'dh1.sanctioning.skull' },
+  { id: 'hunted', roll: '09–14', labelKey: 'dh1.sanctioning.hunted' },
+  { id: 'memories', roll: '15–25', labelKey: 'dh1.sanctioning.memories' },
+  { id: 'horror', roll: '26–35', labelKey: 'dh1.sanctioning.horror' },
+  { id: 'nerves', roll: '36–42', labelKey: 'dh1.sanctioning.nerves' },
+  { id: 'dental', roll: '43–49', labelKey: 'dh1.sanctioning.dental' },
+  { id: 'optical', roll: '50–57', labelKey: 'dh1.sanctioning.optical' },
+  { id: 'vox', roll: '58–63', labelKey: 'dh1.sanctioning.vox' },
+  { id: 'irradiance', roll: '64–70', labelKey: 'dh1.sanctioning.irradiance' },
+  { id: 'tongue', roll: '71–75', labelKey: 'dh1.sanctioning.tongue' },
+  { id: 'throne', roll: '76–88', labelKey: 'dh1.sanctioning.throne' },
+  { id: 'witch', roll: '89–94', labelKey: 'dh1.sanctioning.witch' },
+  { id: 'hypno', roll: '95–00', labelKey: 'dh1.sanctioning.hypno' },
+] as const;
