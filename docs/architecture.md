@@ -158,7 +158,10 @@ src/lib/* (server-only)
   stronger tone keeps the small badge text at AA), and the card uses them only
   for the badge and the left strip — buttons and borders keep host colours. The
   admin "core styles" flag (`edition.useHostTheme`) turns the accent off, the
-  same way it turns off the edition theme on sheets.
+  same way it turns off the edition theme on sheets. The player can opt out of
+  game themes globally in **Settings → Interface** (`ui-game-theme` in
+  localStorage, off by default): the sheet theme and the card accent appear
+  only when the admin allows the game theme and the player enables it.
 - The dashboard orders cards by the user's saved order (`user.json#characterOrder`,
   `PUT /api/characters/order`); without it the most recently modified sheet comes
   first. Dragging a card's handle rewrites the order in the profile only — sheet

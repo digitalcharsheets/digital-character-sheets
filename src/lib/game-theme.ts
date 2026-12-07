@@ -20,6 +20,27 @@ import { GAME_THEME_TOKENS, type GameTheme } from '@/games/types';
 
 const SYSTEM_ID_RE = /^[a-z][a-z0-9]*$/;
 
+/**
+ * localStorage-ключ глобального предпочтения игрока. Живёт рядом с остальными
+ * настройками интерфейса и читается на клиенте: серверный рендер не знает
+ * выбора устройства.
+ */
+export const GAME_THEME_STORAGE_KEY = 'ui-game-theme';
+
+/**
+ * Итоговый флаг «стили ядра» для листа. Две независимые причины включить
+ * палитру и шрифт ядра: админка принудительно отключила оформление игры
+ * (`adminHostTheme`) или игрок сам не включил его в настройках интерфейса
+ * (`gameThemeEnabled`, по умолчанию выключено). Тема плагина остаётся только
+ * когда её разрешил админ и включил сам игрок.
+ */
+export function resolveHostTheme(
+  adminHostTheme: boolean,
+  gameThemeEnabled: boolean,
+): boolean {
+  return adminHostTheme || !gameThemeEnabled;
+}
+
 function declarations(
   set: Partial<Record<(typeof GAME_THEME_TOKENS)[number], string>> | undefined,
 ): string {

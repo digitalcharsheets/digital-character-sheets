@@ -751,6 +751,12 @@ export const enTranslations = {
     'This browser does not support keeping the screen on.',
   'settings.keepScreenAwakeError':
     'The browser refused to keep the screen on. Check the site permissions.',
+  'settings.gameThemeTitle': 'Game theme',
+  'settings.gameThemeDescription':
+    "The games' built-in colors and font instead of the site theme.",
+  'settings.gameThemeToggle': "Use the games' theme",
+  'settings.gameThemeHint':
+    'Applies to every game at once, and only where an admin has allowed the game theme. Off by default.',
   'settings.resetToDefaults': 'Reset to defaults',
   'settings.sessionsTitle': 'Sessions',
   'settings.sessionsDescription':

@@ -9,6 +9,7 @@ import {
 
 import { LANGUAGE_COOKIE, type Language } from '@/lib/language';
 
+import { GAME_THEME_STORAGE_KEY } from '../../src/lib/game-theme';
 import { PRIVACY_VERSION } from '../../src/lib/legal/privacy';
 import { TERMS_VERSION } from '../../src/lib/legal/terms';
 import { SHEET_VIEW_COMPACT_KEY } from '../../src/lib/sheet-view';
@@ -80,6 +81,13 @@ export interface PrepareOptions {
    * бы невозможно проверить. Пустой context и так означает «обычный вид».
    */
   viewMode?: 'default' | 'compact';
+  /**
+   * `true` — до загрузки кладёт в storage «использовать стили игр».
+   * Эталоны листов сняты с включённым оформлением, поэтому по умолчанию
+   * фикстура его включает; сценарии про настройку по умолчанию передают
+   * `false` и проверяют палитру ядра.
+   */
+  gameTheme?: boolean;
 }
 
 /** Аккаунт текущего проекта и воркера: у каждой пары свои персонажи. */
@@ -110,6 +118,7 @@ export async function prepare(
     authenticated = true,
     account = 'worker',
     viewMode = 'default',
+    gameTheme = true,
   } = options;
   const state =
     account === 'canonical'
@@ -190,11 +199,14 @@ export async function prepare(
   ]);
 
   await context.addInitScript(
-    ({ user, theme, language, viewKey, compact }) => {
+    ({ user, theme, language, viewKey, compact, gameTheme, gameThemeKey }) => {
       try {
         localStorage.setItem('theme', theme);
         localStorage.setItem('language', language);
         if (compact) localStorage.setItem(viewKey, '1');
+        // Пишем только `'1'`: `'0'` стирал бы выбор на каждом reload, и
+        // сценарий «включил в настройках и перезагрузил» не проверить.
+        if (gameTheme) localStorage.setItem(gameThemeKey, '1');
         if (user) {
           localStorage.setItem('digital_charsheets_user', JSON.stringify(user));
         }
@@ -208,6 +220,8 @@ export async function prepare(
       language,
       viewKey: SHEET_VIEW_COMPACT_KEY,
       compact: viewMode === 'compact',
+      gameTheme,
+      gameThemeKey: GAME_THEME_STORAGE_KEY,
     },
   );
 }

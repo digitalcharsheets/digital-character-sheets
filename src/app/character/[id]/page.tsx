@@ -37,6 +37,8 @@ import {
 import { getGameFavicon } from '@/games/favicons';
 import type { SheetHandle } from '@/games/types';
 import { useCompactSectionScroll } from '@/hooks/use-compact-section-scroll';
+import { useUISettings } from '@/hooks/use-ui-settings';
+import { resolveHostTheme } from '@/lib/game-theme';
 import {
   characterPath,
   currentPathname,
@@ -59,6 +61,7 @@ export default function CharacterPage() {
   } = useCharacterContext();
   const { t } = useTranslation();
   const { user, isUserLoading } = useLocalAuth();
+  const { gameThemeEnabled, isLoaded: uiSettingsLoaded } = useUISettings();
   const [activeCompactSection, setActiveCompactSection] =
     useState('info-section');
   // Счётчик запросов на прокрутку: повторный тап по уже выбранному пункту
@@ -179,7 +182,13 @@ export default function CharacterPage() {
     router.replace(loginPath(currentPathname()));
   }, [isUserLoading, user, router]);
 
-  if (isUserLoading || !user || !isLoaded || hostThemeById === null) {
+  if (
+    isUserLoading ||
+    !user ||
+    !isLoaded ||
+    !uiSettingsLoaded ||
+    hostThemeById === null
+  ) {
     return <PageLoader />;
   }
 
@@ -217,7 +226,10 @@ export default function CharacterPage() {
 
       <GameThemeScope
         systemId={systemId}
-        hostTheme={systemId ? Boolean(hostThemeById[systemId]) : false}
+        hostTheme={resolveHostTheme(
+          systemId ? Boolean(hostThemeById[systemId]) : false,
+          gameThemeEnabled,
+        )}
       >
         <AppFrame
           className="h-full"

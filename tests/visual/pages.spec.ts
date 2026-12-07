@@ -19,6 +19,7 @@ import {
   prepare,
   registerAccount,
   registerViaUI,
+  screenshotElement,
   screenshotPage,
   sheetPath,
   signInViaUI,
@@ -922,7 +923,7 @@ test.describe('демо и настройки профиля', () => {
     async ({ page, context }) => {
       // Логин виден на странице, поэтому снимаем под фиксированным
       // canonical-аккаунтом (у воркеров имена разные).
-      await prepare(context, { account: 'canonical' });
+      await prepare(context, { account: 'canonical', gameTheme: false });
       await openApp(page, '/settings');
 
       await expect(
@@ -934,6 +935,22 @@ test.describe('демо и настройки профиля', () => {
 
       await page.getByRole('link', { name: 'Interface' }).click();
       await expect(page.getByText('Display Settings')).toBeVisible();
+      await expect(page.getByText('Game theme', { exact: true })).toBeVisible();
+
+      // Оформление игр по умолчанию выключено: тумблер снят, снимок
+      // фиксирует нейтральное состояние карточки.
+      const gameThemeToggle = page.getByTestId('game-theme-toggle');
+      await expect(gameThemeToggle).not.toBeChecked();
+      await screenshotElement(
+        page.getByTestId('game-theme-card'),
+        'settings-game-theme-en.png',
+      );
+
+      await gameThemeToggle.click();
+      await expect(gameThemeToggle).toBeChecked();
+      expect(
+        await page.evaluate(() => localStorage.getItem('ui-game-theme')),
+      ).toBe('1');
 
       // Масштаб текста реально доезжает до документа и сбрасывается.
       const textScale = () =>
@@ -977,11 +994,21 @@ test.describe('демо и настройки профиля', () => {
           ),
         )
         .toBe('1');
+      // Сброс относится к карточке отображения и не трогает отдельную
+      // настройку оформления игр.
+      await expect(gameThemeToggle).toBeChecked();
+      expect(
+        await page.evaluate(() => localStorage.getItem('ui-game-theme')),
+      ).toBe('1');
     },
   );
 
   test('settings — профиль (ru)', async ({ page, context }) => {
-    await prepare(context, { language: 'ru', account: 'canonical' });
+    await prepare(context, {
+      language: 'ru',
+      account: 'canonical',
+      gameTheme: false,
+    });
     await openApp(page, '/settings');
 
     await expect(
@@ -991,6 +1018,10 @@ test.describe('демо и настройки профиля', () => {
     await screenshotPage(page, 'settings-ru.png');
     await page.getByRole('link', { name: 'Интерфейс' }).click();
     await expect(page.getByText('Настройки отображения')).toBeVisible();
+    await expect(
+      page.getByText('Оформление игры', { exact: true }),
+    ).toBeVisible();
+    await expect(page.getByTestId('game-theme-toggle')).not.toBeChecked();
   });
 
   // ─── Danger Zone: удаление аккаунта ─────────────────────────────────────

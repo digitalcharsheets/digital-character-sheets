@@ -30,9 +30,11 @@ export function GameThemeScope({
 }: {
   systemId?: string;
   /**
-   * Флаг админки «стили ядра». Обязателен: страница обязана знать его до
-   * первого рендера. Если спрашивать `/api/games` из клиента, первый кадр
-   * рисует тему плагина и переключается — на экране это вспышка.
+   * Итоговый флаг «стили ядра»: админка принудительно включила палитру ядра
+   * для игры или игрок отказался от оформления игр в настройках. Обязателен:
+   * страница обязана знать его до первого рендера. Если спрашивать
+   * `/api/games` из клиента, первый кадр рисует тему плагина и
+   * переключается — на экране это вспышка.
    */
   hostTheme: boolean;
   children: ReactNode;
@@ -40,8 +42,8 @@ export function GameThemeScope({
   const manifestTheme = systemId
     ? getPluginManifest(systemId as SystemId)?.ui?.theme
     : undefined;
-  // Админская настройка «стили ядра»: ни токены, ни шрифт плагина не
-  // применяются, поэтому обёртка не нужна вовсе.
+  // Флаг «стили ядра»: ни токены, ни шрифт плагина не применяются, поэтому
+  // обёртка не нужна вовсе.
   const theme = hostTheme ? undefined : manifestTheme;
   const fontClass = usePluginFontClass(theme?.font ? systemId : undefined);
   const css = gameThemeCss(systemId, theme);

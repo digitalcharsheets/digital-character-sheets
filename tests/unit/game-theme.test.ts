@@ -4,7 +4,11 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { GAME_THEME_TOKENS } from '@/games/types';
-import { gameAccentCss, gameThemeCss } from '@/lib/game-theme';
+import {
+  gameAccentCss,
+  gameThemeCss,
+  resolveHostTheme,
+} from '@/lib/game-theme';
 
 /**
  * ─── LANDMARK: GAME THEME CONTRACT ────────────────────────────────────────
@@ -32,6 +36,15 @@ async function manifestValidator(): Promise<(manifest: unknown) => string[]> {
     };
   return createManifestValidator();
 }
+
+describe('resolveHostTheme', () => {
+  it('тема игры видна только при разрешении админа и включении игроком', () => {
+    expect(resolveHostTheme(false, true)).toBe(false);
+    expect(resolveHostTheme(false, false)).toBe(true);
+    expect(resolveHostTheme(true, true)).toBe(true);
+    expect(resolveHostTheme(true, false)).toBe(true);
+  });
+});
 
 describe('gameThemeCss', () => {
   it('без темы или id отдаёт пустую строку', () => {

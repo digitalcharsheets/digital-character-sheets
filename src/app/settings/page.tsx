@@ -13,6 +13,7 @@ import { AccessPanel } from '@/components/settings/access-panel';
 import { DeleteAccountCard } from '@/components/settings/delete-account-card';
 import { DisplaySettingsControls } from '@/components/settings/display-settings-controls';
 import { EmailCard, EmailVerifyBanner } from '@/components/settings/email-card';
+import { GameThemeCard } from '@/components/settings/game-theme-card';
 import { SessionsCard } from '@/components/settings/sessions-card';
 import {
   isSettingsTab,
@@ -317,6 +318,8 @@ function ProfileSettingsContent() {
               <DisplaySettingsControls resetClassName="w-full" />
             </CardContent>
           </Card>
+
+          <GameThemeCard />
         </div>
 
         <div

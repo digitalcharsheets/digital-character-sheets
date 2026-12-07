@@ -756,6 +756,12 @@ export const ruTranslations = {
     'Этот браузер не поддерживает удержание экрана включённым.',
   'settings.keepScreenAwakeError':
     'Браузер отказал в удержании экрана. Проверьте разрешения сайта.',
+  'settings.gameThemeTitle': 'Оформление игры',
+  'settings.gameThemeDescription':
+    'Встроенные цвета и шрифт игр вместо оформления сайта.',
+  'settings.gameThemeToggle': 'Использовать стили игр',
+  'settings.gameThemeHint':
+    'Действует для всех игр сразу и только там, где администратор разрешил оформление игры. По умолчанию выключено.',
   'settings.resetToDefaults': 'Сбросить к стандартным настройкам',
   'settings.sessionsTitle': 'Сессии',
   'settings.sessionsDescription':

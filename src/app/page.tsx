@@ -46,6 +46,7 @@ import { resolveCharacterSystemId } from '@/games/character-system';
 import { getPluginManifest } from '@/games/registry';
 import type { SystemId } from '@/games/types';
 import { useEditionThemeFlags } from '@/hooks/use-edition-theme';
+import { useUISettings } from '@/hooks/use-ui-settings';
 import { gameAccentCss } from '@/lib/game-theme';
 import { cn } from '@/lib/utils';
 
@@ -79,11 +80,13 @@ export default function DashboardPage() {
   const orderedIds = characters.map((character) => character.id);
 
   // Акцент редакции: один `<style>` на страницу, только для видимых редакций,
-  // у которых админ не включил «стили ядра». Пока флагов нет — нейтральные
-  // карточки, чтобы не было вспышки чужой темы.
+  // у которых админ не включил «стили ядра» и игрок не отказался от
+  // оформления игр в настройках. Пока флагов нет — нейтральные карточки, чтобы
+  // не было вспышки чужой темы.
   const themeFlags = useEditionThemeFlags();
+  const { gameThemeEnabled } = useUISettings();
   const accentCss = useMemo(() => {
-    if (!themeFlags) return '';
+    if (!themeFlags || !gameThemeEnabled) return '';
     const seen = new Set<string>();
     let css = '';
     for (const character of characters) {
@@ -96,7 +99,7 @@ export default function DashboardPage() {
       );
     }
     return css;
-  }, [characters, themeFlags]);
+  }, [characters, themeFlags, gameThemeEnabled]);
   const nameById = new Map(
     characters.map((character) => [character.id, character.name]),
   );

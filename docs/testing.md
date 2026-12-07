@@ -562,6 +562,10 @@ there.
   visible part via `clip`.
 - Fixtures carry fixed dates and ids; a dynamic block (counter, avatar, date) is
   `mask`ed instead of being baked into the baseline.
+- Visual fixtures enable the player's game-theme preference by default
+  (`gameTheme` in `prepare()`), so sheet baselines keep exercising the plugin
+  palette and font. Scenarios that check the default pass `gameTheme: false` and
+  get the core palette.
 
 ### Baselines
 
@@ -606,7 +610,7 @@ OS or missing fonts.
 | `form-validation.spec.ts` | Invalid create-form submit: toast, `aria-invalid`, focus on the first field |
 | `locale.spec.ts` | Russian locale for both sheets |
 | `dialogs.spec.ts` | Host-level dialog geometry only (centered, inside the viewport); the dialog screens themselves live with the games |
-| `themes.spec.ts` | Light / dark / warm themes |
+| `themes.spec.ts` | Light / dark / warm themes; game-theme opt-in and the default core palette |
 | `user-menu.spec.ts` | Profile menu (user, admin, RU), display settings, 80% UI scale, 140% text + 150% UI at 390 |
 | `admin.spec.ts` | `/admin`: users, edit/block/delete dialogs, sheet list, games & editions |
 | `share.spec.ts` | Guest read-only share link, optional history tab, invalid link, owner dialog |

@@ -73,7 +73,7 @@ generator checks against the host. Version axes and their bump rules are in
 | --- | --- | --- |
 | Current visibility | `plugins[id].visibility` | Overrides the manifest `defaultStatus`: |
 | Enabled | `plugins[id].enabled` | `false` removes the plugin from creation, menus and `/demo`; existing sheets open read-only with a banner and JSON export still works (D9). |
-| Use the game's theme | `plugins[id].useHostTheme` | `true` replaces the plugin palette and font with the core ones on the sheet, `/share` and `/demo`; layout and CSS module stay. Default `false`. The gear button in the Settings column opens the per-edition dialog. |
+| Use the game's theme | `plugins[id].useHostTheme` | `true` replaces the plugin palette and font with the core ones on the sheet, `/share` and `/demo`; layout and CSS module stay. Default `false`. The gear button in the Settings column opens the per-edition dialog. A player can additionally opt out of game themes globally in **Settings → Interface**; there the switch is off by default, so on an owned sheet the plugin theme appears only when the admin allows it and the player enables it. |
 
 Tags from the manifest are stored but intentionally not displayed (D15).
 The visibility matrix:
