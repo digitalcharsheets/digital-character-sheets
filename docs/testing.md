@@ -12,22 +12,31 @@ of them touch your real `./data` directory.
 
 ## Types and where they live
 
-| Type | Runner | Location | In `npm run verify` |
-| --- | --- | --- | --- |
-| Unit (host) | Vitest, Node | `tests/unit/**/*.test.ts` | yes |
-| Unit (plugin) | Vitest, same run | `src/games/<id>/tests/unit/*.test.ts` | yes |
-| Integration (mail) | Vitest + loopback SMTP | `tests/integration/*.test.ts` | yes |
-| HTTP smoke | `scripts/smoke.mjs` | against a built server | yes |
-| Visual regression | Playwright, 6 projects | `tests/visual/*.spec.ts`, `src/games/<id>/tests/visual/*.visual.spec.ts` | no |
-| Performance (`@perf`) | Playwright | `tests/perf/*.spec.ts` | no |
-| Load / race | autocannon / HTTP runner | `scripts/load.mjs`, `scripts/race.mjs` | no |
-| Benchmarks | Vitest bench | `tests/bench/*.bench.ts` | no |
-| Dev / stand smoke | Node + Chromium | `scripts/dev-smoke.mjs`, `scripts/stand-smoke.mjs` | no |
+| Type | Runner | Location | In `npm run verify` | Time¹ |
+| --- | --- | --- | --- | --- |
+| Unit (host) | Vitest, Node | `tests/unit/**/*.test.ts` | yes | ~3 min |
+| Unit (plugin) | Vitest, same run | `src/games/<id>/tests/unit/*.test.ts` | yes | ~1 min |
+| Integration (mail) | Vitest + loopback SMTP | `tests/integration/*.test.ts` | yes | ~15 s |
+| HTTP smoke | `scripts/smoke.mjs` | against a built server | yes | ~10 s |
+| Visual regression | Playwright, 6 projects | `tests/visual/*.spec.ts`, `src/games/<id>/tests/visual/*.visual.spec.ts` | no | ~16 min full, ~3.5 min `@fast` |
+| Performance (`@perf`) | Playwright | `tests/perf/*.spec.ts` | no | — |
+| Load / race | autocannon / HTTP runner | `scripts/load.mjs`, `scripts/race.mjs` | no | — |
+| Benchmarks | Vitest bench | `tests/bench/*.bench.ts` | no | — |
+| Dev / stand smoke | Node + Chromium | `scripts/dev-smoke.mjs`, `scripts/stand-smoke.mjs` | no | — |
+
+¹ Measured on a 6-core Linux box with a warm `.next`, default 4 visual workers;
+see [development.md](development.md#how-long-checks-take) for the command table
+and for the subsets (`test:host`, `test:games`, `test:integration`,
+`test:visual:host`, `test:visual:games`).
 
 ## Commands
 
 ```bash
 npm test                    # unit + integration tests (Vitest)
+npm run test:host           # host unit tests only (~3 min)
+npm run test:games          # plugin unit tests only (~1 min)
+npm run test:integration    # mail integration tests only (~15 s)
+npm run test:changed        # Vitest for files affected by the current diff
 npm run test:plugin -- dh1  # unit tests of one plugin (id, fixture name or path)
 npm run test:layout         # host test layout: 400-line limit and game placement
 npm run plugins:layout      # plugin folder skeleton and test naming
@@ -38,7 +47,9 @@ npm run assets:check        # dead public assets and CSS classes
 npm run verify              # full pre-deploy gate
 npm run test:visual         # Playwright screenshot regression (full)
 npm run test:visual:full    # explicit alias for the full visual run
-npm run test:visual:fast    # screenshots tagged @fast (~70 tests)
+npm run test:visual:fast    # screenshots tagged @fast (~3.5 min warm / ~6 min cold)
+npm run test:visual:host    # host screens only (desktop, mobile, tablet)
+npm run test:visual:games   # plugin screens only (*-games projects)
 npm run test:visual:changed # only specs affected by the current diff
 npm run test:visual:prune   # list obsolete PNG baselines
 npm run test:visual:update  # rewrite baselines
@@ -46,6 +57,22 @@ npm run test:visual:report  # open the HTML report
 npm run test:dev            # dev-proxy hydration + health/version smoke
 npm run check:build-id -- <url>  # HTML/dpl/buildId contract of a running server
 ```
+
+### Fast paths
+
+The full visual run (~19 min with the build) and the full `npm run verify`
+(~11–15 min) are release/pre-PR checks. While iterating:
+
+- unit tests of the touched area — `npm run test:changed`, or one plugin with
+  `npm run test:plugin -- dh1`;
+- backend/docs only — `npm test` plus `npm run docs:check`; `npm run verify --
+  --skip-build --skip-smoke` for the whole static gate without build/smoke;
+- UI — `npm run test:visual:fast -- --skip-build`, or one plugin with
+  `npm run test:visual:plugin -- dh1 --skip-build`, or one project with
+  `--project=desktop` / `--project=mobile`;
+- before committing UI — `npm run test:visual:changed` (it is conservative:
+  unknown UI code falls back to `@fast`, helpers/config to the full run);
+- the `--skip-build` flag is valid only while `.next` is newer than the sources.
 
 ## Test kit
 

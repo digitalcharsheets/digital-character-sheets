@@ -48,6 +48,13 @@ of the app release and remain in the history below.
   `src/games/dnd5e/README.md` and `src/games/sandbox/README.md`. The core
   `game-modules.md`, `plugin-layout.md` and `testing.md` keep the shared
   contract and list the tests/spec-map of each plugin there.
+- Test iteration has documented timings and fast paths: `docs/development.md`
+  now measures each check on a 6-core box (unit 4–7 min, `@fast` visuals
+  3.5 min warm / 6 min cold, full visuals 19 min, `verify` 11–15 min) and
+  lists the subsets. Six scripts were added: `test:host`, `test:games`,
+  `test:integration`, `test:changed`, `test:visual:host`,
+  `test:visual:games`. `scripts/visual.sh --project=` now documents that the
+  flag is variadic in Playwright and must be written with `=`.
 - `docs/testing.md` now documents the integration layer (the three
   `tests/integration/mail-*.test.ts` files that walk the real nodemailer and
   SMTP sink), the full type/location matrix, and the actual visual coverage

@@ -73,12 +73,18 @@ Deployment details, reverse proxy and environment variables:
 | `npm run docs:generate` | Regenerate `docs/meta.json` and `docs/adr/meta.json` from the map in `docs/README.md` (also `predev`). |
 | `npm run docs:check` | Compare the documentation meta files with the map (a step of `npm run verify`). |
 | `npm test` | Unit and integration tests (Vitest). |
+| `npm run test:host` | Host unit tests only (`tests/unit`, plugins excluded). |
+| `npm run test:games` | Plugin unit tests only (`src/games/*/tests/unit`). |
+| `npm run test:integration` | Mail integration tests only (`tests/integration`). |
+| `npm run test:changed` | Vitest for files affected by the current git diff (`--changed`). |
 | `npm run test:watch` | Vitest in watch mode. |
 | `npm run test:smoke` | HTTP smoke test against a running server (default `http://localhost:3000`). |
 | `npm run test:dev` | Dev-proxy smoke: hydration through known dev hosts + `/api/health`/`/api/version`. |
 | `npm run test:visual` | Playwright visual regression (full). |
 | `npm run test:visual:full` | Explicit alias for the full visual run. |
 | `npm run test:visual:fast` | Visual subset tagged `@fast` (~70 tests). |
+| `npm run test:visual:host` | Host screens only (`desktop`, `mobile`, `tablet` projects). |
+| `npm run test:visual:games` | Plugin screens only (`*-games` projects). |
 | `npm run test:visual:changed` | Only visual specs affected by the current diff. |
 | `npm run test:visual:prune` | List obsolete PNG baselines (`--write` to delete). |
 | `npm run test:visual:update` | Rewrite visual baselines. |
@@ -89,6 +95,51 @@ Deployment details, reverse proxy and environment variables:
 | `npm run restore:test -- --backup FILE` | Unpack a backup into a temporary data directory and check `/api/health` (`scripts/dcs-restore-test.sh`). |
 
 Testing details: [testing.md](testing.md).
+
+### How long checks take
+
+Measured on a 6-core Linux machine with a warm `.next` (sources built), no other
+heavy job; wall-clock, 2026-12-08. Visual runs use the default 4 workers.
+
+| Command | Scope | Time |
+| --- | --- | --- |
+| `npm run test:games` | 92 files / 545 plugin tests | ~1 min |
+| `npm run test:integration` | 3 files / 6 mail tests | ~15 s |
+| `npm run test:host` | 209 files / 1711 host tests | ~3 min |
+| `npm test` | 304 files / 2262 unit + integration tests | 4–7 min |
+| `npm run test:changed` | only tests affected by the diff | seconds – 2 min |
+| `npm run test:visual:fast -- --skip-build` | 110 project runs, 74 unique `@fast` cases | ~3.5 min |
+| `npm run test:visual:fast` | the same plus `next build` (~2.7 min) | ~6 min |
+| `npm run test:visual:games -- --skip-build` | 179 plugin-screen runs | ~6.5 min |
+| `npm run test:visual:host -- --skip-build` | 354 host-screen runs | ≈9–10 min (estimated from the full-run share) |
+| `npm run test:visual -- --skip-build` | 533 runs, 363 cases, 333 PNG baselines | ~16 min |
+| `npm run test:visual` | the same plus `next build` | ~19 min |
+| `npm run test:smoke` | 98 HTTP checks against a running server | ~10 s |
+| `npm run verify` | the full gate without visual | ~11–15 min |
+
+`--skip-build` reuses the existing `.next` and is valid only while the sources
+have not changed since that build. The visual suite is Chromium-bound, not
+CPU-bound at the top: `DCS_VISUAL_WORKERS` changes the default 4, but on the
+6-core machine 6 workers made the `@fast` subset *slower* (more worker accounts
+are seeded and the extra browsers compete for the same cores), so raise it only
+after measuring. `retries: 2` is there for the known flaky drag scenarios; for a
+local iteration a real failure will therefore be tried three times.
+
+Fast paths instead of waiting for the whole gate:
+
+```bash
+npm run test:changed                     # unit tests affected by the last edit
+npm run test:plugin -- dh1               # unit tests of one game plugin only
+npm run test:visual:plugin -- dh1 --skip-build   # its screens only
+npm run test:visual:fast -- --skip-build         # UI smoke across both layers
+npm run test:visual:changed -- --dry-run         # what the diff would run
+npm run verify -- --skip-build --skip-smoke      # quick re-check: no build, no smoke
+```
+
+The full visual suite and the full `npm run verify` are release/pre-PR checks,
+not the inner loop. `npm run test:visual:changed` is deliberately conservative:
+unknown UI code falls back to the `@fast` set, helper/config changes fall back to
+the full run.
 
 ### Windows dev server
 
