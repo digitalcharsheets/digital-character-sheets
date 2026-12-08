@@ -12,6 +12,7 @@ import { Label } from '@/components/ui/label';
 import { useCharacterContext, useTranslation } from '@/games/plugin-host';
 
 import { savingThrowValue, skillValue } from '../derive';
+import { longRestPatch } from '../rest';
 import type { DnDCompanion, DnDSavingThrow, DnDSkill } from '../types';
 import { DndAttunementSection } from './attunement-section';
 import { DndCharacterInfoSection } from './character-info-section';
@@ -556,6 +557,7 @@ export function CompanionSheet({
                 activeCompactSection=""
                 manualHitDice={companion.hitDice || 'None'}
                 onManualHitDiceChange={(value) => onUpdate({ hitDice: value })}
+                onLongRest={() => onUpdate(longRestPatch(companion))}
               />
             )}
 

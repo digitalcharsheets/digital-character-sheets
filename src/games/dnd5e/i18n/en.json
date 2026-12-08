@@ -303,6 +303,8 @@
   "dnd.level": "Level",
   "dnd.levelAutoCalculated": "Level (Auto-calculated)",
   "dnd.longRest": "Long Rest",
+  "dnd.shortRestHint": "Short rest: spend Hit Dice manually — the sheet does not roll dice.",
+  "dnd.longRestNeedsHp": "A long rest needs at least 1 hit point.",
   "dnd.lvl": "Lvl",
   "dnd.maxHitPoints": "Max Hit Points",
   "dnd.maximum": "Maximum",

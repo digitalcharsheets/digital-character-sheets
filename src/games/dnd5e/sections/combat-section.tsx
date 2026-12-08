@@ -100,6 +100,8 @@ interface CombatSectionProps {
   activeCompactSection: string;
   manualHitDice?: string;
   onManualHitDiceChange?: (value: string) => void;
+  /** Долгий отдых: применяет эффекты PHB в родителе (лист или спутник). */
+  onLongRest?: () => void;
 }
 
 export const DndCombatSection = React.forwardRef<
@@ -124,6 +126,7 @@ export const DndCombatSection = React.forwardRef<
       idPrefix,
       manualHitDice,
       onManualHitDiceChange,
+      onLongRest,
     },
     ref,
   ) => {
@@ -449,15 +452,6 @@ export const DndCombatSection = React.forwardRef<
       const currentUsed = hitDiceUsed[className] || 0;
       const nextUsed = Math.max(0, Math.min(entry.level, currentUsed + delta));
       const next = { ...hitDiceUsed, [className]: nextUsed };
-      setHitDiceUsed(next);
-      updateCharacter(characterId, { hitDiceUsed: next });
-    };
-
-    const resetAllHitDice = () => {
-      const next: Record<string, number> = {};
-      hitDiceEntries.forEach((e) => {
-        next[e.className] = 0;
-      });
       setHitDiceUsed(next);
       updateCharacter(characterId, { hitDiceUsed: next });
     };
@@ -1012,7 +1006,13 @@ export const DndCombatSection = React.forwardRef<
               variant="ghost"
               size="sm"
               className="text-10px h-6"
-              onClick={resetAllHitDice}
+              onClick={onLongRest}
+              disabled={!onLongRest || combatStats.hitPoints.current < 1}
+              title={
+                combatStats.hitPoints.current < 1
+                  ? t('dnd.longRestNeedsHp')
+                  : undefined
+              }
             >
               {t('dnd.longRest')}
             </Button>
@@ -1082,6 +1082,9 @@ export const DndCombatSection = React.forwardRef<
                 </div>
               );
             })}
+            <p className="text-muted-foreground text-9px leading-snug">
+              {t('dnd.shortRestHint')}
+            </p>
           </CardContent>
         </Card>
 

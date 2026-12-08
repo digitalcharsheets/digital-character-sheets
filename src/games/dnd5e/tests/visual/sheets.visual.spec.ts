@@ -64,6 +64,18 @@ test.describe('лист D&D — чтение', { tag: '@plugin:dnd5e' }, () => {
         page.locator('#death-saves-exhaustion-card:visible').first(),
         'sheet-dnd-death-saves-en.png',
       );
+      // Кости хитов: кнопка долгого отдыха активна при живом персонаже,
+      // подсказка про короткий отдых на месте.
+      const hitDice = page.locator('#hit-dice-card:visible').first();
+      await expect(hitDice).toBeVisible();
+      await expect(
+        hitDice.getByRole('button', { name: 'Long Rest' }),
+      ).toBeEnabled();
+      await expect(
+        hitDice.getByText('Short rest: spend Hit Dice manually', {
+          exact: false,
+        }),
+      ).toBeVisible();
       await screenshotElement(
         page.locator('#attacks-and-spellcasting-box:visible').first(),
         'sheet-dnd-attacks-en.png',
