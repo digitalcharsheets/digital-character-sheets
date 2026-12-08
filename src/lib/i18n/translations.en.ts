@@ -204,6 +204,8 @@ export const enTranslations = {
   'common.errorHint':
     'This screen failed to load. Try again, or reload the page.',
   'common.serverConnectionFailed': 'Failed to connect to server.',
+  'common.sessionExpired':
+    'Your session has expired. Sign in again to continue.',
   'common.saving': 'Saving...',
   'common.characterCreatedTitle': 'Character Created!',
   'common.pendingDraftTitle': 'Unfinished character draft',
@@ -279,6 +281,8 @@ export const enTranslations = {
   'common.reload': 'Refresh',
   'common.reloadBlocked':
     'Some edits are still not saved. Refresh the page manually after the connection is back.',
+  'common.logoutBlocked':
+    'Some edits are still not saved. Wait for the connection or retry saving before signing out.',
   'common.unsavedIndicator': 'Some changes are not saved yet.',
   'common.unsavedRestoreTitle': 'You have unsaved edits from last session',
   'common.unsavedRestoreDesc':
@@ -557,6 +561,8 @@ export const enTranslations = {
   'admin.settingsDescription':
     'Applied as soon as you save. Registration and sign-in affect new visitors only: people already signed in keep working.',
   'admin.settingsLoading': 'Loading settings…',
+  'admin.settingsLoadFailed':
+    'Could not load the site modes. Check the connection and try again.',
   'admin.settingsSaved': 'Settings saved',
   'admin.settingsSaveFailed': 'Could not save the settings',
   'admin.settingsRegistration': 'Registration is open',
@@ -934,6 +940,8 @@ export const enTranslations = {
   'io.importErrorBadJson':
     'Failed to parse the JSON file. Make sure it is a valid backup.',
   'io.exportFailed': 'Export failed.',
+  'io.backupFailed':
+    'Could not create the backup. The file was not downloaded — try again.',
   'io.unknownError': 'Unknown error',
   'io.importedCharacterName': 'Imported Character',
   'io.backupInCharacterImport':
@@ -1174,6 +1182,11 @@ export const enTranslations = {
     'Password changed. Two-factor authentication and backup codes were disabled. Sign in with the new password; enable 2FA again in settings.',
   'auth.resetEmailInvalid':
     'This link is invalid or has expired. Request a new one.',
+  'auth.resetEmailRateLimited': 'Too many attempts. Try again in {seconds}s.',
+  'auth.resetEmailRequestFailed':
+    'Could not send the reset email. Check the connection and try again.',
+  'auth.resetEmailConfirmFailed':
+    'Could not change the password. Check the connection and try again.',
   'auth.resetEmailBackToLogin': 'Back to sign-in',
   'admin.tabOverview': 'Overview',
   'admin.tabUsers': 'Users',

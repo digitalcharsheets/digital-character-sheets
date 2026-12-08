@@ -14,6 +14,18 @@ import { Input } from '@/components/ui/input';
 import { PasswordInput } from '@/components/ui/password-input';
 import { useTranslation } from '@/context/language-context';
 import { MIN_PASSWORD_LENGTH } from '@/lib/security/password-policy';
+import { retryAfterSeconds } from '@/lib/settings/email-add-error';
+
+/**
+ * Машинный `reason` отказа auth-роута. Тело может быть не JSON (500 от
+ * прокси), поэтому чтение не должно ронять обработчик ошибки.
+ */
+async function responseReason(response: Response): Promise<string | undefined> {
+  const body = (await response.json().catch(() => null)) as {
+    reason?: unknown;
+  } | null;
+  return typeof body?.reason === 'string' ? body.reason : undefined;
+}
 
 /**
  * ─── LANDMARK: RESET PASSWORD PAGE ──────────────────────────────────────────
@@ -64,6 +76,23 @@ export default function ResetPasswordPage() {
         setUnavailable(true);
         return;
       }
+      // «Письмо отправлено» — только при 2xx: 429/400/5xx иначе выглядят как
+      // успех, и пользователь ждёт письмо, которого не будет.
+      if (!response.ok) {
+        const reason = await responseReason(response);
+        if (response.status === 429 || reason === 'rate_limited') {
+          setError(
+            t('auth.resetEmailRateLimited', {
+              seconds: retryAfterSeconds(response.headers.get('Retry-After')),
+            }),
+          );
+        } else if (reason === 'invalid_input') {
+          setError(t('common.fillRequiredFields'));
+        } else {
+          setError(t('auth.resetEmailRequestFailed'));
+        }
+        return;
+      }
       setMessage(t('auth.resetEmailSent'));
       setIdentifier('');
     } catch {
@@ -97,7 +126,20 @@ export default function ResetPasswordPage() {
         return;
       }
       if (!response.ok) {
-        setError(t('auth.resetEmailInvalid'));
+        // 429 — это не «ссылка недействительна»: токен не проверялся, нужно
+        // подождать. Истёкшая ссылка остаётся отдельным текстом.
+        const reason = await responseReason(response);
+        if (response.status === 429 || reason === 'rate_limited') {
+          setError(
+            t('auth.resetEmailRateLimited', {
+              seconds: retryAfterSeconds(response.headers.get('Retry-After')),
+            }),
+          );
+        } else if (reason === 'invalid_token') {
+          setError(t('auth.resetEmailInvalid'));
+        } else {
+          setError(t('auth.resetEmailConfirmFailed'));
+        }
         return;
       }
       setMessage(t('auth.resetEmailDone'));

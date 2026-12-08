@@ -203,6 +203,7 @@ export const ruTranslations = {
   'common.errorHint':
     'Экран не загрузился. Попробуйте ещё раз или обновите страницу.',
   'common.serverConnectionFailed': 'Не удалось подключиться к серверу.',
+  'common.sessionExpired': 'Сессия истекла. Войдите снова, чтобы продолжить.',
   'common.saving': 'Сохранение...',
   'common.characterCreatedTitle': 'Персонаж создан!',
   'common.pendingDraftTitle': 'Незавершённый черновик',
@@ -285,6 +286,8 @@ export const ruTranslations = {
   'common.reload': 'Обновить',
   'common.reloadBlocked':
     'Часть правок не сохранилась. Обновите страницу вручную, когда связь восстановится.',
+  'common.logoutBlocked':
+    'Часть правок ещё не сохранена. Дождитесь связи или повторите сохранение перед выходом.',
   'common.unsavedIndicator': 'Часть правок ещё не сохранена.',
   'common.unsavedRestoreTitle': 'Есть несохранённые правки с прошлой сессии',
   'common.unsavedRestoreDesc':
@@ -560,6 +563,8 @@ export const ruTranslations = {
   'admin.settingsDescription':
     'Действуют сразу после сохранения. Регистрация и вход влияют только на новых посетителей: уже вошедшие продолжают работать.',
   'admin.settingsLoading': 'Загружаем настройки…',
+  'admin.settingsLoadFailed':
+    'Не удалось загрузить режимы сайта. Проверьте соединение и повторите.',
   'admin.settingsSaved': 'Настройки сохранены',
   'admin.settingsSaveFailed': 'Не удалось сохранить настройки',
   'admin.settingsRegistration': 'Открыта регистрация',
@@ -937,6 +942,8 @@ export const ruTranslations = {
   'io.importErrorBadJson':
     'Не удалось разобрать JSON. Убедитесь, что это валидный бэкап.',
   'io.exportFailed': 'Не удалось выполнить экспорт.',
+  'io.backupFailed':
+    'Не удалось создать резервную копию. Файл не скачан — попробуйте ещё раз.',
   'io.unknownError': 'Неизвестная ошибка',
   'io.importedCharacterName': 'Импортированный персонаж',
   'io.backupInCharacterImport':
@@ -1176,6 +1183,12 @@ export const ruTranslations = {
     'Пароль изменён. Двухфакторная аутентификация и резервные коды отключены. Войдите с новым паролем и включите 2FA заново в настройках.',
   'auth.resetEmailInvalid':
     'Ссылка недействительна или истекла. Запросите новую.',
+  'auth.resetEmailRateLimited':
+    'Слишком много попыток. Повторите через {seconds} с.',
+  'auth.resetEmailRequestFailed':
+    'Не удалось отправить письмо для сброса. Проверьте соединение и повторите.',
+  'auth.resetEmailConfirmFailed':
+    'Не удалось изменить пароль. Проверьте соединение и повторите.',
   'auth.resetEmailBackToLogin': 'Вернуться ко входу',
   'admin.tabOverview': 'Обзор',
   'admin.tabUsers': 'Пользователи',

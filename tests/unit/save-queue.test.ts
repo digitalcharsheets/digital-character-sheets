@@ -118,6 +118,44 @@ describe('createSaveQueue', () => {
     ]);
   });
 
+  it('сообщает onSaved только после подтверждения сервера', async () => {
+    const saved: string[] = [];
+    const errors: string[] = [];
+    const queue = createSaveQueue<Sheet>({
+      settleMs: 0,
+      send: async () => 200,
+      onSaved: (id) => saved.push(id),
+      onError: (id) => errors.push(id),
+    });
+    queue.enqueue('sheet-1', { name: 'A' });
+    await queue.idle();
+    expect(saved).toEqual(['sheet-1']);
+    expect(errors).toEqual([]);
+  });
+
+  it('при окончательной ошибке onSaved молчит, а повтор его вызывает', async () => {
+    let ok = false;
+    const saved: string[] = [];
+    const errors: string[] = [];
+    const queue = createSaveQueue<Sheet>({
+      settleMs: 0,
+      maxAttempts: 1,
+      retryDelayMs: 60_000,
+      send: async () => (ok ? 200 : 500),
+      onSaved: (id) => saved.push(id),
+      onError: (id) => errors.push(id),
+    });
+    queue.enqueue('sheet-1', { name: 'A' });
+    await until(() => queue.hasPending('sheet-1'));
+    expect(saved).toEqual([]);
+    expect(errors).toEqual(['sheet-1']);
+
+    ok = true;
+    queue.retryAll();
+    await queue.idle();
+    expect(saved).toEqual(['sheet-1']);
+  });
+
   it('после ошибки следующая правка досылает и накопленное, и новое', async () => {
     let fail = true;
     const sent: Partial<Sheet>[] = [];

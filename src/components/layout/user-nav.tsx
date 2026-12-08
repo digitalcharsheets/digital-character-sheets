@@ -185,7 +185,17 @@ export function UserNav() {
           <DropdownMenuItem
             onClick={async () => {
               // Сначала досылаем очередь: выход не должен молча терять правки.
+              // Если отправка не удалась, остаёмся в аккаунте — иначе очередь
+              // будет ретраить уже без uid и спамить ошибками.
               await flushSaves();
+              if (hasPendingSaves()) {
+                toast({
+                  variant: 'destructive',
+                  title: t('common.saveFailed'),
+                  description: t('common.logoutBlocked'),
+                });
+                return;
+              }
               logout();
             }}
           >

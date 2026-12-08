@@ -16,6 +16,7 @@ import { ToastAction } from '@/components/ui/toast';
 import { getCharacterModule } from '@/games/character-system';
 import { useSheetView } from '@/hooks/use-sheet-view';
 import { useToast } from '@/hooks/use-toast';
+import { characterDeleteFailure } from '@/lib/character-delete-error';
 import {
   ifMatchHeaders,
   ifNoneMatchHeaders,
@@ -23,6 +24,7 @@ import {
   shouldApplyServerCharacter,
 } from '@/lib/character-freshness';
 import { readCharacterRevision } from '@/lib/character-revision';
+import { emitCharacterSaveResult } from '@/lib/character-save-events';
 import {
   CHARACTERS_CHANNEL,
   parseCharacterChannelMessage,
@@ -154,7 +156,7 @@ export interface CharacterContextType {
    */
   flushSaves: () => Promise<void>;
   /** Есть ли в очереди несохранённое или окончательно неудачное сохранение. */
-  hasPendingSaves: () => boolean;
+  hasPendingSaves: (id?: string) => boolean;
   /** Повторить окончательно неудачные сохранения (кнопка индикатора/тоста). */
   retryPendingSaves: () => void;
   /** Сколько патчей с прошлой сессии ждёт выбора «Применить/Отбросить». */
@@ -694,6 +696,11 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
             </ToastAction>
           ),
         });
+        // Массовый редактор снимает «сохранено»: подтверждения нет.
+        emitCharacterSaveResult(id, false);
+      },
+      onSaved: (id) => {
+        emitCharacterSaveResult(id, true);
       },
     });
   }
@@ -1400,21 +1407,94 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
   const deleteCharacter = useCallback(
     (id: string) => {
       if (!user) return;
-      const characterToDelete = charactersRef.current.find((c) => c.id === id);
-      applyCharacters((prev) => prev.filter((c) => c.id !== id));
-      fetch(`/api/characters/${id}`, { method: 'DELETE' })
-        .then((res) => {
-          if (res.ok) notifyChannel({ type: 'list' });
-          if (characterToDelete) {
+      const index = charactersRef.current.findIndex((char) => char.id === id);
+      const characterToDelete = charactersRef.current[index];
+      if (!characterToDelete) return;
+      // Карточка исчезает сразу: ответ может идти секунды. Ошибку откатываем
+      // в исходную позицию — иначе polling вернёт карточку («воскресение») без
+      // объяснения, почему она пропала.
+      applyCharacters((prev) => prev.filter((char) => char.id !== id));
+
+      /** Вернуть карточку на прежнее место, если список успел измениться. */
+      const restore = () => {
+        applyCharacters((prev) => {
+          if (prev.some((char) => char.id === id)) return prev;
+          const next = [...prev];
+          next.splice(Math.min(index, next.length), 0, characterToDelete);
+          return next;
+        });
+      };
+
+      void (async () => {
+        try {
+          const res = await fetch(`/api/characters/${encodeURIComponent(id)}`, {
+            method: 'DELETE',
+          });
+          if (res.ok) {
+            notifyChannel({ type: 'list' });
             toast({
               title: t('common.characterDeleted'),
               description: `${characterToDelete.name} ${t('common.characterDeletedDesc')}`,
             });
+            return;
           }
-        })
-        .catch((err) => console.error('Failed to delete character:', err));
+
+          const body = (await res.json().catch(() => null)) as {
+            reason?: string;
+          } | null;
+          const failure = characterDeleteFailure(res.status, body?.reason);
+
+          // 404: листа на сервере уже нет — удаление фактически состоялось, но
+          // не этим действием, поэтому успех не пишем и список перечитываем.
+          if (failure.kind === 'gone') {
+            notifyChannel({ type: 'list' });
+            void refreshCharacters('retry');
+            return;
+          }
+
+          if (failure.kind === 'session') {
+            // Как в bootstrap: сессия недействительна — выходим и уводим на
+            // вход, иначе каждое действие будет падать тем же 401.
+            toast({
+              variant: 'destructive',
+              title: t('common.error'),
+              description: t('common.sessionExpired'),
+            });
+            logout();
+            router.push(loginPath(currentPathname()));
+            return;
+          }
+
+          restore();
+          // Сверяемся с сервером: он — источник истины о том, что удалено.
+          void refreshCharacters('retry');
+          toast({
+            variant: 'destructive',
+            title: t('common.error'),
+            description: t(failure.messageKey),
+          });
+        } catch (error) {
+          console.error('Failed to delete character:', error);
+          restore();
+          void refreshCharacters('retry');
+          toast({
+            variant: 'destructive',
+            title: t('common.error'),
+            description: t('common.trashFailed'),
+          });
+        }
+      })();
     },
-    [user, applyCharacters, toast, t, notifyChannel],
+    [
+      user,
+      applyCharacters,
+      toast,
+      t,
+      refreshCharacters,
+      notifyChannel,
+      logout,
+      router,
+    ],
   );
 
   /**
@@ -1458,7 +1538,7 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
    * не попадёт даже в очередь.
    */
   const hasPendingSaves = useCallback(
-    () => saveQueueRef.current?.hasPending() ?? false,
+    (id?: string) => saveQueueRef.current?.hasPending(id) ?? false,
     [],
   );
 

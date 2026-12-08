@@ -1,9 +1,12 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 
-import { Loader2, SlidersHorizontal } from 'lucide-react';
+import { Loader2, RefreshCw, SlidersHorizontal } from 'lucide-react';
 
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import {
   Card,
   CardContent,
@@ -15,6 +18,7 @@ import { Switch } from '@/components/ui/switch';
 import { useTranslation } from '@/context/language-context';
 import { useSudo } from '@/context/sudo-context';
 import { useToast } from '@/hooks/use-toast';
+import { currentPathname, loginPath } from '@/lib/routes';
 import type { SiteSettings } from '@/lib/site-settings';
 
 /**
@@ -30,31 +34,49 @@ export function SiteSettingsSection() {
   const { t } = useTranslation();
   const { toast } = useToast();
   const { sudoFetch } = useSudo();
+  const router = useRouter();
 
   const [settings, setSettings] = useState<SiteSettings | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [savingKey, setSavingKey] = useState<string | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      try {
-        const response = await fetch('/api/admin/settings', {
-          cache: 'no-store',
-        });
-        const data = await response.json().catch(() => null);
-        if (cancelled) return;
-        if (response.ok && data?.settings) {
-          setSettings(data.settings);
-        }
-      } finally {
-        if (!cancelled) setIsLoading(false);
+  // Ошибку загрузки нельзя оставлять пустой карточкой: без настроек тумблеров
+  // нет, и пользователь не поймёт, что запрос не удался. 401/403 уводят туда
+  // же, куда и bootstrap/админка, остальное — повтор.
+  const load = useCallback(async () => {
+    setIsLoading(true);
+    setLoadError('');
+    try {
+      const response = await fetch('/api/admin/settings', {
+        cache: 'no-store',
+      });
+      if (response.status === 401) {
+        router.replace(loginPath(currentPathname()));
+        return;
       }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+      if (response.status === 403) {
+        router.replace('/error/403');
+        return;
+      }
+      const data = (await response.json().catch(() => null)) as {
+        settings?: SiteSettings;
+      } | null;
+      if (!response.ok || !data?.settings) {
+        setLoadError(t('admin.settingsLoadFailed'));
+        return;
+      }
+      setSettings(data.settings);
+    } catch {
+      setLoadError(t('admin.settingsLoadFailed'));
+    } finally {
+      setIsLoading(false);
+    }
+  }, [router, t]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   const apply = useCallback(
     async (key: string, next: SiteSettings) => {
@@ -152,6 +174,23 @@ export function SiteSettingsSection() {
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
             {t('admin.settingsLoading')}
           </p>
+        )}
+
+        {loadError && (
+          <Alert variant="destructive" data-testid="admin-settings-load-error">
+            <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+              <span>{loadError}</span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void load()}
+              >
+                <RefreshCw className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+                {t('common.retry')}
+              </Button>
+            </AlertDescription>
+          </Alert>
         )}
 
         {rows.map((row) => (
