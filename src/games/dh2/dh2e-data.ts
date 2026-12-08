@@ -1664,3 +1664,12 @@ export const DH2E_DIVINATIONS: readonly Dh2eDivination[] = [
     fateThreshold: 1,
   },
 ];
+
+/** Пол, который фиксирует бэкграунд (Адепта Сороритас); иначе `undefined`. */
+export function backgroundGenderLock(
+  background?: string | null,
+): 'male' | 'female' | undefined {
+  return background
+    ? DH2E_BACKGROUNDS.find((entry) => entry.id === background)?.genderLock
+    : undefined;
+}

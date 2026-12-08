@@ -57,6 +57,7 @@ import { cn } from '@/lib/utils';
 import { applyAptitudeChoice, isAptitudeLocked } from '../aptitudes-sheet';
 import { characteristicAptitudes, deriveAptitudes } from '../dh2e-aptitudes';
 import {
+  backgroundGenderLock,
   DH2E_BACKGROUNDS,
   DH2E_CHARACTERISTICS,
   DH2E_DIVINATIONS,
@@ -247,6 +248,7 @@ const CreationField = ({
   options,
   onSelect,
   lockHintKey,
+  warning,
 }: {
   label: string;
   value: string;
@@ -263,6 +265,8 @@ const CreationField = ({
   onSelect: (next: string) => void;
   /** Подсказка к замку; по умолчанию «выбрано при создании». */
   lockHintKey?: string;
+  /** Предупреждение под полем (конфликт книжного ограничения). */
+  warning?: string;
 }) => {
   const { t } = useTranslation();
   const lockHint = t(lockHintKey ?? 'dh2.chosenAtCreation');
@@ -327,6 +331,9 @@ const CreationField = ({
             ))}
           </SelectContent>
         </Select>
+      )}
+      {warning && (
+        <p className="text-destructive-soft-foreground text-xs">{warning}</p>
       )}
     </div>
   );
@@ -404,6 +411,11 @@ export const InfoSection = ({
   const [isConditionsEditing, setIsConditionsEditing] = React.useState(false);
   const [isBackstoryOpen, setIsBackstoryOpen] = React.useState(false);
   const [isAptitudesOpen, setIsAptitudesOpen] = React.useState(true);
+  const backgroundLock = backgroundGenderLock(character.background);
+  const genderConflict =
+    Boolean(backgroundLock) &&
+    Boolean(character.gender) &&
+    character.gender !== backgroundLock;
 
   React.useEffect(() => {
     onEditingChange?.(isInfoEditing || isConditionsEditing);
@@ -547,8 +559,11 @@ export const InfoSection = ({
                 placeholder={t('dh2.selectGender')}
                 editing={isInfoEditing}
                 locked={
-                  !creationReview && isCreationFieldLocked(character.gender)
+                  !creationReview &&
+                  isCreationFieldLocked(character.gender) &&
+                  !genderConflict
                 }
+                warning={genderConflict ? t('dh2.genderConflict') : undefined}
                 isCompactView={isCompactView}
                 options={genderOptions(t)}
                 onSelect={(next) =>
@@ -652,9 +667,13 @@ export const InfoSection = ({
                   value: background.id,
                   label: backgroundLabel(background.id, t),
                 }))}
-                onSelect={(next) =>
-                  updateCharacter(character.id, { background: next })
-                }
+                onSelect={(next) => {
+                  const lock = backgroundGenderLock(next);
+                  updateCharacter(character.id, {
+                    background: next,
+                    ...(lock ? { gender: lock } : {}),
+                  });
+                }}
               />
               <CreationField
                 label={t('dh2.role')}

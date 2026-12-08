@@ -1,4 +1,5 @@
 import { rankStateForCharacter, type RankInput } from './rank-graph';
+import { CAREER_RESTRICTIONS } from './rank-graph.generated';
 
 export { CAREER_RESTRICTIONS, RANK_GRAPHS } from './rank-graph.generated';
 export {
@@ -13,6 +14,16 @@ export {
   type RankNodeKind,
   type RankState,
 } from './rank-graph';
+
+/**
+ * Книжный пол карьеры, если он зафиксирован (сейчас только «Адепта
+ * Сороритас»). `undefined` — ограничения нет.
+ */
+export function requiredGenderForCareer(
+  career?: string | null,
+): 'male' | 'female' | undefined {
+  return career ? CAREER_RESTRICTIONS[career]?.gender : undefined;
+}
 
 /**
  * ─── LANDMARK: DH1 RANKS ─────────────────────────────────────────────────

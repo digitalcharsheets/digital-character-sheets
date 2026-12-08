@@ -226,6 +226,7 @@
   "dh2.focusPowerTest": "Focus Power test",
   "dh2.gender": "Gender",
   "dh2.genderFemale": "Female",
+  "dh2.genderConflict": "The Adepta Sororitas background requires a female character; change the gender or agree with the GM.",
   "dh2.genderLockedByBackground": "The background fixes the character's gender.",
   "dh2.genderMale": "Male",
   "dh2.genderUnspecified": "Unspecified",

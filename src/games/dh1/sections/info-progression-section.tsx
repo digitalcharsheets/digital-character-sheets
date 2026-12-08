@@ -53,6 +53,7 @@ import {
 import {
   careerRankGraph,
   rankStateForCharacter,
+  requiredGenderForCareer,
   type RankFork,
   type RankNode,
 } from '../dark-heresy-ranks';
@@ -167,6 +168,7 @@ const CreationField = ({
   options,
   onSelect,
   lockHintKey,
+  warning,
 }: {
   label: string;
   value: string;
@@ -183,6 +185,8 @@ const CreationField = ({
   onSelect: (next: string) => void;
   /** Подсказка к замку; по умолчанию «выбрано при создании». */
   lockHintKey?: string;
+  /** Предупреждение под полем (конфликт книжного ограничения). */
+  warning?: string;
 }) => {
   const { t } = useTranslation();
   const lockHint = t(lockHintKey ?? 'dh1.chosenAtCreation');
@@ -245,6 +249,9 @@ const CreationField = ({
             ))}
           </SelectContent>
         </Select>
+      )}
+      {warning && (
+        <p className="text-destructive-soft-foreground text-xs">{warning}</p>
       )}
     </div>
   );
@@ -345,6 +352,11 @@ export const InfoSection = ({
    */
   const [isConditionsEditing, setIsConditionsEditing] = React.useState(false);
   const [isBackstoryOpen, setIsBackstoryOpen] = React.useState(false);
+  const careerGenderLock = requiredGenderForCareer(character.careerPath);
+  const genderConflict =
+    Boolean(careerGenderLock) &&
+    Boolean(character.identity?.gender) &&
+    character.identity?.gender !== careerGenderLock;
 
   React.useEffect(() => {
     onEditingChange?.(isInfoEditing || isConditionsEditing);
@@ -501,9 +513,13 @@ export const InfoSection = ({
                 editing={isInfoEditing}
                 locked={
                   !creationReview &&
-                  isCreationFieldLocked(character.identity?.gender)
+                  isCreationFieldLocked(character.identity?.gender) &&
+                  !genderConflict
                 }
                 lockHintKey="dh1.chosenGenderLocked"
+                warning={
+                  genderConflict ? t('dh1.sororitasFemaleOnly') : undefined
+                }
                 isCompactView={isCompactView}
                 options={genderOptions(t)}
                 onSelect={(next) =>
@@ -618,9 +634,20 @@ export const InfoSection = ({
                   value: career,
                   label: t(CAREER_KEYS[career] ?? career),
                 }))}
-                onSelect={(next) =>
-                  updateCharacter(character.id, { careerPath: next })
-                }
+                onSelect={(next) => {
+                  const required = requiredGenderForCareer(next);
+                  updateCharacter(character.id, {
+                    careerPath: next,
+                    ...(required
+                      ? {
+                          identity: {
+                            ...character.identity,
+                            gender: required,
+                          },
+                        }
+                      : {}),
+                  });
+                }}
               />
               {creationReview || !character.divination ? (
                 <CreationField

@@ -226,6 +226,7 @@
   "dh2.focusPowerTest": "Тест Фокуса",
   "dh2.gender": "Пол",
   "dh2.genderFemale": "Женский",
+  "dh2.genderConflict": "«Адепта Сороритас» требует женский пол; измените пол или согласуйте с ГМ.",
   "dh2.genderLockedByBackground": "Бэкграунд фиксирует пол персонажа.",
   "dh2.genderMale": "Мужской",
   "dh2.genderUnspecified": "Не определено",

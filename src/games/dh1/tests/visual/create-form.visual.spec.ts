@@ -97,11 +97,17 @@ test.describe(
       await openApp(page, '/new?game=darkHeresy&edition=dh1');
 
       await page.locator('[name="name"]').fill('Sister Verena');
+      // Сначала выбираем «неправильный» пол: карьера должна перезаписать его,
+      // а не оставить противоречие (регрессия: мужчина-Сороритас на листе).
+      const gender = page.getByRole('combobox', { name: 'Gender' });
+      await gender.click();
+      await page.getByRole('option', { name: 'Male', exact: true }).click();
+      await expect(gender).toContainText('Male');
+
       await page.getByRole('combobox', { name: 'Career Path' }).click();
       await page.getByRole('option', { name: 'Adepta Sororitas' }).click();
 
       // Пол фиксирован книгой и заблокирован.
-      const gender = page.getByRole('combobox', { name: 'Gender' });
       await expect(gender).toContainText('Female');
       await expect(gender).toBeDisabled();
 
