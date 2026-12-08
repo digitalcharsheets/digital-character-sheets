@@ -51,9 +51,19 @@ of the app release and remain in the history below.
 - The access-confirmation badge counts down the remaining sudo time (`MM:SS`)
   and keeps the exact end time in its tooltip; the ticking text is not an
   `aria-live` region, so screen readers announce the state once.
+- Plugin API 1.6.0 (additive). `ExperienceLogSheet` rows accept
+  `direction: "award" | "spend"`: the host tints the row with the soft
+  success/destructive surface and prints the amount with a sign (+/−), so a
+  journal reads as income and expense; rows without the field keep the neutral
+  look. The new `useSheetCollapse(blockId, defaultOpen?)` hook is re-exported
+  from `@/games/plugin-host`: it remembers a sheet block's open state in
+  `localStorage` under `sheet-collapse:v1:<blockId>`, keeps the first frame
+  expanded and applies the stored value after mount, so hydration stays clean.
 
 ### Changed
 
+- `ConditionsList` lets the owner reorder rows without entering the block's
+  edit mode; guest shares keep the read-only list without drag handles.
 - Admin delete now describes the 14-day trash instead of “deleted forever”.
 - “Last login” now shows date and time; active activity remains separate.
 

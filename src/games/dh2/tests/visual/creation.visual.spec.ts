@@ -233,7 +233,7 @@ test.describe(
       await expect(
         journal.getByText('Psy rating 2', { exact: true }),
       ).toBeVisible();
-      await expect(journal.getByText('400', { exact: true })).toBeVisible();
+      await expect(journal.getByText('−400', { exact: true })).toBeVisible();
       await page.keyboard.press('Escape');
 
       // Удаление симметрично возвращает 300 опыта элитки; купленный рейтинг

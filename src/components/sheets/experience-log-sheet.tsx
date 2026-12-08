@@ -16,6 +16,14 @@ import {
 } from '@/components/ui/sheet';
 import { useCharacterContext } from '@/context/character-context';
 import type { Language } from '@/lib/language';
+import { cn } from '@/lib/utils';
+
+/**
+ * Направление операции в журнале: награда пополняет опыт, покупка его
+ * списывает. Штраф — это награда с отрицательной ценой, адаптер редакции
+ * относит его к списаниям.
+ */
+export type ExperienceLogDirection = 'award' | 'spend';
 
 /** Строка журнала опыта, приведённая к общему виду адаптером редакции. */
 export interface ExperienceLogRow {
@@ -25,6 +33,11 @@ export interface ExperienceLogRow {
   createdAt: string;
   /** Локализованный вид покупки (DH2 `kind`); DH1 не использует. */
   kind?: string;
+  /**
+   * Направление операции. Без поля строка нейтральна: плагин, который не
+   * делит записи на начисления и списания, получает прежний вид.
+   */
+  direction?: ExperienceLogDirection;
   /**
    * Описание вводил игрок (ручная покупка или награда). Автоматические
    * покупки правке не подлежат: их подпись собрана правилами.
@@ -65,6 +78,17 @@ function entryTime(iso: string): number {
 }
 
 /**
+ * Сумма со знаком операции. Знак важен не меньше цвета: правило контракта
+ * «смысл не только цветом» требует текстового признака, а игрок читает
+ * строку журнала как приход/расход, а не как абсолютную стоимость.
+ */
+function formatSignedCost(row: ExperienceLogRow): string {
+  if (row.direction === 'award') return `+${row.cost}`;
+  if (row.direction === 'spend') return `−${Math.abs(row.cost)}`;
+  return String(row.cost);
+}
+
+/**
  * ─── LANDMARK: EXPERIENCE LOG SHEET ────────────────────────────────────────
  * Журнал опыта в правом Sheet — тот же паттерн, что у журнала заданий.
  * Компонент общий: строки приводят адаптеры редакций (`label/cost/createdAt`
@@ -73,6 +97,8 @@ function entryTime(iso: string): number {
  *
  * Сортировка по дате и правка описания живут здесь же: обе операции не знают
  * правил редакции, а `editable` решает, какую строку можно править.
+ * `direction` приходит из адаптера редакции: он задаёт мягкую подсветку и
+ * знак суммы, поэтому начисления и списания видны сразу.
  */
 export function ExperienceLogSheet({
   open,
@@ -160,7 +186,16 @@ export function ExperienceLogSheet({
                   <div
                     key={row.id}
                     data-testid="experience-row"
-                    className="flex items-center justify-between gap-2 rounded-md border p-2 text-sm"
+                    data-direction={row.direction}
+                    className={cn(
+                      'flex items-center justify-between gap-2 rounded-md border p-2 text-sm',
+                      // Мягкие поверхности статусов: начисление и списание
+                      // различаются фоном, но смысл остаётся и в знаке суммы.
+                      row.direction === 'award' &&
+                        'border-success/25 bg-success-soft/50',
+                      row.direction === 'spend' &&
+                        'border-destructive/20 bg-destructive-soft/40',
+                    )}
                   >
                     <div className="min-w-0 flex-1">
                       {editing ? (
@@ -189,8 +224,17 @@ export function ExperienceLogSheet({
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="text-primary font-semibold">
-                        {row.cost}
+                      <span
+                        className={cn(
+                          'font-semibold',
+                          row.direction === 'award' &&
+                            'text-success-soft-foreground',
+                          row.direction === 'spend' &&
+                            'text-destructive-soft-foreground',
+                          !row.direction && 'text-primary',
+                        )}
+                      >
+                        {formatSignedCost(row)}
                       </span>
                       {!readOnly && !editing && row.editable && onUpdate && (
                         <Button

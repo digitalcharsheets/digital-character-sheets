@@ -515,3 +515,78 @@ test.describe('DH1: зарплата', { tag: '@plugin:dh1' }, () => {
     },
   );
 });
+
+/**
+ * ─── LANDMARK: SHEET_COLLAPSE_PREFERENCE ──────────────────────────────────
+ * Свёрнутость блоков — предпочтение устройства: игрок сворачивает «Навыки»
+ * или панель снаряжения ради широких талантов и ждёт тот же вид после
+ * перезагрузки. Хранится в localStorage, а не в листе: экспорт не меняется.
+ */
+test.describe('DH1: свёрнутость блоков', { tag: '@plugin:dh1' }, () => {
+  test(
+    'свёрнутые «Навыки» переживают перезагрузку',
+    { tag: ['@fast', '@desktop'] },
+    async ({ page, context }) => {
+      await prepare(context);
+      await openApp(page, sheetPath(gameCharacterId('dh')));
+
+      const skills = page.locator('#skills-section');
+      // В секции две таблицы — базовые и продвинутые навыки.
+      await expect(skills.locator('table').first()).toBeVisible();
+
+      await skills.getByRole('button', { name: 'Skills' }).click();
+      await expect(page.locator('#skills-section table')).toHaveCount(0);
+      expect(
+        await page.evaluate(() =>
+          localStorage.getItem('sheet-collapse:v1:skills-section'),
+        ),
+        'свёрнутость записана',
+      ).toBe('0');
+
+      await page.reload();
+      await expect(page.locator('#skills-section table')).toHaveCount(0);
+
+      await page
+        .locator('#skills-section')
+        .getByRole('button', { name: 'Skills' })
+        .click();
+      await expect(page.locator('#skills-section table').first()).toBeVisible();
+      expect(
+        await page.evaluate(() =>
+          localStorage.getItem('sheet-collapse:v1:skills-section'),
+        ),
+        'раскрытие тоже записано',
+      ).toBe('1');
+    },
+  );
+
+  test(
+    'свёрнутая панель снаряжения переживает перезагрузку',
+    { tag: ['@fast', '@desktop'] },
+    async ({ page, context }) => {
+      await prepare(context);
+      await openApp(page, sheetPath(gameCharacterId('dh')));
+
+      await page.getByTestId('collapse-equipment-panel').click();
+      await expect(page.locator('#equipment-section')).toHaveCount(0);
+      expect(
+        await page.evaluate(() =>
+          localStorage.getItem('sheet-collapse:v1:equipment-panel-collapsed'),
+        ),
+      ).toBe('1');
+
+      await page.reload();
+      await expect(page.locator('#equipment-section')).toHaveCount(0);
+
+      await page
+        .getByRole('button', { name: /Equipment, Inventory & Corruption/ })
+        .click();
+      await expect(page.locator('#equipment-section')).toHaveCount(1);
+      expect(
+        await page.evaluate(() =>
+          localStorage.getItem('sheet-collapse:v1:equipment-panel-collapsed'),
+        ),
+      ).toBe('0');
+    },
+  );
+});

@@ -629,14 +629,14 @@ Game sheets are hosted by the plugins, not by `tests/visual`:
 | Plugin spec | Covers |
 | --- | --- |
 | `dnd5e/tests/visual/dialogs.visual.spec.ts` | D&D 5e quest journal (en/ru), house rules (desktop/mobile, ru), notes (desktop/mobile), divine boons (desktop/mobile, ru) |
-| `dh1/tests/visual/dialogs.visual.spec.ts` | DH1 quest journal (en/ru), house rules (desktop/mobile), notes (desktop/mobile, ru), the XP-log sheet and notes saving from the Sheet |
+| `dh1/tests/visual/dialogs.visual.spec.ts` | DH1 quest journal (en/ru), house rules (desktop/mobile), notes (desktop/mobile, ru), the XP-log sheet with tinted and signed award/spend rows, and notes saving from the Sheet |
 | `dnd5e/tests/visual/sheets.visual.spec.ts` | D&D 5e sheet in read mode (desktop elements, mobile sections, tablet 1024×768) |
 | `dnd5e/tests/visual/editing.visual.spec.ts` | D&D 5e edit mode |
 | `dnd5e/tests/visual/creation.visual.spec.ts` | D&D 5e creation form → sheet |
-| `dh1/tests/visual/sheets.visual.spec.ts` | Dark Heresy 1e sheet in read mode, tablet top/compact and the notes dialog |
+| `dh1/tests/visual/sheets.visual.spec.ts` | Dark Heresy 1e sheet in read mode, tablet top/compact, the notes dialog and collapsed blocks that survive a reload |
 | `dh1/tests/visual/editing.visual.spec.ts` | DH1 edit mode, creation locks, conditions, free experience |
 | `dh1/tests/visual/reorder.visual.spec.ts` | Drag order with the keyboard in skills, inventory and the quest journal: `PUT` 200, order after reload, no arrows in the journal, axe on reorder handles; restores the original order afterwards |
-| `dh1/tests/visual/conditions.visual.spec.ts` | `implant`/`blessing` conditions render with the positive badge and survive a save |
+| `dh1/tests/visual/conditions.visual.spec.ts` | `implant`/`blessing` conditions render with the positive badge, can be reordered by keyboard without the edit button and keep the order after a reload |
 | `dh1/tests/visual/creation.visual.spec.ts` | DH1 creation, weapons, XP awards |
 | `dh2/tests/visual/sheets.visual.spec.ts` | DH2 sheet in read mode (own segment `dh2`): desktop elements, RU, mobile sections, edit mode, tablet top/compact, notes and house-rules dialogs |
 | `dh2/tests/visual/creation.visual.spec.ts` | DH2 creation choices, Enemies options, gender/background, guest draft, weapons, XP awards |

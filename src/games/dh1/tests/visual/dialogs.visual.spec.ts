@@ -287,6 +287,13 @@ test.describe('журнал опыта DH1', { tag: '@plugin:dh1' }, () => {
               cost: 150,
               createdAt: '2026-01-03T10:00:00.000Z',
             },
+            {
+              id: 'xp-3',
+              label: 'Session award',
+              cost: 200,
+              createdAt: '2026-01-04T10:00:00.000Z',
+              kind: 'award',
+            },
           ],
         },
       });
@@ -301,7 +308,13 @@ test.describe('журнал опыта DH1', { tag: '@plugin:dh1' }, () => {
       await expect(
         sheet.getByRole('heading', { name: 'XP log' }),
       ).toBeVisible();
-      await expect(sheet.getByTestId('experience-row')).toHaveCount(2);
+      // Начисление и списания различаются подсветкой и знаком суммы: одного
+      // цвета мало, поэтому знак проверяем текстом.
+      await expect(sheet.getByTestId('experience-row')).toHaveCount(3);
+      await expect(sheet.locator('[data-direction="award"]')).toHaveCount(1);
+      await expect(sheet.locator('[data-direction="spend"]')).toHaveCount(2);
+      await expect(sheet.getByText('+200', { exact: true })).toBeVisible();
+      await expect(sheet.getByText('−150', { exact: true })).toBeVisible();
       await screenshotPage(page, 'sheet-dh-experience-log-en.png');
 
       const saved = page.waitForResponse(
@@ -310,14 +323,14 @@ test.describe('журнал опыта DH1', { tag: '@plugin:dh1' }, () => {
           response.request().method() === 'PUT',
       );
       await sheet.getByRole('button', { name: 'Delete entry' }).first().click();
-      await expect(sheet.getByTestId('experience-row')).toHaveCount(1);
+      await expect(sheet.getByTestId('experience-row')).toHaveCount(2);
       await saved;
 
       await openApp(page, sheetPath(id));
       await page.getByRole('button', { name: 'XP log', exact: true }).click();
       await expect(
         page.getByRole('dialog').getByTestId('experience-row'),
-      ).toHaveCount(1);
+      ).toHaveCount(2);
     },
   );
 });

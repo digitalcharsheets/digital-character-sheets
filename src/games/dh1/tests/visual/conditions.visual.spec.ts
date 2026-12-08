@@ -89,6 +89,44 @@ test.describe('положительные состояния dh1', { tag: '@plug
       await expect(implant).toHaveClass(/bg-success-soft/);
       await expect(blessing).toHaveClass(/bg-success-soft/);
 
+      // Порядок строк меняется в обычном просмотре: ручки есть без кнопки
+      // «Редактировать», клавиатура идёт через тот же activator, что мышь.
+      const rows = section.locator('[data-sortable-id]');
+      const rowCount =
+        original.filter((condition) => condition.name.trim() !== '').length +
+        seeded.length;
+      await expect(rows).toHaveCount(rowCount);
+      const handles = section.getByTestId('reorder-handle');
+      await expect(handles).toHaveCount(rowCount);
+
+      const before = await rows.allTextContents();
+      const expected = [
+        ...before.slice(0, rowCount - 2),
+        before[rowCount - 1],
+        before[rowCount - 2],
+      ];
+
+      const lastHandle = handles.nth(rowCount - 1);
+      await lastHandle.focus();
+      await page.keyboard.press('Space');
+      await page.waitForTimeout(150);
+      await page.keyboard.press('ArrowUp');
+      await page.waitForTimeout(150);
+      const savedOrder = page.waitForResponse(
+        (response) =>
+          response.url().includes(`/api/characters/${id}`) &&
+          response.request().method() === 'PUT' &&
+          response.status() === 200,
+      );
+      await page.keyboard.press('Space');
+      await savedOrder;
+
+      await expect.poll(() => rows.allTextContents()).toEqual(expected);
+
+      // Порядок — часть листа, а не только экрана: он переживает перезагрузку.
+      await page.reload();
+      await expect.poll(() => rows.allTextContents()).toEqual(expected);
+
       const restored = await page.request.put(`/api/characters/${id}`, {
         headers: { 'If-Match': '*' },
         data: { conditions: original },

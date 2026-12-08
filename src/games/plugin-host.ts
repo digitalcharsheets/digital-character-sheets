@@ -11,6 +11,7 @@
  *   • `useTranslation`      — `t()` текущего языка (полные ключи `ns.key`,
  *                             в том числе собранные из данных плагина);
  *   • `useToast`            — тосты хоста;
+ *   • `useSheetCollapse`    — раскрытие блока листа с памятью в localStorage;
  *   • `NarrativeSheet`      — правый Sheet заметок/предыстории с markdown;
  *   • `ConditionsList`      — структурированные состояния (Безумие/Порча);
  *   • `ExperienceLogSheet`  — правый Sheet журнала опыта.
@@ -22,6 +23,7 @@ import type { TranslationVars } from '@/lib/i18n';
 
 export { useCharacterContext } from '@/context/character-context';
 export { useToast } from '@/hooks/use-toast';
+export { useSheetCollapse } from '@/hooks/use-sheet-collapse';
 export { NarrativeSheet } from '@/components/sheets/narrative-sheet';
 export {
   ConditionsList,

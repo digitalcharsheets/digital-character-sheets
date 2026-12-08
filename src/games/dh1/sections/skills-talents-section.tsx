@@ -36,6 +36,7 @@ import {
   SortableRow,
   SortableRows,
   useCharacterContext,
+  useSheetCollapse,
   useTranslation,
 } from '@/games/plugin-host';
 import { moveItem } from '@/games/shared/collection';
@@ -443,8 +444,9 @@ export const SkillsTalentsSection = React.forwardRef<
       useCharacterContext();
     const { t } = useTranslation();
 
-    const [isSkillsOpen, setIsSkillsOpen] = React.useState(true);
-    const [isTalentsOpen, setIsTalentsOpen] = React.useState(true);
+    const [isSkillsOpen, setIsSkillsOpen] = useSheetCollapse('skills-section');
+    const [isTalentsOpen, setIsTalentsOpen] =
+      useSheetCollapse('talents-section');
 
     const [isSkillsEditing, setIsSkillsEditing] = React.useState(false);
     const [isTalentsEditing, setIsTalentsEditing] = React.useState(false);
@@ -488,7 +490,7 @@ export const SkillsTalentsSection = React.forwardRef<
       setEditableSkills(materializeSkills(character.skills ?? []));
       setIsSkillsOpen(true);
       setIsSkillsEditing(true);
-    }, [character.skills]);
+    }, [character.skills, setIsSkillsOpen]);
 
     /**
      * Вход в правку талантов: черновик пересобирается из листа. Заметка,
@@ -501,7 +503,7 @@ export const SkillsTalentsSection = React.forwardRef<
       setEditableTalents(character.talents ?? []);
       setIsTalentsOpen(true);
       setIsTalentsEditing(true);
-    }, [character.talents]);
+    }, [character.talents, setIsTalentsOpen]);
 
     const setSkillName = React.useCallback((id: string, name: string) => {
       setEditableSkills((prev) =>

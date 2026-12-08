@@ -49,6 +49,7 @@ import {
   ExperienceLogSheet,
   NarrativeSheet,
   useCharacterContext,
+  useSheetCollapse,
   useTranslation,
   type ConditionsLabels,
 } from '@/games/plugin-host';
@@ -344,6 +345,7 @@ const MetaBlock = ({
   title,
   action,
   collapsible = false,
+  storageId,
   children,
 }: {
   title: string;
@@ -351,9 +353,14 @@ const MetaBlock = ({
   action?: React.ReactNode;
   /** Заголовок можно свернуть: блок остаётся в дереве, контент прячется. */
   collapsible?: boolean;
+  /**
+   * Стабильный id для запоминания свёрнутости между перезагрузками. Нужен
+   * каждому `collapsible`-блоку; у нескладываемого ключ не читается.
+   */
+  storageId?: string;
   children: React.ReactNode;
 }) => {
-  const [open, setOpen] = React.useState(true);
+  const [open, setOpen] = useSheetCollapse(storageId ?? 'info-static');
   const header = (
     <div className="flex items-center justify-between gap-2">
       {collapsible ? (
@@ -410,7 +417,8 @@ export const InfoSection = ({
    */
   const [isConditionsEditing, setIsConditionsEditing] = React.useState(false);
   const [isBackstoryOpen, setIsBackstoryOpen] = React.useState(false);
-  const [isAptitudesOpen, setIsAptitudesOpen] = React.useState(true);
+  const [isAptitudesOpen, setIsAptitudesOpen] =
+    useSheetCollapse('dh2-aptitudes');
   const backgroundLock = backgroundGenderLock(character.background);
   const genderConflict =
     Boolean(backgroundLock) &&
@@ -542,7 +550,11 @@ export const InfoSection = ({
       <CardContent className="pt-0">
         <TooltipProvider delayDuration={150}>
           <div className="space-y-5">
-            <MetaBlock title={t('dh2.personalSection')} collapsible>
+            <MetaBlock
+              title={t('dh2.personalSection')}
+              collapsible
+              storageId="info-personal"
+            >
               <DetailField
                 label={t('common.characterName')}
                 value={character.name}
@@ -626,7 +638,11 @@ export const InfoSection = ({
               />
             </MetaBlock>
 
-            <MetaBlock title={t('dh2.creationSection')} collapsible>
+            <MetaBlock
+              title={t('dh2.creationSection')}
+              collapsible
+              storageId="info-creation"
+            >
               <CreationField
                 label={t('dh2.homeWorld')}
                 value={
@@ -963,6 +979,7 @@ export const InfoSection = ({
             <MetaBlock
               title={t('dh2.condition')}
               collapsible
+              storageId="info-conditions"
               action={
                 (showEditButtons || isConditionsEditing) && (
                   <EditSaveButton

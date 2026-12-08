@@ -44,6 +44,7 @@ import {
   SortableItem,
   SortableRows,
   useCharacterContext,
+  useSheetCollapse,
   useTranslation,
 } from '@/games/plugin-host';
 import { CarrySummary } from '@/games/shared/carry-summary';
@@ -242,9 +243,9 @@ export const EquipmentInventorySection = React.forwardRef<
     >(null);
     const [isInventoryEditing, setIsInventoryEditing] = React.useState(false);
     const [isEquipmentSectionOpen, setIsEquipmentSectionOpen] =
-      React.useState(true);
+      useSheetCollapse('equipment-section');
     const [isInventorySectionOpen, setIsInventorySectionOpen] =
-      React.useState(true);
+      useSheetCollapse('inventory-section');
     const [isArmorExpanded, setIsArmorExpanded] = React.useState(false);
 
     const [editableWealth, setEditableWealth] = React.useState({

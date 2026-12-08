@@ -17,7 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { useTranslation } from '@/games/plugin-host';
+import { useSheetCollapse, useTranslation } from '@/games/plugin-host';
 
 import {
   acquisitionTime,
@@ -40,7 +40,7 @@ import type { DH2Character } from '../types';
  */
 export function RequisitionBlock({ character }: { character: DH2Character }) {
   const { t } = useTranslation();
-  const [open, setOpen] = React.useState(true);
+  const [open, setOpen] = useSheetCollapse('dh2-requisition');
   const [availability, setAvailability] = React.useState('average');
   const [craftsmanship, setCraftsmanship] = React.useState('common');
   const [population, setPopulation] =

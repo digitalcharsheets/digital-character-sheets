@@ -5,15 +5,21 @@ import type { DH1Character, DH1ExperienceEntry } from './types';
 /**
  * Адаптер журнала DH1: записи уже хранят готовую подпись (`label`), поэтому
  * остаётся только привести их к общему виду правого Sheet.
+ *
+ * Награда с положительной ценой пополняет опыт, а покупка и штраф (награда
+ * с отрицательной ценой) его списывают. Направление нужно, чтобы журнал
+ * читался как приход/расход: без него ручная награда и покупка выглядели
+ * одинаково.
  */
 export function dh1ExperienceRows(
   entries: readonly DH1ExperienceEntry[] | undefined,
 ): ExperienceLogRow[] {
-  return (entries ?? []).map(({ id, label, cost, createdAt }) => ({
+  return (entries ?? []).map(({ id, label, cost, createdAt, kind }) => ({
     id,
     label,
     cost,
     createdAt,
+    direction: kind === 'award' && cost >= 0 ? 'award' : 'spend',
     // В DH1 журнал пишут только ручная покупка и награда — обе правятся.
     editable: true,
   }));

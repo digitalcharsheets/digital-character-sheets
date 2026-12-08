@@ -337,7 +337,9 @@ does not prevent the server from starting.
   costs no HTTP caching because HTML is `no-store` anyway. Switching the
   language updates the attribute, the cookie and, for a signed-in user, the
   profile without a reload. Sheets support a compact view and independent
-  text/UI scaling.
+  text/UI scaling. Which sheet blocks are collapsed is a device preference as
+  well (`sheet-collapse:v1:<block-id>` in localStorage): it survives reloads
+  but never enters the sheet JSON or the export.
 - `GET /api/games` returns the games/editions visible to the current role and
   the optional site-title override; the creation wizard and `/demo` render from
   it. The header caches the title for the session.

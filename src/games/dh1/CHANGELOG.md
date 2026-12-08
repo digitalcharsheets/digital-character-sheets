@@ -29,6 +29,18 @@ release that introduced it.
   Imperial Psyker career, with a short mechanical list of the thirteen effects.
 - Edit-mode hint under `psy.testedAgainst`: the paper sheet has nine
   characteristic cells, so the single free-text line should list the used ones.
+- The XP journal separates income from spending: an award row gets the soft
+  success tint and a `+` amount, a purchase or a penalty gets the soft
+  destructive tint and a `−` amount. The journal adapter decides by `kind`
+  and the sign of `cost`.
+- Conditions can be reordered by dragging the handle in the normal view, not
+  only in the block's edit mode; the order is saved to the sheet at once, and
+  a guest share keeps the read-only list without handles.
+- Collapsed sheet blocks are remembered per browser: the skills and talents
+  sections, equipment and inventory, the info sub-blocks (personal, creation,
+  conditions) and the desktop panel collapse. The state lives in
+  `localStorage` (`sheet-collapse:v1:<block>`), so the sheet JSON and the
+  export are unchanged.
 
 ## [1.32.0] - 2026-12-06
 

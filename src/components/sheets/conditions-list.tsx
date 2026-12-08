@@ -16,6 +16,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { useCharacterContext } from '@/context/character-context';
 import { cn } from '@/lib/utils';
 
 import { SortableItem, SortableRows } from './sortable-rows';
@@ -87,7 +88,10 @@ export interface ConditionsListProps<
    * Какие именно типы положительные, решает редакция.
    */
   positiveKinds?: readonly string[];
-  /** Добавление и правка доступны только в режиме редактирования секции. */
+  /**
+   * Добавление и правка доступны только в режиме редактирования секции;
+   * порядок строк владелец переставляет и в просмотре.
+   */
   editing: boolean;
   isCompactView?: boolean;
   labels: ConditionsLabels;
@@ -109,6 +113,52 @@ const ConditionField = ({
 );
 
 /**
+ * Строка состояния в режиме просмотра. Ручку перестановки передаёт
+ * `SortableItem`; гостю она не приходит, и строка остаётся прежней.
+ */
+const ConditionViewEntry = ({
+  condition,
+  positive,
+  labels,
+  isCompactView,
+  handle,
+}: {
+  condition: ConditionEntry;
+  positive: boolean;
+  labels: ConditionsLabels;
+  isCompactView?: boolean;
+  handle?: React.ReactNode;
+}) => (
+  <>
+    <div className="flex flex-wrap items-center gap-2">
+      {handle}
+      <Badge variant={positive ? 'success' : 'secondary'} className="text-10px">
+        {/* Незнакомый тип (лист новее нас) показываем кодом. */}
+        {labels.kindLabels[condition.kind] ?? condition.kind}
+      </Badge>
+      <span
+        className={cn(
+          'text-sm font-medium break-words',
+          isCompactView && 'text-xs',
+        )}
+      >
+        {condition.name}
+      </span>
+      {condition.severity && (
+        <span className="text-muted-foreground text-xs">
+          {condition.severity}
+        </span>
+      )}
+    </div>
+    {(condition.effect || condition.notes) && (
+      <p className="text-muted-foreground text-xs break-words">
+        {[condition.effect, condition.notes].filter(Boolean).join(' · ')}
+      </p>
+    )}
+  </>
+);
+
+/**
  * ─── LANDMARK: CONDITIONS LIST ─────────────────────────────────────────────
  * Единый список состояний Безумия/Порчи для DH1 и DH2: тип, название,
  * степень, эффект, заметки и источник. Счётчики остаются отдельно, никаких
@@ -126,6 +176,8 @@ export function ConditionsList<TEntry extends ConditionEntry = ConditionEntry>({
   isCompactView,
   labels,
 }: ConditionsListProps<TEntry>) {
+  // В гостевой ссылке порядок менять некому: ручки не показываем.
+  const { readOnly } = useCharacterContext();
   const list = conditions ?? [];
   const visible = list.filter((condition) => condition.name.trim() !== '');
 
@@ -162,6 +214,26 @@ export function ConditionsList<TEntry extends ConditionEntry = ConditionEntry>({
     onChange(next);
   };
 
+  /**
+   * Перестановка в просмотре идёт по видимым строкам, а `onChange` ждёт
+   * позиции в полном массиве: в редактировании там ещё живут пустые записи,
+   * которые в просмотре скрыты. Индексы переводим через id, а не арифметикой.
+   */
+  const reorderVisible = (from: number, to: number) => {
+    const fromId = visible[from]?.id;
+    const toId = visible[to]?.id;
+    if (!fromId || !toId) return;
+    const fromIndex = list.findIndex((condition) => condition.id === fromId);
+    const toIndex = list.findIndex((condition) => condition.id === toId);
+    if (fromIndex < 0 || toIndex < 0) return;
+    reorder(fromIndex, toIndex);
+  };
+
+  const visibleIds = visible.map((condition) => condition.id);
+  const visibleLabels = Object.fromEntries(
+    visible.map((condition) => [condition.id, condition.name || labels.name]),
+  );
+
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
@@ -194,45 +266,51 @@ export function ConditionsList<TEntry extends ConditionEntry = ConditionEntry>({
       {!editing ? (
         visible.length === 0 ? (
           <p className="text-muted-foreground text-xs">{labels.empty}</p>
-        ) : (
+        ) : readOnly ? (
           <ul className="space-y-1.5">
-            {visible.map((condition) => {
-              const positive = positiveKinds?.includes(condition.kind) ?? false;
-              return (
-                <li key={condition.id} className="space-y-0.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge
-                      variant={positive ? 'success' : 'secondary'}
-                      className="text-10px"
-                    >
-                      {/* Незнакомый тип (лист новее нас) показываем кодом. */}
-                      {labels.kindLabels[condition.kind] ?? condition.kind}
-                    </Badge>
-                    <span
-                      className={cn(
-                        'text-sm font-medium break-words',
-                        isCompactView && 'text-xs',
-                      )}
-                    >
-                      {condition.name}
-                    </span>
-                    {condition.severity && (
-                      <span className="text-muted-foreground text-xs">
-                        {condition.severity}
-                      </span>
-                    )}
-                  </div>
-                  {(condition.effect || condition.notes) && (
-                    <p className="text-muted-foreground text-xs break-words">
-                      {[condition.effect, condition.notes]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </p>
-                  )}
-                </li>
-              );
-            })}
+            {visible.map((condition) => (
+              <li key={condition.id} className="space-y-0.5">
+                <ConditionViewEntry
+                  condition={condition}
+                  positive={positiveKinds?.includes(condition.kind) ?? false}
+                  labels={labels}
+                  isCompactView={isCompactView}
+                />
+              </li>
+            ))}
           </ul>
+        ) : (
+          // Порядок — часть листа, и он не обязан ждать режима правки:
+          // список состояний листают и во время игры.
+          <SortableRows
+            ids={visibleIds}
+            labelById={visibleLabels}
+            onReorder={reorderVisible}
+          >
+            <ul className="space-y-1.5">
+              {visible.map((condition) => (
+                <SortableItem
+                  as="li"
+                  key={condition.id}
+                  id={condition.id}
+                  label={condition.name || labels.name}
+                  className="space-y-0.5"
+                >
+                  {(handle) => (
+                    <ConditionViewEntry
+                      condition={condition}
+                      positive={
+                        positiveKinds?.includes(condition.kind) ?? false
+                      }
+                      labels={labels}
+                      isCompactView={isCompactView}
+                      handle={handle}
+                    />
+                  )}
+                </SortableItem>
+              ))}
+            </ul>
+          </SortableRows>
         )
       ) : list.length === 0 ? (
         <p className="text-muted-foreground text-xs">{labels.empty}</p>

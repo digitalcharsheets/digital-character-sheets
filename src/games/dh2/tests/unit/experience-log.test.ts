@@ -52,6 +52,31 @@ describe('журнал опыта: адаптеры редакций', () => {
     expect(rows.map((row) => row.label)).toEqual(['Dodge', 'Talent']);
     expect(rows.map((row) => row.kind)).toEqual(['Skill advance', 'Talent']);
     expect(rows.map((row) => row.cost)).toEqual([100, 200]);
+    expect(rows.map((row) => row.direction)).toEqual(['spend', 'spend']);
+  });
+
+  it('награда — приход, покупка — расход', () => {
+    const rows = dh2ExperienceRows(
+      [
+        {
+          id: 'award:1',
+          kind: 'award',
+          ref: 'Session award',
+          cost: 200,
+          createdAt: '2026-01-02T10:00:00.000Z',
+        },
+        {
+          id: 'manual:1',
+          kind: 'other',
+          ref: 'Dodge',
+          cost: 100,
+          createdAt: '2026-01-03T10:00:00.000Z',
+        },
+      ],
+      translate,
+    );
+
+    expect(rows.map((row) => row.direction)).toEqual(['award', 'spend']);
   });
 });
 

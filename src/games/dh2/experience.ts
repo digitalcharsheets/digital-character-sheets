@@ -8,6 +8,9 @@ type Translate = (key: string) => string;
 /**
  * Адаптер журнала DH2: запись хранит `kind` и `ref`. Главная строка — текст
  * игрока (`ref`), вид покупки идёт подписью, как в прежнем диалоге.
+ *
+ * Награда с положительной ценой пополняет опыт, остальные виды его
+ * списывают; направление даёт журналу цветовой и знаковый акцент.
  */
 export function dh2ExperienceRows(
   entries: readonly DH2ExperienceEntry[] | undefined,
@@ -23,6 +26,7 @@ export function dh2ExperienceRows(
       kind: kindLabel,
       cost: entry.cost,
       createdAt: entry.createdAt,
+      direction: entry.kind === 'award' && entry.cost >= 0 ? 'award' : 'spend',
       // Автопокупки (характеристики, умения, силы) собирает правила; править
       // их подпись нельзя, ручную покупку и награду — можно.
       editable: entry.kind === 'other' || entry.kind === 'award',

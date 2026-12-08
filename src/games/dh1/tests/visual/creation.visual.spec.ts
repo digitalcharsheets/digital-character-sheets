@@ -286,7 +286,7 @@ test.describe('начисление опыта на листе DH', { tag: '@plu
       .click();
     const journal = page.getByRole('dialog');
     await expect(journal.getByText('Session 1')).toBeVisible();
-    await expect(journal.getByText('100', { exact: true })).toBeVisible();
+    await expect(journal.getByText('+100', { exact: true })).toBeVisible();
 
     // Удаление записи снимает начисленное.
     await journal.getByRole('button', { name: 'Delete entry' }).click();

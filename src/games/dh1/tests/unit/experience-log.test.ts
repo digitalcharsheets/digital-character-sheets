@@ -21,7 +21,7 @@ import dh1Ru from '@/games/dh1/i18n/ru.json';
  */
 
 describe('журнал опыта: адаптеры редакций', () => {
-  it('DH1 отдаёт строки как есть', () => {
+  it('DH1 отдаёт строки и направление операции', () => {
     expect(
       dh1ExperienceRows([
         {
@@ -37,10 +37,42 @@ describe('журнал опыта: адаптеры редакций', () => {
         label: 'Dodge',
         cost: 100,
         createdAt: '2026-01-02T10:00:00.000Z',
+        direction: 'spend',
         editable: true,
       },
     ]);
     expect(dh1ExperienceRows(undefined)).toEqual([]);
+  });
+
+  it('награда — приход, покупка и штраф — расход', () => {
+    const rows = dh1ExperienceRows([
+      {
+        id: 'xp-award:1',
+        label: 'Session award',
+        cost: 200,
+        createdAt: '2026-01-02T10:00:00.000Z',
+        kind: 'award',
+      },
+      {
+        id: 'xp-award:2',
+        label: 'Penalty',
+        cost: -50,
+        createdAt: '2026-01-03T10:00:00.000Z',
+        kind: 'award',
+      },
+      {
+        id: 'xp:1',
+        label: 'Dodge',
+        cost: 100,
+        createdAt: '2026-01-04T10:00:00.000Z',
+      },
+    ]);
+
+    expect(rows.map((row) => row.direction)).toEqual([
+      'award',
+      'spend',
+      'spend',
+    ]);
   });
 });
 

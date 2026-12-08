@@ -22,7 +22,11 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { Textarea } from '@/components/ui/textarea';
-import { useCharacterContext, useTranslation } from '@/games/plugin-host';
+import {
+  useCharacterContext,
+  useSheetCollapse,
+  useTranslation,
+} from '@/games/plugin-host';
 import {
   finishCreationReview,
   isCreationReview,
@@ -157,10 +161,14 @@ export const Dh1Sheet = React.forwardRef<
   };
   const [editingPoints, setEditingPoints] =
     React.useState<Record<PointKey, boolean>>(EMPTY_POINT_EDITING);
-  const [isSkillsPanelCollapsed, setIsSkillsPanelCollapsed] =
-    React.useState(false);
+  // Свёрнутость боковых панелей — раскладка устройства: игрок сворачивает
+  // снаряжение ради широких талантов и ждёт тот же вид после перезагрузки.
+  const [isSkillsPanelCollapsed, setIsSkillsPanelCollapsed] = useSheetCollapse(
+    'skills-panel-collapsed',
+    false,
+  );
   const [isEquipmentPanelCollapsed, setIsEquipmentPanelCollapsed] =
-    React.useState(false);
+    useSheetCollapse('equipment-panel-collapsed', false);
   const [isCharacteristicsEditing, setIsCharacteristicsEditing] =
     React.useState(false);
   // ─── LANDMARK: DH1 STAT VIEW ───

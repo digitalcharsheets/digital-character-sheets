@@ -1,22 +1,23 @@
 ---
-title: "Plugin SDK (v1.5)"
+title: "Plugin SDK (v1.6)"
 description: "SDK v1: manifest, entry points, sheet/form, UI slots, i18n, migrations, conformance"
 ---
 
-# Plugin SDK (v1.5)
+# Plugin SDK (v1.6)
 
 How to add a game or an edition to Digital Character Sheets. Everything
 game-specific lives in one folder under `src/games/<id>/`; the core only talks
 to the generated registry and the plugin contracts. A plugin is a folder plus a
 manifest plus a rebuild — no runtime code loading (D1), no ZIP/upload (D5).
 
-Status: **v1.5**, manifest `manifestVersion: 2`, `pluginApi: ^1.0.0`
+Status: **v1.6**, manifest `manifestVersion: 2`, `pluginApi: ^1.0.0`
 (1.1 added optional history labels; 1.2 adds `CreateFormCompletion` and
 generated game metadata; 1.3 allows a plugin to declare only one of the site
 languages and additional locale dictionaries; 1.4 adds the scoped
 `ui.theme` block; 1.5 adds the optional `validate` hook for cross-field game
-invariants. `manifestVersion 2` makes `game.description` required —
-manifests without it must be updated).
+invariants; 1.6 adds the `useSheetCollapse` host hook and the
+`ExperienceLogRow.direction` field. `manifestVersion 2` makes
+`game.description` required — manifests without it must be updated).
 
 ## Quick start (new plugin in an evening)
 
@@ -158,8 +159,9 @@ state from a plugin component:
 | `useTranslation()` | `t(key)` for the current language (always full `ns.key`) |
 | `useToast()` | host toasts |
 | `NarrativeSheet` | right-hand Sheet for `notes`/`backstory`: markdown view, smart mode (empty opens in edit), Edit/Save/Cancel inside the Sheet |
-| `ConditionsList` | structured conditions list (kind/name/severity/effect/notes/source) with add/remove; labels come from the plugin dictionary, the shapes live in the edition types |
-| `ExperienceLogSheet` | right-hand XP journal Sheet: rows are prepared by the plugin adapter (`label/cost/createdAt`, optional `kind`), deletion is delegated to the plugin callback |
+| `useSheetCollapse(blockId, defaultOpen?)` | open/closed preference of a sheet block, remembered in `localStorage` (`sheet-collapse:v1:<blockId>`); the first frame is expanded, the stored value is applied after mount |
+| `ConditionsList` | structured conditions list (kind/name/severity/effect/notes/source) with add/remove; the owner can also reorder rows without entering edit mode, and guest shares get no drag handles; labels come from the plugin dictionary, the shapes live in the edition types |
+| `ExperienceLogSheet` | right-hand XP journal Sheet: rows are prepared by the plugin adapter (`label/cost/createdAt`, optional `kind` and `direction`), deletion is delegated to the plugin callback; `direction` (`award`/`spend`) adds the soft status tint and the signed amount, rows without it stay neutral |
 
 `shareAccess` is `undefined` on the owner's sheet. On `/share/<token>` it is a
 `{ notes, sheetNotes, backstory, quests }` object; the server has already
