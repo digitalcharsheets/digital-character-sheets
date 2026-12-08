@@ -57,6 +57,18 @@ export const PARTY_JOIN_RATE_LIMIT: RateLimitRule = {
   windowMs: 60_000,
 };
 
+/** Создание стола: 10 в минуту на IP+uid. */
+export const PARTY_CREATE_RATE_LIMIT: RateLimitRule = {
+  limit: 10,
+  windowMs: 60_000,
+};
+
+/** Перевыпуск приглашения: 20 в минуту на IP+uid. */
+export const PARTY_INVITE_RATE_LIMIT: RateLimitRule = {
+  limit: 20,
+  windowMs: 60_000,
+};
+
 /** Вход: 10 попыток за 10 минут на пару IP+логин. */
 export const LOGIN_RATE_LIMIT: RateLimitRule = {
   limit: 10,

@@ -72,11 +72,12 @@ const DEFAULT_ROOT = path.resolve(HERE, '../..');
  * этапе 2. После этапа 2 эти символы используются рантаймом, и потолок
  * возвращается к 96.
  *
- * 114 — фундамент партий (P1, этапы 1–3): store, access, grants и invites
- * покрыты юнитами до подключения CRUD-роутов на этапе 4. Прод-мёртвых
- * экспортов нет; после подключения роутов потолок возвращается к 98.
+ * 105 — P1 закрыл API партий: store/access/grants/invites используются
+ * роутами. Остались осознанные тест-симы (parseIncomingGrants, hashInviteCode,
+ * findPartyByInviteCode, revokePartyGrantsForCharacter) — 98 недостижим без
+ * удаления покрытия; потолок опущен со 114 до фактических 105.
  */
-export const TEST_ONLY_MAX = 114;
+export const TEST_ONLY_MAX = 105;
 
 /** Файлы, которые Next или генератор вызывает сам, а не по импорту. */
 const ENTRY_PATTERNS = [

@@ -1,0 +1,243 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+
+import { getPartyDir, getPartyFile, getPartyTrashDir } from '@/lib/data-dir';
+import { withDataLock } from '@/lib/data-lock';
+import { writeJsonAtomic } from '@/lib/fs-atomic';
+import { invalidateCachedFile } from '@/lib/read-cache';
+
+import { getPartyForMember, requireGm } from './access';
+import { parsePartySettings, PartyValidationError } from './record';
+import { updateParty } from './store';
+import type { PartyView } from './types';
+import { toPartyView } from './views';
+
+/**
+ * ─── LANDMARK: PARTY MANAGEMENT ───────────────────────────────────────────
+ * Правка карточки стола и удаление. Менять стол может только владелец-gm;
+ * `systemId` неизменяем (другая редакция — новый стол). Архивный стол
+ * read-only, архивное поведение целиком в P3.
+ *
+ * Удаление — не `rm -rf`: каталог уезжает в `<data-dir>/.trash/parties/
+ * <id>-<ts>/` с `meta.json` на 14 дней, как корзина аккаунтов и листов.
+ * Восстановление — операторское (P3); участники теряют доступ сразу, потому
+ * что каталога в `data/parties` больше нет.
+ */
+
+const TRASH_RETENTION_DAYS = 14;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export interface PartyDetailsInput {
+  name?: unknown;
+  description?: unknown;
+  settings?: unknown;
+  systemId?: unknown;
+}
+
+export type PartyDetailsOutcome =
+  | { ok: true; party: PartyView }
+  | { ok: false; status: 400 | 403 | 404; reason: string; error: string };
+
+function invalid(reason: string, error: string): PartyDetailsOutcome {
+  return { ok: false, status: 400, reason, error };
+}
+
+export async function updatePartyDetails(
+  partyId: string,
+  actorUid: string,
+  input: PartyDetailsInput,
+): Promise<PartyDetailsOutcome> {
+  const membership = await getPartyForMember(partyId, actorUid);
+  if (!membership) {
+    return {
+      ok: false,
+      status: 404,
+      reason: 'not_found',
+      error: 'Party not found.',
+    };
+  }
+  const { party, member } = membership;
+  if (!requireGm(party, actorUid)) {
+    return {
+      ok: false,
+      status: 403,
+      reason: 'gm_required',
+      error: 'Only the GM can edit the party.',
+    };
+  }
+  if (party.archivedAt) {
+    return {
+      ok: false,
+      status: 403,
+      reason: 'party_archived',
+      error: 'An archived party is read-only.',
+    };
+  }
+
+  // Редакция — часть идентичности стола: смена редакции это новый стол.
+  if (input.systemId !== undefined && input.systemId !== party.systemId) {
+    return invalid(
+      'system_immutable',
+      'The game edition of a party cannot be changed.',
+    );
+  }
+
+  let name = party.name;
+  if (input.name !== undefined) {
+    if (typeof input.name !== 'string') {
+      return invalid('invalid_name', 'name must be a string.');
+    }
+    name = input.name.trim();
+    if (name.length === 0 || name.length > 80) {
+      return invalid('invalid_name', 'name must be 1..80 characters.');
+    }
+  }
+
+  let description = party.description;
+  if (input.description !== undefined) {
+    if (
+      typeof input.description !== 'string' ||
+      input.description.length > 500
+    ) {
+      return invalid(
+        'invalid_description',
+        'description must be a string up to 500 characters.',
+      );
+    }
+    description = input.description;
+  }
+
+  let settings = party.settings;
+  if (input.settings !== undefined) {
+    try {
+      settings = parsePartySettings(input.settings);
+    } catch (error) {
+      if (error instanceof PartyValidationError) {
+        return invalid('invalid_settings', 'settings are invalid.');
+      }
+      throw error;
+    }
+  }
+
+  if (
+    input.name === undefined &&
+    input.description === undefined &&
+    input.settings === undefined &&
+    input.systemId === undefined
+  ) {
+    return invalid('invalid_payload', 'Nothing to update.');
+  }
+
+  const saved = await updateParty(partyId, (current) => ({
+    ...current,
+    name,
+    description,
+    settings,
+  }));
+  if (!saved) {
+    return {
+      ok: false,
+      status: 404,
+      reason: 'not_found',
+      error: 'Party not found.',
+    };
+  }
+  return { ok: true, party: toPartyView(saved, member) };
+}
+
+export type DeletePartyOutcome =
+  | { ok: true; deletedAt: string }
+  | {
+      ok: false;
+      status: 403 | 404;
+      reason: 'not_found' | 'gm_required';
+      error: string;
+    };
+
+function trashTarget(partyId: string, stamp: string): string {
+  return path.join(getPartyTrashDir(), `${partyId}-${stamp}`);
+}
+
+async function moveToTrash(source: string, target: string): Promise<void> {
+  try {
+    await fs.rename(source, target);
+    return;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException)?.code !== 'EXDEV') throw error;
+  }
+  // Сетевые/экзотические ФС не умеют rename между каталогами: копируем целиком
+  // и только потом удаляем источник, чтобы данные не остались «нигде».
+  await fs.cp(source, target, { recursive: true });
+  await fs.rm(source, { recursive: true, force: true });
+}
+
+/**
+ * Удалить стол в корзину. Owner-only; участники и инвайты исчезают вместе с
+ * каталогом. `deletedAt` возвращается, чтобы API показал срок восстановления.
+ */
+export async function deleteParty(
+  partyId: string,
+  actorUid: string,
+): Promise<DeletePartyOutcome> {
+  return withDataLock(async () => {
+    const membership = await getPartyForMember(partyId, actorUid);
+    if (!membership) {
+      return {
+        ok: false,
+        status: 404,
+        reason: 'not_found',
+        error: 'Party not found.',
+      };
+    }
+    if (!requireGm(membership.party, actorUid)) {
+      return {
+        ok: false,
+        status: 403,
+        reason: 'gm_required',
+        error: 'Only the owner can delete the party.',
+      };
+    }
+
+    const dir = getPartyDir(partyId);
+    const file = getPartyFile(partyId);
+    if (!dir || !file) {
+      return {
+        ok: false,
+        status: 404,
+        reason: 'not_found',
+        error: 'Party not found.',
+      };
+    }
+
+    const now = new Date();
+    const deletedAt = now.toISOString();
+    const stamp = deletedAt.replace(/[:.]/g, '-');
+    await fs.mkdir(getPartyTrashDir(), { recursive: true });
+
+    let target = trashTarget(partyId, stamp);
+    try {
+      await moveToTrash(dir, target);
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException)?.code;
+      if (code !== 'EEXIST' && code !== 'ENOTEMPTY') throw error;
+      target = trashTarget(
+        partyId,
+        `${stamp}-${Math.random().toString(36).slice(2, 6)}`,
+      );
+      await moveToTrash(dir, target);
+    }
+    invalidateCachedFile(file);
+
+    const meta: Record<string, unknown> = {
+      partyId,
+      name: membership.party.name,
+      ownerUid: membership.party.ownerUid,
+      deletedAt,
+      expiresAt: new Date(
+        now.getTime() + TRASH_RETENTION_DAYS * DAY_MS,
+      ).toISOString(),
+    };
+    await writeJsonAtomic(path.join(target, 'meta.json'), meta);
+    return { ok: true, deletedAt };
+  });
+}

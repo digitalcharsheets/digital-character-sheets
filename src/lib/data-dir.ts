@@ -353,3 +353,12 @@ export function getPartyFile(partyId: string): string | null {
   const dir = getPartyDir(partyId);
   return dir ? path.join(dir, 'party.json') : null;
 }
+
+/**
+ * Корзина партий: `<data-dir>/.trash/parties`. Отдельно от `users/`: партию
+ * удаляет владелец, а читают её несколько аккаунтов. Восстановление —
+ * операторское (P3), каталог живёт 14 дней.
+ */
+export function getPartyTrashDir(): string {
+  return path.join(getDataDir(), '.trash', 'parties');
+}

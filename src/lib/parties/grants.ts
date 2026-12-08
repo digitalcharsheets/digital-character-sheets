@@ -144,8 +144,8 @@ export interface ReplaceMemberGrantsInput {
   partyId: string;
   actorUid: string;
   grants: unknown;
-  /** Текущий `grantsRev` из `If-Match`; роут проверяет наличие заголовка. */
-  expectedGrantsRev: number;
+  /** Текущий `grantsRev` из `If-Match`; `any` — клиент прислал `*`. */
+  expectedGrantsRev: number | 'any';
   nowMs?: number;
 }
 
@@ -185,7 +185,10 @@ export async function replaceMemberGrants(
         error: 'The GM cannot issue grants through this endpoint.',
       };
     }
-    if (input.expectedGrantsRev !== party.grantsRev) {
+    if (
+      input.expectedGrantsRev !== 'any' &&
+      input.expectedGrantsRev !== party.grantsRev
+    ) {
       return {
         ok: false,
         status: 409,

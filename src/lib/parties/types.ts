@@ -62,3 +62,66 @@ export interface CharacterPartiesView {
   activeCount: number;
   limit: number;
 }
+
+/** Участник для ответа API: вместо uid — только `id` участника. */
+export interface PartyMemberView {
+  id: string;
+  displayName: string;
+  role: PartyRole;
+  joinedAt: string;
+}
+
+/** Грант для ответа API; содержит только id участника и листа. */
+export interface PartyGrantView {
+  id: string;
+  memberId: string;
+  characterId: string;
+  mode: PartyGrantMode;
+  permissions: SharePermissions;
+  kind: PartyGrantKind;
+  active: boolean;
+  visibleToPlayers: boolean;
+  updatedAt: string;
+}
+
+/**
+ * Партия для списка «мои столы». uid, логins и чужие гранты сюда не входят:
+ * роль — роль спрашивающего, счётчики — только числа.
+ */
+export interface PartyView {
+  id: string;
+  name: string;
+  description: string;
+  systemId: string;
+  role: PartyRole;
+  createdAt: string;
+  updatedAt: string;
+  rev: number;
+  grantsRev: number;
+  archivedAt: string | null;
+  memberCount: number;
+  grantCount: number;
+  activeGrantCount: number;
+  settings: PartySettings;
+}
+
+/** Визитка листа в ростере: без полного листа и без uid владельца. */
+export interface RosterEntryView {
+  memberId: string;
+  memberName: string;
+  characterId: string;
+  characterName: string | null;
+  systemId: string;
+  mode: PartyGrantMode;
+  kind: PartyGrantKind;
+  active: boolean;
+  /** Лист удалён/архивирован или владелец заблокирован — карточка без данных. */
+  available: boolean;
+  updatedAt: string;
+}
+
+/** Ростер стола: состав и визитки, отфильтрованные матрицей доступа. */
+export interface PartyRosterView {
+  members: PartyMemberView[];
+  characters: RosterEntryView[];
+}

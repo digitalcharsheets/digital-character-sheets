@@ -30,6 +30,7 @@ export type ReadJsonBodyResult =
 export async function readJsonObject(
   request: Request,
   maxBytes: number = MAX_CHARACTER_BODY_BYTES,
+  options: { allowEmpty?: boolean } = {},
 ): Promise<ReadJsonBodyResult> {
   const declared = Number(request.headers.get('content-length') ?? '');
   if (Number.isFinite(declared) && declared > maxBytes) {
@@ -62,6 +63,16 @@ export async function readJsonObject(
       status: 413,
       error: `Request body is too large (limit ${maxBytes} bytes).`,
       reason: 'payload_too_large',
+    };
+  }
+
+  if (text.trim() === '') {
+    if (options.allowEmpty) return { ok: true, body: {} };
+    return {
+      ok: false,
+      status: 400,
+      error: 'Invalid or empty JSON body.',
+      reason: 'bad_request',
     };
   }
 

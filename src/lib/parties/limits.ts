@@ -44,6 +44,9 @@ export const PARTY_LIMITS = {
   inviteMaxDays: 30,
 } as const;
 
+/** Тело партийных роутов: документы и журнал больше листа, дефолт 1 MiB мал. */
+export const MAX_PARTY_BODY_BYTES = 8 * 1024 * 1024;
+
 /**
  * Размер JSON в байтах UTF-8. `Buffer.byteLength` строки, а не `.length`:
  * лимиты заданы в байтах, а кириллица занимает два байта на символ.

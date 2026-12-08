@@ -248,6 +248,17 @@ part of the JSON API.
 
 | Method | Path | Auth | Purpose |
 | --- | --- | --- | --- |
+| `GET` | `/api/parties` | cookie | My parties (active by default, `?archived=1` for archived). Each entry carries the caller's role and counts, never uid. |
+| `POST` | `/api/parties` | cookie | Create a party (name, `systemId`, optional description/settings) and return a fresh invite code once. The edition is checked against module access; limits are 20 owned parties and 50 memberships. |
+| `GET` | `/api/parties/{id}` | cookie | Party card, member list and grants. Members only (no membership → `404`); a player sees the roster only with `playersSeeRoster` and only their own grants. |
+| `PATCH` | `/api/parties/{id}` | cookie | GM only: name, description or settings. `systemId` is immutable (`400 system_immutable`); archived parties are read-only. |
+| `DELETE` | `/api/parties/{id}` | cookie | Owner only: move the whole party to `.trash/parties` for 14 days; members lose access immediately. |
+| `POST` | `/api/parties/{id}/invite` | cookie | GM only: issue or rotate the invite code (shown once). Optional `{days, maxUses}`; empty body uses 7 days / 50 uses. |
+| `GET` | `/api/parties/{id}/invite` | cookie | GM only: invite status without the code (`active`, `expiresAt`, `uses`, `maxUses`). |
+| `DELETE` | `/api/parties/{id}/invite` | cookie | GM only: revoke the code; members keep access. |
+| `PUT` | `/api/parties/{id}/grants` | cookie | Player only: replace own PC grants with a full list. Requires `If-Match: <grantsRev>` (`428` without it, `409 grants_conflict` on a mismatch). |
+| `GET` | `/api/parties/{id}/characters` | cookie | Roster cards without full sheets; players see only their own grants and visible NPCs. |
+| `GET` | `/api/parties/{id}/characters/{memberId}/{characterId}` | cookie | Read-only sheet through a grant, sanitized by its permissions; `mode: summary` answers `403 summary_only`. |
 | `POST` | `/api/parties/join` | cookie | Join a party by invite code (`{code}`). Case, dashes and O/I/L are normalized. Unknown, expired and exhausted codes share one `404 not_found`; an existing member gets `200 {alreadyMember: true}` without consuming the code again. Rate limited (10/minute per IP + uid). |
 
 Invite codes are stored only as `HMAC-SHA256(secret, 'party-invite:' + code)`;

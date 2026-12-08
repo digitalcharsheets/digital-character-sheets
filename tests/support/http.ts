@@ -11,6 +11,19 @@ export const json = (body: unknown, headers: Record<string, string> = {}) =>
     body: JSON.stringify(body),
   });
 
+/** JSON-запрос с произвольным методом (PATCH/PUT): тело и content-type. */
+export const jsonRequest = (
+  url: string,
+  method: string,
+  body: unknown,
+  headers: Record<string, string> = {},
+) =>
+  new Request(url, {
+    method,
+    headers: { 'content-type': 'application/json', ...headers },
+    body: JSON.stringify(body),
+  });
+
 /** Произвольный запрос по абсолютному URL. */
 export const req = (
   url: string,

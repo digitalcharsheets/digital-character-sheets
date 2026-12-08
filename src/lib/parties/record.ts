@@ -180,7 +180,7 @@ function normalizeSettings(value: unknown): PartySettings {
 }
 
 /** Строгая проверка настроек из тела запроса: опечатка — это 400, не default. */
-function parseSettings(value: unknown): PartySettings {
+export function parsePartySettings(value: unknown): PartySettings {
   if (value === undefined) return normalizeSettings(undefined);
   if (!isRecord(value)) throw new PartyValidationError('invalid_settings');
 
@@ -413,7 +413,10 @@ export function createPartyRecord(
   }
 
   const description = input.description ?? '';
-  if (description.length > PARTY_LIMITS.descriptionChars) {
+  if (
+    typeof description !== 'string' ||
+    description.length > PARTY_LIMITS.descriptionChars
+  ) {
     throw new PartyValidationError('invalid_description');
   }
 
@@ -428,7 +431,7 @@ export function createPartyRecord(
     throw new PartyValidationError('invalid_owner');
   }
 
-  const settings = parseSettings(input.settings);
+  const settings = parsePartySettings(input.settings);
   const now = new Date(input.nowMs ?? Date.now()).toISOString();
 
   return {

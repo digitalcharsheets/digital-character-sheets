@@ -187,6 +187,39 @@ export const openApiDocument = {
           'Return a single sheet. Without it the export contains an array of all sheets.',
         schema: { type: 'string' },
       },
+      PartyId: {
+        name: 'id',
+        in: 'path',
+        required: true,
+        description:
+          'Party id (`p_` plus 10 Crockford base32 characters). Any other value is rejected with `400 invalid_id` before touching the disk.',
+        schema: {
+          type: 'string',
+          pattern: '^p_[0-9A-HJKMNP-TV-Z]{10}$',
+        },
+      },
+      PartyMemberId: {
+        name: 'memberId',
+        in: 'path',
+        required: true,
+        description:
+          'Party member id (`m_` plus 10 Crockford base32 characters).',
+        schema: {
+          type: 'string',
+          pattern: '^m_[0-9A-HJKMNP-TV-Z]{10}$',
+        },
+      },
+      PartyCharacterId: {
+        name: 'characterId',
+        in: 'path',
+        required: true,
+        description: 'Character sheet id (the file name without `.json`).',
+        schema: {
+          type: 'string',
+          pattern: '^[A-Za-z0-9_-]{1,64}$',
+          maxLength: 64,
+        },
+      },
       UserUid: {
         name: 'uid',
         in: 'path',
@@ -1209,6 +1242,304 @@ export const openApiDocument = {
           },
           mode: { type: 'string', enum: ['sheet', 'summary'] },
           kind: { type: 'string', enum: ['pc', 'npc'] },
+        },
+        additionalProperties: false,
+      },
+      PartyDefaultGrant: {
+        type: 'object',
+        required: ['mode', 'permissions'],
+        properties: {
+          mode: { type: 'string', enum: ['sheet', 'summary'] },
+          permissions: ref('SharePermissions'),
+        },
+        additionalProperties: false,
+      },
+      PartySettings: {
+        type: 'object',
+        required: ['playersSeeRoster', 'defaultGrant'],
+        properties: {
+          playersSeeRoster: { type: 'boolean' },
+          defaultGrant: ref('PartyDefaultGrant'),
+        },
+        additionalProperties: false,
+      },
+      PartyView: {
+        type: 'object',
+        required: [
+          'id',
+          'name',
+          'description',
+          'systemId',
+          'role',
+          'createdAt',
+          'updatedAt',
+          'rev',
+          'grantsRev',
+          'archivedAt',
+          'memberCount',
+          'grantCount',
+          'activeGrantCount',
+          'settings',
+        ],
+        properties: {
+          id: { type: 'string' },
+          name: { type: 'string' },
+          description: { type: 'string' },
+          systemId: { type: 'string' },
+          role: { type: 'string', enum: ['gm', 'player'] },
+          createdAt: { type: 'string', format: 'date-time' },
+          updatedAt: { type: 'string', format: 'date-time' },
+          rev: { type: 'integer' },
+          grantsRev: { type: 'integer' },
+          archivedAt: {
+            type: 'string',
+            format: 'date-time',
+            nullable: true,
+          },
+          memberCount: { type: 'integer' },
+          grantCount: { type: 'integer' },
+          activeGrantCount: { type: 'integer' },
+          settings: ref('PartySettings'),
+        },
+        additionalProperties: false,
+      },
+      PartyMemberView: {
+        type: 'object',
+        required: ['id', 'displayName', 'role', 'joinedAt'],
+        properties: {
+          id: { type: 'string' },
+          displayName: { type: 'string' },
+          role: { type: 'string', enum: ['gm', 'player'] },
+          joinedAt: { type: 'string', format: 'date-time' },
+        },
+        additionalProperties: false,
+      },
+      PartyGrantView: {
+        type: 'object',
+        required: [
+          'id',
+          'memberId',
+          'characterId',
+          'mode',
+          'permissions',
+          'kind',
+          'active',
+          'visibleToPlayers',
+          'updatedAt',
+        ],
+        properties: {
+          id: { type: 'string' },
+          memberId: { type: 'string' },
+          characterId: { type: 'string' },
+          mode: { type: 'string', enum: ['sheet', 'summary'] },
+          permissions: ref('SharePermissions'),
+          kind: { type: 'string', enum: ['pc', 'npc'] },
+          active: { type: 'boolean' },
+          visibleToPlayers: { type: 'boolean' },
+          updatedAt: { type: 'string', format: 'date-time' },
+        },
+        additionalProperties: false,
+      },
+      PartyListResponse: {
+        type: 'object',
+        required: ['success', 'parties'],
+        properties: {
+          success: { type: 'boolean' },
+          parties: { type: 'array', items: ref('PartyView') },
+        },
+        additionalProperties: false,
+      },
+      PartyDetailView: {
+        type: 'object',
+        required: ['success', 'party', 'members', 'grants'],
+        properties: {
+          success: { type: 'boolean' },
+          party: ref('PartyView'),
+          members: { type: 'array', items: ref('PartyMemberView') },
+          grants: { type: 'array', items: ref('PartyGrantView') },
+        },
+        additionalProperties: false,
+      },
+      PartyCreateRequest: {
+        type: 'object',
+        required: ['name', 'systemId'],
+        properties: {
+          name: { type: 'string', minLength: 1, maxLength: 80 },
+          description: { type: 'string', maxLength: 500 },
+          systemId: {
+            type: 'string',
+            description: 'Registered game edition; immutable after creation.',
+          },
+          settings: ref('PartySettings'),
+        },
+        additionalProperties: false,
+      },
+      PartyInviteView: {
+        type: 'object',
+        required: ['code', 'expiresAt', 'maxUses'],
+        properties: {
+          code: { type: 'string' },
+          expiresAt: { type: 'string', format: 'date-time' },
+          maxUses: { type: 'integer' },
+        },
+        additionalProperties: false,
+      },
+      PartyCreateResponse: {
+        type: 'object',
+        required: ['success', 'party', 'invite'],
+        properties: {
+          success: { type: 'boolean' },
+          party: ref('PartyView'),
+          invite: {
+            oneOf: [ref('PartyInviteView'), { type: 'null' }],
+            description: 'Shown once; the file stores only the HMAC.',
+          },
+        },
+        additionalProperties: false,
+      },
+      PartyResponse: {
+        type: 'object',
+        required: ['success', 'party'],
+        properties: {
+          success: { type: 'boolean' },
+          party: ref('PartyView'),
+        },
+        additionalProperties: false,
+      },
+      PartyDeleteResponse: {
+        type: 'object',
+        required: ['success', 'deletedAt', 'restoreDays'],
+        properties: {
+          success: { type: 'boolean' },
+          deletedAt: { type: 'string', format: 'date-time' },
+          restoreDays: {
+            type: 'integer',
+            description:
+              'Days the operator can restore the party from `.trash/parties`.',
+          },
+        },
+        additionalProperties: false,
+      },
+      PartyPatchRequest: {
+        type: 'object',
+        properties: {
+          name: { type: 'string', minLength: 1, maxLength: 80 },
+          description: { type: 'string', maxLength: 500 },
+          settings: ref('PartySettings'),
+          systemId: {
+            type: 'string',
+            description:
+              'Accepted only when it equals the current edition; any other value is `400 system_immutable`.',
+          },
+        },
+        additionalProperties: false,
+      },
+      PartyInviteRequest: {
+        type: 'object',
+        properties: {
+          days: { type: 'integer', minimum: 1, maximum: 30 },
+          maxUses: { type: 'integer', minimum: 1, maximum: 50 },
+        },
+        additionalProperties: false,
+      },
+      PartyInviteResponse: {
+        type: 'object',
+        required: ['success', 'code', 'expiresAt', 'maxUses'],
+        properties: {
+          success: { type: 'boolean' },
+          code: { type: 'string' },
+          expiresAt: { type: 'string', format: 'date-time' },
+          maxUses: { type: 'integer' },
+        },
+        additionalProperties: false,
+      },
+      PartyInviteStatus: {
+        type: 'object',
+        required: ['success', 'active'],
+        properties: {
+          success: { type: 'boolean' },
+          active: { type: 'boolean' },
+          createdAt: { type: 'string', format: 'date-time' },
+          expiresAt: { type: 'string', format: 'date-time' },
+          uses: { type: 'integer' },
+          maxUses: { type: 'integer' },
+        },
+        additionalProperties: false,
+      },
+      PartyGrantsInput: {
+        type: 'object',
+        required: ['characterId'],
+        properties: {
+          characterId: { type: 'string' },
+          mode: { type: 'string', enum: ['sheet', 'summary'] },
+          permissions: ref('SharePermissions'),
+        },
+        additionalProperties: false,
+      },
+      PartyGrantsRequest: {
+        type: 'object',
+        required: ['grants'],
+        properties: {
+          grants: { type: 'array', items: ref('PartyGrantsInput') },
+        },
+        additionalProperties: false,
+      },
+      PartyGrantsResponse: {
+        type: 'object',
+        required: ['success', 'grantsRev', 'grants'],
+        properties: {
+          success: { type: 'boolean' },
+          grantsRev: { type: 'integer' },
+          grants: { type: 'array', items: ref('PartyGrantView') },
+        },
+        additionalProperties: false,
+      },
+      RosterEntryView: {
+        type: 'object',
+        required: [
+          'memberId',
+          'memberName',
+          'characterId',
+          'characterName',
+          'systemId',
+          'mode',
+          'kind',
+          'active',
+          'available',
+          'updatedAt',
+        ],
+        properties: {
+          memberId: { type: 'string' },
+          memberName: { type: 'string' },
+          characterId: { type: 'string' },
+          characterName: { type: 'string', nullable: true },
+          systemId: { type: 'string' },
+          mode: { type: 'string', enum: ['sheet', 'summary'] },
+          kind: { type: 'string', enum: ['pc', 'npc'] },
+          active: { type: 'boolean' },
+          available: { type: 'boolean' },
+          updatedAt: { type: 'string', format: 'date-time' },
+        },
+        additionalProperties: false,
+      },
+      PartyRosterResponse: {
+        type: 'object',
+        required: ['success', 'members', 'characters'],
+        properties: {
+          success: { type: 'boolean' },
+          members: { type: 'array', items: ref('PartyMemberView') },
+          characters: { type: 'array', items: ref('RosterEntryView') },
+        },
+        additionalProperties: false,
+      },
+      PartyCharacterResponse: {
+        type: 'object',
+        required: ['success', 'character', 'mode', 'permissions'],
+        properties: {
+          success: { type: 'boolean' },
+          character: ref('Character'),
+          mode: { type: 'string', enum: ['sheet', 'summary'] },
+          permissions: ref('SharePermissions'),
         },
         additionalProperties: false,
       },
@@ -2598,6 +2929,248 @@ export const openApiDocument = {
           200: jsonResponse('Trash entry purged.', ref('SimpleSuccess')),
           400: { $ref: '#/components/responses/BadRequest' },
           401: { $ref: '#/components/responses/Unauthorized' },
+          404: { $ref: '#/components/responses/NotFound' },
+        },
+      },
+    },
+    '/api/parties': {
+      get: {
+        tags: ['Parties'],
+        operationId: 'listParties',
+        summary: 'My parties',
+        description:
+          'Parties where the caller is a member. Active parties by default; `?archived=1` returns archived (read-only) parties. `PartyView` carries the caller role and counts, never uid.',
+        parameters: [
+          {
+            name: 'archived',
+            in: 'query',
+            required: false,
+            description:
+              'Set to `1` to list archived parties instead of active ones.',
+            schema: { type: 'string', enum: ['1'] },
+          },
+        ],
+        responses: {
+          200: jsonResponse('Parties of the caller.', ref('PartyListResponse')),
+          401: { $ref: '#/components/responses/Unauthorized' },
+        },
+      },
+      post: {
+        tags: ['Parties'],
+        operationId: 'createParty',
+        summary: 'Create a party',
+        description:
+          'Creates a party for the current user and returns a fresh invite code once. The game edition is checked against module access (disabled/hidden editions are refused) and cannot be changed later. Limits: 20 owned parties and 50 memberships per user.',
+        requestBody: jsonBody(ref('PartyCreateRequest')),
+        responses: {
+          201: jsonResponse(
+            'Party created; invite code shown once.',
+            ref('PartyCreateResponse'),
+          ),
+          400: errorResponse(
+            'Invalid name/description/settings (`invalid_name`, `invalid_description`, `invalid_settings`) or unknown system (`unknown_system`).',
+          ),
+          401: { $ref: '#/components/responses/Unauthorized' },
+          403: errorResponse(
+            'The edition is not available to the role (`module_forbidden`) or disabled (`module_disabled`).',
+          ),
+          409: errorResponse(
+            'Party or membership limit reached (`quota_exceeded`, `limit: parties | memberships`).',
+          ),
+          413: errorResponse('The request body is over 8 MiB.'),
+          429: { $ref: '#/components/responses/RateLimited' },
+        },
+      },
+    },
+    '/api/parties/{id}': {
+      get: {
+        tags: ['Parties'],
+        operationId: 'getParty',
+        summary: 'Party card, roster and grants',
+        description:
+          'Members only (no membership answers `404`, not `403`). The GM receives every member and grant; a player receives the roster only when `playersSeeRoster` is on and only their own grants.',
+        parameters: [paramRef('PartyId')],
+        responses: {
+          200: jsonResponse('Party detail.', ref('PartyDetailView')),
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          404: { $ref: '#/components/responses/NotFound' },
+        },
+      },
+      patch: {
+        tags: ['Parties'],
+        operationId: 'updateParty',
+        summary: 'Edit party name, description or settings',
+        description:
+          'GM only; an archived party is read-only. `systemId` is immutable: sending another edition answers `400 system_immutable`. Grants are changed by their own endpoint, so `grantsRev` does not move here.',
+        parameters: [paramRef('PartyId')],
+        requestBody: jsonBody(ref('PartyPatchRequest')),
+        responses: {
+          200: jsonResponse('Party updated.', ref('PartyResponse')),
+          400: errorResponse(
+            'Invalid field (`invalid_name`, `invalid_description`, `invalid_settings`, `invalid_payload`) or an attempt to change the edition (`system_immutable`).',
+          ),
+          401: { $ref: '#/components/responses/Unauthorized' },
+          403: errorResponse(
+            'Only the GM can edit (`gm_required`); archived parties are read-only (`party_archived`).',
+          ),
+          404: { $ref: '#/components/responses/NotFound' },
+          413: errorResponse('The request body is over 8 MiB.'),
+        },
+      },
+      delete: {
+        tags: ['Parties'],
+        operationId: 'deleteParty',
+        summary: 'Move a party to the trash',
+        description:
+          'Owner only. The whole `data/parties/<id>` directory moves to `.trash/parties/<id>-<timestamp>` with metadata for 14 days; members lose access immediately. Restoration is operator tooling (P3).',
+        parameters: [paramRef('PartyId')],
+        responses: {
+          200: jsonResponse(
+            'Party moved to the trash.',
+            ref('PartyDeleteResponse'),
+          ),
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          403: errorResponse('Only the owner can delete (`gm_required`).'),
+          404: { $ref: '#/components/responses/NotFound' },
+        },
+      },
+    },
+    '/api/parties/{id}/invite': {
+      post: {
+        tags: ['Parties'],
+        operationId: 'issuePartyInvite',
+        summary: 'Issue or rotate the invite code',
+        description:
+          'GM only. The previous code dies immediately; the new one is shown once and survives only as an HMAC. Optional body controls the lifetime (days) and the number of joins (maxUses); empty body uses 7 days and 50 uses.',
+        parameters: [paramRef('PartyId')],
+        requestBody: {
+          required: false,
+          content: {
+            'application/json': { schema: ref('PartyInviteRequest') },
+          },
+        },
+        responses: {
+          200: jsonResponse('New invite code.', ref('PartyInviteResponse')),
+          400: errorResponse(
+            '`invalid_lifetime` or `invalid_max_uses` outside the allowed range.',
+          ),
+          401: { $ref: '#/components/responses/Unauthorized' },
+          403: errorResponse(
+            'Only the GM can invite (`gm_required`); archived parties cannot be invited to (`party_archived`).',
+          ),
+          404: { $ref: '#/components/responses/NotFound' },
+          429: { $ref: '#/components/responses/RateLimited' },
+        },
+      },
+      get: {
+        tags: ['Parties'],
+        operationId: 'getPartyInvite',
+        summary: 'Invite status without the code',
+        description:
+          'GM only. Returns `active: false` when there is no code or it expired/was exhausted. The code itself is never recoverable: rotating is the only way to see it again.',
+        parameters: [paramRef('PartyId')],
+        responses: {
+          200: jsonResponse('Invite status.', ref('PartyInviteStatus')),
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          403: errorResponse(
+            'Only the GM can read the invite status (`gm_required`).',
+          ),
+          404: { $ref: '#/components/responses/NotFound' },
+        },
+      },
+      delete: {
+        tags: ['Parties'],
+        operationId: 'revokePartyInvite',
+        summary: 'Revoke the invite code',
+        description:
+          'GM only; idempotent. Existing members keep access; new joins are refused until a code is issued again.',
+        parameters: [paramRef('PartyId')],
+        responses: {
+          200: jsonResponse('Invite revoked (or already absent).', {
+            type: 'object',
+            required: ['success', 'revoked'],
+            properties: {
+              success: { type: 'boolean' },
+              revoked: { type: 'boolean' },
+            },
+            additionalProperties: false,
+          }),
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          403: errorResponse(
+            'Only the GM can revoke the invite (`gm_required`).',
+          ),
+          404: { $ref: '#/components/responses/NotFound' },
+        },
+      },
+    },
+    '/api/parties/{id}/grants': {
+      put: {
+        tags: ['Parties'],
+        operationId: 'replacePartyGrants',
+        summary: 'Replace my grants',
+        description:
+          'A player replaces their own PC grants with a full list. `If-Match: <grantsRev>` is required (`428` without it); a mismatch answers `409 grants_conflict` with the current revision and writes nothing. Each sheet must belong to the caller and match the party edition; a sheet may be active in at most 10 parties.',
+        parameters: [paramRef('PartyId')],
+        requestBody: jsonBody(ref('PartyGrantsRequest')),
+        responses: {
+          200: jsonResponse('Grants replaced.', ref('PartyGrantsResponse')),
+          400: errorResponse(
+            'Invalid grants (`invalid_payload`), another edition (`system_mismatch`) or bad If-Match (`invalid_if_match`).',
+          ),
+          401: { $ref: '#/components/responses/Unauthorized' },
+          403: errorResponse(
+            'Not the sheet owner (`not_character_owner`), the GM cannot use this endpoint (`gm_grants_forbidden`), archived party (`party_archived`).',
+          ),
+          404: { $ref: '#/components/responses/NotFound' },
+          409: errorResponse(
+            '`grants_conflict`, `grant_exists`, `grant_limit` or `too_many_grants`.',
+          ),
+          413: errorResponse('The request body is over 8 MiB.'),
+          428: errorResponse(
+            '`if_match_required`: replacing grants needs the current `grantsRev`.',
+          ),
+        },
+      },
+    },
+    '/api/parties/{id}/characters': {
+      get: {
+        tags: ['Parties'],
+        operationId: 'getPartyRoster',
+        summary: 'Party roster (cards only)',
+        description:
+          'Members only. Returns member views and character cards without full sheets. The GM sees every grant; a player sees only their own grants plus NPCs with `visibleToPlayers`, and the member list only while `playersSeeRoster` is on. `available: false` marks a deleted/archived sheet or a blocked owner.',
+        parameters: [paramRef('PartyId')],
+        responses: {
+          200: jsonResponse('Roster.', ref('PartyRosterResponse')),
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          404: { $ref: '#/components/responses/NotFound' },
+        },
+      },
+    },
+    '/api/parties/{id}/characters/{memberId}/{characterId}': {
+      get: {
+        tags: ['Parties'],
+        operationId: 'getPartyCharacter',
+        summary: 'Read a sheet through a grant',
+        description:
+          'Read-only: the grant decides access (`canReadCharacter`), `mode: summary` answers `403 summary_only`, a blocked owner answers `403 owner_unavailable`. The response is sanitized by the grant permissions: `userId`, `__*` and closed sections never leave the server.',
+        parameters: [
+          paramRef('PartyId'),
+          paramRef('PartyMemberId'),
+          paramRef('PartyCharacterId'),
+        ],
+        responses: {
+          200: jsonResponse('Sanitized sheet.', ref('PartyCharacterResponse')),
+          400: errorResponse(
+            'Invalid party, member or character id (`invalid_id`).',
+          ),
+          401: { $ref: '#/components/responses/Unauthorized' },
+          403: errorResponse('`summary_only` or `owner_unavailable`.'),
           404: { $ref: '#/components/responses/NotFound' },
         },
       },
