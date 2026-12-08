@@ -679,6 +679,73 @@ export const InfoSection = ({
               />
             </MetaBlock>
 
+            {(character.psy || character.careerPath === 'Imperial Psyker') && (
+              <MetaBlock title={t('dh1.psySection')}>
+                <DetailField
+                  label={t('dh1.psyRating')}
+                  value={character.psy?.rating ?? ''}
+                  editing={isInfoEditing}
+                  type="number"
+                  onBlur={(e) => {
+                    const parsed = Number.parseInt(e.target.value, 10);
+                    updateCharacter(character.id, {
+                      psy: {
+                        ...character.psy,
+                        rating: Number.isFinite(parsed) ? parsed : undefined,
+                      },
+                    });
+                  }}
+                  isCompactView={isCompactView}
+                />
+                <DetailField
+                  label={t('dh1.discipline')}
+                  value={character.psy?.discipline ?? ''}
+                  editing={isInfoEditing}
+                  onBlur={(e) =>
+                    updateCharacter(character.id, {
+                      psy: { ...character.psy, discipline: e.target.value },
+                    })
+                  }
+                  isCompactView={isCompactView}
+                />
+                <DetailField
+                  label={t('dh1.psychicPowers')}
+                  value={formatNames(character.psy?.powers)}
+                  editing={isInfoEditing}
+                  onBlur={(e) =>
+                    updateCharacter(character.id, {
+                      psy: {
+                        ...character.psy,
+                        powers: parseNames(e.target.value),
+                      },
+                    })
+                  }
+                  isCompactView={isCompactView}
+                />
+                <div className="space-y-1">
+                  <DetailField
+                    label={t('dh1.testedAgainst')}
+                    value={character.psy?.testedAgainst ?? ''}
+                    editing={isInfoEditing}
+                    onBlur={(e) =>
+                      updateCharacter(character.id, {
+                        psy: {
+                          ...character.psy,
+                          testedAgainst: e.target.value,
+                        },
+                      })
+                    }
+                    isCompactView={isCompactView}
+                  />
+                  {isInfoEditing && (
+                    <p className="text-muted-foreground text-xs">
+                      {t('dh1.testedAgainstHint')}
+                    </p>
+                  )}
+                </div>
+              </MetaBlock>
+            )}
+
             {/* Legacy-поля 1e («черты», элитные наборы, степень/модификатор
                 Безумия, степень/тест Порчи) сюда не выводятся: миграция v6
                 переносит значения во вкладку заметок «Наследие». */}
@@ -741,72 +808,6 @@ export const InfoSection = ({
             />
           </>
         )}
-
-        <div className="mt-6 space-y-5">
-          {(character.psy || character.careerPath === 'Imperial Psyker') && (
-            <MetaBlock title={t('dh1.psySection')}>
-              <DetailField
-                label={t('dh1.psyRating')}
-                value={character.psy?.rating ?? ''}
-                editing={isInfoEditing}
-                type="number"
-                onBlur={(e) => {
-                  const parsed = Number.parseInt(e.target.value, 10);
-                  updateCharacter(character.id, {
-                    psy: {
-                      ...character.psy,
-                      rating: Number.isFinite(parsed) ? parsed : undefined,
-                    },
-                  });
-                }}
-                isCompactView={isCompactView}
-              />
-              <DetailField
-                label={t('dh1.discipline')}
-                value={character.psy?.discipline ?? ''}
-                editing={isInfoEditing}
-                onBlur={(e) =>
-                  updateCharacter(character.id, {
-                    psy: { ...character.psy, discipline: e.target.value },
-                  })
-                }
-                isCompactView={isCompactView}
-              />
-              <DetailField
-                label={t('dh1.psychicPowers')}
-                value={formatNames(character.psy?.powers)}
-                editing={isInfoEditing}
-                onBlur={(e) =>
-                  updateCharacter(character.id, {
-                    psy: {
-                      ...character.psy,
-                      powers: parseNames(e.target.value),
-                    },
-                  })
-                }
-                isCompactView={isCompactView}
-              />
-              <div className="space-y-1">
-                <DetailField
-                  label={t('dh1.testedAgainst')}
-                  value={character.psy?.testedAgainst ?? ''}
-                  editing={isInfoEditing}
-                  onBlur={(e) =>
-                    updateCharacter(character.id, {
-                      psy: { ...character.psy, testedAgainst: e.target.value },
-                    })
-                  }
-                  isCompactView={isCompactView}
-                />
-                {isInfoEditing && (
-                  <p className="text-muted-foreground text-xs">
-                    {t('dh1.testedAgainstHint')}
-                  </p>
-                )}
-              </div>
-            </MetaBlock>
-          )}
-        </div>
       </CardContent>
     </Card>
   );
