@@ -20,6 +20,43 @@ of the app release and remain in the history below.
 
 ## [Unreleased]
 
+### Added
+
+- API failures that used to pass silently now reach the user as a destructive
+  toast or an error state: deleting a character (no more "deleted" when the
+  server refused, the card is restored), the dashboard "Backup All" (says the
+  file was not downloaded and offers a retry), the `/reset-password` request
+  (distinguishes `429 rate_limited` with its `Retry-After` from a sent letter
+  and from an invalid link), the `/admin/manage` site-settings card (error with
+  retry instead of an empty card), and signing out with unsaved edits (blocked
+  with the same gate as "Refresh"). The bulk stats editor marks a row saved
+  only after the server confirms the patch and shows one persistent error
+  banner when a save finally fails.
+
+### Changed
+
+- Filled checkboxes no longer draw a checkmark inside: the checked state is the
+  palette fill alone. The `hideIndicator` prop was removed; the DH
+  characteristic dots keep the same size and hit box.
+- Plugin visual baselines moved from `tests/visual/__screenshots__/` into the
+  plugin folder next to the spec:
+  `src/games/<id>/tests/visual/__screenshots__/<project>/<spec>/`. Removing a
+  game folder now removes its specs, fixtures and baselines together.
+- Edition documentation moved out of `docs/` into the plugin it belongs to:
+  `src/games/dh1/README.md` (rank graph, Sororitas, alternate ranks, legacy,
+  edition comparison), `src/games/dh2/README.md` (data pack, 2e sheet rules),
+  `src/games/dnd5e/README.md` and `src/games/sandbox/README.md`. The core
+  `game-modules.md`, `plugin-layout.md` and `testing.md` keep the shared
+  contract and list the tests/spec-map of each plugin there.
+- `docs/testing.md` now documents the integration layer (the three
+  `tests/integration/mail-*.test.ts` files that walk the real nodemailer and
+  SMTP sink), the full type/location matrix, and the actual visual coverage
+  (533 project runs, 363 unique cases, 333 baselines: 138 host and 195 plugin).
+  Stale facts were corrected: the unit-test domain list, the spec map (removed
+  the long-gone `form-validation`/`locale` host specs, added the missing
+  host specs), `@fast` size, tablet coverage, and the schema versions in
+  `game-modules.md`/`data-storage.md`.
+
 ## [0.37.0] - 2026-12-08
 
 ### Added
