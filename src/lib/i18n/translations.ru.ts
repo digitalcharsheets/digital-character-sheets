@@ -887,9 +887,9 @@ export const ruTranslations = {
   'io.failedToCreateCharacter': 'Не удалось создать персонажа.',
   'io.importExport': 'Импорт/Экспорт',
   'io.exportCharacter': 'Экспорт персонажа',
-  'io.chooseJsonFile': 'Выбрать JSON-файл',
+  'io.chooseJsonFile': 'Выбрать или перетащить JSON-файл',
   'io.chooseJsonFileHint':
-    'Только файл, экспортированный из Digital Character Sheets.',
+    'Перетащите файл в эту область или выберите его. Подходит только экспорт Digital Character Sheets.',
   'io.selectedFile': 'Выбран',
   'io.importCharacter': 'Импорт персонажа (только JSON)',
   'io.exportDesc':

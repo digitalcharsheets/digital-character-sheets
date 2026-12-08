@@ -882,9 +882,9 @@ export const enTranslations = {
   'io.failedToCreateCharacter': 'Failed to create character.',
   'io.importExport': 'Import/Export',
   'io.exportCharacter': 'Export Character',
-  'io.chooseJsonFile': 'Choose JSON file',
+  'io.chooseJsonFile': 'Choose or drop a JSON file',
   'io.chooseJsonFileHint':
-    'Only a file exported from Digital Character Sheets.',
+    'Drop the file into this area or choose it. Only a file exported from Digital Character Sheets will import.',
   'io.selectedFile': 'Selected',
   'io.importCharacter': 'Import Character (JSON only)',
   'io.exportDesc':

@@ -606,6 +606,8 @@ OS or missing fonts.
 | Spec | Covers |
 | --- | --- |
 | `pages.spec.ts` | Login (sign-in, registration, recovery), dashboard, `/demo`, settings, creation wizard, import dialog and the post-import creation review |
+| `import-i18n.spec.ts` | Import errors come from parser reason codes in both languages; Russian diagnostics never leak into the English UI |
+| `import-drop.spec.ts` | JSON import by drag-and-drop: on the dashboard import tile and in the dialog's drop area |
 | `basic-pages.spec.ts` | Guest header, adaptivity, compact vs normal sheet view, cross-tab sync, functional checks without PNGs |
 | `creation.spec.ts` | UI sign-in and the guest draft → account flow (host-level, no game blocks) |
 | `form-validation.spec.ts` | Invalid create-form submit: toast, `aria-invalid`, focus on the first field |

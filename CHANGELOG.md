@@ -51,6 +51,10 @@ of the app release and remain in the history below.
 - The access-confirmation badge counts down the remaining sudo time (`MM:SS`)
   and keeps the exact end time in its tooltip; the ticking text is not an
   `aria-live` region, so screen readers announce the state once.
+- The import dialog accepts a dragged JSON file: drop it on the dashboard
+  import tile (the dialog opens and starts the import) or into the drop area
+  inside the dialog. Both paths use the same parser, localized errors and
+  redirect as the file picker; a non-JSON file is rejected before reading.
 - Plugin API 1.6.0 (additive). `ExperienceLogSheet` rows accept
   `direction: "award" | "spend"`: the host tints the row with the soft
   success/destructive surface and prints the amount with a sign (+/−), so a
