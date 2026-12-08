@@ -1171,6 +1171,64 @@ export const openApiDocument = {
         },
         additionalProperties: false,
       },
+      CharacterPartyLink: {
+        type: 'object',
+        required: [
+          'id',
+          'name',
+          'systemId',
+          'role',
+          'archivedAt',
+          'active',
+          'mode',
+          'kind',
+        ],
+        properties: {
+          id: {
+            type: 'string',
+            description: 'Party id (`p_` and Crockford base32).',
+          },
+          name: { type: 'string' },
+          systemId: { type: 'string', enum: SYSTEM_IDS },
+          role: { type: 'string', enum: ['gm', 'player'] },
+          archivedAt: {
+            type: 'string',
+            format: 'date-time',
+            nullable: true,
+            description: 'Set while the party is archived; null means active.',
+          },
+          active: {
+            type: 'boolean',
+            description:
+              "This sheet is the member's active character in the party.",
+          },
+          mode: { type: 'string', enum: ['sheet', 'summary'] },
+          kind: { type: 'string', enum: ['pc', 'npc'] },
+        },
+        additionalProperties: false,
+      },
+      CharacterPartiesView: {
+        type: 'object',
+        required: ['success', 'parties', 'activeCount', 'limit'],
+        properties: {
+          success: { type: 'boolean' },
+          parties: {
+            type: 'array',
+            items: ref('CharacterPartyLink'),
+          },
+          activeCount: {
+            type: 'integer',
+            description:
+              'How many parties hold this sheet as the active character.',
+          },
+          limit: {
+            type: 'integer',
+            description:
+              'Maximum active grants for one sheet (multi-table warning).',
+          },
+        },
+        additionalProperties: false,
+      },
       CharacterOrderInput: {
         type: 'object',
         required: ['order'],
@@ -2502,6 +2560,25 @@ export const openApiDocument = {
         parameters: [paramRef('CharacterId')],
         responses: {
           200: jsonResponse('Trash entry purged.', ref('SimpleSuccess')),
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          404: { $ref: '#/components/responses/NotFound' },
+        },
+      },
+    },
+    '/api/characters/{id}/parties': {
+      get: {
+        tags: ['Characters'],
+        operationId: 'getCharacterParties',
+        summary: 'Parties the sheet is linked to',
+        description:
+          'Owner-only list of parties where this sheet has a grant: name, edition, role, archivedAt and the multi-table counts. The GM of a party never receives this list, and no uid is returned.',
+        parameters: [paramRef('CharacterId')],
+        responses: {
+          200: jsonResponse(
+            'Parties linked to the sheet.',
+            ref('CharacterPartiesView'),
+          ),
           400: { $ref: '#/components/responses/BadRequest' },
           401: { $ref: '#/components/responses/Unauthorized' },
           404: { $ref: '#/components/responses/NotFound' },

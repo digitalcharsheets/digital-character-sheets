@@ -38,3 +38,27 @@ export interface PartySettings {
   playersSeeRoster: boolean;
   defaultGrant: PartyDefaultGrant;
 }
+
+/** Связь листа со столом для владельца листа (без uid и чужих столов). */
+export interface CharacterPartyLink {
+  id: string;
+  name: string;
+  systemId: string;
+  role: PartyRole;
+  archivedAt: string | null;
+  /** Грант этого листа выбран в столе как «Мой персонаж». */
+  active: boolean;
+  mode: PartyGrantMode;
+  kind: PartyGrantKind;
+}
+
+/**
+ * Ответ `GET /api/characters/:id/parties`. `activeCount` и `limit` — данные
+ * для предупреждения multi-table: один лист в нескольких столах меняется
+ * одновременно, и UI должен это показать.
+ */
+export interface CharacterPartiesView {
+  parties: CharacterPartyLink[];
+  activeCount: number;
+  limit: number;
+}

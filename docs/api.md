@@ -160,6 +160,7 @@ Accounts already over a limit keep read/save-without-growth access.
 | `PATCH` | `/api/characters/{id}/share` | cookie | Update the active link without rotating the token: body `{ "permissions"?: {...}, "includeHistory"?: boolean }`, at least one field. Omitted permission keys keep their current values. `404 share_not_found` when no link is active. |
 | `DELETE` | `/api/characters/{id}/share` | cookie | Revoke the link; idempotent. |
 | `GET` | `/api/characters/{id}/history` | cookie | Change-history sessions, newest first (`limit`, `before` cursor). |
+| `GET` | `/api/characters/{id}/parties` | cookie | Owner-only list of parties where the sheet has a grant (name, edition, role, `archivedAt`, active, multi-table counts). The GM of a party does not receive this list. |
 | `DELETE` | `/api/characters/{id}/history` | cookie | Clear the change log; the sheet is untouched. |
 | `POST` | `/api/characters/{id}/archive` | cookie | Move the sheet to the archive and revoke its share link; archived sheets leave the active list and do not count toward the limit. |
 | `DELETE` | `/api/characters/{id}/archive` | cookie | Restore the sheet from the archive; the limit is checked again (`409 quota_exceeded`). |
