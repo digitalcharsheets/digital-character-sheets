@@ -39,6 +39,8 @@ test.describe('редактирование D&D', { tag: '@plugin:dnd5e' }, () =
 
       const info = page.locator('#character-info-card:visible').first();
       await startEditing(info);
+      // Имя персонажа редактируется в той же карточке (регрессия: поля не было).
+      await expectInputValue(info, 'Seraphina Vael');
       await screenshotElement(info, 'sheet-dnd-edit-info-en.png');
 
       // Характеристики: 6 числовых полей с примерными значениями.

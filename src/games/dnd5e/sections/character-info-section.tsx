@@ -357,6 +357,12 @@ export const DndCharacterInfoSection = React.forwardRef<
           </CardHeader>
           <AccordionContent>
             <CardContent className="grid grid-cols-2 gap-4 p-4 md:grid-cols-3">
+              <DetailField
+                label={t('common.characterName')}
+                value={name}
+                editing={isHeaderEditing}
+                onChange={setName}
+              />
               <DetailSelectField
                 label={t('dnd.race')}
                 value={headerData.race}
