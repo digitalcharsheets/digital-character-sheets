@@ -354,6 +354,24 @@ export function getPartyFile(partyId: string): string | null {
   return dir ? path.join(dir, 'party.json') : null;
 }
 
+/** Заметки мастера: `parties/<id>/notes.json`; `null` — плохой id. */
+export function getPartyNotesFile(partyId: string): string | null {
+  const dir = getPartyDir(partyId);
+  return dir ? path.join(dir, 'notes.json') : null;
+}
+
+/** Общие заметки и раздатки: `parties/<id>/shared.json`. */
+export function getPartySharedFile(partyId: string): string | null {
+  const dir = getPartyDir(partyId);
+  return dir ? path.join(dir, 'shared.json') : null;
+}
+
+/** Журнал сессий: `parties/<id>/journal.json`. */
+export function getPartyJournalFile(partyId: string): string | null {
+  const dir = getPartyDir(partyId);
+  return dir ? path.join(dir, 'journal.json') : null;
+}
+
 /**
  * Корзина партий: `<data-dir>/.trash/parties`. Отдельно от `users/`: партию
  * удаляет владелец, а читают её несколько аккаунтов. Восстановление —

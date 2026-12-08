@@ -20,6 +20,8 @@ const CROCKFORD_BODY = '[0-9A-HJKMNP-TV-Z]{10}';
 const PARTY_ID_RE = new RegExp(`^p_${CROCKFORD_BODY}$`);
 const MEMBER_ID_RE = new RegExp(`^m_${CROCKFORD_BODY}$`);
 const GRANT_ID_RE = new RegExp(`^g_${CROCKFORD_BODY}$`);
+const NOTE_ID_RE = new RegExp(`^n_${CROCKFORD_BODY}$`);
+const SHARED_ID_RE = new RegExp(`^s_${CROCKFORD_BODY}$`);
 
 /**
  * Случайное тело Crockford base32 заданной длины. Общее для id и кодов
@@ -65,4 +67,37 @@ export function newGrantId(): string {
 /** Формат id гранта. */
 export function isGrantId(value: unknown): value is string {
   return typeof value === 'string' && GRANT_ID_RE.test(value);
+}
+
+/** Новый id документа заметок мастера: `n_` + 10 символов. */
+export function newNoteId(): string {
+  return `n_${randomBody()}`;
+}
+
+/** Формат id документа заметок. */
+export function isNoteId(value: unknown): value is string {
+  return typeof value === 'string' && NOTE_ID_RE.test(value);
+}
+
+/** Новый id общего документа/раздатки: `s_` + 10 символов. */
+export function newSharedId(): string {
+  return `s_${randomBody()}`;
+}
+
+/** Формат id общего документа. */
+export function isSharedId(value: unknown): value is string {
+  return typeof value === 'string' && SHARED_ID_RE.test(value);
+}
+
+/**
+ * Новый id сессии журнала: тоже `s_`, но файл другой (`journal.json`), поэтому
+ * префикс не сталкивается с общими документами.
+ */
+export function newSessionId(): string {
+  return `s_${randomBody()}`;
+}
+
+/** Формат id сессии журнала. */
+export function isSessionId(value: unknown): value is string {
+  return typeof value === 'string' && SHARED_ID_RE.test(value);
 }

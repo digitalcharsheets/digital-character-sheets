@@ -257,6 +257,18 @@ part of the JSON API.
 | `GET` | `/api/parties/{id}/invite` | cookie | GM only: invite status without the code (`active`, `expiresAt`, `uses`, `maxUses`). |
 | `DELETE` | `/api/parties/{id}/invite` | cookie | GM only: revoke the code; members keep access. |
 | `PUT` | `/api/parties/{id}/grants` | cookie | Player only: replace own PC grants with a full list. Requires `If-Match: <grantsRev>` (`428` without it, `409 grants_conflict` on a mismatch). |
+| `GET` | `/api/parties/{id}/notes` | cookie | GM only: notes from `notes.json`. Players never receive them (`403 gm_required`). |
+| `POST` | `/api/parties/{id}/notes` | cookie | GM only: create a note. Limits: 100 documents, 50 000 characters per body, 2 MiB per file. |
+| `PUT` | `/api/parties/{id}/notes/{docId}` | cookie | GM only: update a note; requires `If-Match: <doc.rev>` (`409 rev_mismatch` on mismatch). |
+| `DELETE` | `/api/parties/{id}/notes/{docId}` | cookie | GM only: delete a note. |
+| `GET` | `/api/parties/{id}/shared` | cookie | Members: shared notes/handouts filtered by `visibility` (`all` or the caller's member id). |
+| `POST` | `/api/parties/{id}/shared` | cookie | GM only: create a shared note/handout; `visibility` lists existing member ids. |
+| `PUT` | `/api/parties/{id}/shared/{docId}` | cookie | GM only: update a shared document (`If-Match` with its `rev`); visibility can change without rotating the id. |
+| `DELETE` | `/api/parties/{id}/shared/{docId}` | cookie | GM only: delete a shared document. |
+| `GET` | `/api/parties/{id}/journal` | cookie | Members: sessions; the GM gets `gmNotes`, a player gets the same session without that key. |
+| `POST` | `/api/parties/{id}/journal` | cookie | GM only: create a session (200 per file, 2 MiB, 50 000 characters per text field). |
+| `PUT` | `/api/parties/{id}/journal/{sessionId}` | cookie | GM only: update a session; requires `If-Match: <session.rev>`. |
+| `DELETE` | `/api/parties/{id}/journal/{sessionId}` | cookie | GM only: delete a session. |
 | `GET` | `/api/parties/{id}/characters` | cookie | Roster cards without full sheets; players see only their own grants and visible NPCs. |
 | `GET` | `/api/parties/{id}/characters/{memberId}/{characterId}` | cookie | Read-only sheet through a grant, sanitized by its permissions; `mode: summary` answers `403 summary_only`. |
 | `POST` | `/api/parties/join` | cookie | Join a party by invite code (`{code}`). Case, dashes and O/I/L are normalized. Unknown, expired and exhausted codes share one `404 not_found`; an existing member gets `200 {alreadyMember: true}` without consuming the code again. Rate limited (10/minute per IP + uid). |

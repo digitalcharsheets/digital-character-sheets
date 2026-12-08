@@ -125,3 +125,39 @@ export interface PartyRosterView {
   members: PartyMemberView[];
   characters: RosterEntryView[];
 }
+
+/** Теги документа мастера/раздатки; неизвестный тег не принимается. */
+export type PartyDocTag = 'prep' | 'npc' | 'location' | 'secret' | 'other';
+
+/**
+ * Документ для ответа API. `visibility` есть только у общих документов:
+ * `'all'` или id участников; заметки мастера игроку не отдаются вовсе.
+ */
+export interface PartyNoteView {
+  id: string;
+  title: string;
+  body: string;
+  kind: 'note' | 'handout';
+  tag?: PartyDocTag;
+  visibility?: 'all' | string[];
+  createdAt: string;
+  updatedAt: string;
+  rev: number;
+}
+
+/**
+ * Сессия журнала. `gmNotes` присутствует только в ответе мастера; player
+ * payload собирается allowlist-ом и поля не содержит (не `undefined`).
+ */
+export interface PartySessionView {
+  id: string;
+  title: string;
+  date: string;
+  recap: string;
+  gmNotes?: string;
+  attendance: string[];
+  xp?: number;
+  loot?: string;
+  updatedAt: string;
+  rev: number;
+}
