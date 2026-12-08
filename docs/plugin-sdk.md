@@ -592,6 +592,10 @@ core. It is data in the manifest, not code and not selectors:
   `plugin.schema.json`). An unknown token fails generation.
 - Colour values are HSL triplets (`8 70% 45%`), exactly like `globals.css`;
   `radius` is a length (`0.25rem`, `4px`, `0`).
+- Declare `ring` in every mode that declares `primary`: the focus ring is part
+  of the edition palette, otherwise inputs on the sheet and in the overlays keep
+  the host blue. `tests/unit/game-theme.test.ts` enforces it for every shipped
+  plugin (DH1, DH2, D&D and sandbox all pass).
 - `tokens.light`, `tokens.dark` and `tokens.warm` are independent: the host
   renders `[data-system="<id>"]` for the light set, `html.dark
   [data-system="<id>"]` for the dark one and `html.warm

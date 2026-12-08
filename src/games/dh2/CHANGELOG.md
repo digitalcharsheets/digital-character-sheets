@@ -37,6 +37,10 @@ release that introduced it.
 
 ### Changed
 
+- The palette declares `ring` in the light and dark sets (the same terracotta
+  as `primary`, as the warm set already did). Focus rings on the sheet, its
+  dialogs and its slide-out panels now follow the edition colour instead of the
+  host blue.
 - The RU Peer talent is «Связи» (the book's term), so the talent list and the
   elite memos agree; EN keeps `Peer`.
 - Divination effects are written in original mechanical wording in both locales:

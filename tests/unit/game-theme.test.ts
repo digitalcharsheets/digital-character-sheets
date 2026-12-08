@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -110,6 +110,39 @@ describe('gameThemeCss', () => {
       },
     });
     expect(css).toBe('[data-system="dh1"]{--accent: 20 60% 40%;}');
+  });
+});
+
+describe('темы поставленных игр', () => {
+  /**
+   * `ring` — часть палитры, а не украшение: без него фокус-рамка остаётся
+   * хостовой синей, и лист с окнами выглядит наполовину перекрашенным.
+   * Правило общее для всех игр, поэтому проверяем весь каталог, а не DH2.
+   */
+  it('объявленный primary всегда сопровождается ring', () => {
+    const gamesDir = join(process.cwd(), 'src', 'games');
+    const offenders: string[] = [];
+
+    for (const entry of readdirSync(gamesDir, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const file = join(gamesDir, entry.name, 'plugin.json');
+      if (!existsSync(file)) continue;
+      const manifest = JSON.parse(readFileSync(file, 'utf8')) as {
+        ui?: {
+          theme?: {
+            tokens?: Record<string, Record<string, string> | undefined>;
+          };
+        };
+      };
+      const tokens = manifest.ui?.theme?.tokens ?? {};
+      for (const mode of ['light', 'dark', 'warm'] as const) {
+        const set = tokens[mode];
+        if (!set) continue;
+        if (set.primary && !set.ring) offenders.push(`${entry.name}:${mode}`);
+      }
+    }
+
+    expect(offenders, 'режимы без ring при заданном primary').toEqual([]);
   });
 });
 

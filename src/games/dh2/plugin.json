@@ -151,7 +151,8 @@
           "accent-foreground": "20 30% 15%",
           "radius": "0.25rem",
           "card": "34 30% 96%",
-          "border": "24 30% 70%"
+          "border": "24 30% 70%",
+          "ring": "18 62% 40%"
         },
         "dark": {
           "primary": "18 62% 58%",
@@ -160,7 +161,8 @@
           "accent-foreground": "40 40% 95%",
           "radius": "0.25rem",
           "card": "30 12% 18%",
-          "border": "26 20% 40%"
+          "border": "26 20% 40%",
+          "ring": "18 62% 58%"
         },
         "warm": {
           "background": "32 30% 93%",
