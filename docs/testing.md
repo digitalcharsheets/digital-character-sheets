@@ -637,6 +637,7 @@ Game sheets are hosted by the plugins, not by `tests/visual`:
 | `dnd5e/tests/visual/editing.visual.spec.ts` | D&D 5e edit mode |
 | `dnd5e/tests/visual/creation.visual.spec.ts` | D&D 5e creation form → sheet |
 | `dh1/tests/visual/sheets.visual.spec.ts` | Dark Heresy 1e sheet in read mode, tablet top/compact, the notes dialog and collapsed blocks that survive a reload |
+| `dh1/tests/visual/themes.visual.spec.ts` | DH1 sheet in dark and warm themes, and overlays opened from it: the quest-journal sheet and the Add XP dialog receive `data-system`, the edition tokens and the Cormorant headline |
 | `dh1/tests/visual/editing.visual.spec.ts` | DH1 edit mode, creation locks, conditions, free experience |
 | `dh1/tests/visual/reorder.visual.spec.ts` | Drag order with the keyboard in skills, inventory and the quest journal: `PUT` 200, order after reload, no arrows in the journal, axe on reorder handles; restores the original order afterwards |
 | `dh1/tests/visual/conditions.visual.spec.ts` | `implant`/`blessing` conditions render with the positive badge, can be reordered by keyboard without the edit button and keep the order after a reload |

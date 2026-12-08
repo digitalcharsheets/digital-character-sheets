@@ -600,14 +600,20 @@ core. It is data in the manifest, not code and not selectors:
   it the light set keeps applying in the warm mode, so old manifests do not
   change. Declare all three if the sheet should look themed everywhere.
 - The scope is the sheet page: header plus `<main>` (and the shared, read-only
-  page). The dashboard, settings, dialogs and other games never see the
+  page). Overlays opened from the sheet — dialogs, sheets, popovers, selects and
+  tooltips, including plugin dialogs composed from the host kit — get the same
+  `data-system` through a host context, so the palette applies there as well.
+  The dashboard, settings, admin and overlays opened from them never see the
   tokens. Without a theme the host renders the page exactly as before.
 - `font` (optional, 1.4) is an entry point exporting a `PluginFont` — the
   shape `next/font/local` returns (`variable`, `className`), or just
   `{ className }`. The generator emits a lazy loader in
   `generatedFontLoaders`; the host applies the returned class on the same
   wrapper and sets `data-font-ready` once it is applied. If the chunk fails,
-  the wrapper keeps the host fonts.
+  the wrapper keeps the host fonts. Titles of overlays opened from the sheet
+  also carry the host `font-headline` class, so one rule in the plugin CSS —
+  `[data-system='<id>'] .font-headline { font-family: '…' }` — styles both the
+  sheet headings and the dialogs/sheets.
 
 A static `woff2` is not an npm dependency: keep the used subsets and the
 `OFL.txt` license in the plugin's `assets/`. Declare both subsets in the game's

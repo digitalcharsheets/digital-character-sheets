@@ -51,6 +51,11 @@ of the app release and remain in the history below.
 - The access-confirmation badge counts down the remaining sudo time (`MM:SS`)
   and keeps the exact end time in its tooltip; the ticking text is not an
   `aria-live` region, so screen readers announce the state once.
+- Overlays opened from a game sheet — dialogs, slide-out sheets, popovers,
+  selects and tooltips — now inherit the edition palette and the game headline
+  font. The host hands the sheet's `data-system` scope to the portal content,
+  so plugins need no change; overlays opened from the dashboard (import,
+  share, admin) keep host styles.
 - The import dialog accepts a dragged JSON file: drop it on the dashboard
   import tile (the dialog opens and starts the import) or into the drop area
   inside the dialog. Both paths use the same parser, localized errors and

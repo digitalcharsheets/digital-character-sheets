@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 
+import { GameThemeSurfaceProvider } from '@/context/game-theme-context';
 import { getPluginManifest } from '@/games/registry';
 import type { SystemId } from '@/games/types';
 import { usePluginFontClass } from '@/hooks/use-plugin-font';
@@ -52,14 +53,16 @@ export function GameThemeScope({
   if (!css && !theme?.font) return <>{children}</>;
 
   return (
-    <div
-      className={cn('contents', fontClass)}
-      data-system={systemId}
-      data-font-expected={theme?.font ? '' : undefined}
-      data-font-ready={fontClass ? '' : undefined}
-    >
-      {css ? <style>{css}</style> : null}
-      {children}
-    </div>
+    <GameThemeSurfaceProvider systemId={systemId}>
+      <div
+        className={cn('contents', fontClass)}
+        data-system={systemId}
+        data-font-expected={theme?.font ? '' : undefined}
+        data-font-ready={fontClass ? '' : undefined}
+      >
+        {css ? <style>{css}</style> : null}
+        {children}
+      </div>
+    </GameThemeSurfaceProvider>
   );
 }

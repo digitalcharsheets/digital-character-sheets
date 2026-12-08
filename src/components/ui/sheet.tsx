@@ -6,6 +6,7 @@ import * as SheetPrimitive from '@radix-ui/react-dialog';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { X } from 'lucide-react';
 
+import { useGameThemeSurface } from '@/context/game-theme-context';
 import { useTranslation } from '@/context/language-context';
 import { cn } from '@/lib/utils';
 
@@ -88,6 +89,7 @@ const SheetContent = React.forwardRef<
   SheetContentProps
 >(({ side = 'right', className, style, children, ...props }, ref) => {
   const { t } = useTranslation();
+  const themeSystemId = useGameThemeSurface();
   const closeSheet = React.useContext(SheetOpenContext);
   const [dragX, setDragX] = React.useState(0);
   const [dragging, setDragging] = React.useState(false);
@@ -184,6 +186,7 @@ const SheetContent = React.forwardRef<
       <SheetOverlay />
       <SheetPrimitive.Content
         ref={ref}
+        data-system={themeSystemId}
         className={cn(
           sheetVariants({ side }),
           dragging && 'select-none',
@@ -257,13 +260,20 @@ SheetFooter.displayName = 'SheetFooter';
 const SheetTitle = React.forwardRef<
   React.ElementRef<typeof SheetPrimitive.Title>,
   React.ComponentPropsWithoutRef<typeof SheetPrimitive.Title>
->(({ className, ...props }, ref) => (
-  <SheetPrimitive.Title
-    ref={ref}
-    className={cn('text-foreground text-lg font-semibold', className)}
-    {...props}
-  />
-));
+>(({ className, ...props }, ref) => {
+  const themeSystemId = useGameThemeSurface();
+  return (
+    <SheetPrimitive.Title
+      ref={ref}
+      className={cn(
+        'text-foreground text-lg font-semibold',
+        themeSystemId && 'font-headline',
+        className,
+      )}
+      {...props}
+    />
+  );
+});
 SheetTitle.displayName = SheetPrimitive.Title.displayName;
 
 const SheetDescription = React.forwardRef<

@@ -161,7 +161,11 @@ src/lib/* (server-only)
   same way it turns off the edition theme on sheets. The player can opt out of
   game themes globally in **Settings → Interface** (`ui-game-theme` in
   localStorage, off by default): the sheet theme and the card accent appear
-  only when the admin allows the game theme and the player enables it.
+  only when the admin allows the game theme and the player enables it. Dialogs,
+  sheets, popovers, selects and tooltips opened from the sheet receive the same
+  `data-system` scope through a host context, so they use the edition palette
+  and headline font too; overlays opened from the dashboard (import, share,
+  admin) stay on host tokens.
 - The dashboard orders cards by the user's saved order (`user.json#characterOrder`,
   `PUT /api/characters/order`); without it the most recently modified sheet comes
   first. Dragging a card's handle rewrites the order in the profile only — sheet
