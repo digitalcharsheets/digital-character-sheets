@@ -103,7 +103,9 @@ src/
   hooks/               UI helpers (toasts, mobile, display settings)
 tests/
   unit/                Vitest: lib/API/storage/OpenAPI
-  visual/              Playwright screenshot regression + baselines
+  integration/         Vitest: mail flows through a loopback SMTP server
+  visual/              Playwright host screens + their baselines
+src/games/<id>/tests/  Plugin tests, screens and their own baselines
 scripts/               smoke / visual / predeploy / dev helpers
 scripts/plugins/       plugin manifest validation, registry/i18n generation and
                        import-boundary check (`npm run plugins:*`)

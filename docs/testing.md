@@ -5,23 +5,40 @@ description: "Unit, smoke, visual regression, authoring rules and the pre-deploy
 
 # Testing
 
-Four layers: unit tests, an HTTP smoke test, Playwright visual regression, and
-the pre-deploy gate that ties them together. None of them touch your real
-`./data` directory.
+Layers: unit and integration tests (Vitest), an HTTP smoke test, Playwright
+visual regression, and the pre-deploy gate that ties them together. The
+opt-in performance, load, race and benchmark suites sit outside the gate. None
+of them touch your real `./data` directory.
+
+## Types and where they live
+
+| Type | Runner | Location | In `npm run verify` |
+| --- | --- | --- | --- |
+| Unit (host) | Vitest, Node | `tests/unit/**/*.test.ts` | yes |
+| Unit (plugin) | Vitest, same run | `src/games/<id>/tests/unit/*.test.ts` | yes |
+| Integration (mail) | Vitest + loopback SMTP | `tests/integration/*.test.ts` | yes |
+| HTTP smoke | `scripts/smoke.mjs` | against a built server | yes |
+| Visual regression | Playwright, 6 projects | `tests/visual/*.spec.ts`, `src/games/<id>/tests/visual/*.visual.spec.ts` | no |
+| Performance (`@perf`) | Playwright | `tests/perf/*.spec.ts` | no |
+| Load / race | autocannon / HTTP runner | `scripts/load.mjs`, `scripts/race.mjs` | no |
+| Benchmarks | Vitest bench | `tests/bench/*.bench.ts` | no |
+| Dev / stand smoke | Node + Chromium | `scripts/dev-smoke.mjs`, `scripts/stand-smoke.mjs` | no |
 
 ## Commands
 
 ```bash
-npm test                    # unit tests (Vitest)
+npm test                    # unit + integration tests (Vitest)
 npm run test:plugin -- dh1  # unit tests of one plugin (id, fixture name or path)
+npm run test:layout         # host test layout: 400-line limit and game placement
 npm run plugins:layout      # plugin folder skeleton and test naming
+npm run plugins:conformance # manifest ↔ module contract for every plugin
 npm run deadcode:check      # dead exports / files without importers
 npm run deps:check          # unused/undeclared packages and binaries (knip)
 npm run assets:check        # dead public assets and CSS classes
 npm run verify              # full pre-deploy gate
 npm run test:visual         # Playwright screenshot regression (full)
 npm run test:visual:full    # explicit alias for the full visual run
-npm run test:visual:fast    # screenshots tagged @fast (~65 tests)
+npm run test:visual:fast    # screenshots tagged @fast (~70 tests)
 npm run test:visual:changed # only specs affected by the current diff
 npm run test:visual:prune   # list obsolete PNG baselines
 npm run test:visual:update  # rewrite baselines
@@ -32,8 +49,10 @@ npm run check:build-id -- <url>  # HTML/dpl/buildId contract of a running server
 
 ## Test kit
 
-Shared helpers live in `tests/support/` and are imported as `@tests/support`
-(alias in `tsconfig.json` and `vitest.config.ts`):
+Shared helpers live in `tests/support/` (21 modules; the package index
+re-exports only the four below, the rest are imported by subpath such as
+`@tests/support/mail-smtp`). The alias `@tests/*` is declared in
+`tsconfig.json` and `vitest.config.ts`:
 
 - `data-dir.ts` — `useTempDataDir()`, `removeDir()`, `readJson()`, `userPaths()`,
   `loginIndexPath()`;
@@ -52,6 +71,7 @@ Game plugins carry their own tests next to the code:
 src/games/<id>/tests/
   unit/*.test.ts             # schema, defaults, demo, export, i18n, rules
   visual/*.visual.spec.ts    # plugin screens (tag @plugin:<id>)
+  visual/__screenshots__/    # Playwright baselines, next to their spec
   fixtures/visual.ts         # seeded characters (default export)
   fixtures/*.json            # legacy/unit data owned by the edition
 ```
@@ -81,14 +101,17 @@ built by `makeCharacter(systemId)` from the plugin contract rather than by
 hand-written fields. The edition must be removable: a single-edition scenario is
 guarded with `it.runIf(hasPlugin(id))`, or it moves into the plugin. The
 `GAME_MENTION_ALLOWANCE` ratchet in `scripts/tests/check-test-layout.mjs` counts
-the remaining id/name literals; a new entry needs a reason and a real deadline.
+the remaining id/name literals in `tests/unit`, `tests/visual` and
+`tests/support`; a new entry needs a reason and a real deadline.
 
 ## Test layout
 
-Host tests are split by domain: `tests/unit/api/`, `auth/`, `characters/`,
-`admin/`, `export/`, `storage/`, `history/`. A file must stay within **400
-lines**: a 1,500-line `api-routes.test.ts` hides which route broke and makes
-review meaningless. `npm run test:layout` (also a step of `npm run verify`)
+Host unit tests are split by domain: `tests/unit/api/`, `auth/`,
+`characters/`, `admin/`, `export/`, `games/`, `mail/`, `security/`,
+`settings/`; the rest live in the root of `tests/unit/`. `tests/integration/`
+is a separate layer (see below) and follows its own rules. A file must stay
+within **400 lines**: a 1,500-line `api-routes.test.ts` hides which route broke
+and makes review meaningless. `npm run test:layout` (also a step of `npm run verify`)
 enforces the limit and fails in both directions:
 
 - a file over 400 lines must be split by domain or listed as an exception with a
@@ -230,6 +253,35 @@ in parallel with `npm test`.
 | Passes locally, times out elsewhere | Raise `testTimeout`/`hookTimeout` in `vitest.config.ts`, or lighten the test |
 | A coverage report is wanted | `@vitest/coverage-v8` is not installed: `npm i -D @vitest/coverage-v8`, then `npx vitest run --coverage` |
 
+## Integration tests
+
+`tests/integration/` is the layer that exercises a real process boundary
+without leaving Vitest. It has three files and six tests, and it runs inside
+the ordinary `npm test` / `npm run verify` unit step (there is no separate
+script); each test skips with an explicit reason when `openssl` is missing.
+
+- `mail-smtp.test.ts` — starts `smtp-server` on `127.0.0.1:0` with STARTTLS
+  and AUTH, generates a CA and a server certificate with `openssl` in a
+  temporary directory, then sends through the real `nodemailer` path. It
+  asserts that the session is encrypted, AUTH is enforced, `MAIL FROM` is the
+  bounce address and both the token and `no-reply@` reach the message.
+- `mail-verify-flow.test.ts` — the route handler `POST
+  /api/auth/email/verify/request` → the real mail worker → the in-process SMTP
+  sink → the token decoded from the raw message → `POST
+  /api/auth/email/verify/confirm`; it asserts `contactEmailVerifiedAt`.
+- `mail-email-otp.test.ts` — email-OTP sign-in: password step returns
+  `two_factor_required`, the code arrives by mail, the wrong old code is
+  rejected after a resend, an outbox row older than ten minutes is not sent
+  (`code_expired` in `mail/failed`), and a disabled channel answers
+  `method_unavailable`.
+
+The HTTP server is not started: route handlers are called as ordinary
+functions and the transport is replaced by a loopback socket. Real HTTP
+coverage belongs to the smoke and visual layers. Process-level host suites that
+also spawn real processes live under `tests/unit/` (`scripts-lib`,
+`scripts-launchers`, `fs-rename-fallback`, `test-plugin-script`,
+`legal-backfill`), and the plugin freshness tests execute their generators.
+
 ## Mail transport tests
 
 The mail channel is tested without a real mailbox and without Docker:
@@ -242,10 +294,11 @@ The mail channel is tested without a real mailbox and without Docker:
   SMTP connection is opened.
 - **In-process sink** — `tests/helpers/smtp-sink.ts` starts `smtp-server` on
   `127.0.0.1:0` with STARTTLS and AUTH, using a CA and server certificate
-  generated by `openssl` in a temporary directory. `tests/integration/
-  mail-smtp.test.ts` sends through the real `nodemailer` path, asserts that the
-  session is encrypted, that AUTH is enforced and that the token reaches the
-  message. If `openssl` is unavailable the test skips with an explicit reason.
+  generated by `openssl` in a temporary directory. The three
+  `tests/integration/mail-*.test.ts` files send through the real `nodemailer`
+  path, walk the verify/OTP flows and assert encryption, AUTH and message
+  contents (see Integration tests above). If `openssl` is unavailable they
+  skip with an explicit reason.
 
 `npm run verify` never contacts an external SMTP server and never uses real
 addresses. What still needs the owner's real mailbox: SPF/DKIM/DMARC
@@ -373,8 +426,9 @@ The core shell is part of the screenshots, not just of the CSS:
   `/settings`, `/stats-editor`, `/admin`, `/admin/users`, `/admin/manage`, `/admin/mail`,
   `/reset-password`, `/verify-email`, errors and 404. The legal pages keep
   their text/version SHA: adding the ToC changed anchors, not the article.
-- The full suite is 512 tests and 326 baselines across desktop/mobile/tablet
-  and plugin projects. `npm run test:visual:update` rewrites baselines; update
+- The full suite is 533 project runs (363 unique cases) and 333 PNG baselines:
+  138 host (desktop 64, mobile 56, tablet 18) and 195 plugin (desktop-games
+  126, mobile-games 61, tablet-games 8). `npm run test:visual:update` rewrites baselines; update
   them deliberately after a shell/width/theme change, never to hide a diff.
 - `scripts/visual.sh` builds the app (unless `--skip-build`), starts a temporary
   production server with a temporary data directory, and runs Playwright.
@@ -530,10 +584,10 @@ bash scripts/visual.sh --base-url http://127.0.0.1:3000
 list at `/admin/users` (en/ru), create/edit dialogs, sheet list with statuses,
 block/delete dialogs and the access panel on desktop and mobile;
 `/admin/manage` covers site modes, games and the game-settings dialog. It uses three deterministic `visual-admin-*` demo accounts with
-fixed dates/roles/blocks and sheet mtimes, seeded by `scripts/visual.sh` into the
-temporary data directory. When running against an external server
-(`--base-url`) there is no data directory to seed, so only the admin tests are
-skipped.
+fixed dates/roles/blocks and sheet mtimes, seeded by `tests/visual/global-setup.ts`
+into the temporary data directory. When running against an external server
+(`--base-url`) there is no data directory to seed: the admin and share
+scenarios and the data-dependent tablet/basic-pages cases skip themselves.
 
 The profile dropdown in the header is covered separately by
 [`tests/visual/user-menu.spec.ts`](../tests/visual/user-menu.spec.ts): regular
@@ -583,8 +637,9 @@ languages/sections in `src/games/<id>/tests/visual.json`, the host keeps only th
 game-agnostic screens — that test, not this page, is the source of truth for
 what has to exist.
 
-The set is a few hundred PNGs (~11 MB): most screens have a desktop and a mobile
-baseline, and `tablet.spec.ts` owns the eight tablet ones. There is deliberately
+The set is a few hundred PNGs (~16 MB): most screens have a desktop and a mobile
+baseline, and the host `tablet` project owns 18 tablet PNGs (landscape and
+portrait). Plugin baselines live in their own folder inside the plugin. There is deliberately
 no hand-written list of names or counts here — `npm run test:visual -- --list`
 prints the specs and tests, and the HTML report shows current coverage, so the
 numbers cannot drift away from the code.
@@ -615,8 +670,6 @@ OS or missing fonts.
 | `basic-pages.spec.ts` | Guest header, adaptivity, compact vs normal sheet view, cross-tab sync, functional checks without PNGs |
 | `creation.spec.ts` | UI sign-in and the guest draft → account flow, including a sign-in on the same `/login` page that must not send the guest back to the creation wizard |
 | `session-return.spec.ts` | `?next=` after sign-in: a sheet link returns to the sheet, while stale `/new` and `/demo` targets fall back to the dashboard |
-| `form-validation.spec.ts` | Invalid create-form submit: toast, `aria-invalid`, focus on the first field |
-| `locale.spec.ts` | Russian locale for both sheets |
 | `dialogs.spec.ts` | Host-level dialog geometry only (centered, inside the viewport); the dialog screens themselves live with the games |
 | `themes.spec.ts` | Light / dark / warm themes; game-theme opt-in and the default core palette |
 | `user-menu.spec.ts` | Profile menu (user, admin, RU), display settings, 80% UI scale, 140% text + 150% UI at 390 |
@@ -626,33 +679,46 @@ OS or missing fonts.
 | `robustness.spec.ts` | Load failures: not-found and retry screens |
 | `i18n-raw.spec.ts` | No raw translation keys in the rendered UI |
 | `language.spec.ts` | First-frame language: server-rendered `lang`/strings for cookie and `Accept-Language`, switch without reload, profile save |
-| `tablet.spec.ts` | Host-only tablet 1024×768 screens: dashboard and settings |
+| `tablet.spec.ts` | Tablet 1024×768 screens, landscape and portrait: dashboard, settings, new, admin, archive, share |
 | `a11y.spec.ts` | axe gate on the key host screens and the D&D sheet, plus the Russian locale and the dark/warm dashboard (accent contrast); fails on `serious`/`critical` |
 | `layout-width.spec.ts` | Content cap (1760px, centered) and card grid: five columns at 1760+, four at 1440, three at 1024, two at 768, one at 393 |
 | `character-order.spec.ts` | Drag-and-drop card order with the keyboard, `PUT /api/characters/order`, persistence after reload; restores the original order afterwards |
+| `a11y-touch.spec.ts` | Touch target sizes of the compact shell and sheets below 768 px |
+| `admin-mail.spec.ts` | `/admin/mail`: settings, queue and delivery states |
+| `archive.spec.ts` | `/archive`: archived sheets, restore and delete |
+| `docs.spec.ts` | Public `/docs` pages, navigation and search |
+| `email.spec.ts` | Email sign-in, verification and the second-factor screen |
+| `freshness.spec.ts` | Dashboard reload, ETag revalidation and cross-tab updates |
+| `maintenance.spec.ts` | Maintenance probe, the maintenance screen and the return to the app |
+| `narrative-preview.spec.ts` | Note tabs: narrative preview and switching |
+| `sandbox.spec.ts` | The shipped sandbox plugin's sheet through the host |
+| `second-factor.spec.ts` | Two-factor sign-in: challenge, recovery code and expiry |
+| `sheets-swipe.spec.ts` | Swipe-to-close for the right-hand sheets on mobile |
+| `tools-menu.spec.ts` | Header tools menu: export, backup and the guest/full menu |
 
-Game sheets are hosted by the plugins, not by `tests/visual`:
-
-| Plugin spec | Covers |
-| --- | --- |
-| `dnd5e/tests/visual/dialogs.visual.spec.ts` | D&D 5e quest journal (en/ru), house rules (desktop/mobile, ru), notes (desktop/mobile), divine boons (desktop/mobile, ru) |
-| `dh1/tests/visual/dialogs.visual.spec.ts` | DH1 quest journal (en/ru), house rules (desktop/mobile), notes (desktop/mobile, ru), the XP-log sheet with tinted and signed award/spend rows, and notes saving from the Sheet |
-| `dnd5e/tests/visual/sheets.visual.spec.ts` | D&D 5e sheet in read mode (desktop elements, mobile sections, tablet 1024×768) |
-| `dnd5e/tests/visual/editing.visual.spec.ts` | D&D 5e edit mode |
-| `dnd5e/tests/visual/creation.visual.spec.ts` | D&D 5e creation form → sheet |
-| `dh1/tests/visual/sheets.visual.spec.ts` | Dark Heresy 1e sheet in read mode, tablet top/compact, the notes dialog and collapsed blocks that survive a reload |
-| `dh1/tests/visual/themes.visual.spec.ts` | DH1 sheet in dark and warm themes, and overlays opened from it: the quest-journal sheet and the Add XP dialog receive `data-system`, the edition tokens and the Cormorant headline |
-| `dh1/tests/visual/editing.visual.spec.ts` | DH1 edit mode, creation locks, conditions, free experience |
-| `dh1/tests/visual/reorder.visual.spec.ts` | Drag order with the keyboard in skills, inventory and the quest journal: `PUT` 200, order after reload, no arrows in the journal, axe on reorder handles; restores the original order afterwards |
-| `dh1/tests/visual/conditions.visual.spec.ts` | `implant`/`blessing` conditions render with the positive badge, can be reordered by keyboard without the edit button and keep the order after a reload |
-| `dh1/tests/visual/creation.visual.spec.ts` | DH1 creation, weapons, XP awards |
-| `dh2/tests/visual/sheets.visual.spec.ts` | DH2 sheet in read mode (own segment `dh2`): desktop elements, RU, mobile sections, edit mode, tablet top/compact, notes and house-rules dialogs |
-| `dh2/tests/visual/creation.visual.spec.ts` | DH2 creation choices, Enemies options, gender/background, guest draft, weapons, XP awards |
-| `dh2/tests/visual/editing.visual.spec.ts` | DH2 creation locks, free experience |
+Game sheets are hosted by the plugins, not by `tests/visual`. The plugin owns
+its specs, its baselines and the list of what they cover; the per-plugin
+coverage lives in the plugin's own docs (`src/games/<id>/README.md`, section
+`Tests`). The host keeps only host screens and host fixtures.
 
 Tests that only make sense in one project are tagged `@desktop`/`@mobile` and
 filtered with `grepInvert`, so the report has no skipped duplicates.
-`npm run test:visual:fast` (`@fast`, ~65 tests) is the iteration subset.
+`npm run test:visual:fast` (`@fast`, ~70 unique tests) is the iteration subset.
+
+### Other suites (outside the gate)
+
+These run by hand against a built server and are not part of `npm run verify`:
+
+- `npm run test:perf` — Playwright with `playwright.perf.config.ts`: LCP 4 s,
+  CLS 0.1, first input 500 ms, JS budget 5 MiB and the Excel worker;
+- `npm run bench` — Vitest benchmarks of normalize/derive/Excel/storage;
+- `npm run test:load` — autocannon scenarios (read list, save, parallel save,
+  mixed, login storm, share page); report-only unless `--assert` is passed;
+- `npm run test:race` — four HTTP race scenarios (parallel registration,
+  parallel writes to one sheet, logout during writes, delete during writes);
+  report-only unless `--assert`;
+- `npm run test:dev` and `npm run test:stand` — hydration/health and remote
+  stand smoke; `npm run check:build-id -- <url>` — the build-id contract.
 
 ### Limits
 
@@ -675,19 +741,23 @@ filtered with `grepInvert`, so the report has no skipped duplicates.
 3. Prettier check;
 4. ESLint, plugin boundaries, core purity and reverse imports; regenerate the
    plugin registry/dictionaries from the manifests (the files are not tracked);
-   check that `docs/meta.json` matches the map in `docs/README.md`; legal scan
-   (`scripts/legal/scan.mjs`) — skipped unless `DCS_LEGAL_MARKERS` points to a
-   private list of phrases; similarity scan against a private index
-   (`scripts/legal/shingles.mjs`) — skipped unless `DCS_LEGAL_SHINGLES` points
-   to it; dependency licences (`npm run licenses:check`);
+   build icons (`npm run icons:build`) and check the UI kit docs
+   (`scripts/ui/kit-doc.mjs --check`); check that `docs/meta.json` matches the
+   map in `docs/README.md`; test layout (`npm run test:layout`) and plugin
+   layout (`npm run plugins:layout`); legal scan (`scripts/legal/scan.mjs`) —
+   skipped unless `DCS_LEGAL_MARKERS` points to a private list of phrases;
+   similarity scan against a private index (`scripts/legal/shingles.mjs`) —
+   skipped unless `DCS_LEGAL_SHINGLES` points to it; dependency licences
+   (`npm run licenses:check`);
 5. TypeScript;
 6. dead code: dead exports and files without importers
-   (`npm run deadcode:check`), unused/undeclared dependencies
-   (`npm run deps:check`) and dead public assets/CSS classes
-   (`npm run assets:check`);
-7. unit tests, including documentation integrity (`docs-integrity`),
-   the meta generator (`docs-meta`) and the link rewriter (`docs-links`);
-8. production build;
+   (`npm run deadcode:check`), duplicated code (`npm run dedupe:check`),
+   unused/undeclared dependencies (`npm run deps:check`) and dead public
+   assets/CSS classes (`npm run assets:check`);
+7. unit and integration tests, including documentation integrity
+   (`docs-integrity`), the meta generator (`docs-meta`) and the link rewriter
+   (`docs-links`);
+8. production build and the presence of the `404`/`500` artifacts;
 9. HTTP smoke test against a temporary server, including `/docs` (200),
    `/docs/no-such-page` (404) and `/api/search` (JSON results).
 

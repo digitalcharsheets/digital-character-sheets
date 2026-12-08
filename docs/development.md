@@ -72,13 +72,13 @@ Deployment details, reverse proxy and environment variables:
 | `npm run ui:palette` | Re-render `public/ui/theme-palette.png` from the static UI-kit board; run it after a token or component change. |
 | `npm run docs:generate` | Regenerate `docs/meta.json` and `docs/adr/meta.json` from the map in `docs/README.md` (also `predev`). |
 | `npm run docs:check` | Compare the documentation meta files with the map (a step of `npm run verify`). |
-| `npm test` | Unit tests (Vitest). |
+| `npm test` | Unit and integration tests (Vitest). |
 | `npm run test:watch` | Vitest in watch mode. |
 | `npm run test:smoke` | HTTP smoke test against a running server (default `http://localhost:3000`). |
 | `npm run test:dev` | Dev-proxy smoke: hydration through known dev hosts + `/api/health`/`/api/version`. |
 | `npm run test:visual` | Playwright visual regression (full). |
 | `npm run test:visual:full` | Explicit alias for the full visual run. |
-| `npm run test:visual:fast` | Visual subset tagged `@fast` (~28 tests). |
+| `npm run test:visual:fast` | Visual subset tagged `@fast` (~70 tests). |
 | `npm run test:visual:changed` | Only visual specs affected by the current diff. |
 | `npm run test:visual:prune` | List obsolete PNG baselines (`--write` to delete). |
 | `npm run test:visual:update` | Rewrite visual baselines. |
