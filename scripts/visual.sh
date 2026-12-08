@@ -8,9 +8,10 @@
 #    2. поднимает production-сервер на свободном порту с ВРЕМЕННЫМ каталогом
 #       данных (DCS_DATA_DIR), чтобы не трогать ./data;
 #    3. наполняет его фикстурами (2 персонажа: D&D и Dark Heresy);
-#    4. гоняет Playwright в двух проектах: desktop (1440x900) и mobile
-#       (Pixel 7, touch, isMobile);
-#    5. сравнивает PNG с эталонами в tests/visual/__screenshots__/;
+#    4. гоняет Playwright в проектах host (desktop/mobile/tablet) и
+#       плагинов (desktop-games/mobile-games/tablet-games);
+#    5. сравнивает PNG с эталонами: host — tests/visual/__screenshots__/,
+#       плагин — src/games/<id>/tests/visual/__screenshots__/;
 #    6. гасит сервер и удаляет временные данные.
 #
 #  Использование:
@@ -67,7 +68,8 @@ ${C_BOLD}Проброс в Playwright:${C_RESET}
   --update-snapshots     обновить эталоны (то же: --update)
   --grep PATTERN         только тесты, чьё имя подходит под PATTERN (то же: -g)
   --grep-invert PATTERN  наоборот: исключить подходящие
-  --project NAME         только один проект (desktop, mobile или tablet)
+  --project NAME         только один проект (desktop, mobile, tablet и
+                         corresponding desktop-games/mobile-games/tablet-games)
   --last-failed          только тесты, упавшие в прошлый раз
                          (если падений не было — Playwright пишет
                          "No tests found" и возвращает код 1;
@@ -96,7 +98,8 @@ ${C_BOLD}Примеры:${C_RESET}
 ${C_BOLD}Где смотреть результат:${C_RESET}
   playwright-report/index.html   — HTML-отчёт с диффами
   test-results/visual/           — actual/expected/diff PNG упавших тестов
-  tests/visual/__screenshots__/  — эталоны (коммитятся в git)
+  tests/visual/__screenshots__/  — host-эталоны (коммитятся в git)
+  src/games/<id>/tests/visual/__screenshots__/ — эталоны плагина (коммитятся)
 EOF
 }
 

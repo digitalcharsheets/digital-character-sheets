@@ -315,7 +315,9 @@ These suites cover the sheet revision, conflict and freshness behaviour:
 ## Visual regression
 
 Playwright renders the app in Chromium and compares screenshots with the
-baselines in `tests/visual/__screenshots__/`.
+baselines. Host screens keep theirs in `tests/visual/__screenshots__/`; a game
+plugin keeps its own inside the plugin folder, next to the spec:
+`src/games/<id>/tests/visual/__screenshots__/`.
 
 - Projects: `desktop` (1440×900) and `mobile` (Pixel 7); host `tablet`
   (1024×768) only for `tests/visual/tablet.spec.ts`, which covers dashboard,
@@ -325,9 +327,9 @@ baselines in `tests/visual/__screenshots__/`.
   the `*-portrait-*` suffix so they do not collide with the landscape set.
   Plugin specs run in `desktop-games` / `mobile-games` / `tablet-games`: their
   own `testDir` is `src/games`, a project-level `snapshotPathTemplate` keeps
-  the baselines under the same `tests/visual/__screenshots__/` root, and the
-  projects filter by tag (`@desktop`, `@mobile`, `@tablet`) so a screenshot is
-  compared only in the width it was taken in. A sheet scenario at 1024×768
+  the baselines in `src/games/<id>/tests/visual/__screenshots__/<project>/`
+  next to the spec, and the projects filter by tag (`@desktop`, `@mobile`,
+  `@tablet`) so a screenshot is compared only in the width it was taken in. A sheet scenario at 1024×768
   belongs to the plugin (`tablet-games`), not to the host.
 - Game scenarios live in the plugin: screens in
   `src/games/<id>/tests/visual/*.visual.spec.ts`, the seeded character in
@@ -472,7 +474,7 @@ bash scripts/visual.sh --base-url http://127.0.0.1:3000
   (`text-8px`…`text-15px`), so «Размер шрифта» reaches dense sheet labels too;
   `cn` knows them as font sizes (see `src/lib/utils.ts`).
 - Mobile baselines live in two projects: `mobile` (host screens) and
-  `mobile-games` (plugin sheets). A screenshot taken in one width is never
+  `mobile-games` (plugin sheets, PNGs inside the plugin folder). A screenshot taken in one width is never
   compared in another, so a sheet scenario at 412 px belongs to `mobile-games`
   even when the host owns the page around it.
 - Thresholds live in `src/lib/viewport.ts`; `tests/unit/viewport.test.ts` guards
@@ -571,8 +573,9 @@ there.
 ### Baselines
 
 Names encode `<page>-[dnd|dh]-[field]-<en|ru>` (the game token only on game
-screens); `snapshotPathTemplate` in `playwright.config.ts` defines the directory
-`tests/visual/__screenshots__/<project>/<spec>/`. A static guard,
+screens); `snapshotPathTemplate` in `playwright.config.ts` keeps host PNGs in
+`tests/visual/__screenshots__/<project>/<spec>/` and plugin PNGs in
+`src/games/<id>/tests/visual/__screenshots__/<project>/<spec>/`. A static guard,
 `tests/unit/visual-naming.test.ts`, fails on a wrong name, an orphaned PNG, a
 screenshot without a baseline and on missing required coverage. Coverage is not
 hardcoded in the test: each plugin declares its name segment and required
@@ -589,7 +592,7 @@ numbers cannot drift away from the code.
 Updating, only when the layout changed on purpose:
 
 1. `npm run test:visual:update` (or `--update-snapshots` for one spec).
-2. Review `git diff --stat tests/visual/__screenshots__` and the PNGs themselves.
+2. Review `git diff --stat -- tests/visual/__screenshots__ 'src/games/*/tests/visual/__screenshots__'` and the PNGs themselves.
    On failure Playwright leaves `<name>-expected.png`, `<name>-actual.png`,
    `<name>-diff.png` and `trace.zip` in `test-results/visual/<test>/`
    (`npx playwright show-trace …`).

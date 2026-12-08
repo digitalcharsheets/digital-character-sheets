@@ -3,7 +3,9 @@
  * ─── LANDMARK: VISUAL SNAPSHOT ORPHANS ─────────────────────────────────────
  * Playwright не удаляет эталоны, когда тест или его скриншот убрали: PNG
  * остаётся в __screenshots__ навсегда. Скрипт сверяет имена *.png, которые
- * встречаются в spec-файлах, с файлами в __screenshots__.
+ * встречаются в spec-файлах, с файлами в обоих корнях эталонов: host
+ * (`tests/visual/__screenshots__`) и плагины
+ * (`src/games/<id>/tests/visual/__screenshots__`).
  *
  * Использование:
  *   node scripts/visual-prune.mjs           # показать осиротевшие файлы
@@ -23,7 +25,18 @@ const APP_DIR = path.resolve(
   '..',
 );
 const VISUAL_DIR = path.join(APP_DIR, 'tests', 'visual');
-const SNAPSHOTS_DIR = path.join(VISUAL_DIR, '__screenshots__');
+const GAMES_DIR = path.join(APP_DIR, 'src', 'games');
+const HOST_SNAPSHOTS_DIR = path.join(VISUAL_DIR, '__screenshots__');
+
+/** Корни эталонов: общий host и по одному у каждого плагина. */
+const PLUGIN_SNAPSHOTS_DIRS = fs
+  .readdirSync(GAMES_DIR, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) =>
+    path.join(GAMES_DIR, entry.name, 'tests', 'visual', '__screenshots__'),
+  )
+  .filter((dir) => fs.existsSync(dir));
+const SNAPSHOTS_DIRS = [HOST_SNAPSHOTS_DIR, ...PLUGIN_SNAPSHOTS_DIRS];
 
 const args = new Set(process.argv.slice(2));
 const write = args.has('--write') || args.has('-w');
@@ -42,7 +55,7 @@ function relative(file) {
   return path.relative(APP_DIR, file);
 }
 
-if (!fs.existsSync(SNAPSHOTS_DIR)) {
+if (!SNAPSHOTS_DIRS.some((dir) => fs.existsSync(dir))) {
   console.log('[visual-prune] нет каталога эталонов — нечего чистить');
   process.exit(0);
 }
@@ -52,21 +65,13 @@ const specs = [
     VISUAL_DIR,
     (file) => file.endsWith('.spec.ts') || file.endsWith('.ts'),
   ),
-  // Спеки плагинов лежат в src/games/<id>/tests/visual, а эталоны — в общем
-  // root tests/visual/__screenshots__/<project>-games/…; без них PNG новой
-  // игры считались бы сиротами.
+  // Спеки и эталоны плагинов лежат в src/games/<id>/tests/visual; без обхода
+  // плагинов их PNG считались бы сиротами, а новые — невидимыми.
   ...fs
-    .readdirSync(path.join(APP_DIR, 'src', 'games'), { withFileTypes: true })
+    .readdirSync(GAMES_DIR, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .flatMap((entry) => {
-      const dir = path.join(
-        APP_DIR,
-        'src',
-        'games',
-        entry.name,
-        'tests',
-        'visual',
-      );
+      const dir = path.join(GAMES_DIR, entry.name, 'tests', 'visual');
       return fs.existsSync(dir)
         ? walk(dir, (file) => file.endsWith('.visual.spec.ts'))
         : [];
@@ -80,7 +85,9 @@ for (const file of specs) {
   for (const match of text.matchAll(pngLiteral)) referenced.add(match[1]);
 }
 
-const snapshots = walk(SNAPSHOTS_DIR, (file) => file.endsWith('.png'));
+const snapshots = SNAPSHOTS_DIRS.flatMap((dir) =>
+  walk(dir, (file) => file.endsWith('.png')),
+);
 const orphans = snapshots.filter(
   (file) => !referenced.has(path.basename(file)),
 );
@@ -95,8 +102,13 @@ for (const file of orphans.sort()) console.log(`  ${relative(file)}`);
 
 if (write) {
   for (const file of orphans) {
-    // Страховка: удаляем только внутри tests/visual/__screenshots__.
-    if (!path.resolve(file).startsWith(SNAPSHOTS_DIR + path.sep)) {
+    // Страховка: удаляем только внутри известных корней эталонов.
+    const resolved = path.resolve(file);
+    if (
+      !SNAPSHOTS_DIRS.some((dir) =>
+        resolved.startsWith(path.resolve(dir) + path.sep),
+      )
+    ) {
       console.error(`[visual-prune] пропуск вне каталога эталонов: ${file}`);
       process.exitCode = 1;
       continue;

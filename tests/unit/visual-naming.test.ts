@@ -14,7 +14,8 @@ import { readJson } from '@tests/support';
  *   1. каждый PNG называется по схеме
  *        <страница>-[<игра>]-[<доп. поле>]-<язык>.png
  *      где игра — dnd/dh (только для игровых экранов), язык — en/ru;
- *   2. каждый PNG из __screenshots__ реально используется в спеке;
+ *   2. каждый PNG из __screenshots__ (общий host-корень и папки плагинов)
+ *      реально используется в спеке;
  *   3. каждый вызов screenshotPage/screenshotElement даёт существующий PNG;
  *   4. покрытие: языки, уникальные секции D&D/DH, режимы чтения и
  *      редактирования, mobile-варианты.
@@ -27,14 +28,39 @@ const VISUAL_DIR = path.join(ROOT, 'tests', 'visual');
 const SHOTS_DIR = path.join(VISUAL_DIR, '__screenshots__');
 const PLUGINS_DIR = path.join(ROOT, 'src', 'games');
 // Проекты Playwright: host (tests/visual) и плагины (src/games/*/tests/visual).
-const PROJECTS = [
-  'desktop',
-  'mobile',
-  'tablet',
+const HOST_PROJECTS = ['desktop', 'mobile', 'tablet'] as const;
+const PLUGIN_PROJECTS = [
   'desktop-games',
   'mobile-games',
   'tablet-games',
 ] as const;
+const PROJECTS = [...HOST_PROJECTS, ...PLUGIN_PROJECTS] as const;
+
+/**
+ * Корни эталонов плагинов: у каждого свой, рядом со спеками
+ * (`src/games/<id>/tests/visual/__screenshots__`), потому что удаление
+ * плагина должно уносить и его PNG. Host-эталоны остаются в общем
+ * `tests/visual/__screenshots__`.
+ */
+function pluginShotsDirs(): string[] {
+  return fs
+    .readdirSync(PLUGINS_DIR, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) =>
+      path.join(PLUGINS_DIR, entry.name, 'tests', 'visual', '__screenshots__'),
+    )
+    .filter((dir) => fs.existsSync(dir));
+}
+
+/** PNG одного проекта: host читает общий корень, games-проекты — папки плагинов. */
+function projectPngs(project: (typeof PROJECTS)[number]): string[] {
+  const roots = (HOST_PROJECTS as readonly string[]).includes(project)
+    ? [SHOTS_DIR]
+    : pluginShotsDirs();
+  return roots.flatMap((root) =>
+    walk(path.join(root, project)).filter((file) => file.endsWith('.png')),
+  );
+}
 
 interface PluginVisualConfig {
   pluginId: string;
@@ -146,9 +172,7 @@ const referenced = readSpecNames();
 const parsed = referenced.map(parseName);
 
 const pngs = PROJECTS.flatMap((project) =>
-  walk(path.join(SHOTS_DIR, project))
-    .filter((file) => file.endsWith('.png'))
-    .map((file) => path.basename(file)),
+  projectPngs(project).map((file) => path.basename(file)),
 );
 
 const keys = new Map<string, ParsedName[]>();
@@ -191,14 +215,41 @@ describe('визуальные тесты: имена эталонов', () => {
 
   it('нет дублей имён в одном проекте', () => {
     for (const project of PROJECTS) {
-      const files = walk(path.join(SHOTS_DIR, project))
-        .filter((file) => file.endsWith('.png'))
-        .map((file) => path.basename(file));
+      const files = projectPngs(project).map((file) => path.basename(file));
       const dupes = files.filter(
         (name, index) => files.indexOf(name) !== index,
       );
       expect(dupes, `дубли в ${project}`).toEqual([]);
     }
+  });
+
+  it('эталоны игровых проектов не остались в общем каталоге', () => {
+    const strays = PLUGIN_PROJECTS.flatMap((project) =>
+      walk(path.join(SHOTS_DIR, project)),
+    );
+    expect(
+      strays,
+      'PNG плагинов должны лежать в src/games/<id>/tests/visual/__screenshots__',
+    ).toEqual([]);
+  });
+
+  it('у каждого плагина с visual-спеками есть свой каталог эталонов', () => {
+    const missing = fs
+      .readdirSync(PLUGINS_DIR, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .filter((entry) =>
+        fs.existsSync(
+          path.join(PLUGINS_DIR, entry.name, 'tests', 'visual.json'),
+        ),
+      )
+      .map((entry) => entry.name)
+      .filter(
+        (id) =>
+          !fs.existsSync(
+            path.join(PLUGINS_DIR, id, 'tests', 'visual', '__screenshots__'),
+          ),
+      );
+    expect(missing, 'плагин без папки эталонов').toEqual([]);
   });
 });
 

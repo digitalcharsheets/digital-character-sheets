@@ -36,7 +36,6 @@ const ALL_SPECS = [
   'creation',
   'dialogs',
   'docs',
-  'locale',
   'pages',
   'tablet',
   'themes',
@@ -60,9 +59,9 @@ const RULES = [
     specs: 'full',
   },
   {
-    // Эталон плагина: сам PNG ничего не говорит о затронутых host-спеках,
-    // а игровые сценарии живут в src/games — дешевле прогнать всё.
-    pattern: /^tests\/visual\/__screenshots__\/[^/]+-games\//,
+    // Эталон плагина лежит внутрь его папки в src/games: сам PNG ничего не
+    // говорит о затронутых host-спеках, дешевле прогнать всё.
+    pattern: /^src\/games\/[^/]+\/tests\/visual\/__screenshots__\//,
     specs: 'full',
   },
   {
@@ -82,7 +81,7 @@ const RULES = [
   },
   {
     pattern: /^src\/lib\/translations/,
-    specs: ['admin', 'locale', 'pages', 'themes', 'user-menu'],
+    specs: ['admin', 'pages', 'themes', 'user-menu'],
   },
   {
     pattern: /^src\/components\/admin\//,

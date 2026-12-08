@@ -14,6 +14,18 @@ const { defaultBrowserType: _ignored, ...pixel7 } = devices['Pixel 7'];
 
 const baseURL = process.env.DCS_VISUAL_BASE_URL || 'http://127.0.0.1:3000';
 
+/*
+  Эталоны игровых спек лежат в папке самого плагина, рядом со спекой:
+  `src/games/<id>/tests/visual/__screenshots__/<project>/<spec>/<shot>.png`.
+  Общий root `tests/visual/__screenshots__` остаётся только за host-проектами.
+  `{testDir}` здесь — `./src/games`, поэтому `{testFileDir}` даёт
+  `<id>/tests/visual`, а `{testFileBaseName}` сохраняет группировку по спеке.
+  Расширение `.ts` в имени каталога не повторяем: иначе каталоги эталонов
+  выглядят файлами для сканеров, которые обходят `src/games` по расширению.
+*/
+const PLUGIN_SNAPSHOT_TEMPLATE =
+  '{testDir}/{testFileDir}/__screenshots__/{projectName}/{testFileBaseName}/{arg}{ext}';
+
 export default defineConfig({
   testDir: './tests/visual',
   globalSetup: './tests/visual/global-setup.ts',
@@ -132,9 +144,9 @@ export default defineConfig({
       /*
         Спеки плагинов: `src/games/<id>/tests/visual/*.visual.spec.ts`.
         Отдельный testDir, потому что host-проекты сканируют только
-        tests/visual. `snapshotPathTemplate` на уровне проекта возвращает
-        эталоны в общий root tests/visual/__screenshots__ — новая игра не
-        двигает host-эталоны и не требует правок конфига.
+        tests/visual. `snapshotPathTemplate` на уровне проекта кладёт эталоны
+        внутрь папки плагина, рядом со спекой — удаление игры уносит и их, а
+        host-эталоны не двигаются.
 
         `grepInvert` — тот же контракт тегов, что у host-проектов: `@desktop`
         снимается только в desktop-games, `@mobile` — только в mobile-games.
@@ -145,8 +157,7 @@ export default defineConfig({
       testDir: './src/games',
       testMatch: '**/tests/visual/*.visual.spec.ts',
       grepInvert: /@mobile|@tablet/,
-      snapshotPathTemplate:
-        'tests/visual/__screenshots__/{projectName}/{testFilePath}/{arg}{ext}',
+      snapshotPathTemplate: PLUGIN_SNAPSHOT_TEMPLATE,
       use: {
         viewport: { width: 1440, height: 900 },
         deviceScaleFactor: 1,
@@ -158,15 +169,14 @@ export default defineConfig({
       /*
         Планшетные эталоны плагинов: 1024x768, только тесты с тегом `@tablet`.
         Полоса 768..1299px — та, где у обеих редакций Dark Heresy жили
-        вёрстко-баги; сценарий листа принадлежит игре, поэтому эталоны лежат
-        рядом с ней, а не в host-проекте `tablet`.
+        вёрстко-баги; сценарий листа принадлежит игре, поэтому и эталоны лежат
+        в папке плагина, рядом со спекой, а не в host-проекте `tablet`.
       */
       name: 'tablet-games',
       testDir: './src/games',
       testMatch: '**/tests/visual/*.visual.spec.ts',
       grep: /@tablet/,
-      snapshotPathTemplate:
-        'tests/visual/__screenshots__/{projectName}/{testFilePath}/{arg}{ext}',
+      snapshotPathTemplate: PLUGIN_SNAPSHOT_TEMPLATE,
       use: {
         viewport: { width: 1024, height: 768 },
         deviceScaleFactor: 1,
@@ -179,8 +189,7 @@ export default defineConfig({
       testDir: './src/games',
       testMatch: '**/tests/visual/*.visual.spec.ts',
       grepInvert: /@desktop|@tablet/,
-      snapshotPathTemplate:
-        'tests/visual/__screenshots__/{projectName}/{testFilePath}/{arg}{ext}',
+      snapshotPathTemplate: PLUGIN_SNAPSHOT_TEMPLATE,
       use: {
         ...pixel7,
         deviceScaleFactor: 2.625,
