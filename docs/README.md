@@ -51,6 +51,10 @@ deploying lives here, one topic per page.
 - **`docs/`** — engineering details: architecture, storage, API, admin,
   development, testing, deployment, formats. This is the place for "how it
   works" and "how to work on it".
+- **Plugin documentation** — an edition's rules, data packs and test list live
+  next to its code, in `src/games/<id>/README.md`; it travels with the plugin
+  folder and is not a page of `/docs`. The map only points to it from
+  [game-modules.md](game-modules.md).
 - **Do not** put transient status, progress logs, audit dumps or a backlog here.
   Those belong in issues / the external backlog. Docs describe the current
   state, not the history of getting there.

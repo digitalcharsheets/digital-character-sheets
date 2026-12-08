@@ -248,7 +248,7 @@ parses every `*.json` in the user's `characters/` directory; a broken file is
 skipped rather than failing the whole list.
 
 `CharacterBase.schemaVersion` is per module: `dnd5e` stays at `2`, `dh1`
-writes `10` and `dh2` writes `7` (`src/games/dh1/schema-version.ts`,
+writes `10` and `dh2` writes `8` (`src/games/dh1/schema-version.ts`,
 `src/games/dh2/schema-version.ts`) after the DH1APP, 2e-generation,
 structured-conditions, canonical-gender, legacy-notes, derived-rank and
 armour-weight field sets. Each plugin declares the chain in `plugin.json` and implements the steps

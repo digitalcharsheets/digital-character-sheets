@@ -1,0 +1,72 @@
+# Dungeons & Dragons — 5th Edition (`dnd5e`)
+
+The D&D 5e game plugin: `systemId` `dnd5e`, `shortCode` `dnd5e`, sheet schema
+v2, `defaultStatus` `published`. The folder owns its types, schema, defaults,
+demo, normalization, export/Excel, sheet, creation form and dictionaries; the
+core knows it only through [`plugin.json`](plugin.json) and the module in
+[`index.ts`](index.ts). The manifest, module contract and import boundaries are
+documented in [game-modules.md](../../../docs/game-modules.md) and
+[plugin-sdk.md](../../../docs/plugin-sdk.md); the folder skeleton and the layout
+gate are in [plugin-layout.md](../../../docs/plugin-layout.md).
+
+## Sheet
+
+The plugin ships a custom sheet and creation form ([`sheet.tsx`](sheet.tsx),
+[`create-form.tsx`](create-form.tsx)). `sheet.tsx` assembles 14 section
+placements from 11 section components in [`sections/`](sections) — the compact
+layout mounts a few of them twice — covering info, progression, ability scores,
+saves and skills, combat, inventory and attunement, spells, companions, divine
+boons and narrative.
+
+- **Epic boons** — the level-20+ Divine Boons block
+  ([`sections/divine-boons-section.tsx`](sections/divine-boons-section.tsx)) and
+  its dialog; the key list is game data owned by the plugin in
+  [`epic-boons.ts`](epic-boons.ts). The block is shown at level 20 or when
+  `allowDivineBoonsBeforeLevel20` is set, and the compact navigation exposes it
+  only at level 20.
+- **Embedded companions** — companions live inside the sheet
+  (`character.companions`) and are opened through a virtual `companion-*` id by
+  `findEmbedded`/`updateEmbedded`; the plugin's implementation is
+  [`embedded.ts`](embedded.ts).
+- **Derived values** — `derive` computes proficiency bonus, saving throws,
+  skills, spell save DC and the attack bonus/DC of each spellcasting entry
+  ([`derive.ts`](derive.ts)); the manifest lists the derived fields.
+- **UI slots** — all six slots (header actions and subtitle, compact nav, card
+  summary, house rules dialog, bulk editor) are assembled in [`ui.ts`](ui.ts);
+  the edition theme tokens and the plugin font are declared in the manifest.
+- **Migrations** — a single step, `1 → 2`: the host writes `systemId` and the
+  step drops the legacy `edition` field.
+
+## Tests
+
+Unit tests live in [`tests/unit/`](tests/unit) and run from the repository root
+with `npm run test:plugin -- dnd5e` (or the whole `npm test`):
+
+- `module.test.ts` — manifest metadata and entry points, schema rejection,
+  export adapter and defaults without Dark Heresy fields;
+- `contract.test.ts` — declared UI slots, compact navigation at level 20 and
+  the bulk-editor tabs;
+- `creation.test.ts` — edition-specific sheet fields in the creation defaults
+  (spells, saves, spellcasting entries, divine boons);
+- `legacy.test.ts` — legacy `gameSystem` aliases resolved through
+  `plugin.json#aliases`;
+- `bulk-editor.test.ts` — the ability-score and vitals tables behind
+  `/stats-editor`;
+- `i18n-labels.test.ts` — the dictionary-usage guard for unused keys.
+
+Visual specs live in [`tests/visual/`](tests/visual) and run with
+`npm run test:visual:plugin -- dnd5e`: `create-form`, `creation`, `demo`,
+`sheets`, `editing`, `dialogs`, `locale`, `themes` and `bulk-editor`.
+[`tests/visual.json`](tests/visual.json) declares the screenshots the naming
+gate requires. Playwright writes the baselines next to the specs, in
+`tests/visual/__screenshots__/<project>/<spec>/*.png` (`<project>` is
+`desktop-games`, `mobile-games` or `tablet-games`); they are generated with
+`npm run test:visual:update` and never edited by hand. Conventions and the
+pre-deploy gate are in [testing.md](../../../docs/testing.md).
+
+## Related
+
+- [game-modules.md](../../../docs/game-modules.md) — registry and module contract
+- [plugin-layout.md](../../../docs/plugin-layout.md) — folder skeleton and gate
+- [data-storage.md](../../../docs/data-storage.md) — stored sheet fields
+- [testing.md](../../../docs/testing.md) — unit and visual test rules

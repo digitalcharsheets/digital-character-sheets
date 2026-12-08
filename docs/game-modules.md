@@ -32,6 +32,7 @@ src/games/
     excel.ts                generic Excel section writer used by all modules
   dnd5e/
     plugin.json             manifest: id, order, entry points, i18n, demo
+    README.md               plugin documentation: sheet, sections, tests
     index.ts                module object + named entry points
     types.ts, schema.ts, schema-version.ts, defaults.ts, demo.ts
     normalize.ts, merge.ts  legacy normalization + import merge
@@ -42,8 +43,11 @@ src/games/
     sections/*.tsx          sheet sections
     slots/*                 header/card/compact-nav slot components
     tests/unit, tests/visual, tests/fixtures, tests/visual.json
+    tests/visual/__screenshots__/<project>/<spec>/*.png
+                            Playwright baselines, next to the spec
   dh1/                      independent 1e edition module
     plugin.json             manifest (own copy, not shared with dh2)
+    README.md               plugin documentation: rank graph, editions, tests
     index.ts                module object + named entry points
     types.ts, schemas.ts, schema.ts, schema-version.ts, defaults.ts, demo.ts
     normalize.ts, merge.ts  legacy normalization + import merge (own copies)
@@ -56,15 +60,22 @@ src/games/
     ui.ts, bulk-editor.ts, slots/*, sections/*
     i18n/{en,ru}.json       dictionary (keys games.dh1.* and dh1.*)
     tests/unit, tests/visual, tests/fixtures, tests/visual.json
+    tests/visual/__screenshots__/<project>/<spec>/*.png
+                            Playwright baselines, next to the spec
   dh2/                      independent 2e edition module
     (same skeleton; keys games.dh2.* and dh2.*)
+    README.md               plugin documentation: data pack, 2e rules, tests
     dh2e-data.ts, dh2e-reference.ts, dh2e-rules.ts, dh2e-*.ts
-                            generated 2e data pack (see below)
+                            generated 2e data pack (see its README)
     scripts/generate.mjs    generator for the data pack, lives with the edition
+    tests/visual/__screenshots__/<project>/<spec>/*.png
+                            Playwright baselines, next to the spec
 ```
 
 The full skeleton, required files and naming rules are in
 [plugin-layout.md](plugin-layout.md) and checked by `npm run plugins:layout`.
+A plugin `README.md` is its documentation and the `__screenshots__` tree holds
+the Playwright baselines generated from its specs; neither is part of the gate.
 Two editions of one family are independent (D10): they share the skeleton, the
 concept file names and the test topics, but not mechanics, dictionaries or UI
 sections.
@@ -96,134 +107,27 @@ as portable JSON or Excel; history and the dashboard label do not depend on the
 module being present. `tests/unit/games/removed-plugin.test.ts` locks this
 behaviour.
 
-## Second-edition data pack (dh2)
+## Edition-specific documentation
 
-`src/games/dh2/dh2e-*.ts` are generated files: they carry the 2e reference
-data (home worlds, backgrounds, roles, aptitudes, divinations, skills,
-talents, disciplines, psychic powers, elite advances, XP cost tables) taken
-from an external content catalog (`catalog.json` and `rules.json`).
+The rules and reference data of one edition belong to its plugin, not to this
+page. Each shipped game keeps a `src/games/<id>/README.md` next to the code:
 
-The module never reads that catalog at runtime; the generated files are
-committed. The generator lives in the plugin folder — the data pack belongs to
-the edition, not to the core tooling — so rebuild after the catalog changes
-with:
+- `src/games/dh1/README.md` — the career rank graph, Adepta Sororitas, the 15
+  alternate ranks, the 1e legacy fields and the dh1/dh2 comparison table
+  (`Editions at a glance`).
+- `src/games/dh2/README.md` — the generated 2e data pack and the sheet rules
+  that only exist in 2e (aptitudes, psychic, elite advances, starting package,
+  influence/requisition, wounds/fate).
+- `src/games/dnd5e/README.md` — the 5e sheet, epic boons and companions.
+- `src/games/sandbox/README.md` — the reference plugin and the pattern catalog.
 
-```sh
-DCS_CONTENT_DIR=/path/to/content/dh2 node src/games/dh2/scripts/generate.mjs
-DCS_CONTENT_DIR=/path/to/content/dh2 node src/games/dh2/scripts/generate.mjs --check
-```
+This page keeps the parts that are shared by every plugin: the registry, the
+manifest, the module contract, the import boundaries and
+[`src/games/shared`](../src/games/shared). Edition documentation follows the
+same rules as `docs/` (English, one topic, link to the code) and travels with
+the plugin folder; see [Plugin-owned documentation](#plugin-owned-documentation).
 
-Elite advances carry a structured `prereq` list (characteristic minimum,
-background, gender, another elite, a trait). The generator validates every
-reference and writes it as `requirements`; a typo fails the generator's
-`--check` instead of producing a silent no-op. The sheet checks the
-requirements it can compare (background, gender, characteristics, elites) and
-shows red warnings, while a `trait` stays a hint because traits are free text
-on the sheet.
-
-`DCS_CONTENT_DIR` points to the external catalog (default `./content/dh2`).
-The generator owns only the `dh2.catalog.*` slice of
-`src/games/dh2/i18n/{en,ru}.json`; every other key is hand-written. Drift is
-caught by the edition's own unit test
-(`src/games/dh2/tests/unit/data-pack-freshness.test.ts`, part of `npm run verify`):
-when the catalog is present, stale generated files fail the unit step; without
-it the test is skipped with a reason.
-Nothing in `scripts/predeploy.sh` or `package.json` mentions the edition.
-
-## First-edition rank graph (dh1)
-
-`src/games/dh1/rank-graph.generated.ts` is a generated file: each career is a
-graph of rank nodes (`expFrom`/`expTo`, `next`, `kind`, `pathName`), and the
-career declares `startRankId`. The source is the external DH1 content catalog,
-so one model covers the eight core careers and the Adepta Sororitas: mandatory
-forks (Guardsman 6000, Psyker 2000), an optional alternate (Adept 2000
-Chirurgeon) and convergence (Chirurgeon returns to Scholar).
-
-Rebuild and check:
-
-```sh
-DCS_CONTENT_DIR=/path/to/content/dh1 node src/games/dh1/scripts/generate.mjs
-DCS_CONTENT_DIR=/path/to/content/dh1 node src/games/dh1/scripts/generate.mjs --check
-```
-
-The generator owns only the `dh1.rank.*` slice of
-`src/games/dh1/i18n/{en,ru}.json`; every other key is hand-written. Labels are
-per node, not per English name, so the same `Novice` can be «Неофит» for a
-Cleric and «Неофитка» for a Sister of Battle. Drift is caught by
-`src/games/dh1/tests/unit/rank-graph-freshness.test.ts` (skipped with a reason
-when the catalog is absent).
-
-The same graph covers the optional **Adepta Sororitas** career from the
-Inquisitor's Handbook: `Novice → Cantus → Constantia`, three branches at 2000
-(`Diologous`, `Hospitaller`, `Militant`), a second rank in each branch at 3000,
-a third at 6000, convergence at `Superior` 8000 and `Legatine` 10000. The
-career's catalog `props.restrictions` (gender, four native worlds, zero
-Corruption, GM approval) are emitted as `CAREER_RESTRICTIONS`. Only the
-gender and the home-world list are hard rules in the creation form: the gender
-is locked to female and the world select is filtered. The book's ban on
-Corruption and the GM permission are shown as small hints; they are not
-checkboxes and do not disable the inputs, because the table may allow an
-exception. Insanity is not restricted by the book and is not modelled as a
-restriction.
-
-Table 2-3 of the Inquisitor's Handbook adds **15 alternate career ranks**. The
-catalog marks them with `props.alternative`, `props.careerIds` and
-`props.minRank`; the generator inserts a node for every allowed career (and per
-branch, when the rank sits inside a branch) as an optional `next` of the
-previous tier. The standard rank stays the default, the dialog labels the
-option “Requires GM approval”, and the choice goes to `rankChoices` like any
-other fork. After the replaced tier the alternative is no longer offered and
-the normal ladder continues. The book's prerequisites, unique advances and the
-“later than the minimum rank” case are deliberately not modelled.
-
-The sheet walks the graph with `rankStateForCharacter`
-(`src/games/dh1/rank-graph.ts`): spent XP opens the next node, a choice from
-`rankChoices` picks the branch, and a fork without a choice returns `fork` plus
-its options instead of guessing. A mandatory fork opens the dialog by itself and
-keeps the previous rank until the player chooses; an optional alternate only
-adds a button, because the standard path already works. The choice is locked
-after creation — only the import review unlocks it (`creation-review.ts`), and
-the lock is a UI rule, not a server check.
-
-## Edition differences (dh1 vs dh2)
-
-The modules intentionally duplicate code (D10). Where the rules differ, the
-sheet follows the edition instead of sharing a switch:
-
-| Area | dh1 (1e) | dh2 (2e) |
-| --- | --- | --- |
-| Progression | career path, rank graph and `rankChoices` (fork → chosen node); `rank` and `characterClass` are derived from career and spent XP | no ranks or paths; manual XP journal |
-| Wealth | throne gelt and monthly income on the sheet; the "Collect salary" button adds the monthly income to the current capital | wealth hidden; Influence is the resource |
-| Requisition | not a rule | Influence + availability/craftsmanship target (`influence.ts`) |
-| Psychic | one discipline plus a power list (`psy.discipline`) | psyker-only psy rating (1→10, 200 × new rating), free-text disciplines/powers, elite advances |
-| Identity | `identity.gender`/`build`/`handedness`; legacy `identity.playerName` is not a sheet field and is dropped from export | `gender` is shown; no player name |
-| Creation hints | world starting profile and starting packages | aptitude choices, wound/fate ranges, Influence acquisition limit |
-
-Common behaviour is mirrored on purpose: creation fields, the XP journal,
-history labels, compact view and the export channels (JSON/Excel). Rules are
-kept in the module, not in the core; see `docs/data-storage.md` for fields.
-
-DH1 keeps its v6 legacy in the «Наследие» notes tab: `traits`,
-`eliteAdvances`, insanity degree/trauma modifier and corruption degree/test are
-not shown by the sheet, JSON or Excel, and the workspace field inventory marks
-them `missing`. `psy.testedAgainst` deliberately stays one free-text line
-instead of the paper sheet's nine characteristic cells.
-
-**Terminology (RU).** Both editions call the advance «элитное улучшение» /
-«элитные улучшения»; the Peer talent is «Связи (X)», as in the DH2 book (EN
-keeps `Peer`); psy rating is «Пси-рейтинг». The DH1 paper sheet's collection
-label «Взятые наборы элитных улучшений» stays as the sheet wording.
-
-The experience block works the same in both editions: current and spent XP are
-read-only text until Edit, and the derived free XP (`experience −
-totalExpSpent`) turns `text-destructive` when negative. The value is a
-computed number, not a stored field, and it is not clamped.
-
-Both creation forms require only the character name. Home world, career or
-background/role, divination and the rest may stay empty and be chosen later on
-the sheet while the creation field is still empty.
-
-### Creation review after import
+## Creation review after import
 
 An imported sheet opens in review mode: the creation locks are lifted until
 the player confirms the choices. The flag lives in the browser tab only
@@ -233,45 +137,6 @@ stays disabled until the required fields are filled (dh1: `homeWorld` and
 `careerPath`; dh2: `homeWorld`, `background` and `role`). The banner and the
 store are shared (`src/games/shared/`), so a plugin can opt in without a core
 change; D&D 5e does not use them.
-
-### Second-edition sheet rules
-
-The 2e module owns the rules that only exist in that edition:
-
-- **Aptitudes** — `deriveAptitudes` (`dh2e-aptitudes.ts`) builds the profile
-  from world, background and role; `chosen` keeps the player's background/role
-  picks and duplicate replacements. The sheet block with sources and
-  duplicates is editable (`aptitudes-sheet.ts`).
-- **Psychic** — the block appears for characters with the Psyker elite
-  advance (or with psy data already on the sheet, so legacy sheets keep it);
-  `psy.ts` computes the rating price (200 × new rating, steps 1→10) and writes
-  a `psy-rating` journal entry. Buying «Псайкер» sets the rating to 1, and the
-  Mystic role takes that advance for free. Disciplines and powers are free
-  text; the Focus Power hint shows Willpower with purchases.
-- **Elite advances** — `elite.ts` lists available advances, their
-  prerequisites and cost; purchase writes `elite-advance` to the journal.
-  Removing the advance from the block or deleting its journal row is symmetric:
-  both drop the id and the row and return the cost to `totalExpSpent` (a legacy
-  sheet without a row loses only the id). Instant changes are a memo only; the
-  psy rating 1 of «Псайкер» is the exception because the Psychic block reads it.
-  The memo bullets are hand-written in `elite.ts` (`eliteMemoKeys`) and live in
-  the plugin's i18n, not in the generated `dh2.catalog.*` (the catalog is still
-  unsanitized); `changeKeys` stays as a fallback for unknown ids.
-- **Starting package** — `Dh2eBackground` may carry optional
-  `startingTraits`, `startingCorruption` and `startingMalignancy`; the creation
-  form shows them as hints and the player applies them to the sheet manually.
-  DH1/DH2 also write a markdown hint sheet into `notes` and ask the host to
-  open Notes once after creation (`CreateFormCompletion.openNotes`).
-- **Influence / Requisition** — `influence.ts` caps creation acquisitions at
-  the Influence bonus (Scarce −10 or better) and computes the Requisition
-  target from the availability/craftsmanship tables (book p. 141). Influence
-  has no advancement steps: it changes through play and GM decisions, so the
-  sheet edits it with a `−/+` stepper (the edit mode also accepts a typed
-  value). Migration v7 folds old advance flags into the base value.
-- **Wounds/Fate** — `dh2e-starting-profile.ts` shows the world range and
-  prefills the minimum; the player enters the roll.
-
-All of these are mirrored in behaviour, not shared with `dh1` (D10).
 
 ## Plugin manifest
 
@@ -403,7 +268,7 @@ per-game save handlers out of the page.
 | `defaultStatus` | `published` / `test` / `hidden`; runtime override in the game catalog. |
 | `nameKey`, `descriptionKey` | i18n keys; names are never stored in sheets. |
 | `shortCode` | Locale-independent edition code for the admin character list (`dnd5e`, `dh1e`, `dh2e`); declared in `plugin.json#shortCode` and duplicated in the module, not translated, the full game + edition goes to the tooltip (D29). |
-| `schemaVersion` | Sheet format written by the module: `2` for `dnd5e`, `9` for `dh1`, `6` for `dh2`; manifests declare it and the migration chain ends here. |
+| `schemaVersion` | Sheet format written by the module: `2` for `dnd5e`, `10` for `dh1`, `8` for `dh2`; manifests declare it and the migration chain ends here. |
 | `schema` | Zod schema; `ZodType<TCharacter>` makes `tsc` check it against the type. |
 | `i18n` | Declared locales (`en`/`ru` plus optional extras), merged by the core with an en↔ru fallback. |
 | `capabilities` | Fixed feature flags of the module (edition, +30, fatigue field). |
@@ -444,6 +309,8 @@ per-game save handlers out of the page.
      points the manifest references (`createDefaults`, `createDemo`,
      `toPortableJson`, `buildExcelSections`).
    - `plugin.json` — the manifest (see *Plugin manifest*).
+   - `README.md` — the edition's own documentation: what it adds, its rules
+     and test list (English, not gated; see *Plugin-owned documentation*).
 2. **Manifest** — add `src/games/dh3/plugin.json` (see *Plugin manifest*
    above) and run `npm run plugins:generate`. The registry is generated; no
    core edit is needed.
@@ -476,8 +343,9 @@ per-game save handlers out of the page.
    - migration test if legacy data exists;
    - a dummy module test in `game-registry.test.ts` proves that a new edition
      needs no core changes.
-8. **Docs** — add the edition to `docs/data-storage.md` (if its fields differ)
-   and mention it in the admin visibility table.
+8. **Docs** — add the edition to `docs/data-storage.md` (if its fields differ),
+   mention it in the admin visibility table, and start
+   `src/games/<id>/README.md` with the edition rules and its tests.
 
 ## Rules
 
@@ -523,28 +391,11 @@ per-game save handlers out of the page.
 ## Sandbox: a shipped test game
 
 `src/games/sandbox` is a real plugin in the shipping build with
-`defaultStatus: "test"`: only testers and admins see it in the creation wizard
-and the admin list; an admin can change its visibility in `/admin` like any
-other game. It is the executable answer to "what does a game get from the
-core?" and is intentionally small:
-
-- its own schema, defaults, demo, export/Excel, migrations and i18n
-  (`sandbox.*` keys in its own dictionaries);
-- all optional SDK branches: `derive`/`derived`, `import.normalize`/`merge`,
-  `history`, a legacy-import converter and a nested companion
-  (`findEmbedded`/`updateEmbedded`);
-- a custom React sheet and creation form, all six UI slots and its own tab
-  icon (`assets/favicon.svg`, rendered to PNG by `npm run icons:build`);
-- a layout CSS module (`sheet.module.css`) with its own breakpoints, and a
-  scoped `ui.theme` (light, dark and warm tokens) — all without a single line in
-  `src/app/globals.css`;
-- a custom font (Forum): two `woff2` subsets and `OFL.txt` in `assets/`,
-  `@font-face` in `sheet.module.css` and `ui.theme.font` in the manifest; the
-  sheet's `CardTitle`s opt in with `font-headline`.
-
-The difference from the fixture below: `tests/fixtures/example-plugin` is
-copied into temporary folders by unit tests and is never built by Next; the
-sandbox is built, rendered by the real app and visible to staff.
+`defaultStatus: "test"`: only testers and admins see it, and an admin can change
+that in `/admin` like any other game. It is the executable answer to "what does
+a game get from the core?" — the sheet, optional SDK branches, theme, font and
+tests are documented in `src/games/sandbox/README.md`, and
+`src/games/sandbox/PATTERNS.md` indexes the transferable patterns.
 
 ## Reference plugin (fixture)
 
@@ -649,3 +500,23 @@ their demo list, and is toggled by an admin in **/admin → Games & editions**
 (`showOnDemo` in the admin API). At most `DEMO_MAX` (3) editions are shown, in
 registry order. The list is computed by the server for every visitor, so a guest
 and an admin see the same demo.
+
+## Plugin-owned documentation
+
+Edition-specific documentation lives with the plugin, so it is versioned and
+removed together with the code:
+
+- `src/games/dh1/README.md` — rank graph, careers, 1e legacy fields, the
+  dh1/dh2 comparison table;
+- `src/games/dh2/README.md` — data pack, 2e sheet rules, shared-with-DH1
+  behaviour;
+- `src/games/dnd5e/README.md` — the 5e sheet, epic boons and companions;
+- `src/games/sandbox/README.md` — the reference plugin, pointing at
+  `src/games/sandbox/PATTERNS.md`.
+
+`CHANGELOG.md` and `README.md` travel with the plugin: a release that changes
+one game records it in `src/games/<id>/CHANGELOG.md`, while the root
+`CHANGELOG.md` keeps the core and the Plugin SDK (see
+[development.md](development.md#versions-and-changelog)). A plugin README is
+documentation, not part of the layout gate — `docs/plugin-layout.md` lists it
+among the plugin files, and `npm run plugins:layout` does not require it.
