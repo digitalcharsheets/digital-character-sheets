@@ -240,6 +240,37 @@ test.describe('черновик гостя и вход в аккаунт', () =>
     await expect(page.getByTestId('pending-draft')).toHaveCount(0);
   });
 
+  test('вход на той же странице: черновик не уводит обратно в мастер', async ({
+    page,
+    context,
+  }) => {
+    await prepare(context, { authenticated: false, theme: 'light' });
+    const { account } = await seedExistingAccount(page);
+
+    await createGuestDraft(page, 'Redirect Hero');
+
+    // Возврат на мастер создания после входа показывал пустую форму: форма
+    // не переживает переход, а черновик ждёт плашкой на дашборде.
+    expect(
+      new URL(page.url()).searchParams.get('next'),
+      'черновик не просит вернуться в /new',
+    ).toBeNull();
+
+    // Важно войти именно на этой странице: `signInViaUI` открывает /login
+    // заново и потерял бы `next` из адреса, то есть не поймал бы регрессию.
+    await page
+      .getByLabel('Username or Email', { exact: true })
+      .fill(account.username);
+    await page.getByLabel('Password', { exact: true }).fill(account.password);
+    await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+
+    await expect(page).toHaveURL((url) => url.pathname === '/', {
+      timeout: 30_000,
+    });
+    await expect(page.getByTestId('pending-draft')).toBeVisible();
+    await expect(page.getByTestId('create-step-form')).toHaveCount(0);
+  });
+
   test('регистрация: черновик гостя сразу становится персонажем', async ({
     page,
     context,

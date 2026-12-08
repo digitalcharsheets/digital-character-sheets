@@ -39,6 +39,29 @@ test.describe('возврат после входа по прямой ссылк
     expect(new URL(page.url()).pathname).toBe(sheetPath(characterId));
   });
 
+  test('старая ссылка с next на мастер создания ведёт на главную', async ({
+    page,
+    context,
+  }) => {
+    const state = getState();
+
+    await prepare(context, { authenticated: false });
+    // Такие ссылки остались в закладках и истории с прежнего поведения:
+    // мастер после входа показывает пустую форму, поэтому цель отбрасываем.
+    await openApp(
+      page,
+      `/login?next=${encodeURIComponent('/new?game=probe&edition=probe')}`,
+    );
+
+    await page.getByLabel('Username or Email').fill(state.username);
+    await page.getByLabel('Password', { exact: true }).fill(state.password);
+    await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+
+    await expect(page).toHaveURL((url) => url.pathname === '/', {
+      timeout: 15_000,
+    });
+  });
+
   test('вход без next ведёт на главную, как раньше', async ({
     page,
     context,

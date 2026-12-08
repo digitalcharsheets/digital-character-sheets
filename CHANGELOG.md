@@ -73,6 +73,10 @@ of the app release and remain in the history below.
 
 ### Fixed
 
+- Signing in with a guest character draft no longer lands on the creation
+  wizard. The login page ignores `next` targets on `/new`, `/new/*` and
+  `/demo`: the draft form is not resumable and the draft itself waits on the
+  dashboard (registration still creates it right away).
 - Deleting an account releases its verified e-mail index entry immediately;
   the address is held by the trash reservation, so it cannot be taken by a new
   account and is restored with the account.

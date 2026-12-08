@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { loginPath, safeInternalPath } from '@/lib/routes';
+import { loginPath, resumableReturnPath, safeInternalPath } from '@/lib/routes';
 
 describe('safeInternalPath', () => {
   it('пропускает внутренние пути', () => {
@@ -34,5 +34,36 @@ describe('loginPath', () => {
     expect(loginPath('https://evil.example/x')).toBe('/login');
     expect(loginPath('//evil.example/x')).toBe('/login');
     expect(loginPath('/login?next=/x')).toBe('/login');
+  });
+
+  it('мастер создания и демо не становятся next', () => {
+    // Гость создал персонажа на /new: форма после входа пуста, черновик
+    // ждёт на дашборде, поэтому next на мастер — потеря, а не возврат.
+    expect(loginPath('/new')).toBe('/login');
+    expect(loginPath('/new?game=probe&edition=probe')).toBe('/login');
+    expect(loginPath('/new/manual')).toBe('/login');
+    expect(loginPath('/demo')).toBe('/login');
+    expect(loginPath('/demo?game=probe')).toBe('/login');
+  });
+});
+
+describe('resumableReturnPath', () => {
+  it('оставляет листы и служебные страницы', () => {
+    expect(resumableReturnPath('/character/abc')).toBe('/character/abc');
+    expect(resumableReturnPath('/settings?tab=interface')).toBe(
+      '/settings?tab=interface',
+    );
+    expect(resumableReturnPath('/archive')).toBe('/archive');
+  });
+
+  it('отбрасывает одноразовые страницы и небезопасные адреса', () => {
+    expect(resumableReturnPath('/new')).toBeNull();
+    expect(resumableReturnPath('/new?game=probe')).toBeNull();
+    expect(resumableReturnPath('/new/manual')).toBeNull();
+    expect(resumableReturnPath('/demo')).toBeNull();
+    expect(resumableReturnPath('/login?next=/x')).toBeNull();
+    expect(resumableReturnPath('https://evil.example/x')).toBeNull();
+    expect(resumableReturnPath(null)).toBeNull();
+    expect(resumableReturnPath('')).toBeNull();
   });
 });

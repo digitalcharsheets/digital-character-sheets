@@ -34,13 +34,40 @@ export function currentPathname(): string | null {
 }
 
 /**
+ * Куда после входа возвращаться бессмысленно:
+ * - `/login` — петля;
+ * - `/new` — мастер создания; форма живёт в состоянии страницы и после
+ *   перехода на вход пуста, а черновик гостя ждёт в sessionStorage и
+ *   показывается на дашборде;
+ * - `/demo` — витрина для гостя, после входа уместнее собственный дашборд.
+ */
+const NON_RESUMABLE_PATHS = ['/login', '/new', '/demo'];
+
+/**
+ * Путь, на который имеет смысл вернуть после входа. Возвращает `null`, если
+ * путь не внутренний, небезопасный или ведёт на одноразовую страницу
+ * (`NON_RESUMABLE_PATHS`).
+ */
+export function resumableReturnPath(
+  value: string | null | undefined,
+): string | null {
+  const target = safeInternalPath(value, '');
+  if (!target) return null;
+  const pathname = target.split('?')[0];
+  const blocked = NON_RESUMABLE_PATHS.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+  return blocked ? null : target;
+}
+
+/**
  * Вход с возвратом: `/login?next=<путь>`. Гость, открывший ссылку на лист,
- * после входа попадает обратно на лист, а не на главную. Небезопасный или
- * ведущий на сам `/login` путь отбрасывается — иначе получился бы цикл.
+ * после входа попадает обратно на лист, а не на главную. Небезопасный,
+ * ведущий на сам `/login` или на одноразовую страницу путь отбрасывается.
  */
 export function loginPath(next?: string | null): string {
-  const target = safeInternalPath(next, '');
-  if (!target || target.startsWith('/login')) return '/login';
+  const target = resumableReturnPath(next);
+  if (!target) return '/login';
   return `/login?next=${encodeURIComponent(target)}`;
 }
 

@@ -30,7 +30,7 @@ import { downloadJSON } from '@/lib/download';
 import type { Language } from '@/lib/language';
 import { PRIVACY_VERSION } from '@/lib/legal/privacy';
 import { PENDING_CHARACTER_KEY } from '@/lib/pending-draft';
-import { safeInternalPath } from '@/lib/routes';
+import { resumableReturnPath } from '@/lib/routes';
 import { MIN_PASSWORD_LENGTH } from '@/lib/security/password-policy';
 import { phrasePolicyError } from '@/lib/security/phrase-policy';
 
@@ -114,9 +114,11 @@ export default function LoginPage() {
 
   useEffect(() => {
     const raw = new URLSearchParams(window.location.search).get('next');
-    // Только свой путь: чужой адрес или `/login` превратились бы в редирект
-    // наружу либо в петлю.
-    setReturnTo(safeInternalPath(raw, '') || null);
+    // Только свой путь и только тот, где после входа что-то ждёт: чужой адрес,
+    // `/login`, мастер создания и демо-витрина отбрасываются (см.
+    // `resumableReturnPath`). Иначе гость после входа снова видел пустую форму
+    // создания вместо дашборда с черновиком.
+    setReturnTo(resumableReturnPath(raw));
   }, []);
 
   // Отсчёт до повторной отправки кода: одна секунда — шаг подписи на кнопке.
