@@ -36,6 +36,13 @@ files are served from a process-local cache (see
         <character-id>.meta.json  deletedAt/expiresAt for the trash entry
       history/
         <character-id>.jsonl    append-only change log (one revision per line)
+  parties/
+    <party-id>/
+      party.json                party (schema v1): members, grants, invite, settings
+      party.json.bak            previous version (one copy)
+      notes.json                GM-only documents, `rev` per document
+      shared.json               notes/handouts with `visibility`
+      journal.json              sessions; `gmNotes` is GM-only
   settings/
     game-catalog.json           runtime visibility/statuses + site title
   index/
@@ -69,8 +76,12 @@ files are served from a process-local cache (see
     users/
       <uid>-<timestamp>/        shadow copy of a deleted account (14 days)
         meta.json               deletedAt/expiresAt/uid
+    parties/
+      <party-id>-<timestamp>/   deleted party (14 days)
+        meta.json               deletedAt/expiresAt/ownerUid/name
   .quarantine/
     <uid>/<id>-<timestamp>.json copy of a sheet that could not be parsed
+    parties/<id>-<timestamp>.json  copy of a broken party.json or document file
     report.jsonl                one line per quarantined file
   .initial-admin.txt            generated bootstrap admin (0600, optional)
 ```
@@ -548,6 +559,52 @@ and sessions are not restored: they were revoked on deletion. The password,
 TOTP secret and sheets come back with the directory. The user-facing “delete
 account” dialog describes a 14-day safety copy, not a promise of restoration;
 the operator copy remains the safety net.
+
+## Parties (game tables)
+
+A party is a shared object read by several accounts, so it lives outside
+`users/<uid>/`: one directory per party, `<data-dir>/parties/<party-id>/`.
+The id is `p_` plus 10 Crockford base32 characters; member ids are `m_…`,
+grant ids `g_…`, note ids `n_…`, shared documents and journal sessions `s_…`.
+Every id is checked before it is turned into a path.
+
+`party.json` (schema v1) holds:
+
+| Field | Meaning |
+| --- | --- |
+| `id`, `name`, `description`, `systemId` | Identity of the table. `systemId` is immutable after creation; another edition means another party. |
+| `ownerUid` | Owner, server-only. The owner is the single `gm` member in P1. |
+| `createdAt`, `updatedAt`, `rev` | Revision of the whole record (`PATCH`, `If-Match`). |
+| `grantsRev` | Separate revision of grants and NPCs, so autosaving notes never moves it. |
+| `archivedAt`, `archivedBy` | Archive marker. The behaviour is P3; the field is already accepted and read-only for members. |
+| `members[]` | `{ id, uid, role: gm\|player, displayName, joinedAt }`. `uid` never leaves the server; `displayName` is a snapshot refreshed from the live profile for API responses. |
+| `grants[]` | `{ id, memberId, characterId, mode: sheet\|summary, permissions, kind: pc\|npc, active, visibleToPlayers, updatedAt }`. A grant is created by the sheet owner only; a GM cannot grant access to someone else's sheet. At most one `active` grant per member, at most 10 active grants per sheet across all parties. |
+| `invite` | `{ hash, createdAt, expiresAt, uses, maxUses }` or `null`. `hash` is `HMAC-SHA256(secret, 'party-invite:' + code)`; the code itself is never written. |
+| `settings` | `{ playersSeeRoster, defaultGrant: { mode, permissions } }`. |
+
+`notes.json` is GM-only and is never read by a player route. `shared.json`
+holds notes and handouts with `visibility: 'all' | member ids`; the server
+filters before sending. `journal.json` holds sessions; `gmNotes` is removed
+from the player payload. Each document carries its own `rev` for `If-Match`,
+and each file carries a `rev`/`updatedAt`.
+
+Limits are checked on the server before a write, count and bytes together:
+20 parties per owner, 50 memberships per user, 50 members and 100 grants per
+party, 10 active grants per sheet, 100 documents per file (200 sessions in the
+journal), 50 000 characters per document body, 2 MiB per notes/shared/journal
+file, 20 MiB per party directory, and 8 MiB for a party request body.
+
+Writes use the same rules as sheets: `writeJsonAtomic` with `.bak`, the global
+`withDataLock` for create/join/delete, and `withSheetLock('party:<id>')` for a
+single party or document file. Functions called from an operation that already
+holds the global lock take `{ locked: true }`, otherwise they would deadlock.
+A broken party or document file is copied to `.quarantine/parties/` and skipped;
+a file with a newer `v` is left untouched and is not rewritten.
+
+Deleting a party (owner only) moves the whole directory to
+`.trash/parties/<party-id>-<timestamp>/` with a `meta.json` for 14 days; members
+lose access immediately. Restoration is operator tooling (P3). The archive
+(`archivedAt`) is a separate, indefinite read-only state, also P3.
 
 ## Character history (change log)
 

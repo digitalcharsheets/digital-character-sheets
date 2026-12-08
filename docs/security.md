@@ -38,6 +38,9 @@ current code.
 | Character history | `users/<uid>/history/<id>.jsonl` | Old values can include notes/backstory that were later deleted from the sheet |
 | Read-only share links | `<data-dir>/shares.json` (SHA-256 only) | Bearer access to one sheet without a session; the raw tokens live only in the owner's dialog/browser |
 | Login index | `index/logins.json` | Maps a login to a uid (the uid is the file path) |
+| Party memberships and grants | `parties/<id>/party.json` | Which account plays which sheet, with which sections visible to the GM |
+| Party invite hashes | `parties/<id>/party.json#invite.hash` | Offline brute force of a short invite code |
+| Party documents | `parties/<id>/{notes,shared,journal}.json` | GM secrets, handouts and recaps; `gmNotes` must not reach players |
 | Ability to sign in as another user | `/api/auth*` | Everything else follows |
 
 ## Trust boundaries
@@ -80,6 +83,11 @@ src/lib (session, storage, auth)    ← path and format validation
 | Cross-site scripting and framing | CSP, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, no third-party image optimizer |
 | Import route abused to create accounts | The Firestore import is not part of the public runtime |
 | Oversized or malformed JSON breaking a sheet | Module schema validation on write, request body limit |
+| Read or modify a party/sheet by guessing `partyId`/`memberId` | Every party route starts with the session, then membership (`404`, not `403`), then role/grant; responses carry member ids, never uid |
+| A GM grants themselves a player's sheet | `PUT /grants` reads the sheet with the caller's uid and refuses the gm role; NPC grants are a separate P2 endpoint |
+| Guessing an invite code or joining by opening a link | 8 Crockford characters, HMAC on disk, 10 attempts/minute per IP+uid, one `404` for wrong/expired/exhausted, and only `POST` mutates membership |
+| A player reads GM notes, hidden handouts or `gmNotes` | Separate files and routes; the player payload is an allowlist and never contains those keys |
+| A party sheet leaks `userId` or closed sections | `mode: summary` refuses the full sheet; `sanitizeCharacterForShare` applies the grant permissions before sending |
 
 ## Invariants
 
@@ -141,6 +149,20 @@ src/lib (session, storage, auth)    ← path and format validation
    sign-in, registration and sheets work; `contactEmail`, verification flags
    and the index are kept, while verify/reset/worker do not run. `email/remove`
    still works — it is a data-deletion right, not a mail operation.
+13. **A party is reachable only through membership and a grant.** There is no
+    access by `partyId` alone: no membership answers `404`, a sheet without a
+    grant answers `404`, and a grant is created by the sheet owner. A GM cannot
+    grant themselves another player's sheet
+    ([`grants.ts`](../src/lib/parties/grants.ts)).
+14. **A party invite is a hashed bearer code and only `POST` joins.** The file
+    stores `HMAC-SHA256`, the code travels in the request body (never a URL),
+    and `GET` never mutates membership. Wrong, expired and exhausted codes share
+    one `404` ([`invites.ts`](../src/lib/parties/invites.ts)).
+15. **A party sheet is read-only and sanitized before sending.** The grant's
+    `mode` and `permissions` decide what leaves the server; `summary` refuses
+    the full sheet, a blocked owner answers `403`, and `userId`/`__*` are
+    removed ([`party-character.ts`](../src/lib/parties/party-character.ts),
+    [`shared-character.ts`](../src/lib/shared-character.ts)).
 
 ## Authentication
 
@@ -250,6 +272,9 @@ window, so only failures count):
 | `POST /api/auth/recover/update` | 5 / 15 min | `429`, `Retry-After` |
 | `PUT /api/auth/profile`, `POST /api/auth/phrase` | 10 / 10 min | `429`, `Retry-After` |
 | `POST /api/auth/re-auth`, `POST /api/auth/profile/delete` | 10 / 10 min | `429`, `Retry-After` |
+| `POST /api/parties/join` | 10 / 1 min | `429`, `Retry-After` |
+| `POST /api/parties` | 10 / 1 min | `429`, `Retry-After` |
+| `POST /api/parties/{id}/invite` | 20 / 1 min | `429`, `Retry-After` |
 
 The limiter keeps a debounced snapshot in `<data-dir>/.state/rate-limit.json`, so
 a restart does not reset the windows. Logins and recovery also have a
@@ -418,6 +443,10 @@ re-hashing; anything unexpected there is worth reading after an upgrade.
 
 - Commit only code. `<data-dir>` — profiles, sheets, history logs, indexes,
   secrets — is runtime state and is never versioned.
+- Party files (`parties/`) are shared by several accounts: they hold member
+  uids, grants and GM documents. A `data/` copy therefore reveals the table
+  graph; it contains no passwords, but treat it like the rest of the data
+  directory. The invite code itself is not stored, only its HMAC.
 - History files keep old values even after the owner removes them from the
   current sheet; the owner-only history screen has an explicit “clear history”
   action, and deleting the sheet/account removes the log. A share link with

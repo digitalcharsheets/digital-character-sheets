@@ -22,6 +22,17 @@ of the app release and remain in the history below.
 
 ### Added
 
+- Server foundation for game tables (`parties`, plan P1): one
+  `data/parties/<id>/` directory per table with members and roles, per-sheet
+  grants (`mode: sheet|summary`, `permissions`), settings, an HMAC invite and a
+  14-day trash. New API: `/api/parties` CRUD, invite management,
+  `PUT /grants` with `If-Match: <grantsRev>`, the roster, a read-only sheet
+  through a grant, owner-only `GET /api/characters/{id}/parties`, and GM
+  notes/handouts/journal with their own limits. The UI follows in P2, the
+  archive behaviour in P3.
+- `DCS_INVITE_KEY` (32 random bytes, base64) keys the party invite HMAC; when
+  it is unset the key is derived from the session secret, so no extra file is
+  needed.
 - API failures that used to pass silently now reach the user as a destructive
   toast or an error state: deleting a character (no more "deleted" when the
   server refused, the card is restored), the dashboard "Backup All" (says the
@@ -35,6 +46,9 @@ of the app release and remain in the history below.
 
 ### Changed
 
+- The HTTP API contract version is `1.3.0` (`X-API-Version`, OpenAPI
+  `info.version`) because the party endpoints are new. The plugin SDK stays at
+  `1.6.0`; `partySummary` and SDK `1.7.0` belong to P2.
 - Filled checkboxes no longer draw a checkmark inside: the checked state is the
   palette fill alone. The `hideIndicator` prop was removed; the DH
   characteristic dots keep the same size and hit box.

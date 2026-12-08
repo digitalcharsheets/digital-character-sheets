@@ -280,6 +280,30 @@ in parallel with `npm test`.
 | Passes locally, times out elsewhere | Raise `testTimeout`/`hookTimeout` in `vitest.config.ts`, or lighten the test |
 | A coverage report is wanted | `@vitest/coverage-v8` is not installed: `npm i -D @vitest/coverage-v8`, then `npx vitest run --coverage` |
 
+### Party tests
+
+The P1 server foundation of game tables is covered by host suites; they do not
+open a browser and do not need a real edition (the fixtures take the first
+installed plugin, `PARTY_TEST_SYSTEM`):
+
+| File | Covers |
+| --- | --- |
+| `tests/unit/parties-record.test.ts` | ids and path safety, `PartyRecordV1` normalization, validation |
+| `tests/unit/parties-store.test.ts` | create/read, `.bak`, broken file and quarantine, newer version, cache, concurrent writes, limits |
+| `tests/unit/parties-access.test.ts` | membership/role matrix, grant lookup, NPC visibility |
+| `tests/unit/parties-grants.test.ts` | full grant replacement, active character, If-Match conflicts, foreign sheet, edition mismatch |
+| `tests/unit/parties-multitable.test.ts` | 10/11 active grants, revoke and promotion, `{locked:true}` without deadlock |
+| `tests/unit/parties-invite.test.ts` | code normalization, HMAC at rest, expiry, maxUses, idempotent join |
+| `tests/unit/api/parties.test.ts` | create/list/detail/patch/delete, owner-only trash |
+| `tests/unit/api/party-invite.test.ts` | issue/status/revoke and validation |
+| `tests/unit/api/party-grants.test.ts` | route-level 428/409/403 and `*` |
+| `tests/unit/api/party-roster.test.ts` | roster visibility, read-only sheet, `summary_only`, blocked owner |
+| `tests/unit/api/party-docs.test.ts` | GM notes, shared visibility, `gmNotes` removed for players |
+| `tests/unit/api/party-docs-limits.test.ts` | 100-document and 2 MiB quotas, 8 MiB body, archived party |
+| `tests/unit/api/characters-parties.test.ts` | owner-only `GET /api/characters/{id}/parties`, multi-table counts |
+| `tests/unit/api/party-join.test.ts` | `POST /join` idempotency and rate limit |
+| `tests/support/party-fixtures.ts` | shared party/player/sheet fixtures |
+
 ## Integration tests
 
 `tests/integration/` is the layer that exercises a real process boundary

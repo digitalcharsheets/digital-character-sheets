@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import * as joinModule from '@/app/api/parties/join/route';
 import { POST as joinRoute } from '@/app/api/parties/join/route';
 import { issueInvite } from '@/lib/parties/invites';
 import { createParty } from '@/lib/parties/store';
@@ -37,6 +38,12 @@ afterEach(() => {
 });
 
 describe('POST /api/parties/join', () => {
+  it('не экспортирует GET: ссылка не вступает в стол', () => {
+    // GET-страница подтверждения появится в P2 и не будет мутировать;
+    // сейчас GET-обработчика у роута нет вовсе.
+    expect((joinModule as Record<string, unknown>).GET).toBeUndefined();
+  });
+
   it('без сессии — 401, неверный код — одинаковый 404', async () => {
     const anonymous = await postJoin({ code: 'ABCDEFGH' });
     expect(anonymous.status).toBe(401);
