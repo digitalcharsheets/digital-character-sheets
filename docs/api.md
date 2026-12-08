@@ -244,6 +244,16 @@ page shows the bounded, sanitized history filtered by the same permissions.
 Link management always uses the owner's session; the public page itself is not
 part of the JSON API.
 
+### Parties
+
+| Method | Path | Auth | Purpose |
+| --- | --- | --- | --- |
+| `POST` | `/api/parties/join` | cookie | Join a party by invite code (`{code}`). Case, dashes and O/I/L are normalized. Unknown, expired and exhausted codes share one `404 not_found`; an existing member gets `200 {alreadyMember: true}` without consuming the code again. Rate limited (10/minute per IP + uid). |
+
+Invite codes are stored only as `HMAC-SHA256(secret, 'party-invite:' + code)`;
+the secret is `DCS_INVITE_KEY` or a derivative of the session secret. The code is
+sent in the body, never in a URL, and only `POST` mutates membership.
+
 ### Export
 
 | Method | Path | Auth | Purpose |

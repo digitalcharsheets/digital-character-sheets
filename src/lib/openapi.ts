@@ -146,6 +146,11 @@ export const openApiDocument = {
       description: 'User management. Requires an active administrator.',
     },
     {
+      name: 'Parties',
+      description:
+        'Game tables: membership, invites and per-sheet grants. Part of the P1 server foundation; UI follows in P2.',
+    },
+    {
       name: 'System',
       description: 'Health and build information (public, no authentication).',
     },
@@ -1204,6 +1209,37 @@ export const openApiDocument = {
           },
           mode: { type: 'string', enum: ['sheet', 'summary'] },
           kind: { type: 'string', enum: ['pc', 'npc'] },
+        },
+        additionalProperties: false,
+      },
+      PartyJoinRequest: {
+        type: 'object',
+        required: ['code'],
+        properties: {
+          code: {
+            type: 'string',
+            minLength: 8,
+            maxLength: 12,
+            description:
+              'Invite code (8 Crockford base32 characters). Case, dashes, spaces and O/I/L substitutions are normalized; the code is never put in the URL.',
+          },
+        },
+        additionalProperties: false,
+      },
+      PartyJoinResponse: {
+        type: 'object',
+        required: ['success', 'partyId', 'alreadyMember'],
+        properties: {
+          success: { type: 'boolean' },
+          partyId: {
+            type: 'string',
+            description: 'Party id (`p_` and Crockford base32).',
+          },
+          alreadyMember: {
+            type: 'boolean',
+            description:
+              'True when the caller was already a member; uses is not incremented.',
+          },
         },
         additionalProperties: false,
       },
@@ -2563,6 +2599,32 @@ export const openApiDocument = {
           400: { $ref: '#/components/responses/BadRequest' },
           401: { $ref: '#/components/responses/Unauthorized' },
           404: { $ref: '#/components/responses/NotFound' },
+        },
+      },
+    },
+    '/api/parties/join': {
+      post: {
+        tags: ['Parties'],
+        operationId: 'joinParty',
+        summary: 'Join a party by invite code',
+        description:
+          'The only invite mutation: a wrong, expired or exhausted code answers the same `404 not_found`. An existing member gets an idempotent `200` and the code is not consumed again. `GET` is not defined here, so a link cannot join the caller.',
+        requestBody: jsonBody(ref('PartyJoinRequest')),
+        responses: {
+          200: jsonResponse(
+            'Joined (or already a member).',
+            ref('PartyJoinResponse'),
+          ),
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          404: errorResponse(
+            'The code is unknown, expired or exhausted (the same answer for all three).',
+          ),
+          409: errorResponse(
+            'The party is full (`party_full`) or the account joined too many parties (`quota_exceeded`).',
+          ),
+          413: errorResponse('The request body is over 16 KiB.'),
+          429: { $ref: '#/components/responses/RateLimited' },
         },
       },
     },

@@ -21,12 +21,20 @@ const PARTY_ID_RE = new RegExp(`^p_${CROCKFORD_BODY}$`);
 const MEMBER_ID_RE = new RegExp(`^m_${CROCKFORD_BODY}$`);
 const GRANT_ID_RE = new RegExp(`^g_${CROCKFORD_BODY}$`);
 
-function randomBody(): string {
+/**
+ * Случайное тело Crockford base32 заданной длины. Общее для id и кодов
+ * приглашения: одна реализация алфавита, а не две копии.
+ */
+export function randomCrockford(length: number): string {
   let body = '';
-  for (let index = 0; index < BODY_LENGTH; index += 1) {
+  for (let index = 0; index < length; index += 1) {
     body += CROCKFORD_ALPHABET[crypto.randomInt(0, CROCKFORD_ALPHABET.length)];
   }
   return body;
+}
+
+function randomBody(): string {
+  return randomCrockford(BODY_LENGTH);
 }
 
 /** Новый id партии: `p_` + 10 символов Crockford base32. */

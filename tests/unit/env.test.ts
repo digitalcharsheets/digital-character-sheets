@@ -28,6 +28,7 @@ describe('runtime env', () => {
       DCS_CONFIG: '{"instance":{"publicUrl":"https://dcs.example.org"}}',
       DCS_CONFIG_PATH: './dcs.config.json',
       DCS_TOTP_KEY: Buffer.alloc(32, 1).toString('base64'),
+      DCS_INVITE_KEY: Buffer.alloc(32, 2).toString('base64'),
     });
 
     expect(env.DCS_HISTORY_MAX_BYTES).toBe(1048576);
@@ -90,6 +91,15 @@ describe('runtime env', () => {
     );
     expect(() =>
       parseRuntimeEnv({ DCS_TOTP_KEY: Buffer.alloc(16).toString('base64') }),
+    ).toThrow(EnvConfigError);
+  });
+
+  it('падает на битом ключе приглашений', () => {
+    expect(() => parseRuntimeEnv({ DCS_INVITE_KEY: 'not-base64' })).toThrow(
+      EnvConfigError,
+    );
+    expect(() =>
+      parseRuntimeEnv({ DCS_INVITE_KEY: Buffer.alloc(16).toString('base64') }),
     ).toThrow(EnvConfigError);
   });
 

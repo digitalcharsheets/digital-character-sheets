@@ -52,6 +52,11 @@ const totpKey = optionalString.refine(
   'DCS_TOTP_KEY: ожидается 32 байта в base64',
 );
 
+const inviteKey = optionalString.refine(
+  (value) => value === undefined || Buffer.from(value, 'base64').length === 32,
+  'DCS_INVITE_KEY: ожидается 32 байта в base64',
+);
+
 const inlineConfig = optionalString.refine((value) => {
   if (value === undefined) return true;
   try {
@@ -68,6 +73,7 @@ export const runtimeEnvSchema = z
     DCS_CONTENT_DIR: optionalString,
     DCS_SESSION_SECRET: optionalString,
     DCS_TOTP_KEY: totpKey,
+    DCS_INVITE_KEY: inviteKey,
     DCS_COOKIE_SECURE: optionalFlag,
     DCS_COOKIE_INSECURE: optionalFlag,
     DCS_HISTORY_MAX_BYTES: optionalPositiveInteger,

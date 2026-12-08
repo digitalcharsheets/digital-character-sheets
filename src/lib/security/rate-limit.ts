@@ -51,6 +51,12 @@ export interface RateLimiter {
   reset(key?: string): void;
 }
 
+/** Вступление в стол по коду: 10 попыток в минуту на IP+uid. */
+export const PARTY_JOIN_RATE_LIMIT: RateLimitRule = {
+  limit: 10,
+  windowMs: 60_000,
+};
+
 /** Вход: 10 попыток за 10 минут на пару IP+логин. */
 export const LOGIN_RATE_LIMIT: RateLimitRule = {
   limit: 10,
