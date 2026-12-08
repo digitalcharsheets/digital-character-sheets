@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { dnd5eBulkEditor } from '@/games/dnd5e/bulk-editor';
+import { createDnd5eDefaults } from '@/games/dnd5e/defaults';
+import { dnd5eCharacterSchema } from '@/games/dnd5e/schema';
 import type { BulkEditorTable } from '@/games/types';
 
 /**
@@ -57,7 +59,7 @@ describe('таблицы жизненных показателей', () => {
       hitPointsMax: 24,
       armorClass: 15,
       proficiencyBonus: 2,
-      speed: '30',
+      speed: 30,
       experiencePoints: 900,
     });
     const patch = table.apply(character as never, {
@@ -65,13 +67,25 @@ describe('таблицы жизненных показателей', () => {
       hitPointsMax: 40,
       armorClass: 17,
       proficiencyBonus: 3,
-      speed: '35ft',
+      speed: 35,
       experiencePoints: 6500,
     }) as Record<string, unknown>;
     expect(patch.level).toBe(5);
-    expect(patch.speed).toBe('35ft');
+    expect(patch.speed).toBe(35);
     expect(patch.experiencePoints).toBe(6500);
     expect(patch.experience).toBe(6500);
+  });
+
+  it('патч жизненных показателей проходит схему листа', () => {
+    const table = tableOf('dnd5e-vitals');
+    const character = { ...createDnd5eDefaults({ name: 'Схема' }), id: 'x' };
+    const patch = table.apply(character as never, {
+      ...valuesOf(table, character),
+      speed: 35,
+    }) as Record<string, unknown>;
+    const parsed = dnd5eCharacterSchema.safeParse({ ...character, ...patch });
+    expect(parsed.success, JSON.stringify(parsed.error?.issues)).toBe(true);
+    expect(patch.speed).toBe(35);
   });
 
   it('нечисловые значения не ломают патч', () => {
@@ -86,6 +100,7 @@ describe('таблицы жизненных показателей', () => {
     }) as Record<string, unknown>;
     expect(patch.level).toBe(1);
     expect(patch.hitPoints).toEqual({ max: 0 });
+    expect(patch.speed).toBe(0);
     expect(patch.experience).toBe(0);
   });
 

@@ -102,8 +102,10 @@ export const dnd5eBulkEditor: readonly BulkEditorTable<DnD5eCharacter>[] = [
       {
         key: 'speed',
         labelKey: 'dnd.speed',
-        type: 'text',
-        value: (character) => String(character.speed ?? '30ft'),
+        type: 'number',
+        min: 0,
+        max: 1000,
+        value: (character) => character.speed ?? 30,
       },
       {
         key: 'experiencePoints',
@@ -117,8 +119,8 @@ export const dnd5eBulkEditor: readonly BulkEditorTable<DnD5eCharacter>[] = [
     ],
     apply: (character, values) => {
       const experiencePoints = Number(values.experiencePoints) || 0;
-      // Скорость исторически хранится строкой («30ft»), а в типе — число:
-      // сохраняем прежнее поведение массового редактора.
+      // Схема листа хранит скорость числом; строка «30ft» отклоняется
+      // валидацией при сохранении.
       const patch: Record<string, unknown> = {
         level: Number(values.level) || 1,
         hitPoints: {
@@ -127,7 +129,7 @@ export const dnd5eBulkEditor: readonly BulkEditorTable<DnD5eCharacter>[] = [
         },
         armorClass: Number(values.armorClass) || 0,
         proficiencyBonus: Number(values.proficiencyBonus) || 0,
-        speed: String(values.speed ?? ''),
+        speed: Number(values.speed) || 0,
         experiencePoints,
         experience: experiencePoints,
       };
