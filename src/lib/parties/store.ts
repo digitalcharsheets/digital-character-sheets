@@ -1,0 +1,245 @@
+import fs from 'node:fs/promises';
+
+import { quarantineFile } from '@/lib/character-quarantine';
+import { getPartiesDir, getPartyDir, getPartyFile } from '@/lib/data-dir';
+import { withDataLock, withSheetLock } from '@/lib/data-lock';
+import { writeJsonAtomic } from '@/lib/fs-atomic';
+import { readThroughCache } from '@/lib/read-cache';
+
+import { isPartyId } from './ids';
+import { jsonByteLength, PARTY_LIMITS } from './limits';
+import {
+  createPartyRecord,
+  normalizePartyRecord,
+  type CreatePartyRecordInput,
+  type PartyRecordV1,
+} from './record';
+
+/**
+ * ─── LANDMARK: PARTY STORE ─────────────────────────────────────────────────
+ * `data/parties/<id>/party.json` — одна запись на партию, как лист на файл.
+ * Чтение идёт через `readThroughCache` (подпись inode/mtime/size), запись —
+ * `writeJsonAtomic` с `.bak`, поэтому процесс не оставляет обрезанный JSON.
+ *
+ * Блокировки:
+ *   • создание — под глобальным `withDataLock`: оно считает все партии
+ *     пользователя и не должно гоняться с параллельным созданием;
+ *   • правка одной партии — под `withSheetLock('party:<id>')`: разные партии
+ *     пишутся параллельно, одна — строго по очереди;
+ *   • `updateParty({ locked: true })` нужен вызывающему, который уже держит
+ *     `withDataLock` (каскад удаления листа/аккаунта): повторный захват дал бы
+ *     deadlock.
+ *
+ * Битый или неразобранный `party.json` не роняет список: файл копируется в
+ * карантин, партия пропускается (fail closed), остальные читаются.
+ */
+
+export type PartyStoreErrorCode =
+  'party_limit' | 'membership_limit' | 'record_too_large' | 'invalid_record';
+
+export class PartyStoreError extends Error {
+  readonly code: PartyStoreErrorCode;
+
+  constructor(code: PartyStoreErrorCode, message: string) {
+    super(message);
+    this.name = 'PartyStoreError';
+    this.code = code;
+  }
+}
+
+export interface UpdatePartyOptions {
+  /** Вызывающий уже держит глобальный `withDataLock`. */
+  locked?: boolean;
+  nowMs?: number;
+}
+
+/** Версия файла до нормализации: нужна, чтобы не карантинить более новый v. */
+async function readPartyFileVersion(filePath: string): Promise<number | null> {
+  try {
+    const parsed: unknown = JSON.parse(await fs.readFile(filePath, 'utf8'));
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return null;
+    }
+    const version = (parsed as Record<string, unknown>).v;
+    return typeof version === 'number' ? version : null;
+  } catch {
+    return null;
+  }
+}
+
+async function fileExists(filePath: string): Promise<boolean> {
+  try {
+    await fs.access(filePath);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Прочитать запись партии. `null` — нет файла, id небезопасен или файл не
+ * разобрался. Файл более новой версии не карантинится: его нельзя
+ * перезаписывать, но и «битым» он не является.
+ */
+export async function readPartyRecord(
+  partyId: string,
+): Promise<PartyRecordV1 | null> {
+  const filePath = getPartyFile(partyId);
+  if (!filePath) return null;
+
+  const record = await readThroughCache<PartyRecordV1>(filePath, (raw) =>
+    normalizePartyRecord(JSON.parse(raw) as unknown),
+  );
+  if (record) return record;
+
+  if (!(await fileExists(filePath))) return null;
+  const version = await readPartyFileVersion(filePath);
+  if (version !== null && version > 1) return null;
+
+  await quarantineFile(filePath, {
+    group: 'parties',
+    name: partyId,
+    reason: 'файл не разобрался как party.json',
+    report: { kind: 'party', id: partyId },
+  });
+  return null;
+}
+
+/**
+ * Все читаемые партии. Порядок — свежие сверху: `updatedAt` меняется только
+ * осмысленной правкой, поэтому список не прыгает от чтения.
+ */
+export async function listPartyRecords(): Promise<PartyRecordV1[]> {
+  let names: string[];
+  try {
+    const entries = await fs.readdir(getPartiesDir(), { withFileTypes: true });
+    names = entries.filter((entry) => entry.isDirectory()).map((e) => e.name);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException)?.code !== 'ENOENT') {
+      console.error('Failed to list party directory:', error);
+    }
+    return [];
+  }
+
+  const records = await Promise.all(
+    names.filter((name) => isPartyId(name)).map((id) => readPartyRecord(id)),
+  );
+  return records
+    .filter((record): record is PartyRecordV1 => record !== null)
+    .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
+}
+
+/**
+ * Создать партию. Лимиты проверяются по всем партиям: `partiesPerUser` — где
+ * uid владелец, `membershipsPerUser` — где он вообще участник (свои и чужие
+ * столы вместе).
+ */
+export async function createParty(
+  input: CreatePartyRecordInput,
+): Promise<PartyRecordV1> {
+  return withDataLock(async () => {
+    const parties = await listPartyRecords();
+    const owned = parties.filter(
+      (party) => party.ownerUid === input.ownerUid,
+    ).length;
+    if (owned >= PARTY_LIMITS.partiesPerUser) {
+      throw new PartyStoreError(
+        'party_limit',
+        `Party limit reached (${PARTY_LIMITS.partiesPerUser}).`,
+      );
+    }
+    const memberships = parties.filter((party) =>
+      party.members.some((member) => member.uid === input.ownerUid),
+    ).length;
+    if (memberships >= PARTY_LIMITS.membershipsPerUser) {
+      throw new PartyStoreError(
+        'membership_limit',
+        `Membership limit reached (${PARTY_LIMITS.membershipsPerUser}).`,
+      );
+    }
+
+    const record = createPartyRecord(input);
+    if (jsonByteLength(record) > PARTY_LIMITS.partyDirBytes) {
+      throw new PartyStoreError(
+        'record_too_large',
+        'Party record exceeds the directory byte limit.',
+      );
+    }
+
+    const dir = getPartyDir(record.id);
+    const filePath = getPartyFile(record.id);
+    if (!dir || !filePath) {
+      throw new PartyStoreError('invalid_record', 'Party id is not path-safe.');
+    }
+    await fs.mkdir(dir, { recursive: true });
+    await writeJsonAtomic(filePath, record, { backup: true });
+    return record;
+  });
+}
+
+/**
+ * Прочитать, изменить и записать партию под её локом. `updater` возвращает
+ * `null`, если менять нечего; тогда файл не переписывается.
+ *
+ * `rev` растёт на сервере, а `grantsRev` — только при правке грантов: клиент
+ * фиксирует обе версии независимо. Неизменяемые поля (`id`, `ownerUid`,
+ * `createdAt`) сторожатся здесь, чтобы ошибка вызывающего не переписала
+ * владельца.
+ */
+export async function updateParty(
+  partyId: string,
+  updater: (party: PartyRecordV1) => PartyRecordV1 | null,
+  options: UpdatePartyOptions = {},
+): Promise<PartyRecordV1 | null> {
+  if (!isPartyId(partyId)) return null;
+
+  const run = async (): Promise<PartyRecordV1 | null> => {
+    const current = await readPartyRecord(partyId);
+    if (!current) return null;
+
+    const next = updater(current);
+    if (!next) return null;
+    if (
+      next.v !== 1 ||
+      next.id !== current.id ||
+      next.ownerUid !== current.ownerUid ||
+      next.createdAt !== current.createdAt
+    ) {
+      throw new PartyStoreError(
+        'invalid_record',
+        'Party updater changed an immutable field.',
+      );
+    }
+
+    const saved: PartyRecordV1 = {
+      ...next,
+      rev: current.rev + 1,
+      updatedAt: new Date(options.nowMs ?? Date.now()).toISOString(),
+    };
+    // Последний барьер: в файл уходит только то, что снова проходит
+    // нормализацию. Ошибка в updater (лишнее поле, битый грант) не должна
+    // попасть на диск и «вылечиться» только при следующем чтении.
+    const checked = normalizePartyRecord(saved);
+    if (!checked) {
+      throw new PartyStoreError(
+        'invalid_record',
+        'Party updater produced an invalid record.',
+      );
+    }
+    if (jsonByteLength(checked) > PARTY_LIMITS.partyDirBytes) {
+      throw new PartyStoreError(
+        'record_too_large',
+        'Party record exceeds the directory byte limit.',
+      );
+    }
+
+    const filePath = getPartyFile(partyId);
+    if (!filePath) {
+      throw new PartyStoreError('invalid_record', 'Party id is not path-safe.');
+    }
+    await writeJsonAtomic(filePath, checked, { backup: true });
+    return checked;
+  };
+
+  return options.locked ? run() : withSheetLock(`party:${partyId}`, run);
+}

@@ -8,7 +8,7 @@ import {
 } from './data-dir';
 
 /**
- * ─── LANDMARK: CHARACTER QUARANTINE ────────────────────────────────────────
+ * ─── LANDMARK: BROKEN FILE QUARANTINE ──────────────────────────────────────
  * Битый файл листа раньше просто пропускался при чтении: строка в ошибке лога
  * и пустое место в списке. Пользователь не понимал, почему «пропал» персонаж,
  * а оператор не мог разобрать файл, потому что следующая запись поверх него
@@ -19,15 +19,31 @@ import {
  * иначе каждое чтение битого файла плодило бы копии и записи в отчёте.
  * Подпись живёт в памяти процесса — после рестарта первое чтение может
  * добавить вторую копию; это осознанный компромисс, проверка отчёта дороже.
+ *
+ * Помощник общий для листов и партий: у партии нет uid, поэтому группа копии
+ * и набор полей отчёта передаются вызывающим.
  */
 
 export interface QuarantineReportEntry {
   at: string;
-  uid: string;
+  /** uid владельца для листа; у партийного карантина поля нет. */
+  uid?: string;
   id: string;
   /** Путь относительно data-dir: абсолютные пути в отчёт не пишем. */
   file: string;
   reason: string;
+  /** Метка нестандартного объекта; строка листа остаётся без неё. */
+  kind?: 'party';
+}
+
+export interface QuarantineFileOptions {
+  /** Подкаталог `.quarantine/<group>/`: uid листа или `parties`. */
+  group: string;
+  /** Основа имени копии — id листа или партии. */
+  name: string;
+  reason: string;
+  /** Поля строки отчёта, кроме общих `at`/`file`/`reason`. */
+  report: Omit<QuarantineReportEntry, 'at' | 'file' | 'reason'>;
 }
 
 /** Уже скопированные подписи; ограничен, чтобы долгий процесс не рос. */
@@ -59,17 +75,10 @@ function rememberSignature(signature: string): boolean {
   return true;
 }
 
-/**
- * Скопировать битый лист в `.quarantine/<uid>/` и записать строку отчёта.
- * Возвращает `true`, если копия действительно создана (первое чтение файла).
- * Ошибки копирования логируются, но не бросаются: чтение и без карантина
- * должно отвечать «лист не найден», а не 500.
- */
-export async function quarantineBrokenCharacter(
-  userId: string,
-  characterId: string,
+/** Скопировать битый файл и записать строку отчёта; `true` — копия создана. */
+export async function quarantineFile(
   filePath: string,
-  reason: string,
+  options: QuarantineFileOptions,
 ): Promise<boolean> {
   let signature: string;
   try {
@@ -82,20 +91,22 @@ export async function quarantineBrokenCharacter(
 
   const at = new Date().toISOString();
   try {
-    const dir = getQuarantineDir(userId);
+    const dir = path.join(getQuarantineDir(), options.group);
     await fs.mkdir(dir, { recursive: true });
     // Двоеточия и точки в имени ломают Windows и сортировку: заменяем на '-'.
     const stamp = at.replace(/[:.]/g, '-');
-    await fs.copyFile(filePath, path.join(dir, `${characterId}-${stamp}.json`));
+    await fs.copyFile(
+      filePath,
+      path.join(dir, `${options.name}-${stamp}.json`),
+    );
     await appendReport({
       at,
-      uid: userId,
-      id: characterId,
+      ...options.report,
       file: path.relative(getDataDir(), filePath),
-      reason,
+      reason: options.reason,
     });
     console.warn(
-      `[dcs] карантин: лист ${userId}/${characterId} скопирован в .quarantine (${reason})`,
+      `[dcs] карантин: ${options.group}/${options.name} скопирован в .quarantine (${options.reason})`,
     );
     return true;
   } catch (error) {
@@ -103,9 +114,28 @@ export async function quarantineBrokenCharacter(
     // чтобы следующее чтение могло попробовать снова.
     copiedSignatures.delete(signature);
     console.error(
-      `Failed to quarantine character ${userId}/${characterId}:`,
+      `Failed to quarantine ${options.group}/${options.name}:`,
       error,
     );
     return false;
   }
+}
+
+/**
+ * Скопировать битый лист в `.quarantine/<uid>/` и записать строку отчёта.
+ * Ошибки копирования логируются, но не бросаются: чтение и без карантина
+ * должно отвечать «лист не найден», а не 500.
+ */
+export function quarantineBrokenCharacter(
+  userId: string,
+  characterId: string,
+  filePath: string,
+  reason: string,
+): Promise<boolean> {
+  return quarantineFile(filePath, {
+    group: userId,
+    name: characterId,
+    reason,
+    report: { uid: userId, id: characterId },
+  });
 }

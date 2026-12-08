@@ -1,0 +1,60 @@
+import crypto from 'crypto';
+
+/**
+ * ─── LANDMARK: PARTY IDS ───────────────────────────────────────────────────
+ * Идентификаторы партии и её частей отделены от uid: клиенту уходит только
+ * `p_…`/`m_…`/`g_…`, поэтому член партии не раскрывает аккаунт, а id из URL
+ * нельзя подставить в путь без проверки.
+ *
+ * Тело — 10 символов Crockford base32. Это 50 бит энтропии; алфавит без
+ * `I`, `L`, `O`, `U` не путается при чтении вслух, а `0`/`1` остаются
+ * однозначными. Префикс и алфавит проверяет регулярка на входе каждого id:
+ * `data-dir.ts` собирает путь только после `isPartyId`.
+ */
+
+const BODY_LENGTH = 10;
+/** Crockford base32: цифры и заглавные буквы без I, L, O, U. */
+const CROCKFORD_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+const CROCKFORD_BODY = '[0-9A-HJKMNP-TV-Z]{10}';
+
+const PARTY_ID_RE = new RegExp(`^p_${CROCKFORD_BODY}$`);
+const MEMBER_ID_RE = new RegExp(`^m_${CROCKFORD_BODY}$`);
+const GRANT_ID_RE = new RegExp(`^g_${CROCKFORD_BODY}$`);
+
+function randomBody(): string {
+  let body = '';
+  for (let index = 0; index < BODY_LENGTH; index += 1) {
+    body += CROCKFORD_ALPHABET[crypto.randomInt(0, CROCKFORD_ALPHABET.length)];
+  }
+  return body;
+}
+
+/** Новый id партии: `p_` + 10 символов Crockford base32. */
+export function newPartyId(): string {
+  return `p_${randomBody()}`;
+}
+
+/** Строгий формат id партии: нижний регистр префикса, верхний — тело. */
+export function isPartyId(value: unknown): value is string {
+  return typeof value === 'string' && PARTY_ID_RE.test(value);
+}
+
+/** Новый id участника партии: `m_` + 10 символов. */
+export function newMemberId(): string {
+  return `m_${randomBody()}`;
+}
+
+/** Формат id участника; uid участника наружу не отдаётся. */
+export function isMemberId(value: unknown): value is string {
+  return typeof value === 'string' && MEMBER_ID_RE.test(value);
+}
+
+/** Новый id гранта: `g_` + 10 символов. */
+export function newGrantId(): string {
+  return `g_${randomBody()}`;
+}
+
+/** Формат id гранта. */
+export function isGrantId(value: unknown): value is string {
+  return typeof value === 'string' && GRANT_ID_RE.test(value);
+}

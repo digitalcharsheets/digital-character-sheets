@@ -1,5 +1,6 @@
 import path from 'path';
 
+import { isPartyId } from './parties/ids';
 import { isSafeId, resolveInside } from './security/paths';
 
 /**
@@ -328,4 +329,27 @@ export function getRateLimitStateFile(): string {
  */
 export function getSharesFile(): string {
   return path.join(getDataDir(), 'shares.json');
+}
+
+/**
+ * Корень партий: `<data-dir>/parties`. Намеренно вне `users/<uid>`: партию
+ * читают несколько аккаунтов, а владелец и участник — разные uid.
+ */
+export function getPartiesDir(): string {
+  return path.join(getDataDir(), 'parties');
+}
+
+/**
+ * Каталог одной партии: `<data-dir>/parties/<partyId>`.
+ * `null` — id небезопасен для пути (как у листов: `..`, `/`, абсолютный путь).
+ */
+export function getPartyDir(partyId: string): string | null {
+  if (!isPartyId(partyId)) return null;
+  return resolveInside(getPartiesDir(), partyId);
+}
+
+/** Файл партии: `<data-dir>/parties/<partyId>/party.json`; `null` — плохой id. */
+export function getPartyFile(partyId: string): string | null {
+  const dir = getPartyDir(partyId);
+  return dir ? path.join(dir, 'party.json') : null;
 }
