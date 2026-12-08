@@ -59,6 +59,7 @@
   },
   "derived": [
     "proficiencyBonus",
+    "hitDice",
     "savingThrows[].value",
     "skills[].value",
     "spellSaveDifficulty",

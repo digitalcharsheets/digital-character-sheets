@@ -1,5 +1,6 @@
 import { CURRENT_SCHEMA_VERSION } from '../plugin-api';
 import { readNumber, readString, type DefaultsInput } from '../shared/defaults';
+import { hitDieForClass } from './classes';
 import { abilityModifier, proficiencyBonusForLevel } from './derive';
 import type {
   DnD5eCharacter,
@@ -95,10 +96,13 @@ export function createDnd5eDefaults(
   const proficiencyBonus = proficiencyBonusForLevel(level);
   const constitution = readNumber(input, 'constitution', 10);
   const constitutionModifier = abilityModifier(constitution);
+  const characterClass = readString(input, 'characterClass', '');
+  // Кость хитов первого уровня — по классу (PHB: d6…d12), а не всегда d8.
+  const hitDie = hitDieForClass(characterClass);
   const maxHitPoints = readNumber(
     input,
     'max',
-    Math.max(1, 8 + constitutionModifier),
+    Math.max(1, hitDie + constitutionModifier),
   );
   const spellcastingAbility = readString(
     input,
@@ -110,7 +114,7 @@ export function createDnd5eDefaults(
 
   return {
     name: readString(input, 'name', ''),
-    characterClass: readString(input, 'characterClass', ''),
+    characterClass,
     race: readString(input, 'race', 'Human'),
     background: readString(input, 'background', 'Acolyte'),
     alignment: readString(input, 'alignment', '') || 'Neutral',
@@ -145,7 +149,7 @@ export function createDnd5eDefaults(
     speed: readNumber(input, 'speed', 30),
     hitPoints: { current: maxHitPoints, max: maxHitPoints },
     temporaryHitPoints: 0,
-    hitDice: `${level}d8`,
+    hitDice: `${level}d${hitDie}`,
     deathSaves: { successes: 0, failures: 0 },
     exhaustion: 0,
     otherProficienciesAndLanguages: [],

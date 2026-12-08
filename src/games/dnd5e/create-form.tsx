@@ -44,6 +44,7 @@ import {
 } from '@/lib/form-validation';
 
 import type { CreateFormProps } from '../types';
+import { hitDieForClass } from './classes';
 import { calculateLevelFromExp, createDnd5eDefaults } from './defaults';
 import { abilityModifier } from './derive';
 
@@ -316,6 +317,7 @@ export function DndCharacterForm({ onCreated }: CreateFormProps = {}) {
 
   const watchedExp = form.watch('experiencePoints');
   const watchedCon = form.watch('constitution');
+  const watchedClass = form.watch('characterClass');
 
   React.useEffect(() => {
     if (watchedExp !== undefined) {
@@ -324,11 +326,11 @@ export function DndCharacterForm({ onCreated }: CreateFormProps = {}) {
   }, [watchedExp, form]);
 
   React.useEffect(() => {
-    if (form.getValues('level') === 1) {
-      const conMod = abilityModifier(watchedCon);
-      form.setValue('max', Math.max(1, 8 + conMod));
-    }
-  }, [watchedCon, form]);
+    if (form.getValues('level') !== 1) return;
+    // HP первого уровня = максимум кости класса + мод Тел (PHB).
+    const conMod = abilityModifier(watchedCon);
+    form.setValue('max', Math.max(1, hitDieForClass(watchedClass) + conMod));
+  }, [watchedClass, watchedCon, form]);
 
   const handleInvalid = (errors: FieldErrors) => {
     // RHF фокусирует только «нативные» поля; Select на мобильном может

@@ -1,3 +1,4 @@
+import { hitDiceForCharacter } from './classes';
 import type {
   DnD5eCharacter,
   DnDAbility,
@@ -161,6 +162,11 @@ export function deriveDnd5e(character: DnD5eCharacter): DnD5eCharacter {
   // меняет состав полей документа.
   if (typeof character.level === 'number') {
     derived.proficiencyBonus = proficiencyBonus;
+    // Строка костей — тоже производная: класс и уровень меняются, а
+    // сохранённый `Nd8` с создания оставался бы в JSON/Excel навсегда.
+    if (typeof character.hitDice === 'string') {
+      derived.hitDice = hitDiceForCharacter(character);
+    }
   }
 
   if (Array.isArray(character.savingThrows)) {

@@ -65,4 +65,23 @@ describe('dnd5e: редакционные поля листа', () => {
     expect(sheet.savingThrows).toHaveLength(6);
     expect(sheet).not.toHaveProperty('fatePoints');
   });
+
+  it('HP и кость хитов первого уровня зависят от класса', () => {
+    const wizard = createDnd5eDefaults({
+      name: 'Волшебница',
+      characterClass: 'Wizard',
+      constitution: 10,
+      level: 1,
+    });
+    expect(wizard.hitPoints.max).toBe(6);
+    expect(wizard.hitDice).toBe('1d6');
+    const barbarian = createDnd5eDefaults({
+      name: 'Варвар',
+      characterClass: 'Barbarian',
+      constitution: 16,
+      level: 1,
+    });
+    expect(barbarian.hitPoints.max).toBe(15);
+    expect(barbarian.hitDice).toBe('1d12');
+  });
 });

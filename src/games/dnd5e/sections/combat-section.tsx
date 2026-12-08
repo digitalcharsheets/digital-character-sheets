@@ -26,25 +26,9 @@ import { useCharacterContext, useTranslation } from '@/games/plugin-host';
 import type { CombatResource } from '@/games/shared/types';
 import { cn } from '@/lib/utils';
 
+import { hitDieForClass } from '../classes';
 import { abilityModifier, spellAttackBonus, spellSaveDc } from '../derive';
 import type { DnDAbility, DnDAttack, SpellcastingEntry } from '../types';
-
-const CLASS_HIT_DICE: Record<string, number> = {
-  Artificer: 8,
-  Barbarian: 12,
-  Bard: 8,
-  Cleric: 8,
-  Druid: 8,
-  Fighter: 10,
-  Monk: 8,
-  Paladin: 10,
-  Ranger: 10,
-  Rogue: 8,
-  Sorcerer: 6,
-  Warlock: 8,
-  Wizard: 6,
-  NPC: 8,
-};
 
 const EditSaveButton = ({
   editing,
@@ -275,7 +259,7 @@ export const DndCombatSection = React.forwardRef<
       ? Math.max(1, progressionData.level - activeMcLevelSum)
       : progressionData.level;
 
-    let primaryDieSize = CLASS_HIT_DICE[progressionData.characterClass] || 8;
+    let primaryDieSize = hitDieForClass(progressionData.characterClass);
     if (
       progressionData.characterClass.toLowerCase() === 'npc' &&
       manualHitDice
@@ -300,7 +284,7 @@ export const DndCombatSection = React.forwardRef<
             entries.push({
               className: mc.class,
               level: mc.level,
-              dieSize: CLASS_HIT_DICE[mc.class] || 8,
+              dieSize: hitDieForClass(mc.class),
             });
           }
         }

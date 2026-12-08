@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { calculateLevelFromExp } from '@/games/dnd5e/defaults';
+import { hitDiceForCharacter, hitDieForClass } from '@/games/dnd5e/classes';
+import {
+  calculateLevelFromExp,
+  createDnd5eDefaults,
+} from '@/games/dnd5e/defaults';
 import {
   abilityModifier,
+  deriveDnd5e,
   proficiencyBonusForLevel,
   savingThrowValue,
   skillValue,
@@ -109,5 +114,35 @@ describe('dnd5e: формулы правил', () => {
     expect(spellAttackBonus('intelligence', stats, 3)).toBe('+7');
     expect(spellSaveDc('none', stats, 3)).toBe(11);
     expect(spellAttackBonus('none', stats, 3)).toBe('+3');
+  });
+
+  it('кость хитов по классу, мультиклассу и derive', () => {
+    expect(hitDieForClass('Wizard')).toBe(6);
+    expect(hitDieForClass('Barbarian')).toBe(12);
+    expect(hitDieForClass(undefined)).toBe(8);
+    expect(hitDiceForCharacter({ level: 5, characterClass: 'Fighter' })).toBe(
+      '5d10',
+    );
+    expect(
+      hitDiceForCharacter({
+        level: 7,
+        characterClass: 'Fighter',
+        isMulticlass: true,
+        multiclasses: [
+          { class: 'Wizard', level: 2 },
+          { class: 'Rogue', level: 1, isDisabled: true },
+        ],
+      }),
+    ).toBe('5d10+2d6');
+    const base = {
+      ...createDnd5eDefaults({ name: 'Кость' }),
+      id: 'derive-hit-dice',
+    };
+    expect(
+      deriveDnd5e({ ...base, level: 5, characterClass: 'Wizard' }).hitDice,
+    ).toBe('5d6');
+    expect(
+      deriveDnd5e({ ...base, level: 1, characterClass: 'Barbarian' }).hitDice,
+    ).toBe('1d12');
   });
 });
