@@ -606,6 +606,7 @@ OS or missing fonts.
 | Spec | Covers |
 | --- | --- |
 | `pages.spec.ts` | Login (sign-in, registration, recovery), dashboard, `/demo`, settings, creation wizard, import dialog and the post-import creation review |
+| `reset-password.spec.ts` | `/reset-password`: the unavailable-email state and the request form (mail status mocked) that follows the sign-in layout |
 | `import-i18n.spec.ts` | Import errors come from parser reason codes in both languages; Russian diagnostics never leak into the English UI |
 | `import-drop.spec.ts` | JSON import by drag-and-drop: on the dashboard import tile and in the dialog's drop area |
 | `basic-pages.spec.ts` | Guest header, adaptivity, compact vs normal sheet view, cross-tab sync, functional checks without PNGs |

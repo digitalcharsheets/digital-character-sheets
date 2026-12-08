@@ -1163,7 +1163,6 @@ export const ruTranslations = {
   'auth.resetEmailTitle': 'Сброс пароля',
   'auth.resetEmailRequestDesc':
     'Введите логин или подтверждённый адрес почты. Ответ одинаковый, есть аккаунт или нет.',
-  'auth.resetEmailIdentifier': 'Логин или почта',
   'auth.resetEmailRequestButton': 'Отправить ссылку',
   'auth.resetEmailSent':
     'Если аккаунт с подтверждённой почтой существует, ссылка для сброса отправлена.',

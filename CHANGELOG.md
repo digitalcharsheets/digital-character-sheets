@@ -71,6 +71,10 @@ of the app release and remain in the history below.
 
 ### Changed
 
+- The password reset page uses the same auth layout as sign-in: the brand
+  block, icon labels, `h-10` inputs, shared «Username or Email» wording (the
+  duplicate reset-only label is gone), `Alert` messages and a link back to
+  sign-in instead of a second full-width button.
 - `ConditionsList` lets the owner reorder rows without entering the block's
   edit mode; guest shares keep the read-only list without drag handles.
 - Admin delete now describes the 14-day trash instead of “deleted forever”.

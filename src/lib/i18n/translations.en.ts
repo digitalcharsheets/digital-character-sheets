@@ -1161,7 +1161,6 @@ export const enTranslations = {
   'auth.resetEmailTitle': 'Reset password',
   'auth.resetEmailRequestDesc':
     'Enter the login or the confirmed email address. The answer is the same whether the account exists or not.',
-  'auth.resetEmailIdentifier': 'Login or email',
   'auth.resetEmailRequestButton': 'Send reset link',
   'auth.resetEmailSent':
     'If an account with a confirmed email exists, a reset link has been sent.',
