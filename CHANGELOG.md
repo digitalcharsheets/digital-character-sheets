@@ -20,6 +20,50 @@ of the app release and remain in the history below.
 
 ## [Unreleased]
 
+## [0.37.0] - 2026-12-08
+
+### Added
+
+- Overlays opened from a game sheet — dialogs, slide-out sheets, popovers,
+  selects and tooltips — now inherit the edition palette and the game headline
+  font. The host hands the sheet's `data-system` scope to the portal content,
+  so plugins need no change; overlays opened from the dashboard (import,
+  share, admin) keep host styles.
+- The import dialog accepts a dragged JSON file: drop it on the dashboard
+  import tile (the dialog opens and starts the import) or into the drop area
+  inside the dialog. Both paths use the same parser, localized errors and
+  redirect as the file picker; a non-JSON file is rejected before reading.
+- Plugin API 1.6.0 (additive). `ExperienceLogSheet` rows accept
+  `direction: "award" | "spend"`: the host tints the row with the soft
+  success/destructive surface and prints the amount with a sign (+/−), so a
+  journal reads as income and expense; rows without the field keep the neutral
+  look. The new `useSheetCollapse(blockId, defaultOpen?)` hook is re-exported
+  from `@/games/plugin-host`: it remembers a sheet block's open state in
+  `localStorage` under `sheet-collapse:v1:<blockId>`, keeps the first frame
+  expanded and applies the stored value after mount, so hydration stays clean.
+
+### Changed
+
+- The password reset page uses the same auth layout as sign-in: the brand
+  block, icon labels, `h-10` inputs, shared «Username or Email» wording (the
+  duplicate reset-only label is gone), `Alert` messages and a link back to
+  sign-in instead of a second full-width button.
+- `ConditionsList` lets the owner reorder rows without entering the block's
+  edit mode; guest shares keep the read-only list without drag handles.
+- Game plugins: [DH1 1.33.0](src/games/dh1/CHANGELOG.md) and
+  [DH2 1.31.0](src/games/dh2/CHANGELOG.md) ship the creation hints, the
+  experience-journal split and the psychic fixes; every plugin keeps its own
+  changelog and version.
+
+### Fixed
+
+- Signing in with a guest character draft no longer lands on the creation
+  wizard. The login page ignores `next` targets on `/new`, `/new/*` and
+  `/demo`: the draft form is not resumable and the draft itself waits on the
+  dashboard (registration still creates it right away).
+
+## [0.36.0] - 2026-12-07
+
 ### Added
 
 - Admin panel is split into **Overview**, **Users**, **Management** and
@@ -51,41 +95,14 @@ of the app release and remain in the history below.
 - The access-confirmation badge counts down the remaining sudo time (`MM:SS`)
   and keeps the exact end time in its tooltip; the ticking text is not an
   `aria-live` region, so screen readers announce the state once.
-- Overlays opened from a game sheet — dialogs, slide-out sheets, popovers,
-  selects and tooltips — now inherit the edition palette and the game headline
-  font. The host hands the sheet's `data-system` scope to the portal content,
-  so plugins need no change; overlays opened from the dashboard (import,
-  share, admin) keep host styles.
-- The import dialog accepts a dragged JSON file: drop it on the dashboard
-  import tile (the dialog opens and starts the import) or into the drop area
-  inside the dialog. Both paths use the same parser, localized errors and
-  redirect as the file picker; a non-JSON file is rejected before reading.
-- Plugin API 1.6.0 (additive). `ExperienceLogSheet` rows accept
-  `direction: "award" | "spend"`: the host tints the row with the soft
-  success/destructive surface and prints the amount with a sign (+/−), so a
-  journal reads as income and expense; rows without the field keep the neutral
-  look. The new `useSheetCollapse(blockId, defaultOpen?)` hook is re-exported
-  from `@/games/plugin-host`: it remembers a sheet block's open state in
-  `localStorage` under `sheet-collapse:v1:<blockId>`, keeps the first frame
-  expanded and applies the stored value after mount, so hydration stays clean.
 
 ### Changed
 
-- The password reset page uses the same auth layout as sign-in: the brand
-  block, icon labels, `h-10` inputs, shared «Username or Email» wording (the
-  duplicate reset-only label is gone), `Alert` messages and a link back to
-  sign-in instead of a second full-width button.
-- `ConditionsList` lets the owner reorder rows without entering the block's
-  edit mode; guest shares keep the read-only list without drag handles.
 - Admin delete now describes the 14-day trash instead of “deleted forever”.
 - “Last login” now shows date and time; active activity remains separate.
 
 ### Fixed
 
-- Signing in with a guest character draft no longer lands on the creation
-  wizard. The login page ignores `next` targets on `/new`, `/new/*` and
-  `/demo`: the draft form is not resumable and the draft itself waits on the
-  dashboard (registration still creates it right away).
 - Deleting an account releases its verified e-mail index entry immediately;
   the address is held by the trash reservation, so it cannot be taken by a new
   account and is restored with the account.

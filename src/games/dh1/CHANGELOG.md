@@ -11,6 +11,8 @@ release that introduced it.
 
 ## [Unreleased]
 
+## [1.33.0] - 2026-12-08
+
 ### Fixed
 
 - The Excel export no longer prints the six fields that migration v6 moved to

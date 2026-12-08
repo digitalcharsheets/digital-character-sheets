@@ -11,6 +11,8 @@ release that introduced it.
 
 ## [Unreleased]
 
+## [1.31.0] - 2026-12-08
+
 ### Fixed
 
 - Psychic block follows the rules again: psykers only — the raise button and
