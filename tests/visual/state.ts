@@ -59,6 +59,15 @@ export interface VisualAccount {
     dhToken?: string;
     dhCharacterId?: string;
   };
+  /**
+   * Столы, посеянные для дашборда: свой (роль мастера) и чужой (роль игрока).
+   * Появляются только при доступе к data-dir — при запуске с `--base-url`
+   * снимки дашборда со столами пропускаются.
+   */
+  parties?: {
+    gmId: string;
+    playerId: string;
+  };
 }
 
 export interface VisualState extends VisualAccount {
@@ -76,6 +85,14 @@ export interface VisualStateFile {
   workers: VisualAccount[];
   /** Имена проектов Playwright в порядке блоков `workers`. */
   projects?: string[];
+  /** Столы посеяны в data-dir; без них снимки дашборда со столами пропускаются. */
+  partiesSeeded?: boolean;
+  /**
+   * Пустой аккаунт для снимка первого входа: без листов и столов, чтобы
+   * дашборд показал `WelcomeTracks`. Не пересекается с воркерами, иначе
+   * сценарии создания листов ломали бы «пустоту».
+   */
+  empty?: VisualAccount;
   /** Размер блока `workers` на один проект. */
   workersPerProject?: number;
   /**
@@ -147,6 +164,14 @@ function readStateFile(): VisualStateFile {
     baseURL: parsed.baseURL,
     canonical: normalizeAccount(parsed.canonical),
     workers: parsed.workers.map(normalizeAccount),
+    ...(parsed.empty ? { empty: normalizeAccount(parsed.empty) } : {}),
+    ...(parsed.projects ? { projects: parsed.projects } : {}),
+    ...(parsed.workersPerProject
+      ? { workersPerProject: parsed.workersPerProject }
+      : {}),
+    ...(parsed.partiesSeeded !== undefined
+      ? { partiesSeeded: parsed.partiesSeeded }
+      : {}),
     ...(parsed.admin ? { admin: normalizeAccount(parsed.admin) } : {}),
     ...(parsed.guest ? { guest: normalizeAccount(parsed.guest) } : {}),
     ...(parsed.sandboxAdmin
@@ -235,6 +260,14 @@ export function readGuestShare(): NonNullable<VisualAccount['share']> | null {
  * попадал в снимки основного админа. `null` — нет data-dir или аккаунт не
  * подготовлен; тест тогда пропускается.
  */
+/** Пустой аккаунт первого входа; `null` — global-setup не смог его завести. */
+export function readEmptyState(): VisualState | null {
+  if (!fs.existsSync(STATE_FILE)) return null;
+  const file = readStateFile();
+  if (!file.empty) return null;
+  return { baseURL: file.baseURL, ...file.empty };
+}
+
 export function readSandboxAdminState(): VisualState | null {
   if (!fs.existsSync(STATE_FILE)) return null;
   const file = readStateFile();

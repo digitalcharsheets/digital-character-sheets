@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { openApp, prepare } from './helpers';
+import { dismissWelcome, openApp, prepare } from './helpers';
 
 /**
  * Импорт: ошибки приходят из парсера машинным reason-кодом, а текст — из
@@ -15,6 +15,8 @@ test.describe('импорт: переводы ошибок', () => {
     test(`неизвестный формат (${lang})`, async ({ page, context }) => {
       await prepare(context, { account: 'canonical', language: lang });
       await openApp(page, '/');
+      // Canonical пуст: закрываем первый вход, чтобы был диалог импорта.
+      await dismissWelcome(page);
 
       await page
         .getByRole('button', { name: /Import Character|Импорт персонажа/ })
@@ -37,6 +39,7 @@ test.describe('импорт: переводы ошибок', () => {
   }) => {
     await prepare(context, { account: 'canonical', language: 'en' });
     await openApp(page, '/');
+    await dismissWelcome(page);
 
     await page.getByRole('button', { name: /Import Character/ }).click();
     const dialog = page.getByRole('dialog');

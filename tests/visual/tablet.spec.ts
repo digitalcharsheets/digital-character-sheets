@@ -48,6 +48,19 @@ test.describe('планшет 1024x768', () => {
   });
 
   test(
+    'dashboard — первый вход',
+    { tag: '@fast' },
+    async ({ page, context }) => {
+      await prepare(context, { account: 'empty' });
+      await openApp(page, '/');
+      await expect(
+        page.getByRole('heading', { name: 'Welcome', level: 1 }),
+      ).toBeVisible();
+      await screenshotPage(page, 'dashboard-welcome-en.png');
+    },
+  );
+
+  test(
     'login — вторая ступень (en)',
     { tag: '@fast' },
     async ({ page, context }) => {
@@ -171,6 +184,19 @@ test.describe('планшет 768x1024 (портрет)', () => {
     await openApp(page, '/');
     await screenshotPage(page, 'dashboard-portrait-en.png');
   });
+
+  test(
+    'dashboard — первый вход (портрет)',
+    { tag: '@fast' },
+    async ({ page, context }) => {
+      await prepare(context, { account: 'empty' });
+      await openApp(page, '/');
+      await expect(
+        page.getByRole('heading', { name: 'Welcome', level: 1 }),
+      ).toBeVisible();
+      await screenshotPage(page, 'dashboard-welcome-portrait-en.png');
+    },
+  );
 
   test('settings — en', { tag: '@fast' }, async ({ page, context }) => {
     await prepare(context, { account: 'canonical' });

@@ -11,6 +11,7 @@ import { TERMS_VERSION } from '../../src/lib/legal/terms';
 import { qrSvgDataUrl } from '../../src/lib/qr-svg';
 import {
   collectPageErrors,
+  dismissWelcome,
   expectNoRawI18nKeys,
   expectThemeFont,
   getState,
@@ -213,9 +214,7 @@ test.describe('login: вход, регистрация, восстановлен
 
     await registerViaUI(page, account);
 
-    await expect(
-      page.getByRole('heading', { name: 'Existing Characters' }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'My Games' })).toBeVisible();
     const session = await page.evaluate(() =>
       localStorage.getItem('digital_charsheets_user'),
     );
@@ -233,7 +232,7 @@ test.describe('login: вход, регистрация, восстановлен
       await signInViaUI(page, getState());
 
       await expect(
-        page.getByRole('heading', { name: 'Existing Characters' }),
+        page.getByRole('heading', { name: 'My Games' }),
       ).toBeVisible();
       await expect(page.getByText('Seraphina Vael')).toBeVisible();
       await expect(page.getByText('Lucius Varn')).toBeVisible();
@@ -306,7 +305,7 @@ test.describe('общие страницы', () => {
       await openApp(page, '/');
 
       await expect(
-        page.getByRole('heading', { name: 'Existing Characters' }),
+        page.getByRole('heading', { name: 'My Games' }),
       ).toBeVisible();
       await expect(page.getByText('Seraphina Vael')).toBeVisible();
       await expect(page.getByText('Lucius Varn')).toBeVisible();
@@ -319,6 +318,23 @@ test.describe('общие страницы', () => {
       await expect(badges.filter({ hasText: '1st Edition' })).toHaveCount(1);
       await expect(badges.filter({ hasText: '2nd Edition' })).toHaveCount(1);
       await expect(badges.filter({ hasText: '5th Edition' })).toHaveCount(1);
+
+      // Столы над персонажами: свой (мастер) и чужой (игрок). Фикстура
+      // сеет их только с доступом к data-dir — при `--base-url` снимок
+      // со столами пропускается, как админские и гостевые.
+      test.skip(!getState().parties, 'столы не посеяны: нет data-dir');
+      await expect(page.getByTestId('party-card')).toHaveCount(2);
+      await expect(page.getByText('The Glass Canyon')).toBeVisible();
+      await expect(page.getByText('The Sunken Cathedral')).toBeVisible();
+      await expect(page.getByTestId('tables-filter-all')).toContainText(
+        'All 2',
+      );
+      await expect(page.getByTestId('tables-filter-gm')).toContainText(
+        'Running 1',
+      );
+      await expect(page.getByTestId('tables-filter-player')).toContainText(
+        'Playing 1',
+      );
 
       await expectNoRawI18nKeys(page, 'dashboard (en)');
       await screenshotPage(page, 'dashboard-en.png');
@@ -333,7 +349,7 @@ test.describe('общие страницы', () => {
       await openApp(page, '/');
 
       await expect(
-        page.getByRole('heading', { name: 'Существующие персонажи' }),
+        page.getByRole('heading', { name: 'Мои игры' }),
       ).toBeVisible();
 
       // Название редакции локализовано вместе с игрой.
@@ -343,10 +359,93 @@ test.describe('общие страницы', () => {
       await expect(badges.filter({ hasText: '2-я редакция' })).toHaveCount(1);
       await expect(badges.filter({ hasText: '5-я редакция' })).toHaveCount(1);
 
+      test.skip(!getState().parties, 'столы не посеяны: нет data-dir');
+      await expect(page.getByTestId('party-card')).toHaveCount(2);
+      await expect(page.getByTestId('tables-filter-all')).toContainText(
+        'Все 2',
+      );
+      await expect(page.getByTestId('tables-filter-gm')).toContainText(
+        'Веду 1',
+      );
+      await expect(page.getByTestId('tables-filter-player')).toContainText(
+        'Играю 1',
+      );
+
       await expectNoRawI18nKeys(page, 'dashboard (ru)');
       await screenshotPage(page, 'dashboard-ru.png');
     },
   );
+
+  /**
+   * ─── LANDMARK: FIRST_RUN_ETALON ─────────────────────────────────────────
+   * Пустой аккаунт (`visual-empty`) видит «Добро пожаловать» вместо секций:
+   * две дороги, ни одна не фиксирует роль. Кнопки проверяем по адресам —
+   * сами маршруты `/tables/new` и `/new` живут в своих сценариях.
+   */
+  test(
+    'dashboard — первый вход (en)',
+    { tag: '@fast' },
+    async ({ page, context }) => {
+      await prepare(context, { account: 'empty' });
+      await openApp(page, '/');
+
+      await expect(
+        page.getByRole('heading', { name: 'Welcome', level: 1 }),
+      ).toBeVisible();
+      await expect(page.getByTestId('welcome-gm-create')).toHaveAttribute(
+        'href',
+        '/tables/new',
+      );
+      await expect(page.getByTestId('welcome-player-create')).toHaveAttribute(
+        'href',
+        '/new',
+      );
+      await expect(page.getByTestId('welcome-player-join')).toBeVisible();
+      await expect(page.getByTestId('dashboard-tables')).toHaveCount(0);
+      await expect(page.getByTestId('character-card')).toHaveCount(0);
+
+      await expectNoRawI18nKeys(page, 'dashboard welcome (en)');
+      await screenshotPage(page, 'dashboard-welcome-en.png');
+    },
+  );
+
+  test(
+    'dashboard — первый вход (ru)',
+    { tag: '@fast' },
+    async ({ page, context }) => {
+      await prepare(context, { account: 'empty', language: 'ru' });
+      await openApp(page, '/');
+
+      await expect(
+        page.getByRole('heading', { name: 'Добро пожаловать', level: 1 }),
+      ).toBeVisible();
+      await expect(page.getByTestId('welcome-gm-create')).toHaveAttribute(
+        'href',
+        '/tables/new',
+      );
+      await expect(page.getByTestId('welcome-player-create')).toHaveAttribute(
+        'href',
+        '/new',
+      );
+
+      await expectNoRawI18nKeys(page, 'dashboard welcome (ru)');
+      await screenshotPage(page, 'dashboard-welcome-ru.png');
+    },
+  );
+
+  test('dashboard — первый вход закрывается', async ({ page, context }) => {
+    await prepare(context, { account: 'empty' });
+    await openApp(page, '/');
+
+    await page.getByTestId('welcome-dismiss').click();
+    await expect(page.getByRole('heading', { name: 'My Games' })).toBeVisible();
+    await expect(page.getByTestId('dashboard-tables')).toBeVisible();
+
+    // Флаг переживает перезагрузку: экран не возвращается на каждом входе.
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'My Games' })).toBeVisible();
+    await expect(page.getByTestId('welcome-tracks')).toHaveCount(0);
+  });
 
   test('dashboard — гостевая демо-страница (en)', async ({ page, context }) => {
     await prepare(context, { authenticated: false });
@@ -425,9 +524,7 @@ test.describe('общие страницы', () => {
     await openApp(page, '/');
 
     await expect(page.getByTestId('pending-draft')).toBeVisible();
-    await expect(
-      page.getByRole('heading', { name: 'Existing Characters' }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'My Games' })).toBeVisible();
     // Плашка ничего не подменяет: листы аккаунта на месте.
     await expect(page.getByText('Seraphina Vael')).toBeVisible();
     await expect(page.getByText('Lucius Varn')).toBeVisible();
@@ -441,9 +538,7 @@ test.describe('общие страницы', () => {
     await openApp(page, '/');
 
     await expect(page.getByTestId('pending-draft')).toBeVisible();
-    await expect(
-      page.getByRole('heading', { name: 'Существующие персонажи' }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Мои игры' })).toBeVisible();
 
     await screenshotPage(page, 'dashboard-draft-ru.png');
   });
@@ -454,6 +549,11 @@ test.describe('общие страницы', () => {
     async ({ page, context }) => {
       await prepare(context, { account: 'canonical', theme: 'light' });
       await openApp(page, '/');
+
+      // Canonical-аккаунт пуст, поэтому главная — экран первого входа с двумя
+      // дорогами. Закрываем его, чтобы проверить диалог импорта в обычном
+      // дашборде, как у аккаунта с листами.
+      await dismissWelcome(page);
 
       await page.getByRole('button', { name: /Import Character/i }).click();
 

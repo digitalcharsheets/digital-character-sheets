@@ -487,19 +487,13 @@ test.describe('адаптивность', () => {
     await prepare(context);
     await openApp(page, '/');
 
-    await expect(
-      page.getByRole('heading', { name: 'Existing Characters' }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'My Games' })).toBeVisible();
 
     await page.getByRole('button', { name: 'EN', exact: true }).click();
-    await expect(
-      page.getByRole('heading', { name: 'Существующие персонажи' }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Мои игры' })).toBeVisible();
 
     await page.getByRole('button', { name: 'RU', exact: true }).click();
-    await expect(
-      page.getByRole('heading', { name: 'Existing Characters' }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'My Games' })).toBeVisible();
   });
 
   test('компактный сайдбар есть только на мобильном листе', async ({

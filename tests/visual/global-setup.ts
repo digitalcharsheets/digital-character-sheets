@@ -37,6 +37,7 @@ import {
 const PASSWORD = 'visual-pass-1234';
 const DISPLAY_NAME = 'Visual Tester';
 const CANONICAL_USERNAME = 'visual-tests';
+const EMPTY_USERNAME = 'visual-empty';
 const SANDBOX_ADMIN_USERNAME = 'visual-sandbox-admin';
 const MAX_SEEDED_WORKERS = 8;
 
@@ -1144,6 +1145,273 @@ function seedHistoryFixtures(workers: VisualAccount[]): void {
   }
 }
 
+/**
+ * ─── LANDMARK: PARTY VISUAL FIXTURES ────────────────────────────────────────
+ * Столы для снимков дашборда: у каждого воркера хоста свой стол (роль
+ * мастера) и чужой (роль игрока). Оба лежат в data-dir напрямую, а не
+ * создаются через API: `updatedAt` от API — это «сейчас», и порядок карточек
+ * с датами менялся бы от прогона к прогону. Даты сессий считаются от момента
+ * сева (3 и 9 дней назад), поэтому подпись «3 дня назад» стабильна, а не
+ * зависит от календаря.
+ *
+ * Второй участник — синтетический uid без профиля: имя берётся из снимка
+ * `displayName`, а аккаунт ему не нужен. Так состав и счётчики одинаковы при
+ * любом числе воркеров.
+ */
+const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+const HOST_PARTY_PROJECTS = new Set(['desktop', 'mobile', 'tablet']);
+
+function seedId(prefix: 'p' | 'm' | 'g' | 's', value: number): string {
+  let body = '';
+  let rest = value;
+  for (let index = 0; index < 10; index += 1) {
+    body = CROCKFORD[rest % 32] + body;
+    rest = Math.floor(rest / 32);
+  }
+  return `${prefix}_${body}`;
+}
+
+/** UUID без профиля: валиден для `isUid`, но аккаунта с ним нет. */
+function syntheticUid(value: number): string {
+  return `00000000-0000-4000-8000-${String(value).padStart(12, '0')}`;
+}
+
+function daysAgoIso(days: number, hours = 0): string {
+  return new Date(
+    Date.now() - days * 86_400_000 - hours * 3_600_000,
+  ).toISOString();
+}
+
+function daysAgoDate(days: number): string {
+  return new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+}
+
+const PARTY_PERMISSIONS = {
+  notes: true,
+  sheetNotes: true,
+  backstory: true,
+  quests: true,
+};
+
+function partyFiles(
+  dataDir: string,
+  record: Record<string, unknown>,
+  session: {
+    id: string;
+    title: string;
+    date: string;
+    attendance: string[];
+    createdAt: string;
+  },
+): void {
+  const dir = path.join(dataDir, 'parties', String(record.id));
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(
+    path.join(dir, 'party.json'),
+    JSON.stringify(record, null, 2),
+    'utf8',
+  );
+  fs.writeFileSync(
+    path.join(dir, 'journal.json'),
+    JSON.stringify(
+      {
+        v: 1,
+        rev: 1,
+        updatedAt: session.createdAt,
+        docs: [
+          {
+            id: session.id,
+            title: session.title,
+            date: session.date,
+            recap: '',
+            attendance: session.attendance,
+            updatedAt: session.createdAt,
+            rev: 1,
+          },
+        ],
+      },
+      null,
+      2,
+    ),
+    'utf8',
+  );
+}
+
+/**
+ * Засеять столы хостовым воркерам. Возвращает `false`, если data-dir
+ * недоступен (запуск с `--base-url`): тогда снимки со столами пропускаются.
+ */
+function seedPartyFixtures(
+  workers: VisualAccount[],
+  projects: string[],
+  workerCount: number,
+  fixtures: GameVisualFixture[],
+): boolean {
+  const dataDir = process.env.DCS_VISUAL_DATA_DIR;
+  if (!dataDir) {
+    console.log(
+      '[visual] /tables: DCS_VISUAL_DATA_DIR не задан — снимки со столами пропущены',
+    );
+    return false;
+  }
+
+  let seeded = 0;
+  workers.forEach((worker, absoluteIndex) => {
+    const projectName = projects[Math.floor(absoluteIndex / workerCount)];
+    if (!HOST_PARTY_PROJECTS.has(projectName)) return;
+
+    // Редакции и листы берём из обнаруженных фикстур, а не из имён игр:
+    // host-сетап не должен знать конкретную редакцию (D24).
+    const published = fixtures.filter(
+      (fixture) => fixture.defaultStatus !== 'test',
+    );
+    const systemIds = published.map((fixture) => fixture.pluginId);
+    const gmSystemId = systemIds[0] ?? 'test-system';
+    const playerSystemId = systemIds[1] ?? gmSystemId;
+    const characterIds = fixtures
+      .map((fixture) => worker.characters[fixture.segment])
+      .filter((id): id is string => Boolean(id));
+    const base = (absoluteIndex + 1) * 10;
+    const partnerUid = syntheticUid(absoluteIndex + 1);
+    const gmMemberId = seedId('m', base + 1);
+    const partnerMemberId = seedId('m', base + 2);
+    const gmPartyId = seedId('p', base + 3);
+    const playerPartyId = seedId('p', base + 4);
+    const gmOwnerName = worker.user.displayName || 'Visual Tester';
+    const partnerName = 'Anya Petrova';
+
+    const member = (
+      id: string,
+      uid: string,
+      role: 'gm' | 'player',
+      displayName: string,
+      joinedAt: string,
+    ) => ({ id, uid, role, displayName, joinedAt });
+
+    const grant = (
+      value: number,
+      memberId: string,
+      characterId: string,
+      kind: 'pc' | 'npc',
+      active: boolean,
+    ) => ({
+      id: seedId('g', base + value),
+      memberId,
+      characterId,
+      mode: 'sheet',
+      permissions: PARTY_PERMISSIONS,
+      kind,
+      active,
+      visibleToPlayers: kind === 'npc',
+      updatedAt: daysAgoIso(35),
+    });
+
+    const gmCharacterId = characterIds[0] ?? 'visualsheet-one';
+    const playerCharacterId = characterIds[1] ?? gmCharacterId;
+
+    partyFiles(
+      dataDir,
+      {
+        v: 1,
+        id: gmPartyId,
+        name: 'The Glass Canyon',
+        description: '',
+        systemId: gmSystemId,
+        ownerUid: worker.user.uid,
+        createdAt: daysAgoIso(40),
+        updatedAt: daysAgoIso(0, 1),
+        rev: 2,
+        grantsRev: 2,
+        members: [
+          member(
+            gmMemberId,
+            worker.user.uid,
+            'gm',
+            gmOwnerName,
+            daysAgoIso(40),
+          ),
+          member(
+            partnerMemberId,
+            partnerUid,
+            'player',
+            partnerName,
+            daysAgoIso(35),
+          ),
+        ],
+        grants: [
+          grant(5, gmMemberId, gmCharacterId, 'pc', true),
+          grant(6, gmMemberId, 'visualnpc1', 'npc', false),
+          grant(7, gmMemberId, 'visualnpc2', 'npc', false),
+          grant(8, partnerMemberId, 'visualnpc3', 'npc', false),
+          grant(9, partnerMemberId, 'visualnpc4', 'npc', false),
+        ],
+        invite: null,
+        settings: {
+          playersSeeRoster: true,
+          defaultGrant: { mode: 'sheet', permissions: PARTY_PERMISSIONS },
+        },
+      },
+      {
+        id: seedId('s', base + 1),
+        title: 'Session 12',
+        date: daysAgoDate(3),
+        attendance: [gmMemberId, partnerMemberId],
+        createdAt: daysAgoIso(3),
+      },
+    );
+
+    partyFiles(
+      dataDir,
+      {
+        v: 1,
+        id: playerPartyId,
+        name: 'The Sunken Cathedral',
+        description: '',
+        systemId: playerSystemId,
+        ownerUid: partnerUid,
+        createdAt: daysAgoIso(50),
+        updatedAt: daysAgoIso(0, 2),
+        rev: 2,
+        grantsRev: 2,
+        members: [
+          member(partnerMemberId, partnerUid, 'gm', 'Vlad K.', daysAgoIso(50)),
+          member(
+            gmMemberId,
+            worker.user.uid,
+            'player',
+            gmOwnerName,
+            daysAgoIso(45),
+          ),
+        ],
+        grants: [
+          grant(2, gmMemberId, playerCharacterId, 'pc', true),
+          grant(3, partnerMemberId, 'visualnpc5', 'npc', false),
+          grant(4, partnerMemberId, 'visualnpc6', 'npc', false),
+        ],
+        invite: null,
+        settings: {
+          playersSeeRoster: true,
+          defaultGrant: { mode: 'sheet', permissions: PARTY_PERMISSIONS },
+        },
+      },
+      {
+        id: seedId('s', base + 2),
+        title: 'Session 4',
+        date: daysAgoDate(9),
+        attendance: [gmMemberId, partnerMemberId],
+        createdAt: daysAgoIso(9),
+      },
+    );
+
+    worker.parties = { gmId: gmPartyId, playerId: playerPartyId };
+    seeded += 1;
+  });
+
+  console.log(`[visual] столы посеяны: ${seeded} воркеров хоста`);
+  return seeded > 0;
+}
+
 export default async function globalSetup(config: FullConfig): Promise<void> {
   const baseURL =
     process.env.DCS_VISUAL_BASE_URL ||
@@ -1174,6 +1442,12 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
     fixtures,
   });
 
+  // Пустой аккаунт для снимка первого входа: без листов и столов.
+  const empty = await seedAccount(baseURL, EMPTY_USERNAME, {
+    withCharacters: false,
+    fixtures,
+  });
+
   const projects = config.projects.map((project) => project.name);
   const workers: VisualAccount[] = [];
   for (const projectName of projects) {
@@ -1197,15 +1471,23 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
 
   seedShareFixtures([...workers, guest]);
   seedHistoryFixtures([...workers, guest]);
+  const partiesSeeded = seedPartyFixtures(
+    workers,
+    projects,
+    workerCount,
+    fixtures,
+  );
 
   const adminFixtures = await seedAdminFixtures(baseURL, fixtures);
 
   const state: VisualStateFile = {
     baseURL,
     canonical,
+    empty,
     workers,
     projects,
     workersPerProject: workerCount,
+    partiesSeeded,
     guest,
     ...(adminFixtures?.admin ? { admin: adminFixtures.admin } : {}),
     ...(adminFixtures?.sandboxAdmin
@@ -1224,6 +1506,7 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
       `игры: ${seeded} ` +
       `аккаунтов: ${workers.length} + guest ` +
       `(${projects.length} проектов × ${workerCount} воркеров) ` +
+      `столы=${partiesSeeded ? 'да' : '—'} ` +
       `admin=${adminFixtures?.admin.username ?? '—'}`,
   );
 }

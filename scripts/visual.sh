@@ -146,6 +146,11 @@ TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/dcs-visual.XXXXXX")"
 DATA_DIR="$TMP_DIR/data"
 SERVER_LOG="$TMP_DIR/server.log"
 STATE_FILE="$TMP_DIR/visual-state.json"
+# Визуальные сценарии снимают публичные /privacy и /terms, а по умолчанию
+# условия выключены и /terms отдаёт 404 — axe-гейт снимал бы страницу ошибки
+# вместо соглашения. Включаем их только для временного сервера прогона, не
+# трогая локальный dcs.config.json.
+VISUAL_CONFIG='{"legal":{"terms":{"enabled":true}}}'
 SERVER_PID=""
 
 cleanup() {
@@ -195,7 +200,8 @@ else
   # Поэтому задаём фиктивные значения явно, а не гасим переменные: «пусто»
   # теперь означает «прочитать .git», и снимки менялись бы после каждого
   # коммита. Ожидаемая подпись на снимках: «vX.Y.Z · 0000000».
-  DCS_DATA_DIR="$DATA_DIR" NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 \
+  DCS_DATA_DIR="$DATA_DIR" DCS_CONFIG="$VISUAL_CONFIG" \
+    NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 \
     DCS_GIT_COMMIT=0000000 DCS_GIT_BRANCH=visual DCS_BUILD_DATE= \
     GIT_COMMIT= VERCEL_GIT_COMMIT_SHA= \
     ./node_modules/.bin/next start -H 127.0.0.1 -p "$PORT" >"$SERVER_LOG" 2>&1 &

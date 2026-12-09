@@ -53,9 +53,7 @@ test.describe('темы', () => {
     await prepare(context, { theme: 'dark' });
     await openApp(page, '/');
 
-    await expect(
-      page.getByRole('heading', { name: 'Existing Characters' }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'My Games' })).toBeVisible();
     await screenshotPage(page, 'dashboard-dark-en.png');
   });
 
@@ -63,9 +61,7 @@ test.describe('темы', () => {
     await prepare(context, { theme: 'dark', language: 'ru' });
     await openApp(page, '/');
 
-    await expect(
-      page.getByRole('heading', { name: 'Существующие персонажи' }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Мои игры' })).toBeVisible();
     await screenshotPage(page, 'dashboard-dark-ru.png');
   });
 
@@ -77,7 +73,7 @@ test.describe('темы', () => {
       await openApp(page, '/');
 
       await expect(
-        page.getByRole('heading', { name: 'Existing Characters' }),
+        page.getByRole('heading', { name: 'My Games' }),
       ).toBeVisible();
       await screenshotPage(page, 'dashboard-warm-en.png');
     },

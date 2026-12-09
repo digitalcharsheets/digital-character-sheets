@@ -17,6 +17,7 @@ import { VISUAL_RECOVERY_PHRASE } from './fixtures';
 import {
   readAdminState,
   readCanonicalState,
+  readEmptyState,
   readSandboxAdminState,
   readState,
   type VisualState,
@@ -70,7 +71,7 @@ export interface PrepareOptions {
    *   admin     — служебный администратор временного сервера для `/admin`
    *               (появляется только при запуске через scripts/visual.sh).
    */
-  account?: 'worker' | 'canonical' | 'admin' | 'sandboxAdmin';
+  account?: 'worker' | 'canonical' | 'admin' | 'sandboxAdmin' | 'empty';
   /**
    * `compact` — кладёт в storage предпочтение «плотный вид листа» до загрузки
    * страницы. Нужен снимкам плотного вида: клик по кнопке оставляет в кадре
@@ -127,7 +128,9 @@ export async function prepare(
         ? readAdminState()
         : account === 'sandboxAdmin'
           ? readSandboxAdminState()
-          : getState();
+          : account === 'empty'
+            ? readEmptyState()
+            : getState();
 
   if (!state) {
     throw new Error(
@@ -239,6 +242,16 @@ export function sheetPath(characterId: string): string {
 export function sheetIdFromUrl(page: Page): string {
   const segments = new URL(page.url()).pathname.split('/').filter(Boolean);
   return segments.pop() ?? '';
+}
+
+/**
+ * Закрыть экран первого входа. Нужен сценариям пустого аккаунта, которые
+ * проверяют обычный дашборд (импорт, диалоги): на `welcome` этих элементов
+ * нет. Флаг живёт в localStorage контекста и не трогает данные аккаунта.
+ */
+export async function dismissWelcome(page: Page): Promise<void> {
+  await page.getByTestId('welcome-dismiss').click();
+  await expect(page.getByTestId('dashboard-tables')).toBeVisible();
 }
 
 export async function openApp(page: Page, path = '/'): Promise<void> {

@@ -64,9 +64,7 @@ test.describe('авторизация через UI', () => {
       timeout: 30_000,
     });
 
-    await expect(
-      page.getByRole('heading', { name: 'Existing Characters' }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'My Games' })).toBeVisible();
 
     // Сессия в localStorage относится именно к этому аккаунту.
     const session = await page.evaluate(() =>
@@ -323,9 +321,7 @@ test.describe('регистрация: вход и переход на глав�
     await expect(page).toHaveURL((url) => url.pathname === '/', {
       timeout: 30_000,
     });
-    await expect(
-      page.getByRole('heading', { name: 'Existing Characters' }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'My Games' })).toBeVisible();
 
     // Вход действительно выполнен: та же cookie-сессия отдаёт профиль, а в
     // шапке нет гостевой кнопки «Login / Register».

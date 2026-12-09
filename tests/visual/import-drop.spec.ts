@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { openApp, prepare } from './helpers';
+import { dismissWelcome, openApp, prepare } from './helpers';
 
 /**
  * ─── LANDMARK: IMPORT BY DROP ──────────────────────────────────────────────
@@ -45,6 +45,9 @@ test.describe('импорт персонажа перетаскиванием', 
       await prepare(context, { account: 'canonical', language: 'en' });
       await openApp(page, '/');
 
+      // Canonical пуст: главная — экран первого входа, плитки импорта там нет.
+      await dismissWelcome(page);
+
       await dropFile(page, page.getByTestId('import-tile'), 'bad.json', '[]');
 
       const dialog = page.getByRole('dialog');
@@ -59,6 +62,7 @@ test.describe('импорт персонажа перетаскиванием', 
   }) => {
     await prepare(context, { account: 'canonical', language: 'en' });
     await openApp(page, '/');
+    await dismissWelcome(page);
     await page.getByRole('button', { name: /Import Character/i }).click();
 
     const dialog = page.getByRole('dialog');
