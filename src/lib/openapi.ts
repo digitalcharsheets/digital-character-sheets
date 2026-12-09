@@ -3218,6 +3218,50 @@ export const openApiDocument = {
         },
       },
     },
+    '/api/parties/{id}/archive': {
+      post: {
+        tags: ['Parties'],
+        operationId: 'archiveParty',
+        summary: 'Archive a party',
+        description:
+          'Owner only. Sets `archivedAt` and the server-only `archivedBy` on the record; the directory stays in `data/parties`, members keep read access, and writes answer `403 party_archived` until it is restored. Already archived answers `409 party_already_archived`. Archiving is not deleting: `DELETE /api/parties/{id}` moves the party to the 14-day trash.',
+        parameters: [paramRef('PartyId')],
+        responses: {
+          200: jsonResponse('Party archived.', ref('PartyResponse')),
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          403: errorResponse(
+            'Only the owner-GM can archive the party (`gm_required`).',
+          ),
+          404: { $ref: '#/components/responses/NotFound' },
+          409: errorResponse(
+            'The party is already archived (`party_already_archived`).',
+          ),
+        },
+      },
+    },
+    '/api/parties/{id}/restore': {
+      post: {
+        tags: ['Parties'],
+        operationId: 'restoreParty',
+        summary: 'Restore a party from the archive',
+        description:
+          'Owner only. Clears `archivedAt` and the server-only `archivedBy`; grants, notes and invites stay intact and become writable again. The restore bumps `rev` like any write. Not the trash restore: a deleted party directory is restored by the operator.',
+        parameters: [paramRef('PartyId')],
+        responses: {
+          200: jsonResponse('Party restored.', ref('PartyResponse')),
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          403: errorResponse(
+            'Only the owner-GM can restore the party (`gm_required`).',
+          ),
+          404: { $ref: '#/components/responses/NotFound' },
+          409: errorResponse(
+            'The party is not archived (`party_not_archived`).',
+          ),
+        },
+      },
+    },
     '/api/parties/{id}/invite': {
       post: {
         tags: ['Parties'],
@@ -3267,7 +3311,7 @@ export const openApiDocument = {
         operationId: 'revokePartyInvite',
         summary: 'Revoke the invite code',
         description:
-          'GM only; idempotent. Existing members keep access; new joins are refused until a code is issued again.',
+          'GM only; idempotent. Existing members keep access; new joins are refused until a code is issued again. An archived party is read-only, so its invite cannot be revoked (`403 party_archived`); the status stays readable and never returns the code.',
         parameters: [paramRef('PartyId')],
         responses: {
           200: jsonResponse('Invite revoked (or already absent).', {
@@ -3282,7 +3326,7 @@ export const openApiDocument = {
           400: { $ref: '#/components/responses/BadRequest' },
           401: { $ref: '#/components/responses/Unauthorized' },
           403: errorResponse(
-            'Only the GM can revoke the invite (`gm_required`).',
+            'Only the GM can revoke the invite (`gm_required`); archived parties are read-only (`party_archived`).',
           ),
           404: { $ref: '#/components/responses/NotFound' },
         },

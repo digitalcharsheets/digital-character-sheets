@@ -112,7 +112,13 @@ export async function DELETE(
 ) {
   return withPartyContext(request, params, async ({ uid, party }) => {
     if (!requireGm(party, uid)) return gmRequired();
-    const revoked = await revokeInvite(party.id, uid);
-    return NextResponse.json({ success: true, revoked }, { headers: NO_STORE });
+    const outcome = await revokeInvite(party.id, uid);
+    if (!outcome.ok) {
+      return jsonError(outcome.status, outcome.error, outcome.reason);
+    }
+    return NextResponse.json(
+      { success: true, revoked: outcome.revoked },
+      { headers: NO_STORE },
+    );
   });
 }

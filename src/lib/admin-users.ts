@@ -33,6 +33,7 @@ import {
   writeEmailIndex,
 } from './mail/email-index';
 import { applyLoginChangeToContact } from './mail/login-change';
+import { cascadeDeletedAccountParties } from './parties/cascade';
 import { clearReadCache } from './read-cache';
 import { revokeEmailOtpCode } from './security/email-otp-store';
 import { hashPasswordAsync, passwordPolicyError } from './security/password';
@@ -934,6 +935,17 @@ export async function deleteUserByAdmin(
             error: 'Failed to move the account to trash.',
             reason: 'failed',
           };
+        }
+
+        // Столы не лежат в каталоге аккаунта: свои — в корзину, членство в
+        // чужих — убрать. Каскад не отменяет уже состоявшееся удаление.
+        try {
+          await cascadeDeletedAccountParties(targetUid);
+        } catch (error) {
+          console.error(
+            'Failed to cascade parties after admin account deletion:',
+            error,
+          );
         }
 
         // Пока каталог в корзине, адрес держит резерв, а не email-индекс.

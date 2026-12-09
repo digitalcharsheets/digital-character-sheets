@@ -30,22 +30,9 @@ import {
   addPartyPlayer,
   createPartyWithPlayer,
 } from '@tests/support/party-fixtures';
-
-const API = 'http://localhost/api/parties';
+import { itemParams, paramsFor, partyUrl } from '@tests/support/party-http';
 
 let dataDir: string;
-
-function url(id: string, suffix = ''): string {
-  return `${API}/${id}${suffix}`;
-}
-
-function paramsFor(id: string) {
-  return { params: Promise.resolve({ id }) };
-}
-
-function itemParams(id: string, item: string) {
-  return { params: Promise.resolve({ id, docId: item, sessionId: item }) };
-}
 
 async function setup() {
   const gm = await register('docs-gm');
@@ -77,7 +64,7 @@ describe('notes мастера', () => {
     const playerCookie = cookieFor(playerA.uid).cookie;
 
     const denied = await notesGet(
-      req(url(party.id, '/notes'), 'GET', { cookie: playerCookie }),
+      req(partyUrl(party.id, '/notes'), 'GET', { cookie: playerCookie }),
       paramsFor(party.id),
     );
     expect(denied.status).toBe(403);
@@ -102,7 +89,7 @@ describe('notes мастера', () => {
 
     const missingMatch = await notePut(
       jsonRequest(
-        url(party.id, `/notes/${docId}`),
+        partyUrl(party.id, `/notes/${docId}`),
         'PUT',
         {},
         { cookie: gmCookie },
@@ -113,7 +100,7 @@ describe('notes мастера', () => {
 
     const stale = await notePut(
       jsonRequest(
-        url(party.id, `/notes/${docId}`),
+        partyUrl(party.id, `/notes/${docId}`),
         'PUT',
         { body: 'Новое' },
         { cookie: gmCookie, 'if-match': '"9"' },
@@ -128,7 +115,7 @@ describe('notes мастера', () => {
 
     const updated = await notePut(
       jsonRequest(
-        url(party.id, `/notes/${docId}`),
+        partyUrl(party.id, `/notes/${docId}`),
         'PUT',
         { body: 'Новое' },
         { cookie: gmCookie, 'if-match': '"1"' },
@@ -142,20 +129,22 @@ describe('notes мастера', () => {
     });
 
     const list = await notesGet(
-      req(url(party.id, '/notes'), 'GET', { cookie: gmCookie }),
+      req(partyUrl(party.id, '/notes'), 'GET', { cookie: gmCookie }),
       paramsFor(party.id),
     );
     expect((await list.json()).docs).toHaveLength(1);
 
     const removed = await noteDelete(
-      req(url(party.id, `/notes/${docId}`), 'DELETE', { cookie: gmCookie }),
+      req(partyUrl(party.id, `/notes/${docId}`), 'DELETE', {
+        cookie: gmCookie,
+      }),
       itemParams(party.id, docId),
     );
     expect(removed.status).toBe(200);
     expect(
       (
         await notesGet(
-          req(url(party.id, '/notes'), 'GET', { cookie: gmCookie }),
+          req(partyUrl(party.id, '/notes'), 'GET', { cookie: gmCookie }),
           paramsFor(party.id),
         ).then((r) => r.json())
       ).docs,
@@ -206,7 +195,7 @@ describe('общие документы', () => {
     const onlyBId = (await onlyB.json()).doc.id as string;
 
     const aList = await sharedGet(
-      req(url(party.id, '/shared'), 'GET', {
+      req(partyUrl(party.id, '/shared'), 'GET', {
         cookie: cookieFor(playerA.uid).cookie,
       }),
       paramsFor(party.id),
@@ -216,7 +205,7 @@ describe('общие документы', () => {
     ).toEqual([toAllId]);
 
     const bList = await sharedGet(
-      req(url(party.id, '/shared'), 'GET', {
+      req(partyUrl(party.id, '/shared'), 'GET', {
         cookie: cookieFor(playerB.uid).cookie,
       }),
       paramsFor(party.id),
@@ -227,7 +216,7 @@ describe('общие документы', () => {
 
     const changed = await sharedPut(
       jsonRequest(
-        url(party.id, `/shared/${onlyBId}`),
+        partyUrl(party.id, `/shared/${onlyBId}`),
         'PUT',
         { visibility: 'all' },
         { cookie: gmCookie, 'if-match': '"1"' },
@@ -237,7 +226,7 @@ describe('общие документы', () => {
     expect(changed.status).toBe(200);
 
     const aAfter = await sharedGet(
-      req(url(party.id, '/shared'), 'GET', {
+      req(partyUrl(party.id, '/shared'), 'GET', {
         cookie: cookieFor(playerA.uid).cookie,
       }),
       paramsFor(party.id),
@@ -269,7 +258,7 @@ describe('журнал', () => {
     const sessionId = (await created.json()).session.id as string;
 
     const playerView = await journalGet(
-      req(url(party.id, '/journal'), 'GET', {
+      req(partyUrl(party.id, '/journal'), 'GET', {
         cookie: cookieFor(playerA.uid).cookie,
       }),
       paramsFor(party.id),
@@ -285,7 +274,7 @@ describe('журнал', () => {
     expect(JSON.stringify(playerBody)).not.toContain('Культ следит');
 
     const gmView = await journalGet(
-      req(url(party.id, '/journal'), 'GET', { cookie: gmCookie }),
+      req(partyUrl(party.id, '/journal'), 'GET', { cookie: gmCookie }),
       paramsFor(party.id),
     );
     expect((await gmView.json()).sessions[0]).toMatchObject({
@@ -294,7 +283,7 @@ describe('журнал', () => {
 
     const updated = await journalPut(
       jsonRequest(
-        url(party.id, `/journal/${sessionId}`),
+        partyUrl(party.id, `/journal/${sessionId}`),
         'PUT',
         { recap: 'Новый recap', gmNotes: '' },
         { cookie: gmCookie, 'if-match': '"1"' },
@@ -309,7 +298,7 @@ describe('журнал', () => {
     });
 
     const removed = await journalDelete(
-      req(url(party.id, `/journal/${sessionId}`), 'DELETE', {
+      req(partyUrl(party.id, `/journal/${sessionId}`), 'DELETE', {
         cookie: gmCookie,
       }),
       itemParams(party.id, sessionId),

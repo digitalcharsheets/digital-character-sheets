@@ -5,6 +5,7 @@ import path from 'path';
 import { deleteCharacterHistory } from './character-history';
 import {
   getAccountTrashDir,
+  getPartyTrashDir,
   getTrashDir,
   getTrashMetaFile,
   getUserDir,
@@ -13,21 +14,24 @@ import {
 import { withDataLock } from './data-lock';
 import { writeJsonAtomic } from './fs-atomic';
 import { isUid } from './ids';
+import { isPartyId } from './parties/ids';
 import { clearReadCache, invalidateCachedFile } from './read-cache';
 import { isSafeId } from './security/paths';
 
 /**
  * ─── LANDMARK: TRASH ────────────────────────────────────────────────────────
- * Теневое хранение удалённых данных. Два независимых сценария:
+ * Теневое хранение удалённых данных. Три независимых сценария:
  *   • лист персонажа — `<uid>/trash/<id>.json` + `<id>.meta.json`;
- *   • аккаунт — каталог в `<data-dir>/.trash/users/<uid>-<timestamp>`.
+ *   • аккаунт — каталог в `<data-dir>/.trash/users/<uid>-<timestamp>`;
+ *   • стол — каталог в `<data-dir>/.trash/parties/<id>-<timestamp>`.
  *
- * Срок один для обоих — `TRASH_RETENTION_DAYS`. Метаданные лежат отдельным
- * файлом: JSON листа остаётся листом, его схема не знает служебных полей.
+ * Срок один для всех — `TRASH_RETENTION_DAYS`. Метаданные лежат отдельным
+ * файлом: JSON листа/стола остаётся собой, его схема не знает служебных полей.
  *
  * `cleanupExpiredTrash` идемпотентна и не бросает наружу ошибки отдельной
  * записи: одна битая запись не должна мешать очистить остальные. Вызывается
  * из стартового обслуживания и лениво из API архива с часовым throttle.
+ * Архив стола (`archivedAt`) живёт в `data/parties` и очисткой не трогается.
  */
 export const TRASH_RETENTION_DAYS = 14;
 const TRASH_RETENTION_MS = TRASH_RETENTION_DAYS * 24 * 60 * 60 * 1000;
@@ -53,11 +57,28 @@ export interface AccountTrashMeta {
   uid: string;
 }
 
-export type TrashMeta = CharacterTrashMeta | AccountTrashMeta;
+/**
+ * Тень удалённого стола. `name`/`ownerUid` — подсказка оператору при
+ * восстановлении, а не данные для приложения. `reason` отличает обычное
+ * удаление владельцем от каскада удаления аккаунта.
+ */
+export interface PartyTrashMeta {
+  version: 1;
+  kind: 'party';
+  deletedAt: string;
+  expiresAt: string;
+  partyId: string;
+  name?: string;
+  ownerUid?: string;
+  reason?: string;
+}
+
+export type TrashMeta = CharacterTrashMeta | AccountTrashMeta | PartyTrashMeta;
 
 export interface TrashCleanupReport {
   characters: number;
   accounts: number;
+  parties: number;
   errors: string[];
 }
 
@@ -115,6 +136,31 @@ export function createAccountTrashMeta(
   };
 }
 
+interface PartyTrashMetaOptions {
+  now?: number;
+  name?: string;
+  ownerUid?: string;
+  reason?: string;
+}
+
+export function createPartyTrashMeta(
+  partyId: string,
+  options: PartyTrashMetaOptions = {},
+): PartyTrashMeta {
+  const now = options.now ?? Date.now();
+  const meta: PartyTrashMeta = {
+    version: 1,
+    kind: 'party',
+    deletedAt: new Date(now).toISOString(),
+    expiresAt: new Date(now + TRASH_RETENTION_MS).toISOString(),
+    partyId,
+  };
+  if (options.name) meta.name = options.name;
+  if (options.ownerUid) meta.ownerUid = options.ownerUid;
+  if (options.reason) meta.reason = options.reason;
+  return meta;
+}
+
 /** Разбор метаданных: ответ из файла — внешние данные, поэтому проверяем. */
 export function parseTrashMeta(raw: unknown): TrashMeta | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -147,6 +193,25 @@ export function parseTrashMeta(raw: unknown): TrashMeta | null {
       expiresAt: data.expiresAt,
       uid,
     };
+  }
+
+  if (data.kind === 'party') {
+    const partyId = data.partyId;
+    if (typeof partyId !== 'string' || !isPartyId(partyId)) return null;
+    const meta: PartyTrashMeta = {
+      version: 1,
+      kind: 'party',
+      deletedAt: data.deletedAt,
+      expiresAt: data.expiresAt,
+      partyId,
+    };
+    if (typeof data.name === 'string' && data.name.trim() !== '')
+      meta.name = data.name;
+    if (typeof data.ownerUid === 'string' && isUid(data.ownerUid))
+      meta.ownerUid = data.ownerUid;
+    if (typeof data.reason === 'string' && data.reason.trim() !== '')
+      meta.reason = data.reason;
+    return meta;
   }
 
   return null;
@@ -299,9 +364,37 @@ async function cleanupAccountTrash(
 }
 
 /**
- * Удалить просроченные записи корзины и теневые копии аккаунтов. Ошибки
- * складываются в отчёт, а не бросаются: старт приложения не должен падать
- * из-за одного недоступного файла.
+ * Тень удалённого стола чистится только по валидной метке срока: каталог без
+ * `meta.json` мог остаться от ручного восстановления оператором, и удалять его
+ * молча нельзя. Архив стола лежит в `data/parties` и здесь не участвует.
+ */
+async function cleanupPartyTrash(
+  now: number,
+  report: TrashCleanupReport,
+): Promise<void> {
+  const root = getPartyTrashDir();
+  const entries = await listDirectory(root);
+
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    const dir = path.join(root, entry.name);
+    const meta = await readTrashMeta(path.join(dir, 'meta.json'));
+    if (!meta || meta.kind !== 'party' || !isTrashExpired(meta, now)) continue;
+    try {
+      await fs.rm(dir, { recursive: true, force: true });
+      report.parties += 1;
+    } catch (error) {
+      report.errors.push(
+        `party ${entry.name}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+}
+
+/**
+ * Удалить просроченные записи корзины, теневые копии аккаунтов и столов.
+ * Ошибки складываются в отчёт, а не бросаются: старт приложения не должен
+ * падать из-за одного недоступного файла.
  */
 export async function cleanupExpiredTrash(
   options: CleanupOptions = {},
@@ -310,6 +403,7 @@ export async function cleanupExpiredTrash(
   const report: TrashCleanupReport = {
     characters: 0,
     accounts: 0,
+    parties: 0,
     errors: [],
   };
 
@@ -328,6 +422,7 @@ export async function cleanupExpiredTrash(
     }
 
     await cleanupAccountTrash(now, report);
+    await cleanupPartyTrash(now, report);
     return report;
   });
 }

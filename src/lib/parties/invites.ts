@@ -220,20 +220,64 @@ export async function readInviteStatus(
   };
 }
 
-/** Отозвать код; `true` — был и удалён. Доступ к партии не меняется. */
+export type RevokeInviteOutcome =
+  | { ok: true; revoked: boolean }
+  | {
+      ok: false;
+      status: 403 | 404;
+      reason: 'not_found' | 'gm_required' | 'party_archived';
+      error: string;
+    };
+
+/**
+ * Отозвать код; `revoked` — код был и удалён. Доступ к партии не меняется.
+ * Архивный стол read-only: отзыв — запись в `party.json`, поэтому код остаётся
+ * до восстановления, как и выпуск нового.
+ */
 export async function revokeInvite(
   partyId: string,
   actorUid: string,
-): Promise<boolean> {
+): Promise<RevokeInviteOutcome> {
   const membership = await getPartyForMember(partyId, actorUid);
-  if (!membership || !requireGm(membership.party, actorUid)) return false;
-  if (!membership.party.invite) return false;
+  if (!membership) {
+    return {
+      ok: false,
+      status: 404,
+      reason: 'not_found',
+      error: 'Party not found.',
+    };
+  }
+  if (!requireGm(membership.party, actorUid)) {
+    return {
+      ok: false,
+      status: 403,
+      reason: 'gm_required',
+      error: 'Only the GM can revoke the invite.',
+    };
+  }
+  if (membership.party.archivedAt) {
+    return {
+      ok: false,
+      status: 403,
+      reason: 'party_archived',
+      error: 'An archived party cannot change its invite.',
+    };
+  }
+  if (!membership.party.invite) return { ok: true, revoked: false };
 
   const saved = await updateParty(partyId, (current) => ({
     ...current,
     invite: null,
   }));
-  return saved !== null;
+  if (!saved) {
+    return {
+      ok: false,
+      status: 404,
+      reason: 'not_found',
+      error: 'Party not found.',
+    };
+  }
+  return { ok: true, revoked: true };
 }
 
 /**

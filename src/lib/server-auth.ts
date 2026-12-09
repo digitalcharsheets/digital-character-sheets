@@ -12,6 +12,7 @@ import { normalizeEmail } from './mail/address';
 import { getMailRuntimeConfig } from './mail/config';
 import { readEmailIndexForUpdate, writeEmailIndex } from './mail/email-index';
 import { applyLoginChangeToContact } from './mail/login-change';
+import { cascadeDeletedAccountParties } from './parties/cascade';
 import {
   revokeEmailOtpCode,
   verifyEmailOtpCode,
@@ -1193,6 +1194,18 @@ export async function deleteUserAccount(
             error: 'Failed to move the account to trash.',
             reason: 'failed',
           };
+        }
+
+        // Столы лежат вне каталога аккаунта и пережили бы его удаление:
+        // свои — в корзину, членства в чужих — убрать. Ошибки каскада уже
+        // залогированы и не должны отменять состоявшееся удаление.
+        try {
+          await cascadeDeletedAccountParties(uid);
+        } catch (error) {
+          console.error(
+            'Failed to cascade parties after account deletion:',
+            error,
+          );
         }
 
         try {

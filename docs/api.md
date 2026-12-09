@@ -253,9 +253,11 @@ part of the JSON API.
 | `GET` | `/api/parties/{id}` | cookie | Party card, member list and grants (`self` marks the caller). Members only (no membership → `404`); a player sees the roster only with `playersSeeRoster` and only their own grants. |
 | `PATCH` | `/api/parties/{id}` | cookie | GM only: name, description or settings. `systemId` is immutable (`400 system_immutable`); archived parties are read-only. |
 | `DELETE` | `/api/parties/{id}` | cookie | Owner only: move the whole party to `.trash/parties` for 14 days; members lose access immediately. |
-| `POST` | `/api/parties/{id}/invite` | cookie | GM only: issue or rotate the invite code (shown once). Optional `{days, maxUses}`; empty body uses 7 days / 50 uses. |
-| `GET` | `/api/parties/{id}/invite` | cookie | GM only: invite status without the code (`active`, `expiresAt`, `uses`, `maxUses`). |
-| `DELETE` | `/api/parties/{id}/invite` | cookie | GM only: revoke the code; members keep access. |
+| `POST` | `/api/parties/{id}/archive` | cookie | Owner-GM only: archive the party (`archivedAt`). Members keep read access; writes answer `403 party_archived`. Already archived → `409 party_already_archived`. |
+| `POST` | `/api/parties/{id}/restore` | cookie | Owner-GM only: clear `archivedAt`/`archivedBy`; grants, notes and invites stay intact. Active party → `409 party_not_archived`. |
+| `POST` | `/api/parties/{id}/invite` | cookie | GM only: issue or rotate the invite code (shown once). Optional `{days, maxUses}`; empty body uses 7 days / 50 uses. Archived → `403 party_archived`. |
+| `GET` | `/api/parties/{id}/invite` | cookie | GM only: invite status without the code (`active`, `expiresAt`, `uses`, `maxUses`); still readable while archived. |
+| `DELETE` | `/api/parties/{id}/invite` | cookie | GM only: revoke the code; members keep access. Archived → `403 party_archived` (the status read stays allowed). |
 | `PUT` | `/api/parties/{id}/grants` | cookie | Player only: replace own PC grants with a full list. Requires `If-Match: <grantsRev>` (`428` without it, `409 grants_conflict` on a mismatch). |
 | `GET` | `/api/parties/{id}/notes` | cookie | GM only: notes from `notes.json`. Players never receive them (`403 gm_required`). |
 | `POST` | `/api/parties/{id}/notes` | cookie | GM only: create a note. Limits: 100 documents, 50 000 characters per body, 2 MiB per file. |
@@ -276,6 +278,22 @@ part of the JSON API.
 Invite codes are stored only as `HMAC-SHA256(secret, 'party-invite:' + code)`;
 the secret is `DCS_INVITE_KEY` or a derivative of the session secret. The code is
 sent in the body, never in a URL, and only `POST` mutates membership.
+
+Archive is a marker on the party record, not the trash. `POST
+/api/parties/{id}/archive` (owner-GM) sets `archivedAt` and the server-only
+`archivedBy`; `POST /api/parties/{id}/restore` clears both. A repeated archive
+answers `409 party_already_archived`, a restore of an active party answers
+`409 party_not_archived`. Members keep reading an archived party (list with
+`?archived=1`, card, roster and the read-only sheet through a grant), while
+every write answers `403 party_archived`: card `PATCH`, invitation issuance and
+revocation, `PUT /grants`, and the notes/handouts/journal mutations; joining by
+invite code is refused too, and the invite becomes usable again after restore.
+`archivedBy` holds the owner uid and never leaves the server: `PartyView` has no
+such field and payloads carry no uid. There is no `/api/parties/{id}/display`
+route — the read-only display is P4 — so archived display is unavailable by
+absence. Deleting is a separate action: `DELETE` moves the directory to
+`.trash/parties/<id>-<timestamp>` with metadata for 14 days, and only the
+operator restores it.
 
 ### Export
 
@@ -360,6 +378,9 @@ Rules and invariants: [admin.md](admin.md).
   | `quota_exceeded` | 100 sheets or 50 MiB per account (`limit: sheets \| bytes`) |
   | `rate_limited` | too many attempts (`429`, `Retry-After`) |
   | `invalid_credentials` | login failed (same answer for unknown login and wrong password) |
+  | `party_archived` | write to an archived party: settings, invite issue/revoke, grants, documents, journal |
+  | `party_already_archived` | archive request for a party that is already archived (`409`) |
+  | `party_not_archived` | restore request for an active party (`409`) |
 
 - Passwords: stored as salted `scrypt`; the policy is **12–128 characters** and
   applies when a password is set (registration, recovery, profile, admin).

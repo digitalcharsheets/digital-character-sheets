@@ -115,6 +115,11 @@ describe('issueInvite и доступ', () => {
       status: 403,
       reason: 'party_archived',
     });
+    expect(await revokeInvite(archived.id, gmUid)).toMatchObject({
+      ok: false,
+      status: 403,
+      reason: 'party_archived',
+    });
   });
 
   it('возвращает статус без кода и отзывает код', async () => {
@@ -126,12 +131,18 @@ describe('issueInvite и доступ', () => {
     expect(
       await readInviteStatus(party.id, gmUid, { nowMs: NOW }),
     ).toMatchObject({ active: true, uses: 0, maxUses: 50 });
-    expect(await revokeInvite(party.id, gmUid)).toBe(true);
+    expect(await revokeInvite(party.id, gmUid)).toMatchObject({
+      ok: true,
+      revoked: true,
+    });
     expect(await readInviteStatus(party.id, gmUid, { nowMs: NOW })).toEqual({
       active: false,
     });
     expect(await findPartyByInviteCode(issued.code, { nowMs: NOW })).toBeNull();
-    expect(await revokeInvite(party.id, gmUid)).toBe(false);
+    expect(await revokeInvite(party.id, gmUid)).toMatchObject({
+      ok: true,
+      revoked: false,
+    });
   });
 });
 

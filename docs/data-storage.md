@@ -78,7 +78,7 @@ files are served from a process-local cache (see
         meta.json               deletedAt/expiresAt/uid
     parties/
       <party-id>-<timestamp>/   deleted party (14 days)
-        meta.json               deletedAt/expiresAt/ownerUid/name
+        meta.json               deletedAt/expiresAt/partyId/name/ownerUid/reason
   .quarantine/
     <uid>/<id>-<timestamp>.json copy of a sheet that could not be parsed
     parties/<id>-<timestamp>.json  copy of a broken party.json or document file
@@ -589,7 +589,7 @@ Every id is checked before it is turned into a path.
 | `ownerUid` | Owner, server-only. The owner is the single `gm` member in P1. |
 | `createdAt`, `updatedAt`, `rev` | Revision of the whole record (`PATCH`, `If-Match`). |
 | `grantsRev` | Separate revision of grants and NPCs, so autosaving notes never moves it. |
-| `archivedAt`, `archivedBy` | Archive marker. The behaviour is P3; the field is already accepted and read-only for members. |
+| `archivedAt`, `archivedBy` | Archive marker: the archive time and the server-only uid of the owner who archived the table (`POST /api/parties/{id}/archive`, cleared by `/restore`). An archived table keeps its directory and is read-only for everyone; `archivedBy` never leaves the server. |
 | `members[]` | `{ id, uid, role: gm\|player, displayName, joinedAt }`. `uid` never leaves the server; `displayName` is a snapshot refreshed from the live profile for API responses. |
 | `grants[]` | `{ id, memberId, characterId, mode: sheet\|summary, permissions, kind: pc\|npc, active, visibleToPlayers, updatedAt }`. A grant is created by the sheet owner only; a GM cannot grant access to someone else's sheet. At most one `active` grant per member, at most 10 active grants per sheet across all parties. |
 | `invite` | `{ hash, createdAt, expiresAt, uses, maxUses }` or `null`. `hash` is `HMAC-SHA256(secret, 'party-invite:' + code)`; the code itself is never written. |
@@ -615,9 +615,40 @@ A broken party or document file is copied to `.quarantine/parties/` and skipped;
 a file with a newer `v` is left untouched and is not rewritten.
 
 Deleting a party (owner only) moves the whole directory to
-`.trash/parties/<party-id>-<timestamp>/` with a `meta.json` for 14 days; members
-lose access immediately. Restoration is operator tooling (P3). The archive
-(`archivedAt`) is a separate, indefinite read-only state, also P3.
+`.trash/parties/<party-id>-<timestamp>/` with a `meta.json` for 14 days
+(`deletedAt`, `expiresAt`, `partyId`, `name`, `ownerUid`, and `reason:
+"account_deleted"` when the move came from an account cascade); members lose
+access immediately. Expired entries are removed by `cleanupExpiredTrash`
+(`src/lib/trash.ts`) together with sheet and account trash: on startup, and
+lazily at most once an hour. An entry without a valid `meta.json` is never
+deleted automatically — it can be the remains of a manual recovery. The
+archive (`archivedAt`) is a separate, indefinite read-only state and lives in
+`data/parties`, so cleanup never touches it.
+
+Restoration is operator tooling, because a party is shared and the deleted
+owner cannot decide for the remaining members:
+
+```bash
+npm run trash -- list-parties
+npm run trash -- restore-party <party-id|directory>
+```
+
+`restore-party` validates that the target is a direct child of
+`.trash/parties` and that the party id is path-safe (`p_` plus 10 Crockford
+characters), refuses to overwrite an existing `parties/<party-id>`, moves the
+directory back with the same EXDEV-safe copy/rename, and removes the service
+`meta.json`. `rev`, `archivedAt` and every document come back with the
+directory; members regain access on their next request. `purge` still covers
+accounts only — party trash expires through the normal cleanup.
+
+Deleting an account also cascades into parties (`src/lib/parties/cascade.ts`):
+parties owned by the deleted uid move to `.trash/parties` with the
+`account_deleted` reason, and the uid's membership and grants are removed from
+other owners' parties. Grants of *other* members that point at the deleted
+account's sheets are left in place, like sheet archive/trash never destroys a
+grant: the roster marks such a sheet unavailable (`available: false`) and a
+sheet read answers `403`/`404`. A cascade error is logged and does not fail the
+account deletion; someone else's party is never deleted by it.
 
 ## Character history (change log)
 

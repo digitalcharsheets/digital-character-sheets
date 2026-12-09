@@ -88,6 +88,10 @@ src/lib (session, storage, auth)    ← path and format validation
 | Guessing an invite code or joining by opening a link | 8 Crockford characters, HMAC on disk, 10 attempts/minute per IP+uid, one `404` for wrong/expired/exhausted, and only `POST` mutates membership |
 | A player reads GM notes, hidden handouts or `gmNotes` | Separate files and routes; the player payload is an allowlist and never contains those keys |
 | A party sheet leaks `userId` or closed sections | `mode: summary` refuses the full sheet; `sanitizeCharacterForShare` applies the grant permissions before sending |
+| A player archives or restores a table, or edits an archived one | Archive state is owner-GM only (`POST /api/parties/{id}/archive` and `/restore`; a player gets `403 gm_required`, a non-member `404`), a repeated call is `409`, and an archived party answers `403 party_archived` on every mutation ([`manage.ts`](../src/lib/parties/manage.ts)) |
+| The archiving owner's uid reaches a player through the archive marker | `PartyView` exposes only `archivedAt`; `archivedBy` stays server-side and no party response carries a uid ([`views.ts`](../src/lib/parties/views.ts), [`record.ts`](../src/lib/parties/record.ts)) |
+| Deleting an account leaves parties ownerless or memberships pointing at a missing profile | Account deletion cascades: parties owned by the deleted uid move to `.trash/parties` with a marker, the uid's membership and grants are removed from other owners' parties, and cascade failures are logged without rolling back the deletion ([`cascade.ts`](../src/lib/parties/cascade.ts)) |
+| Operator restore overwrites a live party or escapes the data directory | `restore-party` accepts only a direct child of `.trash/parties`, validates the `p_…` id, and refuses to overwrite `parties/<id>` ([`scripts/trash.mjs`](../scripts/trash.mjs)) |
 
 ## Invariants
 
@@ -163,6 +167,30 @@ src/lib (session, storage, auth)    ← path and format validation
     the full sheet, a blocked owner answers `403`, and `userId`/`__*` are
     removed ([`party-character.ts`](../src/lib/parties/party-character.ts),
     [`shared-character.ts`](../src/lib/shared-character.ts)).
+16. **Account deletion is destructive only for that account.** Inside the same
+    `withDataLock` that moves `users/<uid>` to `.trash/users`, the deletion
+    cascade moves parties owned by the uid to `.trash/parties` (with a
+    `meta.json`) and removes the uid's member record and grants from parties
+    owned by someone else; other owners' parties are never deleted. Each
+    per-party failure is logged and does not abort the deletion. Restoring a
+    party is operator-only: the script refuses paths outside
+    `.trash/parties`, unsafe party ids and an existing `parties/<id>`
+    ([`cascade.ts`](../src/lib/parties/cascade.ts),
+    [`scripts/trash.mjs`](../scripts/trash.mjs)). Automatic trash cleanup
+    deletes a party shadow copy only when it carries a valid `meta.json` with
+    an elapsed `expiresAt`; an archive (`archivedAt`) lives in `data/parties`
+    and is never auto-deleted.
+17. **An archived party is read-only, and only its owner changes the archive
+    state.** `POST /api/parties/{id}/archive` and `/restore` require the
+    owner-GM, and an already archived / already active party answers `409`
+    instead of a silent success. The directory stays in `data/parties`, so
+    members keep reading the card, the roster, the journal and the read-only
+    sheet through a grant, while settings, invite issue and revoke, grants and
+    the notes/handouts/journal writes all answer `403 party_archived`
+    ([`manage.ts`](../src/lib/parties/manage.ts),
+    [`invites.ts`](../src/lib/parties/invites.ts),
+    [`docs.ts`](../src/lib/parties/docs.ts)). There is no display endpoint
+    yet, so an archived table cannot open a second screen by a missed flag.
 
 ## Authentication
 

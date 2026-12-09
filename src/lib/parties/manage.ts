@@ -5,6 +5,7 @@ import { getPartyDir, getPartyFile, getPartyTrashDir } from '@/lib/data-dir';
 import { withDataLock } from '@/lib/data-lock';
 import { writeJsonAtomic } from '@/lib/fs-atomic';
 import { invalidateCachedFile } from '@/lib/read-cache';
+import { createPartyTrashMeta } from '@/lib/trash';
 
 import { getPartyForMember, requireGm } from './access';
 import { parsePartySettings, PartyValidationError } from './record';
@@ -14,18 +15,16 @@ import { toPartyView } from './views';
 
 /**
  * ─── LANDMARK: PARTY MANAGEMENT ───────────────────────────────────────────
- * Правка карточки стола и удаление. Менять стол может только владелец-gm;
- * `systemId` неизменяем (другая редакция — новый стол). Архивный стол
- * read-only, архивное поведение целиком в P3.
+ * Правка карточки стола, архив и удаление. Менять стол может только
+ * владелец-gm; `systemId` неизменяем (другая редакция — новый стол). Архив —
+ * метка на записи, а не корзина: участники читают стол, но любая мутация
+ * получает `403 party_archived`.
  *
  * Удаление — не `rm -rf`: каталог уезжает в `<data-dir>/.trash/parties/
  * <id>-<ts>/` с `meta.json` на 14 дней, как корзина аккаунтов и листов.
  * Восстановление — операторское (P3); участники теряют доступ сразу, потому
  * что каталога в `data/parties` больше нет.
  */
-
-const TRASH_RETENTION_DAYS = 14;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 export interface PartyDetailsInput {
   name?: unknown;
@@ -145,6 +144,116 @@ export async function updatePartyDetails(
   return { ok: true, party: await toPartyView(saved, member) };
 }
 
+/**
+ * ─── LANDMARK: PARTY ARCHIVE ───────────────────────────────────────────────
+ * Архив ставится меткой `archivedAt`/`archivedBy` и снимается ею же; каталог
+ * остаётся в `data/parties`, поэтому участники по-прежнему читают стол, а все
+ * мутации отвечают `403 party_archived`. Повторный archive/restore — `409`, а
+ * не тихий `200`: иначе два открытых окна расходятся в том, что считают
+ * текущим состоянием.
+ */
+export type PartyLifecycleReason =
+  'not_found' | 'gm_required' | 'party_already_archived' | 'party_not_archived';
+
+export type PartyLifecycleOutcome =
+  | { ok: true; party: PartyView }
+  | {
+      ok: false;
+      status: 403 | 404 | 409;
+      reason: PartyLifecycleReason;
+      error: string;
+    };
+
+function lifecycleNotFound(): PartyLifecycleOutcome {
+  return {
+    ok: false,
+    status: 404,
+    reason: 'not_found',
+    error: 'Party not found.',
+  };
+}
+
+function lifecycleGmRequired(): PartyLifecycleOutcome {
+  return {
+    ok: false,
+    status: 403,
+    reason: 'gm_required',
+    error: 'Only the owner can change the archive state.',
+  };
+}
+
+function lifecycleWrongState(archive: boolean): PartyLifecycleOutcome {
+  return archive
+    ? {
+        ok: false,
+        status: 409,
+        reason: 'party_already_archived',
+        error: 'The party is already archived.',
+      }
+    : {
+        ok: false,
+        status: 409,
+        reason: 'party_not_archived',
+        error: 'The party is not archived.',
+      };
+}
+
+/** Общий путь archive/restore: отличается только целевым состоянием метки. */
+async function changePartyArchive(
+  partyId: string,
+  actorUid: string,
+  archive: boolean,
+): Promise<PartyLifecycleOutcome> {
+  const membership = await getPartyForMember(partyId, actorUid);
+  if (!membership) return lifecycleNotFound();
+  const { party, member } = membership;
+  if (!requireGm(party, actorUid)) return lifecycleGmRequired();
+  if (Boolean(party.archivedAt) === archive) {
+    return lifecycleWrongState(archive);
+  }
+
+  // Состояние перепроверяется под локом записи: между чтением членства и
+  // записью стол мог сменить состояние, и второй запрос обязан получить 409.
+  let raced = false;
+  const saved = await updateParty(partyId, (current) => {
+    if (Boolean(current.archivedAt) === archive) {
+      raced = true;
+      return null;
+    }
+    if (archive) {
+      return {
+        ...current,
+        archivedAt: new Date().toISOString(),
+        archivedBy: actorUid,
+      };
+    }
+    const restored = { ...current };
+    delete restored.archivedAt;
+    delete restored.archivedBy;
+    return restored;
+  });
+  if (!saved) {
+    return raced ? lifecycleWrongState(archive) : lifecycleNotFound();
+  }
+  return { ok: true, party: await toPartyView(saved, member) };
+}
+
+/** Убрать стол в архив; владелец остаётся участником и читает его. */
+export async function archiveParty(
+  partyId: string,
+  actorUid: string,
+): Promise<PartyLifecycleOutcome> {
+  return changePartyArchive(partyId, actorUid, true);
+}
+
+/** Вернуть стол из архива; снимает `archivedAt` и `archivedBy`. */
+export async function restoreParty(
+  partyId: string,
+  actorUid: string,
+): Promise<PartyLifecycleOutcome> {
+  return changePartyArchive(partyId, actorUid, false);
+}
+
 export type DeletePartyOutcome =
   | { ok: true; deletedAt: string }
   | {
@@ -228,16 +337,14 @@ export async function deleteParty(
     }
     invalidateCachedFile(file);
 
-    const meta: Record<string, unknown> = {
-      partyId,
+    // Метаданные общие с очисткой корзины: форма метки и срок хранения живут
+    // в одном месте, иначе партия могла бы пережить собственный expiresAt.
+    const meta = createPartyTrashMeta(partyId, {
+      now: now.getTime(),
       name: membership.party.name,
       ownerUid: membership.party.ownerUid,
-      deletedAt,
-      expiresAt: new Date(
-        now.getTime() + TRASH_RETENTION_DAYS * DAY_MS,
-      ).toISOString(),
-    };
+    });
     await writeJsonAtomic(path.join(target, 'meta.json'), meta);
-    return { ok: true, deletedAt };
+    return { ok: true, deletedAt: meta.deletedAt };
   });
 }
