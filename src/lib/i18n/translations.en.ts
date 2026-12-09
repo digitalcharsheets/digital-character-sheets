@@ -1286,12 +1286,15 @@ export const enTranslations = {
   'boot.progressLabel': 'Loading progress',
   'boot.hint': 'Usually takes less than a second',
   'boot.hintSlow': 'Taking longer than usual — still working',
-  'boot.stallStaleTitle': 'The app did not load',
-  'boot.stallStaleBody':
-    'This page looks outdated after an update. Your sheets are safe on the server — reload the page.',
-  'boot.stallSlowTitle': 'This is taking longer than usual',
-  'boot.stallSlowBody':
-    'The server has not replied yet. You can wait or reload the page.',
+  'boot.stallClosedTitle': 'The page is taking a long time',
+  'boot.stallClosedBody':
+    'The app may be updating, or the connection is slow. Wait a little or reload the page.',
+  'boot.stallNetworkTitle': 'Slow connection',
+  'boot.stallNetworkBody':
+    'Still loading: on a slow connection this can take up to a minute.',
+  'boot.stallServerTitle': 'The server is not responding',
+  'boot.stallServerBody':
+    'The data has not arrived yet. You can wait or reload the page.',
   'boot.reload': 'Reload page',
   'boot.wait': 'Wait',
 } satisfies Record<string, string>;

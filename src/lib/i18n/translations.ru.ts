@@ -1290,12 +1290,15 @@ export const ruTranslations = {
   'boot.progressLabel': 'Ход загрузки',
   'boot.hint': 'Обычно это занимает меньше секунды',
   'boot.hintSlow': 'Дольше обычного — ещё работаем',
-  'boot.stallStaleTitle': 'Приложение не открылось',
-  'boot.stallStaleBody':
-    'Похоже, страница устарела после обновления. Листы на сервере целы — обновите страницу.',
-  'boot.stallSlowTitle': 'Это дольше обычного',
-  'boot.stallSlowBody':
-    'Сервер пока не ответил. Можно подождать или обновить страницу.',
+  'boot.stallClosedTitle': 'Страница долго не открывается',
+  'boot.stallClosedBody':
+    'Возможно, приложение обновляется или соединение медленное. Подождите немного или обновите страницу.',
+  'boot.stallNetworkTitle': 'Медленное соединение',
+  'boot.stallNetworkBody':
+    'Ещё загружаем: на медленном соединении это может занять до минуты.',
+  'boot.stallServerTitle': 'Сервер не отвечает',
+  'boot.stallServerBody':
+    'Данные не пришли. Можно подождать или обновить страницу.',
   'boot.reload': 'Обновить страницу',
   'boot.wait': 'Подождать',
 } satisfies Record<string, string>;

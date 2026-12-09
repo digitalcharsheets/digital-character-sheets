@@ -47,11 +47,17 @@ test.describe('экран запуска', () => {
       page.getByTestId('boot-screen').locator('svg').first(),
     ).toBeVisible();
 
-    // До восьми секунд карточка скрыта, после — появляется силами CSS.
+    // До задержки карточка скрыта, после — появляется силами CSS.
     await expect(page.getByTestId('boot-stalled')).toBeHidden();
+    const card = page.getByTestId('boot-stalled');
+    // Без JS причину не знаем: текст нейтральный, а не «страница устарела».
+    await expect(card.getByText('The page is taking a long time')).toBeVisible({
+      timeout: 20_000,
+    });
     const reload = page.getByTestId('boot-reload');
-    await expect(reload).toBeVisible({ timeout: 15_000 });
     await expect(reload).toHaveAttribute('href', /\//);
+    // Кнопка «Подождать» без обработчика была бы мёртвой — её нет.
+    await expect(card.getByRole('button')).toHaveCount(0);
 
     await context.close();
   });

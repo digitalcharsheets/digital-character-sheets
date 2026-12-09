@@ -347,11 +347,19 @@ Rules for editing it:
 
 - No images, no font files, no imports from `globals.css`: the mark is inline
   SVG and the family is `system-ui`.
-- The 8-second stalled card is revealed by `animation-delay`, not by a timer.
-  With JS dead there is no timer, and that is exactly the case it exists for.
+- The screen appears in stages — mark at 400 ms, title at 700 ms, steps at
+  900 ms — so a fast load never flashes the brand.
+- The stalled card has two modes. Without JS it is revealed by
+  `animation-delay` (12 s, neutral copy, reload link only): with JS dead there
+  is no timer, and that is exactly the case it exists for. With JS it appears
+  when the steps have not moved for `stallDelayMs()` — 8/15/25 s depending on
+  `navigator.connection`, so a slow network is not mistaken for an outdated
+  page.
 - Its only action is `<a href={pathname}>`: a `button` without JS is dead.
-- Timings live next to the component (`SLOW_HINT_MS`, `STALLED_AFTER_MS`); the
-  steps themselves are computed by `src/lib/boot-phases.ts`.
+- Timings live in `src/lib/boot-timing.ts`; the steps are computed by
+  `src/lib/boot-phases.ts`.
+- `?boot=<ms>` in dev shortens the watchdog, so the card can be inspected
+  without DevTools throttling.
 - The regression test is `tests/visual/boot-screen.spec.ts`: it opens the page
   with JavaScript off and every `.css` request aborted.
 
