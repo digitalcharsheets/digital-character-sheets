@@ -247,7 +247,7 @@ Heresy 2e). The file name is the sheet `id`. `GET /api/characters` reads and
 parses every `*.json` in the user's `characters/` directory; a broken file is
 skipped rather than failing the whole list.
 
-`CharacterBase.schemaVersion` is per module: `dnd5e` stays at `2`, `dh1`
+`CharacterBase.schemaVersion` is per module: `dnd5e` writes `3`, `dh1`
 writes `10` and `dh2` writes `8` (`src/games/dh1/schema-version.ts`,
 `src/games/dh2/schema-version.ts`) after the DH1APP, 2e-generation,
 structured-conditions, canonical-gender, legacy-notes, derived-rank and
@@ -275,9 +275,13 @@ it changes through play, so the sheet edits it with a `−/+` stepper — and `8
 removes `skills[].type`: the second edition has no basic/advanced split, so
 the step deletes the field and the value is not migrated.
 
-`dnd5e` has a single step (`1 → 2`): the same edition discriminator, nothing
-else. The steps call the same phase functions as `normalize`, so the chain and
-the read-time normalization cannot drift apart.
+`dnd5e` has two steps: `1 → 2` is the edition discriminator, and `2 → 3` is
+additive — the optional official-sheet fields (`initiative`, `spells[].prepared`,
+`attacks[].attackBonus`/`damageType`, `treasure`, `symbol`, `allies`,
+`spellcastingEntries[].class`) plus the alignment canonicalisation
+`True Neutral` → `Neutral` (the PHB term). The step is idempotent and leaves
+every other value untouched. The steps call the same phase functions as
+`normalize`, so the chain and the read-time normalization cannot drift apart.
 Legacy files without the field or with `2` are migrated on startup by
 `src/lib/character-schema.ts` and lazily on read/save by
 `normalizeCharacterRecord` (`src/lib/character-version.ts`); the file is

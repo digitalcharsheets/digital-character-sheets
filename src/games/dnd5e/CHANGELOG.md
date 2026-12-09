@@ -9,6 +9,25 @@ plugin. The format follows
 when the stored character format changes, and the migration is listed with the
 release that introduced it.
 
+## [Unreleased]
+
+### Added
+
+- Sheet schema v3: optional initiative bonus, prepared spells, attack bonus and
+  damage type, treasure and symbol, allies and organizations, and the
+  spellcasting class of each spellcasting entry.
+- Server-side invariants: multiclass totals and expertise without proficiency
+  are rejected with `invalid_invariant`; `derive` now recalculates the level
+  from experience and the hit dice string from class and level.
+
+### Changed
+
+- The long rest action applies the PHB effects (hit points, half of the spent
+  Hit Dice, spell slots, one exhaustion level, temporary hit points and death
+  saves) instead of resetting every Hit Die.
+- Ally notes stay separate from stat-block companions; more than three attuned
+  items remain a UI warning.
+
 ## [1.23.0] - 2026-12-06
 
 ### Added

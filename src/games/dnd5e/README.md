@@ -1,7 +1,7 @@
 # Dungeons & Dragons — 5th Edition (`dnd5e`)
 
 The D&D 5e game plugin: `systemId` `dnd5e`, `shortCode` `dnd5e`, sheet schema
-v2, `defaultStatus` `published`. The folder owns its types, schema, defaults,
+v3, `defaultStatus` `published`. The folder owns its types, schema, defaults,
 demo, normalization, export/Excel, sheet, creation form and dictionaries; the
 core knows it only through [`plugin.json`](plugin.json) and the module in
 [`index.ts`](index.ts). The manifest, module contract and import boundaries are
@@ -42,8 +42,14 @@ boons and narrative.
 - **UI slots** — all six slots (header actions and subtitle, compact nav, card
   summary, house rules dialog, bulk editor) are assembled in [`ui.ts`](ui.ts);
   the edition theme tokens and the plugin font are declared in the manifest.
-- **Migrations** — a single step, `1 → 2`: the host writes `systemId` and the
-  step drops the legacy `edition` field.
+- **Schema v3** — the optional fields of the official 2014 sheet: `initiative`
+  (bonus on top of the Dexterity modifier), `spells[].prepared`,
+  `attacks[].attackBonus` and `damageType`, `treasure`, `symbol`, `allies`
+  (name + note, separate from stat-block companions) and
+  `spellcastingEntries[].class`. All are optional, so a v2 sheet stays valid.
+- **Migrations** — `1 → 2` drops the legacy `edition` field; `2 → 3` adds the
+  optional fields and canonicalises `True Neutral` → `Neutral`. Both steps are
+  idempotent.
 
 ## Tests
 
