@@ -45,8 +45,10 @@ import type { TranslationKey } from '@/lib/i18n';
  *   • появление разнесено по задержкам (знак → заголовок → шаги): на быстром
  *     канале не мелькает ничего, на медленном экран «вырастает», а не
  *     вспыхивает;
- *   • аварийная карточка без JS показывается через CSS-задержку, а с JS — по
- *     отсутствию прогресса, а не по секундомеру от старта страницы;
+ *   • сообщение «долго не открывается» встроено под чек-лист, а не всплывает
+ *     окном: шаги остаются видны, и видно, что загрузка продолжается.
+ *     Без JS его показывает CSS-задержка, с JS — отсутствие прогресса, а не
+ *     секундомер от старта страницы;
  *   • выход — обычная ссылка `<a href="/">`, а не кнопка с обработчиком.
  *
  * Шаги берутся из настоящих флагов приложения (`buildBootSteps`), поэтому
@@ -148,6 +150,12 @@ const BAR_FILL: CSSProperties = {
   background: `linear-gradient(90deg, ${BAR_START}, hsl(var(--primary, 232 53% 50%)))`,
 };
 
+/* Подвал колонки: подпись о времени и сообщение поверх неё. */
+const FOOT: CSSProperties = {
+  position: 'relative',
+  width: '100%',
+};
+
 const HINT: CSSProperties = {
   margin: '14px 0 0',
   fontSize: 11.5,
@@ -155,61 +163,51 @@ const HINT: CSSProperties = {
   opacity: 0.8,
 };
 
-const STALLED: CSSProperties = {
+/*
+  Сообщение «долго не открывается» — не всплывающее окно, а строка под
+  чек-листом. Модалка закрывала шаги, и человек терял главное: загрузка ещё
+  идёт. Здесь шаги остаются на виду, а текст меняется с «обычно меньше
+  секунды» на объяснение и кнопку.
+*/
+const NOTICE: CSSProperties = {
   position: 'absolute',
-  inset: 0,
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  padding: 24,
-  /*
-    Почти непрозрачная подложка, а не полупрозрачная: под карточкой остаётся
-    чек-лист, и сквозь лёгкую дымку он читается как второй слой интерфейса.
-    Размытие добивает остатки, но не трогает саму карточку — она вложена.
-  */
-  background: 'hsl(var(--background, 240 18% 94%) / 0.92)',
-  backdropFilter: 'blur(3px)',
+  left: '50%',
+  top: 'calc(100% + 14px)',
+  transform: 'translateX(-50%)',
+  width: 420,
+  maxWidth: 'calc(100vw - 40px)',
+  textAlign: 'center',
 };
 
-const CARD: CSSProperties = {
-  width: '100%',
-  maxWidth: 400,
-  padding: 20,
-  borderRadius: 16,
-  border: '1px solid hsl(var(--border, 235 12% 78%))',
-  background: 'hsl(var(--card, 240 12% 96%))',
-  boxShadow: '0 24px 60px rgba(23, 25, 35, 0.18)', // ui-kit: allow — тень вне токенов
-  textAlign: 'left',
-};
-
-const CARD_TITLE: CSSProperties = {
-  margin: '12px 0 0',
-  fontSize: 15.5,
+const NOTICE_TITLE: CSSProperties = {
+  margin: 0,
+  fontSize: 13.5,
   lineHeight: 1.35,
   fontWeight: 700,
 };
 
-const CARD_BODY: CSSProperties = {
+const NOTICE_BODY: CSSProperties = {
   margin: '6px 0 0',
-  fontSize: 13,
+  fontSize: 12.5,
   lineHeight: 1.5,
   opacity: 0.82,
 };
 
 const ACTIONS: CSSProperties = {
   display: 'flex',
-  gap: 10,
-  marginTop: 16,
+  justifyContent: 'center',
+  gap: 8,
+  marginTop: 12,
 };
 
 const ACTION_BASE: CSSProperties = {
   display: 'inline-flex',
   alignItems: 'center',
   gap: 8,
-  height: 36,
-  padding: '0 14px',
+  height: 34,
+  padding: '0 13px',
   borderRadius: 8,
-  fontSize: 13,
+  fontSize: 12.5,
   fontWeight: 600,
   textDecoration: 'none',
   cursor: 'pointer',
@@ -243,7 +241,7 @@ const SR_ONLY: CSSProperties = {
 
 /**
  * Стили, которые обязаны приехать вместе с разметкой. Кейфреймы нельзя
- * объявить инлайн-атрибутом, а именно задержка анимации показывает карточку
+ * объявить инлайн-атрибутом, а именно задержка анимации показывает сообщение
  * «долго не открывается» без JavaScript. Тёмные варианты фона перебивают
  * базовый по специфичности и используют `--background`, если чанки с темой
  * всё-таки доехали.
@@ -254,18 +252,26 @@ const BOOT_CSS = `
 .warm [data-boot-root]{background:hsl(var(--background, 38 38% 92%));color:hsl(var(--foreground, 28 18% 16%))}
 [data-boot-reveal]{opacity:0;animation:boot-in .18s both}
 [data-boot-spinner]{width:16px;height:16px;border-radius:50%;border:2px solid hsl(var(--primary, 232 53% 50%) / .25);border-top-color:hsl(var(--primary, 232 53% 50%));animation:boot-spin .9s linear infinite}
-[data-boot-armed="css"]{opacity:0;visibility:hidden;animation:boot-stall .01s ${BOOT_STALL_NO_JS_MS}ms forwards}
-[data-boot-armed="js"]{animation:boot-in .18s both}
+[data-boot-hint]{opacity:0;animation:boot-in .18s ${BOOT_REVEAL_MS.hint}ms both}
+[data-boot-hint][data-boot-armed="css"]{animation:boot-in .18s ${BOOT_REVEAL_MS.hint}ms both,boot-gone .01s ${BOOT_STALL_NO_JS_MS}ms forwards}
+[data-boot-notice]{position:absolute;left:50%;top:calc(100% + 14px);transform:translateX(-50%);width:420px;max-width:calc(100vw - 40px);text-align:center}
+[data-boot-notice][data-boot-armed="css"]{opacity:0;visibility:hidden;animation:boot-stall .01s ${BOOT_STALL_NO_JS_MS}ms forwards}
+[data-boot-notice][data-boot-armed="js"]{display:none}
+[data-boot-root][data-boot-stalled="true"] [data-boot-notice][data-boot-armed="js"]{display:block;animation:boot-in .18s both}
+[data-boot-root][data-boot-stalled="true"] [data-boot-hint]{visibility:hidden}
 [data-boot-bar-fill]{transition:width .4s ease}
 @keyframes boot-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@keyframes boot-gone{to{opacity:0;visibility:hidden}}
 @keyframes boot-spin{to{transform:rotate(1turn)}}
 @keyframes boot-stall{to{opacity:1;visibility:visible}}
 @media (prefers-reduced-motion: reduce){
 [data-boot-reveal]{animation:none;opacity:1}
 [data-boot-spinner]{animation-duration:3s}
 [data-boot-bar-fill]{transition:none}
-[data-boot-armed="css"]{animation:boot-stall .01s ${BOOT_STALL_NO_JS_MS}ms forwards}
-[data-boot-armed="js"]{animation:none}
+[data-boot-hint]{animation:none;opacity:1}
+[data-boot-hint][data-boot-armed="css"]{animation:boot-gone .01s ${BOOT_STALL_NO_JS_MS}ms forwards}
+[data-boot-notice][data-boot-armed="css"]{animation:boot-stall .01s ${BOOT_STALL_NO_JS_MS}ms forwards}
+[data-boot-root][data-boot-stalled="true"] [data-boot-notice][data-boot-armed="js"]{animation:none}
 }
 `;
 
@@ -371,7 +377,7 @@ function readConnectionQuality(): ConnectionQuality {
 }
 
 /**
- * Отладочный `?boot=<мс>`: показать карточку, не выключая JS в DevTools.
+ * Отладочный `?boot=<мс>`: показать сообщение, не выключая JS в DevTools.
  * Только dev — на стенде и в проде параметр не должен менять поведение.
  */
 function debugStallOverride(): number | null {
@@ -384,69 +390,6 @@ function debugStallOverride(): number | null {
   } catch {
     return null;
   }
-}
-
-/**
- * Аварийная карточка. Живёт в двух режимах: без JS её показывает CSS-задержка
- * (`armed="css"`), с JS — решение сторожа (`armed="js"`). Кнопка «Подождать»
- * есть только во втором: без обработчика она была бы мёртвой.
- */
-function StalledCard({
-  title,
-  body,
-  reloadHref,
-  reloadLabel,
-  waitLabel,
-  onWait,
-  armed,
-}: {
-  title: string;
-  body: string;
-  reloadHref: string;
-  reloadLabel: string;
-  waitLabel?: string;
-  onWait?: () => void;
-  armed: 'css' | 'js';
-}) {
-  return (
-    <div
-      data-boot-stalled=""
-      data-boot-armed={armed}
-      data-testid="boot-stalled"
-      role="alert"
-      style={STALLED}
-    >
-      <div style={CARD}>
-        <svg
-          width="20"
-          height="20"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-          style={{ color: 'hsl(var(--primary, 232 53% 50%))' }}
-        >
-          <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-          <path d="M21 3v6h-6" />
-        </svg>
-        <p style={CARD_TITLE}>{title}</p>
-        <p style={CARD_BODY}>{body}</p>
-        <div style={ACTIONS}>
-          <a href={reloadHref} data-testid="boot-reload" style={ACTION_PRIMARY}>
-            {reloadLabel}
-          </a>
-          {onWait && waitLabel ? (
-            <button type="button" onClick={onWait} style={ACTION_GHOST}>
-              {waitLabel}
-            </button>
-          ) : null}
-        </div>
-      </div>
-    </div>
-  );
 }
 
 export function BootScreen() {
@@ -520,7 +463,12 @@ export function BootScreen() {
       : { title: t('boot.stallServerTitle'), body: t('boot.stallServerBody') };
 
   return (
-    <div data-boot-root="" data-testid="boot-screen" style={ROOT}>
+    <div
+      data-boot-root=""
+      data-boot-stalled={stalled && !dismissed ? 'true' : 'false'}
+      data-testid="boot-screen"
+      style={ROOT}
+    >
       <style>{BOOT_CSS}</style>
 
       <div data-boot-inner="" style={INNER}>
@@ -582,12 +530,51 @@ export function BootScreen() {
           />
         </div>
 
-        <p
-          data-boot-reveal=""
-          style={{ ...HINT, ...reveal(BOOT_REVEAL_MS.hint) }}
-        >
-          {slowHint ? t('boot.hintSlow') : t('boot.hint')}
-        </p>
+        {/*
+          Подвал держит две вещи на одном месте: короткую подпись о времени и
+          сообщение «долго не открывается» вместо неё. Сообщение лежит здесь
+          же, а не всплывающим окном: шаги и полоса продолжают быть видны, и
+          человек понимает, что загрузка не превратилась в ошибку.
+        */}
+        <div data-boot-foot="" style={FOOT}>
+          <p
+            data-boot-hint=""
+            data-boot-armed={hydrated ? 'js' : 'css'}
+            style={HINT}
+          >
+            {slowHint ? t('boot.hintSlow') : t('boot.hint')}
+          </p>
+
+          <div
+            data-boot-notice=""
+            data-boot-armed={hydrated ? 'js' : 'css'}
+            data-testid="boot-stalled"
+            role="status"
+            aria-live="polite"
+            style={NOTICE}
+          >
+            <p style={NOTICE_TITLE}>{stalledCopy.title}</p>
+            <p style={NOTICE_BODY}>{stalledCopy.body}</p>
+            <div style={ACTIONS}>
+              <a
+                href={pathname}
+                data-testid="boot-reload"
+                style={ACTION_PRIMARY}
+              >
+                {t('boot.reload')}
+              </a>
+              {hydrated ? (
+                <button
+                  type="button"
+                  onClick={() => setDismissed(true)}
+                  style={ACTION_GHOST}
+                >
+                  {t('boot.wait')}
+                </button>
+              ) : null}
+            </div>
+          </div>
+        </div>
       </div>
 
       {/*
@@ -597,32 +584,6 @@ export function BootScreen() {
       <div role="status" aria-live="polite" style={SR_ONLY}>
         {activeStep ? t(STEP_LABEL_KEYS[activeStep.id]) : ''}
       </div>
-
-      {/*
-        Два режима карточки. Без гидратации её показывает только CSS-задержка
-        (иначе в сценарии «скрипты не доехали» она бы не появилась никогда);
-        после гидратации решает сторож прогресса, и текст уже знает причину.
-      */}
-      {!dismissed && !hydrated ? (
-        <StalledCard
-          armed="css"
-          title={stalledCopy.title}
-          body={stalledCopy.body}
-          reloadHref={pathname}
-          reloadLabel={t('boot.reload')}
-        />
-      ) : null}
-      {!dismissed && hydrated && stalled ? (
-        <StalledCard
-          armed="js"
-          title={stalledCopy.title}
-          body={stalledCopy.body}
-          reloadHref={pathname}
-          reloadLabel={t('boot.reload')}
-          waitLabel={t('boot.wait')}
-          onWait={() => setDismissed(true)}
-        />
-      ) : null}
     </div>
   );
 }

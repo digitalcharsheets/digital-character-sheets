@@ -54,6 +54,12 @@ test.describe('экран запуска', () => {
     await expect(card.getByText('The page is taking a long time')).toBeVisible({
       timeout: 20_000,
     });
+    // Сообщение не прячет чек-лист: шаги и спиннер остаются на экране,
+    // иначе экран превращается из «загружается» в «сломался».
+    await expect(
+      page.locator('[data-boot-inner]').getByText('Loading the interface'),
+    ).toBeVisible();
+
     const reload = page.getByTestId('boot-reload');
     await expect(reload).toHaveAttribute('href', /\//);
     // Кнопка «Подождать» без обработчика была бы мёртвой — её нет.

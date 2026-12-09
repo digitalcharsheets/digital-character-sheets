@@ -349,12 +349,14 @@ Rules for editing it:
   SVG and the family is `system-ui`.
 - The screen appears in stages — mark at 400 ms, title at 700 ms, steps at
   900 ms — so a fast load never flashes the brand.
-- The stalled card has two modes. Without JS it is revealed by
-  `animation-delay` (12 s, neutral copy, reload link only): with JS dead there
-  is no timer, and that is exactly the case it exists for. With JS it appears
-  when the steps have not moved for `stallDelayMs()` — 8/15/25 s depending on
-  `navigator.connection`, so a slow network is not mistaken for an outdated
-  page.
+- The "taking too long" message is not a modal: it replaces the hint under the
+  checklist, so the steps and the spinner stay visible and the screen never
+  turns from "loading" into "broken". It has two modes. Without JS it is
+  revealed by `animation-delay` (12 s, neutral copy, reload link only): with JS
+  dead there is no timer, and that is exactly the case it exists for. With JS
+  it appears when the steps have not moved for `stallDelayMs()` — 8/15/25 s
+  depending on `navigator.connection`, so a slow network is not mistaken for an
+  outdated page.
 - Its only action is `<a href={pathname}>`: a `button` without JS is dead.
 - Timings live in `src/lib/boot-timing.ts`; the steps are computed by
   `src/lib/boot-phases.ts`.
