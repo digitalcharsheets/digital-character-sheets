@@ -114,6 +114,7 @@ describe('server-storage (файловое хранилище листов)', ()
     const updated = await updateCharacterOnServer(uid, 'upd', {
       name: 'Renamed',
       level: 7,
+      experiencePoints: 23000,
     });
 
     expect(updated).not.toBeNull();

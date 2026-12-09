@@ -14,7 +14,7 @@ export interface ExperienceThreshold {
 }
 
 /** Минимальный опыт для уровня: 0/1, 300/2, … 355 000/20. */
-export const EXPERIENCE_THRESHOLDS: readonly ExperienceThreshold[] = [
+const EXPERIENCE_THRESHOLDS: readonly ExperienceThreshold[] = [
   { level: 1, exp: 0 },
   { level: 2, exp: 300 },
   { level: 3, exp: 900 },

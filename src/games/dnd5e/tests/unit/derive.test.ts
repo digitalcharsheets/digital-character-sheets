@@ -137,10 +137,42 @@ describe('dnd5e: формулы правил', () => {
       id: 'derive-hit-dice',
     };
     expect(
-      deriveDnd5e({ ...base, level: 5, characterClass: 'Wizard' }).hitDice,
+      deriveDnd5e({
+        ...base,
+        level: 5,
+        experiencePoints: 6500,
+        characterClass: 'Wizard',
+      }).hitDice,
     ).toBe('5d6');
     expect(
-      deriveDnd5e({ ...base, level: 1, characterClass: 'Barbarian' }).hitDice,
+      deriveDnd5e({
+        ...base,
+        level: 1,
+        experiencePoints: 0,
+        characterClass: 'Barbarian',
+      }).hitDice,
     ).toBe('1d12');
+  });
+
+  it('уровень выводится из опыта, бонус и кости — от него', () => {
+    const base = {
+      ...createDnd5eDefaults({ name: 'Опыт' }),
+      id: 'derive-level',
+      characterClass: 'Fighter',
+    };
+    const low = deriveDnd5e({ ...base, level: 5, experiencePoints: 0 });
+    expect(low.level).toBe(1);
+    expect(low.proficiencyBonus).toBe(2);
+    expect(low.hitDice).toBe('1d10');
+    const high = deriveDnd5e({
+      ...base,
+      level: 5,
+      experiencePoints: 355000,
+    });
+    expect(high.level).toBe(20);
+    expect(high.proficiencyBonus).toBe(6);
+    expect(high.hitDice).toBe('20d10');
+    // Идемпотентность: повторный derive не меняет результат.
+    expect(deriveDnd5e(high)).toEqual(high);
   });
 });

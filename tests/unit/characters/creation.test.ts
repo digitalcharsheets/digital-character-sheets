@@ -119,8 +119,15 @@ describe.each(CREATABLE_MODULES)(
       const data = { ...payload() } as Record<string, unknown>;
       // Портим верхнеуровневое числовое производное, если оно объявлено:
       // сервер обязан сохранить согласованный документ.
+      // `level` — не только производное (выводится из XP), но и поле схемы
+      // 1–20: подмена 999 должна давать 400, а не маскироваться пересчётом.
+      // Поэтому ломаем чисто производное поле, у которого схема допускает
+      // «неверное, но валидное» значение.
       const scalar = derivedFields.find(
-        (field) => !field.includes('[]') && typeof data[field] === 'number',
+        (field) =>
+          !field.includes('[]') &&
+          field !== 'level' &&
+          typeof data[field] === 'number',
       );
       if (scalar) data[scalar] = 999;
 

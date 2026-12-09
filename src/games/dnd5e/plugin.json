@@ -58,6 +58,7 @@
     "entry": "index.ts#deriveCharacter"
   },
   "derived": [
+    "level",
     "proficiencyBonus",
     "hitDice",
     "savingThrows[].value",
