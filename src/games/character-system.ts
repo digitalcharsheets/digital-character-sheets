@@ -24,6 +24,8 @@ export type { CharacterSystemSource } from './character-system-meta';
 export {
   resolveCharacterSystemId,
   resolveLegacySystemId,
+  resolveSheetReadOnly,
+  type SheetReadOnlyState,
 } from './character-system-meta';
 
 export function getCharacterModule(
@@ -31,27 +33,6 @@ export function getCharacterModule(
 ): AnyGameModule | undefined {
   const systemId = resolveCharacterSystemId(character);
   return systemId ? getGameModule(systemId) : undefined;
-}
-
-/**
- * Режим листа «только чтение»: плагин не установлен или отключён
- * администратором. Возвращает причину, чтобы страница показала нужный баннер.
- */
-export interface SheetReadOnlyState {
-  readOnly: boolean;
-  reason: 'plugin_missing' | 'disabled' | null;
-}
-
-export function resolveSheetReadOnly(
-  character: CharacterSystemSource,
-  disabledIds: readonly string[],
-): SheetReadOnlyState {
-  const systemId = resolveCharacterSystemId(character);
-  if (!systemId) return { readOnly: true, reason: 'plugin_missing' };
-  if (disabledIds.includes(systemId)) {
-    return { readOnly: true, reason: 'disabled' };
-  }
-  return { readOnly: false, reason: null };
 }
 
 export interface CatalogGame {

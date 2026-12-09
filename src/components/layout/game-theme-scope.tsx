@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 
 import { GameThemeSurfaceProvider } from '@/context/game-theme-context';
-import { getPluginManifest } from '@/games/registry';
+import { getPluginManifest } from '@/games/plugin-manifests';
 import type { SystemId } from '@/games/types';
 import { usePluginFontClass } from '@/hooks/use-plugin-font';
 import { gameThemeCss } from '@/lib/game-theme';

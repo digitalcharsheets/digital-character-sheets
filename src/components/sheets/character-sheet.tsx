@@ -1,11 +1,11 @@
 'use client';
 
-import React, { forwardRef, Suspense } from 'react';
+import React, { forwardRef, Suspense, useEffect, useState } from 'react';
 
 import { Loader } from '@/components/loader';
 import { useCharacterContext } from '@/context/character-context';
-import { resolveCharacterSystemId } from '@/games/character-system';
-import { getGameModule } from '@/games/registry';
+import { resolveCharacterSystemId } from '@/games/character-system-meta';
+import type { AnyGameModule } from '@/games/registry-meta';
 import type { SheetHandle } from '@/games/types';
 import { type Character } from '@/lib/types';
 
@@ -28,7 +28,28 @@ export const CharacterSheet = forwardRef<
   const { isCompactView, isPhoneView, registerCompanionEngine } =
     useCharacterContext();
   const systemId = resolveCharacterSystemId(character);
-  const gameModule = systemId ? getGameModule(systemId) : undefined;
+  // Движок редакции грузится динамическим импортом: страницы листа и share
+  // не должны тянуть модули/схемы в статический граф (их прелоадит Next).
+  const [gameModule, setGameModule] = useState<AnyGameModule>();
+  useEffect(() => {
+    let active = true;
+    setGameModule(undefined);
+    if (!systemId) return;
+    void import('@/games/registry-meta')
+      .then((meta) => meta.loadGameModule(systemId))
+      .then((loaded) => {
+        if (active) setGameModule(loaded);
+      })
+      .catch((error: unknown) => {
+        console.error(
+          `[sheet] не удалось загрузить движок ${systemId}:`,
+          error,
+        );
+      });
+    return () => {
+      active = false;
+    };
+  }, [systemId]);
 
   // Вложенные существа (спутники) обслуживает движок редакции; провайдеру он
   // не нужен до тех пор, пока лист не открыт, поэтому адаптер регистрируется

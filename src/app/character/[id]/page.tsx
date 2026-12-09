@@ -30,10 +30,9 @@ import { useCharacterContext } from '@/context/character-context';
 import { useTranslation } from '@/context/language-context';
 import { useLocalAuth } from '@/context/local-auth-context';
 import {
-  getCharacterModule,
   resolveCharacterSystemId,
   resolveSheetReadOnly,
-} from '@/games/character-system';
+} from '@/games/character-system-meta';
 import { getGameFavicon } from '@/games/favicons';
 import type { SheetHandle } from '@/games/types';
 import { useCompactSectionScroll } from '@/hooks/use-compact-section-scroll';
@@ -214,7 +213,6 @@ export default function CharacterPage() {
     );
   }
 
-  const gameModule = getCharacterModule(character);
   // Плагин не установлен или выключен — редактирование недоступно.
   const sheetState = resolveSheetReadOnly(character, disabledIds);
   const isDisabled = sheetState.reason === 'disabled';
@@ -327,7 +325,7 @@ export default function CharacterPage() {
               hint={t('common.gameDisabledHint')}
             />
           )}
-          {!gameModule ? (
+          {sheetState.reason === 'plugin_missing' ? (
             <UnknownSheetView character={character} />
           ) : (
             <div inert={isDisabled}>

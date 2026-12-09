@@ -20,10 +20,6 @@ import {
 import { useCharacterContext } from '@/context/character-context';
 import { useTranslation } from '@/context/language-context';
 import { startCreationReview } from '@/games/shared/creation-review';
-import {
-  IMPORT_ERROR_I18N_KEYS,
-  importCharacterFromJSON,
-} from '@/lib/export-utils';
 import { characterPath } from '@/lib/routes';
 import { Character } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -79,6 +75,8 @@ export function ImportCharacterDialog({
 
     setIsImporting(true);
 
+    const { IMPORT_ERROR_I18N_KEYS, importCharacterFromJSON } =
+      await import('@/lib/export-utils');
     const result = await importCharacterFromJSON(file);
 
     if (!result.success) {

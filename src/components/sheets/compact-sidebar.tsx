@@ -22,7 +22,7 @@ import {
 } from '@/components/ui/tooltip';
 import { useCharacterContext } from '@/context/character-context';
 import { useTranslation } from '@/context/language-context';
-import { resolveCharacterSystemId } from '@/games/character-system';
+import { resolveCharacterSystemId } from '@/games/character-system-meta';
 import { useGameUiSlots } from '@/hooks/use-game-ui-slots';
 import { type Character } from '@/lib/types';
 import { cn } from '@/lib/utils';

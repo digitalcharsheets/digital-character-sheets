@@ -66,3 +66,22 @@ export function resolveCharacterSystemId(
   }
   return resolveLegacySystemId(character);
 }
+
+/** Режим листа «только чтение»: плагин не установлен или отключён. */
+export interface SheetReadOnlyState {
+  readOnly: boolean;
+  reason: 'plugin_missing' | 'disabled' | null;
+}
+
+/** Read-only статус по манифестам и списку отключённых — без движка. */
+export function resolveSheetReadOnly(
+  character: CharacterSystemSource,
+  disabledIds: readonly string[],
+): SheetReadOnlyState {
+  const systemId = resolveCharacterSystemId(character);
+  if (!systemId) return { readOnly: true, reason: 'plugin_missing' };
+  if (disabledIds.includes(systemId)) {
+    return { readOnly: true, reason: 'disabled' };
+  }
+  return { readOnly: false, reason: null };
+}

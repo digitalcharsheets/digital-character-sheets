@@ -19,7 +19,8 @@ import {
 } from '@/components/ui/card';
 import { useTranslation } from '@/context/language-context';
 import { getGameDefinition } from '@/games/games';
-import { listGameModules } from '@/games/registry';
+import { listPluginManifests } from '@/games/plugin-manifests';
+import type { AnyGameModule } from '@/games/registry-meta';
 import { type SystemId } from '@/games/types';
 import { splitPlaceholder } from '@/lib/i18n';
 import { type Character } from '@/lib/types';
@@ -40,6 +41,23 @@ export function DemoLanding({ createHref = '/new' }: DemoLandingProps) {
   const { t, tUnsafe } = useTranslation();
   const [previewId, setPreviewId] = useState<SystemId | null>(null);
   const [visibleIds, setVisibleIds] = useState<Set<string> | null>(null);
+  // Движки редакций грузятся динамическим импортом: демо-страница не должна
+  // тянуть их в статический граф (Next прелоадит такие чанки из entry).
+  const [modules, setModules] = useState<AnyGameModule[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    void import('@/games/registry')
+      .then((registry) => {
+        if (active) setModules([...registry.listGameModules()]);
+      })
+      .catch((error: unknown) => {
+        console.error('[demo] не удалось загрузить движки редакций:', error);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
   // Флаг «стили ядра» из того же ответа: иначе демо-лист показывает тему
   // плагина и переключается после отдельного запроса (вспышка).
   const [hostThemeById, setHostThemeById] = useState<Record<string, boolean>>(
@@ -75,11 +93,9 @@ export function DemoLanding({ createHref = '/new' }: DemoLandingProps) {
         if (active) {
           setVisibleIds(
             new Set(
-              listGameModules()
-                .filter(
-                  (gameModule) => gameModule.defaultStatus === 'published',
-                )
-                .map((gameModule) => gameModule.id),
+              listPluginManifests()
+                .filter((manifest) => manifest.defaultStatus === 'published')
+                .map((manifest) => manifest.id),
             ),
           );
         }
@@ -90,7 +106,7 @@ export function DemoLanding({ createHref = '/new' }: DemoLandingProps) {
   }, []);
 
   // Один демо-персонаж на опубликованную редакцию; данные — из модулей.
-  const demos = listGameModules()
+  const demos = modules
     .filter((gameModule) =>
       visibleIds
         ? visibleIds.has(gameModule.id)
