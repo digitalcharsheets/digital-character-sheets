@@ -57,6 +57,10 @@ export const MANIFESTS_REGISTRY_PATH = join(
   GAMES_DIR,
   'registry.manifests.generated.ts',
 );
+export const ENGINES_REGISTRY_PATH = join(
+  GAMES_DIR,
+  'registry.engines.generated.ts',
+);
 export const SYNC_REGISTRY_PATH = join(GAMES_DIR, 'registry.sync.generated.ts');
 export const I18N_REGISTRY_PATH = join(GAMES_DIR, 'i18n.generated.ts');
 export const GAMES_DEFS_PATH = join(GAMES_DIR, 'games.generated.ts');
@@ -599,12 +603,8 @@ export function renderRegistry(plugins) {
     {
       spec: './plugin-api',
       text:
-        'import type {\n' +
-        '  GameUiSlots,\n' +
-        '  GeneratedPluginEngine,\n' +
-        '  PluginFont,\n' +
-        '  PluginManifest,\n' +
-        "} from './plugin-api';",
+        'import type { GameUiSlots, PluginFont, PluginManifest } from ' +
+        "\'./plugin-api\';",
     },
   ]);
 
@@ -613,25 +613,6 @@ export function renderRegistry(plugins) {
       ({ manifest }) =>
         `  ${manifestVarName(manifest.id)} as unknown as PluginManifest,`,
     )
-    .join('\n');
-
-  // Движок плагина: динамический импорт точки входа (модуль + derive).
-  // Формат согласован с prettier (printWidth 80), иначе `plugins:check`
-  // побайтно не сойдётся с `prettier --check` в `verify`.
-  const engineLoaders = sorted
-    .map(({ manifest }) => {
-      const key = tsKey(manifest.id);
-      const moduleName = moduleExportName(manifest);
-      const deriveLine = manifest.derive
-        ? `\n      derive: module.${parseEntryPoint(manifest.derive.entry).member},`
-        : '';
-      return (
-        `  ${key}: () =>\n` +
-        `    import('./${manifest.id}').then((module) => ({\n` +
-        `      module: module.${moduleName},${deriveLine}\n` +
-        `    })),`
-      );
-    })
     .join('\n');
 
   // UI-слоты подключаются лениво (dynamic import): реестр не тянет
@@ -697,17 +678,59 @@ export const generatedPluginManifests: readonly PluginManifest[] = [
 ${manifests}
 ];
 
-/** Ленивые движки: \`systemId\` → динамический импорт модуля и derive. */
+/** Ленивые UI-слоты: \`systemId\` → загрузчик объекта \`GameUiSlots\`. */
+${uiLoadersBlock}
+
+${fontLoadersBlock}
+`;
+}
+
+/**
+ * Текст `registry.engines.generated.ts`: только ленивые загрузчики движков.
+ * Вынесены из `registry.generated.ts`, потому что страницы, которым нужны
+ * UI-слоты/шрифты, не должны тянуть в граф движки: Next прелоадит `import()`
+ * чанки статически достижимых модулей entry.
+ *
+ * @param {{dirName: string, manifest: any}[]} plugins
+ */
+export function renderEngineLoadersRegistry(plugins) {
+  const sorted = [...plugins].sort(
+    (a, b) =>
+      a.manifest.order - b.manifest.order ||
+      a.manifest.id.localeCompare(b.manifest.id, 'en'),
+  );
+
+  const engineLoaders = sorted
+    .map(({ manifest }) => {
+      const key = tsKey(manifest.id);
+      const moduleName = moduleExportName(manifest);
+      const deriveLine = manifest.derive
+        ? `\n      derive: module.${parseEntryPoint(manifest.derive.entry).member},`
+        : '';
+      return (
+        `  ${key}: () =>\n` +
+        `    import('./${manifest.id}').then((module) => ({\n` +
+        `      module: module.${moduleName},${deriveLine}\n` +
+        `    })),`
+      );
+    })
+    .join('\n');
+
+  return `/**
+ * ─── AUTO-GENERATED — НЕ РЕДАКТИРОВАТЬ ─────────────────────────────────────
+ * Ленивые движки плагинов: \`systemId\` → динамический импорт модуля и derive.
+ * Отдельный файл, чтобы UI-слоты/шрифты и метаданные не прелоадили движки.
+ *
+ * Пересобрать:  npm run plugins:generate
+ * Проверить:    npm run plugins:check   (шаг \`npm run verify\`)
+ */
+import type { GeneratedPluginEngine } from './plugin-api';
+
 export const generatedPluginLoaders: Readonly<
   Record<string, () => Promise<GeneratedPluginEngine>>
 > = {
 ${engineLoaders}
 };
-
-/** Ленивые UI-слоты: \`systemId\` → загрузчик объекта \`GameUiSlots\`. */
-${uiLoadersBlock}
-
-${fontLoadersBlock}
 `;
 }
 
@@ -964,6 +987,7 @@ export function buildRegistry({
       })),
     content: renderRegistry(plugins),
     manifestsContent: renderManifestsRegistry(plugins),
+    enginesContent: renderEngineLoadersRegistry(plugins),
     syncContent: renderSyncRegistry(plugins),
     i18nContent: renderI18nRegistry(plugins),
     gamesContent: renderGameDefinitions(plugins),
@@ -997,6 +1021,7 @@ function main(argv) {
     warnings,
     content,
     manifestsContent,
+    enginesContent,
     syncContent,
     i18nContent,
     gamesContent,
@@ -1060,6 +1085,7 @@ function main(argv) {
 
   writeFileSync(REGISTRY_PATH, content, 'utf8');
   writeFileSync(MANIFESTS_REGISTRY_PATH, manifestsContent, 'utf8');
+  writeFileSync(ENGINES_REGISTRY_PATH, enginesContent, 'utf8');
   writeFileSync(SYNC_REGISTRY_PATH, syncContent, 'utf8');
   writeFileSync(I18N_REGISTRY_PATH, i18nContent, 'utf8');
   writeFileSync(GAMES_DEFS_PATH, gamesContent, 'utf8');

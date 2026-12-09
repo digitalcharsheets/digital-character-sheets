@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 
-import { getLoadedPluginFont, loadPluginFont } from '@/games/registry';
+import { getLoadedPluginFont, loadPluginFont } from '@/games/registry-ui';
 import type { SystemId } from '@/games/types';
 
 /**

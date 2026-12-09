@@ -25,9 +25,23 @@ export const CharacterSheet = forwardRef<
   SheetHandle,
   { character: Character; activeCompactSection: string }
 >(({ character, activeCompactSection }, ref) => {
-  const { isCompactView, isPhoneView } = useCharacterContext();
+  const { isCompactView, isPhoneView, registerCompanionEngine } =
+    useCharacterContext();
   const systemId = resolveCharacterSystemId(character);
   const gameModule = systemId ? getGameModule(systemId) : undefined;
+
+  // Вложенные существа (спутники) обслуживает движок редакции; провайдеру он
+  // не нужен до тех пор, пока лист не открыт, поэтому адаптер регистрируется
+  // здесь, а не тянется в первый кадр приложения.
+  React.useEffect(() => {
+    if (!gameModule) return;
+    registerCompanionEngine({
+      findEmbedded: (character, id) => gameModule.findEmbedded?.(character, id),
+      updateEmbedded: (character, id, data) =>
+        gameModule.updateEmbedded?.(character, id, data),
+    });
+    return () => registerCompanionEngine(null);
+  }, [gameModule, registerCompanionEngine]);
 
   // Lazy-компонент создаётся один раз на модуль: повторный рендер не
   // перезагружает бандл листа.

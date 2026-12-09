@@ -162,7 +162,7 @@ describe('эталонный плагин: неполные и дополнит�
 
     const built = buildRegistry({ gamesDir, schemaPath });
     expect(built.i18nContent).toContain('de: exampleDe');
-    expect(built.content).toContain('exampleModule');
+    expect(built.syncContent).toContain('exampleModule');
   });
 
   it('плагин без en/ru отклоняется с понятной ошибкой', async () => {

@@ -3,7 +3,7 @@ import type {
   GeneratedPluginRegistration,
 } from './plugin-api';
 import { getPluginManifest } from './plugin-manifests';
-import { generatedPluginLoaders } from './registry.generated';
+import { generatedPluginLoaders } from './registry.engines.generated';
 import type { GameModule } from './types';
 
 /**
