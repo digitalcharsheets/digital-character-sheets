@@ -31,7 +31,7 @@ import { useTranslation } from '@/context/language-context';
 import { useLocalAuth } from '@/context/local-auth-context';
 import { resolveCharacterSystemId } from '@/games/character-system-meta';
 import { DEFAULT_MARK, getGameMark } from '@/games/favicons';
-import { pluginDisplayName } from '@/games/plugin-api';
+import { pluginEditionLabel } from '@/games/plugin-api';
 import { getPluginManifest } from '@/games/plugin-manifests';
 import type { GameUiSlots } from '@/games/types';
 import { useSiteTitle } from '@/hooks/use-site-title';
@@ -173,7 +173,7 @@ export function Header({
   const HeaderActions = uiSlots?.HeaderActions;
   const characterSubtitle = displayCharacter
     ? (uiSlots?.HeaderSubtitle?.(displayCharacter, tUnsafe) ??
-      (manifest ? pluginDisplayName(manifest, language) : ''))
+      (manifest ? pluginEditionLabel(manifest, language, tUnsafe) : ''))
     : undefined;
 
   // Пока сессия не прочитана на клиенте, гостем считаем любого без user:

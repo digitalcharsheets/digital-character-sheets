@@ -361,6 +361,21 @@ export function pluginDisplayName(
   return (locale === 'ru' ? name.ru : name.en) ?? name.en ?? name.ru ?? '';
 }
 
+/**
+ * Подпись редакции для шапки/карточки: ключ `games.<id>.name`, если он есть
+ * в словаре, иначе локализованное `manifest.name`. Ключ — метаданные, поэтому
+ * движок для подписи не нужен.
+ */
+export function pluginEditionLabel(
+  manifest: PluginManifest,
+  locale: string,
+  translate: (key: string) => string,
+): string {
+  const key = `games.${manifest.id}.name`;
+  const translated = translate(key);
+  return translated === key ? pluginDisplayName(manifest, locale) : translated;
+}
+
 /** Описание плагина на языке сайта; fallback — как у названия. */
 export function pluginDescription(
   manifest: PluginManifest,

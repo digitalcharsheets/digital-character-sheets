@@ -20,7 +20,7 @@ import { useCharacterContext } from '@/context/character-context';
 import { useTranslation } from '@/context/language-context';
 import { resolveCharacterSystemId } from '@/games/character-system-meta';
 import { getGameDefinition } from '@/games/games';
-import { pluginDisplayName } from '@/games/plugin-api';
+import { pluginEditionLabel } from '@/games/plugin-api';
 import { getPluginManifest } from '@/games/plugin-manifests';
 import type { CardBadgeVariant } from '@/games/types';
 import { useGameUiSlots } from '@/hooks/use-game-ui-slots';
@@ -129,7 +129,7 @@ export function CharacterCard({
     ? tUnsafe(gameDefinition.nameKey)
     : undefined;
   const editionLabel = manifest
-    ? pluginDisplayName(manifest, language)
+    ? pluginEditionLabel(manifest, language, tUnsafe)
     : undefined;
 
   const handleDelete = () => {
