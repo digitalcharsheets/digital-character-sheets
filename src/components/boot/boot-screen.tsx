@@ -157,6 +157,9 @@ const FOOT: CSSProperties = {
   width: '100%',
 };
 
+/* Контейнер инлайн-скрипта: он не должен занимать место в раскладке. */
+const HIDDEN: CSSProperties = { display: 'none' };
+
 /* Строка со счётчиками: моноширинные цифры, чтобы текст не дёргался. */
 const ACTIVITY: CSSProperties = {
   display: 'block',
@@ -607,15 +610,23 @@ export function BootScreen() {
           же, а не всплывающим окном: шаги и полоса продолжают быть видны, и
           человек понимает, что загрузка не превратилась в ошибку.
         */}
-        <script
-          // Текст — модульная константа, пользовательских данных в нём нет.
+        {/*
+          Скрипт счётчика вставляется как HTML внутри `div`, а не элементом
+          `<script>`: React ругается, когда сам создаёт такой тег на клиенте
+          (переход в лист монтирует экран заново), а HTML внутри
+          `dangerouslySetInnerHTML` браузер выполняет только при разборе
+          серверного документа — повторно, при клиентском монтировании, он не
+          запускается, и это ровно то, что нужно.
+        */}
+        <div
+          style={HIDDEN}
           dangerouslySetInnerHTML={{
-            __html: buildBootProbe({
+            __html: `<script>${buildBootProbe({
               files: t('boot.activityFiles'),
               kb: t('boot.activityKb'),
               mb: t('boot.activityMb'),
               ready: t('boot.activityReady'),
-            }),
+            })}</script>`,
           }}
         />
 
