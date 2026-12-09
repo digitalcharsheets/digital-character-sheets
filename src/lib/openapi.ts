@@ -195,6 +195,14 @@ export const openApiDocument = {
           'Return one portable table. Owner-GM only: a member gets `403 gm_required`, a non-member `404`.',
         schema: { type: 'string' },
       },
+      TablesQuery: {
+        name: 'tables',
+        in: 'query',
+        required: false,
+        description:
+          'With `1`, return an array of all portable tables owned by the caller (empty for a player). Used to build the full backup.',
+        schema: { type: 'string', enum: ['1'] },
+      },
       PartyId: {
         name: 'id',
         in: 'path',
@@ -1938,9 +1946,10 @@ export const openApiDocument = {
           { type: 'array', items: ref('PortableCharacter') },
           ref('PortableCharacter'),
           ref('PortableTable'),
+          { type: 'array', items: ref('PortableTable') },
         ],
         description:
-          'An array (all sheets), a single sheet when `characterId` is provided, or a portable table when `tableId` is provided.',
+          'An array (all sheets), a single sheet when `characterId` is provided, a portable table when `tableId` is provided, or the owner tables when `tables=1`.',
       },
       AdminUser: {
         type: 'object',
@@ -3821,11 +3830,15 @@ export const openApiDocument = {
       get: {
         tags: ['Import/Export'],
         operationId: 'exportCharacters',
-        summary: 'Export sheets or one table in the portable format',
-        parameters: [paramRef('CharacterIdQuery'), paramRef('TableIdQuery')],
+        summary: 'Export sheets or tables in the portable format',
+        parameters: [
+          paramRef('CharacterIdQuery'),
+          paramRef('TableIdQuery'),
+          paramRef('TablesQuery'),
+        ],
         responses: {
           200: jsonResponse(
-            'An array (all sheets), one sheet or one portable table.',
+            'An array (all sheets), one sheet, one portable table or the owner tables.',
             ref('ExportResponse'),
           ),
           401: { $ref: '#/components/responses/Unauthorized' },

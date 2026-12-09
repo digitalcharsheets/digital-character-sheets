@@ -5,6 +5,7 @@ import { toPortableCharacter } from '@/lib/character-portable';
 import { buildBackupEnvelope } from '@/lib/export-shared';
 import { isConsentCurrent } from '@/lib/legal/consent-gate';
 import { latestConsent } from '@/lib/legal/consents';
+import { listOwnerPortableTables } from '@/lib/parties/export';
 import { readAuthJson } from '@/lib/security/payload';
 import {
   getAuthRateLimiter,
@@ -128,9 +129,12 @@ export async function POST(request: Request) {
 
     // Конверт собирается серверно-безопасным модулем: `export-utils` помечен
     // `'use client'`, и вызов оттуда падал на «клиентская функция на сервере».
-    // Право на доступ отдаёт переносимые данные владельца без принятия
-    // политики; сейчас это листы, столы подключаются серверным сборщиком.
-    const characters = await getCharactersFromServer(auth.user.uid);
+    // Право на доступ отдаёт всё личное: листы и owner-столы тем же конвертом
+    // 4.0, что и обычный «Backup All», без принятия политики.
+    const [characters, tables] = await Promise.all([
+      getCharactersFromServer(auth.user.uid),
+      listOwnerPortableTables(auth.user.uid),
+    ]);
     const portable = characters.map((character) =>
       toPortableCharacter(character as unknown as Record<string, unknown>),
     );
@@ -138,11 +142,16 @@ export async function POST(request: Request) {
       characters: portable as unknown as Array<
         Partial<Record<string, unknown>>
       >,
+      tables,
       account: auth.user.username,
     });
+    // Размер здесь не ограничиваем: право на доступ к своим данным не
+    // зависит ни от согласия, ни от лимита импорта. 8/20 MiB — ограничение
+    // импорта (этап 4), а не выгрузки.
+    const body = JSON.stringify(payload);
     const filename = `dcs_backup_${auth.user.username ?? auth.user.uid}.json`;
 
-    return new NextResponse(JSON.stringify(payload), {
+    return new NextResponse(body, {
       status: 200,
       headers: {
         'Content-Type': 'application/json; charset=utf-8',

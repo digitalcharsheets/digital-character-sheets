@@ -119,6 +119,11 @@ and fields of a future phase (scenes) are reported as warnings instead of being
 dropped silently; member-scoped values keep only their meaning (see
 [Tables](#tables)).
 
+The import takes at most **8 MiB** for a table file and **20 MiB** for a full
+backup; a larger file is rejected with `payload_too_large`, not truncated.
+These limits belong to import only — export is never size-capped (see
+[Right of access](#right-of-access)).
+
 The server-owned `rev` counter of a sheet is not exported and is ignored on
 import: the revision belongs to one file on one server, and a sheet written
 into another account starts its own count.
@@ -150,8 +155,12 @@ local accounts separately and runs the same character normalizer).
 ## Right of access
 
 `POST /api/auth/pre-consent` returns a 4.0 backup envelope with the account's
-sheets before the privacy policy is accepted. The right of access does not
-depend on consent, so the export is available without it.
+sheets and owner tables before the privacy policy is accepted. The right of
+access does not depend on consent, so the export is available without it. The
+same envelope is built by **Backup All** from `GET /api/export` (sheets) and
+`GET /api/export?tables=1` (owner tables). Export is never truncated or
+size-capped: the 8 MiB table and 20 MiB backup limits belong to import, and a
+data-subject export must not be refused for size.
 
 ## Lazy SheetJS and the Excel worker
 

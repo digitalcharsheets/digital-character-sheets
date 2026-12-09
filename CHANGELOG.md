@@ -69,6 +69,14 @@ of the app release and remain in the history below.
   `dcs_table_<name>_<date>.json` in the 4.0 envelope. A member gets
   `403 gm_required`, a non-member `404`; no uid, member ids or invite hash is
   written.
+- **Backup All** now includes owner tables: `GET /api/export?tables=1`
+  returns the caller's portable tables (empty for a player), and the client
+  combines them with the sheets into the 4.0 backup
+  `dcs_backup_<login>_<date>.json`. The right-of-access export
+  (`POST /api/auth/pre-consent`) returns the same full backup, including
+  owner tables. Export is not size-capped: the 8 MiB / 20 MiB limits apply to
+  import only, so a data-subject export is never truncated or refused for
+  size.
 
 ### Changed
 

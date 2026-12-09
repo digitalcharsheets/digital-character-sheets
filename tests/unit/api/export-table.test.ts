@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GET as exportGet } from '@/app/api/export/route';
 import { createNote, createSession, createShared } from '@/lib/parties/docs';
 import type { PartyRecordV1 } from '@/lib/parties/record';
-import { updateParty } from '@/lib/parties/store';
+import { createParty, updateParty } from '@/lib/parties/store';
 import { resetAuthRateLimits } from '@/lib/security/rate-limit';
 import { resetWriteSeqGuard } from '@/lib/server-storage';
 import { DEFAULT_SHARE_PERMISSIONS } from '@/lib/share-permissions';
@@ -16,6 +16,7 @@ import { DEFAULT_SHARE_PERMISSIONS } from '@/lib/share-permissions';
 import { removeDir, useTempDataDir } from '@tests/support';
 import { cookieFor, register } from '@tests/support/character-flows';
 import { req } from '@tests/support/http';
+import { PARTY_TEST_SYSTEM } from '@tests/support/party-fixtures';
 import { archiveAs, setupParty } from '@tests/support/party-http';
 
 let dataDir: string;
@@ -166,6 +167,43 @@ describe('/api/export?tableId=', () => {
     );
     expect(stranger.status).toBe(404);
     expect((await stranger.json()).reason).toBe('not_found');
+  });
+
+  it('?tables=1 отдаёт только owner-столы', async () => {
+    const seeded = await seedTable('exp-list');
+    await createParty({
+      name: 'Второй стол',
+      systemId: PARTY_TEST_SYSTEM,
+      ownerUid: seeded.gm.uid,
+      ownerDisplayName: 'Master',
+    });
+
+    const owner = await exportGet(
+      req('http://localhost/api/export?tables=1', 'GET', {
+        cookie: seeded.gmCookie,
+      }),
+    );
+    expect(owner.status).toBe(200);
+    const tables = (await owner.json()) as Array<{ name: string }>;
+    expect(tables).toHaveLength(2);
+    const raw = JSON.stringify(tables);
+    expect(raw).not.toContain(seeded.gm.uid);
+    expect(raw).not.toContain(seeded.player.uid);
+    expect(raw).not.toMatch(/"m_[0-9A-Z]{10}"/);
+
+    // Игрок владеет только чужим членством: его бэкап пуст, а не 403.
+    const player = await exportGet(
+      req('http://localhost/api/export?tables=1', 'GET', {
+        cookie: seeded.playerCookie,
+      }),
+    );
+    expect(player.status).toBe(200);
+    expect(await player.json()).toEqual([]);
+  });
+
+  it('?tables=1 без сессии — 401', async () => {
+    const res = await exportGet(req('http://localhost/api/export?tables=1'));
+    expect(res.status).toBe(401);
   });
 
   it('архивный стол экспортируется владельцем с archivedAt', async () => {

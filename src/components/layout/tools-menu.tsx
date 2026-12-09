@@ -18,6 +18,7 @@ import { useToast } from '@/hooks/use-toast';
 import { downloadJSON } from '@/lib/download';
 import { requestExportJson } from '@/lib/export-request';
 import { buildBackupExport, exportFileName } from '@/lib/export-utils';
+import type { PortableTable } from '@/lib/portable-table';
 import { type Character } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -37,37 +38,54 @@ export function ToolsMenu({ className }: { className?: string }) {
   // без владельца бессмысленна. У гостя меню обещало бы действия, которых нет.
   if (!user) return null;
 
-  // «Backup All»: сервер отдаёт листы в переносимом виде, клиент упаковывает
-  // их в конверт 4.0 и называет файл по шаблону
+  // Тот же тост для обоих запросов бэкапа: сеть/401 не должны выглядеть как
+  // «файл скачался». Повтор перезапускает весь бэкап, а не половину.
+  const showExportFailure = (reason: 'unauthorized' | 'failed') => {
+    const sessionExpired = reason === 'unauthorized';
+    toast({
+      variant: 'destructive',
+      title: t('common.error'),
+      description: sessionExpired
+        ? t('common.sessionExpired')
+        : t('io.backupFailed'),
+      action: sessionExpired ? undefined : (
+        <ToastAction
+          altText={t('common.retry')}
+          onClick={() => void handleBackupAll()}
+        >
+          {t('common.retry')}
+        </ToastAction>
+      ),
+    });
+  };
+
+  // «Backup All»: сервер отдаёт листы и owner-столы в переносимом виде,
+  // клиент складывает оба ответа в конверт 4.0 и называет файл по шаблону
   // dcs_backup_<логин>_<дата>.json.
   //
   // Ошибка сети/HTTP не должна выглядеть как «файл скачался»: пользователь
   // уходит без бэкапа, поэтому показываем тост с повтором. 401 отдельным
-  // текстом: без входа повтор упадёт так же.
+  // текстом: без входа повтор упадёт так же. Слишком большой бэкап не
+  // обрезаем молча: файл, который импорт отвергнет, хуже понятной ошибки.
   const handleBackupAll = async () => {
-    const result = await requestExportJson('/api/export');
-    if (!result.ok) {
-      const sessionExpired = result.reason === 'unauthorized';
-      toast({
-        variant: 'destructive',
-        title: t('common.error'),
-        description: sessionExpired
-          ? t('common.sessionExpired')
-          : t('io.backupFailed'),
-        action: sessionExpired ? undefined : (
-          <ToastAction
-            altText={t('common.retry')}
-            onClick={() => void handleBackupAll()}
-          >
-            {t('common.retry')}
-          </ToastAction>
-        ),
-      });
+    const [charactersResult, tablesResult] = await Promise.all([
+      requestExportJson('/api/export'),
+      requestExportJson('/api/export?tables=1'),
+    ]);
+    if (!charactersResult.ok) {
+      showExportFailure(charactersResult.reason);
       return;
     }
-    const backup = buildBackupExport(result.data as Character[], {
+    if (!tablesResult.ok) {
+      showExportFailure(tablesResult.reason);
+      return;
+    }
+    const backup = buildBackupExport(charactersResult.data as Character[], {
       account: user.username,
+      tables: tablesResult.data as PortableTable[],
     });
+    // Размер не ограничиваем: это доступ к своим данным, а лимиты 8/20 MiB
+    // относятся к импорту и проверяются там. Обрезать бэкап нельзя.
     downloadJSON(backup, exportFileName('backup', { login: user.username }));
   };
 

@@ -2,14 +2,11 @@ import { NextResponse } from 'next/server';
 
 import { jsonError, NO_STORE, unauthorized } from '@/lib/api/respond';
 import { toPortableCharacter } from '@/lib/character-portable';
-import { getPartyForMember, requireGm } from '@/lib/parties/access';
-import { listJournal, listNotes, listShared } from '@/lib/parties/docs';
-import { gmRequired } from '@/lib/parties/http';
-import { isPartyId } from '@/lib/parties/ids';
 import {
-  toPortableTable,
-  type PortableTableSource,
-} from '@/lib/portable-table';
+  getPortableTableForOwner,
+  listOwnerPortableTables,
+} from '@/lib/parties/export';
+import { gmRequired } from '@/lib/parties/http';
 import { getCharactersFromServer } from '@/lib/server-storage';
 import { getSessionUid } from '@/lib/session';
 
@@ -28,6 +25,11 @@ import { getSessionUid } from '@/lib/session';
  * Конверт 4.0 здесь не собирается: маршрут отдаёт `PortableTable`, как
  * `?characterId` отдаёт лист, а обёртку `kind: table` добавляет клиент
  * (`buildTableExport`) — форма ответа одинакова для обоих видов.
+ *
+ * `?tables=1` — массив всех owner-столов для «Backup All»: `?tableId=`
+ * тянет документы одного стола, а полный бэкап собирается на клиенте из
+ * листов и этого массива. Список тоже owner-only; у игрока он пустой, а не
+ * `403`: чужих столов там нет по определению.
  */
 export async function GET(request: Request) {
   const uid = await getSessionUid(request);
@@ -37,36 +39,22 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url);
 
+  if (searchParams.get('tables') === '1') {
+    const tables = await listOwnerPortableTables(uid);
+    return NextResponse.json(tables, { headers: NO_STORE });
+  }
+
   const tableId = searchParams.get('tableId');
   if (tableId !== null) {
-    if (!isPartyId(tableId)) {
-      return jsonError(400, 'Invalid party id.', 'invalid_id');
-    }
-    const membership = await getPartyForMember(tableId, uid);
-    if (!membership) {
+    const result = await getPortableTableForOwner(tableId, uid);
+    if (!result.ok) {
+      if (result.reason === 'invalid') {
+        return jsonError(400, 'Invalid party id.', 'invalid_id');
+      }
+      if (result.reason === 'forbidden') return gmRequired();
       return jsonError(404, 'Party not found.', 'not_found');
     }
-    if (!requireGm(membership.party, uid)) {
-      return gmRequired();
-    }
-    const { party, member } = membership;
-    // Заметки мастера читаются по uid (роль проверяется внутри сервиса),
-    // общие документы и журнал — по членству: владелец-мастер видит всё,
-    // включая gmNotes.
-    const [notes, shared, journal] = await Promise.all([
-      listNotes(party, uid),
-      listShared(party, member),
-      listJournal(party, member),
-    ]);
-    const source: PortableTableSource = {
-      party,
-      ownerUid: uid,
-      notes,
-      shared,
-      journal,
-    };
-    const table = toPortableTable(source);
-    return NextResponse.json(table, { headers: NO_STORE });
+    return NextResponse.json(result.table, { headers: NO_STORE });
   }
 
   const characterId = searchParams.get('characterId');

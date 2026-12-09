@@ -115,6 +115,44 @@ test.describe('столы: список', () => {
       expect(raw).not.toContain('invite');
     },
   );
+
+  test(
+    'Backup All — листы и owner-столы',
+    { tag: '@fast' },
+    async ({ page, context }) => {
+      await prepare(context);
+      await openApp(page, '/tables');
+
+      await page.getByTestId('tools-menu-trigger').click();
+      const downloadPromise = page.waitForEvent('download');
+      await page.getByTestId('tools-backup').click();
+      const download = await downloadPromise;
+      expect(download.suggestedFilename()).toMatch(
+        /^dcs_backup_.+_\d{4}-\d{2}-\d{2}\.json$/,
+      );
+
+      const filePath = await download.path();
+      expect(filePath).toBeTruthy();
+      const payload = JSON.parse(await readFile(filePath!, 'utf8')) as {
+        metadata: { kind: string; version: string; tableCount: number };
+        characters: unknown[];
+        tables: Array<{ name: string }>;
+      };
+      expect(payload.metadata).toMatchObject({
+        kind: 'backup',
+        version: '4.0',
+      });
+      // Посеянный аккаунт владеет одним столом; игрок в чужом в бэкап не идёт.
+      expect(payload.metadata.tableCount).toBeGreaterThan(0);
+      expect(payload.tables).toHaveLength(payload.metadata.tableCount);
+      expect(Array.isArray(payload.characters)).toBe(true);
+
+      const raw = JSON.stringify(payload);
+      expect(raw).not.toMatch(/"m_[0-9A-Z]{10}"/);
+      expect(raw).not.toContain('ownerUid');
+      expect(raw).not.toContain('invite');
+    },
+  );
 });
 
 test.describe('вход по коду', () => {

@@ -5,12 +5,15 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { POST as preConsent } from '@/app/api/auth/pre-consent/route';
 import { PRIVACY_VERSION } from '@/lib/legal/privacy';
+import { createNote } from '@/lib/parties/docs';
+import { createParty } from '@/lib/parties/store';
 import { resetAuthRateLimits } from '@/lib/security/rate-limit';
 import { resetWriteSeqGuard } from '@/lib/server-storage';
 
 import { removeDir, useTempDataDir } from '@tests/support';
 import { registerAs, TEST_PASSWORD } from '@tests/support/api-auth';
 import { json } from '@tests/support/http';
+import { PARTY_TEST_SYSTEM } from '@tests/support/party-fixtures';
 
 /**
  * ─── LANDMARK: PRE-CONSENT DATA RIGHTS ────────────────────────────────────
@@ -19,6 +22,8 @@ import { json } from '@tests/support/http';
  */
 
 let dataDir: string;
+/** uid аккаунта «до согласия»: нужен, чтобы завести ему стол. */
+let legacyUid: string;
 
 const consents = () => path.join(dataDir, 'consents.jsonl');
 
@@ -30,6 +35,7 @@ beforeEach(async () => {
   resetWriteSeqGuard();
   const registered = await registerAs('legacy-rights');
   expect(registered.res.status).toBe(200);
+  legacyUid = registered.uid;
   // Аккаунт «до появления согласия»: журнала нет.
   fs.rmSync(consents(), { force: true });
 });
@@ -54,6 +60,40 @@ describe('POST /api/auth/pre-consent', () => {
     const payload = await res.json();
     expect(payload.metadata.kind).toBe('backup');
     expect(Array.isArray(payload.characters)).toBe(true);
+    expect(payload.tables).toEqual([]);
+  });
+
+  it('экспорт включает owner-столы без uid и участников', async () => {
+    const party = await createParty({
+      name: 'Стол до согласия',
+      systemId: PARTY_TEST_SYSTEM,
+      ownerUid: legacyUid,
+      ownerDisplayName: 'Legacy',
+    });
+    await createNote(party, legacyUid, {
+      title: 'Подготовка',
+      body: 'Секрет',
+      tag: 'prep',
+    });
+
+    const res = await call({
+      action: 'export',
+      username: 'legacy-rights',
+      password: TEST_PASSWORD,
+    });
+    expect(res.status).toBe(200);
+
+    const payload = await res.json();
+    expect(payload.metadata.tableCount).toBe(1);
+    expect(payload.tables).toHaveLength(1);
+    expect(payload.tables[0].name).toBe('Стол до согласия');
+    expect(payload.tables[0].notes[0].title).toBe('Подготовка');
+
+    const raw = JSON.stringify(payload);
+    expect(raw).not.toContain(legacyUid);
+    expect(raw).not.toMatch(/"m_[0-9A-Z]{10}"/);
+    expect(raw).not.toContain('ownerUid');
+    expect(raw).not.toContain('invite');
   });
 
   it('удаление аккаунта не требует принятия политики', async () => {

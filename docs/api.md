@@ -299,7 +299,7 @@ operator restores it.
 
 | Method | Path | Auth | Purpose |
 | --- | --- | --- | --- |
-| `GET` | `/api/export` | cookie | Portable JSON of one sheet (`?characterId=…`) or all sheets. With `?tableId=…` — one owner-GM table (settings, owner grants, GM notes, handouts, journal) without uids, members, invite hash or display tokens; a member gets `403 gm_required`, a non-member `404`. |
+| `GET` | `/api/export` | cookie | Portable JSON of one sheet (`?characterId=…`) or all sheets. With `?tableId=…` — one owner-GM table (settings, owner grants, GM notes, handouts, journal) without uids, members, invite hash or display tokens; a member gets `403 gm_required`, a non-member `404`. With `?tables=1` — the array of all tables owned by the caller (empty for a player); the client combines sheets and tables into the 4.0 backup. |
 
 The legacy Firestore import (`GET /api/import`) was an unauthenticated runtime
 endpoint that created accounts with a shared default password; it is **removed**
