@@ -249,14 +249,16 @@ describe('валидация payload листа (SEC-10)', () => {
 });
 
 /**
- * SEC-8: публичный импорт из Firestore-экспорта убран из рантайма. Он создавал
- * аккаунты с паролем `1234` без всякой аутентификации и отдавал пароли в
- * ответе. Маршрута нет — Next отвечает `404`; миграция выполняется офлайн.
+ * SEC-8: старый публичный импорт из Firestore-экспорта убран из рантайма. Он
+ * создавал аккаунты с паролем `1234` без аутентификации и отдавал пароли в
+ * ответе. Вместо него — аутентифицированный `POST /api/import` конверта
+ * dcs-export; `GET` на пути отвечает `405`.
  */
 describe('легаси /api/import удалён (SEC-8)', () => {
-  it('маршрута нет в дереве приложения', () => {
-    const routeDir = path.join(process.cwd(), 'src', 'app', 'api', 'import');
-    expect(fs.existsSync(routeDir)).toBe(false);
+  it('GET не экспортируется, новый импорт — только POST', async () => {
+    const route = await import('@/app/api/import/route');
+    expect('GET' in route).toBe(false);
+    expect(typeof route.POST).toBe('function');
   });
 
   it('сервер не экспортирует createImportedUser', async () => {

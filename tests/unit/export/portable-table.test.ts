@@ -247,7 +247,9 @@ describe('parsePortableTable', () => {
       ownerUid: OWNER_UID,
     });
     expect(parsed.ok).toBe(true);
-    expect(parsed.warnings.join(' ')).toContain('ownerUid');
+    expect(parsed.warnings).toEqual([
+      { code: 'unknown_field', params: { field: 'ownerUid' } },
+    ]);
   });
 
   it('сцены до P4 не теряются молча', () => {
@@ -256,7 +258,7 @@ describe('parsePortableTable', () => {
       scenes: [{ id: 'scene-1' }],
     });
     expect(parsed.ok).toBe(true);
-    expect(parsed.warnings.join(' ')).toMatch(/P4/);
+    expect(parsed.warnings).toEqual([{ code: 'scenes_unsupported' }]);
   });
 
   it('не принимает member ids в visibility', () => {

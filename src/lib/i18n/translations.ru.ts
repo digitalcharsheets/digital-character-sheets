@@ -1191,6 +1191,45 @@ export const ruTranslations = {
   'io.importDashboardDesc':
     'Загрузите ранее экспортированный JSON-файл, чтобы создать нового персонажа.',
   'io.importSuccessDashboard': 'Персонаж успешно создан! Перенаправление...',
+  'io.importResultSummary':
+    'Импортировано: персонажей — {characters}, столов — {tables}.',
+  'io.importWarningsTitle': 'Пропущено или изменено:',
+  'io.importNothingCreated': 'Данные не импортированы.',
+  'io.importTooLarge':
+    'Файл слишком большой для импорта: 8 MiB на стол, 20 MiB на бэкап.',
+  'io.importWarningUnknownField':
+    'Стол #{table}: неизвестное поле «{field}» отброшено.',
+  'io.importWarningScenes':
+    'Стол #{table}: сцены не импортируются до фазы показа, поле отброшено.',
+  'io.importWarningCharacterCount':
+    'В metadata указано {declared} персонажей, в файле {actual}.',
+  'io.importWarningTableCount':
+    'В metadata указано {declared} столов, в файле {actual}.',
+  'io.importWarningModuleForbidden':
+    'Персонаж #{index} ({name}): редакция недоступна вашей роли, лист пропущен.',
+  'io.importWarningModuleDisabled':
+    'Персонаж #{index} ({name}): редакция отключена администратором, лист пропущен.',
+  'io.importWarningCharacterInvalid':
+    'Персонаж #{index} ({name}): данные некорректны или не поддерживаются, лист пропущен.',
+  'io.importWarningQuota':
+    'Персонаж #{index} ({name}): превышена квота листов, импорт листов остановлен.',
+  'io.importWarningStorage':
+    'Персонаж #{index} ({name}): ошибка хранилища, лист не сохранён.',
+  'io.importWarningTableCreate':
+    'Стол «{name}» не создан (лимит или ошибка хранилища).',
+  'io.importWarningGrantsRestore': 'Стол «{name}»: гранты не восстановлены.',
+  'io.importWarningGrantsUnresolved':
+    'Стол «{name}»: {count} грант(ов) не восстановлено — листов из файла нет в этом импорте.',
+  'io.importWarningNote': 'Стол «{name}»: заметка «{title}» не восстановлена.',
+  'io.importWarningShared':
+    'Стол «{name}»: раздатка «{title}» не восстановлена.',
+  'io.importWarningSharedVisibility':
+    'Стол «{name}»: раздатка «{title}» была ограничена списком игроков — восстановлена видимой всем.',
+  'io.importWarningJournal':
+    'Стол «{name}»: сессия «{title}» не восстановлена.',
+  'io.importWarningArchive': 'Стол «{name}»: архивный статус не восстановлен.',
+  'io.importWarningCopy':
+    'Импорт всегда создаёт новые копии: повторный импорт того же файла добавит ещё один набор.',
   'io.exportJSON': 'Выгрузить JSON-файл',
   // ─── io.importError*: ошибки импорта, по reason-коду парсера ───
   'io.importErrorBadFormat':

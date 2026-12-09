@@ -1119,9 +1119,9 @@ await check('GET /api/export?characterId=<нет такого> → 404', async (
 });
 
 // SEC-8: публичный импорт убран из рантайма — путь не существует.
-await check('GET /api/import → 404 (маршрут удалён)', async () => {
+await check('GET /api/import → 405 (импорт только POST)', async () => {
   const res = await api('/import', { auth: false });
-  assertStatus(res, 404, 'GET /api/import');
+  assertStatus(res, 405, 'GET /api/import');
 });
 
 // Гостевая ссылка: владелец выдаёт её под cookie, а страница открывается

@@ -308,6 +308,8 @@ describe('export format', () => {
     const parsed = parseExportPayload(tampered, date);
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
-    expect(parsed.warnings.join(' ')).toContain('9');
+    expect(parsed.warnings).toEqual([
+      { code: 'table_count_mismatch', params: { declared: 9, actual: 1 } },
+    ]);
   });
 });

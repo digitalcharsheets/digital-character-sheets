@@ -1,0 +1,406 @@
+import { resolveCharacterSystemId } from '@/games/character-system';
+
+import { isNonPortableField } from './character-portable';
+import { normalizeCharacterRecord } from './character-version';
+import {
+  DEFAULT_EXPORT_CONFIG,
+  EXPORT_APP_NAME,
+  EXPORT_FORMAT,
+  LEGACY_EXPORT_APP_NAMES,
+  type ExportConfig,
+  type ExportKind,
+  type ExportMetadata,
+} from './export-shared';
+import {
+  parsePortableTable,
+  type PortableTable,
+  type PortableTableWarningCode,
+} from './portable-table';
+import type { Character } from './types';
+
+/**
+ * ─── LANDMARK: EXPORT PARSING ──────────────────────────────────────────────
+ * Разбор и валидация файла `dcs-export` без браузерных API: модуль нужен и
+ * клиентскому диалогу импорта, и серверному `POST /api/import`
+ * (`export-utils` помечен `'use client'` из-за скачивания и Excel, поэтому
+ * route handler не может вызывать оттуда функции).
+ *
+ * Здесь только чтение файла: что создавать и как связывать старые id с
+ * новыми, решает вызывающий (серверный импорт, см. `app/api/import`).
+ */
+
+const EXPORT_FORMAT_MAJOR = 4;
+/**
+ * Версии, которые импорт читает без изменений (3.0) или с миграцией листа
+ * (2.0/2.1). Столы появились в 4.0.
+ */
+const LEGACY_EXPORT_MAJORS = [2, 3];
+
+export const sanitizeData = (data: any): any => {
+  if (Array.isArray(data)) {
+    return data.map(sanitizeData);
+  }
+  if (data !== null && typeof data === 'object') {
+    const sanitizedObj: any = {};
+    for (const [key, value] of Object.entries(data)) {
+      const cleanKey = key.trim();
+      // userId, провенанс миграции, старые Firestore-поля и служебные
+      // маркеры записи не переносятся (см. character-portable.ts).
+      if (isNonPortableField(cleanKey)) continue;
+      sanitizedObj[cleanKey] = sanitizeData(value);
+    }
+    return sanitizedObj;
+  }
+  if (typeof data === 'string') {
+    return data.trim();
+  }
+  return data;
+};
+
+export function validateCharacterPayload(
+  character: any,
+  index: number,
+  options: { allowUnknownSystem?: boolean } = {},
+): string[] {
+  const label = `Персонаж #${index + 1}`;
+  if (!character || typeof character !== 'object' || Array.isArray(character)) {
+    return [`${label}: ожидался объект.`];
+  }
+  const errors: string[] = [];
+  if (!options.allowUnknownSystem && !resolveCharacterSystemId(character)) {
+    errors.push(
+      `${label}: неизвестная игровая система ${JSON.stringify(
+        character.systemId ?? character.gameSystem,
+      )}.`,
+    );
+  }
+  if (typeof character.name !== 'string' || !character.name.trim()) {
+    errors.push(`${label}: пустое имя (name).`);
+  }
+  if (character.id !== undefined && typeof character.id !== 'string') {
+    errors.push(`${label}: id должен быть строкой.`);
+  }
+  return errors;
+}
+
+function normalizeExportConfig(raw: unknown): ExportConfig {
+  const config = { ...DEFAULT_EXPORT_CONFIG };
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return config;
+  for (const key of Object.keys(
+    DEFAULT_EXPORT_CONFIG,
+  ) as (keyof ExportConfig)[]) {
+    if (typeof (raw as any)[key] === 'boolean') config[key] = (raw as any)[key];
+  }
+  return config;
+}
+
+export type ExportParseErrorReason =
+  | 'bad_format'
+  | 'no_metadata'
+  | 'foreign_format'
+  | 'foreign_app'
+  | 'no_version'
+  | 'unsupported_version'
+  | 'no_kind'
+  | 'missing_character'
+  | 'missing_characters'
+  | 'missing_table'
+  | 'invalid_table'
+  | 'empty'
+  | 'invalid_character'
+  | 'bad_json';
+
+/** Reason-код ошибки импорта → i18n-ключ для UI (см. io.importError*). */
+export const IMPORT_ERROR_I18N_KEYS: Record<ExportParseErrorReason, string> = {
+  bad_format: 'io.importErrorBadFormat',
+  no_metadata: 'io.importErrorNoMetadata',
+  foreign_format: 'io.importErrorForeignFormat',
+  foreign_app: 'io.importErrorForeignApp',
+  no_version: 'io.importErrorNoVersion',
+  unsupported_version: 'io.importErrorUnsupportedVersion',
+  no_kind: 'io.importErrorNoKind',
+  missing_character: 'io.importErrorMissingCharacter',
+  missing_characters: 'io.importErrorMissingCharacters',
+  missing_table: 'io.importErrorMissingTable',
+  invalid_table: 'io.importErrorInvalidTable',
+  empty: 'io.importErrorEmpty',
+  invalid_character: 'io.importErrorInvalidCharacter',
+  bad_json: 'io.importErrorBadJson',
+};
+
+/**
+ * Предупреждение импорта: код + параметры, текст берёт UI из словаря. Русские
+ * строки здесь были бы невидимы en-интерфейсу и не переводились.
+ */
+export type ParseWarningCode =
+  | PortableTableWarningCode
+  | 'character_count_mismatch'
+  | 'table_count_mismatch';
+
+export interface ParseWarning {
+  code: ParseWarningCode;
+  params?: Record<string, string | number>;
+}
+
+export type ParseExportResult =
+  | {
+      ok: true;
+      kind: ExportKind;
+      metadata: ExportMetadata;
+      characters: Partial<Character>[];
+      tables: PortableTable[];
+      warnings: ParseWarning[];
+    }
+  | { ok: false; error: string; reason: ExportParseErrorReason };
+
+/** Предупреждения вложенного стола получают его номер в конверте. */
+function withTableNumber(
+  warnings: Array<{
+    code: PortableTableWarningCode;
+    params?: Record<string, string | number>;
+  }>,
+  table: number,
+): ParseWarning[] {
+  return warnings.map((warning) => ({
+    code: warning.code,
+    params: { ...warning.params, table },
+  }));
+}
+
+/**
+ * Разобрать и проверить файл экспорта. Принимает 4.0 (character/table/backup),
+ * 3.0 (character/backup) и 2.x (с миграцией листа): metadata (format/appName/
+ * version/kind) + character | table | characters + tables.
+ * Всё остальное — ошибка с подсказкой, без «угадывания» старого формата.
+ */
+export function parseExportPayload(
+  raw: unknown,
+  now = new Date(),
+): ParseExportResult {
+  const data = sanitizeData(raw);
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    return {
+      ok: false,
+      reason: 'bad_format',
+      error:
+        'Неизвестный формат: ожидался объект экспорта DigitalCharsheets (metadata + character/table/characters).',
+    };
+  }
+
+  const obj = data as Record<string, any>;
+  const metadata = obj.metadata;
+  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) {
+    return {
+      ok: false,
+      reason: 'no_metadata',
+      error:
+        'Неизвестный формат: нет metadata. Переэкспортируйте файл текущей версией приложения.',
+    };
+  }
+  if (metadata.format !== EXPORT_FORMAT) {
+    return {
+      ok: false,
+      reason: 'foreign_format',
+      error: `Неизвестный формат${metadata.format ? ` «${metadata.format}»` : ''}: поддерживается только ${EXPORT_FORMAT} v${EXPORT_FORMAT_MAJOR}.`,
+    };
+  }
+  if (
+    metadata.appName !== EXPORT_APP_NAME &&
+    !LEGACY_EXPORT_APP_NAMES.includes(String(metadata.appName))
+  ) {
+    return {
+      ok: false,
+      reason: 'foreign_app',
+      error: `Файл создан другим приложением (${metadata.appName || 'неизвестно'}), импорт отменён.`,
+    };
+  }
+
+  const version = String(metadata.version ?? '');
+  const major = Number.parseInt(version.split('.')[0], 10);
+  if (!version || !Number.isFinite(major)) {
+    return {
+      ok: false,
+      reason: 'no_version',
+      error: 'В metadata не указана версия формата.',
+    };
+  }
+  const supported =
+    major === EXPORT_FORMAT_MAJOR || LEGACY_EXPORT_MAJORS.includes(major);
+  if (!supported) {
+    return {
+      ok: false,
+      reason: 'unsupported_version',
+      error: `Неподдерживаемая версия формата ${version}: поддерживаются 2.0/2.1 (с миграцией листа), 3.0 и ${EXPORT_FORMAT_MAJOR}.x.`,
+    };
+  }
+
+  const kind = metadata.kind;
+  if (kind !== 'character' && kind !== 'table' && kind !== 'backup') {
+    return {
+      ok: false,
+      reason: 'no_kind',
+      error:
+        'В metadata не указан тип экспорта (kind: character | table | backup).',
+    };
+  }
+  if (kind === 'table' && major < EXPORT_FORMAT_MAJOR) {
+    return {
+      ok: false,
+      reason: 'unsupported_version',
+      error: `Тип table появился в формате ${EXPORT_FORMAT_MAJOR}.0, файл ${version} его не содержит.`,
+    };
+  }
+
+  const warnings: ParseWarning[] = [];
+
+  // Столы: одиночный (`table`) или массив у бэкапа 4.0. Конверт 3.0 поля
+  // `tables` не знает, поэтому у него оно просто игнорируется.
+  const tables: PortableTable[] = [];
+  if (kind === 'table') {
+    if (
+      !obj.table ||
+      typeof obj.table !== 'object' ||
+      Array.isArray(obj.table)
+    ) {
+      return {
+        ok: false,
+        reason: 'missing_table',
+        error: 'Экспорт помечен как table, но поля table нет.',
+      };
+    }
+    const parsed = parsePortableTable(obj.table);
+    warnings.push(...withTableNumber(parsed.warnings, 1));
+    if (!parsed.ok || !parsed.table) {
+      return {
+        ok: false,
+        reason: 'invalid_table',
+        error: parsed.errors.join(' '),
+      };
+    }
+    tables.push(parsed.table);
+  } else if (kind === 'backup' && major >= EXPORT_FORMAT_MAJOR) {
+    if (obj.tables !== undefined) {
+      if (!Array.isArray(obj.tables)) {
+        return {
+          ok: false,
+          reason: 'invalid_table',
+          error: 'В бэкапе поле tables должно быть массивом.',
+        };
+      }
+      for (let index = 0; index < obj.tables.length; index += 1) {
+        const parsed = parsePortableTable(obj.tables[index]);
+        warnings.push(...withTableNumber(parsed.warnings, index + 1));
+        if (!parsed.ok || !parsed.table) {
+          return {
+            ok: false,
+            reason: 'invalid_table',
+            error: parsed.errors.join(' '),
+          };
+        }
+        tables.push(parsed.table);
+      }
+    }
+  }
+
+  let rawCharacters: any[];
+  if (kind === 'character') {
+    if (
+      !obj.character ||
+      typeof obj.character !== 'object' ||
+      Array.isArray(obj.character)
+    ) {
+      return {
+        ok: false,
+        reason: 'missing_character',
+        error: 'Экспорт помечен как character, но поля character нет.',
+      };
+    }
+    rawCharacters = [obj.character];
+  } else if (kind === 'table') {
+    rawCharacters = [];
+  } else {
+    if (!Array.isArray(obj.characters)) {
+      return {
+        ok: false,
+        reason: 'missing_characters',
+        error: 'Экспорт помечен как backup, но поля characters нет.',
+      };
+    }
+    rawCharacters = obj.characters;
+  }
+  if (rawCharacters.length === 0 && tables.length === 0) {
+    return {
+      ok: false,
+      reason: 'empty',
+      error: 'Файл не содержит ни персонажей, ни столов.',
+    };
+  }
+
+  if (
+    kind === 'backup' &&
+    typeof metadata.characterCount === 'number' &&
+    metadata.characterCount !== rawCharacters.length
+  ) {
+    warnings.push({
+      code: 'character_count_mismatch',
+      params: {
+        declared: metadata.characterCount,
+        actual: rawCharacters.length,
+      },
+    });
+  }
+  if (
+    kind !== 'character' &&
+    typeof metadata.tableCount === 'number' &&
+    metadata.tableCount !== tables.length
+  ) {
+    warnings.push({
+      code: 'table_count_mismatch',
+      params: { declared: metadata.tableCount, actual: tables.length },
+    });
+  }
+
+  const characters: Partial<Character>[] = [];
+  for (let index = 0; index < rawCharacters.length; index += 1) {
+    const normalized = normalizeCharacterRecord(
+      rawCharacters[index] as Record<string, unknown>,
+      { applyDefaults: true },
+    ).character;
+    const errors = validateCharacterPayload(normalized, index);
+    if (errors.length > 0) {
+      return {
+        ok: false,
+        reason: 'invalid_character',
+        error: errors.join(' '),
+      };
+    }
+    characters.push(normalized as Partial<Character>);
+  }
+
+  return {
+    ok: true,
+    kind,
+    metadata: {
+      appName: EXPORT_APP_NAME,
+      format: EXPORT_FORMAT,
+      version,
+      kind,
+      exportDate:
+        typeof metadata.exportDate === 'string'
+          ? metadata.exportDate
+          : now.toISOString(),
+      characterCount: kind === 'table' ? 0 : rawCharacters.length,
+      ...(kind === 'character'
+        ? { config: normalizeExportConfig(metadata.config) }
+        : { tableCount: tables.length }),
+      ...(kind === 'backup' &&
+      typeof metadata.account === 'string' &&
+      metadata.account
+        ? { account: metadata.account }
+        : {}),
+    },
+    characters,
+    tables,
+    warnings,
+  };
+}

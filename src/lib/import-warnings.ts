@@ -1,0 +1,28 @@
+import type { ImportWarningCode } from './import-service';
+
+/**
+ * Коды предупреждений импорта → ключи словаря. Сервер отдаёт только код и
+ * параметры (без текста), поэтому en-интерфейс не показывает русские строки.
+ * Тип Record по объединению кодов заставляет добавить ключ для каждого нового
+ * кода — компилятор ловит забытый перевод.
+ */
+export const IMPORT_WARNING_I18N_KEYS: Record<ImportWarningCode, string> = {
+  unknown_field: 'io.importWarningUnknownField',
+  scenes_unsupported: 'io.importWarningScenes',
+  character_count_mismatch: 'io.importWarningCharacterCount',
+  table_count_mismatch: 'io.importWarningTableCount',
+  character_module_forbidden: 'io.importWarningModuleForbidden',
+  character_module_disabled: 'io.importWarningModuleDisabled',
+  character_invalid: 'io.importWarningCharacterInvalid',
+  character_quota: 'io.importWarningQuota',
+  character_storage: 'io.importWarningStorage',
+  table_create_failed: 'io.importWarningTableCreate',
+  grants_restore_failed: 'io.importWarningGrantsRestore',
+  grants_unresolved: 'io.importWarningGrantsUnresolved',
+  note_restore_failed: 'io.importWarningNote',
+  shared_restore_failed: 'io.importWarningShared',
+  shared_visibility_reset: 'io.importWarningSharedVisibility',
+  journal_restore_failed: 'io.importWarningJournal',
+  archive_restore_failed: 'io.importWarningArchive',
+  copy_on_repeat: 'io.importWarningCopy',
+};

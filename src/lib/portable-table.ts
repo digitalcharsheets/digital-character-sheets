@@ -204,11 +204,19 @@ export function toPortableTable(source: PortableTableSource): PortableTable {
   return table;
 }
 
+/** Машинный код предупреждения: текст подставляет UI через i18n. */
+export type PortableTableWarningCode = 'unknown_field' | 'scenes_unsupported';
+
+export interface PortableTableWarning {
+  code: PortableTableWarningCode;
+  params?: Record<string, string | number>;
+}
+
 export interface PortableTableParseResult {
   ok: boolean;
   table?: PortableTable;
   errors: string[];
-  warnings: string[];
+  warnings: PortableTableWarning[];
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -547,11 +555,11 @@ export function parsePortableTable(
   }
 
   const errors: string[] = [];
-  const warnings: string[] = [];
+  const warnings: PortableTableWarning[] = [];
 
   for (const key of Object.keys(raw)) {
     if (TABLE_KEYS.has(key)) continue;
-    warnings.push(`${label}: неизвестное поле «${key}» отброшено.`);
+    warnings.push({ code: 'unknown_field', params: { field: key } });
   }
 
   const name = readText(
@@ -654,7 +662,7 @@ export function parsePortableTable(
     if (!Array.isArray(raw.scenes)) {
       errors.push(`${label}.scenes: ожидался массив.`);
     } else if (raw.scenes.length > 0) {
-      warnings.push(`${label}: сцены не импортируются до P4, поле отброшено.`);
+      warnings.push({ code: 'scenes_unsupported' });
     }
   }
 

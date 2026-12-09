@@ -1,212 +1,193 @@
 /**
- * importCharacterFromJSON: принимает конверт 4.0 (лист, стол, бэкап) и старый
- * 3.0, чистит служебные поля, отклоняет старые и чужие форматы, не падает на
- * битом JSON.
+ * parseExportPayload: принимает конверт 4.0 (лист, стол, бэкап) и старый 3.0,
+ * чистит служебные поля, отклоняет старые и чужие форматы. Сам импорт
+ * (создание данных) — POST /api/import, см. api/import.test.ts.
  */
 
-import fs from 'node:fs';
-
-import { describe, expect, it, vi } from 'vitest';
-import * as XLSX from 'xlsx';
+import { describe, expect, it } from 'vitest';
 
 import { generatedPlugins } from '@/games/registry.generated';
 import {
   DEFAULT_EXPORT_CONFIG,
   EXPORT_APP_NAME,
-  importCharacterFromJSON,
+  parseExportPayload,
 } from '@/lib/export-utils';
 
 import { makeCharacter } from '@tests/support';
-import { fileOf, meta } from '@tests/support/export-fixtures';
+import { meta } from '@tests/support/export-fixtures';
 import { makePortableTable } from '@tests/support/table-fixtures';
 
-// xlsx 0.20 в Node подхватывает fs только при CJS-загрузке; под vitest (ESM)
-// детект не срабатывает, и writeFile/readFile уходят в браузерную ветку.
-// Явно сообщаем библиотеке про node:fs — это нужно только тестам.
-XLSX.set_fs(fs);
+const parse = (content: unknown) => parseExportPayload(content);
 
-describe('importCharacterFromJSON (dcs-export 4.0)', () => {
-  it('принимает одиночный конверт и вычищает служебные поля', async () => {
-    const result = await importCharacterFromJSON(
-      fileOf({
-        metadata: meta('character', { config: DEFAULT_EXPORT_CONFIG }),
-        character: {
-          ...makeCharacter('dnd5e', { name: 'Ragnar Testborn' }),
-          userId: 'user-x',
-          migratedFromUid: 'fb-1',
-        },
-      }),
-    );
+describe('parseExportPayload (dcs-export 4.0)', () => {
+  it('принимает одиночный конверт и вычищает служебные поля', () => {
+    const parsed = parse({
+      metadata: meta('character', { config: DEFAULT_EXPORT_CONFIG }),
+      character: {
+        ...makeCharacter('dnd5e', { name: 'Ragnar Testborn' }),
+        userId: 'user-x',
+        migratedFromUid: 'fb-1',
+      },
+    });
 
-    expect(result.success).toBe(true);
-    expect(result.kind).toBe('character');
-    expect(result.data?.character.name).toBe('Ragnar Testborn');
-    expect((result.data?.character as any).userId).toBeUndefined();
-    expect((result.data?.character as any).migratedFromUid).toBeUndefined();
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.kind).toBe('character');
+    expect(parsed.characters[0].name).toBe('Ragnar Testborn');
+    expect((parsed.characters[0] as any).userId).toBeUndefined();
+    expect((parsed.characters[0] as any).migratedFromUid).toBeUndefined();
   });
 
-  it('принимает бэкап нескольких персонажей', async () => {
-    const result = await importCharacterFromJSON(
-      fileOf({
-        metadata: meta('backup', { account: 'petya' }),
-        characters: [
-          makeCharacter('dnd5e', { id: 'a' }),
-          makeCharacter('dh1', { id: 'b' }),
-        ],
-      }),
-    );
+  it('принимает бэкап нескольких персонажей', () => {
+    const parsed = parse({
+      metadata: meta('backup', { account: 'petya' }),
+      characters: [
+        makeCharacter('dnd5e', { id: 'a' }),
+        makeCharacter('dh1', { id: 'b' }),
+      ],
+    });
 
-    expect(result.success).toBe(true);
-    expect(result.kind).toBe('backup');
-    expect(result.data).toBeUndefined();
-    expect(result.batchData).toHaveLength(2);
-    expect(result.batchData?.map((c) => c.id)).toEqual(['a', 'b']);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.kind).toBe('backup');
+    expect(parsed.characters.map((c) => c.id)).toEqual(['a', 'b']);
+    expect(parsed.tables).toEqual([]);
   });
 
-  it('предупреждает, если characterCount не совпадает с файлом', async () => {
-    const result = await importCharacterFromJSON(
-      fileOf({
-        metadata: meta('backup', { characterCount: 99 }),
-        characters: [makeCharacter('dnd5e', { id: 'a' })],
-      }),
-    );
+  it('принимает одиночный стол 4.0', () => {
+    const table = makePortableTable();
+    const parsed = parse({ metadata: meta('table'), table });
 
-    expect(result.success).toBe(true);
-    expect(result.warnings?.join(' ')).toContain('99');
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.kind).toBe('table');
+    expect(parsed.tables).toEqual([table]);
+    expect(parsed.characters).toEqual([]);
+    expect(parsed.warnings).toEqual([]);
   });
 
-  it('отклоняет старый конверт без format (совместимость не поддерживаем)', async () => {
-    const result = await importCharacterFromJSON(
-      fileOf({
-        metadata: {
-          appName: EXPORT_APP_NAME,
-          version: '1.0',
-          exportDate: 'x',
-          config: {},
-        },
-        character: makeCharacter('dnd5e'),
-      }),
-    );
+  it('принимает бэкап 4.0 с листами и столами', () => {
+    const parsed = parse({
+      metadata: meta('backup', { account: 'petya', tableCount: 1 }),
+      characters: [makeCharacter(generatedPlugins[0].manifest.id, { id: 'a' })],
+      tables: [makePortableTable()],
+    });
 
-    expect(result.success).toBe(false);
-    expect(result.error).toMatch(/формат/i);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.characters).toHaveLength(1);
+    expect(parsed.tables[0].name).toBe('Стол мастера');
   });
 
-  it('отклоняет старый бэкап-массив и голый лист', async () => {
-    const array = await importCharacterFromJSON(
-      fileOf([makeCharacter('dnd5e')]),
-    );
-    expect(array.success).toBe(false);
-    expect(array.error).toMatch(/формат/i);
+  it('принимает бэкап 4.0 из одних столов', () => {
+    const parsed = parse({
+      metadata: meta('backup', { characterCount: 0, tableCount: 1 }),
+      characters: [],
+      tables: [makePortableTable()],
+    });
 
-    const bare = await importCharacterFromJSON(fileOf(makeCharacter('dnd5e')));
-    expect(bare.success).toBe(false);
-    expect(bare.error).toMatch(/формат/i);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.characters).toEqual([]);
+    expect(parsed.tables).toHaveLength(1);
   });
 
-  it('отклоняет чужое приложение и чужую версию формата', async () => {
-    const foreign = await importCharacterFromJSON(
-      fileOf({
-        metadata: { ...meta('character'), appName: 'OtherApp' },
-        character: makeCharacter('dnd5e'),
-      }),
-    );
-    expect(foreign.success).toBe(false);
-    expect(foreign.error).toMatch(/другим приложением/i);
+  it('отклоняет битый стол целиком, а не теряет его молча', () => {
+    const broken = makePortableTable();
+    broken.grants[0].mode = 'full' as never;
+    const parsed = parse({ metadata: meta('table'), table: broken });
 
-    const newer = await importCharacterFromJSON(
-      fileOf({
-        metadata: { ...meta('character'), version: '5.0' },
-        character: makeCharacter('dnd5e'),
-      }),
-    );
-    expect(newer.success).toBe(false);
+    expect(parsed.ok).toBe(false);
+    if (parsed.ok) return;
+    expect(parsed.reason).toBe('invalid_table');
+    expect(parsed.error).toContain('mode');
+  });
+
+  it('предупреждает о расхождении characterCount и tableCount', () => {
+    const parsed = parse({
+      metadata: meta('backup', { characterCount: 99, tableCount: 9 }),
+      characters: [makeCharacter('dnd5e', { id: 'a' })],
+      tables: [makePortableTable()],
+    });
+
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.warnings).toEqual([
+      {
+        code: 'character_count_mismatch',
+        params: { declared: 99, actual: 1 },
+      },
+      { code: 'table_count_mismatch', params: { declared: 9, actual: 1 } },
+    ]);
+  });
+
+  it('отклоняет старый конверт без format (совместимость не поддерживаем)', () => {
+    const parsed = parse({
+      metadata: {
+        appName: EXPORT_APP_NAME,
+        version: '1.0',
+        exportDate: 'x',
+        config: {},
+      },
+      character: makeCharacter('dnd5e'),
+    });
+
+    expect(parsed.ok).toBe(false);
+    if (parsed.ok) return;
+    expect(parsed.error).toMatch(/формат/i);
+  });
+
+  it('отклоняет старый бэкап-массив и голый лист', () => {
+    const array = parse([makeCharacter('dnd5e')]);
+    expect(array.ok).toBe(false);
+
+    const bare = parse(makeCharacter('dnd5e'));
+    expect(bare.ok).toBe(false);
+  });
+
+  it('отклоняет чужое приложение и чужую версию формата', () => {
+    const foreign = parse({
+      metadata: { ...meta('character'), appName: 'OtherApp' },
+      character: makeCharacter('dnd5e'),
+    });
+    expect(foreign.ok).toBe(false);
+    if (foreign.ok) return;
+    expect(foreign.reason).toBe('foreign_app');
+
+    const newer = parse({
+      metadata: { ...meta('character'), version: '5.0' },
+      character: makeCharacter('dnd5e'),
+    });
+    expect(newer.ok).toBe(false);
+    if (newer.ok) return;
     expect(newer.error).toMatch(/версия формата/i);
   });
 
-  it('принимает одиночный стол 4.0', async () => {
-    const table = makePortableTable();
-    const result = await importCharacterFromJSON(
-      fileOf({ metadata: meta('table'), table }),
-    );
+  it('отклоняет пустой бэкап и лист без имени', () => {
+    const empty = parse({
+      metadata: meta('backup', { characterCount: 0 }),
+      characters: [],
+    });
+    expect(empty.ok).toBe(false);
+    if (empty.ok) return;
+    expect(empty.reason).toBe('empty');
 
-    expect(result.success).toBe(true);
-    expect(result.kind).toBe('table');
-    expect(result.tables).toEqual([table]);
-    expect(result.batchData).toBeUndefined();
-    expect(result.warnings).toEqual([]);
-  });
-
-  it('принимает бэкап 4.0 с листами и столами', async () => {
-    const result = await importCharacterFromJSON(
-      fileOf({
-        metadata: meta('backup', { account: 'petya', tableCount: 1 }),
-        characters: [
-          makeCharacter(generatedPlugins[0].manifest.id, { id: 'a' }),
-        ],
-        tables: [makePortableTable()],
-      }),
-    );
-
-    expect(result.success).toBe(true);
-    expect(result.kind).toBe('backup');
-    expect(result.batchData).toHaveLength(1);
-    expect(result.tables).toHaveLength(1);
-    expect(result.tables?.[0].name).toBe('Стол мастера');
-  });
-
-  it('принимает бэкап 4.0 из одних столов', async () => {
-    const result = await importCharacterFromJSON(
-      fileOf({
-        metadata: meta('backup', { characterCount: 0, tableCount: 1 }),
-        characters: [],
-        tables: [makePortableTable()],
-      }),
-    );
-
-    expect(result.success).toBe(true);
-    expect(result.batchData).toEqual([]);
-    expect(result.tables).toHaveLength(1);
-  });
-
-  it('отклоняет битый стол целиком, а не теряет его молча', async () => {
-    const broken = makePortableTable();
-    broken.grants[0].mode = 'full' as never;
-    const result = await importCharacterFromJSON(
-      fileOf({ metadata: meta('table'), table: broken }),
-    );
-
-    expect(result.success).toBe(false);
-    expect(result.reason).toBe('invalid_table');
-    expect(result.error).toContain('mode');
-  });
-
-  it('отклоняет пустой бэкап и лист без имени', async () => {
-    const empty = await importCharacterFromJSON(
-      fileOf({
-        metadata: meta('backup', { characterCount: 0 }),
-        characters: [],
-      }),
-    );
-    expect(empty.success).toBe(false);
-    expect(empty.error).toMatch(/не содержит/i);
-
-    const nameless = await importCharacterFromJSON(
-      fileOf({
-        metadata: meta('character'),
-        character: { gameSystem: 'Dungeons & Dragons', name: '  ' },
-      }),
-    );
-    expect(nameless.success).toBe(false);
+    const nameless = parse({
+      metadata: meta('character'),
+      character: { gameSystem: 'Dungeons & Dragons', name: '  ' },
+    });
+    expect(nameless.ok).toBe(false);
+    if (nameless.ok) return;
     expect(nameless.error).toMatch(/имя/i);
   });
 
-  it('отклоняет битый JSON, не падая', async () => {
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const result = await importCharacterFromJSON(fileOf('{ not json at all'));
-    errorSpy.mockRestore();
-
-    expect(result.success).toBe(false);
-    expect(result.error).toContain('parse');
+  it('в 3.0 не бывает kind table: отказ', () => {
+    const parsed = parse({
+      metadata: { ...meta('table'), version: '3.0' },
+      table: makePortableTable(),
+    });
+    expect(parsed.ok).toBe(false);
+    if (parsed.ok) return;
+    expect(parsed.reason).toBe('unsupported_version');
   });
 });

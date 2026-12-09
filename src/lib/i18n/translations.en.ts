@@ -1184,6 +1184,46 @@ export const enTranslations = {
   'io.importDashboardDesc':
     'Upload a previously exported JSON file to create a new character.',
   'io.importSuccessDashboard': 'Character successfully created! Redirecting...',
+  'io.importResultSummary':
+    'Imported: {characters} characters, {tables} tables.',
+  'io.importWarningsTitle': 'Skipped or adjusted:',
+  'io.importNothingCreated': 'No data was imported.',
+  'io.importTooLarge':
+    'The file is too large to import: 8 MiB per table, 20 MiB per backup.',
+  'io.importWarningUnknownField':
+    'Table #{table}: unknown field «{field}» was dropped.',
+  'io.importWarningScenes':
+    'Table #{table}: scenes are not imported until the display phase; the field was dropped.',
+  'io.importWarningCharacterCount':
+    'Metadata says {declared} characters, the file has {actual}.',
+  'io.importWarningTableCount':
+    'Metadata says {declared} tables, the file has {actual}.',
+  'io.importWarningModuleForbidden':
+    'Character #{index} ({name}): the edition is unavailable for your role; the sheet was skipped.',
+  'io.importWarningModuleDisabled':
+    'Character #{index} ({name}): the edition is disabled by the administrator; the sheet was skipped.',
+  'io.importWarningCharacterInvalid':
+    'Character #{index} ({name}): invalid or unsupported data; the sheet was skipped.',
+  'io.importWarningQuota':
+    'Character #{index} ({name}): sheet quota exceeded; character import stopped.',
+  'io.importWarningStorage':
+    'Character #{index} ({name}): storage error; the sheet was not saved.',
+  'io.importWarningTableCreate':
+    'Table «{name}» was not created (limit or storage error).',
+  'io.importWarningGrantsRestore': 'Table «{name}»: grants were not restored.',
+  'io.importWarningGrantsUnresolved':
+    'Table «{name}»: {count} grant(s) not restored — their sheets are not in this import.',
+  'io.importWarningNote': 'Table «{name}»: note «{title}» was not restored.',
+  'io.importWarningShared':
+    'Table «{name}»: handout «{title}» was not restored.',
+  'io.importWarningSharedVisibility':
+    'Table «{name}»: handout «{title}» was limited to certain players; restored visible to all.',
+  'io.importWarningJournal':
+    'Table «{name}»: session «{title}» was not restored.',
+  'io.importWarningArchive':
+    'Table «{name}»: the archived state was not restored.',
+  'io.importWarningCopy':
+    'Import always creates new copies: importing the same file again adds another set.',
   'io.exportJSON': 'Export JSON File',
   // ─── io.importError*: import errors, keyed by the parser's reason code ───
   'io.importErrorBadFormat':

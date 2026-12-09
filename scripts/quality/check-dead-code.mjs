@@ -84,8 +84,12 @@ const DEFAULT_ROOT = path.resolve(HERE, '../..');
  * потолок вернётся к 98.
  *
  * После merge party API + D&D schema v3: 105 партийных и 1 SDK-символ.
+ *
+ * 105 — P5 убрал клиентский парсер `importCharacterFromJSON` (импорт идёт через
+ * `POST /api/import`), поэтому тест-симов стало на один меньше; храповик
+ * опущен до фактического замера.
  */
-export const TEST_ONLY_MAX = 106;
+export const TEST_ONLY_MAX = 105;
 
 /** Файлы, которые Next или генератор вызывает сам, а не по импорту. */
 const ENTRY_PATTERNS = [

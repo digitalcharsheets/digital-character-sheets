@@ -3850,6 +3850,39 @@ export const openApiDocument = {
         },
       },
     },
+    '/api/import': {
+      post: {
+        tags: ['Import/Export'],
+        operationId: 'importExport',
+        summary: 'Import a portable character, table or backup',
+        description:
+          'Creates new copies in the caller account: characters first, then owner tables with grants mapped to the new sheet ids. 3.0 files are still accepted; invites, display tokens and other members are not restored. A table file is limited to 8 MiB and a backup to 20 MiB.',
+        requestBody: jsonBody({
+          type: 'object',
+          additionalProperties: true,
+        }),
+        responses: {
+          200: jsonResponse('Created characters and tables with warnings.', {
+            type: 'object',
+            properties: {
+              success: { type: 'boolean' },
+              kind: { type: 'string' },
+              characters: { type: 'array', items: { type: 'object' } },
+              tables: { type: 'array', items: { type: 'object' } },
+              warnings: { type: 'array', items: { type: 'string' } },
+            },
+            additionalProperties: true,
+          }),
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          413: {
+            description:
+              'A table file is over 8 MiB or a backup over 20 MiB (`reason: payload_too_large`).',
+          },
+          500: { $ref: '#/components/responses/ServerError' },
+        },
+      },
+    },
     '/api/games': {
       get: {
         tags: ['Games'],

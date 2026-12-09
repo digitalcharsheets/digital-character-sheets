@@ -27,6 +27,23 @@ export const EXPORT_FORMAT_VERSION = '4.0';
  */
 export const LEGACY_EXPORT_APP_NAMES = ['DigitalCharsheets-qwen'];
 
+/** Конфиг секций экспорта; тип живёт в контракте модулей. */
+export type ExportConfig = GameExportConfig;
+
+export const DEFAULT_EXPORT_CONFIG: ExportConfig = {
+  includeBasicInfo: true,
+  includeStats: true,
+  includeCombat: true,
+  includeEquipment: true,
+  includeInventory: true,
+  includeSpells: true,
+  includeNarrative: true,
+  includeProgression: true,
+  includeCompanions: true,
+  includeQuestLog: true,
+  includeCustomHouseRules: true,
+};
+
 export type ExportKind = 'character' | 'table' | 'backup';
 
 export interface ExportMetadata {

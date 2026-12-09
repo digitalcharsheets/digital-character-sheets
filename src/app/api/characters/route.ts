@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { getGameModule } from '@/games/registry';
 import { entityTag, respondWithEntityTag } from '@/lib/api/etag';
 import { jsonError, unauthorized } from '@/lib/api/respond';
+import { newCharacterId } from '@/lib/character-id';
 import { applyCharacterOrder } from '@/lib/character-order';
 import {
   prepareNewCharacter,
@@ -104,7 +105,7 @@ export async function POST(request: Request) {
   // схеме, иначе рендер упадёт на первом же отсутствующем поле.
   const prepared = prepareNewCharacter(gameModule, data, {
     systemId: access.systemId,
-    id: Date.now().toString(36) + Math.random().toString(36).substr(2),
+    id: newCharacterId(),
     userId: access.uid,
   });
   if (!prepared.ok) {

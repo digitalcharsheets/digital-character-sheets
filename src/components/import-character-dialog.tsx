@@ -22,14 +22,23 @@ import { useTranslation } from '@/context/language-context';
 import { startCreationReview } from '@/games/shared/creation-review';
 import {
   IMPORT_ERROR_I18N_KEYS,
-  importCharacterFromJSON,
+  type ExportParseErrorReason,
 } from '@/lib/export-utils';
+import { IMPORT_WARNING_I18N_KEYS } from '@/lib/import-warnings';
 import { characterPath } from '@/lib/routes';
-import { Character } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 interface ImportCharacterDialogProps {
   isPhoneView: boolean;
+}
+
+interface ImportApiResponse {
+  success?: boolean;
+  characters?: Array<{ id: string; name: string }>;
+  tables?: Array<{ id: string; name: string }>;
+  warnings?: Array<{ code: string; params?: Record<string, string | number> }>;
+  reason?: string;
+  error?: string;
 }
 
 /** Перетаскивание несёт файлы, а не текст/ссылку. */
@@ -45,21 +54,52 @@ function isJsonFile(file: File): boolean {
   );
 }
 
+/**
+ * ─── LANDMARK: IMPORT DIALOG ───────────────────────────────────────────────
+ * Импорт 4.0 (и старого 3.0) идёт через серверный `POST /api/import`: только
+ * он умеет сначала создать листы, собрать карту старых id → новых, а затем
+ * восстановить owner-столы с грантами и документами. Клиент больше не
+ * создаёт листы по одному и не разбирает конверт сам.
+ *
+ * Ответ перечисляет созданное и предупреждения кодами: текст берётся из
+ * словаря (`io.importWarning*`), поэтому en-интерфейс не показывает русские
+ * строки сервера. Пустой результат — ошибка, а не «успех без данных».
+ */
 export function ImportCharacterDialog({
   isPhoneView,
 }: ImportCharacterDialogProps) {
   const { t, tUnsafe } = useTranslation();
-  const { addCharacter } = useCharacterContext();
+  const { refreshCharacters } = useCharacterContext();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
   const [importSuccess, setImportSuccess] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
   const [fileName, setFileName] = useState('');
+  const [summary, setSummary] = useState('');
+  const [warnings, setWarnings] = useState<string[]>([]);
   // Подсветка зон перетаскивания: плитка на дашборде и область в диалоге.
   const [isTileDragging, setIsTileDragging] = useState(false);
   const [isZoneDragging, setIsZoneDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const resetResult = () => {
+    setImportError(null);
+    setImportSuccess(false);
+    setSummary('');
+    setWarnings([]);
+  };
+
+  const warningText = (warning: {
+    code: string;
+    params?: Record<string, string | number>;
+  }): string => {
+    const key =
+      IMPORT_WARNING_I18N_KEYS[
+        warning.code as keyof typeof IMPORT_WARNING_I18N_KEYS
+      ];
+    return key ? tUnsafe(key, warning.params) : warning.code;
+  };
 
   /**
    * Общий путь импорта для выбора файла и перетаскивания: оба входа должны
@@ -69,93 +109,89 @@ export function ImportCharacterDialog({
     if (isImporting) return;
 
     setFileName(file.name);
-    setImportError(null);
-    setImportSuccess(false);
+    resetResult();
 
     if (!isJsonFile(file)) {
       setImportError(t('io.importErrorBadFormat'));
       return;
     }
 
-    setIsImporting(true);
-
-    const result = await importCharacterFromJSON(file);
-
-    if (!result.success) {
-      const key = result.reason
-        ? IMPORT_ERROR_I18N_KEYS[result.reason]
-        : undefined;
-      setImportError(key ? tUnsafe(key) : result.error || t('io.unknownError'));
-      setIsImporting(false);
+    let payload: unknown;
+    try {
+      payload = JSON.parse(await file.text());
+    } catch {
+      setImportError(t('io.importErrorBadJson'));
       return;
     }
 
-    if (result.warnings && result.warnings.length > 0) {
-      console.warn('[import]', ...result.warnings);
-    }
-
+    setIsImporting(true);
     try {
-      let lastCreatedCharId: string | undefined;
-      let importedCount = 0;
+      const response = await fetch('/api/import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const body = (await response
+        .json()
+        .catch(() => null)) as ImportApiResponse | null;
 
-      // LANDMARK: BATCH_IMPORT
-      // Бэкап содержит много листов: каждый создаётся отдельным запросом,
-      // иначе сервер отказал бы на частично невалидном наборе.
-      if (result.batchData && result.batchData.length > 0) {
-        for (const charData of result.batchData) {
-          // Ядро не додумывает поля редакции: единственное, что оно вправе
-          // поправить, — пустое имя (иначе лист не отличить в списке).
-          const safeCharacterData = {
-            ...charData,
-            name: charData.name || t('io.importedCharacterName'),
-          };
-          const newChar = await addCharacter(
-            safeCharacterData as Omit<Character, 'id' | 'userId'>,
-          );
-          if (newChar) {
-            // Импортированные листы открываются в режиме проверки выборов:
-            // замки снимаются до явной фиксации.
-            startCreationReview(newChar.id);
-            lastCreatedCharId = newChar.id;
-            importedCount++;
-          }
+      if (!response.ok) {
+        if (response.status === 401) {
+          setImportError(t('common.sessionExpired'));
+          return;
         }
-      }
-      // LANDMARK: SINGLE_IMPORT
-      // Одиночный экспорт: один лист, без пакетной ветки.
-      else if (result.data) {
-        const { id: _id, ...characterData } = result.data.character;
-        const safeCharacterData = {
-          ...characterData,
-          name: characterData.name || t('io.importedCharacterName'),
-        };
-        const newChar = await addCharacter(
-          safeCharacterData as Omit<Character, 'id' | 'userId'>,
+        if (response.status === 413) {
+          setImportError(t('io.importTooLarge'));
+          return;
+        }
+        const reason = body?.reason as ExportParseErrorReason | undefined;
+        const key = reason ? IMPORT_ERROR_I18N_KEYS[reason] : undefined;
+        setImportError(
+          key ? tUnsafe(key) : body?.error || t('io.unknownError'),
         );
-        if (newChar) {
-          startCreationReview(newChar.id);
-          lastCreatedCharId = newChar.id;
-          importedCount++;
-        }
+        return;
       }
 
-      if (importedCount > 0) {
-        setImportSuccess(true);
-        setTimeout(() => {
-          setOpen(false);
-          setImportSuccess(false);
-          if (fileInputRef.current) fileInputRef.current.value = '';
-          setFileName('');
-          if (lastCreatedCharId) {
-            router.push(characterPath(lastCreatedCharId));
-          }
-        }, 1500);
-      } else {
-        setImportError(t('io.failedToCreateCharacter'));
+      const characters = body?.characters ?? [];
+      const tables = body?.tables ?? [];
+      setWarnings((body?.warnings ?? []).map(warningText));
+      setSummary(
+        t('io.importResultSummary', {
+          characters: characters.length,
+          tables: tables.length,
+        }),
+      );
+
+      if (characters.length === 0 && tables.length === 0) {
+        setImportError(t('io.importNothingCreated'));
+        return;
       }
-    } catch (err) {
-      console.error(err);
-      setImportError(t('io.failedToCreateCharacter'));
+
+      // Сервер создал листы мимо клиентского кэша: без перечитывания списка
+      // переход на новый id дал бы «Character not found».
+      await refreshCharacters('import');
+
+      // Импортированные листы открываются в режиме проверки выборов: замки
+      // снимаются до явной фиксации (как и раньше для одиночного импорта).
+      for (const character of characters) {
+        startCreationReview(character.id);
+      }
+
+      setImportSuccess(true);
+      setTimeout(() => {
+        setOpen(false);
+        resetResult();
+        if (fileInputRef.current) fileInputRef.current.value = '';
+        setFileName('');
+        if (tables.length > 0) {
+          router.push('/tables');
+        } else if (characters.length > 0) {
+          router.push(characterPath(characters[characters.length - 1].id));
+        }
+      }, 2500);
+    } catch (error) {
+      console.error('Import failed:', error);
+      setImportError(t('io.unknownError'));
     } finally {
       setIsImporting(false);
     }
@@ -170,8 +206,7 @@ export function ImportCharacterDialog({
 
   const handleOpenChange = (next: boolean) => {
     if (!next) {
-      setImportError(null);
-      setImportSuccess(false);
+      resetResult();
       setFileName('');
       setIsTileDragging(false);
       setIsZoneDragging(false);
@@ -311,12 +346,28 @@ export function ImportCharacterDialog({
           )}
 
           {importSuccess && (
-            <Alert variant="success">
-              <CheckCircle2 className="h-4 w-4" />
-              <AlertDescription>
-                {t('io.importSuccessDashboard')}
-              </AlertDescription>
-            </Alert>
+            <>
+              <Alert variant="success">
+                <CheckCircle2 className="h-4 w-4" />
+                <AlertDescription>{summary}</AlertDescription>
+              </Alert>
+              {warnings.length > 0 && (
+                <Alert>
+                  <AlertDescription>
+                    <p className="font-medium">{t('io.importWarningsTitle')}</p>
+                    <ul
+                      data-testid="import-warnings"
+                      className="mt-1 list-disc space-y-1 pl-4 text-xs"
+                    >
+                      {warnings.slice(0, 6).map((warning) => (
+                        <li key={warning}>{warning}</li>
+                      ))}
+                      {warnings.length > 6 && <li>+{warnings.length - 6}</li>}
+                    </ul>
+                  </AlertDescription>
+                </Alert>
+              )}
+            </>
           )}
         </div>
 

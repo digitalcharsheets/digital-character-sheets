@@ -124,6 +124,9 @@ backup; a larger file is rejected with `payload_too_large`, not truncated.
 These limits belong to import only — export is never size-capped (see
 [Right of access](#right-of-access)).
 
+The import is performed by the authenticated `POST /api/import`; the response
+lists created characters and tables plus `warnings` for everything skipped.
+
 The server-owned `rev` counter of a sheet is not exported and is ignored on
 import: the revision belongs to one file on one server, and a sheet written
 into another account starts its own count.

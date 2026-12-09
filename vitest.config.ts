@@ -22,7 +22,6 @@ export default defineConfig({
     environment: 'node',
     // Хостовые тесты и тесты плагинов; тест-кит — в tests/support.
     include: ['tests/**/*.test.ts', 'src/games/*/tests/**/*.test.ts'],
-    setupFiles: ['./tests/support/setup.ts'],
     // Файлы изолированы (по умолчанию isolate: true), каждый тест пишет
     // в свой временный DCS_DATA_DIR — реальный ./data не трогается.
     // 40 с, а не 20: plugin-slots динамически импортирует листы всех плагинов,

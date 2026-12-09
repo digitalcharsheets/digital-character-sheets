@@ -69,6 +69,14 @@ of the app release and remain in the history below.
   `dcs_table_<name>_<date>.json` in the 4.0 envelope. A member gets
   `403 gm_required`, a non-member `404`; no uid, member ids or invite hash is
   written.
+- `POST /api/import` imports a 4.0 envelope (character, table or backup;
+  3.0 files are still accepted): characters are created first and get new
+  server ids, then owner tables are recreated with a new `partyId`, mapped
+  grants, GM notes, handouts and journal (a restricted handout becomes visible
+  to all with a warning; sessions keep only the owner's attendance). The
+  response lists created characters/tables and warning codes; the import
+  dialog shows a summary and warnings. A table file is limited to 8 MiB and a
+  backup to 20 MiB (`413 payload_too_large`); repeated import creates copies.
 - **Backup All** now includes owner tables: `GET /api/export?tables=1`
   returns the caller's portable tables (empty for a player), and the client
   combines them with the sheets into the 4.0 backup

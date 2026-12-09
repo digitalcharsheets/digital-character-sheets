@@ -59,7 +59,15 @@ import { useTranslation } from './language-context';
 import { useLocalAuth } from './local-auth-context';
 
 export type RefreshReason =
-  'bootstrap' | 'dashboard' | 'focus' | 'cross-tab' | 'retry' | 'poll';
+  | 'bootstrap'
+  | 'dashboard'
+  | 'focus'
+  | 'cross-tab'
+  | 'retry'
+  | 'poll'
+  // Импорт создаёт листы на сервере мимо контекста: без перечитывания новый
+  // id не найдётся в кэше, и страница ответит «Character not found».
+  | 'import';
 
 /**
  * Чем закончилось перечитывание. Нужен опросу: `error` включает backoff,

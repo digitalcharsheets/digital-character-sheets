@@ -300,11 +300,12 @@ operator restores it.
 | Method | Path | Auth | Purpose |
 | --- | --- | --- | --- |
 | `GET` | `/api/export` | cookie | Portable JSON of one sheet (`?characterId=…`) or all sheets. With `?tableId=…` — one owner-GM table (settings, owner grants, GM notes, handouts, journal) without uids, members, invite hash or display tokens; a member gets `403 gm_required`, a non-member `404`. With `?tables=1` — the array of all tables owned by the caller (empty for a player); the client combines sheets and tables into the 4.0 backup. |
+| `POST` | `/api/import` | cookie | Import a 4.0 envelope (`kind: character | table | backup`; 3.0 is still accepted): creates new copies, characters first, then owner tables with mapped grants. A table file is limited to 8 MiB and a backup to 20 MiB (`413 payload_too_large`); the response lists created characters/tables and `warnings`. Invites, display tokens and other members are not restored. |
 
 The legacy Firestore import (`GET /api/import`) was an unauthenticated runtime
 endpoint that created accounts with a shared default password; it is **removed**
-(the path answers `404`) and migration is done offline. Export format:
-[export-format.md](export-format.md).
+(`GET` on the path answers `405`, the new import is `POST`), and migration is
+done offline. Export format: [export-format.md](export-format.md).
 
 ### Admin
 

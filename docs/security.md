@@ -192,6 +192,16 @@ src/lib (session, storage, auth)    ← path and format validation
     [`docs.ts`](../src/lib/parties/docs.ts)). There is no display endpoint
     yet, so an archived table cannot open a second screen by a missed flag.
 
+18. **An import creates only the importer's own data, with new ids.** The
+    authenticated `POST /api/import` takes the owner from the session, never
+    from the file; sheet ids, `partyId`, document ids and `rev` counters are
+    regenerated, so a file cannot address another account's sheet or party.
+    Grants are restored only through the old→new character map built by the same
+    import; unresolved refs become warnings, and invite hashes, display tokens
+    and other members are not imported at all
+    ([`import-service.ts`](../src/lib/import-service.ts),
+    [`portable-table.ts`](../src/lib/portable-table.ts)).
+
 ## Authentication
 
 `POST /api/auth` verifies the password and sets `<uid>.<exp>.<jti>.<hmac>`
