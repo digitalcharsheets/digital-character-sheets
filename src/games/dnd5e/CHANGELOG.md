@@ -22,6 +22,17 @@ release that introduced it.
 
 ### Changed
 
+- Russian terms follow the RU Player's Handbook: Acolyte is «Прислужник»,
+  Wisdom skills use «(Мдр)», bonds are «Привязанности», features are
+  «Умения и черты», and the spellcasting section no longer shares the
+  «Заклинания» label with the spell list.
+- Epic boon descriptions are more precise and fully Russian: spell names are
+  translated («Туманный шаг», «Огненные ладони», «Волна грома», «Уход в иной
+  мир», «Рывок», «Отход», «Сл 15»), and the Combat Prowess wording restores the
+  melee-weapon-attack restriction. Texts stay short mechanics, not DMG prose.
+- The dictionary gate also checks every literal plugin key against both
+  locales, the 26 boon name/description pairs, and the absence of English spell
+  names in RU boon descriptions.
 - The long rest action applies the PHB effects (hit points, half of the spent
   Hit Dice, spell slots, one exhaustion level, temporary hit points and death
   saves) instead of resetting every Hit Die.

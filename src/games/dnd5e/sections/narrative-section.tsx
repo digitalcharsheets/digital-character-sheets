@@ -258,7 +258,7 @@ export const DndNarrativeSection = React.forwardRef<
   return (
     <div id={`${idp}narrative-section`} className="space-y-6">
       <NarrativeListCard
-        titleKey="personalityTraits"
+        titleKey="dnd.personalityTraits"
         items={narrativeData.personalityTraits}
         isEditing={isTraitEditing}
         newItem={newTraitItem}
@@ -270,7 +270,7 @@ export const DndNarrativeSection = React.forwardRef<
         onNewItemChange={setNewTraitItem}
       />
       <NarrativeListCard
-        titleKey="ideals"
+        titleKey="dnd.ideals"
         items={narrativeData.ideals}
         isEditing={isIdealEditing}
         newItem={newIdealItem}
@@ -282,7 +282,7 @@ export const DndNarrativeSection = React.forwardRef<
         onNewItemChange={setNewIdealItem}
       />
       <NarrativeListCard
-        titleKey="bonds"
+        titleKey="dnd.bonds"
         items={narrativeData.bonds}
         isEditing={isBondEditing}
         newItem={newBondItem}
@@ -294,7 +294,7 @@ export const DndNarrativeSection = React.forwardRef<
         onNewItemChange={setNewBondItem}
       />
       <NarrativeListCard
-        titleKey="flaws"
+        titleKey="dnd.flaws"
         items={narrativeData.flaws}
         isEditing={isFlawEditing}
         newItem={newFlawItem}
@@ -306,7 +306,7 @@ export const DndNarrativeSection = React.forwardRef<
         onNewItemChange={setNewFlawItem}
       />
       <NarrativeListCard
-        titleKey="featuresAndTraits"
+        titleKey="dnd.featuresAndTraits"
         items={narrativeData.featuresAndTraits}
         isEditing={isFeaturesEditing}
         newItem={newFeatureItem}
