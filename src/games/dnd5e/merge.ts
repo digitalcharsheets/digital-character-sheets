@@ -32,6 +32,7 @@ const BASIC_FIELDS = [
 
 const COMBAT_FIELDS = [
   'armorClass',
+  'initiative',
   'speed',
   'hpTracking',
   'hitPointsNotes',
@@ -127,6 +128,9 @@ export function mergeDnd5eData(
 
   if (config.includeNarrative) {
     copyDefinedFields(merged, src, NARRATIVE_FIELDS);
+    if (src.treasure !== undefined) merged.treasure = src.treasure;
+    if (src.symbol !== undefined) merged.symbol = src.symbol;
+    if (src.allies !== undefined) merged.allies = src.allies;
   }
 
   if (config.includeProgression) {
