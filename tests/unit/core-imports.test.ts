@@ -49,6 +49,8 @@ describe('гейт импортов ядра', () => {
       '@/games/types',
       '@/games/registry',
       '@/games/registry.generated',
+      '@/games/registry.sync.generated',
+      '@/games/registry-meta',
       '@/games/games.generated',
       '@/games/plugin-api',
       '@/games/plugin-host',

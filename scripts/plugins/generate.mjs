@@ -53,6 +53,11 @@ export const ROOT = resolve(HERE, '../..');
 export const GAMES_DIR = join(ROOT, 'src/games');
 export const SCHEMA_PATH = join(GAMES_DIR, 'plugin.schema.json');
 export const REGISTRY_PATH = join(GAMES_DIR, 'registry.generated.ts');
+export const MANIFESTS_REGISTRY_PATH = join(
+  GAMES_DIR,
+  'registry.manifests.generated.ts',
+);
+export const SYNC_REGISTRY_PATH = join(GAMES_DIR, 'registry.sync.generated.ts');
 export const I18N_REGISTRY_PATH = join(GAMES_DIR, 'i18n.generated.ts');
 export const GAMES_DEFS_PATH = join(GAMES_DIR, 'games.generated.ts');
 export const I18N_KEYS_PATH = join(GAMES_DIR, 'i18n.keys.generated.ts');
@@ -428,71 +433,70 @@ ${entries}
  *
  * @param {{dirName: string, manifest: any}[]} plugins
  */
-export function renderRegistry(plugins) {
+/** Импорты JSON-манифестов: одинаковы для метаданных и переходного реестра. */
+function manifestImports(sorted) {
+  return sorted.map(({ manifest }) => ({
+    spec: `./${manifest.id}/plugin.json`,
+    text: `import ${manifestVarName(manifest.id)} from './${manifest.id}/plugin.json';`,
+  }));
+}
+
+/** Отсортировать импорты по строке пути (сортировка prettier) и склеить. */
+function sortImports(statements) {
+  return statements
+    .sort((a, b) => a.spec.localeCompare(b.spec, 'en'))
+    .map((statement) => statement.text)
+    .join('\n');
+}
+
+/**
+ * Текст переходного `registry.sync.generated.ts`: синхронные модули и derive
+ * для старого кода и тестов. Клиентские точки входа должны импортировать
+ * метаданные/ленивые загрузчики, а не этот файл — иначе тяжёлый движок снова
+ * попадёт в первый кадр.
+ *
+ * @param {{dirName: string, manifest: any}[]} plugins
+ */
+export function renderSyncRegistry(plugins) {
   const sorted = [...plugins].sort(
     (a, b) =>
       a.manifest.order - b.manifest.order ||
       a.manifest.id.localeCompare(b.manifest.id, 'en'),
   );
 
-  // Импорты — единым списком, отсортированным по строке пути, как это делает
-  // `@ianvs/prettier-plugin-sort-imports`. Массив записей — в порядке показа
-  // (`order`, затем `id`).
-  //
-  // `import type … from './plugin-api'` участвует в той же сортировке: иначе
-  // плагин с id после `plugin-api` (`probe`, `wfrp`, `zz…`) делал
-  // сгенерированный файл «грязным» для prettier, а `prettier --check` —
-  // шаг «формат» в `npm run verify`. Цикл `generate` → `format` не сходился.
-  const imports = [
-    ...[...sorted]
-      .sort((a, b) => a.manifest.id.localeCompare(b.manifest.id, 'en'))
-      .map(({ manifest }) => {
-        const names = [{ name: moduleExportName(manifest) }];
-        if (manifest.derive) {
-          // Импорт из того же модуля, что и сам плагин: derive — обычный
-          // именованный экспорт точки входа, а не поле GameModule.
-          names.push({
-            name: parseEntryPoint(manifest.derive.entry).member,
-            alias: deriveVarName(manifest.id),
-          });
-        }
-        // Prettier сортирует именованные импорты по имени, а `plugins:check`
-        // сравнивает файл побайтно: генерируем сразу в том же порядке.
-        const sortedNames = [...names].sort((a, b) =>
-          a.name.localeCompare(b.name, 'en'),
-        );
-        const list = sortedNames
-          .map((item) =>
-            item.alias ? `${item.name} as ${item.alias}` : item.name,
-          )
-          .join(', ');
-        return [
-          {
-            spec: `./${manifest.id}`,
-            text: `import { ${list} } from './${manifest.id}';`,
-          },
-          {
-            spec: `./${manifest.id}/plugin.json`,
-            text: `import ${manifestVarName(manifest.id)} from './${manifest.id}/plugin.json';`,
-          },
-        ];
-      })
-      .flat(),
+  const moduleImports = [...sorted]
+    .sort((a, b) => a.manifest.id.localeCompare(b.manifest.id, 'en'))
+    .map(({ manifest }) => {
+      const names = [{ name: moduleExportName(manifest) }];
+      if (manifest.derive) {
+        names.push({
+          name: parseEntryPoint(manifest.derive.entry).member,
+          alias: deriveVarName(manifest.id),
+        });
+      }
+      const list = [...names]
+        .sort((a, b) => a.name.localeCompare(b.name, 'en'))
+        .map((item) =>
+          item.alias ? `${item.name} as ${item.alias}` : item.name,
+        )
+        .join(', ');
+      return {
+        spec: `./${manifest.id}`,
+        text: `import { ${list} } from './${manifest.id}';`,
+      };
+    });
+
+  const imports = sortImports([
+    ...moduleImports,
+    ...manifestImports(sorted),
     {
       spec: './plugin-api',
       text:
-        'import type {\n' +
-        '  GameUiSlots,\n' +
-        '  GeneratedPluginEngine,\n' +
-        '  GeneratedPluginRegistration,\n' +
-        '  PluginFont,\n' +
-        '  PluginManifest,\n' +
-        "} from './plugin-api';",
+        'import type { GeneratedPluginRegistration, PluginManifest } from ' +
+        "\'./plugin-api\';",
     },
-  ]
-    .sort((a, b) => a.spec.localeCompare(b.spec, 'en'))
-    .map((statement) => statement.text)
-    .join('\n');
+  ]);
+
   const entries = sorted
     .map(({ manifest }) => {
       const deriveLine = manifest.derive
@@ -508,65 +512,102 @@ export function renderRegistry(plugins) {
     })
     .join('\n');
 
-  // UI-слоты подключаются лениво (dynamic import): реестр не тянет
-  // React-компоненты и контекст хоста в общий бандл и не создаёт цикл
-  // registry → slots → context → registry.
-  const uiLoaders = sorted
-    .filter(({ manifest }) => typeof manifest.ui?.entry === 'string')
-    .map(({ manifest }) => {
-      const spec = `./${manifest.id}/${manifest.ui.entry.replace(/\.(ts|tsx)$/, '')}`;
-      const key = /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(manifest.id)
-        ? manifest.id
-        : JSON.stringify(manifest.id);
-      return `  ${key}: () => import('${spec}').then((module) => module.uiSlots),`;
-    })
+  return `/**
+ * ─── AUTO-GENERATED — НЕ РЕДАКТИРОВАТЬ ─────────────────────────────────────
+ * Переходный синхронный реестр (модули + derive). Генерируется из манифестов
+ * \`src/games/<id>/plugin.json\`; клиентский код должен использовать
+ * \`registry.generated.ts\` (манифесты + ленивые загрузчики), а не этот файл.
+ *
+ * Пересобрать:  npm run plugins:generate
+ * Проверить:    npm run plugins:check   (шаг \`npm run verify\`)
+ */
+${imports}
+
+/** Синхронные плагины в порядке показа (переходный период, не для клиента). */
+export const generatedPlugins: readonly GeneratedPluginRegistration[] = [
+${entries}
+];
+`;
+}
+
+/**
+ * Текст `registry.manifests.generated.ts`: только манифесты, без динамических
+ * импортов вообще. Этот файл безопасно импортировать из клиентских
+ * компонентов первого кадра (layout/header): даже ленивые загрузчики движков
+ * из соседнего файла заставляют Next прелоадить их чанки в entry.
+ *
+ * @param {{dirName: string, manifest: any}[]} plugins
+ */
+export function renderManifestsRegistry(plugins) {
+  const sorted = [...plugins].sort(
+    (a, b) =>
+      a.manifest.order - b.manifest.order ||
+      a.manifest.id.localeCompare(b.manifest.id, 'en'),
+  );
+
+  const imports = sortImports([
+    ...manifestImports(sorted),
+    {
+      spec: './plugin-api',
+      text: "import type { PluginManifest } from './plugin-api';",
+    },
+  ]);
+
+  const manifests = sorted
+    .map(
+      ({ manifest }) =>
+        `  ${manifestVarName(manifest.id)} as unknown as PluginManifest,`,
+    )
     .join('\n');
 
-  // Пустой набор загрузчиков prettier печатает как `{}` в одну строку —
-  // генерируем сразу так, иначе `plugins:check` и `prettier --check` спорят.
-  const uiLoadersBlock = uiLoaders
-    ? `export const generatedUiLoaders: Readonly<
-  Record<string, () => Promise<GameUiSlots<any>>>
-> = {
-${uiLoaders}
-};`
-    : `export const generatedUiLoaders: Readonly<
-  Record<string, () => Promise<GameUiSlots<any>>>
-> = {};`;
+  return `/**
+ * ─── AUTO-GENERATED — НЕ РЕДАКТИРОВАТЬ ─────────────────────────────────────
+ * Манифесты плагинов без движков и ленивых загрузчиков: синхронный слой
+ * метаданных для первого кадра. Генерируется из \`src/games/<id>/plugin.json\`.
+ *
+ * Пересобрать:  npm run plugins:generate
+ * Проверить:    npm run plugins:check   (шаг \`npm run verify\`)
+ */
+${imports}
 
-  // Шрифт темы грузится так же лениво, как UI-слоты: модуль шрифта может
-  // тянуть `next/font/local` и ассеты, и в общий бандл он попасть не должен.
-  const fontLoaders = sorted
-    .filter(({ manifest }) => typeof manifest.ui?.theme?.font === 'string')
-    .map(({ manifest }) => {
-      const [file, member] = manifest.ui.theme.font.split('#');
-      const spec = `./${manifest.id}/${file.replace(/\.(ts|tsx)$/, '')}`;
-      const key = /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(manifest.id)
-        ? manifest.id
-        : JSON.stringify(manifest.id);
-      // prettier (printWidth 80) переносит длинную строку так же; иначе
-      // `plugins:check` и `prettier --check` спорят о сгенерированном файле.
-      const inline = `  ${key}: () => import('${spec}').then((module) => module.${member}),`;
-      if (inline.length <= 80) return inline;
-      return (
-        `  ${key}: () =>\n` +
-        `    import('${spec}').then((module) => module.${member}),`
-      );
-    })
-    .join('\n');
+/** Манифесты в порядке показа — синхронный слой метаданных без движка. */
+export const generatedPluginManifests: readonly PluginManifest[] = [
+${manifests}
+];
+`;
+}
 
-  const fontLoadersBlock = fontLoaders
-    ? `export const generatedFontLoaders: Readonly<
-  Record<string, () => Promise<PluginFont>>
-> = {
-${fontLoaders}
-};`
-    : `export const generatedFontLoaders: Readonly<
-  Record<string, () => Promise<PluginFont>>
-> = {};`;
+/**
+ * Текст `registry.generated.ts`: метаданные и ленивые загрузчики, без
+ * статических импортов движков. Такой файл безопасно импортировать из
+ * layout и клиентских компонентов, которым нужны только манифесты.
+ *
+ * Формат стабилен (и совпадает с prettier), потому что \`plugins:check\`
+ * сравнивает файл побайтно.
+ *
+ * @param {{dirName: string, manifest: any}[]} plugins
+ */
+export function renderRegistry(plugins) {
+  const sorted = [...plugins].sort(
+    (a, b) =>
+      a.manifest.order - b.manifest.order ||
+      a.manifest.id.localeCompare(b.manifest.id, 'en'),
+  );
 
-  // Метаданные (манифесты) — дешёвый слой: их можно читать синхронно и не
-  // тянуть схемы/derive. Движок плагина грузится только через загрузчики.
+  const imports = sortImports([
+    ...manifestImports(sorted),
+    {
+      spec: './plugin-api',
+      text:
+        'import type {\n' +
+        '  GameUiSlots,\n' +
+        '  GeneratedPluginEngine,\n' +
+        '  PluginFont,\n' +
+        '  PluginManifest,\n' +
+        "} from './plugin-api';",
+    },
+  ]);
+
   const manifests = sorted
     .map(
       ({ manifest }) =>
@@ -593,20 +634,63 @@ ${fontLoaders}
     })
     .join('\n');
 
+  // UI-слоты подключаются лениво (dynamic import): реестр не тянет
+  // React-компоненты и контекст хоста в общий бандл и не создаёт цикл
+  // registry → slots → context → registry.
+  const uiLoaders = sorted
+    .filter(({ manifest }) => typeof manifest.ui?.entry === 'string')
+    .map(({ manifest }) => {
+      const spec = `./${manifest.id}/${manifest.ui.entry.replace(/\.(ts|tsx)$/, '')}`;
+      return `  ${tsKey(manifest.id)}: () => import('${spec}').then((module) => module.uiSlots),`;
+    })
+    .join('\n');
+
+  const uiLoadersBlock = uiLoaders
+    ? `export const generatedUiLoaders: Readonly<
+  Record<string, () => Promise<GameUiSlots<any>>>
+> = {
+${uiLoaders}
+};`
+    : `export const generatedUiLoaders: Readonly<
+  Record<string, () => Promise<GameUiSlots<any>>>
+> = {};`;
+
+  // Шрифт темы грузится так же лениво, как UI-слоты: модуль шрифта может
+  // тянуть `next/font/local` и ассеты, и в общий бандл он попасть не должен.
+  const fontLoaders = sorted
+    .filter(({ manifest }) => typeof manifest.ui?.theme?.font === 'string')
+    .map(({ manifest }) => {
+      const [file, member] = manifest.ui.theme.font.split('#');
+      const spec = `./${manifest.id}/${file.replace(/\.(ts|tsx)$/, '')}`;
+      const inline = `  ${tsKey(manifest.id)}: () => import('${spec}').then((module) => module.${member}),`;
+      if (inline.length <= 80) return inline;
+      return (
+        `  ${tsKey(manifest.id)}: () =>\n` +
+        `    import('${spec}').then((module) => module.${member}),`
+      );
+    })
+    .join('\n');
+
+  const fontLoadersBlock = fontLoaders
+    ? `export const generatedFontLoaders: Readonly<
+  Record<string, () => Promise<PluginFont>>
+> = {
+${fontLoaders}
+};`
+    : `export const generatedFontLoaders: Readonly<
+  Record<string, () => Promise<PluginFont>>
+> = {};`;
+
   return `/**
  * ─── AUTO-GENERATED — НЕ РЕДАКТИРОВАТЬ ─────────────────────────────────────
- * Реестр плагинов, сгенерированный из манифестов \`src/games/<id>/plugin.json\`
- * (плагины — build-time: новый плагин = папка + манифест + пересборка).
+ * Метаданные и ленивые загрузчики плагинов из манифестов
+ * \`src/games/<id>/plugin.json\` (плагины — build-time). Статических
+ * импортов движков здесь нет: файл безопасен для layout и клиента.
  *
  * Пересобрать:  npm run plugins:generate
  * Проверить:    npm run plugins:check   (шаг \`npm run verify\`)
  */
 ${imports}
-
-/** Зарегистрированные плагины в порядке показа (\`order\`, затем \`id\`). */
-export const generatedPlugins: readonly GeneratedPluginRegistration[] = [
-${entries}
-];
 
 /** Манифесты в порядке показа — синхронный слой метаданных без движка. */
 export const generatedPluginManifests: readonly PluginManifest[] = [
@@ -879,6 +963,8 @@ export function buildRegistry({
         title: manifest.name.en ?? manifest.name.ru,
       })),
     content: renderRegistry(plugins),
+    manifestsContent: renderManifestsRegistry(plugins),
+    syncContent: renderSyncRegistry(plugins),
     i18nContent: renderI18nRegistry(plugins),
     gamesContent: renderGameDefinitions(plugins),
     i18nKeysContent: renderI18nKeys(plugins),
@@ -910,6 +996,8 @@ function main(argv) {
     plugins,
     warnings,
     content,
+    manifestsContent,
+    syncContent,
     i18nContent,
     gamesContent,
     i18nKeysContent,
@@ -933,6 +1021,12 @@ function main(argv) {
   if (flags.has('--check')) {
     const targets = [
       ['registry.generated.ts', REGISTRY_PATH, content],
+      [
+        'registry.manifests.generated.ts',
+        MANIFESTS_REGISTRY_PATH,
+        manifestsContent,
+      ],
+      ['registry.sync.generated.ts', SYNC_REGISTRY_PATH, syncContent],
       ['i18n.generated.ts', I18N_REGISTRY_PATH, i18nContent],
       ['games.generated.ts', GAMES_DEFS_PATH, gamesContent],
       ['i18n.keys.generated.ts', I18N_KEYS_PATH, i18nKeysContent],
@@ -965,6 +1059,8 @@ function main(argv) {
   }
 
   writeFileSync(REGISTRY_PATH, content, 'utf8');
+  writeFileSync(MANIFESTS_REGISTRY_PATH, manifestsContent, 'utf8');
+  writeFileSync(SYNC_REGISTRY_PATH, syncContent, 'utf8');
   writeFileSync(I18N_REGISTRY_PATH, i18nContent, 'utf8');
   writeFileSync(GAMES_DEFS_PATH, gamesContent, 'utf8');
   writeFileSync(I18N_KEYS_PATH, i18nKeysContent, 'utf8');

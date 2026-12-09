@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -15,7 +16,14 @@ import { describe, expect, it } from 'vitest';
 
 type Plugin = { dirName: string; manifest: Record<string, unknown> };
 type Generator = {
+  buildRegistry(options?: { gamesDir?: string; schemaPath?: string }): {
+    content: string;
+    syncContent: string;
+  };
+  REGISTRY_PATH: string;
+  SYNC_REGISTRY_PATH: string;
   renderRegistry(plugins: Plugin[]): string;
+  renderSyncRegistry(plugins: Plugin[]): string;
   renderI18nRegistry(plugins: Plugin[]): string;
 };
 
@@ -102,8 +110,29 @@ describe('сгенерированный реестр prettier-чист для �
     const { renderRegistry } = await generator();
     const content = renderRegistry([plugin('probe', 90)]);
     const api = content.indexOf("from './plugin-api'");
-    const probe = content.indexOf("from './probe'");
+    const probe = content.indexOf("from './probe/plugin.json'");
     expect(api).toBeGreaterThanOrEqual(0);
     expect(probe).toBeGreaterThan(api);
+  });
+
+  it('переходный sync-реестр остаётся prettier-чистым и статически импортирует модуль', async () => {
+    const { renderSyncRegistry } = await generator();
+    const content = renderSyncRegistry([
+      plugin('alpha', 10),
+      plugin('probe', 90),
+    ]);
+    expect(content).toContain("import { probeModule } from './probe';");
+    expect(content).toContain('export const generatedPlugins');
+    expect(await formatted(content, 'registry.sync.generated.ts')).toBe(
+      content,
+    );
+  });
+
+  it('оба сгенерированных файла совпадают с манифестами побайтно', async () => {
+    const { buildRegistry, REGISTRY_PATH, SYNC_REGISTRY_PATH } =
+      await generator();
+    const { content, syncContent } = buildRegistry();
+    expect(fs.readFileSync(REGISTRY_PATH, 'utf8')).toBe(content);
+    expect(fs.readFileSync(SYNC_REGISTRY_PATH, 'utf8')).toBe(syncContent);
   });
 });

@@ -29,11 +29,10 @@ import {
 import { useCharacterContext } from '@/context/character-context';
 import { useTranslation } from '@/context/language-context';
 import { useLocalAuth } from '@/context/local-auth-context';
-import {
-  getCharacterModule,
-  resolveCharacterSystemId,
-} from '@/games/character-system';
+import { resolveCharacterSystemId } from '@/games/character-system-meta';
 import { DEFAULT_MARK, getGameMark } from '@/games/favicons';
+import { pluginDisplayName } from '@/games/plugin-api';
+import { getPluginManifest } from '@/games/plugin-manifests';
 import { useGameUiSlots } from '@/hooks/use-game-ui-slots';
 import { useSiteTitle } from '@/hooks/use-site-title';
 import { useSmartBack } from '@/hooks/use-smart-back';
@@ -140,7 +139,7 @@ export function Header({
     showEditButtons,
     setShowEditButtons,
   } = useCharacterContext();
-  const { t, tUnsafe } = useTranslation();
+  const { language, t, tUnsafe } = useTranslation();
   const siteTitle = useSiteTitle();
   const { user } = useLocalAuth();
   const params = useParams<{ id: string }>();
@@ -167,14 +166,12 @@ export function Header({
   const systemId = displayCharacter
     ? resolveCharacterSystemId(displayCharacter)
     : undefined;
-  const gameModule = displayCharacter
-    ? getCharacterModule(displayCharacter)
-    : undefined;
+  const manifest = systemId ? getPluginManifest(systemId) : undefined;
   const uiSlots = useGameUiSlots(systemId);
   const HeaderActions = uiSlots?.HeaderActions;
   const characterSubtitle = displayCharacter
     ? (uiSlots?.HeaderSubtitle?.(displayCharacter, tUnsafe) ??
-      (gameModule ? tUnsafe(gameModule.nameKey) : ''))
+      (manifest ? pluginDisplayName(manifest, language) : ''))
     : undefined;
 
   // Пока сессия не прочитана на клиенте, гостем считаем любого без user:

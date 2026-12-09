@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as XLSX from 'xlsx';
 
-import { generatedPlugins } from '@/games/registry.generated';
+import { generatedPlugins } from '@/games/registry.sync.generated';
 import {
   buildBackupExport,
   buildCharacterExport,

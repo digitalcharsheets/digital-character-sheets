@@ -13,7 +13,7 @@ import {
 import { usePathname, useRouter } from 'next/navigation';
 
 import { ToastAction } from '@/components/ui/toast';
-import { getCharacterModule } from '@/games/character-system';
+import type { AnyGameModule } from '@/games/registry-meta';
 import { useSheetView } from '@/hooks/use-sheet-view';
 import { useToast } from '@/hooks/use-toast';
 import { characterDeleteFailure } from '@/lib/character-delete-error';
@@ -261,6 +261,12 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
   } = useSheetView();
 
   const [characters, setCharacters] = useState<Character[]>([]);
+  /**
+   * Движки плагинов грузятся лениво: провайдер не тянет схемы и derive всех
+   * редакций в первый кадр. Версия нужна только как триггер перерисовки,
+   * когда очередной движок догрузился (вложенные существа, спутники).
+   */
+  const [, setLoadedModulesVersion] = useState(0);
   const [isLoaded, setIsLoaded] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [pendingDraft, setPendingDraft] = useState<DraftCharacter | null>(null);
@@ -320,6 +326,66 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
   const previousUidRef = useRef<string | null>(null);
   /** Листы, где двойной авто-повтор после `409` не помог: для текста тоста. */
   const revConflictRef = useRef<Set<string>>(new Set());
+
+  /**
+   * Движки плагинов грузятся **динамическим** импортом реестра: статический
+   * импорт `registry-meta` в провайдере превращал ленивые чанки движков в
+   * preload первого кадра (проверено на `/login`: 6 чанков движков ~225 KiB).
+   * Теперь чанк реестра и движков появляется только когда в списке есть листы.
+   */
+  const pluginModulesRef = useRef<Map<string, AnyGameModule>>(new Map());
+
+  const loadPluginModule = useCallback(
+    async (id: string): Promise<AnyGameModule | undefined> => {
+      const cached = pluginModulesRef.current.get(id);
+      if (cached) return cached;
+      try {
+        const meta = await import('@/games/registry-meta');
+        const gameModule = await meta.loadGameModule(id);
+        pluginModulesRef.current.set(id, gameModule);
+        setLoadedModulesVersion((version) => version + 1);
+        return gameModule;
+      } catch (error) {
+        console.error(`[characters] не удалось загрузить движок ${id}:`, error);
+        return undefined;
+      }
+    },
+    [],
+  );
+
+  /** Ленивая догрузка движков для редакций из списка листов. */
+  useEffect(() => {
+    let cancelled = false;
+    for (const id of new Set(
+      characters
+        .map((character) => character.systemId)
+        .filter((id): id is NonNullable<typeof id> => Boolean(id)),
+    )) {
+      if (pluginModulesRef.current.has(id)) continue;
+      void loadPluginModule(id).then(() => {
+        if (!cancelled) setLoadedModulesVersion((version) => version + 1);
+      });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [characters, loadPluginModule]);
+
+  /**
+   * Движок листа, если он уже загружен. Вложенные существа (спутники) без
+   * движка недоступны до догрузки — эффект выше её запускает и перерисовывает
+   * провайдер; повторный вызов после загрузки вернёт значение.
+   */
+  const moduleForCharacter = useCallback(
+    (character: Character) => {
+      if (!character.systemId) return undefined;
+      const loaded = pluginModulesRef.current.get(character.systemId);
+      if (loaded) return loaded;
+      void loadPluginModule(character.systemId);
+      return undefined;
+    },
+    [loadPluginModule],
+  );
 
   useEffect(() => {
     userRef.current = user;
@@ -1298,10 +1364,10 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
       // за сущность и как её обновлять — знает плагин.
       if (id.startsWith('companion-')) {
         const owner = charactersRef.current.find((char) =>
-          Boolean(getCharacterModule(char)?.findEmbedded?.(char, id)),
+          Boolean(moduleForCharacter(char)?.findEmbedded?.(char, id)),
         );
         if (!owner) return;
-        const updated = getCharacterModule(owner)?.updateEmbedded?.(
+        const updated = moduleForCharacter(owner)?.updateEmbedded?.(
           owner,
           id,
           data as Readonly<Record<string, unknown>>,
@@ -1522,7 +1588,7 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
     (id: string) => {
       if (id.startsWith('companion-')) {
         for (const char of characters) {
-          const embedded = getCharacterModule(char)?.findEmbedded?.(char, id);
+          const embedded = moduleForCharacter(char)?.findEmbedded?.(char, id);
           if (embedded) return { ...char, ...embedded } as any;
         }
         return undefined;

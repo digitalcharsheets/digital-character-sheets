@@ -21,7 +21,7 @@ import {
 } from '@/context/instance-config-context';
 import { LanguageProvider } from '@/context/language-context';
 import { LocalAuthProvider } from '@/context/local-auth-context';
-import { listGamePlugins } from '@/games/registry';
+import { listPluginManifests } from '@/games/registry-meta';
 import { getAppInfo } from '@/lib/app-info';
 import { getInstanceConfig } from '@/lib/config';
 import {
@@ -44,7 +44,7 @@ import splashScreens from './splash.generated.json';
 
 // Названия игр — из манифестов: новая игра не требует правок layout.
 const GAME_TITLES = [
-  ...new Set(listGamePlugins().map((plugin) => plugin.manifest.game.name.en)),
+  ...new Set(listPluginManifests().map((manifest) => manifest.game.name.en)),
 ];
 
 /*

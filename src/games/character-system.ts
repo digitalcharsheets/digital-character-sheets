@@ -1,12 +1,14 @@
+import {
+  resolveCharacterSystemId,
+  type CharacterSystemSource,
+} from './character-system-meta';
 import { listGameDefinitions } from './games';
-import type { PluginAlias } from './plugin-api';
 import {
   getGameModule,
   listGameModulesForGame,
-  listGamePlugins,
   type AnyGameModule,
 } from './registry';
-import type { GameDefinition, SystemId } from './types';
+import type { GameDefinition } from './types';
 
 /**
  * ─── LANDMARK: CHARACTER SYSTEM RESOLUTION ────────────────────────────────
@@ -18,68 +20,11 @@ import type { GameDefinition, SystemId } from './types';
  * самого специфичного совпадения. Чем больше полей совпало, тем выше
  * приоритет: `{gameSystem, edition: '2nd'}` выигрывает у `{gameSystem}`.
  */
-export interface CharacterSystemSource {
-  systemId?: string;
-  gameSystem?: string;
-  /** Legacy 1e/2e marker: используется только до миграции v2. */
-  edition?: string;
-}
-
-function aliasMatches(
-  alias: PluginAlias,
-  source: CharacterSystemSource,
-): boolean {
-  if (
-    alias.gameSystem !== undefined &&
-    alias.gameSystem !== source.gameSystem
-  ) {
-    return false;
-  }
-  if (alias.edition !== undefined && alias.edition !== source.edition) {
-    return false;
-  }
-  // Пустое правило совпало бы с чем угодно — это ошибка манифеста, не матч.
-  return alias.gameSystem !== undefined || alias.edition !== undefined;
-}
-
-function aliasSpecificity(alias: PluginAlias): number {
-  return (
-    (alias.gameSystem !== undefined ? 1 : 0) +
-    (alias.edition !== undefined ? 1 : 0)
-  );
-}
-
-/**
- * Разрешить legacy-лист по алиасам манифестов.
- *
- * @returns `systemId` плагина с самым специфичным совпадением или `undefined`.
- */
-export function resolveLegacySystemId(
-  source: CharacterSystemSource,
-): SystemId | undefined {
-  let best: { id: SystemId; score: number } | undefined;
-  for (const plugin of listGamePlugins()) {
-    for (const alias of plugin.manifest.aliases ?? []) {
-      if (!aliasMatches(alias, source)) continue;
-      const score = aliasSpecificity(alias);
-      if (!best || score > best.score) {
-        best = { id: plugin.manifest.id, score };
-      }
-    }
-  }
-  return best?.id;
-}
-
-export function resolveCharacterSystemId(
-  character: CharacterSystemSource,
-): SystemId | undefined {
-  // Явный systemId авторитетен: если такого плагина нет — это «плагин не
-  // установлен», а не повод угадывать редакцию по legacy-полям.
-  if (character.systemId) {
-    return getGameModule(character.systemId) ? character.systemId : undefined;
-  }
-  return resolveLegacySystemId(character);
-}
+export type { CharacterSystemSource } from './character-system-meta';
+export {
+  resolveCharacterSystemId,
+  resolveLegacySystemId,
+} from './character-system-meta';
 
 export function getCharacterModule(
   character: CharacterSystemSource,

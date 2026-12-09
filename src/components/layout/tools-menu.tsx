@@ -16,7 +16,6 @@ import { useTranslation } from '@/context/language-context';
 import { useLocalAuth } from '@/context/local-auth-context';
 import { useToast } from '@/hooks/use-toast';
 import { downloadJSON } from '@/lib/download';
-import { buildBackupExport, exportFileName } from '@/lib/export-utils';
 import { type Character } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -44,6 +43,9 @@ export function ToolsMenu({ className }: { className?: string }) {
   // текстом: без входа повтор упадёт так же.
   const handleBackupAll = async () => {
     try {
+      // export-utils тянет схемы движков и xlsx: грузим только по клику.
+      const { buildBackupExport, exportFileName } =
+        await import('@/lib/export-utils');
       const response = await fetch('/api/export');
       if (!response.ok) {
         const body = (await response.json().catch(() => null)) as {

@@ -1,24 +1,37 @@
 import { getGameDefinition, listGameDefinitions } from './games';
-import type {
-  GeneratedPluginEngine,
-  GeneratedPluginRegistration,
-  PluginManifest,
-} from './plugin-api';
+import type { GeneratedPluginRegistration } from './plugin-api';
 import {
-  generatedFontLoaders,
-  generatedPluginLoaders,
-  generatedPluginManifests,
-  generatedPlugins,
-  generatedUiLoaders,
-} from './registry.generated';
+  getGameModuleAsync,
+  getGamePluginAsync,
+  getLoadedGameModule,
+  getLoadedGamePluginEngine,
+  getPluginManifest,
+  listPluginManifests,
+  loadGameModule,
+  loadGamePluginEngine,
+  type AnyGameModule,
+} from './registry-meta';
+import { generatedFontLoaders, generatedUiLoaders } from './registry.generated';
+import { generatedPlugins } from './registry.sync.generated';
 import type {
   GameDefinition,
   GameId,
-  GameModule,
   GameUiSlots,
   PluginFont,
   SystemId,
 } from './types';
+
+export type { AnyGameModule } from './registry-meta';
+export {
+  getGameModuleAsync,
+  getGamePluginAsync,
+  getLoadedGameModule,
+  getLoadedGamePluginEngine,
+  getPluginManifest,
+  listPluginManifests,
+  loadGameModule,
+  loadGamePluginEngine,
+};
 
 /**
  * ─── LANDMARK: GAME REGISTRY ───────────────────────────────────────────────
@@ -35,12 +48,6 @@ import type {
  * временный список с фиктивным модулем и доказать, что добавление редакции
  * не требует правок ядра.
  */
-
-/**
- * Модуль с «размытым» типом листа: реестру важен контракт, а не конкретная
- * форма персонажа. Конкретный тип восстанавливает вызывающий код.
- */
-export type AnyGameModule = GameModule<any>;
 
 export interface GameRegistry {
   /** Модули в порядке показа (order, затем id). */
@@ -119,86 +126,6 @@ export const getGamePlugin = (
   gamePlugins.find((plugin) => plugin.manifest.id === id);
 
 /**
- * ─── LANDMARK: LAZY PLUGIN ENGINE ──────────────────────────────────────────
- * Синхронные метаданные (манифесты) отделены от тяжёлого движка (модуль,
- * схема, derive). Страницы, которым нужен движок, зовут `loadGameModule` /
- * `getGameModuleAsync`; синхронный `getGameModule` допустим только после
- * загрузки в пределах того же серверного запроса.
- */
-/** Манифесты плагинов в порядке показа — дешёвый синхронный слой. */
-export const listPluginManifests = (): readonly PluginManifest[] =>
-  generatedPluginManifests;
-
-const engineCache = new Map<string, GeneratedPluginEngine>();
-const engineLoading = new Map<string, Promise<GeneratedPluginEngine>>();
-
-/** Уже загруженный движок плагина (для синхронного рендера после загрузки). */
-export function getLoadedGamePluginEngine(
-  id: SystemId,
-): GeneratedPluginEngine | undefined {
-  return engineCache.get(id);
-}
-
-/** Загрузить движок плагина (модуль + derive); повторный вызов — из кеша. */
-export function loadGamePluginEngine(
-  id: SystemId,
-): Promise<GeneratedPluginEngine> {
-  const loader = generatedPluginLoaders[id];
-  if (!loader) {
-    return Promise.reject(new Error(`Неизвестный модуль игры: ${id}`));
-  }
-  const cached = engineCache.get(id);
-  if (cached) return Promise.resolve(cached);
-  const pending = engineLoading.get(id);
-  if (pending) return pending;
-
-  const promise = loader()
-    .then((engine) => {
-      engineCache.set(id, engine);
-      engineLoading.delete(id);
-      return engine;
-    })
-    .catch((error) => {
-      engineLoading.delete(id);
-      throw error;
-    });
-  engineLoading.set(id, promise);
-  return promise;
-}
-
-/** Загруженный модуль (если уже загружен) — без ожидания. */
-export const getLoadedGameModule = (id: SystemId): AnyGameModule | undefined =>
-  getLoadedGamePluginEngine(id)?.module;
-
-/** Асинхронно загрузить модуль игры; неизвестный id — ошибка. */
-export async function loadGameModule(id: SystemId): Promise<AnyGameModule> {
-  const engine = await loadGamePluginEngine(id);
-  return engine.module;
-}
-
-/**
- * Асинхронный реестр для страниц/API: `undefined`, если плагина с таким id
- * нет. Ошибка загрузки чанка пробрасывается — вызывающий решает, показать ли
- * `unavailable-state`.
- */
-export async function getGameModuleAsync(
-  id: SystemId,
-): Promise<AnyGameModule | undefined> {
-  if (!generatedPluginLoaders[id]) return undefined;
-  return loadGameModule(id);
-}
-
-/** Регистрация с загруженным движком (манифест + модуль + derive). */
-export async function getGamePluginAsync(
-  id: SystemId,
-): Promise<GeneratedPluginRegistration | undefined> {
-  const manifest = getPluginManifest(id);
-  if (!manifest) return undefined;
-  const engine = await loadGamePluginEngine(id);
-  return { manifest, module: engine.module, derive: engine.derive };
-}
-
-/**
  * Ленивые UI-слоты плагина (этап 3). Компоненты и функции слотов грузятся
  * отдельным чанком: реестр не тянет React-контекст и UI-кит в общий бандл,
  * а при ошибке загрузки хост рисует нейтральные fallback-варианты.
@@ -273,10 +200,6 @@ export function loadPluginFont(id: SystemId): Promise<PluginFont> | undefined {
   fontLoading.set(id, promise);
   return promise;
 }
-
-/** Манифест плагина по `systemId` — источник названий и порядка. */
-export const getPluginManifest = (id: SystemId): PluginManifest | undefined =>
-  generatedPluginManifests.find((manifest) => manifest.id === id);
 
 export const listGamePlugins = (): readonly GeneratedPluginRegistration[] =>
   gamePlugins;
