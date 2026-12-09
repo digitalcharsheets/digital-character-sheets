@@ -90,5 +90,10 @@
   "sandbox.reviewBody": "Замки создания сняты до подтверждения. Дозаполните то, что не принёс импорт, и подтвердите.",
   "sandbox.reviewMissing": "Пока пусто: {fields}.",
   "sandbox.reviewConfirm": "Подтвердить выборы",
-  "sandbox.lockedAtCreation": "Выбрано при создании и заблокировано"
+  "sandbox.lockedAtCreation": "Выбрано при создании и заблокировано",
+  "sandbox.party.subtitle": "Происхождение: {origin} · {role}",
+  "sandbox.party.stats": "Характеристики",
+  "sandbox.party.carry": "Вес",
+  "sandbox.party.xpFree": "Свободный опыт",
+  "sandbox.party.condition": "Состояние"
 }

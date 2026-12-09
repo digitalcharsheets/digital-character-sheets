@@ -1,3 +1,4 @@
+import type { PartySummaryData } from '@/games/types';
 import type { SharePermissions } from '@/lib/share-permissions';
 
 /**
@@ -131,6 +132,11 @@ export interface RosterEntryView {
   active: boolean;
   /** Лист удалён/архивирован или владелец заблокирован — карточка без данных. */
   available: boolean;
+  /**
+   * Витрина листа от плагина (HP/AC, раны, состояния). Есть только при
+   * `mode: 'sheet'` и доступном листе: визитка `summary` её не раскрывает.
+   */
+  summary?: PartySummaryData;
   updatedAt: string;
 }
 

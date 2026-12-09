@@ -329,6 +329,16 @@ indicator/restore banner use `bg-card`, the standard border and
 `text-muted-foreground` only. The palette board and the contrast matrix are
 unchanged.
 
+## 2026-12 tables additions
+
+The tables layer (dashboard "My Games", `/tables`, the table screen, invites and
+`/join`) introduces no new tokens or components: it uses `Card`, `Button`,
+`Badge`, `Alert`, `Dialog`, `Popover`, `Tabs`, `Input`, `Textarea` and
+`Switch`. Role badges follow the existing mapping (GM is the soft primary
+`default`, player is `secondary`); condition badges use the semantic soft
+families. The QR image is a locally generated SVG in a fixed high-contrast
+palette, so it is readable in all three themes and is not a status colour.
+
 ## Related
 
 - [architecture.md](architecture.md) — shell, widths, `PageHeader`.

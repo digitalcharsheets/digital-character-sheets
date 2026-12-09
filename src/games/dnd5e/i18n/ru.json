@@ -448,5 +448,13 @@
   "games.dnd5e.description": "Текущая редакция D&D: d20, преимущество и три столпа игры.",
   "games.dnd5e.name": "5-я редакция",
   "dnd.proficient": "Владение",
-  "dnd.expertise": "Компетентность"
+  "dnd.expertise": "Компетентность",
+  "dnd.party.subtitle": "{race} · {className}, ур. {level}",
+  "dnd.party.hp": "Хиты",
+  "dnd.party.ac": "КЗ",
+  "dnd.party.speed": "Скорость",
+  "dnd.party.tempHp": "Врем. хиты",
+  "dnd.party.exhaustion": "Истощение",
+  "dnd.party.inspiration": "Вдохновение",
+  "dnd.party.deathSaves": "Спасброски смерти"
 }

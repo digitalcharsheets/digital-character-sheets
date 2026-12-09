@@ -22,6 +22,7 @@ import {
 import { mergeSandboxData } from './merge';
 import { migrateV1toV2, migrateV2toV3, migrateV3toV4 } from './migrations';
 import { normalizeSandbox } from './normalize';
+import { sandboxPartySummary } from './party-summary';
 import { sandboxCharacterSchema } from './schema';
 import { SANDBOX_SCHEMA_VERSION } from './schema-version';
 import { SANDBOX_SYSTEM_ID, type SandboxCharacter } from './types';
@@ -80,6 +81,7 @@ export const sandboxModule: GameModule<SandboxCharacter> = {
   capabilities: SANDBOX_CAPABILITIES,
   createDefaults,
   createDemo,
+  partySummary: sandboxPartySummary,
   components: {
     loadCreateForm: () =>
       import('./create-form').then((module) => ({

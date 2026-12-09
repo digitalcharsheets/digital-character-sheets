@@ -955,5 +955,11 @@
   "dh1.rank.tech-priest-omniprophet": "Омнипророк",
   "dh1.rank.tech-priest-tech-priest": "Техножрец",
   "dh1.rank.tech-priest-technographer": "Технограф",
-  "dh1.rank.tech-priest-technomancer": "Техномант"
+  "dh1.rank.tech-priest-technomancer": "Техномант",
+  "dh1.party.subtitle": "Ранг: {rank}",
+  "dh1.party.wounds": "Раны",
+  "dh1.party.fate": "Судьба",
+  "dh1.party.insanity": "Безумие",
+  "dh1.party.critical": "Критическое",
+  "dh1.party.fatigue": "Усталость"
 }

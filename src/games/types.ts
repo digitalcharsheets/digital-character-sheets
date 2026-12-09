@@ -526,6 +526,38 @@ export interface GameHistoryConfig {
 }
 
 /**
+ * ─── LANDMARK: PARTY SUMMARY ───────────────────────────────────────────────
+ * Компактная витрина листа для стола: подпись, до трёх витальных значений и
+ * до пяти состояний. Это не полный лист и не инициатива: столу нужен
+ * быстрый взгляд на состав, а порядок ходов — задача экрана/сцены (P4).
+ *
+ * Подписи — ключи словаря плагина, а не готовые строки: ядро переводит их
+ * через `tUnsafe`, поэтому новый плагин не требует правок в компонентах, а
+ * сервер может собрать витрину без знания локали запроса.
+ */
+export interface PartySummaryVital {
+  id: string;
+  labelKey: string;
+  value: string;
+}
+
+export interface PartySummaryCondition {
+  id: string;
+  labelKey: string;
+  value?: string;
+  tone?: 'success' | 'warning' | 'destructive' | 'info' | 'secondary';
+}
+
+export interface PartySummaryData {
+  subtitleKey?: string;
+  subtitleValues?: Record<string, string | number>;
+  /** Не больше трёх: витрина, а не лист. */
+  vitals: readonly PartySummaryVital[];
+  /** Не больше пяти: состояния/раны/эффекты. */
+  conditions?: readonly PartySummaryCondition[];
+}
+
+/**
  * Ленивые точки входа в UI модуля. Функции возвращают `import()`-промис,
  * поэтому реестр можно импортировать на сервере, не втягивая клиентские
  * бандлы форм и листов.
@@ -595,6 +627,9 @@ export interface GameModule<
 
   /** Необязательные UI-слоты плагина (этап 3). */
   readonly ui?: GameUiSlots<TCharacter>;
+
+  /** Витрина листа для стола (P2); без неё карточка показывает только имя. */
+  partySummary?(character: TCharacter): PartySummaryData;
 
   /** Необязательные подписи полей для экрана истории. */
   readonly history?: GameHistoryConfig;

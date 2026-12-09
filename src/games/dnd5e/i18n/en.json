@@ -448,5 +448,13 @@
   "games.dnd5e.description": "The current D&D edition: d20, advantage and three pillars of play.",
   "games.dnd5e.name": "5th Edition",
   "dnd.proficient": "Proficient",
-  "dnd.expertise": "Expertise"
+  "dnd.expertise": "Expertise",
+  "dnd.party.subtitle": "{race} · {className} {level}",
+  "dnd.party.hp": "HP",
+  "dnd.party.ac": "AC",
+  "dnd.party.speed": "Speed",
+  "dnd.party.tempHp": "Temp HP",
+  "dnd.party.exhaustion": "Exhaustion",
+  "dnd.party.inspiration": "Inspiration",
+  "dnd.party.deathSaves": "Death saves"
 }

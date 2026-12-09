@@ -1,3 +1,6 @@
+import { resolveCharacterSystemId } from '@/games/character-system';
+import { getGameModule } from '@/games/registry';
+import type { PartySummaryData } from '@/games/types';
 import { getCharacterFromServer } from '@/lib/server-storage';
 import { readStoredUser } from '@/lib/user-schema';
 
@@ -24,6 +27,7 @@ import { resolveMemberViews } from './views';
 interface LoadedGrantCharacter {
   characterName: string | null;
   available: boolean;
+  summary?: PartySummaryData;
 }
 
 async function loadGrantCharacter(
@@ -35,9 +39,22 @@ async function loadGrantCharacter(
     return { characterName: null, available: false };
   }
   const character = await getCharacterFromServer(member.uid, grant.characterId);
+  if (!character) {
+    return { characterName: null, available: false };
+  }
+  // Витрину считает плагин: ядро не знает, где у редакции HP и раны.
+  // `mode: 'summary'` её не раскрывает — грант отдаёт только визитку.
+  const systemId =
+    character.systemId ?? resolveCharacterSystemId(character) ?? null;
+  const gameModule = systemId ? getGameModule(systemId) : undefined;
+  const summary =
+    grant.mode === 'sheet'
+      ? gameModule?.partySummary?.(character as never)
+      : undefined;
   return {
-    characterName: character ? character.name : null,
-    available: Boolean(character),
+    characterName: character.name,
+    available: true,
+    ...(summary ? { summary } : {}),
   };
 }
 
@@ -105,6 +122,7 @@ export async function buildPartyRoster(
       kind: grant.kind,
       active: grant.active,
       available: loaded.available,
+      ...(loaded.summary ? { summary: loaded.summary } : {}),
       updatedAt: grant.updatedAt,
     });
   }

@@ -90,5 +90,10 @@
   "sandbox.reviewBody": "The creation locks are lifted until you confirm. Fill in what the import did not bring, then confirm.",
   "sandbox.reviewMissing": "Still empty: {fields}.",
   "sandbox.reviewConfirm": "Confirm choices",
-  "sandbox.lockedAtCreation": "Chosen at creation and locked"
+  "sandbox.lockedAtCreation": "Chosen at creation and locked",
+  "sandbox.party.subtitle": "{origin} · {role}",
+  "sandbox.party.stats": "Stats",
+  "sandbox.party.carry": "Carry",
+  "sandbox.party.xpFree": "Free XP",
+  "sandbox.party.condition": "Condition"
 }

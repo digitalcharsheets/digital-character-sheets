@@ -332,6 +332,14 @@ Rules:
 - `matchesLegacyImport` / `legacyImportName` / `convertLegacyImport` — optional
   Firestore/2.x converter for your game, used by the offline migration (the old
   `/api/import` endpoint was removed).
+- `partySummary(character)` (SDK 1.7, optional) — the table showcase: a
+  `subtitleKey`, up to three vitals (`{ id, labelKey, value }`) and up to five
+  conditions (`{ id, labelKey, value?, tone? }`). Labels are keys of the plugin
+  dictionary; the host translates them with `tUnsafe`. The contract has no
+  `initiative` field (turn order belongs to the display phase). The table's
+  roster endpoint calls it server-side from the sheet it already reads, so a
+  plugin without the hook still renders the visit card. Gate:
+  `tests/unit/parties-party-summary.test.ts`.
 - `ui` is not set on the module object anymore — slots live in `ui.ts`.
 - `history` (SDK 1.1, optional) — `labels` (`path → i18n key`), `collections`
   (array path → title key), `itemLabelFields`, `valueLabels` (code → key), an

@@ -955,5 +955,11 @@
   "dh1.rank.tech-priest-omniprophet": "Omniprophet",
   "dh1.rank.tech-priest-tech-priest": "Tech-Priest",
   "dh1.rank.tech-priest-technographer": "Technographer",
-  "dh1.rank.tech-priest-technomancer": "Technomancer"
+  "dh1.rank.tech-priest-technomancer": "Technomancer",
+  "dh1.party.subtitle": "{rank}",
+  "dh1.party.wounds": "Wounds",
+  "dh1.party.fate": "Fate",
+  "dh1.party.insanity": "Insanity",
+  "dh1.party.critical": "Critical",
+  "dh1.party.fatigue": "Fatigue"
 }

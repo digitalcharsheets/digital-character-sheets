@@ -25,6 +25,7 @@ deploying lives here, one topic per page.
 | [api.md](api.md) | HTTP API, OpenAPI/Scalar docs, auth, endpoint map |
 | [security.md](security.md) | Threat model, trust boundaries, session/recovery/path invariants, limits, runbook |
 | [sharing.md](sharing.md) | Read-only guest links: owner flow, token model, public page, privacy |
+| [parties.md](parties.md) | Tables (parties), roles and grants, invites and joining, the table screen and the partySummary contract |
 | [character-history.md](character-history.md) | Change log: diff model, JSONL storage, history API and screen |
 | [decisions.md](decisions.md) | Legend for the `D<n>` references in docs: the architectural decisions and where each is enforced |
 | [adr/0001-credentials-and-sessions.md](adr/0001-credentials-and-sessions.md) | ADR: password/phrase hashing, sessions with `jti`, recovery tokens, password policy |

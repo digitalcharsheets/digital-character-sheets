@@ -715,6 +715,8 @@ OS or missing fonts.
 | Spec | Covers |
 | --- | --- |
 | `pages.spec.ts` | Login (sign-in, registration, recovery), dashboard, `/demo`, settings, creation wizard, import dialog and the post-import creation review |
+| `tables.spec.ts` | `/tables` list (en/ru/empty), the creation wizard, invite code/QR, `/join` confirmation and a real join; the GM table (overview, roster search, notes, journal, read-only sheet) and the player table; axe on the table screen |
+| `sheet-tables.spec.ts` | "Tables (N)" in the sheet header: owner-only table list, multi-table warning and links back to the tables |
 | `reset-password.spec.ts` | `/reset-password`: the unavailable-email state and the request form (mail status mocked) that follows the sign-in layout |
 | `import-i18n.spec.ts` | Import errors come from parser reason codes in both languages; Russian diagnostics never leak into the English UI |
 | `import-drop.spec.ts` | JSON import by drag-and-drop: on the dashboard import tile and in the dialog's drop area |
@@ -730,7 +732,7 @@ OS or missing fonts.
 | `robustness.spec.ts` | Load failures: not-found and retry screens |
 | `i18n-raw.spec.ts` | No raw translation keys in the rendered UI |
 | `language.spec.ts` | First-frame language: server-rendered `lang`/strings for cookie and `Accept-Language`, switch without reload, profile save |
-| `tablet.spec.ts` | Tablet 1024×768 screens, landscape and portrait: dashboard, settings, new, admin, archive, share |
+| `tablet.spec.ts` | Tablet 1024×768 screens, landscape and portrait: dashboard, tables, settings, new, admin, archive, share |
 | `a11y.spec.ts` | axe gate on the key host screens and the D&D sheet, plus the Russian locale and the dark/warm dashboard (accent contrast); fails on `serious`/`critical` |
 | `layout-width.spec.ts` | Content cap (1760px, centered) and card grid: five columns at 1760+, four at 1440, three at 1024, two at 768, one at 393 |
 | `character-order.spec.ts` | Drag-and-drop card order with the keyboard, `PUT /api/characters/order`, persistence after reload; restores the original order afterwards |

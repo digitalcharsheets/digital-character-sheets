@@ -44,11 +44,25 @@ of the app release and remain in the history below.
   only after the server confirms the patch and shows one persistent error
   banner when a save finally fails.
 
+- Tables UI (plan P2): "My Games" dashboard with the table section, role filter
+  and first-run tracks; `/tables`, the game → edition → details wizard, the
+  invite dialog with a locally generated QR and `/join/<code>` confirmation
+  (the membership is created only by `POST`); the GM table with roster search,
+  private notes, handouts, the session journal, member/access settings and a
+  read-only sheet through a grant; "Tables (N)" in the sheet header with the
+  multi-table warning. `PartyView.lastSessionAt` and `PartyMemberView.self`
+  are additive API fields. The plugin SDK is now `1.7.0` with the optional
+  `partySummary` hook (subtitle, up to three vitals and five conditions, no
+  `initiative`), implemented by the shipped editions and covered by
+  `tests/unit/parties-party-summary.test.ts`.
+- New docs page [docs/parties.md](docs/parties.md) describes the routes, roles,
+  invites, the table screen and the `partySummary` contract.
+
 ### Changed
 
 - The HTTP API contract version is `1.3.0` (`X-API-Version`, OpenAPI
-  `info.version`) because the party endpoints are new. The plugin SDK stays at
-  `1.6.0`; `partySummary` and SDK `1.7.0` belong to P2.
+  `info.version`) because the party endpoints are new. The plugin SDK is
+  `1.7.0` (`partySummary`).
 - Filled checkboxes no longer draw a checkmark inside: the checked state is the
   palette fill alone. The `hideIndicator` prop was removed; the DH
   characteristic dots keep the same size and hit box.

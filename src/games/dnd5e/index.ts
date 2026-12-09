@@ -16,6 +16,7 @@ import {
 import { mergeDnd5eData } from './merge';
 import { migrateDnd5eV1toV2 } from './migrations';
 import { normalizeDnd5e } from './normalize';
+import { dnd5ePartySummary } from './party-summary';
 import { dnd5eCharacterSchema } from './schema';
 import { DND5E_SCHEMA_VERSION } from './schema-version';
 import type { DnD5eCharacter } from './types';
@@ -74,6 +75,7 @@ export const dnd5eModule: GameModule<DnD5eCharacter> = {
   capabilities: { spells: true, companions: true },
   createDefaults,
   createDemo,
+  partySummary: dnd5ePartySummary,
   normalize: normalizeDnd5e,
   merge: mergeDnd5eData,
   findEmbedded: dnd5eFindEmbedded,

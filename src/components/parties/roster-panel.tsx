@@ -181,6 +181,7 @@ function RosterCard({
   edition?: string;
   labels: RosterLabels;
 }) {
+  const { tUnsafe } = useTranslation();
   const isSelf = member?.self === true;
   const ownerLink = isSelf && entry.kind === 'pc' && entry.active;
   const canOpen = entry.available && entry.mode === 'sheet';
@@ -222,6 +223,46 @@ function RosterCard({
           </p>
         )}
         {edition && <p className="text-muted-foreground text-xs">{edition}</p>}
+
+        {entry.summary && (
+          <div className="space-y-1.5">
+            {entry.summary.subtitleKey && (
+              <p className="text-muted-foreground text-xs">
+                {tUnsafe(
+                  entry.summary.subtitleKey,
+                  entry.summary.subtitleValues,
+                )}
+              </p>
+            )}
+            <div className="grid grid-cols-3 gap-1.5">
+              {entry.summary.vitals.slice(0, 3).map((vital) => (
+                <div
+                  key={vital.id}
+                  className="border-border rounded-md border px-1.5 py-1"
+                >
+                  <p className="text-muted-foreground text-[10px] font-semibold tracking-wide uppercase">
+                    {tUnsafe(vital.labelKey)}
+                  </p>
+                  <p className="text-sm font-semibold">{vital.value}</p>
+                </div>
+              ))}
+            </div>
+            {entry.summary.conditions &&
+              entry.summary.conditions.length > 0 && (
+                <div className="flex flex-wrap gap-1">
+                  {entry.summary.conditions.slice(0, 5).map((condition) => (
+                    <Badge
+                      key={condition.id}
+                      variant={condition.tone ?? 'secondary'}
+                    >
+                      {tUnsafe(condition.labelKey)}
+                      {condition.value ? ` ${condition.value}` : ''}
+                    </Badge>
+                  ))}
+                </div>
+              )}
+          </div>
+        )}
 
         <div className="mt-auto pt-2">
           {canOpen ? (

@@ -25,6 +25,7 @@ import {
   migrateDh1V9toV10,
 } from './migrations';
 import { normalizeDh1 } from './normalize';
+import { dh1PartySummary } from './party-summary';
 import { dh1CharacterSchema } from './schema';
 import { DH1_SCHEMA_VERSION } from './schema-version';
 import type { DH1Character } from './types';
@@ -107,6 +108,7 @@ export const dh1Module: GameModule<DH1Character> = {
   },
   createDefaults,
   createDemo,
+  partySummary: dh1PartySummary,
   auditCharacter,
   normalize: normalizeDh1,
   merge: mergeDh1Data,

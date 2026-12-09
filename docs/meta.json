@@ -12,6 +12,7 @@
     "api",
     "security",
     "sharing",
+    "parties",
     "character-history",
     "decisions",
     "adr",

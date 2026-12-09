@@ -806,5 +806,11 @@
   "dh2.timeUnit.day": "d",
   "dh2.timeUnit.week": "wk",
   "dh2.timeUnit.month": "mo",
-  "dh2.populationHint": "In the book a larger population means a larger search area, so the time grows."
+  "dh2.populationHint": "In the book a larger population means a larger search area, so the time grows.",
+  "dh2.party.subtitle": "{role}",
+  "dh2.party.wounds": "Wounds",
+  "dh2.party.fate": "Fate",
+  "dh2.party.insanity": "Insanity",
+  "dh2.party.critical": "Critical",
+  "dh2.party.fatigue": "Fatigue"
 }

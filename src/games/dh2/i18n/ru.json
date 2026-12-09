@@ -806,5 +806,11 @@
   "dh2.timeUnit.day": "дн.",
   "dh2.timeUnit.week": "нед.",
   "dh2.timeUnit.month": "мес.",
-  "dh2.populationHint": "По книге большее население — большая площадь поиска, поэтому время растёт."
+  "dh2.populationHint": "По книге большее население — большая площадь поиска, поэтому время растёт.",
+  "dh2.party.subtitle": "Роль: {role}",
+  "dh2.party.wounds": "Раны",
+  "dh2.party.fate": "Судьба",
+  "dh2.party.insanity": "Безумие",
+  "dh2.party.critical": "Критическое",
+  "dh2.party.fatigue": "Усталость"
 }

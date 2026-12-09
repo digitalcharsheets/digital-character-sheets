@@ -23,6 +23,7 @@ import {
   migrateDh2V7toV8,
 } from './migrations';
 import { normalizeDh2 } from './normalize';
+import { dh2PartySummary } from './party-summary';
 import { dh2CharacterSchema } from './schema';
 import { DH2_SCHEMA_VERSION } from './schema-version';
 import type { DH2Character } from './types';
@@ -129,6 +130,7 @@ export const dh2Module: GameModule<DH2Character> = {
   },
   createDefaults,
   createDemo,
+  partySummary: dh2PartySummary,
   auditCharacter,
   validate: validateCharacter,
   normalize: normalizeDh2,
