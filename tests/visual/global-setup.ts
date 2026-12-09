@@ -38,6 +38,7 @@ const PASSWORD = 'visual-pass-1234';
 const DISPLAY_NAME = 'Visual Tester';
 const CANONICAL_USERNAME = 'visual-tests';
 const EMPTY_USERNAME = 'visual-empty';
+const TABLES_USERNAME = 'visual-tables';
 const SANDBOX_ADMIN_USERNAME = 'visual-sandbox-admin';
 const MAX_SEEDED_WORKERS = 8;
 
@@ -1448,6 +1449,13 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
     fixtures,
   });
 
+  // Отдельный аккаунт для сценариев создания стола: мутации не должны
+  // попадать в снимки дашборда и воркерских столов.
+  const tables = await seedAccount(baseURL, TABLES_USERNAME, {
+    withCharacters: false,
+    fixtures,
+  });
+
   const projects = config.projects.map((project) => project.name);
   const workers: VisualAccount[] = [];
   for (const projectName of projects) {
@@ -1484,6 +1492,7 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
     baseURL,
     canonical,
     empty,
+    tables,
     workers,
     projects,
     workersPerProject: workerCount,

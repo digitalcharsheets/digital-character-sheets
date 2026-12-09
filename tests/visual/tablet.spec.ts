@@ -4,6 +4,7 @@ import {
   expectNoRawI18nKeys,
   mockSecondFactorLogin,
   openApp,
+  openTables,
   prepare,
   screenshotPage,
   submitLoginPassword,
@@ -45,6 +46,12 @@ test.describe('планшет 1024x768', () => {
     await prepare(context, { language: 'ru' });
     await openApp(page, '/');
     await screenshotPage(page, 'dashboard-ru.png');
+  });
+
+  test('tables — en', { tag: '@fast' }, async ({ page, context }) => {
+    await prepare(context);
+    await openTables(page);
+    await screenshotPage(page, 'tables-en.png');
   });
 
   test(
@@ -183,6 +190,12 @@ test.describe('планшет 768x1024 (портрет)', () => {
     await prepare(context);
     await openApp(page, '/');
     await screenshotPage(page, 'dashboard-portrait-en.png');
+  });
+
+  test('tables — en (портрет)', { tag: '@fast' }, async ({ page, context }) => {
+    await prepare(context);
+    await openTables(page);
+    await screenshotPage(page, 'tables-portrait-en.png');
   });
 
   test(

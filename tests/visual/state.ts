@@ -93,6 +93,11 @@ export interface VisualStateFile {
    * сценарии создания листов ломали бы «пустоту».
    */
   empty?: VisualAccount;
+  /**
+   * Аккаунт для сценариев создания стола: пустой, используется только файлом
+   * `tables.spec.ts`, поэтому мутации не задевают снимки дашборда.
+   */
+  tables?: VisualAccount;
   /** Размер блока `workers` на один проект. */
   workersPerProject?: number;
   /**
@@ -165,6 +170,7 @@ function readStateFile(): VisualStateFile {
     canonical: normalizeAccount(parsed.canonical),
     workers: parsed.workers.map(normalizeAccount),
     ...(parsed.empty ? { empty: normalizeAccount(parsed.empty) } : {}),
+    ...(parsed.tables ? { tables: normalizeAccount(parsed.tables) } : {}),
     ...(parsed.projects ? { projects: parsed.projects } : {}),
     ...(parsed.workersPerProject
       ? { workersPerProject: parsed.workersPerProject }
@@ -260,6 +266,14 @@ export function readGuestShare(): NonNullable<VisualAccount['share']> | null {
  * попадал в снимки основного админа. `null` — нет data-dir или аккаунт не
  * подготовлен; тест тогда пропускается.
  */
+/** Аккаунт для создания стола и приглашений. */
+export function readTablesState(): VisualState | null {
+  if (!fs.existsSync(STATE_FILE)) return null;
+  const file = readStateFile();
+  if (!file.tables) return null;
+  return { baseURL: file.baseURL, ...file.tables };
+}
+
 /** Пустой аккаунт первого входа; `null` — global-setup не смог его завести. */
 export function readEmptyState(): VisualState | null {
   if (!fs.existsSync(STATE_FILE)) return null;

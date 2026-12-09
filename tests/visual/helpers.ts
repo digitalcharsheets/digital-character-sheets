@@ -20,6 +20,7 @@ import {
   readEmptyState,
   readSandboxAdminState,
   readState,
+  readTablesState,
   type VisualState,
 } from './state';
 
@@ -71,7 +72,8 @@ export interface PrepareOptions {
    *   admin     — служебный администратор временного сервера для `/admin`
    *               (появляется только при запуске через scripts/visual.sh).
    */
-  account?: 'worker' | 'canonical' | 'admin' | 'sandboxAdmin' | 'empty';
+  account?:
+    'worker' | 'canonical' | 'admin' | 'sandboxAdmin' | 'empty' | 'tables';
   /**
    * `compact` — кладёт в storage предпочтение «плотный вид листа» до загрузки
    * страницы. Нужен снимкам плотного вида: клик по кнопке оставляет в кадре
@@ -130,7 +132,9 @@ export async function prepare(
           ? readSandboxAdminState()
           : account === 'empty'
             ? readEmptyState()
-            : getState();
+            : account === 'tables'
+              ? readTablesState()
+              : getState();
 
   if (!state) {
     throw new Error(
@@ -269,6 +273,19 @@ export async function openApp(page: Page, path = '/'): Promise<void> {
   await page.evaluate(() => document.fonts.ready);
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.waitForTimeout(100);
+}
+
+/**
+ * Открыть `/tables` и дождаться списка. Общий вход для спек списка и снимков
+ * планшета: заголовок и число посеянных столов — контракт фикстуры, а не
+ * детали одной спеки.
+ */
+export async function openTables(page: Page, cards = 2): Promise<void> {
+  await openApp(page, '/tables');
+  await expect(
+    page.getByRole('heading', { name: 'My Tables', level: 1 }),
+  ).toBeVisible();
+  await expect(page.getByTestId('party-card')).toHaveCount(cards);
 }
 
 /**
