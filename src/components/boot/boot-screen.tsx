@@ -159,6 +159,7 @@ const FOOT: CSSProperties = {
 
 /* Строка со счётчиками: моноширинные цифры, чтобы текст не дёргался. */
 const ACTIVITY: CSSProperties = {
+  display: 'block',
   margin: '10px 0 0',
   minHeight: 14,
   fontSize: 11.5,
@@ -438,12 +439,13 @@ var seen={},files=0,bytes=0;
 function fill(s,v){return s.replace(/\\{(\\w+)\\}/g,function(m,k){return v[k]==null?m:v[k]})}
 function size(n){return n>=1048576?fill(T.mb,{mb:Math.round(n/1048576)}):fill(T.kb,{kb:Math.round(n/1024)})}
 function render(){var text=files?fill(T.files,{size:size(bytes),count:files}):'';
-for(var i=0;i<nodes.length;i++){nodes[i].textContent=text}}
+for(var i=0;i<nodes.length;i++){var h=nodes[i],s=h.shadowRoot||h.attachShadow({mode:'open'});
+s.textContent=text}}
 function add(e){if(!/\\.(js|css|woff2)$/.test(e.name)||seen[e.name])return;
 seen[e.name]=1;files+=1;bytes+=e.transferSize||e.encodedBodySize||0;render()}
 performance.getEntriesByType('resource').forEach(add);
 if(window.PerformanceObserver){new PerformanceObserver(function(l){l.getEntries().forEach(add)}).observe({type:'resource',buffered:true})}
-addEventListener('load',function(){if(files){for(var i=0;i<nodes.length;i++){nodes[i].textContent=T.ready}}});
+addEventListener('load',function(){if(files){for(var i=0;i<nodes.length;i++){var h=nodes[i],s=h.shadowRoot||h.attachShadow({mode:'open'});s.textContent=T.ready}}});
 }catch(e){}})();`;
 }
 
@@ -588,10 +590,14 @@ export function BootScreen() {
           <span data-boot-bar-sweep="" />
         </div>
 
-        <p
+        {/*
+          Счётчик пишется в shadow root: React не заглядывает внутрь и
+          гидратация не находит расхождения — в светлом DOM элемент пуст и
+          таким остаётся.
+        */}
+        <span
           data-boot-activity=""
           data-boot-armed={hydrated ? 'js' : 'css'}
-          suppressHydrationWarning
           style={ACTIVITY}
         />
 
