@@ -48,6 +48,7 @@ function sheet(overrides: Record<string, unknown> = {}) {
     id: 'char-derive',
     userId: uid,
     level: 5,
+    experiencePoints: 6500,
     proficiencyBonus: 99,
     stats: {
       strength: 20,
@@ -100,6 +101,7 @@ describe('пересчёт производных при записи', () => {
     await saveCharacterToServer(uid, sheet());
     const updated = await updateCharacterOnServer(uid, 'char-derive', {
       level: 9,
+      experiencePoints: 48000,
     } as any);
 
     expect(updated?.proficiencyBonus).toBe(4);

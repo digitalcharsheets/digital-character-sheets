@@ -144,6 +144,10 @@ test.describe('стол мастера', { tag: '@desktop' }, () => {
       await expect(
         page.getByRole('heading', { name: 'The Glass Canyon', level: 1 }),
       ).toBeVisible();
+      // Умная кнопка назад: холодный вход в стол ведёт к списку столов.
+      await expect(
+        page.getByRole('link', { name: 'Back', exact: true }),
+      ).toHaveAttribute('href', '/tables');
       await expect(page.getByTestId('roster-card')).toHaveCount(5);
       await expect(page.getByTestId('latest-session-card')).toContainText(
         'Session 12',
@@ -215,6 +219,10 @@ test.describe('стол мастера', { tag: '@desktop' }, () => {
       // read-only лист стола.
       await page.getByTestId('roster-open').nth(1).click();
       await page.waitForURL(/\/tables\/[^/]+\/character\/[^/]+\/[^/]+/);
+      // Из стола назад ведёт именно этот стол, а не список.
+      await expect(
+        page.getByRole('link', { name: 'Back', exact: true }),
+      ).toHaveAttribute('href', `/tables/${parties!.gmId}`);
       await expect(page.getByTestId('party-read-only-banner')).toBeVisible();
       await expect(page.getByTestId('shared-sheet')).toBeVisible();
       await screenshotPage(page, 'table-sheet-en.png');
@@ -259,6 +267,9 @@ test.describe('создание стола и приглашение', { tag: '@
       await expect(
         page.getByRole('heading', { name: 'Create a table', level: 1 }),
       ).toBeVisible();
+      await expect(
+        page.getByRole('link', { name: 'Back', exact: true }),
+      ).toHaveAttribute('href', '/tables');
       await screenshotPage(page, 'tables-new-game-en.png');
 
       await page.locator('[data-testid^="tables-game-"]').first().click();

@@ -16,6 +16,7 @@ import {
   LocalUser,
   setLocalUser,
 } from '@/lib/local-storage';
+import { resetNavigationTrail } from '@/lib/navigation-trail-store';
 
 /**
  * ─── LANDMARK: AUTH CONTEXT (cookie-сессия) ─────────────────────────────────
@@ -190,6 +191,8 @@ export function LocalAuthProvider({ children }: { children: ReactNode }) {
         if (cancelled) return;
         if (res.status === 401) {
           clearLocalUser();
+          // Сессия кончилась: трейл мог хранить страницы прежнего входа.
+          resetNavigationTrail();
           setUser(null);
           setLastAuthKind(null);
           return;
@@ -253,6 +256,7 @@ export function LocalAuthProvider({ children }: { children: ReactNode }) {
       if (!auth.ok) return auth.result;
 
       restoreSession(auth.data.user);
+      resetNavigationTrail();
       setLastAuthKind('login');
       return {
         success: true,
@@ -293,6 +297,7 @@ export function LocalAuthProvider({ children }: { children: ReactNode }) {
       if (!auth.ok) return auth.result;
 
       restoreSession(auth.data.user);
+      resetNavigationTrail();
       setLastAuthKind('register');
       return { success: true, isNewUser: true, user: auth.data.user };
     },
@@ -373,6 +378,7 @@ export function LocalAuthProvider({ children }: { children: ReactNode }) {
       // Сеть недоступна — cookie истечёт сама, локальный профиль уже чистим.
     }
     clearLocalUser();
+    resetNavigationTrail();
     setUser(null);
     setLastAuthKind(null);
   }, []);
@@ -392,6 +398,7 @@ export function LocalAuthProvider({ children }: { children: ReactNode }) {
       ok = false;
     }
     clearLocalUser();
+    resetNavigationTrail();
     setUser(null);
     setLastAuthKind(null);
     return ok;

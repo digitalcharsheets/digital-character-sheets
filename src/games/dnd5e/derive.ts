@@ -1,3 +1,6 @@
+import { FIELD_LIMITS } from '../shared/limits';
+import { hitDiceForCharacter } from './classes';
+import { calculateLevelFromExp } from './experience';
 import type {
   DnD5eCharacter,
   DnDAbility,
@@ -154,13 +157,35 @@ export function deriveDnd5e(character: DnD5eCharacter): DnD5eCharacter {
   // Пересчитываем только то, что реально есть, и никогда не падаем — иначе
   // сохранение упало бы на первом же неполном документе.
   const stats = character.stats ?? {};
-  const proficiencyBonus = proficiencyBonusForLevel(character.level);
+  // Уровень — производная от опыта (PHB: развитие по XP). Пересчитываем только
+  // когда оба поля — корректные целые: иначе derive замазал бы невалидный
+  // payload (level 3.5) до проверки схемой, и 400 бы не случилось.
+  const experiencePoints = character.experiencePoints;
+  const canDeriveLevel =
+    typeof character.level === 'number' &&
+    Number.isInteger(character.level) &&
+    character.level >= 1 &&
+    character.level <= 20 &&
+    typeof experiencePoints === 'number' &&
+    Number.isInteger(experiencePoints) &&
+    experiencePoints >= 0 &&
+    experiencePoints <= FIELD_LIMITS.experience;
+  const level = canDeriveLevel
+    ? calculateLevelFromExp(experiencePoints)
+    : character.level;
+  const proficiencyBonus = proficiencyBonusForLevel(level ?? 1);
 
   const derived: DnD5eCharacter = { ...character };
   // Без уровня бонус мастерства не считается и поле не появляется: derive не
   // меняет состав полей документа.
   if (typeof character.level === 'number') {
-    derived.proficiencyBonus = proficiencyBonus;
+    derived.level = canDeriveLevel ? level : character.level;
+    derived.proficiencyBonus = proficiencyBonusForLevel(derived.level);
+    // Строка костей — тоже производная: класс и уровень меняются, а
+    // сохранённый `Nd8` с создания оставался бы в JSON/Excel навсегда.
+    if (typeof character.hitDice === 'string') {
+      derived.hitDice = hitDiceForCharacter(derived);
+    }
   }
 
   if (Array.isArray(character.savingThrows)) {

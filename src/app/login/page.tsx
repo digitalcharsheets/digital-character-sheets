@@ -29,6 +29,7 @@ import { useLocalAuth } from '@/context/local-auth-context';
 import { downloadJSON } from '@/lib/download';
 import type { Language } from '@/lib/language';
 import { PRIVACY_VERSION } from '@/lib/legal/privacy';
+import { resetNavigationTrail } from '@/lib/navigation-trail-store';
 import { PENDING_CHARACTER_KEY } from '@/lib/pending-draft';
 import { resumableReturnPath } from '@/lib/routes';
 import { MIN_PASSWORD_LENGTH } from '@/lib/security/password-policy';
@@ -289,6 +290,7 @@ export default function LoginPage() {
       }
       // Сессию поставил сервер; локальный снимок профиля догоняем здесь.
       restoreSession(data.user);
+      resetNavigationTrail();
       afterSuccessfulLogin({ user: data.user });
     } catch {
       setError(t('common.serverConnectionFailed'));

@@ -13,7 +13,7 @@ import {
   noteTabsSchema,
   questSchema,
 } from '../shared/schemas';
-import type { DnD5eCharacter } from './types';
+import { DND_DAMAGE_TYPES, type DnD5eCharacter } from './types';
 
 /**
  * ─── LANDMARK: DND5E CHARACTER SCHEMA ──────────────────────────────────────
@@ -30,6 +30,9 @@ const abilitySchema = z.enum([
   'wisdom',
   'charisma',
 ]);
+
+/** Типы урона PHB: значение хранится кодом, подпись — из словаря. */
+const damageTypeSchema = z.enum(DND_DAMAGE_TYPES);
 
 /**
  * Характеристика 5e: 1–30 (эпические дары упираются в 30). Раньше диапазона не
@@ -67,6 +70,7 @@ const spellSchema = z.looseObject({
   name: z.string().max(FIELD_LIMITS.name),
   level: z.number().int().min(0).max(9),
   notes: noteString(),
+  prepared: z.boolean().optional(),
 });
 
 const savingThrowSchema = z.looseObject({
@@ -94,6 +98,8 @@ const attackSchema = z.looseObject({
   useProficiencyBonus: z.boolean(),
   damageDice: shortString(),
   damageModifier: shortString(),
+  attackBonus: z.number().int().min(-100).max(100).optional(),
+  damageType: damageTypeSchema.optional(),
   notes: noteString().optional(),
 });
 
@@ -102,6 +108,14 @@ const spellcastingEntrySchema = z.looseObject({
   ability: z.union([abilitySchema, z.literal('none')]),
   attackBonus: shortString(),
   saveDC: z.number().int().min(0).max(100),
+  class: shortString().optional(),
+  notes: noteString().optional(),
+});
+
+/** Союзник/организация: имя и заметка, как NAME-колонка официального листа. */
+const allySchema = z.looseObject({
+  id: idString(),
+  name: z.string().max(FIELD_LIMITS.name),
   notes: noteString().optional(),
 });
 
@@ -240,6 +254,10 @@ export const dnd5eCharacterSchema: z.ZodType<DnD5eCharacter> = z.looseObject({
   multiclasses: listOf(multiclassSchema, 20).optional(),
   divineBoons: listOf(shortString(), 100).optional(),
   inspiration: shortString(),
+  initiative: z.number().int().min(-100).max(100).optional(),
+  treasure: z.string().max(FIELD_LIMITS.long).optional(),
+  symbol: noteString().optional(),
+  allies: listOf(allySchema, 100).optional(),
   allowInspirationHomeRule: z.boolean().optional(),
   allowDivineBoonsBeforeLevel20: z.boolean().optional(),
   customHouseRules: listOf(

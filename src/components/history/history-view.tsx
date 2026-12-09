@@ -411,10 +411,7 @@ export function HistoryView({ character }: { character: Character }) {
   };
 
   return (
-    <AppFrame
-      width="full"
-      header={{ backHref: characterPath(character.id), readOnly: true }}
-    >
+    <AppFrame width="full" header={{ readOnly: true }}>
       <div className="mx-auto max-w-4xl space-y-4" data-testid="history-page">
         <HistorySummaryCard
           totalRevisions={totalRevisions}

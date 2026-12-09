@@ -198,7 +198,6 @@ export default function AdminMailPage() {
       active="mail"
       title={t('admin.mailTitle')}
       description={t('admin.mailDesc')}
-      backHref="/admin"
     >
       <div className="space-y-6">
         {error && (

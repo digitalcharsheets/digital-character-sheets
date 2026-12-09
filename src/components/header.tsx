@@ -36,6 +36,7 @@ import {
 import { DEFAULT_MARK, getGameMark } from '@/games/favicons';
 import { useGameUiSlots } from '@/hooks/use-game-ui-slots';
 import { useSiteTitle } from '@/hooks/use-site-title';
+import { useSmartBack } from '@/hooks/use-smart-back';
 import { type Character } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -64,8 +65,9 @@ import {
  *   • гость видит «Вход / Регистрация» (`authAction="login"`), на самой
  *     /login кнопка скрыта (`authAction="none"`), в остальных случаях —
  *     `UserNav` с меню профиля;
- *   • `backHref` добавляет стрелку «назад» слева от бренда (нужна только
- *     когда возврат ведёт не на главную — иначе бренд-ссылка уже домой).
+ *   • `back` добавляет стрелку «назад» слева от бренда; по умолчанию цель
+ *     выводится из трейла вкладки (`useSmartBack`), поэтому страницы её не
+ *     расставляют. Явная строка — редкий override, `false` — запрет.
  */
 interface HeaderProps {
   onNotesClick?: () => void;
@@ -98,8 +100,12 @@ interface HeaderProps {
   title?: string;
   /** Подзаголовок страницы в шапке. */
   subtitle?: string;
-  /** Куда ведёт стрелка «назад»; без неё остаётся только бренд-ссылка домой. */
-  backHref?: string;
+  /**
+   * Явная цель стрелки «назад»: `false` — не показывать, строка — перебить
+   * автоматику (например, `?from=` на `/settings`). По умолчанию кнопка
+   * решается трейлом; страница про неё не знает.
+   */
+  back?: string | false;
   /**
    * Ширина внутреннего контейнера: `shell` — `--shell-max` для ядра,
    * `full` — `--content-max` для листов и `/share` (текущий контракт).
@@ -124,7 +130,7 @@ export function Header({
   authAction = 'auto',
   title,
   subtitle,
-  backHref,
+  back,
   width = 'shell',
   readOnly = false,
 }: HeaderProps) {
@@ -153,6 +159,10 @@ export function Header({
       setCharacter(undefined);
     }
   }, [isLoaded, params.id, getCharacter]);
+
+  // Цель стрелки выводится из трейла вкладки, а не задаётся страницей:
+  // страницы передают только редкий override.
+  const backTarget = useSmartBack(back);
 
   // На гостевой странице id в адресе — это токен, а не лист: override важнее
   // поиска по контексту. На обычном листе override не задан.
@@ -254,9 +264,9 @@ export function Header({
         >
           {/* ─── LANDMARK: HEADER_IDENTITY ─── */}
           <div className="header-identity flex min-w-0 flex-1 items-center gap-2 md:gap-4">
-            {backHref && (
+            {backTarget && (
               <Button variant="ghost" size="icon" asChild className="shrink-0">
-                <Link href={backHref} aria-label={t('common.back')}>
+                <Link href={backTarget} aria-label={t('common.back')}>
                   <ArrowLeft className="h-5 w-5" />
                 </Link>
               </Button>

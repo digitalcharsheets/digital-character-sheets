@@ -62,6 +62,39 @@ export function historyPath(characterId: string): string {
   return `${characterPath(characterId)}/history`;
 }
 
+/**
+ * Родительская страница для холодного входа (прямой URL, новая вкладка, F5):
+ * `/new/manual` → `/new`, `/character/<id>/history` → `/character/<id>`.
+ *
+ * Возвращает `null`, если родителя нет или он не является страницей: у
+ * `/share/<token>`, `/character/<id>` и корневых маршрутов его нет — «назад»
+ * не должна вести на 404 или дублировать логотип. Вкладки админки сюда не
+ * входят: это равноправные разделы, и на первом экране любого из них стрелки
+ * быть не должно — навигация по разделу уже есть в самих вкладках. Таблица
+ * явная, а не «отрезать последний сегмент»: у `/share/token` такого родителя
+ * не существует.
+ */
+export function parentRoute(pathname: string): string | null {
+  const segments = pathname.split('/').filter(Boolean);
+  const [first, second, third] = segments;
+
+  if (segments.length === 2) {
+    if (first === 'new') return '/new';
+    if (first === 'tables') return TABLES_ROUTE;
+    return null;
+  }
+
+  if (segments.length === 3 && first === 'character' && third === 'history') {
+    return `${CHARACTERS_ROUTE}/${second}`;
+  }
+
+  if (segments.length === 5 && first === 'tables' && third === 'character') {
+    return tablePath(second);
+  }
+
+  return null;
+}
+
 /** Текущий путь вкладки (`pathname` + `search`) — для возврата после входа. */
 export function currentPathname(): string | null {
   if (typeof window === 'undefined') return null;

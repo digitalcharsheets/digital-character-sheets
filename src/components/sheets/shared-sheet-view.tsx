@@ -45,7 +45,6 @@ export function SharedSheetView({
   bannerHint,
   bannerTestId = 'shared-read-only-banner',
   ownerLabel,
-  headerBackHref,
 }: {
   character: Character;
   history?: SharedHistoryPage | null;
@@ -61,7 +60,6 @@ export function SharedSheetView({
   bannerHint?: string;
   bannerTestId?: string;
   ownerLabel?: string;
-  headerBackHref?: string;
 }) {
   const { t } = useTranslation();
   const { isSmallScreen: isPhoneView } = useViewportFlags();
@@ -124,7 +122,6 @@ export function SharedSheetView({
           readOnly: true,
           hideCompactToggle: true,
           ...(variant === 'public' ? { authAction: 'login' as const } : {}),
-          ...(headerBackHref ? { backHref: headerBackHref } : {}),
           onNotesClick: permissions.notes
             ? () => setNotesOpen(true)
             : undefined,

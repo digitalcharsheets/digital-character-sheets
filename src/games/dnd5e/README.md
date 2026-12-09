@@ -1,7 +1,7 @@
 # Dungeons & Dragons — 5th Edition (`dnd5e`)
 
 The D&D 5e game plugin: `systemId` `dnd5e`, `shortCode` `dnd5e`, sheet schema
-v2, `defaultStatus` `published`. The folder owns its types, schema, defaults,
+v3, `defaultStatus` `published`. The folder owns its types, schema, defaults,
 demo, normalization, export/Excel, sheet, creation form and dictionaries; the
 core knows it only through [`plugin.json`](plugin.json) and the module in
 [`index.ts`](index.ts). The manifest, module contract and import boundaries are
@@ -28,14 +28,39 @@ boons and narrative.
   (`character.companions`) and are opened through a virtual `companion-*` id by
   `findEmbedded`/`updateEmbedded`; the plugin's implementation is
   [`embedded.ts`](embedded.ts).
-- **Derived values** — `derive` computes proficiency bonus, saving throws,
-  skills, spell save DC and the attack bonus/DC of each spellcasting entry
-  ([`derive.ts`](derive.ts)); the manifest lists the derived fields.
+- **Derived values** — `derive` computes the level from experience (PHB
+  advancement table), the `hitDice` string from class and level, proficiency
+  bonus, saving throws, skills, spell save DC and the attack bonus/DC of each
+  spellcasting entry ([`derive.ts`](derive.ts)); the manifest lists the derived
+  fields.
+- **Rules invariants** — the optional `validate` hook
+  ([`invariants.ts`](invariants.ts)) rejects impossible sheets with
+  `invalid_invariant`: a multiclass whose class levels leave no level for the
+  primary class, a duplicate class, `isMulticlass` inconsistent with the class
+  list, and expertise on a skill without proficiency. More than three attuned
+  items stay a UI warning — the sheet never drops the user's rows.
 - **UI slots** — all six slots (header actions and subtitle, compact nav, card
   summary, house rules dialog, bulk editor) are assembled in [`ui.ts`](ui.ts);
   the edition theme tokens and the plugin font are declared in the manifest.
-- **Migrations** — a single step, `1 → 2`: the host writes `systemId` and the
-  step drops the legacy `edition` field.
+- **Schema v3** — the optional fields of the official 2014 sheet: `initiative`
+  (bonus on top of the Dexterity modifier), `spells[].prepared`,
+  `attacks[].attackBonus` and `damageType`, `treasure`, `symbol`, `allies`
+  (name + note, separate from stat-block companions) and
+  `spellcastingEntries[].class`. All are optional, so a v2 sheet stays valid.
+- **Migrations** — `1 → 2` drops the legacy `edition` field; `2 → 3` adds the
+  optional fields and canonicalises `True Neutral` → `Neutral`. Both steps are
+  idempotent.
+- **House rules and free text** — conditions (the 14 appendix conditions),
+  concentration and temporary effects stay free text (`hpTracking`, notes); the
+  sheet does not impose a structured condition list. A long rest applies the
+  PHB effects (hit points, half of the spent Hit Dice, spell slots, one
+  exhaustion level, temporary hit points and death saves); a short rest is
+  manual because the sheet does not roll dice. Attunement above three items is
+  a warning, never a silent row deletion.
+- **Localization** — the Russian dictionary follows the Russian Player's
+  Handbook (Внимательность, Анализ, «(Мдр)», «Прислужник»). The official
+  Russian character sheet uses «Восприятие»/«Расследование»; the difference is
+  documented rather than mixed.
 
 ## Tests
 
@@ -52,7 +77,14 @@ with `npm run test:plugin -- dnd5e` (or the whole `npm test`):
   `plugin.json#aliases`;
 - `bulk-editor.test.ts` — the ability-score and vitals tables behind
   `/stats-editor`;
-- `i18n-labels.test.ts` — the dictionary-usage guard for unused keys.
+- `derive.test.ts` — PHB formulas: modifiers, proficiency bonus, experience,
+  expertise, saves, spell DC/attack, hit dice;
+- `rest.test.ts` — long-rest effects and the half Hit Dice allowance;
+- `invariants.test.ts` — the `validate` hook (multiclass, expertise);
+- `normalize.test.ts` — start/save normalization does not invent new fields;
+- `schema-v3.test.ts` — the optional v3 fields, migration and export;
+- `i18n-labels.test.ts` — the dictionary-usage guard: unused keys, every
+  literal key in both locales, boon pairs and no English spell names in RU.
 
 Visual specs live in [`tests/visual/`](tests/visual) and run with
 `npm run test:visual:plugin -- dnd5e`: `create-form`, `creation`, `demo`,

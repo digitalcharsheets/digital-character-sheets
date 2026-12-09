@@ -50,7 +50,9 @@ test.describe('создание персонажа — D&D 5e', { tag: '@plugin:
       proficiencyBonus: 2,
       armorClass: 10,
       speed: 30,
-      hitPoints: { current: 8, max: 8 },
+      // Волшебник: d6 + мод Тел (10) = 6 HP, кость хитов 1d6.
+      hitPoints: { current: 6, max: 6 },
+      hitDice: '1d6',
     });
     expect(created.stats).toEqual({
       strength: 10,

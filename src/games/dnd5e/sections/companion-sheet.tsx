@@ -11,7 +11,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useCharacterContext, useTranslation } from '@/games/plugin-host';
 
-import { abilityModifier } from '../derive';
+import { savingThrowValue, skillValue } from '../derive';
+import { longRestPatch } from '../rest';
 import type { DnDCompanion, DnDSavingThrow, DnDSkill } from '../types';
 import { DndAttunementSection } from './attunement-section';
 import { DndCharacterInfoSection } from './character-info-section';
@@ -162,27 +163,6 @@ const DEFAULT_SAVING_THROWS: DnDSavingThrow[] = [
   { name: 'charisma', proficient: false, value: 0 },
 ];
 
-const SKILL_STAT_MAP: Record<string, keyof DnDCompanion['stats']> = {
-  acrobatics: 'dexterity',
-  animalHandling: 'wisdom',
-  arcana: 'intelligence',
-  athletics: 'strength',
-  deception: 'charisma',
-  history: 'intelligence',
-  insight: 'wisdom',
-  intimidation: 'charisma',
-  investigation: 'intelligence',
-  medicine: 'wisdom',
-  nature: 'intelligence',
-  perception: 'wisdom',
-  performance: 'charisma',
-  persuasion: 'charisma',
-  religion: 'intelligence',
-  sleightOfHand: 'dexterity',
-  stealth: 'dexterity',
-  survival: 'wisdom',
-};
-
 const SECTION_LABELS: Record<string, string> = {
   stats: 'common.characteristics',
   combat: 'dnd.combatStats',
@@ -255,30 +235,24 @@ export function CompanionSheet({
     companion.proficiencyBonus?.replace('+', '') || '2',
   );
 
+  // Формулы — общие с листом персонажа: вторая копия в компоненте давала
+  // экспертизу в 3× мастерства и теряла ручную поправку спасбросков.
   const calculatedSkills = React.useMemo(() => {
-    return skills.map((skill) => {
-      const statKey = SKILL_STAT_MAP[skill.name];
-      if (!statKey || isSkillsEditing) return skill;
-      const mod = abilityModifier(stats[statKey]);
-      return {
-        ...skill,
-        value:
-          mod +
-          (skill.proficient ? profBonus : 0) +
-          (skill.expertise ? profBonus * 2 : 0),
-      };
-    });
+    return skills.map((skill) =>
+      isSkillsEditing
+        ? skill
+        : { ...skill, value: skillValue(skill, stats, profBonus) },
+    );
   }, [skills, stats, profBonus, isSkillsEditing]);
 
   const passivePerception =
     10 + (calculatedSkills.find((s) => s.name === 'perception')?.value || 0);
 
   const calculatedSavingThrows = React.useMemo(() => {
-    return savingThrows.map((st) => {
-      const statKey = st.name.toLowerCase() as keyof typeof stats;
-      const mod = abilityModifier(stats[statKey]);
-      return { ...st, value: mod + (st.proficient ? profBonus : 0) };
-    });
+    return savingThrows.map((st) => ({
+      ...st,
+      value: savingThrowValue(st, stats, profBonus),
+    }));
   }, [savingThrows, stats, profBonus]);
 
   const handleSaveProgression = React.useCallback(() => {
@@ -565,7 +539,10 @@ export function CompanionSheet({
                 key={`combat-${companion.id}`}
                 ref={combatRef}
                 characterId={`companion-${companion.id}`}
-                initialCombatStats={combatStats}
+                initialCombatStats={{
+                  ...combatStats,
+                  initiative: companion.initiative ?? 0,
+                }}
                 initialExhaustion={companion.exhaustion || 0}
                 initialHitDiceUsed={companion.hitDiceUsed ?? stableEmptyObject}
                 initialAttacks={companion.attacks ?? stableEmptyArray}
@@ -583,6 +560,7 @@ export function CompanionSheet({
                 activeCompactSection=""
                 manualHitDice={companion.hitDice || 'None'}
                 onManualHitDiceChange={(value) => onUpdate({ hitDice: value })}
+                onLongRest={() => onUpdate(longRestPatch(companion))}
               />
             )}
 

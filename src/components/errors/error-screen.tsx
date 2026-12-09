@@ -65,7 +65,7 @@ export function ErrorScreen({
     <AppFrame
       variant="plain"
       width="compact"
-      header={{ backHref: '/', authAction: errorHeaderAction(code) }}
+      header={{ authAction: errorHeaderAction(code) }}
     >
       <div className="flex flex-1 items-center justify-center py-6">
         <Card

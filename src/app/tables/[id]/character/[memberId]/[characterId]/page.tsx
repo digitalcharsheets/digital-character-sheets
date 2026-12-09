@@ -113,7 +113,6 @@ export default function PartyCharacterPage() {
         variant="party"
         character={state.character}
         permissions={state.permissions}
-        headerBackHref={tablePath(tableId)}
         bannerTestId="party-read-only-banner"
         bannerTitle={t('parties.readOnlySheetTitle')}
         bannerHint={t('parties.readOnlySheetHint')}

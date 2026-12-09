@@ -32,6 +32,7 @@ import {
 import { useCharacterContext, useTranslation } from '@/games/plugin-host';
 import { cn } from '@/lib/utils';
 
+import { calculateLevelFromExp } from '../experience';
 import type { DnDMulticlass } from '../types';
 
 // LANDMARK: MULTICLASS_REQUIREMENTS
@@ -81,29 +82,6 @@ const CLASS_TRANSLATION_KEYS: Record<string, string> = {
 };
 
 const DND_CLASSES = Object.keys(CLASS_TRANSLATION_KEYS);
-
-const calculateLevelFromExp = (exp: number): number => {
-  if (exp >= 355000) return 20;
-  if (exp >= 305000) return 19;
-  if (exp >= 265000) return 18;
-  if (exp >= 225000) return 17;
-  if (exp >= 195000) return 16;
-  if (exp >= 165000) return 15;
-  if (exp >= 140000) return 14;
-  if (exp >= 120000) return 13;
-  if (exp >= 100000) return 12;
-  if (exp >= 85000) return 11;
-  if (exp >= 64000) return 10;
-  if (exp >= 48000) return 9;
-  if (exp >= 34000) return 8;
-  if (exp >= 23000) return 7;
-  if (exp >= 14000) return 6;
-  if (exp >= 6500) return 5;
-  if (exp >= 2700) return 4;
-  if (exp >= 900) return 3;
-  if (exp >= 300) return 2;
-  return 1;
-};
 
 const EditSaveButton = ({
   editing,

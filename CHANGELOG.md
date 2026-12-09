@@ -20,6 +20,8 @@ of the app release and remain in the history below.
 
 ## [Unreleased]
 
+## [0.38.0] - 2026-12-09
+
 ### Added
 
 - Server foundation for game tables (`parties`, plan P1): one
@@ -63,6 +65,16 @@ of the app release and remain in the history below.
 - The HTTP API contract version is `1.3.0` (`X-API-Version`, OpenAPI
   `info.version`) because the party endpoints are new. The plugin SDK is
   `1.7.0` (`partySummary`).
+- The header's back arrow is now derived from a per-tab navigation trail
+  (`sessionStorage`, 20 places) instead of a `backHref` prop on each page. It
+  appears only when its target is neither the dashboard (the brand link
+  already goes there) nor the current place, and never on the dashboard
+  itself. Returning to the previous entry pops the trail, so the arrow does not
+  point forward after a "back". A cold entry falls back to the parent route
+  (`/new/manual` → `/new`, a sheet's history → the sheet); auth, error and
+  maintenance routes are excluded, admin tabs stay arrow-free on a cold entry,
+  and the trail is cleared on sign-in and sign-out. `?from=` on `/settings`
+  remains an explicit override.
 - Filled checkboxes no longer draw a checkmark inside: the checked state is the
   palette fill alone. The `hideIndicator` prop was removed; the DH
   characteristic dots keep the same size and hit box.
@@ -91,6 +103,9 @@ of the app release and remain in the history below.
   the long-gone `form-validation`/`locale` host specs, added the missing
   host specs), `@fast` size, tablet coverage, and the schema versions in
   `game-modules.md`/`data-storage.md`.
+- Game plugin: [D&D 5e 1.24.0](src/games/dnd5e/CHANGELOG.md) adds sheet schema
+  v3 with a migration, server-side invariants, `derive` level and hit-dice
+  rules and RU Player's Handbook terms; it keeps its own changelog and version.
 
 ## [0.37.0] - 2026-12-08
 

@@ -76,8 +76,16 @@ const DEFAULT_ROOT = path.resolve(HERE, '../..');
  * роутами. Остались осознанные тест-симы (parseIncomingGrants, hashInviteCode,
  * findPartyByInviteCode, revokePartyGrantsForCharacter) — 98 недостижим без
  * удаления покрытия; потолок опущен со 114 до фактических 105.
+ *
+ * 99 — D&D 5e перешёл на собственную `DND5E_SCHEMA_VERSION`, поэтому SDK-константа
+ * `CURRENT_SCHEMA_VERSION` больше не импортируется рантаймом: она остаётся
+ * публичным контрактом Plugin API, и её используют только host-тесты DH.
+ * Потолок поднят на 1 осознанно; когда SDK-константа уйдёт из публичного API,
+ * потолок вернётся к 98.
+ *
+ * После merge party API + D&D schema v3: 105 партийных и 1 SDK-символ.
  */
-export const TEST_ONLY_MAX = 105;
+export const TEST_ONLY_MAX = 106;
 
 /** Файлы, которые Next или генератор вызывает сам, а не по импорту. */
 const ENTRY_PATTERNS = [

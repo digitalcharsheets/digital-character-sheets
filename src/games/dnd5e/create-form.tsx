@@ -44,8 +44,10 @@ import {
 } from '@/lib/form-validation';
 
 import type { CreateFormProps } from '../types';
-import { calculateLevelFromExp, createDnd5eDefaults } from './defaults';
+import { hitDieForClass } from './classes';
+import { createDnd5eDefaults } from './defaults';
 import { abilityModifier } from './derive';
+import { calculateLevelFromExp } from './experience';
 
 // Map internal English names to translation keys
 const RACE_TRANSLATION_KEYS: Record<string, string> = {
@@ -198,7 +200,7 @@ const DND_ALIGNMENTS = [
   'Neutral Good',
   'Chaotic Good',
   'Lawful Neutral',
-  'True Neutral',
+  'Neutral',
   'Chaotic Neutral',
   'Lawful Evil',
   'Neutral Evil',
@@ -210,7 +212,7 @@ const ALIGNMENT_TRANSLATION_KEYS: Record<string, string> = {
   'Neutral Good': 'dnd.alignmentNeutralGood',
   'Chaotic Good': 'dnd.alignmentChaoticGood',
   'Lawful Neutral': 'dnd.alignmentLawfulNeutral',
-  'True Neutral': 'dnd.alignmentTrueNeutral',
+  Neutral: 'dnd.alignmentTrueNeutral',
   'Chaotic Neutral': 'dnd.alignmentChaoticNeutral',
   'Lawful Evil': 'dnd.alignmentLawfulEvil',
   'Neutral Evil': 'dnd.alignmentNeutralEvil',
@@ -316,6 +318,7 @@ export function DndCharacterForm({ onCreated }: CreateFormProps = {}) {
 
   const watchedExp = form.watch('experiencePoints');
   const watchedCon = form.watch('constitution');
+  const watchedClass = form.watch('characterClass');
 
   React.useEffect(() => {
     if (watchedExp !== undefined) {
@@ -324,11 +327,11 @@ export function DndCharacterForm({ onCreated }: CreateFormProps = {}) {
   }, [watchedExp, form]);
 
   React.useEffect(() => {
-    if (form.getValues('level') === 1) {
-      const conMod = abilityModifier(watchedCon);
-      form.setValue('max', Math.max(1, 8 + conMod));
-    }
-  }, [watchedCon, form]);
+    if (form.getValues('level') !== 1) return;
+    // HP первого уровня = максимум кости класса + мод Тел (PHB).
+    const conMod = abilityModifier(watchedCon);
+    form.setValue('max', Math.max(1, hitDieForClass(watchedClass) + conMod));
+  }, [watchedClass, watchedCon, form]);
 
   const handleInvalid = (errors: FieldErrors) => {
     // RHF фокусирует только «нативные» поля; Select на мобильном может

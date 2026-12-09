@@ -1,7 +1,7 @@
 import { createExcelSections } from '../shared/excel';
 import type { ExcelSection, ExportTranslate, GameExportConfig } from '../types';
 import { abilityModifier } from './derive';
-import type { DnD5eCharacter } from './types';
+import { DAMAGE_TYPE_LABEL_KEYS, type DnD5eCharacter } from './types';
 
 /**
  * ─── LANDMARK: DND5E EXCEL ─────────────────────────────────────────────────
@@ -67,7 +67,10 @@ export function buildDnd5eExcelSections(
 
   if (config.includeCombat) {
     w.section('dnd.excel.combat');
+    const dexterityModifier = abilityModifier(character.stats.dexterity);
+    const initiative = dexterityModifier + (character.initiative ?? 0);
     w.row('dnd.excel.armorClass', character.armorClass);
+    w.row('dnd.initiative', `${initiative >= 0 ? '+' : ''}${initiative}`);
     w.row('dnd.excel.speed', `${character.speed} ft.`);
     w.row(
       'dnd.excel.hitPoints',
@@ -122,14 +125,24 @@ export function buildDnd5eExcelSections(
     w.tableHeader([
       'dnd.excel.name',
       'dnd.excel.ability',
+      'dnd.atkBonus',
       'dnd.excel.damage',
+      'dnd.damageType',
       'dnd.excel.notes',
     ]);
     for (const attack of character.attacks ?? []) {
+      const abilityScore =
+        attack.ability === 'none' ? 10 : character.stats[attack.ability];
+      const attackTotal =
+        abilityModifier(abilityScore) +
+        (attack.useProficiencyBonus ? character.proficiencyBonus : 0) +
+        (attack.attackBonus ?? 0);
       w.tableRow([
         attack.name,
         attack.ability,
+        `${attackTotal >= 0 ? '+' : ''}${attackTotal}`,
         `${attack.damageDice} ${attack.damageModifier}`.trim(),
+        attack.damageType ? t(DAMAGE_TYPE_LABEL_KEYS[attack.damageType]) : '',
         attack.notes ?? '',
       ]);
     }
@@ -147,6 +160,7 @@ export function buildDnd5eExcelSections(
       for (const entry of entries) {
         w.raw(
           `    ${entry.id}`,
+          entry.class ?? '',
           entry.ability,
           entry.attackBonus,
           String(entry.saveDC),
@@ -164,8 +178,19 @@ export function buildDnd5eExcelSections(
 
     if ((character.spells ?? []).length > 0) {
       w.sub('dnd.excel.spells');
+      w.tableHeader([
+        'dnd.excel.name',
+        'dnd.excel.level',
+        'dnd.prepared',
+        'dnd.excel.notes',
+      ]);
       for (const spell of character.spells) {
-        w.raw(`    ${spell.name}`, String(spell.level), spell.notes);
+        w.tableRow([
+          spell.name,
+          spell.level,
+          spell.prepared ?? false,
+          spell.notes,
+        ]);
       }
     }
   }
@@ -210,6 +235,9 @@ export function buildDnd5eExcelSections(
       'dnd.excel.proficiencies',
       w.list(character.otherProficienciesAndLanguages),
     );
+    w.row('dnd.treasure', character.treasure);
+    w.row('dnd.symbol', character.symbol);
+    w.row('dnd.allies', w.list(character.allies ?? [], 'name'));
   }
 
   if (config.includeCompanions) {

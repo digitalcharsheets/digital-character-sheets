@@ -167,8 +167,16 @@ describe('derive: dnd5e считает по правилам 5e', () => {
   const plugin = plugins.find((item) => item.manifest.id === 'dnd5e')!;
   const derive = plugin.derive as Derive;
 
+  // Минимальный опыт для уровня: derive считает уровень из `experiencePoints`,
+  // поэтому helper задаёт согласованную пару, иначе тест проверял бы не тот
+  // уровень. Значения — таблица PHB.
+  const XP_FOR_LEVEL = [
+    0, 300, 900, 2700, 6500, 14000, 23000, 34000, 48000, 64000, 85000, 100000,
+    120000, 140000, 165000, 195000, 225000, 265000, 305000, 355000,
+  ];
+
   function dnd(overrides: Record<string, unknown> = {}) {
-    return {
+    const merged = {
       ...demo(plugin),
       level: 1,
       proficiencyBonus: 2,
@@ -202,6 +210,11 @@ describe('derive: dnd5e считает по правилам 5e', () => {
         },
       ],
       ...overrides,
+    };
+    const level = typeof merged.level === 'number' ? merged.level : 1;
+    return {
+      ...merged,
+      experiencePoints: XP_FOR_LEVEL[level - 1] ?? 0,
     };
   }
 

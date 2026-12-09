@@ -11,6 +11,7 @@ import { useCharacterContext, useTranslation } from '@/games/plugin-host';
 import { cn } from '@/lib/utils';
 
 import { abilityModifier, deriveDnd5e } from './derive';
+import { longRestPatch } from './rest';
 import { DndAttunementSection } from './sections/attunement-section';
 import { DndCharacterInfoSection } from './sections/character-info-section';
 import { DndCombatSection } from './sections/combat-section';
@@ -271,6 +272,12 @@ export const DndSheet = React.forwardRef<any, DndSheetProps>(
 
     const calculatedSavingThrows = derived.savingThrows;
 
+    // Долгий отдых — по PHB: хиты, половина костей, ячейки, истощение −1,
+    // временные хиты и спасброски от смерти. Патч собирает чистая функция.
+    const handleLongRest = React.useCallback(() => {
+      updateCharacter(character.id, longRestPatch(character));
+    }, [character, updateCharacter]);
+
     const handleSaveProgression = React.useCallback(() => {
       updateCharacter(character.id, { ...progressionData });
       setIsProgressionEditing(false);
@@ -506,6 +513,9 @@ export const DndSheet = React.forwardRef<any, DndSheetProps>(
                   flaws: character.flaws || [],
                   featuresAndTraits: character.featuresAndTraits || [],
                   divineBoons: character.divineBoons || [],
+                  treasure: character.treasure,
+                  symbol: character.symbol,
+                  allies: character.allies,
                 }}
               />
             )}
@@ -659,6 +669,7 @@ export const DndSheet = React.forwardRef<any, DndSheetProps>(
             initialCombatStats={{
               armorClass: character.armorClass,
               speed: character.speed,
+              initiative: character.initiative ?? 0,
               hitPoints: character.hitPoints || {
                 current: baseMaxHp,
                 max: baseMaxHp,
@@ -679,6 +690,7 @@ export const DndSheet = React.forwardRef<any, DndSheetProps>(
             isCompactView={isPhoneView}
             isPhoneView={isPhoneView}
             activeCompactSection={activeCompactSection}
+            onLongRest={handleLongRest}
           />
 
           <div
@@ -703,6 +715,9 @@ export const DndSheet = React.forwardRef<any, DndSheetProps>(
                     flaws: character.flaws || [],
                     featuresAndTraits: character.featuresAndTraits || [],
                     divineBoons: character.divineBoons || [],
+                    treasure: character.treasure,
+                    symbol: character.symbol,
+                    allies: character.allies,
                   }}
                 />
                 <DndAttunementSection

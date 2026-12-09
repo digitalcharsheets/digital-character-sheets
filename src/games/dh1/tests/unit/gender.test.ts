@@ -112,9 +112,9 @@ describe('схемы: в данных только код', () => {
 });
 
 describe('версия схемы и отображение', () => {
-  it('DH1 — 9, D&D 5e остаётся 2', () => {
+  it('DH1 — 9, D&D 5e стало 3', () => {
     expect(DH1_SCHEMA_VERSION).toBe(10);
-    expect(getGameModule('dnd5e')?.schemaVersion).toBe(2);
+    expect(getGameModule('dnd5e')?.schemaVersion).toBe(3);
   });
 
   it('подпись берётся из i18n, Excel не показывает код', () => {

@@ -192,7 +192,7 @@ function ProfileSettingsContent() {
     <AppFrame
       variant="wide"
       width="narrow"
-      header={{ backHref: !isFromDashboard ? backTarget : undefined }}
+      header={{ back: !isFromDashboard ? backTarget : undefined }}
     >
       <div className="mx-auto max-w-2xl">
         <PageHeader

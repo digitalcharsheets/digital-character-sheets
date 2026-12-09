@@ -157,6 +157,7 @@ describe('GET /api/admin/users/[uid]/characters', () => {
         id: 'dnd-1',
         name: 'Ragnar Testborn',
         level: 3,
+        experiencePoints: 900,
       }),
     );
     await saveCharacterToServer(

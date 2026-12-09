@@ -259,7 +259,7 @@ export default function ArchivePage() {
   };
 
   return (
-    <AppFrame width="wide" header={{ backHref: '/' }}>
+    <AppFrame width="wide" header={{}}>
       <div className="mx-auto max-w-4xl space-y-4" data-testid="archive-page">
         <PageHeader
           title={t('common.archiveTitle')}

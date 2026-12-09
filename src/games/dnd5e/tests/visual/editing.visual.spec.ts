@@ -39,6 +39,8 @@ test.describe('редактирование D&D', { tag: '@plugin:dnd5e' }, () =
 
       const info = page.locator('#character-info-card:visible').first();
       await startEditing(info);
+      // Имя персонажа редактируется в той же карточке (регрессия: поля не было).
+      await expectInputValue(info, 'Seraphina Vael');
       await screenshotElement(info, 'sheet-dnd-edit-info-en.png');
 
       // Характеристики: 6 числовых полей с примерными значениями.
@@ -86,11 +88,19 @@ test.describe('редактирование D&D', { tag: '@plugin:dnd5e' }, () =
       );
       await screenshotElement(combat, 'sheet-dnd-edit-combat-en.png');
 
+      // Боевые характеристики: AC, бонус инициативы (Alert +3), скорость.
+      const combatStats = page.locator('#combat-stats-card:visible').first();
+      await startEditing(combatStats);
+      await expect(
+        combatStats.locator('input[type="number"]').nth(1),
+      ).toHaveValue('3');
+
       const attacks = page
         .locator('#attacks-and-spellcasting-box:visible')
         .first();
       await startEditing(attacks);
       await expectInputValue(attacks, 'Fire Bolt');
+      await expect(attacks.getByText('Damage Type').first()).toBeVisible();
       await screenshotElement(attacks, 'sheet-dnd-edit-attacks-en.png');
 
       // Инвентарь: деньги и предметы (Spellbook и т.д.).
@@ -128,6 +138,9 @@ test.describe('редактирование D&D', { tag: '@plugin:dnd5e' }, () =
       const spells = page.locator('#spells-section:visible').first();
       await startEditingAll(spells);
       await expectInputValue(spells, 'Shield');
+      await expect(
+        spells.getByRole('checkbox', { name: 'Prepared' }).first(),
+      ).toBeVisible();
       await screenshotElement(spells, 'sheet-dnd-edit-spells-en.png');
 
       const companions = page.locator('#companions-section:visible').first();
@@ -140,6 +153,12 @@ test.describe('редактирование D&D', { tag: '@plugin:dnd5e' }, () =
       await expectInputValue(
         narrative,
         'I quote obscure texts at every opportunity.',
+      );
+      // Сокровища/символ/союзники — отдельная карточка со своим Edit.
+      const treasure = page.locator('#narrative-treasure-card:visible').first();
+      await startEditing(treasure);
+      await expect(treasure.locator('textarea').first()).toHaveValue(
+        'Scepter of the Nameless Star (not sold)',
       );
       await screenshotElement(narrative, 'sheet-dnd-edit-narrative-en.png');
     },

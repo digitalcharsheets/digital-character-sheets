@@ -9,6 +9,36 @@ plugin. The format follows
 when the stored character format changes, and the migration is listed with the
 release that introduced it.
 
+## [1.24.0] - 2026-12-09
+
+### Added
+
+- Sheet schema v3: optional initiative bonus, prepared spells, attack bonus and
+  damage type, treasure and symbol, allies and organizations, and the
+  spellcasting class of each spellcasting entry.
+- Server-side invariants: multiclass totals and expertise without proficiency
+  are rejected with `invalid_invariant`; `derive` now recalculates the level
+  from experience and the hit dice string from class and level.
+
+### Changed
+
+- Russian terms follow the RU Player's Handbook: Acolyte is «Прислужник»,
+  Wisdom skills use «(Мдр)», bonds are «Привязанности», features are
+  «Умения и черты», and the spellcasting section no longer shares the
+  «Заклинания» label with the spell list.
+- Epic boon descriptions are more precise and fully Russian: spell names are
+  translated («Туманный шаг», «Огненные ладони», «Волна грома», «Уход в иной
+  мир», «Рывок», «Отход», «Сл 15»), and the Combat Prowess wording restores the
+  melee-weapon-attack restriction. Texts stay short mechanics, not DMG prose.
+- The dictionary gate also checks every literal plugin key against both
+  locales, the 26 boon name/description pairs, and the absence of English spell
+  names in RU boon descriptions.
+- The long rest action applies the PHB effects (hit points, half of the spent
+  Hit Dice, spell slots, one exhaustion level, temporary hit points and death
+  saves) instead of resetting every Hit Die.
+- Ally notes stay separate from stat-block companions; more than three attuned
+  items remain a UI warning.
+
 ## [1.23.0] - 2026-12-06
 
 ### Added

@@ -43,7 +43,7 @@ export function UnavailableState({
   const { t } = useTranslation();
 
   return (
-    <AppFrame width="full" variant="plain" header={{ backHref: '/' }}>
+    <AppFrame width="full" variant="plain" header={{}}>
       <div className="flex flex-1 items-center justify-center">
         <Card className="w-full max-w-md" data-testid={testId}>
           <CardHeader>

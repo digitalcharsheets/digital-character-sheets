@@ -41,6 +41,7 @@ export function buildDnd5ePortableJson(
   if (config.includeCombat) {
     Object.assign(result, {
       armorClass: character.armorClass,
+      initiative: character.initiative,
       speed: character.speed,
       hitPoints: character.hitPoints,
       hpTracking: character.hpTracking,
@@ -85,6 +86,9 @@ export function buildDnd5ePortableJson(
       bonds: character.bonds,
       flaws: character.flaws,
       featuresAndTraits: character.featuresAndTraits,
+      treasure: character.treasure,
+      symbol: character.symbol,
+      allies: character.allies,
     });
   }
 
