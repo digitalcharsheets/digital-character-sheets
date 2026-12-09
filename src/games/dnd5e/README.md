@@ -50,6 +50,17 @@ boons and narrative.
 - **Migrations** — `1 → 2` drops the legacy `edition` field; `2 → 3` adds the
   optional fields and canonicalises `True Neutral` → `Neutral`. Both steps are
   idempotent.
+- **House rules and free text** — conditions (the 14 appendix conditions),
+  concentration and temporary effects stay free text (`hpTracking`, notes); the
+  sheet does not impose a structured condition list. A long rest applies the
+  PHB effects (hit points, half of the spent Hit Dice, spell slots, one
+  exhaustion level, temporary hit points and death saves); a short rest is
+  manual because the sheet does not roll dice. Attunement above three items is
+  a warning, never a silent row deletion.
+- **Localization** — the Russian dictionary follows the Russian Player's
+  Handbook (Внимательность, Анализ, «(Мдр)», «Прислужник»). The official
+  Russian character sheet uses «Восприятие»/«Расследование»; the difference is
+  documented rather than mixed.
 
 ## Tests
 
@@ -66,7 +77,14 @@ with `npm run test:plugin -- dnd5e` (or the whole `npm test`):
   `plugin.json#aliases`;
 - `bulk-editor.test.ts` — the ability-score and vitals tables behind
   `/stats-editor`;
-- `i18n-labels.test.ts` — the dictionary-usage guard for unused keys.
+- `derive.test.ts` — PHB formulas: modifiers, proficiency bonus, experience,
+  expertise, saves, spell DC/attack, hit dice;
+- `rest.test.ts` — long-rest effects and the half Hit Dice allowance;
+- `invariants.test.ts` — the `validate` hook (multiclass, expertise);
+- `normalize.test.ts` — start/save normalization does not invent new fields;
+- `schema-v3.test.ts` — the optional v3 fields, migration and export;
+- `i18n-labels.test.ts` — the dictionary-usage guard: unused keys, every
+  literal key in both locales, boon pairs and no English spell names in RU.
 
 Visual specs live in [`tests/visual/`](tests/visual) and run with
 `npm run test:visual:plugin -- dnd5e`: `create-form`, `creation`, `demo`,

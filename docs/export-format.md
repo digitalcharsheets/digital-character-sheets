@@ -74,8 +74,8 @@ import: the revision belongs to one file on one server, and a sheet written into
 another account starts its own count.
 
 Exports always use format **3.0**. Each character has a machine `systemId`
-(`dnd5e`, `dh1`, `dh2`), the module `schemaVersion` (`2` for `dnd5e`, `10` for
-`dh1`, `6` for `dh2`), and the legacy `gameSystem` mirror
+(`dnd5e`, `dh1`, `dh2`), the module `schemaVersion` (`3` for `dnd5e`, `10` for
+`dh1`, `8` for `dh2`), and the legacy `gameSystem` mirror
 that is kept for consumers still being migrated. Dark Heresy divination fields
 are stable IDs (`"divination": "mutationWithout"`,
 `"divinationEffect": "minorMutation"`), and the gender is the canonical code
