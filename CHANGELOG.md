@@ -20,6 +20,8 @@ of the app release and remain in the history below.
 
 ## [Unreleased]
 
+## [0.38.0] - 2026-12-09
+
 ### Added
 
 - API failures that used to pass silently now reach the user as a destructive
@@ -73,6 +75,9 @@ of the app release and remain in the history below.
   the long-gone `form-validation`/`locale` host specs, added the missing
   host specs), `@fast` size, tablet coverage, and the schema versions in
   `game-modules.md`/`data-storage.md`.
+- Game plugin: [D&D 5e 1.24.0](src/games/dnd5e/CHANGELOG.md) adds sheet schema
+  v3 with a migration, server-side invariants, `derive` level and hit-dice
+  rules and RU Player's Handbook terms; it keeps its own changelog and version.
 
 ## [0.37.0] - 2026-12-08
 
