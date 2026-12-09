@@ -926,7 +926,21 @@ export async function openCreationForm(
   game: string,
   edition: string,
 ): Promise<void> {
-  await page.getByRole('link', { name: 'Create New Character' }).click();
+  // Пустой аккаунт видит first-run «Я играю» вместо плитки персонажа;
+  // обе дороги ведут на /new. Ждём любую из них: дашборд решает, какую
+  // показать, только после ответа `/api/parties`.
+  const welcomeCreate = page.getByTestId('welcome-player-create');
+  const characterTile = page.getByRole('link', {
+    name: 'Create New Character',
+  });
+  await expect(welcomeCreate.or(characterTile)).toBeVisible({
+    timeout: 30_000,
+  });
+  if (await welcomeCreate.isVisible()) {
+    await welcomeCreate.click();
+  } else {
+    await characterTile.click();
+  }
   await page.waitForURL(/\/new$/, { timeout: 15_000 });
 
   await page.getByTestId(`create-game-${game}`).click();

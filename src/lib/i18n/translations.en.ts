@@ -69,6 +69,21 @@ export const enTranslations = {
   'parties.lastSession': 'Last session',
   'parties.noSessions': 'No sessions yet',
   'parties.archived': 'Archived',
+  'parties.tablesButton': 'Tables ({count})',
+  'parties.tablesTitle': 'Character tables',
+  'parties.tablesEmpty': 'This character is not attached to a table yet.',
+  'parties.tablesEmptyHint':
+    'Attach the sheet from the table: open the table and add it there.',
+  'parties.multiTableWarning_one':
+    'This sheet is in {count} table. HP, inventory and notes are shared; create a copy for a separate branch.',
+  'parties.multiTableWarning_few':
+    'This sheet is in {count} tables. HP, inventory and notes are shared; create a copy for a separate branch.',
+  'parties.multiTableWarning_many':
+    'This sheet is in {count} tables. HP, inventory and notes are shared; create a copy for a separate branch.',
+  'parties.multiTableWarning_other':
+    'This sheet is in {count} tables. HP, inventory and notes are shared; create a copy for a separate branch.',
+  'parties.multiTableLimit': 'Up to {limit} tables per sheet.',
+  'parties.attachFromTable': 'Attaching is done from the table',
   // ─── parties: table page, roster, docs, journal, members ───
   'parties.tabsOverview': 'Overview',
   'parties.tabsCharacters': 'Characters',

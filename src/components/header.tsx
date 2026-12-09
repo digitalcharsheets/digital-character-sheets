@@ -74,6 +74,11 @@ interface HeaderProps {
   onShareClick?: () => void;
   /** Открыть историю изменений листа. */
   onHistoryClick?: () => void;
+  /**
+   * Готовый контрол «Столы (N)» для листа: попап владеет данными и разметкой,
+   * шапка только ставит его в группу действий. Так шапка не знает про партии.
+   */
+  tablesAction?: React.ReactNode;
   mobileActions?: React.ReactNode;
   /**
    * Гостевая страница живёт по токену: `useParams().id` там не id листа.
@@ -112,6 +117,7 @@ export function Header({
   onJournalClick,
   onShareClick,
   onHistoryClick,
+  tablesAction,
   mobileActions,
   characterOverride,
   hideCompactToggle = false,
@@ -365,8 +371,9 @@ export function Header({
             слева, иконки приложения — справа. */}
             {displayCharacter &&
               !isSmallScreen &&
-              (!readOnly || onNotesClick || onJournalClick) && (
+              (!readOnly || onNotesClick || onJournalClick || tablesAction) && (
                 <div className="header-sheet-actions flex flex-wrap items-center gap-2">
+                  {tablesAction}
                   {(onNotesClick || onJournalClick) && (
                     <div className="flex items-center gap-1.5 md:gap-2">
                       {onNotesClick && (

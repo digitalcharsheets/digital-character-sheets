@@ -8,6 +8,7 @@ import { DynamicFavicon } from '@/components/dynamic-favicon';
 import { AppFrame } from '@/components/layout/app-frame';
 import { GameThemeScope } from '@/components/layout/game-theme-scope';
 import { PageLoader } from '@/components/loader';
+import { CharacterTablesPopover } from '@/components/parties/character-tables-popover';
 import { ShareDialog } from '@/components/share/share-dialog';
 import { CharacterSheet } from '@/components/sheets/character-sheet';
 import { CompactSidebar } from '@/components/sheets/compact-sidebar';
@@ -237,6 +238,9 @@ export default function CharacterPage() {
           width="full"
           header={{
             readOnly: isReadOnly,
+            // Попап показывает только столы владельца: API отвечает по uid
+            // сессии, поэтому мастер из стола этот список не получит.
+            tablesAction: <CharacterTablesPopover characterId={character.id} />,
             onNotesClick: isReadOnly ? undefined : () => setNotesOpen(true),
             onJournalClick: isReadOnly ? undefined : () => setJournalOpen(true),
             onShareClick: isReadOnly ? undefined : () => setShareOpen(true),

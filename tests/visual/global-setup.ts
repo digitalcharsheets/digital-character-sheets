@@ -1402,11 +1402,13 @@ function seedPartyFixtures(
       (fixture) => fixture.defaultStatus !== 'test',
     );
     const gmFixture = published[0] ?? fixtures[0];
-    const playerFixture = published[1] ?? gmFixture;
     const gmSystemId = gmFixture?.pluginId ?? 'test-system';
-    const playerSystemId = playerFixture?.pluginId ?? gmSystemId;
+    // Оба стола одной редакции: лист воркера привязан к обоим, и попап
+    // «Столы (N)» показывает настоящий multi-table warning. Разные редакции
+    // такой сценарий не воспроизводят — грант между ними запрещён.
+    const playerSystemId = gmSystemId;
     const gmTemplate = gmFixture?.character ?? {};
-    const playerTemplate = playerFixture?.character ?? {};
+    const playerTemplate = gmTemplate;
     const characterIds = fixtures
       .map((fixture) => worker.characters[fixture.segment])
       .filter((id): id is string => Boolean(id));
@@ -1481,7 +1483,7 @@ function seedPartyFixtures(
     });
 
     const gmCharacterId = characterIds[0] ?? 'visualsheet-one';
-    const playerCharacterId = characterIds[1] ?? gmCharacterId;
+    const playerCharacterId = gmCharacterId;
 
     partyFiles(
       dataDir,

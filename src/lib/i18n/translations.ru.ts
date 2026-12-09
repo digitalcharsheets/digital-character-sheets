@@ -69,6 +69,21 @@ export const ruTranslations = {
   'parties.lastSession': 'Последняя сессия',
   'parties.noSessions': 'Сессий ещё не было',
   'parties.archived': 'В архиве',
+  'parties.tablesButton': 'Столы ({count})',
+  'parties.tablesTitle': 'Столы персонажа',
+  'parties.tablesEmpty': 'Персонаж пока не привязан ни к одному столу.',
+  'parties.tablesEmptyHint':
+    'Привязка — из стола: откройте стол и добавьте лист там.',
+  'parties.multiTableWarning_one':
+    'Лист в {count} столе. НР, инвентарь и заметки общие; для отдельной ветки создайте копию.',
+  'parties.multiTableWarning_few':
+    'Лист в {count} столах. НР, инвентарь и заметки общие; для отдельной ветки создайте копию.',
+  'parties.multiTableWarning_many':
+    'Лист в {count} столах. НР, инвентарь и заметки общие; для отдельной ветки создайте копию.',
+  'parties.multiTableWarning_other':
+    'Лист в {count} столах. НР, инвентарь и заметки общие; для отдельной ветки создайте копию.',
+  'parties.multiTableLimit': 'До {limit} столов на лист.',
+  'parties.attachFromTable': 'Привязка выполняется из стола',
   // ─── parties: страница стола, ростер, документы, журнал, участники ───
   'parties.tabsOverview': 'Обзор',
   'parties.tabsCharacters': 'Персонажи',
