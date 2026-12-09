@@ -162,7 +162,7 @@ describe('exportCharacterToExcel (xlsx)', () => {
       const rows = readRows(result.filename!);
       const labels = rows.map((r) => String(r[0] ?? '').trim());
       expect(labels).toContain('ХАРАКТЕРИСТИКИ');
-      expect(labels).toContain('Класс брони');
+      expect(labels).toContain('Класс доспеха');
       expect(labels).toContain('Уровень');
       expect(labels).toContain('ИСТОРИЯ И ЗАМЕТКИ');
       expect(labels).not.toContain('Ability Scores');

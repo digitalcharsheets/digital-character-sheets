@@ -103,4 +103,69 @@ describe('D&D 5e: словарь без мёртвых ключей', () => {
       'ключи без применения: удалить из en/ru или объявить динамическое семейство',
     ).toEqual([]);
   });
+
+  it('каждый литеральный ключ плагина есть в обеих локалях', () => {
+    const text = codeText();
+    const referenced = new Set(
+      [...text.matchAll(/['"](dnd(?:5e)?\.[A-Za-z0-9_.-]+)['"]/g)].map(
+        (match) => match[1],
+      ),
+    );
+    expect(referenced.size, 'ключей в коде не найдено').toBeGreaterThan(200);
+    const missingEn = [...referenced].filter(
+      (key) => !Object.hasOwn(translations.en, key),
+    );
+    const missingRu = [...referenced].filter(
+      (key) => !Object.hasOwn(translations.ru, key),
+    );
+    expect(missingEn, 'ключи без записи в en').toEqual([]);
+    expect(missingRu, 'ключи без записи в ru').toEqual([]);
+  });
+
+  it('каждая пара дар ↔ описание полная', () => {
+    const names = Object.keys(translations.en)
+      .filter(
+        (key) =>
+          key.startsWith('dnd.boon') &&
+          !key.endsWith('Desc') &&
+          !key.includes('Placeholder') &&
+          key !== 'dnd.boon' &&
+          key !== 'dnd.boonName',
+      )
+      .sort();
+    expect(names.length, 'даров должно быть 26').toBe(26);
+    const missingDesc = names.filter(
+      (name) => !Object.hasOwn(translations.en, `${name}Desc`),
+    );
+    expect(missingDesc, 'дар без описания EN').toEqual([]);
+    const orphanDesc = Object.keys(translations.en)
+      .filter((key) => key.startsWith('dnd.boon') && key.endsWith('Desc'))
+      .filter((key) => !Object.hasOwn(translations.en, key.slice(0, -4)));
+    expect(orphanDesc, 'описание без дара').toEqual([]);
+    const ruMissing = Object.keys(translations.en)
+      .filter((key) => key.startsWith('dnd.boon'))
+      .filter((key) => !Object.hasOwn(translations.ru, key));
+    expect(ruMissing, 'дар без RU-перевода').toEqual([]);
+  });
+
+  it('в RU-описаниях даров нет английских названий заклинаний', () => {
+    const englishTerms = [
+      'Misty Step',
+      'Burning Hands',
+      'Thunderwave',
+      'Plane Shift',
+      'Darkness',
+      'Dash',
+      'Disengage',
+      'DC 15',
+    ];
+    const offenders = Object.entries(translations.ru)
+      .filter(([key]) => key.startsWith('dnd.boon') && key.endsWith('Desc'))
+      .flatMap(([key, value]) =>
+        englishTerms
+          .filter((term) => String(value).includes(term))
+          .map((term) => `${key}: ${term}`),
+      );
+    expect(offenders, 'английские термины в RU-дарах').toEqual([]);
+  });
 });
