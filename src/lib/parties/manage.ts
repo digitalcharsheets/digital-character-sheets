@@ -142,7 +142,7 @@ export async function updatePartyDetails(
       error: 'Party not found.',
     };
   }
-  return { ok: true, party: toPartyView(saved, member) };
+  return { ok: true, party: await toPartyView(saved, member) };
 }
 
 export type DeletePartyOutcome =

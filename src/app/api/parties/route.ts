@@ -100,7 +100,7 @@ export async function POST(request: Request) {
   return NextResponse.json(
     {
       success: true,
-      party: toPartyView(party, party.members[0]),
+      party: await toPartyView(party, party.members[0]),
       invite: invite.ok
         ? {
             code: invite.code,

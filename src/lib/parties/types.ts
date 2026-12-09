@@ -102,6 +102,13 @@ export interface PartyView {
   memberCount: number;
   grantCount: number;
   activeGrantCount: number;
+  /**
+   * Дата последней сессии журнала (`YYYY-MM-DD`) или `null`, если сессий ещё
+   * нет. Считается по `journal.json`, а не по `updatedAt`: правка названия
+   * стола не должна выглядеть как сыгранная сессия, а запись журнала не
+   * двигает ревизию партии.
+   */
+  lastSessionAt: string | null;
   settings: PartySettings;
 }
 

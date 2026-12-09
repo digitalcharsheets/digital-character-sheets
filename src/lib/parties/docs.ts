@@ -866,6 +866,28 @@ export async function deleteShared(
 
 // ── журнал сессий ──────────────────────────────────────────────────────────
 
+/**
+ * Дата последней сессии журнала (`YYYY-MM-DD`) или `null`, если сессий нет.
+ *
+ * Витрине стола нужна одна дата, а не весь журнал с recap-ами: список «мои
+ * столы» не должен тянуть документы. Чтение идёт через тот же кэш, что и
+ * `listJournal`, поэтому вызов не добавляет дискового ввода на каждый ререндер.
+ */
+export async function getPartyLastSessionAt(
+  partyId: string,
+): Promise<string | null> {
+  const file = await readDocFile<StoredSessionDoc>(
+    partyId,
+    'journal',
+    fileConfig('journal'),
+  );
+  let latest: string | null = null;
+  for (const doc of file.docs) {
+    if (latest === null || doc.date > latest) latest = doc.date;
+  }
+  return latest;
+}
+
 export async function listJournal(
   party: PartyRecordV1,
   member: PartyMemberRecord,

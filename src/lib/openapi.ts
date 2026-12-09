@@ -1302,6 +1302,7 @@ export const openApiDocument = {
           'memberCount',
           'grantCount',
           'activeGrantCount',
+          'lastSessionAt',
           'settings',
         ],
         properties: {
@@ -1322,6 +1323,13 @@ export const openApiDocument = {
           memberCount: { type: 'integer' },
           grantCount: { type: 'integer' },
           activeGrantCount: { type: 'integer' },
+          lastSessionAt: {
+            type: 'string',
+            format: 'date',
+            nullable: true,
+            description:
+              'Date of the latest journal session (`YYYY-MM-DD`), or null when the journal is empty.',
+          },
           settings: ref('PartySettings'),
         },
         additionalProperties: false,

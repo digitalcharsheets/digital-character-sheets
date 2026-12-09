@@ -30,6 +30,8 @@ import { ImportCharacterDialog } from '@/components/import-character-dialog';
 import { AppFrame } from '@/components/layout/app-frame';
 import { PageHeader } from '@/components/layout/page-header';
 import { PageLoader } from '@/components/loader';
+import { DashboardTables } from '@/components/parties/dashboard-tables';
+import { WelcomeTracks } from '@/components/parties/welcome-tracks';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -46,7 +48,9 @@ import { resolveCharacterSystemId } from '@/games/character-system';
 import { getPluginManifest } from '@/games/registry';
 import type { SystemId } from '@/games/types';
 import { useEditionThemeFlags } from '@/hooks/use-edition-theme';
+import { usePartyList } from '@/hooks/use-party-list';
 import { useUISettings } from '@/hooks/use-ui-settings';
+import { useWelcomeDismissed } from '@/hooks/use-welcome-dismissed';
 import { gameAccentCss } from '@/lib/game-theme';
 import { cn } from '@/lib/utils';
 
@@ -68,6 +72,13 @@ export default function DashboardPage() {
   const { user, isUserLoading } = useLocalAuth();
   const { t } = useTranslation();
   const [isRetrying, setIsRetrying] = useState(false);
+  const [welcomeDismissed, dismissWelcome] = useWelcomeDismissed();
+  const {
+    parties,
+    hasLoaded: partiesLoaded,
+    loadFailed: partiesLoadFailed,
+    reload: reloadParties,
+  } = usePartyList(Boolean(user));
 
   // Перетаскивание карточек: тянем только за ручку (сенсоры навешаны на неё),
   // поэтому клик по карточке и выделение текста не превращаются в drag.
@@ -150,6 +161,16 @@ export default function DashboardPage() {
     return <DemoLandingView />;
   }
 
+  // Первый вход показываем только пустому аккаунту и только когда список
+  // столов уже ответил: иначе экран мигнул бы до загрузки.
+  const isFirstRun =
+    partiesLoaded &&
+    !partiesLoadFailed &&
+    parties.length === 0 &&
+    characters.length === 0 &&
+    !pendingDraft &&
+    !welcomeDismissed;
+
   return (
     <>
       <DynamicFavicon />
@@ -199,130 +220,151 @@ export default function DashboardPage() {
         )}
 
         <PageHeader
-          title={t('common.existingCharacters')}
-          description={t('common.companionText')}
+          eyebrow={isFirstRun ? t('dashboard.welcomeEyebrow') : undefined}
+          title={
+            isFirstRun ? t('dashboard.welcomeTitle') : t('dashboard.title')
+          }
+          description={
+            isFirstRun ? t('dashboard.welcomeDesc') : t('dashboard.description')
+          }
           actions={
-            <Button
-              variant="outline"
-              size="sm"
-              asChild
-              data-testid="open-archive"
-            >
-              <Link href="/archive">
-                <Archive className="h-4 w-4" />
-                {t('common.archive')}
-              </Link>
-            </Button>
+            isFirstRun ? undefined : (
+              <Button
+                variant="outline"
+                size="sm"
+                asChild
+                data-testid="open-archive"
+              >
+                <Link href="/archive">
+                  <Archive className="h-4 w-4" />
+                  {t('common.archive')}
+                </Link>
+              </Button>
+            )
           }
         />
 
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('common.myCharacters')}</CardTitle>
-            <CardDescription>{t('common.allHeroes')}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {loadError && characters.length === 0 ? (
-              <div
-                data-testid="characters-load-error"
-                className="flex flex-col items-start gap-3 rounded-lg border p-4"
-              >
-                <div>
-                  <p className="font-medium">{t('common.loadErrorTitle')}</p>
-                  <p className="text-muted-foreground text-sm">
-                    {t('common.loadErrorDesc')}
-                  </p>
-                </div>
-                <Button
-                  onClick={() => void handleRetry()}
-                  disabled={isRetrying}
-                >
-                  {t('common.retry')}
-                </Button>
-              </div>
-            ) : (
-              <DndContext
-                sensors={sensors}
-                collisionDetection={closestCenter}
-                onDragEnd={handleDragEnd}
-                accessibility={{
-                  announcements,
-                  screenReaderInstructions: {
-                    draggable: t('common.reorderHint'),
-                  },
-                }}
-              >
-                {accentCss ? <style>{accentCss}</style> : null}
-                <SortableContext
-                  items={orderedIds}
-                  strategy={rectSortingStrategy}
-                >
+        {isFirstRun ? (
+          <WelcomeTracks onDismiss={dismissWelcome} />
+        ) : (
+          <div className="flex flex-col gap-6">
+            <DashboardTables
+              parties={parties}
+              isLoading={!partiesLoaded}
+              loadFailed={partiesLoadFailed}
+              onRetry={reloadParties}
+            />
+            <Card>
+              <CardHeader>
+                <CardTitle>{t('common.myCharacters')}</CardTitle>
+                <CardDescription>{t('common.allHeroes')}</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {loadError && characters.length === 0 ? (
                   <div
-                    className={cn(
-                      'grid',
-                      isSmallScreen
-                        ? 'grid-cols-1 gap-4'
-                        : // Колонок столько, сколько помещается при минимальной
-                          // ширине карточки: 18rem (288px) в обычном виде, 16rem
-                          // в компактном. Компакт ещё и ужимает шаг сетки:
-                          // при шаге 16px пятая колонка на 1440 не влезает
-                          // (5×256 + 4×16 больше карточки списка), при 8px —
-                          // влезает. Прежняя лестница `lg:3 xl:4` не давала
-                          // пятой и оставляла «мёртвую» полосу 1280–1300.
-                          isCompactView
-                          ? '[grid-template-columns:repeat(auto-fill,minmax(16rem,1fr))] gap-2'
-                          : '[grid-template-columns:repeat(auto-fill,minmax(18rem,1fr))] gap-4',
-                    )}
+                    data-testid="characters-load-error"
+                    className="flex flex-col items-start gap-3 rounded-lg border p-4"
                   >
-                    {characters.map((character) => {
-                      const systemId = resolveCharacterSystemId(character);
-                      return (
-                        <SortableCharacterCard
-                          key={character.id}
-                          character={character}
-                          accent={Boolean(
-                            themeFlags &&
-                            gameThemeEnabled &&
-                            systemId &&
-                            !themeFlags[systemId],
-                          )}
-                        />
-                      );
-                    })}
-                    {isSmallScreen ? (
-                      <Button
-                        variant="outline"
-                        asChild
-                        className="border-muted-foreground/30 text-muted-foreground hover:border-accent hover:bg-accent/10 hover:text-accent-foreground flex h-16 w-full items-center justify-center rounded-lg border-2 border-dashed bg-transparent p-0 transition-colors duration-200 sm:h-20"
-                      >
-                        <Link href="/new">
-                          <PlusCircle className="mr-3 h-6 w-6 sm:mr-4 sm:h-8 sm:w-8" />
-                          <span className="text-sm font-semibold sm:text-base">
-                            {t('common.createNew')}
-                          </span>
-                        </Link>
-                      </Button>
-                    ) : (
-                      <Button
-                        variant="outline"
-                        asChild
-                        className="border-muted-foreground/30 text-muted-foreground hover:border-accent hover:bg-accent/10 hover:text-accent-foreground flex h-full min-h-[180px] w-full flex-col items-center justify-center rounded-lg border-2 border-dashed bg-transparent p-0 transition-colors duration-200 sm:min-h-[200px]"
-                      >
-                        <Link href="/new">
-                          <PlusCircle className="mb-2 h-10 w-10 sm:h-12 sm:w-12" />
-                          <span className="text-sm font-semibold sm:text-base">
-                            {t('common.createNew')}
-                          </span>
-                        </Link>
-                      </Button>
-                    )}
-                    <ImportCharacterDialog isPhoneView={isSmallScreen} />
+                    <div>
+                      <p className="font-medium">
+                        {t('common.loadErrorTitle')}
+                      </p>
+                      <p className="text-muted-foreground text-sm">
+                        {t('common.loadErrorDesc')}
+                      </p>
+                    </div>
+                    <Button
+                      onClick={() => void handleRetry()}
+                      disabled={isRetrying}
+                    >
+                      {t('common.retry')}
+                    </Button>
                   </div>
-                </SortableContext>
-              </DndContext>
-            )}
-          </CardContent>
-        </Card>
+                ) : (
+                  <DndContext
+                    sensors={sensors}
+                    collisionDetection={closestCenter}
+                    onDragEnd={handleDragEnd}
+                    accessibility={{
+                      announcements,
+                      screenReaderInstructions: {
+                        draggable: t('common.reorderHint'),
+                      },
+                    }}
+                  >
+                    {accentCss ? <style>{accentCss}</style> : null}
+                    <SortableContext
+                      items={orderedIds}
+                      strategy={rectSortingStrategy}
+                    >
+                      <div
+                        className={cn(
+                          'grid',
+                          isSmallScreen
+                            ? 'grid-cols-1 gap-4'
+                            : // Колонок столько, сколько помещается при минимальной
+                              // ширине карточки: 18rem (288px) в обычном виде, 16rem
+                              // в компактном. Компакт ещё и ужимает шаг сетки:
+                              // при шаге 16px пятая колонка на 1440 не влезает
+                              // (5×256 + 4×16 больше карточки списка), при 8px —
+                              // влезает. Прежняя лестница `lg:3 xl:4` не давала
+                              // пятой и оставляла «мёртвую» полосу 1280–1300.
+                              isCompactView
+                              ? '[grid-template-columns:repeat(auto-fill,minmax(16rem,1fr))] gap-2'
+                              : '[grid-template-columns:repeat(auto-fill,minmax(18rem,1fr))] gap-4',
+                        )}
+                      >
+                        {characters.map((character) => {
+                          const systemId = resolveCharacterSystemId(character);
+                          return (
+                            <SortableCharacterCard
+                              key={character.id}
+                              character={character}
+                              accent={Boolean(
+                                themeFlags &&
+                                gameThemeEnabled &&
+                                systemId &&
+                                !themeFlags[systemId],
+                              )}
+                            />
+                          );
+                        })}
+                        {isSmallScreen ? (
+                          <Button
+                            variant="outline"
+                            asChild
+                            className="border-muted-foreground/30 text-muted-foreground hover:border-accent hover:bg-accent/10 hover:text-accent-foreground flex h-16 w-full items-center justify-center rounded-lg border-2 border-dashed bg-transparent p-0 transition-colors duration-200 sm:h-20"
+                          >
+                            <Link href="/new">
+                              <PlusCircle className="mr-3 h-6 w-6 sm:mr-4 sm:h-8 sm:w-8" />
+                              <span className="text-sm font-semibold sm:text-base">
+                                {t('common.createNew')}
+                              </span>
+                            </Link>
+                          </Button>
+                        ) : (
+                          <Button
+                            variant="outline"
+                            asChild
+                            className="border-muted-foreground/30 text-muted-foreground hover:border-accent hover:bg-accent/10 hover:text-accent-foreground flex h-full min-h-[180px] w-full flex-col items-center justify-center rounded-lg border-2 border-dashed bg-transparent p-0 transition-colors duration-200 sm:min-h-[200px]"
+                          >
+                            <Link href="/new">
+                              <PlusCircle className="mb-2 h-10 w-10 sm:h-12 sm:w-12" />
+                              <span className="text-sm font-semibold sm:text-base">
+                                {t('common.createNew')}
+                              </span>
+                            </Link>
+                          </Button>
+                        )}
+                        <ImportCharacterDialog isPhoneView={isSmallScreen} />
+                      </div>
+                    </SortableContext>
+                  </DndContext>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        )}
       </AppFrame>
     </>
   );

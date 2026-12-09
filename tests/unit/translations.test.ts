@@ -129,6 +129,10 @@ const ru = translations.ru;
 const CORE_NAMESPACES = [
   'common',
   'auth',
+  // Дашборд «Мои игры»: секции столов и первый вход.
+  'dashboard',
+  // Столы (партии): роли, счётчики, последняя сессия.
+  'parties',
   'admin',
   'settings',
   'demo',

@@ -12,6 +12,63 @@ export const enTranslations = {
     'Your digital companion for epic adventures. Manage your characters or create a new one to begin.',
   'common.myCharacters': 'My Characters',
   'common.allHeroes': 'All of your heroes and anti-heroes in one place.',
+  // ─── dashboard: «My Games» and the tables section ───
+  'dashboard.title': 'My Games',
+  'dashboard.description':
+    'Tables you run or play in, and your characters in one place.',
+  'dashboard.tablesTitle': 'My Tables',
+  'dashboard.tablesDescription':
+    'One table is one campaign and one edition. You can run several.',
+  'dashboard.allTables': 'All tables',
+  'dashboard.filterAll': 'All',
+  'dashboard.filterGm': 'Running',
+  'dashboard.filterPlayer': 'Playing',
+  'dashboard.tablesEmptyTitle': 'No tables yet',
+  'dashboard.tablesEmptyDesc':
+    'Run your first game or join a table with an invite code.',
+  'dashboard.tablesLoadError': 'Could not load your tables.',
+  'dashboard.createTableTitle': 'Create table',
+  'dashboard.createTableDesc': 'Invite players and open the table on a TV',
+  'dashboard.openTable': 'Open table',
+  'dashboard.joinTitle': 'Join by code',
+  'dashboard.joinDescription':
+    'Paste the code from your GM. Case, spaces and dashes do not matter.',
+  'dashboard.joinCodeLabel': 'Invite code',
+  'dashboard.joinCodePlaceholder': 'For example, K7F-2Q9',
+  'dashboard.joinSubmit': 'Continue',
+  'dashboard.joinInvalid': 'Enter the invite code from your GM.',
+  // ─── dashboard: first run ───
+  'dashboard.welcomeEyebrow': 'First step',
+  'dashboard.welcomeTitle': 'Welcome',
+  'dashboard.welcomeDesc':
+    'You can run a table or play a character right away. This is not a role for good: you can be a GM in one game and a player in another.',
+  'dashboard.welcomeGmTitle': 'I run a game',
+  'dashboard.welcomeGmDesc':
+    'Create a table, lock the edition, invite players and show the map on a TV.',
+  'dashboard.welcomeGmCreate': 'Create table',
+  'dashboard.welcomeGmExample': 'See an example',
+  'dashboard.welcomePlayerTitle': 'I play',
+  'dashboard.welcomePlayerDesc':
+    'Create a character or join a table with the code from your GM.',
+  'dashboard.welcomePlayerCreate': 'Create character',
+  'dashboard.welcomePlayerJoin': 'Join by code',
+  'dashboard.welcomeNote':
+    'Tables and characters are always available from the dashboard and the profile menu. Picking a role never blocks the other path.',
+  'dashboard.welcomeDismiss': 'Skip the welcome',
+  // ─── parties: shared role and card labels ───
+  'parties.roleGm': 'GM',
+  'parties.rolePlayer': 'Player',
+  'parties.memberCount_one': '{count} member',
+  'parties.memberCount_few': '{count} members',
+  'parties.memberCount_many': '{count} members',
+  'parties.memberCount_other': '{count} members',
+  'parties.characterCount_one': '{count} character',
+  'parties.characterCount_few': '{count} characters',
+  'parties.characterCount_many': '{count} characters',
+  'parties.characterCount_other': '{count} characters',
+  'parties.lastSession': 'Last session',
+  'parties.noSessions': 'No sessions yet',
+  'parties.archived': 'Archived',
   'common.createNew': 'Create New Character',
   'common.reorder': 'Drag to reorder',
   'common.reorderNamed': 'Reorder {name}',

@@ -11,10 +11,36 @@
 
 export const CHARACTERS_ROUTE = '/character';
 export const SHARE_ROUTE = '/share';
+export const TABLES_ROUTE = '/tables';
+export const JOIN_ROUTE = '/join';
 
 /** URL листа персонажа по его id. */
 export function characterPath(characterId: string): string {
   return `${CHARACTERS_ROUTE}/${encodeURIComponent(characterId)}`;
+}
+
+/** Список столов. */
+export function tablesPath(): string {
+  return TABLES_ROUTE;
+}
+
+/** Мастер создания стола. */
+export function newTablePath(): string {
+  return `${TABLES_ROUTE}/new`;
+}
+
+/** Стол мастера/игрока. */
+export function tablePath(tableId: string): string {
+  return `${TABLES_ROUTE}/${encodeURIComponent(tableId)}`;
+}
+
+/**
+ * Подтверждение вступления по коду. Код нормализуется так же, как на сервере:
+ * регистр, пробелы и дефисы не важны, поэтому ссылка не плодит вариантов.
+ */
+export function joinPath(code: string): string {
+  const normalized = code.replace(/[^0-9A-Za-z]/g, '').toUpperCase();
+  return `${JOIN_ROUTE}/${encodeURIComponent(normalized)}`;
 }
 
 /** URL гостевой ссылки по токену; id листа в адрес не попадает. */

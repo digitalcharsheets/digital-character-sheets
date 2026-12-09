@@ -12,6 +12,63 @@ export const ruTranslations = {
     'Ваш цифровой спутник для эпических приключений. Управляйте своими персонажами или создайте нового, чтобы начать.',
   'common.myCharacters': 'Мои персонажи',
   'common.allHeroes': 'Все ваши герои и антигерои в одном месте.',
+  // ─── dashboard: «Мои игры» и секция столов ───
+  'dashboard.title': 'Мои игры',
+  'dashboard.description':
+    'Столы, в которых вы ведёте или играете, и ваши персонажи.',
+  'dashboard.tablesTitle': 'Мои столы',
+  'dashboard.tablesDescription':
+    'Один стол — одна партия и одна редакция. Можно вести несколько.',
+  'dashboard.allTables': 'Все столы',
+  'dashboard.filterAll': 'Все',
+  'dashboard.filterGm': 'Веду',
+  'dashboard.filterPlayer': 'Играю',
+  'dashboard.tablesEmptyTitle': 'Столов пока нет',
+  'dashboard.tablesEmptyDesc':
+    'Проведите первую игру или присоединитесь к столу по коду.',
+  'dashboard.tablesLoadError': 'Не удалось загрузить столы.',
+  'dashboard.createTableTitle': 'Создать стол',
+  'dashboard.createTableDesc': 'Пригласить игроков и открыть экран на ТВ',
+  'dashboard.openTable': 'Открыть стол',
+  'dashboard.joinTitle': 'Присоединиться по коду',
+  'dashboard.joinDescription':
+    'Вставьте код от мастера. Регистр, пробелы и дефисы не важны.',
+  'dashboard.joinCodeLabel': 'Код приглашения',
+  'dashboard.joinCodePlaceholder': 'Например, K7F-2Q9',
+  'dashboard.joinSubmit': 'Продолжить',
+  'dashboard.joinInvalid': 'Введите код приглашения от мастера.',
+  // ─── dashboard: первый вход ───
+  'dashboard.welcomeEyebrow': 'Первый шаг',
+  'dashboard.welcomeTitle': 'Добро пожаловать',
+  'dashboard.welcomeDesc':
+    'Можно сразу вести стол или играть персонажем. Это не роль навсегда: вы можете быть мастером в одной игре и игроком в другой.',
+  'dashboard.welcomeGmTitle': 'Я веду игру',
+  'dashboard.welcomeGmDesc':
+    'Создайте стол, зафиксируйте редакцию, пригласите игроков и покажите карту на ТВ.',
+  'dashboard.welcomeGmCreate': 'Создать стол',
+  'dashboard.welcomeGmExample': 'Посмотреть пример',
+  'dashboard.welcomePlayerTitle': 'Я играю',
+  'dashboard.welcomePlayerDesc':
+    'Создайте персонажа или присоединитесь к столу по коду от мастера.',
+  'dashboard.welcomePlayerCreate': 'Создать персонажа',
+  'dashboard.welcomePlayerJoin': 'Присоединиться по коду',
+  'dashboard.welcomeNote':
+    'Столы и персонажи всегда доступны из дашборда и меню профиля. Никакой выбор роли не блокирует вторую дорогу.',
+  'dashboard.welcomeDismiss': 'Пропустить',
+  // ─── parties: общие подписи ролей и карточки ───
+  'parties.roleGm': 'Мастер',
+  'parties.rolePlayer': 'Игрок',
+  'parties.memberCount_one': '{count} участник',
+  'parties.memberCount_few': '{count} участника',
+  'parties.memberCount_many': '{count} участников',
+  'parties.memberCount_other': '{count} участника',
+  'parties.characterCount_one': '{count} персонаж',
+  'parties.characterCount_few': '{count} персонажа',
+  'parties.characterCount_many': '{count} персонажей',
+  'parties.characterCount_other': '{count} персонажа',
+  'parties.lastSession': 'Последняя сессия',
+  'parties.noSessions': 'Сессий ещё не было',
+  'parties.archived': 'В архиве',
   'common.createNew': 'Создать нового персонажа',
   'common.reorder': 'Перетащить',
   'common.reorderNamed': 'Перетащить: {name}',

@@ -248,7 +248,7 @@ part of the JSON API.
 
 | Method | Path | Auth | Purpose |
 | --- | --- | --- | --- |
-| `GET` | `/api/parties` | cookie | My parties (active by default, `?archived=1` for archived). Each entry carries the caller's role and counts, never uid. |
+| `GET` | `/api/parties` | cookie | My parties (active by default, `?archived=1` for archived). Each entry carries the caller's role, counts and `lastSessionAt` (latest journal date, or `null`), never uid. |
 | `POST` | `/api/parties` | cookie | Create a party (name, `systemId`, optional description/settings) and return a fresh invite code once. The edition is checked against module access; limits are 20 owned parties and 50 memberships. |
 | `GET` | `/api/parties/{id}` | cookie | Party card, member list and grants. Members only (no membership → `404`); a player sees the roster only with `playersSeeRoster` and only their own grants. |
 | `PATCH` | `/api/parties/{id}` | cookie | GM only: name, description or settings. `systemId` is immutable (`400 system_immutable`); archived parties are read-only. |

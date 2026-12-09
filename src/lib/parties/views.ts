@@ -1,4 +1,5 @@
 import { resolveMemberDisplayName } from './access';
+import { getPartyLastSessionAt } from './docs';
 import type {
   PartyGrantRecord,
   PartyMemberRecord,
@@ -18,10 +19,15 @@ import type { PartyGrantView, PartyMemberView, PartyView } from './types';
  * перезаписи партии.
  */
 
-export function toPartyView(
+/**
+ * Карточка стола. Дата последней сессии читается из журнала, поэтому функция
+ * асинхронна: `updatedAt` партии двигают переименование и настройки, и по нему
+ * нельзя судить, когда играли.
+ */
+export async function toPartyView(
   party: PartyRecordV1,
   member: PartyMemberRecord,
-): PartyView {
+): Promise<PartyView> {
   return {
     id: party.id,
     name: party.name,
@@ -36,6 +42,7 @@ export function toPartyView(
     memberCount: party.members.length,
     grantCount: party.grants.length,
     activeGrantCount: party.grants.filter((grant) => grant.active).length,
+    lastSessionAt: await getPartyLastSessionAt(party.id),
     settings: party.settings,
   };
 }
@@ -99,7 +106,7 @@ export async function buildPartyDetail(
     : party.grants.filter((grant) => grant.memberId === viewer.id);
 
   return {
-    party: toPartyView(party, viewer),
+    party: await toPartyView(party, viewer),
     members: await resolveMemberViews(members),
     grants: grants.map(toGrantView),
   };
@@ -111,12 +118,16 @@ export async function listPartyViewsForUser(
   options: ListPartyViewsOptions = {},
 ): Promise<PartyView[]> {
   const archived = options.archived === true;
-  const views: PartyView[] = [];
+  const visible: { party: PartyRecordV1; member: PartyMemberRecord }[] = [];
   for (const party of await listPartyRecords()) {
     const member = party.members.find((item) => item.uid === uid);
     if (!member) continue;
     if (Boolean(party.archivedAt) !== archived) continue;
-    views.push(toPartyView(party, member));
+    visible.push({ party, member });
   }
-  return views;
+  // Дату последней сессии читаем параллельно: у активного игрока столов до 20,
+  // последовательные `stat` по журналам складывались в заметную паузу.
+  return Promise.all(
+    visible.map(({ party, member }) => toPartyView(party, member)),
+  );
 }
