@@ -329,6 +329,32 @@ indicator/restore banner use `bg-card`, the standard border and
 `text-muted-foreground` only. The palette board and the contrast matrix are
 unchanged.
 
+## Boot screen: the no-CSS exception
+
+`src/components/boot/boot-screen.tsx` is the one surface that may not use
+Tailwind classes. It is painted into the first frame, when the CSS chunks may
+still be missing, and an unstyled loader is a blank white page with a stray
+arc in the corner. So the component carries its own geometry as inline
+styles, and its keyframes plus the three theme backgrounds in an inline
+`<style>` that ships inside the HTML.
+
+Colours still come from the tokens (`--background`, `--foreground`, `--card`,
+`--border`, `--primary`, `--muted`) with the light-theme values baked into
+`var()` fallbacks; the `dark`/`warm` overrides keyed on `<html>` cover the case
+where the theme script ran but the stylesheet did not.
+
+Rules for editing it:
+
+- No images, no font files, no imports from `globals.css`: the mark is inline
+  SVG and the family is `system-ui`.
+- The 8-second stalled card is revealed by `animation-delay`, not by a timer.
+  With JS dead there is no timer, and that is exactly the case it exists for.
+- Its only action is `<a href={pathname}>`: a `button` without JS is dead.
+- Timings live next to the component (`SLOW_HINT_MS`, `STALLED_AFTER_MS`); the
+  steps themselves are computed by `src/lib/boot-phases.ts`.
+- The regression test is `tests/visual/boot-screen.spec.ts`: it opens the page
+  with JavaScript off and every `.css` request aborted.
+
 ## Related
 
 - [architecture.md](architecture.md) — shell, widths, `PageHeader`.

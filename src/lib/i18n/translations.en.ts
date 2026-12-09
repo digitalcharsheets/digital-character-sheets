@@ -1273,4 +1273,25 @@ export const enTranslations = {
   'settings.twoFactorCopyFailed': 'Could not copy. Select the text manually.',
   'admin.mailResetStatsHint':
     'Deletes the sent history, the counters and the last error; idempotency keys are kept.',
+  /*
+    Boot screen. The copy is short on purpose: it is painted in the very first
+    frame, before styles and data arrive, and a long sentence there reads as an
+    error message.
+  */
+  'boot.title': 'Opening your sheets',
+  'boot.stepInterface': 'Loading the interface',
+  'boot.stepSession': 'Checking your session',
+  'boot.stepSheets': 'Reading your sheets',
+  'boot.statusDone': 'done',
+  'boot.progressLabel': 'Loading progress',
+  'boot.hint': 'Usually takes less than a second',
+  'boot.hintSlow': 'Taking longer than usual — still working',
+  'boot.stallStaleTitle': 'The app did not load',
+  'boot.stallStaleBody':
+    'This page looks outdated after an update. Your sheets are safe on the server — reload the page.',
+  'boot.stallSlowTitle': 'This is taking longer than usual',
+  'boot.stallSlowBody':
+    'The server has not replied yet. You can wait or reload the page.',
+  'boot.reload': 'Reload page',
+  'boot.wait': 'Wait',
 } satisfies Record<string, string>;

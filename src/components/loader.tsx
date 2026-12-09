@@ -1,3 +1,4 @@
+import { BootScreen } from '@/components/boot/boot-screen';
 import { cn } from '@/lib/utils';
 
 export function Loader({ className }: { className?: string }) {
@@ -20,18 +21,17 @@ export function Loader({ className }: { className?: string }) {
 }
 
 /**
- * Полноэкранный индикатор загрузки страницы.
+ * Полноэкранный экран запуска страницы.
  *
  * Отдельным компонентом, а не `app/loading.tsx`: файл `loading.tsx` в App
  * Router создаёт Suspense-границу вокруг страницы, и на динамическом маршруте
  * сервер отдаёт оболочку с заглушкой раньше, чем страница успевает вызвать
  * `notFound()` — настоящий 404 превращался в 200 с экраном «не найдено» в
- * теле ответа. Индикатор нужен страницам, которые ждут данные на клиенте.
+ * теле ответа. Экран нужен страницам, которые ждут данные на клиенте.
+ *
+ * Сам индикатор — `BootScreen`: одинокий спиннер без стилей показывал бы
+ * белое поле, а при устаревшей сборке ещё и оставался бы на нём навсегда.
  */
 export function PageLoader() {
-  return (
-    <div className="flex h-screen w-full items-center justify-center">
-      <Loader />
-    </div>
-  );
+  return <BootScreen />;
 }

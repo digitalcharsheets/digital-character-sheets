@@ -139,6 +139,8 @@ const CORE_NAMESPACES = [
   'narrative',
   'footer',
   'about',
+  // Экран запуска: шаги и аварийная карточка до первого кадра.
+  'boot',
   // Оболочка /docs: подписи Fumadocs берутся из нашего словаря.
   'docs',
   // Статусные страницы /error/<code>.
