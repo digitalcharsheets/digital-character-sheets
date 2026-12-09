@@ -7,7 +7,7 @@ import { createDh1Defaults } from '@/games/dh1/defaults';
 import { dh1CharacterSchema } from '@/games/dh1/schema';
 import { DH1_SCHEMA_VERSION } from '@/games/dh1/schema-version';
 import type { DH1Character } from '@/games/dh1/types';
-import { CURRENT_SCHEMA_VERSION } from '@/games/plugin-api';
+import { getGameModule } from '@/games/registry';
 import {
   normalizeAllCharacters,
   type NormalizeCharactersReport,
@@ -157,7 +157,7 @@ describe('character schema v1', () => {
     };
     const { character, changed } = normalizeCharacterRecord(original);
     expect(changed).toBe(true);
-    expect(character.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    expect(character.schemaVersion).toBe(getGameModule('dnd5e')?.schemaVersion);
     expect(character.name).toBe(original.name);
     expect(character.gameSystem).toBe('Dungeons & Dragons');
   });

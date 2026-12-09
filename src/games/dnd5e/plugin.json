@@ -18,7 +18,7 @@
   "tags": ["d20", "fantasy", "5e"],
   "author": "Digital Character Sheets",
   "license": "MIT",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "game": {
     "id": "dnd",
     "order": 10,
@@ -74,6 +74,12 @@
       "entry": "index.ts#migrateDnd5eV1toV2",
       "description": "дискриминант редакции: systemId ставит хост, legacy edition убран",
       "removes": ["edition"]
+    },
+    {
+      "from": 2,
+      "to": 3,
+      "entry": "index.ts#migrateDnd5eV2toV3",
+      "description": "необязательные поля официального листа; True Neutral → Neutral"
     }
   ],
   "tests": {

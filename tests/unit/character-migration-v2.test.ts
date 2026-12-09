@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { CURRENT_SCHEMA_VERSION } from '@/games/plugin-api';
+import { getGamePlugin } from '@/games/registry';
 import { normalizeCharacterRecord } from '@/lib/character-version';
 
 import { hasPlugin, makeCharacter } from '@tests/support';
@@ -32,13 +32,14 @@ function dhWithStats(overrides: Record<string, unknown> = {}) {
 }
 
 describe('миграция листа v2: редакции', () => {
-  it('dnd5e: gameSystem → systemId, версия 2, поля не меняются', () => {
+  it('D&D: gameSystem → systemId, текущая версия, поля не меняются', () => {
     const original = makeCharacter('dnd5e', { systemId: undefined });
     const { character, changed, issues } = normalize(original);
 
     expect(changed).toBe(true);
     expect(issues).toEqual([]);
-    expect(character.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    // Умолчания редакции уже несут её текущую schemaVersion.
+    expect(character.schemaVersion).toBe(original.schemaVersion);
     expect((character as any).systemId).toBe('dnd5e');
     expect(character.name).toBe(original.name);
     expect(character.gameSystem).toBe('Dungeons & Dragons');
@@ -183,13 +184,13 @@ describe('миграция листа v2: идемпотентность и гр
   });
 
   it('файл новее поддерживаемой версии не трогаем', () => {
-    const raw = makeCharacter('dnd5e', {
-      schemaVersion: CURRENT_SCHEMA_VERSION + 1,
-    });
+    const current = getGamePlugin('dnd5e')?.manifest.schemaVersion ?? 1;
+    const newer = current + 1;
+    const raw = makeCharacter('dnd5e', { schemaVersion: newer });
     const result = normalize(raw);
     expect(result.changed).toBe(false);
     expect(result.issues.join(' ')).toContain('новее поддерживаемой');
-    expect(result.character.schemaVersion).toBe(CURRENT_SCHEMA_VERSION + 1);
+    expect(result.character.schemaVersion).toBe(newer);
   });
 
   it('неизвестная система не помечается v2', () => {

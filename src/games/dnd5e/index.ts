@@ -15,7 +15,7 @@ import {
   dnd5eMatchesLegacyImport,
 } from './legacy-import';
 import { mergeDnd5eData } from './merge';
-import { migrateDnd5eV1toV2 } from './migrations';
+import { migrateDnd5eV1toV2, migrateDnd5eV2toV3 } from './migrations';
 import { normalizeDnd5e } from './normalize';
 import { dnd5eCharacterSchema } from './schema';
 import { DND5E_SCHEMA_VERSION } from './schema-version';
@@ -39,7 +39,7 @@ export const createDemo = createDnd5eDemo;
  */
 export const deriveCharacter = deriveDnd5e;
 
-export { migrateDnd5eV1toV2 } from './migrations';
+export { migrateDnd5eV1toV2, migrateDnd5eV2toV3 } from './migrations';
 
 export function toPortableJson(
   character: DnD5eCharacter,
@@ -94,7 +94,10 @@ export const dnd5eModule: GameModule<DnD5eCharacter> = {
     toPortableJson,
     buildExcelSections,
   },
-  migrations: [{ from: 1, to: 2, migrate: migrateDnd5eV1toV2 }],
+  migrations: [
+    { from: 1, to: 2, migrate: migrateDnd5eV1toV2 },
+    { from: 2, to: 3, migrate: migrateDnd5eV2toV3 },
+  ],
   history: dnd5eHistory,
   matchesLegacyImport: dnd5eMatchesLegacyImport,
   legacyImportName: dnd5eLegacyImportName,

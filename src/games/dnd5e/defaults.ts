@@ -1,8 +1,8 @@
-import { CURRENT_SCHEMA_VERSION } from '../plugin-api';
 import { readNumber, readString, type DefaultsInput } from '../shared/defaults';
 import { hitDieForClass } from './classes';
 import { abilityModifier, proficiencyBonusForLevel } from './derive';
 import { calculateLevelFromExp } from './experience';
+import { DND5E_SCHEMA_VERSION } from './schema-version';
 import type {
   DnD5eCharacter,
   DnDAbility,
@@ -95,7 +95,7 @@ export function createDnd5eDefaults(
     race: readString(input, 'race', 'Human'),
     background: readString(input, 'background', 'Acolyte'),
     alignment: readString(input, 'alignment', '') || 'Neutral',
-    schemaVersion: CURRENT_SCHEMA_VERSION,
+    schemaVersion: DND5E_SCHEMA_VERSION,
     systemId: 'dnd5e',
     gameSystem: 'Dungeons & Dragons',
     experiencePoints,

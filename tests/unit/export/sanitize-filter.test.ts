@@ -81,7 +81,7 @@ describe('filterCharacterForExport', () => {
       id: 'dnd-1',
       gameSystem: 'Dungeons & Dragons',
       systemId: 'dnd5e',
-      schemaVersion: 2,
+      schemaVersion: 3,
     });
   });
 
@@ -139,7 +139,7 @@ describe('filterCharacterForExport', () => {
       const dh = makeCharacter('dh1', {
         systemId: 'dh2',
         edition: '2nd',
-        schemaVersion: 2,
+        schemaVersion: 3,
         fatigue1st: { current: 2, notes: 'beaten' },
         fatigue2nd: { current: 1, notes: '' },
         criticalConditions: [{ id: 'c1', name: 'Broken arm', notes: 'right' }],

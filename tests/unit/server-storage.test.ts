@@ -4,7 +4,6 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { CURRENT_SCHEMA_VERSION } from '@/games/plugin-api';
 import {
   deleteCharacterFromServer,
   getCharactersFromServer,
@@ -60,7 +59,7 @@ describe('server-storage (файловое хранилище листов)', ()
       id: 'char-a',
       userId: uid,
       systemId: 'dnd5e',
-      schemaVersion: CURRENT_SCHEMA_VERSION,
+      schemaVersion: character.schemaVersion,
       name: character.name,
     });
     // Компактный JSON: без отступов и переводов строк.

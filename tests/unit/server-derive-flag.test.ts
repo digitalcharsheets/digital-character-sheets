@@ -103,12 +103,13 @@ describe('applyCharacterDerive', () => {
 
 describe('healCharacterDerive', () => {
   it('догоняет только отставшие версии схемы', () => {
-    const stale = healCharacterDerive(dndSheet({ schemaVersion: 1 }), 1, {
+    const stale = healCharacterDerive(dndSheet({ schemaVersion: 2 }), 2, {
       env: {},
     });
     expect(stale.proficiencyBonus).toBe(3);
 
-    const current = healCharacterDerive(dndSheet({ schemaVersion: 2 }), 2, {
+    // Текущую версию схемы редакции не пересчитываем.
+    const current = healCharacterDerive(dndSheet({ schemaVersion: 3 }), 3, {
       env: {},
     });
     expect(current.proficiencyBonus).toBe(99);

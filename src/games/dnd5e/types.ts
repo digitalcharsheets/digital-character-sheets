@@ -25,11 +25,49 @@ export interface AttunementItem {
   notes?: string;
 }
 
+/** 13 типов урона PHB (порядок — алфавитный, как в таблице правил). */
+export const DND_DAMAGE_TYPES = [
+  'acid',
+  'bludgeoning',
+  'cold',
+  'fire',
+  'force',
+  'lightning',
+  'necrotic',
+  'piercing',
+  'poison',
+  'psychic',
+  'radiant',
+  'slashing',
+  'thunder',
+] as const;
+
+export type DnDDamageType = (typeof DND_DAMAGE_TYPES)[number];
+
+/** Ключи словаря для подписей типов урона (Excel, форма атаки). */
+export const DAMAGE_TYPE_LABEL_KEYS: Readonly<Record<DnDDamageType, string>> = {
+  acid: 'dnd.damageTypeAcid',
+  bludgeoning: 'dnd.damageTypeBludgeoning',
+  cold: 'dnd.damageTypeCold',
+  fire: 'dnd.damageTypeFire',
+  force: 'dnd.damageTypeForce',
+  lightning: 'dnd.damageTypeLightning',
+  necrotic: 'dnd.damageTypeNecrotic',
+  piercing: 'dnd.damageTypePiercing',
+  poison: 'dnd.damageTypePoison',
+  psychic: 'dnd.damageTypePsychic',
+  radiant: 'dnd.damageTypeRadiant',
+  slashing: 'dnd.damageTypeSlashing',
+  thunder: 'dnd.damageTypeThunder',
+};
+
 export interface Spell {
   id: string;
   name: string;
   level: number;
   notes: string;
+  /** Подготовлено на сегодня (волшебник, жрец, друид, паладин). */
+  prepared?: boolean;
 }
 
 export interface DnDSavingThrow {
@@ -57,6 +95,9 @@ export interface DnDAttack {
   useProficiencyBonus: boolean;
   damageDice: string;
   damageModifier: string;
+  /** Ручная поправка к броску атаки (магический предмет, ситуация). */
+  attackBonus?: number;
+  damageType?: DnDDamageType;
   notes?: string;
 }
 
@@ -65,6 +106,15 @@ export interface SpellcastingEntry {
   ability: DnDAbility | 'none';
   attackBonus: string;
   saveDC: number;
+  /** Класс заклинателя записи: у мультикласса видно, кто даёт характеристику. */
+  class?: string;
+  notes?: string;
+}
+
+/** Союзник/организация из блока официального листа (имя + заметка). */
+export interface DnDAlly {
+  id: string;
+  name: string;
   notes?: string;
 }
 
@@ -191,6 +241,12 @@ export interface DnD5eCharacter extends CharacterBase {
   multiclasses?: DnDMulticlass[];
   divineBoons?: string[];
   inspiration: string;
+  /** Бонус инициативы сверх модификатора Ловкости (Alert и т.п.). */
+  initiative?: number;
+  /** Описания сокровищ (не монеты) и символ/герб персонажа. */
+  treasure?: string;
+  symbol?: string;
+  allies?: DnDAlly[];
   allowInspirationHomeRule?: boolean;
   allowDivineBoonsBeforeLevel20?: boolean;
   customHouseRules?: { name: string; description: string }[];
