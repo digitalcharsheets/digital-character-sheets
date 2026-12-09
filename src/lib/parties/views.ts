@@ -107,7 +107,10 @@ export async function buildPartyDetail(
 
   return {
     party: await toPartyView(party, viewer),
-    members: await resolveMemberViews(members),
+    members: (await resolveMemberViews(members)).map((member) => ({
+      ...member,
+      self: member.id === viewer.id,
+    })),
     grants: grants.map(toGrantView),
   };
 }

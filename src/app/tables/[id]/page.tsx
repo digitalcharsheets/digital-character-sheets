@@ -1,7 +1,7 @@
 // src/app/tables/[id]/page.tsx
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 
@@ -10,8 +10,15 @@ import { ArrowLeft, Crown, UserPlus, UserRound } from 'lucide-react';
 import { AppFrame } from '@/components/layout/app-frame';
 import { PageHeader } from '@/components/layout/page-header';
 import { PageLoader } from '@/components/loader';
-import { formatPartySessionDate } from '@/components/parties/format';
+import { DocsPanel } from '@/components/parties/docs-panel';
+import {
+  formatPartySessionDate,
+  formatSessionDate,
+} from '@/components/parties/format';
 import { InviteDialog } from '@/components/parties/invite-dialog';
+import { JournalPanel } from '@/components/parties/journal-panel';
+import { MembersPanel } from '@/components/parties/members-panel';
+import { RosterPanel } from '@/components/parties/roster-panel';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -22,23 +29,31 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { UnavailableState } from '@/components/unavailable-state';
 import { useTranslation } from '@/context/language-context';
 import { useLocalAuth } from '@/context/local-auth-context';
 import { getGameDefinition } from '@/games/games';
 import { getGameModule } from '@/games/registry';
 import type { SystemId } from '@/games/types';
+import { usePartyResource } from '@/hooks/use-party-resource';
+import type { PartySessionView } from '@/lib/parties/types';
 import type { PartyDetailView } from '@/lib/parties/views';
 import { currentPathname, loginPath, tablesPath } from '@/lib/routes';
 
+type TableTab =
+  'overview' | 'characters' | 'notes' | 'handouts' | 'journal' | 'members';
+
 /**
  * ─── LANDMARK: TABLE PAGE (/tables/[id]) ──────────────────────────────────
- * Карточка стола для мастера и игрока. Этап 2 даёт общий обзор и приглашение;
- * ростер, заметки, журнал и read-only лист добавляет этап 3 на этом же
- * маршруте.
+ * Стол для мастера и игрока. Состав вкладок зависит от роли: игрок не видит
+ * заметки мастера, а при `playersSeeRoster=false` API и так прячет чужие
+ * визитки. Архивный стол открывается только для чтения: действия скрыты,
+ * поля недоступны, но содержимое видно.
  *
- * Не-участник получает `404` от API и экран «стол не найден»: существование
- * чужого стола не подтверждается.
+ * Данные карточки, состава и документов приходят разными запросами и
+ * обновляются независимо: правка заметки не должна перезагружать ростер.
  */
 export default function TablePage() {
   const { t, tUnsafe, tPlural, language } = useTranslation();
@@ -47,13 +62,24 @@ export default function TablePage() {
   const params = useParams<{ id: string }>();
   const searchParams = useSearchParams();
   const tableId = params?.id ?? '';
+  const joined = searchParams.get('welcome') === '1';
 
   const [detail, setDetail] = useState<PartyDetailView | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [retryToken, setRetryToken] = useState(0);
   const [inviteOpen, setInviteOpen] = useState(false);
-  const joined = searchParams.get('welcome') === '1';
+  const [tab, setTab] = useState<TableTab>('overview');
+  const etagRef = useRef<string | null>(null);
+  // Идентификатор, а не объект пользователя: контекст отдаёт новый объект на
+  // каждом обновлении, и эффект с `[user]` перезапускался бы, отменяя уже
+  // полученный ответ (страница навсегда оставалась в загрузке).
+  const userId = user?.uid ?? null;
+
+  const journal = usePartyResource<{ sessions: PartySessionView[] }>(
+    `/api/parties/${tableId}/journal`,
+    Boolean(tableId) && tab === 'overview',
+  );
 
   useEffect(() => {
     if (!isUserLoading && !user) {
@@ -62,35 +88,47 @@ export default function TablePage() {
   }, [isUserLoading, user, router]);
 
   useEffect(() => {
-    if (!user || !tableId) return;
+    if (!userId || !tableId) return;
     let active = true;
-    void fetch(`/api/parties/${encodeURIComponent(tableId)}`, {
-      cache: 'no-store',
-    })
-      .then(async (response) => {
+
+    // ETag: опрос раз в 30 секунд присылает `304`, пока стол не изменился,
+    // поэтому чужое переименование или новая сессия появляются без
+    // перезагрузки, но без повторной отрисовки на каждый тик.
+    const load = async (initial: boolean) => {
+      try {
+        const headers: Record<string, string> = {};
+        if (etagRef.current) headers['if-none-match'] = etagRef.current;
+        const response = await fetch(
+          `/api/parties/${encodeURIComponent(tableId)}`,
+          { cache: 'no-store', headers },
+        );
+        if (response.status === 304) return;
         if (response.status === 404) {
           if (active) setNotFound(true);
-          return null;
+          return;
         }
         if (!response.ok) throw new Error(`party_${response.status}`);
-        return (await response.json()) as PartyDetailView & {
+        const etag = response.headers.get('etag');
+        if (etag) etagRef.current = etag;
+        const body = (await response.json()) as PartyDetailView & {
           success: boolean;
         };
-      })
-      .then((body) => {
-        if (active && body) setDetail(body);
-      })
-      .catch(() => {
-        if (active) setLoadFailed(true);
-      });
+        if (active) setDetail(body);
+      } catch {
+        // Фоновой ошибке не превращаем экран в «не загрузилось»: уже
+        // показанные данные полезнее повторного запроса.
+        if (active && initial) setLoadFailed(true);
+      }
+    };
+
+    void load(true);
+    const timer = window.setInterval(() => void load(false), 30_000);
     return () => {
       active = false;
+      window.clearInterval(timer);
     };
-  }, [user, tableId, retryToken]);
+  }, [userId, tableId, retryToken]);
 
-  // Загрузка выводится из состояния: пока нет ни карточки, ни ошибки, ни
-  // «не найдено», запрос ещё идёт. Отдельный флаг в эффекте давал лишний
-  // каскадный рендер.
   const isLoading = !detail && !notFound && !loadFailed;
 
   if (isUserLoading || !user || isLoading) {
@@ -126,8 +164,9 @@ export default function TablePage() {
     );
   }
 
-  const { party } = detail;
+  const { party, members } = detail;
   const isGm = party.role === 'gm';
+  const canEdit = isGm && !party.archivedAt;
   const RoleIcon = isGm ? Crown : UserRound;
   const gameModule = getGameModule(party.systemId as SystemId);
   const gameDefinition = gameModule
@@ -140,6 +179,11 @@ export default function TablePage() {
   const sessionLabel = party.lastSessionAt
     ? formatPartySessionDate(party.lastSessionAt, language)
     : t('parties.noSessions');
+
+  const sessions = [...(journal.data?.sessions ?? [])].sort((left, right) =>
+    right.date.localeCompare(left.date),
+  );
+  const latest = sessions[0];
 
   return (
     <AppFrame width="standard" header={{}}>
@@ -171,10 +215,14 @@ export default function TablePage() {
             {party.archivedAt && (
               <Badge variant="secondary">{t('parties.archived')}</Badge>
             )}
+            <span className="text-muted-foreground text-xs">
+              {tPlural('parties.memberCount', party.memberCount)} ·{' '}
+              {tPlural('parties.characterCount', party.grantCount)}
+            </span>
           </>
         }
         actions={
-          isGm && !party.archivedAt ? (
+          canEdit ? (
             <Button
               onClick={() => setInviteOpen(true)}
               data-testid="table-invite"
@@ -186,23 +234,177 @@ export default function TablePage() {
         }
       />
 
-      <Card data-testid="table-overview">
-        <CardHeader>
-          <CardTitle>{t('tables.activeSection')}</CardTitle>
-          <CardDescription>{t('dashboard.tablesDescription')}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-2">
-          <p className="text-muted-foreground text-sm">
-            {tPlural('parties.memberCount', party.memberCount)} ·{' '}
-            {tPlural('parties.characterCount', party.grantCount)}
-          </p>
-          <p className="text-muted-foreground text-sm">
-            {t('parties.lastSession')}: {sessionLabel}
-          </p>
-        </CardContent>
-      </Card>
+      <Tabs
+        value={tab}
+        onValueChange={(value) => setTab(value as TableTab)}
+        className="w-full"
+      >
+        <TabsList
+          aria-label={party.name}
+          className="bg-muted mb-4 h-auto w-full flex-wrap justify-start p-1"
+        >
+          <TabsTrigger value="overview" data-testid="tab-overview">
+            {t('parties.tabsOverview')}
+          </TabsTrigger>
+          <TabsTrigger value="characters" data-testid="tab-characters">
+            {t('parties.tabsCharacters')}
+          </TabsTrigger>
+          {isGm && (
+            <TabsTrigger value="notes" data-testid="tab-notes">
+              {t('parties.tabsNotes')}
+            </TabsTrigger>
+          )}
+          <TabsTrigger value="handouts" data-testid="tab-handouts">
+            {t('parties.tabsHandouts')}
+          </TabsTrigger>
+          <TabsTrigger value="journal" data-testid="tab-journal">
+            {t('parties.tabsJournal')}
+          </TabsTrigger>
+          <TabsTrigger value="members" data-testid="tab-members">
+            {t('parties.tabsMembers')}
+          </TabsTrigger>
+        </TabsList>
 
-      {isGm && (
+        <TabsContent value="overview">
+          <div className="grid gap-4 lg:grid-cols-3">
+            <div className="space-y-4 lg:col-span-2">
+              <Card>
+                <CardHeader>
+                  <CardTitle>{t('parties.tabsCharacters')}</CardTitle>
+                  <CardDescription>
+                    {tPlural('parties.characterCount', party.grantCount)}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <RosterPanel partyId={party.id} members={members} />
+                </CardContent>
+              </Card>
+            </div>
+
+            <div className="space-y-4">
+              <Card data-testid="latest-session-card">
+                <CardHeader>
+                  <CardTitle className="text-base">
+                    {t('parties.latestSession')}
+                  </CardTitle>
+                  <CardDescription>
+                    {t('parties.lastSession')}: {sessionLabel}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                  {journal.loading ? (
+                    <Skeleton className="h-16 w-full rounded-md" />
+                  ) : latest ? (
+                    <>
+                      <p className="text-sm font-medium">{latest.title}</p>
+                      <p className="text-muted-foreground text-xs">
+                        {formatSessionDate(latest.date, language)}
+                      </p>
+                      {latest.recap && (
+                        <p className="text-muted-foreground line-clamp-4 text-sm whitespace-pre-wrap">
+                          {latest.recap}
+                        </p>
+                      )}
+                    </>
+                  ) : (
+                    <p className="text-muted-foreground text-sm">
+                      {t('parties.journalEmptyTitle')}
+                    </p>
+                  )}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setTab('journal')}
+                  >
+                    {t('parties.tabsJournal')} →
+                  </Button>
+                </CardContent>
+              </Card>
+
+              <Card data-testid="overview-members-card">
+                <CardHeader>
+                  <CardTitle className="text-base">
+                    {t('parties.membersShort')}
+                  </CardTitle>
+                  <CardDescription>
+                    {tPlural('parties.memberCount', party.memberCount)}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                  <ul className="space-y-1">
+                    {members.slice(0, 6).map((member) => (
+                      <li
+                        key={member.id}
+                        className="flex items-center gap-2 text-sm"
+                      >
+                        <span className="font-medium">
+                          {member.displayName}
+                        </span>
+                        <Badge
+                          variant={
+                            member.role === 'gm' ? 'default' : 'secondary'
+                          }
+                        >
+                          {member.role === 'gm'
+                            ? t('parties.roleGm')
+                            : t('parties.rolePlayer')}
+                        </Badge>
+                        {member.self && (
+                          <Badge variant="outline">{t('parties.you')}</Badge>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setTab('members')}
+                  >
+                    {t('parties.tabsMembers')} →
+                  </Button>
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="characters">
+          <RosterPanel partyId={party.id} members={members} />
+        </TabsContent>
+
+        {isGm && (
+          <TabsContent value="notes">
+            <DocsPanel partyId={party.id} canEdit={canEdit} variant="notes" />
+          </TabsContent>
+        )}
+
+        <TabsContent value="handouts">
+          <DocsPanel partyId={party.id} canEdit={canEdit} variant="shared" />
+        </TabsContent>
+
+        <TabsContent value="journal">
+          <JournalPanel
+            partyId={party.id}
+            canEdit={canEdit}
+            members={members}
+          />
+        </TabsContent>
+
+        <TabsContent value="members">
+          <MembersPanel
+            party={party}
+            members={members}
+            canEdit={canEdit}
+            onPartyUpdated={(updated) =>
+              setDetail((current) =>
+                current ? { ...current, party: updated } : current,
+              )
+            }
+          />
+        </TabsContent>
+      </Tabs>
+
+      {canEdit && (
         <InviteDialog
           party={party}
           open={inviteOpen}

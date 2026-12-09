@@ -1,0 +1,197 @@
+// src/components/parties/docs-panel.tsx
+'use client';
+
+import { useState } from 'react';
+
+import { Plus } from 'lucide-react';
+
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { useTranslation } from '@/context/language-context';
+import { usePartyResource } from '@/hooks/use-party-resource';
+import type { PartyDocTag, PartyNoteView } from '@/lib/parties/types';
+
+import { DocDeleteDialog } from './doc-delete-dialog';
+import { DocFormDialog, type DocFormValues } from './doc-form-dialog';
+import {
+  DocActions,
+  PartySectionHeader,
+  PartySectionState,
+} from './party-section';
+
+const TAG_LABELS: Record<PartyDocTag, string> = {
+  prep: 'parties.tagPrep',
+  npc: 'parties.tagNpc',
+  location: 'parties.tagLocation',
+  secret: 'parties.tagSecret',
+  other: 'parties.tagOther',
+};
+
+export type DocsPanelVariant = 'notes' | 'shared';
+
+/**
+ * ─── LANDMARK: PARTY DOCS ─────────────────────────────────────────────────
+ * Заметки мастера и общие раздатки — одна панель: список, создание, правка
+ * по `If-Match` и удаление. Видимость у них разная (заметки игроку не
+ * отдаются вовсе, у раздатки есть `visibility`), но форма и состояния
+ * совпадают, поэтому копии не нужны.
+ *
+ * Заметки может править только GM; раздатки — GM, игрок читает. API всё
+ * равно проверяет роль и права, панель лишь не показывает лишние кнопки.
+ */
+export function DocsPanel({
+  partyId,
+  canEdit,
+  variant,
+}: {
+  partyId: string;
+  canEdit: boolean;
+  variant: DocsPanelVariant;
+}) {
+  const { t, tUnsafe } = useTranslation();
+  const isNotes = variant === 'notes';
+  const docs = usePartyResource<{ docs: PartyNoteView[] }>(
+    `/api/parties/${partyId}/${variant}`,
+    true,
+    30_000,
+  );
+  const [form, setForm] = useState<{ doc: PartyNoteView | null } | null>(null);
+  const [deleting, setDeleting] = useState<PartyNoteView | null>(null);
+
+  const save = async (values: DocFormValues): Promise<boolean> => {
+    const editing = form?.doc ?? null;
+    const response = await fetch(
+      editing
+        ? `/api/parties/${partyId}/${variant}/${editing.id}`
+        : `/api/parties/${partyId}/${variant}`,
+      {
+        method: editing ? 'PUT' : 'POST',
+        headers: {
+          'content-type': 'application/json',
+          ...(editing ? { 'if-match': `"${editing.rev}"` } : {}),
+        },
+        body: JSON.stringify({
+          ...values,
+          ...(isNotes
+            ? {}
+            : {
+                kind: 'handout',
+                visibility: editing?.visibility ?? 'all',
+              }),
+        }),
+      },
+    ).catch(() => null);
+    if (!response?.ok) return false;
+    docs.reload();
+    return true;
+  };
+
+  const remove = async (doc: PartyNoteView) => {
+    const response = await fetch(
+      `/api/parties/${partyId}/${variant}/${doc.id}`,
+      { method: 'DELETE' },
+    ).catch(() => null);
+    if (response?.ok) docs.reload();
+    setDeleting(null);
+  };
+
+  const items = [...(docs.data?.docs ?? [])].sort((left, right) =>
+    right.updatedAt.localeCompare(left.updatedAt),
+  );
+  const hint = isNotes
+    ? t('parties.notesEmptyDesc')
+    : t('parties.handoutsEmptyDesc');
+  const addLabel = isNotes ? t('parties.addNote') : t('parties.addHandout');
+  const emptyTitle = isNotes
+    ? t('parties.notesEmptyTitle')
+    : t('parties.handoutsEmptyTitle');
+  const panelTestId = isNotes ? 'notes-panel' : 'handouts-panel';
+  const cardTestId = isNotes ? 'note-card' : 'handout-card';
+  const emptyTestId = isNotes ? 'notes-empty' : 'handouts-empty';
+
+  return (
+    <div className="space-y-4" data-testid={panelTestId}>
+      <PartySectionHeader
+        hint={hint}
+        addLabel={canEdit ? addLabel : undefined}
+        onAdd={() => setForm({ doc: null })}
+      />
+
+      <PartySectionState
+        loading={docs.loading}
+        failed={docs.failed}
+        onRetry={docs.reload}
+        isEmpty={items.length === 0}
+        emptyTitle={emptyTitle}
+        emptyTestId={emptyTestId}
+      >
+        <div className="grid gap-3 sm:grid-cols-2">
+          {items.map((doc) => (
+            <Card key={doc.id} data-testid={cardTestId}>
+              <CardContent className="flex h-full flex-col gap-2 p-4">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-base font-semibold">{doc.title}</h3>
+                    {isNotes && doc.tag && (
+                      <Badge variant="secondary">
+                        {tUnsafe(TAG_LABELS[doc.tag])}
+                      </Badge>
+                    )}
+                  </div>
+                  {canEdit && (
+                    <DocActions
+                      onEdit={() => setForm({ doc })}
+                      onDelete={() => setDeleting(doc)}
+                    />
+                  )}
+                </div>
+                {doc.body && (
+                  <p className="text-muted-foreground text-sm whitespace-pre-wrap">
+                    {doc.body}
+                  </p>
+                )}
+                {!isNotes && (
+                  <div className="mt-auto pt-2">
+                    <Badge variant="secondary">
+                      {doc.visibility === 'all'
+                        ? t('parties.visibilityAll')
+                        : t('parties.visibilitySelected')}
+                    </Badge>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </PartySectionState>
+
+      {canEdit && form && (
+        <DocFormDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setForm(null);
+          }}
+          heading={addLabel}
+          description={hint}
+          submitLabel={t('common.save')}
+          errorMessage={t('common.saveFailed')}
+          initial={
+            form.doc
+              ? { title: form.doc.title, body: form.doc.body }
+              : undefined
+          }
+          onSubmit={save}
+        />
+      )}
+
+      {canEdit && (
+        <DocDeleteDialog
+          open={deleting !== null}
+          onOpenChange={(open) => !open && setDeleting(null)}
+          onConfirm={() => deleting && void remove(deleting)}
+        />
+      )}
+    </div>
+  );
+}

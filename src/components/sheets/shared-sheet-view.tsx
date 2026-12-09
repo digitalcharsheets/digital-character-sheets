@@ -40,11 +40,28 @@ export function SharedSheetView({
   history,
   ownerName,
   permissions,
+  variant = 'public',
+  bannerTitle,
+  bannerHint,
+  bannerTestId = 'shared-read-only-banner',
+  ownerLabel,
+  headerBackHref,
 }: {
   character: Character;
   history?: SharedHistoryPage | null;
   ownerName?: string;
   permissions: SharePermissions;
+  /**
+   * `public` — гостевая ссылка `/share/<token>`: шапка без меню профиля и
+   * кнопка входа. `party` — read-only лист внутри стола: пользователь вошёл,
+   * стрелка ведёт обратно в стол, кнопки входа нет.
+   */
+  variant?: 'public' | 'party';
+  bannerTitle?: string;
+  bannerHint?: string;
+  bannerTestId?: string;
+  ownerLabel?: string;
+  headerBackHref?: string;
 }) {
   const { t } = useTranslation();
   const { isSmallScreen: isPhoneView } = useViewportFlags();
@@ -106,7 +123,8 @@ export function SharedSheetView({
           characterOverride: character,
           readOnly: true,
           hideCompactToggle: true,
-          authAction: 'login',
+          ...(variant === 'public' ? { authAction: 'login' as const } : {}),
+          ...(headerBackHref ? { backHref: headerBackHref } : {}),
           onNotesClick: permissions.notes
             ? () => setNotesOpen(true)
             : undefined,
@@ -148,9 +166,9 @@ export function SharedSheetView({
         }
       >
         <SheetStateBanner
-          testId="shared-read-only-banner"
-          title={t('share.readOnlyTitle')}
-          hint={t('share.readOnlyHint')}
+          testId={bannerTestId}
+          title={bannerTitle ?? t('share.readOnlyTitle')}
+          hint={bannerHint ?? t('share.readOnlyHint')}
         />
 
         {ownerName && (
@@ -158,7 +176,7 @@ export function SharedSheetView({
             className="text-muted-foreground mb-3 text-xs"
             data-testid="shared-owner"
           >
-            {t('share.ownerName')}: {ownerName}
+            {ownerLabel ?? t('share.ownerName')}: {ownerName}
           </p>
         )}
 

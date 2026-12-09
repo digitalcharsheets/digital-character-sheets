@@ -34,6 +34,15 @@ export function tablePath(tableId: string): string {
   return `${TABLES_ROUTE}/${encodeURIComponent(tableId)}`;
 }
 
+/** Read-only лист внутри стола: участник + его лист. */
+export function tableCharacterPath(
+  tableId: string,
+  memberId: string,
+  characterId: string,
+): string {
+  return `${tablePath(tableId)}/character/${encodeURIComponent(memberId)}/${encodeURIComponent(characterId)}`;
+}
+
 /**
  * Подтверждение вступления по коду. Код нормализуется так же, как на сервере:
  * регистр, пробелы и дефисы не важны, поэтому ссылка не плодит вариантов.

@@ -33,3 +33,12 @@ export function formatPartySessionDate(
   }
   return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(date);
 }
+
+/** Дата сессии без относительной подписи: журнал показывает день игры. */
+export function formatSessionDate(value: string, language: Language): string {
+  const date = new Date(`${value}T00:00:00.000Z`);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat(language === 'ru' ? 'ru-RU' : 'en-GB', {
+    dateStyle: 'medium',
+  }).format(date);
+}

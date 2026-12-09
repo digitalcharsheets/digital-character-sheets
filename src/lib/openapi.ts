@@ -1336,12 +1336,17 @@ export const openApiDocument = {
       },
       PartyMemberView: {
         type: 'object',
-        required: ['id', 'displayName', 'role', 'joinedAt'],
+        required: ['id', 'displayName', 'role', 'joinedAt', 'self'],
         properties: {
           id: { type: 'string' },
           displayName: { type: 'string' },
           role: { type: 'string', enum: ['gm', 'player'] },
           joinedAt: { type: 'string', format: 'date-time' },
+          self: {
+            type: 'boolean',
+            description:
+              'True when this member is the caller; lets the UI offer "My character" without exposing uid.',
+          },
         },
         additionalProperties: false,
       },
