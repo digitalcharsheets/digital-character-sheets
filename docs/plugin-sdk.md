@@ -296,6 +296,12 @@ Rules:
 - The registry is **build-time** (D1): `npm start` serves the compiled `.next`
   output, so regenerate before the build, not at server start. The same applies
   to dictionaries and the family list.
+- The registry has two layers (PERF2, transition period): synchronous manifests
+  (`listPluginManifests`, `getPluginManifest`) and the lazy engine
+  (`generatedPluginLoaders` → `loadGameModule`/`getGameModuleAsync`), which
+  loads the module, schema and derive chunk on demand. Sync `getGameModule` is
+  valid only after the engine was loaded in the same server request; pages and
+  API routes that need the engine should await the async loader.
 
 ## Module contract
 

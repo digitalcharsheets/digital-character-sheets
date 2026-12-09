@@ -77,8 +77,14 @@ const DEFAULT_ROOT = path.resolve(HERE, '../..');
  * публичным контрактом Plugin API, и её используют только host-тесты DH.
  * Потолок поднят на 1 осознанно; когда SDK-константа уйдёт из публичного API,
  * потолок вернётся к 98.
+ *
+ * 105 — PERF2 этап 1.1: асинхронный реестр (`listPluginManifests`,
+ * `loadGamePluginEngine`, `loadGameModule`, `getGameModuleAsync`,
+ * `getGamePluginAsync`, `getLoadedGamePluginEngine`) уже покрыт юнитами, но
+ * потребители переезжают на него в 1.2; после миграции символы используются
+ * рантаймом и потолок возвращается к 99.
  */
-export const TEST_ONLY_MAX = 99;
+export const TEST_ONLY_MAX = 105;
 
 /** Файлы, которые Next или генератор вызывает сам, а не по импорту. */
 const ENTRY_PATTERNS = [

@@ -335,6 +335,21 @@ export interface PluginRegistration<
 export type GeneratedPluginRegistration = PluginRegistration<any>;
 
 /**
+ * Ленивая «тяжёлая» часть плагина: модуль и его derive. Реестр грузит её
+ * через `loadGamePluginEngine`, а метаданные (манифест) остаются синхронными:
+ * так первый кадр не тянет схемы и derive неактивных редакций.
+ */
+export interface PluginEngine<
+  TCharacter extends CharacterRecord = CharacterRecord,
+> {
+  readonly module: GameModule<TCharacter>;
+  /** Мост к `GamePlugin.derive` из точки входа манифеста. */
+  readonly derive?: CharacterDerive<any>;
+}
+
+export type GeneratedPluginEngine = PluginEngine<any>;
+
+/**
  * Название плагина на языке сайта. Если объявлена только одна локаль сайта,
  * берём её (SDK 1.3); неизвестный язык → английский, затем русский.
  */

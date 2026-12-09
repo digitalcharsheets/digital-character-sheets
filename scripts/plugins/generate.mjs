@@ -483,6 +483,7 @@ export function renderRegistry(plugins) {
       text:
         'import type {\n' +
         '  GameUiSlots,\n' +
+        '  GeneratedPluginEngine,\n' +
         '  GeneratedPluginRegistration,\n' +
         '  PluginFont,\n' +
         '  PluginManifest,\n' +
@@ -564,6 +565,34 @@ ${fontLoaders}
   Record<string, () => Promise<PluginFont>>
 > = {};`;
 
+  // Метаданные (манифесты) — дешёвый слой: их можно читать синхронно и не
+  // тянуть схемы/derive. Движок плагина грузится только через загрузчики.
+  const manifests = sorted
+    .map(
+      ({ manifest }) =>
+        `  ${manifestVarName(manifest.id)} as unknown as PluginManifest,`,
+    )
+    .join('\n');
+
+  // Движок плагина: динамический импорт точки входа (модуль + derive).
+  // Формат согласован с prettier (printWidth 80), иначе `plugins:check`
+  // побайтно не сойдётся с `prettier --check` в `verify`.
+  const engineLoaders = sorted
+    .map(({ manifest }) => {
+      const key = tsKey(manifest.id);
+      const moduleName = moduleExportName(manifest);
+      const deriveLine = manifest.derive
+        ? `\n      derive: module.${parseEntryPoint(manifest.derive.entry).member},`
+        : '';
+      return (
+        `  ${key}: () =>\n` +
+        `    import('./${manifest.id}').then((module) => ({\n` +
+        `      module: module.${moduleName},${deriveLine}\n` +
+        `    })),`
+      );
+    })
+    .join('\n');
+
   return `/**
  * ─── AUTO-GENERATED — НЕ РЕДАКТИРОВАТЬ ─────────────────────────────────────
  * Реестр плагинов, сгенерированный из манифестов \`src/games/<id>/plugin.json\`
@@ -578,6 +607,18 @@ ${imports}
 export const generatedPlugins: readonly GeneratedPluginRegistration[] = [
 ${entries}
 ];
+
+/** Манифесты в порядке показа — синхронный слой метаданных без движка. */
+export const generatedPluginManifests: readonly PluginManifest[] = [
+${manifests}
+];
+
+/** Ленивые движки: \`systemId\` → динамический импорт модуля и derive. */
+export const generatedPluginLoaders: Readonly<
+  Record<string, () => Promise<GeneratedPluginEngine>>
+> = {
+${engineLoaders}
+};
 
 /** Ленивые UI-слоты: \`systemId\` → загрузчик объекта \`GameUiSlots\`. */
 ${uiLoadersBlock}
