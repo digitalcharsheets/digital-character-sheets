@@ -16,6 +16,7 @@ import { useTranslation } from '@/context/language-context';
 import { useLocalAuth } from '@/context/local-auth-context';
 import { useToast } from '@/hooks/use-toast';
 import { downloadJSON } from '@/lib/download';
+import { requestExportJson } from '@/lib/export-request';
 import { buildBackupExport, exportFileName } from '@/lib/export-utils';
 import { type Character } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -36,50 +37,24 @@ export function ToolsMenu({ className }: { className?: string }) {
   // без владельца бессмысленна. У гостя меню обещало бы действия, которых нет.
   if (!user) return null;
 
-  // «Backup All»: сервер отдаёт листы, клиент упаковывает их в стандартный
-  // конверт и называет файл по шаблону dcs_characters_all_<логин>_<дата>.json.
+  // «Backup All»: сервер отдаёт листы в переносимом виде, клиент упаковывает
+  // их в конверт 4.0 и называет файл по шаблону
+  // dcs_backup_<логин>_<дата>.json.
   //
   // Ошибка сети/HTTP не должна выглядеть как «файл скачался»: пользователь
   // уходит без бэкапа, поэтому показываем тост с повтором. 401 отдельным
   // текстом: без входа повтор упадёт так же.
   const handleBackupAll = async () => {
-    try {
-      const response = await fetch('/api/export');
-      if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as {
-          reason?: string;
-        } | null;
-        const sessionExpired =
-          response.status === 401 || body?.reason === 'unauthorized';
-        toast({
-          variant: 'destructive',
-          title: t('common.error'),
-          description: sessionExpired
-            ? t('common.sessionExpired')
-            : t('io.backupFailed'),
-          action: sessionExpired ? undefined : (
-            <ToastAction
-              altText={t('common.retry')}
-              onClick={() => void handleBackupAll()}
-            >
-              {t('common.retry')}
-            </ToastAction>
-          ),
-        });
-        return;
-      }
-      const exported = await response.json();
-      const backup = buildBackupExport(exported as Character[], {
-        account: user.username,
-      });
-      downloadJSON(backup, exportFileName('backup', { login: user.username }));
-    } catch (error) {
-      console.error('Backup export failed:', error);
+    const result = await requestExportJson('/api/export');
+    if (!result.ok) {
+      const sessionExpired = result.reason === 'unauthorized';
       toast({
         variant: 'destructive',
         title: t('common.error'),
-        description: t('io.backupFailed'),
-        action: (
+        description: sessionExpired
+          ? t('common.sessionExpired')
+          : t('io.backupFailed'),
+        action: sessionExpired ? undefined : (
           <ToastAction
             altText={t('common.retry')}
             onClick={() => void handleBackupAll()}
@@ -88,7 +63,12 @@ export function ToolsMenu({ className }: { className?: string }) {
           </ToastAction>
         ),
       });
+      return;
     }
+    const backup = buildBackupExport(result.data as Character[], {
+      account: user.username,
+    });
+    downloadJSON(backup, exportFileName('backup', { login: user.username }));
   };
 
   return (

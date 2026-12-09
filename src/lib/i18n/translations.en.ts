@@ -184,6 +184,12 @@ export const enTranslations = {
     'The table disappears from active tables; players see it read-only in the archive until you restore it.',
   'tables.archivedToast': 'Table moved to the archive',
   'tables.archiveFailed': 'Could not move the table to the archive.',
+  'tables.exportAction': 'Export table',
+  'tables.exportTitle': 'Export table',
+  'tables.exportConfirmDesc':
+    'The JSON file contains GM notes, handouts and the journal — keep it secure. Other members, their grants and invite links are not included.',
+  'tables.exportSuccess': 'Table exported.',
+  'tables.exportFailed': 'Could not export the table. Try again.',
   'tables.emptyTitle': 'No tables yet',
   'tables.emptyDesc': 'Create a table or join one with an invite code.',
   'tables.newTitle': 'Create a table',

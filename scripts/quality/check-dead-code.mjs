@@ -84,12 +84,8 @@ const DEFAULT_ROOT = path.resolve(HERE, '../..');
  * потолок вернётся к 98.
  *
  * После merge party API + D&D schema v3: 105 партийных и 1 SDK-символ.
- *
- * 109 — этап 1 P5 (формат 4.0): `toPortableTable`, `PortableTableSource` и
- * `buildTableExport` покрыты юнитами до подключения экспорта стола (этап 2).
- * После этапа 2 они используются роутом и UI, и потолок возвращается к 106.
  */
-export const TEST_ONLY_MAX = 109;
+export const TEST_ONLY_MAX = 106;
 
 /** Файлы, которые Next или генератор вызывает сам, а не по импорту. */
 const ENTRY_PATTERNS = [

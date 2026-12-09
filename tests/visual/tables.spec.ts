@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+
 import { expect, test } from '@playwright/test';
 
 import { blockingViolations } from './axe';
@@ -31,7 +33,8 @@ test.describe('столы: список', () => {
     await prepare(context);
     await openTables(page);
     await expect(page.getByTestId('party-invite')).toHaveCount(1);
-    // Архивация — только владельцу: на карточке игрока её нет.
+    // Экспорт и архивация — только владельцу: на карточке игрока их нет.
+    await expect(page.getByTestId('party-export')).toHaveCount(1);
     await expect(page.getByTestId('party-archive')).toHaveCount(1);
     // Архив вынесен из списка: секции `tables-archive` нет, badge ведёт во
     // вкладку «Столы» в /archive.
@@ -70,6 +73,48 @@ test.describe('столы: список', () => {
     await expect(page.getByTestId('tables-archive-badge')).toHaveCount(0);
     await screenshotPage(page, 'tables-empty-en.png');
   });
+
+  test(
+    'экспорт стола — конверт 4.0 без секретов',
+    { tag: '@fast' },
+    async ({ page, context }) => {
+      await prepare(context);
+      await openTables(page);
+
+      await page.getByTestId('party-export').click();
+      const dialog = page.getByTestId('table-export-dialog');
+      await expect(dialog).toBeVisible();
+      await expectNoRawI18nKeys(page, 'table export');
+
+      const downloadPromise = page.waitForEvent('download');
+      await page.getByTestId('table-export-confirm').click();
+      const download = await downloadPromise;
+      expect(download.suggestedFilename()).toMatch(
+        /^dcs_table_.+_\d{4}-\d{2}-\d{2}\.json$/,
+      );
+
+      const filePath = await download.path();
+      expect(filePath).toBeTruthy();
+      const payload = JSON.parse(await readFile(filePath!, 'utf8')) as {
+        metadata: { kind: string; version: string; tableCount: number };
+        table: { name: string };
+      };
+      expect(payload.metadata).toMatchObject({
+        kind: 'table',
+        version: '4.0',
+        tableCount: 1,
+      });
+      expect(payload.table.name).toBeTruthy();
+
+      const raw = JSON.stringify(payload);
+      // В файле только личные данные владельца: ни участников, ни uid,
+      // ни инвайта.
+      expect(raw).not.toMatch(/"m_[0-9A-Z]{10}"/);
+      expect(raw).not.toMatch(/"g_[0-9A-Z]{10}"/);
+      expect(raw).not.toContain('ownerUid');
+      expect(raw).not.toContain('invite');
+    },
+  );
 });
 
 test.describe('вход по коду', () => {

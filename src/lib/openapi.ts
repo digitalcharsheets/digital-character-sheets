@@ -187,6 +187,14 @@ export const openApiDocument = {
           'Return a single sheet. Without it the export contains an array of all sheets.',
         schema: { type: 'string' },
       },
+      TableIdQuery: {
+        name: 'tableId',
+        in: 'query',
+        required: false,
+        description:
+          'Return one portable table. Owner-GM only: a member gets `403 gm_required`, a non-member `404`.',
+        schema: { type: 'string' },
+      },
       PartyId: {
         name: 'id',
         in: 'path',
@@ -1884,13 +1892,55 @@ export const openApiDocument = {
         description:
           'Export shape: no `userId`, no migration provenance, no Firestore leftovers. Edition fields come from the plugin export adapter.',
       },
+      PortableTable: {
+        type: 'object',
+        required: ['name', 'description', 'systemId', 'grants'],
+        properties: {
+          name: { type: 'string' },
+          description: { type: 'string' },
+          systemId: { type: 'string' },
+          settings: { type: 'object', additionalProperties: true },
+          grants: {
+            type: 'array',
+            description: 'Grants of the owner only; no other members appear.',
+            items: {
+              type: 'object',
+              required: ['characterRef', 'mode', 'kind'],
+              properties: {
+                characterRef: {
+                  type: 'string',
+                  description:
+                    'Source sheet id; the import maps it to a new id.',
+                },
+                mode: { type: 'string', enum: ['sheet', 'summary'] },
+                kind: { type: 'string', enum: ['pc', 'npc'] },
+                permissions: {
+                  type: 'object',
+                  additionalProperties: { type: 'boolean' },
+                },
+                active: { type: 'boolean' },
+                visibleToPlayers: { type: 'boolean' },
+              },
+            },
+          },
+          notes: { type: 'array', items: { type: 'object' } },
+          shared: { type: 'array', items: { type: 'object' } },
+          journal: { type: 'array', items: { type: 'object' } },
+          scenes: { type: 'array', items: { type: 'object' } },
+          archivedAt: { type: 'string' },
+        },
+        additionalProperties: true,
+        description:
+          'Owner-only export shape of a table: settings, owner grants, GM notes, handouts and journal. No uids, members, member ids, invite hash or display token.',
+      },
       ExportResponse: {
         oneOf: [
           { type: 'array', items: ref('PortableCharacter') },
           ref('PortableCharacter'),
+          ref('PortableTable'),
         ],
         description:
-          'An array (all sheets) or a single sheet when `characterId` is provided.',
+          'An array (all sheets), a single sheet when `characterId` is provided, or a portable table when `tableId` is provided.',
       },
       AdminUser: {
         type: 'object',
@@ -3771,11 +3821,18 @@ export const openApiDocument = {
       get: {
         tags: ['Import/Export'],
         operationId: 'exportCharacters',
-        summary: 'Export sheets in the portable format',
-        parameters: [paramRef('CharacterIdQuery')],
+        summary: 'Export sheets or one table in the portable format',
+        parameters: [paramRef('CharacterIdQuery'), paramRef('TableIdQuery')],
         responses: {
-          200: jsonResponse('One sheet or an array.', ref('ExportResponse')),
+          200: jsonResponse(
+            'An array (all sheets), one sheet or one portable table.',
+            ref('ExportResponse'),
+          ),
           401: { $ref: '#/components/responses/Unauthorized' },
+          403: {
+            description:
+              'The caller is a member of the table but not its owner-GM (`reason: gm_required`).',
+          },
           404: { $ref: '#/components/responses/NotFound' },
         },
       },

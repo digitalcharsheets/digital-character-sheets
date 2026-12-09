@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
-import { Archive, Link2, PlusCircle, UserPlus } from 'lucide-react';
+import { Archive, Download, Link2, PlusCircle, UserPlus } from 'lucide-react';
 
 import { AppFrame } from '@/components/layout/app-frame';
 import { PageHeader } from '@/components/layout/page-header';
@@ -13,6 +13,7 @@ import { PageLoader } from '@/components/loader';
 import { InviteDialog } from '@/components/parties/invite-dialog';
 import { JoinByCodeDialog } from '@/components/parties/join-by-code-dialog';
 import { PartyCard } from '@/components/parties/party-card';
+import { TableExportDialog } from '@/components/parties/table-export-dialog';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -72,6 +73,7 @@ export default function TablesPage() {
   const [joinOpen, setJoinOpen] = useState(false);
   const [inviteParty, setInviteParty] = useState<PartyView | null>(null);
   const [archiveTarget, setArchiveTarget] = useState<PartyView | null>(null);
+  const [exportTarget, setExportTarget] = useState<PartyView | null>(null);
   const [busyPartyId, setBusyPartyId] = useState<string | null>(null);
   // Архивные локально, но ещё не попавшие в `archived.parties`: второй запрос
   // не перезапускаем, список активных просто фильтруем.
@@ -292,6 +294,16 @@ export default function TablesPage() {
                         <Button
                           variant="ghost"
                           size="icon-sm"
+                          aria-label={t('tables.exportAction')}
+                          title={t('tables.exportAction')}
+                          data-testid="party-export"
+                          onClick={() => setExportTarget(party)}
+                        >
+                          <Download aria-hidden className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
                           aria-label={t('tables.archiveAction')}
                           title={t('tables.archiveAction')}
                           data-testid="party-archive"
@@ -319,6 +331,13 @@ export default function TablesPage() {
           }}
         />
       )}
+      <TableExportDialog
+        party={exportTarget}
+        open={exportTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setExportTarget(null);
+        }}
+      />
 
       <AlertDialog
         open={archiveTarget !== null}

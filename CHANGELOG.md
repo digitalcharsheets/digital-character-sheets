@@ -63,6 +63,12 @@ of the app release and remain in the history below.
   scenarios; `docs/parties.md`, `docs/api.md`, `docs/data-storage.md`,
   `docs/security.md`, `docs/testing.md` and `docs/ui-contract.md` describe the
   archive, the trash and the read-only matrix.
+- `GET /api/export?tableId=` exports one owner-GM table as a portable table
+  (settings, the owner's grants, GM notes, handouts and journal). A table card
+  on `/tables` gains **Export table** with a GM-notes warning; the file is
+  `dcs_table_<name>_<date>.json` in the 4.0 envelope. A member gets
+  `403 gm_required`, a non-member `404`; no uid, member ids or invite hash is
+  written.
 
 ### Changed
 
