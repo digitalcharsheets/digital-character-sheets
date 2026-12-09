@@ -32,15 +32,20 @@ function dhWithStats(overrides: Record<string, unknown> = {}) {
 }
 
 describe('миграция листа v2: редакции', () => {
-  it('D&D: gameSystem → systemId, текущая версия, поля не меняются', () => {
-    const original = makeCharacter('dnd5e', { systemId: undefined });
+  it('D&D: v2-лист мигрирует до текущей версии, поля сохраняются', () => {
+    const original = makeCharacter('dnd5e', {
+      systemId: undefined,
+      schemaVersion: 2,
+      alignment: 'True Neutral',
+    });
     const { character, changed, issues } = normalize(original);
 
     expect(changed).toBe(true);
     expect(issues).toEqual([]);
-    // Умолчания редакции уже несут её текущую schemaVersion.
-    expect(character.schemaVersion).toBe(original.schemaVersion);
+    // 2 → 3: необязательные поля аддитивны, мировоззрение канонизируется.
+    expect(character.schemaVersion).toBeGreaterThan(2);
     expect((character as any).systemId).toBe('dnd5e');
+    expect((character as any).alignment).toBe('Neutral');
     expect(character.name).toBe(original.name);
     expect(character.gameSystem).toBe('Dungeons & Dragons');
   });
