@@ -327,9 +327,14 @@ inventory, worn armour and equipped weapons; `carry.notes` is the only
 free-text part. The same recomputation runs on save
 and at export. Sheets saved under an older
 `schemaVersion` are recomputed on read and persist through the startup scan
-(again with `.bak` and a history marker). `DCS_SERVER_DERIVE=0` disables the
-recalculation as an emergency brake; `npm run plugins:doctor` reports sheets
-whose derivative values disagree with the rules on the current corpus.
+(again with `.bak` and a history marker). For D&D 5e the same step derives the
+level from `experiencePoints` (PHB advancement table) and the `hitDice` string
+from `characterClass` and `level`, so a saved sheet cannot keep a mismatched
+pair such as `experiencePoints: 355000` with `level: 5`. Recalculation only
+runs on integer values inside the schema bounds: an invalid payload is still
+rejected instead of being masked by `derive`. `DCS_SERVER_DERIVE=0` disables
+the recalculation as an emergency brake; `npm run plugins:doctor` reports
+sheets whose derivative values disagree with the rules on the current corpus.
 
 ### Field limits
 
@@ -343,7 +348,11 @@ rules and answers `400 reason: invalid_invariant`; a pre-existing violation does
 not block an unrelated save. The shared bounds live
 in [`src/games/shared/limits.ts`](../src/games/shared/limits.ts); each edition
 adds its own context (characteristics 0–100, level 1–20, ability scores 1–30,
-money and experience ranges).
+money and experience ranges). D&D 5e's `validate` rejects a multiclass whose
+class levels leave no level for the primary class, two entries of the same
+class, `isMulticlass` without classes or with classes but the flag off, and
+expertise on a skill without proficiency. More than three attuned items stay a
+UI warning: the sheet must not drop the user's rows.
 
 The creation forms use the same bounds in their react-hook-form schemas and also
 set `min`/`max`/`step`/`maxLength` on the inputs, so a person sees the limit

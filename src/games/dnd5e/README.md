@@ -28,9 +28,17 @@ boons and narrative.
   (`character.companions`) and are opened through a virtual `companion-*` id by
   `findEmbedded`/`updateEmbedded`; the plugin's implementation is
   [`embedded.ts`](embedded.ts).
-- **Derived values** — `derive` computes proficiency bonus, saving throws,
-  skills, spell save DC and the attack bonus/DC of each spellcasting entry
-  ([`derive.ts`](derive.ts)); the manifest lists the derived fields.
+- **Derived values** — `derive` computes the level from experience (PHB
+  advancement table), the `hitDice` string from class and level, proficiency
+  bonus, saving throws, skills, spell save DC and the attack bonus/DC of each
+  spellcasting entry ([`derive.ts`](derive.ts)); the manifest lists the derived
+  fields.
+- **Rules invariants** — the optional `validate` hook
+  ([`invariants.ts`](invariants.ts)) rejects impossible sheets with
+  `invalid_invariant`: a multiclass whose class levels leave no level for the
+  primary class, a duplicate class, `isMulticlass` inconsistent with the class
+  list, and expertise on a skill without proficiency. More than three attuned
+  items stay a UI warning — the sheet never drops the user's rows.
 - **UI slots** — all six slots (header actions and subtitle, compact nav, card
   summary, house rules dialog, bulk editor) are assembled in [`ui.ts`](ui.ts);
   the edition theme tokens and the plugin font are declared in the manifest.
