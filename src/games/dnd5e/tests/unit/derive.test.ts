@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { hitDiceForCharacter, hitDieForClass } from '@/games/dnd5e/classes';
-import {
-  calculateLevelFromExp,
-  createDnd5eDefaults,
-} from '@/games/dnd5e/defaults';
+import { createDnd5eDefaults } from '@/games/dnd5e/defaults';
 import {
   abilityModifier,
   deriveDnd5e,
@@ -14,6 +11,7 @@ import {
   spellAttackBonus,
   spellSaveDc,
 } from '@/games/dnd5e/derive';
+import { calculateLevelFromExp } from '@/games/dnd5e/experience';
 
 /**
  * ─── LANDMARK: DND5E DERIVE TESTS ─────────────────────────────────────────

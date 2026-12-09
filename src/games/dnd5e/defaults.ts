@@ -2,6 +2,7 @@ import { CURRENT_SCHEMA_VERSION } from '../plugin-api';
 import { readNumber, readString, type DefaultsInput } from '../shared/defaults';
 import { hitDieForClass } from './classes';
 import { abilityModifier, proficiencyBonusForLevel } from './derive';
+import { calculateLevelFromExp } from './experience';
 import type {
   DnD5eCharacter,
   DnDAbility,
@@ -59,30 +60,6 @@ export const DND_DEFAULT_SKILLS: DnDSkill[] = DND_SKILL_SEEDS.map((skill) => ({
   expertise: false,
   value: 0,
 }));
-
-/** Уровень по опыту — те же пороги, что в форме создания. */
-export function calculateLevelFromExp(exp: number): number {
-  if (exp >= 355000) return 20;
-  if (exp >= 305000) return 19;
-  if (exp >= 265000) return 18;
-  if (exp >= 225000) return 17;
-  if (exp >= 195000) return 16;
-  if (exp >= 165000) return 15;
-  if (exp >= 140000) return 14;
-  if (exp >= 120000) return 13;
-  if (exp >= 100000) return 12;
-  if (exp >= 85000) return 11;
-  if (exp >= 64000) return 10;
-  if (exp >= 48000) return 9;
-  if (exp >= 34000) return 8;
-  if (exp >= 23000) return 7;
-  if (exp >= 14000) return 6;
-  if (exp >= 6500) return 5;
-  if (exp >= 2700) return 4;
-  if (exp >= 900) return 3;
-  if (exp >= 300) return 2;
-  return 1;
-}
 
 export function createDnd5eDefaults(
   input: DefaultsInput = {},

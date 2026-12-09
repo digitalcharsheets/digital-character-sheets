@@ -45,8 +45,9 @@ import {
 
 import type { CreateFormProps } from '../types';
 import { hitDieForClass } from './classes';
-import { calculateLevelFromExp, createDnd5eDefaults } from './defaults';
+import { createDnd5eDefaults } from './defaults';
 import { abilityModifier } from './derive';
+import { calculateLevelFromExp } from './experience';
 
 // Map internal English names to translation keys
 const RACE_TRANSLATION_KEYS: Record<string, string> = {
