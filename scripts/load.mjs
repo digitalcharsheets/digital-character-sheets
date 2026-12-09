@@ -269,6 +269,9 @@ function buildScenarios({ users, vus, duration, baseUrl }) {
                 headers: {
                   cookie: user.cookie,
                   'content-type': 'application/json',
+                  // PUT — частичное обновление и требует If-Match (иначе 428);
+                  // для синтетической нагрузки версия не важна.
+                  'if-match': '*',
                 },
                 body: JSON.stringify({
                   __page: name,
@@ -326,6 +329,7 @@ function buildScenarios({ users, vus, duration, baseUrl }) {
               headers: {
                 cookie: user.cookie,
                 'content-type': 'application/json',
+                'if-match': '*',
               },
               setupRequest(request) {
                 seq += 1;
