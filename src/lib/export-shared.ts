@@ -1,3 +1,6 @@
+import type { GameExportConfig } from '@/games/types';
+
+import type { PortableTable } from './portable-table';
 import type { Character } from './types';
 
 /**
@@ -8,13 +11,14 @@ import type { Character } from './types';
  * принятия политики (`/api/auth/pre-consent`). Next не даёт вызывать
  * клиентскую функцию из route handler: именно на этом падал экспорт.
  *
- * Нормализация листа и проверка «экспортируемо ли» остаются в `export-utils`
- * (они тянут контракт игровых модулей) — здесь только сборка конверта из уже
- * переносимых листов.
+ * Формат — 4.0 (additive к 3.0): `kind` вырос до `character | table | backup`,
+ * у бэкапа появился `tables`. Конверт 3.0 читается импортом без миграции.
+ * Сборку стола см. `portable-table.ts`: он же отвечает за отсутствие uid,
+ * участников и invite hash в файле.
  */
 export const EXPORT_APP_NAME = 'Digital Character Sheets';
 export const EXPORT_FORMAT = 'dcs-export';
-export const EXPORT_FORMAT_VERSION = '3.0';
+export const EXPORT_FORMAT_VERSION = '4.0';
 
 /**
  * Имена, которые писали прошлые версии приложения. Импорт обязан их
@@ -23,7 +27,7 @@ export const EXPORT_FORMAT_VERSION = '3.0';
  */
 export const LEGACY_EXPORT_APP_NAMES = ['DigitalCharsheets-qwen'];
 
-export type ExportKind = 'character' | 'backup';
+export type ExportKind = 'character' | 'table' | 'backup';
 
 export interface ExportMetadata {
   appName: typeof EXPORT_APP_NAME;
@@ -32,20 +36,43 @@ export interface ExportMetadata {
   kind: ExportKind;
   exportDate: string;
   characterCount: number;
+  /** Только для `table`/`backup`: сколько столов в файле. */
+  tableCount?: number;
+  /** Только для `character`: какие секции листа выгружены. */
+  config?: GameExportConfig;
   account?: string;
 }
 
+/** Одиночный лист (`kind: character`). */
+export interface ExportData {
+  metadata: ExportMetadata;
+  character: Partial<Character>;
+}
+
+/** Одиночный стол (`kind: table`). */
+export interface TableExport {
+  metadata: ExportMetadata;
+  table: PortableTable;
+}
+
+/** Полный бэкап (`kind: backup`): листы и owner-столы. */
 export interface BackupExport {
   metadata: ExportMetadata;
   characters: Array<Partial<Character>>;
+  tables: PortableTable[];
 }
 
-/** Собрать конверт резервной копии из уже переносимых листов. */
-export function buildBackupEnvelope(
-  portableCharacters: Array<Partial<Character>>,
-  account: string | undefined,
-  now = new Date(),
-): BackupExport {
+export interface BackupEnvelopeInput {
+  characters: Array<Partial<Character>>;
+  tables?: PortableTable[];
+  account?: string;
+  now?: Date;
+}
+
+/** Собрать конверт резервной копии из уже переносимых листов и столов. */
+export function buildBackupEnvelope(input: BackupEnvelopeInput): BackupExport {
+  const tables = input.tables ?? [];
+  const now = input.now ?? new Date();
   return {
     metadata: {
       appName: EXPORT_APP_NAME,
@@ -53,9 +80,31 @@ export function buildBackupEnvelope(
       version: EXPORT_FORMAT_VERSION,
       kind: 'backup',
       exportDate: now.toISOString(),
-      characterCount: portableCharacters.length,
-      ...(account ? { account } : {}),
+      characterCount: input.characters.length,
+      tableCount: tables.length,
+      ...(input.account ? { account: input.account } : {}),
     },
-    characters: portableCharacters,
+    characters: input.characters,
+    tables,
+  };
+}
+
+/** Собрать конверт одиночного стола из уже переносимого стола. */
+export function buildTableEnvelope(
+  table: PortableTable,
+  options: { now?: Date } = {},
+): TableExport {
+  const now = options.now ?? new Date();
+  return {
+    metadata: {
+      appName: EXPORT_APP_NAME,
+      format: EXPORT_FORMAT,
+      version: EXPORT_FORMAT_VERSION,
+      kind: 'table',
+      exportDate: now.toISOString(),
+      characterCount: 0,
+      tableCount: 1,
+    },
+    table,
   };
 }

@@ -1,25 +1,26 @@
 ---
 title: "Export format"
-description: "Portable JSON/Excel export envelope and import rules"
+description: "Portable JSON/Excel export envelope, tables and import rules"
 ---
 
 # Export format
 
-Digital Character Sheets uses one portable envelope for single-character and
-full-backup JSON exports. The user-facing import accepts only this format. The
-legacy Firestore migration lives offline — the former `GET /api/import`
-endpoint is gone (see [api.md](api.md)).
+Digital Character Sheets uses one portable envelope for single-character,
+single-table and full-backup JSON exports. The user-facing import accepts only
+this format. The legacy Firestore migration lives offline — the former
+`GET /api/import` endpoint is gone (see [api.md](api.md)).
 
 ## JSON envelope
 
-Both JSON exports (one character and the full backup) use the same envelope:
+All JSON exports share the same envelope. Version **4.0** is additive to 3.0:
+`kind` grew to `character | table | backup` and a backup gained `tables`.
 
 ```json
 {
   "metadata": {
     "appName": "Digital Character Sheets",
     "format": "dcs-export",
-    "version": "3.0",
+    "version": "4.0",
     "kind": "character",
     "exportDate": "2026-11-08T21:32:41.717Z",
     "characterCount": 1,
@@ -35,25 +36,58 @@ Both JSON exports (one character and the full backup) use the same envelope:
 }
 ```
 
-A full backup uses `"kind": "backup"`, `"characters": [...]` and
-`"account": "<login>"`.
+- `kind: "character"` — one `character`, plus the `config` of exported sheet
+  sections.
+- `kind: "table"` — one `table` (see [Tables](#tables)).
+- `kind: "backup"` — `characters` and `tables` arrays, optionally `account`.
+  Either array may be empty, but not both.
+- `characterCount` is always present; `tableCount` is present for `table` and
+  `backup` exports.
 
-Import accepts older `appName` values (`DigitalCharsheets-qwen`) because the
-application name is not part of the format version: backups made before the
-rename must keep opening. New exports always write `Digital Character Sheets`.
+The app name is not part of the format version: import accepts older values
+(`DigitalCharsheets-qwen`), so backups made before the rename keep opening.
+New exports always write `Digital Character Sheets`.
+
+## Tables
+
+A portable table carries only the owner's personal data. The owner is the
+exporter: tables where the user is a player are never exported.
+
+- identity: `name`, `description`, `systemId`, `settings` and `archivedAt`;
+- `grants` of the owner only: `characterRef` (the source sheet id),
+  `mode`, `permissions`, `kind`, `active`, `visibleToPlayers`;
+- `notes` (GM notes), `shared` (notes/handouts) and `journal` (sessions with
+  GM notes, recap, XP and loot);
+- `scenes` is reserved for the display phase and ignored by the current import.
+
+Never exported: account uids (`uid`, `ownerUid`, `archivedBy`), party members
+and their `m_…` ids, other members' grants, the invite hash and display
+tokens. Member-scoped data keeps only its meaning: a restricted handout is
+written as `visibility: "restricted"`, and a journal session records whether
+the owner attended instead of the attendance list. On import such a handout
+becomes visible to all and a warning is reported (no silent loss).
+
+Server-owned values are not portable: sheet and document `rev`, document ids
+and document timestamps are regenerated on import; the session `date`, XP and
+loot are data and travel with the file.
 
 ## File names
 
 - Single character: `dcs_character_<name>_<YYYY-MM-DD>.json`
-- Full backup: `dcs_characters_all_<login>_<YYYY-MM-DD>.json`
+- Single table: `dcs_table_<name>_<YYYY-MM-DD>.json`
+- Full backup: `dcs_backup_<login>_<YYYY-MM-DD>.json`
 - Excel: `dcs_character_<name>_<YYYY-MM-DD>.xlsx`
+
+Backups made before 4.0 used `dcs_characters_all_<login>_<date>.json`. The
+file name is not part of the format: import validates the content only.
 
 ## Excel export
 
-The Excel file follows the same base name and starts with the same technical
-block before the human-readable sections:
+Excel remains character-only; tables are JSON only. The sheet follows the same
+base name and starts with the same technical block before the human-readable
+sections:
 
-`App`, `Format`, `Format version` (`3.0`), `Kind`, `Export date`,
+`App`, `Format`, `Format version` (`4.0`), `Kind`, `Export date`,
 `Character ID`, `Character`, `Game system`.
 
 The human-readable section titles and row labels live in the module adapter
@@ -67,57 +101,68 @@ The sheet is named after the character.
 ## Import rules
 
 The user-facing import accepts only the `dcs-export` format and validates
-`appName`, `format`, version, `kind`, character fields and `characterCount`.
+`appName`, `format`, version, `kind`, the payload fields and the counts.
+
+- **4.0** natively: character, table and backup.
+- **3.0** natively: character and backup; the format has no tables, so a 3.0
+  file claiming `kind: table` is rejected.
+- **2.0 / 2.1** with migration to the v2 sheet (edition split, `systemId`,
+  sentence divinations).
+- older or foreign envelopes are rejected with a "re-export" message (bare
+  arrays, bare characters, v1 envelopes, other apps).
+
+Unknown `kind` or a newer major version is rejected with a machine `reason`
+code; the UI translates it through `io.importError*`.
+
+A table file is validated by the same parser the import uses. Unknown fields
+and fields of a future phase (scenes) are reported as warnings instead of being
+dropped silently; member-scoped values keep only their meaning (see
+[Tables](#tables)).
 
 The server-owned `rev` counter of a sheet is not exported and is ignored on
-import: the revision belongs to one file on one server, and a sheet written into
-another account starts its own count.
+import: the revision belongs to one file on one server, and a sheet written
+into another account starts its own count.
 
-Exports always use format **3.0**. Each character has a machine `systemId`
+Exports always use format **4.0**. Each character has a machine `systemId`
 (`dnd5e`, `dh1`, `dh2`), the module `schemaVersion` (`3` for `dnd5e`, `10` for
-`dh1`, `8` for `dh2`), and the legacy `gameSystem` mirror
-that is kept for consumers still being migrated. Dark Heresy divination fields
-are stable IDs (`"divination": "mutationWithout"`,
-`"divinationEffect": "minorMutation"`), and the gender is the canonical code
-(`male`, `female`, `unspecified` or `""`), not the displayed label. DH1 `rank`
-and `characterClass` are computed from the career and spent XP at export time,
-so the JSON cannot carry a stale rank snapshot; the chosen career paths travel
-in the additive `rankChoices` map next to the legacy
-`advancedPath`/`alternatePath` fields. DH1 and DH2 `movement` is recomputed from
-the sheet's characteristics at export time for the same reason, so a creation
-snapshot cannot survive characteristic advances. The `carry` limits and total weight are recomputed the same way, from the
-sheet's SB+TB and inventory.
+`dh1`, `8` for `dh2`), and the legacy `gameSystem` mirror that is kept for
+consumers still being migrated. Dark Heresy divination fields are stable IDs
+(`"divination": "mutationWithout"`, `"divinationEffect": "minorMutation"`), and
+the gender is the canonical code (`male`, `female`, `unspecified` or `""`), not
+the displayed label. DH1 `rank` and `characterClass` are computed from the
+career and spent XP at export time, so the JSON cannot carry a stale rank
+snapshot; the chosen career paths travel in the additive `rankChoices` map next
+to the legacy `advancedPath`/`alternatePath` fields. DH1 and DH2 `movement` is
+recomputed from the sheet's characteristics at export time for the same reason,
+so a creation snapshot cannot survive characteristic advances. The `carry`
+limits and total weight are recomputed the same way, from the sheet's SB+TB and
+inventory.
 
-Import accepts:
-
-Dark Heresy 3.0 exports also carry `conditions` (the structured disorder/
+Dark Heresy exports also carry `conditions` (the structured disorder/
 defilement/mutation/rudiment list) in JSON; the Excel section shows them as a
 small `name`/`kind`/`effect`/`source` table. Older exports without the field
 import fine and get an empty list.
 
-- **3.0** natively;
-- **2.0 / 2.1** with migration to the v2 sheet (edition split, `systemId`,
-  sentence divinations);
-- older or foreign envelopes are rejected with a "re-export" message
-  (bare arrays, bare characters, v1 envelopes, other apps).
-
 The portable shape drops migration provenance and the owner id; the owner is
-taken from the current session on import.
+taken from the current session on import (the legacy Firestore import creates
+local accounts separately and runs the same character normalizer).
 
-The portable shape intentionally drops migration provenance and the owner id;
-the owner is taken from the current session on import (the legacy Firestore
-import creates local accounts separately and runs the same character
-normalizer).
+## Right of access
+
+`POST /api/auth/pre-consent` returns a 4.0 backup envelope with the account's
+sheets before the privacy policy is accepted. The right of access does not
+depend on consent, so the export is available without it.
 
 ## Lazy SheetJS and the Excel worker
 
 The Excel writer is `xlsx` (SheetJS). It never enters the initial client graph:
 `exportCharacterToExcel` validates the sheet and builds the row arrays in the
 main thread, then hands them to a classic Web Worker. The worker loads the
-generated `public/vendor/xlsx/xlsx.full.min.js` (from the pinned npm package) with `importScripts`, serializes
-the workbook off the main thread and returns an `ArrayBuffer`; the page turns it
-into a `Blob` download. On a 1000 × 4 sheet `XLSX.write` takes ~16 ms (bench),
-and that work no longer blocks typing or scrolling.
+generated `public/vendor/xlsx/xlsx.full.min.js` (from the pinned npm package)
+with `importScripts`, serializes the workbook off the main thread and returns
+an `ArrayBuffer`; the page turns it into a `Blob` download. On a 1000 × 4 sheet
+`XLSX.write` takes ~16 ms (bench), and that work no longer blocks typing or
+scrolling.
 
 If a Worker cannot be created (old browser, Node tests), the function falls
 back to the previous dynamic `import('xlsx')` + `writeFile` path, so the public
@@ -128,8 +173,13 @@ own origin, so the CSP (`script-src 'self'`) needs no exception. Measured on
 
 ## Where the code lives
 
-- [`src/lib/export-utils.ts`](../src/lib/export-utils.ts) — envelope, import
-  parsing/merging, file names and the Excel workbook writer.
+- [`src/lib/export-shared.ts`](../src/lib/export-shared.ts) — envelope
+  constants and builders without browser APIs (also used by the server).
+- [`src/lib/export-utils.ts`](../src/lib/export-utils.ts) — envelope assembly
+  for the client, import parsing and validation, file names and the Excel
+  workbook writer.
+- [`src/lib/portable-table.ts`](../src/lib/portable-table.ts) — portable table
+  shape, owner-only sanitizer and import validation.
 - [`src/games/dnd5e/export.ts`](../src/games/dnd5e/export.ts),
   [`src/games/dh1/export.ts`](../src/games/dh1/export.ts),
   [`src/games/dh2/export.ts`](../src/games/dh2/export.ts) — JSON field
@@ -142,6 +192,8 @@ own origin, so the CSP (`script-src 'self'`) needs no exception. Measured on
 - [`src/lib/character-portable.ts`](../src/lib/character-portable.ts) — removes
   migration/Firestore/`userId` fields for the portable shape.
 - [`src/app/api/export/route.ts`](../src/app/api/export/route.ts) — HTTP export.
+- [`src/app/api/auth/pre-consent/route.ts`](../src/app/api/auth/pre-consent/route.ts)
+  — right-of-access backup.
 - [`src/components/export-import-dialog.tsx`](../src/components/export-import-dialog.tsx)
   and [`src/components/import-character-dialog.tsx`](../src/components/import-character-dialog.tsx)
   — UI.
@@ -150,3 +202,4 @@ own origin, so the CSP (`script-src 'self'`) needs no exception. Measured on
 
 - [api.md](api.md) — `GET /api/export` and the legacy import endpoint
 - [data-storage.md](data-storage.md) — on-disk character format
+- [parties.md](parties.md) — tables, grants and documents

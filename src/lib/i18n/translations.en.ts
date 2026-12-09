@@ -1192,12 +1192,15 @@ export const enTranslations = {
   'io.importErrorUnsupportedVersion':
     'Unsupported format version. Re-export the file with the current app version.',
   'io.importErrorNoKind':
-    'The file does not specify the export kind (character or backup).',
+    'The file does not specify the export kind (character, table or backup).',
   'io.importErrorMissingCharacter':
     'The export is marked as a character but contains no character.',
   'io.importErrorMissingCharacters':
     'The export is marked as a backup but contains no characters.',
-  'io.importErrorEmpty': 'The file contains no characters.',
+  'io.importErrorMissingTable':
+    'The export is marked as a table but contains no table.',
+  'io.importErrorInvalidTable': 'The table data is invalid or incomplete.',
+  'io.importErrorEmpty': 'The file contains no characters or tables.',
   'io.importErrorInvalidCharacter':
     'The character data is invalid or incomplete.',
   'io.importErrorBadJson':

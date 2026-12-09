@@ -128,15 +128,19 @@ export async function POST(request: Request) {
 
     // Конверт собирается серверно-безопасным модулем: `export-utils` помечен
     // `'use client'`, и вызов оттуда падал на «клиентская функция на сервере».
+    // Право на доступ отдаёт переносимые данные владельца без принятия
+    // политики; сейчас это листы, столы подключаются серверным сборщиком.
     const characters = await getCharactersFromServer(auth.user.uid);
     const portable = characters.map((character) =>
       toPortableCharacter(character as unknown as Record<string, unknown>),
     );
-    const payload = buildBackupEnvelope(
-      portable as unknown as Array<Partial<Record<string, unknown>>>,
-      auth.user.username,
-    );
-    const filename = `dcs_characters_all_${auth.user.username ?? auth.user.uid}.json`;
+    const payload = buildBackupEnvelope({
+      characters: portable as unknown as Array<
+        Partial<Record<string, unknown>>
+      >,
+      account: auth.user.username,
+    });
+    const filename = `dcs_backup_${auth.user.username ?? auth.user.uid}.json`;
 
     return new NextResponse(JSON.stringify(payload), {
       status: 200,

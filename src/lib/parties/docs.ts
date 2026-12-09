@@ -22,7 +22,12 @@ import {
 } from './ids';
 import { jsonByteLength, PARTY_LIMITS } from './limits';
 import type { PartyMemberRecord, PartyRecordV1 } from './record';
-import type { PartyDocTag, PartyNoteView, PartySessionView } from './types';
+import {
+  PARTY_DOC_TAGS,
+  type PartyDocTag,
+  type PartyNoteView,
+  type PartySessionView,
+} from './types';
 
 /**
  * ─── LANDMARK: PARTY DOCUMENTS ────────────────────────────────────────────
@@ -69,13 +74,7 @@ export class PartyDocsError extends Error {
   }
 }
 
-const DOC_TAGS: readonly PartyDocTag[] = [
-  'prep',
-  'npc',
-  'location',
-  'secret',
-  'other',
-];
+const DOC_TAGS = PARTY_DOC_TAGS;
 
 interface StoredNoteDoc {
   id: string;

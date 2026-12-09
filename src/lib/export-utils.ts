@@ -17,12 +17,19 @@ import { isNonPortableField, toPortableCharacter } from './character-portable';
 import { normalizeCharacterRecord } from './character-version';
 import {
   buildBackupEnvelope,
+  buildTableEnvelope,
   EXPORT_APP_NAME,
   EXPORT_FORMAT,
   EXPORT_FORMAT_VERSION,
   LEGACY_EXPORT_APP_NAMES,
+  type BackupExport,
+  type ExportData,
+  type ExportKind,
+  type ExportMetadata,
+  type TableExport,
 } from './export-shared';
 import { translations } from './i18n';
+import { parsePortableTable, type PortableTable } from './portable-table';
 import { Character } from './types';
 
 /** Конфиг секций экспорта; тип живёт в контракте модулей. */
@@ -44,28 +51,31 @@ export const DEFAULT_EXPORT_CONFIG: ExportConfig = {
 
 /**
  * ─── LANDMARK: EXPORT FORMAT ────────────────────────────────────────────────
- * Единый конверт для одиночного листа и полного бэкапа:
+ * Единый конверт для одиночного листа, одиночного стола и полного бэкапа:
  *
  *   {
  *     "metadata": {
  *       "appName": "Digital Character Sheets",
  *       "format": "dcs-export",
- *       "version": "3.0",              // версия ФОРМАТА, не приложения
- *       "kind": "character" | "backup",
+ *       "version": "4.0",              // версия ФОРМАТА, не приложения
+ *       "kind": "character" | "table" | "backup",
  *       "exportDate": "2026-11-08T…Z",
  *       "characterCount": 1,
+ *       "tableCount": 1,               // только для table/backup
  *       "account": "petya",            // только для backup
  *       "config": { … }                // только для character (секции)
  *     },
  *     "character": { … }               // kind=character
+ *     "table": { … }                   // kind=table
  *     "characters": [ … ]              // kind=backup
+ *     "tables": [ … ]                  // kind=backup (в 3.0 поля нет)
  *   }
  *
- * Экспорт всегда пишет 3.0: в персонаже `systemId` (id плагина) и
- * `schemaVersion: 2`. Импорт принимает 3.0 нативно, а 2.0/2.1 — с миграцией
- * листа по правилам v2. Старые файлы (просто массив листов, голый
- * лист, конверт v1 без format/kind) импорт намеренно не принимает — при
- * попытке будет понятная ошибка «переэкспортируйте файл».
+ * Экспорт пишет 4.0: в персонаже `systemId` (id плагина) и `schemaVersion: 2`.
+ * Импорт принимает 4.0 и 3.0 нативно, а 2.0/2.1 — с миграцией листа по
+ * правилам v2. Старые файлы (просто массив листов, голый лист, конверт v1
+ * без format/kind) импорт намеренно не принимает — при попытке будет понятная
+ * ошибка «переэкспортируйте файл».
  */
 export {
   EXPORT_APP_NAME,
@@ -73,32 +83,19 @@ export {
   EXPORT_FORMAT_VERSION,
   LEGACY_EXPORT_APP_NAMES,
 } from './export-shared';
-const EXPORT_FORMAT_MAJOR = 3;
-/** Версии, которые импорт умеет мигрировать (в старом конверте). */
-const LEGACY_EXPORT_MAJORS = [2];
-
-export type ExportKind = 'character' | 'backup';
-
-export interface ExportMetadata {
-  appName: typeof EXPORT_APP_NAME;
-  format: typeof EXPORT_FORMAT;
-  version: string;
-  kind: ExportKind;
-  exportDate: string;
-  characterCount: number;
-  config?: ExportConfig;
-  account?: string;
-}
-
-export interface ExportData {
-  metadata: ExportMetadata;
-  character: Partial<Character>;
-}
-
-export interface BackupExport {
-  metadata: ExportMetadata;
-  characters: Partial<Character>[];
-}
+export type {
+  BackupExport,
+  ExportData,
+  ExportKind,
+  ExportMetadata,
+  TableExport,
+} from './export-shared';
+const EXPORT_FORMAT_MAJOR = 4;
+/**
+ * Версии, которые импорт читает без изменений (3.0) или с миграцией листа
+ * (2.0/2.1). Столы появились в 4.0.
+ */
+const LEGACY_EXPORT_MAJORS = [2, 3];
 
 export const sanitizeData = (data: any): any => {
   if (Array.isArray(data)) {
@@ -189,7 +186,11 @@ export function sanitizeFilenamePart(
 /**
  * Имена файлов:
  *   dcs_character_<имя>_<YYYY-MM-DD>.json
- *   dcs_characters_all_<логин>_<YYYY-MM-DD>.json
+ *   dcs_table_<имя>_<YYYY-MM-DD>.json
+ *   dcs_backup_<логин>_<YYYY-MM-DD>.json
+ *
+ * Имя файла не входит в формат: импорт смотрит только внутрь, поэтому старые
+ * `dcs_characters_all_*` открываются как обычно.
  */
 export function exportFileName(
   kind: ExportKind,
@@ -205,7 +206,10 @@ export function exportFileName(
   if (kind === 'character') {
     return `dcs_character_${sanitizeFilenamePart(options.name || '', 'character')}_${date}.${extension}`;
   }
-  return `dcs_characters_all_${sanitizeFilenamePart(options.login || '', 'account')}_${date}.${extension}`;
+  if (kind === 'table') {
+    return `dcs_table_${sanitizeFilenamePart(options.name || '', 'table')}_${date}.${extension}`;
+  }
+  return `dcs_backup_${sanitizeFilenamePart(options.login || '', 'account')}_${date}.${extension}`;
 }
 
 export function buildCharacterExport(
@@ -235,10 +239,35 @@ export function buildCharacterExport(
   };
 }
 
+/**
+ * Канонизировать столы на выходе: тот же разбор, что и на импорте, поэтому
+ * файл не может уехать с полем, которое импорт потом отвергнет.
+ */
+function assertPortableTables(tables: PortableTable[]): PortableTable[] {
+  return tables.map((table, index) => {
+    const parsed = parsePortableTable(table, `Стол #${index + 1}`);
+    if (!parsed.ok || !parsed.table) {
+      throw new Error(`Экспорт отменён: ${parsed.errors.join(' ')}`);
+    }
+    return parsed.table;
+  });
+}
+
+export function buildTableExport(
+  table: PortableTable,
+  now = new Date(),
+): TableExport {
+  const [portable] = assertPortableTables([table]);
+  return buildTableEnvelope(portable, { now });
+}
+
 export function buildBackupExport(
   characters: Character[],
-  account?: string,
-  now = new Date(),
+  options: {
+    account?: string;
+    tables?: PortableTable[];
+    now?: Date;
+  } = {},
 ): BackupExport {
   const portable = characters.map(
     (character) =>
@@ -249,11 +278,12 @@ export function buildBackupExport(
       ) as unknown as Character,
   );
   assertExportable(portable, { allowUnknownSystem: true });
-  return buildBackupEnvelope(
-    portable as unknown as Partial<Character>[],
-    account,
-    now,
-  );
+  return buildBackupEnvelope({
+    characters: portable as unknown as Partial<Character>[],
+    tables: assertPortableTables(options.tables ?? []),
+    account: options.account,
+    now: options.now,
+  });
 }
 
 /**
@@ -270,6 +300,8 @@ export type ExportParseErrorReason =
   | 'no_kind'
   | 'missing_character'
   | 'missing_characters'
+  | 'missing_table'
+  | 'invalid_table'
   | 'empty'
   | 'invalid_character'
   | 'bad_json';
@@ -285,6 +317,8 @@ export const IMPORT_ERROR_I18N_KEYS: Record<ExportParseErrorReason, string> = {
   no_kind: 'io.importErrorNoKind',
   missing_character: 'io.importErrorMissingCharacter',
   missing_characters: 'io.importErrorMissingCharacters',
+  missing_table: 'io.importErrorMissingTable',
+  invalid_table: 'io.importErrorInvalidTable',
   empty: 'io.importErrorEmpty',
   invalid_character: 'io.importErrorInvalidCharacter',
   bad_json: 'io.importErrorBadJson',
@@ -296,13 +330,15 @@ export type ParseExportResult =
       kind: ExportKind;
       metadata: ExportMetadata;
       characters: Partial<Character>[];
+      tables: PortableTable[];
       warnings: string[];
     }
   | { ok: false; error: string; reason: ExportParseErrorReason };
 
 /**
- * Разобрать и проверить файл экспорта. Принимает только новый формат:
- * metadata (format/appName/version/kind) + character | characters.
+ * Разобрать и проверить файл экспорта. Принимает 4.0 (character/table/backup),
+ * 3.0 (character/backup) и 2.x (с миграцией листа): metadata (format/appName/
+ * version/kind) + character | table | characters + tables.
  * Всё остальное — ошибка с подсказкой, без «угадывания» старого формата.
  */
 export function parseExportPayload(
@@ -315,7 +351,7 @@ export function parseExportPayload(
       ok: false,
       reason: 'bad_format',
       error:
-        'Неизвестный формат: ожидался объект экспорта DigitalCharsheets (metadata + character/characters).',
+        'Неизвестный формат: ожидался объект экспорта DigitalCharsheets (metadata + character/table/characters).',
     };
   }
 
@@ -362,17 +398,79 @@ export function parseExportPayload(
     return {
       ok: false,
       reason: 'unsupported_version',
-      error: `Неподдерживаемая версия формата ${version}: поддерживаются 2.0/2.1 (с миграцией) и ${EXPORT_FORMAT_MAJOR}.x.`,
+      error: `Неподдерживаемая версия формата ${version}: поддерживаются 2.0/2.1 (с миграцией листа), 3.0 и ${EXPORT_FORMAT_MAJOR}.x.`,
     };
   }
 
   const kind = metadata.kind;
-  if (kind !== 'character' && kind !== 'backup') {
+  if (kind !== 'character' && kind !== 'table' && kind !== 'backup') {
     return {
       ok: false,
       reason: 'no_kind',
-      error: 'В metadata не указан тип экспорта (kind: character | backup).',
+      error:
+        'В metadata не указан тип экспорта (kind: character | table | backup).',
     };
+  }
+  if (kind === 'table' && major < EXPORT_FORMAT_MAJOR) {
+    return {
+      ok: false,
+      reason: 'unsupported_version',
+      error: `Тип table появился в формате ${EXPORT_FORMAT_MAJOR}.0, файл ${version} его не содержит.`,
+    };
+  }
+
+  const warnings: string[] = [];
+
+  // Столы: одиночный (`table`) или массив у бэкапа 4.0. Конверт 3.0 поля
+  // `tables` не знает, поэтому у него оно просто игнорируется.
+  const tables: PortableTable[] = [];
+  if (kind === 'table') {
+    if (
+      !obj.table ||
+      typeof obj.table !== 'object' ||
+      Array.isArray(obj.table)
+    ) {
+      return {
+        ok: false,
+        reason: 'missing_table',
+        error: 'Экспорт помечен как table, но поля table нет.',
+      };
+    }
+    const parsed = parsePortableTable(obj.table, 'Стол');
+    warnings.push(...parsed.warnings);
+    if (!parsed.ok || !parsed.table) {
+      return {
+        ok: false,
+        reason: 'invalid_table',
+        error: parsed.errors.join(' '),
+      };
+    }
+    tables.push(parsed.table);
+  } else if (kind === 'backup' && major >= EXPORT_FORMAT_MAJOR) {
+    if (obj.tables !== undefined) {
+      if (!Array.isArray(obj.tables)) {
+        return {
+          ok: false,
+          reason: 'invalid_table',
+          error: 'В бэкапе поле tables должно быть массивом.',
+        };
+      }
+      for (let index = 0; index < obj.tables.length; index += 1) {
+        const parsed = parsePortableTable(
+          obj.tables[index],
+          `Стол #${index + 1}`,
+        );
+        warnings.push(...parsed.warnings);
+        if (!parsed.ok || !parsed.table) {
+          return {
+            ok: false,
+            reason: 'invalid_table',
+            error: parsed.errors.join(' '),
+          };
+        }
+        tables.push(parsed.table);
+      }
+    }
   }
 
   let rawCharacters: any[];
@@ -389,6 +487,8 @@ export function parseExportPayload(
       };
     }
     rawCharacters = [obj.character];
+  } else if (kind === 'table') {
+    rawCharacters = [];
   } else {
     if (!Array.isArray(obj.characters)) {
       return {
@@ -399,15 +499,14 @@ export function parseExportPayload(
     }
     rawCharacters = obj.characters;
   }
-  if (rawCharacters.length === 0) {
+  if (rawCharacters.length === 0 && tables.length === 0) {
     return {
       ok: false,
       reason: 'empty',
-      error: 'Файл не содержит персонажей.',
+      error: 'Файл не содержит ни персонажей, ни столов.',
     };
   }
 
-  const warnings: string[] = [];
   if (
     kind === 'backup' &&
     typeof metadata.characterCount === 'number' &&
@@ -415,6 +514,15 @@ export function parseExportPayload(
   ) {
     warnings.push(
       `В metadata указано ${metadata.characterCount} персонажей, в файле ${rawCharacters.length}.`,
+    );
+  }
+  if (
+    kind !== 'character' &&
+    typeof metadata.tableCount === 'number' &&
+    metadata.tableCount !== tables.length
+  ) {
+    warnings.push(
+      `В metadata указано ${metadata.tableCount} столов, в файле ${tables.length}.`,
     );
   }
 
@@ -447,15 +555,18 @@ export function parseExportPayload(
         typeof metadata.exportDate === 'string'
           ? metadata.exportDate
           : now.toISOString(),
-      characterCount: rawCharacters.length,
+      characterCount: kind === 'table' ? 0 : rawCharacters.length,
       ...(kind === 'character'
         ? { config: normalizeExportConfig(metadata.config) }
-        : {}),
-      ...(typeof metadata.account === 'string' && metadata.account
+        : { tableCount: tables.length }),
+      ...(kind === 'backup' &&
+      typeof metadata.account === 'string' &&
+      metadata.account
         ? { account: metadata.account }
         : {}),
     },
     characters,
+    tables,
     warnings,
   };
 }
@@ -465,6 +576,7 @@ export type ImportResult = {
   kind?: ExportKind;
   data?: ExportData;
   batchData?: Partial<Character>[];
+  tables?: PortableTable[];
   warnings?: string[];
   error?: string;
   /** Машинный код: UI показывает перевод, `error` остаётся диагностикой. */
@@ -558,11 +670,22 @@ export const importCharacterFromJSON = (file: File): Promise<ImportResult> => {
           return;
         }
 
+        if (parsed.kind === 'table') {
+          resolve({
+            success: true,
+            kind: 'table',
+            tables: parsed.tables,
+            warnings: parsed.warnings,
+          });
+          return;
+        }
+
         if (parsed.kind === 'backup') {
           resolve({
             success: true,
             kind: 'backup',
             batchData: parsed.characters,
+            tables: parsed.tables,
             warnings: parsed.warnings,
           });
           return;

@@ -150,6 +150,19 @@ export interface PartyRosterView {
 export type PartyDocTag = 'prep' | 'npc' | 'location' | 'secret' | 'other';
 
 /**
+ * Полный набор тегов документа. Экспорт v4 проверяет теги по этому же списку,
+ * поэтому он живёт рядом с типом, а не в серверном `docs.ts`: модуль
+ * `portable-table.ts` обязан оставаться чистым (без fs).
+ */
+export const PARTY_DOC_TAGS: readonly PartyDocTag[] = [
+  'prep',
+  'npc',
+  'location',
+  'secret',
+  'other',
+];
+
+/**
  * Документ для ответа API. `visibility` есть только у общих документов:
  * `'all'` или id участников; заметки мастера игроку не отдаются вовсе.
  */

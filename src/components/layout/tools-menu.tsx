@@ -69,7 +69,9 @@ export function ToolsMenu({ className }: { className?: string }) {
         return;
       }
       const exported = await response.json();
-      const backup = buildBackupExport(exported as Character[], user.username);
+      const backup = buildBackupExport(exported as Character[], {
+        account: user.username,
+      });
       downloadJSON(backup, exportFileName('backup', { login: user.username }));
     } catch (error) {
       console.error('Backup export failed:', error);

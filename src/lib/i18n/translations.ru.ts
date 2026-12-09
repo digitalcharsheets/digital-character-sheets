@@ -1198,12 +1198,15 @@ export const ruTranslations = {
   'io.importErrorUnsupportedVersion':
     'Неподдерживаемая версия формата. Переэкспортируйте файл текущей версией приложения.',
   'io.importErrorNoKind':
-    'В файле не указан тип экспорта (персонаж или бэкап).',
+    'В файле не указан тип экспорта (персонаж, стол или бэкап).',
   'io.importErrorMissingCharacter':
     'Экспорт помечен как персонаж, но данных персонажа в нём нет.',
   'io.importErrorMissingCharacters':
     'Экспорт помечен как бэкап, но персонажей в нём нет.',
-  'io.importErrorEmpty': 'Файл не содержит персонажей.',
+  'io.importErrorMissingTable':
+    'Экспорт помечен как стол, но данных стола в нём нет.',
+  'io.importErrorInvalidTable': 'Данные стола некорректны или неполны.',
+  'io.importErrorEmpty': 'Файл не содержит ни персонажей, ни столов.',
   'io.importErrorInvalidCharacter': 'Данные персонажа некорректны или неполны.',
   'io.importErrorBadJson':
     'Не удалось разобрать JSON. Убедитесь, что это валидный бэкап.',

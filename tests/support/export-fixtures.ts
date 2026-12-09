@@ -25,7 +25,7 @@ export const fileOf = (content: unknown, name = 'backup.json') =>
   );
 
 export const meta = (
-  kind: 'character' | 'backup',
+  kind: 'character' | 'table' | 'backup',
   extra: Record<string, unknown> = {},
 ) => ({
   appName: EXPORT_APP_NAME,
@@ -33,6 +33,7 @@ export const meta = (
   version: EXPORT_FORMAT_VERSION,
   kind,
   exportDate: '2026-11-08T12:00:00.000Z',
-  characterCount: kind === 'backup' ? 2 : 1,
+  characterCount: kind === 'backup' ? 2 : kind === 'table' ? 0 : 1,
+  ...(kind === 'character' ? {} : { tableCount: kind === 'table' ? 1 : 0 }),
   ...extra,
 });

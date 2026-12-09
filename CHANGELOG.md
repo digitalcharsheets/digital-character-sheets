@@ -66,6 +66,15 @@ of the app release and remain in the history below.
 
 ### Changed
 
+- The JSON export format is **4.0** (plan P5, additive to 3.0): `kind` may be
+  `character`, `table` or `backup`, and a backup carries a `tables` array with
+  the owner's tables (settings, owner grants on own sheets, GM notes,
+  handouts and journal). The import accepts 4.0 and the old 3.0; table files
+  are named `dcs_table_*` and backups `dcs_backup_*`, and the file name is not
+  validated on import. Exports never contain account uids, party members or
+  their ids, other members' grants, invite hashes or display tokens; a
+  restricted handout keeps only the `restricted` marker and a journal session
+  only the owner's attendance.
 - The HTTP API contract version is `1.4.0` (`X-API-Version`, OpenAPI
   `info.version`) because party archive/restore and the archived read-only
   matrix extend the public contract. The plugin SDK is unchanged.

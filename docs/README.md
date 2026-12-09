@@ -37,7 +37,7 @@ deploying lives here, one topic per page.
 | [adr/0006-mail-channel.md](adr/0006-mail-channel.md) | ADR: an optional mail channel keyed by contactEmail copied from the login, with a config switch and no separate email input |
 | [admin.md](admin.md) | `/admin`, roles, first administrator, profile checks, block/delete rules |
 | [mail.md](mail.md) | Optional email channel: contactEmail, verification, reset, security/service letters, queue and operations |
-| [export-format.md](export-format.md) | Portable JSON/Excel export envelope and import rules |
+| [export-format.md](export-format.md) | Portable JSON/Excel export envelope, tables and import rules |
 | [development.md](development.md) | Local setup, npm scripts, code style, formatting, lint, typecheck |
 | [i18n.md](i18n.md) | Translation keys, naming conventions, RU/EN rules and i18n tests |
 | [testing.md](testing.md) | Unit, smoke, visual regression, authoring rules and the pre-deploy gate |

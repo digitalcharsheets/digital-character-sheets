@@ -1,6 +1,7 @@
 /**
- * importCharacterFromJSON: принимает только текущий конверт и бэкап, чистит
- * служебные поля, отклоняет старые и чужие форматы, не падает на битом JSON.
+ * importCharacterFromJSON: принимает конверт 4.0 (лист, стол, бэкап) и старый
+ * 3.0, чистит служебные поля, отклоняет старые и чужие форматы, не падает на
+ * битом JSON.
  */
 
 import fs from 'node:fs';
@@ -8,6 +9,7 @@ import fs from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import * as XLSX from 'xlsx';
 
+import { generatedPlugins } from '@/games/registry.generated';
 import {
   DEFAULT_EXPORT_CONFIG,
   EXPORT_APP_NAME,
@@ -16,13 +18,14 @@ import {
 
 import { makeCharacter } from '@tests/support';
 import { fileOf, meta } from '@tests/support/export-fixtures';
+import { makePortableTable } from '@tests/support/table-fixtures';
 
 // xlsx 0.20 в Node подхватывает fs только при CJS-загрузке; под vitest (ESM)
 // детект не срабатывает, и writeFile/readFile уходят в браузерную ветку.
 // Явно сообщаем библиотеке про node:fs — это нужно только тестам.
 XLSX.set_fs(fs);
 
-describe('importCharacterFromJSON (только формат dcs-export v2)', () => {
+describe('importCharacterFromJSON (dcs-export 4.0)', () => {
   it('принимает одиночный конверт и вычищает служебные поля', async () => {
     const result = await importCharacterFromJSON(
       fileOf({
@@ -113,12 +116,69 @@ describe('importCharacterFromJSON (только формат dcs-export v2)', ()
 
     const newer = await importCharacterFromJSON(
       fileOf({
-        metadata: { ...meta('character'), version: '4.0' },
+        metadata: { ...meta('character'), version: '5.0' },
         character: makeCharacter('dnd5e'),
       }),
     );
     expect(newer.success).toBe(false);
     expect(newer.error).toMatch(/версия формата/i);
+  });
+
+  it('принимает одиночный стол 4.0', async () => {
+    const table = makePortableTable();
+    const result = await importCharacterFromJSON(
+      fileOf({ metadata: meta('table'), table }),
+    );
+
+    expect(result.success).toBe(true);
+    expect(result.kind).toBe('table');
+    expect(result.tables).toEqual([table]);
+    expect(result.batchData).toBeUndefined();
+    expect(result.warnings).toEqual([]);
+  });
+
+  it('принимает бэкап 4.0 с листами и столами', async () => {
+    const result = await importCharacterFromJSON(
+      fileOf({
+        metadata: meta('backup', { account: 'petya', tableCount: 1 }),
+        characters: [
+          makeCharacter(generatedPlugins[0].manifest.id, { id: 'a' }),
+        ],
+        tables: [makePortableTable()],
+      }),
+    );
+
+    expect(result.success).toBe(true);
+    expect(result.kind).toBe('backup');
+    expect(result.batchData).toHaveLength(1);
+    expect(result.tables).toHaveLength(1);
+    expect(result.tables?.[0].name).toBe('Стол мастера');
+  });
+
+  it('принимает бэкап 4.0 из одних столов', async () => {
+    const result = await importCharacterFromJSON(
+      fileOf({
+        metadata: meta('backup', { characterCount: 0, tableCount: 1 }),
+        characters: [],
+        tables: [makePortableTable()],
+      }),
+    );
+
+    expect(result.success).toBe(true);
+    expect(result.batchData).toEqual([]);
+    expect(result.tables).toHaveLength(1);
+  });
+
+  it('отклоняет битый стол целиком, а не теряет его молча', async () => {
+    const broken = makePortableTable();
+    broken.grants[0].mode = 'full' as never;
+    const result = await importCharacterFromJSON(
+      fileOf({ metadata: meta('table'), table: broken }),
+    );
+
+    expect(result.success).toBe(false);
+    expect(result.reason).toBe('invalid_table');
+    expect(result.error).toContain('mode');
   });
 
   it('отклоняет пустой бэкап и лист без имени', async () => {
