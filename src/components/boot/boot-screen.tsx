@@ -444,8 +444,8 @@ function size(n){return n>=1048576?fill(T.mb,{mb:Math.round(n/1048576)}):fill(T.
 function render(){var text=files?fill(T.files,{size:size(bytes),count:files}):'';
 for(var i=0;i<nodes.length;i++){var h=nodes[i],s=h.shadowRoot||h.attachShadow({mode:'open'});
 s.textContent=text}}
-function add(e){if(!/\\.(js|css|woff2)$/.test(e.name)||seen[e.name])return;
-seen[e.name]=1;files+=1;bytes+=e.transferSize||e.encodedBodySize||0;render()}
+function add(e){var n=e.name.split('?')[0];if(!/\\.(js|css|woff2)$/.test(n)||seen[n])return;
+seen[n]=1;files+=1;bytes+=e.transferSize||e.encodedBodySize||0;render()}
 performance.getEntriesByType('resource').forEach(add);
 if(window.PerformanceObserver){new PerformanceObserver(function(l){l.getEntries().forEach(add)}).observe({type:'resource',buffered:true})}
 addEventListener('load',function(){if(files){for(var i=0;i<nodes.length;i++){var h=nodes[i],s=h.shadowRoot||h.attachShadow({mode:'open'});s.textContent=T.ready}}});
