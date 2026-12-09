@@ -89,6 +89,7 @@ compares counts exactly: adding a site or leaving a stale entry fails.
 | `src/components/sheets/sortable-rows.tsx` | 1 | drag-хэндл строки листа | не снимается: контракт dnd-kit |
 | `src/components/import-character-dialog.tsx` | 1 | скрытый нативный file input | не снимается: input[type=file] нельзя заменить |
 | `src/components/sheets/narrative-markdown.tsx` | 1 | GFM-чекбокс рендерит react-markdown | не снимается: часть markdown-рендера |
+| `src/components/boot/boot-screen.tsx` | 1 | экран запуска рисуется без CSS-чанков: Button живёт на Tailwind-классах | не снимается: требование к первому кадру |
 
 ## Plugins
 

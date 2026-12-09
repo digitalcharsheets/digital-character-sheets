@@ -104,7 +104,7 @@ export default function PartyCharacterPage() {
   }, [userId, tableId, memberId, characterId]);
 
   if (isUserLoading || !user || state.kind === 'loading') {
-    return <PageLoader />;
+    return <PageLoader variant="tables" />;
   }
 
   if (state.kind === 'ready') {

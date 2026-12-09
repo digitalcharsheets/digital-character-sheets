@@ -89,7 +89,7 @@ export default function NewTablePage() {
   const step: Step = edition ? 'details' : game ? 'edition' : 'game';
 
   if (isUserLoading || !user || !games) {
-    return <PageLoader />;
+    return <PageLoader variant="tables" />;
   }
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {

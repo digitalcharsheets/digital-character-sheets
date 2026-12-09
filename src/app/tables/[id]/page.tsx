@@ -132,7 +132,7 @@ export default function TablePage() {
   const isLoading = !detail && !notFound && !loadFailed;
 
   if (isUserLoading || !user || isLoading) {
-    return <PageLoader />;
+    return <PageLoader variant="tables" />;
   }
 
   if (notFound) {

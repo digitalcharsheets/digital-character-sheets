@@ -61,7 +61,7 @@ export default function JoinTablePage() {
   }, [isUserLoading, user, router]);
 
   if (isUserLoading || !user) {
-    return <PageLoader />;
+    return <PageLoader variant="tables" />;
   }
 
   const join = async () => {

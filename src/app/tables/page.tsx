@@ -105,7 +105,7 @@ export default function TablesPage() {
   }, [isUserLoading, user, router]);
 
   if (isUserLoading || !user) {
-    return <PageLoader />;
+    return <PageLoader variant="tables" />;
   }
 
   const loading = !list.hasLoaded;

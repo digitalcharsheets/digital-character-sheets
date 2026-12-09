@@ -1536,4 +1536,34 @@ export const enTranslations = {
   'settings.twoFactorCopyFailed': 'Could not copy. Select the text manually.',
   'admin.mailResetStatsHint':
     'Deletes the sent history, the counters and the last error; idempotency keys are kept.',
+  /*
+    Boot screen. The copy is short on purpose: it is painted in the very first
+    frame, before styles and data arrive, and a long sentence there reads as an
+    error message.
+  */
+  'boot.title': 'Opening your sheets',
+  'boot.titleTables': 'Opening your tables',
+  'boot.stepInterface': 'Loading the interface',
+  'boot.stepSession': 'Checking your session',
+  'boot.stepSheets': 'Reading your sheets',
+  'boot.stepTables': 'Reading your tables',
+  'boot.statusDone': 'done',
+  'boot.progressLabel': 'Loading progress',
+  'boot.hint': 'Usually takes less than a second',
+  'boot.activityFiles': 'downloaded {size} · {count} files',
+  'boot.activityKb': '{kb} KB',
+  'boot.activityMb': '{mb} MB',
+  'boot.activityReady': 'almost ready',
+  'boot.hintSlow': 'Taking longer than usual — still working',
+  'boot.stallClosedTitle': 'The page is taking a long time',
+  'boot.stallClosedBody':
+    'The app may be updating, or the connection is slow. Wait a little or reload the page.',
+  'boot.stallNetworkTitle': 'Slow connection',
+  'boot.stallNetworkBody':
+    'Still loading: on a slow connection this can take up to a minute.',
+  'boot.stallServerTitle': 'The server is not responding',
+  'boot.stallServerBody':
+    'The data has not arrived yet. You can wait or reload the page.',
+  'boot.reload': 'Reload page',
+  'boot.wait': 'Wait',
 } satisfies Record<string, string>;

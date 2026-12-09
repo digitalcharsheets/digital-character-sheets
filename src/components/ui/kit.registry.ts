@@ -196,5 +196,12 @@ export const ALLOWANCES = {
       reason: 'GFM-чекбокс рендерит react-markdown',
       until: 'не снимается: часть markdown-рендера',
     },
+    {
+      file: 'src/components/boot/boot-screen.tsx',
+      count: 1,
+      reason:
+        'экран запуска рисуется без CSS-чанков: Button живёт на Tailwind-классах',
+      until: 'не снимается: требование к первому кадру',
+    },
   ] satisfies readonly Allowance[],
 };
