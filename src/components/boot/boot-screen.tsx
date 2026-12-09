@@ -24,6 +24,7 @@ import {
   BOOT_HINT_SLOW_MS,
   BOOT_REVEAL_MS,
   BOOT_STALL_NO_JS_MS,
+  BOOT_SWAP_MS,
   connectionQuality,
   stallDelayMs,
   type ConnectionLike,
@@ -156,6 +157,16 @@ const FOOT: CSSProperties = {
   width: '100%',
 };
 
+/* Строка со счётчиками: моноширинные цифры, чтобы текст не дёргался. */
+const ACTIVITY: CSSProperties = {
+  margin: '10px 0 0',
+  minHeight: 14,
+  fontSize: 11.5,
+  lineHeight: 1.4,
+  opacity: 0.7,
+  fontVariantNumeric: 'tabular-nums',
+};
+
 const HINT: CSSProperties = {
   margin: '14px 0 0',
   fontSize: 11.5,
@@ -252,26 +263,35 @@ const BOOT_CSS = `
 .warm [data-boot-root]{background:hsl(var(--background, 38 38% 92%));color:hsl(var(--foreground, 28 18% 16%))}
 [data-boot-reveal]{opacity:0;animation:boot-in .18s both}
 [data-boot-spinner]{width:16px;height:16px;border-radius:50%;border:2px solid hsl(var(--primary, 232 53% 50%) / .25);border-top-color:hsl(var(--primary, 232 53% 50%));animation:boot-spin .9s linear infinite}
-[data-boot-hint]{opacity:0;animation:boot-in .18s ${BOOT_REVEAL_MS.hint}ms both}
-[data-boot-hint][data-boot-armed="css"]{animation:boot-in .18s ${BOOT_REVEAL_MS.hint}ms both,boot-gone .01s ${BOOT_STALL_NO_JS_MS}ms forwards}
-[data-boot-notice]{position:absolute;left:50%;top:calc(100% + 14px);transform:translateX(-50%);width:420px;max-width:calc(100vw - 40px);text-align:center}
-[data-boot-notice][data-boot-armed="css"]{opacity:0;visibility:hidden;animation:boot-stall .01s ${BOOT_STALL_NO_JS_MS}ms forwards}
-[data-boot-notice][data-boot-armed="js"]{display:none}
-[data-boot-root][data-boot-stalled="true"] [data-boot-notice][data-boot-armed="js"]{display:block;animation:boot-in .18s both}
-[data-boot-root][data-boot-stalled="true"] [data-boot-hint]{visibility:hidden}
+[data-boot-hint]{opacity:0;animation:boot-in .18s ${BOOT_REVEAL_MS.hint}ms both;transition:opacity ${BOOT_SWAP_MS}ms ease}
+[data-boot-hint][data-boot-armed="css"]{animation:boot-in .18s ${BOOT_REVEAL_MS.hint}ms both,boot-gone ${BOOT_SWAP_MS}ms ${BOOT_STALL_NO_JS_MS}ms forwards}
+[data-boot-notice]{position:absolute;left:50%;top:calc(100% + 14px);transform:translateX(-50%);width:420px;max-width:calc(100vw - 40px);text-align:center;opacity:0;visibility:hidden;transition:opacity ${BOOT_SWAP_MS}ms ease,visibility 0s ${BOOT_SWAP_MS}ms}
+[data-boot-notice][data-boot-armed="css"]{animation:boot-stall ${BOOT_SWAP_MS + 60}ms ${BOOT_STALL_NO_JS_MS + 60}ms forwards}
+[data-boot-root][data-boot-stalled="true"] [data-boot-notice][data-boot-armed="js"]{opacity:1;visibility:visible;transition:opacity ${BOOT_SWAP_MS}ms ease,visibility 0s}
+[data-boot-root][data-boot-stalled="true"] [data-boot-hint]{animation:boot-gone ${BOOT_SWAP_MS}ms both;visibility:hidden}
+[data-boot-bar]{position:relative}
+[data-boot-bar-sweep]{position:absolute;top:0;bottom:0;width:36%;border-radius:999px;background:linear-gradient(90deg,transparent,hsl(var(--primary, 232 53% 50%) / .55),transparent);display:none;animation:boot-sweep 1.6s ease-in-out infinite}
+[data-boot-root][data-boot-armed="css"] [data-boot-bar-sweep]{display:block}
+[data-boot-activity]{min-height:14px;font-variant-numeric:tabular-nums;opacity:0;animation:boot-in .18s ${BOOT_REVEAL_MS.hint}ms both}
+[data-boot-activity][data-boot-armed="js"]{display:none}
 [data-boot-bar-fill]{transition:width .4s ease}
 @keyframes boot-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
-@keyframes boot-gone{to{opacity:0;visibility:hidden}}
+@keyframes boot-gone{from{opacity:1}to{opacity:0;visibility:hidden}}
 @keyframes boot-spin{to{transform:rotate(1turn)}}
+@keyframes boot-sweep{from{left:-40%}to{left:100%}}
 @keyframes boot-stall{to{opacity:1;visibility:visible}}
 @media (prefers-reduced-motion: reduce){
 [data-boot-reveal]{animation:none;opacity:1}
 [data-boot-spinner]{animation-duration:3s}
 [data-boot-bar-fill]{transition:none}
-[data-boot-hint]{animation:none;opacity:1}
+[data-boot-bar-sweep]{animation:none;display:none}
+[data-boot-activity]{display:none;animation:none}
+[data-boot-hint]{animation:none;opacity:1;transition:none}
 [data-boot-hint][data-boot-armed="css"]{animation:boot-gone .01s ${BOOT_STALL_NO_JS_MS}ms forwards}
+[data-boot-notice]{transition:none}
 [data-boot-notice][data-boot-armed="css"]{animation:boot-stall .01s ${BOOT_STALL_NO_JS_MS}ms forwards}
-[data-boot-root][data-boot-stalled="true"] [data-boot-notice][data-boot-armed="js"]{animation:none}
+[data-boot-root][data-boot-stalled="true"] [data-boot-hint]{animation:boot-gone .01s both}
+[data-boot-root][data-boot-stalled="true"] [data-boot-notice][data-boot-armed="js"]{transition:none}
 }
 `;
 
@@ -392,6 +412,41 @@ function debugStallOverride(): number | null {
   }
 }
 
+/**
+ * Крошечный инлайн-скрипт, который стартует раньше React и считает, что уже
+ * доехало. Это единственный способ показать движение в тот момент, когда
+ * движок приложения ещё качается: React-счётчик появился бы ровно тогда,
+ * когда считать уже нечего. Считаем то, что браузер реально отдал
+ * (`resource`-записи): КБ и число файлов — без знаменателя, потому что
+ * знаменатель у Next меняется на ходу.
+ *
+ * Шаблоны подставляются из словаря и экранируются `JSON.stringify`; текст
+ * скрипта — модульная константа, пользовательских данных в нём нет.
+ */
+function buildBootProbe(templates: {
+  files: string;
+  kb: string;
+  mb: string;
+  ready: string;
+}): string {
+  const tpl = JSON.stringify(templates);
+  return `(function(){try{
+if(window.__dcsBootProbe)return;window.__dcsBootProbe=1;
+var T=${tpl},nodes=document.querySelectorAll('[data-boot-activity]');
+if(!nodes.length)return;
+var seen={},files=0,bytes=0;
+function fill(s,v){return s.replace(/\\{(\\w+)\\}/g,function(m,k){return v[k]==null?m:v[k]})}
+function size(n){return n>=1048576?fill(T.mb,{mb:Math.round(n/1048576)}):fill(T.kb,{kb:Math.round(n/1024)})}
+function render(){var text=files?fill(T.files,{size:size(bytes),count:files}):'';
+for(var i=0;i<nodes.length;i++){nodes[i].textContent=text}}
+function add(e){if(!/\\.(js|css|woff2)$/.test(e.name)||seen[e.name])return;
+seen[e.name]=1;files+=1;bytes+=e.transferSize||e.encodedBodySize||0;render()}
+performance.getEntriesByType('resource').forEach(add);
+if(window.PerformanceObserver){new PerformanceObserver(function(l){l.getEntries().forEach(add)}).observe({type:'resource',buffered:true})}
+addEventListener('load',function(){if(files){for(var i=0;i<nodes.length;i++){nodes[i].textContent=T.ready}}});
+}catch(e){}})();`;
+}
+
 export function BootScreen() {
   const { t } = useTranslation();
   const siteName = useSiteTitle();
@@ -466,6 +521,7 @@ export function BootScreen() {
     <div
       data-boot-root=""
       data-boot-stalled={stalled && !dismissed ? 'true' : 'false'}
+      data-boot-armed={hydrated ? 'js' : 'css'}
       data-testid="boot-screen"
       style={ROOT}
     >
@@ -528,7 +584,16 @@ export function BootScreen() {
             data-boot-bar-fill=""
             style={{ ...BAR_FILL, width: `${progress * 100}%` }}
           />
+          {/* До гидратации длительность неизвестна — полоса «дышит» бликом. */}
+          <span data-boot-bar-sweep="" />
         </div>
+
+        <p
+          data-boot-activity=""
+          data-boot-armed={hydrated ? 'js' : 'css'}
+          suppressHydrationWarning
+          style={ACTIVITY}
+        />
 
         {/*
           Подвал держит две вещи на одном месте: короткую подпись о времени и
@@ -536,6 +601,18 @@ export function BootScreen() {
           же, а не всплывающим окном: шаги и полоса продолжают быть видны, и
           человек понимает, что загрузка не превратилась в ошибку.
         */}
+        <script
+          // Текст — модульная константа, пользовательских данных в нём нет.
+          dangerouslySetInnerHTML={{
+            __html: buildBootProbe({
+              files: t('boot.activityFiles'),
+              kb: t('boot.activityKb'),
+              mb: t('boot.activityMb'),
+              ready: t('boot.activityReady'),
+            }),
+          }}
+        />
+
         <div data-boot-foot="" style={FOOT}>
           <p
             data-boot-hint=""

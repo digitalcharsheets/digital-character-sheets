@@ -1285,6 +1285,10 @@ export const enTranslations = {
   'boot.statusDone': 'done',
   'boot.progressLabel': 'Loading progress',
   'boot.hint': 'Usually takes less than a second',
+  'boot.activityFiles': 'downloaded {size} · {count} files',
+  'boot.activityKb': '{kb} KB',
+  'boot.activityMb': '{mb} MB',
+  'boot.activityReady': 'almost ready',
   'boot.hintSlow': 'Taking longer than usual — still working',
   'boot.stallClosedTitle': 'The page is taking a long time',
   'boot.stallClosedBody':

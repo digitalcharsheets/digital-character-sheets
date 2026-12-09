@@ -1289,6 +1289,10 @@ export const ruTranslations = {
   'boot.statusDone': 'готово',
   'boot.progressLabel': 'Ход загрузки',
   'boot.hint': 'Обычно это занимает меньше секунды',
+  'boot.activityFiles': 'уже получено {size} · файлов: {count}',
+  'boot.activityKb': '{kb} КБ',
+  'boot.activityMb': '{mb} МБ',
+  'boot.activityReady': 'почти готово',
   'boot.hintSlow': 'Дольше обычного — ещё работаем',
   'boot.stallClosedTitle': 'Страница долго не открывается',
   'boot.stallClosedBody':
