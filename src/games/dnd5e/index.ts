@@ -8,6 +8,7 @@ import { buildDnd5ePortableJson } from './export';
 import { dnd5eHistory } from './history';
 import dnd5eEn from './i18n/en.json';
 import dnd5eRu from './i18n/ru.json';
+import { validateDnd5e } from './invariants';
 import {
   dnd5eConvertLegacyImport,
   dnd5eLegacyImportName,
@@ -76,6 +77,7 @@ export const dnd5eModule: GameModule<DnD5eCharacter> = {
   createDemo,
   normalize: normalizeDnd5e,
   merge: mergeDnd5eData,
+  validate: validateDnd5e,
   findEmbedded: dnd5eFindEmbedded,
   updateEmbedded: dnd5eUpdateEmbedded,
   components: {
