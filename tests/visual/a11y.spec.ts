@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
+import { blockingViolations, seriousViolations } from './axe';
 import { getState, openApp, prepare, sheetPath } from './helpers';
 
 /**
@@ -44,6 +45,9 @@ const PAGES: {
   { name: 'settings', path: '/settings', account: 'worker' },
   { name: 'admin', path: '/admin', account: 'admin' },
   { name: 'docs', path: '/docs', account: 'guest' },
+  { name: 'tables', path: '/tables', account: 'worker' },
+  { name: 'tables-new', path: '/tables/new', account: 'worker' },
+  { name: 'join', path: '/join/ABCD2345', account: 'worker' },
 ];
 
 test.describe('axe: ключевые экраны', { tag: '@fast' }, () => {
@@ -113,19 +117,10 @@ test.describe('axe: ключевые экраны', { tag: '@fast' }, () => {
       `лист: безымянных иконочных кнопок ${unnamed} (потолок ${budget}, UI-1): ${JSON.stringify(targets)}`,
     ).toBeLessThanOrEqual(budget);
 
-    const blocking = results.violations
-      .filter((violation) => violation.id !== 'button-name')
-      .filter(
-        (violation) =>
-          violation.impact === 'serious' || violation.impact === 'critical',
-      )
-      .map((violation) => ({
-        id: violation.id,
-        impact: violation.impact,
-        help: violation.help,
-        nodes: violation.nodes.map((node) => node.target.join(' ')).slice(0, 5),
-      }));
-    expect(blocking, 'лист: axe serious/critical').toEqual([]);
+    expect(
+      seriousViolations(results, 'button-name'),
+      'лист: axe serious/critical',
+    ).toEqual([]);
   });
 });
 
@@ -134,18 +129,7 @@ test.describe('axe: русская локаль', { tag: '@fast' }, () => {
     await prepare(context, { language: 'ru' });
     await openApp(page, '/');
 
-    const results = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa'])
-      .analyze();
-    const blocking = results.violations
-      .filter(
-        (violation) =>
-          violation.impact === 'serious' || violation.impact === 'critical',
-      )
-      .map((violation) => ({
-        id: violation.id,
-        nodes: violation.nodes.map((node) => node.target.join(' ')).slice(0, 5),
-      }));
+    const blocking = await blockingViolations(page);
     expect(blocking, '/ (ru): axe serious/critical').toEqual([]);
   });
 });

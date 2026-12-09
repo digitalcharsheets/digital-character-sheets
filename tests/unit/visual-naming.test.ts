@@ -115,6 +115,8 @@ const PAGE_PREFIXES = [
   'sheet',
   'dialog',
   'history',
+  'tables',
+  'table',
 ].sort((a, b) => b.length - a.length);
 
 function parseName(name: string): ParsedName {

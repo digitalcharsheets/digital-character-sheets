@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 
+import { blockingViolations } from './axe';
 import {
   expectNoRawI18nKeys,
   getState,
@@ -91,6 +92,40 @@ test.describe('вход по коду', () => {
 
       await expect(page.getByTestId('join-invalid-code')).toBeVisible();
       await expect(page.getByTestId('join-submit')).toBeDisabled();
+    },
+  );
+});
+
+test.describe('стол: доступность и мобильный вид', () => {
+  test(
+    'axe: стол мастера — нет serious/critical',
+    { tag: '@fast' },
+    async ({ page, context }) => {
+      const parties = getState().parties;
+      test.skip(!parties, 'столы не посеяны: нет data-dir');
+
+      await prepare(context);
+      await openApp(page, `/tables/${parties!.gmId}`);
+
+      const blocking = await blockingViolations(page);
+      expect(blocking, '/tables/<id>: axe serious/critical').toEqual([]);
+    },
+  );
+
+  test(
+    'стол игрока — мобильный вид',
+    { tag: ['@fast', '@mobile'] },
+    async ({ page, context }) => {
+      const parties = getState().parties;
+      test.skip(!parties, 'столы не посеяны: нет data-dir');
+
+      await prepare(context);
+      await openApp(page, `/tables/${parties!.playerId}`);
+      await expect(
+        page.getByRole('heading', { name: 'The Sunken Cathedral', level: 1 }),
+      ).toBeVisible();
+      await expect(page.getByTestId('roster-card').first()).toBeVisible();
+      await screenshotPage(page, 'table-player-mobile-en.png');
     },
   );
 });
