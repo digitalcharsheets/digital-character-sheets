@@ -23,13 +23,11 @@ export function AdminShell({
   active,
   title,
   description,
-  backHref,
   children,
 }: {
   active: AdminTab;
   title: string;
   description: string;
-  backHref?: string;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -54,11 +52,7 @@ export function AdminShell({
   }
 
   return (
-    <AppFrame
-      variant="wide"
-      width="standard"
-      header={backHref ? { backHref } : {}}
-    >
+    <AppFrame variant="wide" width="standard" header={{}}>
       <div className="mx-auto max-w-6xl space-y-6">
         <PageHeader title={title} description={description} />
         <AdminTabs active={active} />

@@ -206,6 +206,30 @@ lives in the content, stacks on mobile, and is the only `h1` on a core page.
 `Header.title` remains for the character sheet and the transition period; the
 core no longer passes a title to the header.
 
+### Back navigation
+
+The header arrow is derived, not declared. `useSmartBack`
+(`src/hooks/use-smart-back.ts`) reads a per-tab trail (`sessionStorage`,
+`dcs.nav.trail.v1`, at most 20 places) and shows the arrow only when its target
+is neither `/` nor the current place: the brand link is the "home" control, so
+a back target of `/` would be a duplicate, and the dashboard never shows the
+arrow. Pages do not pass `backHref`; `src/lib/navigation-trail.ts` decides.
+
+The trail records `pathname` + `search`, so `?tab=` is a place of its own while
+hashes are not. Returning exactly to the previous entry pops the trail instead
+of appending, so the arrow after a "back" does not point forward. Auth,
+verification, error and maintenance routes are never recorded and never show
+the arrow.
+
+On a cold entry (direct URL, new tab, reload with an empty trail) the target
+falls back to `parentRoute` (`src/lib/routes.ts`): `/new/manual` → `/new`,
+`/character/<id>/history` → `/character/<id>`. The table is explicit because a
+generic "strip the last segment" would point `/share/<token>` at a missing
+`/share` page. Admin tabs are peers, not children: a cold entry into any of
+them shows no arrow, because the tabs themselves are the section navigation.
+An explicit `back` prop (`?from=` on `/settings`) overrides the trail for deep
+links.
+
 `--content-max` (1760px) is unchanged: character sheets and public share pages
 use `AppFrame width="full"`, keep the game theme and the same slots, and are
 not part of the core width scale (D3).

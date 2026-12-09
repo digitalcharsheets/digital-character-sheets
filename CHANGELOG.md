@@ -35,6 +35,16 @@ of the app release and remain in the history below.
 
 ### Changed
 
+- The header's back arrow is now derived from a per-tab navigation trail
+  (`sessionStorage`, 20 places) instead of a `backHref` prop on each page. It
+  appears only when its target is neither the dashboard (the brand link
+  already goes there) nor the current place, and never on the dashboard
+  itself. Returning to the previous entry pops the trail, so the arrow does not
+  point forward after a "back". A cold entry falls back to the parent route
+  (`/new/manual` → `/new`, a sheet's history → the sheet); auth, error and
+  maintenance routes are excluded, admin tabs stay arrow-free on a cold entry,
+  and the trail is cleared on sign-in and sign-out. `?from=` on `/settings`
+  remains an explicit override.
 - Filled checkboxes no longer draw a checkmark inside: the checked state is the
   palette fill alone. The `hideIndicator` prop was removed; the DH
   characteristic dots keep the same size and hit box.

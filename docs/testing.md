@@ -695,6 +695,7 @@ OS or missing fonts.
 | `import-i18n.spec.ts` | Import errors come from parser reason codes in both languages; Russian diagnostics never leak into the English UI |
 | `import-drop.spec.ts` | JSON import by drag-and-drop: on the dashboard import tile and in the dialog's drop area |
 | `basic-pages.spec.ts` | Guest header, adaptivity, compact vs normal sheet view, cross-tab sync, functional checks without PNGs |
+| `smart-back.spec.ts` | Header back arrow from the navigation trail: hidden on the dashboard and after arriving from it, shown on sheet history and after admin tab switches, preserved by reload, parent fallback on a cold entry |
 | `creation.spec.ts` | UI sign-in and the guest draft → account flow, including a sign-in on the same `/login` page that must not send the guest back to the creation wizard |
 | `session-return.spec.ts` | `?next=` after sign-in: a sheet link returns to the sheet, while stale `/new` and `/demo` targets fall back to the dashboard |
 | `dialogs.spec.ts` | Host-level dialog geometry only (centered, inside the viewport); the dialog screens themselves live with the games |

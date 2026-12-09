@@ -7,6 +7,7 @@ import './globals.css';
 
 import { BuildWatcher } from '@/components/layout/build-watcher';
 import { ClientErrorGuard } from '@/components/layout/client-error-guard';
+import { NavigationTrailRecorder } from '@/components/layout/navigation-trail-recorder';
 import { UnsavedIndicator } from '@/components/layout/unsaved-indicator';
 import { UnsavedRestoreBanner } from '@/components/layout/unsaved-restore-banner';
 import { RecoveryModalWrapper } from '@/components/recovery-modal-wrapper';
@@ -262,6 +263,9 @@ export default async function RootLayout({
                 <CharacterProvider>
                   {/* LANDMARK: UI_SCALE_WRAPPER_INTEGRATION */}
                   <UIScaleWrapper>
+                    {/* Трейл кнопки «назад» — один на вкладку, вне страниц:
+                        шапка перемонтируется, история переходов — нет. */}
+                    <NavigationTrailRecorder />
                     {children}
                     <RecoveryModalWrapper />
                     <Toaster />
