@@ -33,7 +33,7 @@ import { resolveCharacterSystemId } from '@/games/character-system-meta';
 import { DEFAULT_MARK, getGameMark } from '@/games/favicons';
 import { pluginDisplayName } from '@/games/plugin-api';
 import { getPluginManifest } from '@/games/plugin-manifests';
-import { useGameUiSlots } from '@/hooks/use-game-ui-slots';
+import type { GameUiSlots } from '@/games/types';
 import { useSiteTitle } from '@/hooks/use-site-title';
 import { useSmartBack } from '@/hooks/use-smart-back';
 import { type Character } from '@/lib/types';
@@ -81,6 +81,8 @@ interface HeaderProps {
    * Готовый персонаж передаётся явно, чтобы шапка показала имя и систему.
    */
   characterOverride?: Character;
+  /** Слоты редакции приходят со страницы: layout-граф не должен их тянуть. */
+  uiSlots?: GameUiSlots<any>;
   /** В гостевом режиме компактный вид не переключается — кнопку скрываем. */
   hideCompactToggle?: boolean;
   /**
@@ -119,6 +121,7 @@ export function Header({
   onHistoryClick,
   mobileActions,
   characterOverride,
+  uiSlots,
   hideCompactToggle = false,
   authAction = 'auto',
   title,
@@ -167,7 +170,6 @@ export function Header({
     ? resolveCharacterSystemId(displayCharacter)
     : undefined;
   const manifest = systemId ? getPluginManifest(systemId) : undefined;
-  const uiSlots = useGameUiSlots(systemId);
   const HeaderActions = uiSlots?.HeaderActions;
   const characterSubtitle = displayCharacter
     ? (uiSlots?.HeaderSubtitle?.(displayCharacter, tUnsafe) ??

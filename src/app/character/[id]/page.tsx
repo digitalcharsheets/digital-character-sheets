@@ -37,6 +37,7 @@ import {
 import { getGameFavicon } from '@/games/favicons';
 import type { SheetHandle } from '@/games/types';
 import { useCompactSectionScroll } from '@/hooks/use-compact-section-scroll';
+import { useGameUiSlots } from '@/hooks/use-game-ui-slots';
 import { useUISettings } from '@/hooks/use-ui-settings';
 import { resolveHostTheme } from '@/lib/game-theme';
 import {
@@ -76,6 +77,7 @@ export default function CharacterPage() {
 
   const character = getCharacter(params.id);
   const systemId = character ? resolveCharacterSystemId(character) : undefined;
+  const headerUiSlots = useGameUiSlots(systemId);
   const [disabledIds, setDisabledIds] = useState<string[]>([]);
   // Флаг «стили ядра» по редакциям. `null` — ответа ещё нет: тему не рисуем,
   // иначе первый кадр показывает тему плагина и переключается (вспышка).
@@ -236,6 +238,7 @@ export default function CharacterPage() {
           variant="sheet"
           width="full"
           header={{
+            uiSlots: headerUiSlots,
             readOnly: isReadOnly,
             onNotesClick: isReadOnly ? undefined : () => setNotesOpen(true),
             onJournalClick: isReadOnly ? undefined : () => setJournalOpen(true),
