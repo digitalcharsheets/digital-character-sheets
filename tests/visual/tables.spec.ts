@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import {
   expectNoRawI18nKeys,
+  getState,
   openApp,
   openTables,
   prepare,
@@ -90,6 +91,124 @@ test.describe('вход по коду', () => {
 
       await expect(page.getByTestId('join-invalid-code')).toBeVisible();
       await expect(page.getByTestId('join-submit')).toBeDisabled();
+    },
+  );
+});
+
+test.describe('стол мастера', { tag: '@desktop' }, () => {
+  test(
+    'обзор, ростер, заметки и журнал',
+    { tag: '@fast' },
+    async ({ page, context }) => {
+      const parties = getState().parties;
+      test.skip(!parties, 'столы не посеяны: нет data-dir');
+
+      await prepare(context);
+      await openApp(page, `/tables/${parties!.gmId}`);
+
+      await expect(
+        page.getByRole('heading', { name: 'The Glass Canyon', level: 1 }),
+      ).toBeVisible();
+      await expect(page.getByTestId('roster-card')).toHaveCount(5);
+      await expect(page.getByTestId('latest-session-card')).toContainText(
+        'Session 12',
+      );
+      await expect(page.getByTestId('tab-notes')).toBeVisible();
+      await screenshotPage(page, 'table-gm-overview-en.png');
+
+      await page.getByTestId('tab-characters').click();
+      await expect(page.getByTestId('roster-card')).toHaveCount(5);
+      await screenshotPage(page, 'table-gm-characters-en.png');
+
+      await page.getByTestId('tab-notes').click();
+      await expect(page.getByTestId('note-card')).toHaveCount(2);
+      await screenshotPage(page, 'table-gm-notes-en.png');
+
+      await page.getByTestId('tab-journal').click();
+      await expect(page.getByTestId('session-card')).toHaveCount(2);
+      await expect(page.getByTestId('session-card').first()).toContainText(
+        'The bridge is trapped',
+      );
+      await screenshotPage(page, 'table-gm-journal-en.png');
+    },
+  );
+
+  test(
+    'мастер создаёт и удаляет заметку',
+    { tag: '@fast' },
+    async ({ page, context }) => {
+      const parties = getState().parties;
+      test.skip(!parties, 'столы не посеяны: нет data-dir');
+
+      await prepare(context);
+      await openApp(page, `/tables/${parties!.gmId}`);
+      await page.getByTestId('tab-notes').click();
+      await expect(page.getByTestId('note-card')).toHaveCount(2);
+
+      await page.getByRole('button', { name: 'Add note' }).click();
+      await page.getByTestId('doc-title-input').fill('Roster test note');
+      await page
+        .getByTestId('doc-body-input')
+        .fill('Created by the visual suite and deleted right away.');
+      await page.getByTestId('doc-submit').click();
+      await expect(page.getByTestId('note-card')).toHaveCount(3);
+
+      const card = page
+        .getByTestId('note-card')
+        .filter({ hasText: 'Roster test note' });
+      await expect(card).toBeVisible();
+      await card.getByRole('button', { name: 'Delete' }).click();
+      await page
+        .getByRole('alertdialog')
+        .getByRole('button', { name: 'Delete' })
+        .click();
+      await expect(page.getByTestId('note-card')).toHaveCount(2);
+    },
+  );
+
+  test(
+    'read-only лист из стола',
+    { tag: '@fast' },
+    async ({ page, context }) => {
+      const parties = getState().parties;
+      test.skip(!parties, 'столы не посеяны: нет data-dir');
+
+      await prepare(context);
+      await openApp(page, `/tables/${parties!.gmId}`);
+
+      // Первая карточка — свой лист (ведёт в редактор), вторая — чужой
+      // read-only лист стола.
+      await page.getByTestId('roster-open').nth(1).click();
+      await page.waitForURL(/\/tables\/[^/]+\/character\/[^/]+\/[^/]+/);
+      await expect(page.getByTestId('party-read-only-banner')).toBeVisible();
+      await expect(page.getByTestId('shared-sheet')).toBeVisible();
+      await screenshotPage(page, 'table-sheet-en.png');
+    },
+  );
+});
+
+test.describe('стол игрока', { tag: '@desktop' }, () => {
+  test(
+    'обзор без заметок мастера',
+    { tag: '@fast' },
+    async ({ page, context }) => {
+      const parties = getState().parties;
+      test.skip(!parties, 'столы не посеяны: нет data-dir');
+
+      await prepare(context);
+      await openApp(page, `/tables/${parties!.playerId}`);
+
+      await expect(
+        page.getByRole('heading', { name: 'The Sunken Cathedral', level: 1 }),
+      ).toBeVisible();
+      await expect(page.getByTestId('tab-notes')).toHaveCount(0);
+      await expect(page.getByTestId('roster-card')).toHaveCount(3);
+      await expect(page.getByTestId('latest-session-card')).toContainText(
+        'Session 4',
+      );
+      const myCharacter = page.getByTestId('roster-open').first();
+      await expect(myCharacter).toHaveAttribute('href', /^\/character\//);
+      await screenshotPage(page, 'table-player-overview-en.png');
     },
   );
 });

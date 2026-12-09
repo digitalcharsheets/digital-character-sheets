@@ -1162,7 +1162,7 @@ function seedHistoryFixtures(workers: VisualAccount[]): void {
 const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const HOST_PARTY_PROJECTS = new Set(['desktop', 'mobile', 'tablet']);
 
-function seedId(prefix: 'p' | 'm' | 'g' | 's', value: number): string {
+function seedId(prefix: 'p' | 'm' | 'g' | 's' | 'n', value: number): string {
   let body = '';
   let rest = value;
   for (let index = 0; index < 10; index += 1) {
@@ -1183,10 +1183,6 @@ function daysAgoIso(days: number, hours = 0): string {
   ).toISOString();
 }
 
-function daysAgoDate(days: number): string {
-  return new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
-}
-
 const PARTY_PERMISSIONS = {
   notes: true,
   sheetNotes: true,
@@ -1194,15 +1190,117 @@ const PARTY_PERMISSIONS = {
   quests: true,
 };
 
+interface SeededSession {
+  id: string;
+  title: string;
+  date: string;
+  recap: string;
+  gmNotes?: string;
+  xp?: number;
+  loot?: string;
+  attendance: string[];
+  updatedAt: string;
+}
+
+interface SeededNote {
+  id: string;
+  title: string;
+  body: string;
+  tag?: 'prep' | 'npc' | 'location' | 'secret' | 'other';
+  visibility?: 'all' | string[];
+}
+
+/**
+ * Профиль синтетического участника: без него `resolveMemberDisplayName` и
+ * `getCharacterFromServer` не найдут владельца, и визитка в ростере станет
+ * «лист недоступен». Вход таким аккаунтом не нужен — это только данные.
+ */
+function seedSyntheticUser(
+  dataDir: string,
+  uid: string,
+  username: string,
+  displayName: string,
+): void {
+  const dir = path.join(dataDir, 'users', uid);
+  fs.mkdirSync(path.join(dir, 'characters'), { recursive: true });
+  fs.writeFileSync(
+    path.join(dir, 'user.json'),
+    JSON.stringify(
+      {
+        schemaVersion: 4,
+        uid,
+        username,
+        displayName,
+        passwordHash: 'scrypt$visual$seed',
+        role: 'user',
+        isBlocked: false,
+        createdAt: daysAgoIso(60),
+        updatedAt: daysAgoIso(60),
+      },
+      null,
+      2,
+    ),
+    'utf8',
+  );
+  const characterDir = path.join(dir, 'characters');
+  // Пустой каталог нужен, чтобы чтение не считало аккаунт битым.
+  fs.mkdirSync(characterDir, { recursive: true });
+}
+
+/** Лист синтетического участника: клон фикстуры редакции с новым именем. */
+function seedSyntheticCharacter(
+  dataDir: string,
+  uid: string,
+  input: {
+    id: string;
+    name: string;
+    systemId: string;
+    character: object;
+  },
+): void {
+  const dir = path.join(dataDir, 'users', uid, 'characters');
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, `${input.id}.json`);
+  fs.writeFileSync(
+    file,
+    JSON.stringify(
+      {
+        ...input.character,
+        id: input.id,
+        name: input.name,
+        systemId: input.systemId,
+        userId: uid,
+      },
+      null,
+      2,
+    ),
+    'utf8',
+  );
+  const date = new Date(daysAgoIso(30));
+  fs.utimesSync(file, date, date);
+}
+
+function writeDocFile(
+  dataDir: string,
+  partyId: string,
+  name: 'notes' | 'shared' | 'journal',
+  docs: object[],
+  updatedAt: string,
+): void {
+  fs.writeFileSync(
+    path.join(dataDir, 'parties', partyId, `${name}.json`),
+    JSON.stringify({ v: 1, rev: 1, updatedAt, docs }, null, 2),
+    'utf8',
+  );
+}
+
 function partyFiles(
   dataDir: string,
   record: Record<string, unknown>,
-  session: {
-    id: string;
-    title: string;
-    date: string;
-    attendance: string[];
-    createdAt: string;
+  content: {
+    sessions: SeededSession[];
+    notes?: SeededNote[];
+    shared?: SeededNote[];
   },
 ): void {
   const dir = path.join(dataDir, 'parties', String(record.id));
@@ -1213,35 +1311,71 @@ function partyFiles(
     JSON.stringify(record, null, 2),
     'utf8',
   );
-  fs.writeFileSync(
-    path.join(dir, 'journal.json'),
-    JSON.stringify(
-      {
-        v: 1,
-        rev: 1,
-        updatedAt: session.createdAt,
-        docs: [
-          {
-            id: session.id,
-            title: session.title,
-            date: session.date,
-            recap: '',
-            attendance: session.attendance,
-            updatedAt: session.createdAt,
-            rev: 1,
-          },
-        ],
-      },
-      null,
-      2,
-    ),
-    'utf8',
+  writeDocFile(
+    dataDir,
+    String(record.id),
+    'journal',
+    content.sessions.map((session) => ({
+      id: session.id,
+      title: session.title,
+      date: session.date,
+      recap: session.recap,
+      ...(session.gmNotes === undefined ? {} : { gmNotes: session.gmNotes }),
+      ...(session.xp === undefined ? {} : { xp: session.xp }),
+      ...(session.loot === undefined ? {} : { loot: session.loot }),
+      attendance: session.attendance,
+      updatedAt: session.updatedAt,
+      rev: 1,
+    })),
+    content.sessions[0]?.updatedAt ?? daysAgoIso(3),
   );
+
+  if (content.notes) {
+    writeDocFile(
+      dataDir,
+      String(record.id),
+      'notes',
+      content.notes.map((doc) => ({
+        id: doc.id,
+        title: doc.title,
+        body: doc.body,
+        kind: 'note',
+        ...(doc.tag === undefined ? {} : { tag: doc.tag }),
+        createdAt: daysAgoIso(20),
+        updatedAt: daysAgoIso(10),
+        rev: 1,
+      })),
+      daysAgoIso(10),
+    );
+  }
+
+  if (content.shared) {
+    writeDocFile(
+      dataDir,
+      String(record.id),
+      'shared',
+      content.shared.map((doc) => ({
+        id: doc.id,
+        title: doc.title,
+        body: doc.body,
+        kind: 'handout',
+        visibility: doc.visibility ?? 'all',
+        createdAt: daysAgoIso(20),
+        updatedAt: daysAgoIso(12),
+        rev: 1,
+      })),
+      daysAgoIso(12),
+    );
+  }
 }
 
 /**
  * Засеять столы хостовым воркерам. Возвращает `false`, если data-dir
  * недоступен (запуск с `--base-url`): тогда снимки со столами пропускаются.
+ *
+ * У каждого стола два участника: сам воркер и синтетический напарник с
+ * профилем и листами. Так ростер показывает доступные листы, а не карточки
+ * «лист недоступен», и счётчики не расходятся с содержимым.
  */
 function seedPartyFixtures(
   workers: VisualAccount[],
@@ -1267,20 +1401,58 @@ function seedPartyFixtures(
     const published = fixtures.filter(
       (fixture) => fixture.defaultStatus !== 'test',
     );
-    const systemIds = published.map((fixture) => fixture.pluginId);
-    const gmSystemId = systemIds[0] ?? 'test-system';
-    const playerSystemId = systemIds[1] ?? gmSystemId;
+    const gmFixture = published[0] ?? fixtures[0];
+    const playerFixture = published[1] ?? gmFixture;
+    const gmSystemId = gmFixture?.pluginId ?? 'test-system';
+    const playerSystemId = playerFixture?.pluginId ?? gmSystemId;
+    const gmTemplate = gmFixture?.character ?? {};
+    const playerTemplate = playerFixture?.character ?? {};
     const characterIds = fixtures
       .map((fixture) => worker.characters[fixture.segment])
       .filter((id): id is string => Boolean(id));
+
     const base = (absoluteIndex + 1) * 10;
     const partnerUid = syntheticUid(absoluteIndex + 1);
+    const gmOwnerUid = syntheticUid(absoluteIndex + 1001);
+    const partnerUsername = `visualpartner${absoluteIndex + 1}`;
+    const gmOwnerUsername = `visualgm${absoluteIndex + 1}`;
     const gmMemberId = seedId('m', base + 1);
     const partnerMemberId = seedId('m', base + 2);
     const gmPartyId = seedId('p', base + 3);
     const playerPartyId = seedId('p', base + 4);
+    const gmOwnerMemberId = seedId('m', base + 5);
+    const workerPlayerMemberId = seedId('m', base + 6);
     const gmOwnerName = worker.user.displayName || 'Visual Tester';
     const partnerName = 'Anya Petrova';
+
+    const partnerPcId = `visualpc${base}`;
+    const partnerNpcIds = [1, 2, 3].map((n) => `visualnpc${base}${n}`);
+    const gmOwnerNpcIds = [1, 2].map((n) => `visualgm${base}${n}`);
+
+    seedSyntheticUser(dataDir, partnerUid, partnerUsername, partnerName);
+    seedSyntheticUser(dataDir, gmOwnerUid, gmOwnerUsername, 'Vlad K.');
+    seedSyntheticCharacter(dataDir, partnerUid, {
+      id: partnerPcId,
+      name: 'Mira Voss',
+      systemId: gmSystemId,
+      character: gmTemplate,
+    });
+    partnerNpcIds.forEach((id, index) => {
+      seedSyntheticCharacter(dataDir, partnerUid, {
+        id,
+        name: ['Bandit', 'Cultist', 'Wolf'][index] ?? 'Thug',
+        systemId: gmSystemId,
+        character: gmTemplate,
+      });
+    });
+    gmOwnerNpcIds.forEach((id, index) => {
+      seedSyntheticCharacter(dataDir, gmOwnerUid, {
+        id,
+        name: ['Choir Warden', 'Pilgrim'][index] ?? 'Cultist',
+        systemId: playerSystemId,
+        character: playerTemplate,
+      });
+    });
 
     const member = (
       id: string,
@@ -1342,10 +1514,12 @@ function seedPartyFixtures(
         ],
         grants: [
           grant(5, gmMemberId, gmCharacterId, 'pc', true),
-          grant(6, gmMemberId, 'visualnpc1', 'npc', false),
-          grant(7, gmMemberId, 'visualnpc2', 'npc', false),
-          grant(8, partnerMemberId, 'visualnpc3', 'npc', false),
-          grant(9, partnerMemberId, 'visualnpc4', 'npc', false),
+          grant(6, partnerMemberId, partnerPcId, 'pc', true),
+          // NPC-листы принадлежат напарнику: грант обязан ссылаться на
+          // владельца листа, иначе ростер честно покажет «лист недоступен».
+          grant(7, partnerMemberId, partnerNpcIds[0], 'npc', false),
+          grant(8, partnerMemberId, partnerNpcIds[1], 'npc', false),
+          grant(9, partnerMemberId, partnerNpcIds[2], 'npc', false),
         ],
         invite: null,
         settings: {
@@ -1354,11 +1528,59 @@ function seedPartyFixtures(
         },
       },
       {
-        id: seedId('s', base + 1),
-        title: 'Session 12',
-        date: daysAgoDate(3),
-        attendance: [gmMemberId, partnerMemberId],
-        createdAt: daysAgoIso(3),
+        sessions: [
+          {
+            id: seedId('s', base + 1),
+            title: 'Session 12',
+            date: '2026-02-14',
+            recap:
+              'The party crossed the canyon and found the sealed gate under the bridge.',
+            gmNotes:
+              'The bridge is trapped: a pressure plate on the second beam.',
+            xp: 150,
+            loot: 'Silver key, 40 gp',
+            attendance: [gmMemberId, partnerMemberId],
+            updatedAt: daysAgoIso(3),
+          },
+          {
+            id: seedId('s', base + 3),
+            title: 'Session 11',
+            date: '2026-02-07',
+            recap: 'They talked their way past the toll keepers.',
+            gmNotes: 'The toll keeper is a doppelganger.',
+            xp: 90,
+            attendance: [gmMemberId, partnerMemberId],
+            updatedAt: daysAgoIso(10),
+          },
+        ],
+        notes: [
+          {
+            id: seedId('n', base + 1),
+            title: 'The broken bridge',
+            body: 'The second beam gives way under weight over 120 kg. The cult watches the crossing from the east ledge.',
+            tag: 'prep',
+          },
+          {
+            id: seedId('n', base + 2),
+            title: 'Cult safehouse',
+            body: 'A hidden cellar behind the tannery. The password is "glass".',
+            tag: 'secret',
+          },
+        ],
+        shared: [
+          {
+            id: seedId('s', base + 4),
+            title: 'Map of the canyon',
+            body: 'A hand-drawn map with the safe path across the bridge.',
+            visibility: 'all',
+          },
+          {
+            id: seedId('s', base + 5),
+            title: 'Letter from the warden',
+            body: 'The warden asks the party to inspect the northern gate.',
+            visibility: 'all',
+          },
+        ],
       },
     );
 
@@ -1370,15 +1592,15 @@ function seedPartyFixtures(
         name: 'The Sunken Cathedral',
         description: '',
         systemId: playerSystemId,
-        ownerUid: partnerUid,
+        ownerUid: gmOwnerUid,
         createdAt: daysAgoIso(50),
         updatedAt: daysAgoIso(0, 2),
         rev: 2,
         grantsRev: 2,
         members: [
-          member(partnerMemberId, partnerUid, 'gm', 'Vlad K.', daysAgoIso(50)),
+          member(gmOwnerMemberId, gmOwnerUid, 'gm', 'Vlad K.', daysAgoIso(50)),
           member(
-            gmMemberId,
+            workerPlayerMemberId,
             worker.user.uid,
             'player',
             gmOwnerName,
@@ -1386,9 +1608,9 @@ function seedPartyFixtures(
           ),
         ],
         grants: [
-          grant(2, gmMemberId, playerCharacterId, 'pc', true),
-          grant(3, partnerMemberId, 'visualnpc5', 'npc', false),
-          grant(4, partnerMemberId, 'visualnpc6', 'npc', false),
+          grant(2, workerPlayerMemberId, playerCharacterId, 'pc', true),
+          grant(3, gmOwnerMemberId, gmOwnerNpcIds[0], 'npc', false),
+          grant(4, gmOwnerMemberId, gmOwnerNpcIds[1], 'npc', false),
         ],
         invite: null,
         settings: {
@@ -1397,11 +1619,26 @@ function seedPartyFixtures(
         },
       },
       {
-        id: seedId('s', base + 2),
-        title: 'Session 4',
-        date: daysAgoDate(9),
-        attendance: [gmMemberId, partnerMemberId],
-        createdAt: daysAgoIso(9),
+        sessions: [
+          {
+            id: seedId('s', base + 2),
+            title: 'Session 4',
+            date: '2026-02-10',
+            recap: 'The cathedral doors opened by themselves at midnight.',
+            gmNotes: 'The choir is not human.',
+            xp: 90,
+            attendance: [gmOwnerMemberId, workerPlayerMemberId],
+            updatedAt: daysAgoIso(9),
+          },
+        ],
+        shared: [
+          {
+            id: seedId('s', base + 6),
+            title: 'The sunken cathedral',
+            body: 'A short handout about the flooded nave and its bells.',
+            visibility: 'all',
+          },
+        ],
       },
     );
 
