@@ -209,6 +209,7 @@ export function DndSpellsSection({
                     size="icon"
                     variant="outline"
                     className="h-5 w-5"
+                    aria-label={`${title}: ${t('dnd.slots')} ${t('common.decrease')}`}
                     onClick={() => {
                       const newMax = Math.max(0, slots.max - 1);
                       const n = {
@@ -232,6 +233,7 @@ export function DndSpellsSection({
                     size="icon"
                     variant="outline"
                     className="h-5 w-5"
+                    aria-label={`${title}: ${t('dnd.slots')} ${t('common.increase')}`}
                     onClick={() => {
                       const n = {
                         ...spellSlots,

@@ -935,6 +935,7 @@ export const DndCombatSection = React.forwardRef<
                   <Button
                     size="icon-xs"
                     variant="outline"
+                    aria-label={`${t('dnd.exhaustion')}: ${t('common.decrease')}`}
                     onClick={() => handleExhaustionChange(-1)}
                     disabled={exhaustion <= 0}
                   >
@@ -957,6 +958,7 @@ export const DndCombatSection = React.forwardRef<
                   <Button
                     size="icon-xs"
                     variant="outline"
+                    aria-label={`${t('dnd.exhaustion')}: ${t('common.increase')}`}
                     onClick={() => handleExhaustionChange(1)}
                     disabled={exhaustion >= 6}
                   >
