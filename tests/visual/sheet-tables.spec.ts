@@ -27,13 +27,15 @@ test.describe('лист ↔ столы', { tag: '@desktop' }, () => {
 
       const button = page.getByTestId('tables-button');
       await expect(button).toBeVisible();
-      await expect(button).toContainText('Tables (2)');
+      // Фикстура привязывает лист к двум активным столам и двум архивным:
+      // попап показывает все столы листа, а архивные строки помечены бейджем.
+      await expect(button).toContainText('Tables (4)');
 
       await button.click();
       const warning = page.getByTestId('multi-table-warning');
       await expect(warning).toBeVisible();
       await expect(warning).toContainText('HP, inventory and notes are shared');
-      await expect(page.getByTestId('character-table-link')).toHaveCount(2);
+      await expect(page.getByTestId('character-table-link')).toHaveCount(4);
       await expect(
         page.getByTestId('character-table-link').filter({
           hasText: 'The Glass Canyon',

@@ -1,41 +1,22 @@
 import { expect, test } from '@playwright/test';
 
-import { PRIVACY_VERSION } from '../../src/lib/legal/privacy';
-import { TERMS_VERSION } from '../../src/lib/legal/terms';
 import {
   expectNoRawI18nKeys,
+  firstSystemId,
+  getState,
   openApp,
   prepare,
+  registerAccount,
   screenshotPage,
   signInViaUI,
 } from './helpers';
 
 /**
- * Страница `/archive`: вкладки «Архив» и «Корзина», карточки со сроком и
- * действиями. Листы создаются через API во временном аккаунте, чтобы не
- * менять seeded-данные других сценариев.
+ * Страница `/archive`: вкладки «Персонажи», «Корзина» и «Столы», карточки со
+ * сроком и действиями. Листы создаются через API во временном аккаунте, чтобы
+ * не менять seeded-данные других сценариев; столы — тоже, кроме снимков
+ * списка: там нужны посеянные архивные столы воркера (владелец и игрок).
  */
-async function registerTempAccount(
-  page: import('@playwright/test').Page,
-  label: string,
-): Promise<{ username: string; password: string }> {
-  const username = `${label}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-  const password = 'archive-password-1';
-  const registered = await page.request.post('/api/auth/register', {
-    data: {
-      username,
-      password,
-      displayName: label,
-      recoveryPhrase: 'amber cobalt lantern silver ember frost',
-      consent: true,
-      privacyVersion: PRIVACY_VERSION,
-      termsVersion: TERMS_VERSION,
-    },
-  });
-  expect([200, 201], 'регистрация аккаунта').toContain(registered.status());
-  return { username, password };
-}
-
 async function seedArchive(page: import('@playwright/test').Page) {
   const archived = await page.request.post('/api/characters', {
     data: { systemId: 'dnd5e', name: 'Archived Hero' },
@@ -66,7 +47,7 @@ test.describe('архив и корзина', () => {
     { tag: ['@fast', '@desktop'] },
     async ({ page, context }) => {
       await prepare(context);
-      const account = await registerTempAccount(page, 'archive');
+      const account = await registerAccount(page, 'archive', 'archive');
       const { archivedId, deletedId } = await seedArchive(page);
 
       await signInViaUI(page, account);
@@ -91,7 +72,11 @@ test.describe('архив и корзина', () => {
     { tag: ['@fast', '@desktop'] },
     async ({ page, context }) => {
       await prepare(context);
-      const account = await registerTempAccount(page, 'archive-delete');
+      const account = await registerAccount(
+        page,
+        'archive-delete',
+        'archive-delete',
+      );
       const { archivedId } = await seedArchive(page);
       await signInViaUI(page, account);
       await openApp(page, '/archive');
@@ -114,7 +99,11 @@ test.describe('архив и корзина', () => {
 
   test('mobile: архив (en)', { tag: '@mobile' }, async ({ page, context }) => {
     await prepare(context);
-    const account = await registerTempAccount(page, 'archive-mobile');
+    const account = await registerAccount(
+      page,
+      'archive-mobile',
+      'archive-mobile',
+    );
     const { archivedId } = await seedArchive(page);
 
     await signInViaUI(page, account);
@@ -124,4 +113,241 @@ test.describe('архив и корзина', () => {
     await expectNoRawI18nKeys(page, 'архив mobile (en)');
     await screenshotPage(page, 'archive-mobile-en.png');
   });
+});
+
+/**
+ * Стол сразу в архиве у временного аккаунта: сценарии restore/delete не
+ * должны менять посеянные столы воркера — иначе снимки соседних сценариев
+ * зависят от порядка файлов.
+ */
+async function createArchivedParty(
+  page: import('@playwright/test').Page,
+  name: string,
+): Promise<string> {
+  const created = await page.request.post('/api/parties', {
+    data: { name, systemId: await firstSystemId(page) },
+  });
+  expect(created.status(), 'создание стола').toBe(201);
+  const partyId = ((await created.json()) as { party: { id: string } }).party
+    .id;
+  const archived = await page.request.post(
+    `/api/parties/${encodeURIComponent(partyId)}/archive`,
+  );
+  expect(archived.status(), 'перенос стола в архив').toBe(200);
+  return partyId;
+}
+
+test.describe('архив: вкладка «Столы»', () => {
+  test(
+    'desktop: владелец и игрок (en)',
+    { tag: ['@fast', '@desktop'] },
+    async ({ page, context }) => {
+      const parties = getState().parties;
+      test.skip(!parties, 'столы не посеяны: нет data-dir');
+
+      await prepare(context);
+      await openApp(page, '/archive?tab=tables');
+
+      // Deep link сразу открывает вкладку и её счётчик.
+      await expect(page.getByTestId('tables-tab')).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+      await expect(page.getByTestId('archive-tables')).toBeVisible();
+      await expect(page.getByTestId('tables-tab')).toContainText('(2)');
+
+      const ownerCard = page.getByTestId(
+        `archive-table-${parties!.archivedGmId}`,
+      );
+      await expect(ownerCard).toBeVisible();
+      await expect(
+        ownerCard.getByTestId(`archive-table-restore-${parties!.archivedGmId}`),
+      ).toBeVisible();
+      await expect(
+        ownerCard.getByTestId(`archive-table-trash-${parties!.archivedGmId}`),
+      ).toBeVisible();
+      await expect(ownerCard).toContainText('Owner only');
+      await expect(ownerCard).toContainText('GM');
+      await expect(ownerCard).toContainText('12 days ago');
+
+      const playerCard = page.getByTestId(
+        `archive-table-${parties!.archivedPlayerId}`,
+      );
+      await expect(playerCard).toBeVisible();
+      await expect(
+        playerCard.getByTestId(
+          `archive-table-restore-${parties!.archivedPlayerId}`,
+        ),
+      ).toHaveCount(0);
+      await expect(
+        playerCard.getByTestId(
+          `archive-table-open-${parties!.archivedPlayerId}`,
+        ),
+      ).toHaveAttribute('href', `/tables/${parties!.archivedPlayerId}`);
+      await expect(playerCard).toContainText('The GM restores this table');
+      await expect(playerCard).toContainText('Player');
+
+      await expectNoRawI18nKeys(page, 'архив столов (en)');
+      await screenshotPage(page, 'archive-tables-desktop-en.png');
+
+      // Переключение синхронизирует адрес; «Персонажи» — вкладка по умолчанию.
+      await page.getByTestId('trash-tab').click();
+      await expect(page).toHaveURL(/\/archive\?tab=trash$/);
+      await page.getByTestId('tables-tab').click();
+      await expect(page).toHaveURL(/\/archive\?tab=tables$/);
+      await page.getByTestId('archive-tab').click();
+      await expect(page).toHaveURL(/\/archive$/);
+    },
+  );
+
+  test(
+    'desktop: без оформления игр акцент не включается',
+    { tag: ['@fast', '@desktop'] },
+    async ({ page, context }) => {
+      const parties = getState().parties;
+      test.skip(!parties, 'столы не посеяны: нет data-dir');
+
+      await prepare(context, { gameTheme: false });
+      await openApp(page, '/archive?tab=tables');
+
+      await expect(
+        page.getByTestId(`archive-table-${parties!.archivedGmId}`),
+      ).toBeVisible();
+      // При выключенном оформлении карточки нейтральны: `data-card-accent`
+      // не ставится ни одной из них.
+      await expect(page.locator('[data-card-accent]')).toHaveCount(0);
+    },
+  );
+
+  test(
+    'desktop: тёмная тема (en)',
+    { tag: ['@fast', '@desktop'] },
+    async ({ page, context }) => {
+      const parties = getState().parties;
+      test.skip(!parties, 'столы не посеяны: нет data-dir');
+
+      await prepare(context, { theme: 'dark' });
+      await openApp(page, '/archive?tab=tables');
+
+      await expect(
+        page.getByTestId(`archive-table-${parties!.archivedGmId}`),
+      ).toBeVisible();
+      await expectNoRawI18nKeys(page, 'архив столов dark (en)');
+      await screenshotPage(page, 'archive-tables-dark-en.png');
+    },
+  );
+
+  test(
+    'mobile: вкладка «Столы» (en)',
+    { tag: '@mobile' },
+    async ({ page, context }) => {
+      const parties = getState().parties;
+      test.skip(!parties, 'столы не посеяны: нет data-dir');
+
+      await prepare(context);
+      await openApp(page, '/archive?tab=tables');
+
+      await expect(
+        page.getByTestId(`archive-table-${parties!.archivedGmId}`),
+      ).toBeVisible();
+      await expectNoRawI18nKeys(page, 'архив столов mobile (en)');
+      await screenshotPage(page, 'archive-tables-mobile-en.png');
+    },
+  );
+
+  test(
+    'owner: восстановление убирает стол из архива',
+    { tag: ['@fast', '@desktop'] },
+    async ({ page, context }) => {
+      await prepare(context);
+      const account = await registerAccount(
+        page,
+        'archive-restore',
+        'archive-restore',
+      );
+      const partyId = await createArchivedParty(page, 'Restore Me');
+
+      await signInViaUI(page, account);
+      await openApp(page, '/archive?tab=tables');
+
+      const card = page.getByTestId(`archive-table-${partyId}`);
+      await expect(card).toBeVisible();
+      await card.getByTestId(`archive-table-restore-${partyId}`).click();
+      await expect(card).toHaveCount(0);
+      await expect(page.getByTestId('tables-tab')).toContainText('(0)');
+
+      const archived = await page.request.get('/api/parties?archived=1');
+      const archivedBody = (await archived.json()) as {
+        parties: { id: string }[];
+      };
+      expect(
+        archivedBody.parties.some((party) => party.id === partyId),
+        'стол ушёл из архива',
+      ).toBe(false);
+      const active = await page.request.get('/api/parties');
+      const activeBody = (await active.json()) as { parties: { id: string }[] };
+      expect(
+        activeBody.parties.some((party) => party.id === partyId),
+        'стол вернулся в активные',
+      ).toBe(true);
+    },
+  );
+
+  test(
+    'owner: удаление из архива отправляет стол в корзину',
+    { tag: ['@fast', '@desktop'] },
+    async ({ page, context }) => {
+      await prepare(context);
+      const account = await registerAccount(
+        page,
+        'archive-trash-party',
+        'archive-trash-party',
+      );
+      const partyId = await createArchivedParty(page, 'Trash Me');
+
+      await signInViaUI(page, account);
+      await openApp(page, '/archive?tab=tables');
+
+      await page.getByTestId(`archive-table-trash-${partyId}`).click();
+      const dialog = page.getByRole('alertdialog');
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByText(/14 days/i)).toBeVisible();
+      await dialog.getByTestId('archive-table-trash-confirm').click();
+
+      await expect(page.getByTestId(`archive-table-${partyId}`)).toHaveCount(0);
+      await expect(page.getByTestId('tables-tab')).toContainText('(0)');
+      const detail = await page.request.get(`/api/parties/${partyId}`);
+      expect(detail.status(), 'стол больше не читается участником').toBe(404);
+    },
+  );
+});
+
+test.describe('/tables?archived=1: архив только для чтения', () => {
+  test(
+    'deep link показывает архив без действий',
+    { tag: ['@fast', '@desktop'] },
+    async ({ page, context }) => {
+      const parties = getState().parties;
+      test.skip(!parties, 'столы не посеяны: нет data-dir');
+
+      await prepare(context);
+      await openApp(page, '/tables?archived=1');
+
+      await expect(page.getByTestId('tables-archived-view')).toBeVisible();
+      await expect(page.getByTestId('party-card')).toHaveCount(2);
+      await expect(page.getByTestId('party-card').first()).toContainText(
+        'Archived',
+      );
+      // Управления на этом экране нет: restore/delete живут в /archive,
+      // карточки ведут в read-only стол.
+      await expect(
+        page.getByRole('button', { name: 'Restore', exact: true }),
+      ).toHaveCount(0);
+      await expect(page.getByTestId('tables-back-active')).toHaveAttribute(
+        'href',
+        '/tables',
+      );
+      await expectNoRawI18nKeys(page, '/tables?archived=1 (en)');
+    },
+  );
 });

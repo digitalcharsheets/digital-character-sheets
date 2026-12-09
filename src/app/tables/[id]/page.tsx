@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 
-import { ArrowLeft, Crown, UserPlus, UserRound } from 'lucide-react';
+import { Archive, ArrowLeft, Crown, UserPlus, UserRound } from 'lucide-react';
 
 import { AppFrame } from '@/components/layout/app-frame';
 import { PageHeader } from '@/components/layout/page-header';
@@ -233,6 +233,23 @@ export default function TablePage() {
           ) : undefined
         }
       />
+
+      {/* Явный баннер, а не только бейдж: архивный стол не должен выглядеть
+          как обычный, у которого «почему-то» пропали кнопки. */}
+      {party.archivedAt && (
+        <Alert
+          variant="info"
+          className="mb-4"
+          data-testid="table-archived-banner"
+        >
+          <Archive aria-hidden className="h-4 w-4" />
+          <AlertDescription>
+            {isGm
+              ? t('parties.archivedBannerOwner')
+              : t('parties.archivedBannerPlayer')}
+          </AlertDescription>
+        </Alert>
+      )}
 
       <Tabs
         value={tab}

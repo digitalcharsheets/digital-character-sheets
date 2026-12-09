@@ -43,11 +43,18 @@ export function DashboardTables({
   isLoading,
   loadFailed,
   onRetry,
+  accentedSystems,
 }: {
   parties: PartyView[];
   isLoading: boolean;
   loadFailed: boolean;
   onRetry: () => void;
+  /**
+   * Системы видимых столов, которым страница разрешила акцент редакции
+   * (флаги загружены, игрок включил оформление игр, админ не включил «стили
+   * ядра»). Решение принимает страница: она же собирает общий `<style>`.
+   */
+  accentedSystems: ReadonlySet<string>;
 }) {
   const { t } = useTranslation();
   const [filter, setFilter] = useState<RoleFilter>('all');
@@ -168,7 +175,11 @@ export function DashboardTables({
             </div>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {cards.map((party) => (
-                <PartyCard key={party.id} party={party} />
+                <PartyCard
+                  key={party.id}
+                  party={party}
+                  accent={accentedSystems.has(party.systemId)}
+                />
               ))}
               <Link
                 href={newTablePath()}

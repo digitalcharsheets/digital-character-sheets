@@ -116,6 +116,7 @@ body > div:first-child {
     --foreground: 228 12% 13%;
     --card: 240 12% 96%;
     --card-foreground: 228 12% 13%;
+    --card-raised: 240 16% 98%;
     --popover: 240 12% 96%;
     --popover-foreground: 228 12% 13%;
     --primary: 232 53% 50%;
@@ -168,6 +169,7 @@ body > div:first-child {
     --foreground: 28 18% 16%;
     --card: 38 30% 95%;
     --card-foreground: 28 18% 16%;
+    --card-raised: 38 26% 96%;
     --popover: 38 30% 95%;
     --popover-foreground: 28 18% 16%;
     --primary: 232 38% 42%;
@@ -214,6 +216,7 @@ body > div:first-child {
     --foreground: 40 8% 96%;
     --card: 228 9% 15%;
     --card-foreground: 40 8% 96%;
+    --card-raised: 228 9% 17%;
     --popover: 228 9% 15%;
     --popover-foreground: 40 8% 96%;
     --primary: 232 55% 55%;
@@ -414,6 +417,29 @@ body > div:first-child {
   .app-header.is-character-sheet .header-view-actions {
     margin-left: auto;
   }
+}
+
+/* LANDMARK: CARD_RAISED_SURFACE
+   `--card` почти совпадает с фоном страницы, поэтому карточки списков читались
+   как плоские полосы. Приподнятая поверхность на 4–6 п.п. светлее фона
+   отделяет карточку от страницы, не перекрашивая её в цвет действия
+   (`primary-soft`). Атрибут опциональный: его ставят только карточки списков
+   на `/` и `/tables`, а диалоги остаются на `--card` — приподнятый фон там не
+   нужен и добавлял бы лишний уровень поверхностей.
+   Селектор атрибутный, а не утилита `bg-card`: правило не в `@layer utilities`
+   и поэтому перекрывает базовый `bg-card` компонента `Card` предсказуемо. */
+[data-card-surface='raised'] {
+  background-color: hsl(var(--card-raised));
+}
+
+/* LANDMARK: CARD_MUTED_SURFACE
+   Архивные карточки столов не должны выглядеть как активные: приглушённая
+   поверхность отделяет «лежит в архиве» от рабочего списка, но остаётся
+   токеном темы, поэтому читается и в light, и в dark, и в warm. Правило
+   рядом с `raised`, потому что это тот же контракт поверхности карточки:
+   компонент выбирает режим атрибутом, а не собственными цветами. */
+[data-card-surface='muted'] {
+  background-color: hsl(var(--muted));
 }
 
 /* LANDMARK: CARD_EDITION_ACCENT

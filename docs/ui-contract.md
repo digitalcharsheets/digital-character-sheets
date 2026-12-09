@@ -63,6 +63,7 @@ green, and the visual baselines are updated deliberately.
 | Page background | `--background` | `240 18% 94%` | `228 10% 11%` | `38 38% 92%` |
 | Body text | `--foreground` | `228 12% 13%` | `40 8% 96%` | `28 18% 16%` |
 | Card / popover | `--card` | `240 12% 96%` | `228 9% 15%` | `38 30% 95%` |
+| Raised list card | `--card-raised` | `240 16% 98%` | `228 9% 17%` | `38 26% 96%` |
 | Secondary text | `--muted-foreground` | `228 10% 42%` | `228 8% 64%` | `28 12% 38%` |
 | Border | `--border` | `235 12% 78%` | `228 8% 30%` | `35 15% 72%` |
 | Field border | `--input` | `235 10% 55%` | `228 8% 46%` | `35 12% 52%` |
@@ -75,6 +76,26 @@ green, and the visual baselines are updated deliberately.
 `primary-soft` is a real token, not a board-only reference: role badges and any
 soft primary emphasis use it. Do not approximate it with `bg-primary/10` — the
 alpha mix drifts between themes and fails the contrast test in dark.
+
+### Raised list surface
+
+`bg-card` is only a hair lighter than `--background`, so dashboard and `/tables`
+list cards read as flat strips on the page. The semantic token `--card-raised` is
+4–6 lightness points above `--background` in every theme (but never
+`primary-soft`, which means an action). It is opt-in: a list card sets
+`data-card-surface="raised"` and `globals.css` paints the surface with the
+unlayered `[data-card-surface='raised']` rule. Only the party and character
+cards on `/` and `/tables` opt in. Dialogs keep the default `Card` on `--card`:
+a raised dialog surface would add a surface level that the modal already
+provides.
+
+The same attribute has a muted mode for the archive:
+`data-card-surface="muted"` paints the card with `--muted`, so an archived
+table does not look like a working one. The archive tab of `/archive` and the
+read-only `/tables?archived=1` list opt in; the colour still comes from the
+theme, and the component takes the mode as a prop instead of hard-coding a
+colour. There is no muted dialog: a modal is either the default surface or it
+does not exist.
 
 ## Status families
 
@@ -143,7 +164,7 @@ that pattern.
 | `Toast` | semantic variant, soft surface, strong icon; destructive keeps a clear action |
 | `Button` | `default` = primary, `destructive` = strong danger, `outline`/`secondary` = neutral surface; no ad-hoc hex |
 | `Input`/`Textarea` | `--input` border, `--ring` focus, `--background`/`--card` surface; 16px on mobile |
-| `Card` | `--card` surface, `--border`; do not tint a card with a status colour except via the semantic soft surface |
+| `Card` | `--card` surface, `--border`; list cards on `/` and `/tables` opt into `--card-raised` via `data-card-surface="raised"`, dialogs stay on `--card`; do not tint a card with a status colour except via the semantic soft surface |
 | `PageHeader` | one `h1`, title/description/meta/actions; width from the shell contract |
 
 ### Role and status badges
@@ -245,6 +266,7 @@ classes, literal `hex`/`rgb()`/`hsl()` colours and the strong
     "background": "240 18% 94%",
     "foreground": "228 12% 13%",
     "card": "240 12% 96%",
+    "card-raised": "240 16% 98%",
     "muted-foreground": "228 10% 42%",
     "border": "235 12% 78%",
     "input": "235 10% 55%",
@@ -270,6 +292,7 @@ classes, literal `hex`/`rgb()`/`hsl()` colours and the strong
     "background": "228 10% 11%",
     "foreground": "40 8% 96%",
     "card": "228 9% 15%",
+    "card-raised": "228 9% 17%",
     "muted-foreground": "228 8% 64%",
     "border": "228 8% 30%",
     "input": "228 8% 46%",
@@ -295,6 +318,7 @@ classes, literal `hex`/`rgb()`/`hsl()` colours and the strong
     "background": "38 38% 92%",
     "foreground": "28 18% 16%",
     "card": "38 30% 95%",
+    "card-raised": "38 26% 96%",
     "muted-foreground": "28 12% 38%",
     "border": "35 15% 72%",
     "input": "35 12% 52%",
@@ -332,9 +356,12 @@ unchanged.
 ## 2026-12 tables additions
 
 The tables layer (dashboard "My Games", `/tables`, the table screen, invites and
-`/join`) introduces no new tokens or components: it uses `Card`, `Button`,
-`Badge`, `Alert`, `Dialog`, `Popover`, `Tabs`, `Input`, `Textarea` and
-`Switch`. Role badges follow the existing mapping (GM is the soft primary
+`/join`) reuses the existing components — `Card`, `Button`, `Badge`, `Alert`,
+`Dialog`, `Popover`, `Tabs`, `Input`, `Textarea` and `Switch` — and adds only the
+raised list surface described above. Party cards on the dashboard and `/tables`
+get the edition accent from the same `gameAccentCss`/`data-card-accent`
+mechanism as character cards; without the theme flags they stay neutral on
+`--card-raised`. Role badges follow the existing mapping (GM is the soft primary
 `default`, player is `secondary`); condition badges use the semantic soft
 families. The QR image is a locally generated SVG in a fixed high-contrast
 palette, so it is readable in all three themes and is not a status colour.

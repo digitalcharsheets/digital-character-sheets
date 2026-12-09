@@ -93,24 +93,41 @@ export default function DashboardPage() {
   // Акцент редакции: один `<style>` на страницу, только для видимых редакций,
   // у которых админ не включил «стили ядра» и игрок не отказался от
   // оформления игр в настройках. Пока флагов нет — нейтральные карточки, чтобы
-  // не было вспышки чужой темы.
+  // не было вспышки чужой темы. Системы персонажей и столов копим вместе:
+  // и те и другие рисуют акцент из одной переменной `--card-accent`.
   const themeFlags = useEditionThemeFlags();
   const { gameThemeEnabled } = useUISettings();
   const accentCss = useMemo(() => {
     if (!themeFlags || !gameThemeEnabled) return '';
     const seen = new Set<string>();
     let css = '';
-    for (const character of characters) {
-      const systemId = resolveCharacterSystemId(character);
-      if (!systemId || seen.has(systemId) || themeFlags[systemId]) continue;
+    const add = (systemId: string | undefined) => {
+      if (!systemId || seen.has(systemId) || themeFlags[systemId]) return;
       seen.add(systemId);
       css += gameAccentCss(
         systemId,
         getPluginManifest(systemId as SystemId)?.ui?.theme,
       );
+    };
+    for (const character of characters) {
+      add(resolveCharacterSystemId(character));
+    }
+    for (const party of parties) {
+      add(party.systemId);
     }
     return css;
-  }, [characters, themeFlags, gameThemeEnabled]);
+  }, [characters, parties, themeFlags, gameThemeEnabled]);
+  // Какие системы столов страница разрешает красить: то же условие, что у
+  // `.accent` карточки персонажа. `DashboardTables` фильтрует столы сам,
+  // поэтому набор строится по всем видимым столам страницы.
+  const accentedSystems = useMemo(() => {
+    const accented = new Set<string>();
+    if (!themeFlags || !gameThemeEnabled) return accented;
+    for (const party of parties) {
+      if (!themeFlags[party.systemId]) accented.add(party.systemId);
+    }
+    return accented;
+  }, [parties, themeFlags, gameThemeEnabled]);
   const nameById = new Map(
     characters.map((character) => [character.id, character.name]),
   );
@@ -175,6 +192,10 @@ export default function DashboardPage() {
     <>
       <DynamicFavicon />
       <AppFrame width="standard" header={{}}>
+        {/* Один `<style>` акцента на всю страницу: правила `[data-card-accent]`
+            общие для карточек столов и персонажей, поэтому тег живёт выше
+            секций, а не внутри списка персонажей. */}
+        {accentCss ? <style>{accentCss}</style> : null}
         {/* LANDMARK: PENDING_DRAFT_BANNER
               Персонаж, начерченный гостем до входа, не создаётся автоматически
               в существующем аккаунте: он ждёт здесь явного решения. Иначе после
@@ -253,6 +274,7 @@ export default function DashboardPage() {
               isLoading={!partiesLoaded}
               loadFailed={partiesLoadFailed}
               onRetry={reloadParties}
+              accentedSystems={accentedSystems}
             />
             <Card>
               <CardHeader>
@@ -292,7 +314,6 @@ export default function DashboardPage() {
                       },
                     }}
                   >
-                    {accentCss ? <style>{accentCss}</style> : null}
                     <SortableContext
                       items={orderedIds}
                       strategy={rectSortingStrategy}

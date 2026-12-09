@@ -282,9 +282,9 @@ in parallel with `npm test`.
 
 ### Party tests
 
-The P1 server foundation of game tables is covered by host suites; they do not
-open a browser and do not need a real edition (the fixtures take the first
-installed plugin, `PARTY_TEST_SYSTEM`):
+The server foundation and the P3 archive lifecycle of game tables are covered
+by host suites; they do not open a browser and do not need a real edition (the
+fixtures take the first installed plugin, `PARTY_TEST_SYSTEM`):
 
 | File | Covers |
 | --- | --- |
@@ -302,6 +302,11 @@ installed plugin, `PARTY_TEST_SYSTEM`):
 | `tests/unit/api/party-docs-limits.test.ts` | 100-document and 2 MiB quotas, 8 MiB body, archived party |
 | `tests/unit/api/characters-parties.test.ts` | owner-only `GET /api/characters/{id}/parties`, multi-table counts |
 | `tests/unit/api/party-join.test.ts` | `POST /join` idempotency and rate limit |
+| `tests/unit/api/party-archive.test.ts` | owner-only archive/restore, `?archived=1` list split, `409 party_already_archived`/`party_not_archived`, `archivedBy` absent from every response, delete still moves to `.trash/parties`, no display route |
+| `tests/unit/api/party-archive-readonly.test.ts` | archived read-only matrix: `PATCH`, invite, grants, notes/handouts and journal writes answer `403 party_archived`; card, archive list, roster and the sheet through a grant stay readable for both roles; the owner still deletes to trash |
+| `tests/unit/api/party-archive-invite.test.ts` | an archived party cannot issue or revoke an invite (`403 party_archived`); the status read stays allowed and never returns the code |
+| `tests/unit/parties-trash.test.ts` | `PartyTrashMeta` (version/kind/`partyId`/retention), delete → `.trash/parties` + `.bak`, expired entry removed by cleanup, archive never auto-deleted, operator-restore fixture |
+| `tests/unit/parties-cascade.test.ts` | account deletion cascade (owned party trashed, membership and grants removed from other owners' parties, failures logged), character archive keeping grants and restoring access, no deadlock under `{locked:true}` |
 | `tests/support/party-fixtures.ts` | shared party/player/sheet fixtures |
 
 ## Integration tests
@@ -705,6 +710,15 @@ Updating, only when the layout changed on purpose:
 3. Commit sources and baselines together. Never re-baseline a failing test
    without looking at the diff — that diff is the signal the suite exists for.
 
+A trap for small changes: Playwright rewrites a baseline only when the
+comparison fails. A shot whose diff stays under `maxDiffPixelRatio: 0.002`
+passes and keeps its old PNG, so a new badge, an icon button or a one-word
+label can leave a stale baseline behind — the run is green, the PNG is old.
+With the bare `--update-snapshots` flag Playwright updates failed snapshots
+only; use `--update-snapshots=all`, or delete the stale PNG by name before the
+run. Afterwards `git diff --stat` on the screenshots must show the expected
+PNGs: a deliberate UI change that moved no baseline did not actually update it.
+
 Baselines are sensitive to the OS and fonts: capture and compare them in one
 environment (Linux, ideally the official Playwright Docker image matching
 `npx playwright --version`). A diff "out of nowhere" usually means a different
@@ -739,7 +753,8 @@ OS or missing fonts.
 | `character-order.spec.ts` | Drag-and-drop card order with the keyboard, `PUT /api/characters/order`, persistence after reload; restores the original order afterwards |
 | `a11y-touch.spec.ts` | Touch target sizes of the compact shell and sheets below 768 px |
 | `admin-mail.spec.ts` | `/admin/mail`: settings, queue and delivery states |
-| `archive.spec.ts` | `/archive`: archived sheets, restore and delete |
+| `archive.spec.ts` | `/archive`: archived sheets, restore and delete; the **Tables** tab (owner and player cards, tab counts, restore, move to trash, `?tab=` deep links) and the read-only `/tables?archived=1` view |
+| `table-archive.spec.ts` | owner archives an active table from `/tables` through the confirmation and restores it from `/archive` (end-to-end); the archived table screen is read-only with the banner and no invite action, desktop and mobile |
 | `docs.spec.ts` | Public `/docs` pages, navigation and search |
 | `email.spec.ts` | Email sign-in, verification and the second-factor screen |
 | `freshness.spec.ts` | Dashboard reload, ETag revalidation and cross-tab updates |

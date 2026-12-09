@@ -53,6 +53,7 @@ const boardAliases: Record<string, string> = {
   bg: 'background',
   fg: 'foreground',
   card: 'card',
+  'card-raised': 'card-raised',
   'muted-foreground': 'muted-foreground',
   border: 'border',
   input: 'input',
@@ -115,6 +116,7 @@ describe('контракт палитры ядра', () => {
     for (const token of [
       '--primary-soft',
       '--primary-soft-foreground',
+      '--card-raised',
       '--success-soft',
       '--warning-soft',
       '--info-soft',
@@ -136,6 +138,7 @@ describe('контракт палитры ядра', () => {
       for (const name of [
         'background',
         'card',
+        'card-raised',
         'border',
         'input',
         'primary',

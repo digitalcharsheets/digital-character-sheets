@@ -289,6 +289,37 @@ export async function openTables(page: Page, cards = 2): Promise<void> {
 }
 
 /**
+ * Открывает стол посеянного игрока: мобильный и десктопный сценарии смотрят
+ * один экран, поэтому ждут один и тот же заголовок и готовность данных.
+ */
+export async function openSeededPlayerTable(
+  page: Page,
+  context: BrowserContext,
+  partyId: string,
+): Promise<void> {
+  await prepare(context);
+  await openApp(page, `/tables/${partyId}`);
+  await expect(
+    page.getByRole('heading', { name: 'The Sunken Cathedral', level: 1 }),
+  ).toBeVisible();
+}
+
+/**
+ * Редакция из каталога: `POST /api/parties` требует systemId, а сценариям
+ * временных столов не важна конкретная игра — берём первую из каталога.
+ */
+export async function firstSystemId(page: Page): Promise<string> {
+  const response = await page.request.get('/api/games');
+  expect(response.status(), 'каталог игр').toBe(200);
+  const catalog = (await response.json()) as {
+    games: { editions: { id: string }[] }[];
+  };
+  const systemId = catalog.games[0]?.editions[0]?.id;
+  expect(systemId, 'в каталоге есть редакция').toBeTruthy();
+  return systemId as string;
+}
+
+/**
  * Ждёт шрифт темы плагина: обёртка получила `data-font-ready` (ленивый чанк
  * загружен, класс навешен), затем — сами файлы шрифта. Только атрибута мало:
  * CSS с `@font-face` уже в документе, а woff2 ещё качается.

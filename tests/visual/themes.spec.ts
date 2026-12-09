@@ -49,6 +49,34 @@ test.describe('темы', () => {
     },
   );
 
+  /*
+    Акцент стола — тот же механизм `data-card-accent`, что у листа, но флаг
+    считается на странице `/tables`. Без флага оформления игр атрибута быть не
+    должно (карточка нейтральная), с флагом — появляется. Скриншоты `tables-*`
+    снимаются с включённым по умолчанию оформлением, поэтому «нейтральный»
+    случай проверяем утверждением, а не эталоном.
+  */
+  test(
+    'акцент редакции на /tables: без флага нейтрально, с флагом — есть',
+    { tag: '@fast' },
+    async ({ page, context }) => {
+      const parties = getState().parties;
+      test.skip(!parties, 'столы не посеяны: нет data-dir');
+
+      await prepare(context, { gameTheme: false });
+      await openApp(page, '/tables');
+      await expect(page.getByTestId('party-card').first()).toBeVisible();
+      await expect(page.locator('[data-card-accent]')).toHaveCount(0);
+
+      await page.evaluate(
+        (key) => localStorage.setItem(key, '1'),
+        GAME_THEME_STORAGE_KEY,
+      );
+      await openApp(page, '/tables');
+      await expect(page.locator('[data-card-accent]').first()).toBeVisible();
+    },
+  );
+
   test('dashboard — тёмная тема (en)', async ({ page, context }) => {
     await prepare(context, { theme: 'dark' });
     await openApp(page, '/');

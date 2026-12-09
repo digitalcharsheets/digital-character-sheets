@@ -1424,6 +1424,14 @@ function seedPartyFixtures(
     const playerPartyId = seedId('p', base + 4);
     const gmOwnerMemberId = seedId('m', base + 5);
     const workerPlayerMemberId = seedId('m', base + 6);
+    // Архивные столы: роль спрашивающего разная, чтобы на одной вкладке
+    // «Столы» были обе матрицы действий — владелец и игрок.
+    const archivedGmPartyId = seedId('p', base + 7);
+    const archivedPlayerPartyId = seedId('p', base + 8);
+    const archivedGmMemberId = seedId('m', base + 7);
+    const archivedPartnerMemberId = seedId('m', base + 8);
+    const archivedGmOwnerMemberId = seedId('m', base + 9);
+    const archivedWorkerPlayerMemberId = seedId('m', base + 10);
     const gmOwnerName = worker.user.displayName || 'Visual Tester';
     const partnerName = 'Anya Petrova';
 
@@ -1644,7 +1652,114 @@ function seedPartyFixtures(
       },
     );
 
-    worker.parties = { gmId: gmPartyId, playerId: playerPartyId };
+    /*
+      Архивные столы для вкладки «Столы» на `/archive`. `archivedAt` — от
+      момента сева (12 и 21 день назад), чтобы подпись «12 days ago» не
+      зависела от календаря, а `archivedBy` остаётся серверным полем и в
+      ответ API не попадает. Карточке нужны ненулевые счётчики, поэтому у
+      каждого стола два участника и настоящие гранты на посеянные листы.
+    */
+    partyFiles(
+      dataDir,
+      {
+        v: 1,
+        id: archivedGmPartyId,
+        name: 'The Hollow Crown',
+        description: '',
+        systemId: gmSystemId,
+        ownerUid: worker.user.uid,
+        createdAt: daysAgoIso(90),
+        updatedAt: daysAgoIso(12),
+        rev: 3,
+        grantsRev: 2,
+        archivedAt: daysAgoIso(12),
+        archivedBy: worker.user.uid,
+        members: [
+          member(
+            archivedGmMemberId,
+            worker.user.uid,
+            'gm',
+            gmOwnerName,
+            daysAgoIso(90),
+          ),
+          member(
+            archivedPartnerMemberId,
+            partnerUid,
+            'player',
+            partnerName,
+            daysAgoIso(80),
+          ),
+        ],
+        grants: [
+          grant(10, archivedGmMemberId, gmCharacterId, 'pc', true),
+          grant(11, archivedPartnerMemberId, partnerPcId, 'pc', true),
+          grant(12, archivedPartnerMemberId, partnerNpcIds[0], 'npc', false),
+        ],
+        invite: null,
+        settings: {
+          playersSeeRoster: true,
+          defaultGrant: { mode: 'sheet', permissions: PARTY_PERMISSIONS },
+        },
+      },
+      { sessions: [] },
+    );
+
+    partyFiles(
+      dataDir,
+      {
+        v: 1,
+        id: archivedPlayerPartyId,
+        name: 'Tomb of Annihilation',
+        description: '',
+        systemId: playerSystemId,
+        ownerUid: gmOwnerUid,
+        createdAt: daysAgoIso(120),
+        updatedAt: daysAgoIso(21),
+        rev: 2,
+        grantsRev: 2,
+        archivedAt: daysAgoIso(21),
+        archivedBy: gmOwnerUid,
+        members: [
+          member(
+            archivedGmOwnerMemberId,
+            gmOwnerUid,
+            'gm',
+            'Vlad K.',
+            daysAgoIso(120),
+          ),
+          member(
+            archivedWorkerPlayerMemberId,
+            worker.user.uid,
+            'player',
+            gmOwnerName,
+            daysAgoIso(115),
+          ),
+        ],
+        grants: [
+          grant(
+            13,
+            archivedWorkerPlayerMemberId,
+            playerCharacterId,
+            'pc',
+            true,
+          ),
+          grant(14, archivedGmOwnerMemberId, gmOwnerNpcIds[0], 'npc', false),
+        ],
+        invite: null,
+        settings: {
+          playersSeeRoster: true,
+          defaultGrant: { mode: 'sheet', permissions: PARTY_PERMISSIONS },
+        },
+      },
+      { sessions: [] },
+    );
+
+    worker.parties = {
+      gmId: gmPartyId,
+      playerId: playerPartyId,
+      archivedGmId: archivedGmPartyId,
+      archivedPlayerId: archivedPlayerPartyId,
+    };
     seeded += 1;
   });
 

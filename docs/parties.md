@@ -19,17 +19,21 @@ invites, documents) is described in [api.md](api.md) and
   to the account: the same user can be a GM at one table and a player at another.
 - A **grant** lets a table see a sheet. It belongs to the sheet owner; the GM
   never grants access to someone else's sheet.
+- An **archived** table is read-only but alive: it stays in `data/parties` and
+  keeps its documents. A **deleted** table is in the trash for 14 days and only
+  the operator restores it. The archive is not trash.
 
 ## Routes
 
 | Route | Purpose |
 | --- | --- |
 | `/` | "My Games": tables above characters, role filter, first-run tracks |
-| `/tables` | Full list: active and archived tables, create and join |
+| `/tables` | Table list: active tables by default; `?archived=1` is the read-only archived list |
 | `/tables/new` | Game → edition → details; the edition is fixed on creation |
 | `/tables/[id]` | Table screen, role-aware |
 | `/tables/[id]/character/[memberId]/[characterId]` | Read-only sheet through a grant |
 | `/join/[code]` | Join confirmation; the membership is created only by `POST` |
+| `/archive` | Archive page: character archive and trash plus the **Tables** tab; `?tab=archive\|trash\|tables` selects it |
 
 The dashboard, `/tables`, `/tables/[id]` and `/settings` use the standard content
 width; the creation wizard uses the wide column and the join confirmation the
@@ -82,8 +86,63 @@ panels on the same interval; a stale `304` costs no render, and a background
 error never replaces data that is already visible. Edits use `If-Match` with the
 document revision (`428` without it, `409` on a mismatch).
 
-Archived tables open read-only: actions are hidden, fields are disabled, and
-restoring belongs to the archive phase.
+Archived tables open read-only; see [Archived tables](#archived-tables).
+
+## Archived tables
+
+Archiving is an owner decision, and it is not deleting. The owner moves an
+active table to the archive from its card on `/tables`: the owner-only actions
+next to **Invite** carry **Move to archive**, and a confirmation dialog explains
+that the table leaves the active lists while players keep read-only access until
+it is restored. The card then disappears from `/tables` and from the dashboard,
+and the **Archive (N)** button in the `/tables` header grows by one. Restoring
+puts the table back into the active list; the archive itself has no timer.
+
+The archive lives on the **Tables** tab of `/archive`, the third tab next to the
+character archive and trash. The `?tab=archive|trash|tables` parameter selects
+the tab and is kept in the URL, so a reload and a shared link open the same tab;
+without it the character archive opens. The tab carries its own count, an empty
+state and a retry on a load error. A card shows the caller's role, the edition,
+the archive date and the member/character counts. The owner gets **Restore** and
+a separate **Move to trash** action with its own confirmation: the second one
+removes the table for everyone and keeps the directory in `.trash/parties` for
+14 days, where only the operator can bring it back. A player gets **Open
+read-only** and the note that the GM restores the table; no management action is
+rendered. The tab also states the rule in words: an archive is not trash — it
+stays indefinitely, the operator clears the trash.
+
+`/tables?archived=1` is a read-only deep-link view of the same list for users who
+bookmark it: cards, an empty state and a **Back to active tables** action, but no
+restore or delete — management lives only in `/archive`. The `/tables` header
+shows the **Archive (N)** button only while at least one archived table exists,
+and the dashboard never lists archived tables.
+
+An archived table keeps its directory in `data/parties` and stays readable by
+every member: the card, the roster, the journal, GM notes and handouts, and a
+sheet opened through a grant in read-only mode. The marker is `archivedAt` plus
+the server-only `archivedBy` (the owner uid), which is never part of `PartyView`
+or any response. The table screen additionally shows an "Archived" badge and an
+info banner that explains why the screen is read-only and, for the owner, that
+the table is restored from the archive page; a player sees that the owner
+restores it.
+
+The screen becomes read-only for both roles. The invite button, the party
+settings (roster visibility and the default grant) and every add/edit/delete
+action on documents and journal sessions are hidden, and the server answers
+`403 party_archived` for those mutations anyway, so a stale tab or a hand-made
+request cannot write. An invite code issued before archiving is paused:
+`POST /api/parties/join` answers `404 not_found` for it, the code cannot be
+reissued or revoked until the table is restored, and the status read stays
+allowed. Reads keep working: `GET /api/parties` with `?archived=1`, the table
+card, the roster and the read-only sheet through a grant.
+
+Only the owner restores or deletes an archived table; both actions live on the
+"Tables" tab of [`/archive`](../src/app/archive/page.tsx). Restoring clears the
+mark and returns the screen to editing; deleting is a separate action that moves
+the directory to `.trash/parties` for 14 days — an archive is not trash. The
+table display endpoint (`/api/parties/<id>/display`) does not exist yet: the TV
+display is a later phase, so an archived table has no second screen by absence,
+not by a separate flag.
 
 ## Multi-table warning
 

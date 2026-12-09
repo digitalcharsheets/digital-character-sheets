@@ -1,13 +1,23 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
-import { ArchiveRestore, Loader2, Trash2, Undo2 } from 'lucide-react';
+import {
+  ArchiveRestore,
+  Eye,
+  Info,
+  Loader2,
+  Trash2,
+  Undo2,
+} from 'lucide-react';
 
 import { DeleteCharacterDialog } from '@/components/characters/delete-character-dialog';
 import { AppFrame } from '@/components/layout/app-frame';
 import { PageHeader } from '@/components/layout/page-header';
+import { PartyCard } from '@/components/parties/party-card';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -29,16 +39,29 @@ import {
 } from '@/components/ui/card';
 import { useTranslation } from '@/context/language-context';
 import { useLocalAuth } from '@/context/local-auth-context';
+import { usePartyAccent } from '@/hooks/use-party-accent';
+import { usePartyList } from '@/hooks/use-party-list';
 import { useToast } from '@/hooks/use-toast';
 import type { Language } from '@/lib/language';
-import { currentPathname, loginPath } from '@/lib/routes';
+import type { PartyView } from '@/lib/parties/types';
+import { currentPathname, loginPath, tablePath } from '@/lib/routes';
 
 /**
  * ─── LANDMARK: ARCHIVE PAGE (/archive) ──────────────────────────────────────
- * Две вкладки с разным смыслом: «Архив» — листы, убранные владельцем
- * (хранятся бессрочно, пока не очистят), «Корзина» — удалённые (живут
- * TRASH_RETENTION_DAYS). Восстановление возвращает лист в активный список;
- * очистка необратима и подтверждается.
+ * Три вкладки с разным смыслом: «Персонажи» — листы, убранные владельцем
+ * (хранятся бессрочно, пока не очистят), «Корзина» — удалённые листы (живут
+ * TRASH_RETENTION_DAYS), «Столы» — архивные столы. Восстановление возвращает
+ * лист или стол в активный список; очистка листов необратима и
+ * подтверждается, а стол из архива удаляется в корзину отдельным действием.
+ *
+ * Активную вкладку задаёт `?tab=archive|trash|tables`, и это единственный
+ * источник deep link: страница клиентская, поэтому query читается в эффекте
+ * из `window.location`, а переключение синхронизирует адрес через
+ * `history.replaceState` — без RSC-навигации ради одного флага.
+ *
+ * Архивные столы приходят из `GET /api/parties?archived=1` параллельно с
+ * архивом листов: вкладки не должны ждать друг друга, а счётчики — появляться
+ * после переключения.
  */
 interface ArchiveEntry {
   id: string;
@@ -57,7 +80,17 @@ interface ArchiveResponse {
   retentionDays: number;
 }
 
-type Tab = 'archive' | 'trash';
+type CharacterTab = 'archive' | 'trash';
+type Tab = CharacterTab | 'tables';
+
+function parseTab(value: string | null): Tab {
+  if (value === 'trash' || value === 'tables') return value;
+  return 'archive';
+}
+
+function tabUrl(tab: Tab): string {
+  return tab === 'archive' ? '/archive' : `/archive?tab=${tab}`;
+}
 
 function formatDate(
   value: string | null | undefined,
@@ -77,12 +110,35 @@ export default function ArchivePage() {
   const { toast } = useToast();
   const router = useRouter();
 
+  const parties = usePartyList(Boolean(user), true);
+
   const [data, setData] = useState<ArchiveResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [tab, setTab] = useState<Tab>('archive');
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [confirm, setConfirm] = useState<Tab | null>(null);
+  const [busyPartyId, setBusyPartyId] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<CharacterTab | null>(null);
+  const [trashTarget, setTrashTarget] = useState<PartyView | null>(null);
+  // Восстановленный/удалённый стол убираем локально: повторный fetch
+  // перезагрузил бы обе вкладки и сбросил позицию, а нам нужно убрать карточку.
+  const [removedPartyIds, setRemovedPartyIds] = useState<string[]>([]);
+
+  const archivedParties = useMemo(
+    () =>
+      parties.parties.filter((party) => !removedPartyIds.includes(party.id)),
+    [parties.parties, removedPartyIds],
+  );
+  const { accentedSystems, accentCss } = usePartyAccent(archivedParties);
+
+  useEffect(() => {
+    setTab(parseTab(new URLSearchParams(window.location.search).get('tab')));
+  }, []);
+
+  const selectTab = (next: Tab) => {
+    setTab(next);
+    window.history.replaceState(window.history.state, '', tabUrl(next));
+  };
 
   useEffect(() => {
     if (!isUserLoading && !user) {
@@ -114,7 +170,8 @@ export default function ArchivePage() {
     };
   }, [user, t]);
 
-  const items = tab === 'archive' ? (data?.archive ?? []) : (data?.trash ?? []);
+  const items: ArchiveEntry[] =
+    tab === 'trash' ? (data?.trash ?? []) : (data?.archive ?? []);
 
   const removeFromList = (id: string) => {
     setData((previous) => {
@@ -217,7 +274,7 @@ export default function ArchivePage() {
     }
   };
 
-  const clear = async (which: Tab) => {
+  const clear = async (which: CharacterTab) => {
     try {
       const response = await fetch(
         which === 'archive'
@@ -258,9 +315,65 @@ export default function ArchivePage() {
     }
   };
 
+  const restoreParty = async (party: PartyView) => {
+    if (busyPartyId) return;
+    setBusyPartyId(party.id);
+    try {
+      const response = await fetch(
+        `/api/parties/${encodeURIComponent(party.id)}/restore`,
+        { method: 'POST' },
+      );
+      if (!response.ok) throw new Error(`party_restore_${response.status}`);
+      setRemovedPartyIds((previous) =>
+        previous.includes(party.id) ? previous : [...previous, party.id],
+      );
+      toast({
+        title: t('common.archiveTableRestored'),
+        description: party.name,
+      });
+    } catch {
+      toast({
+        variant: 'destructive',
+        title: t('common.error'),
+        description: t('common.archiveTableRestoreFailed'),
+      });
+    } finally {
+      setBusyPartyId(null);
+    }
+  };
+
+  const trashParty = async (party: PartyView) => {
+    if (busyPartyId) return;
+    setBusyPartyId(party.id);
+    try {
+      const response = await fetch(
+        `/api/parties/${encodeURIComponent(party.id)}`,
+        { method: 'DELETE' },
+      );
+      if (!response.ok) throw new Error(`party_trash_${response.status}`);
+      setRemovedPartyIds((previous) =>
+        previous.includes(party.id) ? previous : [...previous, party.id],
+      );
+      toast({
+        title: t('common.archiveTableDeleted'),
+        description: party.name,
+      });
+    } catch {
+      toast({
+        variant: 'destructive',
+        title: t('common.error'),
+        description: t('common.archiveTableDeleteFailed'),
+      });
+    } finally {
+      setBusyPartyId(null);
+      setTrashTarget(null);
+    }
+  };
+
   return (
     <AppFrame width="wide" header={{}}>
       <div className="mx-auto max-w-4xl space-y-4" data-testid="archive-page">
+        {accentCss ? <style>{accentCss}</style> : null}
         <PageHeader
           title={t('common.archiveTitle')}
           description={t('common.archiveDescription')}
@@ -274,10 +387,10 @@ export default function ArchivePage() {
               aria-selected={tab === 'archive'}
               variant={tab === 'archive' ? 'default' : 'outline'}
               size="sm"
-              onClick={() => setTab('archive')}
+              onClick={() => selectTab('archive')}
               data-testid="archive-tab"
             >
-              {t('common.archive')} ({data?.archive.length ?? 0})
+              {t('common.archiveTabCharacters')} ({data?.archive.length ?? 0})
             </Button>
             <Button
               type="button"
@@ -285,14 +398,25 @@ export default function ArchivePage() {
               aria-selected={tab === 'trash'}
               variant={tab === 'trash' ? 'default' : 'outline'}
               size="sm"
-              onClick={() => setTab('trash')}
+              onClick={() => selectTab('trash')}
               data-testid="trash-tab"
             >
               {t('common.trash')} ({data?.trash.length ?? 0})
             </Button>
+            <Button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'tables'}
+              variant={tab === 'tables' ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => selectTab('tables')}
+              data-testid="tables-tab"
+            >
+              {t('common.archiveTabTables')} ({archivedParties.length})
+            </Button>
           </div>
 
-          {items.length > 0 && (
+          {tab !== 'tables' && items.length > 0 && (
             <Button
               type="button"
               variant="destructive"
@@ -321,7 +445,147 @@ export default function ArchivePage() {
           </Card>
         )}
 
-        {loading ? (
+        {tab === 'tables' ? (
+          <Card data-testid="archive-tables">
+            <CardHeader>
+              <CardTitle>{t('common.archiveTablesTitle')}</CardTitle>
+              <CardDescription>{t('common.archiveTablesDesc')}</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {parties.isLoading ? (
+                <div className="flex justify-center p-8">
+                  <Loader2 className="text-muted-foreground h-6 w-6 animate-spin" />
+                  <span className="sr-only">{t('common.loading')}</span>
+                </div>
+              ) : parties.loadFailed ? (
+                <div className="flex flex-col items-start gap-3 rounded-lg border p-4">
+                  <p className="text-sm" role="alert">
+                    {t('common.archiveTablesLoadError')}
+                  </p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={parties.reload}
+                    data-testid="archive-tables-retry"
+                  >
+                    {t('common.retry')}
+                  </Button>
+                </div>
+              ) : archivedParties.length === 0 ? (
+                <div
+                  className="flex flex-col items-start gap-3"
+                  data-testid="archive-tables-empty"
+                >
+                  <div>
+                    <p className="font-medium">
+                      {t('common.archiveTablesEmpty')}
+                    </p>
+                    <p className="text-muted-foreground text-sm">
+                      {t('common.archiveTablesEmptyDesc')}
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {archivedParties.map((party) => {
+                    const isOwner = party.role === 'gm';
+                    return (
+                      <div
+                        key={party.id}
+                        className="h-full"
+                        data-testid={`archive-table-${party.id}`}
+                      >
+                        <PartyCard
+                          party={party}
+                          accent={accentedSystems.has(party.systemId)}
+                          surface="muted"
+                          showOpenHint={false}
+                          actions={
+                            isOwner ? (
+                              <div className="flex w-full flex-col items-stretch gap-2">
+                                <div className="flex flex-wrap justify-end gap-2">
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    onClick={() => void restoreParty(party)}
+                                    disabled={busyPartyId === party.id}
+                                    data-testid={`archive-table-restore-${party.id}`}
+                                  >
+                                    <ArchiveRestore
+                                      aria-hidden
+                                      className="mr-2 h-4 w-4"
+                                    />
+                                    {t('common.archiveTableRestore')}
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => setTrashTarget(party)}
+                                    disabled={busyPartyId === party.id}
+                                    data-testid={`archive-table-trash-${party.id}`}
+                                  >
+                                    <Trash2
+                                      aria-hidden
+                                      className="mr-2 h-4 w-4"
+                                    />
+                                    {t('common.archiveTableMoveToTrash')}
+                                  </Button>
+                                </div>
+                                <span className="text-muted-foreground text-10px text-right">
+                                  {t('common.archiveTableOwnerOnly')}
+                                </span>
+                              </div>
+                            ) : (
+                              <div className="flex w-full flex-col items-stretch gap-2">
+                                <div className="flex flex-wrap justify-end gap-2">
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    asChild
+                                  >
+                                    <Link
+                                      href={tablePath(party.id)}
+                                      data-testid={`archive-table-open-${party.id}`}
+                                    >
+                                      <Eye
+                                        aria-hidden
+                                        className="mr-2 h-4 w-4"
+                                      />
+                                      {t('common.archiveTableOpenReadOnly')}
+                                    </Link>
+                                  </Button>
+                                </div>
+                                <span className="text-muted-foreground text-10px text-right">
+                                  {t('common.archiveTablePlayerRestore')}
+                                </span>
+                              </div>
+                            )
+                          }
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+              <Alert
+                variant="info"
+                className="mt-4"
+                data-testid="archive-tables-note"
+              >
+                <Info aria-hidden className="h-4 w-4" />
+                <AlertDescription>
+                  <span className="font-semibold">
+                    {t('common.archiveTablesNoteLead')}
+                  </span>{' '}
+                  {t('common.archiveTablesNoteText')}
+                </AlertDescription>
+              </Alert>
+            </CardContent>
+          </Card>
+        ) : loading ? (
           <div className="flex justify-center p-8">
             <Loader2 className="text-muted-foreground h-6 w-6 animate-spin" />
             <span className="sr-only">{t('common.loading')}</span>
@@ -454,6 +718,33 @@ export default function ArchivePage() {
               {confirm === 'trash'
                 ? t('common.clearTrash')
                 : t('common.clearArchive')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={trashTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setTrashTarget(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t('common.archiveTableDeleteTitle')}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('common.archiveTableDeleteDesc')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => trashTarget && void trashParty(trashTarget)}
+              data-testid="archive-table-trash-confirm"
+            >
+              {t('common.archiveTableMoveToTrash')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

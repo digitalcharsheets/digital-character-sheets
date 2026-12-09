@@ -20,6 +20,56 @@ of the app release and remain in the history below.
 
 ## [Unreleased]
 
+### Added
+
+- Tables archive in the core (plan P3): the owner-GM archives and restores a
+  table with `POST /api/parties/{id}/archive` and
+  `POST /api/parties/{id}/restore`. A repeated call answers
+  `409 party_already_archived` / `party_not_archived` instead of a silent
+  success, a player gets `403 gm_required`, a non-member `404`, and the
+  server-only `archivedBy` never leaves the server. `GET /api/parties` keeps
+  `?archived=1` as the archived list next to the active one.
+- An archived table is read-only for both roles: settings, invite issue and
+  revoke, grants, notes/handouts and journal writes answer
+  `403 party_archived`; an invite code issued before archiving cannot join and
+  cannot be reissued until restore. Reads stay open: the card, roster,
+  journal, handouts and the sheet through a grant. There is no display
+  endpoint yet, so archived display is unavailable by absence, not by a flag.
+- `/archive` gains the third **Tables** tab (`?tab=archive|trash|tables`):
+  cards with the caller's role, edition and archive date; the owner restores a
+  table or moves it to trash after a confirmation, a player gets a read-only
+  open and the note that the GM restores it; the tab keeps its count, empty
+  state and retry on a load error. The owner also archives an active table from
+  its card on `/tables`: the owner action next to **Invite** opens a
+  confirmation, the card leaves the active list and the archive badge grows.
+- `/tables` shows only active tables and links to the archive with an
+  **Archive (N)** badge; `/tables?archived=1` stays as a read-only deep-link
+  list. The dashboard does not list archived tables.
+- Raised list surface for the dashboard and `/tables` cards: the semantic token
+  `--card-raised` in light, dark and warm, opt-in through
+  `data-card-surface="raised"`; archived party cards use the muted surface.
+  Party cards take the edition accent (`data-card-accent`, the same
+  `gameAccentCss` variable as sheets) only when the admin allows the game theme
+  and the player's personal settings keep it on.
+- Party trash: `DELETE /api/parties/{id}` keeps the directory in
+  `.trash/parties/<id>-<timestamp>/` with a versioned `meta.json` for 14 days;
+  `cleanupExpiredTrash` removes expired copies and reports a party counter,
+  never touching an archive. Account deletion cascades into parties: owned
+  tables move to the trash, the uid's membership and grants are removed from
+  other owners' parties. The operator script gains `list-parties` and
+  `restore-party`.
+- Tests and docs: `tests/unit/api/party-archive*.test.ts`, `parties-trash` and
+  `parties-cascade`; the `table-archive` visual spec plus the archive-tab
+  scenarios; `docs/parties.md`, `docs/api.md`, `docs/data-storage.md`,
+  `docs/security.md`, `docs/testing.md` and `docs/ui-contract.md` describe the
+  archive, the trash and the read-only matrix.
+
+### Changed
+
+- The HTTP API contract version is `1.4.0` (`X-API-Version`, OpenAPI
+  `info.version`) because party archive/restore and the archived read-only
+  matrix extend the public contract. The plugin SDK is unchanged.
+
 ## [0.38.0] - 2026-12-09
 
 ### Added

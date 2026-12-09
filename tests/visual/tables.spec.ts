@@ -5,6 +5,7 @@ import {
   expectNoRawI18nKeys,
   getState,
   openApp,
+  openSeededPlayerTable,
   openTables,
   prepare,
   registerAccount,
@@ -29,14 +30,20 @@ test.describe('столы: список', () => {
   test('/tables — en', { tag: '@fast' }, async ({ page, context }) => {
     await prepare(context);
     await openTables(page);
-
     await expect(page.getByTestId('party-invite')).toHaveCount(1);
+    // Архивация — только владельцу: на карточке игрока её нет.
+    await expect(page.getByTestId('party-archive')).toHaveCount(1);
+    // Архив вынесен из списка: секции `tables-archive` нет, badge ведёт во
+    // вкладку «Столы» в /archive.
     await expect(page.getByTestId('tables-archive')).toHaveCount(0);
+    const archiveBadge = page.getByTestId('tables-archive-badge');
+    await expect(archiveBadge).toBeVisible();
+    await expect(archiveBadge).toHaveText(/Archive \(2\)/);
+    await expect(archiveBadge).toHaveAttribute('href', '/archive?tab=tables');
     await expect(page.getByRole('link', { name: 'New table' })).toHaveAttribute(
       'href',
       '/tables/new',
     );
-
     await expectNoRawI18nKeys(page, 'tables (en)');
     await screenshotPage(page, 'tables-en.png');
   });
@@ -49,7 +56,6 @@ test.describe('столы: список', () => {
       page.getByRole('heading', { name: 'Мои столы', level: 1 }),
     ).toBeVisible();
     await expect(page.getByTestId('party-card')).toHaveCount(2);
-
     await expectNoRawI18nKeys(page, 'tables (ru)');
     await screenshotPage(page, 'tables-ru.png');
   });
@@ -61,6 +67,7 @@ test.describe('столы: список', () => {
     await expect(page.getByTestId('tables-empty')).toBeVisible();
     await expect(page.getByText('No tables yet')).toBeVisible();
     await expect(page.getByTestId('party-card')).toHaveCount(0);
+    await expect(page.getByTestId('tables-archive-badge')).toHaveCount(0);
     await screenshotPage(page, 'tables-empty-en.png');
   });
 });
@@ -119,11 +126,7 @@ test.describe('стол: доступность и мобильный вид', (
       const parties = getState().parties;
       test.skip(!parties, 'столы не посеяны: нет data-dir');
 
-      await prepare(context);
-      await openApp(page, `/tables/${parties!.playerId}`);
-      await expect(
-        page.getByRole('heading', { name: 'The Sunken Cathedral', level: 1 }),
-      ).toBeVisible();
+      await openSeededPlayerTable(page, context, parties!.playerId);
       await expect(page.getByTestId('roster-card').first()).toBeVisible();
       await screenshotPage(page, 'table-player-mobile-en.png');
     },
@@ -238,12 +241,7 @@ test.describe('стол игрока', { tag: '@desktop' }, () => {
       const parties = getState().parties;
       test.skip(!parties, 'столы не посеяны: нет data-dir');
 
-      await prepare(context);
-      await openApp(page, `/tables/${parties!.playerId}`);
-
-      await expect(
-        page.getByRole('heading', { name: 'The Sunken Cathedral', level: 1 }),
-      ).toBeVisible();
+      await openSeededPlayerTable(page, context, parties!.playerId);
       await expect(page.getByTestId('tab-notes')).toHaveCount(0);
       await expect(page.getByTestId('roster-card')).toHaveCount(3);
       await expect(page.getByTestId('latest-session-card')).toContainText(

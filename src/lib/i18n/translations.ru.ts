@@ -69,6 +69,10 @@ export const ruTranslations = {
   'parties.lastSession': 'Последняя сессия',
   'parties.noSessions': 'Сессий ещё не было',
   'parties.archived': 'В архиве',
+  'parties.archivedBannerOwner':
+    'Стол в архиве и доступен только для чтения. Восстановить его можно на странице «Архив».',
+  'parties.archivedBannerPlayer':
+    'Стол в архиве. Он доступен только для чтения, пока владелец его не восстановит.',
   'parties.tablesButton': 'Столы ({count})',
   'parties.tablesTitle': 'Столы персонажа',
   'parties.tablesEmpty': 'Персонаж пока не привязан ни к одному столу.',
@@ -169,6 +173,16 @@ export const ruTranslations = {
   'tables.archiveSection': 'Архив',
   'tables.archiveHint':
     'Архивные столы доступны только для чтения, пока владелец их не восстановит.',
+  'tables.archiveBadge': 'Архив ({count})',
+  'tables.archivedViewDesc':
+    'Список только для чтения. Восстановить стол можно в архиве.',
+  'tables.backToActive': 'К активным столам',
+  'tables.archiveAction': 'Убрать в архив',
+  'tables.archiveConfirmTitle': 'Убрать стол в архив?',
+  'tables.archiveConfirmDesc':
+    'Стол исчезнет из активных; участники увидят его только для чтения в архиве, пока вы не восстановите.',
+  'tables.archivedToast': 'Стол убран в архив',
+  'tables.archiveFailed': 'Не удалось убрать стол в архив.',
   'tables.emptyTitle': 'Столов пока нет',
   'tables.emptyDesc':
     'Создайте стол или присоединитесь к чужому по коду приглашения.',
@@ -257,9 +271,11 @@ export const ruTranslations = {
     'Персонаж будет перемещён в корзину на 14 дней; вернуть его можно в разделе «Архив». Удалить лист персонажа:',
   'common.cancel': 'Отмена',
   'common.archive': 'Архив',
-  'common.archiveTitle': 'Архив персонажей',
+  'common.archiveTitle': 'Архив',
   'common.archiveDescription':
-    'Скрытые листы и удалённые персонажи в одном месте.',
+    'Убранные с глаз персонажи и столы. Восстановить можно в любой момент.',
+  'common.archiveTabCharacters': 'Персонажи',
+  'common.archiveTabTables': 'Столы',
   'common.archiveCharacter': 'В архив',
   'common.characterArchived': 'Персонаж в архиве',
   'common.characterArchivedDesc':
@@ -292,6 +308,29 @@ export const ruTranslations = {
   'common.characterRestored': 'Персонаж восстановлен',
   'common.trashHint':
     'Удалённые персонажи хранятся 14 дней, затем удаляются автоматически.',
+  // ─── архив: вкладка «Столы», карточки столов, удаление в корзину ───
+  'common.archiveTablesTitle': 'Столы в архиве',
+  'common.archiveTablesDesc':
+    'Бессрочно. Игроки видят стол только для чтения, пока мастер не восстановит его.',
+  'common.archiveTablesEmpty': 'В архиве нет столов',
+  'common.archiveTablesEmptyDesc': 'Сюда попадают столы, убранные мастером.',
+  'common.archiveTablesLoadError': 'Не удалось загрузить архивные столы.',
+  'common.archiveTablesNoteLead': 'Архив — не корзина.',
+  'common.archiveTablesNoteText':
+    'В архиве стол лежит бессрочно, в корзину он попадает только после удаления и хранится 14 дней. Корзину чистит оператор, архив — вы сами.',
+  'common.archiveTableRestore': 'Восстановить',
+  'common.archiveTableRestored': 'Стол восстановлен',
+  'common.archiveTableRestoreFailed': 'Не удалось восстановить стол.',
+  'common.archiveTableMoveToTrash': 'Удалить в корзину',
+  'common.archiveTableDeleteTitle': 'Удалить стол в корзину?',
+  'common.archiveTableDeleteDesc':
+    'Стол будет удалён для всех и пролежит в корзине 14 дней. Восстановить его оттуда может только оператор.',
+  'common.archiveTableDeleted': 'Стол удалён в корзину',
+  'common.archiveTableDeleteFailed': 'Не удалось переместить стол в корзину.',
+  'common.archiveTableOpenReadOnly': 'Открыть только чтение',
+  'common.archiveTableOwnerOnly': 'только владелец',
+  'common.archiveTablePlayerRestore': 'восстановит мастер',
+  'common.partyArchivedAt': 'архивирован {date}',
   'common.noteTabMain': 'Основные',
   'common.noteTab': 'Вкладка',
   'common.addNoteTab': 'Добавить вкладку',

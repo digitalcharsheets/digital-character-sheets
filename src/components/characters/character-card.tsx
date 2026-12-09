@@ -170,6 +170,7 @@ export function CharacterCard({
           accent && 'border-l-4',
         )}
         data-card-accent={accent ? systemId : undefined}
+        data-card-surface="raised"
         style={
           accent ? { borderLeftColor: 'hsl(var(--card-accent))' } : undefined
         }
@@ -263,6 +264,7 @@ export function CharacterCard({
         accent && 'border-l-4 border-l-[hsl(var(--card-accent))]',
       )}
       data-card-accent={accent ? systemId : undefined}
+      data-card-surface="raised"
     >
       {dragHandle && (
         <div className="absolute inset-y-0 left-0 z-10 flex w-8 items-center justify-center">

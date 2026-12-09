@@ -69,6 +69,10 @@ export const enTranslations = {
   'parties.lastSession': 'Last session',
   'parties.noSessions': 'No sessions yet',
   'parties.archived': 'Archived',
+  'parties.archivedBannerOwner':
+    'This table is archived and read-only. Restore it from the Archive page.',
+  'parties.archivedBannerPlayer':
+    'This table is archived. It is read-only until the owner restores it.',
   'parties.tablesButton': 'Tables ({count})',
   'parties.tablesTitle': 'Character tables',
   'parties.tablesEmpty': 'This character is not attached to a table yet.',
@@ -170,6 +174,16 @@ export const enTranslations = {
   'tables.archiveSection': 'Archived',
   'tables.archiveHint':
     'Archived tables are read-only until the owner restores them.',
+  'tables.archiveBadge': 'Archive ({count})',
+  'tables.archivedViewDesc':
+    'A read-only list. The owner restores a table from the archive.',
+  'tables.backToActive': 'Back to active tables',
+  'tables.archiveAction': 'Move to archive',
+  'tables.archiveConfirmTitle': 'Move the table to the archive?',
+  'tables.archiveConfirmDesc':
+    'The table disappears from active tables; players see it read-only in the archive until you restore it.',
+  'tables.archivedToast': 'Table moved to the archive',
+  'tables.archiveFailed': 'Could not move the table to the archive.',
   'tables.emptyTitle': 'No tables yet',
   'tables.emptyDesc': 'Create a table or join one with an invite code.',
   'tables.newTitle': 'Create a table',
@@ -254,9 +268,11 @@ export const enTranslations = {
     'The character will be moved to trash for 14 days; restore it from the Archive. Delete the character sheet for',
   'common.cancel': 'Cancel',
   'common.archive': 'Archive',
-  'common.archiveTitle': 'Character archive',
+  'common.archiveTitle': 'Archive',
   'common.archiveDescription':
-    'Hidden sheets and deleted characters in one place.',
+    'Hidden characters and tables. You can restore them at any time.',
+  'common.archiveTabCharacters': 'Characters',
+  'common.archiveTabTables': 'Tables',
   'common.archiveCharacter': 'Move to archive',
   'common.characterArchived': 'Character archived',
   'common.characterArchivedDesc':
@@ -289,6 +305,29 @@ export const enTranslations = {
   'common.characterRestored': 'Character restored',
   'common.trashHint':
     'Deleted characters are kept for 14 days, then removed automatically.',
+  // ─── archive: «Tables» tab, party cards, delete to trash ───
+  'common.archiveTablesTitle': 'Archived tables',
+  'common.archiveTablesDesc':
+    'Indefinitely. Players see a table read-only until the GM restores it.',
+  'common.archiveTablesEmpty': 'No archived tables',
+  'common.archiveTablesEmptyDesc': 'Tables you archive appear here.',
+  'common.archiveTablesLoadError': 'Could not load archived tables.',
+  'common.archiveTablesNoteLead': 'Archive is not trash.',
+  'common.archiveTablesNoteText':
+    'An archived table stays here indefinitely; it goes to trash only after deletion and is kept for 14 days. The operator clears trash, you clear the archive.',
+  'common.archiveTableRestore': 'Restore',
+  'common.archiveTableRestored': 'Table restored',
+  'common.archiveTableRestoreFailed': 'Could not restore the table.',
+  'common.archiveTableMoveToTrash': 'Move to trash',
+  'common.archiveTableDeleteTitle': 'Move the table to trash?',
+  'common.archiveTableDeleteDesc':
+    'The table will be deleted for everyone and kept in the trash for 14 days. Only the operator can restore it from there.',
+  'common.archiveTableDeleted': 'Table moved to trash',
+  'common.archiveTableDeleteFailed': 'Could not move the table to the trash.',
+  'common.archiveTableOpenReadOnly': 'Open read-only',
+  'common.archiveTableOwnerOnly': 'Owner only',
+  'common.archiveTablePlayerRestore': 'The GM restores this table',
+  'common.partyArchivedAt': 'Archived {date}',
   'common.noteTabMain': 'Main',
   'common.noteTab': 'Tab',
   'common.addNoteTab': 'Add tab',

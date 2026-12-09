@@ -75,8 +75,10 @@ function contrast(foreground: string, background: string): number {
 const textPairs: Array<[string, string, string]> = [
   ['background', 'foreground', 'фон / текст'],
   ['card', 'foreground', 'карточка / текст'],
+  ['card-raised', 'foreground', 'приподнятая карточка / текст'],
   ['muted-foreground', 'background', 'muted-текст / фон'],
   ['muted-foreground', 'card', 'muted-текст / карточка'],
+  ['muted-foreground', 'card-raised', 'muted-текст / приподнятая карточка'],
   ['primary', 'primary-foreground', 'primary / primary-foreground'],
   ['primary-soft', 'primary-soft-foreground', 'primary-soft / fg'],
   ['destructive', 'destructive-foreground', 'destructive / foreground'],
@@ -128,10 +130,33 @@ describe('контраст трёх тем ядра', () => {
       expect(vars.border).not.toBe(vars.primary);
     });
 
+    /*
+      Приподнятая карточка — это не «чуть-чуть другой --card»: она должна
+      читаться как отдельная поверхность над фоном. 4–6 п.п. светлоты — это
+      требование плана, а не произвольный вкус: меньше 4 — карточка сливается
+      с фоном, больше 6 — перекрашивается в «действие» и спорит с
+      `primary-soft`.
+    */
+    it(`${theme}: card-raised на 4–6 п.п. светлее фона`, () => {
+      const [, , background] = hsl(vars.background);
+      const [, , raised] = hsl(vars['card-raised']);
+      const delta = raised - background;
+      expect(
+        delta,
+        `${theme} card-raised/background: ${raised} − ${background} = ${delta} п.п.`,
+      ).toBeGreaterThanOrEqual(4);
+      expect(delta).toBeLessThanOrEqual(6);
+    });
+
+    it(`${theme}: card-raised не совпадает с primary-soft`, () => {
+      expect(vars['card-raised']).not.toBe(vars['primary-soft']);
+    });
+
     it(`${theme}: семантические токены объявлены`, () => {
       for (const name of [
         'primary-soft',
         'primary-soft-foreground',
+        'card-raised',
         'success',
         'success-foreground',
         'success-soft',

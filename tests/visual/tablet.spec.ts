@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import {
   expectNoRawI18nKeys,
+  getState,
   mockSecondFactorLogin,
   openApp,
   openTables,
@@ -152,6 +153,20 @@ test.describe('планшет 1024x768', () => {
     await expect(page.getByTestId('archive-page')).toBeVisible();
     await expectNoRawI18nKeys(page, 'архив tablet (ru)');
     await screenshotPage(page, 'archive-ru.png');
+  });
+
+  test('archive tables — en', { tag: '@fast' }, async ({ page, context }) => {
+    const parties = getState().parties;
+    test.skip(!parties, 'столы не посеяны: нет data-dir');
+
+    await prepare(context);
+    await openApp(page, '/archive?tab=tables');
+    await expect(page.getByTestId('archive-tables')).toBeVisible();
+    await expect(
+      page.getByTestId(`archive-table-${parties!.archivedGmId}`),
+    ).toBeVisible();
+    await expectNoRawI18nKeys(page, 'архив столов tablet (en)');
+    await screenshotPage(page, 'archive-tables-en.png');
   });
 
   test('share — en', { tag: '@fast' }, async ({ page, context }) => {

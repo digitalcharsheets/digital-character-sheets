@@ -48,7 +48,9 @@
   .switch--off { background:var(--input); }
   .switch--off::after { right:auto; left:2px; }
 
-  .swatches { display:grid; grid-template-columns:repeat(4,1fr); gap:5px; margin-top:7px; }
+  /* 9 токенов поверхностей: три колонки дают ровные три ряда, четвёртая
+     колонка оставляла бы card-raised сиротой. */
+  .swatches { display:grid; grid-template-columns:repeat(3,1fr); gap:5px; margin-top:7px; }
   .swatch { border:1px solid var(--border); border-radius:6px; overflow:hidden; font-size:7.5px; }
   .swatch i { display:block; height:23px; background:var(--c); }
   .swatch b { display:block; padding:3px 4px; font-weight:600; color:var(--muted-foreground); background:var(--card); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -106,7 +108,7 @@
   .rules code { font-family:ui-monospace, monospace; font-size:9.5px; background:#eceded; padding:0 3px; border-radius:3px; }
 
   .light {
-    --bg:hsl(240 18% 94%); --fg:hsl(228 12% 13%); --card:hsl(240 12% 96%); --muted-foreground:hsl(228 10% 42%);
+    --bg:hsl(240 18% 94%); --fg:hsl(228 12% 13%); --card:hsl(240 12% 96%); --card-raised:hsl(240 16% 98%); --muted-foreground:hsl(228 10% 42%);
     --border:hsl(235 12% 78%); --input:hsl(235 10% 55%); --ring:hsl(232 53% 50%);
     --primary:hsl(232 53% 50%); --primary-foreground:#fff; --primary-soft:hsl(232 53% 91%); --primary-soft-foreground:hsl(232 45% 34%);
     --secondary:hsl(240 12% 91%); --secondary-foreground:hsl(228 12% 13%);
@@ -116,7 +118,7 @@
     --destructive:hsl(0 60% 44%); --destructive-soft:hsl(0 55% 94%); --destructive-soft-foreground:hsl(0 60% 32%);
   }
   .dark {
-    --bg:hsl(228 10% 11%); --fg:hsl(40 8% 96%); --card:hsl(228 9% 15%); --muted-foreground:hsl(228 8% 64%);
+    --bg:hsl(228 10% 11%); --fg:hsl(40 8% 96%); --card:hsl(228 9% 15%); --card-raised:hsl(228 9% 17%); --muted-foreground:hsl(228 8% 64%);
     --border:hsl(228 8% 30%); --input:hsl(228 8% 46%); --ring:hsl(232 60% 66%);
     --primary:hsl(232 55% 55%); --primary-foreground:#fff; --primary-soft:hsl(232 55% 22%); --primary-soft-foreground:hsl(232 70% 86%);
     --secondary:hsl(228 8% 20%); --secondary-foreground:hsl(40 8% 96%);
@@ -126,7 +128,7 @@
     --destructive:hsl(0 55% 48%); --destructive-soft:hsl(0 30% 20%); --destructive-soft-foreground:hsl(0 55% 82%);
   }
   .warm {
-    --bg:hsl(38 38% 92%); --fg:hsl(28 18% 16%); --card:hsl(38 30% 95%); --muted-foreground:hsl(28 12% 38%);
+    --bg:hsl(38 38% 92%); --fg:hsl(28 18% 16%); --card:hsl(38 30% 95%); --card-raised:hsl(38 26% 96%); --muted-foreground:hsl(28 12% 38%);
     --border:hsl(35 15% 72%); --input:hsl(35 12% 52%); --ring:hsl(232 38% 42%);
     --primary:hsl(232 38% 42%); --primary-foreground:#fff; --primary-soft:hsl(232 30% 90%); --primary-soft-foreground:hsl(232 35% 30%);
     --secondary:hsl(38 22% 89%); --secondary-foreground:hsl(28 18% 16%);
@@ -192,6 +194,7 @@
           <div class="swatches">
             <div class="swatch" style="--c:var(--bg)"><i></i><b>bg</b></div>
             <div class="swatch" style="--c:var(--card)"><i></i><b>card</b></div>
+            <div class="swatch" style="--c:var(--card-raised)"><i></i><b>card-raised</b></div>
             <div class="swatch" style="--c:var(--secondary)"><i></i><b>secondary</b></div>
             <div class="swatch" style="--c:var(--border)"><i></i><b>border</b></div>
             <div class="swatch" style="--c:var(--input)"><i></i><b>input</b></div>
@@ -283,6 +286,7 @@
           <div class="swatches">
             <div class="swatch" style="--c:var(--bg)"><i></i><b>bg</b></div>
             <div class="swatch" style="--c:var(--card)"><i></i><b>card</b></div>
+            <div class="swatch" style="--c:var(--card-raised)"><i></i><b>card-raised</b></div>
             <div class="swatch" style="--c:var(--secondary)"><i></i><b>secondary</b></div>
             <div class="swatch" style="--c:var(--border)"><i></i><b>border</b></div>
             <div class="swatch" style="--c:var(--input)"><i></i><b>input</b></div>
@@ -374,6 +378,7 @@
           <div class="swatches">
             <div class="swatch" style="--c:var(--bg)"><i></i><b>bg</b></div>
             <div class="swatch" style="--c:var(--card)"><i></i><b>card</b></div>
+            <div class="swatch" style="--c:var(--card-raised)"><i></i><b>card-raised</b></div>
             <div class="swatch" style="--c:var(--secondary)"><i></i><b>secondary</b></div>
             <div class="swatch" style="--c:var(--border)"><i></i><b>border</b></div>
             <div class="swatch" style="--c:var(--input)"><i></i><b>input</b></div>
