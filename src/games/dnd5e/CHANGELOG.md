@@ -9,7 +9,7 @@ plugin. The format follows
 when the stored character format changes, and the migration is listed with the
 release that introduced it.
 
-## [Unreleased]
+## [1.24.0] - 2026-12-09
 
 ### Added
 

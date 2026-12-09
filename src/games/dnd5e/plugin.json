@@ -4,7 +4,7 @@
   "id": "dnd5e",
   "gameId": "dnd",
   "shortCode": "dnd5e",
-  "version": "1.23.0",
+  "version": "1.24.0",
   "order": 10,
   "defaultStatus": "published",
   "name": {
