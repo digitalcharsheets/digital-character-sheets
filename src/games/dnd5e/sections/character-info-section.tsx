@@ -157,7 +157,7 @@ const ALIGNMENT_TRANSLATION_KEYS: Record<string, string> = {
   'Neutral Good': 'dnd.alignmentNeutralGood',
   'Chaotic Good': 'dnd.alignmentChaoticGood',
   'Lawful Neutral': 'dnd.alignmentLawfulNeutral',
-  'True Neutral': 'dnd.alignmentTrueNeutral',
+  Neutral: 'dnd.alignmentTrueNeutral',
   'Chaotic Neutral': 'dnd.alignmentChaoticNeutral',
   'Lawful Evil': 'dnd.alignmentLawfulEvil',
   'Neutral Evil': 'dnd.alignmentNeutralEvil',

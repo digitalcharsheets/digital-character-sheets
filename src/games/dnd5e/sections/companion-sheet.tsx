@@ -539,7 +539,10 @@ export function CompanionSheet({
                 key={`combat-${companion.id}`}
                 ref={combatRef}
                 characterId={`companion-${companion.id}`}
-                initialCombatStats={combatStats}
+                initialCombatStats={{
+                  ...combatStats,
+                  initiative: companion.initiative ?? 0,
+                }}
                 initialExhaustion={companion.exhaustion || 0}
                 initialHitDiceUsed={companion.hitDiceUsed ?? stableEmptyObject}
                 initialAttacks={companion.attacks ?? stableEmptyArray}

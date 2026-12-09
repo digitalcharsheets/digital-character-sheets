@@ -21,6 +21,16 @@ export const dndCharacter: Omit<DnD5eCharacter, 'id' | 'userId'> = {
   alignment: 'Neutral Good',
   level: 7,
   experiencePoints: 23000,
+  initiative: 3,
+  treasure: 'Scepter of the Nameless Star (not sold)',
+  symbol: 'Sigil of the Emerald Spire',
+  allies: [
+    {
+      id: 'ally-visual-1',
+      name: 'The Lantern Guild',
+      notes: 'occasional informants',
+    },
+  ],
   age: '146',
   eyes: 'Silver',
   skin: 'Pale',
@@ -250,6 +260,8 @@ export const dndCharacter: Omit<DnD5eCharacter, 'id' | 'userId'> = {
       useProficiencyBonus: true,
       damageDice: '2d10',
       damageModifier: '0',
+      attackBonus: 1,
+      damageType: 'fire',
       notes: '120 ft, ignores cover from magical light',
     },
     {
@@ -259,6 +271,7 @@ export const dndCharacter: Omit<DnD5eCharacter, 'id' | 'userId'> = {
       useProficiencyBonus: true,
       damageDice: '1d4',
       damageModifier: '+2',
+      damageType: 'piercing',
       notes: 'Finesse, light, thrown (20/60)',
     },
   ],
@@ -284,6 +297,7 @@ export const dndCharacter: Omit<DnD5eCharacter, 'id' | 'userId'> = {
   spellcastingEntries: [
     {
       id: 'spellcast-visual-1',
+      class: 'Wizard',
       ability: 'intelligence',
       attackBonus: '+7',
       saveDC: 15,
@@ -351,6 +365,7 @@ export const dndCharacter: Omit<DnD5eCharacter, 'id' | 'userId'> = {
       id: 'spell-visual-1',
       name: 'Fireball',
       level: 3,
+      prepared: true,
       notes: '8d6 fire, 20 ft radius',
     },
     { id: 'spell-visual-2', name: 'Counterspell', level: 3, notes: 'Reaction' },
@@ -358,6 +373,7 @@ export const dndCharacter: Omit<DnD5eCharacter, 'id' | 'userId'> = {
       id: 'spell-visual-3',
       name: 'Shield',
       level: 1,
+      prepared: true,
       notes: '+5 AC until next turn',
     },
     { id: 'spell-visual-4', name: 'Mage Armor', level: 1, notes: '8 hours' },

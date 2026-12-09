@@ -24,6 +24,11 @@ export const CLASS_HIT_DICE: Readonly<Record<string, number>> = {
   NPC: 8,
 };
 
+/** Классы PHB + Artificer: список для выбора класса заклинателя. */
+export const DND_CLASS_NAMES: readonly string[] = Object.keys(
+  CLASS_HIT_DICE,
+).filter((name) => name !== 'NPC');
+
 /** Кость хитов класса; неизвестный класс и пустая строка — d8. */
 export function hitDieForClass(className: string | undefined): number {
   return CLASS_HIT_DICE[String(className ?? '').trim()] ?? 8;

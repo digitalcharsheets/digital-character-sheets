@@ -357,6 +357,20 @@ export function DndSpellsSection({
                 )}
                 {isEditing ? (
                   <div className="bg-muted/30 flex flex-1 items-start gap-1 rounded p-1">
+                    {level > 0 && (
+                      <Checkbox
+                        checked={spell.prepared ?? false}
+                        aria-label={t('dnd.prepared')}
+                        onCheckedChange={(v) =>
+                          setSpells(
+                            spells.map((s) =>
+                              s.id === spell.id ? { ...s, prepared: !!v } : s,
+                            ),
+                          )
+                        }
+                        className="mt-1 h-4 w-4 shrink-0"
+                      />
+                    )}
                     <Input
                       value={spell.name}
                       onChange={(e) =>
@@ -382,8 +396,16 @@ export function DndSpellsSection({
                     </Button>
                   </div>
                 ) : (
-                  <div className="border-muted/50 hover:bg-muted/20 flex-1 cursor-default border-b py-1 text-xs font-medium transition-colors last:border-0">
-                    &bull; {spell.name}
+                  <div className="border-muted/50 hover:bg-muted/20 flex flex-1 cursor-default items-center gap-1 border-b py-1 text-xs font-medium transition-colors last:border-0">
+                    <span>&bull; {spell.name}</span>
+                    {spell.prepared && level > 0 && (
+                      <span
+                        title={t('dnd.prepared')}
+                        className="text-muted-foreground text-9px font-bold uppercase"
+                      >
+                        {t('dnd.preparedShort')}
+                      </span>
+                    )}
                   </div>
                 )}
               </li>

@@ -18,7 +18,7 @@
   "dnd.alignmentLawfulNeutral": "Законопослушный нейтральный",
   "dnd.alignmentNeutralEvil": "Нейтральный злой",
   "dnd.alignmentNeutralGood": "Нейтральный добрый",
-  "dnd.alignmentTrueNeutral": "Истинно нейтральный",
+  "dnd.alignmentTrueNeutral": "Нейтральный",
   "dnd.armorClass": "Класс доспеха",
   "dnd.atkBonus": "Бонус атаки",
   "dnd.attacksAndSpellcasting": "Атаки и заклинания",
@@ -469,5 +469,7 @@
   "dnd.treasure": "Сокровища",
   "dnd.symbol": "Символ",
   "dnd.allies": "Союзники и организации",
-  "dnd.spellcastingClass": "Класс заклинателя"
+  "dnd.spellcastingClass": "Класс заклинателя",
+  "dnd.treasureAndAllies": "Сокровища, символ и союзники",
+  "dnd.preparedShort": "П"
 }

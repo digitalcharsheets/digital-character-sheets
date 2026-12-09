@@ -18,7 +18,7 @@
   "dnd.alignmentLawfulNeutral": "Lawful Neutral",
   "dnd.alignmentNeutralEvil": "Neutral Evil",
   "dnd.alignmentNeutralGood": "Neutral Good",
-  "dnd.alignmentTrueNeutral": "True Neutral",
+  "dnd.alignmentTrueNeutral": "Neutral",
   "dnd.armorClass": "Armor Class",
   "dnd.atkBonus": "ATK Bonus",
   "dnd.attacksAndSpellcasting": "Attack & Spellcasting",
@@ -469,5 +469,7 @@
   "dnd.treasure": "Treasure",
   "dnd.symbol": "Symbol",
   "dnd.allies": "Allies & Organizations",
-  "dnd.spellcastingClass": "Spellcasting Class"
+  "dnd.spellcastingClass": "Spellcasting Class",
+  "dnd.treasureAndAllies": "Treasure, Symbol & Allies",
+  "dnd.preparedShort": "P"
 }

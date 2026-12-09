@@ -26,9 +26,16 @@ import { useCharacterContext, useTranslation } from '@/games/plugin-host';
 import type { CombatResource } from '@/games/shared/types';
 import { cn } from '@/lib/utils';
 
-import { hitDieForClass } from '../classes';
+import { DND_CLASS_NAMES, hitDieForClass } from '../classes';
 import { abilityModifier, spellAttackBonus, spellSaveDc } from '../derive';
-import type { DnDAbility, DnDAttack, SpellcastingEntry } from '../types';
+import {
+  DAMAGE_TYPE_LABEL_KEYS,
+  DND_DAMAGE_TYPES,
+  type DnDAbility,
+  type DnDAttack,
+  type DnDDamageType,
+  type SpellcastingEntry,
+} from '../types';
 
 const EditSaveButton = ({
   editing,
@@ -66,6 +73,8 @@ const EditSaveButton = ({
 interface CombatStats {
   armorClass: number;
   speed: number;
+  /** Бонус инициативы сверх модификатора Ловкости (Alert и т.п.). */
+  initiative: number;
   hitPoints: { current: number; max: number };
   hitPointsNotes?: string;
   hpTracking?: string;
@@ -205,23 +214,27 @@ export const DndCombatSection = React.forwardRef<
     const calculateAttackBonus = (
       ability: DnDAbility | 'none',
       useProficiency: boolean,
+      manualBonus = 0,
     ) => {
-      if (ability === 'none' || !ability) return '+0';
-      const statValue = stats[ability] || 10;
+      const statValue =
+        ability === 'none' || !ability ? 10 : stats[ability] || 10;
       const mod = abilityModifier(statValue);
-      const total = mod + (useProficiency ? proficiencyBonus : 0);
+      const total =
+        mod +
+        (useProficiency ? proficiencyBonus : 0) +
+        (Number.isFinite(manualBonus) ? manualBonus : 0);
       return total >= 0 ? `+${total}` : `${total}`;
     };
 
     const handleAttackFieldChange = (
       id: string,
       field: keyof DnDAttack,
-      value: string | number | boolean,
+      value: string | number | boolean | undefined,
     ) => {
       setAttacks((prev) =>
         prev.map((atk) => {
           if (atk.id !== id) return atk;
-          return { ...atk, [field]: value };
+          return { ...atk, [field]: value } as DnDAttack;
         }),
       );
     };
@@ -299,6 +312,7 @@ export const DndCombatSection = React.forwardRef<
       updateCharacter(characterId, {
         armorClass: combatStats.armorClass,
         speed: combatStats.speed,
+        initiative: combatStats.initiative,
       });
       setIsCombatStatsEditing(false);
     }, [
@@ -592,9 +606,29 @@ export const DndCombatSection = React.forwardRef<
               <Label className="text-muted-foreground text-10px font-bold uppercase">
                 {t('dnd.initiative')}
               </Label>
-              <div className="text-sm font-bold">
-                {dexMod >= 0 ? `+${dexMod}` : dexMod}
-              </div>
+              {isCombatStatsEditing ? (
+                <Input
+                  type="number"
+                  aria-label={t('dnd.initiative')}
+                  value={
+                    combatStats.initiative === 0 ? '' : combatStats.initiative
+                  }
+                  onChange={(e) =>
+                    setCombatStats({
+                      ...combatStats,
+                      initiative: parseInt(e.target.value) || 0,
+                    })
+                  }
+                  className="h-9 w-full text-center"
+                />
+              ) : (
+                <div className="text-sm font-bold">
+                  {(() => {
+                    const total = dexMod + combatStats.initiative;
+                    return total >= 0 ? `+${total}` : total;
+                  })()}
+                </div>
+              )}
             </div>
             <div className="bg-background rounded-lg border p-2">
               <Label className="text-muted-foreground text-10px font-bold uppercase">
@@ -1115,7 +1149,7 @@ export const DndCombatSection = React.forwardRef<
                 key={entry.id}
                 className="border-muted/20 bg-muted/10 grid grid-cols-12 items-center gap-2 rounded border p-2"
               >
-                <div className="col-span-6 w-full">
+                <div className="col-span-4 w-full">
                   <div className="mb-1 flex items-center gap-1">
                     {!hideNotes && (
                       <Popover>
@@ -1232,6 +1266,39 @@ export const DndCombatSection = React.forwardRef<
                       {entry.ability === 'none'
                         ? t('common.none')
                         : t(`common.${entry.ability}`)}
+                    </span>
+                  )}
+                </div>
+                <div className="col-span-2 w-full">
+                  <Label className="text-muted-foreground text-9px mb-1 block uppercase">
+                    {t('dnd.spellcastingClass')}
+                  </Label>
+                  {isSpellcastingEditing ? (
+                    <Select
+                      value={entry.class ?? 'none'}
+                      onValueChange={(value) =>
+                        handleSpellcastingFieldChange(
+                          entry.id,
+                          'class',
+                          value === 'none' ? '' : value,
+                        )
+                      }
+                    >
+                      <SelectTrigger className="h-8 text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">{t('common.none')}</SelectItem>
+                        {DND_CLASS_NAMES.map((className) => (
+                          <SelectItem key={className} value={className}>
+                            {className}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <span className="text-xs font-bold">
+                      {entry.class || '-'}
                     </span>
                   )}
                 </div>
@@ -1411,12 +1478,33 @@ export const DndCombatSection = React.forwardRef<
                     <Label className="text-muted-foreground text-9px mb-1 block uppercase">
                       {t('dnd.atkBonus')}
                     </Label>
-                    <span className="text-xs font-bold">
-                      {calculateAttackBonus(
-                        atk.ability || 'none',
-                        atk.useProficiencyBonus,
-                      )}
-                    </span>
+                    {isAttacksEditing ? (
+                      <Input
+                        type="number"
+                        aria-label={t('dnd.atkBonus')}
+                        value={
+                          atk.attackBonus === undefined ? '' : atk.attackBonus
+                        }
+                        onChange={(e) => {
+                          const value = e.target.value.trim();
+                          handleAttackFieldChange(
+                            atk.id,
+                            'attackBonus',
+                            value === '' ? undefined : parseInt(value) || 0,
+                          );
+                        }}
+                        className="h-8 text-center text-xs"
+                        placeholder="+0"
+                      />
+                    ) : (
+                      <span className="text-xs font-bold">
+                        {calculateAttackBonus(
+                          atk.ability || 'none',
+                          atk.useProficiencyBonus,
+                          atk.attackBonus ?? 0,
+                        )}
+                      </span>
+                    )}
                   </div>
                   <div className="col-span-2 w-full">
                     <Label className="text-muted-foreground text-9px mb-1 block uppercase">
@@ -1498,6 +1586,47 @@ export const DndCombatSection = React.forwardRef<
                         <Trash2 className="h-3 w-3" />
                       </Button>
                     )}
+                  </div>
+                  <div className="col-span-12 grid grid-cols-12 items-center gap-2 border-t pt-2">
+                    <div className="col-span-4 w-full">
+                      <Label className="text-muted-foreground text-9px mb-1 block uppercase">
+                        {t('dnd.damageType')}
+                      </Label>
+                      {isAttacksEditing ? (
+                        <Select
+                          value={atk.damageType ?? 'none'}
+                          onValueChange={(value) =>
+                            handleAttackFieldChange(
+                              atk.id,
+                              'damageType',
+                              value === 'none'
+                                ? undefined
+                                : (value as DnDDamageType),
+                            )
+                          }
+                        >
+                          <SelectTrigger className="h-8 text-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="none">
+                              {t('common.none')}
+                            </SelectItem>
+                            {DND_DAMAGE_TYPES.map((type) => (
+                              <SelectItem key={type} value={type}>
+                                {t(DAMAGE_TYPE_LABEL_KEYS[type])}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      ) : (
+                        <span className="text-xs font-bold">
+                          {atk.damageType
+                            ? t(DAMAGE_TYPE_LABEL_KEYS[atk.damageType])
+                            : '-'}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
               ))}

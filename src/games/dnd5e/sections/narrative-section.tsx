@@ -7,7 +7,11 @@ import { Edit, Plus, Save, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { useCharacterContext, useTranslation } from '@/games/plugin-host';
+
+import type { DnDAlly } from '../types';
 
 const EditSaveButton = ({
   editing,
@@ -49,6 +53,9 @@ export interface NarrativeData {
   flaws: string[];
   featuresAndTraits: string[];
   divineBoons: string[];
+  treasure?: string;
+  symbol?: string;
+  allies?: DnDAlly[];
 }
 
 interface NarrativeListCardProps {
@@ -169,6 +176,7 @@ export const DndNarrativeSection = React.forwardRef<
   const [isBondEditing, setIsBondEditing] = React.useState(false);
   const [isFlawEditing, setIsFlawEditing] = React.useState(false);
   const [isFeaturesEditing, setIsFeaturesEditing] = React.useState(false);
+  const [isTreasureEditing, setIsTreasureEditing] = React.useState(false);
   const [newTraitItem, setNewTraitItem] = React.useState('');
   const [newIdealItem, setNewIdealItem] = React.useState('');
   const [newBondItem, setNewBondItem] = React.useState('');
@@ -204,6 +212,21 @@ export const DndNarrativeSection = React.forwardRef<
     setIsFeaturesEditing(false);
   }, [characterId, narrativeData.featuresAndTraits, updateCharacter]);
 
+  const handleSaveTreasure = React.useCallback(() => {
+    updateCharacter(characterId, {
+      treasure: narrativeData.treasure ?? '',
+      symbol: narrativeData.symbol ?? '',
+      allies: narrativeData.allies ?? [],
+    });
+    setIsTreasureEditing(false);
+  }, [
+    characterId,
+    narrativeData.treasure,
+    narrativeData.symbol,
+    narrativeData.allies,
+    updateCharacter,
+  ]);
+
   React.useImperativeHandle(
     ref,
     () => ({
@@ -213,6 +236,7 @@ export const DndNarrativeSection = React.forwardRef<
         if (isBondEditing) handleSaveBonds();
         if (isFlawEditing) handleSaveFlaws();
         if (isFeaturesEditing) handleSaveFeatures();
+        if (isTreasureEditing) handleSaveTreasure();
       },
     }),
     [
@@ -221,11 +245,13 @@ export const DndNarrativeSection = React.forwardRef<
       isBondEditing,
       isFlawEditing,
       isFeaturesEditing,
+      isTreasureEditing,
       handleSaveTraits,
       handleSaveIdeals,
       handleSaveBonds,
       handleSaveFlaws,
       handleSaveFeatures,
+      handleSaveTreasure,
     ],
   );
 
@@ -291,6 +317,164 @@ export const DndNarrativeSection = React.forwardRef<
         }
         onNewItemChange={setNewFeatureItem}
       />
+
+      <Card id={`${idp}narrative-treasure-card`}>
+        <CardHeader className="flex flex-row items-center justify-between px-4 pt-2 pb-2">
+          <CardTitle className="text-muted-foreground text-10px font-bold tracking-tight uppercase">
+            {t('dnd.treasureAndAllies')}
+          </CardTitle>
+          {(showEditButtons || isTreasureEditing) && (
+            <EditSaveButton
+              editing={isTreasureEditing}
+              onEdit={() => setIsTreasureEditing(true)}
+              onSave={handleSaveTreasure}
+            />
+          )}
+        </CardHeader>
+        <CardContent className="space-y-3 p-4 pt-0">
+          <div className="flex flex-col gap-1">
+            <Label className="text-muted-foreground text-10px font-bold uppercase">
+              {t('dnd.treasure')}
+            </Label>
+            {isTreasureEditing ? (
+              <Textarea
+                value={narrativeData.treasure ?? ''}
+                onChange={(e) =>
+                  setNarrativeData({
+                    ...narrativeData,
+                    treasure: e.target.value,
+                  })
+                }
+                className="min-h-[60px] text-xs"
+                placeholder={t('dnd.treasure')}
+              />
+            ) : (
+              <span className="text-sm font-semibold">
+                {narrativeData.treasure || '-'}
+              </span>
+            )}
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label className="text-muted-foreground text-10px font-bold uppercase">
+              {t('dnd.symbol')}
+            </Label>
+            {isTreasureEditing ? (
+              <Input
+                value={narrativeData.symbol ?? ''}
+                onChange={(e) =>
+                  setNarrativeData({
+                    ...narrativeData,
+                    symbol: e.target.value,
+                  })
+                }
+                className="h-7 text-xs"
+                placeholder={t('dnd.symbol')}
+              />
+            ) : (
+              <span className="text-sm font-semibold">
+                {narrativeData.symbol || '-'}
+              </span>
+            )}
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label className="text-muted-foreground text-10px font-bold uppercase">
+              {t('dnd.allies')}
+            </Label>
+            {isTreasureEditing ? (
+              <div className="space-y-2">
+                {(narrativeData.allies ?? []).map((ally, index) => (
+                  <div key={ally.id} className="flex items-start gap-1">
+                    <Input
+                      value={ally.name}
+                      aria-label={t('common.name')}
+                      onChange={(e) =>
+                        setNarrativeData({
+                          ...narrativeData,
+                          allies: (narrativeData.allies ?? []).map((item) =>
+                            item.id === ally.id
+                              ? { ...item, name: e.target.value }
+                              : item,
+                          ),
+                        })
+                      }
+                      className="h-7 flex-1 text-xs"
+                      placeholder={t('common.name')}
+                    />
+                    <Input
+                      value={ally.notes ?? ''}
+                      aria-label={t('common.notes')}
+                      onChange={(e) =>
+                        setNarrativeData({
+                          ...narrativeData,
+                          allies: (narrativeData.allies ?? []).map((item) =>
+                            item.id === ally.id
+                              ? { ...item, notes: e.target.value }
+                              : item,
+                          ),
+                        })
+                      }
+                      className="h-7 flex-1 text-xs"
+                      placeholder={t('common.notes')}
+                    />
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`${t('common.delete')}: ${ally.name || index + 1}`}
+                      className="text-destructive-soft-foreground"
+                      onClick={() =>
+                        setNarrativeData({
+                          ...narrativeData,
+                          allies: (narrativeData.allies ?? []).filter(
+                            (item) => item.id !== ally.id,
+                          ),
+                        })
+                      }
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </Button>
+                  </div>
+                ))}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="text-10px h-7 w-full"
+                  onClick={() =>
+                    setNarrativeData({
+                      ...narrativeData,
+                      allies: [
+                        ...(narrativeData.allies ?? []),
+                        {
+                          id: `ally-${Date.now()}`,
+                          name: '',
+                          notes: '',
+                        },
+                      ],
+                    })
+                  }
+                >
+                  <Plus className="mr-1 h-3 w-3" /> {t('common.add')}
+                </Button>
+              </div>
+            ) : (narrativeData.allies ?? []).length > 0 ? (
+              <ul className="space-y-1">
+                {(narrativeData.allies ?? []).map((ally) => (
+                  <li key={ally.id} className="text-xs">
+                    <span className="font-semibold">{ally.name}</span>
+                    {ally.notes ? (
+                      <span className="text-muted-foreground">
+                        {' '}
+                        — {ally.notes}
+                      </span>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <span className="text-sm font-semibold">-</span>
+            )}
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 });

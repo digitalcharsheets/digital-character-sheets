@@ -76,10 +76,12 @@ test.describe('лист D&D — чтение', { tag: '@plugin:dnd5e' }, () => {
           exact: false,
         }),
       ).toBeVisible();
-      await screenshotElement(
-        page.locator('#attacks-and-spellcasting-box:visible').first(),
-        'sheet-dnd-attacks-en.png',
-      );
+      const attacksBox = page
+        .locator('#attacks-and-spellcasting-box:visible')
+        .first();
+      await screenshotElement(attacksBox, 'sheet-dnd-attacks-en.png');
+      // Тип урона из схемы v3 виден в бою.
+      await expect(attacksBox.getByText('Fire', { exact: true })).toBeVisible();
       await screenshotElement(
         page.locator('#divine-boons-section:visible').first(),
         'sheet-dnd-divine-boons-en.png',
@@ -106,6 +108,10 @@ test.describe('лист D&D — чтение', { tag: '@plugin:dnd5e' }, () => {
         page.locator('#spells-section:visible').first(),
         'sheet-dnd-spells-en.png',
       );
+      // Признак «подготовлено» из схемы v3.
+      await expect(
+        page.locator('#spells-section:visible').getByTitle('Prepared').first(),
+      ).toBeVisible();
       await screenshotElement(
         page.locator('#companions-section:visible').first(),
         'sheet-dnd-companions-en.png',
@@ -117,6 +123,8 @@ test.describe('лист D&D — чтение', { tag: '@plugin:dnd5e' }, () => {
         'sheet-dnd-narrative-en.png',
       );
       await expect(page.getByText('Arcane Recovery').first()).toBeVisible();
+      // Союзники из схемы v3 видны в нарративе.
+      await expect(page.getByText('The Lantern Guild')).toBeVisible();
     },
   );
 

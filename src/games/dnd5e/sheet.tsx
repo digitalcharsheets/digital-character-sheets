@@ -513,6 +513,9 @@ export const DndSheet = React.forwardRef<any, DndSheetProps>(
                   flaws: character.flaws || [],
                   featuresAndTraits: character.featuresAndTraits || [],
                   divineBoons: character.divineBoons || [],
+                  treasure: character.treasure,
+                  symbol: character.symbol,
+                  allies: character.allies,
                 }}
               />
             )}
@@ -666,6 +669,7 @@ export const DndSheet = React.forwardRef<any, DndSheetProps>(
             initialCombatStats={{
               armorClass: character.armorClass,
               speed: character.speed,
+              initiative: character.initiative ?? 0,
               hitPoints: character.hitPoints || {
                 current: baseMaxHp,
                 max: baseMaxHp,
@@ -711,6 +715,9 @@ export const DndSheet = React.forwardRef<any, DndSheetProps>(
                     flaws: character.flaws || [],
                     featuresAndTraits: character.featuresAndTraits || [],
                     divineBoons: character.divineBoons || [],
+                    treasure: character.treasure,
+                    symbol: character.symbol,
+                    allies: character.allies,
                   }}
                 />
                 <DndAttunementSection
