@@ -1,0 +1,165 @@
+// src/app/join/[code]/page.tsx
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useParams, useRouter } from 'next/navigation';
+
+import { Link2, Loader2 } from 'lucide-react';
+
+import { AppFrame } from '@/components/layout/app-frame';
+import { PageHeader } from '@/components/layout/page-header';
+import { PageLoader } from '@/components/loader';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { useTranslation } from '@/context/language-context';
+import { useLocalAuth } from '@/context/local-auth-context';
+import { normalizeInviteCode } from '@/lib/parties/invite-code';
+import {
+  currentPathname,
+  loginPath,
+  tablePath,
+  tablesPath,
+} from '@/lib/routes';
+
+type JoinError = 'invalid' | 'rate' | 'failed' | null;
+
+/**
+ * ─── LANDMARK: JOIN CONFIRM (/join/<code>) ────────────────────────────────
+ * Страница подтверждения ничего не меняет на GET: код виден в адресе, но
+ * членство создаёт только `POST /api/parties/join` после нажатия кнопки.
+ * Иначе клик по ссылке из чата молча вступал бы в чужой стол, а превью
+ * мессенджера — создавало участника.
+ *
+ * Гостя сначала отправляем на вход и возвращаем сюда же: код в адресе. После
+ * успеха — стол с `?welcome=1`, чтобы страница стола показала подтверждение.
+ */
+export default function JoinTablePage() {
+  const { t } = useTranslation();
+  const { user, isUserLoading } = useLocalAuth();
+  const router = useRouter();
+  const params = useParams<{ code: string }>();
+  const rawCode = params?.code ?? '';
+  const code = normalizeInviteCode(rawCode);
+
+  const [joining, setJoining] = useState(false);
+  const [error, setError] = useState<JoinError>(null);
+
+  useEffect(() => {
+    if (!isUserLoading && !user) {
+      router.replace(loginPath(currentPathname()));
+    }
+  }, [isUserLoading, user, router]);
+
+  if (isUserLoading || !user) {
+    return <PageLoader />;
+  }
+
+  const join = async () => {
+    if (!code) {
+      setError('invalid');
+      return;
+    }
+    setJoining(true);
+    setError(null);
+    try {
+      const response = await fetch('/api/parties/join', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ code }),
+      });
+      if (response.status === 200) {
+        const body = (await response.json()) as { partyId?: string };
+        if (!body.partyId) throw new Error('join_no_party');
+        router.push(`${tablePath(body.partyId)}?welcome=1`);
+        return;
+      }
+      if (response.status === 404) {
+        setError('invalid');
+      } else if (response.status === 429) {
+        setError('rate');
+      } else {
+        setError('failed');
+      }
+    } catch {
+      setError('failed');
+    } finally {
+      setJoining(false);
+    }
+  };
+
+  return (
+    <AppFrame width="auth" header={{}}>
+      <PageHeader
+        center
+        title={t('tables.joinTitle')}
+        description={t('tables.joinDescription')}
+      />
+      <Card data-testid="join-confirm">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Link2 aria-hidden className="h-4 w-4" />
+            {t('tables.joinCodeLabel')}
+          </CardTitle>
+          <CardDescription>{t('dashboard.joinDescription')}</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {code ? (
+            <div className="space-y-2">
+              <Label htmlFor="join-code">{t('tables.joinCodeLabel')}</Label>
+              <Input
+                id="join-code"
+                readOnly
+                value={code}
+                data-testid="join-code-value"
+                className="font-mono text-lg tracking-[0.2em]"
+                onFocus={(event) => event.currentTarget.select()}
+              />
+            </div>
+          ) : (
+            <Alert variant="destructive" data-testid="join-invalid-code">
+              <AlertDescription>{t('tables.joinNoCode')}</AlertDescription>
+            </Alert>
+          )}
+
+          {error && (
+            <Alert variant="destructive" data-testid="join-error">
+              <AlertDescription>
+                {error === 'invalid'
+                  ? t('tables.joinInvalid')
+                  : error === 'rate'
+                    ? t('tables.joinRateLimited')
+                    : t('tables.joinFailed')}
+              </AlertDescription>
+            </Alert>
+          )}
+
+          <div className="flex flex-wrap gap-2">
+            <Button
+              onClick={() => void join()}
+              disabled={!code || joining}
+              data-testid="join-submit"
+            >
+              {joining && (
+                <Loader2 aria-hidden className="mr-2 h-4 w-4 animate-spin" />
+              )}
+              {joining ? t('tables.joining') : t('tables.joinButton')}
+            </Button>
+            <Button variant="outline" asChild>
+              <Link href={tablesPath()}>{t('tables.backToTables')}</Link>
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    </AppFrame>
+  );
+}

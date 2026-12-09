@@ -12,6 +12,18 @@ export interface QrSvgOptions {
   light?: string;
 }
 
+/**
+ * Base64 без Node-only API: тот же код нужен и серверу (TOTP), и клиенту
+ * (приглашение в стол на `/tables`), а `Buffer` в браузере отсутствует.
+ * SVG целиком ASCII, поэтому `btoa` не теряет символы.
+ */
+function toBase64(text: string): string {
+  if (typeof Buffer !== 'undefined') {
+    return Buffer.from(text, 'utf8').toString('base64');
+  }
+  return btoa(text);
+}
+
 export function qrSvgDataUrl(text: string, options: QrSvgOptions = {}): string {
   const dark = options.dark ?? '#1f2937';
   const light = options.light ?? '#ffffff';
@@ -40,5 +52,5 @@ export function qrSvgDataUrl(text: string, options: QrSvgOptions = {}): string {
     `role="img" shape-rendering="crispEdges">` +
     `<rect width="${dimension}" height="${dimension}" fill="${light}"/>` +
     `<path d="${parts.join('')}" fill="${dark}"/></svg>`;
-  return `data:image/svg+xml;base64,${Buffer.from(svg, 'utf8').toString('base64')}`;
+  return `data:image/svg+xml;base64,${toBase64(svg)}`;
 }

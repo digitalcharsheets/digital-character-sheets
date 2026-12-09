@@ -28,12 +28,17 @@ export function UnavailableState({
   description,
   actionLabel,
   onAction,
+  backHref = '/',
+  backLabel,
 }: {
   testId: string;
   title: string;
   description: string;
   actionLabel?: string;
   onAction?: () => void;
+  /** Куда ведёт вторая кнопка; по умолчанию — дашборд. */
+  backHref?: string;
+  backLabel?: string;
 }) {
   const { t } = useTranslation();
 
@@ -53,7 +58,9 @@ export function UnavailableState({
               <Button onClick={onAction}>{actionLabel}</Button>
             )}
             <Button variant="outline" asChild>
-              <Link href="/">{t('common.backToDashboard')}</Link>
+              <Link href={backHref}>
+                {backLabel ?? t('common.backToDashboard')}
+              </Link>
             </Button>
           </CardContent>
         </Card>

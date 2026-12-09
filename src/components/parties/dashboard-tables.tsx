@@ -76,11 +76,7 @@ export function DashboardTables({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="ghost" size="sm" asChild>
-            <Link
-              href={tablesPath()}
-              prefetch={false}
-              data-testid="all-tables-link"
-            >
+            <Link href={tablesPath()} data-testid="all-tables-link">
               {t('dashboard.allTables')}
               <ArrowRight aria-hidden className="ml-1 h-4 w-4" />
             </Link>
@@ -176,8 +172,6 @@ export function DashboardTables({
               ))}
               <Link
                 href={newTablePath()}
-                // См. PartyCard: маршрут появится вместе с `/tables/new`.
-                prefetch={false}
                 data-testid="create-table-tile"
                 className="text-muted-foreground hover:border-primary hover:text-foreground focus-visible:ring-ring flex min-h-[132px] flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed p-4 text-center transition-colors focus-visible:ring-2 focus-visible:outline-none"
               >

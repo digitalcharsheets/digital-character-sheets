@@ -26,8 +26,8 @@ import {
 import { ChoiceTile } from '@/components/ui/choice-tile';
 import { useTranslation } from '@/context/language-context';
 import { useLocalAuth } from '@/context/local-auth-context';
-import { listCatalog } from '@/games/character-system';
 import { getGameModule, listGameModules } from '@/games/registry';
+import { useGameCatalog } from '@/hooks/use-game-catalog';
 import { characterPath } from '@/lib/routes';
 
 /**
@@ -51,44 +51,6 @@ const FORM_COMPONENTS = new Map(
 );
 
 type WizardStep = 1 | 2 | 3;
-
-interface CatalogEdition {
-  id: string;
-  nameKey: string;
-  descriptionKey: string;
-  status: string;
-}
-
-interface CatalogGame {
-  id: string;
-  nameKey: string;
-  descriptionKey: string;
-  editions: CatalogEdition[];
-}
-
-interface GamesResponse {
-  success: boolean;
-  games?: CatalogGame[];
-}
-
-/** Fallback без сервера: только опубликованные по умолчанию редакции. */
-function fallbackCatalog(): CatalogGame[] {
-  return listCatalog()
-    .map(({ game, editions }) => ({
-      id: game.id,
-      nameKey: game.nameKey,
-      descriptionKey: game.descriptionKey,
-      editions: editions
-        .filter((gameModule) => gameModule.defaultStatus === 'published')
-        .map((gameModule) => ({
-          id: gameModule.id,
-          nameKey: gameModule.nameKey,
-          descriptionKey: gameModule.descriptionKey,
-          status: gameModule.defaultStatus,
-        })),
-    }))
-    .filter((game) => game.editions.length > 0);
-}
 
 function CreateStepHeader({
   title,
@@ -135,26 +97,7 @@ export default function ManualCharacterCreationPage() {
   const editionParam = searchParams.get('edition');
   const gameParam = searchParams.get('game');
 
-  const [games, setGames] = useState<CatalogGame[] | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    void fetch('/api/games', { cache: 'no-store' })
-      .then(async (res) => {
-        if (!res.ok) return null;
-        return (await res.json().catch(() => null)) as GamesResponse | null;
-      })
-      .then((data) => {
-        if (!active) return;
-        setGames(data?.success && data.games ? data.games : fallbackCatalog());
-      })
-      .catch(() => {
-        if (active) setGames(fallbackCatalog());
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+  const games = useGameCatalog();
 
   const game =
     games?.find((catalogGame) => catalogGame.id === gameParam) ??

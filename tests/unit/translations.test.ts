@@ -133,6 +133,8 @@ const CORE_NAMESPACES = [
   'dashboard',
   // Столы (партии): роли, счётчики, последняя сессия.
   'parties',
+  // Список столов, мастер создания, приглашение и вход.
+  'tables',
   'admin',
   'settings',
   'demo',

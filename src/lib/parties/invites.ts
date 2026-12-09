@@ -5,14 +5,6 @@ import { getSessionSecret } from '@/lib/session';
 
 import { getPartyForMember, requireGm } from './access';
 import { newMemberId, randomCrockford } from './ids';
-import { PARTY_LIMITS } from './limits';
-import type {
-  PartyInviteRecord,
-  PartyMemberRecord,
-  PartyRecordV1,
-} from './record';
-import { listPartyRecords, updateParty } from './store';
-
 /**
  * ─── LANDMARK: PARTY INVITES ──────────────────────────────────────────────
  * Код приглашения — короткий bearer-секрет (8 символов Crockford base32),
@@ -28,29 +20,23 @@ import { listPartyRecords, updateParty } from './store';
  * осознанного действия, поэтому клик по ссылке не создаёт членство.
  */
 
-const INVITE_CODE_LENGTH = 8;
+import { INVITE_CODE_LENGTH, normalizeInviteCode } from './invite-code';
+import { PARTY_LIMITS } from './limits';
+import type {
+  PartyInviteRecord,
+  PartyMemberRecord,
+  PartyRecordV1,
+} from './record';
+import { listPartyRecords, updateParty } from './store';
+
 const DAY_MS = 24 * 60 * 60 * 1000;
-const INVITE_CODE_RE = /^[0-9A-HJKMNP-TV-Z]{8}$/;
 
 /** Новый код приглашения: 8 символов Crockford base32. */
 export function generateInviteCode(): string {
   return randomCrockford(INVITE_CODE_LENGTH);
 }
 
-/**
- * Нормализовать ввод человека: регистр, дефисы, пробелы и типичные ошибки
- * чтения (`O` вместо `0`, `I`/`L` вместо `1`). `null` — код не той формы.
- */
-export function normalizeInviteCode(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
-  const cleaned = value
-    .trim()
-    .toUpperCase()
-    .replace(/[^A-Z0-9]/g, '')
-    .replace(/O/g, '0')
-    .replace(/[IL]/g, '1');
-  return INVITE_CODE_RE.test(cleaned) ? cleaned : null;
-}
+export { normalizeInviteCode } from './invite-code';
 
 /**
  * Ключ HMAC: явный env или доменная производная session secret. Env читается

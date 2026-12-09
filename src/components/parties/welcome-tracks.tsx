@@ -47,12 +47,7 @@ export function WelcomeTracks({
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
               <Button asChild onClick={onDismiss}>
-                <Link
-                  href={newTablePath()}
-                  // Маршрута `/tables/new` ещё нет; см. PartyCard.
-                  prefetch={false}
-                  data-testid="welcome-gm-create"
-                >
+                <Link href={newTablePath()} data-testid="welcome-gm-create">
                   {t('dashboard.welcomeGmCreate')}
                 </Link>
               </Button>
