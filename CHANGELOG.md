@@ -18,6 +18,57 @@ This file does not list plugin versions or game-specific changes after 0.7.0.
 Before 0.7.0, when plugins had no versions of their own, game changes were part
 of the app release and remain in the history below.
 
+## [0.39.5] - 2026-12-11
+
+### Added
+
+- Table tabs are addressable: `?tab=overview|characters|notes|handouts|journal|members|settings`,
+  a reload and a deep link keep the tab, an unknown or role-forbidden tab falls
+  back to Overview, and switching tabs does not add browser-history steps. The
+  single header back arrow follows the trail (cold entry → `/tables`, from the
+  dashboard → dashboard, from the archive → archive); the duplicate "Back to
+  tables" button in the content is gone.
+- The GM header has **Record session**: it opens the journal with the
+  new-session form prefilled with today's date. `?tab=journal&session=new`
+  opens the same state and is consumed when the form closes.
+- The PC and NPC dialogs share one access editor (full sheet or summary plus
+  the allowed sections). Summary only hides the section checkboxes and
+  explains why; a hidden NPC shows an explanation instead of the editor; the
+  existing choice is kept. **Remove from table** now works for NPCs too.
+- Handouts choose their audience: all players or selected players, with an
+  empty selection refused. The card shows **Everyone** or **Selected (N)**.
+- The invite dialog offers three default-access presets (Full sheet, Without
+  personal, Visiting card) that change `settings.defaultGrant` only for new
+  grants, lists who already joined, and keeps the active common code, link and
+  QR visible after a reload with **Revoke** and **Reissue** (both confirmed).
+  Codes issued before this release keep working but are reported as not
+  displayable, so the GM issues a new one to see it.
+- Named one-time invites in a separate `parties/<id>/invites.json` (v1):
+  `POST|GET /api/parties/{id}/invites` and `DELETE .../{inviteId}`, label
+  1–40 characters, one-time code shown once (only its HMAC is stored), statuses
+  `pending | accepted | expired | revoked`, up to 20 active per table. Joining
+  accepts the common code and any pending named code; a named join marks the
+  invite accepted in the same critical section and does not consume the common
+  code's uses.
+- **Members** rows show the profile avatar, name, role, a "you" badge and the
+  join date. A player can **Leave table**, the GM can **Remove** a player: the
+  membership and that member's grants are removed, the sheets stay with their
+  owner. The rule also applies to an archived table (read-only covers content,
+  not membership); the GM cannot leave or be removed.
+- A GM **Settings** tab with roster visibility, other players' characters,
+  handouts and journal, plus the default access for new grants. Old
+  `party.json` files are read with defaults (other characters hidden, handouts
+  and journal visible). The server enforces the same switches: a player gets
+  `403 handouts_disabled` / `403 journal_disabled`, and another player's full
+  sheet stays `403`; their cards are shown read-only only when both the roster
+  and the other-characters switch are on.
+
+### Fixed
+
+- The keyboard reorder visual scenario no longer counts one character twice:
+  the sortable wrapper and the card inside both carry
+  `data-testid="character-card"`.
+
 ## [0.39.4] - 2026-12-10
 
 ### Fixed
