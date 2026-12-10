@@ -127,6 +127,7 @@ export const ruTranslations = {
   'parties.journalEmptyDesc': 'Запишите, что произошло после игры.',
   'parties.addNote': 'Добавить заметку',
   'parties.addHandout': 'Добавить раздатку',
+  'parties.recordSession': 'Записать сессию',
   'parties.addSession': 'Добавить сессию',
   'parties.docTitle': 'Заголовок',
   'parties.docBody': 'Текст',

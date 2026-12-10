@@ -4,7 +4,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 
-import { Archive, Crown, Pencil, UserPlus, UserRound } from 'lucide-react';
+import {
+  Archive,
+  CalendarPlus,
+  Crown,
+  Pencil,
+  UserPlus,
+  UserRound,
+} from 'lucide-react';
 
 import { AppFrame } from '@/components/layout/app-frame';
 import { PageHeader } from '@/components/layout/page-header';
@@ -54,13 +61,19 @@ import { currentPathname, loginPath, tablesPath } from '@/lib/routes';
 /**
  * Адрес вкладки без шага истории: вкладки — состояние экрана, поэтому
  * `replaceState` (F5 и deep link сохраняют вкладку, «назад» ведёт на прошлую
- * страницу, а не на прошлую вкладку).
+ * страницу, а не на прошлую вкладку). `session=new` — одноразовый запрос
+ * открыть форму сессии; он живёт в адресе только пока форма открыта.
  */
-function replaceTabUrl(tab: TableTab): void {
+function replaceTableUrl(
+  tab: TableTab,
+  options: { newSession?: boolean } = {},
+): void {
   if (typeof window === 'undefined') return;
   const url = new URL(window.location.href);
   if (tab === DEFAULT_TABLE_TAB) url.searchParams.delete('tab');
   else url.searchParams.set('tab', tab);
+  if (options.newSession) url.searchParams.set('session', 'new');
+  else url.searchParams.delete('session');
   window.history.replaceState(window.history.state, '', url);
 }
 
@@ -97,8 +110,14 @@ export default function TablePage() {
   const [tab, setTab] = useState<TableTab>(() => {
     const explicit = searchParams.get('tab');
     if (explicit) return parseTableTab(explicit);
+    if (searchParams.get('session') === 'new') return 'journal';
     return searchParams.get('welcome') === '1' ? 'characters' : 'overview';
   });
+  // Одноразовый запрос «открыть форму сессии»: deep link и кнопка в шапке.
+  // Счётчик различает повторный клик по кнопке, когда панель уже открыта.
+  const [newSessionRequest, setNewSessionRequest] = useState(() =>
+    searchParams.get('session') === 'new' ? 1 : 0,
+  );
   const etagRef = useRef<string | null>(null);
   // Идентификатор, а не объект пользователя: контекст отдаёт новый объект на
   // каждом обновлении, и эффект с `[user]` перезапускался бы, отменяя уже
@@ -166,7 +185,7 @@ export default function TablePage() {
     if (!detail || activeTab === tab) return;
     // Только адрес: Tabs уже показывает activeTab, а лишний setState в эффекте
     // дал бы каскадный рендер. Состояние догонит при следующем переключении.
-    replaceTabUrl(activeTab);
+    replaceTableUrl(activeTab);
   }, [detail, activeTab, tab]);
 
   // Вкладка из адреса — единственный источник при возврате: браузерная
@@ -184,7 +203,21 @@ export default function TablePage() {
   const changeTab = (value: string) => {
     const next = parseTableTab(value);
     setTab(next);
-    replaceTabUrl(next);
+    setNewSessionRequest(0);
+    replaceTableUrl(next);
+  };
+
+  /** «Записать сессию» из шапки: журнал + форма новой сессии. */
+  const requestNewSession = () => {
+    setTab('journal');
+    setNewSessionRequest((token) => token + 1);
+    replaceTableUrl('journal', { newSession: true });
+  };
+
+  /** Форму закрыли (сохранили или отменили) — запрос больше не нужен. */
+  const closeNewSession = () => {
+    setNewSessionRequest(0);
+    replaceTableUrl(activeTab);
   };
 
   const isLoading = !detail && !notFound && !loadFailed;
@@ -344,6 +377,14 @@ export default function TablePage() {
         actions={
           canEdit ? (
             <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                onClick={requestNewSession}
+                data-testid="table-record-session"
+              >
+                <CalendarPlus aria-hidden className="mr-2 h-4 w-4" />
+                {t('parties.recordSession')}
+              </Button>
               <Button
                 variant="outline"
                 onClick={() => setEditOpen(true)}
@@ -536,6 +577,9 @@ export default function TablePage() {
             partyId={party.id}
             canEdit={canEdit}
             members={members}
+            openNew={newSessionRequest > 0}
+            onNewClosed={closeNewSession}
+            onSaved={() => setRetryToken((token) => token + 1)}
           />
         </TabsContent>
 

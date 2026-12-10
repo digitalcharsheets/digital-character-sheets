@@ -50,10 +50,22 @@ export function JournalPanel({
   partyId,
   canEdit,
   members,
+  openNew = false,
+  onNewClosed,
+  onSaved,
 }: {
   partyId: string;
   canEdit: boolean;
   members: PartyMemberView[];
+  /**
+   * Запрос «открыть новую сессию» из шапки или deep link `?session=new`.
+   * Форма открывается без клика по вкладке; родитель сбрасывает флаг, когда
+   * её закрыли, чтобы F5 не открывал форму снова.
+   */
+  openNew?: boolean;
+  onNewClosed?: () => void;
+  /** После сохранения/удаления: родителю нужно обновить `lastSessionAt`. */
+  onSaved?: () => void;
 }) {
   const { t, language } = useTranslation();
   const journal = usePartyResource<SessionResponse>(
@@ -97,6 +109,7 @@ export function JournalPanel({
     ).catch(() => null);
     if (!response?.ok) return false;
     journal.reload();
+    onSaved?.();
     return true;
   };
 
@@ -105,13 +118,21 @@ export function JournalPanel({
       `/api/parties/${partyId}/journal/${session.id}`,
       { method: 'DELETE' },
     ).catch(() => null);
-    if (response?.ok) journal.reload();
+    if (response?.ok) {
+      journal.reload();
+      onSaved?.();
+    }
     setDeleting(null);
   };
 
   const items = [...(journal.data?.sessions ?? [])].sort((left, right) =>
     right.date.localeCompare(left.date),
   );
+
+  // Форма приходит либо от кнопки «Добавить сессию», либо от запроса из шапки.
+  // Выведенное значение вместо setState в эффекте: открытие по deep link — это
+  // часть первого рендера, а не синхронизация с внешним состоянием.
+  const activeForm = form ?? (openNew && canEdit ? { session: null } : null);
 
   return (
     <div className="space-y-4" data-testid="journal-panel">
@@ -190,13 +211,15 @@ export function JournalPanel({
         </div>
       </PartySectionState>
 
-      {canEdit && form && (
+      {canEdit && activeForm && (
         <SessionFormDialog
           open
           onOpenChange={(open) => {
-            if (!open) setForm(null);
+            if (open) return;
+            setForm(null);
+            if (openNew) onNewClosed?.();
           }}
-          initial={form.session}
+          initial={activeForm.session}
           onSubmit={save}
         />
       )}

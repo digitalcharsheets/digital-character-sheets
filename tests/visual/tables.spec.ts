@@ -314,6 +314,80 @@ test.describe('стол мастера', { tag: '@desktop' }, () => {
   );
 
   test(
+    '«Записать сессию» открывает форму с сегодняшней датой',
+    { tag: ['@fast'] },
+    async ({ page, context }) => {
+      const parties = getState().parties;
+      test.skip(!parties, 'столы не посеяны: нет data-dir');
+
+      await prepare(context);
+      await openApp(page, `/tables/${parties!.gmId}`);
+
+      await page.getByTestId('table-record-session').click();
+      await expect(page.getByTestId('tab-journal')).toHaveAttribute(
+        'data-state',
+        'active',
+      );
+      await expect(page.getByTestId('session-title-input')).toBeVisible();
+      // Дата подставлена сегодняшняя (приложение считает день в UTC).
+      const today = await page.evaluate(() =>
+        new Date().toISOString().slice(0, 10),
+      );
+      await expect(page.getByTestId('session-date-input')).toHaveValue(today);
+      expect(new URL(page.url()).searchParams.get('session')).toBe('new');
+
+      // Сохранение даёт карточку в журнале и обновляет «последнюю сессию».
+      await page
+        .getByTestId('session-title-input')
+        .fill('Recorded from header');
+      await page.getByTestId('session-submit').click();
+      const card = page
+        .getByTestId('session-card')
+        .filter({ hasText: 'Recorded from header' });
+      await expect(card).toBeVisible();
+      // Флаг запроса снимается после сохранения: F5 не откроет форму снова.
+      await expect(page).not.toHaveURL(/session=new/);
+
+      await page.getByTestId('tab-overview').click();
+      await expect(page.getByTestId('latest-session-card')).toContainText(
+        'Recorded from header',
+      );
+
+      // Убираем тестовую сессию: журнал воркера общий с другими сценариями.
+      const journal = (await (
+        await page.request.get(`/api/parties/${parties!.gmId}/journal`)
+      ).json()) as { sessions: { id: string; title: string }[] };
+      const created = journal.sessions.find(
+        (session) => session.title === 'Recorded from header',
+      );
+      expect(created).toBeTruthy();
+      const removed = await page.request.delete(
+        `/api/parties/${parties!.gmId}/journal/${created!.id}`,
+      );
+      expect(removed.status()).toBe(200);
+    },
+  );
+
+  test(
+    'deep link на новую сессию и отмена',
+    { tag: ['@fast'] },
+    async ({ page, context }) => {
+      const parties = getState().parties;
+      test.skip(!parties, 'столы не посеяны: нет data-dir');
+
+      await prepare(context);
+      await openApp(page, `/tables/${parties!.gmId}?tab=journal&session=new`);
+      await expect(page.getByTestId('session-title-input')).toBeVisible();
+      await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await expect(page.getByTestId('session-title-input')).toHaveCount(0);
+      // Одноразовый запрос не остаётся в адресе: F5 не откроет форму заново.
+      await expect(page).not.toHaveURL(/session=new/);
+      const before = await page.getByTestId('session-card').count();
+      expect(before).toBeGreaterThan(0);
+    },
+  );
+
+  test(
     'мастер создаёт и удаляет заметку',
     { tag: '@fast' },
     async ({ page, context }) => {
@@ -395,6 +469,7 @@ test.describe('стол игрока', { tag: '@desktop' }, () => {
       const myCharacter = page.getByTestId('roster-open').first();
       await expect(myCharacter).toHaveAttribute('href', /^\/character\//);
       await expect(page.getByTestId('table-edit')).toHaveCount(0);
+      await expect(page.getByTestId('table-record-session')).toHaveCount(0);
       await expect(
         page.getByTestId('roster-add-character').first(),
       ).toBeVisible();

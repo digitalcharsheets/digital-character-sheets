@@ -128,6 +128,7 @@ export const enTranslations = {
   'parties.journalEmptyDesc': 'Record what happened after a game.',
   'parties.addNote': 'Add note',
   'parties.addHandout': 'Add handout',
+  'parties.recordSession': 'Record session',
   'parties.addSession': 'Add session',
   'parties.docTitle': 'Title',
   'parties.docBody': 'Text',

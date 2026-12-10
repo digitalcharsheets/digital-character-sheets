@@ -96,7 +96,12 @@ The tab set depends on the role:
 - **Notes** — GM only; players never receive the payload.
 - **Handouts** — members see documents allowed by `visibility`; the GM edits.
 - **Journal** — sessions with date, recap, XP and loot; `gmNotes` exists only in
-  the GM payload.
+  the GM payload. The GM header has **Record session**: one click switches to the
+  journal and opens the new-session form with today's date pre-filled (the day
+  is the UTC date, the same one the "today" relative label uses). The same state
+  is addressable as `?tab=journal&session=new`; the `session` parameter is
+  consumed when the form closes, so a reload does not reopen it. Players have no
+  header button and never see the form.
 - **Members** — the roster and the default access settings (who sees the roster,
   full sheet or summary, which sections are allowed). Settings apply to new
   grants, not to already issued ones.
