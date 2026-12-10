@@ -18,7 +18,7 @@ This file does not list plugin versions or game-specific changes after 0.7.0.
 Before 0.7.0, when plugins had no versions of their own, game changes were part
 of the app release and remain in the history below.
 
-## [Unreleased]
+## [0.39.0] - 2026-12-10
 
 ### Added
 
