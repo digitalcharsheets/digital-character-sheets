@@ -80,8 +80,11 @@ const RULES = [
     specs: ['docs'],
   },
   {
-    pattern: /^src\/lib\/translations/,
-    specs: ['admin', 'pages', 'themes', 'user-menu'],
+    // Словари/типы i18n меняют текст на всех экранах: быстрый набор может
+    // пропустить расхождение, поэтому полный прогон.
+    pattern:
+      /^src\/lib\/i18n(\.|\/)(translations|locale|keys|plugin-messages|interpolate|load|merge)/,
+    specs: 'full',
   },
   {
     pattern: /^src\/components\/admin\//,
@@ -134,8 +137,11 @@ const RULES = [
     specs: 'full',
   },
   {
+    // src/lib содержит и чистую серверную логику, и модули, влияющие на
+    // рендер (экспорт, история, маршруты). `none` давал ложный зелёный;
+    // FAST проверяет ключевые экраны, полный прогон — по желанию.
     pattern: /^src\/lib\//,
-    specs: 'none',
+    specs: FAST,
   },
   {
     pattern: /^package(-lock)?\.json$/,

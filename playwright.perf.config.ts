@@ -7,6 +7,7 @@ import { defineConfig, devices } from '@playwright/test';
  */
 export default defineConfig({
   testDir: './tests/perf',
+  forbidOnly: true,
   fullyParallel: false,
   workers: 1,
   retries: 0,

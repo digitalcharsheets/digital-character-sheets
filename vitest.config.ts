@@ -22,6 +22,13 @@ export default defineConfig({
     environment: 'node',
     // Хостовые тесты и тесты плагинов; тест-кит — в tests/support.
     include: ['tests/**/*.test.ts', 'src/games/*/tests/**/*.test.ts'],
+    benchmark: {
+      include: ['tests/bench/**/*.bench.ts'],
+      exclude: ['**/node_modules/**', '**/.next/**'],
+    },
+    // .next/standalone содержит копии тестов после сборки — не сканируем их
+    // (иначе `vitest bench` находит файлы дважды).
+    exclude: ['**/node_modules/**', '**/.next/**'],
     setupFiles: ['./tests/support/setup.ts'],
     // Файлы изолированы (по умолчанию isolate: true), каждый тест пишет
     // в свой временный DCS_DATA_DIR — реальный ./data не трогается.

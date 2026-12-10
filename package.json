@@ -50,7 +50,7 @@
     "vendor:xlsx": "node scripts/vendor-xlsx.mjs",
     "test:watch": "vitest",
     "test:smoke": "node scripts/smoke.mjs",
-    "bench": "vitest bench --run",
+    "bench": "vitest bench --run --exclude '**/.next/**'",
     "test:load": "node scripts/load.mjs",
     "test:race": "node scripts/race.mjs",
     "test:perf": "node scripts/perf-web.mjs",

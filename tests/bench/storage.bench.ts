@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { afterAll, beforeAll, describe, test } from 'vitest';
+import { beforeAll, describe, test } from 'vitest';
 
 import { appendHistory, readHistory } from '@/lib/character-history';
 import { writeJsonAtomic } from '@/lib/fs-atomic';
@@ -67,10 +67,6 @@ beforeAll(() => {
   process.env.DCS_DATA_DIR = dataDir;
 });
 
-afterAll(() => {
-  fs.rmSync(dataDir, { recursive: true, force: true });
-});
-
 describe('writeJsonAtomic', () => {
   test('100 КБ + fsync', async ({ bench }) => {
     const payload = {
@@ -78,7 +74,7 @@ describe('writeJsonAtomic', () => {
       notes: 'x'.repeat(100_000),
       items: Array.from({ length: 500 }, (_, index) => ({ id: index })),
     };
-    (
+    await (
       await bench('100 КБ + fsync', async () => {
         await writeJsonAtomic(path.join(dataDir, 'bench-write.json'), payload);
       })
@@ -88,7 +84,7 @@ describe('writeJsonAtomic', () => {
 
 describe('character history', () => {
   test('appendHistory при файле ~2 MiB', async ({ bench }) => {
-    (
+    await (
       await bench(
         'appendHistory при файле ~2 MiB',
         {
@@ -114,7 +110,7 @@ describe('character history', () => {
   });
 
   test('readHistory при файле ~2 MiB', async ({ bench }) => {
-    (
+    await (
       await bench(
         'readHistory при файле ~2 MiB',
         {
@@ -135,7 +131,7 @@ for (const records of [100, 1_000, 10_000]) {
     beforeAll(async () => sessionFile(records));
 
     test('isSessionActive читает и валидирует файл', async ({ bench }) => {
-      (
+      await (
         await bench(
           'isSessionActive читает и валидирует файл',
           async () => await countActiveSessions('user-0'),

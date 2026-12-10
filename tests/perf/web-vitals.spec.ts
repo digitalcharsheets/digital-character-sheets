@@ -21,8 +21,12 @@ const LCP_BUDGET_MS = 4000;
 const CLS_BUDGET = 0.1;
 const INPUT_BUDGET_MS = 500;
 const CHARACTER_INP_BUDGET_MS = 200;
-// Факт 2026-12-09 (стенд §2.1): /login 2384 KiB raw, 32 уникальных чанка.
-// Запас ~29%; точный бюджет «факт + 10%» фиксируется в этапе 7.
+// Бюджеты = факт на стенде + 10 % (этап 7, §15.14):
+// /login 2035 KiB, /demo 2401 KiB после этапа 2 (одна локаль).
+const JS_BUDGETS: Readonly<Record<string, number>> = {
+  '/demo': 2_760_000,
+  '/login': 2_300_000,
+};
 const JS_BUDGET_BYTES = 3 * 1024 * 1024;
 const BOOT_REMOVED_BUDGET_MS = 10_000;
 
@@ -149,7 +153,7 @@ for (const path of ['/demo', '/login']) {
 
     expect(perf?.lcp ?? 0).toBeLessThan(LCP_BUDGET_MS);
     expect(perf?.cls ?? 0).toBeLessThan(CLS_BUDGET);
-    expect(js.bytes).toBeLessThan(JS_BUDGET_BYTES);
+    expect(js.bytes).toBeLessThan(JS_BUDGETS[path] ?? JS_BUDGET_BYTES);
   });
 }
 

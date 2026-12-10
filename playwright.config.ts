@@ -53,7 +53,8 @@ export default defineConfig({
     пройдёт со второй.
   */
   retries: 2,
-  forbidOnly: !!process.env.CI,
+  // Безусловно: .only в PR не должен молча сузить прогон до одного теста.
+  forbidOnly: true,
   timeout: 90_000,
 
   expect: {

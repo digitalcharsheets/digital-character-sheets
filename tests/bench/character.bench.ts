@@ -36,12 +36,12 @@ function changedPair(): {
 
 test('normalize + derive', async ({ bench }) => {
   const sheet = bigSheet();
-  (
+  await (
     await bench('normalizeCharacterRecord (DH1, ~50 КБ notes)', () => {
       normalizeCharacterRecord({ ...sheet });
     })
   ).run();
-  (
+  await (
     await bench('applyCharacterDerive (DH1)', () => {
       applyCharacterDerive(sheet);
     })
@@ -50,12 +50,12 @@ test('normalize + derive', async ({ bench }) => {
 
 test('diffCharacterRecords', async ({ bench }) => {
   const { before, after } = changedPair();
-  (
+  await (
     await bench('DH1: все характеристики + notes', () => {
       diffCharacterRecords(before, after);
     })
   ).run();
-  (
+  await (
     await bench('DH1: без изменений (ранний выход)', () => {
       diffCharacterRecords(before, before);
     })

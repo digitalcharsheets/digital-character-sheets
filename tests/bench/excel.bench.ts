@@ -25,7 +25,9 @@ function workbook(count: number) {
 
 test('XLSX.write', async ({ bench }) => {
   const book = workbook(1000);
-  await bench('1000 строк × 4 колонки', () => {
-    XLSX.write(book, { type: 'array', bookType: 'xlsx' });
-  }).run();
+  await (
+    await bench('1000 строк × 4 колонки', () => {
+      XLSX.write(book, { type: 'array', bookType: 'xlsx' });
+    })
+  ).run();
 });
