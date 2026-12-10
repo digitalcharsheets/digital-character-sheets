@@ -59,10 +59,13 @@ of the app release and remain in the history below.
   other owners' parties. The operator script gains `list-parties` and
   `restore-party`.
 - Tests and docs: `tests/unit/api/party-archive*.test.ts`, `parties-trash` and
-  `parties-cascade`; the `table-archive` visual spec plus the archive-tab
-  scenarios; `docs/parties.md`, `docs/api.md`, `docs/data-storage.md`,
-  `docs/security.md`, `docs/testing.md` and `docs/ui-contract.md` describe the
-  archive, the trash and the read-only matrix.
+  `parties-cascade`, the IDOR matrices (`tests/unit/api/party-idor-read.test.ts`
+  and `party-idor-write.test.ts`), the invite rotation/limit/boundary cases
+  and the `restore-party` CLI suite; the `table-archive` visual spec plus the
+  archive-tab scenarios; `docs/parties.md`, `docs/api.md`,
+  `docs/data-storage.md`, `docs/security.md`, `docs/testing.md` and
+  `docs/ui-contract.md` describe the archive, the trash and the read-only
+  matrix.
 - `GET /api/export?tableId=` exports one owner-GM table as a portable table
   (settings, the owner's grants, GM notes, handouts and journal). A table card
   on `/tables` gains **Export table** with a GM-notes warning; the file is
@@ -77,6 +80,12 @@ of the app release and remain in the history below.
   response lists created characters/tables and warning codes; the import
   dialog shows a summary and warnings. A table file is limited to 8 MiB and a
   backup to 20 MiB (`413 payload_too_large`); repeated import creates copies.
+- Operator backup and restore cover tables explicitly: `scripts/dcs-backup.sh`
+  reports the number of `parties/` directories, and
+  `scripts/dcs-restore-test.sh` counts restored tables and parses every
+  `parties/<id>/party.json` before starting the server. The `restore-party`
+  CLI is pinned by a host test: it never overwrites a live table and never
+  follows an unsafe `partyId` from `meta.json`.
 - **Backup All** now includes owner tables: `GET /api/export?tables=1`
   returns the caller's portable tables (empty for a player), and the client
   combines them with the sheets into the 4.0 backup

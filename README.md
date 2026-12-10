@@ -19,11 +19,16 @@ disk, no database, no cloud account. English and Russian UI.
 - **Change history:** every save leaves a readable diff, grouped by game
   sessions, for long campaigns. It is owner-only and bounded; see
   [docs/character-history.md](docs/character-history.md).
+- **Game tables for a GM and players:** membership, per-sheet grants with
+  section permissions, an invite code and link, a table screen with the roster,
+  read-only sheets, GM notes, handouts and a session journal. One edition per
+  table; the owner archives it read-only or moves it to a 14-day trash. See
+  [docs/parties.md](docs/parties.md).
 - Local accounts with a recovery phrase, password change and account deletion;
   optional TOTP two-factor authentication with QR enrollment and one-time
   backup codes.
-- Portable JSON export/import for one sheet or a full backup, plus Excel
-  export.
+- Portable JSON export/import for one sheet or a full backup (sheets and owned
+  tables), plus Excel export.
 - English/Russian UI, light/dark/warm themes, compact sheet view, independent
   text and UI scaling, and an optional «keep the screen on» toggle for long
   sessions.

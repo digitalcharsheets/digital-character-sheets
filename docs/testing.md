@@ -223,7 +223,7 @@ Plugin-specific checks (bulk-editor table columns, custom slots) belong in
 
 ### Scripts and launchers
 
-Two host suites exercise the operations side of the repository, because a
+Three host suites exercise the operations side of the repository, because a
 broken shell helper or launcher is otherwise found only on a deploy:
 
 - `tests/unit/scripts-lib.test.ts` runs `scripts/lib/*.sh` for real. It starts a
@@ -238,6 +238,11 @@ broken shell helper or launcher is otherwise found only on a deploy:
   `scripts/dcs-dev.bat` is exactly one LF line that passes `%*` to
   `%~dp0dcs-dev.mjs`. `cmd.exe` misparses a multi-line LF batch file, so the
   one-line shape is a contract, not a style choice.
+- `tests/unit/scripts-trash-party.test.ts` runs `scripts/trash.mjs
+  restore-party`/`list-parties` against a temporary data directory: a valid
+  copy returns to `parties/<id>` without `meta.json`, a live table is never
+  overwritten, an unsafe `partyId` in `meta.json` is ignored in favour of the
+  directory name, and a copy with no safe id is refused.
 
 Bash-dependent suites are skipped with an explicit reason when bash is absent;
 Node-only checks still run.
@@ -294,14 +299,16 @@ fixtures take the first installed plugin, `PARTY_TEST_SYSTEM`):
 | `tests/unit/parties-access.test.ts` | membership/role matrix, grant lookup, NPC visibility |
 | `tests/unit/parties-grants.test.ts` | full grant replacement, active character, If-Match conflicts, foreign sheet, edition mismatch |
 | `tests/unit/parties-multitable.test.ts` | 10/11 active grants, revoke and promotion, `{locked:true}` without deadlock |
-| `tests/unit/parties-invite.test.ts` | code normalization, HMAC at rest, expiry, maxUses, idempotent join |
+| `tests/unit/parties-invite.test.ts` | code normalization, HMAC at rest, expiry (alive up to the last millisecond, dead exactly at `expiresAt`), maxUses, idempotent join |
 | `tests/unit/api/parties.test.ts` | create/list/detail/patch/delete, owner-only trash |
-| `tests/unit/api/party-invite.test.ts` | issue/status/revoke and validation |
+| `tests/unit/api/party-invite.test.ts` | issue/status/revoke, rotation invalidating the previous code, `429` on the 21st issue per minute, validation |
 | `tests/unit/api/party-grants.test.ts` | route-level 428/409/403 and `*` |
 | `tests/unit/api/party-roster.test.ts` | roster visibility, read-only sheet, `summary_only`, blocked owner |
 | `tests/unit/api/party-docs.test.ts` | GM notes, shared visibility, `gmNotes` removed for players |
 | `tests/unit/api/party-docs-limits.test.ts` | 100-document and 2 MiB quotas, 8 MiB body, archived party |
-| `tests/unit/api/characters-parties.test.ts` | owner-only `GET /api/characters/{id}/parties`, multi-table counts |
+| `tests/unit/api/party-idor-read.test.ts` | read matrix owner/member/stranger/no session across the card, roster, notes, handouts, journal, invite status and the sheet; cross-party `partyId`/`memberId`/`characterId` answer `404`; the party list carries only memberships; malformed ids answer `400`; no uid in any `2xx` |
+| `tests/unit/api/party-idor-write.test.ts` | write matrix for `PATCH`, grants, notes/handouts/journal, invite, archive/restore and delete; a foreign `docId`/`sessionId` is not found inside the caller's party; the archived table is read-only |
+| `tests/unit/api/character-parties.test.ts` | owner-only `GET /api/characters/{id}/parties`, multi-table counts |
 | `tests/unit/api/party-join.test.ts` | `POST /join` idempotency and rate limit |
 | `tests/unit/api/party-archive.test.ts` | owner-only archive/restore, `?archived=1` list split, `409 party_already_archived`/`party_not_archived`, `archivedBy` absent from every response, delete still moves to `.trash/parties`, no display route |
 | `tests/unit/api/party-archive-readonly.test.ts` | archived read-only matrix: `PATCH`, invite, grants, notes/handouts and journal writes answer `403 party_archived`; card, archive list, roster and the sheet through a grant stay readable for both roles; the owner still deletes to trash |

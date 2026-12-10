@@ -829,8 +829,16 @@ toward the account quota).
 
 ## Backup and restore
 
-The whole account state is the data directory. `scripts/dcs-backup.sh`
-archives it with rotation and a checksum:
+The whole account state is the data directory. Tables live in `parties/`
+inside it, so a backup includes them, their documents and their trash; the
+archive keeps the `archivedAt` marker and `.trash/parties` entries exactly as
+they were on disk. `scripts/dcs-backup.sh` reports the number of tables next
+to users and sheets, and `scripts/dcs-restore-test.sh` counts restored tables
+and parses every `parties/<id>/party.json` before starting the server, so a
+broken table file fails the restore check instead of surfacing at the first
+table open.
+
+`scripts/dcs-backup.sh` archives the directory with rotation and a checksum:
 
 ```bash
 bash scripts/dcs-backup.sh \
