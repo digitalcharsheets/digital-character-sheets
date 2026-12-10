@@ -39,6 +39,25 @@ set -Eeuo pipefail
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$APP_DIR"
 
+# Удалённый прогон — как в predeploy.sh (docs/development.md#remote-gates).
+# Перезапись эталонов остаётся локальной: PNG коммитятся, а адаптер забирает
+# только отчёты, поэтому удалённая перезапись потерялась бы молча.
+source "$APP_DIR/scripts/lib/remote.sh"
+if DCS_REMOTE_CMD="$(dcs_remote_cmd "$APP_DIR")"; then
+  DCS_REMOTE_LOCAL_ONLY=0
+  for arg in "$@"; do
+    case "$arg" in
+      --base-url | -h | --help | --update | --update-snapshots | --update-snapshots=*)
+        DCS_REMOTE_LOCAL_ONLY=1
+        ;;
+    esac
+  done
+  if [ "$DCS_REMOTE_LOCAL_ONLY" -eq 0 ]; then
+    printf '→ удалённый прогон: %s\n' "$DCS_REMOTE_CMD" >&2
+    exec $DCS_REMOTE_CMD bash "scripts/visual.sh" "$@"
+  fi
+fi
+
 BUILD=1
 BASE_URL=""
 PORT=""
