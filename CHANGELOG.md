@@ -18,6 +18,22 @@ This file does not list plugin versions or game-specific changes after 0.7.0.
 Before 0.7.0, when plugins had no versions of their own, game changes were part
 of the app release and remain in the history below.
 
+## [0.39.2] - 2026-12-10
+
+### Changed
+
+- The character and table creation wizards share one action pattern: a
+  `CreateStepHeader` with the step title, explanation and **Back** on the right,
+  and a bottom-right `CardFooter` with **Cancel** (outline) and the primary
+  **Create character** / **Create table** button. The table wizard no longer
+  keeps a second back button next to the submit or puts the primary action on
+  the left, and every game's create form aligns its footer the same way.
+- The dashboard's dashed **Create table** and **Create character** tiles are
+  one component now: the same border, hover colour, icon and height, with
+  parallel labels. The game/edition chip on a table card uses the same
+  `EditionBadge` as a character card, so the same pair of names looks identical
+  in both sections.
+
 ## [0.39.1] - 2026-12-10
 
 ### Added
