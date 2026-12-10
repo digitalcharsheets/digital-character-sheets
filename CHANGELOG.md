@@ -18,6 +18,30 @@ This file does not list plugin versions or game-specific changes after 0.7.0.
 Before 0.7.0, when plugins had no versions of their own, game changes were part
 of the app release and remain in the history below.
 
+## [0.39.3] - 2026-12-10
+
+### Added
+
+- A GM adds their own sheets to the table as **NPC**: `PUT
+  /api/parties/{id}/npcs` replaces only the GM's `kind: npc` grants, and
+  `visibleToPlayers` hides an NPC from players while keeping it in the GM
+  roster. The table screen gets **Add NPC** and a one-click visibility switch
+  on each GM-owned NPC card.
+- The player's **Characters & access** dialog edits the access of an attached
+  sheet: **full sheet** or **summary only**, and the notes, sheet-notes,
+  backstory and quests sections. **Remove from table** unsets the grant; the
+  same dialog opens during the join flow and from the player's own card after
+  it.
+- **Join by code** is available from the **Tables (N)** popover in a sheet
+  header: it opens the existing `/join/<code>` confirmation, and the sheet can
+  be attached from the table.
+
+### Changed
+
+- `PUT /api/parties/{id}/grants` keeps its shape; the new NPC collection is a
+  sibling endpoint with the same `If-Match: <grantsRev>` contract, 8 MiB body
+  limit and edition/ownership checks. OpenAPI and `docs/api.md` describe it.
+
 ## [0.39.2] - 2026-12-10
 
 ### Changed
