@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-import { getGameModule } from '@/games/registry';
+import { getGameModuleAsync } from '@/games/registry-meta';
 import { entityTag, respondWithEntityTag } from '@/lib/api/etag';
 import { jsonError, unauthorized } from '@/lib/api/respond';
 import { applyCharacterOrder } from '@/lib/character-order';
@@ -86,7 +86,7 @@ export async function POST(request: Request) {
     return jsonError(access.status, access.error, access.reason);
   }
 
-  const gameModule = getGameModule(access.systemId);
+  const gameModule = await getGameModuleAsync(access.systemId);
   if (!gameModule) {
     return jsonError(
       400,

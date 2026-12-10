@@ -14,12 +14,10 @@ import { UnknownSheetView } from '@/components/sheets/unknown-sheet-view';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/context/language-context';
 import { SharedCharacterProvider } from '@/context/shared-character-context';
-import {
-  getCharacterModule,
-  resolveCharacterSystemId,
-} from '@/games/character-system';
+import { resolveCharacterSystemId } from '@/games/character-system-meta';
 import { getGameFavicon } from '@/games/favicons';
 import { useCompactSectionScroll } from '@/hooks/use-compact-section-scroll';
+import { useGameModule } from '@/hooks/use-game-module';
 import { useGameUiSlots } from '@/hooks/use-game-ui-slots';
 import { useViewportFlags } from '@/hooks/use-viewport-flags';
 import type { SharedHistoryPage } from '@/lib/history-types';
@@ -58,7 +56,7 @@ export function SharedSheetView({
   useCompactSectionScroll(activeCompactSection, isPhoneView);
   const systemId = resolveCharacterSystemId(character);
   const uiSlots = useGameUiSlots(systemId);
-  const gameModule = getCharacterModule(character);
+  const { gameModule } = useGameModule(systemId);
   const historyConfig = gameModule?.history;
   const sheetRef = useRef<HTMLDivElement>(null);
 
@@ -198,7 +196,7 @@ export function SharedSheetView({
 
         {tab === 'history' && history ? (
           <SharedHistoryView history={history} historyConfig={historyConfig} />
-        ) : gameModule ? (
+        ) : systemId ? (
           <div ref={sheetRef} data-testid="shared-sheet">
             <CharacterSheet
               character={character}
