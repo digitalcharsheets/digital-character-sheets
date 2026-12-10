@@ -63,6 +63,8 @@ export const ENGINES_REGISTRY_PATH = join(
 );
 export const SYNC_REGISTRY_PATH = join(GAMES_DIR, 'registry.sync.generated.ts');
 export const I18N_REGISTRY_PATH = join(GAMES_DIR, 'i18n.generated.ts');
+export const I18N_EN_PATH = join(GAMES_DIR, 'i18n.en.generated.ts');
+export const I18N_RU_PATH = join(GAMES_DIR, 'i18n.ru.generated.ts');
 export const GAMES_DEFS_PATH = join(GAMES_DIR, 'games.generated.ts');
 export const I18N_KEYS_PATH = join(GAMES_DIR, 'i18n.keys.generated.ts');
 export { MANIFEST_FILE };
@@ -735,6 +737,99 @@ ${engineLoaders}
 }
 
 /**
+ * Текст `i18n.<locale>.generated.ts` — словари **одной** локали. Нужен для
+ * ленивой загрузки: первый кадр получает только активную локаль, вторая
+ * подгружается при переключении.
+ *
+ * @param {{dirName: string, manifest: any}[]} plugins
+ * @param {string} locale
+ */
+export function renderLocaleI18n(plugins, locale) {
+  const sorted = [...plugins]
+    .filter(({ manifest }) => typeof manifest.i18n?.[locale] === 'string')
+    .sort((a, b) => a.manifest.id.localeCompare(b.manifest.id, 'en'));
+
+  const imports = [
+    ...sorted.map(({ manifest }) => {
+      const camel = manifest.id.replace(/[-_]+(.)?/g, (_, chr) =>
+        chr ? chr.toUpperCase() : '',
+      );
+      const rel = manifest.i18n[locale];
+      const isJson = rel.endsWith('.json');
+      const spec = `./${manifest.id}/${rel.replace(/\.(ts|tsx|json)$/, '')}${isJson ? '.json' : ''}`;
+      const local = `${camel}${localeSuffix(locale)}`;
+      return {
+        spec,
+        text: isJson
+          ? `import ${local} from '${spec}';`
+          : `import { ${locale} as ${local} } from '${spec}';`,
+      };
+    }),
+    {
+      spec: './types',
+      text: "import type { PluginLocalizedMessages } from './types';",
+    },
+  ]
+    .sort((a, b) => a.spec.localeCompare(b.spec, 'en'))
+    .map((statement) => statement.text)
+    .join('\n');
+
+  const entries = sorted
+    .map(({ manifest }) => {
+      const camel = manifest.id.replace(/[-_]+(.)?/g, (_, chr) =>
+        chr ? chr.toUpperCase() : '',
+      );
+      return `  ${tsKey(manifest.id)}: { ${locale}: ${camel}${localeSuffix(locale)} },`;
+    })
+    .join('\n');
+
+  const gameDefinitions = collectGameDefinitions(plugins);
+  const gameKeys = gameDefinitions
+    .map((game) => {
+      const lines = [];
+      for (const [suffix, value] of [
+        ['name', game.name[locale]],
+        ['description', game.description[locale]],
+      ]) {
+        const key = `games.generated.${game.id}.${suffix}`;
+        const inline = `    '${key}': ${tsString(value)},`;
+        lines.push(
+          inline.length <= 80
+            ? inline
+            : `    '${key}':\n      ${tsString(value)},`,
+        );
+      }
+      return lines.join('\n');
+    })
+    .join('\n');
+
+  return `/**
+ * ─── AUTO-GENERATED — НЕ РЕДАКТИРОВАТЬ ─────────────────────────────────────
+ * Словари плагинов и семейств игр для локали \`${locale}\` (ленивая загрузка:
+ * первый кадр получает только активную локаль).
+ *
+ * Пересобрать:  npm run plugins:generate
+ * Проверить:    npm run plugins:check
+ */
+${imports}
+
+/** Словари по \`systemId\` для локали \`${locale}\`. */
+export const generatedI18n: Readonly<
+  Record<string, PluginLocalizedMessages>
+> = {
+${entries}
+};
+
+/** Названия и описания семейств игр для локали \`${locale}\`. */
+export const generatedGameI18n: Record<string, Record<string, string>> = {
+  ${locale}: {
+${gameKeys}
+  },
+};
+`;
+}
+
+/**
  * Текст `i18n.generated.ts` — словари плагинов без импорта их модулей.
  *
  * Зачем отдельный файл: `src/lib/i18n` нужен до инициализации реестра
@@ -990,6 +1085,8 @@ export function buildRegistry({
     enginesContent: renderEngineLoadersRegistry(plugins),
     syncContent: renderSyncRegistry(plugins),
     i18nContent: renderI18nRegistry(plugins),
+    i18nEnContent: renderLocaleI18n(plugins, 'en'),
+    i18nRuContent: renderLocaleI18n(plugins, 'ru'),
     gamesContent: renderGameDefinitions(plugins),
     i18nKeysContent: renderI18nKeys(plugins),
   };
@@ -1024,6 +1121,8 @@ function main(argv) {
     enginesContent,
     syncContent,
     i18nContent,
+    i18nEnContent,
+    i18nRuContent,
     gamesContent,
     i18nKeysContent,
   } = buildRegistry();
@@ -1053,6 +1152,8 @@ function main(argv) {
       ],
       ['registry.sync.generated.ts', SYNC_REGISTRY_PATH, syncContent],
       ['i18n.generated.ts', I18N_REGISTRY_PATH, i18nContent],
+      ['i18n.en.generated.ts', I18N_EN_PATH, i18nEnContent],
+      ['i18n.ru.generated.ts', I18N_RU_PATH, i18nRuContent],
       ['games.generated.ts', GAMES_DEFS_PATH, gamesContent],
       ['i18n.keys.generated.ts', I18N_KEYS_PATH, i18nKeysContent],
     ];
@@ -1088,6 +1189,8 @@ function main(argv) {
   writeFileSync(ENGINES_REGISTRY_PATH, enginesContent, 'utf8');
   writeFileSync(SYNC_REGISTRY_PATH, syncContent, 'utf8');
   writeFileSync(I18N_REGISTRY_PATH, i18nContent, 'utf8');
+  writeFileSync(I18N_EN_PATH, i18nEnContent, 'utf8');
+  writeFileSync(I18N_RU_PATH, i18nRuContent, 'utf8');
   writeFileSync(GAMES_DEFS_PATH, gamesContent, 'utf8');
   writeFileSync(I18N_KEYS_PATH, i18nKeysContent, 'utf8');
   console.log(

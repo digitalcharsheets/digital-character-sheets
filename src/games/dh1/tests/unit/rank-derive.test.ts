@@ -19,7 +19,7 @@ import {
   normalizeAllCharacters,
   type NormalizeCharactersReport,
 } from '@/lib/character-schema';
-import { translations } from '@/lib/i18n';
+import { translations } from '@/lib/i18n/translations';
 
 import { removeDir, useTempDataDir } from '@tests/support';
 

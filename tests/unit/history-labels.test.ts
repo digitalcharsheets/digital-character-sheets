@@ -13,7 +13,7 @@ import {
   resolveHistoryLabel,
 } from '@/lib/history-labels';
 import type { HistoryChange } from '@/lib/history-types';
-import { translations } from '@/lib/i18n';
+import { translations } from '@/lib/i18n/translations';
 
 /**
  * ─── LANDMARK: HISTORY LABELS (HOST) ────────────────────────────────────

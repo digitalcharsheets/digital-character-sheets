@@ -15,7 +15,7 @@ import {
   loadGameUiSlots,
 } from '@/games/registry';
 import type { GameUiSlots } from '@/games/types';
-import { translations } from '@/lib/i18n';
+import { translations } from '@/lib/i18n/translations';
 
 import { hasPlugin } from '@tests/support';
 

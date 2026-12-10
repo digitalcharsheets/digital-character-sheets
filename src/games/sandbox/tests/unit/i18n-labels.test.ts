@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { translations } from '@/lib/i18n';
+import { translations } from '@/lib/i18n/translations';
 
 /**
  * ─── LANDMARK: SANDBOX DICTIONARY USAGE GUARD ────────────────────────────

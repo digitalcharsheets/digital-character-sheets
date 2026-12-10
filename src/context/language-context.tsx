@@ -5,17 +5,18 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from 'react';
 
 import {
   interpolate,
   pluralForm,
-  translations,
   type PluralKey,
   type TranslationKey,
   type TranslationVars,
 } from '@/lib/i18n';
+import { loadTranslations, type Messages } from '@/lib/i18n/load';
 import {
   DEFAULT_LANGUAGE,
   isLanguage,
@@ -49,6 +50,8 @@ const LanguageContext = createContext<LanguageContextType | undefined>(
   undefined,
 );
 
+const EMPTY_MESSAGES: Messages = {};
+
 /**
  * ─── LANDMARK: LANGUAGE PROVIDER ────────────────────────────────────────────
  * Начальный язык приходит пропом из root layout: его уже прочитал сервер из
@@ -62,11 +65,21 @@ const LanguageContext = createContext<LanguageContextType | undefined>(
 export function LanguageProvider({
   children,
   initialLanguage = DEFAULT_LANGUAGE,
+  initialMessages,
 }: {
   children: React.ReactNode;
   initialLanguage?: Language;
+  /**
+   * Словарь активной локали, который сервер уже загрузил для первого кадра.
+   * Вторая локаль грузится только при переключении.
+   */
+  initialMessages?: Messages;
 }) {
   const [language, setLanguageState] = useState<Language>(initialLanguage);
+  const [messages, setMessages] = useState<Messages | undefined>(
+    initialMessages,
+  );
+  const messagesRef = useRef<Messages | undefined>(initialMessages);
 
   // `<html lang>` обязан совпадать с текстами: сервер ставит его сразу,
   // клиент — при каждом переключении и при возврате вкладки.
@@ -104,11 +117,31 @@ export function LanguageProvider({
     const onStorage = (event: StorageEvent) => {
       if (event.key !== LANGUAGE_STORAGE_KEY) return;
       const next = parseLanguage(event.newValue);
-      if (next) setLanguageState(next);
+      if (next) {
+        setLanguageState(next);
+        void loadTranslations(next).then((loaded) => {
+          messagesRef.current = loaded;
+          setMessages(loaded);
+        });
+      }
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
   }, [initialLanguage]);
+
+  /** Догрузить словарь, если сервер/тест не передал его синхронно. */
+  useEffect(() => {
+    if (messagesRef.current) return;
+    let active = true;
+    void loadTranslations(language).then((loaded) => {
+      if (!active) return;
+      messagesRef.current = loaded;
+      setMessages(loaded);
+    });
+    return () => {
+      active = false;
+    };
+  }, [language]);
 
   const setLanguage = useCallback((lang: Language) => {
     if (!isLanguage(lang)) return;
@@ -120,9 +153,15 @@ export function LanguageProvider({
     } catch {
       // Хранилище недоступно — cookie остаётся источником истины.
     }
+    void loadTranslations(lang).then((loaded) => {
+      messagesRef.current = loaded;
+      setMessages(loaded);
+    });
   }, []);
 
-  const dict = translations[language];
+  // Пока словарь не пришёл, t() возвращает ключи: первый кадр без мигания
+  // обеспечивает сервер, передавая activeMessages синхронно.
+  const dict = messages ?? EMPTY_MESSAGES;
   // Ключи всегда полные (`namespace.key`): suffix-fallback эпохи перехода
   // удалён; namespaced-ключи проверяет tests/unit/translations.test.ts.
   const translate = (key: string, vars?: TranslationVars) =>

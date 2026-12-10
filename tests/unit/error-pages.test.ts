@@ -5,7 +5,7 @@ import {
   ERROR_PAGE_CODES,
   parseErrorPageCode,
 } from '@/lib/error-pages';
-import { translations } from '@/lib/i18n';
+import { translations } from '@/lib/i18n/translations';
 
 /**
  * ─── LANDMARK: ERROR STATUS CONTRACT ───────────────────────────────────────

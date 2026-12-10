@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { dh1CreationHintsMarkdown } from '@/games/dh1/creation-hints';
-import { translations } from '@/lib/i18n';
+import { translations } from '@/lib/i18n/translations';
 import type { Language } from '@/lib/language';
 
 /**

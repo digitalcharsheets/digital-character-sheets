@@ -22,7 +22,7 @@ import {
   EXPORT_FORMAT_VERSION,
   LEGACY_EXPORT_APP_NAMES,
 } from './export-shared';
-import { translations } from './i18n';
+import { translations } from './i18n/translations';
 import { Character } from './types';
 
 /** Конфиг секций экспорта; тип живёт в контракте модулей. */

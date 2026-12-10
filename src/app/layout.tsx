@@ -24,6 +24,7 @@ import { LocalAuthProvider } from '@/context/local-auth-context';
 import { listPluginManifests } from '@/games/registry-meta';
 import { getAppInfo } from '@/lib/app-info';
 import { getInstanceConfig } from '@/lib/config';
+import { loadTranslations } from '@/lib/i18n/load';
 import {
   LANGUAGE_COOKIE,
   resolveLanguage,
@@ -204,6 +205,8 @@ export default async function RootLayout({
     cookie: cookieStore.get(LANGUAGE_COOKIE)?.value,
     acceptLanguage: requestHeaders.get('accept-language'),
   });
+  // SSR-first: первый HTML уже на активной локали; вторая локаль не грузится.
+  const initialMessages = await loadTranslations(language);
 
   /*
     Публичная часть настроек — в провайдер: клиенту нужны включённость
@@ -259,7 +262,10 @@ export default async function RootLayout({
         >
           <InstanceConfigProvider config={publicConfig}>
             <LocalAuthProvider>
-              <LanguageProvider initialLanguage={language}>
+              <LanguageProvider
+                initialLanguage={language}
+                initialMessages={initialMessages}
+              >
                 <CharacterProvider>
                   {/* LANDMARK: UI_SCALE_WRAPPER_INTEGRATION */}
                   <UIScaleWrapper>

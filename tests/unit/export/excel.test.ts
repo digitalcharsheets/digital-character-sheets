@@ -11,7 +11,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import * as XLSX from 'xlsx';
 
 import { EXPORT_APP_NAME, exportCharacterToExcel } from '@/lib/export-utils';
-import { translations } from '@/lib/i18n';
+import { translations } from '@/lib/i18n/translations';
 
 import { hasPlugin, makeCharacter } from '@tests/support';
 
