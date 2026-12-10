@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 
-import { listCatalog } from '@/games/character-system';
-import { listGameModules } from '@/games/registry';
+import { getGameDefinition } from '@/games/games';
+import { listPluginManifests } from '@/games/plugin-manifests';
+import { getGameModuleAsync, type AnyGameModule } from '@/games/registry-meta';
 import { getInstanceConfig } from '@/lib/config';
 import {
   canCreateWithModule,
@@ -29,12 +30,42 @@ import { pickSiteName } from '@/lib/site-name';
  * Используется мастером создания (/new) и шапкой сайта (переопределённый
  * заголовок из game-catalog.json). Секретов здесь нет: только ключи i18n.
  */
+/**
+ * Каталог для API: модули грузятся лениво и асинхронно (1.2f), но ответ
+ * сохраняет прежнюю форму (`game` + `editions` с nameKey/descriptionKey).
+ */
+async function loadCatalog() {
+  const manifests = listPluginManifests();
+  const modules = (
+    await Promise.all(
+      manifests.map((manifest) => getGameModuleAsync(manifest.id)),
+    )
+  ).filter((gameModule): gameModule is AnyGameModule => Boolean(gameModule));
+
+  const byGame = new Map<
+    string,
+    {
+      game: NonNullable<ReturnType<typeof getGameDefinition>>;
+      editions: AnyGameModule[];
+    }
+  >();
+  for (const gameModule of modules) {
+    const game = getGameDefinition(gameModule.gameId);
+    if (!game) continue;
+    const entry = byGame.get(game.id) ?? { game, editions: [] };
+    entry.editions.push(gameModule);
+    byGame.set(game.id, entry);
+  }
+  return [...byGame.values()].sort((a, b) => a.game.order - b.game.order);
+}
+
 export async function GET(request: Request) {
   const actor = await getRequestActor(request);
   const catalog = await readGameCatalog();
+  const gameModules = await loadCatalog();
 
   const games = [];
-  for (const { game, editions } of listCatalog()) {
+  for (const { game, editions } of gameModules) {
     const visibleEditions = [];
     for (const gameModule of editions) {
       if (!(await canCreateWithModule(actor.role, gameModule.id, catalog))) {
@@ -59,9 +90,11 @@ export async function GET(request: Request) {
     }
   }
 
+  const flatModules = gameModules.flatMap(({ editions }) => editions);
+
   // Демо-лендинг: роль не участвует, иначе админ видел бы на демо больше.
   const demoEditions = [];
-  for (const gameModule of listGameModules()) {
+  for (const gameModule of flatModules) {
     if (!(await isModuleEnabled(gameModule.id, catalog))) continue;
     if ((await getModuleStatus(gameModule.id, catalog)) !== 'published') {
       continue;
@@ -78,7 +111,7 @@ export async function GET(request: Request) {
 
   // Отключённые плагины нужны странице листа для read-only режима.
   const disabled = [];
-  for (const gameModule of listGameModules()) {
+  for (const gameModule of flatModules) {
     if (!(await isModuleEnabled(gameModule.id, catalog))) {
       disabled.push(gameModule.id);
     }

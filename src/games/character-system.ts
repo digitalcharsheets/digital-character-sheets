@@ -2,13 +2,7 @@ import {
   resolveCharacterSystemId,
   type CharacterSystemSource,
 } from './character-system-meta';
-import { listGameDefinitions } from './games';
-import {
-  getGameModule,
-  listGameModulesForGame,
-  type AnyGameModule,
-} from './registry';
-import type { GameDefinition } from './types';
+import { getGameModule, type AnyGameModule } from './registry';
 
 /**
  * ─── LANDMARK: CHARACTER SYSTEM RESOLUTION ────────────────────────────────
@@ -33,17 +27,4 @@ export function getCharacterModule(
 ): AnyGameModule | undefined {
   const systemId = resolveCharacterSystemId(character);
   return systemId ? getGameModule(systemId) : undefined;
-}
-
-export interface CatalogGame {
-  game: GameDefinition;
-  editions: readonly AnyGameModule[];
-}
-
-/** Игры и их редакции в порядке показа (шаг 1–2 мастера создания). */
-export function listCatalog(): CatalogGame[] {
-  return listGameDefinitions().map((game) => ({
-    game,
-    editions: listGameModulesForGame(game.id),
-  }));
 }

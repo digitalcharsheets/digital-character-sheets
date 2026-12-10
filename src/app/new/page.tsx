@@ -1,8 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import dynamic from 'next/dynamic';
-import Link from 'next/link';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 
 import {
@@ -26,8 +24,9 @@ import {
 import { ChoiceTile } from '@/components/ui/choice-tile';
 import { useTranslation } from '@/context/language-context';
 import { useLocalAuth } from '@/context/local-auth-context';
-import { listCatalog } from '@/games/character-system';
-import { getGameModule, listGameModules } from '@/games/registry';
+import { getGameDefinition } from '@/games/games';
+import { listPluginManifests } from '@/games/plugin-manifests';
+import { useGameModule } from '@/hooks/use-game-module';
 import { characterPath } from '@/lib/routes';
 
 /**
@@ -41,14 +40,6 @@ import { characterPath } from '@/lib/routes';
  * на сервере). Если запрос не удался, показываем fallback по defaultStatus
  * реестра — страница остаётся рабочей без переопределений каталога.
  */
-
-// Формы модулей грузятся лениво: в бандл попадает только выбранная редакция.
-const FORM_COMPONENTS = new Map(
-  listGameModules().map((gameModule) => [
-    gameModule.id,
-    dynamic(gameModule.components.loadCreateForm),
-  ]),
-);
 
 type WizardStep = 1 | 2 | 3;
 
@@ -73,21 +64,26 @@ interface GamesResponse {
 
 /** Fallback без сервера: только опубликованные по умолчанию редакции. */
 function fallbackCatalog(): CatalogGame[] {
-  return listCatalog()
-    .map(({ game, editions }) => ({
-      id: game.id,
-      nameKey: game.nameKey,
-      descriptionKey: game.descriptionKey,
-      editions: editions
-        .filter((gameModule) => gameModule.defaultStatus === 'published')
-        .map((gameModule) => ({
-          id: gameModule.id,
-          nameKey: gameModule.nameKey,
-          descriptionKey: gameModule.descriptionKey,
-          status: gameModule.defaultStatus,
-        })),
-    }))
-    .filter((game) => game.editions.length > 0);
+  return listPluginManifests()
+    .filter((manifest) => manifest.defaultStatus === 'published')
+    .map((manifest) => {
+      const gameDefinition = getGameDefinition(manifest.gameId);
+      return {
+        id: manifest.gameId,
+        nameKey: gameDefinition?.nameKey ?? `games.${manifest.gameId}.name`,
+        descriptionKey:
+          gameDefinition?.descriptionKey ??
+          `games.${manifest.gameId}.description`,
+        editions: [
+          {
+            id: manifest.id,
+            nameKey: `games.${manifest.id}.name`,
+            descriptionKey: `games.${manifest.id}.description`,
+            status: manifest.defaultStatus,
+          },
+        ],
+      };
+    });
 }
 
 function CreateStepHeader({
@@ -164,12 +160,17 @@ export default function ManualCharacterCreationPage() {
         )
       : undefined);
   const edition = game?.editions.find((item) => item.id === editionParam);
-  const selectedModule = edition ? getGameModule(edition.id) : undefined;
+  const { gameModule: selectedModule } = useGameModule(edition?.id);
 
-  const step: WizardStep = selectedModule ? 3 : game ? 2 : 1;
-  const Form = selectedModule
-    ? FORM_COMPONENTS.get(selectedModule.id)
-    : undefined;
+  const step: WizardStep = edition ? 3 : game ? 2 : 1;
+  // Форма выбранной редакции грузится динамически вместе с движком.
+  const Form = useMemo(
+    () =>
+      selectedModule
+        ? lazy(selectedModule.components.loadCreateForm)
+        : undefined,
+    [selectedModule],
+  );
 
   const go = (query = '') => router.push(`/new${query}`);
 
@@ -285,11 +286,19 @@ export default function ManualCharacterCreationPage() {
           </>
         )}
 
-        {step === 3 && game && selectedModule && (
+        {step === 3 && game && edition && (
           <div data-testid="create-step-form">
             <CreateStepHeader
-              title={`${tUnsafe(game.nameKey)} · ${tUnsafe(selectedModule.nameKey)}`}
-              description={tUnsafe(selectedModule.descriptionKey)}
+              title={`${tUnsafe(game.nameKey)} · ${
+                selectedModule
+                  ? tUnsafe(selectedModule.nameKey)
+                  : tUnsafe(edition.nameKey)
+              }`}
+              description={
+                selectedModule
+                  ? tUnsafe(selectedModule.descriptionKey)
+                  : tUnsafe(edition.descriptionKey)
+              }
               backLabel={t('games.backToEditions')}
               onBack={() => go(`?game=${encodeURIComponent(game.id)}`)}
               testId="create-back-editions"
@@ -303,17 +312,25 @@ export default function ManualCharacterCreationPage() {
               </div>
             )}
             {Form ? (
-              <Form
-                onCreated={(characterId, completion) =>
-                  // Плагин сам просит панель после создания (SDK:
-                  // CreateFormCompletion); ядро не знает правил игры.
-                  router.push(
-                    `${characterPath(characterId)}${
-                      completion?.openNotes ? '?panel=notes' : ''
-                    }`,
-                  )
+              <Suspense
+                fallback={
+                  <p className="text-muted-foreground text-sm">
+                    {t('common.loading')}
+                  </p>
                 }
-              />
+              >
+                <Form
+                  onCreated={(characterId, completion) =>
+                    // Плагин сам просит панель после создания (SDK:
+                    // CreateFormCompletion); ядро не знает правил игры.
+                    router.push(
+                      `${characterPath(characterId)}${
+                        completion?.openNotes ? '?panel=notes' : ''
+                      }`,
+                    )
+                  }
+                />
+              </Suspense>
             ) : (
               <p className="text-destructive-soft-foreground text-sm">
                 {t('common.error')}

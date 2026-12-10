@@ -22,7 +22,7 @@ import { useCharacterContext } from '@/context/character-context';
 import { useTranslation } from '@/context/language-context';
 import { useLocalAuth } from '@/context/local-auth-context';
 import { resolveCharacterSystemId } from '@/games/character-system';
-import { listGameModules, type AnyGameModule } from '@/games/registry';
+import type { AnyGameModule } from '@/games/registry-meta';
 import type {
   BulkEditorTab,
   BulkEditorTable,
@@ -348,7 +348,16 @@ export default function StatsEditorPage() {
     });
   }, [flashStatus, hasPendingSaves]);
 
-  const modules = useMemo(() => listGameModules(), []);
+  const [modules, setModules] = useState<AnyGameModule[]>([]);
+  useEffect(() => {
+    let active = true;
+    void import('@/games/registry').then((registry) => {
+      if (active) setModules([...registry.listGameModules()]);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
   const slotsById = useAllGameUiSlots();
   const tables = useMemo<BulkTableEntry[]>(
     () =>
