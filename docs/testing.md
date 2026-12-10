@@ -200,7 +200,8 @@ Plugin-specific checks (bulk-editor table columns, custom slots) belong in
 - Covered areas: auth and profile updates, account deletion, recovery, file
   storage/locks/atomic writes, character schema v2 migration and the DH1
   `5 → 6` legacy-to-notes step, skill characteristics (field + old-name
-  suffix), condition kinds including `implant`/`blessing`, export/import 3.0
+  suffix), condition kinds including `implant`/`blessing`, export/import 4.0
+  (the 3.0 envelope is still accepted)
   (JSON and Excel), the game registry/module contract, game catalog visibility
   and module-access matrix, translations parity and hardcoded-UI checks, unused
   dictionary keys per edition,
@@ -307,7 +308,10 @@ fixtures take the first installed plugin, `PARTY_TEST_SYSTEM`):
 | `tests/unit/api/party-archive-invite.test.ts` | an archived party cannot issue or revoke an invite (`403 party_archived`); the status read stays allowed and never returns the code |
 | `tests/unit/parties-trash.test.ts` | `PartyTrashMeta` (version/kind/`partyId`/retention), delete → `.trash/parties` + `.bak`, expired entry removed by cleanup, archive never auto-deleted, operator-restore fixture |
 | `tests/unit/parties-cascade.test.ts` | account deletion cascade (owned party trashed, membership and grants removed from other owners' parties, failures logged), character archive keeping grants and restoring access, no deadlock under `{locked:true}` |
-| `tests/support/party-fixtures.ts` | shared party/player/sheet fixtures |
+| `tests/unit/export/portable-table.test.ts` | owner-only portable table: no uid/member ids/invite hash, restricted visibility and owner attendance, grant limits, parser rejects bad modes/dates/member-id visibility, scenes/unknown fields only warn |
+| `tests/unit/api/export-table.test.ts` | `GET /api/export?tableId=`: owner-only table JSON, member `403 gm_required`, non-member `404`, bad id `400`, archived table with `archivedAt`, `?tables=1` owner list, no secrets |
+| `tests/unit/api/import.test.ts` | `POST /api/import`: full 4.0 round-trip with new ids and mapped grants, documents/journal restored, repeat import = copy, per-table import warns about unresolved grants, 3.0 still imports, oversized table `413` |
+| `tests/support/party-fixtures.ts`, `tests/support/table-fixtures.ts` | shared party/player/sheet and portable-table fixtures |
 
 ## Integration tests
 
@@ -729,7 +733,7 @@ OS or missing fonts.
 | Spec | Covers |
 | --- | --- |
 | `pages.spec.ts` | Login (sign-in, registration, recovery), dashboard, `/demo`, settings, creation wizard, import dialog and the post-import creation review |
-| `tables.spec.ts` | `/tables` list (en/ru/empty), the creation wizard, invite code/QR, `/join` confirmation and a real join; the GM table (overview, roster search, notes, journal, read-only sheet) and the player table; axe on the table screen |
+| `tables.spec.ts` | `/tables` list (en/ru/empty), the creation wizard, invite code/QR, `/join` confirmation and a real join; the GM table (overview, roster search, notes, journal, read-only sheet) and the player table; the owner table-export dialog and the **Backup All** download (4.0 envelope with owner tables); axe on the table screen |
 | `sheet-tables.spec.ts` | "Tables (N)" in the sheet header: owner-only table list, multi-table warning and links back to the tables |
 | `reset-password.spec.ts` | `/reset-password`: the unavailable-email state and the request form (mail status mocked) that follows the sign-in layout |
 | `import-i18n.spec.ts` | Import errors come from parser reason codes in both languages; Russian diagnostics never leak into the English UI |

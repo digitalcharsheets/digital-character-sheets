@@ -81,7 +81,8 @@ src/lib (session, storage, auth)    ← path and format validation
 | Guessed or leaked share link replayed after revoke, expiry, block or account deletion | The link is a 256-bit token stored only as SHA-256; every open re-checks expiry, the owner profile and the block state; deleting a sheet/account revokes the record ([`src/lib/shares.ts`](../src/lib/shares.ts)) |
 | Share page leaking the owner, a denied section or becoming editable | The public page derives the owner from the token, strips denied content, `userId`/`__*`, has no public write API, and renders through a no-op read-only context |
 | Cross-site scripting and framing | CSP, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, no third-party image optimizer |
-| Import route abused to create accounts | The Firestore import is not part of the public runtime |
+| Import route abused to create accounts or take over another account's data | The Firestore import is not part of the runtime (`GET` answers `405`); the JSON import is authenticated, takes the owner from the session, creates only the caller's data with new ids, and never writes an id or path from the file (invariant 18) |
+| An oversized import exhausting memory | The request body is capped at 20 MiB and a table file at 8 MiB before parsing; larger files get `413 payload_too_large`, no truncation |
 | Oversized or malformed JSON breaking a sheet | Module schema validation on write, request body limit |
 | Read or modify a party/sheet by guessing `partyId`/`memberId` | Every party route starts with the session, then membership (`404`, not `403`), then role/grant; responses carry member ids, never uid |
 | A GM grants themselves a player's sheet | `PUT /grants` reads the sheet with the caller's uid and refuses the gm role; NPC grants are a separate P2 endpoint |
