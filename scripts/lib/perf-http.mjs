@@ -322,6 +322,50 @@ export async function createSheet(baseUrl, cookie, name) {
   return response.json.id;
 }
 
+/** Обновить лист (частичный PUT, If-Match: * — как в save-сценариях). */
+export async function updateSheet(baseUrl, cookie, characterId, patch) {
+  const response = await httpRequest(
+    baseUrl,
+    `/api/characters/${encodeURIComponent(characterId)}`,
+    {
+      method: 'PUT',
+      cookie,
+      headers: { 'if-match': '*' },
+      body: patch,
+    },
+  );
+  if (response.status !== 200) {
+    throw new Error(
+      `PUT ${characterId}: ${response.status} ${response.text.slice(0, 200)}`,
+    );
+  }
+  return response.json;
+}
+
+/**
+ * Большой лист для профиля `/share`: notes ≥ 50 КБ и несколько правок, чтобы
+ * в истории были сессии. Заполняется через API, а не записью файлов: тест
+ * должен проходить те же инварианты, что и клиент.
+ */
+export async function seedBigShare(
+  baseUrl,
+  cookie,
+  name,
+  { notesBytes = 60_000, updates = 6 } = {},
+) {
+  const characterId = await createSheet(baseUrl, cookie, name);
+  const chunk = 'Большой лист для профиля гостевой страницы. '.repeat(64);
+  let notes = '';
+  while (Buffer.byteLength(notes, 'utf8') < notesBytes) notes += chunk;
+  for (let index = 0; index < updates; index += 1) {
+    await updateSheet(baseUrl, cookie, characterId, {
+      notes: `${notes}\nПравка ${index + 1}`,
+    });
+  }
+  const token = await createShare(baseUrl, cookie, characterId);
+  return { characterId, token };
+}
+
 export async function createShare(baseUrl, cookie, characterId) {
   const response = await httpRequest(
     baseUrl,
