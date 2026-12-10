@@ -1169,11 +1169,28 @@ test.describe('создание стола и приглашение', { tag: '@
         );
         await expect(joinerPage.getByTestId('roster-grid')).toBeVisible();
 
-        // Чужой PC виден витриной: без кнопки «Открыть лист».
+        // Чужой PC виден витриной: без кнопки «Открыть лист». Сначала
+        // сверяем API, затем ждём карточку в UI: ростер подтягивается
+        // отдельным запросом и под нагрузкой может прийти на кадр позже.
+        const rosterApi = await joinerPage.request.get(
+          `/api/parties/${parties!.gmId}/characters`,
+        );
+        expect(rosterApi.status()).toBe(200);
+        const rosterBody = (await rosterApi.json()) as {
+          characters: { characterName: string | null; mode: string }[];
+        };
+        expect(
+          rosterBody.characters.some(
+            (entry) => entry.characterName === 'Seraphina Vael',
+          ),
+        ).toBe(true);
+
         const foreignCard = joinerPage
           .getByTestId('roster-card')
           .filter({ hasText: 'Seraphina Vael' });
-        await expect(foreignCard).toBeVisible();
+        await expect
+          .poll(async () => foreignCard.count(), { timeout: 30_000 })
+          .toBe(1);
         await expect(
           foreignCard.getByTestId('roster-summary-only'),
         ).toBeVisible();
