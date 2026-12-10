@@ -21,7 +21,7 @@ import {
   GET as sharedGet,
   POST as sharedPost,
 } from '@/app/api/parties/[id]/shared/route';
-import { readPartyRecord } from '@/lib/parties/store';
+import { readPartyRecord, updateParty } from '@/lib/parties/store';
 
 import { removeDir, useTempDataDir } from '@tests/support';
 import { cookieFor, register } from '@tests/support/character-flows';
@@ -232,6 +232,60 @@ describe('общие документы', () => {
       paramsFor(party.id),
     );
     expect((await aAfter.json()).docs).toHaveLength(2);
+  });
+});
+
+describe('настройки видимости', () => {
+  it('playersSeeHandouts=false закрывает раздатки игроку, но не мастеру', async () => {
+    const { gm, playerA, party } = await setup();
+    await updateParty(party.id, (current) => ({
+      ...current,
+      settings: { ...current.settings, playersSeeHandouts: false },
+    }));
+
+    const denied = await sharedGet(
+      req(partyUrl(party.id, '/shared'), 'GET', {
+        cookie: cookieFor(playerA.uid).cookie,
+      }),
+      paramsFor(party.id),
+    );
+    expect(denied.status).toBe(403);
+    expect(await denied.json()).toMatchObject({
+      reason: 'handouts_disabled',
+    });
+
+    const gmView = await sharedGet(
+      req(partyUrl(party.id, '/shared'), 'GET', {
+        cookie: cookieFor(gm.uid).cookie,
+      }),
+      paramsFor(party.id),
+    );
+    expect(gmView.status).toBe(200);
+  });
+
+  it('playersSeeJournal=false закрывает журнал игроку', async () => {
+    const { gm, playerA, party } = await setup();
+    await updateParty(party.id, (current) => ({
+      ...current,
+      settings: { ...current.settings, playersSeeJournal: false },
+    }));
+
+    const denied = await journalGet(
+      req(partyUrl(party.id, '/journal'), 'GET', {
+        cookie: cookieFor(playerA.uid).cookie,
+      }),
+      paramsFor(party.id),
+    );
+    expect(denied.status).toBe(403);
+    expect(await denied.json()).toMatchObject({ reason: 'journal_disabled' });
+
+    const gmView = await journalGet(
+      req(partyUrl(party.id, '/journal'), 'GET', {
+        cookie: cookieFor(gm.uid).cookie,
+      }),
+      paramsFor(party.id),
+    );
+    expect(gmView.status).toBe(200);
   });
 });
 

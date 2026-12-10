@@ -51,7 +51,7 @@ afterEach(() => {
 });
 
 describe('инвайт архивного стола', () => {
-  it('отзыв запрещён владельцу, статус читается без кода', async () => {
+  it('отзыв запрещён владельцу, статус читается и восстанавливает код', async () => {
     const { party, gmCookie, playerCookie } =
       await setupParty('invite-archive');
     const code = await issueCode(gmCookie, party.id);
@@ -84,8 +84,9 @@ describe('инвайт архивного стола', () => {
       uses: 0,
       maxUses: 50,
     });
-    expect(statusBody).not.toHaveProperty('code');
-    expect(JSON.stringify(statusBody)).not.toContain(code);
+    // На архиве статус только читается; код восстановим, потому что он
+    // детерминирован, а не хранится в party.json.
+    expect(statusBody).toMatchObject({ displayable: true, code });
 
     expect((await restoreAs(gmCookie, party.id)).status).toBe(200);
     const revoked = await revokeAs(gmCookie, party.id);

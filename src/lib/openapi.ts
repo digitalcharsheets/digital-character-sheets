@@ -248,6 +248,17 @@ export const openApiDocument = {
           pattern: '^m_[0-9A-HJKMNP-TV-Z]{10}$',
         },
       },
+      PartyInviteId: {
+        name: 'inviteId',
+        in: 'path',
+        required: true,
+        description:
+          'Named invite id (`i_` plus 10 Crockford base32 characters).',
+        schema: {
+          type: 'string',
+          pattern: '^i_[0-9A-HJKMNP-TV-Z]{10}$',
+        },
+      },
       PartyCharacterId: {
         name: 'characterId',
         in: 'path',
@@ -1295,10 +1306,79 @@ export const openApiDocument = {
       },
       PartySettings: {
         type: 'object',
-        required: ['playersSeeRoster', 'defaultGrant'],
+        required: [
+          'playersSeeRoster',
+          'playersSeeOtherCharacters',
+          'playersSeeHandouts',
+          'playersSeeJournal',
+          'defaultGrant',
+        ],
         properties: {
           playersSeeRoster: { type: 'boolean' },
+          playersSeeOtherCharacters: { type: 'boolean' },
+          playersSeeHandouts: { type: 'boolean' },
+          playersSeeJournal: { type: 'boolean' },
           defaultGrant: ref('PartyDefaultGrant'),
+        },
+        additionalProperties: false,
+      },
+      PartyNamedInvite: {
+        type: 'object',
+        required: [
+          'id',
+          'label',
+          'status',
+          'createdAt',
+          'expiresAt',
+          'maxUses',
+          'uses',
+        ],
+        properties: {
+          id: { type: 'string' },
+          label: { type: 'string' },
+          status: {
+            type: 'string',
+            enum: ['pending', 'accepted', 'expired', 'revoked'],
+          },
+          createdAt: { type: 'string', format: 'date-time' },
+          expiresAt: { type: 'string', format: 'date-time' },
+          maxUses: { type: 'integer' },
+          uses: { type: 'integer' },
+          acceptedAt: { type: 'string', format: 'date-time' },
+          revokedAt: { type: 'string', format: 'date-time' },
+        },
+        additionalProperties: false,
+      },
+      PartyNamedInviteList: {
+        type: 'object',
+        required: ['success', 'invites', 'limit'],
+        properties: {
+          success: { type: 'boolean' },
+          invites: {
+            type: 'array',
+            items: ref('PartyNamedInvite'),
+          },
+          limit: { type: 'integer' },
+        },
+        additionalProperties: false,
+      },
+      PartyNamedInviteRequest: {
+        type: 'object',
+        required: ['label'],
+        properties: {
+          label: { type: 'string', minLength: 1, maxLength: 40 },
+          days: { type: 'integer', minimum: 1, maximum: 30 },
+          maxUses: { type: 'integer', minimum: 1, maximum: 50 },
+        },
+        additionalProperties: false,
+      },
+      PartyNamedInviteCreated: {
+        type: 'object',
+        required: ['success', 'code', 'invite'],
+        properties: {
+          success: { type: 'boolean' },
+          code: { type: 'string' },
+          invite: ref('PartyNamedInvite'),
         },
         additionalProperties: false,
       },
@@ -3435,9 +3515,9 @@ export const openApiDocument = {
       get: {
         tags: ['Parties'],
         operationId: 'getPartyInvite',
-        summary: 'Invite status without the code',
+        summary: 'Invite status and the active code',
         description:
-          'GM only. Returns `active: false` when there is no code or it expired/was exhausted. The code itself is never recoverable: rotating is the only way to see it again.',
+          'GM only. Returns `active: false` when there is no code or it expired/was exhausted. The common code is derived from the party id and the issue moment, so an active code comes back as `{displayable: true, code}`; a legacy code stays valid but answers `displayable: false` without `code`, and rotating is the only way to see it again.',
         parameters: [paramRef('PartyId')],
         responses: {
           200: jsonResponse('Invite status.', ref('PartyInviteStatus')),
@@ -3471,6 +3551,121 @@ export const openApiDocument = {
           403: errorResponse(
             'Only the GM can revoke the invite (`gm_required`); archived parties are read-only (`party_archived`).',
           ),
+          404: { $ref: '#/components/responses/NotFound' },
+        },
+      },
+    },
+    '/api/parties/{id}/invites': {
+      get: {
+        tags: ['Parties'],
+        operationId: 'listPartyNamedInvites',
+        summary: 'List named invites',
+        description:
+          'GM only. Returns the named invites with `status: pending|accepted|expired|revoked`, `uses`, `maxUses` and timestamps; the code and its hash are never returned.',
+        parameters: [paramRef('PartyId')],
+        responses: {
+          200: jsonResponse('Named invites.', ref('PartyNamedInviteList')),
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          403: errorResponse('Only the GM can read them (`gm_required`).'),
+          404: { $ref: '#/components/responses/NotFound' },
+        },
+      },
+      post: {
+        tags: ['Parties'],
+        operationId: 'createPartyNamedInvite',
+        summary: 'Create a named invite',
+        description:
+          'GM only. A one-time code for a specific player: `label` 1–40 characters, optional `days` (1–30, default 7) and `maxUses` (1–50, default 1). The code is returned once; only its HMAC is stored. At most 20 active named invites per party (`409 invite_limit`). Archived parties are read-only.',
+        parameters: [paramRef('PartyId')],
+        requestBody: jsonBody(ref('PartyNamedInviteRequest')),
+        responses: {
+          201: jsonResponse(
+            'Named invite created.',
+            ref('PartyNamedInviteCreated'),
+          ),
+          400: errorResponse(
+            '`invalid_label`, `invalid_lifetime` or `invalid_max_uses`.',
+          ),
+          401: { $ref: '#/components/responses/Unauthorized' },
+          403: errorResponse(
+            'Only the GM can invite (`gm_required`); archived parties cannot be invited to (`party_archived`).',
+          ),
+          404: { $ref: '#/components/responses/NotFound' },
+          409: errorResponse('`invite_limit`: too many active named invites.'),
+          429: { $ref: '#/components/responses/RateLimited' },
+        },
+      },
+    },
+    '/api/parties/{id}/invites/{inviteId}': {
+      delete: {
+        tags: ['Parties'],
+        operationId: 'revokePartyNamedInvite',
+        summary: 'Revoke a named invite',
+        description:
+          'GM only; idempotent. The code stops joining; already joined members keep access. An archived party is read-only (`403 party_archived`).',
+        parameters: [paramRef('PartyId'), paramRef('PartyInviteId')],
+        responses: {
+          200: jsonResponse('Named invite revoked (or already absent).', {
+            type: 'object',
+            required: ['success', 'revoked'],
+            properties: {
+              success: { type: 'boolean' },
+              revoked: { type: 'boolean' },
+            },
+            additionalProperties: false,
+          }),
+          400: errorResponse(
+            '`invalid_id`: the invite id has the wrong shape.',
+          ),
+          401: { $ref: '#/components/responses/Unauthorized' },
+          403: errorResponse(
+            'Only the GM can revoke it (`gm_required`); archived party (`party_archived`).',
+          ),
+          404: { $ref: '#/components/responses/NotFound' },
+        },
+      },
+    },
+    '/api/parties/{id}/leave': {
+      post: {
+        tags: ['Parties'],
+        operationId: 'leaveParty',
+        summary: 'Leave a party',
+        description:
+          "A player leaves the table: the membership and that member's grants are removed; the sheets stay with their owner. Works on an archived table — read-only covers the content, not the membership. The owner-GM cannot leave (`403 owner_cannot_leave`).",
+        parameters: [paramRef('PartyId')],
+        responses: {
+          200: jsonResponse('Left the party.', {
+            type: 'object',
+            required: ['success'],
+            properties: { success: { type: 'boolean' } },
+            additionalProperties: false,
+          }),
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          403: errorResponse('`owner_cannot_leave`: the GM owns the table.'),
+          404: { $ref: '#/components/responses/NotFound' },
+        },
+      },
+    },
+    '/api/parties/{id}/members/{memberId}': {
+      delete: {
+        tags: ['Parties'],
+        operationId: 'removePartyMember',
+        summary: 'Remove a member',
+        description:
+          'Owner-GM only: remove a player with the same effect as leaving. The GM cannot be removed (`403 cannot_remove_gm`); a non-member or a foreign member answers `404`. Works on an archived table.',
+        parameters: [paramRef('PartyId'), paramRef('PartyMemberId')],
+        responses: {
+          200: jsonResponse('Member removed.', {
+            type: 'object',
+            required: ['success'],
+            properties: { success: { type: 'boolean' } },
+            additionalProperties: false,
+          }),
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          403: errorResponse('`gm_required` or `cannot_remove_gm`.'),
           404: { $ref: '#/components/responses/NotFound' },
         },
       },
@@ -3648,7 +3843,7 @@ export const openApiDocument = {
         operationId: 'listPartyShared',
         summary: 'Shared notes and handouts',
         description:
-          'Members only. The GM sees every shared document; a player sees documents where `visibility` is `all` or lists their `memberId`. Filtering happens before the response is built.',
+          'Members only. The GM sees every shared document; a player sees documents where `visibility` is `all` or lists their `memberId`. Filtering happens before the response is built. When `settings.playersSeeHandouts` is off, a player gets `403 handouts_disabled`.',
         parameters: [paramRef('PartyId')],
         responses: {
           200: jsonResponse('Visible documents.', ref('PartyNoteListResponse')),
@@ -3717,7 +3912,7 @@ export const openApiDocument = {
         operationId: 'listPartyJournal',
         summary: 'Journal sessions',
         description:
-          'Members only. The GM receives `gmNotes`; a player receives the same session without that key. `attendance` holds member ids, never uids.',
+          'Members only. The GM receives `gmNotes`; a player receives the same session without that key. `attendance` holds member ids, never uids. When `settings.playersSeeJournal` is off, a player gets `403 journal_disabled`.',
         parameters: [paramRef('PartyId')],
         responses: {
           200: jsonResponse('Sessions.', ref('PartyJournalResponse')),

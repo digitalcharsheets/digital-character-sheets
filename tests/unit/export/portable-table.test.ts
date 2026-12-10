@@ -99,6 +99,9 @@ function source(overrides: Partial<PartyRecordV1> = {}): PortableTableSource {
     },
     settings: {
       playersSeeRoster: false,
+      playersSeeOtherCharacters: false,
+      playersSeeHandouts: true,
+      playersSeeJournal: true,
       defaultGrant: { mode: 'summary', permissions },
     },
     archivedAt: '2026-06-01T12:00:00.000Z',

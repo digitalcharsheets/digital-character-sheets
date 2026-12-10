@@ -1,10 +1,7 @@
-import crypto from 'crypto';
-
 import { withDataLock } from '@/lib/data-lock';
-import { getSessionSecret } from '@/lib/session';
 
 import { getPartyForMember, requireGm } from './access';
-import { newMemberId, randomCrockford } from './ids';
+import { newMemberId } from './ids';
 /**
  * ─── LANDMARK: PARTY INVITES ──────────────────────────────────────────────
  * Код приглашения — короткий bearer-секрет (8 символов Crockford base32),
@@ -20,8 +17,18 @@ import { newMemberId, randomCrockford } from './ids';
  * осознанного действия, поэтому клик по ссылке не создаёт членство.
  */
 
-import { INVITE_CODE_LENGTH, normalizeInviteCode } from './invite-code';
+import { normalizeInviteCode } from './invite-code';
+import {
+  deriveInviteCode,
+  hashesEqual,
+  hashInviteCode,
+  inviteDaysMs,
+} from './invite-crypto';
 import { PARTY_LIMITS } from './limits';
+import {
+  findNamedInviteByCode,
+  markNamedInviteAccepted,
+} from './named-invites';
 import type {
   PartyInviteRecord,
   PartyMemberRecord,
@@ -31,52 +38,8 @@ import { listPartyRecords, updateParty } from './store';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** Новый код приглашения: 8 символов Crockford base32. */
-export function generateInviteCode(): string {
-  return randomCrockford(INVITE_CODE_LENGTH);
-}
-
 export { normalizeInviteCode } from './invite-code';
-
-/**
- * Ключ HMAC: явный env или доменная производная session secret. Env читается
- * при каждом вызове, поэтому тесты и смена ключа на старте процесса видны без
- * перезагрузки модуля.
- */
-async function getInviteKey(): Promise<Buffer> {
-  const configured = process.env.DCS_INVITE_KEY?.trim();
-  if (configured) return Buffer.from(configured, 'base64');
-
-  const sessionSecret = await getSessionSecret();
-  return crypto
-    .createHmac('sha256', sessionSecret)
-    .update('party-invite:key')
-    .digest();
-}
-
-/**
- * HMAC-хэш нормализованного кода. `secret` нужен тестам, чтобы проверить
- * стабильность ключа без чтения env.
- */
-export async function hashInviteCode(
-  code: string,
-  secret?: string | Buffer,
-): Promise<string> {
-  const normalized = normalizeInviteCode(code);
-  if (!normalized) throw new Error('Invalid invite code.');
-
-  const key = secret ?? (await getInviteKey());
-  return crypto
-    .createHmac('sha256', key)
-    .update(`party-invite:${normalized}`)
-    .digest('hex');
-}
-
-function hashesEqual(left: string, right: string): boolean {
-  const a = Buffer.from(left, 'hex');
-  const b = Buffer.from(right, 'hex');
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
-}
+export { hashInviteCode } from './invite-crypto';
 
 export interface InviteOptions {
   nowMs?: number;
@@ -87,6 +50,7 @@ export interface InviteOptions {
 }
 
 async function createInviteRecord(
+  partyId: string,
   options: InviteOptions,
 ): Promise<{ code: string; record: PartyInviteRecord }> {
   const nowMs = options.nowMs ?? Date.now();
@@ -107,12 +71,13 @@ async function createInviteRecord(
     throw new Error('Unsupported invite use count.');
   }
 
-  const code = generateInviteCode();
+  const createdAt = new Date(nowMs).toISOString();
+  const code = await deriveInviteCode(partyId, createdAt);
   return {
     code,
     record: {
       hash: await hashInviteCode(code),
-      createdAt: new Date(nowMs).toISOString(),
+      createdAt,
       expiresAt: new Date(nowMs + days * DAY_MS).toISOString(),
       uses: 0,
       maxUses,
@@ -168,7 +133,7 @@ export async function issueInvite(
     };
   }
 
-  const { code, record } = await createInviteRecord(options);
+  const { code, record } = await createInviteRecord(partyId, options);
   const saved = await updateParty(
     partyId,
     (current) => ({ ...current, invite: record }),
@@ -196,6 +161,13 @@ export interface InviteStatus {
   expiresAt?: string;
   uses?: number;
   maxUses?: number;
+  /**
+   * Код можно показать: он восстановлен из детерминированной производной и
+   * совпал с HMAC. Для legacy-кода (выпущен случайным) — `false`.
+   */
+  displayable?: boolean;
+  /** Сам код; только для мастера и только при `displayable`. */
+  code?: string;
 }
 
 /** Статус кода без самого кода; `active: false` — кода нет/истёк/исчерпан. */
@@ -211,12 +183,19 @@ export async function readInviteStatus(
   if (!invite || !inviteIsAlive(invite, options.nowMs ?? Date.now())) {
     return { active: false };
   }
+
+  const derived = await deriveInviteCode(partyId, invite.createdAt);
+  const derivedHash = await hashInviteCode(derived);
+  const displayable = hashesEqual(derivedHash, invite.hash);
+
   return {
     active: true,
     createdAt: invite.createdAt,
     expiresAt: invite.expiresAt,
     uses: invite.uses,
     maxUses: invite.maxUses,
+    displayable,
+    ...(displayable ? { code: derived } : {}),
   };
 }
 
@@ -319,19 +298,41 @@ export interface JoinPartyInput {
   nowMs?: number;
 }
 
+export type ResolvedInvite =
+  | { party: PartyRecordV1; kind: 'common' }
+  | { party: PartyRecordV1; kind: 'named'; inviteId: string };
+
+/**
+ * Найти стол по коду в обоих источниках: общий код в `party.json` и именные в
+ * `invites.json`. Общий проверяется первым — он дешевле; именной скан нужен
+ * только если общий не совпал.
+ */
+export async function resolveInviteCode(
+  code: string,
+  options: { nowMs?: number } = {},
+): Promise<ResolvedInvite | null> {
+  const party = await findPartyByInviteCode(code, options);
+  if (party) return { party, kind: 'common' };
+  const named = await findNamedInviteByCode(code, options);
+  if (named)
+    return { party: named.party, kind: 'named', inviteId: named.invite.id };
+  return null;
+}
+
 /**
  * Вступить по коду. Единственная мутация приглашения: идемпотентна для уже
  * участника (uses не растёт), под `withDataLock` — два одновременных
- * вступления не превысят maxUses и лимит участников.
+ * вступления не превысят maxUses и лимит участников. Именной код помечается
+ * принятым в том же критическом разделе, что и добавление участника.
  */
 export async function joinPartyByCode(
   input: JoinPartyInput,
 ): Promise<JoinPartyOutcome> {
   return withDataLock(async () => {
-    const party = await findPartyByInviteCode(input.code, {
+    const resolved = await resolveInviteCode(input.code, {
       nowMs: input.nowMs,
     });
-    if (!party || !party.invite) {
+    if (!resolved) {
       return {
         ok: false,
         status: 404,
@@ -339,6 +340,7 @@ export async function joinPartyByCode(
         error: 'Invite not found.',
       };
     }
+    const { party } = resolved;
 
     const existing = party.members.find((member) => member.uid === input.uid);
     if (existing) return { ok: true, party, alreadyMember: true };
@@ -366,7 +368,8 @@ export async function joinPartyByCode(
       };
     }
 
-    const nowIso = new Date(input.nowMs ?? Date.now()).toISOString();
+    const nowMs = input.nowMs ?? Date.now();
+    const nowIso = new Date(nowMs).toISOString();
     const member: PartyMemberRecord = {
       id: newMemberId(),
       uid: input.uid,
@@ -374,19 +377,20 @@ export async function joinPartyByCode(
       displayName: input.displayName.trim() || 'Player',
       joinedAt: nowIso,
     };
-    const invite: PartyInviteRecord = {
-      ...party.invite,
-      uses: party.invite.uses + 1,
-    };
 
     const saved = await updateParty(
       party.id,
       (current) => ({
         ...current,
         members: [...current.members, member],
-        invite,
+        // Общий код считает суммарные вступления; именной живёт в своём файле
+        // и общий счётчик не двигает.
+        invite:
+          resolved.kind === 'common' && current.invite
+            ? { ...current.invite, uses: current.invite.uses + 1 }
+            : current.invite,
       }),
-      { locked: true, nowMs: input.nowMs },
+      { locked: true, nowMs },
     );
     if (!saved) {
       return {
@@ -396,6 +400,11 @@ export async function joinPartyByCode(
         error: 'Invite not found.',
       };
     }
+
+    if (resolved.kind === 'named') {
+      await markNamedInviteAccepted(party.id, resolved.inviteId, nowMs);
+    }
+
     return { ok: true, party: saved, alreadyMember: false };
   });
 }

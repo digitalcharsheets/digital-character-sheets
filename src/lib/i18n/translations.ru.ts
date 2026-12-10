@@ -97,6 +97,23 @@ export const ruTranslations = {
   'parties.tabsHandouts': 'Раздатки',
   'parties.tabsJournal': 'Журнал',
   'parties.tabsMembers': 'Участники',
+  'parties.tabsSettings': 'Настройки',
+  'parties.settingsTitle': 'Настройки стола',
+  'parties.settingsHint':
+    'Кто что видит за этим столом. Заметки мастера остаются личными.',
+  'parties.playersSeeOtherCharacters': 'Игроки видят персонажей других игроков',
+  'parties.playersSeeOtherCharactersHint':
+    'Показывать карточки чужих PC только для чтения. Нужен видимый состав; полные листы остаются закрытыми.',
+  'parties.playersSeeHandouts': 'Игроки видят раздатки',
+  'parties.playersSeeHandoutsHint':
+    'Выключите, чтобы закрыть вкладку раздаток и API для игроков.',
+  'parties.playersSeeJournal': 'Игроки видят журнал',
+  'parties.playersSeeJournalHint':
+    'Выключите, чтобы закрыть вкладку журнала и API для игроков.',
+  'parties.settingsSaved': 'Настройки сохранены',
+  'parties.settingsFailed': 'Не удалось сохранить настройки.',
+  'parties.archivedSettingsHint':
+    'Архивный стол сохраняет настройки; чтобы изменить их, восстановите стол.',
   'parties.searchPlaceholder': 'Поиск персонажей',
   'parties.noMatches': 'Ничего не найдено',
   'parties.rosterEmptyTitle': 'Персонажей пока нет',
@@ -135,6 +152,16 @@ export const ruTranslations = {
   'parties.docBodyPlaceholder': 'Текст заметки или раздатки',
   'parties.visibility': 'Видимость',
   'parties.visibilityAll': 'Все',
+  'parties.audience': 'Аудитория',
+  'parties.audienceAll': 'Все игроки',
+  'parties.audienceSelected': 'Выбранные игроки',
+  'parties.audienceHint':
+    'Выберите, кому видна раздатка; мастер видит её всегда.',
+  'parties.audienceEmpty':
+    'Отметьте хотя бы одного игрока или выберите «Все игроки».',
+  'parties.audienceNoPlayers':
+    'Игроков пока нет; «Все игроки» — это и будущие участники.',
+  'parties.visibilitySelectedCount': 'Выбранные ({count})',
   'parties.visibilitySelected': 'Выбранные игроки',
   'parties.sessionDate': 'Дата сессии',
   'parties.sessionRecap': 'Итоги',
@@ -156,6 +183,55 @@ export const ruTranslations = {
     'Выключите, чтобы скрыть от игроков список участников и персонажей.',
   'parties.defaultAccess': 'Доступ по умолчанию',
   'parties.accessModeSheet': 'Полный лист',
+  'parties.presetTitle': 'Доступ по умолчанию для новых игроков',
+  'parties.namedInvitesTitle': 'Именные приглашения',
+  'parties.leaveTable': 'Покинуть стол',
+  'parties.leaveTitle': 'Покинуть стол?',
+  'parties.leaveDesc':
+    'Членство и доступ к вашим листам будут сняты. Листы останутся у вас, а стол — у мастера.',
+  'parties.leaveSuccess': 'Вы покинули стол',
+  'parties.removeMember': 'Убрать',
+  'parties.removeMemberTitle': 'Убрать игрока?',
+  'parties.removeMemberDesc':
+    'Игрок потеряет доступ к столу и его листам. Листы останутся у владельца.',
+  'parties.removeMemberSuccess': 'Игрок убран из стола',
+  'parties.memberActionFailed': 'Не удалось изменить состав стола.',
+  'parties.joinedOn': 'Вступил {date}',
+  'parties.namedInvitesHint':
+    'Одноразовый код для конкретного игрока; статус показывает, кто вступил.',
+  'parties.namedInviteLabel': 'Имя или метка',
+  'parties.namedInviteLabelPlaceholder': 'например, Аня',
+  'parties.namedInviteCreate': 'Создать приглашение',
+  'parties.namedInviteCreated': 'Приглашение создано',
+  'parties.namedInviteFailed': 'Не удалось создать приглашение.',
+  'parties.namedInviteCodeTitle': 'Код для {label}',
+  'parties.namedInviteShownOnce':
+    'Скопируйте ссылку сейчас: код показывается один раз.',
+  'parties.namedInviteRevoke': 'Отозвать',
+  'parties.namedInviteRevoked': 'Приглашение отозвано',
+  'parties.namedInviteRevokeFailed': 'Не удалось отозвать приглашение.',
+  'parties.namedInviteEmpty': 'Именных приглашений пока нет.',
+  'parties.namedInviteLimit':
+    'Одновременно можно держать до {limit} активных приглашений.',
+  'parties.invitePending': 'Ждём',
+  'parties.inviteAccepted': 'Принял',
+  'parties.inviteExpired': 'Истекло',
+  'parties.inviteRevokedStatus': 'Отозвано',
+  'parties.presetFull': 'Полный лист',
+  'parties.presetNoPersonal': 'Без личного',
+  'parties.presetVisiting': 'Только визитка',
+  'parties.presetNoPersonalDesc':
+    'Полный лист без заметок мастера и предыстории.',
+  'parties.presetHint':
+    'Действует только для новых грантов; после входа игрок может изменить доступ.',
+  'parties.presetApplied': 'Доступ по умолчанию обновлён',
+  'parties.presetFailed': 'Не удалось обновить доступ по умолчанию.',
+  'parties.joinedTitle': 'Уже вступили',
+  'parties.noPlayersYet': 'Игроков пока нет.',
+  'parties.accessModeHint':
+    'Полный лист открывает разрешённые разделы; сводка — только карточку и основные показатели.',
+  'parties.npcHiddenAccessHint':
+    'Скрытый NPC не показывается игрокам: настройки доступа начнут действовать, когда он станет видимым.',
   'parties.accessModeSummary': 'Только сводка',
   'parties.accessSaved': 'Доступ обновлён',
   'parties.accessFailed': 'Не удалось обновить доступ',
@@ -256,6 +332,17 @@ export const ruTranslations = {
   'tables.inviteDescription':
     'Игроки входят по коду и видят только разрешённые разделы.',
   'tables.inviteNewCode': 'Выпустить новый код',
+  'tables.inviteRevoke': 'Отозвать код',
+  'tables.inviteReissue': 'Перевыпустить',
+  'tables.inviteRevokeTitle': 'Отозвать код приглашения?',
+  'tables.inviteRevokeDesc':
+    'Новые игроки не смогут вступить по нему. Уже вступившие остаются за столом.',
+  'tables.inviteReissueTitle': 'Выпустить новый код?',
+  'tables.inviteReissueDesc':
+    'Текущий код перестанет работать сразу, включая уже отправленные ссылки.',
+  'tables.inviteRevoked': 'Код приглашения отозван',
+  'tables.inviteReissued': 'Новый код приглашения готов',
+  'tables.inviteActionFailed': 'Не удалось обновить код приглашения.',
   'tables.inviteCodeLabel': 'Код приглашения',
   'tables.inviteLinkLabel': 'Ссылка-приглашение',
   'tables.inviteCopy': 'Копировать ссылку',
@@ -265,7 +352,7 @@ export const ruTranslations = {
   'tables.inviteQrAlt': 'QR-код, открывающий ссылку-приглашение',
   'tables.inviteNone': 'Активного кода приглашения пока нет.',
   'tables.inviteHidden':
-    'Активный код уже есть. Выпустите новый, чтобы его увидеть; старый перестанет работать.',
+    'Этот код выпущен до появления восстановления: он работает, но показать его нельзя. Выпустите новый, чтобы увидеть код.',
   'tables.inviteError': 'Не удалось выпустить код приглашения.',
   'tables.inviteUses': '{used} из {max} использований',
   'tables.inviteExpiresIn_one': 'Истекает через {count} день',

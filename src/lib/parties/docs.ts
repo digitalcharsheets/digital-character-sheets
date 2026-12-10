@@ -53,7 +53,9 @@ export type PartyDocsReason =
   | 'rev_mismatch'
   | 'not_found'
   | 'gm_required'
-  | 'party_archived';
+  | 'party_archived'
+  | 'handouts_disabled'
+  | 'journal_disabled';
 
 export class PartyDocsError extends Error {
   readonly status: 400 | 403 | 404 | 409;
@@ -680,6 +682,13 @@ export async function listShared(
   party: PartyRecordV1,
   member: PartyMemberRecord,
 ): Promise<PartyNoteView[]> {
+  if (member.role !== 'gm' && !party.settings.playersSeeHandouts) {
+    throw new PartyDocsError(
+      403,
+      'handouts_disabled',
+      'Handouts are disabled for players.',
+    );
+  }
   const file = await readDocFile<StoredNoteDoc>(
     party.id,
     'shared',
@@ -891,6 +900,13 @@ export async function listJournal(
   party: PartyRecordV1,
   member: PartyMemberRecord,
 ): Promise<PartySessionView[]> {
+  if (member.role !== 'gm' && !party.settings.playersSeeJournal) {
+    throw new PartyDocsError(
+      403,
+      'journal_disabled',
+      'The journal is disabled for players.',
+    );
+  }
   const file = await readDocFile<StoredSessionDoc>(
     party.id,
     'journal',

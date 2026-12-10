@@ -34,9 +34,20 @@ export interface PartyDefaultGrant {
   permissions: SharePermissions;
 }
 
-/** Настройки партии; `playersSeeRoster` скрывает состав от игроков целиком. */
+/**
+ * Настройки партии. Старые `party.json` читаются с дефолтами: новые поля
+ * появились без смены schemaVersion.
+ *
+ * `playersSeeRoster` скрывает состав (имена участников), `playersSeeHandouts`
+ * и `playersSeeJournal` — вкладки раздаток и журнала; заметки мастера игроку
+ * не отдаются никогда. `playersSeeOtherCharacters` показывает в ростере
+ * карточки чужих PC — только витрину, полный лист по-прежнему закрыт.
+ */
 export interface PartySettings {
   playersSeeRoster: boolean;
+  playersSeeOtherCharacters: boolean;
+  playersSeeHandouts: boolean;
+  playersSeeJournal: boolean;
   defaultGrant: PartyDefaultGrant;
 }
 

@@ -1,12 +1,11 @@
 import fs from 'fs';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import { getPartyFile } from '@/lib/data-dir';
 import { newUid } from '@/lib/ids';
 import {
   findPartyByInviteCode,
-  generateInviteCode,
   hashInviteCode,
   issueInvite,
   joinPartyByCode,
@@ -14,36 +13,22 @@ import {
   readInviteStatus,
   revokeInvite,
 } from '@/lib/parties/invites';
-import { createParty, readPartyRecord, updateParty } from '@/lib/parties/store';
+import { readPartyRecord, updateParty } from '@/lib/parties/store';
 
-import { removeDir, useTempDataDir } from '@tests/support';
+import {
+  INVITE_TEST_DAY,
+  INVITE_TEST_NOW,
+  setupInviteFixtures,
+} from '@tests/support/invite-fixtures';
 import { addPartyPlayer } from '@tests/support/party-fixtures';
 
-const NOW = Date.parse('2026-05-12T18:00:00.000Z');
-const DAY = 24 * 60 * 60 * 1000;
+const NOW = INVITE_TEST_NOW;
+const DAY = INVITE_TEST_DAY;
 
-let dataDir: string;
-let gmUid: string;
-
-async function makeParty() {
-  return createParty({
-    name: 'Стол',
-    systemId: 'test-system',
-    ownerUid: gmUid,
-    ownerDisplayName: 'GM',
-    nowMs: NOW,
-  });
-}
-
+const { state, makeParty } = setupInviteFixtures();
+let gmUid = '';
 beforeEach(() => {
-  dataDir = useTempDataDir();
-  gmUid = newUid();
-  delete process.env.DCS_INVITE_KEY;
-});
-
-afterEach(() => {
-  removeDir(dataDir);
-  delete process.env.DCS_INVITE_KEY;
+  gmUid = state.gmUid;
 });
 
 describe('код приглашения', () => {
@@ -56,7 +41,9 @@ describe('код приглашения', () => {
     expect(normalizeInviteCode('ABCDEFGU')).toBeNull();
     expect(normalizeInviteCode(42)).toBeNull();
 
-    expect(generateInviteCode()).toMatch(/^[0-9A-HJKMNP-TV-Z]{8}$/);
+    // Код выпуска сетки — 8 символов Crockford base32; формат проверяем на
+    // нормализации, потому что сам выпуск стал детерминированным.
+    expect(normalizeInviteCode('abcd 2345')).toBe('ABCD2345');
   });
 
   it('хранит HMAC, а не код, и не пишет секрет в файл', async () => {
@@ -122,15 +109,23 @@ describe('issueInvite и доступ', () => {
     });
   });
 
-  it('возвращает статус без кода и отзывает код', async () => {
+  it('возвращает статус и восстанавливает выпущенный код', async () => {
     const party = await makeParty();
     const issued = await issueInvite(party.id, gmUid, { nowMs: NOW });
     expect(issued.ok).toBe(true);
     if (!issued.ok) return;
 
+    // Код детерминирован: после перезагрузки его можно показать мастеру,
+    // не храня сам код в party.json.
     expect(
       await readInviteStatus(party.id, gmUid, { nowMs: NOW }),
-    ).toMatchObject({ active: true, uses: 0, maxUses: 50 });
+    ).toMatchObject({
+      active: true,
+      uses: 0,
+      maxUses: 50,
+      displayable: true,
+      code: issued.code,
+    });
     expect(await revokeInvite(party.id, gmUid)).toMatchObject({
       ok: true,
       revoked: true,
@@ -143,6 +138,34 @@ describe('issueInvite и доступ', () => {
       ok: true,
       revoked: false,
     });
+  });
+});
+
+describe('legacy-код', () => {
+  it('не показывается, но продолжает работать', async () => {
+    const party = await makeParty();
+    const legacyCode = 'ABCD2345';
+    const nowIso = new Date(NOW).toISOString();
+    const legacyHash = await hashInviteCode(legacyCode);
+    await updateParty(party.id, (current) => ({
+      ...current,
+      invite: {
+        hash: legacyHash,
+        createdAt: nowIso,
+        expiresAt: new Date(NOW + 7 * 86_400_000).toISOString(),
+        uses: 0,
+        maxUses: 50,
+      },
+    }));
+
+    const status = await readInviteStatus(party.id, gmUid, { nowMs: NOW });
+    expect(status).toMatchObject({ active: true, displayable: false });
+    expect(status?.code).toBeUndefined();
+
+    // Сам код по-прежнему принимается: меняется только возможность показа.
+    expect((await findPartyByInviteCode(legacyCode, { nowMs: NOW }))?.id).toBe(
+      party.id,
+    );
   });
 });
 

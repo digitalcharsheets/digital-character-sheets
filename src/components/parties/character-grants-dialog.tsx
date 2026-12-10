@@ -7,7 +7,6 @@ import Link from 'next/link';
 import { Loader2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import {
   Dialog,
   DialogContent,
@@ -16,29 +15,20 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { useTranslation } from '@/context/language-context';
 import { useToast } from '@/hooks/use-toast';
-import type { TranslationKey } from '@/lib/i18n';
 import { buildMemberGrantsPayload } from '@/lib/parties/grant-selection';
-import type {
-  PartyDefaultGrant,
-  PartyGrantMode,
-  PartyGrantView,
-} from '@/lib/parties/types';
-import type {
-  SharePermissionKey,
-  SharePermissions,
-} from '@/lib/share-permissions';
+import type { PartyDefaultGrant, PartyGrantView } from '@/lib/parties/types';
 
-import { CharacterPickerRow, CharacterPickerShell } from './character-picker';
+import {
+  CharacterPickerRemove,
+  CharacterPickerRow,
+  CharacterPickerShell,
+} from './character-picker';
+import {
+  GrantAccessFields,
+  type GrantAccessValue,
+} from './grant-access-fields';
 import { useOwnSheets } from './use-own-sheets';
 
 /**
@@ -56,13 +46,6 @@ import { useOwnSheets } from './use-own-sheets';
  * перезаписывает чужую правку: просит закрыть и открыть окно заново, чтобы
  * прочитать свежий `grantsRev`.
  */
-
-const PERMISSIONS: { key: SharePermissionKey; label: TranslationKey }[] = [
-  { key: 'notes', label: 'share.permissionNotes' },
-  { key: 'sheetNotes', label: 'share.permissionSheetNotes' },
-  { key: 'backstory', label: 'share.permissionBackstory' },
-  { key: 'quests', label: 'share.permissionQuests' },
-];
 
 export function CharacterGrantsDialog({
   partyId,
@@ -91,15 +74,14 @@ export function CharacterGrantsDialog({
   const [selected, setSelected] = useState<Set<string>>(
     () => new Set(grants.map((grant) => grant.characterId)),
   );
-  const [settings, setSettings] = useState<
-    Record<string, { mode: PartyGrantMode; permissions: SharePermissions }>
-  >(() =>
-    Object.fromEntries(
-      grants.map((grant) => [
-        grant.characterId,
-        { mode: grant.mode, permissions: { ...grant.permissions } },
-      ]),
-    ),
+  const [settings, setSettings] = useState<Record<string, GrantAccessValue>>(
+    () =>
+      Object.fromEntries(
+        grants.map((grant) => [
+          grant.characterId,
+          { mode: grant.mode, permissions: { ...grant.permissions } },
+        ]),
+      ),
   );
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<'conflict' | 'generic' | null>(null);
@@ -125,35 +107,8 @@ export function CharacterGrantsDialog({
     );
   };
 
-  const setMode = (characterId: string, mode: PartyGrantMode) => {
-    setSettings((current) => ({
-      ...current,
-      [characterId]: {
-        mode,
-        permissions: current[characterId]?.permissions ?? {
-          ...defaults.permissions,
-        },
-      },
-    }));
-  };
-
-  const togglePermission = (characterId: string, key: SharePermissionKey) => {
-    setSettings((current) => {
-      const value = current[characterId] ?? {
-        mode: defaults.mode,
-        permissions: { ...defaults.permissions },
-      };
-      return {
-        ...current,
-        [characterId]: {
-          ...value,
-          permissions: {
-            ...value.permissions,
-            [key]: !value.permissions[key],
-          },
-        },
-      };
-    });
+  const setAccess = (characterId: string, next: GrantAccessValue) => {
+    setSettings((current) => ({ ...current, [characterId]: next }));
   };
 
   const submit = async () => {
@@ -259,68 +214,23 @@ export function CharacterGrantsDialog({
                 label={character.name}
                 headerAction={
                   checked && isExisting ? (
-                    <Button
-                      type="button"
-                      size="xs"
-                      variant="ghost"
-                      className="text-destructive-soft-foreground"
+                    <CharacterPickerRemove
                       onClick={() => toggle(character.id)}
-                      data-testid={`grant-remove-${character.id}`}
-                    >
-                      {t('parties.removeCharacter')}
-                    </Button>
+                      testId={`grant-remove-${character.id}`}
+                      label={t('parties.removeCharacter')}
+                    />
                   ) : undefined
                 }
               >
-                <div className="mt-2 space-y-2 border-t pt-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Label
-                      htmlFor={`grant-mode-${character.id}`}
-                      className="text-muted-foreground text-xs"
-                    >
-                      {t('parties.accessMode')}
-                    </Label>
-                    <Select
-                      value={current.mode}
-                      onValueChange={(value) =>
-                        setMode(character.id, value as PartyGrantMode)
-                      }
-                    >
-                      <SelectTrigger
-                        id={`grant-mode-${character.id}`}
-                        className="h-8 w-40 text-xs"
-                        data-testid={`grant-mode-${character.id}`}
-                      >
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="sheet">
-                          {t('parties.accessModeSheet')}
-                        </SelectItem>
-                        <SelectItem value="summary">
-                          {t('parties.accessModeSummary')}
-                        </SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="grid gap-1 sm:grid-cols-2">
-                    {PERMISSIONS.map((permission) => (
-                      <label
-                        key={permission.key}
-                        className="flex cursor-pointer items-center gap-2 text-xs"
-                      >
-                        <Checkbox
-                          checked={Boolean(current.permissions[permission.key])}
-                          onCheckedChange={() =>
-                            togglePermission(character.id, permission.key)
-                          }
-                          data-testid={`grant-${permission.key}-${character.id}`}
-                        />
-                        {t(permission.label)}
-                      </label>
-                    ))}
-                  </div>
-                </div>
+                <GrantAccessFields
+                  testIdPrefix="grant"
+                  suffix={character.id}
+                  value={{
+                    mode: current.mode,
+                    permissions: current.permissions,
+                  }}
+                  onChange={(next) => setAccess(character.id, next)}
+                />
               </CharacterPickerRow>
             );
           })}

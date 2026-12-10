@@ -2,9 +2,21 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 
 import { UserPlus } from 'lucide-react';
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -21,16 +33,11 @@ import type {
   PartySettings,
   PartyView,
 } from '@/lib/parties/types';
+import { tablesPath } from '@/lib/routes';
 import type { SharePermissionKey } from '@/lib/share-permissions';
 
+import { formatSessionDate } from './format';
 import { InviteDialog } from './invite-dialog';
-
-const PERMISSIONS: { key: SharePermissionKey; label: TranslationKey }[] = [
-  { key: 'notes', label: 'share.permissionNotes' },
-  { key: 'sheetNotes', label: 'share.permissionSheetNotes' },
-  { key: 'backstory', label: 'share.permissionBackstory' },
-  { key: 'quests', label: 'share.permissionQuests' },
-];
 
 /**
  * ─── LANDMARK: MEMBERS & ACCESS ───────────────────────────────────────────
@@ -45,60 +52,67 @@ export function MembersPanel({
   party,
   members,
   canEdit,
+  canManageMembers = false,
+  canLeave = false,
   onPartyUpdated,
+  onMembersChanged,
 }: {
   party: PartyView;
   members: PartyMemberView[];
+  /** Мастер в активном столе: настройки и приглашение. */
   canEdit: boolean;
+  /** Мастер может убрать игрока; доступно и на архивном столе. */
+  canManageMembers?: boolean;
+  /** Игрок может покинуть стол; доступно и на архивном столе. */
+  canLeave?: boolean;
   onPartyUpdated: (party: PartyView) => void;
+  /** После удаления участника: странице нужно перечитать состав и гранты. */
+  onMembersChanged?: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const { toast } = useToast();
+  const router = useRouter();
   const [inviteOpen, setInviteOpen] = useState(false);
-  const [playersSeeRoster, setPlayersSeeRoster] = useState(
-    party.settings.playersSeeRoster,
-  );
-  const [mode, setMode] = useState<PartyGrantMode>(
-    party.settings.defaultGrant.mode,
-  );
-  const [permissions, setPermissions] = useState(
-    party.settings.defaultGrant.permissions,
-  );
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
-
-  const togglePermission = (key: SharePermissionKey, value: boolean) => {
-    setPermissions((current) => ({ ...current, [key]: value }));
-  };
-
-  const save = async () => {
-    setBusy(true);
-    setFailed(false);
-    const settings: PartySettings = {
-      playersSeeRoster,
-      defaultGrant: { mode, permissions },
-    };
-    try {
-      const response = await fetch(`/api/parties/${party.id}`, {
-        method: 'PATCH',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ settings }),
-      });
-      if (!response.ok) throw new Error(`settings_${response.status}`);
-      const body = (await response.json()) as { party: PartyView };
-      onPartyUpdated(body.party);
-      toast({ title: t('parties.accessSaved') });
-    } catch {
-      setFailed(true);
+  const [action, setAction] = useState<
+    { kind: 'leave' } | { kind: 'remove'; member: PartyMemberView } | null
+  >(null);
+  const [actionBusy, setActionBusy] = useState(false);
+  const performAction = async () => {
+    if (!action || actionBusy) return;
+    setActionBusy(true);
+    const url =
+      action.kind === 'leave'
+        ? `/api/parties/${party.id}/leave`
+        : `/api/parties/${party.id}/members/${encodeURIComponent(action.member.id)}`;
+    const response = await fetch(url, {
+      method: action.kind === 'leave' ? 'POST' : 'DELETE',
+    }).catch(() => null);
+    setActionBusy(false);
+    if (!response?.ok) {
       toast({
         title: t('common.error'),
-        description: t('parties.accessFailed'),
+        description: t('parties.memberActionFailed'),
         variant: 'destructive',
       });
-    } finally {
-      setBusy(false);
+      return;
     }
+    toast({
+      title:
+        action.kind === 'leave'
+          ? t('parties.leaveSuccess')
+          : t('parties.removeMemberSuccess'),
+    });
+    const leaving = action.kind === 'leave';
+    setAction(null);
+    if (leaving) router.push(tablesPath());
+    else onMembersChanged?.();
   };
+
+  // GM первым, игроки — по дате вступления: состав не прыгает при обновлении.
+  const orderedMembers = [...members].sort((left, right) => {
+    if (left.role !== right.role) return left.role === 'gm' ? -1 : 1;
+    return left.joinedAt.localeCompare(right.joinedAt);
+  });
 
   return (
     <div className="space-y-4" data-testid="members-panel">
@@ -121,23 +135,62 @@ export function MembersPanel({
             </p>
           ) : (
             <ul className="divide-border divide-y">
-              {members.map((member) => (
+              {orderedMembers.map((member) => (
                 <li
                   key={member.id}
-                  className="flex flex-wrap items-center gap-2 py-2 first:pt-0 last:pb-0"
+                  className="flex flex-wrap items-center gap-3 py-2.5 first:pt-0 last:pb-0"
+                  data-testid="member-row"
                 >
-                  <span className="text-sm font-medium">
-                    {member.displayName}
-                  </span>
-                  <Badge
-                    variant={member.role === 'gm' ? 'default' : 'secondary'}
-                  >
-                    {member.role === 'gm'
-                      ? t('parties.roleGm')
-                      : t('parties.rolePlayer')}
-                  </Badge>
-                  {member.self && (
-                    <Badge variant="outline">{t('parties.you')}</Badge>
+                  <Avatar
+                    seed={member.displayName}
+                    name={member.displayName}
+                    size="sm"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-sm font-medium">
+                        {member.displayName}
+                      </span>
+                      <Badge
+                        variant={member.role === 'gm' ? 'default' : 'secondary'}
+                      >
+                        {member.role === 'gm'
+                          ? t('parties.roleGm')
+                          : t('parties.rolePlayer')}
+                      </Badge>
+                      {member.self && (
+                        <Badge variant="outline">{t('parties.you')}</Badge>
+                      )}
+                    </div>
+                    <p className="text-muted-foreground text-xs">
+                      {t('parties.joinedOn', {
+                        date: formatSessionDate(
+                          member.joinedAt.slice(0, 10),
+                          language,
+                        ),
+                      })}
+                    </p>
+                  </div>
+                  {member.self && canLeave && (
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      onClick={() => setAction({ kind: 'leave' })}
+                      data-testid="member-leave"
+                    >
+                      {t('parties.leaveTable')}
+                    </Button>
+                  )}
+                  {canManageMembers && !member.self && member.role !== 'gm' && (
+                    <Button
+                      size="xs"
+                      variant="ghost"
+                      className="text-destructive-soft-foreground"
+                      onClick={() => setAction({ kind: 'remove', member })}
+                      data-testid="member-remove"
+                    >
+                      {t('parties.removeMember')}
+                    </Button>
                   )}
                 </li>
               ))}
@@ -146,108 +199,50 @@ export function MembersPanel({
         </CardContent>
       </Card>
 
-      {canEdit && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">
-              {t('parties.accessTitle')}
-            </CardTitle>
-            <p className="text-muted-foreground text-sm">
-              {t('parties.accessHint')}
-            </p>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex items-start gap-3">
-              <Switch
-                id="players-see-roster"
-                checked={playersSeeRoster}
-                disabled={busy || Boolean(party.archivedAt)}
-                onCheckedChange={setPlayersSeeRoster}
-              />
-              <div>
-                <Label htmlFor="players-see-roster">
-                  {t('parties.playersSeeRoster')}
-                </Label>
-                <p className="text-muted-foreground text-xs">
-                  {t('parties.playersSeeRosterHint')}
-                </p>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <p className="text-sm font-medium">
-                {t('parties.defaultAccess')}
-              </p>
-              <div className="grid gap-2 sm:grid-cols-2">
-                <ChoiceTile
-                  title={t('parties.accessModeSheet')}
-                  description={t('tables.accessSheet')}
-                  selected={mode === 'sheet'}
-                  disabled={busy || Boolean(party.archivedAt)}
-                  testId="access-mode-sheet"
-                  onClick={() => setMode('sheet')}
-                />
-                <ChoiceTile
-                  title={t('parties.accessModeSummary')}
-                  description={t('tables.accessSummary')}
-                  selected={mode === 'summary'}
-                  disabled={busy || Boolean(party.archivedAt)}
-                  testId="access-mode-summary"
-                  onClick={() => setMode('summary')}
-                />
-              </div>
-            </div>
-
-            <fieldset
-              className="space-y-2"
-              disabled={mode !== 'sheet' || busy || Boolean(party.archivedAt)}
+      <AlertDialog
+        open={action !== null}
+        onOpenChange={(open) => !open && !actionBusy && setAction(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {action?.kind === 'leave'
+                ? t('parties.leaveTitle')
+                : t('parties.removeMemberTitle')}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {action?.kind === 'leave'
+                ? t('parties.leaveDesc')
+                : t('parties.removeMemberDesc')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={actionBusy}>
+              {t('common.cancel')}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={actionBusy}
+              onClick={(event) => {
+                event.preventDefault();
+                void performAction();
+              }}
+              data-testid="member-action-confirm"
             >
-              <legend className="text-sm font-medium">
-                {t('share.permissionsTitle')}
-              </legend>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {PERMISSIONS.map((item) => (
-                  <div key={item.key} className="flex items-center gap-2">
-                    <Checkbox
-                      id={`permission-${item.key}`}
-                      checked={permissions[item.key]}
-                      disabled={
-                        mode !== 'sheet' || busy || Boolean(party.archivedAt)
-                      }
-                      onCheckedChange={(value) =>
-                        togglePermission(item.key, value === true)
-                      }
-                    />
-                    <Label htmlFor={`permission-${item.key}`}>
-                      {t(item.label)}
-                    </Label>
-                  </div>
-                ))}
-              </div>
-            </fieldset>
-
-            {failed && (
-              <p className="text-destructive-soft-foreground text-sm">
-                {t('parties.accessFailed')}
-              </p>
-            )}
-
-            <Button
-              onClick={() => void save()}
-              disabled={busy || Boolean(party.archivedAt)}
-              data-testid="access-save"
-            >
-              {t('common.save')}
-            </Button>
-          </CardContent>
-        </Card>
-      )}
+              {action?.kind === 'leave'
+                ? t('parties.leaveTable')
+                : t('parties.removeMember')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {canEdit && (
         <InviteDialog
           party={party}
+          members={members}
           open={inviteOpen}
           onOpenChange={setInviteOpen}
+          onSettingsChanged={onPartyUpdated}
         />
       )}
     </div>

@@ -169,3 +169,61 @@ describe('normalizePartyRecord', () => {
     expect(normalized.description).toBe('');
   });
 });
+
+describe('настройки видимости', () => {
+  it('новые поля имеют дефолты и читаются из старых записей', () => {
+    const created = rawRecord();
+    expect(created.settings).toMatchObject({
+      playersSeeRoster: true,
+      playersSeeOtherCharacters: false,
+      playersSeeHandouts: true,
+      playersSeeJournal: true,
+    });
+
+    // Старый party.json без новых полей: чтение не падает и подставляет
+    // безопасные значения — чужие персонажи скрыты, раздатки и журнал видны.
+    const old = JSON.parse(JSON.stringify(created));
+    delete old.settings.playersSeeOtherCharacters;
+    delete old.settings.playersSeeHandouts;
+    delete old.settings.playersSeeJournal;
+    expect(normalizePartyRecord(old)!.settings).toMatchObject({
+      playersSeeRoster: true,
+      playersSeeOtherCharacters: false,
+      playersSeeHandouts: true,
+      playersSeeJournal: true,
+    });
+  });
+
+  it('строгий разбор тела PATCH отклоняет не-булевы значения', () => {
+    const base = {
+      name: 'Стол',
+      systemId: SYSTEM_ID,
+      ownerUid: newUid(),
+      ownerDisplayName: 'Master',
+    };
+    expect(() =>
+      createPartyRecord({
+        ...base,
+        settings: { playersSeeHandouts: 'yes' },
+      }),
+    ).toThrow(PartyValidationError);
+    expect(() =>
+      createPartyRecord({
+        ...base,
+        settings: { playersSeeOtherCharacters: 1 },
+      }),
+    ).toThrow(PartyValidationError);
+
+    // Явные true/false сохраняются, отсутствующие — дефолты.
+    const record = createPartyRecord({
+      ...base,
+      settings: { playersSeeOtherCharacters: true, playersSeeJournal: false },
+    });
+    expect(record.settings).toMatchObject({
+      playersSeeRoster: true,
+      playersSeeOtherCharacters: true,
+      playersSeeHandouts: true,
+      playersSeeJournal: false,
+    });
+  });
+});

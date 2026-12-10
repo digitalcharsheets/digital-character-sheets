@@ -250,15 +250,18 @@ part of the JSON API.
 | --- | --- | --- | --- |
 | `GET` | `/api/parties` | cookie | My parties (active by default, `?archived=1` for archived). Each entry carries the caller's role, counts and `lastSessionAt` (latest journal date, or `null`), never uid. |
 | `POST` | `/api/parties` | cookie | Create a party (name, `systemId`, optional description/settings) and return a fresh invite code once. The edition is checked against module access; limits are 20 owned parties and 50 memberships. |
-| `GET` | `/api/parties/{id}` | cookie | Party card, member list and grants (`self` marks the caller). Members only (no membership → `404`); a player sees the roster only with `playersSeeRoster` and only their own grants. |
-| `PATCH` | `/api/parties/{id}` | cookie | GM only: name, description or settings. `systemId` is immutable (`400 system_immutable`); archived parties are read-only. |
+| `GET` | `/api/parties/{id}` | cookie | Party card, member list, grants (`self` marks the caller) and `settings`. Members only (no membership → `404`); a player sees the roster only with `playersSeeRoster` and only their own grants. |
+| `PATCH` | `/api/parties/{id}` | cookie | GM only: name, description or `settings` (`playersSeeRoster`, `playersSeeOtherCharacters`, `playersSeeHandouts`, `playersSeeJournal`, `defaultGrant`). Missing settings fields keep their defaults, so older clients stay valid; unknown or non-boolean values answer `400 invalid_settings`. `systemId` is immutable (`400 system_immutable`); archived parties are read-only. |
 | `DELETE` | `/api/parties/{id}` | cookie | Owner only: move the whole party to `.trash/parties` for 14 days; members lose access immediately. |
 | `POST` | `/api/parties/{id}/archive` | cookie | Owner-GM only: archive the party (`archivedAt`). Members keep read access; writes answer `403 party_archived`. Already archived → `409 party_already_archived`. |
 | `POST` | `/api/parties/{id}/restore` | cookie | Owner-GM only: clear `archivedAt`/`archivedBy`; grants, notes and invites stay intact. Active party → `409 party_not_archived`. |
 | `GET` | `/api/parties/trash` | cookie | Owner only: deleted parties from `.trash/parties` (up to 14 days), with `deletedAt`/`expiresAt`. Other owners' entries are not returned. |
 | `POST` | `/api/parties/trash/{id}/restore` | cookie | Owner only: move the trashed party back to `data/parties/{id}` and remove its trash metadata. `409 party_exists` if the id is taken; expired/foreign → `404`. |
-| `POST` | `/api/parties/{id}/invite` | cookie | GM only: issue or rotate the invite code (shown once). Optional `{days, maxUses}`; empty body uses 7 days / 50 uses. Archived → `403 party_archived`. |
-| `GET` | `/api/parties/{id}/invite` | cookie | GM only: invite status without the code (`active`, `expiresAt`, `uses`, `maxUses`); still readable while archived. |
+| `POST` | `/api/parties/{id}/invite` | cookie | GM only: issue or rotate the common invite code. Optional `{days, maxUses}`; empty body uses 7 days / 50 uses. Archived → `403 party_archived`. |
+| `GET` | `/api/parties/{id}/invite` | cookie | GM only: invite status (`active`, `expiresAt`, `uses`, `maxUses`). The common code is recovered deterministically, so an active non-legacy code comes back as `{displayable: true, code}`; a code issued before that derivation stays valid but answers `displayable: false` without `code`. Still readable while archived. |
+| `POST` | `/api/parties/{id}/invites` | cookie | GM only: create a named one-time invite `{label, days?, maxUses?}`. Defaults: 1 use, 7 days; label 1–40 characters; at most 20 active named invites (`409 invite_limit`). The code is returned once; the file stores only its HMAC. Archived → `403 party_archived`. |
+| `GET` | `/api/parties/{id}/invites` | cookie | GM only: named invites with `status: pending\|accepted\|expired\|revoked`, `uses`, `maxUses` and timestamps; never the code. |
+| `DELETE` | `/api/parties/{id}/invites/{inviteId}` | cookie | GM only: revoke a named invite; already joined members keep access. Archived → `403 party_archived`. |
 | `DELETE` | `/api/parties/{id}/invite` | cookie | GM only: revoke the code; members keep access. Archived → `403 party_archived` (the status read stays allowed). |
 | `PUT` | `/api/parties/{id}/grants` | cookie | Player only: replace own PC grants with a full list. Requires `If-Match: <grantsRev>` (`428` without it, `409 grants_conflict` on a mismatch). |
 | `PUT` | `/api/parties/{id}/npcs` | cookie | Owner-GM only: replace own NPC grants with a full list (`kind: npc`). Each entry may set `mode`, `permissions` and `visibleToPlayers` (default `true`); hidden NPCs stay in the GM roster and disappear for players. Same `If-Match`/`409` contract as `/grants`; player grants are not touched. |
@@ -266,21 +269,26 @@ part of the JSON API.
 | `POST` | `/api/parties/{id}/notes` | cookie | GM only: create a note. Limits: 100 documents, 50 000 characters per body, 2 MiB per file. |
 | `PUT` | `/api/parties/{id}/notes/{docId}` | cookie | GM only: update a note; requires `If-Match: <doc.rev>` (`409 rev_mismatch` on mismatch). |
 | `DELETE` | `/api/parties/{id}/notes/{docId}` | cookie | GM only: delete a note. |
-| `GET` | `/api/parties/{id}/shared` | cookie | Members: shared notes/handouts filtered by `visibility` (`all` or the caller's member id). |
+| `GET` | `/api/parties/{id}/shared` | cookie | Members: shared notes/handouts filtered by `visibility` (`all` or the caller's member id). A player gets `403 handouts_disabled` when `settings.playersSeeHandouts` is off. |
 | `POST` | `/api/parties/{id}/shared` | cookie | GM only: create a shared note/handout; `visibility` lists existing member ids. |
 | `PUT` | `/api/parties/{id}/shared/{docId}` | cookie | GM only: update a shared document (`If-Match` with its `rev`); visibility can change without rotating the id. |
 | `DELETE` | `/api/parties/{id}/shared/{docId}` | cookie | GM only: delete a shared document. |
-| `GET` | `/api/parties/{id}/journal` | cookie | Members: sessions; the GM gets `gmNotes`, a player gets the same session without that key. |
+| `GET` | `/api/parties/{id}/journal` | cookie | Members: sessions; the GM gets `gmNotes`, a player gets the same session without that key. A player gets `403 journal_disabled` when `settings.playersSeeJournal` is off. |
 | `POST` | `/api/parties/{id}/journal` | cookie | GM only: create a session (200 per file, 2 MiB, 50 000 characters per text field). |
 | `PUT` | `/api/parties/{id}/journal/{sessionId}` | cookie | GM only: update a session; requires `If-Match: <session.rev>`. |
 | `DELETE` | `/api/parties/{id}/journal/{sessionId}` | cookie | GM only: delete a session. |
-| `GET` | `/api/parties/{id}/characters` | cookie | Roster cards without full sheets; players see only their own grants and visible NPCs. |
+| `GET` | `/api/parties/{id}/characters` | cookie | Roster cards without full sheets; players see their own grants and visible NPCs, plus other players' cards as `summary` when `playersSeeRoster` and `playersSeeOtherCharacters` are both on. |
 | `GET` | `/api/parties/{id}/characters/{memberId}/{characterId}` | cookie | Read-only sheet through a grant, sanitized by its permissions; `mode: summary` answers `403 summary_only`. |
-| `POST` | `/api/parties/join` | cookie | Join a party by invite code (`{code}`). Case, dashes and O/I/L are normalized. Unknown, expired and exhausted codes share one `404 not_found`; an existing member gets `200 {alreadyMember: true}` without consuming the code again. Rate limited (10/minute per IP + uid). |
+| `POST` | `/api/parties/{id}/leave` | cookie | Player only: leave the party; membership and that member's grants are removed, sheets stay with their owner (`403 owner_cannot_leave` for the GM). Works on an archived table. |
+| `DELETE` | `/api/parties/{id}/members/{memberId}` | cookie | Owner-GM only: remove a player with the same effect; the GM cannot be removed (`403 cannot_remove_gm`), a foreign member or a non-member answers `404`. |
+| `POST` | `/api/parties/join` | cookie | Join a party by an invite code (`{code}`), common or named. Case, dashes and O/I/L are normalized. Unknown, expired and exhausted codes share one `404 not_found`; an existing member gets `200 {alreadyMember: true}` without consuming the code again. Rate limited (10/minute per IP + uid). |
 
-Invite codes are stored only as `HMAC-SHA256(secret, 'party-invite:' + code)`;
-the secret is `DCS_INVITE_KEY` or a derivative of the session secret. The code is
-sent in the body, never in a URL, and only `POST` mutates membership.
+Common invite codes are stored only as `HMAC-SHA256(secret, 'party-invite:' + code)`
+and are recovered from the party id and issue time, so the active code can be
+shown again without storing the secret; named invites keep only the HMAC and
+show the code once. The secret is `DCS_INVITE_KEY` or a derivative of the
+session secret. The code is sent in the body, never in a URL, and only `POST`
+mutates membership.
 
 Archive is a marker on the party record, not the trash. `POST
 /api/parties/{id}/archive` (owner-GM) sets `archivedAt` and the server-only

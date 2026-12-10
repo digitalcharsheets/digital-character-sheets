@@ -271,6 +271,310 @@ test.describe('стол мастера', { tag: '@desktop' }, () => {
         'The bridge is trapped',
       );
       await screenshotPage(page, 'table-gm-journal-en.png');
+
+      // Участники: аватар, роль, дата вступления и действия.
+      await page.getByTestId('tab-members').click();
+      await expect(page.getByTestId('member-row')).toHaveCount(2);
+      await screenshotPage(page, 'table-gm-members-en.png');
+
+      // Настройки — отдельная GM-вкладка, а не карточка в «Участниках».
+      await page.getByTestId('tab-settings').click();
+      await expect(page.getByTestId('settings-panel')).toBeVisible();
+      await screenshotPage(page, 'table-gm-settings-en.png');
+    },
+  );
+
+  test(
+    'NPC: тот же редактор доступа и видимость',
+    { tag: ['@fast'] },
+    async ({ page, context }) => {
+      const parties = getState().parties;
+      test.skip(!parties, 'столы не посеяны: нет data-dir');
+
+      await prepare(context);
+      // В фикстуре все свои листы мастера уже выданы PC, поэтому для письма
+      // NPC создаём временный лист той же редакции и убираем его в finally.
+      const detail = (await (
+        await page.request.get(`/api/parties/${parties!.gmId}`)
+      ).json()) as { party: { systemId: string } };
+      const created = await page.request.post('/api/characters', {
+        data: { systemId: detail.party.systemId, name: 'NPC Access Test' },
+      });
+      expect([200, 201]).toContain(created.status());
+      const characterId = ((await created.json()) as { id: string }).id;
+
+      try {
+        await openApp(page, `/tables/${parties!.gmId}`);
+        await page.getByTestId('roster-add-npc').click();
+        await expect(page.getByTestId('npc-dialog')).toBeVisible();
+
+        // Поля доступа появляются у выбранной строки: диалог не показывает
+        // редактор для листа, который не станет NPC.
+        await page.getByTestId(`npc-checkbox-${characterId}`).click();
+        const modeTrigger = page.getByTestId(`npc-mode-${characterId}`);
+        await expect(modeTrigger).toBeVisible();
+        await expect(
+          page.getByTestId(`npc-notes-${characterId}`),
+        ).toBeVisible();
+
+        // Сводка у NPC скрывает разделы так же, как у игрока.
+        await modeTrigger.click();
+        await page.getByRole('option', { name: 'Summary only' }).click();
+        await expect(page.getByTestId(`npc-notes-${characterId}`)).toHaveCount(
+          0,
+        );
+
+        // Скрытый NPC: редактор доступа не имеет смысла, вместо него подсказка.
+        await page.getByTestId(`npc-visible-${characterId}`).click();
+        await expect(
+          page.getByTestId(`npc-hidden-access-hint-${characterId}`),
+        ).toBeVisible();
+        await expect(page.getByTestId(`npc-mode-${characterId}`)).toHaveCount(
+          0,
+        );
+
+        // Возврат видимости возвращает выбор режима (он не сброшен).
+        await page.getByTestId(`npc-visible-${characterId}`).click();
+        await expect(modeTrigger).toContainText('Summary only');
+
+        // Отмена не меняет состав: временный лист не стал NPC.
+        await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+        await expect(page.getByTestId('npc-dialog')).toHaveCount(0);
+        await expect(page.getByTestId('roster-card')).toHaveCount(5);
+      } finally {
+        await page.request.delete(
+          `/api/characters/${encodeURIComponent(characterId)}`,
+        );
+      }
+    },
+  );
+
+  test(
+    'раздатка: аудитория «выбранные игроки» и честная подпись',
+    { tag: ['@fast'] },
+    async ({ page, context }) => {
+      const parties = getState().parties;
+      test.skip(!parties, 'столы не посеяны: нет data-dir');
+
+      await prepare(context);
+      await openApp(page, `/tables/${parties!.gmId}`);
+      await page.getByTestId('tab-handouts').click();
+      await expect(page.getByTestId('handout-card')).toHaveCount(2);
+
+      await page.getByRole('button', { name: 'Add handout' }).click();
+      await page.getByTestId('doc-title-input').fill('Audience test');
+      await page
+        .getByTestId('doc-body-input')
+        .fill('Only the chosen player should see this handout.');
+
+      // Пустой выбор не сохраняется: кнопка ждёт хотя бы одного игрока.
+      await page.getByTestId('doc-audience-selected').click();
+      await expect(page.getByTestId('doc-submit')).toBeDisabled();
+      await page
+        .getByTestId(/^doc-audience-member-/)
+        .first()
+        .click();
+      await expect(page.getByTestId('doc-submit')).toBeEnabled();
+      await page.getByTestId('doc-submit').click();
+
+      const card = page
+        .getByTestId('handout-card')
+        .filter({ hasText: 'Audience test' });
+      await expect(card).toBeVisible();
+      await expect(card).toContainText('Selected (1)');
+
+      // Сервер получил именно список участников, а не «все».
+      const list = (await (
+        await page.request.get(`/api/parties/${parties!.gmId}/shared`)
+      ).json()) as {
+        docs: { id: string; title: string; visibility: 'all' | string[] }[];
+      };
+      const created = list.docs.find((doc) => doc.title === 'Audience test');
+      expect(created).toBeTruthy();
+      expect(Array.isArray(created!.visibility)).toBe(true);
+      expect((created!.visibility as string[]).length).toBe(1);
+
+      // Убираем тестовую раздатку: вкладка общая с другими сценариями.
+      const removed = await page.request.delete(
+        `/api/parties/${parties!.gmId}/shared/${created!.id}`,
+      );
+      expect(removed.status()).toBe(200);
+    },
+  );
+
+  test(
+    'приглашение: пресеты доступа и уже вступившие',
+    { tag: ['@fast'] },
+    async ({ page, context }) => {
+      const parties = getState().parties;
+      test.skip(!parties, 'столы не посеяны: нет data-dir');
+
+      await prepare(context);
+      const partyUrl = `/api/parties/${parties!.gmId}`;
+      const before = (await (await page.request.get(partyUrl)).json()) as {
+        party: { grants: unknown[] };
+      };
+
+      await openApp(page, `/tables/${parties!.gmId}`);
+      await page.getByTestId('table-invite').click();
+      await expect(page.getByTestId('invite-dialog')).toBeVisible();
+
+      // Текущий доступ — полный лист: плитка выбрана, вступившие видны.
+      await expect(page.getByTestId('invite-preset-full')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await expect(page.getByTestId('invite-dialog')).toContainText(
+        'Anya Petrova',
+      );
+
+      // «Без личного» убирает заметки и предысторию из сводки доступа.
+      await page.getByTestId('invite-preset-noPersonal').click();
+      await expect(
+        page.getByTestId('invite-preset-noPersonal'),
+      ).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('invite-dialog')).not.toContainText(
+        'Backstory',
+      );
+
+      await expect
+        .poll(async () => {
+          const detail = (await (await page.request.get(partyUrl)).json()) as {
+            party: {
+              settings: {
+                defaultGrant: { permissions: { backstory: boolean } };
+              };
+              grants: unknown[];
+            };
+          };
+          return detail.party.settings.defaultGrant.permissions.backstory;
+        })
+        .toBe(false);
+
+      // Настройка по умолчанию не переписывает уже выданные гранты.
+      const after = (await (await page.request.get(partyUrl)).json()) as {
+        party: { grants: unknown[] };
+      };
+      expect(after.party.grants).toEqual(before.party.grants);
+
+      // Возвращаем пресет, чтобы не менять данные следующих сценариев.
+      await page.getByTestId('invite-preset-full').click();
+      await expect
+        .poll(async () => {
+          const detail = (await (await page.request.get(partyUrl)).json()) as {
+            party: {
+              settings: {
+                defaultGrant: { permissions: { backstory: boolean } };
+              };
+            };
+          };
+          return detail.party.settings.defaultGrant.permissions.backstory;
+        })
+        .toBe(true);
+      await page.getByRole('button', { name: 'Close' }).click();
+    },
+  );
+
+  test(
+    'приглашение: код виден после перезагрузки, отзыв и перевыпуск',
+    { tag: ['@fast'] },
+    async ({ page, context }) => {
+      const parties = getState().parties;
+      test.skip(!parties, 'столы не посеяны: нет data-dir');
+
+      await prepare(context);
+      await openApp(page, `/tables/${parties!.gmId}`);
+      await page.getByTestId('table-invite').click();
+      await expect(page.getByTestId('invite-dialog')).toBeVisible();
+
+      // В фикстуре активного кода нет: предлагается выпуск.
+      await expect(page.getByTestId('invite-issue')).toBeVisible();
+      await expect(page.getByTestId('invite-code')).toHaveCount(0);
+      await page.getByTestId('invite-issue').click();
+      await expect(page.getByTestId('invite-code')).toHaveValue(INVITE_CODE);
+      const firstCode = await page.getByTestId('invite-code').inputValue();
+
+      // Код восстанавливается из записи: закрыли и открыли — он на месте,
+      // «выпустить новый» больше не предлагается.
+      await page.getByRole('button', { name: 'Close' }).click();
+      await page.getByTestId('table-invite').click();
+      await expect(page.getByTestId('invite-code')).toHaveValue(firstCode);
+      await expect(page.getByTestId('invite-issue')).toHaveCount(0);
+      await expect(page.getByTestId('invite-revoke')).toBeVisible();
+
+      // Перевыпуск убивает старый код.
+      await page.getByTestId('invite-reissue').click();
+      await expect(page.getByRole('alertdialog')).toBeVisible();
+      await page
+        .getByRole('alertdialog')
+        .getByRole('button', { name: 'Reissue' })
+        .click();
+      await expect(page.getByTestId('invite-code')).not.toHaveValue(firstCode);
+      const secondCode = await page.getByTestId('invite-code').inputValue();
+      const oldJoin = await page.request.post('/api/parties/join', {
+        data: { code: firstCode },
+      });
+      expect(oldJoin.status()).toBe(404);
+
+      // Отзыв: код исчезает, диалог не закрывается, вход по нему — 404.
+      await page.getByTestId('invite-revoke').click();
+      await page
+        .getByRole('alertdialog')
+        .getByRole('button', { name: 'Revoke code' })
+        .click();
+      await expect(page.getByTestId('invite-issue')).toBeVisible();
+      await expect(page.getByTestId('invite-code')).toHaveCount(0);
+      const revokedJoin = await page.request.post('/api/parties/join', {
+        data: { code: secondCode },
+      });
+      expect(revokedJoin.status()).toBe(404);
+
+      // Возвращаем столу исходное состояние (в фикстуре кода нет).
+      await page.getByRole('button', { name: 'Close' }).click();
+    },
+  );
+
+  test(
+    'именные приглашения: выпуск, статус и отзыв',
+    { tag: ['@fast'] },
+    async ({ page, context }) => {
+      const parties = getState().parties;
+      test.skip(!parties, 'столы не посеяны: нет data-dir');
+
+      await prepare(context);
+      await openApp(page, `/tables/${parties!.gmId}`);
+      await page.getByTestId('table-invite').click();
+      await expect(page.getByTestId('named-invites')).toBeVisible();
+
+      await page.getByTestId('named-invite-label').fill('Аня');
+      await page.getByTestId('named-invite-create').click();
+      const codeInput = page.getByTestId('named-invite-code');
+      await expect(codeInput).toHaveValue(INVITE_CODE);
+      const code = await codeInput.inputValue();
+      const row = page
+        .getByTestId('named-invite-row')
+        .filter({ hasText: 'Аня' });
+      await expect(row).toContainText('Waiting');
+      await expect(page.getByTestId('named-invite-copy')).toBeVisible();
+
+      // Код показывается один раз: после закрытия и открытия диалога его нет,
+      // а статус приглашения остался в списке.
+      await page.getByRole('button', { name: 'Close' }).click();
+      await page.getByTestId('table-invite').click();
+      await expect(page.getByTestId('named-invite-code')).toHaveCount(0);
+      const reopened = page
+        .getByTestId('named-invite-row')
+        .filter({ hasText: 'Аня' });
+      await expect(reopened).toContainText('Waiting');
+
+      // Отзыв: код больше не вступает (API 404), строка меняет статус.
+      await reopened.getByTestId('named-invite-revoke').click();
+      await expect(reopened).toContainText('Revoked');
+      const join = await page.request.post('/api/parties/join', {
+        data: { code },
+      });
+      expect(join.status()).toBe(404);
+      await page.getByRole('button', { name: 'Close' }).click();
     },
   );
 
@@ -489,6 +793,21 @@ test.describe('стол игрока', { tag: '@desktop' }, () => {
       await expect(
         page.locator('[data-testid^="grant-remove-"]').first(),
       ).toBeVisible();
+
+      // «Только сводка» не обещает разделов: чекбоксы скрыты. Возврат на
+      // полный лист восстанавливает прежний выбор, а не сбрасывает его.
+      const modeTrigger = page.locator('[data-testid^="grant-mode-"]').first();
+      await modeTrigger.click();
+      await page.getByRole('option', { name: 'Summary only' }).click();
+      await expect(page.locator('[data-testid^="grant-notes-"]')).toHaveCount(
+        0,
+      );
+      await modeTrigger.click();
+      await page.getByRole('option', { name: 'Full sheet' }).click();
+      await expect(
+        page.locator('[data-testid^="grant-notes-"]').first(),
+      ).toBeChecked();
+
       await page.getByRole('button', { name: 'Cancel', exact: true }).click();
       await expect(page.getByTestId('grants-dialog')).toHaveCount(0);
       await screenshotPage(page, 'table-player-overview-en.png');
@@ -573,8 +892,10 @@ test.describe('создание стола и приглашение', { tag: '@
       ).toBeVisible();
       await page.getByTestId('table-invite').click();
       await expect(page.getByTestId('invite-dialog')).toBeVisible();
-      await page.getByTestId('invite-issue').click();
+      // Код, выпущенный при создании, восстанавливается и виден сразу:
+      // перевыпускать его только чтобы увидеть больше не нужно.
       await expect(page.getByTestId('invite-code')).toHaveValue(INVITE_CODE);
+      await expect(page.getByTestId('invite-issue')).toHaveCount(0);
       await screenshotPage(page, 'table-invite-en.png', {
         mask: [
           page.getByTestId('invite-code'),
@@ -642,6 +963,288 @@ test.describe('создание стола и приглашение', { tag: '@
       expect(detail.party.memberCount).toBe(2);
 
       await joinerContext.close();
+    },
+  );
+
+  test(
+    'участники: аватар, роль и выход игрока',
+    { tag: ['@fast'] },
+    async ({ page, context, browser }) => {
+      await prepare(context, { account: 'tables' });
+      const gamesResponse = await page.request.get('/api/games');
+      const games = (await gamesResponse.json()) as {
+        games: { editions: { id: string }[] }[];
+      };
+      const systemId = games.games[0]!.editions[0]!.id;
+      const created = await page.request.post('/api/parties', {
+        data: { name: 'Leave Campaign', systemId },
+      });
+      expect(created.status()).toBe(201);
+      const { party, invite } = (await created.json()) as {
+        party: { id: string };
+        invite: { code: string };
+      };
+
+      const joinerContext = await browser.newContext({
+        baseURL: new URL(servedUrl('/')).origin,
+      });
+      try {
+        const joinerPage = await joinerContext.newPage();
+        const joiner = await registerAccount(
+          joinerPage,
+          'tables-leave',
+          'Leave Tester',
+        );
+        await signInViaUI(joinerPage, joiner);
+        await joinerPage.goto(`/join/${invite.code}`);
+        await joinerPage.getByTestId('join-submit').click();
+        await joinerPage.waitForURL(new RegExp(`/tables/${party.id}`));
+
+        await openApp(joinerPage, `/tables/${party.id}`);
+        await joinerPage.getByTestId('tab-members').click();
+        const rows = joinerPage.getByTestId('member-row');
+        await expect(rows).toHaveCount(2);
+        const own = rows.filter({
+          has: joinerPage.getByTestId('member-leave'),
+        });
+        await expect(own).toContainText('you');
+        await expect(own).toContainText('Joined');
+        await expect(own.locator('[data-testid="user-avatar"]')).toBeVisible();
+
+        // Выход: подтверждение, редирект к списку столов, доступ снят.
+        await joinerPage.getByTestId('member-leave').click();
+        await joinerPage
+          .getByRole('alertdialog')
+          .getByTestId('member-action-confirm')
+          .click();
+        await joinerPage.waitForURL(/\/tables(\?|$)/, { timeout: 30_000 });
+
+        const after = await page.request.get(`/api/parties/${party.id}`);
+        const detail = (await after.json()) as {
+          party: { memberCount: number };
+        };
+        expect(detail.party.memberCount).toBe(1);
+      } finally {
+        await joinerContext.close();
+      }
+    },
+  );
+
+  test(
+    'мастер убирает участника',
+    { tag: ['@fast'] },
+    async ({ page, context, browser }) => {
+      await prepare(context, { account: 'tables' });
+      const gamesResponse = await page.request.get('/api/games');
+      const games = (await gamesResponse.json()) as {
+        games: { editions: { id: string }[] }[];
+      };
+      const systemId = games.games[0]!.editions[0]!.id;
+      const created = await page.request.post('/api/parties', {
+        data: { name: 'Remove Campaign', systemId },
+      });
+      const { party, invite } = (await created.json()) as {
+        party: { id: string };
+        invite: { code: string };
+      };
+
+      const joinerContext = await browser.newContext({
+        baseURL: new URL(servedUrl('/')).origin,
+      });
+      try {
+        const joinerPage = await joinerContext.newPage();
+        const joiner = await registerAccount(
+          joinerPage,
+          'tables-remove',
+          'Remove Tester',
+        );
+        await signInViaUI(joinerPage, joiner);
+        await joinerPage.goto(`/join/${invite.code}`);
+        await joinerPage.getByTestId('join-submit').click();
+        await joinerPage.waitForURL(new RegExp(`/tables/${party.id}`));
+
+        await openApp(page, `/tables/${party.id}`);
+        await page.getByTestId('tab-members').click();
+        await expect(page.getByTestId('member-row')).toHaveCount(2);
+        await page.getByTestId('member-remove').click();
+        await page
+          .getByRole('alertdialog')
+          .getByTestId('member-action-confirm')
+          .click();
+        await expect(page.getByTestId('member-row')).toHaveCount(1);
+
+        const after = await page.request.get(`/api/parties/${party.id}`);
+        const detail = (await after.json()) as {
+          party: { memberCount: number };
+        };
+        expect(detail.party.memberCount).toBe(1);
+        // Убранный игрок больше не видит стол.
+        const lost = await joinerPage.request.get(`/api/parties/${party.id}`);
+        expect(lost.status()).toBe(404);
+      } finally {
+        await joinerContext.close();
+      }
+    },
+  );
+
+  test(
+    'настройки: скрытие раздаток/журнала и чужих персонажей',
+    { tag: ['@fast'] },
+    async ({ page, context, browser }) => {
+      const parties = getState().parties;
+      test.skip(!parties, 'столы не посеяны: нет data-dir');
+
+      await prepare(context);
+      const partyUrl = `/api/parties/${parties!.gmId}`;
+      const issue = await page.request.post(
+        `/api/parties/${parties!.gmId}/invite`,
+        {
+          data: {},
+        },
+      );
+      expect(issue.status()).toBe(200);
+      const { code } = (await issue.json()) as { code: string };
+
+      const joinerContext = await browser.newContext({
+        baseURL: new URL(servedUrl('/')).origin,
+      });
+      let joinerMemberId: string | null = null;
+      try {
+        const joinerPage = await joinerContext.newPage();
+        const joiner = await registerAccount(
+          joinerPage,
+          'tables-settings',
+          'Settings Tester',
+        );
+        await signInViaUI(joinerPage, joiner);
+        await joinerPage.goto(`/join/${code}`);
+        await joinerPage.getByTestId('join-submit').click();
+        await joinerPage.waitForURL(
+          new RegExp(`/tables/${parties!.gmId}.*welcome=1`),
+        );
+
+        await openApp(page, `/tables/${parties!.gmId}`);
+        await page.getByTestId('tab-settings').click();
+        await expect(page.getByTestId('settings-panel')).toBeVisible();
+        await page.getByTestId('settings-playersSeeHandouts').click();
+        await page.getByTestId('settings-playersSeeJournal').click();
+        await page.getByTestId('settings-playersSeeOtherCharacters').click();
+        await page.getByTestId('settings-save').click();
+        await expect
+          .poll(async () => {
+            const detail = (await (
+              await page.request.get(partyUrl)
+            ).json()) as {
+              party: {
+                settings: {
+                  playersSeeHandouts: boolean;
+                  playersSeeJournal: boolean;
+                  playersSeeOtherCharacters: boolean;
+                };
+              };
+            };
+            return detail.party.settings;
+          })
+          .toMatchObject({
+            playersSeeHandouts: false,
+            playersSeeJournal: false,
+            playersSeeOtherCharacters: true,
+          });
+
+        // Игрок: вкладок нет, прямой deep link откатывается на обзор.
+        const joinerDetail = await joinerPage.request.get(partyUrl);
+        expect(joinerDetail.status()).toBe(200);
+        const joinerBody = (await joinerDetail.json()) as {
+          members: { id: string; self?: boolean }[];
+        };
+        joinerMemberId =
+          joinerBody.members.find((member) => member.self)?.id ?? null;
+        await openApp(joinerPage, `/tables/${parties!.gmId}?tab=handouts`);
+        await expect(joinerPage.getByTestId('tab-handouts')).toHaveCount(0);
+        await expect(joinerPage.getByTestId('tab-journal')).toHaveCount(0);
+        await expect(joinerPage.getByTestId('tab-settings')).toHaveCount(0);
+        await expect(joinerPage.getByTestId('tab-overview')).toHaveAttribute(
+          'data-state',
+          'active',
+        );
+        await expect(joinerPage.getByTestId('roster-grid')).toBeVisible();
+
+        // Чужой PC виден витриной: без кнопки «Открыть лист».
+        const foreignCard = joinerPage
+          .getByTestId('roster-card')
+          .filter({ hasText: 'Seraphina Vael' });
+        await expect(foreignCard).toBeVisible();
+        await expect(
+          foreignCard.getByTestId('roster-summary-only'),
+        ).toBeVisible();
+        await expect(foreignCard.getByTestId('roster-open')).toHaveCount(0);
+
+        const deniedHandouts = await joinerPage.request.get(
+          `/api/parties/${parties!.gmId}/shared`,
+        );
+        expect(deniedHandouts.status()).toBe(403);
+        const deniedJournal = await joinerPage.request.get(
+          `/api/parties/${parties!.gmId}/journal`,
+        );
+        expect(deniedJournal.status()).toBe(403);
+      } finally {
+        // Возвращаем настройки и общий код в исходное состояние. Через
+        // страницу, а не request-контекст: браузерный fetch несёт Origin,
+        // который проверяет CSRF-гейт мутаций.
+        await page.evaluate(
+          async ({ partyUrl: url, inviteUrl, memberId }) => {
+            await fetch(url, {
+              method: 'PATCH',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({
+                settings: {
+                  playersSeeRoster: true,
+                  playersSeeOtherCharacters: false,
+                  playersSeeHandouts: true,
+                  playersSeeJournal: true,
+                  defaultGrant: {
+                    mode: 'sheet',
+                    permissions: {
+                      notes: true,
+                      sheetNotes: true,
+                      backstory: true,
+                      quests: true,
+                    },
+                  },
+                },
+              }),
+            });
+            await fetch(inviteUrl, { method: 'DELETE' });
+            if (memberId) {
+              await fetch(`${url}/members/${memberId}`, { method: 'DELETE' });
+            }
+          },
+          {
+            partyUrl,
+            inviteUrl: `${partyUrl}/invite`,
+            memberId: joinerMemberId,
+          },
+        );
+        await joinerContext.close();
+      }
+    },
+  );
+
+  test(
+    'архивный стол: настройки только для чтения',
+    { tag: ['@fast'] },
+    async ({ page, context }) => {
+      const parties = getState().parties;
+      test.skip(!parties, 'столы не посеяны: нет data-dir');
+
+      await prepare(context);
+      await openApp(page, `/tables/${parties!.archivedGmId}`);
+      await page.getByTestId('tab-settings').click();
+      await expect(page.getByTestId('settings-panel')).toBeVisible();
+      await expect(
+        page.getByTestId('settings-playersSeeRoster'),
+      ).toBeDisabled();
+      await expect(page.getByTestId('settings-save')).toBeDisabled();
     },
   );
 

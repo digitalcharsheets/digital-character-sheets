@@ -597,7 +597,7 @@ Every id is checked before it is turned into a path.
 | `members[]` | `{ id, uid, role: gm\|player, displayName, joinedAt }`. `uid` never leaves the server; `displayName` is a snapshot refreshed from the live profile for API responses. |
 | `grants[]` | `{ id, memberId, characterId, mode: sheet\|summary, permissions, kind: pc\|npc, active, visibleToPlayers, updatedAt }`. A grant is created by the sheet owner only; a GM cannot grant access to someone else's sheet. At most one `active` grant per member, at most 10 active grants per sheet across all parties. |
 | `invite` | `{ hash, createdAt, expiresAt, uses, maxUses }` or `null`. `hash` is `HMAC-SHA256(secret, 'party-invite:' + code)`; the code itself is never written. |
-| `settings` | `{ playersSeeRoster, defaultGrant: { mode, permissions } }`. |
+| `settings` | `{ playersSeeRoster, playersSeeOtherCharacters, playersSeeHandouts, playersSeeJournal, defaultGrant: { mode, permissions } }`. Missing fields are read with defaults (`roster: true`, `other characters: false`, `handouts: true`, `journal: true`), so records from older versions stay valid. |
 
 `notes.json` is GM-only and is never read by a player route. `shared.json`
 holds notes and handouts with `visibility: 'all' | member ids`; the server

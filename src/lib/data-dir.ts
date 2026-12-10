@@ -366,6 +366,12 @@ export function getPartySharedFile(partyId: string): string | null {
   return dir ? path.join(dir, 'shared.json') : null;
 }
 
+/** Именные приглашения: `parties/<id>/invites.json`, отдельно от party.json. */
+export function getPartyInvitesFile(partyId: string): string | null {
+  const dir = getPartyDir(partyId);
+  return dir ? path.join(dir, 'invites.json') : null;
+}
+
 /** Журнал сессий: `parties/<id>/journal.json`. */
 export function getPartyJournalFile(partyId: string): string | null {
   const dir = getPartyDir(partyId);

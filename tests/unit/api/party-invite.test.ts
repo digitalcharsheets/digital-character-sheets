@@ -44,7 +44,7 @@ afterEach(() => {
 });
 
 describe('/api/parties/[id]/invite', () => {
-  it('выдаёт код мастеру и показывает статус без кода', async () => {
+  it('выдаёт код мастеру и восстанавливает его в статусе', async () => {
     const { gm, player, party } = await makeParty();
     const url = inviteUrl(party.id);
 
@@ -69,8 +69,15 @@ describe('/api/parties/[id]/invite', () => {
       paramsFor(party.id),
     );
     const statusBody = await status.json();
-    expect(statusBody).toMatchObject({ active: true, uses: 0, maxUses: 50 });
-    expect(JSON.stringify(statusBody)).not.toContain(issuedBody.code);
+    // Код детерминирован и возвращается мастеру: перевыпуск ради того,
+    // чтобы просто увидеть ссылку, больше не нужен.
+    expect(statusBody).toMatchObject({
+      active: true,
+      uses: 0,
+      maxUses: 50,
+      displayable: true,
+      code: issuedBody.code,
+    });
 
     const playerStatus = await inviteGet(
       req(url, 'GET', { cookie: cookieFor(player.uid).cookie }),

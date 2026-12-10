@@ -58,6 +58,34 @@ export function CharacterPickerShell({
   );
 }
 
+/**
+ * «Убрать из стола» у уже выданного листа. Общая кнопка для PC и NPC: оба
+ * диалога снимают грант одним и тем же действием, поэтому разметка живёт
+ * здесь, а не копией в каждом.
+ */
+export function CharacterPickerRemove({
+  onClick,
+  testId,
+  label,
+}: {
+  onClick: () => void;
+  testId: string;
+  label: string;
+}) {
+  return (
+    <Button
+      type="button"
+      size="xs"
+      variant="ghost"
+      className="text-destructive-soft-foreground"
+      onClick={onClick}
+      data-testid={testId}
+    >
+      {label}
+    </Button>
+  );
+}
+
 export function CharacterPickerRow({
   id,
   checked,

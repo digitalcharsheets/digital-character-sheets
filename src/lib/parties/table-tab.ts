@@ -16,9 +16,16 @@ const TABLE_TABS = [
   'handouts',
   'journal',
   'members',
+  'settings',
 ] as const;
 
 export type TableTab = (typeof TABLE_TABS)[number];
+
+/** Настройки, от которых зависит видимость вкладки у игрока. */
+export interface TableTabSettings {
+  playersSeeHandouts: boolean;
+  playersSeeJournal: boolean;
+}
 
 export const DEFAULT_TABLE_TAB: TableTab = 'overview';
 
@@ -35,21 +42,36 @@ export function parseTableTab(value: unknown): TableTab {
 }
 
 /**
- * Вкладки, доступные роли. Заметки мастера игроку не показываются вовсе:
- * вкладка не просто пустая — её нет в списке, и прямой deep link откатывается
- * на обзор. Права на раздатки/журнал добавляются настройками партии позже,
- * поэтому функция принимает готовый набор, а не булевы флаги на каждый раздел.
+ * Вкладки, доступные роли. Заметки мастера и настройки стола игроку не
+ * показываются вовсе: вкладки нет в списке, и прямой deep link откатывается
+ * на обзор. Видимость раздаток/журнала задаётся настройками партии и
+ * проверяется на странице отдельно (та же настройка закрывает API).
  */
 function tableTabsForRole(isGm: boolean): readonly TableTab[] {
-  return isGm ? TABLE_TABS : TABLE_TABS.filter((tab) => tab !== 'notes');
+  return isGm
+    ? TABLE_TABS
+    : TABLE_TABS.filter((tab) => tab !== 'notes' && tab !== 'settings');
 }
 
 /**
- * Вкладка с учётом роли: недоступная вкладка открывает обзор. Единственный
- * вход для страницы — виджет вкладок не должен показывать игроку заметки
- * мастера, даже если ссылка пришла с `?tab=notes`.
+ * Вкладка с учётом роли и настроек партии: недоступная вкладка открывает
+ * обзор. Единственный вход для страницы — виджет вкладок не должен показывать
+ * игроку заметки мастера или настройки, даже если ссылка пришла с
+ * `?tab=notes`, а выключенные раздатки/журнал не открываются по deep link.
  */
-export function resolveTableTab(value: unknown, isGm: boolean): TableTab {
+export function resolveTableTab(
+  value: unknown,
+  isGm: boolean,
+  settings?: TableTabSettings,
+): TableTab {
   const tab = isTableTab(value) ? value : DEFAULT_TABLE_TAB;
-  return tableTabsForRole(isGm).includes(tab) ? tab : DEFAULT_TABLE_TAB;
+  if (!tableTabsForRole(isGm).includes(tab)) return DEFAULT_TABLE_TAB;
+  if (!settings || isGm) return tab;
+  if (tab === 'handouts' && !settings.playersSeeHandouts) {
+    return DEFAULT_TABLE_TAB;
+  }
+  if (tab === 'journal' && !settings.playersSeeJournal) {
+    return DEFAULT_TABLE_TAB;
+  }
+  return tab;
 }

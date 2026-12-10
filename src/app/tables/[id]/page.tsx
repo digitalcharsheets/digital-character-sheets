@@ -28,6 +28,7 @@ import { InviteDialog } from '@/components/parties/invite-dialog';
 import { JournalPanel } from '@/components/parties/journal-panel';
 import { MembersPanel } from '@/components/parties/members-panel';
 import { RosterPanel } from '@/components/parties/roster-panel';
+import { SettingsPanel } from '@/components/parties/settings-panel';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -126,11 +127,19 @@ export default function TablePage() {
 
   // Недоступная роли вкладка (например, `?tab=notes` у игрока) откатывается на
   // обзор — и в состоянии, и в адресе, иначе F5 снова показал бы пустоту.
-  const activeTab: TableTab = resolveTableTab(tab, detail?.party.role === 'gm');
+  const activeTab: TableTab = resolveTableTab(
+    tab,
+    detail?.party.role === 'gm',
+    detail?.party.settings,
+  );
+  const canSeeJournal =
+    !detail ||
+    detail.party.role === 'gm' ||
+    detail.party.settings.playersSeeJournal;
 
   const journal = usePartyResource<{ sessions: PartySessionView[] }>(
     `/api/parties/${tableId}/journal`,
-    Boolean(tableId) && activeTab === 'overview',
+    Boolean(tableId) && activeTab === 'overview' && canSeeJournal,
   );
 
   useEffect(() => {
@@ -257,6 +266,8 @@ export default function TablePage() {
 
   const { party, members } = detail;
   const isGm = party.role === 'gm';
+  const showHandouts = isGm || party.settings.playersSeeHandouts;
+  const showJournal = isGm || party.settings.playersSeeJournal;
   const canEdit = isGm && !party.archivedAt;
   const canAttach = !isGm && !party.archivedAt;
   // Быстрый переключатель — только для NPC, которые принадлежат самому
@@ -438,15 +449,24 @@ export default function TablePage() {
               {t('parties.tabsNotes')}
             </TabsTrigger>
           )}
-          <TabsTrigger value="handouts" data-testid="tab-handouts">
-            {t('parties.tabsHandouts')}
-          </TabsTrigger>
-          <TabsTrigger value="journal" data-testid="tab-journal">
-            {t('parties.tabsJournal')}
-          </TabsTrigger>
+          {showHandouts && (
+            <TabsTrigger value="handouts" data-testid="tab-handouts">
+              {t('parties.tabsHandouts')}
+            </TabsTrigger>
+          )}
+          {showJournal && (
+            <TabsTrigger value="journal" data-testid="tab-journal">
+              {t('parties.tabsJournal')}
+            </TabsTrigger>
+          )}
           <TabsTrigger value="members" data-testid="tab-members">
             {t('parties.tabsMembers')}
           </TabsTrigger>
+          {isGm && (
+            <TabsTrigger value="settings" data-testid="tab-settings">
+              {t('parties.tabsSettings')}
+            </TabsTrigger>
+          )}
         </TabsList>
 
         <TabsContent value="overview">
@@ -469,44 +489,46 @@ export default function TablePage() {
             </div>
 
             <div className="space-y-4">
-              <Card data-testid="latest-session-card">
-                <CardHeader>
-                  <CardTitle className="text-base">
-                    {t('parties.latestSession')}
-                  </CardTitle>
-                  <CardDescription>
-                    {t('parties.lastSession')}: {sessionLabel}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-2">
-                  {journal.loading ? (
-                    <Skeleton className="h-16 w-full rounded-md" />
-                  ) : latest ? (
-                    <>
-                      <p className="text-sm font-medium">{latest.title}</p>
-                      <p className="text-muted-foreground text-xs">
-                        {formatSessionDate(latest.date, language)}
-                      </p>
-                      {latest.recap && (
-                        <p className="text-muted-foreground line-clamp-4 text-sm whitespace-pre-wrap">
-                          {latest.recap}
+              {showJournal && (
+                <Card data-testid="latest-session-card">
+                  <CardHeader>
+                    <CardTitle className="text-base">
+                      {t('parties.latestSession')}
+                    </CardTitle>
+                    <CardDescription>
+                      {t('parties.lastSession')}: {sessionLabel}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-2">
+                    {journal.loading ? (
+                      <Skeleton className="h-16 w-full rounded-md" />
+                    ) : latest ? (
+                      <>
+                        <p className="text-sm font-medium">{latest.title}</p>
+                        <p className="text-muted-foreground text-xs">
+                          {formatSessionDate(latest.date, language)}
                         </p>
-                      )}
-                    </>
-                  ) : (
-                    <p className="text-muted-foreground text-sm">
-                      {t('parties.journalEmptyTitle')}
-                    </p>
-                  )}
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => changeTab('journal')}
-                  >
-                    {t('parties.tabsJournal')} →
-                  </Button>
-                </CardContent>
-              </Card>
+                        {latest.recap && (
+                          <p className="text-muted-foreground line-clamp-4 text-sm whitespace-pre-wrap">
+                            {latest.recap}
+                          </p>
+                        )}
+                      </>
+                    ) : (
+                      <p className="text-muted-foreground text-sm">
+                        {t('parties.journalEmptyTitle')}
+                      </p>
+                    )}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => changeTab('journal')}
+                    >
+                      {t('parties.tabsJournal')} →
+                    </Button>
+                  </CardContent>
+                </Card>
+              )}
 
               <Card data-testid="overview-members-card">
                 <CardHeader>
@@ -569,7 +591,12 @@ export default function TablePage() {
         )}
 
         <TabsContent value="handouts">
-          <DocsPanel partyId={party.id} canEdit={canEdit} variant="shared" />
+          <DocsPanel
+            partyId={party.id}
+            canEdit={canEdit}
+            variant="shared"
+            members={members}
+          />
         </TabsContent>
 
         <TabsContent value="journal">
@@ -588,6 +615,21 @@ export default function TablePage() {
             party={party}
             members={members}
             canEdit={canEdit}
+            canManageMembers={isGm}
+            canLeave={!isGm}
+            onPartyUpdated={(updated) =>
+              setDetail((current) =>
+                current ? { ...current, party: updated } : current,
+              )
+            }
+            onMembersChanged={() => setRetryToken((token) => token + 1)}
+          />
+        </TabsContent>
+
+        <TabsContent value="settings">
+          <SettingsPanel
+            party={party}
+            canEdit={isGm}
             onPartyUpdated={(updated) =>
               setDetail((current) =>
                 current ? { ...current, party: updated } : current,
@@ -613,8 +655,14 @@ export default function TablePage() {
       {canEdit && (
         <InviteDialog
           party={party}
+          members={members}
           open={inviteOpen}
           onOpenChange={setInviteOpen}
+          onSettingsChanged={(updated) =>
+            setDetail((current) =>
+              current ? { ...current, party: updated } : current,
+            )
+          }
         />
       )}
 

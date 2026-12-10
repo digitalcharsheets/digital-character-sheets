@@ -59,10 +59,33 @@ look like a played session.
 
 ## Invites and joining
 
-A code is eight Crockford base32 characters. Only its HMAC is stored, so the
-code is shown once; issuing a new code revokes the previous one. The invite
-dialog shows the code, a link, a locally generated QR and what a player gets by
-default (full sheet with the allowed sections, or a summary only).
+A code is eight Crockford base32 characters. Only its HMAC is stored in
+`party.json`; the code itself is derived deterministically from the party id,
+the issuance moment and the invite key, so the GM can see the active code, link
+and QR again after a reload without the data directory containing the secret.
+A code issued before this derivation (legacy) still joins but cannot be shown:
+the dialog says so and offers a new code. **Reissue** kills the previous code
+immediately (including links already shared), **Revoke** removes it; both ask
+for confirmation, and the dialog does not close after either action. The dialog
+also lists who already joined.
+
+The default access for new members is one of three presets, saved through
+`PATCH /api/parties/{id}` as `settings.defaultGrant`: **Full sheet** (sheet plus
+all sections), **Without personal** (sheet without the GM notes and backstory)
+and **Visiting card** (summary only). A preset applies to new grants only —
+already issued grants keep their mode and sections. A hand-picked combination
+is not forced into a preset; the tiles simply show none selected.
+
+Named invites live in `parties/<id>/invites.json` (v1), separate from
+`party.json` so its schema does not change. The GM creates one with a label
+(1–40 characters) and a one-time code; the code is shown once and only its HMAC
+is stored. The list shows `pending`, `accepted`, `expired` or `revoked` without
+the code; a pending invite can be revoked. A party holds at most 20 active named
+invites; creation and revocation are GM-only, rate-limited and refused on an
+archived table. Joining accepts both sources: the common code in `party.json`
+and any pending named code. A named join marks the invite accepted in the same
+critical section as the membership write and does not increase the common
+code's `uses`.
 
 `/join/[code]` is a confirmation screen: `GET` renders it and never mutates.
 Membership is created by `POST /api/parties/join` with the code in the body, so
@@ -71,7 +94,7 @@ codes share one `404`; an existing member gets an idempotent `200`.
 
 ## The table screen
 
-The selected tab is part of the address: `?tab=overview|characters|notes|handouts|journal|members`.
+The selected tab is part of the address: `?tab=overview|characters|notes|handouts|journal|members|settings`.
 Opening a link or reloading the page restores the tab, an unknown or
 role-forbidden value falls back to **Overview** (a player never gets the GM
 notes tab, not even through a direct link). Switching tabs rewrites the address
@@ -95,6 +118,9 @@ The tab set depends on the role:
   that the API would refuse.
 - **Notes** — GM only; players never receive the payload.
 - **Handouts** — members see documents allowed by `visibility`; the GM edits.
+  The form chooses the audience: **All players** or **Selected players** with
+  checkboxes for joined players. An empty selection cannot be saved; the card
+  shows **Everyone** or **Selected (N)**, matching what the API filters.
 - **Journal** — sessions with date, recap, XP and loot; `gmNotes` exists only in
   the GM payload. The GM header has **Record session**: one click switches to the
   journal and opens the new-session form with today's date pre-filled (the day
@@ -102,9 +128,14 @@ The tab set depends on the role:
   is addressable as `?tab=journal&session=new`; the `session` parameter is
   consumed when the form closes, so a reload does not reopen it. Players have no
   header button and never see the form.
-- **Members** — the roster and the default access settings (who sees the roster,
-  full sheet or summary, which sections are allowed). Settings apply to new
-  grants, not to already issued ones.
+- **Settings** — GM only (archived: read-only); see [Table settings](#table-settings).
+- **Members** — each row has the profile avatar (derived from the display
+  name), the name, the role, a "you" badge and the join date; the GM comes
+  first, players follow by join date. A player can **Leave table**, the GM can
+  **Remove** a player; both ask for confirmation. Leaving or being removed drops
+  the membership and that member's grants but never the sheets themselves. The
+  rule also applies to an archived table: read-only covers the content, not the
+  membership. The GM cannot leave and cannot be removed.
 
 The owner-GM also edits the table name and description from the header
 (**Edit table**, `PATCH /api/parties/{id}`); the edition is fixed, and an
@@ -131,6 +162,13 @@ players, so a special character can enter a session and be hidden again later.
 The visibility switch on an NPC card applies the same change in one click. This
 uses `PUT /api/parties/{id}/npcs`; player grants are untouched.
 
+The NPC dialog uses the same access editor as a player grant: **Full sheet** or
+**Summary only** plus the notes/sheet-notes/backstory/quests sections. A hidden
+NPC has no access to configure, so the dialog shows an explanation instead of
+the fields and keeps the choice for when the NPC becomes visible. **Remove from
+table** in the same dialog drops the NPC from the saved list. Both dialogs share
+one component, so the two kinds of grant cannot drift apart.
+
 The page polls the table card with an `ETag` every 30 seconds and the document
 panels on the same interval; a stale `304` costs no render, and a background
 error never replaces data that is already visible. Edits use `If-Match` with the
@@ -140,6 +178,27 @@ Archived tables open read-only; see [Archived tables](#archived-tables). The
 read-only sheet is shared by the table view and a guest link: action buttons
 (damage, rest, experience, point steppers, spell slots, select triggers) are
 disabled, while tabs, collapsible sections, popovers and dialogs stay usable.
+
+## Table settings
+
+The **Settings** tab exists for the GM only (a player never sees it, and a deep
+link falls back to the overview). It holds four visibility switches and the
+default access for new grants:
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| `playersSeeRoster` | `true` | The member list and character cards of others are visible to players. |
+| `playersSeeOtherCharacters` | `false` | Other players' PC cards are shown read-only (card and vitals, no full sheet). Requires the roster to be visible. |
+| `playersSeeHandouts` | `true` | The handouts tab is visible and `GET /shared` is open to players. |
+| `playersSeeJournal` | `true` | The journal tab is visible and `GET /journal` is open to players. |
+
+The server enforces the same switches: with `playersSeeHandouts` or
+`playersSeeJournal` off a player gets `403 handouts_disabled` /
+`journal_disabled`, and another player's full sheet stays `403` regardless of
+the cards shown. GM notes have no switch — players never receive them. Old
+`party.json` files without these fields are read with the defaults above; the
+settings are saved with `PATCH /api/parties/{id}`. An archived table keeps the
+settings but shows them read-only.
 
 ## Archived tables
 

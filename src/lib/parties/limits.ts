@@ -42,6 +42,10 @@ export const PARTY_LIMITS = {
   inviteDefaultDays: 7,
   /** Максимальный срок инвайта, дней. */
   inviteMaxDays: 30,
+  /** Активных именных приглашений на стол. */
+  namedInvitesPerParty: 20,
+  /** Метка именного приглашения в символах. */
+  inviteLabelChars: 40,
 } as const;
 
 /** Тело партийных роутов: документы и журнал больше листа, дефолт 1 MiB мал. */

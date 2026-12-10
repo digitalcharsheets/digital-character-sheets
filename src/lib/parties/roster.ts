@@ -33,6 +33,7 @@ interface LoadedGrantCharacter {
 async function loadGrantCharacter(
   member: PartyMemberRecord,
   grant: PartyGrantRecord,
+  includeSummary: boolean,
 ): Promise<LoadedGrantCharacter> {
   const profile = await readStoredUser(member.uid);
   if (!profile || profile.isBlocked) {
@@ -47,10 +48,9 @@ async function loadGrantCharacter(
   const systemId =
     character.systemId ?? resolveCharacterSystemId(character) ?? null;
   const gameModule = systemId ? getGameModule(systemId) : undefined;
-  const summary =
-    grant.mode === 'sheet'
-      ? gameModule?.partySummary?.(character as never)
-      : undefined;
+  const summary = includeSummary
+    ? gameModule?.partySummary?.(character as never)
+    : undefined;
   return {
     characterName: character.name,
     available: true,
@@ -69,11 +69,17 @@ export async function buildPartyRoster(
       ? party.members
       : party.members.filter((member) => member.id === viewer.id);
 
+  // Чужие PC — только если мастер включил видимость состава и самих
+  // персонажей: иначе карточка выдала бы имя игрока, которого он скрыл.
+  const showOtherCharacters =
+    isGm ||
+    (party.settings.playersSeeRoster &&
+      party.settings.playersSeeOtherCharacters);
   const visibleGrants = party.grants.filter(
     (grant) =>
       isGm ||
       grant.memberId === viewer.id ||
-      (grant.kind === 'npc' && grant.visibleToPlayers),
+      (grant.kind === 'npc' ? grant.visibleToPlayers : showOtherCharacters),
   );
 
   const membersById = new Map(
@@ -95,10 +101,18 @@ export async function buildPartyRoster(
     member: PartyMemberRecord,
     grant: PartyGrantRecord,
   ): Promise<LoadedGrantCharacter> => {
-    const key = `${member.id}:${grant.characterId}`;
+    // Чужой PC показывается витриной: витальные данные нужны, полный лист —
+    // нет, поэтому визитка собирается даже при `mode: 'sheet'`.
+    const restricted =
+      !isGm && grant.memberId !== viewer.id && grant.kind === 'pc';
+    const key = `${member.id}:${grant.characterId}:${restricted ? 'card' : 'grant'}`;
     let pending = characterCache.get(key);
     if (!pending) {
-      pending = loadGrantCharacter(member, grant);
+      pending = loadGrantCharacter(
+        member,
+        grant,
+        grant.mode === 'sheet' || restricted,
+      );
       characterCache.set(key, pending);
     }
     return pending;
@@ -118,7 +132,13 @@ export async function buildPartyRoster(
       characterId: grant.characterId,
       characterName: loaded.characterName,
       systemId: party.systemId,
-      mode: grant.mode,
+      // Чужой PC — только витрина: `summary` не даёт кнопки «Открыть лист»,
+      // а API всё равно ответит `403` на полный лист. Видимый NPC сохраняет
+      // режим, который выдал мастер: сводку или полный лист.
+      mode:
+        !isGm && grant.kind === 'pc' && grant.memberId !== viewer.id
+          ? 'summary'
+          : grant.mode,
       kind: grant.kind,
       active: grant.active,
       available: loaded.available,

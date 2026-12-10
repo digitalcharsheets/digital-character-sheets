@@ -22,6 +22,7 @@ const MEMBER_ID_RE = new RegExp(`^m_${CROCKFORD_BODY}$`);
 const GRANT_ID_RE = new RegExp(`^g_${CROCKFORD_BODY}$`);
 const NOTE_ID_RE = new RegExp(`^n_${CROCKFORD_BODY}$`);
 const SHARED_ID_RE = new RegExp(`^s_${CROCKFORD_BODY}$`);
+const INVITE_ID_RE = new RegExp(`^i_${CROCKFORD_BODY}$`);
 
 /**
  * Случайное тело Crockford base32 заданной длины. Общее для id и кодов
@@ -37,6 +38,19 @@ export function randomCrockford(length: number): string {
 
 function randomBody(): string {
   return randomCrockford(BODY_LENGTH);
+}
+
+/**
+ * Детерминированное тело Crockford base32 из байтов дайджеста. Нужно коду
+ * приглашения, который обязан восстанавливаться после перезагрузки без
+ * хранения самого кода: HMAC-дайджест стабилен при том же ключе.
+ */
+export function crockfordFromDigest(digest: Buffer, length: number): string {
+  let body = '';
+  for (let index = 0; index < length; index += 1) {
+    body += CROCKFORD_ALPHABET[digest[index] % CROCKFORD_ALPHABET.length];
+  }
+  return body;
 }
 
 /** Новый id партии: `p_` + 10 символов Crockford base32. */
@@ -57,6 +71,16 @@ export function newMemberId(): string {
 /** Формат id участника; uid участника наружу не отдаётся. */
 export function isMemberId(value: unknown): value is string {
   return typeof value === 'string' && MEMBER_ID_RE.test(value);
+}
+
+/** Новый id именного приглашения: `i_` + 10 символов. */
+export function newInviteId(): string {
+  return `i_${randomBody()}`;
+}
+
+/** Формат id именного приглашения: им нельзя подставить путь. */
+export function isInviteId(value: unknown): value is string {
+  return typeof value === 'string' && INVITE_ID_RE.test(value);
 }
 
 /** Новый id гранта: `g_` + 10 символов. */

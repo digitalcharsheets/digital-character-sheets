@@ -14,6 +14,12 @@ import {
   newMemberId,
   newPartyId,
 } from './ids';
+import {
+  isInviteHash,
+  isInviteMaxUses,
+  isInviteUses,
+  isValidIsoDate,
+} from './invite-fields';
 import { PARTY_LIMITS } from './limits';
 import type {
   PartyGrantKind,
@@ -116,13 +122,15 @@ export interface PartyRecordV1 {
 
 const DEFAULT_PARTY_SETTINGS: PartySettings = {
   playersSeeRoster: true,
+  // Чужие PC по умолчанию скрыты: игрок видит свои листы и видимых NPC.
+  playersSeeOtherCharacters: false,
+  playersSeeHandouts: true,
+  playersSeeJournal: true,
   defaultGrant: {
     mode: 'sheet',
     permissions: { ...DEFAULT_SHARE_PERMISSIONS },
   },
 };
-
-const INVITE_HASH_RE = /^[0-9a-f]{64}$/;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -162,6 +170,10 @@ function normalizeSettings(value: unknown): PartySettings {
   if (!isRecord(value)) {
     return {
       playersSeeRoster: DEFAULT_PARTY_SETTINGS.playersSeeRoster,
+      playersSeeOtherCharacters:
+        DEFAULT_PARTY_SETTINGS.playersSeeOtherCharacters,
+      playersSeeHandouts: DEFAULT_PARTY_SETTINGS.playersSeeHandouts,
+      playersSeeJournal: DEFAULT_PARTY_SETTINGS.playersSeeJournal,
       defaultGrant: {
         mode: DEFAULT_PARTY_SETTINGS.defaultGrant.mode,
         permissions: { ...DEFAULT_SHARE_PERMISSIONS },
@@ -172,6 +184,9 @@ function normalizeSettings(value: unknown): PartySettings {
   const rawGrant = isRecord(value.defaultGrant) ? value.defaultGrant : {};
   return {
     playersSeeRoster: value.playersSeeRoster !== false,
+    playersSeeOtherCharacters: value.playersSeeOtherCharacters === true,
+    playersSeeHandouts: value.playersSeeHandouts !== false,
+    playersSeeJournal: value.playersSeeJournal !== false,
     defaultGrant: {
       mode: isGrantMode(rawGrant.mode) ? rawGrant.mode : 'sheet',
       permissions: normalizeSharePermissions(rawGrant.permissions),
@@ -201,15 +216,23 @@ export function parsePartySettings(value: unknown): PartySettings {
     defaultGrant = { mode, permissions };
   }
 
-  if (
-    value.playersSeeRoster !== undefined &&
-    typeof value.playersSeeRoster !== 'boolean'
-  ) {
-    throw new PartyValidationError('invalid_settings');
+  const booleanFields = [
+    'playersSeeRoster',
+    'playersSeeOtherCharacters',
+    'playersSeeHandouts',
+    'playersSeeJournal',
+  ] as const;
+  for (const field of booleanFields) {
+    if (value[field] !== undefined && typeof value[field] !== 'boolean') {
+      throw new PartyValidationError('invalid_settings');
+    }
   }
 
   return {
     playersSeeRoster: value.playersSeeRoster !== false,
+    playersSeeOtherCharacters: value.playersSeeOtherCharacters === true,
+    playersSeeHandouts: value.playersSeeHandouts !== false,
+    playersSeeJournal: value.playersSeeJournal !== false,
     defaultGrant,
   };
 }
@@ -259,25 +282,11 @@ function normalizeGrant(
 
 function normalizeInvite(value: unknown): PartyInviteRecord | null {
   if (!isRecord(value)) return null;
-  if (typeof value.hash !== 'string' || !INVITE_HASH_RE.test(value.hash)) {
+  if (!isInviteHash(value.hash)) return null;
+  if (!isValidIsoDate(value.createdAt) || !isValidIsoDate(value.expiresAt)) {
     return null;
   }
-  if (!isValidDate(value.createdAt) || !isValidDate(value.expiresAt)) {
-    return null;
-  }
-  if (
-    typeof value.uses !== 'number' ||
-    !Number.isInteger(value.uses) ||
-    value.uses < 0
-  ) {
-    return null;
-  }
-  if (
-    typeof value.maxUses !== 'number' ||
-    !Number.isInteger(value.maxUses) ||
-    value.maxUses < 1 ||
-    value.maxUses > PARTY_LIMITS.inviteMaxUses
-  ) {
+  if (!isInviteUses(value.uses) || !isInviteMaxUses(value.maxUses)) {
     return null;
   }
 

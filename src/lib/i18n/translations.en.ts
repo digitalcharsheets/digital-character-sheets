@@ -97,6 +97,23 @@ export const enTranslations = {
   'parties.tabsHandouts': 'Handouts',
   'parties.tabsJournal': 'Journal',
   'parties.tabsMembers': 'Members',
+  'parties.tabsSettings': 'Settings',
+  'parties.settingsTitle': 'Table settings',
+  'parties.settingsHint':
+    'Who sees what in this table. The GM notes stay private.',
+  'parties.playersSeeOtherCharacters': "Players see other players' characters",
+  'parties.playersSeeOtherCharactersHint':
+    "Show other players' character cards read-only. Requires the roster to be visible; full sheets stay closed.",
+  'parties.playersSeeHandouts': 'Players see handouts',
+  'parties.playersSeeHandoutsHint':
+    'Turn off to close the handouts tab and API for players.',
+  'parties.playersSeeJournal': 'Players see the journal',
+  'parties.playersSeeJournalHint':
+    'Turn off to close the journal tab and API for players.',
+  'parties.settingsSaved': 'Settings saved',
+  'parties.settingsFailed': 'Could not save the settings.',
+  'parties.archivedSettingsHint':
+    'An archived table keeps its settings; restore it to change them.',
   'parties.searchPlaceholder': 'Search characters',
   'parties.noMatches': 'No matches',
   'parties.rosterEmptyTitle': 'No characters yet',
@@ -136,6 +153,16 @@ export const enTranslations = {
   'parties.docBodyPlaceholder': 'Write the note or handout',
   'parties.visibility': 'Visibility',
   'parties.visibilityAll': 'Everyone',
+  'parties.audience': 'Audience',
+  'parties.audienceAll': 'All players',
+  'parties.audienceSelected': 'Selected players',
+  'parties.audienceHint':
+    'Choose who sees this handout; the GM always sees it.',
+  'parties.audienceEmpty':
+    'Pick at least one player, or switch to All players.',
+  'parties.audienceNoPlayers':
+    'No players have joined yet; All players means every future player.',
+  'parties.visibilitySelectedCount': 'Selected ({count})',
   'parties.visibilitySelected': 'Selected players',
   'parties.sessionDate': 'Session date',
   'parties.sessionRecap': 'Recap',
@@ -157,6 +184,53 @@ export const enTranslations = {
     'Turn off to hide the list of members and characters from players.',
   'parties.defaultAccess': 'Default access',
   'parties.accessModeSheet': 'Full sheet',
+  'parties.presetTitle': 'Default access for new players',
+  'parties.namedInvitesTitle': 'Named invites',
+  'parties.leaveTable': 'Leave table',
+  'parties.leaveTitle': 'Leave this table?',
+  'parties.leaveDesc':
+    'Your membership and the access to your sheets are removed. The sheets stay with you, and the GM keeps the table.',
+  'parties.leaveSuccess': 'You left the table',
+  'parties.removeMember': 'Remove',
+  'parties.removeMemberTitle': 'Remove this player?',
+  'parties.removeMemberDesc':
+    'The player loses access to the table and its sheets. The sheets stay with their owner.',
+  'parties.removeMemberSuccess': 'Player removed',
+  'parties.memberActionFailed': 'Could not change the membership.',
+  'parties.joinedOn': 'Joined {date}',
+  'parties.namedInvitesHint':
+    'A one-time code for a specific player; the status shows who joined.',
+  'parties.namedInviteLabel': 'Name or label',
+  'parties.namedInviteLabelPlaceholder': 'e.g. Anya',
+  'parties.namedInviteCreate': 'Create invite',
+  'parties.namedInviteCreated': 'Invite created',
+  'parties.namedInviteFailed': 'Could not create the invite.',
+  'parties.namedInviteCodeTitle': 'Code for {label}',
+  'parties.namedInviteShownOnce': 'Copy the link now: the code is shown once.',
+  'parties.namedInviteRevoke': 'Revoke',
+  'parties.namedInviteRevoked': 'Invite revoked',
+  'parties.namedInviteRevokeFailed': 'Could not revoke the invite.',
+  'parties.namedInviteEmpty': 'No named invites yet.',
+  'parties.namedInviteLimit': 'Up to {limit} active invites at a time.',
+  'parties.invitePending': 'Waiting',
+  'parties.inviteAccepted': 'Accepted',
+  'parties.inviteExpired': 'Expired',
+  'parties.inviteRevokedStatus': 'Revoked',
+  'parties.presetFull': 'Full sheet',
+  'parties.presetNoPersonal': 'Without personal',
+  'parties.presetVisiting': 'Visiting card',
+  'parties.presetNoPersonalDesc':
+    'Full sheet without the GM notes and backstory.',
+  'parties.presetHint':
+    'Applies to new grants only; players can change their access after joining.',
+  'parties.presetApplied': 'Default access updated',
+  'parties.presetFailed': 'Could not update the default access.',
+  'parties.joinedTitle': 'Already joined',
+  'parties.noPlayersYet': 'No players have joined yet.',
+  'parties.accessModeHint':
+    'A full sheet opens the allowed sections; summary shows only the card and its vitals.',
+  'parties.npcHiddenAccessHint':
+    'A hidden NPC is not shown to players, so access settings apply only when it becomes visible.',
   'parties.accessModeSummary': 'Summary only',
   'parties.accessSaved': 'Access updated',
   'parties.accessFailed': 'Could not update access',
@@ -256,6 +330,17 @@ export const enTranslations = {
   'tables.inviteDescription':
     'Players join with this code and see only the sections you allow.',
   'tables.inviteNewCode': 'Issue a new code',
+  'tables.inviteRevoke': 'Revoke code',
+  'tables.inviteReissue': 'Reissue',
+  'tables.inviteRevokeTitle': 'Revoke the invite code?',
+  'tables.inviteRevokeDesc':
+    'New players will not be able to join with it. Existing members stay in the table.',
+  'tables.inviteReissueTitle': 'Issue a new code?',
+  'tables.inviteReissueDesc':
+    'The current code stops working immediately, including links already shared.',
+  'tables.inviteRevoked': 'Invite code revoked',
+  'tables.inviteReissued': 'A new invite code is ready',
+  'tables.inviteActionFailed': 'Could not update the invite code.',
   'tables.inviteCodeLabel': 'Invite code',
   'tables.inviteLinkLabel': 'Invite link',
   'tables.inviteCopy': 'Copy link',
@@ -264,7 +349,7 @@ export const enTranslations = {
   'tables.inviteQrAlt': 'QR code that opens the invite link',
   'tables.inviteNone': 'No active invite code yet.',
   'tables.inviteHidden':
-    'An active code exists. Issue a new one to see it; the old code stops working.',
+    'This code was issued before code recovery was added: it works but cannot be shown. Issue a new code to see it.',
   'tables.inviteError': 'Could not create the invite code.',
   'tables.inviteUses': '{used} of {max} uses',
   'tables.inviteExpiresIn_one': 'Expires in {count} day',

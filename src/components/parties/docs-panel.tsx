@@ -10,7 +10,11 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useTranslation } from '@/context/language-context';
 import { usePartyResource } from '@/hooks/use-party-resource';
-import type { PartyDocTag, PartyNoteView } from '@/lib/parties/types';
+import type {
+  PartyDocTag,
+  PartyMemberView,
+  PartyNoteView,
+} from '@/lib/parties/types';
 
 import { DocDeleteDialog } from './doc-delete-dialog';
 import { DocFormDialog, type DocFormValues } from './doc-form-dialog';
@@ -44,10 +48,16 @@ export function DocsPanel({
   partyId,
   canEdit,
   variant,
+  members = [],
 }: {
   partyId: string;
   canEdit: boolean;
   variant: DocsPanelVariant;
+  /**
+   * Участники стола — варианты аудитории раздатки. У заметок мастера поле
+   * аудитории не показывается, поэтому им список не нужен.
+   */
+  members?: PartyMemberView[];
 }) {
   const { t, tUnsafe } = useTranslation();
   const isNotes = variant === 'notes';
@@ -72,12 +82,13 @@ export function DocsPanel({
           ...(editing ? { 'if-match': `"${editing.rev}"` } : {}),
         },
         body: JSON.stringify({
-          ...values,
+          title: values.title,
+          body: values.body,
           ...(isNotes
             ? {}
             : {
                 kind: 'handout',
-                visibility: editing?.visibility ?? 'all',
+                visibility: values.visibility ?? editing?.visibility ?? 'all',
               }),
         }),
       },
@@ -154,9 +165,11 @@ export function DocsPanel({
                 {!isNotes && (
                   <div className="mt-auto pt-2">
                     <Badge variant="secondary">
-                      {doc.visibility === 'all'
+                      {doc.visibility === 'all' || doc.visibility === undefined
                         ? t('parties.visibilityAll')
-                        : t('parties.visibilitySelected')}
+                        : t('parties.visibilitySelectedCount', {
+                            count: doc.visibility.length,
+                          })}
                     </Badge>
                   </div>
                 )}
@@ -178,9 +191,16 @@ export function DocsPanel({
           errorMessage={t('common.saveFailed')}
           initial={
             form.doc
-              ? { title: form.doc.title, body: form.doc.body }
+              ? {
+                  title: form.doc.title,
+                  body: form.doc.body,
+                  ...(form.doc.visibility === undefined
+                    ? {}
+                    : { visibility: form.doc.visibility }),
+                }
               : undefined
           }
+          audienceMembers={isNotes ? undefined : members}
           onSubmit={save}
         />
       )}

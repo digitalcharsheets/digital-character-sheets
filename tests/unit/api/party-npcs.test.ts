@@ -140,6 +140,50 @@ describe('PUT /api/parties/[id]/npcs', () => {
     );
   });
 
+  it('режим NPC сохраняется: игрок видит сводку, а не полный лист', async () => {
+    const { gm, player, party, gmCookie } = await seed();
+    const url = npcsUrl(party.id);
+
+    const created = await npcsPut(
+      jsonRequest(
+        url,
+        'PUT',
+        {
+          npcs: [
+            {
+              characterId: 'npc-a',
+              visibleToPlayers: true,
+              mode: 'summary',
+              permissions: {
+                notes: false,
+                sheetNotes: false,
+                backstory: false,
+                quests: false,
+              },
+            },
+          ],
+        },
+        { cookie: gmCookie, 'if-match': `"${party.grantsRev}"` },
+      ),
+      paramsFor(party.id),
+    );
+    expect(created.status).toBe(200);
+
+    const gmRoster = await roster(party.id, gm.uid);
+    expect(gmRoster.body.characters[0]).toMatchObject({
+      kind: 'npc',
+      mode: 'summary',
+      characterName: 'Hidden ally',
+    });
+    // Игрок получает визитку с режимом summary: полный лист API не отдаст.
+    const playerRoster = await roster(party.id, player.uid);
+    expect(playerRoster.body.characters[0]).toMatchObject({
+      kind: 'npc',
+      mode: 'summary',
+      available: true,
+    });
+  });
+
   it('чужой лист не становится NPC, игрок не управляет NPC', async () => {
     const { player, party, gmCookie } = await seed();
     const url = npcsUrl(party.id);

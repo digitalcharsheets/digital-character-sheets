@@ -19,7 +19,15 @@ import { useTranslation } from '@/context/language-context';
 import { useToast } from '@/hooks/use-toast';
 import type { PartyDefaultGrant, PartyGrantView } from '@/lib/parties/types';
 
-import { CharacterPickerRow, CharacterPickerShell } from './character-picker';
+import {
+  CharacterPickerRemove,
+  CharacterPickerRow,
+  CharacterPickerShell,
+} from './character-picker';
+import {
+  GrantAccessFields,
+  type GrantAccessValue,
+} from './grant-access-fields';
 import { useOwnSheets } from './use-own-sheets';
 
 /**
@@ -30,6 +38,11 @@ import { useOwnSheets } from './use-own-sheets';
  * `visibleToPlayers` — главный переключатель: скрытый NPC остаётся в ростере
  * мастера и исчезает у игроков, поэтому спецперсонажа можно вводить в игру
  * на сессию и снова прятать. Настройки доступа существующего NPC сохраняются.
+ *
+ * Режим и разделы — тот же `GrantAccessFields`, что у гранта игрока: мастер
+ * может отдать игрокам полный лист NPC или только сводку. У скрытого NPC
+ * редактор не имеет смысла (игроки его не видят), поэтому вместо полей
+ * показывается объяснение, а выбор сохраняется до включения видимости.
  */
 
 export function CharacterNpcDialog({
@@ -69,6 +82,14 @@ export function CharacterNpcDialog({
       npcs.map((grant) => [grant.characterId, grant.visibleToPlayers]),
     ),
   );
+  const [access, setAccess] = useState<Record<string, GrantAccessValue>>(() =>
+    Object.fromEntries(
+      npcs.map((grant) => [
+        grant.characterId,
+        { mode: grant.mode, permissions: { ...grant.permissions } },
+      ]),
+    ),
+  );
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -81,6 +102,17 @@ export function CharacterNpcDialog({
     });
     setVisible((current) =>
       characterId in current ? current : { ...current, [characterId]: true },
+    );
+    setAccess((current) =>
+      current[characterId]
+        ? current
+        : {
+            ...current,
+            [characterId]: {
+              mode: defaults.mode,
+              permissions: { ...defaults.permissions },
+            },
+          },
     );
   };
 
@@ -96,8 +128,11 @@ export function CharacterNpcDialog({
         return {
           characterId,
           visibleToPlayers: visible[characterId] ?? true,
-          mode: existing?.mode ?? defaults.mode,
-          permissions: existing?.permissions ?? defaults.permissions,
+          mode: access[characterId]?.mode ?? existing?.mode ?? defaults.mode,
+          permissions:
+            access[characterId]?.permissions ??
+            existing?.permissions ??
+            defaults.permissions,
         };
       });
       const response = await fetch(`/api/parties/${partyId}/npcs`, {
@@ -148,6 +183,11 @@ export function CharacterNpcDialog({
         >
           {sameEdition.map((character) => {
             const checked = selected.has(character.id);
+            const isExisting = npcs.some(
+              (grant) => grant.characterId === character.id,
+            );
+            const shown = visible[character.id] ?? true;
+            const current = access[character.id] ?? defaults;
             return (
               <CharacterPickerRow
                 key={character.id}
@@ -157,13 +197,22 @@ export function CharacterNpcDialog({
                 checked={checked}
                 onToggle={() => toggle(character.id)}
                 label={character.name}
+                headerAction={
+                  checked && isExisting ? (
+                    <CharacterPickerRemove
+                      onClick={() => toggle(character.id)}
+                      testId={`npc-remove-${character.id}`}
+                      label={t('parties.removeCharacter')}
+                    />
+                  ) : undefined
+                }
               >
                 <div className="mt-2 flex items-center justify-between gap-2 border-t pt-2">
                   <span className="text-muted-foreground text-xs">
                     {t('parties.npcVisible')}
                   </span>
                   <Switch
-                    checked={visible[character.id] ?? true}
+                    checked={shown}
                     onCheckedChange={(next) =>
                       setVisible((current) => ({
                         ...current,
@@ -173,6 +222,29 @@ export function CharacterNpcDialog({
                     data-testid={`npc-visible-${character.id}`}
                   />
                 </div>
+                {shown ? (
+                  <GrantAccessFields
+                    testIdPrefix="npc"
+                    suffix={character.id}
+                    value={{
+                      mode: current.mode,
+                      permissions: current.permissions,
+                    }}
+                    onChange={(next) =>
+                      setAccess((values) => ({
+                        ...values,
+                        [character.id]: next,
+                      }))
+                    }
+                  />
+                ) : (
+                  <p
+                    className="text-muted-foreground mt-2 border-t pt-2 text-xs"
+                    data-testid={`npc-hidden-access-hint-${character.id}`}
+                  >
+                    {t('parties.npcHiddenAccessHint')}
+                  </p>
+                )}
               </CharacterPickerRow>
             );
           })}
