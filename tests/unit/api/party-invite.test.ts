@@ -6,6 +6,7 @@ import {
   POST as invitePost,
 } from '@/app/api/parties/[id]/invite/route';
 import { joinPartyByCode } from '@/lib/parties/invites';
+import { resetAuthRateLimits } from '@/lib/security/rate-limit';
 
 import { removeDir, useTempDataDir } from '@tests/support';
 import { cookieFor, register } from '@tests/support/character-flows';
@@ -141,5 +142,42 @@ describe('/api/parties/[id]/invite', () => {
     );
     expect(custom.status).toBe(200);
     expect(await custom.json()).toMatchObject({ maxUses: 2 });
+  });
+
+  it('перевыпуск убивает старый код, а 21-й запрос упирается в лимитер', async () => {
+    const { gm, party } = await makeParty();
+    resetAuthRateLimits();
+    const cookie = cookieFor(gm.uid).cookie;
+
+    const first = await invitePost(json({}, { cookie }), paramsFor(party.id));
+    const firstCode = (await first.json()).code as string;
+    const second = await invitePost(json({}, { cookie }), paramsFor(party.id));
+    const secondCode = (await second.json()).code as string;
+    expect(secondCode).not.toBe(firstCode);
+
+    const late = await register('invite-rotated');
+    expect(
+      await joinPartyByCode({
+        code: firstCode,
+        uid: late.uid,
+        displayName: 'Late',
+      }),
+    ).toMatchObject({ ok: false, status: 404 });
+    expect(
+      await joinPartyByCode({
+        code: secondCode,
+        uid: late.uid,
+        displayName: 'Late',
+      }),
+    ).toMatchObject({ ok: true });
+
+    // 20 перевыпусков в минуту разрешены (два уже было), 21-й — 429.
+    let last: Response | null = null;
+    for (let attempt = 0; attempt < 19; attempt += 1) {
+      last = await invitePost(json({}, { cookie }), paramsFor(party.id));
+    }
+    expect(last?.status).toBe(429);
+    expect(last?.headers.get('retry-after')).toBeTruthy();
+    expect(await last?.json()).toMatchObject({ reason: 'rate_limited' });
   });
 });

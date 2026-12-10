@@ -240,4 +240,18 @@ describe('вступление по коду', () => {
       }),
     ).toMatchObject({ ok: false, status: 404, reason: 'not_found' });
   });
+
+  it('код жив до последней миллисекунды и гаснет ровно в expiresAt', async () => {
+    const party = await makeParty();
+    const issued = await issueInvite(party.id, gmUid, { nowMs: NOW, days: 1 });
+    expect(issued.ok).toBe(true);
+    if (!issued.ok) return;
+
+    expect(
+      await findPartyByInviteCode(issued.code, { nowMs: NOW + DAY - 1 }),
+    ).not.toBeNull();
+    expect(
+      await findPartyByInviteCode(issued.code, { nowMs: NOW + DAY }),
+    ).toBeNull();
+  });
 });
