@@ -23,6 +23,9 @@ const GRANT_ID_RE = new RegExp(`^g_${CROCKFORD_BODY}$`);
 const NOTE_ID_RE = new RegExp(`^n_${CROCKFORD_BODY}$`);
 const SHARED_ID_RE = new RegExp(`^s_${CROCKFORD_BODY}$`);
 const INVITE_ID_RE = new RegExp(`^i_${CROCKFORD_BODY}$`);
+const SCENE_ID_RE = new RegExp(`^sc_${CROCKFORD_BODY}$`);
+const PRIMITIVE_ID_RE = new RegExp(`^sp_${CROCKFORD_BODY}$`);
+const SCENE_TOKEN_ID_RE = new RegExp(`^tk_${CROCKFORD_BODY}$`);
 
 /**
  * Случайное тело Crockford base32 заданной длины. Общее для id и кодов
@@ -124,4 +127,24 @@ export function newSessionId(): string {
 /** Формат id сессии журнала. */
 export function isSessionId(value: unknown): value is string {
   return typeof value === 'string' && SHARED_ID_RE.test(value);
+}
+
+/** Новый id сцены: `sc_` + 10 символов; имя файла `scenes/<id>.json`. */
+export function newSceneId(): string {
+  return `sc_${randomBody()}`;
+}
+
+/** Формат id сцены. Проверяется до сборки пути из URL. */
+export function isSceneId(value: unknown): value is string {
+  return typeof value === 'string' && SCENE_ID_RE.test(value);
+}
+
+/** Формат id примитива сцены. */
+export function isScenePrimitiveId(value: unknown): value is string {
+  return typeof value === 'string' && PRIMITIVE_ID_RE.test(value);
+}
+
+/** Формат id токена сцены. */
+export function isSceneTokenId(value: unknown): value is string {
+  return typeof value === 'string' && SCENE_TOKEN_ID_RE.test(value);
 }

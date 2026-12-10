@@ -34,6 +34,11 @@ export function paramsFor(id: string) {
   return { params: Promise.resolve({ id }) };
 }
 
+/** `params` сцены: `[sceneId]` лежит вложенно под `[id]`. */
+export function sceneParams(id: string, sceneId: string) {
+  return { params: Promise.resolve({ id, sceneId }) };
+}
+
 /**
  * `params` вложенного документа: notes и shared читают `docId`, journal —
  * `sessionId`, поэтому ключи оба: лишний роут просто не смотрит.

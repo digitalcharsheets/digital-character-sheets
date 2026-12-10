@@ -1,6 +1,6 @@
 import path from 'path';
 
-import { isPartyId } from './parties/ids';
+import { isPartyId, isSceneId } from './parties/ids';
 import { isSafeId, resolveInside } from './security/paths';
 
 /**
@@ -376,6 +376,26 @@ export function getPartyInvitesFile(partyId: string): string | null {
 export function getPartyJournalFile(partyId: string): string | null {
   const dir = getPartyDir(partyId);
   return dir ? path.join(dir, 'journal.json') : null;
+}
+
+/**
+ * Сцены стола: `parties/<id>/scenes/`. Отдельный каталог, а не массив внутри
+ * `party.json`: правка одной сцены не переписывает участников и гранты, а
+ * битый файл сцены стоит только этой локации.
+ */
+export function getPartyScenesDir(partyId: string): string | null {
+  const dir = getPartyDir(partyId);
+  return dir ? path.join(dir, 'scenes') : null;
+}
+
+/** Файл сцены: `parties/<id>/scenes/<sceneId>.json`; `null` — плохой id. */
+export function getPartySceneFile(
+  partyId: string,
+  sceneId: string,
+): string | null {
+  const dir = getPartyScenesDir(partyId);
+  if (!dir || !isSceneId(sceneId)) return null;
+  return path.join(dir, `${sceneId}.json`);
 }
 
 /**

@@ -6,6 +6,7 @@ import { readJsonObject } from '@/lib/security/payload';
 import { PartyDocsError } from './docs';
 import {
   docsErrorResponse,
+  handleCreatedItem,
   parseDocIfMatch,
   withPartyContext,
   type PartyRouteContext,
@@ -58,22 +59,10 @@ export async function handleDocCreate<P extends { id: string }>(
     body: Record<string, unknown>,
   ) => Promise<unknown>,
 ): Promise<Response> {
-  return withPartyContext(request, params, async (context) => {
-    const parsed = await readJsonObject(request, MAX_PARTY_BODY_BYTES);
-    if (!parsed.ok) {
-      return jsonError(parsed.status, parsed.error, parsed.reason);
-    }
-    try {
-      const item = await create(context, parsed.body);
-      return NextResponse.json(
-        { success: true, [key]: item },
-        { status: 201, headers: NO_STORE },
-      );
-    } catch (error) {
-      const response = docsFailure(error);
-      if (response) return response;
-      throw error;
-    }
+  return handleCreatedItem(request, params, {
+    key,
+    failure: docsFailure,
+    create,
   });
 }
 

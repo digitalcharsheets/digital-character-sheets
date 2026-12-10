@@ -11,6 +11,7 @@ import {
   isGrantId,
   isMemberId,
   isPartyId,
+  isSceneId,
   newMemberId,
   newPartyId,
 } from './ids';
@@ -111,6 +112,14 @@ export interface PartyRecordV1 {
   rev: number;
   /** Отдельная версия грантов: автосохранение заметок её не двигает. */
   grantsRev: number;
+  /**
+   * Версия сцен. Правка карты не двигает `rev`, иначе чужой `If-Match` на
+   * переименование стола ломался бы от каждого перетаскивания токена; экран
+   * игроков следит именно за этим счётчиком.
+   */
+  scenesRev: number;
+  /** Активная сцена — одна на стол; `undefined` — ещё ни одна не выбрана. */
+  activeSceneId?: string;
   archivedAt?: string;
   /** uid владельца, который архивировал; только сервер. */
   archivedBy?: string;
@@ -334,6 +343,15 @@ export function normalizePartyRecord(value: unknown): PartyRecordV1 | null {
   ) {
     return null;
   }
+  // `scenesRev` появился после 0.39: у старых файлов его нет, и это не порча.
+  if (
+    value.scenesRev !== undefined &&
+    (typeof value.scenesRev !== 'number' ||
+      !Number.isInteger(value.scenesRev) ||
+      value.scenesRev < 0)
+  ) {
+    return null;
+  }
 
   if (!Array.isArray(value.members) || value.members.length === 0) return null;
   const members: PartyMemberRecord[] = [];
@@ -384,11 +402,15 @@ export function normalizePartyRecord(value: unknown): PartyRecordV1 | null {
     updatedAt: toIso(value.updatedAt),
     rev: value.rev,
     grantsRev: value.grantsRev,
+    scenesRev: typeof value.scenesRev === 'number' ? value.scenesRev : 0,
     members,
     grants,
     invite: normalizeInvite(value.invite),
     settings: normalizeSettings(value.settings),
   };
+  if (isSceneId(value.activeSceneId)) {
+    record.activeSceneId = value.activeSceneId;
+  }
   if (isValidDate(value.archivedAt))
     record.archivedAt = toIso(value.archivedAt);
   if (typeof value.archivedBy === 'string' && isUid(value.archivedBy)) {
@@ -454,6 +476,7 @@ export function createPartyRecord(
     updatedAt: now,
     rev: 1,
     grantsRev: 1,
+    scenesRev: 0,
     members: [
       {
         id: newMemberId(),

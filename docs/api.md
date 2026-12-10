@@ -277,6 +277,12 @@ part of the JSON API.
 | `POST` | `/api/parties/{id}/journal` | cookie | GM only: create a session (200 per file, 2 MiB, 50 000 characters per text field). |
 | `PUT` | `/api/parties/{id}/journal/{sessionId}` | cookie | GM only: update a session; requires `If-Match: <session.rev>`. |
 | `DELETE` | `/api/parties/{id}/journal/{sessionId}` | cookie | GM only: delete a session. |
+| `GET` | `/api/parties/{id}/scenes` | cookie | GM only: scene summaries ordered by creation time, `activeSceneId` and `scenesRev`. A broken scene file is quarantined and skipped. Readable on an archived table. |
+| `POST` | `/api/parties/{id}/scenes` | cookie | GM only: create a vector scene (`name`, optional `grid`, `background`). Defaults are 24×16 cells of 5 ft with the `stone-dark` background; the first scene becomes active. Limits: 20 scenes, 300 primitives, 64 tokens, 64 points per primitive, 1 MiB per file. |
+| `GET` | `/api/parties/{id}/scenes/{sceneId}` | cookie | GM only: the full scene for the editor, including hidden tokens. The display payload is a separate server-side allowlist and never reuses this response. |
+| `PATCH` | `/api/parties/{id}/scenes/{sceneId}` | cookie | GM only: partial scene update; requires `If-Match: <scene.rev>` (`409 rev_mismatch` with the current revision). Omitted fields keep their values, `primitives`/`tokens` replace the whole list, and the merged scene is validated as a whole. |
+| `DELETE` | `/api/parties/{id}/scenes/{sceneId}` | cookie | GM only: delete a scene. Removing the active one moves the display to the oldest remaining scene, or clears it. |
+| `PUT` | `/api/parties/{id}/active-scene` | cookie | GM only: set `{sceneId}` (or `null`) and bump `scenesRev`; the party `rev`/`updatedAt` do not move, so scene switching does not reorder the table list or break an unrelated `If-Match`. |
 | `GET` | `/api/parties/{id}/characters` | cookie | Roster cards without full sheets; players see their own grants and visible NPCs, plus other players' cards as `summary` when `playersSeeRoster` and `playersSeeOtherCharacters` are both on. |
 | `GET` | `/api/parties/{id}/characters/{memberId}/{characterId}` | cookie | Read-only sheet through a grant, sanitized by its permissions; `mode: summary` answers `403 summary_only`. |
 | `POST` | `/api/parties/{id}/leave` | cookie | Player only: leave the party; membership and that member's grants are removed, sheets stay with their owner (`403 owner_cannot_leave` for the GM). Works on an archived table. |

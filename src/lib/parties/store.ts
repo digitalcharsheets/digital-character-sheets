@@ -51,6 +51,13 @@ export interface UpdatePartyOptions {
   /** Вызывающий уже держит глобальный `withDataLock`. */
   locked?: boolean;
   nowMs?: number;
+  /**
+   * Не двигать `rev`/`updatedAt`: вызывающий меняет только подсистему со
+   * своим счётчиком (`scenesRev`). Иначе перетаскивание токена на карте
+   * ломало бы `If-Match` у того, кто в этот момент переименовывает стол, и
+   * поднимало бы стол в списке «свежих» без правки самой партии.
+   */
+  keepRevision?: boolean;
 }
 
 /** Версия файла до нормализации: нужна, чтобы не карантинить более новый v. */
@@ -211,11 +218,13 @@ export async function updateParty(
       );
     }
 
-    const saved: PartyRecordV1 = {
-      ...next,
-      rev: current.rev + 1,
-      updatedAt: new Date(options.nowMs ?? Date.now()).toISOString(),
-    };
+    const saved: PartyRecordV1 = options.keepRevision
+      ? { ...next, rev: current.rev, updatedAt: current.updatedAt }
+      : {
+          ...next,
+          rev: current.rev + 1,
+          updatedAt: new Date(options.nowMs ?? Date.now()).toISOString(),
+        };
     // Последний барьер: в файл уходит только то, что снова проходит
     // нормализацию. Ошибка в updater (лишнее поле, битый грант) не должна
     // попасть на диск и «вылечиться» только при следующем чтении.

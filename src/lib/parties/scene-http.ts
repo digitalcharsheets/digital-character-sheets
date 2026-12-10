@@ -1,0 +1,233 @@
+import { NextResponse } from 'next/server';
+
+import { jsonError, NO_STORE } from '@/lib/api/respond';
+import { parseIfMatchHeader } from '@/lib/character-conflict';
+import { readJsonObject } from '@/lib/security/payload';
+
+import {
+  handleCreatedItem,
+  withPartyContext,
+  type PartyRouteContext,
+} from './http';
+import { MAX_PARTY_BODY_BYTES } from './limits';
+import { PartySceneError } from './scenes';
+
+/**
+ * ─── LANDMARK: SCENE ROUTES ───────────────────────────────────────────────
+ * Общая обвязка роутов сцен: сессия/членство уже проверены
+ * `withPartyContext`, а здесь живут разбор тела, `If-Match` и один конверт
+ * ошибок. Роуты остаются тонкими и отличаются только сервисной функцией.
+ *
+ * `If-Match` обязателен для правки: редактор держит кадр и не должен молча
+ * затирать более свежую карту другого устройства того же мастера.
+ */
+
+function sceneFailure(error: unknown): NextResponse | null {
+  if (error instanceof PartySceneError) {
+    return jsonError(
+      error.status,
+      error.message,
+      error.reason,
+      undefined,
+      error.extra,
+    );
+  }
+  return null;
+}
+
+export async function handleSceneList(
+  request: Request,
+  params: Promise<{ id: string }>,
+  load: (context: PartyRouteContext) => Promise<unknown>,
+): Promise<Response> {
+  return withPartyContext(request, params, async (context) => {
+    try {
+      const list = (await load(context)) as {
+        scenes: unknown;
+        activeSceneId: string | null;
+        scenesRev: number;
+      };
+      return NextResponse.json(
+        {
+          success: true,
+          scenes: list.scenes,
+          activeSceneId: list.activeSceneId,
+          scenesRev: list.scenesRev,
+        },
+        { headers: NO_STORE },
+      );
+    } catch (error) {
+      const response = sceneFailure(error);
+      if (response) return response;
+      throw error;
+    }
+  });
+}
+
+export async function handleSceneCreate(
+  request: Request,
+  params: Promise<{ id: string }>,
+  create: (
+    context: PartyRouteContext,
+    body: Record<string, unknown>,
+  ) => Promise<unknown>,
+): Promise<Response> {
+  return handleCreatedItem(request, params, {
+    key: 'scene',
+    failure: sceneFailure,
+    create,
+  });
+}
+
+export async function handleSceneRead<
+  P extends { id: string; sceneId: string },
+>(
+  request: Request,
+  params: Promise<P>,
+  read: (context: PartyRouteContext, sceneId: string) => Promise<unknown>,
+): Promise<Response> {
+  return withPartyContext(request, params, async (context) => {
+    const sceneId = (await params).sceneId;
+    try {
+      const scene = await read(context, sceneId);
+      return NextResponse.json({ success: true, scene }, { headers: NO_STORE });
+    } catch (error) {
+      const response = sceneFailure(error);
+      if (response) return response;
+      throw error;
+    }
+  });
+}
+
+type SceneIfMatchResult =
+  { ok: true; rev: number | 'any' } | { ok: false; response: NextResponse };
+
+/**
+ * `If-Match` сцены: `"7"` — конкретная версия, `*` — любая текущая.
+ * Отсутствие заголовка — `428`, битый формат — `400`, как у листов.
+ */
+function parseSceneIfMatch(request: Request): SceneIfMatchResult {
+  const header = request.headers.get('if-match');
+  if (header === null) {
+    return {
+      ok: false,
+      response: jsonError(
+        428,
+        'If-Match is required for updating a scene.',
+        'if_match_required',
+      ),
+    };
+  }
+  const parsed = parseIfMatchHeader(header);
+  if (!parsed) {
+    return {
+      ok: false,
+      response: jsonError(400, 'Invalid If-Match header.', 'invalid_if_match'),
+    };
+  }
+  return { ok: true, rev: 'any' in parsed ? 'any' : parsed.revs[0] };
+}
+
+export async function handleSceneUpdate<
+  P extends { id: string; sceneId: string },
+>(
+  request: Request,
+  params: Promise<P>,
+  update: (
+    context: PartyRouteContext,
+    sceneId: string,
+    body: Record<string, unknown>,
+    rev: number | 'any',
+  ) => Promise<unknown>,
+): Promise<Response> {
+  return withPartyContext(request, params, async (context) => {
+    const sceneId = (await params).sceneId;
+    const ifMatch = parseSceneIfMatch(request);
+    if (!ifMatch.ok) return ifMatch.response;
+
+    const parsed = await readJsonObject(request, MAX_PARTY_BODY_BYTES);
+    if (!parsed.ok) {
+      return jsonError(parsed.status, parsed.error, parsed.reason);
+    }
+    try {
+      const scene = await update(context, sceneId, parsed.body, ifMatch.rev);
+      return NextResponse.json({ success: true, scene }, { headers: NO_STORE });
+    } catch (error) {
+      const response = sceneFailure(error);
+      if (response) return response;
+      throw error;
+    }
+  });
+}
+
+export async function handleSceneDelete<
+  P extends { id: string; sceneId: string },
+>(
+  request: Request,
+  params: Promise<P>,
+  remove: (
+    context: PartyRouteContext,
+    sceneId: string,
+  ) => Promise<{ activeSceneId: string | null; scenesRev: number }>,
+): Promise<Response> {
+  return withPartyContext(request, params, async (context) => {
+    const sceneId = (await params).sceneId;
+    try {
+      const state = await remove(context, sceneId);
+      return NextResponse.json(
+        {
+          success: true,
+          activeSceneId: state.activeSceneId,
+          scenesRev: state.scenesRev,
+        },
+        { headers: NO_STORE },
+      );
+    } catch (error) {
+      const response = sceneFailure(error);
+      if (response) return response;
+      throw error;
+    }
+  });
+}
+
+export async function handleActiveSceneSet(
+  request: Request,
+  params: Promise<{ id: string }>,
+  set: (
+    context: PartyRouteContext,
+    sceneId: string | null,
+  ) => Promise<{ activeSceneId: string | null; scenesRev: number }>,
+): Promise<Response> {
+  return withPartyContext(request, params, async (context) => {
+    const parsed = await readJsonObject(request, MAX_PARTY_BODY_BYTES);
+    if (!parsed.ok) {
+      return jsonError(parsed.status, parsed.error, parsed.reason);
+    }
+    if (!('sceneId' in parsed.body)) {
+      return jsonError(400, 'sceneId is required.', 'invalid_payload');
+    }
+    const raw = parsed.body.sceneId;
+    if (raw !== null && typeof raw !== 'string') {
+      return jsonError(
+        400,
+        'sceneId must be a string or null.',
+        'invalid_payload',
+      );
+    }
+    try {
+      const state = await set(context, raw);
+      return NextResponse.json(
+        {
+          success: true,
+          activeSceneId: state.activeSceneId,
+          scenesRev: state.scenesRev,
+        },
+        { headers: NO_STORE },
+      );
+    } catch (error) {
+      const response = sceneFailure(error);
+      if (response) return response;
+      throw error;
+    }
+  });
+}

@@ -65,6 +65,46 @@ export function storeErrorResponse(error: PartyStoreError): NextResponse {
   return jsonError(400, error.message, 'invalid_payload');
 }
 
+export interface CreateItemOptions {
+  /** Ключ в ответе: `doc`, `session`, `scene`. */
+  key: string;
+  /** Отображение сервисной ошибки в ответ; `null` — не наша ошибка. */
+  failure: (error: unknown) => NextResponse | null;
+  create: (
+    context: PartyRouteContext,
+    body: Record<string, unknown>,
+  ) => Promise<unknown>;
+}
+
+/**
+ * Создание вложенного ресурса: разбор тела и один конверт `201`.
+ * Документы и сцены отличаются только ключом ответа и картой ошибок, поэтому
+ * одинаковый `try/catch` не копируется в двух роутах.
+ */
+export async function handleCreatedItem<P extends { id: string }>(
+  request: Request,
+  params: Promise<P>,
+  options: CreateItemOptions,
+): Promise<Response> {
+  return withPartyContext(request, params, async (context) => {
+    const parsed = await readJsonObject(request, MAX_PARTY_BODY_BYTES);
+    if (!parsed.ok) {
+      return jsonError(parsed.status, parsed.error, parsed.reason);
+    }
+    try {
+      const item = await options.create(context, parsed.body);
+      return NextResponse.json(
+        { success: true, [options.key]: item },
+        { status: 201, headers: NO_STORE },
+      );
+    } catch (error) {
+      const response = options.failure(error);
+      if (response) return response;
+      throw error;
+    }
+  });
+}
+
 /** Ошибки документов: тот же конверт, что у остальных партийных роутов. */
 export function docsErrorResponse(error: PartyDocsError): NextResponse {
   return jsonError(

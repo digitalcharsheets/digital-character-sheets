@@ -43,6 +43,9 @@ files are served from a process-local cache (see
       notes.json                GM-only documents, `rev` per document
       shared.json               notes/handouts with `visibility`
       journal.json              sessions; `gmNotes` is GM-only
+      scenes/
+        <scene-id>.json         vector scene: grid, primitives, tokens
+        <scene-id>.json.bak     previous scene version (one copy)
   settings/
     game-catalog.json           runtime visibility/statuses + site title
   index/
@@ -81,7 +84,7 @@ files are served from a process-local cache (see
         meta.json               deletedAt/expiresAt/partyId/name/ownerUid/reason
   .quarantine/
     <uid>/<id>-<timestamp>.json copy of a sheet that could not be parsed
-    parties/<id>-<timestamp>.json  copy of a broken party.json or document file
+    parties/<id>-<timestamp>.json  copy of a broken party.json, document or scene file
     report.jsonl                one line per quarantined file
   .initial-admin.txt            generated bootstrap admin (0600, optional)
 ```
@@ -593,6 +596,8 @@ Every id is checked before it is turned into a path.
 | `ownerUid` | Owner, server-only. The owner is the single `gm` member in P1. |
 | `createdAt`, `updatedAt`, `rev` | Revision of the whole record (`PATCH`, `If-Match`). |
 | `grantsRev` | Separate revision of grants and NPCs, so autosaving notes never moves it. |
+| `scenesRev` | Revision of scenes and the active scene. Scene writes bump this counter, not `rev`/`updatedAt`: dragging a token must not reorder the table list or break an `If-Match` on renaming the table. Missing in older records and read as `0`. |
+| `activeSceneId` | The scene shown on the party display (one per table, `sc_…`). Absent when the display is empty; a dangling id is treated as empty by the display layer. |
 | `archivedAt`, `archivedBy` | Archive marker: the archive time and the server-only uid of the owner who archived the table (`POST /api/parties/{id}/archive`, cleared by `/restore`). An archived table keeps its directory and is read-only for everyone; `archivedBy` never leaves the server. |
 | `members[]` | `{ id, uid, role: gm\|player, displayName, joinedAt }`. `uid` never leaves the server; `displayName` is a snapshot refreshed from the live profile for API responses. |
 | `grants[]` | `{ id, memberId, characterId, mode: sheet\|summary, permissions, kind: pc\|npc, active, visibleToPlayers, updatedAt }`. A grant is created by the sheet owner only; a GM cannot grant access to someone else's sheet. At most one `active` grant per member, at most 10 active grants per sheet across all parties. |
@@ -605,11 +610,26 @@ filters before sending. `journal.json` holds sessions; `gmNotes` is removed
 from the player payload. Each document carries its own `rev` for `If-Match`,
 and each file carries a `rev`/`updatedAt`.
 
+`scenes/<scene-id>.json` is a vector scene, not an image: the grid (`cols`,
+`rows`, `unit: ft|m`, `size`), a `background`, up to 300 primitives
+(`floor|wall|door|water|hazard` contours or a `label` point) and up to 64
+tokens (`pc|npc|enemy`, optional `memberId`/`characterId`, visibility and
+`showHp`). Coordinates snap to half a cell. The file carries its own `rev` for
+`If-Match`, `createdAt`/`updatedAt`, never a uid. A scene write is one file
+plus the `scenesRev`/`activeSceneId` fields of `party.json`, performed under
+`withSheetLock('party:<id>')` with `keepRevision`, so it does not move the
+party `rev`. A broken scene file is quarantined as `parties/<party-id>-<scene-id>`;
+the display layer filters hidden tokens and `showHp: false` on the server
+before the payload leaves, so an editor response and a player response come
+from different allowlists.
+
 Limits are checked on the server before a write, count and bytes together:
 20 parties per owner, 50 memberships per user, 50 members and 100 grants per
 party, 10 active grants per sheet, 100 documents per file (200 sessions in the
 journal), 50 000 characters per document body, 2 MiB per notes/shared/journal
-file, 20 MiB per party directory, and 8 MiB for a party request body.
+file, 20 MiB per party directory, 8 MiB for a party request body, and for
+scenes: 20 per table, 300 primitives, 64 tokens, 64 points per primitive, 80
+characters per name/label, a 24×16 cell grid, and 1 MiB per scene file.
 
 Writes use the same rules as sheets: `writeJsonAtomic` with `.bak`, the global
 `withDataLock` for create/join/delete, and `withSheetLock('party:<id>')` for a

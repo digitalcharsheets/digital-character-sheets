@@ -38,6 +38,7 @@ function source(overrides: Partial<PartyRecordV1> = {}): PortableTableSource {
     updatedAt: '2026-05-12T18:00:00.000Z',
     rev: 3,
     grantsRev: 2,
+    scenesRev: 0,
     members: [
       {
         id: OWNER_MEMBER,
