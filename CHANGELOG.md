@@ -18,7 +18,29 @@ This file does not list plugin versions or game-specific changes after 0.7.0.
 Before 0.7.0, when plugins had no versions of their own, game changes were part
 of the app release and remain in the history below.
 
-## [0.39.0] - 2026-12-10
+## [0.39.1] - 2026-12-10
+
+### Added
+
+- A player attaches their own sheets to a table from the table screen: the
+  **Add character** action (roster toolbar and empty state) opens the list of
+  the caller's sheets of that edition, saves the selected set through
+  `PUT /api/parties/{id}/grants`, and keeps the `mode`/`permissions` of grants
+  that already exist. After joining by code the table opens on the characters
+  tab with the same action, so a new member is not left without a way to add
+  a character.
+- The owner-GM edits the table name and description from the table header
+  (**Edit table**, `PATCH /api/parties/{id}`). The edition stays immutable;
+  an archived table hides the action.
+
+### Fixed
+
+- Read-only sheets — both the table view through a grant and a guest
+  `/share/<token>` link — no longer leave action buttons clickable: damage,
+  heal, rest, experience, point steppers, spell slots and Select triggers are
+  disabled, while tabs, collapsible sections, popovers and dialogs stay
+  usable.
+
 
 ### Added
 
