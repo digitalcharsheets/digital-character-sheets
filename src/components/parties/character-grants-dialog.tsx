@@ -16,11 +16,30 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { useTranslation } from '@/context/language-context';
-import { usePartyResource } from '@/hooks/use-party-resource';
 import { useToast } from '@/hooks/use-toast';
+import type { TranslationKey } from '@/lib/i18n';
 import { buildMemberGrantsPayload } from '@/lib/parties/grant-selection';
-import type { PartyGrantView } from '@/lib/parties/types';
+import type {
+  PartyDefaultGrant,
+  PartyGrantMode,
+  PartyGrantView,
+} from '@/lib/parties/types';
+import type {
+  SharePermissionKey,
+  SharePermissions,
+} from '@/lib/share-permissions';
+
+import { CharacterPickerRow, CharacterPickerShell } from './character-picker';
+import { useOwnSheets } from './use-own-sheets';
 
 /**
  * ─── LANDMARK: CHARACTER GRANTS DIALOG ────────────────────────────────────
@@ -38,18 +57,19 @@ import type { PartyGrantView } from '@/lib/parties/types';
  * прочитать свежий `grantsRev`.
  */
 
-interface CharacterSummary {
-  id: string;
-  name: string;
-  systemId: string;
-  updatedAt: string;
-}
+const PERMISSIONS: { key: SharePermissionKey; label: TranslationKey }[] = [
+  { key: 'notes', label: 'share.permissionNotes' },
+  { key: 'sheetNotes', label: 'share.permissionSheetNotes' },
+  { key: 'backstory', label: 'share.permissionBackstory' },
+  { key: 'quests', label: 'share.permissionQuests' },
+];
 
 export function CharacterGrantsDialog({
   partyId,
   systemId,
   grants,
   grantsRev,
+  defaults,
   open,
   onOpenChange,
   onSaved,
@@ -59,26 +79,31 @@ export function CharacterGrantsDialog({
   /** Гранты спрашивающего (игрока); мастер сюда не попадает. */
   grants: PartyGrantView[];
   grantsRev: number;
+  /** Что получит новый лист, пока игрок не изменил доступ вручную. */
+  defaults: PartyDefaultGrant;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSaved: () => void;
 }) {
   const { t } = useTranslation();
   const { toast } = useToast();
-  const characters = usePartyResource<CharacterSummary[]>(
-    '/api/characters?view=summary',
-    open,
-  );
+  const { characters, sameEdition } = useOwnSheets(systemId, open);
   const [selected, setSelected] = useState<Set<string>>(
     () => new Set(grants.map((grant) => grant.characterId)),
+  );
+  const [settings, setSettings] = useState<
+    Record<string, { mode: PartyGrantMode; permissions: SharePermissions }>
+  >(() =>
+    Object.fromEntries(
+      grants.map((grant) => [
+        grant.characterId,
+        { mode: grant.mode, permissions: { ...grant.permissions } },
+      ]),
+    ),
   );
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<'conflict' | 'generic' | null>(null);
   const createHref = `/new?edition=${encodeURIComponent(systemId)}`;
-
-  const sameEdition = (characters.data ?? []).filter(
-    (character) => character.systemId === systemId,
-  );
 
   const toggle = (characterId: string) => {
     setSelected((current) => {
@@ -87,6 +112,48 @@ export function CharacterGrantsDialog({
       else next.add(characterId);
       return next;
     });
+    setSettings((current) =>
+      current[characterId]
+        ? current
+        : {
+            ...current,
+            [characterId]: {
+              mode: defaults.mode,
+              permissions: { ...defaults.permissions },
+            },
+          },
+    );
+  };
+
+  const setMode = (characterId: string, mode: PartyGrantMode) => {
+    setSettings((current) => ({
+      ...current,
+      [characterId]: {
+        mode,
+        permissions: current[characterId]?.permissions ?? {
+          ...defaults.permissions,
+        },
+      },
+    }));
+  };
+
+  const togglePermission = (characterId: string, key: SharePermissionKey) => {
+    setSettings((current) => {
+      const value = current[characterId] ?? {
+        mode: defaults.mode,
+        permissions: { ...defaults.permissions },
+      };
+      return {
+        ...current,
+        [characterId]: {
+          ...value,
+          permissions: {
+            ...value.permissions,
+            [key]: !value.permissions[key],
+          },
+        },
+      };
+    });
   };
 
   const submit = async () => {
@@ -94,7 +161,23 @@ export function CharacterGrantsDialog({
     setBusy(true);
     setFailed(null);
     try {
-      const payload = buildMemberGrantsPayload(selected, grants);
+      const payload = buildMemberGrantsPayload(
+        selected,
+        grants.map((grant) => ({
+          characterId: grant.characterId,
+          mode: settings[grant.characterId]?.mode ?? grant.mode,
+          permissions:
+            settings[grant.characterId]?.permissions ?? grant.permissions,
+        })),
+      ).map((grant) => ({
+        ...grant,
+        ...(settings[grant.characterId]
+          ? {
+              mode: settings[grant.characterId].mode,
+              permissions: settings[grant.characterId].permissions,
+            }
+          : {}),
+      }));
       const response = await fetch(`/api/parties/${partyId}/grants`, {
         method: 'PUT',
         headers: {
@@ -138,56 +221,110 @@ export function CharacterGrantsDialog({
           <DialogDescription>{t('parties.addCharacterHint')}</DialogDescription>
         </DialogHeader>
 
-        {characters.loading ? (
-          <div className="text-muted-foreground flex items-center gap-2 text-sm">
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-            {t('common.loading')}
-          </div>
-        ) : characters.failed ? (
-          <div className="space-y-2">
-            <p className="text-muted-foreground text-sm">
-              {t('parties.loadSectionFailed')}
-            </p>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={characters.reload}
-            >
-              {t('common.retry')}
-            </Button>
-          </div>
-        ) : sameEdition.length === 0 ? (
-          <div className="space-y-2">
-            <p className="text-muted-foreground text-sm">
-              {t('parties.attachEmpty')}
-            </p>
-            <Button type="button" size="sm" variant="outline" asChild>
-              <Link href={createHref} target="_blank" rel="noreferrer">
-                {t('parties.attachCreate')}
-              </Link>
-            </Button>
-          </div>
-        ) : (
-          <ul className="max-h-72 space-y-1 overflow-y-auto pr-1">
-            {sameEdition.map((character) => (
-              <li key={character.id}>
-                <label
-                  htmlFor={`grant-${character.id}`}
-                  className="hover:bg-muted/50 flex cursor-pointer items-center gap-3 rounded-md border p-2"
-                >
-                  <Checkbox
-                    id={`grant-${character.id}`}
-                    checked={selected.has(character.id)}
-                    onCheckedChange={() => toggle(character.id)}
-                    data-testid={`grant-checkbox-${character.id}`}
-                  />
-                  <span className="text-sm font-medium">{character.name}</span>
-                </label>
-              </li>
-            ))}
-          </ul>
-        )}
+        <CharacterPickerShell
+          loading={characters.loading}
+          failed={characters.failed}
+          onRetry={characters.reload}
+          loadingText={t('common.loading')}
+          failedText={t('parties.loadSectionFailed')}
+          retryText={t('common.retry')}
+          isEmpty={sameEdition.length === 0}
+          empty={
+            <div className="space-y-2">
+              <p className="text-muted-foreground text-sm">
+                {t('parties.attachEmpty')}
+              </p>
+              <Button type="button" size="sm" variant="outline" asChild>
+                <Link href={createHref} target="_blank" rel="noreferrer">
+                  {t('parties.attachCreate')}
+                </Link>
+              </Button>
+            </div>
+          }
+        >
+          {sameEdition.map((character) => {
+            const checked = selected.has(character.id);
+            const current = settings[character.id] ?? defaults;
+            const isExisting = grants.some(
+              (grant) => grant.characterId === character.id,
+            );
+            return (
+              <CharacterPickerRow
+                key={character.id}
+                id={`grant-${character.id}`}
+                checkboxTestId={`grant-checkbox-${character.id}`}
+                testId={`grant-row-${character.id}`}
+                checked={checked}
+                onToggle={() => toggle(character.id)}
+                label={character.name}
+                headerAction={
+                  checked && isExisting ? (
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="ghost"
+                      className="text-destructive-soft-foreground"
+                      onClick={() => toggle(character.id)}
+                      data-testid={`grant-remove-${character.id}`}
+                    >
+                      {t('parties.removeCharacter')}
+                    </Button>
+                  ) : undefined
+                }
+              >
+                <div className="mt-2 space-y-2 border-t pt-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Label
+                      htmlFor={`grant-mode-${character.id}`}
+                      className="text-muted-foreground text-xs"
+                    >
+                      {t('parties.accessMode')}
+                    </Label>
+                    <Select
+                      value={current.mode}
+                      onValueChange={(value) =>
+                        setMode(character.id, value as PartyGrantMode)
+                      }
+                    >
+                      <SelectTrigger
+                        id={`grant-mode-${character.id}`}
+                        className="h-8 w-40 text-xs"
+                        data-testid={`grant-mode-${character.id}`}
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="sheet">
+                          {t('parties.accessModeSheet')}
+                        </SelectItem>
+                        <SelectItem value="summary">
+                          {t('parties.accessModeSummary')}
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="grid gap-1 sm:grid-cols-2">
+                    {PERMISSIONS.map((permission) => (
+                      <label
+                        key={permission.key}
+                        className="flex cursor-pointer items-center gap-2 text-xs"
+                      >
+                        <Checkbox
+                          checked={Boolean(current.permissions[permission.key])}
+                          onCheckedChange={() =>
+                            togglePermission(character.id, permission.key)
+                          }
+                          data-testid={`grant-${permission.key}-${character.id}`}
+                        />
+                        {t(permission.label)}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </CharacterPickerRow>
+            );
+          })}
+        </CharacterPickerShell>
 
         {failed === 'conflict' && (
           <p className="text-destructive-soft-foreground text-sm" role="alert">

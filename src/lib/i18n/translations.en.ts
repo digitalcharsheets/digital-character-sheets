@@ -166,6 +166,9 @@ export const enTranslations = {
   'parties.membersShort': 'Members',
   'parties.gmNotesOnly': 'Only the GM sees GM notes.',
   'parties.untitled': 'Untitled',
+  'parties.characterAccess': 'Characters & access',
+  'parties.joinThenAttach':
+    'After joining, add this sheet from the table (Characters & access).',
   'parties.addCharacter': 'Add character',
   'parties.addCharacterHint':
     'Choose sheets of this edition. The GM sees them with the access you set here.',
@@ -176,6 +179,15 @@ export const enTranslations = {
   'parties.attachFailed': 'Could not update characters',
   'parties.attachConflict':
     'Access changed in another window. Close and reopen this dialog to see the current state.',
+  'parties.addNpc': 'Add NPC',
+  'parties.npcDialogTitle': 'GM characters (NPC)',
+  'parties.npcDialogHint':
+    'Your own sheets in this table. Players see an NPC only while it is visible; hide it to take the character out of their view.',
+  'parties.npcVisible': 'Visible to players',
+  'parties.npcSaved': 'NPCs updated',
+  'parties.npcFailed': 'Could not update NPCs',
+  'parties.removeCharacter': 'Remove from table',
+  'parties.accessMode': 'Access',
   'parties.editTable': 'Edit table',
   'parties.editTableTitle': 'Edit table',
   'parties.editTableHint':

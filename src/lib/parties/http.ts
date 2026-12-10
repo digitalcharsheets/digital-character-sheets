@@ -1,14 +1,18 @@
 import { NextResponse } from 'next/server';
 
-import { jsonError, unauthorized } from '@/lib/api/respond';
+import { jsonError, NO_STORE, unauthorized } from '@/lib/api/respond';
 import { parseIfMatchHeader } from '@/lib/character-conflict';
+import { readJsonObject } from '@/lib/security/payload';
 import { getSessionUid } from '@/lib/session';
 
 import { getPartyForMember } from './access';
 import { PartyDocsError } from './docs';
+import type { ReplaceGrantsOutcome } from './grants';
 import { isPartyId } from './ids';
+import { MAX_PARTY_BODY_BYTES } from './limits';
 import type { PartyMemberRecord, PartyRecordV1 } from './record';
 import { PartyStoreError } from './store';
+import type { PartyGrantView } from './types';
 
 /**
  * ─── LANDMARK: PARTY ROUTES ────────────────────────────────────────────────
@@ -99,4 +103,97 @@ export function parseDocIfMatch(request: Request): DocIfMatchResult {
     };
   }
   return { ok: true, rev: 'any' in parsed ? 'any' : parsed.revs[0] };
+}
+
+export type GrantsIfMatchResult =
+  { ok: true; rev: number | 'any' } | { ok: false; response: NextResponse };
+
+/**
+ * `If-Match` для полной замены грантов (`/grants` и `/npcs`): без заголовка
+ * `428`, битый формат `400`, `*` — любая текущая версия. Одна реализация,
+ * чтобы два соседних endpoint'а не расходились в кодах ошибок.
+ */
+export function parseGrantsIfMatch(
+  request: Request,
+  party: PartyRecordV1,
+): GrantsIfMatchResult {
+  const header = request.headers.get('if-match');
+  if (header === null) {
+    return {
+      ok: false,
+      response: jsonError(
+        428,
+        'If-Match is required for replacing grants.',
+        'if_match_required',
+      ),
+    };
+  }
+  const parsed = parseIfMatchHeader(header);
+  if (!parsed) {
+    return {
+      ok: false,
+      response: jsonError(400, 'Invalid If-Match header.', 'invalid_if_match'),
+    };
+  }
+  return {
+    ok: true,
+    rev:
+      'any' in parsed
+        ? 'any'
+        : parsed.revs.includes(party.grantsRev)
+          ? party.grantsRev
+          : parsed.revs[0],
+  };
+}
+
+export interface ReplaceGrantsHandlerOptions {
+  replace: (
+    context: PartyRouteContext,
+    body: Record<string, unknown>,
+    expectedRev: number | 'any',
+  ) => Promise<ReplaceGrantsOutcome>;
+  select: (party: PartyRecordV1, member: PartyMemberRecord) => PartyGrantView[];
+}
+
+/**
+ * Общий обработчик полной замены грантов (`/grants` и `/npcs`): сессия и
+ * членство, `If-Match`, разбор тела, сервисная операция и один конверт
+ * ответа. Роуты остаются тонкими и отличаются только тем, какие записи
+ * вернуть и какую операцию вызвать.
+ */
+export async function handleReplaceGrants(
+  request: Request,
+  params: Promise<{ id: string }>,
+  options: ReplaceGrantsHandlerOptions,
+): Promise<Response> {
+  return withPartyContext(request, params, async (context) => {
+    const ifMatch = parseGrantsIfMatch(request, context.party);
+    if (!ifMatch.ok) return ifMatch.response;
+
+    const parsed = await readJsonObject(request, MAX_PARTY_BODY_BYTES);
+    if (!parsed.ok) {
+      return jsonError(parsed.status, parsed.error, parsed.reason);
+    }
+
+    const outcome = await options.replace(context, parsed.body, ifMatch.rev);
+    if (!outcome.ok) {
+      return jsonError(
+        outcome.status,
+        outcome.error,
+        outcome.reason,
+        undefined,
+        outcome.grantsRev === undefined
+          ? undefined
+          : { grantsRev: outcome.grantsRev },
+      );
+    }
+    return NextResponse.json(
+      {
+        success: true,
+        grantsRev: outcome.grantsRev,
+        grants: options.select(outcome.party, context.member),
+      },
+      { headers: NO_STORE },
+    );
+  });
 }

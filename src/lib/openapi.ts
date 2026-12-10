@@ -1528,6 +1528,25 @@ export const openApiDocument = {
         },
         additionalProperties: false,
       },
+      PartyNpcInput: {
+        type: 'object',
+        required: ['characterId'],
+        properties: {
+          characterId: { type: 'string' },
+          mode: { type: 'string', enum: ['sheet', 'summary'] },
+          permissions: ref('SharePermissions'),
+          visibleToPlayers: { type: 'boolean' },
+        },
+        additionalProperties: false,
+      },
+      PartyNpcsRequest: {
+        type: 'object',
+        required: ['npcs'],
+        properties: {
+          npcs: { type: 'array', items: ref('PartyNpcInput') },
+        },
+        additionalProperties: false,
+      },
       PartyGrantsRequest: {
         type: 'object',
         required: ['grants'],
@@ -3416,6 +3435,35 @@ export const openApiDocument = {
           413: errorResponse('The request body is over 8 MiB.'),
           428: errorResponse(
             '`if_match_required`: replacing grants needs the current `grantsRev`.',
+          ),
+        },
+      },
+    },
+    '/api/parties/{id}/npcs': {
+      put: {
+        tags: ['Parties'],
+        operationId: 'replacePartyNpcs',
+        summary: 'Replace the GM NPC sheets',
+        description:
+          'The owner-GM replaces their own NPC sheets with a full list. `If-Match: <grantsRev>` is required (`428` without it); a mismatch answers `409 grants_conflict` with the current revision and writes nothing. Each sheet must belong to the GM and match the party edition; `visibleToPlayers` controls whether players see the NPC. Player grants are not touched.',
+        parameters: [paramRef('PartyId')],
+        requestBody: jsonBody(ref('PartyNpcsRequest')),
+        responses: {
+          200: jsonResponse('NPC grants replaced.', ref('PartyGrantsResponse')),
+          400: errorResponse(
+            'Invalid NPCs (`invalid_payload`), another edition (`system_mismatch`) or bad If-Match (`invalid_if_match`).',
+          ),
+          401: { $ref: '#/components/responses/Unauthorized' },
+          403: errorResponse(
+            'Not the sheet owner (`not_character_owner`), not the owner-GM (`gm_required`), archived party (`party_archived`).',
+          ),
+          404: { $ref: '#/components/responses/NotFound' },
+          409: errorResponse(
+            '`grants_conflict`, `grant_exists` or `too_many_grants`.',
+          ),
+          413: errorResponse('The request body is over 8 MiB.'),
+          428: errorResponse(
+            '`if_match_required`: replacing NPCs needs the current `grantsRev`.',
           ),
         },
       },

@@ -259,6 +259,7 @@ part of the JSON API.
 | `GET` | `/api/parties/{id}/invite` | cookie | GM only: invite status without the code (`active`, `expiresAt`, `uses`, `maxUses`); still readable while archived. |
 | `DELETE` | `/api/parties/{id}/invite` | cookie | GM only: revoke the code; members keep access. Archived → `403 party_archived` (the status read stays allowed). |
 | `PUT` | `/api/parties/{id}/grants` | cookie | Player only: replace own PC grants with a full list. Requires `If-Match: <grantsRev>` (`428` without it, `409 grants_conflict` on a mismatch). |
+| `PUT` | `/api/parties/{id}/npcs` | cookie | Owner-GM only: replace own NPC grants with a full list (`kind: npc`). Each entry may set `mode`, `permissions` and `visibleToPlayers` (default `true`); hidden NPCs stay in the GM roster and disappear for players. Same `If-Match`/`409` contract as `/grants`; player grants are not touched. |
 | `GET` | `/api/parties/{id}/notes` | cookie | GM only: notes from `notes.json`. Players never receive them (`403 gm_required`). |
 | `POST` | `/api/parties/{id}/notes` | cookie | GM only: create a note. Limits: 100 documents, 50 000 characters per body, 2 MiB per file. |
 | `PUT` | `/api/parties/{id}/notes/{docId}` | cookie | GM only: update a note; requires `If-Match: <doc.rev>` (`409 rev_mismatch` on mismatch). |

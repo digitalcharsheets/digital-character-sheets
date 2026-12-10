@@ -4,18 +4,20 @@
 import { useState } from 'react';
 import Link from 'next/link';
 
-import { FileText, UserPlus } from 'lucide-react';
+import { FileText, Settings2, UserPlus } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Switch } from '@/components/ui/switch';
 import { useTranslation } from '@/context/language-context';
 import { pluginEditionLabel } from '@/games/plugin-api';
 import { getPluginManifest } from '@/games/plugin-manifests';
 import { usePartyResource } from '@/hooks/use-party-resource';
 import type {
+  PartyGrantView,
   PartyMemberView,
   PartyRosterView,
   RosterEntryView,
@@ -37,12 +39,24 @@ export function RosterPanel({
   members,
   canAttach = false,
   onAddCharacter,
+  hasOwnGrants = false,
+  canManageNpcs = false,
+  onManageNpcs,
+  npcGrants = [],
+  onToggleNpcVisibility,
 }: {
   partyId: string;
   members: PartyMemberView[];
   /** Игрок в активном столе: можно привязать свой лист. */
   canAttach?: boolean;
   onAddCharacter?: () => void;
+  /** У игрока уже есть листы в столе: кнопка говорит о доступе, не о «добавить». */
+  hasOwnGrants?: boolean;
+  /** Мастер в активном столе: можно управлять NPC-листами. */
+  canManageNpcs?: boolean;
+  onManageNpcs?: () => void;
+  npcGrants?: PartyGrantView[];
+  onToggleNpcVisibility?: (characterId: string, visible: boolean) => void;
 }) {
   const { t, tUnsafe, language } = useTranslation();
   const [query, setQuery] = useState('');
@@ -108,6 +122,17 @@ export function RosterPanel({
             {t('parties.addCharacter')}
           </Button>
         )}
+        {canManageNpcs && onManageNpcs && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={onManageNpcs}
+            data-testid="roster-add-npc"
+          >
+            <UserPlus aria-hidden className="mr-2 h-4 w-4" />
+            {t('parties.addNpc')}
+          </Button>
+        )}
       </div>
     );
   }
@@ -141,7 +166,20 @@ export function RosterPanel({
             data-testid="roster-add-character"
           >
             <UserPlus aria-hidden className="mr-2 h-4 w-4" />
-            {t('parties.addCharacter')}
+            {hasOwnGrants
+              ? t('parties.characterAccess')
+              : t('parties.addCharacter')}
+          </Button>
+        )}
+        {canManageNpcs && onManageNpcs && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={onManageNpcs}
+            data-testid="roster-add-npc"
+          >
+            <UserPlus aria-hidden className="mr-2 h-4 w-4" />
+            {t('parties.addNpc')}
           </Button>
         )}
       </div>
@@ -182,6 +220,15 @@ export function RosterPanel({
                     )
                   : undefined
               }
+              onManageAccess={
+                canAttach && onAddCharacter ? onAddCharacter : undefined
+              }
+              npcVisible={
+                npcGrants.find(
+                  (grant) => grant.characterId === entry.characterId,
+                )?.visibleToPlayers
+              }
+              onToggleNpcVisibility={onToggleNpcVisibility}
             />
           ))}
         </div>
@@ -207,6 +254,9 @@ function RosterCard({
   partyId,
   edition,
   labels,
+  onManageAccess,
+  npcVisible,
+  onToggleNpcVisibility,
 }: {
   entry: RosterEntryView;
   /** Роль и «это я»; полной записи участника карточке не нужно. */
@@ -214,6 +264,9 @@ function RosterCard({
   partyId: string;
   edition?: string;
   labels: RosterLabels;
+  onManageAccess?: () => void;
+  npcVisible?: boolean;
+  onToggleNpcVisibility?: (characterId: string, visible: boolean) => void;
 }) {
   const { tUnsafe } = useTranslation();
   const isSelf = member?.self === true;
@@ -243,6 +296,20 @@ function RosterCard({
           {entry.mode === 'summary' && (
             <Badge variant="warning">{labels.summaryOnly}</Badge>
           )}
+          {entry.kind === 'npc' &&
+            onToggleNpcVisibility &&
+            npcVisible !== undefined && (
+              <label className="text-muted-foreground ml-auto flex items-center gap-2 text-xs">
+                <Switch
+                  checked={npcVisible}
+                  onCheckedChange={(next) =>
+                    onToggleNpcVisibility(entry.characterId, next)
+                  }
+                  data-testid="roster-npc-visible"
+                />
+                {tUnsafe('parties.npcVisible')}
+              </label>
+            )}
         </div>
 
         <p className="text-base font-semibold break-words">
@@ -298,7 +365,7 @@ function RosterCard({
           </div>
         )}
 
-        <div className="mt-auto pt-2">
+        <div className="mt-auto flex flex-wrap items-center gap-2 pt-2">
           {canOpen ? (
             <Button
               size="sm"
@@ -314,6 +381,17 @@ function RosterCard({
             <p className="text-muted-foreground text-xs">
               {labels.unavailable}
             </p>
+          )}
+          {isSelf && entry.kind === 'pc' && onManageAccess && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={onManageAccess}
+              data-testid="roster-manage-access"
+            >
+              <Settings2 aria-hidden className="mr-2 h-4 w-4" />
+              {tUnsafe('parties.characterAccess')}
+            </Button>
           )}
         </div>
       </CardContent>

@@ -18,6 +18,7 @@ import { AppFrame } from '@/components/layout/app-frame';
 import { PageHeader } from '@/components/layout/page-header';
 import { PageLoader } from '@/components/loader';
 import { CharacterGrantsDialog } from '@/components/parties/character-grants-dialog';
+import { CharacterNpcDialog } from '@/components/parties/character-npc-dialog';
 import { DocsPanel } from '@/components/parties/docs-panel';
 import { EditTableDialog } from '@/components/parties/edit-table-dialog';
 import {
@@ -47,6 +48,7 @@ import { getGameDefinition } from '@/games/games';
 import { pluginEditionLabel } from '@/games/plugin-api';
 import { getPluginManifest } from '@/games/plugin-manifests';
 import { usePartyResource } from '@/hooks/use-party-resource';
+import { useToast } from '@/hooks/use-toast';
 import type { PartySessionView } from '@/lib/parties/types';
 import type { PartyDetailView } from '@/lib/parties/views';
 import { currentPathname, loginPath, tablesPath } from '@/lib/routes';
@@ -67,6 +69,7 @@ type TableTab =
 export default function TablePage() {
   const { t, tUnsafe, tPlural, language } = useTranslation();
   const { user, isUserLoading } = useLocalAuth();
+  const { toast } = useToast();
   const router = useRouter();
   const params = useParams<{ id: string }>();
   const searchParams = useSearchParams();
@@ -80,6 +83,7 @@ export default function TablePage() {
   const [inviteOpen, setInviteOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [grantsOpen, setGrantsOpen] = useState(false);
+  const [npcsOpen, setNpcsOpen] = useState(false);
   // После вступления игроку нужнее всего «привязать свой лист», поэтому
   // сразу открываем вкладку персонажей, а не обзор.
   const [tab, setTab] = useState<TableTab>(() =>
@@ -183,6 +187,61 @@ export default function TablePage() {
   const isGm = party.role === 'gm';
   const canEdit = isGm && !party.archivedAt;
   const canAttach = !isGm && !party.archivedAt;
+  // Быстрый переключатель — только для NPC, которые принадлежат самому
+  // мастеру: чужие NPC-гранты (например, из импорта) ему не подчиняются.
+  const selfMemberId = members.find((member) => member.self)?.id;
+  const npcGrants = isGm
+    ? detail.grants.filter(
+        (grant) => grant.kind === 'npc' && grant.memberId === selfMemberId,
+      )
+    : [];
+
+  // Быстрое «показать/скрыть NPC»: тот же полный список, что у диалога,
+  // с одним изменённым флагом. Игроки перестают видеть карточку сразу.
+  const toggleNpcVisibility = async (
+    characterId: string,
+    visibleToPlayers: boolean,
+  ) => {
+    const payload = npcGrants.map((grant) => ({
+      characterId: grant.characterId,
+      mode: grant.mode,
+      permissions: grant.permissions,
+      visibleToPlayers:
+        grant.characterId === characterId
+          ? visibleToPlayers
+          : grant.visibleToPlayers,
+    }));
+    const response = await fetch(`/api/parties/${party.id}/npcs`, {
+      method: 'PUT',
+      headers: {
+        'content-type': 'application/json',
+        'if-match': `"${party.grantsRev}"`,
+      },
+      body: JSON.stringify({ npcs: payload }),
+    });
+    if (!response.ok) {
+      toast({
+        title: t('common.error'),
+        description: t('parties.npcFailed'),
+        variant: 'destructive',
+      });
+      return;
+    }
+    setRetryToken((token) => token + 1);
+  };
+  const rosterProps = {
+    partyId: party.id,
+    members,
+    canAttach,
+    onAddCharacter: () => setGrantsOpen(true),
+    hasOwnGrants: detail.grants.length > 0,
+    canManageNpcs: canEdit,
+    onManageNpcs: () => setNpcsOpen(true),
+    npcGrants,
+    onToggleNpcVisibility: (characterId: string, visible: boolean) =>
+      void toggleNpcVisibility(characterId, visible),
+  };
+
   const RoleIcon = isGm ? Crown : UserRound;
   const manifest = getPluginManifest(party.systemId);
   const gameDefinition = manifest
@@ -336,10 +395,7 @@ export default function TablePage() {
                 <CardContent>
                   <RosterPanel
                     key={`roster-overview-${retryToken}`}
-                    partyId={party.id}
-                    members={members}
-                    canAttach={canAttach}
-                    onAddCharacter={() => setGrantsOpen(true)}
+                    {...rosterProps}
                   />
                 </CardContent>
               </Card>
@@ -435,10 +491,7 @@ export default function TablePage() {
         <TabsContent value="characters">
           <RosterPanel
             key={`roster-characters-${retryToken}`}
-            partyId={party.id}
-            members={members}
-            canAttach={canAttach}
-            onAddCharacter={() => setGrantsOpen(true)}
+            {...rosterProps}
           />
         </TabsContent>
 
@@ -495,12 +548,31 @@ export default function TablePage() {
         />
       )}
 
+      {canEdit && npcsOpen && (
+        <CharacterNpcDialog
+          partyId={party.id}
+          systemId={party.systemId}
+          npcs={npcGrants}
+          excludeCharacterIds={detail.grants
+            .filter(
+              (grant) => grant.kind === 'pc' && grant.memberId === selfMemberId,
+            )
+            .map((grant) => grant.characterId)}
+          grantsRev={party.grantsRev}
+          defaults={party.settings.defaultGrant}
+          open
+          onOpenChange={setNpcsOpen}
+          onSaved={() => setRetryToken((token) => token + 1)}
+        />
+      )}
+
       {canAttach && grantsOpen && (
         <CharacterGrantsDialog
           partyId={party.id}
           systemId={party.systemId}
           grants={detail.grants}
           grantsRev={party.grantsRev}
+          defaults={party.settings.defaultGrant}
           open
           onOpenChange={setGrantsOpen}
           onSaved={() => setRetryToken((token) => token + 1)}

@@ -165,6 +165,9 @@ export const ruTranslations = {
   'parties.membersShort': 'Участники',
   'parties.gmNotesOnly': 'Заметки мастера видит только мастер.',
   'parties.untitled': 'Без названия',
+  'parties.characterAccess': 'Персонажи и доступ',
+  'parties.joinThenAttach':
+    'После вступления добавьте этот лист из стола (Персонажи и доступ).',
   'parties.addCharacter': 'Добавить персонажа',
   'parties.addCharacterHint':
     'Выберите листы этой редакции. Мастер увидит их с доступом, который вы зададите здесь.',
@@ -175,6 +178,15 @@ export const ruTranslations = {
   'parties.attachFailed': 'Не удалось обновить персонажей',
   'parties.attachConflict':
     'Доступ изменился в другом окне. Закройте и откройте окно заново, чтобы увидеть текущее состояние.',
+  'parties.addNpc': 'Добавить NPC',
+  'parties.npcDialogTitle': 'Персонажи мастера (NPC)',
+  'parties.npcDialogHint':
+    'Свои листы в этом столе. Игроки видят NPC только пока включена видимость; выключите её, чтобы убрать персонажа из их поля зрения.',
+  'parties.npcVisible': 'Виден игрокам',
+  'parties.npcSaved': 'NPC обновлены',
+  'parties.npcFailed': 'Не удалось обновить NPC',
+  'parties.removeCharacter': 'Убрать из стола',
+  'parties.accessMode': 'Доступ',
   'parties.editTable': 'Редактировать стол',
   'parties.editTableTitle': 'Редактировать стол',
   'parties.editTableHint':

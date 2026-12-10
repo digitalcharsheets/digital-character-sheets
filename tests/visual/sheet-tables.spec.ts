@@ -42,6 +42,13 @@ test.describe('лист ↔ столы', { tag: '@desktop' }, () => {
         }),
       ).toHaveAttribute('href', `/tables/${parties!.gmId}`);
 
+      // Вход по коду доступен прямо из попапа листа.
+      await expect(page.getByTestId('sheet-join-by-code')).toBeVisible();
+      await page.getByTestId('sheet-join-by-code').click();
+      await expect(page.getByTestId('join-by-code-dialog')).toBeVisible();
+      await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await expect(page.getByTestId('join-by-code-dialog')).toHaveCount(0);
+
       await screenshotPage(page, 'table-sheet-links-en.png');
     },
   );

@@ -239,6 +239,14 @@ test.describe('стол мастера', { tag: '@desktop' }, () => {
         'Session 12',
       );
       await expect(page.getByTestId('tab-notes')).toBeVisible();
+      await expect(page.getByTestId('roster-add-npc')).toBeVisible();
+      // В фикстуре NPC принадлежат напарнику, а не мастеру: переключателя
+      // видимости у них быть не должно, но диалог своих NPC доступен.
+      await expect(page.getByTestId('roster-npc-visible')).toHaveCount(0);
+      await page.getByTestId('roster-add-npc').click();
+      await expect(page.getByTestId('npc-dialog')).toBeVisible();
+      await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await expect(page.getByTestId('npc-dialog')).toHaveCount(0);
       await expect(page.getByTestId('table-edit')).toBeVisible();
       await page.getByTestId('table-edit').click();
       await expect(page.getByTestId('edit-table-dialog')).toBeVisible();
@@ -351,11 +359,22 @@ test.describe('стол игрока', { tag: '@desktop' }, () => {
       await expect(
         page.getByTestId('roster-add-character').first(),
       ).toBeVisible();
-      await page.getByTestId('roster-add-character').first().click();
+      await expect(page.getByTestId('roster-manage-access')).toBeVisible();
+      await page.getByTestId('roster-manage-access').click();
       await expect(page.getByTestId('grants-dialog')).toBeVisible();
       await expect(
         page.getByTestId('grants-dialog').getByRole('checkbox').first(),
       ).toBeChecked();
+      // Доступ меняется прямо в диалоге: режим, разделы и снятие листа.
+      await expect(
+        page.locator('[data-testid^="grant-mode-"]').first(),
+      ).toBeVisible();
+      await expect(
+        page.locator('[data-testid^="grant-notes-"]').first(),
+      ).toBeVisible();
+      await expect(
+        page.locator('[data-testid^="grant-remove-"]').first(),
+      ).toBeVisible();
       await page.getByRole('button', { name: 'Cancel', exact: true }).click();
       await expect(page.getByTestId('grants-dialog')).toHaveCount(0);
       await screenshotPage(page, 'table-player-overview-en.png');

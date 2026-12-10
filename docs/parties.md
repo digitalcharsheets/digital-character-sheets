@@ -35,6 +35,10 @@ invites, documents) is described in [api.md](api.md) and
 | `/join/[code]` | Join confirmation; the membership is created only by `POST` |
 | `/archive` | Archive page: character archive and trash plus the **Tables** tab; `?tab=archive\|trash\|tables` selects it |
 
+The **Tables (N)** popover in a sheet header can also start **Join by code**:
+the code opens the same `/join/<code>` confirmation, and the sheet can be
+attached from the table afterwards.
+
 The dashboard, `/tables`, `/tables/[id]` and `/settings` use the standard content
 width; the creation wizard uses the wide column and the join confirmation the
 auth column ([architecture.md](architecture.md#page-shell-and-widths)).
@@ -91,9 +95,20 @@ whole selected set through `PUT /api/parties/{id}/grants` with `If-Match` on
 `grantsRev`. Grants that already exist keep their `mode` and `permissions`;
 unchecking a sheet removes its grant. The same action is offered after joining
 by code — the table opens on the characters tab and the welcome banner carries
-the button — so a new member has a direct path to a character. A GM cannot grant
-someone else's sheet and does not get this action; adding a GM's own NPC sheet
-is a separate endpoint that is not part of 0.39.
+the button — so a new member has a direct path to a character. Each selected
+sheet also exposes its own access: **full sheet** or **summary only**, and the
+notes/sheet-notes/backstory/quests sections. The **Remove from table** action
+unsets the grant; Save applies the whole selection. The same dialog opens from
+the **Characters & access** button on the player's own card, so access can be
+changed after joining as well as during it. A GM cannot grant someone else's
+sheet.
+
+The GM's own sheets are a separate collection: **Add NPC** on the characters
+tab lists the GM's sheets of the edition and marks each one as visible to
+players or hidden. A hidden NPC stays in the GM roster and disappears for
+players, so a special character can enter a session and be hidden again later.
+The visibility switch on an NPC card applies the same change in one click. This
+uses `PUT /api/parties/{id}/npcs`; player grants are untouched.
 
 The page polls the table card with an `ETag` every 30 seconds and the document
 panels on the same interval; a stale `304` costs no render, and a background

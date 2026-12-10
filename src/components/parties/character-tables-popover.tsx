@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 
-import { Users } from 'lucide-react';
+import { Link2, Users } from 'lucide-react';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -21,6 +21,8 @@ import { getPluginManifest } from '@/games/plugin-manifests';
 import { usePartyResource } from '@/hooks/use-party-resource';
 import type { CharacterPartiesView } from '@/lib/parties/types';
 import { tablePath } from '@/lib/routes';
+
+import { JoinByCodeDialog } from './join-by-code-dialog';
 
 /**
  * ─── LANDMARK: CHARACTER TABLES ───────────────────────────────────────────
@@ -42,6 +44,7 @@ export function CharacterTablesPopover({
 }) {
   const { t, tUnsafe, tPlural, language } = useTranslation();
   const [open, setOpen] = useState(false);
+  const [joinOpen, setJoinOpen] = useState(false);
   const resource = usePartyResource<CharacterPartiesView>(
     `/api/characters/${encodeURIComponent(characterId)}/parties`,
   );
@@ -85,7 +88,7 @@ export function CharacterTablesPopover({
                 {t('parties.tablesTitle')}
               </p>
               <p className="text-muted-foreground text-xs">
-                {t('parties.attachFromTable')}
+                {t('parties.joinThenAttach')}
               </p>
             </div>
 
@@ -174,9 +177,27 @@ export function CharacterTablesPopover({
                 })}
               </ul>
             )}
+
+            <div className="border-t pt-3">
+              <Button
+                size="sm"
+                variant="outline"
+                className="w-full"
+                onClick={() => setJoinOpen(true)}
+                data-testid="sheet-join-by-code"
+              >
+                <Link2 aria-hidden className="mr-2 h-4 w-4" />
+                {t('dashboard.joinTitle')}
+              </Button>
+              <p className="text-muted-foreground mt-1 text-xs">
+                {t('parties.joinThenAttach')}
+              </p>
+            </div>
           </div>
         </PopoverContent>
       </Popover>
+
+      <JoinByCodeDialog open={joinOpen} onOpenChange={setJoinOpen} />
     </span>
   );
 }
