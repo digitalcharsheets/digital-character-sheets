@@ -796,14 +796,22 @@ export const exportCharacterToExcel = async (
       return { success: true, filename };
     }
 
-    // Воркер недоступен (старый браузер/тестовый Node) — прежний путь.
-    const XLSX = await import('xlsx');
-    const worksheet = XLSX.utils.aoa_to_sheet(rows);
-    worksheet['!cols'] = EXCEL_COLUMNS;
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, sheetName);
-    XLSX.writeFile(workbook, filename);
-    return { success: true, filename };
+    // Воркер недоступен: в production второй копии SheetJS нет — только
+    // vendor-бандл, поэтому честно сообщаем об ошибке.
+    if (process.env.NODE_ENV === 'test') {
+      const { exportWorkbookOnMainThread } =
+        await import('./excel-export-test-fallback');
+      return exportWorkbookOnMainThread(
+        rows,
+        sheetName,
+        filename,
+        EXCEL_COLUMNS,
+      );
+    }
+    return {
+      success: false,
+      error: 'Excel export requires a browser worker.',
+    };
   } catch (error) {
     console.error('Excel export failed:', error);
     return {

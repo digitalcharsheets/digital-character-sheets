@@ -10,7 +10,7 @@
 // SheetJS кладётся рядом с приложением (public/vendor), а не импортируется
 // в воркер: Turbopack не бандлит воркер-модуль, а classic-воркер с
 // importScripts работает в любом браузере и не зависит от резолва bare-import.
-self.importScripts('/vendor/xlsx/xlsx.full.min.js');
+self.importScripts('/vendor/xlsx/xlsx.mini.min.js');
 
 self.onmessage = (event) => {
   try {

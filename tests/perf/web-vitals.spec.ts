@@ -365,3 +365,25 @@ test('@perf /character: ввод в инвентаре — INP и коммиты
   expect(result.maxInp).toBeLessThan(CHARACTER_INP_BUDGET_MS);
   expect(result.commits).toBeLessThanOrEqual(2);
 });
+
+/**
+ * Этап 5: в public ровно одна копия SheetJS (mini), вендор неизменяем и
+ * кэшируется, полной копии нет.
+ */
+test('@perf Excel: vendor mini immutable и без второй копии', async ({
+  request,
+}, testInfo) => {
+  const mini = await request.get('/vendor/xlsx/xlsx.mini.min.js');
+  expect(mini.status()).toBe(200);
+  expect(mini.headers()['cache-control']).toContain('immutable');
+  const bytes = (await mini.body()).byteLength;
+  expect(bytes).toBeGreaterThan(200_000);
+  expect(bytes).toBeLessThan(400_000);
+
+  const full = await request.get('/vendor/xlsx/xlsx.full.min.js');
+  expect(full.status()).toBe(404);
+
+  const line = `vendor mini ${Math.round(bytes / 1024)} KiB, immutable, full 404`;
+  testInfo.annotations.push({ type: 'excel-vendor', description: line });
+  console.log(`[perf] excel vendor: ${line}`);
+});
