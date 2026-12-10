@@ -255,6 +255,8 @@ part of the JSON API.
 | `DELETE` | `/api/parties/{id}` | cookie | Owner only: move the whole party to `.trash/parties` for 14 days; members lose access immediately. |
 | `POST` | `/api/parties/{id}/archive` | cookie | Owner-GM only: archive the party (`archivedAt`). Members keep read access; writes answer `403 party_archived`. Already archived → `409 party_already_archived`. |
 | `POST` | `/api/parties/{id}/restore` | cookie | Owner-GM only: clear `archivedAt`/`archivedBy`; grants, notes and invites stay intact. Active party → `409 party_not_archived`. |
+| `GET` | `/api/parties/trash` | cookie | Owner only: deleted parties from `.trash/parties` (up to 14 days), with `deletedAt`/`expiresAt`. Other owners' entries are not returned. |
+| `POST` | `/api/parties/trash/{id}/restore` | cookie | Owner only: move the trashed party back to `data/parties/{id}` and remove its trash metadata. `409 party_exists` if the id is taken; expired/foreign → `404`. |
 | `POST` | `/api/parties/{id}/invite` | cookie | GM only: issue or rotate the invite code (shown once). Optional `{days, maxUses}`; empty body uses 7 days / 50 uses. Archived → `403 party_archived`. |
 | `GET` | `/api/parties/{id}/invite` | cookie | GM only: invite status without the code (`active`, `expiresAt`, `uses`, `maxUses`); still readable while archived. |
 | `DELETE` | `/api/parties/{id}/invite` | cookie | GM only: revoke the code; members keep access. Archived → `403 party_archived` (the status read stays allowed). |

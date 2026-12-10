@@ -1472,6 +1472,36 @@ export const openApiDocument = {
         },
         additionalProperties: false,
       },
+      PartyTrashEntry: {
+        type: 'object',
+        required: ['partyId', 'name', 'deletedAt', 'expiresAt'],
+        properties: {
+          partyId: { type: 'string' },
+          name: { type: 'string' },
+          deletedAt: { type: 'string', format: 'date-time' },
+          expiresAt: { type: 'string', format: 'date-time' },
+        },
+        additionalProperties: false,
+      },
+      PartyTrashListResponse: {
+        type: 'object',
+        required: ['success', 'parties', 'retentionDays'],
+        properties: {
+          success: { type: 'boolean' },
+          parties: { type: 'array', items: ref('PartyTrashEntry') },
+          retentionDays: { type: 'integer' },
+        },
+        additionalProperties: false,
+      },
+      PartyTrashRestoreResponse: {
+        type: 'object',
+        required: ['success', 'party'],
+        properties: {
+          success: { type: 'boolean' },
+          party: ref('PartyTrashEntry'),
+        },
+        additionalProperties: false,
+      },
       PartyPatchRequest: {
         type: 'object',
         properties: {
@@ -3282,7 +3312,7 @@ export const openApiDocument = {
         operationId: 'deleteParty',
         summary: 'Move a party to the trash',
         description:
-          'Owner only. The whole `data/parties/<id>` directory moves to `.trash/parties/<id>-<timestamp>` with metadata for 14 days; members lose access immediately. Restoration is operator tooling (P3).',
+          'Owner only. The whole `data/parties/<id>` directory moves to `.trash/parties/<id>-<timestamp>` with metadata for 14 days; members lose access immediately. The owner restores it with `POST /api/parties/trash/{id}/restore` until the entry expires.',
         parameters: [paramRef('PartyId')],
         responses: {
           200: jsonResponse(
@@ -3293,6 +3323,41 @@ export const openApiDocument = {
           401: { $ref: '#/components/responses/Unauthorized' },
           403: errorResponse('Only the owner can delete (`gm_required`).'),
           404: { $ref: '#/components/responses/NotFound' },
+        },
+      },
+    },
+    '/api/parties/trash': {
+      get: {
+        tags: ['Parties'],
+        operationId: 'listPartyTrash',
+        summary: "List the owner's trashed parties",
+        description:
+          "Returns only the caller's own deleted parties (`ownerUid` in the trash metadata) that have not expired. The retention window is 14 days; expired entries are removed by the lazy trash cleanup.",
+        responses: {
+          200: jsonResponse('Trashed parties.', ref('PartyTrashListResponse')),
+          401: { $ref: '#/components/responses/Unauthorized' },
+        },
+      },
+    },
+    '/api/parties/trash/{id}/restore': {
+      post: {
+        tags: ['Parties'],
+        operationId: 'restorePartyFromTrash',
+        summary: 'Restore a party from the trash',
+        description:
+          'Owner only. Moves `.trash/parties/<id>-<timestamp>` back to `data/parties/<id>`, removes the trash metadata and makes the party available to its members again. `409 party_exists` if an active party with this id already exists; expired or foreign entries answer `404`.',
+        parameters: [paramRef('PartyId')],
+        responses: {
+          200: jsonResponse(
+            'Party restored from the trash.',
+            ref('PartyTrashRestoreResponse'),
+          ),
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          404: { $ref: '#/components/responses/NotFound' },
+          409: errorResponse(
+            'An active party with this id already exists (`party_exists`).',
+          ),
         },
       },
     },

@@ -318,6 +318,17 @@ test.describe('архив: вкладка «Столы»', () => {
       await expect(page.getByTestId('tables-tab')).toContainText('(0)');
       const detail = await page.request.get(`/api/parties/${partyId}`);
       expect(detail.status(), 'стол больше не читается участником').toBe(404);
+
+      // Удалённый стол обязан появиться в «Корзине» и оттуда восстановиться:
+      // раньше кнопка «Удалить в корзину» прятала его безвозвратно.
+      await page.getByTestId('trash-tab').click();
+      const trashCard = page.getByTestId(`archive-party-trash-${partyId}`);
+      await expect(trashCard).toBeVisible();
+      await expect(trashCard).toContainText('Trash Me');
+      await page.getByTestId(`archive-party-trash-restore-${partyId}`).click();
+      await expect(trashCard).toHaveCount(0);
+      const restored = await page.request.get(`/api/parties/${partyId}`);
+      expect(restored.status(), 'стол вернулся из корзины').toBe(200);
     },
   );
 });

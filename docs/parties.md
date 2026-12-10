@@ -20,8 +20,8 @@ invites, documents) is described in [api.md](api.md) and
 - A **grant** lets a table see a sheet. It belongs to the sheet owner; the GM
   never grants access to someone else's sheet.
 - An **archived** table is read-only but alive: it stays in `data/parties` and
-  keeps its documents. A **deleted** table is in the trash for 14 days and only
-  the operator restores it. The archive is not trash.
+  keeps its documents. A **deleted** table is in the trash for 14 days; the
+  owner restores it from the Trash tab of `/archive`. The archive is not trash.
 
 ## Routes
 
@@ -33,7 +33,7 @@ invites, documents) is described in [api.md](api.md) and
 | `/tables/[id]` | Table screen, role-aware |
 | `/tables/[id]/character/[memberId]/[characterId]` | Read-only sheet through a grant |
 | `/join/[code]` | Join confirmation; the membership is created only by `POST` |
-| `/archive` | Archive page: character archive and trash plus the **Tables** tab; `?tab=archive\|trash\|tables` selects it |
+| `/archive` | Archive page in the order **Characters → Tables → Trash**; `?tab=archive\|tables\|trash` selects it |
 
 The **Tables (N)** popover in a sheet header can also start **Join by code**:
 the code opens the same `/join/<code>` confirmation, and the sheet can be
@@ -130,18 +130,19 @@ it is restored. The card then disappears from `/tables` and from the dashboard,
 and the **Archive (N)** button in the `/tables` header grows by one. Restoring
 puts the table back into the active list; the archive itself has no timer.
 
-The archive lives on the **Tables** tab of `/archive`, the third tab next to the
-character archive and trash. The `?tab=archive|trash|tables` parameter selects
+The archive lives on the **Tables** tab of `/archive`, the second tab between
+the character archive and the trash. The `?tab=archive|trash|tables` parameter selects
 the tab and is kept in the URL, so a reload and a shared link open the same tab;
 without it the character archive opens. The tab carries its own count, an empty
 state and a retry on a load error. A card shows the caller's role, the edition,
 the archive date and the member/character counts. The owner gets **Restore** and
 a separate **Move to trash** action with its own confirmation: the second one
 removes the table for everyone and keeps the directory in `.trash/parties` for
-14 days, where only the operator can bring it back. A player gets **Open
-read-only** and the note that the GM restores the table; no management action is
-rendered. The tab also states the rule in words: an archive is not trash — it
-stays indefinitely, the operator clears the trash.
+14 days. The owner then sees the table in the **Trash** tab and can restore it
+until the entry expires; permanent cleanup is automatic/operator. A player gets
+**Open read-only** and the note that the GM restores the table; no management
+action is rendered. The tab also states the rule in words: an archive is not
+trash — it stays indefinitely, while the trash has a timer.
 
 `/tables?archived=1` is a read-only deep-link view of the same list for users who
 bookmark it: cards, an empty state and a **Back to active tables** action, but no
@@ -171,7 +172,8 @@ card, the roster and the read-only sheet through a grant.
 Only the owner restores or deletes an archived table; both actions live on the
 "Tables" tab of [`/archive`](../src/app/archive/page.tsx). Restoring clears the
 mark and returns the screen to editing; deleting is a separate action that moves
-the directory to `.trash/parties` for 14 days — an archive is not trash. The
+the directory to `.trash/parties` for 14 days; the owner restores it from the
+Trash tab while the entry is live — an archive is not trash. The
 table display endpoint (`/api/parties/<id>/display`) does not exist yet: the TV
 display is a later phase, so an archived table has no second screen by absence,
 not by a separate flag.

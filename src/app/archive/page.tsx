@@ -48,9 +48,10 @@ import { currentPathname, loginPath, tablePath } from '@/lib/routes';
 
 /**
  * ─── LANDMARK: ARCHIVE PAGE (/archive) ──────────────────────────────────────
- * Три вкладки с разным смыслом: «Персонажи» — листы, убранные владельцем
- * (хранятся бессрочно, пока не очистят), «Корзина» — удалённые листы (живут
- * TRASH_RETENTION_DAYS), «Столы» — архивные столы. Восстановление возвращает
+ * Три вкладки в порядке «Персонажи → Столы → Корзина»: «Персонажи» — листы,
+ * убранные владельцем (хранятся бессрочно, пока не очистят), «Столы» —
+ * архивные столы, «Корзина» — удалённые листы и столы (живут
+ * TRASH_RETENTION_DAYS). Восстановление возвращает
  * лист или стол в активный список; очистка листов необратима и
  * подтверждается, а стол из архива удаляется в корзину отдельным действием.
  *
@@ -78,6 +79,13 @@ interface ArchiveResponse {
   archive: ArchiveEntry[];
   trash: ArchiveEntry[];
   retentionDays: number;
+}
+
+interface PartyTrashEntry {
+  partyId: string;
+  name: string;
+  deletedAt: string;
+  expiresAt: string;
 }
 
 type CharacterTab = 'archive' | 'trash';
@@ -123,6 +131,8 @@ export default function ArchivePage() {
   // Восстановленный/удалённый стол убираем локально: повторный fetch
   // перезагрузил бы обе вкладки и сбросил позицию, а нам нужно убрать карточку.
   const [removedPartyIds, setRemovedPartyIds] = useState<string[]>([]);
+  const [partyTrash, setPartyTrash] = useState<PartyTrashEntry[]>([]);
+  const [busyTrashPartyId, setBusyTrashPartyId] = useState<string | null>(null);
 
   const archivedParties = useMemo(
     () =>
@@ -169,6 +179,26 @@ export default function ArchivePage() {
       active = false;
     };
   }, [user, t]);
+
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    void fetch('/api/parties/trash', { cache: 'no-store' })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`party_trash_load_${res.status}`);
+        return (await res.json()) as { parties?: PartyTrashEntry[] };
+      })
+      .then((body) => {
+        if (active) setPartyTrash(body.parties ?? []);
+      })
+      .catch(() => {
+        // Корзина столов не должна ломать вкладку персонажей/архив.
+        if (active) setPartyTrash([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user]);
 
   const items: ArchiveEntry[] =
     tab === 'trash' ? (data?.trash ?? []) : (data?.archive ?? []);
@@ -354,6 +384,12 @@ export default function ArchivePage() {
       setRemovedPartyIds((previous) =>
         previous.includes(party.id) ? previous : [...previous, party.id],
       );
+      void fetch('/api/parties/trash', { cache: 'no-store' })
+        .then(
+          async (res) => (await res.json()) as { parties?: PartyTrashEntry[] },
+        )
+        .then((body) => setPartyTrash(body.parties ?? []))
+        .catch(() => undefined);
       toast({
         title: t('common.archiveTableDeleted'),
         description: party.name,
@@ -367,6 +403,34 @@ export default function ArchivePage() {
     } finally {
       setBusyPartyId(null);
       setTrashTarget(null);
+    }
+  };
+
+  const restoreTrashParty = async (entry: PartyTrashEntry) => {
+    if (busyTrashPartyId) return;
+    setBusyTrashPartyId(entry.partyId);
+    try {
+      const response = await fetch(
+        `/api/parties/trash/${encodeURIComponent(entry.partyId)}/restore`,
+        { method: 'POST' },
+      );
+      if (!response.ok)
+        throw new Error(`party_trash_restore_${response.status}`);
+      setPartyTrash((previous) =>
+        previous.filter((item) => item.partyId !== entry.partyId),
+      );
+      toast({
+        title: t('common.archiveTableRestored'),
+        description: entry.name,
+      });
+    } catch {
+      toast({
+        variant: 'destructive',
+        title: t('common.error'),
+        description: t('common.archiveTableRestoreFailed'),
+      });
+    } finally {
+      setBusyTrashPartyId(null);
     }
   };
 
@@ -395,17 +459,6 @@ export default function ArchivePage() {
             <Button
               type="button"
               role="tab"
-              aria-selected={tab === 'trash'}
-              variant={tab === 'trash' ? 'default' : 'outline'}
-              size="sm"
-              onClick={() => selectTab('trash')}
-              data-testid="trash-tab"
-            >
-              {t('common.trash')} ({data?.trash.length ?? 0})
-            </Button>
-            <Button
-              type="button"
-              role="tab"
               aria-selected={tab === 'tables'}
               variant={tab === 'tables' ? 'default' : 'outline'}
               size="sm"
@@ -413,6 +466,18 @@ export default function ArchivePage() {
               data-testid="tables-tab"
             >
               {t('common.archiveTabTables')} ({archivedParties.length})
+            </Button>
+            <Button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'trash'}
+              variant={tab === 'trash' ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => selectTab('trash')}
+              data-testid="trash-tab"
+            >
+              {t('common.trash')} (
+              {(data?.trash.length ?? 0) + partyTrash.length})
             </Button>
           </div>
 
@@ -590,7 +655,8 @@ export default function ArchivePage() {
             <Loader2 className="text-muted-foreground h-6 w-6 animate-spin" />
             <span className="sr-only">{t('common.loading')}</span>
           </div>
-        ) : items.length === 0 ? (
+        ) : items.length === 0 &&
+          !(tab === 'trash' && partyTrash.length > 0) ? (
           <Card data-testid="archive-empty">
             <CardHeader>
               <CardTitle className="text-base">
@@ -686,6 +752,51 @@ export default function ArchivePage() {
                 </CardHeader>
               </Card>
             ))}
+
+            {tab === 'trash' && partyTrash.length > 0 && (
+              <Card data-testid="archive-party-trash">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base">
+                    {t('common.trashTablesTitle')}
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    {t('common.trashTablesDesc')}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                  {partyTrash.map((entry) => (
+                    <div
+                      key={entry.partyId}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3"
+                      data-testid={`archive-party-trash-${entry.partyId}`}
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium">
+                          {entry.name}
+                        </p>
+                        <p className="text-muted-foreground text-xs">
+                          {t('common.deletedAt')}:{' '}
+                          {formatDate(entry.deletedAt, language)} ·{' '}
+                          {t('common.expiresAt')}:{' '}
+                          {formatDate(entry.expiresAt, language)}
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => void restoreTrashParty(entry)}
+                        disabled={busyTrashPartyId === entry.partyId}
+                        data-testid={`archive-party-trash-restore-${entry.partyId}`}
+                      >
+                        <Undo2 aria-hidden className="mr-2 h-4 w-4" />
+                        {t('common.restore')}
+                      </Button>
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            )}
           </div>
         )}
       </div>

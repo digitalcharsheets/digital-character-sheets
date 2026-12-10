@@ -323,7 +323,7 @@ export const ruTranslations = {
   'common.archiveEmptyDesc': 'Сюда попадают листы, убранные с главной.',
   'common.trash': 'Корзина',
   'common.trashEmpty': 'Корзина пуста',
-  'common.trashEmptyDesc': 'Удалённые персонажи хранятся 14 дней.',
+  'common.trashEmptyDesc': 'Удалённые персонажи и столы хранятся 14 дней.',
   'common.restore': 'Вернуть',
   'common.restoreFailed': 'Не удалось вернуть персонажа.',
   'common.deleteForever': 'Удалить навсегда',
@@ -344,8 +344,11 @@ export const ruTranslations = {
   'common.archiveLoadError': 'Не удалось загрузить архив.',
   'common.characterPurged': 'Удалено навсегда',
   'common.characterRestored': 'Персонаж восстановлен',
+  'common.trashTablesTitle': 'Столы в корзине',
+  'common.trashTablesDesc':
+    'Только владелец. Восстановите стол, пока не истёк срок хранения.',
   'common.trashHint':
-    'Удалённые персонажи хранятся 14 дней, затем удаляются автоматически.',
+    'Удалённые персонажи и столы хранятся 14 дней, затем удаляются автоматически.',
   // ─── архив: вкладка «Столы», карточки столов, удаление в корзину ───
   'common.archiveTablesTitle': 'Столы в архиве',
   'common.archiveTablesDesc':

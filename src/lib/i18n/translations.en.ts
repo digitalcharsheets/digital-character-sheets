@@ -320,7 +320,8 @@ export const enTranslations = {
   'common.archiveEmptyDesc': 'Sheets hidden from the dashboard appear here.',
   'common.trash': 'Trash',
   'common.trashEmpty': 'Trash is empty',
-  'common.trashEmptyDesc': 'Deleted characters are kept for 14 days.',
+  'common.trashEmptyDesc':
+    'Deleted characters and tables are kept for 14 days.',
   'common.restore': 'Restore',
   'common.restoreFailed': 'Failed to restore the character.',
   'common.deleteForever': 'Delete permanently',
@@ -341,8 +342,11 @@ export const enTranslations = {
   'common.archiveLoadError': 'Failed to load the archive.',
   'common.characterPurged': 'Deleted permanently',
   'common.characterRestored': 'Character restored',
+  'common.trashTablesTitle': 'Tables in trash',
+  'common.trashTablesDesc':
+    'Owner-only. Restore the table before the retention period ends.',
   'common.trashHint':
-    'Deleted characters are kept for 14 days, then removed automatically.',
+    'Deleted characters and tables are kept for 14 days, then removed automatically.',
   // ─── archive: «Tables» tab, party cards, delete to trash ───
   'common.archiveTablesTitle': 'Archived tables',
   'common.archiveTablesDesc':

@@ -1,0 +1,177 @@
+import fs from 'fs/promises';
+import path from 'node:path';
+
+import { getPartyDir, getPartyFile, getPartyTrashDir } from '@/lib/data-dir';
+import { withDataLock } from '@/lib/data-lock';
+import { invalidateCachedFile } from '@/lib/read-cache';
+import {
+  isTrashExpired,
+  moveFileOrDir,
+  parseTrashMeta,
+  TRASH_RETENTION_DAYS,
+} from '@/lib/trash';
+
+import { isPartyId } from './ids';
+
+/**
+ * ─── LANDMARK: PARTY TRASH ────────────────────────────────────────────────
+ * Удалённый стол уезжает в `.trash/parties/<id>-<timestamp>/` с `meta.json`.
+ * Пока корзина не показывала столы, кнопка «Удалить в корзину» фактически
+ * прятала стол навсегда: восстановить его из UI было нельзя.
+ *
+ * Владелец видит и восстанавливает только свои записи (`ownerUid` в meta);
+ * игроки — ничего. Восстановление возвращает каталог в `data/parties/<id>`,
+ * убирает служебный `meta.json` и снова делает стол доступным участникам.
+ * Просроченные записи не показываются и не восстанавливаются — их удаляет
+ * `cleanupExpiredTrash`.
+ */
+
+export interface PartyTrashEntry {
+  partyId: string;
+  name: string;
+  deletedAt: string;
+  expiresAt: string;
+}
+
+interface TrashCandidate {
+  dir: string;
+  entry: PartyTrashEntry;
+}
+
+async function readCandidates(ownerUid: string): Promise<TrashCandidate[]> {
+  let dirents;
+  try {
+    dirents = await fs.readdir(getPartyTrashDir(), { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  const candidates: TrashCandidate[] = [];
+  for (const dirent of dirents) {
+    if (!dirent.isDirectory()) continue;
+    const dir = path.join(getPartyTrashDir(), dirent.name);
+    let raw: unknown;
+    try {
+      raw = JSON.parse(await fs.readFile(path.join(dir, 'meta.json'), 'utf8'));
+    } catch {
+      continue;
+    }
+    const meta = parseTrashMeta(raw);
+    if (!meta || meta.kind !== 'party') continue;
+    if (meta.ownerUid !== ownerUid) continue;
+    if (isTrashExpired(meta)) continue;
+    candidates.push({
+      dir,
+      entry: {
+        partyId: meta.partyId,
+        name: meta.name ?? meta.partyId,
+        deletedAt: meta.deletedAt,
+        expiresAt: meta.expiresAt,
+      },
+    });
+  }
+  return candidates;
+}
+
+/** Удалённые столы владельца: по одной (самой свежей) записи на стол. */
+export async function listTrashedParties(
+  ownerUid: string,
+): Promise<PartyTrashEntry[]> {
+  const candidates = await readCandidates(ownerUid);
+  const byParty = new Map<string, PartyTrashEntry>();
+  for (const candidate of candidates) {
+    const previous = byParty.get(candidate.entry.partyId);
+    if (!previous || candidate.entry.deletedAt > previous.deletedAt) {
+      byParty.set(candidate.entry.partyId, candidate.entry);
+    }
+  }
+  return [...byParty.values()].sort((a, b) =>
+    b.deletedAt.localeCompare(a.deletedAt),
+  );
+}
+
+export type RestoreTrashedPartyOutcome =
+  | { ok: true; party: PartyTrashEntry }
+  | { ok: false; status: 404 | 409; reason: string; error: string };
+
+/** Вернуть стол из корзины в активные. Только владелец и только если id свободен. */
+export async function restoreTrashedParty(
+  partyId: string,
+  actorUid: string,
+): Promise<RestoreTrashedPartyOutcome> {
+  if (!isPartyId(partyId)) {
+    return {
+      ok: false,
+      status: 404,
+      reason: 'not_found',
+      error: 'Party not found in trash.',
+    };
+  }
+  return withDataLock(async () => {
+    const candidates = (await readCandidates(actorUid))
+      .filter((candidate) => candidate.entry.partyId === partyId)
+      .sort((a, b) => b.entry.deletedAt.localeCompare(a.entry.deletedAt));
+    const candidate = candidates[0];
+    if (!candidate) {
+      return {
+        ok: false,
+        status: 404,
+        reason: 'not_found',
+        error: 'Party not found in trash.',
+      };
+    }
+
+    const destination = getPartyDir(partyId);
+    const file = getPartyFile(partyId);
+    if (!destination || !file) {
+      return {
+        ok: false,
+        status: 404,
+        reason: 'not_found',
+        error: 'Party not found in trash.',
+      };
+    }
+    try {
+      await fs.access(destination);
+      return {
+        ok: false,
+        status: 409,
+        reason: 'party_exists',
+        error: 'A party with this id already exists.',
+      };
+    } catch {
+      // Свободно — можно возвращать.
+    }
+
+    // Проверяем владельца по самой записи стола, а не только по meta.json.
+    let partyRaw: unknown;
+    try {
+      partyRaw = JSON.parse(
+        await fs.readFile(path.join(candidate.dir, 'party.json'), 'utf8'),
+      );
+    } catch {
+      return {
+        ok: false,
+        status: 404,
+        reason: 'not_found',
+        error: 'Party not found in trash.',
+      };
+    }
+    const ownerUid = (partyRaw as { ownerUid?: unknown }).ownerUid;
+    if (ownerUid !== actorUid) {
+      return {
+        ok: false,
+        status: 404,
+        reason: 'not_found',
+        error: 'Party not found in trash.',
+      };
+    }
+
+    await moveFileOrDir(candidate.dir, destination);
+    await fs.unlink(path.join(destination, 'meta.json')).catch(() => undefined);
+    invalidateCachedFile(file);
+    return { ok: true, party: candidate.entry };
+  });
+}
+
+/** Сколько дней стол живёт в корзине — для UI архива. */
+export const PARTY_TRASH_RETENTION_DAYS = TRASH_RETENTION_DAYS;
