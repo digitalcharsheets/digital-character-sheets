@@ -59,13 +59,26 @@ async function handleRequest(
   if (maintenance) return maintenance;
 
   return NextResponse.next({
-    request: { headers: withRequestId(request.headers, requestId) },
+    request: {
+      headers: withRequestContext(
+        request.headers,
+        requestId,
+        request.nextUrl.pathname,
+      ),
+    },
   });
 }
 
-function withRequestId(source: Headers, requestId: string): Headers {
+function withRequestContext(
+  source: Headers,
+  requestId: string,
+  pathname: string,
+): Headers {
   const headers = new Headers(source);
   headers.set('x-request-id', requestId);
+  // Root layout не получает params: путь нужен, чтобы выбрать срез словаря
+  // (этап 3, Q14). Значение выставляет proxy, клиент его подменить не может.
+  headers.set('x-dcs-pathname', pathname);
   return headers;
 }
 
@@ -130,7 +143,13 @@ async function maintenanceResponse(
   }
 
   return NextResponse.rewrite(new URL('/maintenance', request.url), {
-    request: { headers: withRequestId(request.headers, requestId) },
+    request: {
+      headers: withRequestContext(
+        request.headers,
+        requestId,
+        request.nextUrl.pathname,
+      ),
+    },
   });
 }
 

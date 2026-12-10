@@ -49,6 +49,9 @@ const THRESHOLDS = {
   'save-parallel': { rps: 239, p95Ms: 456, loopP99Ms: 75 },
   mixed: { p95Ms: 361, loopP99Ms: 75 },
   'login-storm': { p95Ms: 2312, loopP99Ms: 75 },
+  // Этап 3 (D13): большой лист после per-route словарей — 63–65 rps,
+  // p95 1552–1654 мс, loop p99 132–138 мс; порог с запасом.
+  'share-page': { rps: 55, p95Ms: 1900, loopP99Ms: 200 },
   'share-page': { loopP99Ms: 200 },
 };
 

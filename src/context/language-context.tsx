@@ -8,6 +8,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { usePathname } from 'next/navigation';
 
 import {
   interpolate,
@@ -16,7 +17,11 @@ import {
   type TranslationKey,
   type TranslationVars,
 } from '@/lib/i18n';
-import { loadTranslations, type Messages } from '@/lib/i18n/load';
+import {
+  loadTranslations,
+  type Messages,
+  type PluginScope,
+} from '@/lib/i18n/load';
 import {
   DEFAULT_LANGUAGE,
   isLanguage,
@@ -50,6 +55,22 @@ const LanguageContext = createContext<LanguageContextType | undefined>(
   undefined,
 );
 
+/** Маршруты, которым хватает ядра (совпадает с CORE_ONLY_PATHS layout). */
+const CORE_CLIENT_PATHS = [
+  /^\/maintenance(?:\/|$)/,
+  /^\/terms(?:\/|$)/,
+  /^\/privacy(?:\/|$)/,
+  /^\/about(?:\/|$)/,
+  /^\/docs(?:\/|$)/,
+];
+
+/** Срез словаря для текущего клиентского маршрута. */
+function clientScopeFor(pathname: string, initial: PluginScope): PluginScope {
+  if (pathname.startsWith('/share/')) return initial;
+  if (CORE_CLIENT_PATHS.some((pattern) => pattern.test(pathname))) return [];
+  return 'all';
+}
+
 const EMPTY_MESSAGES: Messages = {};
 
 /**
@@ -66,6 +87,7 @@ export function LanguageProvider({
   children,
   initialLanguage = DEFAULT_LANGUAGE,
   initialMessages,
+  pluginScope = 'all',
 }: {
   children: React.ReactNode;
   initialLanguage?: Language;
@@ -74,6 +96,12 @@ export function LanguageProvider({
    * Вторая локаль грузится только при переключении.
    */
   initialMessages?: Messages;
+  /**
+   * Срез плагинов для этого маршрута (Q14). Если он не `all`, после
+   * гидратации догружаем все словари в фоне — иначе клиентская навигация
+   * на дашборд/лист показала бы ключи вместо подписей плагинов.
+   */
+  pluginScope?: PluginScope;
 }) {
   const [language, setLanguageState] = useState<Language>(initialLanguage);
   const [messages, setMessages] = useState<Messages | undefined>(
@@ -143,6 +171,31 @@ export function LanguageProvider({
     };
   }, [language]);
 
+  const pathname = usePathname() ?? '/';
+  const scopeKey = Array.isArray(pluginScope)
+    ? pluginScope.join(',')
+    : pluginScope;
+  // Root layout живёт между клиентскими переходами, а срез словаря зависит от
+  // маршрута (Q14). При смене пути догружаем нужный срез: публичные страницы —
+  // ядро, приложение — все плагины. Это не первый кадр: SSR уже отдал HTML,
+  // поэтому переход не показывает пустой экран.
+  useEffect(() => {
+    const desiredScope = clientScopeFor(pathname, pluginScope);
+    const desiredKey = Array.isArray(desiredScope)
+      ? desiredScope.join(',')
+      : desiredScope;
+    if (desiredKey === scopeKey) return;
+    let active = true;
+    void loadTranslations(language, desiredScope).then((loaded) => {
+      if (!active) return;
+      messagesRef.current = loaded;
+      setMessages(loaded);
+    });
+    return () => {
+      active = false;
+    };
+  }, [language, pathname, pluginScope, scopeKey]);
+
   const setLanguage = useCallback((lang: Language) => {
     if (!isLanguage(lang)) return;
     setLanguageState(lang);
@@ -153,7 +206,7 @@ export function LanguageProvider({
     } catch {
       // Хранилище недоступно — cookie остаётся источником истины.
     }
-    void loadTranslations(lang).then((loaded) => {
+    void loadTranslations(lang, pluginScope).then((loaded) => {
       messagesRef.current = loaded;
       setMessages(loaded);
     });
