@@ -71,12 +71,28 @@ codes share one `404`; an existing member gets an idempotent `200`.
 
 ## The table screen
 
+The selected tab is part of the address: `?tab=overview|characters|notes|handouts|journal|members`.
+Opening a link or reloading the page restores the tab, an unknown or
+role-forbidden value falls back to **Overview** (a player never gets the GM
+notes tab, not even through a direct link). Switching tabs rewrites the address
+with `replaceState`: it does not add browser-history steps, so **Back** returns
+to the previous page, not to the previous tab.
+
+The header has one back arrow derived from the navigation trail: a cold entry
+(direct URL, reload) leads to `/tables`, a table opened from the dashboard leads
+to the dashboard, and a table opened from the archive returns to the archive.
+The content area has no second "Back to tables" button.
+
 The tab set depends on the role:
 
 - **Overview** — roster preview, latest session, members.
-- **Characters** — roster cards with a search field. A player's own active PC
-  card leads to the editable sheet; other cards open the read-only sheet. A
-  `summary` grant shows only the card and explains why the sheet is closed.
+- **Characters** — roster cards with a search field. The game and edition are
+  shown once in the table header, not repeated on every card. A player's own PC
+  card is marked **My character**, is accented by its border and always leads to
+  the editable sheet, never to the table's read-only copy; other cards open the
+  read-only sheet. A `summary` grant shows only the card and the
+  **Summary only** label with **Characters & access**; it does not offer a sheet
+  that the API would refuse.
 - **Notes** — GM only; players never receive the payload.
 - **Handouts** — members see documents allowed by `visibility`; the GM edits.
 - **Journal** — sessions with date, recap, XP and loot; `gmNotes` exists only in

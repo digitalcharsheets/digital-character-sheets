@@ -2,17 +2,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 
-import {
-  Archive,
-  ArrowLeft,
-  Crown,
-  Pencil,
-  UserPlus,
-  UserRound,
-} from 'lucide-react';
+import { Archive, Crown, Pencil, UserPlus, UserRound } from 'lucide-react';
 
 import { AppFrame } from '@/components/layout/app-frame';
 import { PageHeader } from '@/components/layout/page-header';
@@ -49,12 +41,28 @@ import { pluginEditionLabel } from '@/games/plugin-api';
 import { getPluginManifest } from '@/games/plugin-manifests';
 import { usePartyResource } from '@/hooks/use-party-resource';
 import { useToast } from '@/hooks/use-toast';
+import {
+  DEFAULT_TABLE_TAB,
+  parseTableTab,
+  resolveTableTab,
+  type TableTab,
+} from '@/lib/parties/table-tab';
 import type { PartySessionView } from '@/lib/parties/types';
 import type { PartyDetailView } from '@/lib/parties/views';
 import { currentPathname, loginPath, tablesPath } from '@/lib/routes';
 
-type TableTab =
-  'overview' | 'characters' | 'notes' | 'handouts' | 'journal' | 'members';
+/**
+ * Адрес вкладки без шага истории: вкладки — состояние экрана, поэтому
+ * `replaceState` (F5 и deep link сохраняют вкладку, «назад» ведёт на прошлую
+ * страницу, а не на прошлую вкладку).
+ */
+function replaceTabUrl(tab: TableTab): void {
+  if (typeof window === 'undefined') return;
+  const url = new URL(window.location.href);
+  if (tab === DEFAULT_TABLE_TAB) url.searchParams.delete('tab');
+  else url.searchParams.set('tab', tab);
+  window.history.replaceState(window.history.state, '', url);
+}
 
 /**
  * ─── LANDMARK: TABLE PAGE (/tables/[id]) ──────────────────────────────────
@@ -84,20 +92,26 @@ export default function TablePage() {
   const [editOpen, setEditOpen] = useState(false);
   const [grantsOpen, setGrantsOpen] = useState(false);
   const [npcsOpen, setNpcsOpen] = useState(false);
-  // После вступления игроку нужнее всего «привязать свой лист», поэтому
-  // сразу открываем вкладку персонажей, а не обзор.
-  const [tab, setTab] = useState<TableTab>(() =>
-    searchParams.get('welcome') === '1' ? 'characters' : 'overview',
-  );
+  // Вкладка адресуема: `?tab=`. После вступления игроку нужнее всего
+  // «привязать свой лист», поэтому без явной вкладки открываем персонажей.
+  const [tab, setTab] = useState<TableTab>(() => {
+    const explicit = searchParams.get('tab');
+    if (explicit) return parseTableTab(explicit);
+    return searchParams.get('welcome') === '1' ? 'characters' : 'overview';
+  });
   const etagRef = useRef<string | null>(null);
   // Идентификатор, а не объект пользователя: контекст отдаёт новый объект на
   // каждом обновлении, и эффект с `[user]` перезапускался бы, отменяя уже
   // полученный ответ (страница навсегда оставалась в загрузке).
   const userId = user?.uid ?? null;
 
+  // Недоступная роли вкладка (например, `?tab=notes` у игрока) откатывается на
+  // обзор — и в состоянии, и в адресе, иначе F5 снова показал бы пустоту.
+  const activeTab: TableTab = resolveTableTab(tab, detail?.party.role === 'gm');
+
   const journal = usePartyResource<{ sessions: PartySessionView[] }>(
     `/api/parties/${tableId}/journal`,
-    Boolean(tableId) && tab === 'overview',
+    Boolean(tableId) && activeTab === 'overview',
   );
 
   useEffect(() => {
@@ -147,6 +161,31 @@ export default function TablePage() {
       window.clearInterval(timer);
     };
   }, [userId, tableId, retryToken]);
+
+  useEffect(() => {
+    if (!detail || activeTab === tab) return;
+    // Только адрес: Tabs уже показывает activeTab, а лишний setState в эффекте
+    // дал бы каскадный рендер. Состояние догонит при следующем переключении.
+    replaceTabUrl(activeTab);
+  }, [detail, activeTab, tab]);
+
+  // Вкладка из адреса — единственный источник при возврате: браузерная
+  // «назад»/«вперёд» меняет URL, и экран должен показать то, что в нём.
+  useEffect(() => {
+    const onPopState = () => {
+      setTab(
+        parseTableTab(new URLSearchParams(window.location.search).get('tab')),
+      );
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const changeTab = (value: string) => {
+    const next = parseTableTab(value);
+    setTab(next);
+    replaceTabUrl(next);
+  };
 
   const isLoading = !detail && !notFound && !loadFailed;
 
@@ -263,16 +302,7 @@ export default function TablePage() {
   const latest = sessions[0];
 
   return (
-    <AppFrame width="standard" header={{}}>
-      <div className="mb-4">
-        <Button variant="ghost" size="sm" asChild>
-          <Link href={tablesPath()} data-testid="table-back">
-            <ArrowLeft aria-hidden className="mr-2 h-4 w-4" />
-            {t('tables.backToTables')}
-          </Link>
-        </Button>
-      </div>
-
+    <AppFrame width="standard" header={{ backAllowHome: true }}>
       {joined && (
         <Alert variant="success" className="mb-4" data-testid="table-welcome">
           <AlertDescription className="flex flex-wrap items-center gap-3">
@@ -351,11 +381,7 @@ export default function TablePage() {
         </Alert>
       )}
 
-      <Tabs
-        value={tab}
-        onValueChange={(value) => setTab(value as TableTab)}
-        className="w-full"
-      >
+      <Tabs value={activeTab} onValueChange={changeTab} className="w-full">
         <TabsList
           aria-label={party.name}
           className="bg-muted mb-4 h-auto w-full flex-wrap justify-start p-1"
@@ -434,7 +460,7 @@ export default function TablePage() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    onClick={() => setTab('journal')}
+                    onClick={() => changeTab('journal')}
                   >
                     {t('parties.tabsJournal')} →
                   </Button>
@@ -478,7 +504,7 @@ export default function TablePage() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    onClick={() => setTab('members')}
+                    onClick={() => changeTab('members')}
                   >
                     {t('parties.tabsMembers')} →
                   </Button>

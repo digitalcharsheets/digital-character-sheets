@@ -13,8 +13,6 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { useTranslation } from '@/context/language-context';
-import { pluginEditionLabel } from '@/games/plugin-api';
-import { getPluginManifest } from '@/games/plugin-manifests';
 import { usePartyResource } from '@/hooks/use-party-resource';
 import type {
   PartyGrantView,
@@ -26,13 +24,16 @@ import { characterPath, tableCharacterPath } from '@/lib/routes';
 
 /**
  * ─── LANDMARK: PARTY ROSTER ────────────────────────────────────────────────
- * Визитки состава: имя персонажа, кто его ведёт, редакция и доступ. Карточка
- * не тянет лист — данные приходят из `GET /characters` без содержимого.
+ * Визитки состава: имя персонажа, кто его ведёт и доступ. Карточка не тянет
+ * лист — данные приходят из `GET /characters` без содержимого. Редакция и
+ * игра уже стоят в шапке стола, поэтому в карточке не повторяются.
  *
- * Своя активная PC-карточка ведёт на редактирование (`/character/...`),
- * остальные — на read-only лист стола. `mode: summary` листа не открывает:
- * API ответил бы `403 summary_only`, и кнопка только обещала бы больше, чем
- * есть прав.
+ * Своя PC-карточка всегда ведёт на собственный лист (`/character/...`), даже
+ * если грант в столе read-only: владельцу незачем открывать свою копию через
+ * стол. «Мой персонаж» — бейдж карточки, а не подпись кнопки; остальные ведут
+ * на read-only лист стола. `mode: summary` листа не открывает: API ответил бы
+ * `403 summary_only`, поэтому карточка честно говорит «только сводка» и
+ * предлагает только доступ.
  */
 export function RosterPanel({
   partyId,
@@ -58,7 +59,7 @@ export function RosterPanel({
   npcGrants?: PartyGrantView[];
   onToggleNpcVisibility?: (characterId: string, visible: boolean) => void;
 }) {
-  const { t, tUnsafe, language } = useTranslation();
+  const { t } = useTranslation();
   const [query, setQuery] = useState('');
   const roster = usePartyResource<PartyRosterView & { success: boolean }>(
     `/api/parties/${partyId}/characters`,
@@ -206,20 +207,12 @@ export function RosterPanel({
                 myCharacter: t('parties.myCharacter'),
                 unavailable: t('parties.characterUnavailable'),
                 summaryOnly: t('parties.summaryOnly'),
+                summaryOnlyHint: t('parties.summaryOnlyHint'),
                 active: t('parties.activeCharacter'),
                 npc: t('parties.npcBadge'),
                 roleGm: t('parties.roleGm'),
                 rolePlayer: t('parties.rolePlayer'),
               }}
-              edition={
-                getPluginManifest(entry.systemId)
-                  ? pluginEditionLabel(
-                      getPluginManifest(entry.systemId)!,
-                      language,
-                      tUnsafe,
-                    )
-                  : undefined
-              }
               onManageAccess={
                 canAttach && onAddCharacter ? onAddCharacter : undefined
               }
@@ -242,6 +235,7 @@ interface RosterLabels {
   myCharacter: string;
   unavailable: string;
   summaryOnly: string;
+  summaryOnlyHint: string;
   active: string;
   npc: string;
   roleGm: string;
@@ -252,7 +246,6 @@ function RosterCard({
   entry,
   member,
   partyId,
-  edition,
   labels,
   onManageAccess,
   npcVisible,
@@ -262,7 +255,6 @@ function RosterCard({
   /** Роль и «это я»; полной записи участника карточке не нужно. */
   member?: { role: 'gm' | 'player'; self: boolean };
   partyId: string;
-  edition?: string;
   labels: RosterLabels;
   onManageAccess?: () => void;
   npcVisible?: boolean;
@@ -270,14 +262,19 @@ function RosterCard({
 }) {
   const { tUnsafe } = useTranslation();
   const isSelf = member?.self === true;
-  const ownerLink = isSelf && entry.kind === 'pc' && entry.active;
+  const isOwnCharacter = isSelf && entry.kind === 'pc';
   const canOpen = entry.available && entry.mode === 'sheet';
-  const href = ownerLink
+  const href = isOwnCharacter
     ? characterPath(entry.characterId)
     : tableCharacterPath(partyId, entry.memberId, entry.characterId);
 
   return (
-    <Card data-testid="roster-card">
+    <Card
+      data-testid="roster-card"
+      // Своя карточка выделена рамкой: «Мой персонаж» — признак карточки, а не
+      // текст кнопки, иначе действие читалось как «открыть что-то другое».
+      className={isOwnCharacter ? 'border-primary/60' : undefined}
+    >
       <CardContent className="flex h-full flex-col gap-2 p-4">
         <div className="flex flex-wrap items-center gap-2">
           <Badge
@@ -292,6 +289,11 @@ function RosterCard({
               : labels.rolePlayer}
           </Badge>
           {entry.kind === 'npc' && <Badge variant="info">{labels.npc}</Badge>}
+          {isOwnCharacter && (
+            <Badge variant="outline" data-testid="roster-own">
+              {labels.myCharacter}
+            </Badge>
+          )}
           {entry.active && <Badge variant="success">{labels.active}</Badge>}
           {entry.mode === 'summary' && (
             <Badge variant="warning">{labels.summaryOnly}</Badge>
@@ -318,12 +320,8 @@ function RosterCard({
         {/* NPC всегда ведёт мастер: подпись владельца у карточки NPC только
             путала бы — в реальных данных грант принадлежит GM. */}
         {entry.kind === 'pc' && (
-          <p className="text-muted-foreground text-sm">
-            {entry.memberName}
-            {member?.self ? ` (${labels.myCharacter})` : ''}
-          </p>
+          <p className="text-muted-foreground text-sm">{entry.memberName}</p>
         )}
-        {edition && <p className="text-muted-foreground text-xs">{edition}</p>}
 
         {entry.summary && (
           <div className="space-y-1.5">
@@ -369,20 +367,28 @@ function RosterCard({
           {canOpen ? (
             <Button
               size="sm"
-              variant={ownerLink ? 'default' : 'outline'}
+              variant={isOwnCharacter ? 'default' : 'outline'}
               asChild
             >
               <Link href={href} data-testid="roster-open">
                 <FileText aria-hidden className="mr-2 h-4 w-4" />
-                {ownerLink ? labels.myCharacter : labels.openSheet}
+                {labels.openSheet}
               </Link>
             </Button>
+          ) : entry.available && entry.mode === 'summary' ? (
+            <p
+              className="text-muted-foreground text-xs"
+              data-testid="roster-summary-only"
+              title={labels.summaryOnlyHint}
+            >
+              {labels.summaryOnly}
+            </p>
           ) : (
             <p className="text-muted-foreground text-xs">
               {labels.unavailable}
             </p>
           )}
-          {isSelf && entry.kind === 'pc' && onManageAccess && (
+          {isOwnCharacter && onManageAccess && (
             <Button
               size="sm"
               variant="outline"

@@ -275,6 +275,45 @@ test.describe('стол мастера', { tag: '@desktop' }, () => {
   );
 
   test(
+    'вкладки адресуемы и переживают F5',
+    { tag: ['@fast'] },
+    async ({ page, context }) => {
+      const parties = getState().parties;
+      test.skip(!parties, 'столы не посеяны: нет data-dir');
+
+      await prepare(context);
+      // Deep link на вкладку: журнал открывается сразу, без клика.
+      await openApp(page, `/tables/${parties!.gmId}?tab=journal`);
+      await expect(page.getByTestId('session-card').first()).toBeVisible();
+      expect(new URL(page.url()).searchParams.get('tab')).toBe('journal');
+
+      // F5 сохраняет вкладку: адрес, а не состояние React.
+      await page.reload();
+      await page.waitForLoadState('networkidle');
+      await expect(page.getByTestId('session-card').first()).toBeVisible();
+      expect(new URL(page.url()).searchParams.get('tab')).toBe('journal');
+
+      // Переключение пишет вкладку в адрес, но не плодит шагов истории:
+      // возврат на обзор убирает параметр.
+      await page.getByTestId('tab-characters').click();
+      await expect(page).toHaveURL(/\?tab=characters/);
+      await page.getByTestId('tab-overview').click();
+      await expect(page).not.toHaveURL(/tab=/);
+
+      // Дублирующей кнопки «К столам» в контенте больше нет: навигацию
+      // держит одна смарт-стрелка в шапке.
+      await expect(page.getByTestId('table-back')).toHaveCount(0);
+      await expect(
+        page.getByRole('link', { name: 'Back', exact: true }),
+      ).toHaveAttribute('href', '/tables');
+
+      // Неизвестная вкладка — обзор, а не пустой экран.
+      await openApp(page, `/tables/${parties!.gmId}?tab=nope`);
+      await expect(page.getByTestId('latest-session-card')).toBeVisible();
+    },
+  );
+
+  test(
     'мастер создаёт и удаляет заметку',
     { tag: '@fast' },
     async ({ page, context }) => {
@@ -378,6 +417,23 @@ test.describe('стол игрока', { tag: '@desktop' }, () => {
       await page.getByRole('button', { name: 'Cancel', exact: true }).click();
       await expect(page.getByTestId('grants-dialog')).toHaveCount(0);
       await screenshotPage(page, 'table-player-overview-en.png');
+    },
+  );
+
+  test(
+    'игрок не открывает заметки мастера по прямой ссылке',
+    { tag: ['@fast'] },
+    async ({ page, context }) => {
+      const parties = getState().parties;
+      test.skip(!parties, 'столы не посеяны: нет data-dir');
+
+      await prepare(context);
+      await openApp(page, `/tables/${parties!.playerId}?tab=notes`);
+      // Вкладки заметок у игрока нет, и deep link откатывается на обзор —
+      // в состоянии и в адресе, чтобы F5 не вернул пустой экран.
+      await expect(page.getByTestId('tab-notes')).toHaveCount(0);
+      await expect(page.getByTestId('latest-session-card')).toBeVisible();
+      await expect(page).not.toHaveURL(/tab=notes/);
     },
   );
 });

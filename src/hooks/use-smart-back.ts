@@ -19,8 +19,14 @@ import {
  * Пока трейл не прочитан на клиенте, возвращаем `null`: сервер не знает
  * историю и отдал бы «родителя», а после гидратации стрелка могла бы
  * исчезнуть. Лучше появиться позже, чем мигнуть неверной целью.
+ *
+ * `allowHome` — редкое исключение для экрана стола: из дашборда стрелка ведёт
+ * на главную, хотя обычно её там прячут (логотип уже ведёт домой).
  */
-export function useSmartBack(override?: string | false): string | null {
+export function useSmartBack(
+  override?: string | false,
+  options: { allowHome?: boolean } = {},
+): string | null {
   const { trail, ready } = useSyncExternalStore(
     subscribeToTrail,
     getTrailSnapshot,
@@ -31,5 +37,11 @@ export function useSmartBack(override?: string | false): string | null {
 
   if (!ready) return null;
 
-  return resolveBackHref({ trail, pathname, search, override });
+  return resolveBackHref({
+    trail,
+    pathname,
+    search,
+    override,
+    allowHome: options.allowHome,
+  });
 }

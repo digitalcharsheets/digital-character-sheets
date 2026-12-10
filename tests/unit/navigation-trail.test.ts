@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  navigationPlace,
   readTrail,
   recordPlace,
   resolveBackHref,
@@ -48,6 +49,35 @@ describe('toHref', () => {
     expect(toHref('/settings', '?')).toBe('/settings');
     expect(toHref('/settings', '?tab=security')).toBe('/settings?tab=security');
     expect(toHref('/settings', 'tab=security')).toBe('/settings?tab=security');
+  });
+});
+
+describe('navigationPlace', () => {
+  it('вкладки и состояние экрана стола не считаются местом', () => {
+    // Вкладка — состояние экрана: и трейл, и «назад» видят одну страницу.
+    expect(navigationPlace('/tables/p_1', '?tab=journal')).toBe('/tables/p_1');
+    expect(navigationPlace('/tables/p_1', '?tab=journal&session=new')).toBe(
+      '/tables/p_1',
+    );
+    expect(navigationPlace('/tables/p_1', '?welcome=1')).toBe('/tables/p_1');
+  });
+
+  it('чужие query не трогает', () => {
+    expect(navigationPlace('/tables/p_1', '?from=archive')).toBe(
+      '/tables/p_1?from=archive',
+    );
+    expect(navigationPlace('/tables/p_1', '?from=archive&tab=notes')).toBe(
+      '/tables/p_1?from=archive',
+    );
+    // Вкладки админки — самостоятельные экраны: их query остаётся местом.
+    expect(navigationPlace('/settings', '?tab=security')).toBe(
+      '/settings?tab=security',
+    );
+    // Список столов не путается со столом.
+    expect(navigationPlace('/tables', '?tab=archived')).toBe(
+      '/tables?tab=archived',
+    );
+    expect(navigationPlace('/tables/new', '?tab=x')).toBe('/tables/new?tab=x');
   });
 });
 
@@ -119,6 +149,7 @@ describe('resolveBackHref', () => {
     pathname: string;
     search?: string;
     override?: string | false;
+    allowHome?: boolean;
     expected: string | null;
   }> = [
     {
@@ -219,6 +250,26 @@ describe('resolveBackHref', () => {
       expected: null,
     },
     {
+      label: 'стол из дашборда: со стрелкой на главную',
+      trail: ['/', '/tables/p_1'],
+      pathname: '/tables/p_1',
+      allowHome: true,
+      expected: '/',
+    },
+    {
+      label: 'стол из дашборда без флага: стрелки нет',
+      trail: ['/', '/tables/p_1'],
+      pathname: '/tables/p_1',
+      expected: null,
+    },
+    {
+      label: 'стол с вкладкой: стрелка ведёт на прошлую страницу',
+      trail: ['/', '/archive', '/tables/p_1'],
+      pathname: '/tables/p_1',
+      search: '?tab=journal',
+      expected: '/archive',
+    },
+    {
       label: 'явный override перебивает трейл',
       trail: ['/', '/archive'],
       pathname: '/settings',
@@ -243,10 +294,10 @@ describe('resolveBackHref', () => {
 
   it.each(cases)(
     '$label',
-    ({ trail, pathname, search, override, expected }) => {
-      expect(resolveBackHref({ trail, pathname, search, override })).toBe(
-        expected,
-      );
+    ({ trail, pathname, search, override, allowHome, expected }) => {
+      expect(
+        resolveBackHref({ trail, pathname, search, override, allowHome }),
+      ).toBe(expected);
     },
   );
 });

@@ -41,6 +41,37 @@ export function toHref(pathname: string, search = ''): string {
   return `${pathname}${search.startsWith('?') ? search : `?${search}`}`;
 }
 
+/**
+ * Параметры экрана стола — состояние вкладки, а не отдельное место: по ним
+ * «назад» не должна вести на ту же страницу с другой вкладкой. Поэтому в
+ * трейл и в сравнение текущего места они не попадают, хотя URL их хранит
+ * (F5 и deep link). `welcome` — тоже состояние экрана, а не адрес.
+ */
+const TABLE_STATE_PARAMS = ['tab', 'session', 'welcome'] as const;
+
+function isTableScreen(pathname: string): boolean {
+  const segments = pathname.split('/').filter(Boolean);
+  return (
+    segments.length === 2 && segments[0] === 'tables' && segments[1] !== 'new'
+  );
+}
+
+/** Query без параметров-состояния экрана стола; на прочих страницах — как есть. */
+function navigationSearch(pathname: string, search = ''): string {
+  if (!isTableScreen(pathname)) return search;
+  const raw = search.startsWith('?') ? search.slice(1) : search;
+  if (!raw) return '';
+  const params = new URLSearchParams(raw);
+  for (const key of TABLE_STATE_PARAMS) params.delete(key);
+  const rest = params.toString();
+  return rest ? `?${rest}` : '';
+}
+
+/** Место для трейла и сравнения: адрес страницы без её внутреннего состояния. */
+export function navigationPlace(pathname: string, search = ''): string {
+  return toHref(pathname, navigationSearch(pathname, search));
+}
+
 function pathnameOf(href: string): string {
   const query = href.indexOf('?');
   return query === -1 ? href : href.slice(0, query);
@@ -110,16 +141,26 @@ export function resolveBackHref({
   pathname,
   search = '',
   override,
+  allowHome = false,
 }: {
   trail: string[];
   pathname: string;
   search?: string;
   /** `false` запрещает кнопку, строка перебивает трейл (например, `?from=`). */
   override?: string | false;
+  /**
+   * Разрешить целью главную. Обычно стрелка молчит, когда предыдущее место —
+   * `/`: цель дублирует логотип. Экрану стола, куда приходят из дашборда, эта
+   * цель нужна явно: «назад» в понимании пользователя — вернуться к списку
+   * игр, а не искать логотип.
+   */
+  allowHome?: boolean;
 }): string | null {
   if (override === false) return null;
 
-  const current = toHref(pathname, search);
+  // Сравниваем места без внутреннего состояния экрана: иначе `?tab=journal`
+  // выглядел бы другой страницей, и «назад» вела бы на этот же стол.
+  const current = navigationPlace(pathname, search);
   if (override) return override === current ? null : override;
 
   if (pathname === '/' || isServicePath(pathname)) return null;
@@ -132,10 +173,12 @@ export function resolveBackHref({
     previous === undefined
       ? parentRoute(pathname)
       : previous === '/'
-        ? null
+        ? allowHome
+          ? '/'
+          : null
         : previous;
 
-  if (!target || target === '/' || target === current) return null;
+  if (!target || target === current) return null;
   return target;
 }
 
