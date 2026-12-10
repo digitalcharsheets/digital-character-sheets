@@ -173,9 +173,18 @@ export async function startPerfServer({
     `dcs-perf-server-${process.pid}-${Date.now()}.log`,
   );
   const logFd = fs.openSync(logFile, 'a');
-  const nodeOptions = [process.env.NODE_OPTIONS ?? '', `--require ${probe}`]
-    .filter(Boolean)
-    .join(' ');
+  // CPU-профиль сервера: `DCS_PERF_CPU_PROF_DIR=/path` (этап 3, /share).
+  // Флаг вешается на NODE_OPTIONS рядом с event-loop probe; профиль пишется
+  // при корректном завершении процесса (SIGINT), поэтому stop() ниже шлёт
+  // SIGINT вместо SIGTERM, когда профилирование включено.
+  const cpuProfDir = process.env.DCS_PERF_CPU_PROF_DIR?.trim();
+  const cpuProfFlags = cpuProfDir
+    ? ` --cpu-prof --cpu-prof-dir=${cpuProfDir}`
+    : '';
+  const nodeOptions =
+    [process.env.NODE_OPTIONS ?? '', `--require ${probe}`]
+      .filter(Boolean)
+      .join(' ') + cpuProfFlags;
 
   const child = spawn(
     nextBin,
@@ -210,7 +219,8 @@ export async function startPerfServer({
         /* процесс уже умер */
       }
       await delay(250);
-      child.kill('SIGTERM');
+      // При CPU-профилировании SIGINT даёт Node дописать .cpuprofile.
+      child.kill(cpuProfDir ? 'SIGINT' : 'SIGTERM');
       const deadline = Date.now() + 15_000;
       while (child.exitCode === null && Date.now() < deadline) {
         await delay(100);
