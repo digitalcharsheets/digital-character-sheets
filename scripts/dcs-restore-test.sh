@@ -2,8 +2,9 @@
 # ============================================================================
 #  dcs-restore-test.sh — проверка восстановления архива dcs-backup
 #
-#  Распаковывает архив во временный data-dir, поднимает production-сервер на
-#  свободном порту и проверяет /api/health. Реальный data-dir не трогается.
+#  Распаковывает архив во временный data-dir, проверяет JSON столов из
+#  `parties/`, поднимает production-сервер на свободном порту и проверяет
+#  /api/health. Реальный data-dir не трогается.
 #  Требуется собранный `.next` (npm run build), curl и Linux (`setsid`).
 #
 #  Запуск:
@@ -82,11 +83,48 @@ tar -tzf "$BACKUP" >/dev/null || die "архив не читается"
 
 USERS=0
 SHEETS=0
+PARTIES=0
+PARTY_FILES=0
 if [ -d "$RESTORE_DIR/users" ]; then
   USERS="$(find "$RESTORE_DIR/users" -mindepth 1 -maxdepth 1 -type d | wc -l)"
   SHEETS="$(find "$RESTORE_DIR/users" -type f -path '*/characters/*.json' | wc -l)"
 fi
-ok "распаковано: пользователей $USERS, листов $SHEETS"
+if [ -d "$RESTORE_DIR/parties" ]; then
+  PARTIES="$(find "$RESTORE_DIR/parties" -mindepth 1 -maxdepth 1 -type d | wc -l)"
+  PARTY_FILES="$(find "$RESTORE_DIR/parties" -mindepth 2 -maxdepth 2 -name party.json | wc -l)"
+fi
+ok "распаковано: пользователей $USERS, листов $SHEETS, столов $PARTIES"
+
+# Сервер не обязан читать каждый party.json на старте, поэтому битый файл
+# иначе дожил бы до первого открытия стола. Проверка дешёвая и fail-closed.
+if [ "$PARTY_FILES" -gt 0 ]; then
+  step "проверяю party.json в восстановленных столах"
+  node - "$RESTORE_DIR" <<'NODE' || die "party.json в архиве не читается или небезопасен"
+const fs = require('fs');
+const path = require('path');
+const root = path.join(process.argv[2], 'parties');
+const idRe = /^p_[0-9A-HJKMNP-TV-Z]{10}$/;
+let checked = 0;
+for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+  if (!entry.isDirectory()) continue;
+  const file = path.join(root, entry.name, 'party.json');
+  if (!fs.existsSync(file)) continue;
+  let record;
+  try {
+    record = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (error) {
+    console.error(`party.json не разобрался: ${entry.name}: ${error.message}`);
+    process.exit(1);
+  }
+  if (!record || typeof record.id !== 'string' || !idRe.test(record.id)) {
+    console.error(`party.json без безопасного id: ${entry.name}`);
+    process.exit(1);
+  }
+  checked += 1;
+}
+console.log(`  прочитано party.json: ${checked}`);
+NODE
+fi
 
 step "запускаю сервер на 127.0.0.1:$PORT"
 cd "$APP_DIR"

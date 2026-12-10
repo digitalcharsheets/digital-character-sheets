@@ -101,9 +101,15 @@ chmod 600 "$ARCHIVE.sha256"
 
 USERS=0
 SHEETS=0
+PARTIES=0
 if [ -d "$DATA_DIR/users" ]; then
   USERS="$(find "$DATA_DIR/users" -mindepth 1 -maxdepth 1 -type d | wc -l)"
   SHEETS="$(find "$DATA_DIR/users" -type f -path '*/characters/*.json' | wc -l)"
+fi
+# Столы живут вне users/; их число в отчёте доказывает, что архив не только
+# про листы. Восстановление проверяет scripts/dcs-restore-test.sh.
+if [ -d "$DATA_DIR/parties" ]; then
+  PARTIES="$(find "$DATA_DIR/parties" -mindepth 1 -maxdepth 1 -type d | wc -l)"
 fi
 SIZE="$(du -h "$ARCHIVE" | awk '{print $1}')"
 
@@ -121,5 +127,5 @@ for file in "${OLD[@]:-}"; do
 done
 
 ok "архив: $ARCHIVE ($SIZE)"
-ok "пользователей: $USERS, листов: $SHEETS, храню: $KEEP"
+ok "пользователей: $USERS, листов: $SHEETS, столов: $PARTIES, храню: $KEEP"
 dim "  checksum: $ARCHIVE.sha256"
