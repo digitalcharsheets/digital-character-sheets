@@ -163,6 +163,24 @@ export const ruTranslations = {
   'parties.membersShort': 'Участники',
   'parties.gmNotesOnly': 'Заметки мастера видит только мастер.',
   'parties.untitled': 'Без названия',
+  'parties.addCharacter': 'Добавить персонажа',
+  'parties.addCharacterHint':
+    'Выберите листы этой редакции. Мастер увидит их с доступом, который вы зададите здесь.',
+  'parties.attachTitle': 'Ваши персонажи в этом столе',
+  'parties.attachEmpty': 'У вас пока нет листов этой редакции.',
+  'parties.attachCreate': 'Создать персонажа',
+  'parties.attachSaved': 'Персонажи обновлены',
+  'parties.attachFailed': 'Не удалось обновить персонажей',
+  'parties.attachConflict':
+    'Доступ изменился в другом окне. Закройте и откройте окно заново, чтобы увидеть текущее состояние.',
+  'parties.editTable': 'Редактировать стол',
+  'parties.editTableTitle': 'Редактировать стол',
+  'parties.editTableHint':
+    'Название и описание видят все участники стола. Редакцию изменить нельзя.',
+  'parties.tableName': 'Название',
+  'parties.tableDescription': 'Описание',
+  'parties.tableSaved': 'Стол обновлён',
+  'parties.tableSaveFailed': 'Не удалось обновить стол',
   // ─── tables: список, мастер создания, приглашение и вход ───
   'tables.title': 'Мои столы',
   'tables.description': 'Все кампании, в которых вы ведёте или играете.',

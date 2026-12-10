@@ -164,6 +164,24 @@ export const enTranslations = {
   'parties.membersShort': 'Members',
   'parties.gmNotesOnly': 'Only the GM sees GM notes.',
   'parties.untitled': 'Untitled',
+  'parties.addCharacter': 'Add character',
+  'parties.addCharacterHint':
+    'Choose sheets of this edition. The GM sees them with the access you set here.',
+  'parties.attachTitle': 'Your characters in this table',
+  'parties.attachEmpty': 'You have no sheets of this edition yet.',
+  'parties.attachCreate': 'Create a character',
+  'parties.attachSaved': 'Characters updated',
+  'parties.attachFailed': 'Could not update characters',
+  'parties.attachConflict':
+    'Access changed in another window. Close and reopen this dialog to see the current state.',
+  'parties.editTable': 'Edit table',
+  'parties.editTableTitle': 'Edit table',
+  'parties.editTableHint':
+    'Name and description are visible to everyone in the table. The edition cannot be changed.',
+  'parties.tableName': 'Name',
+  'parties.tableDescription': 'Description',
+  'parties.tableSaved': 'Table updated',
+  'parties.tableSaveFailed': 'Could not update the table',
   // ─── tables: list, create wizard, invite and join ───
   'tables.title': 'My Tables',
   'tables.description': 'Every campaign you run or play in.',

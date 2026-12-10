@@ -5,12 +5,21 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 
-import { Archive, ArrowLeft, Crown, UserPlus, UserRound } from 'lucide-react';
+import {
+  Archive,
+  ArrowLeft,
+  Crown,
+  Pencil,
+  UserPlus,
+  UserRound,
+} from 'lucide-react';
 
 import { AppFrame } from '@/components/layout/app-frame';
 import { PageHeader } from '@/components/layout/page-header';
 import { PageLoader } from '@/components/loader';
+import { CharacterGrantsDialog } from '@/components/parties/character-grants-dialog';
 import { DocsPanel } from '@/components/parties/docs-panel';
+import { EditTableDialog } from '@/components/parties/edit-table-dialog';
 import {
   formatPartySessionDate,
   formatSessionDate,
@@ -69,7 +78,13 @@ export default function TablePage() {
   const [loadFailed, setLoadFailed] = useState(false);
   const [retryToken, setRetryToken] = useState(0);
   const [inviteOpen, setInviteOpen] = useState(false);
-  const [tab, setTab] = useState<TableTab>('overview');
+  const [editOpen, setEditOpen] = useState(false);
+  const [grantsOpen, setGrantsOpen] = useState(false);
+  // После вступления игроку нужнее всего «привязать свой лист», поэтому
+  // сразу открываем вкладку персонажей, а не обзор.
+  const [tab, setTab] = useState<TableTab>(() =>
+    searchParams.get('welcome') === '1' ? 'characters' : 'overview',
+  );
   const etagRef = useRef<string | null>(null);
   // Идентификатор, а не объект пользователя: контекст отдаёт новый объект на
   // каждом обновлении, и эффект с `[user]` перезапускался бы, отменяя уже
@@ -167,6 +182,7 @@ export default function TablePage() {
   const { party, members } = detail;
   const isGm = party.role === 'gm';
   const canEdit = isGm && !party.archivedAt;
+  const canAttach = !isGm && !party.archivedAt;
   const RoleIcon = isGm ? Crown : UserRound;
   const gameModule = getGameModule(party.systemId as SystemId);
   const gameDefinition = gameModule
@@ -198,7 +214,20 @@ export default function TablePage() {
 
       {joined && (
         <Alert variant="success" className="mb-4" data-testid="table-welcome">
-          <AlertDescription>{t('tables.joinSuccess')}</AlertDescription>
+          <AlertDescription className="flex flex-wrap items-center gap-3">
+            <span>{t('tables.joinSuccess')}</span>
+            {canAttach && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setGrantsOpen(true)}
+                data-testid="welcome-add-character"
+              >
+                <UserPlus aria-hidden className="mr-2 h-4 w-4" />
+                {t('parties.addCharacter')}
+              </Button>
+            )}
+          </AlertDescription>
         </Alert>
       )}
 
@@ -223,13 +252,23 @@ export default function TablePage() {
         }
         actions={
           canEdit ? (
-            <Button
-              onClick={() => setInviteOpen(true)}
-              data-testid="table-invite"
-            >
-              <UserPlus aria-hidden className="mr-2 h-4 w-4" />
-              {t('tables.inviteTitle')}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                onClick={() => setEditOpen(true)}
+                data-testid="table-edit"
+              >
+                <Pencil aria-hidden className="mr-2 h-4 w-4" />
+                {t('parties.editTable')}
+              </Button>
+              <Button
+                onClick={() => setInviteOpen(true)}
+                data-testid="table-invite"
+              >
+                <UserPlus aria-hidden className="mr-2 h-4 w-4" />
+                {t('tables.inviteTitle')}
+              </Button>
+            </div>
           ) : undefined
         }
       />
@@ -293,7 +332,13 @@ export default function TablePage() {
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <RosterPanel partyId={party.id} members={members} />
+                  <RosterPanel
+                    key={`roster-overview-${retryToken}`}
+                    partyId={party.id}
+                    members={members}
+                    canAttach={canAttach}
+                    onAddCharacter={() => setGrantsOpen(true)}
+                  />
                 </CardContent>
               </Card>
             </div>
@@ -386,7 +431,13 @@ export default function TablePage() {
         </TabsContent>
 
         <TabsContent value="characters">
-          <RosterPanel partyId={party.id} members={members} />
+          <RosterPanel
+            key={`roster-characters-${retryToken}`}
+            partyId={party.id}
+            members={members}
+            canAttach={canAttach}
+            onAddCharacter={() => setGrantsOpen(true)}
+          />
         </TabsContent>
 
         {isGm && (
@@ -421,11 +472,36 @@ export default function TablePage() {
         </TabsContent>
       </Tabs>
 
+      {canEdit && editOpen && (
+        <EditTableDialog
+          party={party}
+          open
+          onOpenChange={setEditOpen}
+          onSaved={(updated) =>
+            setDetail((current) =>
+              current ? { ...current, party: updated } : current,
+            )
+          }
+        />
+      )}
+
       {canEdit && (
         <InviteDialog
           party={party}
           open={inviteOpen}
           onOpenChange={setInviteOpen}
+        />
+      )}
+
+      {canAttach && grantsOpen && (
+        <CharacterGrantsDialog
+          partyId={party.id}
+          systemId={party.systemId}
+          grants={detail.grants}
+          grantsRev={party.grantsRev}
+          open
+          onOpenChange={setGrantsOpen}
+          onSaved={() => setRetryToken((token) => token + 1)}
         />
       )}
     </AppFrame>

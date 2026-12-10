@@ -239,6 +239,14 @@ test.describe('стол мастера', { tag: '@desktop' }, () => {
         'Session 12',
       );
       await expect(page.getByTestId('tab-notes')).toBeVisible();
+      await expect(page.getByTestId('table-edit')).toBeVisible();
+      await page.getByTestId('table-edit').click();
+      await expect(page.getByTestId('edit-table-dialog')).toBeVisible();
+      await expect(page.getByTestId('edit-table-name')).toHaveValue(
+        'The Glass Canyon',
+      );
+      await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await expect(page.getByTestId('edit-table-dialog')).toHaveCount(0);
       await screenshotPage(page, 'table-gm-overview-en.png');
 
       await page.getByTestId('tab-characters').click();
@@ -311,6 +319,13 @@ test.describe('стол мастера', { tag: '@desktop' }, () => {
       ).toHaveAttribute('href', `/tables/${parties!.gmId}`);
       await expect(page.getByTestId('party-read-only-banner')).toBeVisible();
       await expect(page.getByTestId('shared-sheet')).toBeVisible();
+      // Действия read-only листа не должны выглядеть как доступные.
+      await expect(
+        page
+          .getByTestId('shared-sheet')
+          .locator('[data-readonly-disabled]')
+          .first(),
+      ).toBeDisabled();
       await screenshotPage(page, 'table-sheet-en.png');
     },
   );
@@ -332,6 +347,17 @@ test.describe('стол игрока', { tag: '@desktop' }, () => {
       );
       const myCharacter = page.getByTestId('roster-open').first();
       await expect(myCharacter).toHaveAttribute('href', /^\/character\//);
+      await expect(page.getByTestId('table-edit')).toHaveCount(0);
+      await expect(
+        page.getByTestId('roster-add-character').first(),
+      ).toBeVisible();
+      await page.getByTestId('roster-add-character').first().click();
+      await expect(page.getByTestId('grants-dialog')).toBeVisible();
+      await expect(
+        page.getByTestId('grants-dialog').getByRole('checkbox').first(),
+      ).toBeChecked();
+      await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await expect(page.getByTestId('grants-dialog')).toHaveCount(0);
       await screenshotPage(page, 'table-player-overview-en.png');
     },
   );

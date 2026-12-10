@@ -438,6 +438,16 @@ body > div:first-child {
    токеном темы, поэтому читается и в light, и в dark, и в warm. Правило
    рядом с `raised`, потому что это тот же контракт поверхности карточки:
    компонент выбирает режим атрибутом, а не собственными цветами. */
+/* LANDMARK: READONLY_ACTION_LOCK
+   Гостевой/столовый read-only лист помечает заблокированные кнопки действий
+   атрибутом `data-readonly-disabled` (ставит SharedSheetView). Tailwind-
+   вариант `disabled:opacity-50` есть не у всех триггеров (Radix Select,
+   самописные stepper-кнопки), поэтому единый вид задаёт это правило. */
+[data-readonly-disabled] {
+  opacity: 0.55 !important;
+  pointer-events: none;
+}
+
 [data-card-surface='muted'] {
   background-color: hsl(var(--muted));
 }

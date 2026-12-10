@@ -55,6 +55,21 @@ test.describe('гостевая ссылка', () => {
         .count();
       expect(enabledToggles, 'переключатели данных выключены').toBe(0);
 
+      // Кнопки действий («Damage», «Heal», шаг очков DH) тоже обязаны быть
+      // disabled: раньше они оставались кликабельными и меняли локальное
+      // состояние гостевого листа. Рабочими остаются только чтение-контролы
+      // с ARIA-маркером раскрытия.
+      await expect(
+        sheet.locator('[data-readonly-disabled]').first(),
+        'кнопка действия disabled',
+      ).toBeDisabled();
+      const enabledActions = await sheet
+        .locator(
+          'button:not([disabled]):not([aria-expanded]):not([aria-haspopup]):not([role="tab"])',
+        )
+        .count();
+      expect(enabledActions, 'кнопки действий только для чтения').toBe(0);
+
       await expectNoRawI18nKeys(page, 'гостевая ссылка (en)');
       await screenshotPage(page, 'share-sheet-en.png');
 

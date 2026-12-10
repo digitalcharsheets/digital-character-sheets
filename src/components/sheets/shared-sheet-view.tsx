@@ -79,12 +79,31 @@ export function SharedSheetView({
   // поле вне режима правки (заметки в поповерах, прямые переключатели).
   // Контекст закрывает NarrativeSheet/ExperienceLog, а этот страж — остальные
   // контролы, включая порталы Radix: их DOM живёт вне листа.
+  //
+  // Кнопки действий («Damage», «Long rest», шаг очков DH2 и т.п.) секции
+  // рисуют вне `showEditButtons`, поэтому одного `readOnly` на полях мало.
+  // Блокируем их по DOM, но оставляем рабочими чтение: вкладки, свёртки и
+  // поповеры помечены `aria-expanded`/`aria-haspopup`, а собственные
+  // «Collapse»-кнопки DH — `data-testid="collapse-…"`. Явное исключение —
+  // `data-readonly-allow`; так новая читающая кнопка не станет жертвой
+  // эвристики, если у неё нет ARIA-маркера.
   useEffect(() => {
+    const isReadOnlySafe = (button: HTMLButtonElement): boolean => {
+      const role = button.getAttribute('role');
+      if (role === 'tab') return true;
+      // Select-триггер тоже `aria-expanded`, но это редактор значения, а не
+      // раскрытие текста: в гостевом листе он обязан быть недоступен.
+      if (role === 'combobox') return false;
+      if (button.hasAttribute('aria-expanded')) return true;
+      if (button.hasAttribute('aria-haspopup')) return true;
+      const testId = button.getAttribute('data-testid') ?? '';
+      if (testId.startsWith('collapse-')) return true;
+      return button.hasAttribute('data-readonly-allow');
+    };
+
     const lock = () => {
       document
-        .querySelectorAll<HTMLElement>(
-          'input, textarea, select, button[role="checkbox"], button[role="switch"]',
-        )
+        .querySelectorAll<HTMLElement>('input, textarea, select')
         .forEach((element) => {
           if (
             element instanceof HTMLTextAreaElement ||
@@ -99,7 +118,30 @@ export function SharedSheetView({
             element.setAttribute('disabled', '');
           }
         });
+
+      // Переключатели значений блокируем и в порталах: диалог заметок гостя
+      // живёт вне листа, но редактируемых чекбоксов там быть не должно.
+      document
+        .querySelectorAll<HTMLButtonElement>(
+          'button[role="checkbox"], button[role="switch"]',
+        )
+        .forEach((button) => {
+          if (button.disabled) return;
+          button.disabled = true;
+          button.setAttribute('data-readonly-disabled', '');
+        });
+
+      // Остальные кнопки — только внутри листа: шапка, вкладки и диалоги
+      // порталов остаются рабочими, закрыть гостевые заметки или историю
+      // должно быть можно.
+      const root = sheetRef.current;
+      root?.querySelectorAll<HTMLButtonElement>('button').forEach((button) => {
+        if (isReadOnlySafe(button) || button.disabled) return;
+        button.disabled = true;
+        button.setAttribute('data-readonly-disabled', '');
+      });
     };
+
     lock();
     const observer = new MutationObserver(lock);
     observer.observe(document.body, {

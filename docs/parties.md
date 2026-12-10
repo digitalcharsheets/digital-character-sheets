@@ -81,12 +81,29 @@ The tab set depends on the role:
   full sheet or summary, which sections are allowed). Settings apply to new
   grants, not to already issued ones.
 
+The owner-GM also edits the table name and description from the header
+(**Edit table**, `PATCH /api/parties/{id}`); the edition is fixed, and an
+archived table hides the action.
+
+A player attaches their own sheets from the **Characters** tab with **Add
+character**: the dialog lists the caller's sheets of that edition and saves the
+whole selected set through `PUT /api/parties/{id}/grants` with `If-Match` on
+`grantsRev`. Grants that already exist keep their `mode` and `permissions`;
+unchecking a sheet removes its grant. The same action is offered after joining
+by code — the table opens on the characters tab and the welcome banner carries
+the button — so a new member has a direct path to a character. A GM cannot grant
+someone else's sheet and does not get this action; adding a GM's own NPC sheet
+is a separate endpoint that is not part of 0.39.
+
 The page polls the table card with an `ETag` every 30 seconds and the document
 panels on the same interval; a stale `304` costs no render, and a background
 error never replaces data that is already visible. Edits use `If-Match` with the
 document revision (`428` without it, `409` on a mismatch).
 
-Archived tables open read-only; see [Archived tables](#archived-tables).
+Archived tables open read-only; see [Archived tables](#archived-tables). The
+read-only sheet is shared by the table view and a guest link: action buttons
+(damage, rest, experience, point steppers, spell slots, select triggers) are
+disabled, while tabs, collapsible sections, popovers and dialogs stay usable.
 
 ## Archived tables
 

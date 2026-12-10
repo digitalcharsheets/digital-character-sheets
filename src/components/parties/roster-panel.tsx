@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 
-import { FileText } from 'lucide-react';
+import { FileText, UserPlus } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -35,9 +35,14 @@ import { characterPath, tableCharacterPath } from '@/lib/routes';
 export function RosterPanel({
   partyId,
   members,
+  canAttach = false,
+  onAddCharacter,
 }: {
   partyId: string;
   members: PartyMemberView[];
+  /** Игрок в активном столе: можно привязать свой лист. */
+  canAttach?: boolean;
+  onAddCharacter?: () => void;
 }) {
   const { t, tUnsafe } = useTranslation();
   const [query, setQuery] = useState('');
@@ -84,13 +89,25 @@ export function RosterPanel({
   if (entries.length === 0) {
     return (
       <div
-        className="flex flex-col items-start gap-1 rounded-lg border p-4"
+        className="flex flex-col items-start gap-3 rounded-lg border p-4"
         data-testid="roster-empty"
       >
-        <p className="font-medium">{t('parties.rosterEmptyTitle')}</p>
-        <p className="text-muted-foreground text-sm">
-          {t('parties.rosterEmptyDesc')}
-        </p>
+        <div className="space-y-1">
+          <p className="font-medium">{t('parties.rosterEmptyTitle')}</p>
+          <p className="text-muted-foreground text-sm">
+            {t('parties.rosterEmptyDesc')}
+          </p>
+        </div>
+        {canAttach && onAddCharacter && (
+          <Button
+            size="sm"
+            onClick={onAddCharacter}
+            data-testid="roster-add-character"
+          >
+            <UserPlus aria-hidden className="mr-2 h-4 w-4" />
+            {t('parties.addCharacter')}
+          </Button>
+        )}
       </div>
     );
   }
@@ -106,15 +123,28 @@ export function RosterPanel({
 
   return (
     <div className="space-y-3">
-      <Input
-        type="search"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-        placeholder={t('parties.searchPlaceholder')}
-        aria-label={t('parties.searchPlaceholder')}
-        data-testid="roster-search"
-        className="sm:max-w-xs"
-      />
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder={t('parties.searchPlaceholder')}
+          aria-label={t('parties.searchPlaceholder')}
+          data-testid="roster-search"
+          className="sm:max-w-xs"
+        />
+        {canAttach && onAddCharacter && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={onAddCharacter}
+            data-testid="roster-add-character"
+          >
+            <UserPlus aria-hidden className="mr-2 h-4 w-4" />
+            {t('parties.addCharacter')}
+          </Button>
+        )}
+      </div>
       {filtered.length === 0 ? (
         <p
           className="text-muted-foreground text-sm"
