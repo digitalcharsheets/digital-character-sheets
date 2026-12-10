@@ -219,7 +219,10 @@ const ALIGNMENT_TRANSLATION_KEYS: Record<string, string> = {
   'Chaotic Evil': 'dnd.alignmentChaoticEvil',
 };
 
-export function DndCharacterForm({ onCreated }: CreateFormProps = {}) {
+export function DndCharacterForm({
+  onCreated,
+  onCancel,
+}: CreateFormProps = {}) {
   const { toast } = useToast();
   const { addCharacter } = useCharacterContext();
   const { t } = useTranslation();
@@ -859,7 +862,12 @@ export function DndCharacterForm({ onCreated }: CreateFormProps = {}) {
               </div>
             </div>
           </CardContent>
-          <CardFooter>
+          <CardFooter className="flex flex-wrap justify-end gap-2">
+            {onCancel && (
+              <Button type="button" variant="outline" onClick={onCancel}>
+                {t('common.cancel')}
+              </Button>
+            )}
             <Button type="submit">{t('common.createCharacter')}</Button>
           </CardFooter>
         </form>

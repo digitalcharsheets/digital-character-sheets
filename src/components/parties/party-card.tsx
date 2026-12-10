@@ -6,6 +6,7 @@ import Link from 'next/link';
 
 import { Crown, UserRound } from 'lucide-react';
 
+import { EditionBadge } from '@/components/edition-badge';
 import { Badge } from '@/components/ui/badge';
 import { useTranslation } from '@/context/language-context';
 import { getGameDefinition } from '@/games/games';
@@ -119,21 +120,14 @@ export function PartyCard({
         </h3>
 
         {(gameLabel || editionLabel) && (
-          <div
-            data-testid="party-edition"
-            className="border-border mt-3 inline-flex w-fit max-w-full flex-col items-start rounded-lg border px-2.5 py-1 leading-tight"
-          >
-            {gameLabel && (
-              <span className="text-11px font-semibold sm:text-xs">
-                {gameLabel}
-              </span>
-            )}
-            {editionLabel && (
-              <span className="text-10px sm:text-11px font-normal">
-                {editionLabel}
-              </span>
-            )}
-          </div>
+          <EditionBadge
+            game={gameLabel}
+            edition={editionLabel}
+            fallback={party.systemId}
+            accent={accent}
+            variant="secondary"
+            className="mt-3 w-fit text-xs"
+          />
         )}
 
         <p className="text-muted-foreground mt-3 text-sm">

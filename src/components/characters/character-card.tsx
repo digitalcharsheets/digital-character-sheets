@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { Archive, FileDown, FileJson } from 'lucide-react';
 
 import { DeleteCharacterDialog } from '@/components/characters/delete-character-dialog';
+import { EditionBadge } from '@/components/edition-badge';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -23,7 +24,6 @@ import {
   resolveCharacterSystemId,
 } from '@/games/character-system';
 import { getGameDefinition } from '@/games/games';
-import type { CardBadgeVariant } from '@/games/types';
 import { useGameUiSlots } from '@/hooks/use-game-ui-slots';
 import {
   DEFAULT_EXPORT_CONFIG,
@@ -49,56 +49,6 @@ type CharacterCardProps = {
    */
   accent?: boolean;
 };
-
-/** Бейдж «игра / редакция»: две строки, игра — жирным. */
-function EditionBadge({
-  game,
-  edition,
-  fallback,
-  accent,
-  variant,
-  className,
-}: {
-  game?: string;
-  edition?: string;
-  fallback: string;
-  accent?: boolean;
-  variant: CardBadgeVariant;
-  className?: string;
-}) {
-  return (
-    <div
-      data-testid="edition-badge"
-      className={cn(
-        'inline-flex max-w-full flex-col items-start rounded-lg border px-2.5 py-1 leading-tight',
-        !accent &&
-          (variant === 'secondary'
-            ? 'bg-secondary text-secondary-foreground border-transparent'
-            : 'border-border text-foreground'),
-        className,
-      )}
-      // `hsl(var(--card-accent) …)` не генерируется Tailwind как utility (var
-      // в произвольном значении), поэтому акцент задаём инлайном: переменная
-      // наследуется от карточки с `data-card-accent`.
-      style={
-        accent
-          ? {
-              color: 'var(--card-accent-strong, hsl(var(--card-accent)))',
-              backgroundColor: 'hsl(var(--card-accent) / 0.10)',
-              borderColor: 'hsl(var(--card-accent) / 0.40)',
-            }
-          : undefined
-      }
-    >
-      <span className="text-11px font-semibold sm:text-xs">
-        {game ?? fallback}
-      </span>
-      {edition && (
-        <span className="text-10px sm:text-11px font-normal">{edition}</span>
-      )}
-    </div>
-  );
-}
 
 export function CharacterCard({
   character,
@@ -127,7 +77,7 @@ export function CharacterCard({
   const uiSlots = useGameUiSlots(resolveCharacterSystemId(character));
   const summary = uiSlots?.CardSummary?.(character, tUnsafe);
   const summaryText = summary?.text ?? '';
-  const badgeVariant: CardBadgeVariant = summary?.badgeVariant ?? 'secondary';
+  const badgeVariant = summary?.badgeVariant ?? 'secondary';
   const systemId = resolveCharacterSystemId(character);
   // Бейдж «игра / редакция»: две строки, чтобы длинные названия не ломали
   // карточку; названия — из реестра и i18n, не из ядра.
@@ -165,6 +115,7 @@ export function CharacterCard({
   if (isPhoneView) {
     return (
       <Card
+        data-testid="character-card"
         className={cn(
           'compact-mobile-card hover:shadow-primary/10 group relative flex h-full flex-col overflow-hidden p-2 transition-shadow duration-300 hover:shadow-lg',
           accent && 'border-l-4',
@@ -259,6 +210,7 @@ export function CharacterCard({
 
   return (
     <Card
+      data-testid="character-card"
       className={cn(
         'hover:shadow-primary/10 group relative flex h-full flex-col overflow-hidden transition-shadow duration-300 hover:shadow-lg',
         accent && 'border-l-4 border-l-[hsl(var(--card-accent))]',

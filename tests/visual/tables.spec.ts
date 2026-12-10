@@ -377,14 +377,25 @@ test.describe('создание стола и приглашение', { tag: '@
       await expect(
         page.getByRole('link', { name: 'Back', exact: true }),
       ).toHaveAttribute('href', '/tables');
+      // Тот же паттерн шага, что у создания персонажа: заголовок + «Назад»
+      // справа, без второй кнопки рядом с submit.
+      await expect(page.getByTestId('tables-back-tables')).toBeVisible();
       await screenshotPage(page, 'tables-new-game-en.png');
 
       await page.locator('[data-testid^="tables-game-"]').first().click();
       await expect(page.getByTestId('tables-step-edition')).toBeVisible();
+      await expect(page.getByTestId('tables-back-games')).toBeVisible();
       await screenshotPage(page, 'tables-new-edition-en.png');
 
       await page.locator('[data-testid^="tables-edition-"]').first().click();
       await expect(page.getByTestId('tables-step-details')).toBeVisible();
+      await expect(page.getByTestId('tables-back-editions')).toBeVisible();
+      await expect(
+        page.getByTestId('tables-step-details').getByRole('link', {
+          name: 'Cancel',
+          exact: true,
+        }),
+      ).toBeVisible();
       await page.getByTestId('table-name-input').fill('Visual Campaign');
       await page
         .getByTestId('table-description-input')

@@ -145,12 +145,6 @@ export const ALLOWANCES = {
   /** Height-класс (`h-*`, `sm:h-*`, `md:h-*`) в открывающем теге `Button`. */
   buttonHeights: [
     {
-      file: 'src/app/page.tsx',
-      count: 1,
-      reason: 'CTA-плитка пустого состояния 64 px, не размер контрола',
-      until: 'не снимается: плитка, а не кнопка строки',
-    },
-    {
       file: 'src/components/import-character-dialog.tsx',
       count: 1,
       reason: 'drop-зона 80 px в диалоге импорта, не размер контрола',

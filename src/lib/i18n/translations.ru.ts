@@ -29,6 +29,8 @@ export const ruTranslations = {
   'dashboard.tablesLoadError': 'Не удалось загрузить столы.',
   'dashboard.createTableTitle': 'Создать стол',
   'dashboard.createTableDesc': 'Пригласить игроков и открыть экран на ТВ',
+  'dashboard.createCharacterTitle': 'Создать персонажа',
+  'dashboard.createCharacterDesc': 'Новый лист или импорт JSON',
   'dashboard.openTable': 'Открыть стол',
   'dashboard.joinTitle': 'Присоединиться по коду',
   'dashboard.joinDescription':

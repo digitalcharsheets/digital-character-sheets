@@ -103,9 +103,11 @@ export type DarkHeresyFormVariant = 'dh1';
 export function DarkHeresyCreateForm({
   variant,
   onCreated,
+  onCancel,
 }: {
   variant: DarkHeresyFormVariant;
   onCreated?: (characterId: string, completion?: CreateFormCompletion) => void;
+  onCancel?: () => void;
 }) {
   const { toast } = useToast();
   const { addCharacter } = useCharacterContext();
@@ -1157,7 +1159,12 @@ export function DarkHeresyCreateForm({
               </div>
             </div>
           </CardContent>
-          <CardFooter>
+          <CardFooter className="flex flex-wrap justify-end gap-2">
+            {onCancel && (
+              <Button type="button" variant="outline" onClick={onCancel}>
+                {t('common.cancel')}
+              </Button>
+            )}
             <Button type="submit">{t('common.createCharacter')}</Button>
           </CardFooter>
         </form>
@@ -1168,8 +1175,15 @@ export function DarkHeresyCreateForm({
 
 export function Dh1CharacterForm({
   onCreated,
-}: Pick<CreateFormProps, 'onCreated'> = {}) {
-  return <DarkHeresyCreateForm variant="dh1" onCreated={onCreated} />;
+  onCancel,
+}: Pick<CreateFormProps, 'onCreated' | 'onCancel'> = {}) {
+  return (
+    <DarkHeresyCreateForm
+      variant="dh1"
+      onCreated={onCreated}
+      onCancel={onCancel}
+    />
+  );
 }
 
 export default Dh1CharacterForm;

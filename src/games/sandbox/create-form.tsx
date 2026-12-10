@@ -55,7 +55,10 @@ type FormValues = {
   wits: number;
 };
 
-export function SandboxCharacterForm({ onCreated }: CreateFormProps = {}) {
+export function SandboxCharacterForm({
+  onCreated,
+  onCancel,
+}: CreateFormProps = {}) {
   const { addCharacter } = useCharacterContext();
   const { toast } = useToast();
   const { t } = useTranslation();
@@ -231,7 +234,12 @@ export function SandboxCharacterForm({ onCreated }: CreateFormProps = {}) {
               </div>
             </div>
           </CardContent>
-          <CardFooter>
+          <CardFooter className="flex flex-wrap justify-end gap-2">
+            {onCancel && (
+              <Button type="button" variant="outline" onClick={onCancel}>
+                {t('common.cancel')}
+              </Button>
+            )}
             <Button type="submit">{t('common.createCharacter')}</Button>
           </CardFooter>
         </form>

@@ -46,6 +46,11 @@ test.describe(
       await expect(
         page.getByRole('button', { name: 'Create Character' }),
       ).toBeVisible();
+      // Общий паттерн мастера: отмена рядом с primary, а не отдельная
+      // навигация в другом месте.
+      await expect(
+        page.getByRole('button', { name: 'Cancel', exact: true }),
+      ).toBeVisible();
       await page.locator('form').first().scrollIntoViewIfNeeded();
 
       await screenshotPage(page, 'new-dnd-form-en.png');

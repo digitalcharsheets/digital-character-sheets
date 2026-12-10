@@ -24,6 +24,7 @@ import {
 import { Archive, PlusCircle, Scroll } from 'lucide-react';
 
 import { SortableCharacterCard } from '@/components/characters/sortable-character-card';
+import { CreateCardTile } from '@/components/create-card-tile';
 import { DemoLandingView } from '@/components/demo-landing-view';
 import { DynamicFavicon } from '@/components/dynamic-favicon';
 import { ImportCharacterDialog } from '@/components/import-character-dialog';
@@ -350,33 +351,12 @@ export default function DashboardPage() {
                             />
                           );
                         })}
-                        {isSmallScreen ? (
-                          <Button
-                            variant="outline"
-                            asChild
-                            className="border-muted-foreground/30 text-muted-foreground hover:border-accent hover:bg-accent/10 hover:text-accent-foreground flex h-16 w-full items-center justify-center rounded-lg border-2 border-dashed bg-transparent p-0 transition-colors duration-200 sm:h-20"
-                          >
-                            <Link href="/new">
-                              <PlusCircle className="mr-3 h-6 w-6 sm:mr-4 sm:h-8 sm:w-8" />
-                              <span className="text-sm font-semibold sm:text-base">
-                                {t('common.createNew')}
-                              </span>
-                            </Link>
-                          </Button>
-                        ) : (
-                          <Button
-                            variant="outline"
-                            asChild
-                            className="border-muted-foreground/30 text-muted-foreground hover:border-accent hover:bg-accent/10 hover:text-accent-foreground flex h-full min-h-[180px] w-full flex-col items-center justify-center rounded-lg border-2 border-dashed bg-transparent p-0 transition-colors duration-200 sm:min-h-[200px]"
-                          >
-                            <Link href="/new">
-                              <PlusCircle className="mb-2 h-10 w-10 sm:h-12 sm:w-12" />
-                              <span className="text-sm font-semibold sm:text-base">
-                                {t('common.createNew')}
-                              </span>
-                            </Link>
-                          </Button>
-                        )}
+                        <CreateCardTile
+                          href="/new"
+                          label={t('dashboard.createCharacterTitle')}
+                          description={t('dashboard.createCharacterDesc')}
+                          testId="create-character-tile"
+                        />
                         <ImportCharacterDialog isPhoneView={isSmallScreen} />
                       </div>
                     </SortableContext>

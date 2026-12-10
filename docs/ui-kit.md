@@ -76,7 +76,6 @@ compares counts exactly: adding a site or leaving a stale entry fails.
 
 | file | count | why it exists | removed when |
 | --- | --- | --- | --- |
-| `src/app/page.tsx` | 1 | CTA-плитка пустого состояния 64 px, не размер контрола | не снимается: плитка, а не кнопка строки |
 | `src/components/import-character-dialog.tsx` | 1 | drop-зона 80 px в диалоге импорта, не размер контрола | не снимается: drop-зона, а не кнопка строки |
 
 ### Raw controls in the core

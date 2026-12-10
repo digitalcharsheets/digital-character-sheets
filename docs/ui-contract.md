@@ -366,6 +366,20 @@ mechanism as character cards; without the theme flags they stay neutral on
 families. The QR image is a locally generated SVG in a fixed high-contrast
 palette, so it is readable in all three themes and is not a status colour.
 
+The two creation wizards — a character (`/new`) and a table (`/tables/new`) —
+share one pattern: a `CreateStepHeader` with the step title, its explanation and
+the **Back** button on the right, then the content card. The primary submit
+(`Create character` / `Create table`) sits bottom-right in `CardFooter`, with an
+optional **Cancel** to its left as an `outline` button; the wizard never puts a
+second back button next to the submit. This keeps the two flows learnable: a
+new step or a new host must reuse the component, not copy the markup.
+
+On the dashboard the dashed **Create table** and **Create character** tiles are
+`CreateCardTile`: one border/hover/icon/height recipe and parallel labels. The
+game/edition chip is one `EditionBadge` for a table card and a character card —
+the same pair of names must not get two different frames in neighbouring
+sections.
+
 ## Boot screen: the no-CSS exception
 
 `src/components/boot/boot-screen.tsx` is the one surface that may not use

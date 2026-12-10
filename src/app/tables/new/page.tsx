@@ -5,14 +5,9 @@ import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
-import {
-  ChevronLeft,
-  Gamepad2,
-  Layers,
-  Loader2,
-  ScrollText,
-} from 'lucide-react';
+import { Gamepad2, Layers, Loader2, ScrollText } from 'lucide-react';
 
+import { CreateStepHeader } from '@/components/creation/create-step-header';
 import { AppFrame } from '@/components/layout/app-frame';
 import { PageHeader } from '@/components/layout/page-header';
 import { PageLoader } from '@/components/loader';
@@ -28,6 +23,7 @@ import {
   Card,
   CardContent,
   CardDescription,
+  CardFooter,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
@@ -230,45 +226,44 @@ export default function NewTablePage() {
         </ol>
 
         {step === 'game' && (
-          <Card data-testid="tables-step-game">
-            <CardHeader>
-              <CardTitle>{t('tables.stepGameTitle')}</CardTitle>
-              <CardDescription>{t('tables.stepGameDesc')}</CardDescription>
-            </CardHeader>
-            <CardContent className="grid gap-3 sm:grid-cols-2">
-              {games.map((catalogGame) => (
-                <ChoiceTile
-                  key={catalogGame.id}
-                  title={tUnsafe(catalogGame.nameKey)}
-                  description={tUnsafe(catalogGame.descriptionKey)}
-                  meta={catalogGame.editions
-                    .map((item) => tUnsafe(item.nameKey))
-                    .join(' · ')}
-                  testId={`tables-game-${catalogGame.id}`}
-                  onClick={() => setGame(catalogGame)}
-                />
-              ))}
-            </CardContent>
-          </Card>
+          <>
+            <CreateStepHeader
+              title={t('tables.stepGameTitle')}
+              description={t('tables.stepGameDesc')}
+              backLabel={t('tables.backToTables')}
+              onBack={() => router.push('/tables')}
+              testId="tables-back-tables"
+            />
+            <Card data-testid="tables-step-game">
+              <CardContent className="grid gap-3 pt-6 sm:grid-cols-2">
+                {games.map((catalogGame) => (
+                  <ChoiceTile
+                    key={catalogGame.id}
+                    title={tUnsafe(catalogGame.nameKey)}
+                    description={tUnsafe(catalogGame.descriptionKey)}
+                    meta={catalogGame.editions
+                      .map((item) => tUnsafe(item.nameKey))
+                      .join(' · ')}
+                    testId={`tables-game-${catalogGame.id}`}
+                    onClick={() => setGame(catalogGame)}
+                  />
+                ))}
+              </CardContent>
+            </Card>
+          </>
         )}
 
         {step === 'edition' && game && (
-          <Card data-testid="tables-step-edition">
-            <CardHeader>
-              <CardTitle>{t('tables.stepEditionTitle')}</CardTitle>
-              <CardDescription>{t('tables.stepEditionDesc')}</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setGame(null)}
-                data-testid="tables-back-games"
-              >
-                <ChevronLeft aria-hidden className="mr-2 h-4 w-4" />
-                {t('tables.back')}
-              </Button>
-              <div className="grid gap-3 sm:grid-cols-2">
+          <>
+            <CreateStepHeader
+              title={t('tables.stepEditionTitle')}
+              description={t('tables.stepEditionDesc')}
+              backLabel={t('tables.back')}
+              onBack={() => setGame(null)}
+              testId="tables-back-games"
+            />
+            <Card data-testid="tables-step-edition">
+              <CardContent className="grid gap-3 pt-6 sm:grid-cols-2">
                 {game.editions.map((item) => (
                   <ChoiceTile
                     key={item.id}
@@ -278,28 +273,32 @@ export default function NewTablePage() {
                     onClick={() => setEdition(item)}
                   />
                 ))}
-              </div>
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          </>
         )}
 
         {step === 'details' && game && edition && (
-          <Card data-testid="tables-step-details">
-            <CardHeader>
-              <CardTitle>{t('tables.stepDetailsTitle')}</CardTitle>
-              <CardDescription>{t('tables.stepDetailsDesc')}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="text-muted-foreground mb-4 flex flex-wrap items-center gap-2 text-sm">
-                <span>
-                  {tUnsafe(game.nameKey)} · {tUnsafe(edition.nameKey)}
-                </span>
-                <span className="bg-secondary text-secondary-foreground rounded-full px-2 py-0.5 text-xs">
-                  {t('tables.editionLocked')}
-                </span>
-              </div>
+          <>
+            <CreateStepHeader
+              title={t('tables.stepDetailsTitle')}
+              description={t('tables.stepDetailsDesc')}
+              backLabel={t('tables.back')}
+              onBack={() => setEdition(null)}
+              testId="tables-back-editions"
+            />
+            <Card data-testid="tables-step-details">
               <form onSubmit={(event) => void handleSubmit(event)}>
-                <div className="space-y-4">
+                <CardContent className="space-y-4 pt-6">
+                  <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-sm">
+                    <span>
+                      {tUnsafe(game.nameKey)} · {tUnsafe(edition.nameKey)}
+                    </span>
+                    <span className="bg-secondary text-secondary-foreground rounded-full px-2 py-0.5 text-xs">
+                      {t('tables.editionLocked')}
+                    </span>
+                  </div>
+
                   <div className="space-y-2">
                     <Label htmlFor="table-name">{t('tables.nameLabel')}</Label>
                     <Input
@@ -326,6 +325,7 @@ export default function NewTablePage() {
                       </p>
                     )}
                   </div>
+
                   <div className="space-y-2">
                     <Label htmlFor="table-description">
                       {t('tables.descriptionLabel')}
@@ -348,37 +348,29 @@ export default function NewTablePage() {
                       </AlertDescription>
                     </Alert>
                   )}
+                </CardContent>
 
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      type="submit"
-                      disabled={submitting}
-                      data-testid="table-create-submit"
-                    >
-                      {submitting && (
-                        <Loader2
-                          aria-hidden
-                          className="mr-2 h-4 w-4 animate-spin"
-                        />
-                      )}
-                      {submitting ? t('tables.creating') : t('tables.create')}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setEdition(null)}
-                    >
-                      <ChevronLeft aria-hidden className="mr-2 h-4 w-4" />
-                      {t('tables.back')}
-                    </Button>
-                    <Button variant="ghost" asChild>
-                      <Link href="/tables">{t('common.cancel')}</Link>
-                    </Button>
-                  </div>
-                </div>
+                <CardFooter className="flex flex-wrap justify-end gap-2">
+                  <Button type="button" variant="outline" asChild>
+                    <Link href="/tables">{t('common.cancel')}</Link>
+                  </Button>
+                  <Button
+                    type="submit"
+                    disabled={submitting}
+                    data-testid="table-create-submit"
+                  >
+                    {submitting && (
+                      <Loader2
+                        aria-hidden
+                        className="mr-2 h-4 w-4 animate-spin"
+                      />
+                    )}
+                    {submitting ? t('tables.creating') : t('tables.create')}
+                  </Button>
+                </CardFooter>
               </form>
-            </CardContent>
-          </Card>
+            </Card>
+          </>
         )}
       </div>
     </AppFrame>

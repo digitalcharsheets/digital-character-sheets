@@ -5,24 +5,12 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 
-import {
-  ChevronLeft,
-  Gamepad2,
-  Layers,
-  Loader2,
-  ScrollText,
-} from 'lucide-react';
+import { Gamepad2, Layers, Loader2, ScrollText } from 'lucide-react';
 
+import { CreateStepHeader } from '@/components/creation/create-step-header';
 import { AppFrame } from '@/components/layout/app-frame';
 import { PageHeader } from '@/components/layout/page-header';
-import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { ChoiceTile } from '@/components/ui/choice-tile';
 import { useTranslation } from '@/context/language-context';
 import { useLocalAuth } from '@/context/local-auth-context';
@@ -51,42 +39,6 @@ const FORM_COMPONENTS = new Map(
 );
 
 type WizardStep = 1 | 2 | 3;
-
-function CreateStepHeader({
-  title,
-  description,
-  backLabel,
-  onBack,
-  testId,
-}: {
-  title: string;
-  description: string;
-  backLabel: string;
-  onBack: () => void;
-  testId: string;
-}) {
-  return (
-    <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-      <div className="min-w-0">
-        <h2 className="font-headline text-xl font-semibold break-words">
-          {title}
-        </h2>
-        <p className="text-muted-foreground text-sm">{description}</p>
-      </div>
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={onBack}
-        className="shrink-0"
-        aria-label={backLabel}
-        data-testid={testId}
-      >
-        <ChevronLeft className="mr-2 h-4 w-4" />
-        <span className="hidden sm:inline">{backLabel}</span>
-      </Button>
-    </div>
-  );
-}
 
 export default function ManualCharacterCreationPage() {
   const { t, tUnsafe } = useTranslation();
@@ -247,6 +199,7 @@ export default function ManualCharacterCreationPage() {
             )}
             {Form ? (
               <Form
+                onCancel={() => router.push('/')}
                 onCreated={(characterId, completion) =>
                   // Плагин сам просит панель после создания (SDK:
                   // CreateFormCompletion); ядро не знает правил игры.

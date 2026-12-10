@@ -117,7 +117,7 @@ const CHARACTERISTIC_LABEL_KEYS: Record<
  * кубиков за столом), поэтому подсказки мира показывают, какие кубики
  * бросать, а не подставляют числа.
  */
-export function DarkHeresyCreateForm({ onCreated }: CreateFormProps) {
+export function DarkHeresyCreateForm({ onCreated, onCancel }: CreateFormProps) {
   const { toast } = useToast();
   const { addCharacter } = useCharacterContext();
   const { t } = useTranslation();
@@ -978,7 +978,12 @@ export function DarkHeresyCreateForm({ onCreated }: CreateFormProps) {
               />
             </section>
           </CardContent>
-          <CardFooter className="flex justify-end">
+          <CardFooter className="flex flex-wrap justify-end gap-2">
+            {onCancel && (
+              <Button type="button" variant="outline" onClick={onCancel}>
+                {t('common.cancel')}
+              </Button>
+            )}
             <Button type="submit">{t('common.createCharacter')}</Button>
           </CardFooter>
         </form>

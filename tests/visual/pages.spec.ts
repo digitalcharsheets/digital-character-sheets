@@ -313,11 +313,18 @@ test.describe('общие страницы', () => {
       // Бейдж — две строки: игра (жирным) и редакция; обе из реестра и i18n.
       // Бейдж — две строки; редакция приходит из локали плагина. Порядок
       // карточек зависит от mtime, поэтому проверяем состав, а не позиции.
-      const badges = page.getByTestId('edition-badge');
+      // Бейдж общий для карточек персонажа и стола: в секции персонажей —
+      // три листа, в секции столов — те же две игры/редакции.
+      const badges = page
+        .getByTestId('character-card')
+        .getByTestId('edition-badge');
       await expect(badges).toHaveCount(3);
       await expect(badges.filter({ hasText: '1st Edition' })).toHaveCount(1);
       await expect(badges.filter({ hasText: '2nd Edition' })).toHaveCount(1);
       await expect(badges.filter({ hasText: '5th Edition' })).toHaveCount(1);
+      await expect(
+        page.getByTestId('party-card').getByTestId('edition-badge'),
+      ).toHaveCount(2);
 
       // Столы над персонажами: свой (мастер) и чужой (игрок). Фикстура
       // сеет их только с доступом к data-dir — при `--base-url` снимок
@@ -334,6 +341,13 @@ test.describe('общие страницы', () => {
       );
       await expect(page.getByTestId('tables-filter-player')).toContainText(
         'Playing 1',
+      );
+      // Плитки «создать» — один компонент и параллельные подписи.
+      await expect(page.getByTestId('create-table-tile')).toContainText(
+        'Create table',
+      );
+      await expect(page.getByTestId('create-character-tile')).toContainText(
+        'Create character',
       );
 
       await expectNoRawI18nKeys(page, 'dashboard (en)');
@@ -353,11 +367,16 @@ test.describe('общие страницы', () => {
       ).toBeVisible();
 
       // Название редакции локализовано вместе с игрой.
-      const badges = page.getByTestId('edition-badge');
+      const badges = page
+        .getByTestId('character-card')
+        .getByTestId('edition-badge');
       await expect(badges).toHaveCount(3);
       await expect(badges.filter({ hasText: '1-я редакция' })).toHaveCount(1);
       await expect(badges.filter({ hasText: '2-я редакция' })).toHaveCount(1);
       await expect(badges.filter({ hasText: '5-я редакция' })).toHaveCount(1);
+      await expect(
+        page.getByTestId('party-card').getByTestId('edition-badge'),
+      ).toHaveCount(2);
 
       test.skip(!getState().parties, 'столы не посеяны: нет data-dir');
       await expect(page.getByTestId('party-card')).toHaveCount(2);
@@ -369,6 +388,12 @@ test.describe('общие страницы', () => {
       );
       await expect(page.getByTestId('tables-filter-player')).toContainText(
         'Играю 1',
+      );
+      await expect(page.getByTestId('create-table-tile')).toContainText(
+        'Создать стол',
+      );
+      await expect(page.getByTestId('create-character-tile')).toContainText(
+        'Создать персонажа',
       );
 
       await expectNoRawI18nKeys(page, 'dashboard (ru)');

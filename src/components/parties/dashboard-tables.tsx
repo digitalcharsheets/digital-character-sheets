@@ -6,6 +6,7 @@ import Link from 'next/link';
 
 import { ArrowRight, Link2, PlusCircle } from 'lucide-react';
 
+import { CreateCardTile } from '@/components/create-card-tile';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -181,19 +182,12 @@ export function DashboardTables({
                   accent={accentedSystems.has(party.systemId)}
                 />
               ))}
-              <Link
+              <CreateCardTile
                 href={newTablePath()}
-                data-testid="create-table-tile"
-                className="text-muted-foreground hover:border-primary hover:text-foreground focus-visible:ring-ring flex min-h-[132px] flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed p-4 text-center transition-colors focus-visible:ring-2 focus-visible:outline-none"
-              >
-                <PlusCircle aria-hidden className="h-5 w-5" />
-                <span className="text-sm font-semibold">
-                  {t('dashboard.createTableTitle')}
-                </span>
-                <span className="text-xs">
-                  {t('dashboard.createTableDesc')}
-                </span>
-              </Link>
+                label={t('dashboard.createTableTitle')}
+                description={t('dashboard.createTableDesc')}
+                testId="create-table-tile"
+              />
             </div>
           </>
         )}

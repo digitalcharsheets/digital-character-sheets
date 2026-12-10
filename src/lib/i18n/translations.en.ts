@@ -29,6 +29,8 @@ export const enTranslations = {
   'dashboard.tablesLoadError': 'Could not load your tables.',
   'dashboard.createTableTitle': 'Create table',
   'dashboard.createTableDesc': 'Invite players and open the table on a TV',
+  'dashboard.createCharacterTitle': 'Create character',
+  'dashboard.createCharacterDesc': 'A new sheet or a JSON import',
   'dashboard.openTable': 'Open table',
   'dashboard.joinTitle': 'Join by code',
   'dashboard.joinDescription':
