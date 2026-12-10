@@ -7,25 +7,27 @@ import { openApp, prepare } from './helpers';
  * Порядок карточек задаётся с клавиатуры (та же ручка, что и для мыши),
  * сохраняется в профиле и переживает перезагрузку. После проверки порядок
  * возвращается как был: аккаунт воркера общий с другими тестами дашборда.
+ *
+ * `data-testid="character-card"` несут и обёртка сортировки, и сама карточка
+ * внутри неё, поэтому выбираем обёртку по `data-character-id`: иначе один
+ * персонаж считается дважды и ручек «меньше», чем карточек.
  */
+function sortableCards(page: import('@playwright/test').Page) {
+  return page.locator('[data-testid="character-card"][data-character-id]');
+}
 
 async function cardNames(page: import('@playwright/test').Page) {
-  return page
-    .getByTestId('character-card')
-    .evaluateAll((cards) =>
-      cards.map(
-        (card) =>
-          card.querySelector('.font-headline')?.textContent?.trim() ?? '',
-      ),
-    );
+  return sortableCards(page).evaluateAll((cards) =>
+    cards.map(
+      (card) => card.querySelector('.font-headline')?.textContent?.trim() ?? '',
+    ),
+  );
 }
 
 async function cardIds(page: import('@playwright/test').Page) {
-  return page
-    .getByTestId('character-card')
-    .evaluateAll((cards) =>
-      cards.map((card) => card.getAttribute('data-character-id') ?? ''),
-    );
+  return sortableCards(page).evaluateAll((cards) =>
+    cards.map((card) => card.getAttribute('data-character-id') ?? ''),
+  );
 }
 
 test.describe('порядок карточек', { tag: ['@fast', '@desktop'] }, () => {
