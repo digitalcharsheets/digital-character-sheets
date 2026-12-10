@@ -54,6 +54,25 @@ set -Eeuo pipefail
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$APP_DIR"
 
+# Удалённый прогон: приложение не знает, куда уходит работа. Адаптер приходит
+# из DCS_REMOTE_CMD или из локального `.dcs-remote` (scripts/lib/remote.sh),
+# получает команду (bash + путь к скрипту) и аргументы, сам доставляет
+# дерево и возвращает отчёты. --help и --base-url остаются локальными: справка не
+# зависит от сервера, а адрес из --base-url задан с этой машины.
+source "$APP_DIR/scripts/lib/remote.sh"
+if DCS_REMOTE_CMD="$(dcs_remote_cmd "$APP_DIR")"; then
+  DCS_REMOTE_LOCAL_ONLY=0
+  for arg in "$@"; do
+    case "$arg" in
+      --base-url | -h | --help) DCS_REMOTE_LOCAL_ONLY=1 ;;
+    esac
+  done
+  if [ "$DCS_REMOTE_LOCAL_ONLY" -eq 0 ]; then
+    printf '→ удалённый прогон: %s\n' "$DCS_REMOTE_CMD" >&2
+    exec $DCS_REMOTE_CMD bash "scripts/predeploy.sh" "$@"
+  fi
+fi
+
 # Полный лог прогона сохраняем даже при падении: сообщение «см. вывод выше»
 # бесполезно после закрытия терминала (этап 7).
 VERIFY_LOG_DIR="${DCS_VERIFY_LOG_DIR:-$APP_DIR/test-results/verify}"

@@ -58,6 +58,10 @@ npm run test:dev            # dev-proxy hydration + health/version smoke
 npm run check:build-id -- <url>  # HTML/dpl/buildId contract of a running server
 ```
 
+`npm run verify` and `npm run test:visual` can be handed to another machine
+with `DCS_REMOTE_CMD` — see
+[development.md](development.md#remote-gates). Without it nothing changes.
+
 ### Fast paths
 
 The full visual run (~19 min with the build) and the full `npm run verify`

@@ -96,6 +96,48 @@ Deployment details, reverse proxy and environment variables:
 
 Testing details: [testing.md](testing.md).
 
+### Remote gates
+
+`npm run verify` and `npm run test:visual` can run on another machine without
+touching the repository. The scripts resolve a command prefix — the *adapter* —
+from two places, in this order:
+
+1. the `DCS_REMOTE_CMD` environment variable: one-off runs and CI;
+2. the `.dcs-remote` file in the repository root: a local, untracked file with
+   one line, so the same working copy keeps using the adapter in a new shell or
+   a new session without an `export`.
+
+When an adapter is found, `scripts/predeploy.sh` and `scripts/visual.sh` do no
+work locally — they print it, hand themselves over and exit with its status:
+
+```bash
+$DCS_REMOTE_CMD scripts/predeploy.sh <arguments...>
+$DCS_REMOTE_CMD scripts/visual.sh <arguments...>
+```
+
+The adapter owns delivery: it copies the working tree (uncommitted changes
+included), runs `npm ci` when `package-lock.json` changed, executes the command
+on the remote side and brings the artifacts back. The application knows nothing
+about the remote host, so the same hook fits a Docker runner, a VM or a spare
+laptop:
+
+```bash
+DCS_REMOTE_CMD="/path/to/adapter exec" npm run verify
+DCS_REMOTE_CMD="/path/to/adapter exec" npm run test:visual -- --skip-build
+```
+
+`--help` and `--base-url` are always handled locally: help does not depend on a
+server, and `--base-url` names a server reachable from this machine. In
+`scripts/visual.sh` the snapshot update flags (`--update-snapshots`,
+`--update-snapshots=all`) are local-only too: baselines are committed PNGs, and
+an adapter that fetches only reports would discard a remote rewrite without a
+trace.
+
+`.dcs-remote` is listed in `.gitignore` and must stay out of version control: it
+names a machine, not the project. A missing or empty file means a normal local
+run, and `DCS_REMOTE_CMD` wins over the file. Without either both scripts behave
+exactly as before, so CI and local runs are unaffected.
+
 ### How long checks take
 
 Measured on a 6-core Linux machine with a warm `.next` (sources built), no other

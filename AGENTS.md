@@ -93,6 +93,10 @@ format → lint (+ границы и реестр плагинов) → typechec
 на временном data-dir. Флаги скрипта —
 `npm run verify -- --skip-build --skip-smoke` для быстрой перепроверки.
 
+- Если в корне рабочей копии есть `.dcs-remote`, `verify` и `test:visual`
+  уходят на внешний раннер: скрипты печатают адаптер и стартуют его. Файл
+  локальный, в git не входит; не удалять его и не коммитить.
+
 - При изменениях UI: `npm run test:visual:fast` (@fast), при изменении вёрстки —
   полный `npm run test:visual`; `npm run test:visual:changed` — только
   затронутые диффом сценарии.
