@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import * as dh1Data from '@/games/dh1/dark-heresy-data';
 import { dh1CardSummary } from '@/games/dh1/slots/card-summary';
 import { STARTING_PACKAGES } from '@/games/dh1/starting-packages';
-import { translations } from '@/lib/i18n';
+import { translations } from '@/lib/i18n/translations';
 
 /**
  * ─── LANDMARK: DH1 DATA I18N GUARD ───────────────────────────────────────

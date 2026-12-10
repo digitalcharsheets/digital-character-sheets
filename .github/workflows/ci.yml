@@ -31,3 +31,11 @@ jobs:
 
       - name: Verify
         run: npm run verify
+
+      - name: Upload verify log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verify-log
+          path: test-results/verify/
+          if-no-files-found: ignore

@@ -2,10 +2,10 @@ import { NextResponse } from 'next/server';
 
 import { getGameDefinition } from '@/games/games';
 import {
-  getGameModule,
   getPluginManifest,
-  listGameModules,
-} from '@/games/registry';
+  listPluginManifests,
+} from '@/games/plugin-manifests';
+import { getGameModuleAsync, type AnyGameModule } from '@/games/registry-meta';
 import type { SystemId } from '@/games/types';
 import { requireAdmin, requireAdminSudo } from '@/lib/admin-auth';
 import { jsonError } from '@/lib/api/respond';
@@ -31,10 +31,18 @@ import {
  * Скрытие влияет на создание/меню, но не блокирует открытие существующих
  * листов владельцем.
  */
+async function loadModules(): Promise<AnyGameModule[]> {
+  const manifests = listPluginManifests();
+  const modules = await Promise.all(
+    manifests.map((manifest) => getGameModuleAsync(manifest.id)),
+  );
+  return modules.filter((module): module is AnyGameModule => Boolean(module));
+}
+
 async function catalogResponse() {
   const catalog = await readGameCatalog();
   const games = [];
-  for (const gameModule of listGameModules()) {
+  for (const gameModule of await loadModules()) {
     const manifest = getPluginManifest(gameModule.id);
     games.push({
       id: gameModule.id,
@@ -93,7 +101,10 @@ export async function PUT(request: Request) {
     let systemId: SystemId | undefined;
     if (usesSystem) {
       const raw = body.systemId;
-      if (typeof raw !== 'string' || !getGameModule(raw as SystemId)) {
+      if (
+        typeof raw !== 'string' ||
+        !(await getGameModuleAsync(raw as SystemId))
+      ) {
         return jsonError(400, 'Unknown game module.', 'unknown_system');
       }
       systemId = raw as SystemId;

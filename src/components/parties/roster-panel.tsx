@@ -12,8 +12,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslation } from '@/context/language-context';
-import { getGameModule } from '@/games/registry';
-import type { SystemId } from '@/games/types';
+import { pluginEditionLabel } from '@/games/plugin-api';
+import { getPluginManifest } from '@/games/plugin-manifests';
 import { usePartyResource } from '@/hooks/use-party-resource';
 import type {
   PartyMemberView,
@@ -44,7 +44,7 @@ export function RosterPanel({
   canAttach?: boolean;
   onAddCharacter?: () => void;
 }) {
-  const { t, tUnsafe } = useTranslation();
+  const { t, tUnsafe, language } = useTranslation();
   const [query, setQuery] = useState('');
   const roster = usePartyResource<PartyRosterView & { success: boolean }>(
     `/api/parties/${partyId}/characters`,
@@ -174,8 +174,12 @@ export function RosterPanel({
                 rolePlayer: t('parties.rolePlayer'),
               }}
               edition={
-                getGameModule(entry.systemId as SystemId)
-                  ? tUnsafe(getGameModule(entry.systemId as SystemId)!.nameKey)
+                getPluginManifest(entry.systemId)
+                  ? pluginEditionLabel(
+                      getPluginManifest(entry.systemId)!,
+                      language,
+                      tUnsafe,
+                    )
                   : undefined
               }
             />

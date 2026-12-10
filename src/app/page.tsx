@@ -45,8 +45,8 @@ import {
 import { useCharacterContext } from '@/context/character-context';
 import { useTranslation } from '@/context/language-context';
 import { useLocalAuth } from '@/context/local-auth-context';
-import { resolveCharacterSystemId } from '@/games/character-system';
-import { getPluginManifest } from '@/games/registry';
+import { resolveCharacterSystemId } from '@/games/character-system-meta';
+import { getPluginManifest } from '@/games/plugin-manifests';
 import type { SystemId } from '@/games/types';
 import { useEditionThemeFlags } from '@/hooks/use-edition-theme';
 import { usePartyList } from '@/hooks/use-party-list';

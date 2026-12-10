@@ -3,7 +3,8 @@
 
 import { useEffect, useState } from 'react';
 
-import { listCatalog } from '@/games/character-system';
+import { getGameDefinition } from '@/games/games';
+import { listPluginManifests } from '@/games/plugin-manifests';
 
 /**
  * ─── LANDMARK: GAME CATALOG ─────────────────────────────────────────────────
@@ -36,21 +37,26 @@ interface GamesResponse {
 
 /** Fallback без сервера: только опубликованные по умолчанию редакции. */
 export function fallbackCatalog(): CatalogGame[] {
-  return listCatalog()
-    .map(({ game, editions }) => ({
-      id: game.id,
-      nameKey: game.nameKey,
-      descriptionKey: game.descriptionKey,
-      editions: editions
-        .filter((gameModule) => gameModule.defaultStatus === 'published')
-        .map((gameModule) => ({
-          id: gameModule.id,
-          nameKey: gameModule.nameKey,
-          descriptionKey: gameModule.descriptionKey,
-          status: gameModule.defaultStatus,
-        })),
-    }))
-    .filter((game) => game.editions.length > 0);
+  const games = new Map<string, CatalogGame>();
+  for (const manifest of listPluginManifests()) {
+    if (manifest.defaultStatus !== 'published') continue;
+    const definition = getGameDefinition(manifest.gameId);
+    const game = games.get(manifest.gameId) ?? {
+      id: manifest.gameId,
+      nameKey: definition?.nameKey ?? `games.${manifest.gameId}.name`,
+      descriptionKey:
+        definition?.descriptionKey ?? `games.${manifest.gameId}.description`,
+      editions: [],
+    };
+    game.editions.push({
+      id: manifest.id,
+      nameKey: `games.${manifest.id}.name`,
+      descriptionKey: `games.${manifest.id}.description`,
+      status: manifest.defaultStatus,
+    });
+    games.set(manifest.gameId, game);
+  }
+  return [...games.values()].filter((game) => game.editions.length > 0);
 }
 
 /** `null` — каталог ещё грузится. */

@@ -130,4 +130,5 @@ src/games/*.generated.ts
 src/app/*.generated.json
 
 # Generated from vendor/xlsx-<version>.tgz by scripts/vendor-xlsx.mjs
-public/vendor/xlsx/xlsx.full.min.js
+# (full — старые сборки, mini — текущий воркер; оба производные)
+public/vendor/xlsx/*.min.js

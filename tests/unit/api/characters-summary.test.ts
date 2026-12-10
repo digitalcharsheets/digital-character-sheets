@@ -1,4 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   GET as charactersGet,
@@ -103,4 +106,30 @@ describe('GET /api/characters', () => {
     const third = await charactersGet(req(URL, 'GET', headers));
     expect(third.headers.get('etag')).not.toBe(etag);
   });
+});
+
+it('304 проверяется по дешёвой подписи, без parse листов', async () => {
+  const { uid } = await loginAs('etag-cheap');
+  await createSheet(uid, 'ETag cheap');
+
+  const headers = await sessionHeaders(uid);
+  const first = await charactersGet(req(URL, 'GET', headers));
+  const etag = first.headers.get('etag')!;
+
+  // 304 должен проверяться по readdir+stat: если файл листа читается
+  // (parse/derive), счётчик поймает путь `/characters/` в readFile.
+  const readSpy = vi.spyOn(fs, 'readFile');
+  try {
+    const second = await charactersGet(
+      req(URL, 'GET', { ...headers, 'if-none-match': etag }),
+    );
+    expect(second.status).toBe(304);
+    expect(await second.text()).toBe('');
+    const characterReads = readSpy.mock.calls.filter(([file]) =>
+      String(file).includes(`${path.sep}characters${path.sep}`),
+    ).length;
+    expect(characterReads).toBe(0);
+  } finally {
+    readSpy.mockRestore();
+  }
 });

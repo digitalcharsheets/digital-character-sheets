@@ -54,6 +54,16 @@ set -Eeuo pipefail
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$APP_DIR"
 
+# Полный лог прогона сохраняем даже при падении: сообщение «см. вывод выше»
+# бесполезно после закрытия терминала (этап 7).
+VERIFY_LOG_DIR="${DCS_VERIFY_LOG_DIR:-$APP_DIR/test-results/verify}"
+mkdir -p "$VERIFY_LOG_DIR"
+VERIFY_LOG="$VERIFY_LOG_DIR/verify-$(date +%Y%m%dT%H%M%S).log"
+# Оставляем 10 последних прогонов.
+ls -1t "$VERIFY_LOG_DIR"/verify-*.log 2>/dev/null | tail -n +11 | xargs -r rm -f || true
+exec > >(tee -a "$VERIFY_LOG") 2>&1
+echo "лог verify: $VERIFY_LOG"
+
 SKIP_BUILD=0
 SKIP_UNIT=0
 SKIP_SMOKE=0

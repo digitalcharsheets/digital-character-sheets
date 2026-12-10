@@ -26,8 +26,9 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { useTranslation } from '@/context/language-context';
-import { getCharacterModule } from '@/games/character-system';
+import { resolveCharacterSystemId } from '@/games/character-system-meta';
 import type { GameHistoryConfig } from '@/games/types';
+import { useGameModule } from '@/hooks/use-game-module';
 import {
   formatHistoryDate,
   formatHistoryValue,
@@ -326,7 +327,9 @@ export function SessionCard({
 
 export function HistoryView({ character }: { character: Character }) {
   const { t } = useTranslation();
-  const historyConfig = getCharacterModule(character)?.history;
+  const systemId = resolveCharacterSystemId(character);
+  const { gameModule } = useGameModule(systemId);
+  const historyConfig = gameModule?.history;
   const [sessions, setSessions] = useState<HistorySession[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [totalSessions, setTotalSessions] = useState(0);

@@ -43,11 +43,11 @@ interface AuthFailure {
 }
 
 export default function LoginPage() {
+  const router = useRouter();
   const { login, register, accountExists, restoreSession } = useLocalAuth();
   const [consent, setConsent] = useState(false);
   const { language, setLanguage, t } = useTranslation();
   const instance = useInstanceConfig();
-  const router = useRouter();
 
   const [mode, setMode] = useState<AuthMode>('login');
   const [error, setError] = useState('');

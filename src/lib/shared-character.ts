@@ -1,3 +1,5 @@
+import { cache } from 'react';
+
 import { readHistory } from './character-history';
 import { groupHistorySessions } from './history-session';
 import {
@@ -348,6 +350,13 @@ export async function resolveSharedSheet(
     permissions: share.permissions,
   };
 }
+
+/**
+ * Резолв ссылки с дедупликацией в пределах запроса: root layout выбирает
+ * словарь активного плагина, а страница рендерит тот же лист — второй резолв
+ * бесплатный.
+ */
+export const resolveSharedSheetCached = cache(resolveSharedSheet);
 
 /** Совместимый резолв только листа (метаданные/старые вызовы). */
 export async function resolveSharedCharacter(

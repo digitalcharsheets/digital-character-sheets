@@ -34,6 +34,7 @@ type Generator = {
     manifest: PluginManifest;
   }[];
   buildRegistry(options?: { gamesDir?: string; schemaPath?: string }): {
+    syncContent: string;
     plugins: {
       id: string;
       order: number;
@@ -348,16 +349,16 @@ describe('фиктивный плагин добавляется папкой + 
     const manifest = exampleManifest();
     const { gamesDir } = sandboxPlugin(manifest);
 
-    const { plugins, content } = buildRegistry({
+    const { plugins, syncContent } = buildRegistry({
       gamesDir,
       schemaPath: SCHEMA_PATH,
     });
     expect(plugins.map((plugin) => plugin.id)).toEqual(['example']);
-    expect(content).toContain("import { exampleModule } from './example';");
-    expect(content).toContain(
+    expect(syncContent).toContain("import { exampleModule } from './example';");
+    expect(syncContent).toContain(
       "import exampleManifest from './example/plugin.json';",
     );
-    expect(content).toContain('module: exampleModule');
+    expect(syncContent).toContain('module: exampleModule');
   });
 
   it('удаление папки убирает плагин из реестра, не ломая генерацию', async () => {
@@ -394,12 +395,11 @@ describe('фиктивный плагин добавляется папкой + 
       { dirName: 'example', manifest: exampleManifest() },
       { dirName: 'another', manifest: another },
     ]);
-    // Импорты — по алфавиту, записи — по order.
-    expect(content).toContain("from './another'");
-    expect(content).toContain('module: anotherModule');
-    expect(content).toContain('module: exampleModule');
-    expect(content.indexOf('module: exampleModule')).toBeLessThan(
-      content.indexOf('module: anotherModule'),
+    // Импорты манифестов — по алфавиту, записи — по order.
+    expect(content).toContain("from './another/plugin.json'");
+    expect(content).toContain("from './example/plugin.json'");
+    expect(content.indexOf("from './another/plugin.json'")).toBeLessThan(
+      content.indexOf("from './example/plugin.json'"),
     );
   });
 });

@@ -31,13 +31,13 @@ import { useCharacterContext } from '@/context/character-context';
 import { useTranslation } from '@/context/language-context';
 import { useLocalAuth } from '@/context/local-auth-context';
 import {
-  getCharacterModule,
   resolveCharacterSystemId,
   resolveSheetReadOnly,
-} from '@/games/character-system';
+} from '@/games/character-system-meta';
 import { getGameFavicon } from '@/games/favicons';
 import type { SheetHandle } from '@/games/types';
 import { useCompactSectionScroll } from '@/hooks/use-compact-section-scroll';
+import { useGameUiSlots } from '@/hooks/use-game-ui-slots';
 import { useUISettings } from '@/hooks/use-ui-settings';
 import { resolveHostTheme } from '@/lib/game-theme';
 import {
@@ -77,6 +77,7 @@ export default function CharacterPage() {
 
   const character = getCharacter(params.id);
   const systemId = character ? resolveCharacterSystemId(character) : undefined;
+  const headerUiSlots = useGameUiSlots(systemId);
   const [disabledIds, setDisabledIds] = useState<string[]>([]);
   // Флаг «стили ядра» по редакциям. `null` — ответа ещё нет: тему не рисуем,
   // иначе первый кадр показывает тему плагина и переключается (вспышка).
@@ -213,7 +214,6 @@ export default function CharacterPage() {
     );
   }
 
-  const gameModule = getCharacterModule(character);
   // Плагин не установлен или выключен — редактирование недоступно.
   const sheetState = resolveSheetReadOnly(character, disabledIds);
   const isDisabled = sheetState.reason === 'disabled';
@@ -237,6 +237,7 @@ export default function CharacterPage() {
           variant="sheet"
           width="full"
           header={{
+            uiSlots: headerUiSlots,
             readOnly: isReadOnly,
             // Попап показывает только столы владельца: API отвечает по uid
             // сессии, поэтому мастер из стола этот список не получит.
@@ -328,7 +329,7 @@ export default function CharacterPage() {
               hint={t('common.gameDisabledHint')}
             />
           )}
-          {!gameModule ? (
+          {sheetState.reason === 'plugin_missing' ? (
             <UnknownSheetView character={character} />
           ) : (
             <div inert={isDisabled}>

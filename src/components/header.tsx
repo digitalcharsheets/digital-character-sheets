@@ -29,12 +29,11 @@ import {
 import { useCharacterContext } from '@/context/character-context';
 import { useTranslation } from '@/context/language-context';
 import { useLocalAuth } from '@/context/local-auth-context';
-import {
-  getCharacterModule,
-  resolveCharacterSystemId,
-} from '@/games/character-system';
+import { resolveCharacterSystemId } from '@/games/character-system-meta';
 import { DEFAULT_MARK, getGameMark } from '@/games/favicons';
-import { useGameUiSlots } from '@/hooks/use-game-ui-slots';
+import { pluginEditionLabel } from '@/games/plugin-api';
+import { getPluginManifest } from '@/games/plugin-manifests';
+import type { GameUiSlots } from '@/games/types';
 import { useSiteTitle } from '@/hooks/use-site-title';
 import { useSmartBack } from '@/hooks/use-smart-back';
 import { type Character } from '@/lib/types';
@@ -87,6 +86,8 @@ interface HeaderProps {
    * Готовый персонаж передаётся явно, чтобы шапка показала имя и систему.
    */
   characterOverride?: Character;
+  /** Слоты редакции приходят со страницы: layout-граф не должен их тянуть. */
+  uiSlots?: GameUiSlots<any>;
   /** В гостевом режиме компактный вид не переключается — кнопку скрываем. */
   hideCompactToggle?: boolean;
   /**
@@ -126,6 +127,7 @@ export function Header({
   tablesAction,
   mobileActions,
   characterOverride,
+  uiSlots,
   hideCompactToggle = false,
   authAction = 'auto',
   title,
@@ -146,7 +148,7 @@ export function Header({
     showEditButtons,
     setShowEditButtons,
   } = useCharacterContext();
-  const { t, tUnsafe } = useTranslation();
+  const { language, t, tUnsafe } = useTranslation();
   const siteTitle = useSiteTitle();
   const { user } = useLocalAuth();
   const params = useParams<{ id: string }>();
@@ -173,14 +175,11 @@ export function Header({
   const systemId = displayCharacter
     ? resolveCharacterSystemId(displayCharacter)
     : undefined;
-  const gameModule = displayCharacter
-    ? getCharacterModule(displayCharacter)
-    : undefined;
-  const uiSlots = useGameUiSlots(systemId);
+  const manifest = systemId ? getPluginManifest(systemId) : undefined;
   const HeaderActions = uiSlots?.HeaderActions;
   const characterSubtitle = displayCharacter
     ? (uiSlots?.HeaderSubtitle?.(displayCharacter, tUnsafe) ??
-      (gameModule ? tUnsafe(gameModule.nameKey) : ''))
+      (manifest ? pluginEditionLabel(manifest, language, tUnsafe) : ''))
     : undefined;
 
   // Пока сессия не прочитана на клиенте, гостем считаем любого без user:

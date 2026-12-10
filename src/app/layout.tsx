@@ -21,9 +21,11 @@ import {
 } from '@/context/instance-config-context';
 import { LanguageProvider } from '@/context/language-context';
 import { LocalAuthProvider } from '@/context/local-auth-context';
-import { listGamePlugins } from '@/games/registry';
+import { resolveCharacterSystemId } from '@/games/character-system-meta';
+import { listPluginManifests } from '@/games/registry-meta';
 import { getAppInfo } from '@/lib/app-info';
 import { getInstanceConfig } from '@/lib/config';
+import { loadTranslations, type PluginScope } from '@/lib/i18n/load';
 import {
   LANGUAGE_COOKIE,
   resolveLanguage,
@@ -31,6 +33,7 @@ import {
 } from '@/lib/language';
 import { PRIVACY_VERSION } from '@/lib/legal/privacy';
 import { TERMS_VERSION } from '@/lib/legal/terms';
+import { resolveSharedSheetCached } from '@/lib/shared-character';
 import { resolveSiteName } from '@/lib/site-name';
 import { readSiteSettingsCached } from '@/lib/site-settings';
 
@@ -44,7 +47,7 @@ import splashScreens from './splash.generated.json';
 
 // Названия игр — из манифестов: новая игра не требует правок layout.
 const GAME_TITLES = [
-  ...new Set(listGamePlugins().map((plugin) => plugin.manifest.game.name.en)),
+  ...new Set(listPluginManifests().map((manifest) => manifest.game.name.en)),
 ];
 
 /*
@@ -177,6 +180,38 @@ export const viewport: Viewport = {
   themeColor: '#4F60C9',
 };
 
+/**
+ * Срез словаря по маршруту (Q14). `/login` и публичные документы живут на
+ * ядре; `/share/<token>` — ядро + словарь листа одной редакции; остальные
+ * страницы (дашборд, админка) — все плагины, как раньше.
+ */
+const CORE_ONLY_PATHS = [
+  /^\/maintenance$/,
+  /^\/terms$/,
+  /^\/privacy$/,
+  /^\/about$/,
+  /^\/docs(?:\/|$)/,
+];
+
+async function resolvePluginScope(pathname: string): Promise<PluginScope> {
+  if (CORE_ONLY_PATHS.some((pattern) => pattern.test(pathname))) return [];
+  const shareMatch = /^\/share\/([^/?#]+)/.exec(pathname);
+  if (shareMatch) {
+    try {
+      const shared = await resolveSharedSheetCached(
+        decodeURIComponent(shareMatch[1]),
+      );
+      const systemId = shared
+        ? resolveCharacterSystemId(shared.character)
+        : undefined;
+      return systemId ? [systemId] : [];
+    } catch {
+      return [];
+    }
+  }
+  return 'all';
+}
+
 export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
@@ -204,6 +239,12 @@ export default async function RootLayout({
     cookie: cookieStore.get(LANGUAGE_COOKIE)?.value,
     acceptLanguage: requestHeaders.get('accept-language'),
   });
+  // SSR-first: первый HTML уже на активной локали; вторая локаль не грузится,
+  // а словари плагинов — только те, что нужны странице (Q14).
+  const pluginScope = await resolvePluginScope(
+    requestHeaders.get('x-dcs-pathname') ?? '',
+  );
+  const initialMessages = await loadTranslations(language, pluginScope);
 
   /*
     Публичная часть настроек — в провайдер: клиенту нужны включённость
@@ -259,7 +300,10 @@ export default async function RootLayout({
         >
           <InstanceConfigProvider config={publicConfig}>
             <LocalAuthProvider>
-              <LanguageProvider initialLanguage={language}>
+              <LanguageProvider
+                initialLanguage={language}
+                initialMessages={initialMessages}
+              >
                 <CharacterProvider>
                   {/* LANDMARK: UI_SCALE_WRAPPER_INTEGRATION */}
                   <UIScaleWrapper>

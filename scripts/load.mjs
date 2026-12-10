@@ -25,6 +25,7 @@ import {
   freePort,
   PERF_PASSWORD,
   randomId,
+  seedBigShare,
   seedUsers,
   startPerfServer,
 } from './lib/perf-http.mjs';
@@ -48,6 +49,9 @@ const THRESHOLDS = {
   'save-parallel': { rps: 239, p95Ms: 456, loopP99Ms: 75 },
   mixed: { p95Ms: 361, loopP99Ms: 75 },
   'login-storm': { p95Ms: 2312, loopP99Ms: 75 },
+  // Этап 3 (D13): большой лист после per-route словарей — 63–65 rps,
+  // p95 1552–1654 мс, loop p99 132–138 мс; порог с запасом.
+  'share-page': { rps: 55, p95Ms: 1900, loopP99Ms: 200 },
   'share-page': { loopP99Ms: 200 },
 };
 
@@ -61,6 +65,7 @@ const DEFAULTS = {
   duration: 10,
   warmup: 0,
   scenarios: ALL_SCENARIOS,
+  bigShare: false,
   keepData: false,
   threadpoolSize: 0,
   assert: false,
@@ -79,6 +84,7 @@ function usage() {
   --duration SEC    длительность сценария (по умолчанию 10)
   --warmup SEC      прогрев сценария перед замером (по умолчанию 0)
   --scenarios LIST  через запятую: ${ALL_SCENARIOS.join(', ')}
+  --big-share       профиль share-page на листе ≥ 50 КБ с историей
   --threadpool-size N  UV_THREADPOOL_SIZE сервера (по умолчанию системный, 4)
   --assert          exit 1, если сценарий не прошёл калиброванный порог
   --keep-data       не удалять временный data-dir
@@ -119,6 +125,9 @@ function parseArgs(argv) {
         break;
       case '--warmup':
         options.warmup = Number(next());
+        break;
+      case '--big-share':
+        options.bigShare = true;
         break;
       case '--scenarios':
         options.scenarios = next()
@@ -269,6 +278,9 @@ function buildScenarios({ users, vus, duration, baseUrl }) {
                 headers: {
                   cookie: user.cookie,
                   'content-type': 'application/json',
+                  // PUT — частичное обновление и требует If-Match (иначе 428);
+                  // для синтетической нагрузки версия не важна.
+                  'if-match': '*',
                 },
                 body: JSON.stringify({
                   __page: name,
@@ -326,6 +338,7 @@ function buildScenarios({ users, vus, duration, baseUrl }) {
               headers: {
                 cookie: user.cookie,
                 'content-type': 'application/json',
+                'if-match': '*',
               },
               setupRequest(request) {
                 seq += 1;
@@ -457,6 +470,20 @@ async function main() {
     withShares: options.scenarios.includes('share-page'),
     onProgress: (message) => process.stdout.write(`[perf] ${message}\n`),
   });
+
+  if (options.bigShare) {
+    const owner = users[0];
+    if (!owner) throw new Error('Нет пользователя для большого листа.');
+    const big = await seedBigShare(
+      server.baseUrl,
+      owner.cookie,
+      `big-share ${randomId()}`,
+    );
+    owner.shares = [big.token];
+    process.stdout.write(
+      `[perf] большой лист: id=${big.characterId}, token=${big.token.slice(0, 8)}…\n`,
+    );
+  }
 
   const scenarios = buildScenarios({
     users,

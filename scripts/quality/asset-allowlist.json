@@ -6,7 +6,7 @@
     },
     {
       "path": "public/vendor/xlsx/README.md",
-      "reason": "инструкция обновления рядом с вендорным файлом; сам xlsx.full.min.js используется ленивым import('xlsx') и scripts/vendor-xlsx.mjs"
+      "reason": "инструкция обновления рядом с вендорным файлом; сам xlsx.mini.min.js генерируется scripts/vendor-xlsx.mjs для classic-воркера"
     }
   ],
   "css": []

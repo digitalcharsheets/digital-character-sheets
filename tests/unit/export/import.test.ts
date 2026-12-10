@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { generatedPlugins } from '@/games/registry.generated';
+import { generatedPluginManifests } from '@/games/registry.manifests.generated';
 import {
   DEFAULT_EXPORT_CONFIG,
   EXPORT_APP_NAME,
@@ -69,7 +69,7 @@ describe('parseExportPayload (dcs-export 4.0)', () => {
   it('принимает бэкап 4.0 с листами и столами', () => {
     const parsed = parse({
       metadata: meta('backup', { account: 'petya', tableCount: 1 }),
-      characters: [makeCharacter(generatedPlugins[0].manifest.id, { id: 'a' })],
+      characters: [makeCharacter(generatedPluginManifests[0].id, { id: 'a' })],
       tables: [makePortableTable()],
     });
 

@@ -30,6 +30,7 @@ type Generator = {
   buildRegistry(options: { gamesDir: string; schemaPath: string }): {
     plugins: { id: string }[];
     content: string;
+    syncContent: string;
     i18nContent: string;
     gamesContent: string;
   };
@@ -83,10 +84,10 @@ describe('эталонный плагин: манифест', () => {
       }),
     ).toEqual([]);
 
-    const { plugins, content } = buildRegistry({ gamesDir, schemaPath });
+    const { plugins, syncContent } = buildRegistry({ gamesDir, schemaPath });
     expect(plugins.map((plugin) => plugin.id)).toEqual(['example']);
-    expect(content).toContain("import { exampleModule } from './example';");
-    expect(content).toContain('module: exampleModule');
+    expect(syncContent).toContain("import { exampleModule } from './example';");
+    expect(syncContent).toContain('module: exampleModule');
   });
 
   it('UI-слоты объявлены в манифесте и лежат в ui.ts', () => {
@@ -161,7 +162,7 @@ describe('эталонный плагин: неполные и дополнит�
 
     const built = buildRegistry({ gamesDir, schemaPath });
     expect(built.i18nContent).toContain('de: exampleDe');
-    expect(built.content).toContain('exampleModule');
+    expect(built.syncContent).toContain('exampleModule');
   });
 
   it('плагин без en/ru отклоняется с понятной ошибкой', async () => {

@@ -24,7 +24,7 @@ import {
 } from '@/games/dh1/divination-i18n';
 import { STARTING_PACKAGES } from '@/games/dh1/starting-packages';
 import { DarkHeresyCareerPaths, DarkHeresyHomeWorlds } from '@/games/dh1/types';
-import { translations } from '@/lib/i18n';
+import { translations } from '@/lib/i18n/translations';
 import type { Language } from '@/lib/language';
 
 /**

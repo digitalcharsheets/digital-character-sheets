@@ -19,17 +19,12 @@ import {
 } from '@/components/ui/card';
 import { useCharacterContext } from '@/context/character-context';
 import { useTranslation } from '@/context/language-context';
-import {
-  getCharacterModule,
-  resolveCharacterSystemId,
-} from '@/games/character-system';
+import { resolveCharacterSystemId } from '@/games/character-system-meta';
 import { getGameDefinition } from '@/games/games';
+import { pluginEditionLabel } from '@/games/plugin-api';
+import { getPluginManifest } from '@/games/plugin-manifests';
+import type { CardBadgeVariant } from '@/games/types';
 import { useGameUiSlots } from '@/hooks/use-game-ui-slots';
-import {
-  DEFAULT_EXPORT_CONFIG,
-  exportCharacterToExcel,
-  exportCharacterToJSON,
-} from '@/lib/export-utils';
 import { characterPath } from '@/lib/routes';
 import { type Character } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -55,7 +50,7 @@ export function CharacterCard({
   dragHandle,
   accent = false,
 }: CharacterCardProps) {
-  const { t, tUnsafe } = useTranslation();
+  const { language, t, tUnsafe } = useTranslation();
   const {
     archiveCharacter,
     deleteCharacter,
@@ -68,29 +63,33 @@ export function CharacterCard({
   // кнопки, и корзина уезжала за край (карточка режет overflow).
   const isDense = isCompactView && !isPhoneView;
 
-  const gameModule = getCharacterModule(character);
-  const gameDefinition = gameModule
-    ? getGameDefinition(gameModule.gameId)
+  const systemId = resolveCharacterSystemId(character);
+  const manifest = systemId ? getPluginManifest(systemId) : undefined;
+  const gameDefinition = manifest
+    ? getGameDefinition(manifest.gameId)
     : undefined;
   // Подпись и цвет бейджа — слот плагина (этап 3); у ядра остаётся
   // нейтральный вариант, если слот не загрузился/не задан.
-  const uiSlots = useGameUiSlots(resolveCharacterSystemId(character));
+  const uiSlots = useGameUiSlots(systemId);
   const summary = uiSlots?.CardSummary?.(character, tUnsafe);
   const summaryText = summary?.text ?? '';
-  const badgeVariant = summary?.badgeVariant ?? 'secondary';
-  const systemId = resolveCharacterSystemId(character);
+  const badgeVariant: CardBadgeVariant = summary?.badgeVariant ?? 'secondary';
   // Бейдж «игра / редакция»: две строки, чтобы длинные названия не ломали
   // карточку; названия — из реестра и i18n, не из ядра.
   const gameLabel = gameDefinition
     ? tUnsafe(gameDefinition.nameKey)
     : undefined;
-  const editionLabel = gameModule ? tUnsafe(gameModule.nameKey) : undefined;
+  const editionLabel = manifest
+    ? pluginEditionLabel(manifest, language, tUnsafe)
+    : undefined;
 
   const handleDelete = () => {
     deleteCharacter(character.id);
   };
 
-  const handleExportJSON = () => {
+  const handleExportJSON = async () => {
+    const { DEFAULT_EXPORT_CONFIG, exportCharacterToJSON } =
+      await import('@/lib/export-utils');
     const result = exportCharacterToJSON(character, DEFAULT_EXPORT_CONFIG);
     if (!result.success) {
       toast({
@@ -102,6 +101,7 @@ export function CharacterCard({
   };
 
   const handleExportExcel = async () => {
+    const { exportCharacterToExcel } = await import('@/lib/export-utils');
     const result = await exportCharacterToExcel(character, new Date(), tUnsafe);
     if (!result.success) {
       toast({

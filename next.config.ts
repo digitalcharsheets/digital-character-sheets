@@ -136,6 +136,30 @@ const nextConfig: NextConfig = {
         headers: [{ key: 'Cache-Control', value: 'no-store' }],
       },
       {
+        /* Иконки/логотип статичны и не меняются между сборками. */
+        source: '/(favicon.ico|favicon-default.png|brand-mark.svg)',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=31536000, immutable',
+          },
+        ],
+      },
+      {
+        /*
+          Вендор SheetJS (mini) неизменяем по содержимому: имя фиксировано,
+          версия закреплена scripts/vendor-xlsx.mjs. Повторный экспорт не
+          должен тянуть библиотеку из сети (этап 5).
+        */
+        source: '/vendor/xlsx/:path*',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=31536000, immutable',
+          },
+        ],
+      },
+      {
         /* Версия контракта API — одним заголовком на всех ответах /api. */
         source: '/api/:path*',
         headers: [{ key: 'X-API-Version', value: API_VERSION }],

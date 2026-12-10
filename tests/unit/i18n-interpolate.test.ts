@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  interpolate,
-  pluralForm,
-  splitPlaceholder,
-  translations,
-} from '@/lib/i18n';
+import { interpolate, pluralForm, splitPlaceholder } from '@/lib/i18n';
+import { translations } from '@/lib/i18n/translations';
 
 /**
  * Подстановка значений и формы числа. Плейсхолдеры — часть контракта словарей

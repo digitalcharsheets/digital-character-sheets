@@ -16,8 +16,8 @@ import {
 } from '@/components/ui/popover';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslation } from '@/context/language-context';
-import { getGameModule } from '@/games/registry';
-import type { SystemId } from '@/games/types';
+import { pluginEditionLabel } from '@/games/plugin-api';
+import { getPluginManifest } from '@/games/plugin-manifests';
 import { usePartyResource } from '@/hooks/use-party-resource';
 import type { CharacterPartiesView } from '@/lib/parties/types';
 import { tablePath } from '@/lib/routes';
@@ -40,7 +40,7 @@ export function CharacterTablesPopover({
 }: {
   characterId: string;
 }) {
-  const { t, tUnsafe, tPlural } = useTranslation();
+  const { t, tUnsafe, tPlural, language } = useTranslation();
   const [open, setOpen] = useState(false);
   const resource = usePartyResource<CharacterPartiesView>(
     `/api/characters/${encodeURIComponent(characterId)}/parties`,
@@ -125,10 +125,9 @@ export function CharacterTablesPopover({
             ) : (
               <ul className="space-y-2">
                 {parties.map((party) => {
-                  const edition = getGameModule(party.systemId as SystemId)
-                    ? tUnsafe(
-                        getGameModule(party.systemId as SystemId)!.nameKey,
-                      )
+                  const manifest = getPluginManifest(party.systemId);
+                  const edition = manifest
+                    ? pluginEditionLabel(manifest, language, tUnsafe)
                     : undefined;
                   return (
                     <li key={party.id}>

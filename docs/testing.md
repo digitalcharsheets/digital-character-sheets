@@ -790,7 +790,10 @@ filtered with `grepInvert`, so the report has no skipped duplicates.
 These run by hand against a built server and are not part of `npm run verify`:
 
 - `npm run test:perf` — Playwright with `playwright.perf.config.ts`: LCP 4 s,
-  CLS 0.1, first input 500 ms, JS budget 5 MiB and the Excel worker;
+  CLS 0.1, first input 500 ms, per-route JS budgets (`/login` 2,3 MB,
+  `/demo` 2,76 MB = факт + 10 %), INP листа ≤ 200 мс, immutable-вендор и
+  Excel worker; артефакты в `.perf-results/<stamp>/` (`perf-web.json`,
+  `summary.json`, `perf-web.log`), `--assert` для гейта;
 - `npm run bench` — Vitest benchmarks of normalize/derive/Excel/storage;
 - `npm run test:load` — autocannon scenarios (read list, save, parallel save,
   mixed, login storm, share page); report-only unless `--assert` is passed;
@@ -925,9 +928,15 @@ npm run test:perf             # Playwright @perf: web-vitals, chunk budget, Exce
 
 `test:perf` runs against a throwaway production server, like `test:load`. It
 uses the local `.playwright-browsers` bundle when present, measures LCP/CLS and
-first-input on `/demo` and `/login`, sums initial JS chunks, and starts the
-built Excel worker directly to prove it returns a non-empty xlsx. Budgets live in
-`tests/perf/web-vitals.spec.ts` (LCP 4 s, CLS 0.1, first-input 500 ms, JS 5 MiB).
+first-input on `/demo` and `/login`, sums initial JS chunks, checks INP ввода в
+инвентаре листа с 60 предметами, immutable-кэш вендора SheetJS и стартует
+встроенный Excel worker. Budgets live in `tests/perf/web-vitals.spec.ts`:
+LCP 4 s, CLS 0.1, first-input 500 ms, per-route JS (факт стенда + 10 %:
+`/login` 2035 KiB → 2,3 MB, `/demo` 2401 KiB → 2,76 MB), INP ≤ 200 мс.
+Артефакты прогона: `.perf-results/<stamp>/perf-web.json` (Playwright JSON),
+`summary.json` (passed/total/failures/buildId) и `perf-web.log`; падение
+гейта печатает список упавших тестов и путь к логу. `--assert` делает
+падение явным exit 1 (используется в nightly CI `.github/workflows/perf.yml`).
 
 `test:load` starts a throwaway production server with a temporary
 `DCS_DATA_DIR`, seeds 50 users × 10 sheets over HTTP, and runs six autocannon
@@ -956,6 +965,18 @@ HTML `share-page`. Without `--assert` the runner is report-only.
 `npm run bench` is report-only too: compare the medians with the figures in the
 perf tracker; a ±20–30 % drift is the review signal. Re-run `--warmup 3` before
 comparing load numbers: without warm-up the first seconds are JIT/GC noise.
+
+Baseline bench (стенд §2.1, 4 vCPU Xeon, ext4, 2026-12-10, Node 24; Hz median,
+больше — быстрее): `normalizeCharacterRecord` DH1 ~50 КБ notes **10 731 Hz**,
+`applyCharacterDerive` DH1 **477 806 Hz**, `diffCharacterRecords` — по таблице
+прогона; Excel `XLSX.write` 1000×4 **43 Hz** (~23 мс); storage
+`writeJsonAtomic` 100 КБ+fsync **1 437 Hz**, `appendHistory` 2 МиБ
+**26,5 Hz** (~38 мс), `readHistory` 2 МиБ **35,4 Hz** (~28 мс),
+`isSessionActive` на 100/1000/10000 записях **15 857 / 3 489 / 276 Hz**.
+
+`npm run verify` пишет полный лог в `test-results/verify/verify-<stamp>.log`
+(последние 10 прогонов), поэтому «см. вывод выше» не теряет цифры; в CI лог
+уходит артефактом `verify-log`.
 
 ## Related
 

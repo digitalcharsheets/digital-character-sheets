@@ -13,7 +13,6 @@ import {
 import { usePathname, useRouter } from 'next/navigation';
 
 import { ToastAction } from '@/components/ui/toast';
-import { getCharacterModule } from '@/games/character-system';
 import { useSheetView } from '@/hooks/use-sheet-view';
 import { useToast } from '@/hooks/use-toast';
 import { characterDeleteFailure } from '@/lib/character-delete-error';
@@ -77,9 +76,31 @@ export type RefreshReason =
 export type RefreshResult =
   'ok' | 'not-modified' | 'missing' | 'error' | 'skipped' | 'unauthorized';
 
+/**
+ * Адаптер вложенных существ: его регистрирует лист персонажа, когда движок
+ * редакции уже загружен. Так спутники работают, а провайдер не тянет реестр
+ * в первый кадр (см. `registerCompanionEngine`).
+ */
+export interface CompanionEngine {
+  findEmbedded: (
+    character: Character,
+    id: string,
+  ) => Readonly<Record<string, unknown>> | undefined;
+  updateEmbedded: (
+    character: Character,
+    id: string,
+    data: Readonly<Record<string, unknown>>,
+  ) => { character: Character; patch: Partial<Character> } | undefined;
+}
+
 export interface CharacterContextType {
   characters: Character[];
   getCharacter: (id: string) => Character | undefined;
+  /**
+   * Лист регистрирует адаптер вложенных существ на время жизни; `null` —
+   * снять. Без него спутники недоступны, но остальной контекст работает.
+   */
+  registerCompanionEngine: (engine: CompanionEngine | null) => void;
   addCharacter: (
     character: Omit<Character, 'id' | 'userId'>,
   ) => Promise<Character | undefined>;
@@ -328,6 +349,14 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
   const previousUidRef = useRef<string | null>(null);
   /** Листы, где двойной авто-повтор после `409` не помог: для текста тоста. */
   const revConflictRef = useRef<Set<string>>(new Set());
+
+  const companionEngineRef = useRef<CompanionEngine | null>(null);
+  const registerCompanionEngine = useCallback(
+    (engine: CompanionEngine | null) => {
+      companionEngineRef.current = engine;
+    },
+    [],
+  );
 
   useEffect(() => {
     userRef.current = user;
@@ -1306,10 +1335,10 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
       // за сущность и как её обновлять — знает плагин.
       if (id.startsWith('companion-')) {
         const owner = charactersRef.current.find((char) =>
-          Boolean(getCharacterModule(char)?.findEmbedded?.(char, id)),
+          Boolean(companionEngineRef.current?.findEmbedded?.(char, id)),
         );
         if (!owner) return;
-        const updated = getCharacterModule(owner)?.updateEmbedded?.(
+        const updated = companionEngineRef.current?.updateEmbedded?.(
           owner,
           id,
           data as Readonly<Record<string, unknown>>,
@@ -1530,7 +1559,7 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
     (id: string) => {
       if (id.startsWith('companion-')) {
         for (const char of characters) {
-          const embedded = getCharacterModule(char)?.findEmbedded?.(char, id);
+          const embedded = companionEngineRef.current?.findEmbedded?.(char, id);
           if (embedded) return { ...char, ...embedded } as any;
         }
         return undefined;
@@ -1605,6 +1634,7 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
     characters,
     reorderCharacters,
     getCharacter,
+    registerCompanionEngine,
     addCharacter,
     updateCharacter,
     deleteCharacter,

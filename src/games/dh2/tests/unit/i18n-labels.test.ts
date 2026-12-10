@@ -19,7 +19,7 @@ import {
 } from '@/games/dh2/dh2e-reference';
 import { DH2E_SKILL_TIERS, DH2E_STAT_STEPS } from '@/games/dh2/dh2e-rules';
 import { dh2CardSummary } from '@/games/dh2/slots/card-summary';
-import { translations } from '@/lib/i18n';
+import { translations } from '@/lib/i18n/translations';
 
 /**
  * ─── LANDMARK: DH2 DATA I18N GUARD ───────────────────────────────────────

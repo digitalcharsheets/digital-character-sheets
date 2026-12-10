@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
-import { getCharacterModule } from '@/games/character-system';
+import { resolveCharacterSystemId } from '@/games/character-system-meta';
+import { getGameModuleAsync } from '@/games/registry-meta';
 import { entityTag, respondWithEntityTag } from '@/lib/api/etag';
 import {
   characterNotFound,
@@ -160,9 +161,10 @@ export async function PUT(
     return characterNotFound();
   }
 
-  const gameModule = getCharacterModule(
+  const systemId = resolveCharacterSystemId(
     current as unknown as Record<string, string>,
   );
+  const gameModule = systemId ? await getGameModuleAsync(systemId) : undefined;
   if (!gameModule) {
     return NextResponse.json(
       { error: 'Unknown game module for this sheet', reason: 'unknown_system' },

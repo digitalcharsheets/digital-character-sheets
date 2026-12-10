@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { dh2History } from '@/games/dh2/history';
 import { formatHistoryValue, resolveHistoryLabel } from '@/lib/history-labels';
 import type { HistoryChange } from '@/lib/history-types';
-import { translations } from '@/lib/i18n';
+import { translations } from '@/lib/i18n/translations';
 
 /**
  * ─── LANDMARK: DH2 HISTORY LABELS TESTS ──────────────────────────────────

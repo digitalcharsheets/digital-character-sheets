@@ -4,9 +4,9 @@ import React, { forwardRef, Suspense } from 'react';
 
 import { Loader } from '@/components/loader';
 import { useCharacterContext } from '@/context/character-context';
-import { resolveCharacterSystemId } from '@/games/character-system';
-import { getGameModule } from '@/games/registry';
+import { resolveCharacterSystemId } from '@/games/character-system-meta';
 import type { SheetHandle } from '@/games/types';
+import { useGameModule } from '@/hooks/use-game-module';
 import { type Character } from '@/lib/types';
 
 import { SheetErrorBoundary } from './sheet-error-boundary';
@@ -25,9 +25,22 @@ export const CharacterSheet = forwardRef<
   SheetHandle,
   { character: Character; activeCompactSection: string }
 >(({ character, activeCompactSection }, ref) => {
-  const { isCompactView, isPhoneView } = useCharacterContext();
+  const { isCompactView, isPhoneView, registerCompanionEngine } =
+    useCharacterContext();
   const systemId = resolveCharacterSystemId(character);
-  const gameModule = systemId ? getGameModule(systemId) : undefined;
+  const { gameModule } = useGameModule(systemId);
+  // Вложенные существа (спутники) обслуживает движок редакции; провайдеру он
+  // не нужен до тех пор, пока лист не открыт, поэтому адаптер регистрируется
+  // здесь, а не тянется в первый кадр приложения.
+  React.useEffect(() => {
+    if (!gameModule) return;
+    registerCompanionEngine({
+      findEmbedded: (character, id) => gameModule.findEmbedded?.(character, id),
+      updateEmbedded: (character, id, data) =>
+        gameModule.updateEmbedded?.(character, id, data),
+    });
+    return () => registerCompanionEngine(null);
+  }, [gameModule, registerCompanionEngine]);
 
   // Lazy-компонент создаётся один раз на модуль: повторный рендер не
   // перезагружает бандл листа.

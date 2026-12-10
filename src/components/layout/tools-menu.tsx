@@ -17,7 +17,6 @@ import { useLocalAuth } from '@/context/local-auth-context';
 import { useToast } from '@/hooks/use-toast';
 import { downloadJSON } from '@/lib/download';
 import { requestExportJson } from '@/lib/export-request';
-import { buildBackupExport, exportFileName } from '@/lib/export-utils';
 import type { PortableTable } from '@/lib/portable-table';
 import { type Character } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -80,6 +79,8 @@ export function ToolsMenu({ className }: { className?: string }) {
       showExportFailure(tablesResult.reason);
       return;
     }
+    const { buildBackupExport, exportFileName } =
+      await import('@/lib/export-utils');
     const backup = buildBackupExport(charactersResult.data as Character[], {
       account: user.username,
       tables: tablesResult.data as PortableTable[],

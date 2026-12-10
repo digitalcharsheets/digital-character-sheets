@@ -7,7 +7,10 @@ import {
   listOwnerPortableTables,
 } from '@/lib/parties/export';
 import { gmRequired } from '@/lib/parties/http';
-import { getCharactersFromServer } from '@/lib/server-storage';
+import {
+  getCharacterFromServer,
+  getCharactersFromServer,
+} from '@/lib/server-storage';
 import { getSessionUid } from '@/lib/session';
 
 /**
@@ -59,11 +62,10 @@ export async function GET(request: Request) {
 
   const characterId = searchParams.get('characterId');
 
-  const characters = await getCharactersFromServer(uid);
-
   if (characterId) {
     // Один лист по `characterId`; чужой id неотличим от несуществующего.
-    const character = characters.find((c) => c.id === characterId);
+    // Читаем только его, а не весь список (этап 6).
+    const character = await getCharacterFromServer(uid, characterId);
     if (!character) {
       return NextResponse.json(
         { error: 'Character not found' },
@@ -76,6 +78,7 @@ export async function GET(request: Request) {
   }
 
   // Бэкап всех листов без служебных полей.
+  const characters = await getCharactersFromServer(uid);
   return NextResponse.json(
     characters.map((character) =>
       toPortableCharacter(character as unknown as Record<string, unknown>),

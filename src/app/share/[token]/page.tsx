@@ -1,4 +1,3 @@
-import { cache } from 'react';
 import type { Metadata } from 'next';
 
 import { GameThemeScope } from '@/components/layout/game-theme-scope';
@@ -6,7 +5,7 @@ import { SharedLinkUnavailable } from '@/components/share/shared-link-unavailabl
 import { SharedSheetView } from '@/components/sheets/shared-sheet-view';
 import { resolveCharacterSystemId } from '@/games/character-system';
 import { isModuleHostTheme, readGameCatalog } from '@/lib/game-catalog';
-import { resolveSharedSheet } from '@/lib/shared-character';
+import { resolveSharedSheetCached } from '@/lib/shared-character';
 
 /**
  * ─── LANDMARK: PUBLIC SHARE PAGE (/share/<token>) ───────────────────────────
@@ -26,7 +25,7 @@ import { resolveSharedSheet } from '@/lib/shared-character';
  */
 export const dynamic = 'force-dynamic';
 
-const resolveShared = cache(async (token: string) => resolveSharedSheet(token));
+const resolveShared = (token: string) => resolveSharedSheetCached(token);
 
 export async function generateMetadata({
   params,

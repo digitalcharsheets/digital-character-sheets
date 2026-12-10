@@ -31,6 +31,7 @@ type Generator = {
   buildRegistry(options: { gamesDir: string; schemaPath: string }): {
     plugins: { id: string }[];
     content: string;
+    syncContent: string;
   };
   collectManifests(): Plugin[];
   renderRegistry(plugins: Plugin[]): string;
@@ -138,7 +139,7 @@ describe('копия фикстуры под чужим id', () => {
     const { buildRegistry } = await generator();
     const built = buildRegistry({ gamesDir, schemaPath: SCHEMA_PATH });
     expect(built.plugins.map((plugin) => plugin.id)).toEqual([PROBE_ID]);
-    expect(built.content).toContain(
+    expect(built.syncContent).toContain(
       `import { ${PROBE_ID}Module } from './${PROBE_ID}';`,
     );
     expect(built.content).toContain(

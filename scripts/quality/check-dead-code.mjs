@@ -83,13 +83,14 @@ const DEFAULT_ROOT = path.resolve(HERE, '../..');
  * Потолок поднят на 1 осознанно; когда SDK-константа уйдёт из публичного API,
  * потолок вернётся к 98.
  *
- * После merge party API + D&D schema v3: 105 партийных и 1 SDK-символ.
- *
- * 105 — P5 убрал клиентский парсер `importCharacterFromJSON` (импорт идёт через
- * `POST /api/import`), поэтому тест-симов стало на один меньше; храповик
- * опущен до фактического замера.
+ * После merge party API + D&D schema v3 + PERF2: P5 убрал клиентский
+ * `importCharacterFromJSON` (−1), но асинхронный реестр добавил тест-симы
+ * (`listPluginManifests`, `loadGamePluginEngine`, `loadGameModule`,
+ * `getGameModuleAsync`, `getGamePluginAsync`, `getLoadedGamePluginEngine`).
+ * Потребители ещё переезжают на async-движок; после миграции потолок
+ * опускается до фактического.
  */
-export const TEST_ONLY_MAX = 105;
+export const TEST_ONLY_MAX = 99;
 
 /** Файлы, которые Next или генератор вызывает сам, а не по импорту. */
 const ENTRY_PATTERNS = [

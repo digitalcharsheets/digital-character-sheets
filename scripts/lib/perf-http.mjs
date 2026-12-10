@@ -173,9 +173,18 @@ export async function startPerfServer({
     `dcs-perf-server-${process.pid}-${Date.now()}.log`,
   );
   const logFd = fs.openSync(logFile, 'a');
-  const nodeOptions = [process.env.NODE_OPTIONS ?? '', `--require ${probe}`]
-    .filter(Boolean)
-    .join(' ');
+  // CPU-профиль сервера: `DCS_PERF_CPU_PROF_DIR=/path` (этап 3, /share).
+  // Флаг вешается на NODE_OPTIONS рядом с event-loop probe; профиль пишется
+  // при корректном завершении процесса (SIGINT), поэтому stop() ниже шлёт
+  // SIGINT вместо SIGTERM, когда профилирование включено.
+  const cpuProfDir = process.env.DCS_PERF_CPU_PROF_DIR?.trim();
+  const cpuProfFlags = cpuProfDir
+    ? ` --cpu-prof --cpu-prof-dir=${cpuProfDir}`
+    : '';
+  const nodeOptions =
+    [process.env.NODE_OPTIONS ?? '', `--require ${probe}`]
+      .filter(Boolean)
+      .join(' ') + cpuProfFlags;
 
   const child = spawn(
     nextBin,
@@ -210,7 +219,8 @@ export async function startPerfServer({
         /* процесс уже умер */
       }
       await delay(250);
-      child.kill('SIGTERM');
+      // При CPU-профилировании SIGINT даёт Node дописать .cpuprofile.
+      child.kill(cpuProfDir ? 'SIGINT' : 'SIGTERM');
       const deadline = Date.now() + 15_000;
       while (child.exitCode === null && Date.now() < deadline) {
         await delay(100);
@@ -320,6 +330,50 @@ export async function createSheet(baseUrl, cookie, name) {
     );
   }
   return response.json.id;
+}
+
+/** Обновить лист (частичный PUT, If-Match: * — как в save-сценариях). */
+export async function updateSheet(baseUrl, cookie, characterId, patch) {
+  const response = await httpRequest(
+    baseUrl,
+    `/api/characters/${encodeURIComponent(characterId)}`,
+    {
+      method: 'PUT',
+      cookie,
+      headers: { 'if-match': '*' },
+      body: patch,
+    },
+  );
+  if (response.status !== 200) {
+    throw new Error(
+      `PUT ${characterId}: ${response.status} ${response.text.slice(0, 200)}`,
+    );
+  }
+  return response.json;
+}
+
+/**
+ * Большой лист для профиля `/share`: notes ≥ 50 КБ и несколько правок, чтобы
+ * в истории были сессии. Заполняется через API, а не записью файлов: тест
+ * должен проходить те же инварианты, что и клиент.
+ */
+export async function seedBigShare(
+  baseUrl,
+  cookie,
+  name,
+  { notesBytes = 60_000, updates = 6 } = {},
+) {
+  const characterId = await createSheet(baseUrl, cookie, name);
+  const chunk = 'Большой лист для профиля гостевой страницы. '.repeat(64);
+  let notes = '';
+  while (Buffer.byteLength(notes, 'utf8') < notesBytes) notes += chunk;
+  for (let index = 0; index < updates; index += 1) {
+    await updateSheet(baseUrl, cookie, characterId, {
+      notes: `${notes}\nПравка ${index + 1}`,
+    });
+  }
+  const token = await createShare(baseUrl, cookie, characterId);
+  return { characterId, token };
 }
 
 export async function createShare(baseUrl, cookie, characterId) {

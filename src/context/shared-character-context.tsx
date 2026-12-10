@@ -36,6 +36,7 @@ export function SharedCharacterProvider({
     () => ({
       characters: [character],
       getCharacter: (id) => (id === character.id ? character : undefined),
+      registerCompanionEngine: () => undefined,
       addCharacter: async () => undefined,
       updateCharacter: () => undefined,
       deleteCharacter: () => undefined,

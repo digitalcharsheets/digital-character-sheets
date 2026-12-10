@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { gamePlugins, loadGameUiSlots } from '@/games/registry';
 import type { BulkEditorTable } from '@/games/types';
-import { translations } from '@/lib/i18n';
+import { translations } from '@/lib/i18n/translations';
 
 /**
  * ─── LANDMARK: BULK EDITOR SLOT TESTS ─────────────────────────────────────

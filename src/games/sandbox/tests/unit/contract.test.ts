@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { parseEntryPoint, type PluginManifest } from '@/games/plugin-api';
 import { gamePlugins } from '@/games/registry';
-import { translations } from '@/lib/i18n';
+import { translations } from '@/lib/i18n/translations';
 
 import { sandboxBulkEditor } from '../../bulk-editor';
 import { createSandboxDefaults } from '../../defaults';

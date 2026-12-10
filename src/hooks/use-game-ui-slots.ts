@@ -2,11 +2,8 @@
 
 import { useEffect, useState } from 'react';
 
-import {
-  getLoadedGameUiSlots,
-  listGameModules,
-  loadGameUiSlots,
-} from '@/games/registry';
+import { listPluginManifests } from '@/games/plugin-manifests';
+import { getLoadedGameUiSlots, loadGameUiSlots } from '@/games/registry-ui';
 import type { GameUiSlots } from '@/games/types';
 
 /**
@@ -14,6 +11,9 @@ import type { GameUiSlots } from '@/games/types';
  * Ленивая загрузка UI-слотов плагина по `systemId` (этап 3). Пока чанк не
  * приехал (или если он упал), хост рисует нейтральные fallback-варианты:
  * шапка, карточка и сайдбар остаются рабочими.
+ *
+ * Модуль `registry-ui` содержит только UI-загрузчики: движки редакций сюда не
+ * попадают, поэтому шапка не тянет их в entry страницы.
  */
 export function useGameUiSlots(
   systemId: string | undefined,
@@ -33,9 +33,17 @@ export function useGameUiSlots(
       return;
     }
     let active = true;
-    loadGameUiSlots(systemId)?.then((loaded) => {
-      if (active) setSlots(loaded);
-    });
+    void (async () => {
+      try {
+        const loaded = await loadGameUiSlots(systemId);
+        if (active) setSlots(loaded);
+      } catch (error) {
+        console.error(
+          `[plugins] не удалось загрузить UI-слоты ${systemId}:`,
+          error,
+        );
+      }
+    })();
     return () => {
       active = false;
     };
@@ -52,26 +60,33 @@ export function useGameUiSlots(
 export function useAllGameUiSlots(): Record<string, GameUiSlots<any>> {
   const [slots, setSlots] = useState<Record<string, GameUiSlots<any>>>(() => {
     const initial: Record<string, GameUiSlots<any>> = {};
-    for (const gameModule of listGameModules()) {
-      const cached = getLoadedGameUiSlots(gameModule.id);
-      if (cached) initial[gameModule.id] = cached;
+    for (const manifest of listPluginManifests()) {
+      const cached = getLoadedGameUiSlots(manifest.id);
+      if (cached) initial[manifest.id] = cached;
     }
     return initial;
   });
 
   useEffect(() => {
     let active = true;
-    const modules = listGameModules();
-    void Promise.all(
-      modules.map(async (gameModule) => {
-        const loaded =
-          getLoadedGameUiSlots(gameModule.id) ??
-          (await loadGameUiSlots(gameModule.id));
-        return [gameModule.id, loaded ?? {}] as const;
-      }),
-    ).then((entries) => {
-      if (active) setSlots(Object.fromEntries(entries));
-    });
+    void (async () => {
+      try {
+        const entries = await Promise.all(
+          listPluginManifests().map(async (manifest) => {
+            const id = manifest.id;
+            const loaded =
+              getLoadedGameUiSlots(id) ?? (await loadGameUiSlots(id));
+            return [id, loaded ?? {}] as const;
+          }),
+        );
+        if (active) setSlots(Object.fromEntries(entries));
+      } catch (error) {
+        console.error(
+          '[plugins] не удалось загрузить UI-слоты плагинов:',
+          error,
+        );
+      }
+    })();
     return () => {
       active = false;
     };

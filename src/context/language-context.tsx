@@ -5,17 +5,23 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from 'react';
+import { usePathname } from 'next/navigation';
 
 import {
   interpolate,
   pluralForm,
-  translations,
   type PluralKey,
   type TranslationKey,
   type TranslationVars,
 } from '@/lib/i18n';
+import {
+  loadTranslations,
+  type Messages,
+  type PluginScope,
+} from '@/lib/i18n/load';
 import {
   DEFAULT_LANGUAGE,
   isLanguage,
@@ -49,6 +55,24 @@ const LanguageContext = createContext<LanguageContextType | undefined>(
   undefined,
 );
 
+/** Маршруты, которым хватает ядра (совпадает с CORE_ONLY_PATHS layout). */
+const CORE_CLIENT_PATHS = [
+  /^\/maintenance(?:\/|$)/,
+  /^\/terms(?:\/|$)/,
+  /^\/privacy(?:\/|$)/,
+  /^\/about(?:\/|$)/,
+  /^\/docs(?:\/|$)/,
+];
+
+/** Срез словаря для текущего клиентского маршрута. */
+function clientScopeFor(pathname: string, initial: PluginScope): PluginScope {
+  if (pathname.startsWith('/share/')) return initial;
+  if (CORE_CLIENT_PATHS.some((pattern) => pattern.test(pathname))) return [];
+  return 'all';
+}
+
+const EMPTY_MESSAGES: Messages = {};
+
 /**
  * ─── LANDMARK: LANGUAGE PROVIDER ────────────────────────────────────────────
  * Начальный язык приходит пропом из root layout: его уже прочитал сервер из
@@ -62,11 +86,28 @@ const LanguageContext = createContext<LanguageContextType | undefined>(
 export function LanguageProvider({
   children,
   initialLanguage = DEFAULT_LANGUAGE,
+  initialMessages,
+  pluginScope = 'all',
 }: {
   children: React.ReactNode;
   initialLanguage?: Language;
+  /**
+   * Словарь активной локали, который сервер уже загрузил для первого кадра.
+   * Вторая локаль грузится только при переключении.
+   */
+  initialMessages?: Messages;
+  /**
+   * Срез плагинов для этого маршрута (Q14). Если он не `all`, после
+   * гидратации догружаем все словари в фоне — иначе клиентская навигация
+   * на дашборд/лист показала бы ключи вместо подписей плагинов.
+   */
+  pluginScope?: PluginScope;
 }) {
   const [language, setLanguageState] = useState<Language>(initialLanguage);
+  const [messages, setMessages] = useState<Messages | undefined>(
+    initialMessages,
+  );
+  const messagesRef = useRef<Messages | undefined>(initialMessages);
 
   // `<html lang>` обязан совпадать с текстами: сервер ставит его сразу,
   // клиент — при каждом переключении и при возврате вкладки.
@@ -104,11 +145,56 @@ export function LanguageProvider({
     const onStorage = (event: StorageEvent) => {
       if (event.key !== LANGUAGE_STORAGE_KEY) return;
       const next = parseLanguage(event.newValue);
-      if (next) setLanguageState(next);
+      if (next) {
+        setLanguageState(next);
+        void loadTranslations(next).then((loaded) => {
+          messagesRef.current = loaded;
+          setMessages(loaded);
+        });
+      }
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
   }, [initialLanguage]);
+
+  /** Догрузить словарь, если сервер/тест не передал его синхронно. */
+  useEffect(() => {
+    if (messagesRef.current) return;
+    let active = true;
+    void loadTranslations(language).then((loaded) => {
+      if (!active) return;
+      messagesRef.current = loaded;
+      setMessages(loaded);
+    });
+    return () => {
+      active = false;
+    };
+  }, [language]);
+
+  const pathname = usePathname() ?? '/';
+  const scopeKey = Array.isArray(pluginScope)
+    ? pluginScope.join(',')
+    : pluginScope;
+  // Root layout живёт между клиентскими переходами, а срез словаря зависит от
+  // маршрута (Q14). При смене пути догружаем нужный срез: публичные страницы —
+  // ядро, приложение — все плагины. Это не первый кадр: SSR уже отдал HTML,
+  // поэтому переход не показывает пустой экран.
+  useEffect(() => {
+    const desiredScope = clientScopeFor(pathname, pluginScope);
+    const desiredKey = Array.isArray(desiredScope)
+      ? desiredScope.join(',')
+      : desiredScope;
+    if (desiredKey === scopeKey) return;
+    let active = true;
+    void loadTranslations(language, desiredScope).then((loaded) => {
+      if (!active) return;
+      messagesRef.current = loaded;
+      setMessages(loaded);
+    });
+    return () => {
+      active = false;
+    };
+  }, [language, pathname, pluginScope, scopeKey]);
 
   const setLanguage = useCallback((lang: Language) => {
     if (!isLanguage(lang)) return;
@@ -120,9 +206,15 @@ export function LanguageProvider({
     } catch {
       // Хранилище недоступно — cookie остаётся источником истины.
     }
+    void loadTranslations(lang, pluginScope).then((loaded) => {
+      messagesRef.current = loaded;
+      setMessages(loaded);
+    });
   }, []);
 
-  const dict = translations[language];
+  // Пока словарь не пришёл, t() возвращает ключи: первый кадр без мигания
+  // обеспечивает сервер, передавая activeMessages синхронно.
+  const dict = messages ?? EMPTY_MESSAGES;
   // Ключи всегда полные (`namespace.key`): suffix-fallback эпохи перехода
   // удалён; namespaced-ключи проверяет tests/unit/translations.test.ts.
   const translate = (key: string, vars?: TranslationVars) =>

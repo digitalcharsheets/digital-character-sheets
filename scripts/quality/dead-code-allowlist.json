@@ -12,11 +12,6 @@
     },
     {
       "file": "src/games/plugin-api.ts",
-      "name": "pluginDisplayName",
-      "reason": "публичный хелпер SDK для подписи плагина; экспортируется для сторонних плагинов (D3)"
-    },
-    {
-      "file": "src/games/plugin-api.ts",
       "name": "pluginDescription",
       "reason": "публичный хелпер SDK для описания плагина; экспортируется для сторонних плагинов (D3)"
     },

@@ -5,7 +5,7 @@ import {
   rankForCharacter,
   rankStateForCharacter,
 } from '@/games/dh1/dark-heresy-ranks';
-import { translations } from '@/lib/i18n';
+import { translations } from '@/lib/i18n/translations';
 
 /**
  * ─── LANDMARK: DH1 ALTERNATE CAREER RANKS ────────────────────────────────

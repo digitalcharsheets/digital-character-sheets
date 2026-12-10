@@ -170,11 +170,10 @@ data-subject export must not be refused for size.
 The Excel writer is `xlsx` (SheetJS). It never enters the initial client graph:
 `exportCharacterToExcel` validates the sheet and builds the row arrays in the
 main thread, then hands them to a classic Web Worker. The worker loads the
-generated `public/vendor/xlsx/xlsx.full.min.js` (from the pinned npm package)
-with `importScripts`, serializes the workbook off the main thread and returns
-an `ArrayBuffer`; the page turns it into a `Blob` download. On a 1000 × 4 sheet
-`XLSX.write` takes ~16 ms (bench), and that work no longer blocks typing or
-scrolling.
+generated `public/vendor/xlsx/xlsx.mini.min.js` (from the pinned npm package) with `importScripts`, serializes
+the workbook off the main thread and returns an `ArrayBuffer`; the page turns it
+into a `Blob` download. On a 1000 × 4 sheet `XLSX.write` takes ~16 ms (bench),
+and that work no longer blocks typing or scrolling.
 
 If a Worker cannot be created (old browser, Node tests), the function falls
 back to the previous dynamic `import('xlsx')` + `writeFile` path, so the public

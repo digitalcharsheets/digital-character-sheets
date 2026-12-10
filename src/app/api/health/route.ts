@@ -5,6 +5,8 @@ import { NextResponse } from 'next/server';
 
 import { getAppInfo } from '@/lib/app-info';
 import { getDataDir } from '@/lib/data-dir';
+import { readCacheStats } from '@/lib/read-cache';
+import { characterListCacheStats } from '@/lib/server-storage';
 
 /**
  * ─── LANDMARK: HEALTH ───────────────────────────────────────────────────────
@@ -34,6 +36,8 @@ export async function GET() {
   const checks = { dataDir: await checkDataDir() };
   const healthy = checks.dataDir === 'ok';
   const info = await getAppInfo();
+  const readCache = readCacheStats();
+  const listCache = characterListCacheStats();
 
   return NextResponse.json(
     {
@@ -42,6 +46,12 @@ export async function GET() {
       uptime: Math.round(process.uptime()),
       timestamp: new Date().toISOString(),
       checks,
+      // Только размеры: ни путей, ни ключей. Кэш-process-local, поэтому это
+      // диагностика для логов/мониторинга, а не контракт между инстансами.
+      cache: {
+        read: { entries: readCache.entries, max: readCache.max },
+        lists: { entries: listCache.entries, max: listCache.max },
+      },
     },
     {
       status: healthy ? 200 : 503,

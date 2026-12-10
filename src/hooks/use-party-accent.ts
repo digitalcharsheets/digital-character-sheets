@@ -3,7 +3,7 @@
 
 import { useMemo } from 'react';
 
-import { getPluginManifest } from '@/games/registry';
+import { getPluginManifest } from '@/games/plugin-manifests';
 import type { SystemId } from '@/games/types';
 import { useEditionThemeFlags } from '@/hooks/use-edition-theme';
 import { useUISettings } from '@/hooks/use-ui-settings';

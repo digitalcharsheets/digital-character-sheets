@@ -10,7 +10,7 @@ import {
 import { createDh1Defaults } from '@/games/dh1/defaults';
 import { STARTING_PACKAGES } from '@/games/dh1/starting-packages';
 import { DarkHeresyCareerPaths } from '@/games/dh1/types';
-import { translations } from '@/lib/i18n';
+import { translations } from '@/lib/i18n/translations';
 
 /**
  * ─── LANDMARK: ADEPTA SORORITAS ──────────────────────────────────────────

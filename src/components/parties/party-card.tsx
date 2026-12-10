@@ -10,8 +10,8 @@ import { EditionBadge } from '@/components/edition-badge';
 import { Badge } from '@/components/ui/badge';
 import { useTranslation } from '@/context/language-context';
 import { getGameDefinition } from '@/games/games';
-import { getGameModule } from '@/games/registry';
-import type { SystemId } from '@/games/types';
+import { pluginEditionLabel } from '@/games/plugin-api';
+import { getPluginManifest } from '@/games/plugin-manifests';
 import type { PartyView } from '@/lib/parties/types';
 import { tablePath } from '@/lib/routes';
 import { cn } from '@/lib/utils';
@@ -71,14 +71,16 @@ export function PartyCard({
   showOpenHint?: boolean;
 }) {
   const { t, tUnsafe, tPlural, language } = useTranslation();
-  const gameModule = getGameModule(party.systemId as SystemId);
-  const gameDefinition = gameModule
-    ? getGameDefinition(gameModule.gameId)
+  const manifest = getPluginManifest(party.systemId);
+  const gameDefinition = manifest
+    ? getGameDefinition(manifest.gameId)
     : undefined;
   const gameLabel = gameDefinition
     ? tUnsafe(gameDefinition.nameKey)
     : undefined;
-  const editionLabel = gameModule ? tUnsafe(gameModule.nameKey) : undefined;
+  const editionLabel = manifest
+    ? pluginEditionLabel(manifest, language, tUnsafe)
+    : undefined;
   const isGm = party.role === 'gm';
   const roleLabel = isGm ? t('parties.roleGm') : t('parties.rolePlayer');
   const RoleIcon = isGm ? Crown : UserRound;

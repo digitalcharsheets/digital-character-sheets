@@ -44,8 +44,8 @@ import { UnavailableState } from '@/components/unavailable-state';
 import { useTranslation } from '@/context/language-context';
 import { useLocalAuth } from '@/context/local-auth-context';
 import { getGameDefinition } from '@/games/games';
-import { getGameModule } from '@/games/registry';
-import type { SystemId } from '@/games/types';
+import { pluginEditionLabel } from '@/games/plugin-api';
+import { getPluginManifest } from '@/games/plugin-manifests';
 import { usePartyResource } from '@/hooks/use-party-resource';
 import type { PartySessionView } from '@/lib/parties/types';
 import type { PartyDetailView } from '@/lib/parties/views';
@@ -184,11 +184,13 @@ export default function TablePage() {
   const canEdit = isGm && !party.archivedAt;
   const canAttach = !isGm && !party.archivedAt;
   const RoleIcon = isGm ? Crown : UserRound;
-  const gameModule = getGameModule(party.systemId as SystemId);
-  const gameDefinition = gameModule
-    ? getGameDefinition(gameModule.gameId)
+  const manifest = getPluginManifest(party.systemId);
+  const gameDefinition = manifest
+    ? getGameDefinition(manifest.gameId)
     : undefined;
-  const editionLabel = gameModule ? tUnsafe(gameModule.nameKey) : undefined;
+  const editionLabel = manifest
+    ? pluginEditionLabel(manifest, language, tUnsafe)
+    : undefined;
   const gameLabel = gameDefinition
     ? tUnsafe(gameDefinition.nameKey)
     : undefined;

@@ -1,18 +1,42 @@
 import { getGameDefinition, listGameDefinitions } from './games';
-import type { GeneratedPluginRegistration, PluginManifest } from './plugin-api';
+import type { GeneratedPluginRegistration } from './plugin-api';
 import {
-  generatedFontLoaders,
-  generatedPlugins,
-  generatedUiLoaders,
-} from './registry.generated';
+  getGameModuleAsync,
+  getGamePluginAsync,
+  getLoadedGameModule,
+  getLoadedGamePluginEngine,
+  getPluginManifest,
+  listPluginManifests,
+  loadGameModule,
+  loadGamePluginEngine,
+  type AnyGameModule,
+} from './registry-meta';
+import { generatedPlugins } from './registry.sync.generated';
 import type {
   GameDefinition,
   GameId,
-  GameModule,
   GameUiSlots,
   PluginFont,
   SystemId,
 } from './types';
+
+export type { AnyGameModule } from './registry-meta';
+export {
+  getLoadedGameUiSlots,
+  getLoadedPluginFont,
+  loadGameUiSlots,
+  loadPluginFont,
+} from './registry-ui';
+export {
+  getGameModuleAsync,
+  getGamePluginAsync,
+  getLoadedGameModule,
+  getLoadedGamePluginEngine,
+  getPluginManifest,
+  listPluginManifests,
+  loadGameModule,
+  loadGamePluginEngine,
+};
 
 /**
  * ─── LANDMARK: GAME REGISTRY ───────────────────────────────────────────────
@@ -29,12 +53,6 @@ import type {
  * временный список с фиктивным модулем и доказать, что добавление редакции
  * не требует правок ядра.
  */
-
-/**
- * Модуль с «размытым» типом листа: реестру важен контракт, а не конкретная
- * форма персонажа. Конкретный тип восстанавливает вызывающий код.
- */
-export type AnyGameModule = GameModule<any>;
 
 export interface GameRegistry {
   /** Модули в порядке показа (order, затем id). */
@@ -106,91 +124,11 @@ export const gameRegistry = createGameRegistry(
 export const getGameModule = (id: SystemId): AnyGameModule | undefined =>
   gameRegistry.get(id);
 
-/** Плагин (манифест + модуль) по `systemId`. */
+/** Плагин (манифест + модуль) по `systemId` — синхронный путь переходного периода. */
 export const getGamePlugin = (
   id: SystemId,
 ): GeneratedPluginRegistration | undefined =>
   gamePlugins.find((plugin) => plugin.manifest.id === id);
-
-/**
- * Ленивые UI-слоты плагина (этап 3). Компоненты и функции слотов грузятся
- * отдельным чанком: реестр не тянет React-контекст и UI-кит в общий бандл,
- * а при ошибке загрузки хост рисует нейтральные fallback-варианты.
- */
-const uiSlotsCache = new Map<string, GameUiSlots<any>>();
-const uiSlotsLoading = new Map<string, Promise<GameUiSlots<any>>>();
-
-/** Уже загруженные слоты (для синхронного первого рендера). */
-export function getLoadedGameUiSlots(
-  id: SystemId,
-): GameUiSlots<any> | undefined {
-  return uiSlotsCache.get(id);
-}
-
-export function loadGameUiSlots(
-  id: SystemId,
-): Promise<GameUiSlots<any>> | undefined {
-  const cached = uiSlotsCache.get(id);
-  if (cached) return Promise.resolve(cached);
-  const loader = generatedUiLoaders[id];
-  if (!loader) return undefined;
-  const pending = uiSlotsLoading.get(id);
-  if (pending) return pending;
-
-  const promise = loader()
-    .then((slots) => {
-      uiSlotsCache.set(id, slots);
-      uiSlotsLoading.delete(id);
-      return slots;
-    })
-    .catch((error) => {
-      console.error(`[plugins] не удалось загрузить UI-слоты ${id}:`, error);
-      uiSlotsLoading.delete(id);
-      return {};
-    });
-  uiSlotsLoading.set(id, promise);
-  return promise;
-}
-
-const fontCache = new Map<string, PluginFont>();
-const fontLoading = new Map<string, Promise<PluginFont>>();
-
-/** Уже загруженный шрифт темы (для синхронного рендера обёртки). */
-export function getLoadedPluginFont(id: SystemId): PluginFont | undefined {
-  return fontCache.get(id);
-}
-
-/**
- * Ленивая загрузка шрифта темы (`plugin.json#ui.theme.font`). Модуль шрифта
- * может тянуть `next/font/local` и ассеты, поэтому он не попадает в общий
- * бандл; ошибка загрузки не ломает страницу — обёртка остаётся без шрифта.
- */
-export function loadPluginFont(id: SystemId): Promise<PluginFont> | undefined {
-  const cached = fontCache.get(id);
-  if (cached) return Promise.resolve(cached);
-  const loader = generatedFontLoaders[id];
-  if (!loader) return undefined;
-  const pending = fontLoading.get(id);
-  if (pending) return pending;
-
-  const promise = loader()
-    .then((font) => {
-      fontCache.set(id, font);
-      fontLoading.delete(id);
-      return font;
-    })
-    .catch((error) => {
-      console.error(`[plugins] не удалось загрузить шрифт темы ${id}:`, error);
-      fontLoading.delete(id);
-      return {};
-    });
-  fontLoading.set(id, promise);
-  return promise;
-}
-
-/** Манифест плагина по `systemId` — источник названий и порядка. */
-export const getPluginManifest = (id: SystemId): PluginManifest | undefined =>
-  getGamePlugin(id)?.manifest;
 
 export const listGamePlugins = (): readonly GeneratedPluginRegistration[] =>
   gamePlugins;
