@@ -326,6 +326,48 @@ export async function getCharactersFromServer(
   return (await loadCharacterList(userId)).map((entry) => entry.character);
 }
 
+/** Наблюдаемость кэша списков листов (health/verbose, этап 6). */
+export function characterListCacheStats(): {
+  entries: number;
+  max: number;
+} {
+  return {
+    entries: characterListCache.size,
+    max: CHARACTER_LIST_CACHE_MAX,
+  };
+}
+
+/**
+ * Дешёвая подпись списка листов для ETag: readdir + stat, без чтения и
+ * разбора файлов. Меняется при создании/удалении/правке листа, поэтому
+ * `If-None-Match` можно проверить до полного `parse+derive` (этап 6).
+ */
+export async function getCharacterListSignature(
+  userId: string,
+): Promise<string> {
+  const charsDir = getCharactersDir(userId);
+  let files: string[];
+  try {
+    files = (await fs.readdir(charsDir)).filter((file) =>
+      file.endsWith('.json'),
+    );
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') return 'empty';
+    throw error;
+  }
+  const parts = await Promise.all(
+    files.map(async (file) => {
+      try {
+        const stat = await fs.stat(path.join(charsDir, file));
+        return `${file}:${stat.size}:${Math.floor(stat.mtimeMs)}`;
+      } catch {
+        return `${file}:missing`;
+      }
+    }),
+  );
+  return parts.sort().join('|');
+}
+
 /** Карточки для `?view=summary`: без полного листа, с mtime файла. */
 export async function getCharacterSummariesFromServer(
   userId: string,

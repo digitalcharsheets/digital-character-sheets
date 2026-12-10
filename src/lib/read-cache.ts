@@ -36,6 +36,11 @@ const CACHE_TTL_MS = 5 * 60_000;
 
 const cache = new Map<string, CacheEntry>();
 
+/** Наблюдаемость кэша: размер и потолок (health/verbose, этап 6). */
+export function readCacheStats(): { entries: number; max: number } {
+  return { entries: cache.size, max: MAX_CACHE_ENTRIES };
+}
+
 function remember(key: string, entry: CacheEntry): void {
   // Повторная вставка переносит ключ в конец — это и есть LRU-порядок.
   cache.delete(key);

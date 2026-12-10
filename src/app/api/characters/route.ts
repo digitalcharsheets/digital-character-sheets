@@ -1,7 +1,11 @@
 import { NextResponse } from 'next/server';
 
 import { getGameModuleAsync } from '@/games/registry-meta';
-import { entityTag, respondWithEntityTag } from '@/lib/api/etag';
+import {
+  entityTag,
+  matchesIfNoneMatch,
+  respondWithEntityTag,
+} from '@/lib/api/etag';
 import { jsonError, unauthorized } from '@/lib/api/respond';
 import { applyCharacterOrder } from '@/lib/character-order';
 import {
@@ -16,6 +20,7 @@ import { QuotaExceededError } from '@/lib/quotas';
 import { readJsonObject } from '@/lib/security/payload';
 import { getStoredUser } from '@/lib/server-auth';
 import {
+  getCharacterListSignature,
   getCharactersFromServer,
   getCharacterSummariesFromServer,
   saveCharacterToServer,
@@ -58,14 +63,26 @@ export async function GET(request: Request) {
   // идут после заданных. Для `?view=summary` действует то же правило.
   const profile = await getStoredUser(uid);
   const order = profile?.characterOrder;
+  // ETag — по дешёвой подписи (readdir+stat) и порядку, а не по телу:
+  // совпавший If-None-Match отдаёт 304 до чтения/parse/derive листов.
+  const signature = `${await getCharacterListSignature(uid)}:${JSON.stringify(
+    order ?? null,
+  )}`;
+  const etag = entityTag(signature);
+  if (matchesIfNoneMatch(request.headers.get('if-none-match'), etag)) {
+    return new NextResponse(null, {
+      status: 304,
+      headers: { 'Cache-Control': 'private, no-cache', ETag: etag },
+    });
+  }
+
   const data = summaryView
     ? applyCharacterOrder(await getCharacterSummariesFromServer(uid), order)
     : applyCharacterOrder(await getCharactersFromServer(uid), order);
-  const body = JSON.stringify(data);
   return respondWithEntityTag(
     request,
-    body,
-    entityTag(body),
+    JSON.stringify(data),
+    etag,
     'private, no-cache',
   );
 }

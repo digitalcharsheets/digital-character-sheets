@@ -624,6 +624,8 @@ the cause — it is idempotent and never overwrites text that is already frozen.
 
 ## Scaling notes
 
+- `/api/health` reports cache sizes (read cache 512, list cache 64, with TTL
+  5 min / 60 s) — watch them after long uptime; they only grow to the maxima.
 - **One app instance per data directory.** Reads are cached in process memory
   (sessions, profiles, catalog, sheets); write-through invalidation only knows
   this process's writes, and per-sheet locks are in-process (see

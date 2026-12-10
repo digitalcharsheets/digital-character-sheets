@@ -387,3 +387,23 @@ test('@perf Excel: vendor mini immutable и без второй копии', asy
   testInfo.annotations.push({ type: 'excel-vendor', description: line });
   console.log(`[perf] excel vendor: ${line}`);
 });
+
+/** Этап 6: классы кэша — HTML no-store, статические иконки immutable. */
+test('@perf cache headers: HTML no-store, favicon/вендор immutable', async ({
+  request,
+}, testInfo) => {
+  const html = await request.get('/');
+  expect(html.status()).toBe(200);
+  expect(html.headers()['cache-control']).toContain('no-store');
+
+  const favicon = await request.get('/favicon.ico');
+  expect(favicon.status()).toBe(200);
+  expect(favicon.headers()['cache-control']).toContain('immutable');
+
+  const vendor = await request.get('/vendor/xlsx/xlsx.mini.min.js');
+  expect(vendor.headers()['cache-control']).toContain('immutable');
+
+  const line = 'HTML no-store; favicon/vendor immutable';
+  testInfo.annotations.push({ type: 'cache-headers', description: line });
+  console.log(`[perf] cache: ${line}`);
+});

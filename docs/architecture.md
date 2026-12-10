@@ -270,6 +270,11 @@ in memory. A read is a `stat` plus a signature check on `(ino, mtimeMs, size)`;
 process is visible on the next read. An external edit changes the signature and
 is picked up on the next `stat`.
 
+Bounds are explicit: the parsed-JSON cache keeps at most **512** entries with a
+5-minute TTL, the per-account list cache at most **64** lists with a 60-second
+TTL. `/api/health` exposes only their sizes (`cache.read.entries`,
+`cache.lists.entries`) plus the maxima — no paths or keys.
+
 The cache assumes **one Node process per data directory**. Write-through
 invalidation only knows this process's writes; a second process could still
 serve its own copy between edits. Session revocation and account blocking stay

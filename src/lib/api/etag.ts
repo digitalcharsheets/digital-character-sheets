@@ -25,7 +25,10 @@ export function entityTag(body: string): string {
  * `If-None-Match` может нести несколько валидаторов через запятую; слабые
  * (`W/"…"`) для сильного ETag не считаются совпадением.
  */
-function matchesIfNoneMatch(header: string | null, etag: string): boolean {
+export function matchesIfNoneMatch(
+  header: string | null,
+  etag: string,
+): boolean {
   if (!header) return false;
   return header
     .split(',')
