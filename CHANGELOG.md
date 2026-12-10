@@ -18,6 +18,25 @@ This file does not list plugin versions or game-specific changes after 0.7.0.
 Before 0.7.0, when plugins had no versions of their own, game changes were part
 of the app release and remain in the history below.
 
+## [0.39.4] - 2026-12-10
+
+### Fixed
+
+- A table moved to the trash now really appears in **Trash** on `/archive` and
+  can be restored by its owner (`GET /api/parties/trash`, `POST
+  /api/parties/trash/{id}/restore`). Before, the action only removed the
+  directory from `data/parties` and the UI had no list or restore, so the table
+  looked lost until the operator restored it.
+- The archive tabs follow the useful order **Characters → Tables → Trash**;
+  deep links stay `?tab=archive|tables|trash`.
+
+### Added
+
+- The trash tab lists the owner's deleted tables with `deletedAt`/`expiresAt`
+  and a **Restore** action; foreign or expired entries stay hidden. The
+  OpenAPI and `docs/api.md` describe both endpoints; `docs/parties.md` now says
+  the owner restores a trashed table, not only the operator.
+
 ## [0.39.3] - 2026-12-10
 
 ### Added
