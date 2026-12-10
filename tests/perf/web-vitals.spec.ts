@@ -20,6 +20,7 @@ import { expect, test } from '@playwright/test';
 const LCP_BUDGET_MS = 4000;
 const CLS_BUDGET = 0.1;
 const INPUT_BUDGET_MS = 500;
+const CHARACTER_INP_BUDGET_MS = 200;
 // Факт 2026-12-09 (стенд §2.1): /login 2384 KiB raw, 32 уникальных чанка.
 // Запас ~29%; точный бюджет «факт + 10%» фиксируется в этапе 7.
 const JS_BUDGET_BYTES = 3 * 1024 * 1024;
@@ -36,7 +37,10 @@ declare global {
       lcp: number;
       cls: number;
       firstInput: number | null;
+      events: { name: string; delay: number }[];
     };
+    __reactCommits?: () => number;
+    __resetCommits?: () => number;
     __bootWatch?: {
       seen: boolean;
       removedAt: number | null;
@@ -47,7 +51,12 @@ declare global {
 
 async function installObservers(page: import('@playwright/test').Page) {
   await page.addInitScript(() => {
-    const perf = { lcp: 0, cls: 0, firstInput: null as number | null };
+    const perf = {
+      lcp: 0,
+      cls: 0,
+      firstInput: null as number | null,
+      events: [] as { name: string; delay: number }[],
+    };
     window.__perf = perf;
 
     new PerformanceObserver((list) => {
@@ -66,19 +75,39 @@ async function installObservers(page: import('@playwright/test').Page) {
       }
     }).observe({ type: 'layout-shift', buffered: true });
 
+    const inputDelay = (
+      event: PerformanceEntry & {
+        duration: number;
+        processingStart?: number;
+      },
+    ) =>
+      event.processingStart !== undefined
+        ? event.processingStart - event.startTime + event.duration
+        : event.duration;
+
     new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) {
         const event = entry as PerformanceEntry & {
           duration: number;
           processingStart?: number;
         };
-        const delay =
-          event.processingStart !== undefined
-            ? event.processingStart - event.startTime + event.duration
-            : event.duration;
-        perf.firstInput = Math.max(perf.firstInput ?? 0, delay);
+        perf.firstInput = Math.max(perf.firstInput ?? 0, inputDelay(event));
       }
     }).observe({ type: 'first-input', buffered: true });
+
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        const event = entry as PerformanceEntry & {
+          duration: number;
+          processingStart?: number;
+        };
+        perf.events.push({ name: event.name, delay: inputDelay(event) });
+      }
+    }).observe({
+      type: 'event',
+      buffered: true,
+      durationThreshold: 16,
+    } as PerformanceObserverInit);
   });
 }
 
@@ -218,4 +247,121 @@ test('@perf /: экран запуска снимается, LCP в бюджет
   if (data.removedAt !== null) {
     expect(data.removedAt).toBeLessThan(BOOT_REMOVED_BUDGET_MS);
   }
+});
+
+/**
+ * Этап 4 (@perf): ввод в инвентаре листа с 60 строками. Перед профилированием
+ * впервые измерен «до»: на один keystroke приходится один коммит React, INP
+ * max 78 мс (этап 4, §15.11) — `memo`/виртуализация по замеру не нужны.
+ * Гейт держит INP ≤ 200 мс и число коммитов ≤ 2.
+ */
+test('@perf /character: ввод в инвентаре — INP и коммиты в бюджете', async ({
+  page,
+}, testInfo) => {
+  await page.addInitScript(() => {
+    const hook = {
+      supportsFiber: true,
+      renderers: new Map<number, unknown>(),
+      commits: 0,
+      inject(renderer: unknown) {
+        const id = Math.floor(Math.random() * 1e9);
+        hook.renderers.set(id, renderer);
+        return id;
+      },
+      onCommitFiberRoot() {
+        hook.commits += 1;
+      },
+      onCommitFiberUnmount() {},
+      onPostCommitFiberRoot() {},
+      checkDCE() {},
+    };
+    (
+      window as unknown as { __REACT_DEVTOOLS_GLOBAL_HOOK__: unknown }
+    ).__REACT_DEVTOOLS_GLOBAL_HOOK__ = hook;
+    window.__reactCommits = () => hook.commits;
+    window.__resetCommits = () => {
+      hook.commits = 0;
+      return 0;
+    };
+  });
+  await installObservers(page);
+
+  const username = `perf-inventory-${Date.now()}`;
+  const password = 'perf-inventory-1234';
+  await page.goto('/login', { waitUntil: 'domcontentloaded' });
+  await page.getByLabel('Username or Email', { exact: true }).fill(username);
+  // Аккаунта ещё нет — регистрируемся через API, затем входим через UI, чтобы
+  // cookie выставил браузер штатным путём.
+  const registered = await page.request.post('/api/auth/register', {
+    data: {
+      username,
+      password,
+      displayName: 'Perf Inventory',
+      recoveryPhrase: 'amber cobalt lantern silver ember frost',
+      consent: true,
+      privacyVersion: (await import('../../src/lib/legal/privacy'))
+        .PRIVACY_VERSION,
+      termsVersion: (await import('../../src/lib/legal/terms')).TERMS_VERSION,
+    },
+  });
+  expect(registered.status()).toBe(200);
+  await page.goto('/login', { waitUntil: 'domcontentloaded' });
+  await page.getByLabel('Username or Email', { exact: true }).fill(username);
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+  await page.waitForURL((url) => !url.pathname.startsWith('/login'), {
+    timeout: 30_000,
+  });
+
+  const created = await page.request.post('/api/characters', {
+    data: { systemId: 'dnd5e', name: 'Perf Inventory' },
+  });
+  expect(created.status()).toBe(201);
+  const characterId = (await created.json()).id as string;
+  const equipment = Array.from({ length: 60 }, (_, index) => ({
+    id: `perf-item-${index}`,
+    name: `Perf Item ${index}`,
+    status: 'default',
+  }));
+  const saved = await page.request.put(`/api/characters/${characterId}`, {
+    headers: { 'if-match': '*' },
+    data: { equipment },
+  });
+  expect(saved.status()).toBe(200);
+
+  await page.goto(`/character/${characterId}`, { waitUntil: 'networkidle' });
+  const inventory = page.locator('#inventory-box:visible').first();
+  await inventory.waitFor({ state: 'visible' });
+  for (let index = 0; index < 2; index += 1) {
+    await inventory
+      .locator('[data-testid="edit-button"]:visible')
+      .first()
+      .click();
+    await page.waitForTimeout(150);
+  }
+  const itemInput = page.locator('input[value="Perf Item 0"]').first();
+  await itemInput.scrollIntoViewIfNeeded();
+  await page.evaluate(() => {
+    window.__resetCommits?.();
+    if (window.__perf) window.__perf.events = [];
+  });
+  await itemInput.click();
+  await itemInput.pressSequentially('x');
+  await page.waitForTimeout(400);
+
+  const result = await page.evaluate(() => {
+    const events = (window.__perf?.events ?? []).filter((event) =>
+      ['keydown', 'keypress', 'input', 'beforeinput'].includes(event.name),
+    );
+    return {
+      maxInp: events.reduce((max, event) => Math.max(max, event.delay), 0),
+      commits: window.__reactCommits?.() ?? 0,
+    };
+  });
+  const line = `INP ввода ${Math.round(result.maxInp)} мс, коммитов на keystroke: ${result.commits}`;
+  testInfo.annotations.push({ type: 'character-input', description: line });
+  console.log(`[perf] /character: ${line}`);
+
+  expect(result.maxInp).toBeLessThan(CHARACTER_INP_BUDGET_MS);
+  expect(result.commits).toBeLessThanOrEqual(2);
 });
