@@ -59,6 +59,20 @@ export function SceneInitiativePanel({
   const enabled = initiative?.enabled ?? false;
   const entries = initiativeEntries(scene);
   const tokenById = new Map(scene.tokens.map((token) => [token.id, token]));
+  const groups = (
+    [
+      { kind: 'pc' as const, label: t('scenes.kindPc') },
+      { kind: 'enemy' as const, label: t('scenes.kindEnemy') },
+      { kind: 'npc' as const, label: t('scenes.kindNpc') },
+    ] as const
+  )
+    .map((group) => ({
+      ...group,
+      entries: entries.filter(
+        (entry) => tokenById.get(entry.tokenId)?.kind === group.kind,
+      ),
+    }))
+    .filter((group) => group.entries.length > 0);
   const available = scene.tokens.filter(
     (token) => !initiative?.entries.some((entry) => entry.tokenId === token.id),
   );
@@ -179,73 +193,85 @@ export function SceneInitiativePanel({
               {t('scenes.initiativeEmpty')}
             </p>
           ) : (
-            <ul className="space-y-1" data-testid="initiative-list">
-              {entries.map((entry) => {
-                const token = tokenById.get(entry.tokenId);
-                const current = initiative?.turnTokenId === entry.tokenId;
-                return (
-                  <li
-                    key={entry.tokenId}
-                    data-testid="initiative-row"
-                    className={
-                      current
-                        ? 'border-primary bg-primary-soft/40 flex items-center gap-1.5 rounded-md border px-1.5 py-1'
-                        : 'border-border flex items-center gap-1.5 rounded-md border px-1.5 py-1'
-                    }
-                  >
-                    <Button
-                      type="button"
-                      size="icon-xs"
-                      variant={current ? 'secondary' : 'ghost'}
-                      disabled={readOnly}
-                      aria-label={t('scenes.initiativeMakeCurrent')}
-                      title={t('scenes.initiativeMakeCurrent')}
-                      onClick={() =>
-                        onSceneChange(setInitiativeTurn(scene, entry.tokenId))
-                      }
-                    >
-                      <Play className="h-3.5 w-3.5" aria-hidden />
-                    </Button>
-                    <span className="min-w-0 flex-1 truncate text-xs">
-                      {token?.label ?? entry.tokenId}
-                    </span>
-                    <Input
-                      type="number"
-                      className="h-7 w-16 text-xs"
-                      min={-999}
-                      max={999}
-                      value={entry.value}
-                      disabled={readOnly}
-                      aria-label={t('scenes.initiativeValue')}
-                      onChange={(event) =>
-                        onSceneChange(
-                          updateInitiativeEntry(
-                            scene,
-                            entry.tokenId,
-                            Number(event.target.value),
-                          ),
-                        )
-                      }
-                    />
-                    <Button
-                      type="button"
-                      size="icon-xs"
-                      variant="ghost"
-                      disabled={readOnly}
-                      aria-label={t('scenes.initiativeRemove')}
-                      title={t('scenes.initiativeRemove')}
-                      onClick={() =>
-                        onSceneChange(
-                          removeInitiativeEntry(scene, entry.tokenId),
-                        )
-                      }
-                    >
-                      <X className="h-3.5 w-3.5" aria-hidden />
-                    </Button>
-                  </li>
-                );
-              })}
-            </ul>
+            <div className="space-y-3" data-testid="initiative-list">
+              {groups.map((group) => (
+                <div key={group.kind} className="space-y-1">
+                  <p className="text-muted-foreground text-[10px] font-semibold tracking-widest uppercase">
+                    {group.label}
+                  </p>
+                  <ul className="space-y-1">
+                    {group.entries.map((entry) => {
+                      const token = tokenById.get(entry.tokenId);
+                      const current = initiative?.turnTokenId === entry.tokenId;
+                      return (
+                        <li
+                          key={entry.tokenId}
+                          data-testid="initiative-row"
+                          data-kind={group.kind}
+                          className={
+                            current
+                              ? 'border-primary bg-primary-soft/40 flex min-h-9 items-center gap-1.5 rounded-md border px-1.5 py-1'
+                              : 'border-border flex min-h-9 items-center gap-1.5 rounded-md border px-1.5 py-1'
+                          }
+                        >
+                          <Button
+                            type="button"
+                            size="icon-xs"
+                            variant={current ? 'secondary' : 'ghost'}
+                            disabled={readOnly}
+                            aria-label={t('scenes.initiativeMakeCurrent')}
+                            title={t('scenes.initiativeMakeCurrent')}
+                            onClick={() =>
+                              onSceneChange(
+                                setInitiativeTurn(scene, entry.tokenId),
+                              )
+                            }
+                          >
+                            <Play className="h-3.5 w-3.5" aria-hidden />
+                          </Button>
+                          <span className="min-w-0 flex-1 truncate text-xs">
+                            {token?.label ?? entry.tokenId}
+                          </span>
+                          <Input
+                            type="number"
+                            className="h-7 w-16 shrink-0 text-xs tabular-nums"
+                            min={-999}
+                            max={999}
+                            value={entry.value}
+                            disabled={readOnly}
+                            aria-label={t('scenes.initiativeValue')}
+                            onChange={(event) =>
+                              onSceneChange(
+                                updateInitiativeEntry(
+                                  scene,
+                                  entry.tokenId,
+                                  Number(event.target.value),
+                                ),
+                              )
+                            }
+                          />
+                          <Button
+                            type="button"
+                            size="icon-xs"
+                            variant="ghost"
+                            disabled={readOnly}
+                            aria-label={t('scenes.initiativeRemove')}
+                            title={t('scenes.initiativeRemove')}
+                            onClick={() =>
+                              onSceneChange(
+                                removeInitiativeEntry(scene, entry.tokenId),
+                              )
+                            }
+                          >
+                            <X className="h-3.5 w-3.5" aria-hidden />
+                          </Button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ))}
+            </div>
           )}
 
           {available.length > 0 ? (

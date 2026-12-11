@@ -18,6 +18,33 @@ This file does not list plugin versions or game-specific changes after 0.7.0.
 Before 0.7.0, when plugins had no versions of their own, game changes were part
 of the app release and remain in the history below.
 
+## [0.42.0] - 2026-12-12
+
+### Added
+
+- **Scene folders, drag reorder and “last scene” memory.** The GM list can
+  group scenes by an optional folder (`folder`, up to 40 chars, edited in the
+  scene inspector), drag scenes into a saved order (`PUT
+  /api/parties/{id}/scenes/order`, `sceneOrder`, `scenesRev` bumped) and returns
+  to the last scene opened in this browser (per table; the order and folders
+  stay server-side). The scene cap grows to **50**.
+- **Initiative is grouped by token kind.** Rows are grouped under
+  “Players / Enemies / NPCs” headings with fixed-height rows and a fixed value
+  column, so the list stops jumping while values change.
+- **DH1/DH2 party cards show Fatigue instead of Insanity.** The third vital in
+  the character/TV card is “Усталость” (fatigue current); critical conditions
+  remain, the duplicate fatigue condition badge is gone.
+
+### Changed
+
+- **The TV map lost its header strip.** The scene name/grid line above the map
+  is gone; grid size and scale moved to the bottom-right corner next to the
+  surface legend (grid is still configurable in the scene settings).
+- **The scene point budget is 600 per scene** (was 5000), matching real table
+  maps and keeping the editor responsive; all limits and docs updated.
+- **“HP hidden” is no longer printed** on TV stage cards when a token keeps its
+  HP hidden — the absence of the bar is enough.
+
 ## [0.41.9] - 2026-12-11
 
 ### Changed

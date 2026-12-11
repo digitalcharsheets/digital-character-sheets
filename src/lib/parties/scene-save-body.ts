@@ -8,6 +8,7 @@ export interface SceneSaveBody {
   primitives: SceneRecord['primitives'];
   tokens: SceneRecord['tokens'];
   visibleToPlayers: boolean;
+  folder?: string;
   initiative?: SceneRecord['initiative'];
 }
 
@@ -30,6 +31,7 @@ export function sceneSaveBody(scene: SceneRecord): SceneSaveBody {
       return rest;
     }),
     visibleToPlayers: scene.visibleToPlayers,
+    ...(scene.folder === undefined ? {} : { folder: scene.folder }),
     ...(scene.initiative === undefined ? {} : { initiative: scene.initiative }),
   };
 }

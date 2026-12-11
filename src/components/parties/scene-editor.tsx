@@ -131,6 +131,9 @@ export function SceneEditor({
                       (token) => token.visible,
                     ).length,
                     visibleToPlayers: saved.visibleToPlayers,
+                    ...(saved.folder === undefined
+                      ? { folder: undefined }
+                      : { folder: saved.folder }),
                   }
                 : item,
             ),
@@ -160,15 +163,37 @@ export function SceneEditor({
   // иначе `loadScene` в эффекте зацикливал бы GET.
   const { markDirty, reset: resetSceneSave, saveNow } = saveController;
 
-  const applyList = useCallback((next: SceneListData) => {
-    setList(next);
-    setSelectedId((current) => {
-      if (current && next.scenes.some((item) => item.id === current)) {
-        return current;
-      }
-      return next.scenes[0]?.id ?? null;
-    });
-  }, []);
+  const applyList = useCallback(
+    (next: SceneListData) => {
+      setList(next);
+      setSelectedId((current) => {
+        if (current && next.scenes.some((item) => item.id === current)) {
+          return current;
+        }
+        let remembered: string | null = null;
+        try {
+          remembered = window.localStorage.getItem(`dcs:last-scene:${partyId}`);
+        } catch {
+          remembered = null;
+        }
+        if (remembered && next.scenes.some((item) => item.id === remembered)) {
+          return remembered;
+        }
+        return next.scenes[0]?.id ?? null;
+      });
+    },
+    [partyId],
+  );
+
+  // Мастер возвращается к последней сцене, с которой работал, а не к первой.
+  useEffect(() => {
+    if (!selectedId) return;
+    try {
+      window.localStorage.setItem(`dcs:last-scene:${partyId}`, selectedId);
+    } catch {
+      // Приватный режим без localStorage: просто остаёмся на активной сцене.
+    }
+  }, [partyId, selectedId]);
 
   const loadList = useCallback(async () => {
     try {
@@ -187,6 +212,29 @@ export function SceneEditor({
       setListError(true);
     }
   }, [applyList, partyId]);
+
+  const reorderScenes = useCallback(
+    async (ids: string[]) => {
+      if (!list) return;
+      const byId = new Map(list.scenes.map((item) => [item.id, item]));
+      const scenes = ids
+        .map((id) => byId.get(id))
+        .filter((item): item is SceneSummaryView => item !== undefined);
+      setList({ ...list, scenes });
+      try {
+        const response = await fetch(`/api/parties/${partyId}/scenes/order`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ids }),
+        });
+        if (!response.ok) throw new Error(`scenes order ${response.status}`);
+      } catch {
+        toast({ variant: 'destructive', title: t('scenes.saveError') });
+        await loadList();
+      }
+    },
+    [list, loadList, partyId, t, toast],
+  );
 
   useEffect(() => {
     const kickoff = window.setTimeout(() => void loadList(), 0);

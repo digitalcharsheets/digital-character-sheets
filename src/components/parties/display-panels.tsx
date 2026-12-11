@@ -222,13 +222,7 @@ export function DisplayStagePanel({
                   {token.characterName}
                 </p>
               ) : null}
-              {token.vitals ? (
-                <HpBar vitals={token.vitals} />
-              ) : token.showHp ? null : (
-                <p className="text-muted-foreground mt-1 text-xs">
-                  {t('display.hpHidden')}
-                </p>
-              )}
+              {token.vitals ? <HpBar vitals={token.vitals} /> : null}
               <Conditions conditions={token.conditions} />
             </article>
           );

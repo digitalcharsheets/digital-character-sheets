@@ -3,7 +3,7 @@ import type { PartySummaryCondition, PartySummaryData } from '@/games/types';
 import type { DH2Character } from './types';
 
 /**
- * Витрина листа Dark Heresy 2e: раны, Судьба и Безумие плюс критические
+ * Витрина листа Dark Heresy 2e: раны, Судьба и Усталость плюс критические
  * раны/усталость. Редакция отдельная: подписи и усталость (`fatigue2nd`)
  * не переиспользуются из dh1.
  */
@@ -40,9 +40,9 @@ export function dh2PartySummary(character: DH2Character): PartySummaryData {
         value: `${character.fatePoints.current}/${character.fatePoints.max}`,
       },
       {
-        id: 'insanity',
-        labelKey: 'dh2.party.insanity',
-        value: String(character.insanityPoints.total),
+        id: 'fatigue',
+        labelKey: 'dh2.party.fatigue',
+        value: String(character.fatigue2nd?.current ?? 0),
       },
     ],
     conditions: conditions.slice(0, 5),

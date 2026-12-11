@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { PartyRecordV1 } from '@/lib/parties/record';
+import { SCENE_LIMITS } from '@/lib/parties/scene-limits';
 import { createPartyScene, updatePartyScene } from '@/lib/parties/scenes';
 
 import { removeDir, useTempDataDir } from '@tests/support';
@@ -197,11 +198,13 @@ describe('сцена: лимиты и проверки', () => {
 
   it('держит не больше сцен на стол', async () => {
     let current = party;
-    for (let index = 0; index < 20; index += 1) {
+    for (let index = 0; index < SCENE_LIMITS.scenesPerParty; index += 1) {
       current = (await createScene(current, gmUid, `Сцена ${index}`)).party;
     }
     const error = await expectSceneError(
-      createPartyScene(current, gmUid, { name: '21' }),
+      createPartyScene(current, gmUid, {
+        name: String(SCENE_LIMITS.scenesPerParty + 1),
+      }),
     );
     expect(error.status).toBe(409);
     expect(error.reason).toBe('quota_exceeded');

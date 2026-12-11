@@ -494,6 +494,16 @@ function migratePrimitiveV1(value: unknown): unknown {
  * сцена обязана остаться читаемой. Такая связь отбрасывается в памяти
  * (токен остаётся с подписью), а не превращает весь файл в карантин.
  */
+/** Папка сцены: до 40 символов, пустая строка = без папки. */
+function normalizeFolder(value: unknown): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== 'string') invalid('scene.folder must be a string');
+  const trimmed = value.trim();
+  if (trimmed === '') return undefined;
+  if ([...trimmed].length > 40) invalid('scene.folder is too long');
+  return trimmed;
+}
+
 function normalizeToken(
   value: unknown,
   grid: SceneGrid,
@@ -757,6 +767,7 @@ function parseSceneValue(
   ) {
     invalid('scene.visibleToPlayers must be a boolean');
   }
+  const folder = normalizeFolder(value.folder);
   const allTokenIds = new Set(tokens.map((token) => token.id));
   const initiative =
     value.initiative === undefined
@@ -772,6 +783,7 @@ function parseSceneValue(
     primitives,
     tokens,
     visibleToPlayers: value.visibleToPlayers === true,
+    ...(folder === undefined ? {} : { folder }),
     ...(initiative === undefined ? {} : { initiative }),
     rev: value.rev,
     createdAt: toIso(value.createdAt),
@@ -928,6 +940,26 @@ function sortByCreatedAt<T extends { createdAt: string; id: string }>(
   );
 }
 
+function sortBySceneOrder(
+  records: SceneRecord[],
+  order: readonly string[] | undefined,
+): SceneRecord[] {
+  const index = new Map((order ?? []).map((id, position) => [id, position]));
+  return [...records].sort((left, right) => {
+    const leftIndex = index.get(left.id);
+    const rightIndex = index.get(right.id);
+    if (leftIndex !== undefined || rightIndex !== undefined) {
+      return (
+        (leftIndex ?? Number.MAX_SAFE_INTEGER) -
+        (rightIndex ?? Number.MAX_SAFE_INTEGER)
+      );
+    }
+    return left.createdAt === right.createdAt
+      ? left.id.localeCompare(right.id)
+      : left.createdAt.localeCompare(right.createdAt);
+  });
+}
+
 async function readScenes(
   partyId: string,
   memberIds: ReadonlySet<string>,
@@ -950,7 +982,10 @@ export async function listPartyScenes(
   actorUid: string,
 ): Promise<SceneList> {
   assertGm(party, actorUid);
-  const records = await readScenes(party.id, memberIdsOf(party));
+  const records = sortBySceneOrder(
+    await readScenes(party.id, memberIdsOf(party)),
+    party.sceneOrder,
+  );
   const activeSceneId = party.activeSceneId ?? null;
   return {
     scenes: records.map((record) => ({
@@ -966,6 +1001,7 @@ export async function listPartyScenes(
       visibleTokenCount: record.tokens.filter((token) => token.visible).length,
       active: record.id === activeSceneId,
       visibleToPlayers: record.visibleToPlayers,
+      ...(record.folder === undefined ? {} : { folder: record.folder }),
     })),
     activeSceneId,
     scenesRev: party.scenesRev,
@@ -1111,6 +1147,7 @@ export async function createPartyScene(
       (fresh) => ({
         ...fresh,
         scenesRev: fresh.scenesRev + 1,
+        sceneOrder: [...(fresh.sceneOrder ?? []), record.id],
         ...(keepActive ? {} : { activeSceneId: record.id }),
       }),
       { locked: true, keepRevision: true, nowMs },
@@ -1183,6 +1220,11 @@ export async function updatePartyScene(
       ...(patch.visibleToPlayers === undefined
         ? {}
         : { visibleToPlayers: patch.visibleToPlayers }),
+      ...(patch.folder === undefined
+        ? {}
+        : patch.folder === null
+          ? { folder: undefined }
+          : { folder: patch.folder }),
       ...(patch.initiative === undefined
         ? {}
         : { initiative: patch.initiative }),
@@ -1244,6 +1286,9 @@ export async function deletePartyScene(
       party.id,
       (fresh) => {
         const next = { ...fresh, scenesRev: fresh.scenesRev + 1 };
+        if (next.sceneOrder) {
+          next.sceneOrder = next.sceneOrder.filter((id) => id !== sceneId);
+        }
         if (nextActive === null) delete next.activeSceneId;
         else next.activeSceneId = nextActive;
         return next;
@@ -1257,6 +1302,63 @@ export async function deletePartyScene(
       activeSceneId: updated.activeSceneId ?? null,
       scenesRev: updated.scenesRev,
     };
+  });
+}
+
+/** Сохранить порядок сцен мастера (перетаскивание в списке). */
+export async function reorderPartyScenes(
+  party: PartyRecordV1,
+  actorUid: string,
+  ids: unknown,
+  options: { nowMs?: number } = {},
+): Promise<SceneList> {
+  assertGm(party, actorUid);
+  assertWritable(party);
+  if (
+    !Array.isArray(ids) ||
+    ids.length > SCENE_LIMITS.scenesPerParty ||
+    !ids.every((id) => isSceneId(id)) ||
+    new Set(ids).size !== ids.length
+  ) {
+    throw new PartySceneError(
+      400,
+      'invalid_payload',
+      'ids must be unique scene ids.',
+    );
+  }
+  const order = ids as string[];
+  return withSheetLock(`party:${party.id}`, async () => {
+    const current = await readPartyRecord(party.id);
+    if (!current) {
+      throw new PartySceneError(404, 'not_found', 'Party not found.');
+    }
+    assertGm(current, actorUid);
+    assertWritable(current);
+    const files = await listSceneFiles(party.id);
+    const existing = new Set(files.map((file) => file.id));
+    if (
+      order.length !== existing.size ||
+      order.some((id) => !existing.has(id))
+    ) {
+      throw new PartySceneError(
+        409,
+        'rev_mismatch',
+        'The scene set changed; reload the list.',
+      );
+    }
+    const updated = await updateParty(
+      party.id,
+      (fresh) => ({
+        ...fresh,
+        sceneOrder: order,
+        scenesRev: fresh.scenesRev + 1,
+      }),
+      { locked: true, keepRevision: true, nowMs: options.nowMs },
+    );
+    if (!updated) {
+      throw new PartySceneError(404, 'not_found', 'Party not found.');
+    }
+    return listPartyScenes(updated, actorUid);
   });
 }
 
@@ -1353,6 +1455,9 @@ function parseScenePatch(
   }
   if (input.tokens !== undefined) {
     patch.tokens = parseTokens(input.tokens, patch.grid ?? grid);
+  }
+  if (input.folder !== undefined) {
+    patch.folder = normalizeFolder(input.folder) ?? null;
   }
   if (input.visibleToPlayers !== undefined) {
     if (typeof input.visibleToPlayers !== 'boolean') {

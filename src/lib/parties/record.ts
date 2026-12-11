@@ -150,6 +150,8 @@ export interface PartyRecordV1 {
   scenesRev: number;
   /** Активная сцена — одна на стол; `undefined` — ещё ни одна не выбрана. */
   activeSceneId?: string;
+  /** Порядок сцен для списка мастера (id в нужном порядке). */
+  sceneOrder?: string[];
   /**
    * Read-only ссылка для экрана игроков: на диске только SHA-256 токена.
    * `undefined` — ссылка не выпущена или отозвана.
@@ -505,6 +507,10 @@ export function normalizePartyRecord(value: unknown): PartyRecordV1 | null {
   };
   if (isSceneId(value.activeSceneId)) {
     record.activeSceneId = value.activeSceneId;
+  }
+  if (Array.isArray(value.sceneOrder)) {
+    const ids = value.sceneOrder.filter((id): id is string => isSceneId(id));
+    if (ids.length === value.sceneOrder.length) record.sceneOrder = ids;
   }
   const display = normalizeDisplay(value.display);
   if (display) record.display = display;

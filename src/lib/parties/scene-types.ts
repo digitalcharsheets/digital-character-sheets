@@ -153,6 +153,8 @@ export interface SceneRecord {
    * игрок видит только то, что мастер разрешил явно.
    */
   visibleToPlayers: boolean;
+  /** Папка/тема для группировки в списке мастера; отсутствует — без папки. */
+  folder?: string;
   /** Трекер инициативы этой сцены; отсутствует, если бой не заводили. */
   initiative?: SceneInitiative;
   rev: number;
@@ -176,6 +178,8 @@ export interface SceneSummaryView {
   active: boolean;
   /** Сцена разрешена игрокам во вкладке «Сцены». */
   visibleToPlayers: boolean;
+  /** Папка в списке мастера. */
+  folder?: string;
 }
 
 /** Что видит игрок в списке сцен: без счётчиков и скрытых токенов. */
@@ -206,5 +210,6 @@ export interface ScenePatch {
   primitives?: ScenePrimitive[];
   tokens?: SceneToken[];
   visibleToPlayers?: boolean;
+  folder?: string | null;
   initiative?: SceneInitiative;
 }

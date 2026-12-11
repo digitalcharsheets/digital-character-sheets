@@ -5,7 +5,7 @@
  */
 export const SCENE_LIMITS = {
   /** Сцен на один стол. Активная — одна, остальные ждут переключения. */
-  scenesPerParty: 20,
+  scenesPerParty: 50,
   /** Примитивов (фигуры и метки) в сцене. */
   primitivesPerScene: 300,
   /** Токенов (PC/NPC/враг) в сцене. */
@@ -15,7 +15,7 @@ export const SCENE_LIMITS = {
   /** Меньше двух точек — не линия и не полигон. */
   minPointsPerPrimitive: 2,
   /** Сумма точек всех контуров: ограничивает файл и рендер. */
-  totalPointsPerScene: 5000,
+  totalPointsPerScene: 600,
   /** Название сцены, подпись зоны и метка токена. */
   nameChars: 80,
   labelChars: 80,

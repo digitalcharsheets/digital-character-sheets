@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 
-import { Plus } from 'lucide-react';
+import { Folder, GripVertical, Plus } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -34,6 +34,7 @@ export function SceneList({
   creating = false,
   onSelect,
   onCreate,
+  onReorder,
 }: {
   scenes: SceneSummaryView[];
   activeSceneId: string | null;
@@ -42,10 +43,25 @@ export function SceneList({
   creating?: boolean;
   onSelect: (id: string) => void;
   onCreate: (name: string) => void;
+  /** Новый порядок id после перетаскивания. */
+  onReorder?: (ids: string[]) => void;
 }) {
   const { t } = useTranslation();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [name, setName] = useState('');
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+
+  const moveScene = (targetId: string) => {
+    if (!draggingId || draggingId === targetId || !onReorder) return;
+    const ids = scenes.map((scene) => scene.id);
+    const from = ids.indexOf(draggingId);
+    const to = ids.indexOf(targetId);
+    if (from < 0 || to < 0) return;
+    ids.splice(from, 1);
+    ids.splice(to, 0, draggingId);
+    onReorder(ids);
+    setDraggingId(null);
+  };
 
   const submit = () => {
     const trimmed = name.trim();
@@ -78,44 +94,86 @@ export function SceneList({
             <p className="mt-1">{t('scenes.emptyHint')}</p>
           </div>
         ) : null}
-        {scenes.map((scene) => {
+        {scenes.map((scene, index) => {
           const active = scene.id === activeSceneId;
           const selected = scene.id === selectedId;
+          const previous = scenes[index - 1];
+          const folder = scene.folder?.trim();
+          const startFolder =
+            folder && folder !== previous?.folder?.trim() ? folder : null;
           return (
-            <Button
-              key={scene.id}
-              type="button"
-              variant="ghost"
-              data-testid="scene-list-item"
-              aria-current={selected ? 'true' : undefined}
-              onClick={() => onSelect(scene.id)}
-              className={cn(
-                'border-border hover:bg-muted/50 h-auto w-full flex-col items-start justify-start rounded-md border px-3 py-2 text-left',
-                selected && 'border-primary bg-primary-soft/40',
-              )}
-            >
-              <span className="flex items-center justify-between gap-2">
-                <span className="truncate text-sm font-medium">
-                  {scene.name}
-                </span>
-                {active ? (
-                  <Badge variant="success" className="shrink-0">
-                    {t('scenes.onScreen')}
-                  </Badge>
-                ) : null}
-              </span>
-              <span className="text-muted-foreground mt-0.5 block text-xs tabular-nums">
-                {t('display.grid', {
-                  size: scene.grid.size,
-                  unit:
-                    scene.grid.unit === 'ft'
-                      ? t('scenes.unitFt')
-                      : t('scenes.unitM'),
-                  cols: scene.grid.cols,
-                  rows: scene.grid.rows,
-                })}
-              </span>
-            </Button>
+            <div key={scene.id} className="space-y-1">
+              {startFolder ? (
+                <p className="text-muted-foreground flex items-center gap-1 px-1 pt-1 text-[11px] font-semibold tracking-wide uppercase">
+                  <Folder className="h-3 w-3" aria-hidden />
+                  {startFolder}
+                </p>
+              ) : null}
+              <div
+                draggable={!readOnly && Boolean(onReorder)}
+                onDragStart={(event) => {
+                  setDraggingId(scene.id);
+                  event.dataTransfer.effectAllowed = 'move';
+                }}
+                onDragOver={(event) => {
+                  if (!draggingId || draggingId === scene.id) return;
+                  event.preventDefault();
+                  event.dataTransfer.dropEffect = 'move';
+                }}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  moveScene(scene.id);
+                }}
+                onDragEnd={() => setDraggingId(null)}
+                className={cn(
+                  'flex items-stretch gap-1',
+                  draggingId === scene.id && 'opacity-50',
+                )}
+              >
+                {readOnly || !onReorder ? null : (
+                  <span
+                    aria-hidden
+                    data-testid="scene-drag-handle"
+                    className="text-muted-foreground flex w-5 shrink-0 cursor-grab items-center justify-center"
+                  >
+                    <GripVertical className="h-4 w-4" />
+                  </span>
+                )}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  data-testid="scene-list-item"
+                  aria-current={selected ? 'true' : undefined}
+                  onClick={() => onSelect(scene.id)}
+                  className={cn(
+                    'border-border hover:bg-muted/50 h-auto min-w-0 flex-1 flex-col items-start justify-start rounded-md border px-3 py-2 text-left',
+                    selected && 'border-primary bg-primary-soft/40',
+                  )}
+                >
+                  <span className="flex w-full items-center justify-between gap-2">
+                    <span className="truncate text-sm font-medium">
+                      {scene.name}
+                    </span>
+                    {active ? (
+                      <Badge variant="success" className="shrink-0">
+                        {t('scenes.onScreen')}
+                      </Badge>
+                    ) : null}
+                  </span>
+                  <span className="text-muted-foreground mt-0.5 block text-xs tabular-nums">
+                    {t('display.grid', {
+                      size: scene.grid.size,
+                      unit:
+                        scene.grid.unit === 'ft'
+                          ? t('scenes.unitFt')
+                          : t('scenes.unitM'),
+                      cols: scene.grid.cols,
+                      rows: scene.grid.rows,
+                    })}
+                  </span>
+                </Button>
+              </div>
+            </div>
           );
         })}
       </div>

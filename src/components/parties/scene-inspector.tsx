@@ -281,6 +281,26 @@ export function SceneInspector({
         </div>
         <div className="mt-2 space-y-2">
           <div className="space-y-1">
+            <Label htmlFor="scene-folder">{t('scenes.folder')}</Label>
+            <Input
+              id="scene-folder"
+              value={scene.folder ?? ''}
+              maxLength={40}
+              disabled={readOnly}
+              placeholder={t('scenes.folderPlaceholder')}
+              onChange={(event) =>
+                onSceneChange({
+                  ...scene,
+                  folder:
+                    event.target.value.trim() === ''
+                      ? undefined
+                      : event.target.value,
+                })
+              }
+            />
+          </div>
+
+          <div className="space-y-1">
             <Label htmlFor="scene-name">{t('scenes.sceneName')}</Label>
             <Input
               id="scene-name"

@@ -300,24 +300,6 @@ export function DisplayScreen({
         </div>
 
         <section className="border-border bg-card order-1 flex aspect-[4/3] min-h-0 flex-col overflow-hidden rounded-lg border md:col-span-2 md:aspect-auto lg:order-2 lg:col-span-1 lg:h-full">
-          <div className="border-border text-muted-foreground flex shrink-0 items-center justify-between border-b px-4 py-2 text-xs">
-            <span className="truncate">
-              {scene?.name ?? t('display.emptyScene')}
-            </span>
-            {scene ? (
-              <span className="shrink-0 tabular-nums">
-                {t('display.grid', {
-                  size: scene.grid.size,
-                  unit:
-                    scene.grid.unit === 'ft'
-                      ? t('display.unitFt')
-                      : t('display.unitM'),
-                  cols: scene.grid.cols,
-                  rows: scene.grid.rows,
-                })}
-              </span>
-            ) : null}
-          </div>
           <div
             className="relative min-h-0 flex-1"
             style={{
@@ -347,7 +329,20 @@ export function DisplayScreen({
               </div>
             )}
             {scene ? (
-              <SceneLegend className="absolute bottom-3 left-3" />
+              <>
+                <SceneLegend className="absolute bottom-3 left-3" />
+                <span className="bg-card/85 text-muted-foreground absolute right-3 bottom-3 rounded px-2 py-1 text-[11px] tabular-nums">
+                  {t('display.grid', {
+                    size: scene.grid.size,
+                    unit:
+                      scene.grid.unit === 'ft'
+                        ? t('display.unitFt')
+                        : t('display.unitM'),
+                    cols: scene.grid.cols,
+                    rows: scene.grid.rows,
+                  })}
+                </span>
+              </>
             ) : null}
           </div>
         </section>

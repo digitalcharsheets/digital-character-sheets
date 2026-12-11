@@ -3,7 +3,7 @@ import type { PartySummaryCondition, PartySummaryData } from '@/games/types';
 import type { DH1Character } from './types';
 
 /**
- * Витрина листа Dark Heresy 1e: раны, Судьба и Безумие плюс критические
+ * Витрина листа Dark Heresy 1e: раны, Судьба и Усталость плюс критические
  * раны/усталость. Инициативы нет — она не часть контракта стола.
  */
 export function dh1PartySummary(character: DH1Character): PartySummaryData {
@@ -39,9 +39,9 @@ export function dh1PartySummary(character: DH1Character): PartySummaryData {
         value: `${character.fatePoints.current}/${character.fatePoints.max}`,
       },
       {
-        id: 'insanity',
-        labelKey: 'dh1.party.insanity',
-        value: String(character.insanityPoints.total),
+        id: 'fatigue',
+        labelKey: 'dh1.party.fatigue',
+        value: String(character.fatigue1st?.current ?? 0),
       },
     ],
     conditions: conditions.slice(0, 5),

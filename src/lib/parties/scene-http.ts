@@ -35,6 +35,22 @@ function sceneFailure(error: unknown): NextResponse | null {
   return null;
 }
 
+function sceneListJson(list: {
+  scenes: unknown;
+  activeSceneId: string | null;
+  scenesRev: number;
+}): NextResponse {
+  return NextResponse.json(
+    {
+      success: true,
+      scenes: list.scenes,
+      activeSceneId: list.activeSceneId,
+      scenesRev: list.scenesRev,
+    },
+    { headers: NO_STORE },
+  );
+}
+
 export async function handleSceneList(
   request: Request,
   params: Promise<{ id: string }>,
@@ -42,20 +58,40 @@ export async function handleSceneList(
 ): Promise<Response> {
   return withPartyContext(request, params, async (context) => {
     try {
-      const list = (await load(context)) as {
-        scenes: unknown;
-        activeSceneId: string | null;
-        scenesRev: number;
-      };
-      return NextResponse.json(
-        {
-          success: true,
-          scenes: list.scenes,
-          activeSceneId: list.activeSceneId,
-          scenesRev: list.scenesRev,
+      return sceneListJson(
+        (await load(context)) as {
+          scenes: unknown;
+          activeSceneId: string | null;
+          scenesRev: number;
         },
-        { headers: NO_STORE },
       );
+    } catch (error) {
+      const response = sceneFailure(error);
+      if (response) return response;
+      throw error;
+    }
+  });
+}
+
+export async function handleSceneReorder(
+  request: Request,
+  params: Promise<{ id: string }>,
+  reorder: (
+    context: PartyRouteContext,
+    ids: unknown,
+  ) => Promise<{
+    scenes: unknown;
+    activeSceneId: string | null;
+    scenesRev: number;
+  }>,
+): Promise<Response> {
+  return withPartyContext(request, params, async (context) => {
+    try {
+      const parsed = await readJsonObject(request, MAX_PARTY_BODY_BYTES);
+      if (!parsed.ok) {
+        return jsonError(parsed.status, parsed.error, parsed.reason);
+      }
+      return sceneListJson(await reorder(context, parsed.body.ids));
     } catch (error) {
       const response = sceneFailure(error);
       if (response) return response;

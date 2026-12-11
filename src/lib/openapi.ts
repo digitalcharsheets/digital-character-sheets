@@ -2174,6 +2174,11 @@ export const openApiDocument = {
             description:
               'Whether the players’ Scenes tab lists this scene (default false).',
           },
+          folder: {
+            type: 'string',
+            maxLength: 40,
+            description: 'Optional folder for grouping scenes in the GM list.',
+          },
           initiative: ref('SceneInitiative'),
           rev: { type: 'integer', minimum: 1 },
           createdAt: { type: 'string', format: 'date-time' },
@@ -2218,6 +2223,11 @@ export const openApiDocument = {
           visibleToPlayers: {
             type: 'boolean',
             description: 'The scene is listed in the players’ Scenes tab.',
+          },
+          folder: {
+            type: 'string',
+            maxLength: 40,
+            description: 'Optional folder for grouping in the GM list.',
           },
         },
         additionalProperties: false,
@@ -2318,6 +2328,10 @@ export const openApiDocument = {
             items: ref('SceneToken'),
           },
           visibleToPlayers: { type: 'boolean' },
+          folder: {
+            oneOf: [{ type: 'string', maxLength: 40 }, { type: 'null' }],
+            description: '`null` or an empty string clears the folder.',
+          },
           initiative: ref('SceneInitiative'),
         },
         additionalProperties: false,
@@ -4787,7 +4801,7 @@ export const openApiDocument = {
         operationId: 'listPartyScenes',
         summary: 'Scenes of a table',
         description:
-          'GM only. Returns summaries (no primitives/tokens) ordered by creation time plus `activeSceneId` and `scenesRev`. A broken scene file is quarantined and skipped; a newer version is left untouched. Archived parties stay readable.',
+          'GM only. Returns summaries (no primitives/tokens) ordered by `sceneOrder` (creation time for the rest) plus `activeSceneId` and `scenesRev`. A broken scene file is quarantined and skipped; a newer version is left untouched. Archived parties stay readable.',
         parameters: [paramRef('PartyId')],
         responses: {
           200: jsonResponse('Scenes.', ref('SceneListResponse')),
@@ -4802,7 +4816,7 @@ export const openApiDocument = {
         operationId: 'createPartyScene',
         summary: 'Create a scene',
         description:
-          'GM only. Defaults: 24×16 grid, 5 ft cells, `stone-dark` background, empty primitives and tokens. The first scene — or one replacing a vanished active scene — becomes active. Limits: 20 scenes per table, 300 primitives, 64 tokens, 64 points per primitive, 1 MiB per scene file.',
+          'GM only. Defaults: 24×16 grid, 1 m cells, `stone-dark` background, empty primitives and tokens. The first scene — or one replacing a vanished active scene — becomes active. Limits: 50 scenes per table, 300 primitives, 64 tokens, 64 points per primitive, 600 points per scene, 1 MiB per scene file.',
         parameters: [paramRef('PartyId')],
         requestBody: jsonBody(ref('SceneCreateRequest')),
         responses: {
@@ -4813,6 +4827,39 @@ export const openApiDocument = {
           404: { $ref: '#/components/responses/NotFound' },
           409: errorResponse('`quota_exceeded` (`limit: scenes | bytes`).'),
           413: errorResponse('The request body is over 8 MiB.'),
+        },
+      },
+    },
+    '/api/parties/{id}/scenes/order': {
+      put: {
+        tags: ['Parties'],
+        operationId: 'reorderPartyScenes',
+        summary: 'Reorder scenes',
+        description:
+          'GM only. Persists the scene order used by the GM list (drag and drop). `ids` must contain every scene exactly once; a stale set answers `409 rev_mismatch`. Bumps `scenesRev`.',
+        parameters: [paramRef('PartyId')],
+        requestBody: jsonBody({
+          type: 'object',
+          required: ['ids'],
+          additionalProperties: false,
+          properties: {
+            ids: {
+              type: 'array',
+              maxItems: 50,
+              items: {
+                type: 'string',
+                pattern: '^sc_[0-9A-HJKMNP-TV-Z]{10}$',
+              },
+            },
+          },
+        }),
+        responses: {
+          200: jsonResponse('New order.', ref('SceneListResponse')),
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          403: errorResponse('`gm_required` or `party_archived`.'),
+          404: { $ref: '#/components/responses/NotFound' },
+          409: errorResponse('`rev_mismatch` — the scene set changed.'),
         },
       },
     },

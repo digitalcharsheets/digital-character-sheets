@@ -1842,6 +1842,8 @@ export const ruTranslations = {
     'У мастера есть активный экран; попросите перевыпустить ссылку.',
   'scenes.dashed': 'Пунктирная линия',
   'scenes.dashSpacing': 'Интервал пунктира (в толщинах)',
+  'scenes.folder': 'Папка',
+  'scenes.folderPlaceholder': 'Например, Глава 1',
   'scenes.sceneName': 'Название сцены',
   'scenes.visibleToPlayers': 'Показывать игрокам',
   'scenes.visibleToPlayersHint':
