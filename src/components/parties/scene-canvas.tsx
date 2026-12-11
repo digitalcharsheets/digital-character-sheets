@@ -2,7 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { SCENE_CELL_PX } from '@/components/parties/scene-palette';
+import {
+  SCENE_CELL_PX,
+  SCENE_PALETTE,
+} from '@/components/parties/scene-palette';
 import { SceneSvg } from '@/components/parties/scene-svg';
 import { Input } from '@/components/ui/input';
 import { useTranslation } from '@/context/language-context';
@@ -147,6 +150,29 @@ export function SceneCanvas({
     };
   }, [scene.grid.cols, scene.grid.rows]);
 
+  /**
+   * Не даём утащить карту за край: минимум 40 px сцены остаётся в кадре.
+   * Иначе после панорамирования или зума «поле пропадает» и мастер думает,
+   * что сцена потерялась.
+   */
+  const clampPan = useCallback(
+    (next: SceneView): SceneView => {
+      const m = metrics();
+      if (!m) return next;
+      const mapWidth = scene.grid.cols * SCENE_CELL_PX * m.fit * next.zoom;
+      const mapHeight = scene.grid.rows * SCENE_CELL_PX * m.fit * next.zoom;
+      const margin = 40;
+      const maxX = Math.max(0, (m.rect.width + mapWidth) / 2 - margin);
+      const maxY = Math.max(0, (m.rect.height + mapHeight) / 2 - margin);
+      return {
+        ...next,
+        panX: Math.min(maxX, Math.max(-maxX, next.panX)),
+        panY: Math.min(maxY, Math.max(-maxY, next.panY)),
+      };
+    },
+    [metrics, scene.grid.cols, scene.grid.rows],
+  );
+
   const pointFromEvent = useCallback(
     (
       event: React.PointerEvent | React.MouseEvent | WheelEvent,
@@ -193,15 +219,17 @@ export function SceneCanvas({
       const localY =
         m.cy + (event.clientY - m.rect.top - m.cy - view.panY) / view.zoom;
       const zoom = clampZoom(view.zoom * (event.deltaY < 0 ? 1.15 : 1 / 1.15));
-      onViewChange({
-        zoom,
-        panX: event.clientX - m.rect.left - m.cx - (localX - m.cx) * zoom,
-        panY: event.clientY - m.rect.top - m.cy - (localY - m.cy) * zoom,
-      });
+      onViewChange(
+        clampPan({
+          zoom,
+          panX: event.clientX - m.rect.left - m.cx - (localX - m.cx) * zoom,
+          panY: event.clientY - m.rect.top - m.cy - (localY - m.cy) * zoom,
+        }),
+      );
     };
     element.addEventListener('wheel', onWheel, { passive: false });
     return () => element.removeEventListener('wheel', onWheel);
-  }, [metrics, onViewChange, readOnly, view]);
+  }, [clampPan, metrics, onViewChange, readOnly, view]);
 
   // Space включает панорамирование, но только когда фокус не в поле ввода:
   // иначе пробел в названии сцены/метки перестал бы печататься.
@@ -417,11 +445,13 @@ export function SceneCanvas({
 
   const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     if (drag?.kind === 'pan') {
-      onViewChange({
-        zoom: view.zoom,
-        panX: drag.panX + (event.clientX - drag.startClientX),
-        panY: drag.panY + (event.clientY - drag.startClientY),
-      });
+      onViewChange(
+        clampPan({
+          zoom: view.zoom,
+          panX: drag.panX + (event.clientX - drag.startClientX),
+          panY: drag.panY + (event.clientY - drag.startClientY),
+        }),
+      );
       return;
     }
     const point = pointFromEvent(event);
@@ -537,6 +567,14 @@ export function SceneCanvas({
       ref={containerRef}
       data-testid="scene-canvas"
       role="application"
+      style={{
+        backgroundColor:
+          scene.background === 'paper'
+            ? SCENE_PALETTE.paperBase
+            : scene.background === 'stone-dark'
+              ? SCENE_PALETTE.mapBase
+              : undefined,
+      }}
       aria-label={t('scenes.sceneSection')}
       className={cn(
         'relative h-full w-full touch-none overflow-hidden rounded-lg',

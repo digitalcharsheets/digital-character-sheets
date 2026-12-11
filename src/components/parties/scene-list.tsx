@@ -17,6 +17,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/context/language-context';
+import { SCENE_LIMITS } from '@/lib/parties/scene-limits';
 import type { SceneSummaryView } from '@/lib/parties/scene-types';
 import { cn } from '@/lib/utils';
 
@@ -61,8 +62,13 @@ export function SceneList({
     >
       <div className="border-border flex items-baseline justify-between gap-2 border-b px-4 py-2.5">
         <h2 className="text-sm font-semibold">{t('scenes.title')}</h2>
-        <span className="text-muted-foreground text-sm tabular-nums">
-          {scenes.length}
+        <span
+          className="text-muted-foreground text-sm tabular-nums"
+          title={t('scenes.limitHint', {
+            limit: SCENE_LIMITS.scenesPerParty,
+          })}
+        >
+          {scenes.length} / {SCENE_LIMITS.scenesPerParty}
         </span>
       </div>
       <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-2">
@@ -120,7 +126,14 @@ export function SceneList({
             variant="outline"
             size="sm"
             className="w-full"
-            disabled={creating}
+            disabled={creating || scenes.length >= SCENE_LIMITS.scenesPerParty}
+            title={
+              scenes.length >= SCENE_LIMITS.scenesPerParty
+                ? t('scenes.limitReached', {
+                    limit: SCENE_LIMITS.scenesPerParty,
+                  })
+                : undefined
+            }
             onClick={() => setDialogOpen(true)}
           >
             <Plus className="h-4 w-4" aria-hidden />

@@ -1853,10 +1853,15 @@ async function seedDisplayFixtures(
       .createHmac('sha256', Buffer.from(inviteKey, 'base64'))
       .update('display:key')
       .digest();
-    token = crypto
+    const digest = crypto
       .createHmac('sha256', displayKey)
       .update(`display:token:${DISPLAY_PARTY_ID}:${displayCreatedAt}`)
-      .digest('base64url');
+      .digest();
+    const alphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+    const body = Array.from(digest.subarray(0, 16))
+      .map((byte) => alphabet[byte % alphabet.length])
+      .join('');
+    token = body.match(/.{4}/g)!.join('-');
   } else {
     token = crypto.randomBytes(32).toString('base64url');
   }

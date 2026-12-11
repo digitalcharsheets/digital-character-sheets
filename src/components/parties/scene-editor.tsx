@@ -18,7 +18,10 @@ import {
   insertPrimitives,
   removePrimitive,
   removeToken,
+  scenePointCount,
+  sceneWithinLimits,
 } from '@/lib/parties/scene-edit';
+import { SCENE_LIMITS } from '@/lib/parties/scene-limits';
 import type {
   ScenePrimitive,
   ScenePrimitiveRole,
@@ -469,6 +472,7 @@ export function SceneEditor({
   };
 
   const active = scene ? list?.activeSceneId === scene.id : false;
+  const overLimits = scene ? !sceneWithinLimits(scene) : false;
   const view = scene
     ? (views[scene.id] ?? SCENE_VIEW_DEFAULT)
     : SCENE_VIEW_DEFAULT;
@@ -581,6 +585,11 @@ export function SceneEditor({
               </div>
             )}
           </div>
+          {overLimits ? (
+            <p className="text-warning px-1 text-xs">
+              {t('scenes.overLimits')}
+            </p>
+          ) : null}
           <div className="text-muted-foreground flex items-center justify-between gap-2 px-1 text-xs">
             <span className="flex items-center gap-2">
               {readOnly ? null : (
@@ -598,7 +607,11 @@ export function SceneEditor({
                     type="button"
                     size="sm"
                     variant="outline"
-                    disabled={!saveController.dirty || saveController.saving}
+                    disabled={
+                      !saveController.dirty ||
+                      saveController.saving ||
+                      overLimits
+                    }
                     onClick={() => saveController.saveNow()}
                   >
                     {t('scenes.saveNow')}
@@ -611,7 +624,17 @@ export function SceneEditor({
             </span>
             <span className="tabular-nums">
               {scene
-                ? `${scene.grid.cols}×${scene.grid.rows} · ${scene.primitives.length} / ${scene.tokens.length}`
+                ? `${scene.grid.cols}×${scene.grid.rows} · ${t(
+                    'scenes.limits',
+                    {
+                      primitives: scene.primitives.length,
+                      maxPrimitives: SCENE_LIMITS.primitivesPerScene,
+                      tokens: scene.tokens.length,
+                      maxTokens: SCENE_LIMITS.tokensPerScene,
+                      points: scenePointCount(scene),
+                      maxPoints: SCENE_LIMITS.totalPointsPerScene,
+                    },
+                  )}`
                 : null}
             </span>
           </div>

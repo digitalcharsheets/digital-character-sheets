@@ -1818,6 +1818,16 @@ export const ruTranslations = {
   'scenes.initiativeAdd': 'Добавить токен',
   'scenes.initiativeEmpty':
     'Участников нет: добавьте токены ниже или включите трекер на сцене с видимыми токенами.',
+  'display.home': 'На главную',
+  'scenes.limitHint': 'Лимит: {limit} сцен на стол',
+  'scenes.limits':
+    'Фигуры {primitives}/{maxPrimitives} · Токены {tokens}/{maxTokens} · Точки {points}/{maxPoints}',
+  'scenes.overLimits':
+    'Сцена превышает серверные лимиты: уменьшите число фигур или точек перед сохранением.',
+  'scenes.clearMap': 'Очистить карту',
+  'scenes.clearMapTitle': 'Очистить карту?',
+  'scenes.clearMapDesc':
+    'Все фигуры и метки этой сцены будут удалены. Токены, инициатива и сама сцена останутся.',
   'scenes.sceneName': 'Название сцены',
   'scenes.visibleToPlayers': 'Показывать игрокам',
   'scenes.visibleToPlayersHint':

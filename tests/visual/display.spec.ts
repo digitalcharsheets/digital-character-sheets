@@ -43,6 +43,8 @@ test.describe('экран игроков', () => {
       await openTv(page, context);
 
       await expect(page.getByTestId('display-scene')).toBeVisible();
+      // В шапке видны и игра, и редакция; конкретное имя игры — в эталоне.
+      await expect(page.getByTestId('display-screen')).toContainText('Edition');
       await expect(page.getByTestId('display-party-card')).toHaveCount(1);
       // На сцене: два врага и союзник-НПС; скрытый шаман отсутствует.
       await expect(page.getByTestId('display-stage-card')).toHaveCount(3);
@@ -95,6 +97,24 @@ test.describe('экран игроков', () => {
 
       await expect(page.getByTestId('display-screen')).toBeVisible();
       await expect(page.getByTestId('display-scene')).toBeVisible();
+
+      // На телефоне экран прокручивается, хотя на ТВ он фиксированный.
+      const viewport = page.getByTestId('display-screen');
+      const metrics = await viewport.evaluate((element) => ({
+        scrollHeight: element.scrollHeight,
+        clientHeight: element.clientHeight,
+      }));
+      expect(metrics.scrollHeight).toBeGreaterThan(metrics.clientHeight);
+      await viewport.evaluate((element) => {
+        element.scrollTop = 240;
+      });
+      expect(
+        await viewport.evaluate((element) => element.scrollTop),
+      ).toBeGreaterThan(0);
+      await viewport.evaluate((element) => {
+        element.scrollTop = 0;
+      });
+
       await screenshotPage(page, 'display-tv-mobile-en.png');
     },
   );

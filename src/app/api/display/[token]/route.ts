@@ -3,7 +3,10 @@ import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 
 import { jsonError, rateLimited } from '@/lib/api/respond';
-import { resolvePartyDisplay } from '@/lib/parties/display';
+import {
+  normalizeDisplayToken,
+  resolvePartyDisplay,
+} from '@/lib/parties/display';
 import { buildDisplayPayload } from '@/lib/parties/display-payload';
 import {
   DISPLAY_RATE_LIMIT,
@@ -63,7 +66,9 @@ export async function GET(
   }
 
   const { token } = await params;
-  const resolved = await resolvePartyDisplay(token);
+  const canonical = normalizeDisplayToken(token);
+  if (!canonical) return displayNotFound();
+  const resolved = await resolvePartyDisplay(canonical);
   if (!resolved) return displayNotFound();
 
   const payload = await buildDisplayPayload(resolved.party);

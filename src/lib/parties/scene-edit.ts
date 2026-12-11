@@ -423,6 +423,37 @@ export function clampSceneToGrid(scene: SceneRecord): SceneRecord {
   };
 }
 
+/** Сумма точек контуров и дырок — тот же счёт, что ведёт сервер. */
+export function scenePointCount(scene: SceneRecord): number {
+  let total = 0;
+  for (const primitive of scene.primitives) {
+    if (primitive.kind === 'label') continue;
+    if (primitive.kind === 'polygon' || primitive.kind === 'polyline') {
+      total += primitive.points.length;
+      if (primitive.kind === 'polygon' && primitive.holes) {
+        total += primitive.holes.reduce((sum, ring) => sum + ring.length, 0);
+      }
+    } else {
+      total += 4;
+    }
+  }
+  return total;
+}
+
+/** Укладывается ли сцена в серверные лимиты (для статуса и кнопки «Сохранить»). */
+export function sceneWithinLimits(scene: SceneRecord): boolean {
+  return (
+    scene.primitives.length <= SCENE_LIMITS.primitivesPerScene &&
+    scene.tokens.length <= SCENE_LIMITS.tokensPerScene &&
+    scenePointCount(scene) <= SCENE_LIMITS.totalPointsPerScene
+  );
+}
+
+/** Очистить карту: фигуры и метки, не трогая токены, инициативу и сцену. */
+export function clearScenePrimitives(scene: SceneRecord): SceneRecord {
+  return { ...scene, primitives: [] };
+}
+
 export function initiativeEntries(scene: SceneRecord): SceneInitiativeEntry[] {
   return [...(scene.initiative?.entries ?? [])].sort(
     (left, right) =>

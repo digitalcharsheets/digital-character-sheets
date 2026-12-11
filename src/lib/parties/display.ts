@@ -5,6 +5,7 @@ import { getSessionSecret } from '@/lib/session';
 import { readStoredUser } from '@/lib/user-schema';
 
 import { requireGm } from './access';
+import { crockfordFromDigest } from './ids';
 import { hashesEqual } from './invite-crypto';
 import type { PartyDisplayRecord, PartyRecordV1 } from './record';
 import { listPartyRecords, readPartyRecord, updateParty } from './store';
@@ -37,11 +38,23 @@ import { listPartyRecords, readPartyRecord, updateParty } from './store';
  * инвалидируют экран (fail closed).
  */
 
-/** Длина токена: HMAC-SHA256 (32 байта) в base64url без padding. */
-export const DISPLAY_TOKEN_LENGTH = 43;
+/**
+ * Токен — 16 символов Crockford base32 (80 бит), сгруппированные по четыре:
+ * `ABCD-EFGH-JKMN-PQRS`. Такой код можно продиктовать и набрать на ТВ-пульте;
+ * для bearer-ссылки с HMAC-производной и рейт-лимитом 80 бит достаточно.
+ * Старые 43-символьные base64url ссылки продолжают разрешаться по хэшу, пока
+ * их не перевыпустят.
+ */
+export const DISPLAY_TOKEN_CHARS = 16;
+export const DISPLAY_TOKEN_GROUP = 4;
 export const DISPLAY_MAX_EXPIRY_DAYS = 365;
 
-const DISPLAY_TOKEN_RE = new RegExp(`^[A-Za-z0-9_-]{${DISPLAY_TOKEN_LENGTH}}$`);
+const CROCKFORD_CHAR = '0-9A-HJKMNP-TV-Z';
+const GROUPED_TOKEN_RE = new RegExp(
+  `^[${CROCKFORD_CHAR}]{${DISPLAY_TOKEN_GROUP}}(?:-[${CROCKFORD_CHAR}]{${DISPLAY_TOKEN_GROUP}}){3}$`,
+);
+const LEGACY_TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
+const TOKEN_CHAR_RE = new RegExp(`^[${CROCKFORD_CHAR}]$`);
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Длительность ссылки из тела запроса. `null` — до отзыва. */
@@ -80,9 +93,25 @@ export interface DisplayStatus {
   path?: string;
 }
 
-/** Форма токена проверяется до любых обращений к диску. */
-export function isDisplayToken(value: unknown): value is string {
-  return typeof value === 'string' && DISPLAY_TOKEN_RE.test(value);
+function groupBody(body: string): string {
+  return body.match(new RegExp(`.{${DISPLAY_TOKEN_GROUP}}`, 'g'))!.join('-');
+}
+
+/**
+ * Каноническая форма токена до любых обращений к диску: новые коды
+ * принимаются с дефисами или без (и в любом регистре), старые 43-символьные —
+ * только как есть, потому что base64url различает регистр.
+ */
+export function normalizeDisplayToken(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const raw = value.trim();
+  if (LEGACY_TOKEN_RE.test(raw)) return raw;
+  const compact = raw.replace(/[\s-]/g, '').toUpperCase();
+  if (compact.length !== DISPLAY_TOKEN_CHARS) return null;
+  for (const char of compact) {
+    if (!TOKEN_CHAR_RE.test(char)) return null;
+  }
+  return groupBody(compact);
 }
 
 /** SHA-256 токена — единственное, что попадает в `party.json`. */
@@ -109,10 +138,11 @@ export async function deriveDisplayToken(
   createdAt: string,
 ): Promise<string> {
   const key = await getDisplayKey();
-  return crypto
+  const digest = crypto
     .createHmac('sha256', key)
     .update(`display:token:${partyId}:${createdAt}`)
-    .digest('base64url');
+    .digest();
+  return groupBody(crockfordFromDigest(digest, DISPLAY_TOKEN_CHARS));
 }
 
 /** Срок ссылки: `null` или целое число дней 1…365. */
@@ -163,8 +193,9 @@ export async function resolvePartyDisplay(
   token: string,
   options: { nowMs?: number } = {},
 ): Promise<ResolvedDisplay | null> {
-  if (!isDisplayToken(token)) return null;
-  const hash = hashDisplayToken(token);
+  const canonical = normalizeDisplayToken(token);
+  if (!canonical) return null;
+  const hash = hashDisplayToken(canonical);
   const nowMs = options.nowMs ?? Date.now();
 
   const parties = await listPartyRecords();

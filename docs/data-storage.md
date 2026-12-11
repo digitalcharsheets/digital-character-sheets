@@ -637,7 +637,8 @@ from different allowlists.
 The display link is a bearer credential derived from the instance secret:
 `party.json` keeps only `display.hash` = SHA-256 of the token, plus
 `createdAt`. The token itself is `HMAC-SHA256(secret, 'display:token:' +
-partyId + ':' + createdAt)` in base64url (43 characters), so the GM can
+partyId + ':' + createdAt)` — 16 Crockford base32 characters grouped by four
+(80 bits), so the GM can
 re-derive and show the same link after a reload, while a copy of `party.json`
 does not open the screen. The trust boundary is the secret (`DCS_INVITE_KEY`,
 recommended and kept outside the data directory, or the session secret).

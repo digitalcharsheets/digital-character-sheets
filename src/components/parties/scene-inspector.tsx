@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 
-import { ArrowDown, ArrowUp, Copy, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Copy, Eraser, Trash2 } from 'lucide-react';
 
 import {
   AlertDialog,
@@ -29,6 +29,7 @@ import { Switch } from '@/components/ui/switch';
 import { useTranslation } from '@/context/language-context';
 import {
   clampSceneToGrid,
+  clearScenePrimitives,
   reorderPrimitive,
   updateLabelText,
   updatePolylineWidth,
@@ -191,6 +192,7 @@ export function SceneInspector({
 }) {
   const { t } = useTranslation();
   const [deleteSceneOpen, setDeleteSceneOpen] = useState(false);
+  const [clearMapOpen, setClearMapOpen] = useState(false);
 
   const selectedToken =
     selection?.kind === 'token'
@@ -402,6 +404,16 @@ export function SceneInspector({
               onClick={onShowActive}
             >
               {t('scenes.showOnScreen')}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={readOnly}
+              onClick={() => setClearMapOpen(true)}
+            >
+              <Eraser className="h-3.5 w-3.5" aria-hidden />
+              {t('scenes.clearMap')}
             </Button>
             <Button
               type="button"
@@ -955,6 +967,25 @@ export function SceneInspector({
           </p>
         ) : null}
       </section>
+
+      <AlertDialog open={clearMapOpen} onOpenChange={setClearMapOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('scenes.clearMapTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('scenes.clearMapDesc')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => onSceneChange(clearScenePrimitives(scene))}
+            >
+              {t('scenes.clearMap')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={deleteSceneOpen} onOpenChange={setDeleteSceneOpen}>
         <AlertDialogContent>

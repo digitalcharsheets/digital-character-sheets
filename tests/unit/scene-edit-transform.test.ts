@@ -4,6 +4,7 @@ import {
   addPrimitive,
   addToken,
   clampSceneToGrid,
+  clearScenePrimitives,
   duplicatePrimitives,
   insertPrimitives,
   makeEllipse,
@@ -20,6 +21,8 @@ import {
   removeToken,
   reorderPrimitive,
   resizePrimitiveInGrid,
+  scenePointCount,
+  sceneWithinLimits,
   tokenAtPoint,
   updateLabelText,
   updatePolylineWidth,
@@ -336,5 +339,34 @@ describe('толщина линии и ручные виталии', () => {
       updateTokenManualVitals(next, token.id, { current: -5 }).tokens[0]
         .manualVitals,
     ).toEqual({ current: 0, max: 100 });
+  });
+});
+
+describe('лимиты и очистка карты', () => {
+  it('считает точки контуров, дырок и прямоугольников как сервер', () => {
+    const rect = makeRect(GRID, { x: 1, y: 1 }, { x: 3, y: 3 }, 'floor')!;
+    const polygon = {
+      ...makePolygon(
+        [
+          { x: 2, y: 2 },
+          { x: 8, y: 2 },
+          { x: 8, y: 8 },
+          { x: 2, y: 8 },
+        ],
+        'water',
+      ),
+      holes: [
+        [
+          { x: 4, y: 4 },
+          { x: 6, y: 4 },
+          { x: 6, y: 6 },
+        ],
+      ],
+    };
+    const source = addPrimitive(addPrimitive(scene(), rect), polygon);
+    expect(scenePointCount(source)).toBe(4 + 4 + 3);
+    expect(sceneWithinLimits(source)).toBe(true);
+    expect(clearScenePrimitives(source).primitives).toHaveLength(0);
+    expect(clearScenePrimitives(source).tokens).toHaveLength(0);
   });
 });

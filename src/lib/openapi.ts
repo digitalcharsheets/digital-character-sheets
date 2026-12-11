@@ -242,10 +242,10 @@ export const openApiDocument = {
         in: 'path',
         required: true,
         description:
-          'Read-only display token (32 random bytes in base64url, 43 characters). A wrong, revoked, expired or archived link answers the same `404`.',
+          'Read-only display token: 16 Crockford characters in four groups, e.g. `ABCD-EFGH-JKMN-PQRS` (80 bits). Old 43-character base64url links keep resolving by hash until reissued. A wrong, revoked, expired or archived link answers the same `404`.',
         schema: {
           type: 'string',
-          pattern: '^[A-Za-z0-9_-]{43}$',
+          pattern: '^[0-9A-HJKMNP-TV-Z]{4}(?:-[0-9A-HJKMNP-TV-Z]{4}){3}$',
         },
       },
       SceneId: {
@@ -882,7 +882,7 @@ export const openApiDocument = {
           success: { type: 'boolean' },
           token: {
             type: 'string',
-            pattern: '^[A-Za-z0-9_-]{43}$',
+            pattern: '^[0-9A-HJKMNP-TV-Z]{4}(?:-[0-9A-HJKMNP-TV-Z]{4}){3}$',
             description:
               'Bearer token for `/share/<token>`. Shown only once; only its SHA-256 is stored.',
           },
@@ -2335,7 +2335,7 @@ export const openApiDocument = {
           token: {
             type: 'string',
             description:
-              'The derived 43-character display token; present only when `displayable`.',
+              'The derived 19-character grouped display token; present only when `displayable`.',
           },
           path: {
             type: 'string',

@@ -232,7 +232,8 @@ accepted and the rest is filled from the edition defaults.
 
 A share link is a bearer token for read-only viewing: anyone with
 `/share/<token>` can open the sheet without a session, so treat the URL as
-sensitive. The token is 32 random bytes (43 base64url characters), shown once by
+sensitive. The token is 16 Crockford characters in four groups (19 characters with
+hyphens, 80 bits), shown once by
 `POST`; `GET` cannot recover it. One active link exists per sheet, the default
 lifetime is 30 days, and revocation, expiry, a blocked/deleted owner or a deleted
 sheet make it invalid. The base sheet is always visible; the owner can switch

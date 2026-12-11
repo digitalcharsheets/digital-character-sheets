@@ -9,7 +9,10 @@ import {
   POST as displayPost,
 } from '@/app/api/parties/[id]/display/route';
 import { getPartyFile } from '@/lib/data-dir';
-import { resolvePartyDisplay } from '@/lib/parties/display';
+import {
+  normalizeDisplayToken,
+  resolvePartyDisplay,
+} from '@/lib/parties/display';
 import { updateParty } from '@/lib/parties/store';
 
 import { removeDir, useTempDataDir } from '@tests/support';
@@ -58,7 +61,9 @@ async function issue(): Promise<{ token: string; path: string }> {
 describe('/api/parties/[id]/display', () => {
   it('выпускает ссылку и хранит только хэш', async () => {
     const { token, path } = await issue();
-    expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(token).toMatch(
+      /^[0-9A-HJKMNP-TV-Z]{4}(?:-[0-9A-HJKMNP-TV-Z]{4}){3}$/,
+    );
     expect(path).toBe(`/display/${token}`);
 
     const text = partyFileText();
@@ -262,5 +267,21 @@ describe('resolvePartyDisplay', () => {
       return next;
     });
     expect(await resolvePartyDisplay(token)).toBeNull();
+  });
+});
+
+describe('нормализация короткого токена', () => {
+  it('принимает группы, без дефисов и в нижнем регистре', () => {
+    const canonical = 'ABCD-EFGH-JKMN-PQRS';
+    expect(normalizeDisplayToken(canonical)).toBe(canonical);
+    expect(normalizeDisplayToken('abcdefghjkmnpqrs')).toBe(canonical);
+    expect(normalizeDisplayToken('ABCDEFGHJK MNPQRS')).toBe(canonical);
+    expect(normalizeDisplayToken('ABCD-EFGH-JKMN-PQR')).toBeNull();
+    expect(normalizeDisplayToken('ABCD-EFGH-JKMN-PQRI')).toBeNull();
+  });
+
+  it('не ломает старые 43-символьные ссылки', () => {
+    const legacy = 'A'.repeat(43);
+    expect(normalizeDisplayToken(legacy)).toBe(legacy);
   });
 });

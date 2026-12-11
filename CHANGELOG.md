@@ -18,6 +18,43 @@ This file does not list plugin versions or game-specific changes after 0.7.0.
 Before 0.7.0, when plugins had no versions of their own, game changes were part
 of the app release and remain in the history below.
 
+## [0.41.3] - 2026-12-11
+
+### Changed
+
+- **The display link is short enough to type on a TV.** The token is now 16
+  Crockford base32 characters in four groups (`ABCD-EFGH-JKMN-PQRS`, 80 bits)
+  instead of 43 base64url characters; the server accepts the code with or
+  without hyphens and in any case. Legacy 43-character links keep resolving
+  by their stored hash until they are reissued. `docs/security.md` explains
+  the strength trade-off (80 bits plus the public rate limit).
+- **The TV header shows the game and the edition.** The game name from the
+  plugin manifest sits above the table name, the edition stays in the meta
+  line, and the game mark is now a link to the app home page.
+
+### Added
+
+- **Mobile scrolling on the display screen.** The TV layout stays fixed at
+  `h-dvh`, but on a phone the screen is a vertical scroll container now, so
+  the party/stage panels below the fold are reachable.
+- **Limits are visible while editing.** The scene list shows `used / 20`
+  scenes and blocks “New scene” at the cap; the editor status bar shows
+  shapes/tokens/points against the server limits and disables Save (with a
+  warning) when the scene is over budget.
+- **“Clear map” in the GM editor** removes shapes and labels after a
+  confirmation while keeping tokens, initiative and the scene itself.
+- **The map panel is filled with the scene background** (stone/paper) on the
+  TV and in the editor, including the empty margins around the grid.
+- **The wake lock is re-armed on the first touch/key press** on TV browsers
+  that reject a lock requested without a user gesture.
+
+### Fixed
+
+- **The map no longer “disappears” at some zoom/pan positions.** Panning is
+  clamped so at least 40 px of the scene stays visible; wheel zoom, toolbar
+  zoom and Space/middle-button pan all keep the scene on screen and Fit resets
+  the view.
+
 ## [0.41.2] - 2026-12-11
 
 ### Added

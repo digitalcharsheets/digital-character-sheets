@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 
 import { BrandMark } from '@/components/brand-mark';
 import {
@@ -13,6 +14,7 @@ import {
   DisplayStagePanel,
 } from '@/components/parties/display-panels';
 import { DisplayUnavailable } from '@/components/parties/display-unavailable';
+import { SCENE_PALETTE } from '@/components/parties/scene-palette';
 import { SceneSvg } from '@/components/parties/scene-svg';
 import { useTranslation } from '@/context/language-context';
 import { getGameMark } from '@/games/favicons';
@@ -193,6 +195,17 @@ export function DisplayScreen({
     initialPayload,
   );
   useKeepAwake();
+  // Некоторые ТВ-браузеры отклоняют Wake Lock без жеста и не повторяют
+  // запрос сами: после первого касания/клавиши пробуем снова.
+  useEffect(() => {
+    const arm = () => wakeLockController.sync();
+    window.addEventListener('pointerdown', arm);
+    window.addEventListener('keydown', arm);
+    return () => {
+      window.removeEventListener('pointerdown', arm);
+      window.removeEventListener('keydown', arm);
+    };
+  }, []);
 
   if (connection === 'gone') return <DisplayUnavailable />;
 
@@ -220,15 +233,29 @@ export function DisplayScreen({
   return (
     <div
       data-testid="display-screen"
-      className="bg-background text-foreground flex min-h-dvh flex-col lg:h-dvh"
+      className="bg-background text-foreground flex h-dvh flex-col overflow-y-auto lg:overflow-hidden"
     >
       <header className="border-border flex flex-wrap items-center gap-4 border-b px-6 py-3">
         <div className="flex min-w-0 items-center gap-3">
-          <BrandMark
-            src={getGameMark(payload.party.systemId)}
-            className="h-10 w-10 max-w-none shrink-0"
-          />
+          <Link
+            href="/"
+            aria-label={t('display.home')}
+            title={t('display.home')}
+            className="focus-visible:ring-ring shrink-0 rounded-md focus-visible:ring-2 focus-visible:outline-none"
+          >
+            <BrandMark
+              src={getGameMark(payload.party.systemId)}
+              className="h-10 w-10 max-w-none"
+            />
+          </Link>
           <div className="min-w-0">
+            {manifest ? (
+              <p className="text-muted-foreground max-w-80 truncate text-[10px] font-semibold tracking-widest uppercase">
+                {(language === 'ru'
+                  ? manifest.game.name.ru
+                  : manifest.game.name.en) ?? manifest.game.name.en}
+              </p>
+            ) : null}
             <p className="max-w-80 truncate text-xl font-semibold">
               {payload.party.name}
             </p>
@@ -291,7 +318,18 @@ export function DisplayScreen({
               </span>
             ) : null}
           </div>
-          <div className="relative min-h-0 flex-1">
+          <div
+            className="relative min-h-0 flex-1"
+            style={{
+              backgroundColor: scene
+                ? scene.background === 'paper'
+                  ? SCENE_PALETTE.paperBase
+                  : scene.background === 'stone-dark'
+                    ? SCENE_PALETTE.mapBase
+                    : undefined
+                : undefined,
+            }}
+          >
             {scene ? (
               <SceneSvg
                 scene={scene}

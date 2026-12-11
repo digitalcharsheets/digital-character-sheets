@@ -1811,6 +1811,16 @@ export const enTranslations = {
   'scenes.initiativeAdd': 'Add a token',
   'scenes.initiativeEmpty':
     'No participants: add tokens below or enable the tracker on a scene with visible tokens.',
+  'display.home': 'Home',
+  'scenes.limitHint': 'Limit: {limit} scenes per table',
+  'scenes.limits':
+    'Shapes {primitives}/{maxPrimitives} · Tokens {tokens}/{maxTokens} · Points {points}/{maxPoints}',
+  'scenes.overLimits':
+    'The scene is over the server limits: reduce shapes or points before saving.',
+  'scenes.clearMap': 'Clear map',
+  'scenes.clearMapTitle': 'Clear the map?',
+  'scenes.clearMapDesc':
+    'All shapes and labels on this scene will be removed. Tokens, initiative and the scene itself stay.',
   'scenes.sceneName': 'Scene name',
   'scenes.visibleToPlayers': 'Show to players',
   'scenes.visibleToPlayersHint':

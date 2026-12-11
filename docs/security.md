@@ -455,8 +455,10 @@ A table can expose a read-only screen for a TV or a tablet: `/display/<token>`
 plus `GET /api/display/<token>`. The link is a bearer credential, so:
 
 - the token is an HMAC-SHA256 derivation of the instance secret, the party id
-  and the issue time (`display:token:<id>:<createdAt>`), rendered as 43
-  base64url characters. `party.json` keeps only the token's SHA-256, so a copy
+  and the issue time (`display:token:<id>:<createdAt>`), rendered as 16
+  Crockford base32 characters in four groups (`ABCD-EFGH-JKMN-PQRS`, 80 bits)
+  so the code can be typed on a TV remote; old 43-character base64url links
+  keep resolving by their stored hash until reissued. `party.json` keeps only the token's SHA-256, so a copy
   of the data directory without the secret cannot open the screen, and the
   owner-GM can show the link again at any time by re-deriving it. The trust
   boundary is the secret: `DCS_INVITE_KEY` (recommended, keep it outside the
