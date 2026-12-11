@@ -1789,6 +1789,13 @@ export const ruTranslations = {
   'scenes.playerEmptyHint':
     'Сцены появятся здесь, когда мастер отметит их видимыми для игроков.',
   'scenes.playerLoadError': 'Не удалось загрузить сцену.',
+  'scenes.booleanFailed':
+    'Нечего объединять: выберите минимум две замкнутые фигуры (прямоугольник, эллипс, полигон).',
+  'scenes.multiSelection': 'Выбрано: {count}',
+  'scenes.merge': 'Объединить',
+  'scenes.subtract': 'Вычесть',
+  'scenes.booleanHint':
+    '«Объединить» сливает выбранные замкнутые фигуры; «Вычесть» вырезает остальные из нижней. Внутренние отверстия сохраняются.',
   'scenes.sceneName': 'Название сцены',
   'scenes.visibleToPlayers': 'Показывать игрокам',
   'scenes.visibleToPlayersHint':

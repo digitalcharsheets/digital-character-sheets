@@ -29,7 +29,6 @@ import { Switch } from '@/components/ui/switch';
 import { useTranslation } from '@/context/language-context';
 import {
   clampSceneToGrid,
-  duplicatePrimitive,
   reorderPrimitive,
   updateLabelText,
   updateShapeGeometry,
@@ -170,6 +169,9 @@ export function SceneInspector({
   onDeleteSelection,
   onShowActive,
   onDeleteScene,
+  onBoolean,
+  canBoolean,
+  onDuplicate,
 }: {
   scene: SceneRecord;
   selection: SceneSelection;
@@ -180,6 +182,9 @@ export function SceneInspector({
   onDeleteSelection: () => void;
   onShowActive: () => void;
   onDeleteScene: () => void;
+  onBoolean: (kind: 'merge' | 'subtract') => void;
+  canBoolean: boolean;
+  onDuplicate: () => void;
 }) {
   const { t } = useTranslation();
   const [deleteSceneOpen, setDeleteSceneOpen] = useState(false);
@@ -188,11 +193,15 @@ export function SceneInspector({
     selection?.kind === 'token'
       ? (scene.tokens.find((token) => token.id === selection.id) ?? null)
       : null;
-  const selectedPrimitive =
+  const selectedPrimitives =
     selection?.kind === 'primitive'
-      ? (scene.primitives.find((primitive) => primitive.id === selection.id) ??
-        null)
-      : null;
+      ? scene.primitives.filter((primitive) =>
+          selection.ids.includes(primitive.id),
+        )
+      : [];
+  const selectedPrimitive =
+    selectedPrimitives.length === 1 ? selectedPrimitives[0] : null;
+  const multipleSelected = selectedPrimitives.length > 1;
 
   const geometryItems =
     selectedPrimitive?.kind === 'rect'
@@ -242,15 +251,6 @@ export function SceneInspector({
   const reorder = (direction: 'forward' | 'backward') => {
     if (!selectedPrimitive) return;
     onSceneChange(reorderPrimitive(scene, selectedPrimitive.id, direction));
-  };
-
-  const duplicate = () => {
-    if (!selectedPrimitive) return;
-    const next = duplicatePrimitive(scene, selectedPrimitive.id);
-    const last = next.primitives[next.primitives.length - 1];
-    if (last && last.id !== selectedPrimitive.id) {
-      onSceneChange(next);
-    }
   };
 
   return (
@@ -418,9 +418,13 @@ export function SceneInspector({
         <h3 className="text-sm font-semibold">
           {selectedToken
             ? t('scenes.selectedToken')
-            : selectedPrimitive
-              ? t('scenes.selectedPrimitive')
-              : t('scenes.noSelection')}
+            : multipleSelected
+              ? t('scenes.multiSelection', {
+                  count: selectedPrimitives.length,
+                })
+              : selectedPrimitive
+                ? t('scenes.selectedPrimitive')
+                : t('scenes.noSelection')}
         </h3>
 
         {selectedToken ? (
@@ -614,6 +618,69 @@ export function SceneInspector({
           </div>
         ) : null}
 
+        {multipleSelected ? (
+          <div className="mt-2 space-y-2">
+            <ul className="space-y-1 text-xs">
+              {selectedPrimitives.map((primitive) => (
+                <li
+                  key={primitive.id}
+                  className="text-muted-foreground flex items-center justify-between gap-2"
+                >
+                  <span>{t(KIND_LABELS[primitive.kind])}</span>
+                  <span>
+                    {primitive.kind === 'label'
+                      ? primitive.text
+                      : t(ROLE_LABELS[primitive.role])}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <div className="flex flex-wrap gap-1.5">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={readOnly || !canBoolean}
+                onClick={() => onBoolean('merge')}
+              >
+                {t('scenes.merge')}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={readOnly || !canBoolean}
+                onClick={() => onBoolean('subtract')}
+              >
+                {t('scenes.subtract')}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={readOnly}
+                onClick={onDuplicate}
+              >
+                <Copy className="h-3.5 w-3.5" aria-hidden />
+                {t('scenes.duplicate')}
+              </Button>
+            </div>
+            <p className="text-muted-foreground text-xs">
+              {t('scenes.booleanHint')}
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={readOnly}
+              onClick={onDeleteSelection}
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden />
+              {t('scenes.deleteSelection')}
+            </Button>
+          </div>
+        ) : null}
+
         {selectedPrimitive ? (
           <div className="mt-2 space-y-2">
             <div className="flex items-center justify-between gap-2">
@@ -768,7 +835,7 @@ export function SceneInspector({
                     size="sm"
                     variant="outline"
                     disabled={readOnly}
-                    onClick={duplicate}
+                    onClick={onDuplicate}
                   >
                     <Copy className="h-3.5 w-3.5" aria-hidden />
                     {t('scenes.duplicate')}

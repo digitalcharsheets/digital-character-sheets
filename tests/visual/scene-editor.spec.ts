@@ -34,7 +34,12 @@ test.describe('редактор сцен', () => {
         await blockingViolations(page),
         'редактор сцен: axe serious/critical',
       ).toEqual([]);
-      await screenshotPage(page, 'scene-editor-desktop-en.png');
+      // Порт временного сервера в ссылке меняется от прогона к прогону:
+      // сам адрес — не предмет снимка, поэтому маскируем строку цветом фона.
+      await screenshotPage(page, 'scene-editor-desktop-en.png', {
+        mask: [page.getByTestId('display-link-url')],
+        maskColor: '#e2e2e6',
+      });
     },
   );
 
@@ -51,7 +56,10 @@ test.describe('редактор сцен', () => {
           exact: false,
         }),
       ).toBeVisible();
-      await screenshotPage(page, 'scene-editor-mobile-en.png');
+      await screenshotPage(page, 'scene-editor-mobile-en.png', {
+        mask: [page.getByTestId('display-link-url')],
+        maskColor: '#e2e2e6',
+      });
     },
   );
 });

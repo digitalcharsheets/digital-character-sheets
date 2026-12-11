@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -8,8 +8,19 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslation } from '@/context/language-context';
 import { useToast } from '@/hooks/use-toast';
 import { useViewportFlags } from '@/hooks/use-viewport-flags';
-import { removePrimitive, removeToken } from '@/lib/parties/scene-edit';
+import {
+  canBoolean,
+  mergePrimitives,
+  subtractPrimitives,
+} from '@/lib/parties/scene-boolean';
+import {
+  duplicatePrimitives,
+  insertPrimitives,
+  removePrimitive,
+  removeToken,
+} from '@/lib/parties/scene-edit';
 import type {
+  ScenePrimitive,
   ScenePrimitiveRole,
   SceneRecord,
   SceneSummaryView,
@@ -64,6 +75,7 @@ export function SceneEditor({
   const [tool, setTool] = useState<SceneTool>('select');
   const [activeRole, setActiveRole] = useState<ScenePrimitiveRole>('floor');
   const [selection, setSelection] = useState<SceneSelection>(null);
+  const clipboardRef = useRef<ScenePrimitive[]>([]);
   const [conflictRemote, setConflictRemote] = useState<SceneRecord | null>(
     null,
   );
@@ -122,6 +134,10 @@ export function SceneEditor({
     onConflict: handleConflict,
     onError: handleSaveError,
   });
+  // Стабильные методы контроллера: сам объект статуса пересоздаётся при
+  // каждом изменении, поэтому им нельзя быть зависимостью загрузки сцены —
+  // иначе `loadScene` в эффекте зацикливал бы GET.
+  const { markDirty, reset: resetSceneSave, saveNow } = saveController;
 
   const applyList = useCallback((next: SceneListData) => {
     setList(next);
@@ -194,7 +210,7 @@ export function SceneEditor({
         const body = (await response.json()) as { scene?: SceneRecord };
         if (!body.scene) throw new Error('scene is empty');
         setScene(body.scene);
-        saveController.reset(body.scene);
+        resetSceneSave(body.scene);
         setConflictRemote(null);
         setUndo([]);
         setRedo([]);
@@ -205,7 +221,7 @@ export function SceneEditor({
         setSceneLoading(false);
       }
     },
-    [loadList, partyId, saveController, t, toast],
+    [loadList, partyId, resetSceneSave, t, toast],
   );
 
   useEffect(() => {
@@ -222,7 +238,7 @@ export function SceneEditor({
   const mutate = useCallback(
     (next: SceneRecord) => {
       if (readOnly) return;
-      saveController.markDirty(next);
+      markDirty(next);
       setScene((current) => {
         if (!current) return current;
         setUndo((stack) => [...stack.slice(-99), current]);
@@ -230,34 +246,98 @@ export function SceneEditor({
         return next;
       });
     },
-    [readOnly, saveController],
+    [markDirty, readOnly],
   );
 
   const undoEdit = useCallback(() => {
     setUndo((stack) => {
       const previous = stack[stack.length - 1];
       if (!previous) return stack;
-      saveController.markDirty(previous);
+      markDirty(previous);
       setScene((current) => {
         if (current) setRedo((redoStack) => [...redoStack, current]);
         return previous;
       });
       return stack.slice(0, -1);
     });
-  }, [saveController]);
+  }, [markDirty]);
 
   const redoEdit = useCallback(() => {
     setRedo((stack) => {
       const next = stack[stack.length - 1];
       if (!next) return stack;
-      saveController.markDirty(next);
+      markDirty(next);
       setScene((current) => {
         if (current) setUndo((undoStack) => [...undoStack.slice(-99), current]);
         return next;
       });
       return stack.slice(0, -1);
     });
-  }, [saveController]);
+  }, [markDirty]);
+
+  const deleteSelection = useCallback(() => {
+    if (!scene || !selection) return;
+    if (selection.kind === 'token') {
+      mutate(removeToken(scene, selection.id));
+    } else if (selection.ids.length === 1) {
+      mutate(removePrimitive(scene, selection.ids[0]));
+    } else {
+      const ids = new Set(selection.ids);
+      mutate({
+        ...scene,
+        primitives: scene.primitives.filter(
+          (primitive) => !ids.has(primitive.id),
+        ),
+      });
+    }
+    setSelection(null);
+  }, [mutate, scene, selection]);
+
+  const selectedPrimitives = useCallback((): ScenePrimitive[] => {
+    if (!scene || selection?.kind !== 'primitive') return [];
+    return scene.primitives.filter((primitive) =>
+      selection.ids.includes(primitive.id),
+    );
+  }, [scene, selection]);
+
+  const copySelection = useCallback(() => {
+    clipboardRef.current = structuredClone(selectedPrimitives());
+  }, [selectedPrimitives]);
+
+  const pasteClipboard = useCallback(() => {
+    if (!scene || clipboardRef.current.length === 0) return;
+    const { scene: next, ids } = insertPrimitives(scene, clipboardRef.current);
+    mutate(next);
+    setSelection({ kind: 'primitive', ids });
+  }, [mutate, scene]);
+
+  const duplicateSelection = useCallback(() => {
+    if (!scene || selection?.kind !== 'primitive') return;
+    const { scene: next, ids } = duplicatePrimitives(scene, selection.ids);
+    if (ids.length === 0) return;
+    mutate(next);
+    setSelection({ kind: 'primitive', ids });
+  }, [mutate, scene, selection]);
+
+  const applyBoolean = (kind: 'merge' | 'subtract') => {
+    if (!scene || selection?.kind !== 'primitive') return;
+    const result =
+      kind === 'merge'
+        ? mergePrimitives(scene, selection.ids)
+        : subtractPrimitives(scene, selection.ids);
+    if (!result) {
+      toast({ variant: 'destructive', title: t('scenes.booleanFailed') });
+      return;
+    }
+    const before = new Set(scene.primitives.map((primitive) => primitive.id));
+    const created = result.primitives
+      .filter((primitive) => !before.has(primitive.id))
+      .map((primitive) => primitive.id);
+    mutate(result);
+    setSelection(
+      created.length === 0 ? null : { kind: 'primitive', ids: created },
+    );
+  };
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -273,7 +353,7 @@ export function SceneEditor({
       const modifier = event.metaKey || event.ctrlKey;
       if (modifier && event.key.toLowerCase() === 's') {
         event.preventDefault();
-        saveController.saveNow();
+        saveNow();
         return;
       }
       if (modifier && event.key.toLowerCase() === 'z') {
@@ -289,17 +369,36 @@ export function SceneEditor({
       if (event.key === 'Delete' || event.key === 'Backspace') {
         if (!selection || !scene) return;
         event.preventDefault();
-        mutate(
-          selection.kind === 'token'
-            ? removeToken(scene, selection.id)
-            : removePrimitive(scene, selection.id),
-        );
-        setSelection(null);
+        deleteSelection();
+      }
+      if (modifier && event.key.toLowerCase() === 'c') {
+        event.preventDefault();
+        copySelection();
+      }
+      if (modifier && event.key.toLowerCase() === 'v') {
+        event.preventDefault();
+        pasteClipboard();
+      }
+      if (modifier && event.key.toLowerCase() === 'd') {
+        event.preventDefault();
+        duplicateSelection();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mutate, readOnly, redoEdit, saveController, scene, selection, undoEdit]);
+  }, [
+    copySelection,
+    deleteSelection,
+    duplicateSelection,
+    mutate,
+    pasteClipboard,
+    readOnly,
+    redoEdit,
+    saveNow,
+    scene,
+    selection,
+    undoEdit,
+  ]);
 
   const createScene = async (name: string) => {
     setCreating(true);
@@ -352,16 +451,6 @@ export function SceneEditor({
     }
   };
 
-  const deleteSelection = () => {
-    if (!scene || !selection) return;
-    mutate(
-      selection.kind === 'token'
-        ? removeToken(scene, selection.id)
-        : removePrimitive(scene, selection.id),
-    );
-    setSelection(null);
-  };
-
   const active = scene ? list?.activeSceneId === scene.id : false;
 
   if (list === null && !listError) {
@@ -399,18 +488,20 @@ export function SceneEditor({
           мастер смотрит другую локацию. */}
       <DisplayLinkBox partyId={partyId} readOnly={readOnly} />
 
-      <div className="grid gap-3 min-[1100px]:grid-cols-[220px_minmax(0,1fr)_300px] md:grid-cols-2">
-        <SceneList
-          scenes={list?.scenes ?? []}
-          activeSceneId={list?.activeSceneId ?? null}
-          selectedId={selectedId}
-          readOnly={readOnly}
-          creating={creating}
-          onSelect={setSelectedId}
-          onCreate={(name) => void createScene(name)}
-        />
+      <div className="desk:grid-cols-12 grid gap-3 md:grid-cols-2">
+        <div className="desk:col-span-3 min-w-0">
+          <SceneList
+            scenes={list?.scenes ?? []}
+            activeSceneId={list?.activeSceneId ?? null}
+            selectedId={selectedId}
+            readOnly={readOnly}
+            creating={creating}
+            onSelect={setSelectedId}
+            onCreate={(name) => void createScene(name)}
+          />
+        </div>
 
-        <section className="flex min-w-0 flex-col gap-2 min-[1100px]:col-start-2">
+        <section className="desk:col-span-6 flex min-w-0 flex-col gap-2">
           {readOnly ? null : (
             <SceneToolbar
               tool={tool}
@@ -484,7 +575,7 @@ export function SceneEditor({
         </section>
 
         {scene && !isSmallScreen ? (
-          <div className="min-h-0 min-[1100px]:col-span-1 min-[1100px]:col-start-3 md:col-span-2">
+          <div className="desk:col-span-3 min-h-0 md:col-span-2">
             <SceneInspector
               scene={scene}
               selection={selection}
@@ -493,6 +584,12 @@ export function SceneEditor({
               roster={roster}
               onSceneChange={mutate}
               onDeleteSelection={deleteSelection}
+              onBoolean={applyBoolean}
+              canBoolean={canBoolean(
+                scene,
+                selection?.kind === 'primitive' ? selection.ids : [],
+              )}
+              onDuplicate={duplicateSelection}
               onShowActive={() => void showActive()}
               onDeleteScene={() => void deleteScene()}
             />

@@ -30,6 +30,13 @@
 */
 @theme {
   --breakpoint-xl: 1300px;
+  /*
+    Широкий редактор сцен: три колонки от 1100 px. Значение в rem, а не px:
+    Tailwind v4 сортирует медиа-блоки по строке, и смешивание `48rem`/`1300px`
+    ставило `xl` раньше `md` — тогда `md:grid-cols-*` перебивал `xl`. С `rem`
+    порядок совпадает с числовым, и `desk` идёт после `md`.
+  */
+  --breakpoint-desk: 68.75rem;
 
   --text-xs: calc(0.75rem * var(--text-scale));
   --text-xs--line-height: calc(1rem * var(--text-scale));

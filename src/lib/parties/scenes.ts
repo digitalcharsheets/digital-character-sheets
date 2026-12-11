@@ -256,17 +256,27 @@ function normalizeOpacity(value: unknown): number {
   return value;
 }
 
-function normalizePoints(value: unknown, grid: SceneGrid): ScenePoint[] {
+function normalizePoints(
+  value: unknown,
+  grid: SceneGrid,
+  min: number = SCENE_LIMITS.minPointsPerPrimitive,
+): ScenePoint[] {
   if (!Array.isArray(value)) invalid('geometry.points must be an array');
-  if (
-    value.length < SCENE_LIMITS.minPointsPerPrimitive ||
-    value.length > SCENE_LIMITS.pointsPerPrimitive
-  ) {
+  if (value.length < min || value.length > SCENE_LIMITS.pointsPerPrimitive) {
     invalid(
-      `geometry.points must be ${SCENE_LIMITS.minPointsPerPrimitive}…${SCENE_LIMITS.pointsPerPrimitive}`,
+      `geometry.points must be ${min}…${SCENE_LIMITS.pointsPerPrimitive}`,
     );
   }
   return value.map((point) => normalizePoint(point, grid));
+}
+
+/** Дырки полигона: кольцо минимум из трёх точек. */
+function normalizeHoles(value: unknown, grid: SceneGrid): ScenePoint[][] {
+  if (!Array.isArray(value)) invalid('geometry.holes must be an array');
+  if (value.length > SCENE_LIMITS.pointsPerPrimitive) {
+    invalid('too many polygon holes');
+  }
+  return value.map((ring) => normalizePoints(ring, grid, 3));
 }
 
 /** Положительный размер в клетках с шагом 0.5 (не меньше 0.5). */
@@ -330,7 +340,16 @@ function normalizeGeometry(
     if (cy - ry < 0 || cy + ry > grid.rows) invalid('ellipse exceeds grid');
     return { kind: 'ellipse', cx, cy, rx, ry };
   }
-  const points = normalizePoints(value.points, grid);
+  const points = normalizePoints(
+    value.points,
+    grid,
+    value.kind === 'polygon' ? 3 : SCENE_LIMITS.minPointsPerPrimitive,
+  );
+  if (value.kind === 'polygon' && value.holes !== undefined) {
+    const holes = normalizeHoles(value.holes, grid);
+    return { kind: 'polygon', points, holes };
+  }
+  if (value.holes !== undefined) invalid('holes are allowed for polygons only');
   return { kind: value.kind as 'polygon' | 'polyline', points };
 }
 
@@ -540,6 +559,12 @@ function parseSceneValue(
         primitive.kind === 'polygon' || primitive.kind === 'polyline'
           ? primitive.points.length
           : 4;
+      if (primitive.kind === 'polygon' && primitive.holes) {
+        totalPoints += primitive.holes.reduce(
+          (sum, ring) => sum + ring.length,
+          0,
+        );
+      }
     }
     primitives.push(primitive);
   }

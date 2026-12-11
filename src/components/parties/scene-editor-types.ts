@@ -16,4 +16,7 @@ export const SCENE_ROLES: ScenePrimitiveRole[] = [
 ];
 
 export type SceneSelection =
-  { kind: 'token'; id: string } | { kind: 'primitive'; id: string } | null;
+  | { kind: 'token'; id: string }
+  /** Несколько фигур для перемещения и булевых операций. */
+  | { kind: 'primitive'; ids: string[] }
+  | null;

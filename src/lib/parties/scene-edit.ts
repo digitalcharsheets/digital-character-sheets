@@ -295,7 +295,10 @@ export function primitiveContainsPoint(
     return dx * dx + dy * dy <= 1;
   }
   if (primitive.kind === 'polygon') {
-    if (pointInPolygon(point, primitive.points)) return true;
+    const inHole = (primitive.holes ?? []).some((hole) =>
+      pointInPolygon(point, hole),
+    );
+    if (!inHole && pointInPolygon(point, primitive.points)) return true;
     const bounds = pointsBounds(primitive.points);
     return (
       point.x >= bounds.x - tolerance &&
@@ -357,34 +360,13 @@ function translatePrimitive(
       x: point.x + dx,
       y: point.y + dy,
     })),
-  };
-}
-
-/** Переместить примитив внутри сетки: дельта привязана, габариты в границах. */
-export function movePrimitiveInGrid(
-  scene: SceneRecord,
-  id: string,
-  dx: number,
-  dy: number,
-): SceneRecord {
-  const primitive = scene.primitives.find((item) => item.id === id);
-  if (!primitive) return scene;
-  const bounds = primitiveBounds(primitive);
-  const limitedDx = clamp(
-    snapCell(dx),
-    -bounds.x,
-    scene.grid.cols - (bounds.x + bounds.w),
-  );
-  const limitedDy = clamp(
-    snapCell(dy),
-    -bounds.y,
-    scene.grid.rows - (bounds.y + bounds.h),
-  );
-  return {
-    ...scene,
-    primitives: scene.primitives.map((item) =>
-      item.id === id ? translatePrimitive(item, limitedDx, limitedDy) : item,
-    ),
+    ...(primitive.kind === 'polygon' && primitive.holes
+      ? {
+          holes: primitive.holes.map((ring) =>
+            ring.map((point) => ({ x: point.x + dx, y: point.y + dy })),
+          ),
+        }
+      : {}),
   };
 }
 
@@ -423,7 +405,13 @@ export function clampSceneToGrid(scene: SceneRecord): SceneRecord {
           cy: clamp(snapCell(primitive.cy), ry, grid.rows - ry),
         };
       }
-      return { ...primitive, points: primitive.points.map(clampPoint) };
+      return {
+        ...primitive,
+        points: primitive.points.map(clampPoint),
+        ...(primitive.kind === 'polygon' && primitive.holes
+          ? { holes: primitive.holes.map((ring) => ring.map(clampPoint)) }
+          : {}),
+      };
     }),
     tokens: scene.tokens.map((token) => ({
       ...token,
@@ -464,19 +452,6 @@ export function reorderPrimitive(
     primitives[index],
   ];
   return { ...scene, primitives };
-}
-
-export function duplicatePrimitive(
-  scene: SceneRecord,
-  id: string,
-): SceneRecord {
-  const primitive = scene.primitives.find((item) => item.id === id);
-  if (!primitive) return scene;
-  const copy = {
-    ...translatePrimitive(primitive, SCENE_SNAP, SCENE_SNAP),
-    id: newScenePrimitiveId(),
-  } as ScenePrimitive;
-  return addPrimitive(scene, copy);
 }
 
 function updatePrimitiveById(
@@ -665,4 +640,144 @@ export function tokenAtPoint(
     }
   }
   return null;
+}
+
+/** Переместить несколько фигур одним жестом: общий клэмп по их габаритам. */
+export function movePrimitivesInGrid(
+  scene: SceneRecord,
+  ids: string[],
+  dx: number,
+  dy: number,
+): SceneRecord {
+  const selected = scene.primitives.filter((primitive) =>
+    ids.includes(primitive.id),
+  );
+  if (selected.length === 0) return scene;
+  const left = Math.min(
+    ...selected.map((primitive) => primitiveBounds(primitive).x),
+  );
+  const top = Math.min(
+    ...selected.map((primitive) => primitiveBounds(primitive).y),
+  );
+  const right = Math.max(
+    ...selected.map(
+      (primitive) =>
+        primitiveBounds(primitive).x + primitiveBounds(primitive).w,
+    ),
+  );
+  const bottom = Math.max(
+    ...selected.map(
+      (primitive) =>
+        primitiveBounds(primitive).y + primitiveBounds(primitive).h,
+    ),
+  );
+  const limitedDx = clamp(snapCell(dx), -left, scene.grid.cols - right);
+  const limitedDy = clamp(snapCell(dy), -top, scene.grid.rows - bottom);
+  const idSet = new Set(ids);
+  return {
+    ...scene,
+    primitives: scene.primitives.map((primitive) =>
+      idSet.has(primitive.id)
+        ? translatePrimitive(primitive, limitedDx, limitedDy)
+        : primitive,
+    ),
+  };
+}
+
+export type ResizeCorner = 'nw' | 'ne' | 'se' | 'sw';
+
+/**
+ * Потянуть угол выбранной фигуры. Работает для прямоугольника и эллипса:
+ * противоположный угол остаётся на месте, минимальный размер — полклетки,
+ * результат не выходит за сетку. Полигоны тянутся вершинами (этап вершины).
+ */
+export function resizePrimitiveInGrid(
+  scene: SceneRecord,
+  id: string,
+  corner: ResizeCorner,
+  point: ScenePoint,
+): SceneRecord {
+  const primitive = scene.primitives.find((item) => item.id === id);
+  if (!primitive || primitive.kind === 'label') return scene;
+  if (primitive.kind === 'polyline' || primitive.kind === 'polygon') {
+    return scene;
+  }
+  const target = clampScenePoint(point, scene.grid);
+  const bounds = primitiveBounds(primitive);
+  const anchorX =
+    corner === 'nw' || corner === 'sw' ? bounds.x + bounds.w : bounds.x;
+  const anchorY =
+    corner === 'nw' || corner === 'ne' ? bounds.y + bounds.h : bounds.y;
+  const minX = Math.min(anchorX, target.x);
+  const minY = Math.min(anchorY, target.y);
+  const maxX = Math.max(anchorX, target.x);
+  const maxY = Math.max(anchorY, target.y);
+  const w = Math.max(SCENE_SNAP, snapCell(maxX - minX));
+  const h = Math.max(SCENE_SNAP, snapCell(maxY - minY));
+  const x = clamp(snapCell(minX), 0, scene.grid.cols - w);
+  const y = clamp(snapCell(minY), 0, scene.grid.rows - h);
+
+  if (primitive.kind === 'rect') {
+    return updatePrimitiveById(scene, id, (item) =>
+      item.kind === 'rect' ? { ...item, x, y, w, h } : item,
+    );
+  }
+  return updatePrimitiveById(scene, id, (item) =>
+    item.kind === 'ellipse'
+      ? {
+          ...item,
+          cx: x + w / 2,
+          cy: y + h / 2,
+          rx: w / 2,
+          ry: h / 2,
+        }
+      : item,
+  );
+}
+
+/** Вставить копии примитивов из буфера, выдав им новые ids. */
+export function insertPrimitives(
+  scene: SceneRecord,
+  primitives: ScenePrimitive[],
+): DuplicatedPrimitives {
+  const copies = primitives.map((primitive) => ({
+    ...structuredClone(primitive),
+    id: newScenePrimitiveId(),
+  })) as ScenePrimitive[];
+  if (copies.length === 0) return { scene, ids: [] };
+  return {
+    scene: { ...scene, primitives: [...scene.primitives, ...copies] },
+    ids: copies.map((primitive) => primitive.id),
+  };
+}
+
+export interface DuplicatedPrimitives {
+  scene: SceneRecord;
+  ids: string[];
+}
+
+/** Дублировать набор фигур со сдвигом на полклетки; ids — новые. */
+export function duplicatePrimitives(
+  scene: SceneRecord,
+  ids: string[],
+  offset = SCENE_SNAP,
+): DuplicatedPrimitives {
+  const selected = scene.primitives.filter((primitive) =>
+    ids.includes(primitive.id),
+  );
+  if (selected.length === 0) return { scene, ids: [] };
+  const copies = selected.map((primitive) => {
+    const copy = {
+      ...translatePrimitive(primitive, offset, offset),
+      id: newScenePrimitiveId(),
+    } as ScenePrimitive;
+    return copy;
+  });
+  return {
+    scene: {
+      ...scene,
+      primitives: [...scene.primitives, ...copies],
+    },
+    ids: copies.map((primitive) => primitive.id),
+  };
 }

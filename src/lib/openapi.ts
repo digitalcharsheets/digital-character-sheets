@@ -1971,6 +1971,18 @@ export const openApiDocument = {
                 maxItems: 64,
                 items: ref('ScenePoint'),
               },
+              holes: {
+                type: 'array',
+                description:
+                  'Inner rings kept by Merge/Subtract; rendered with fill-rule evenodd.',
+                maxItems: 64,
+                items: {
+                  type: 'array',
+                  minItems: 3,
+                  maxItems: 64,
+                  items: ref('ScenePoint'),
+                },
+              },
               label: { type: 'string', maxLength: 80 },
             },
             additionalProperties: false,

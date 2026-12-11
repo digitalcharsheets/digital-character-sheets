@@ -16,12 +16,15 @@ import {
   makePolyline,
   makeRect,
   makeToken,
-  movePrimitiveInGrid,
+  movePrimitivesInGrid,
   moveToken,
   primitiveAtPoint,
+  primitiveBounds,
+  resizePrimitiveInGrid,
   snapCell,
   tokenAtPoint,
   updateLabelText,
+  type ResizeCorner,
 } from '@/lib/parties/scene-edit';
 import type {
   SceneLabelPrimitive,
@@ -42,7 +45,9 @@ import type { SceneSelection, SceneTool } from './scene-editor-types';
  *
  * Прямоугольник и эллипс рисуются протяжкой, полигон и линия — кликами
  * (Enter/двойной клик завершает, Escape отменяет, Backspace убирает точку).
- * Роль поверхности приходит из тулбара: геометрия и смысл разделены.
+ * Выбранная фигура тянется целиком; Shift+клик добавляет её к выбору, а у
+ * одной выбранной фигуры появляются угловые ручки масштаба. Роль поверхности
+ * приходит из тулбара: геометрия и смысл разделены.
  *
  * Координаты считаются с учётом `preserveAspectRatio: meet`: карта
  * вписывается в контейнер с полями, и без поправки на letterbox токен прыгал
@@ -65,10 +70,16 @@ type DragState =
   | {
       kind: 'move';
       preview: SceneRecord;
-      primitiveId: string;
+      primitiveIds: string[];
       start: ScenePoint;
     }
-  | { kind: 'draw'; preview: SceneRecord; start: ScenePoint };
+  | { kind: 'draw'; preview: SceneRecord; start: ScenePoint }
+  | {
+      kind: 'resize';
+      preview: SceneRecord;
+      primitiveId: string;
+      corner: ResizeCorner;
+    };
 
 interface LabelEditing {
   id: string;
@@ -76,6 +87,8 @@ interface LabelEditing {
   left: number;
   top: number;
 }
+
+const HANDLE_TOLERANCE = 0.45;
 
 export function SceneCanvas({
   scene,
@@ -134,6 +147,31 @@ export function SceneCanvas({
     [scene.grid.cols, scene.grid.rows],
   );
 
+  const selectedIds = selection?.kind === 'primitive' ? selection.ids : [];
+  const selectedPrimitives = scene.primitives.filter((primitive) =>
+    selectedIds.includes(primitive.id),
+  );
+  const singleResizable =
+    selectedPrimitives.length === 1 &&
+    (selectedPrimitives[0].kind === 'rect' ||
+      selectedPrimitives[0].kind === 'ellipse')
+      ? selectedPrimitives[0]
+      : null;
+  const resizeBounds = singleResizable
+    ? primitiveBounds(singleResizable)
+    : null;
+  const handlePoints: Record<ResizeCorner, ScenePoint> | null = resizeBounds
+    ? {
+        nw: { x: resizeBounds.x, y: resizeBounds.y },
+        ne: { x: resizeBounds.x + resizeBounds.w, y: resizeBounds.y },
+        se: {
+          x: resizeBounds.x + resizeBounds.w,
+          y: resizeBounds.y + resizeBounds.h,
+        },
+        sw: { x: resizeBounds.x, y: resizeBounds.y + resizeBounds.h },
+      }
+    : null;
+
   const finishPolygon = useCallback(
     (points: ScenePoint[] = polyPoints) => {
       if (points.length < 2) {
@@ -146,14 +184,12 @@ export function SceneCanvas({
           : makePolyline(points, role);
       setPolyPoints([]);
       setHoverPoint(null);
-      onSelect({ kind: 'primitive', id: primitive.id });
+      onSelect({ kind: 'primitive', ids: [primitive.id] });
       onChange(addPrimitive(scene, primitive));
     },
     [onChange, onSelect, polyPoints, role, scene, tool],
   );
 
-  // Клавиатура рисования полигона: Enter завершает, Escape отменяет,
-  // Backspace убирает последнюю точку.
   useEffect(() => {
     if (polyPoints.length === 0) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -193,6 +229,27 @@ export function SceneCanvas({
     const snapped = clampScenePoint(point, scene.grid);
 
     if (tool === 'select') {
+      // Ручки масштаба проверяются раньше фигур: они поверх карты.
+      if (singleResizable && handlePoints) {
+        for (const corner of ['nw', 'ne', 'se', 'sw'] as ResizeCorner[]) {
+          const handle = handlePoints[corner];
+          if (
+            Math.hypot(point.x - handle.x, point.y - handle.y) <=
+            HANDLE_TOLERANCE
+          ) {
+            event.currentTarget.setPointerCapture(event.pointerId);
+            setDrag({
+              kind: 'resize',
+              preview: scene,
+              primitiveId: singleResizable.id,
+              corner,
+            });
+            setPreviewScene(scene);
+            return;
+          }
+        }
+      }
+
       const token = tokenAtPoint(scene, point);
       if (token) {
         onSelect({ kind: 'token', id: token.id });
@@ -201,22 +258,33 @@ export function SceneCanvas({
         setPreviewScene(scene);
         return;
       }
+
       const primitive = primitiveAtPoint(scene, point, 0.2);
       if (primitive) {
-        onSelect({ kind: 'primitive', id: primitive.id });
+        if (event.shiftKey) {
+          const next = selectedIds.includes(primitive.id)
+            ? selectedIds.filter((id) => id !== primitive.id)
+            : [...selectedIds, primitive.id];
+          onSelect(next.length === 0 ? null : { kind: 'primitive', ids: next });
+          return;
+        }
+        const ids = selectedIds.includes(primitive.id)
+          ? selectedIds
+          : [primitive.id];
+        onSelect({ kind: 'primitive', ids });
         if (primitive.kind !== 'label') {
           event.currentTarget.setPointerCapture(event.pointerId);
           setDrag({
             kind: 'move',
             preview: scene,
-            primitiveId: primitive.id,
+            primitiveIds: ids,
             start: snapped,
           });
           setPreviewScene(scene);
         }
         return;
       }
-      onSelect(null);
+      if (!event.shiftKey) onSelect(null);
       return;
     }
 
@@ -245,7 +313,7 @@ export function SceneCanvas({
     if (tool === 'label') {
       const primitive = makeLabel(scene.grid, snapped, t('scenes.toolLabel'));
       onChange(addPrimitive(scene, primitive));
-      onSelect({ kind: 'primitive', id: primitive.id });
+      onSelect({ kind: 'primitive', ids: [primitive.id] });
       return;
     }
 
@@ -281,11 +349,23 @@ export function SceneCanvas({
     if (drag.kind === 'move') {
       const target = clampScenePoint(point, scene.grid);
       setPreviewScene(
-        movePrimitiveInGrid(
+        movePrimitivesInGrid(
           drag.preview,
-          drag.primitiveId,
+          drag.primitiveIds,
           target.x - drag.start.x,
           target.y - drag.start.y,
+        ),
+      );
+      return;
+    }
+
+    if (drag.kind === 'resize') {
+      setPreviewScene(
+        resizePrimitiveInGrid(
+          drag.preview,
+          drag.primitiveId,
+          drag.corner,
+          point,
         ),
       );
       return;
@@ -311,7 +391,6 @@ export function SceneCanvas({
   const handleDoubleClick = (event: React.MouseEvent<HTMLDivElement>) => {
     if (readOnly) return;
     if (polyPoints.length >= 2) {
-      // Двойной клик уже добавил точку дважды; лишнюю убираем.
       const points = polyPoints.slice(0, -1);
       finishPolygon(points.length >= 2 ? points : polyPoints);
       return;
@@ -321,7 +400,7 @@ export function SceneCanvas({
     const primitive = primitiveAtPoint(scene, point, 0.2);
     if (!primitive || primitive.kind !== 'label') return;
     const label: SceneLabelPrimitive = primitive;
-    onSelect({ kind: 'primitive', id: label.id });
+    onSelect({ kind: 'primitive', ids: [label.id] });
     setLabelEditing({
       id: label.id,
       text: label.text,
@@ -346,8 +425,12 @@ export function SceneCanvas({
   const shown = previewPolygon
     ? { ...rendered, primitives: [...rendered.primitives, previewPolygon] }
     : rendered;
-  const selectedPrimitiveId =
-    selection?.kind === 'primitive' ? selection.id : null;
+
+  const resizeHandlePoints = handlePoints
+    ? (Object.keys(handlePoints) as ResizeCorner[]).map(
+        (corner) => handlePoints[corner],
+      )
+    : [];
 
   return (
     <div
@@ -368,7 +451,11 @@ export function SceneCanvas({
       }}
       onDoubleClick={handleDoubleClick}
     >
-      <SceneSvg scene={shown} selectedPrimitiveId={selectedPrimitiveId} />
+      <SceneSvg
+        scene={shown}
+        selectedPrimitiveIds={selectedIds}
+        resizeHandles={readOnly ? undefined : resizeHandlePoints}
+      />
       {labelEditing ? (
         <div
           data-label-editor

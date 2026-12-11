@@ -6,7 +6,7 @@ import {
   tokenInitials,
 } from '@/lib/display-view';
 import { primitiveBounds } from '@/lib/parties/scene-edit';
-import type { ScenePrimitive } from '@/lib/parties/scene-types';
+import type { ScenePoint, ScenePrimitive } from '@/lib/parties/scene-types';
 import type { DisplaySceneView, DisplayTokenView } from '@/lib/parties/types';
 import { cn } from '@/lib/utils';
 
@@ -30,8 +30,10 @@ interface SceneSvgProps {
   scene: DisplaySceneView;
   /** Токен, чей сейчас ход: рисуется кольцом. */
   turnTokenId?: string | null;
-  /** Выбранный в редакторе примитив: показывается пунктирной рамкой. */
-  selectedPrimitiveId?: string | null;
+  /** Выбранные в редакторе примитивы: показываются пунктирной рамкой. */
+  selectedPrimitiveIds?: string[];
+  /** Углы масштаба выбранной фигуры (в клетках). */
+  resizeHandles?: ScenePoint[];
   className?: string;
 }
 
@@ -157,6 +159,17 @@ function ShapePrimitive({ primitive }: { primitive: ScenePrimitive }) {
 
   const points = toPoints(primitive.points);
   if (primitive.kind === 'polygon') {
+    if (primitive.holes && primitive.holes.length > 0) {
+      const path = [primitive.points, ...primitive.holes]
+        .map((ring) => `M ${toPoints(ring).replaceAll(' ', ' L ')} Z`)
+        .join(' ');
+      return (
+        <g>
+          <path d={path} fillRule="evenodd" {...strokeProps} />
+          <PrimitiveLabel primitive={primitive} />
+        </g>
+      );
+    }
     return (
       <g>
         <polygon points={points} {...strokeProps} />
@@ -275,7 +288,8 @@ function TokenGlyph({
 export function SceneSvg({
   scene,
   turnTokenId,
-  selectedPrimitiveId,
+  selectedPrimitiveIds,
+  resizeHandles,
   className,
 }: SceneSvgProps) {
   const width = scene.grid.cols * CELL;
@@ -327,16 +341,16 @@ export function SceneSvg({
           <ShapePrimitive primitive={primitive} />
         </g>
       ))}
-      {(() => {
-        if (!selectedPrimitiveId) return null;
+      {(selectedPrimitiveIds ?? []).map((selectedId) => {
         const selected = scene.primitives.find(
-          (primitive) => primitive.id === selectedPrimitiveId,
+          (primitive) => primitive.id === selectedId,
         );
         if (!selected) return null;
         const bounds = primitiveBounds(selected);
         const pad = CELL * 0.12;
         return (
           <rect
+            key={selectedId}
             data-testid="primitive-selection"
             x={bounds.x * CELL - pad}
             y={bounds.y * CELL - pad}
@@ -348,7 +362,20 @@ export function SceneSvg({
             strokeDasharray={`${CELL * 0.16} ${CELL * 0.1}`}
           />
         );
-      })()}
+      })}
+      {(resizeHandles ?? []).map((point, index) => (
+        <rect
+          key={`handle-${index}`}
+          data-testid="scene-resize-handle"
+          x={point.x * CELL - CELL * 0.11}
+          y={point.y * CELL - CELL * 0.11}
+          width={CELL * 0.22}
+          height={CELL * 0.22}
+          fill={SCENE_PALETTE.tokenLabelHalo}
+          stroke={SCENE_PALETTE.markerLabel}
+          strokeWidth={CELL * 0.05}
+        />
+      ))}
       {scene.tokens.map((token) => (
         <TokenGlyph
           key={token.id}

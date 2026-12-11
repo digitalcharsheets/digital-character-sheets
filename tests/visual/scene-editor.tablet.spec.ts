@@ -16,6 +16,9 @@ test.describe('редактор сцен (планшет)', () => {
     test.skip(!display, 'нет посеянной сцены (нужен data-dir)');
 
     await openSceneEditorTab(page, context, display!.id);
-    await screenshotPage(page, 'scene-editor-tablet-en.png');
+    await screenshotPage(page, 'scene-editor-tablet-en.png', {
+      mask: [page.getByTestId('display-link-url')],
+      maskColor: '#e2e2e6',
+    });
   });
 });

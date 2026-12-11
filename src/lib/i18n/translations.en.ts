@@ -1782,6 +1782,13 @@ export const enTranslations = {
   'scenes.playerEmptyHint':
     'Scenes appear here when the GM marks them as visible to players.',
   'scenes.playerLoadError': 'Could not load the scene.',
+  'scenes.booleanFailed':
+    'Nothing to combine: select at least two closed shapes (rectangle, ellipse, polygon).',
+  'scenes.multiSelection': 'Selected: {count}',
+  'scenes.merge': 'Merge',
+  'scenes.subtract': 'Subtract',
+  'scenes.booleanHint':
+    'Merge unites the selected closed shapes; Subtract cuts the others out of the lowest one. Inner holes are kept.',
   'scenes.sceneName': 'Scene name',
   'scenes.visibleToPlayers': 'Show to players',
   'scenes.visibleToPlayersHint':

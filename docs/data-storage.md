@@ -618,7 +618,8 @@ and each file carries a `rev`/`updatedAt`.
 (geometry `rect|ellipse|polygon|polyline` + surface `role`
 `floor|wall|door|water|hazard|decor` + `opacity`, or a `label` point) and up to
 64 tokens (`pc|npc|enemy`, size 1/2/3 cells, optional `memberId`/`characterId`,
-visibility, `showHp`, `opacity`). Array order is the z-order. Coordinates snap
+visibility, `showHp`, `opacity`), plus optional polygon `holes` for merged/
+subtracted shapes. Array order is the z-order. Coordinates snap
 to half a cell; `visibleToPlayers` (default `false`) gates the read-only
 players’ Scenes tab. Schema v1 files are migrated on read (floor/water/hazard
 contours become polygons, wall/door become polylines) and written back as v2;

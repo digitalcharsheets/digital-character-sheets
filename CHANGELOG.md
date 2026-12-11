@@ -18,6 +18,71 @@ This file does not list plugin versions or game-specific changes after 0.7.0.
 Before 0.7.0, when plugins had no versions of their own, game changes were part
 of the app release and remain in the history below.
 
+## [0.41.0] - 2026-12-11
+
+### Added
+
+- **Scene schema v2 and a real drawing toolkit.** A scene primitive is now a
+  geometry (`rect | ellipse | polygon | polyline`) plus a surface role
+  (`floor | wall | door | water | hazard | decor`), an `opacity` and an optional
+  zone label; labels are a separate point with text. Tokens are 1/2/3 cells and
+  may be translucent. v1 scenes are migrated on read (floor/water/hazard →
+  polygon, wall/door → polyline) and saved back as v2; a file with a newer
+  schema is neither quarantined nor overwritten. The editor gains geometry
+  tools, a surface-role picker, drag and corner resize of shapes, Shift+click
+  multi-selection, z-order buttons, opacity, duplicate, copy/paste
+  (`Ctrl/Cmd+C/V/D`), click-to-build polygons/lines, and inline label editing
+  on the canvas.
+- **Merge/Subtract.** Two or more selected closed shapes can be united or
+  subtracted; the operation is computed once on the client with the MIT
+  `polygon-clipping` library and stored as ordinary polygons, so no live-CSG
+  tree reaches the server. Inner holes are preserved as polygon `holes` and
+  rendered with `fill-rule: evenodd`.
+- **Players’ Scenes tab.** Each scene has a `visibleToPlayers` flag (default
+  off). Players see a read-only list of the scenes the GM opened and can view
+  any of them; the server returns a separate allowlist view with hidden tokens
+  and `showHp: false` vitals filtered, and an unopened, unknown or foreign
+  scene answers the same `404`.
+- **Scene save model.** Explicit Save button and `Ctrl/Cmd+S`, a dirty/saving/
+  saved indicator, a 60-second safety autosave and a save-on-page-hide
+  attempt; saves are queued (one PATCH in flight) and always carry the server
+  revision, so rapid edits no longer produce false `409` conflicts. A real
+  conflict opens a dialog to load the server version or keep the local one.
+
+### Changed
+
+- **Display link is recoverable.** The bearer token is derived as
+  `HMAC-SHA256(secret, 'display:token:<partyId>:<createdAt>')`; `party.json`
+  still keeps only its SHA-256, but the owner-GM can see the same link in the
+  panel at any time. Rotation changes the issue time, revocation removes the
+  record; if the instance secret changed, the panel reports that the link
+  cannot be reproduced and offers a reissue. The “Player screen” block moved
+  from the per-scene inspector to the table level: one link per table, the
+  active scene is still chosen by the GM.
+- The scene map no longer captures the pointer or lets the browser select its
+  text, so dragging a token does not select its name; `source map` colours now
+  also cover the `decor` role.
+- TV polling keeps its `ETag`/`304` behaviour; unchanged payloads still cost
+  no body, and the screen updates in place without a page reload.
+
+### Fixed
+
+- False “Scene changed in another window, reload” banners during active
+  editing (stale revision in the draft instead of the last server answer).
+- Scene labels could not be moved and their text could not be edited on the
+  canvas.
+- The display link could not be shown again after reloading the panel.
+
+### Security
+
+- The display token is recoverable by the owner-GM from the instance secret;
+  the security boundary is now the secret (`DCS_INVITE_KEY`, recommended and
+  kept outside the data directory, or the session secret). A copy of
+  `party.json` still does not open the screen. Existing random links keep
+  working by their stored hash but cannot be re-derived.
+- The players’ Scenes tab is a server-side allowlist: hidden tokens, NPC HP
+  without `showHp`, uids, notes and full sheets never leave the server.
+
 ## [0.40.0] - 2026-12-11
 
 ### Added

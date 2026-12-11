@@ -1771,7 +1771,7 @@ function seedPartyFixtures(
 }
 
 const DISPLAY_USERNAME = 'visual-display';
-const DISPLAY_PLAYER_UID = syntheticUid(9001);
+const DISPLAY_PLAYER_USERNAME = 'visual-display-player';
 const DISPLAY_PARTY_ID = seedId('p', 9001);
 const DISPLAY_GM_MEMBER = seedId('m', 9001);
 const DISPLAY_PLAYER_MEMBER = seedId('m', 9002);
@@ -1786,6 +1786,7 @@ const DISPLAY_TOKEN_ALLY = seedId('tk', 9005);
 
 interface DisplayFixtures {
   account: VisualAccount;
+  player: VisualAccount;
   partyId: string;
   token: string;
 }
@@ -1819,16 +1820,14 @@ async function seedDisplayFixtures(
     withCharacters: true,
     fixtures,
   });
+  const player = await seedAccount(baseURL, DISPLAY_PLAYER_USERNAME, {
+    withCharacters: false,
+    fixtures,
+  });
   const systemId = fixture.pluginId;
   const template = fixture.character;
 
-  seedSyntheticUser(
-    dataDir,
-    DISPLAY_PLAYER_UID,
-    'visualdisplayplayer',
-    'Anya Petrova',
-  );
-  seedSyntheticCharacter(dataDir, DISPLAY_PLAYER_UID, {
+  seedSyntheticCharacter(dataDir, player.user.uid, {
     id: DISPLAY_PC_CHARACTER,
     name: 'Mira Voss',
     systemId,
@@ -1843,7 +1842,24 @@ async function seedDisplayFixtures(
 
   const nowIso = daysAgoIso(0);
   const createdAt = daysAgoIso(40);
-  const token = crypto.randomBytes(32).toString('base64url');
+  // Времена выпуска ссылки фиксированы, а scripts/visual.sh задаёт общий
+  // DCS_INVITE_KEY: иначе HMAC-адрес менялся бы на каждом прогоне и эталон
+  // редактора «плыл» бы.
+  const displayCreatedAt = '2026-01-01T00:00:00.000Z';
+  const inviteKey = process.env.DCS_INVITE_KEY?.trim();
+  let token: string;
+  if (inviteKey) {
+    const displayKey = crypto
+      .createHmac('sha256', Buffer.from(inviteKey, 'base64'))
+      .update('display:key')
+      .digest();
+    token = crypto
+      .createHmac('sha256', displayKey)
+      .update(`display:token:${DISPLAY_PARTY_ID}:${displayCreatedAt}`)
+      .digest('base64url');
+  } else {
+    token = crypto.randomBytes(32).toString('base64url');
+  }
   const hash = crypto.createHash('sha256').update(token, 'utf8').digest('hex');
 
   partyFiles(
@@ -1871,7 +1887,7 @@ async function seedDisplayFixtures(
         },
         {
           id: DISPLAY_PLAYER_MEMBER,
-          uid: DISPLAY_PLAYER_UID,
+          uid: player.user.uid,
           role: 'player',
           displayName: 'Anya Petrova',
           joinedAt: daysAgoIso(35),
@@ -1911,7 +1927,7 @@ async function seedDisplayFixtures(
       },
       display: {
         hash,
-        createdAt: daysAgoIso(1),
+        createdAt: displayCreatedAt,
         expiresAt: null,
       },
       initiative: {
@@ -1929,36 +1945,39 @@ async function seedDisplayFixtures(
   );
 
   const scene = {
-    v: 1,
+    v: 2,
     id: DISPLAY_SCENE_ID,
     name: 'Bridge over the canyon',
     grid: { cols: 24, rows: 16, unit: 'ft', size: 5 },
     background: 'stone-dark',
+    visibleToPlayers: true,
     primitives: [
       {
         id: seedId('sp', 9201),
-        type: 'water',
-        points: [
-          { x: 0, y: 10 },
-          { x: 24, y: 10 },
-          { x: 24, y: 12.5 },
-          { x: 0, y: 12.5 },
-        ],
+        kind: 'rect',
+        role: 'water',
+        opacity: 1,
+        x: 0,
+        y: 10,
+        w: 24,
+        h: 2.5,
       },
       {
         id: seedId('sp', 9202),
-        type: 'floor',
-        points: [
-          { x: 2, y: 7 },
-          { x: 13, y: 7 },
-          { x: 13, y: 9.5 },
-          { x: 2, y: 9.5 },
-        ],
+        kind: 'rect',
+        role: 'floor',
+        opacity: 1,
+        x: 2,
+        y: 7,
+        w: 11,
+        h: 2.5,
         label: 'Bridge',
       },
       {
         id: seedId('sp', 9203),
-        type: 'hazard',
+        kind: 'polygon',
+        role: 'hazard',
+        opacity: 0.9,
         points: [
           { x: 14, y: 9 },
           { x: 18, y: 9 },
@@ -1969,7 +1988,9 @@ async function seedDisplayFixtures(
       },
       {
         id: seedId('sp', 9204),
-        type: 'wall',
+        kind: 'polyline',
+        role: 'wall',
+        opacity: 1,
         points: [
           { x: 15, y: 4 },
           { x: 21, y: 4 },
@@ -1978,10 +1999,21 @@ async function seedDisplayFixtures(
       },
       {
         id: seedId('sp', 9205),
-        type: 'label',
+        kind: 'label',
         x: 4,
         y: 3,
         text: 'Canyon',
+        opacity: 1,
+      },
+      {
+        id: seedId('sp', 9206),
+        kind: 'ellipse',
+        role: 'decor',
+        opacity: 0.7,
+        cx: 19,
+        cy: 8,
+        rx: 2,
+        ry: 1.5,
       },
     ],
     tokens: [
@@ -2055,7 +2087,7 @@ async function seedDisplayFixtures(
     'utf8',
   );
 
-  return { account, partyId: DISPLAY_PARTY_ID, token };
+  return { account, player, partyId: DISPLAY_PARTY_ID, token };
 }
 
 export default async function globalSetup(config: FullConfig): Promise<void> {
@@ -2147,6 +2179,7 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
     ...(displayFixtures
       ? {
           display: displayFixtures.account,
+          displayPlayer: displayFixtures.player,
           displayParty: {
             id: displayFixtures.partyId,
             token: displayFixtures.token,

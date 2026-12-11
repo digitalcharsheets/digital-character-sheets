@@ -48,7 +48,12 @@ export type SceneShapePrimitive = SceneShapeBase &
   (
     | { kind: 'rect'; x: number; y: number; w: number; h: number }
     | { kind: 'ellipse'; cx: number; cy: number; rx: number; ry: number }
-    | { kind: 'polygon'; points: ScenePoint[] }
+    | {
+        kind: 'polygon';
+        points: ScenePoint[];
+        /** Внутренние кольца (дырки), например после «Вычесть». */
+        holes?: ScenePoint[][];
+      }
     | { kind: 'polyline'; points: ScenePoint[] }
   );
 

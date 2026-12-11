@@ -8,7 +8,7 @@ Digital Character Sheets распространяется по лицензии 
 Полные тексты лицензий лежат в самих пакетах
 (`node_modules/<пакет>/LICENSE*`).
 
-Всего пакетов: 933.
+Всего пакетов: 936.
 
 ## Сводка
 
@@ -28,10 +28,11 @@ Digital Character Sheets распространяется по лицензии 
 | CC0-1.0 | 1 |
 | ISC | 29 |
 | LGPL-3.0-or-later | 10 |
-| MIT | 807 |
+| MIT | 809 |
 | MIT-0 | 2 |
 | MPL-2.0 | 14 |
 | Python-2.0 | 1 |
+| Unlicense | 1 |
 
 ## Пакеты
 
@@ -792,6 +793,7 @@ Digital Character Sheets распространяется по лицензии 
 | picomatch | 4.0.7 | MIT | production |
 | playwright | 1.65.2 | Apache-2.0 | production |
 | playwright-core | 1.65.2 | Apache-2.0 | production |
+| polygon-clipping | 0.15.7 | MIT | production |
 | possible-typed-array-names | 1.1.0 | MIT | development |
 | postcss | 8.5.32 | MIT | production |
 | postcss | 8.5.34 | MIT | production |
@@ -853,6 +855,7 @@ Digital Character Sheets распространяется по лицензии 
 | resolve-pkg-maps | 1.0.0 | MIT | development |
 | retimer | 3.0.0 | MIT | development |
 | reusify | 1.1.0 | MIT | development |
+| robust-predicates | 3.0.3 | Unlicense | production |
 | rolldown | 1.2.18 | MIT | production |
 | run-parallel | 1.2.0 | MIT | development |
 | safe-array-concat | 1.1.4 | MIT | development |
@@ -880,6 +883,7 @@ Digital Character Sheets распространяется по лицензии 
 | source-map-js | 1.3.0 | BSD-3-Clause | production |
 | space-separated-tokens | 2.0.2 | MIT | production |
 | spark-md5 | 3.0.2 | (WTFPL OR MIT) | development |
+| splaytree | 3.2.4 | MIT | production |
 | stable-hash | 0.0.5 | MIT | development |
 | std-env | 4.3.0 | MIT | development |
 | stop-iteration-iterator | 1.1.0 | MIT | development |

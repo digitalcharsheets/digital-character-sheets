@@ -121,6 +121,8 @@ export interface VisualStateFile {
    * снимки `/tables` и дашборда.
    */
   display?: VisualAccount;
+  /** Аккаунт игрока того же стола: снимки read-only вкладки «Сцены». */
+  displayPlayer?: VisualAccount;
   /** Партия и токен экрана, посеянные для аккаунта `display`. */
   displayParty?: { id: string; token: string };
   /**
@@ -195,6 +197,9 @@ function readStateFile(): VisualStateFile {
       ? { sandboxAdmin: normalizeAccount(parsed.sandboxAdmin) }
       : {}),
     ...(parsed.display ? { display: normalizeAccount(parsed.display) } : {}),
+    ...(parsed.displayPlayer
+      ? { displayPlayer: normalizeAccount(parsed.displayPlayer) }
+      : {}),
     ...(parsed.displayParty ? { displayParty: parsed.displayParty } : {}),
   };
 }
@@ -296,6 +301,14 @@ export function readDisplayState(): VisualState | null {
   const file = readStateFile();
   if (!file.display) return null;
   return { baseURL: file.baseURL, ...file.display };
+}
+
+/** Игрок стола `visual-display`: read-only вкладка «Сцены». */
+export function readDisplayPlayerState(): VisualState | null {
+  if (!fs.existsSync(STATE_FILE)) return null;
+  const file = readStateFile();
+  if (!file.displayPlayer) return null;
+  return { baseURL: file.baseURL, ...file.displayPlayer };
 }
 
 /** Партия и токен экрана для публичной страницы `/display/<token>`. */

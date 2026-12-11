@@ -18,6 +18,7 @@ import {
   readAdminState,
   readCanonicalState,
   readDisplayParty,
+  readDisplayPlayerState,
   readDisplayState,
   readEmptyState,
   readSandboxAdminState,
@@ -86,7 +87,8 @@ export interface PrepareOptions {
     | 'sandboxAdmin'
     | 'empty'
     | 'tables'
-    | 'display';
+    | 'display'
+    | 'displayPlayer';
   /**
    * `compact` — кладёт в storage предпочтение «плотный вид листа» до загрузки
    * страницы. Нужен снимкам плотного вида: клик по кнопке оставляет в кадре
@@ -149,7 +151,9 @@ export async function prepare(
               ? readTablesState()
               : account === 'display'
                 ? readDisplayState()
-                : getState();
+                : account === 'displayPlayer'
+                  ? readDisplayPlayerState()
+                  : getState();
 
   if (!state) {
     throw new Error(
@@ -431,7 +435,11 @@ export async function expectNoRawI18nKeys(
 export async function screenshotPage(
   page: Page,
   name: string,
-  options: { mask?: Locator[]; maxDiffPixelRatio?: number } = {},
+  options: {
+    mask?: Locator[];
+    maskColor?: string;
+    maxDiffPixelRatio?: number;
+  } = {},
 ): Promise<void> {
   await settle(page);
   await expect(page).toHaveScreenshot(name, {
@@ -442,6 +450,9 @@ export async function screenshotPage(
       page.locator('[data-testid="user-avatar"]'),
       ...(options.mask ?? []),
     ],
+    ...(options.maskColor !== undefined
+      ? { maskColor: options.maskColor }
+      : {}),
     ...(options.maxDiffPixelRatio !== undefined
       ? { maxDiffPixelRatio: options.maxDiffPixelRatio }
       : {}),

@@ -19,3 +19,17 @@ export async function openSceneEditorTab(
   await expect(page.getByTestId('scene-editor')).toBeVisible();
   await expect(page.getByTestId('scene-canvas')).toBeVisible();
 }
+
+/**
+ * Открыть вкладку «Сцены» стола глазами игрока: та же партия `visual-display`,
+ * но read-only и только с открытыми мастером сценами.
+ */
+export async function openPlayerScenesTab(
+  page: Page,
+  context: BrowserContext,
+  partyId: string,
+): Promise<void> {
+  await prepare(context, { account: 'displayPlayer', language: 'en' });
+  await openApp(page, `/tables/${partyId}?tab=scenes`);
+  await expect(page.getByTestId('player-scenes')).toBeVisible();
+}
