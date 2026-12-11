@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -13,24 +13,24 @@ import type { SceneRecord, SceneSummaryView } from '@/lib/parties/scene-types';
 import type { RosterEntryView } from '@/lib/parties/types';
 
 import { SceneCanvas } from './scene-canvas';
+import { SceneConflictDialog } from './scene-conflict-dialog';
 import type { SceneSelection, SceneTool } from './scene-editor-types';
 import { SceneInspector } from './scene-inspector';
 import { SceneList } from './scene-list';
 import { SceneToolbar } from './scene-toolbar';
+import { useSceneSave } from './use-scene-save';
 
 /**
  * ─── LANDMARK: SCENE EDITOR ───────────────────────────────────────────────
  * Вкладка «Сцены» стола мастера: список локаций, канвас и инспектор.
- * Редактор держит черновик сцены, стек undo/redo и автосохранение по
- * паузе (1,2 с); сохранение — `PATCH` с `If-Match: <rev>`, поэтому
- * параллельное окно получает `409` и предложение перезагрузить, а не
- * молча затирает чужую правку.
+ * Редактор держит черновик сцены и стек undo/redo. Сохранение — в
+ * `use-scene-save`: ручное (`Ctrl+S`/кнопка), страховочный автосейв раз в
+ * минуту, очередь PATCH с `rev` из последнего ответа сервера. `409` не
+ * глотается: диалог даёт выбрать серверную версию или свою.
  *
  * Мобильная версия только читает (D7): инструменты и инспектор скрыты,
  * остаются список и карта. Архивный стол — тоже только чтение.
  */
-
-const AUTOSAVE_DELAY_MS = 1200;
 
 interface SceneListData {
   scenes: SceneSummaryView[];
@@ -58,14 +58,63 @@ export function SceneEditor({
   const [sceneLoading, setSceneLoading] = useState(false);
   const [tool, setTool] = useState<SceneTool>('select');
   const [selection, setSelection] = useState<SceneSelection>(null);
-  const [dirty, setDirty] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [conflict, setConflict] = useState(false);
+  const [conflictRemote, setConflictRemote] = useState<SceneRecord | null>(
+    null,
+  );
   const [creating, setCreating] = useState(false);
   const [roster, setRoster] = useState<RosterEntryView[]>([]);
   const [undo, setUndo] = useState<SceneRecord[]>([]);
   const [redo, setRedo] = useState<SceneRecord[]>([]);
-  const savingRef = useRef(false);
+
+  const handleSaved = useCallback((saved: SceneRecord) => {
+    setConflictRemote(null);
+    setScene((current) =>
+      current && current.id === saved.id
+        ? { ...current, rev: saved.rev, updatedAt: saved.updatedAt }
+        : current,
+    );
+    setList((current) =>
+      current
+        ? {
+            ...current,
+            scenes: current.scenes.map((item) =>
+              item.id === saved.id
+                ? {
+                    ...item,
+                    name: saved.name,
+                    grid: saved.grid,
+                    background: saved.background,
+                    rev: saved.rev,
+                    updatedAt: saved.updatedAt,
+                    primitiveCount: saved.primitives.length,
+                    tokenCount: saved.tokens.length,
+                    visibleTokenCount: saved.tokens.filter(
+                      (token) => token.visible,
+                    ).length,
+                  }
+                : item,
+            ),
+          }
+        : current,
+    );
+  }, []);
+
+  const handleConflict = useCallback((remote: SceneRecord) => {
+    setConflictRemote(remote);
+  }, []);
+
+  const handleSaveError = useCallback(() => {
+    toast({ variant: 'destructive', title: t('scenes.saveError') });
+  }, [t, toast]);
+
+  const saveController = useSceneSave({
+    partyId,
+    scene,
+    readOnly,
+    onSaved: handleSaved,
+    onConflict: handleConflict,
+    onError: handleSaveError,
+  });
 
   const applyList = useCallback((next: SceneListData) => {
     setList(next);
@@ -138,8 +187,8 @@ export function SceneEditor({
         const body = (await response.json()) as { scene?: SceneRecord };
         if (!body.scene) throw new Error('scene is empty');
         setScene(body.scene);
-        setDirty(false);
-        setConflict(false);
+        saveController.reset(body.scene);
+        setConflictRemote(null);
         setUndo([]);
         setRedo([]);
         setSelection(null);
@@ -149,7 +198,7 @@ export function SceneEditor({
         setSceneLoading(false);
       }
     },
-    [loadList, partyId, t, toast],
+    [loadList, partyId, saveController, t, toast],
   );
 
   useEffect(() => {
@@ -163,124 +212,45 @@ export function SceneEditor({
     return () => window.clearTimeout(kickoff);
   }, [loadScene, selectedId]);
 
-  const save = useCallback(
-    async (draft: SceneRecord) => {
-      if (savingRef.current) return;
-      savingRef.current = true;
-      setSaving(true);
-      try {
-        const response = await fetch(
-          `/api/parties/${partyId}/scenes/${draft.id}`,
-          {
-            method: 'PATCH',
-            headers: {
-              'Content-Type': 'application/json',
-              'If-Match': `"${draft.rev}"`,
-            },
-            body: JSON.stringify({
-              name: draft.name,
-              grid: draft.grid,
-              background: draft.background,
-              primitives: draft.primitives,
-              tokens: draft.tokens,
-            }),
-          },
-        );
-        if (response.status === 409) {
-          setConflict(true);
-          return;
-        }
-        if (!response.ok) throw new Error(`save ${response.status}`);
-        const body = (await response.json()) as { scene?: SceneRecord };
-        if (!body.scene) throw new Error('saved scene is empty');
-        const saved = body.scene;
-        setScene((current) =>
-          current && current.id === saved.id
-            ? { ...current, rev: saved.rev, updatedAt: saved.updatedAt }
-            : current,
-        );
-        setDirty(false);
-        setList((current) =>
-          current
-            ? {
-                ...current,
-                scenes: current.scenes.map((item) =>
-                  item.id === saved.id
-                    ? {
-                        ...item,
-                        name: saved.name,
-                        grid: saved.grid,
-                        background: saved.background,
-                        rev: saved.rev,
-                        updatedAt: saved.updatedAt,
-                        primitiveCount: saved.primitives.length,
-                        tokenCount: saved.tokens.length,
-                        visibleTokenCount: saved.tokens.filter(
-                          (token) => token.visible,
-                        ).length,
-                      }
-                    : item,
-                ),
-              }
-            : current,
-        );
-      } catch {
-        toast({ variant: 'destructive', title: t('scenes.saveError') });
-      } finally {
-        savingRef.current = false;
-        setSaving(false);
-      }
-    },
-    [partyId, t, toast],
-  );
-
-  useEffect(() => {
-    if (!dirty || readOnly || conflict) return;
-    const timer = window.setTimeout(() => {
-      if (scene) void save(scene);
-    }, AUTOSAVE_DELAY_MS);
-    return () => window.clearTimeout(timer);
-  }, [dirty, readOnly, conflict, save, scene]);
-
   const mutate = useCallback(
     (next: SceneRecord) => {
       if (readOnly) return;
+      saveController.markDirty(next);
       setScene((current) => {
         if (!current) return current;
         setUndo((stack) => [...stack.slice(-99), current]);
         setRedo([]);
-        setDirty(true);
         return next;
       });
     },
-    [readOnly],
+    [readOnly, saveController],
   );
 
   const undoEdit = useCallback(() => {
     setUndo((stack) => {
       const previous = stack[stack.length - 1];
       if (!previous) return stack;
+      saveController.markDirty(previous);
       setScene((current) => {
         if (current) setRedo((redoStack) => [...redoStack, current]);
-        setDirty(true);
         return previous;
       });
       return stack.slice(0, -1);
     });
-  }, []);
+  }, [saveController]);
 
   const redoEdit = useCallback(() => {
     setRedo((stack) => {
       const next = stack[stack.length - 1];
       if (!next) return stack;
+      saveController.markDirty(next);
       setScene((current) => {
         if (current) setUndo((undoStack) => [...undoStack.slice(-99), current]);
-        setDirty(true);
         return next;
       });
       return stack.slice(0, -1);
     });
-  }, []);
+  }, [saveController]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -294,6 +264,11 @@ export function SceneEditor({
           target.isContentEditable);
       if (editing) return;
       const modifier = event.metaKey || event.ctrlKey;
+      if (modifier && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        saveController.saveNow();
+        return;
+      }
       if (modifier && event.key.toLowerCase() === 'z') {
         event.preventDefault();
         if (event.shiftKey) redoEdit();
@@ -317,7 +292,7 @@ export function SceneEditor({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mutate, readOnly, redoEdit, scene, selection, undoEdit]);
+  }, [mutate, readOnly, redoEdit, saveController, scene, selection, undoEdit]);
 
   const createScene = async (name: string) => {
     setCreating(true);
@@ -413,24 +388,6 @@ export function SceneEditor({
           </AlertDescription>
         </Alert>
       ) : null}
-      {conflict ? (
-        <Alert variant="destructive">
-          <AlertDescription className="flex flex-wrap items-center gap-3">
-            {t('scenes.conflict')}
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                setDirty(false);
-                if (scene) void loadScene(scene.id);
-              }}
-            >
-              {t('scenes.reload')}
-            </Button>
-          </AlertDescription>
-        </Alert>
-      ) : null}
-
       <div className="grid gap-3 min-[1100px]:grid-cols-[220px_minmax(0,1fr)_300px] md:grid-cols-2">
         <SceneList
           scenes={list?.scenes ?? []}
@@ -476,17 +433,33 @@ export function SceneEditor({
               </div>
             )}
           </div>
-          <div className="text-muted-foreground flex items-center justify-between px-1 text-xs">
-            <span>
-              {readOnly
-                ? null
-                : conflict
-                  ? t('scenes.conflict')
-                  : saving
-                    ? t('scenes.saving')
-                    : dirty
+          <div className="text-muted-foreground flex items-center justify-between gap-2 px-1 text-xs">
+            <span className="flex items-center gap-2">
+              {readOnly ? null : (
+                <>
+                  <span>
+                    {saveController.saving
                       ? t('scenes.saving')
-                      : t('scenes.saved')}
+                      : saveController.status === 'error'
+                        ? t('scenes.saveFailed')
+                        : saveController.dirty
+                          ? t('scenes.dirty')
+                          : t('scenes.saved')}
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={!saveController.dirty || saveController.saving}
+                    onClick={() => saveController.saveNow()}
+                  >
+                    {t('scenes.saveNow')}
+                  </Button>
+                  <span className="hidden sm:inline">
+                    {t('scenes.saveShortcut')}
+                  </span>
+                </>
+              )}
             </span>
             <span className="tabular-nums">
               {scene
@@ -513,6 +486,20 @@ export function SceneEditor({
           </div>
         ) : null}
       </div>
+
+      <SceneConflictDialog
+        remote={conflictRemote}
+        open={conflictRemote !== null}
+        onReload={() => {
+          setConflictRemote(null);
+          if (scene) void loadScene(scene.id);
+        }}
+        onKeepMine={() => {
+          if (conflictRemote) saveController.forceSave(conflictRemote.rev);
+          setConflictRemote(null);
+        }}
+        onCancel={() => setConflictRemote(null)}
+      />
     </div>
   );
 }

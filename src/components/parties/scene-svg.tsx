@@ -5,6 +5,7 @@ import {
   hpTone,
   tokenInitials,
 } from '@/lib/display-view';
+import { primitiveBounds } from '@/lib/parties/scene-edit';
 import type { ScenePoint, ScenePrimitive } from '@/lib/parties/scene-types';
 import type { DisplaySceneView, DisplayTokenView } from '@/lib/parties/types';
 import { cn } from '@/lib/utils';
@@ -28,6 +29,8 @@ interface SceneSvgProps {
   scene: DisplaySceneView;
   /** Токен, чей сейчас ход: рисуется кольцом. */
   turnTokenId?: string | null;
+  /** Выбранный в редакторе примитив: показывается пунктирной рамкой. */
+  selectedPrimitiveId?: string | null;
   className?: string;
 }
 
@@ -257,7 +260,12 @@ function TokenGlyph({
   );
 }
 
-export function SceneSvg({ scene, turnTokenId, className }: SceneSvgProps) {
+export function SceneSvg({
+  scene,
+  turnTokenId,
+  selectedPrimitiveId,
+  className,
+}: SceneSvgProps) {
   const width = scene.grid.cols * CELL;
   const height = scene.grid.rows * CELL;
   const gridId = `scene-grid-${scene.id}`;
@@ -277,7 +285,12 @@ export function SceneSvg({ scene, turnTokenId, className }: SceneSvgProps) {
       role="img"
       aria-label={scene.name}
       data-testid="display-scene"
-      className={cn('block h-full w-full', className)}
+      // Текст карты — контент, а не поле ввода: выделение мышью мешало
+      // перетаскиванию токенов. Указатель обрабатывает обёртка канваса.
+      className={cn(
+        'pointer-events-none block h-full w-full select-none',
+        className,
+      )}
     >
       <defs>
         <pattern
@@ -298,8 +311,32 @@ export function SceneSvg({ scene, turnTokenId, className }: SceneSvgProps) {
       <rect width={width} height={height} fill={baseFill} />
       <rect width={width} height={height} fill={`url(#${gridId})`} />
       {scene.primitives.map((primitive) => (
-        <ShapePrimitive key={primitive.id} primitive={primitive} />
+        <g key={primitive.id} data-primitive-id={primitive.id}>
+          <ShapePrimitive primitive={primitive} />
+        </g>
       ))}
+      {(() => {
+        if (!selectedPrimitiveId) return null;
+        const selected = scene.primitives.find(
+          (primitive) => primitive.id === selectedPrimitiveId,
+        );
+        if (!selected) return null;
+        const bounds = primitiveBounds(selected);
+        const pad = CELL * 0.12;
+        return (
+          <rect
+            data-testid="primitive-selection"
+            x={bounds.x * CELL - pad}
+            y={bounds.y * CELL - pad}
+            width={Math.max(CELL * 0.2, bounds.w * CELL + pad * 2)}
+            height={Math.max(CELL * 0.2, bounds.h * CELL + pad * 2)}
+            fill="none"
+            stroke={SCENE_PALETTE.markerLabel}
+            strokeWidth={CELL * 0.07}
+            strokeDasharray={`${CELL * 0.16} ${CELL * 0.1}`}
+          />
+        );
+      })()}
       {scene.tokens.map((token) => (
         <TokenGlyph
           key={token.id}

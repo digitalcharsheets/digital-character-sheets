@@ -8,12 +8,16 @@ import {
   makeLabel,
   makeShape,
   makeToken,
+  movePrimitiveInGrid,
   moveToken,
+  primitiveAtPoint,
+  primitiveBounds,
   rectPoints,
   removePrimitive,
   removeToken,
   snapCell,
   tokenAtPoint,
+  updateLabelText,
   updatePrimitive,
   updateToken,
 } from '@/lib/parties/scene-edit';
@@ -212,5 +216,76 @@ describe('уменьшение сетки', () => {
       expect(labelPrimitive.y).toBe(6);
     }
     expect(clamped.tokens[0]).toMatchObject({ x: 6, y: 4, size: 2 });
+  });
+});
+
+describe('выбор и перемещение примитивов', () => {
+  it('считает габариты контура и подписи', () => {
+    expect(
+      primitiveBounds(
+        makeShape('floor', [
+          { x: 2, y: 3 },
+          { x: 6, y: 3 },
+          { x: 6, y: 5 },
+        ]),
+      ),
+    ).toEqual({ x: 2, y: 3, w: 4, h: 2 });
+    const label = primitiveBounds(makeLabel(GRID, { x: 5, y: 4 }, 'Мост'));
+    expect(label.x).toBeLessThan(5);
+    expect(label.x + label.w).toBeGreaterThan(5);
+    expect(label.y).toBeLessThan(4);
+  });
+
+  it('находит верхний примитив под точкой и учитывает допуск', () => {
+    const base = makeShape('floor', [
+      { x: 0, y: 0 },
+      { x: 4, y: 0 },
+      { x: 4, y: 4 },
+      { x: 0, y: 4 },
+    ]);
+    const top = { ...base, id: 'sp_AAAAAAAAAA' };
+    const sceneWithShapes = addPrimitive(addPrimitive(scene(), base), top);
+    expect(primitiveAtPoint(sceneWithShapes, { x: 2, y: 2 })?.id).toBe(
+      'sp_AAAAAAAAAA',
+    );
+    expect(primitiveAtPoint(sceneWithShapes, { x: 4.2, y: 2 })?.id).toBe(
+      'sp_AAAAAAAAAA',
+    );
+    expect(primitiveAtPoint(sceneWithShapes, { x: 10, y: 10 })).toBeNull();
+    expect(
+      primitiveAtPoint(sceneWithShapes, { x: 4.1, y: 2 }, 0.2),
+    ).not.toBeNull();
+    expect(primitiveAtPoint(sceneWithShapes, { x: 4.5, y: 2 }, 0.2)).toBeNull();
+  });
+
+  it('двигает примитив с привязкой и не выпускает за сетку', () => {
+    const shape = makeShape('floor', [
+      { x: 1, y: 1 },
+      { x: 21, y: 1 },
+      { x: 21, y: 9 },
+      { x: 1, y: 9 },
+    ]);
+    const source = addPrimitive(scene(), shape);
+    const moved = movePrimitiveInGrid(source, shape.id, 1.2, 0.3);
+    expect(moved.primitives[0]).not.toBe(shape);
+    expect(moved.primitives[0].id).toBe(shape.id);
+    const movedBounds = primitiveBounds(moved.primitives[0]);
+    expect(movedBounds.x).toBe(2);
+    expect(movedBounds.y).toBe(1.5);
+    expect(source.primitives[0]).toBe(shape);
+
+    // Сдвиг вправо упирается в край: правый край остаётся на cols.
+    const clamped = movePrimitiveInGrid(source, shape.id, 10, 0);
+    const clampedBounds = primitiveBounds(clamped.primitives[0]);
+    expect(clampedBounds.x + clampedBounds.w).toBe(24);
+  });
+
+  it('двигает метку с привязкой и правит её текст', () => {
+    const label = makeLabel(GRID, { x: 3, y: 4 }, 'Мост');
+    const sceneWithLabel = addPrimitive(scene(), label);
+    const movedLabel = movePrimitiveInGrid(sceneWithLabel, label.id, 1.2, -1);
+    expect(movedLabel.primitives[0]).toMatchObject({ x: 4, y: 3 });
+    const renamed = updateLabelText(movedLabel, label.id, 'Гнездо');
+    expect(renamed.primitives[0]).toMatchObject({ text: 'Гнездо', x: 4 });
   });
 });

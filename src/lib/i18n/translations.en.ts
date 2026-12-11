@@ -1778,6 +1778,15 @@ export const enTranslations = {
     'The link was revoked, expired, or the table is archived. Ask the game master for a new link.',
   'display.loading': 'Loading the table screen…',
   // ─── scenes: GM scene editor (P4) ───
+  'scenes.saveNow': 'Save',
+  'scenes.dirty': 'Unsaved changes',
+  'scenes.saveShortcut': 'Ctrl+S',
+  'scenes.conflictDesc':
+    'Another window saved this scene. Choose which version to keep.',
+  'scenes.conflictServer':
+    'Server version: {date}, {primitives} shapes, {tokens} tokens',
+  'scenes.conflictKeepMine': 'Keep my version',
+  'scenes.conflictReload': 'Load server version',
   'scenes.title': 'Scenes',
   'scenes.new': 'New scene',
   'scenes.newTitle': 'New scene',

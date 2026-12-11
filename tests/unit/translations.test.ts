@@ -192,6 +192,8 @@ const SAME_VALUE_ALLOWED = new Set([
   'dh2.excel.plus20',
   'dh2.excel.plus30',
   'auth.passwordPlaceholder',
+  // Сочетание клавиш одинаково в обеих локалях.
+  'scenes.saveShortcut',
 ]);
 
 describe('переводы: целостность словарей', () => {

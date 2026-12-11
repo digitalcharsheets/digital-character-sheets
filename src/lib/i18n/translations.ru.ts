@@ -1785,6 +1785,15 @@ export const ruTranslations = {
     'Ссылка отозвана, истекла или стол архивирован. Попросите мастера выпустить новую ссылку.',
   'display.loading': 'Загружаем экран стола…',
   // ─── scenes: GM scene editor (P4) ───
+  'scenes.saveNow': 'Сохранить',
+  'scenes.dirty': 'Есть несохранённые изменения',
+  'scenes.saveShortcut': 'Ctrl+S',
+  'scenes.conflictDesc':
+    'Сцена сохранена в другом окне. Выберите, какую версию оставить.',
+  'scenes.conflictServer':
+    'Версия сервера: {date}, фигур: {primitives}, токенов: {tokens}',
+  'scenes.conflictKeepMine': 'Сохранить мою',
+  'scenes.conflictReload': 'Загрузить версию сервера',
   'scenes.title': 'Сцены',
   'scenes.new': 'Новая сцена',
   'scenes.newTitle': 'Новая сцена',

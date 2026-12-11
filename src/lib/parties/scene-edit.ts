@@ -280,3 +280,120 @@ export function tokenAtPoint(
   }
   return null;
 }
+
+export interface PlaneBounds {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Оценка габаритов подписи: ширина по символам, высота — строка. */
+function labelBounds(primitive: SceneLabelPrimitive): PlaneBounds {
+  const width = Math.max(1.2, [...primitive.text].length * 0.22 + 0.4);
+  const height = 0.6;
+  return {
+    x: primitive.x - width / 2,
+    y: primitive.y - height / 2,
+    w: width,
+    h: height,
+  };
+}
+
+/** Габариты примитива в клетках: нужны для выбора и клэмпа перемещения. */
+export function primitiveBounds(primitive: ScenePrimitive): PlaneBounds {
+  if (primitive.type === 'label') return labelBounds(primitive);
+  const xs = primitive.points.map((point) => point.x);
+  const ys = primitive.points.map((point) => point.y);
+  const minX = Math.min(...xs);
+  const minY = Math.min(...ys);
+  return {
+    x: minX,
+    y: minY,
+    w: Math.max(...xs) - minX,
+    h: Math.max(...ys) - minY,
+  };
+}
+
+/**
+ * Попадание курсора в примитив. Для контуров это bbox с допуском: тонкую
+ * стену или дверь иначе невозможно выбрать мышью. Токены проверяются
+ * отдельно (`tokenAtPoint`) и имеют приоритет.
+ */
+function primitiveContainsPoint(
+  primitive: ScenePrimitive,
+  point: ScenePoint,
+  tolerance = 0.25,
+): boolean {
+  const bounds = primitiveBounds(primitive);
+  return (
+    point.x >= bounds.x - tolerance &&
+    point.x <= bounds.x + bounds.w + tolerance &&
+    point.y >= bounds.y - tolerance &&
+    point.y <= bounds.y + bounds.h + tolerance
+  );
+}
+
+/** Верхний примитив под точкой (массив рисуется снизу вверх). */
+export function primitiveAtPoint(
+  scene: SceneRecord,
+  point: ScenePoint,
+  tolerance = 0.25,
+): ScenePrimitive | null {
+  for (let index = scene.primitives.length - 1; index >= 0; index -= 1) {
+    const primitive = scene.primitives[index];
+    if (primitiveContainsPoint(primitive, point, tolerance)) return primitive;
+  }
+  return null;
+}
+
+/** Сдвиг примитива на дельту в клетках (без привязки — её делает вызывающий). */
+function translatePrimitive(
+  primitive: ScenePrimitive,
+  dx: number,
+  dy: number,
+): ScenePrimitive {
+  if (primitive.type === 'label') {
+    return { ...primitive, x: primitive.x + dx, y: primitive.y + dy };
+  }
+  return {
+    ...primitive,
+    points: primitive.points.map((point) => ({
+      x: point.x + dx,
+      y: point.y + dy,
+    })),
+  };
+}
+
+/**
+ * Переместить примитив внутри сетки: дельта привязана к 0.5, а габариты не
+ * выходят за край — перетащенный контур не станет невалидной сценой.
+ */
+export function movePrimitiveInGrid(
+  scene: SceneRecord,
+  id: string,
+  dx: number,
+  dy: number,
+): SceneRecord {
+  const primitive = scene.primitives.find((item) => item.id === id);
+  if (!primitive) return scene;
+  const bounds = primitiveBounds(primitive);
+  const snappedDx = snapCell(dx);
+  const snappedDy = snapCell(dy);
+  const limitedDx = clamp(
+    snappedDx,
+    -bounds.x,
+    scene.grid.cols - (bounds.x + bounds.w),
+  );
+  const limitedDy = clamp(
+    snappedDy,
+    -bounds.y,
+    scene.grid.rows - (bounds.y + bounds.h),
+  );
+  return {
+    ...scene,
+    primitives: scene.primitives.map((item) =>
+      item.id === id ? translatePrimitive(item, limitedDx, limitedDy) : item,
+    ),
+  };
+}
