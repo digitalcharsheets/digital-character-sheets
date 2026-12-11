@@ -148,7 +148,7 @@ export function DisplayScreen({
   return (
     <div
       data-testid="display-screen"
-      className="bg-background text-foreground flex min-h-dvh flex-col"
+      className="bg-background text-foreground flex min-h-dvh flex-col lg:h-dvh"
     >
       <header className="border-border flex flex-wrap items-center gap-4 border-b px-6 py-3">
         <div className="flex min-w-0 items-center gap-3">
@@ -207,16 +207,16 @@ export function DisplayScreen({
         <DisplayControls />
       </header>
 
-      <main className="grid min-h-0 flex-1 grid-cols-1 gap-4 p-4 md:grid-cols-2 lg:grid-cols-[minmax(220px,20%)_minmax(0,1fr)_minmax(220px,20%)]">
-        <div className="order-2 min-h-0 lg:order-1">
+      <main className="grid grid-cols-1 gap-4 p-4 md:grid-cols-2 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(220px,20%)_minmax(0,1fr)_minmax(220px,20%)]">
+        <div className="order-2 lg:order-1 lg:h-full lg:min-h-0">
           <DisplayPartyPanel
             cards={payload.partyCards}
             turnMemberId={turnMemberId}
           />
         </div>
 
-        <section className="border-border bg-card order-1 flex min-h-0 flex-col overflow-hidden rounded-lg border md:col-span-2 lg:order-2 lg:col-span-1">
-          <div className="border-border text-muted-foreground flex items-center justify-between border-b px-4 py-2 text-xs">
+        <section className="border-border bg-card order-1 flex aspect-[4/3] min-h-0 flex-col overflow-hidden rounded-lg border md:col-span-2 md:aspect-auto lg:order-2 lg:col-span-1 lg:h-full">
+          <div className="border-border text-muted-foreground flex shrink-0 items-center justify-between border-b px-4 py-2 text-xs">
             <span className="truncate">
               {scene?.name ?? t('display.emptyScene')}
             </span>
@@ -257,7 +257,7 @@ export function DisplayScreen({
           </div>
         </section>
 
-        <div className="order-3 min-h-0 md:col-span-2 lg:col-span-1">
+        <div className="order-3 md:col-span-2 lg:col-span-1 lg:h-full lg:min-h-0">
           <DisplayStagePanel tokens={tokens} turnTokenId={turnTokenId} />
         </div>
       </main>

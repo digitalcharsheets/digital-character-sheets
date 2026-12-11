@@ -12,7 +12,7 @@ export const SCENE_PALETTE = {
   paperBase: '#efe9db', // ui-kit: allow — карта: бумага
   grid: '#ffffff', // ui-kit: allow — карта: линия сетки
   gridOnPaper: '#6b5f45', // ui-kit: allow — карта: линия сетки на бумаге
-  floor: '#2c3342', // ui-kit: allow — карта: пол
+  floor: '#3a4250', // ui-kit: allow — карта: пол
   wall: '#394152', // ui-kit: allow — карта: стена
   wallEdge: '#4d566c', // ui-kit: allow — карта: контур стены
   door: '#7a5f37', // ui-kit: allow — карта: дверь

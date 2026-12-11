@@ -93,7 +93,9 @@ export function SceneList({
                   {scene.name}
                 </span>
                 {active ? (
-                  <Badge variant="success">{t('scenes.onScreen')}</Badge>
+                  <Badge variant="success" className="shrink-0">
+                    {t('scenes.onScreen')}
+                  </Badge>
                 ) : null}
               </span>
               <span className="text-muted-foreground mt-0.5 block text-xs tabular-nums">

@@ -431,7 +431,7 @@ export function SceneEditor({
         </Alert>
       ) : null}
 
-      <div className="grid gap-3 lg:grid-cols-[minmax(200px,240px)_minmax(0,1fr)] xl:grid-cols-[minmax(200px,240px)_minmax(0,1fr)_minmax(280px,340px)]">
+      <div className="grid gap-3 min-[1100px]:grid-cols-[220px_minmax(0,1fr)_300px] md:grid-cols-2">
         <SceneList
           scenes={list?.scenes ?? []}
           activeSceneId={list?.activeSceneId ?? null}
@@ -442,16 +442,17 @@ export function SceneEditor({
           onCreate={(name) => void createScene(name)}
         />
 
-        <section className="flex min-w-0 flex-col gap-2">
-          <SceneToolbar
-            tool={tool}
-            onToolChange={setTool}
-            canUndo={undo.length > 0}
-            canRedo={redo.length > 0}
-            onUndo={undoEdit}
-            onRedo={redoEdit}
-            readOnly={readOnly}
-          />
+        <section className="flex min-w-0 flex-col gap-2 min-[1100px]:col-start-2">
+          {readOnly ? null : (
+            <SceneToolbar
+              tool={tool}
+              onToolChange={setTool}
+              canUndo={undo.length > 0}
+              canRedo={redo.length > 0}
+              onUndo={undoEdit}
+              onRedo={redoEdit}
+            />
+          )}
           <div className="border-border bg-card relative rounded-lg border p-2">
             {sceneLoading || !scene ? (
               <div className="flex aspect-[3/2] items-center justify-center">
@@ -495,8 +496,8 @@ export function SceneEditor({
           </div>
         </section>
 
-        {scene ? (
-          <div className="min-h-0 lg:col-span-2 xl:col-span-1">
+        {scene && !isSmallScreen ? (
+          <div className="min-h-0 min-[1100px]:col-span-1 min-[1100px]:col-start-3 md:col-span-2">
             <SceneInspector
               partyId={partyId}
               scene={scene}

@@ -106,7 +106,7 @@ export function DisplayPartyPanel({
   return (
     <aside
       data-testid="display-party"
-      className="border-border bg-card flex min-h-0 flex-col overflow-hidden rounded-lg border"
+      className="border-border bg-card flex flex-col overflow-hidden rounded-lg border lg:h-full lg:min-h-0"
     >
       <div className="border-border flex items-baseline justify-between gap-2 border-b px-4 py-2.5">
         <h2 className="text-muted-foreground text-xs font-semibold tracking-widest uppercase">
@@ -184,7 +184,7 @@ export function DisplayStagePanel({
   return (
     <aside
       data-testid="display-stage"
-      className="border-border bg-card flex min-h-0 flex-col overflow-hidden rounded-lg border"
+      className="border-border bg-card flex flex-col overflow-hidden rounded-lg border lg:h-full lg:min-h-0"
     >
       <div className="border-border flex items-baseline justify-between gap-2 border-b px-4 py-2.5">
         <h2 className="text-muted-foreground text-xs font-semibold tracking-widest uppercase">
@@ -269,7 +269,7 @@ export function DisplayInitiativeStrip({
                 className={cn(
                   'border-border bg-card text-foreground flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-sm',
                   entry.tokenId === initiative.turnTokenId &&
-                    'border-primary text-primary bg-primary-soft',
+                    'border-primary bg-primary-soft text-primary-soft-foreground',
                 )}
               >
                 <b className="tabular-nums">{entry.value}</b>
