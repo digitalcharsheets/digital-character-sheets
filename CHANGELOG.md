@@ -18,6 +18,22 @@ This file does not list plugin versions or game-specific changes after 0.7.0.
 Before 0.7.0, when plugins had no versions of their own, game changes were part
 of the app release and remain in the history below.
 
+## [0.42.1] - 2026-12-12
+
+### Fixed
+
+- **Scene drag and drop is actually wired.** The editor never passed the
+  reorder callback to the list, so no drag handles were rendered and dragging
+  did nothing. The list now receives both reorder and move callbacks.
+- **Scenes with the same folder are grouped together.** The list used to emit a
+  header only when the folder changed between neighbours, so an interleaved
+  order printed “ПЕРВАЯ ГЛАВА” twice. Scenes are now grouped by folder
+  (first-seen folder order) and all items of one folder are contiguous.
+- **Dropping a scene onto another folder moves it there.** Cross-folder drop
+  patches the scene `folder` (`If-Match` on the summary rev) and then saves the
+  new order; dropping on a folder header moves it to the end of that folder,
+  dropping on a row inserts it before that row. Same-folder drops only reorder.
+
 ## [0.42.0] - 2026-12-12
 
 ### Added

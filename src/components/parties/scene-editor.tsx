@@ -213,6 +213,18 @@ export function SceneEditor({
     }
   }, [applyList, partyId]);
 
+  const persistSceneOrder = useCallback(
+    async (ids: string[]) => {
+      const response = await fetch(`/api/parties/${partyId}/scenes/order`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids }),
+      });
+      if (!response.ok) throw new Error(`scenes order ${response.status}`);
+    },
+    [partyId],
+  );
+
   const reorderScenes = useCallback(
     async (ids: string[]) => {
       if (!list) return;
@@ -222,18 +234,54 @@ export function SceneEditor({
         .filter((item): item is SceneSummaryView => item !== undefined);
       setList({ ...list, scenes });
       try {
-        const response = await fetch(`/api/parties/${partyId}/scenes/order`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ids }),
-        });
-        if (!response.ok) throw new Error(`scenes order ${response.status}`);
+        await persistSceneOrder(ids);
       } catch {
         toast({ variant: 'destructive', title: t('scenes.saveError') });
         await loadList();
       }
     },
-    [list, loadList, partyId, t, toast],
+    [list, loadList, persistSceneOrder, t, toast],
+  );
+
+  const moveSceneToFolder = useCallback(
+    async (id: string, folder: string | undefined, beforeId?: string) => {
+      if (!list) return;
+      const source = list.scenes.find((scene) => scene.id === id);
+      if (!source) return;
+      const ids = list.scenes
+        .map((scene) => scene.id)
+        .filter((sceneId) => sceneId !== id);
+      const targetIndex = beforeId ? ids.indexOf(beforeId) : -1;
+      if (targetIndex >= 0) ids.splice(targetIndex, 0, id);
+      else ids.push(id);
+      const byId = new Map(list.scenes.map((scene) => [scene.id, scene]));
+      const optimistic = ids
+        .map((sceneId) => {
+          const item = byId.get(sceneId);
+          if (!item) return undefined;
+          return sceneId === id ? { ...item, folder } : item;
+        })
+        .filter((item): item is SceneSummaryView => item !== undefined);
+      setList({ ...list, scenes: optimistic });
+      try {
+        if ((source.folder?.trim() || undefined) !== folder) {
+          const response = await fetch(`/api/parties/${partyId}/scenes/${id}`, {
+            method: 'PATCH',
+            headers: {
+              'Content-Type': 'application/json',
+              'If-Match': String(source.rev),
+            },
+            body: JSON.stringify({ folder: folder ?? null }),
+          });
+          if (!response.ok) throw new Error(`scene move ${response.status}`);
+        }
+        await persistSceneOrder(ids);
+      } catch {
+        toast({ variant: 'destructive', title: t('scenes.saveError') });
+        await loadList();
+      }
+    },
+    [list, loadList, partyId, persistSceneOrder, t, toast],
   );
 
   useEffect(() => {
@@ -602,6 +650,10 @@ export function SceneEditor({
             creating={creating}
             onSelect={setSelectedId}
             onCreate={(name) => void createScene(name)}
+            onReorder={(ids) => void reorderScenes(ids)}
+            onMoveScene={(id, folder, beforeId) =>
+              void moveSceneToFolder(id, folder, beforeId)
+            }
           />
         </div>
 
