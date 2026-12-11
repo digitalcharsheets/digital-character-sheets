@@ -263,6 +263,7 @@ export function SceneEditor({
         })
         .filter((item): item is SceneSummaryView => item !== undefined);
       setList({ ...list, scenes: optimistic });
+      let nextRev = source.rev;
       try {
         if ((source.folder?.trim() || undefined) !== folder) {
           const response = await fetch(`/api/parties/${partyId}/scenes/${id}`, {
@@ -274,8 +275,24 @@ export function SceneEditor({
             body: JSON.stringify({ folder: folder ?? null }),
           });
           if (!response.ok) throw new Error(`scene move ${response.status}`);
+          const saved = (await response.json()) as {
+            scene?: { rev?: number };
+          };
+          if (typeof saved.scene?.rev === 'number') {
+            nextRev = saved.scene.rev;
+          }
         }
         await persistSceneOrder(ids);
+        setList((current) =>
+          current
+            ? {
+                ...current,
+                scenes: current.scenes.map((item) =>
+                  item.id === id ? { ...item, rev: nextRev } : item,
+                ),
+              }
+            : current,
+        );
       } catch {
         toast({ variant: 'destructive', title: t('scenes.saveError') });
         await loadList();

@@ -18,6 +18,17 @@ This file does not list plugin versions or game-specific changes after 0.7.0.
 Before 0.7.0, when plugins had no versions of their own, game changes were part
 of the app release and remain in the history below.
 
+## [0.42.2] - 2026-12-12
+
+### Fixed
+
+- **Dragging a scene into another folder now actually moves it.** The
+  cross-folder PATCH sent `If-Match: <rev>` without the required quotes; the
+  server could not parse the ETag, rejected the folder update, and the list
+  showed “Could not save the scene” while the scene stayed in place. The header
+  is now `If-Match: "<rev>"`, matching the normal scene save, and the list
+  refreshes the scene revision from the PATCH response.
+
 ## [0.42.1] - 2026-12-12
 
 ### Fixed
