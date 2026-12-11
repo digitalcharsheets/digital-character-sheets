@@ -454,9 +454,15 @@ URLs.
 A table can expose a read-only screen for a TV or a tablet: `/display/<token>`
 plus `GET /api/display/<token>`. The link is a bearer credential, so:
 
-- the token is 32 random bytes (43 base64url characters); `party.json` keeps
-  only its SHA-256, the token is shown to the owner-GM once, and "show it
-  again" means reissuing — never reading the disk;
+- the token is an HMAC-SHA256 derivation of the instance secret, the party id
+  and the issue time (`display:token:<id>:<createdAt>`), rendered as 43
+  base64url characters. `party.json` keeps only the token's SHA-256, so a copy
+  of the data directory without the secret cannot open the screen, and the
+  owner-GM can show the link again at any time by re-deriving it. The trust
+  boundary is the secret: `DCS_INVITE_KEY` (recommended, keep it outside the
+  data directory) or the session secret. If the secret changes, existing links
+  keep working by their stored hash but cannot be reproduced — the panel asks
+  the GM to reissue;
 - one link per table: reissuing replaces the hash (the previous address stops
   working immediately), revoking removes it. Both are owner-GM-only, and an
   archived table is read-only for them too;

@@ -43,7 +43,6 @@ import type {
 } from '@/lib/parties/scene-types';
 import type { RosterEntryView } from '@/lib/parties/types';
 
-import { DisplayLinkBox } from './display-link-box';
 import type { SceneSelection } from './scene-editor-types';
 
 /**
@@ -75,7 +74,6 @@ function fieldsetKey(memberId: string, characterId: string): string {
 }
 
 export function SceneInspector({
-  partyId,
   scene,
   selection,
   readOnly,
@@ -86,7 +84,6 @@ export function SceneInspector({
   onShowActive,
   onDeleteScene,
 }: {
-  partyId: string;
   scene: SceneRecord;
   selection: SceneSelection;
   readOnly: boolean;
@@ -570,8 +567,6 @@ export function SceneInspector({
           </div>
         ) : null}
       </section>
-
-      <DisplayLinkBox partyId={partyId} readOnly={readOnly} />
 
       <AlertDialog open={deleteSceneOpen} onOpenChange={setDeleteSceneOpen}>
         <AlertDialogContent>

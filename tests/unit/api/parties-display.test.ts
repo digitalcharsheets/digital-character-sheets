@@ -75,7 +75,50 @@ describe('/api/parties/[id]/display', () => {
       paramsFor(party.id),
     );
     expect(status.status).toBe(200);
-    expect((await status.json()).display).toMatchObject({ active: true });
+    // Ссылка восстанавливается из HMAC и совпадает с выданной.
+    expect((await status.json()).display).toMatchObject({
+      active: true,
+      displayable: true,
+      token,
+      path,
+    });
+  });
+
+  it('показывает ссылку повторно и честно сообщает о смене секрета', async () => {
+    const previousKey = process.env.DCS_INVITE_KEY;
+    // Стабильный ключ 32 байта, чтобы производная не зависела от data-dir.
+    process.env.DCS_INVITE_KEY = Buffer.alloc(32, 7).toString('base64');
+    try {
+      const issued = await issue();
+      const repeated = await displayGet(
+        req(partyUrl(party.id, '/display'), 'GET', { cookie: gmCookie }),
+        paramsFor(party.id),
+      );
+      expect((await repeated.json()).display).toMatchObject({
+        active: true,
+        displayable: true,
+        token: issued.token,
+        path: issued.path,
+      });
+
+      // Сменился ключ инстанса: хэш на диске цел (старый токен ещё
+      // резолвится), но восстановить адрес нельзя — панель просит перевыпуск.
+      process.env.DCS_INVITE_KEY = Buffer.alloc(32, 9).toString('base64');
+      const stale = await displayGet(
+        req(partyUrl(party.id, '/display'), 'GET', { cookie: gmCookie }),
+        paramsFor(party.id),
+      );
+      const staleBody = await stale.json();
+      expect(staleBody.display).toMatchObject({
+        active: true,
+        displayable: false,
+      });
+      expect(staleBody.display.token).toBeUndefined();
+      expect(await resolvePartyDisplay(issued.token)).not.toBeNull();
+    } finally {
+      if (previousKey === undefined) delete process.env.DCS_INVITE_KEY;
+      else process.env.DCS_INVITE_KEY = previousKey;
+    }
   });
 
   it('перевыпуск гасит прежний токен, отзыв — текущий', async () => {

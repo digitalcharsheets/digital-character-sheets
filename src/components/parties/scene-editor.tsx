@@ -12,6 +12,7 @@ import { removePrimitive, removeToken } from '@/lib/parties/scene-edit';
 import type { SceneRecord, SceneSummaryView } from '@/lib/parties/scene-types';
 import type { RosterEntryView } from '@/lib/parties/types';
 
+import { DisplayLinkBox } from './display-link-box';
 import { SceneCanvas } from './scene-canvas';
 import { SceneConflictDialog } from './scene-conflict-dialog';
 import type { SceneSelection, SceneTool } from './scene-editor-types';
@@ -388,6 +389,10 @@ export function SceneEditor({
           </AlertDescription>
         </Alert>
       ) : null}
+      {/* Одна ссылка на стол, а не на сцену: видна всегда, даже когда
+          мастер смотрит другую локацию. */}
+      <DisplayLinkBox partyId={partyId} readOnly={readOnly} />
+
       <div className="grid gap-3 min-[1100px]:grid-cols-[220px_minmax(0,1fr)_300px] md:grid-cols-2">
         <SceneList
           scenes={list?.scenes ?? []}
@@ -472,7 +477,6 @@ export function SceneEditor({
         {scene && !isSmallScreen ? (
           <div className="min-h-0 min-[1100px]:col-span-1 min-[1100px]:col-start-3 md:col-span-2">
             <SceneInspector
-              partyId={partyId}
               scene={scene}
               selection={selection}
               readOnly={readOnly}

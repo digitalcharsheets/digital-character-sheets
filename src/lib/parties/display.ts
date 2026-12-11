@@ -1,23 +1,31 @@
 import crypto from 'node:crypto';
 
 import { withSheetLock } from '@/lib/data-lock';
+import { getSessionSecret } from '@/lib/session';
 import { readStoredUser } from '@/lib/user-schema';
 
 import { requireGm } from './access';
+import { hashesEqual } from './invite-crypto';
 import type { PartyDisplayRecord, PartyRecordV1 } from './record';
 import { listPartyRecords, readPartyRecord, updateParty } from './store';
 
 /**
  * ─── LANDMARK: DISPLAY TOKEN ──────────────────────────────────────────────
- * Ссылка на экран игроков — bearer-токен без логина, поэтому на диске
- * хранится только его SHA-256: копия `party.json` не открывает экран.
- * Токен 32 байта в base64url (43 символа) — подбор бессмысленен, а URL не
- * разрастается; сравнение — по хэшу, ранний выход ничего не раскрывает.
+ * Ссылка на экран игроков — bearer-токен без логина. Токен **не хранится**:
+ * он детерминированно выводится HMAC-ом из секрета инстанса, id стола и
+ * момента выпуска (`createdAt`). На диске лежит только SHA-256 токена —
+ * для быстрой проверки и поиска стола по ссылке.
  *
- * Одна ссылка на стол (D2): перевыпуск заменяет хэш, и прежний адрес
- * перестаёт работать сразу. Токен показывается один раз — после перезагрузки
- * панели его нельзя восстановить, только перевыпустить: хранить токен, чтобы
- * «показать ссылку ещё раз», значило бы отказаться от хэша.
+ * Так мастер может показать ссылку повторно после перезагрузки панели, не
+ * отказываясь от хэша на диске. Ротация — новый `createdAt` (и новый токен),
+ * отзыв — удаление записи. Смена секрета инстанса (`DCS_INVITE_KEY` или
+ * session secret) меняет производную: старые ссылки продолжают работать по
+ * сохранённому хэшу, но панель честно покажет «перевыпустите», потому что
+ * восстановить прежний токен уже нельзя. Это документируется в security.md:
+ * защищённость ссылки равна защищённости секрета, а не только `party.json`.
+ *
+ * Одна ссылка на стол (D2): перевыпуск заменяет запись, и прежний адрес
+ * перестаёт работать сразу.
  *
  * Поиск по хэшу идёт перебором записей столов (`party.json` читается через
  * кэш по подписи файла). Отдельный индекс хэшей сэкономил бы чтения, но
@@ -29,7 +37,7 @@ import { listPartyRecords, readPartyRecord, updateParty } from './store';
  * инвалидируют экран (fail closed).
  */
 
-export const DISPLAY_TOKEN_BYTES = 32;
+/** Длина токена: HMAC-SHA256 (32 байта) в base64url без padding. */
 export const DISPLAY_TOKEN_LENGTH = 43;
 export const DISPLAY_MAX_EXPIRY_DAYS = 365;
 
@@ -58,16 +66,18 @@ export class PartyDisplayError extends Error {
   }
 }
 
-/** Состояние ссылки для панели мастера; сам токен сюда не входит. */
+/**
+ * Состояние ссылки для панели мастера. Токен присутствует, только если
+ * текущий секрет инстанса позволяет восстановить ровно ту ссылку, чей хэш
+ * лежит на диске (`displayable`).
+ */
 export interface DisplayStatus {
   active: boolean;
   createdAt?: string;
   expiresAt?: string | null;
-}
-
-/** Новый токен ссылки; на диск уходит только его хэш. */
-export function generateDisplayToken(): string {
-  return crypto.randomBytes(DISPLAY_TOKEN_BYTES).toString('base64url');
+  displayable?: boolean;
+  token?: string;
+  path?: string;
 }
 
 /** Форма токена проверяется до любых обращений к диску. */
@@ -78,6 +88,31 @@ export function isDisplayToken(value: unknown): value is string {
 /** SHA-256 токена — единственное, что попадает в `party.json`. */
 function hashDisplayToken(token: string): string {
   return crypto.createHash('sha256').update(token, 'utf8').digest('hex');
+}
+
+/**
+ * Ключ HMAC дисплейных ссылок: явный `DCS_INVITE_KEY` (как у приглашений)
+ * или доменная производная session secret. При смене ключа старые ссылки
+ * продолжают пускать по хэшу, но восстановить их для показа нельзя.
+ */
+async function getDisplayKey(): Promise<Buffer> {
+  const configured = process.env.DCS_INVITE_KEY?.trim();
+  const base = configured
+    ? Buffer.from(configured, 'base64')
+    : await getSessionSecret();
+  return crypto.createHmac('sha256', base).update('display:key').digest();
+}
+
+/** Токен ссылки: детерминированная HMAC-производная от стола и времени выпуска. */
+export async function deriveDisplayToken(
+  partyId: string,
+  createdAt: string,
+): Promise<string> {
+  const key = await getDisplayKey();
+  return crypto
+    .createHmac('sha256', key)
+    .update(`display:token:${partyId}:${createdAt}`)
+    .digest('base64url');
 }
 
 /** Срок ссылки: `null` или целое число дней 1…365. */
@@ -151,15 +186,18 @@ export async function getPartyDisplayStatus(
 ): Promise<DisplayStatus> {
   assertGm(party, actorUid);
   if (!party.display) return { active: false };
+  const token = await deriveDisplayToken(party.id, party.display.createdAt);
+  const displayable = hashesEqual(hashDisplayToken(token), party.display.hash);
   return {
     active: true,
     createdAt: party.display.createdAt,
     expiresAt: party.display.expiresAt,
+    displayable,
+    ...(displayable ? { token, path: `/display/${token}` } : {}),
   };
 }
 
 export interface IssuedDisplay extends DisplayStatus {
-  /** Показывается один раз; на диске только хэш. */
   token: string;
   /** Путь на этом инстансе: клиент добавляет origin. */
   path: string;
@@ -201,20 +239,29 @@ export async function issuePartyDisplay(
   }
 
   const nowMs = options.nowMs ?? Date.now();
-  const token = generateDisplayToken();
-  const hash = hashDisplayToken(token);
-  const createdAt = new Date(nowMs).toISOString();
-  const expiresAt =
-    days === null ? null : new Date(nowMs + days * DAY_MS).toISOString();
 
-  const updated = await withSheetLock(`party:${party.id}`, async () => {
+  const issued = await withSheetLock(`party:${party.id}`, async () => {
     const current = await readPartyRecord(party.id);
     if (!current) {
       throw new PartyDisplayError(404, 'not_found', 'Party not found.');
     }
     assertGm(current, actorUid);
     assertWritable(current);
-    return updateParty(
+
+    // Ротация обязана дать новый токен: HMAC зависит от времени выпуска,
+    // поэтому при совпадении миллисекунды сдвигаем метку вперёд.
+    let issuedAtMs = nowMs;
+    let createdAt = new Date(issuedAtMs).toISOString();
+    while (current.display?.createdAt === createdAt) {
+      issuedAtMs += 1000;
+      createdAt = new Date(issuedAtMs).toISOString();
+    }
+    const token = await deriveDisplayToken(party.id, createdAt);
+    const hash = hashDisplayToken(token);
+    const expiresAt =
+      days === null ? null : new Date(nowMs + days * DAY_MS).toISOString();
+
+    const updated = await updateParty(
       party.id,
       (fresh) => ({
         ...fresh,
@@ -222,17 +269,19 @@ export async function issuePartyDisplay(
       }),
       { locked: true, keepRevision: true, nowMs },
     );
+    if (!updated) {
+      throw new PartyDisplayError(404, 'not_found', 'Party not found.');
+    }
+    return { token, createdAt, expiresAt };
   });
-  if (!updated) {
-    throw new PartyDisplayError(404, 'not_found', 'Party not found.');
-  }
 
   return {
     active: true,
-    createdAt,
-    expiresAt,
-    token,
-    path: `/display/${token}`,
+    displayable: true,
+    createdAt: issued.createdAt,
+    expiresAt: issued.expiresAt,
+    token: issued.token,
+    path: `/display/${issued.token}`,
   };
 }
 

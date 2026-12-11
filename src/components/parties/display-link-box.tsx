@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { Copy, ExternalLink, Link2, RefreshCw, Trash2 } from 'lucide-react';
 
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,19 +22,23 @@ import { useToast } from '@/hooks/use-toast';
 
 /**
  * ─── LANDMARK: DISPLAY LINK BOX ───────────────────────────────────────────
- * Блок «Экран игроков» в инспекторе сцены: состояние read-only ссылки,
- * выпуск/перевыпуск и отзыв. Токен приходит только в ответ на выпуск,
- * поэтому ссылка живёт в состоянии страницы: после перезагрузки панель
- * честно говорит «ссылка активна», а показать её можно только перевыпуском.
+ * Блок «Экран игроков»: одна read-only ссылка на стол, которую видно в
+ * любой момент. Токен восстанавливается HMAC-ом из секрета инстанса, id
+ * стола и времени выпуска, поэтому после перезагрузки панели ссылка не
+ * теряется. Если секрет сменился, восстановить адрес нельзя — панель честно
+ * предлагает перевыпуск.
  *
- * Экран получает серверный allowlist, поэтому скрытые токены, заметки и
- * `showHp: false` на него не попадают — об этом и предупреждает подпись.
+ * Выпуск/перевыпуск сразу гасит прежний адрес: на ТВ открытый экран
+ * перестаёт обновляться и уходит в «недоступно».
  */
 
 interface DisplayStatus {
   active: boolean;
   createdAt?: string;
   expiresAt?: string | null;
+  displayable?: boolean;
+  token?: string;
+  path?: string;
 }
 
 type PendingAction = 'rotate' | 'revoke' | null;
@@ -48,9 +53,6 @@ export function DisplayLinkBox({
   const { t, language } = useTranslation();
   const { toast } = useToast();
   const [status, setStatus] = useState<DisplayStatus | null>(null);
-  const [issued, setIssued] = useState<{ token: string; path: string } | null>(
-    null,
-  );
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<PendingAction>(null);
 
@@ -81,15 +83,23 @@ export function DisplayLinkBox({
         body: JSON.stringify({}),
       });
       if (!response.ok) throw new Error(`display issue ${response.status}`);
-      const body = (await response.json()) as { token: string; path: string };
-      setIssued({ token: body.token, path: body.path });
-      setStatus({ active: true });
+      const body = (await response.json()) as {
+        token: string;
+        path: string;
+        createdAt: string;
+        expiresAt: string | null;
+      };
+      setStatus({
+        active: true,
+        displayable: true,
+        token: body.token,
+        path: body.path,
+        createdAt: body.createdAt,
+        expiresAt: body.expiresAt,
+      });
       toast({ title: t('scenes.screenActive') });
     } catch {
-      toast({
-        variant: 'destructive',
-        title: t('scenes.saveFailed'),
-      });
+      toast({ variant: 'destructive', title: t('scenes.saveFailed') });
     } finally {
       setBusy(false);
       setPending(null);
@@ -103,7 +113,6 @@ export function DisplayLinkBox({
         method: 'DELETE',
       });
       if (!response.ok) throw new Error(`display revoke ${response.status}`);
-      setIssued(null);
       setStatus({ active: false });
     } catch {
       toast({ variant: 'destructive', title: t('scenes.saveFailed') });
@@ -114,8 +123,8 @@ export function DisplayLinkBox({
   };
 
   const copy = async () => {
-    if (!issued) return;
-    const url = `${window.location.origin}${issued.path}`;
+    if (!status?.path) return;
+    const url = `${window.location.origin}${status.path}`;
     try {
       await navigator.clipboard.writeText(url);
       toast({ title: t('scenes.screenCopied') });
@@ -124,7 +133,7 @@ export function DisplayLinkBox({
     }
   };
 
-  const formatDate = (iso: string | null) => {
+  const formatDate = (iso: string | null | undefined) => {
     if (!iso) return t('scenes.screenUntilRevoked');
     return new Date(iso).toLocaleDateString(
       language === 'ru' ? 'ru-RU' : 'en-US',
@@ -132,7 +141,12 @@ export function DisplayLinkBox({
     );
   };
 
-  const active = Boolean(issued) || Boolean(status?.active);
+  const active = Boolean(status?.active);
+  const displayable = Boolean(status?.displayable && status?.token);
+  const url =
+    status?.path && typeof window !== 'undefined'
+      ? `${window.location.origin}${status.path}`
+      : (status?.path ?? '');
 
   return (
     <section
@@ -151,77 +165,80 @@ export function DisplayLinkBox({
         )}
       </div>
 
-      {issued ? (
+      {active && displayable ? (
         <div className="mt-2 space-y-2">
-          <p className="text-sm font-medium">{t('scenes.screenIssuedTitle')}</p>
-          <code className="bg-muted block truncate rounded px-2 py-1 text-xs">
-            {`${typeof window === 'undefined' ? '' : window.location.origin}${issued.path}`}
+          <code
+            data-testid="display-link-url"
+            className="bg-muted block truncate rounded px-2 py-1 text-xs"
+          >
+            {url}
           </code>
           <p className="text-muted-foreground text-xs">
-            {t('scenes.screenIssuedDesc')}
+            {status?.expiresAt
+              ? t('scenes.screenExpires', {
+                  date: formatDate(status.expiresAt),
+                })
+              : t('scenes.screenUntilRevoked')}
           </p>
           <div className="flex flex-wrap gap-1.5">
             <Button type="button" size="sm" onClick={() => void copy()}>
               <Copy className="h-3.5 w-3.5" aria-hidden />
               {t('scenes.screenCopy')}
             </Button>
-            <Button type="button" size="sm" variant="outline" asChild>
-              <a href={issued.path} target="_blank" rel="noopener noreferrer">
-                <ExternalLink className="h-3.5 w-3.5" aria-hidden />
-                {t('scenes.screenOpen')}
-              </a>
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <div className="mt-2 space-y-2">
-          {active ? (
-            <>
-              <p className="text-muted-foreground text-xs">
-                {status?.expiresAt
-                  ? t('scenes.screenExpires', {
-                      date: formatDate(status.expiresAt),
-                    })
-                  : t('scenes.screenUntilRevoked')}
-              </p>
-              <p className="text-muted-foreground text-xs">
-                {t('scenes.screenOnce')}
-              </p>
-            </>
-          ) : null}
-          <div className="flex flex-wrap gap-1.5">
-            <Button
-              type="button"
-              size="sm"
-              variant={active ? 'outline' : 'default'}
-              disabled={busy || readOnly}
-              onClick={() => {
-                if (active) setPending('rotate');
-                else void issue();
-              }}
-            >
-              {active ? (
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden />
-              ) : (
-                <Link2 className="h-3.5 w-3.5" aria-hidden />
-              )}
-              {active ? t('scenes.screenRotate') : t('scenes.screenIssue')}
-            </Button>
-            {active ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={busy || readOnly}
-                onClick={() => setPending('revoke')}
-              >
-                <Trash2 className="h-3.5 w-3.5" aria-hidden />
-                {t('scenes.screenRevoke')}
+            {status?.path ? (
+              <Button type="button" size="sm" variant="outline" asChild>
+                <a href={status.path} target="_blank" rel="noopener noreferrer">
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+                  {t('scenes.screenOpen')}
+                </a>
               </Button>
             ) : null}
           </div>
+          <p className="text-muted-foreground text-xs">
+            {t('scenes.screenVisible')}
+          </p>
         </div>
-      )}
+      ) : null}
+
+      {active && !displayable ? (
+        <Alert className="mt-2">
+          <AlertDescription className="text-xs">
+            {t('scenes.screenStale')}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        <Button
+          type="button"
+          size="sm"
+          variant={active ? 'outline' : 'default'}
+          disabled={busy || readOnly}
+          onClick={() => {
+            if (active) setPending('rotate');
+            else void issue();
+          }}
+        >
+          {active ? (
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+          ) : (
+            <Link2 className="h-3.5 w-3.5" aria-hidden />
+          )}
+          {active ? t('scenes.screenRotate') : t('scenes.screenIssue')}
+        </Button>
+        {active ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={busy || readOnly}
+            onClick={() => setPending('revoke')}
+          >
+            <Trash2 className="h-3.5 w-3.5" aria-hidden />
+            {t('scenes.screenRevoke')}
+          </Button>
+        ) : null}
+      </div>
 
       <p className="text-muted-foreground mt-2 text-xs">
         {t('scenes.screenHint')}

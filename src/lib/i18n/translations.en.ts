@@ -1866,13 +1866,15 @@ export const enTranslations = {
   'scenes.screenInactive': 'No link yet.',
   'scenes.screenIssue': 'Create link',
   'scenes.screenRotate': 'Reissue link',
+  'scenes.screenVisible':
+    'The link is visible here at any time. Reissuing changes the address — the old one stops working immediately.',
+  'scenes.screenStale':
+    'The link cannot be restored because the instance secret changed. Reissue it to show the screen.',
   'scenes.screenRevoke': 'Revoke',
   'scenes.screenOpen': 'Open screen',
   'scenes.screenCopy': 'Copy link',
   'scenes.screenCopied': 'Link copied',
   'scenes.screenCopyFailed': 'Could not copy the link. Select it manually.',
-  'scenes.screenOnce':
-    'The link is shown once: only its hash is stored. If you lose it, reissue the link.',
   'scenes.screenExpires': 'Expires {date}',
   'scenes.screenUntilRevoked': 'Until revoked',
   'scenes.screenHint':
@@ -1881,7 +1883,4 @@ export const enTranslations = {
   'scenes.screenRevokeDesc': 'The old link stops working immediately.',
   'scenes.screenRotateTitle': 'Reissue the link?',
   'scenes.screenRotateDesc': 'The current link stops working immediately.',
-  'scenes.screenIssuedTitle': 'The link is ready',
-  'scenes.screenIssuedDesc':
-    'Copy it now: this is the only time the token is shown. Only the hash is stored on the server.',
 } satisfies Record<string, string>;

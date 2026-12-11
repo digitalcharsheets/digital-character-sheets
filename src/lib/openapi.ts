@@ -2191,6 +2191,20 @@ export const openApiDocument = {
           expiresAt: {
             oneOf: [{ type: 'string', format: 'date-time' }, { type: 'null' }],
           },
+          displayable: {
+            type: 'boolean',
+            description:
+              'The current instance secret can reproduce the link from `createdAt`; false means the secret changed and the link must be reissued.',
+          },
+          token: {
+            type: 'string',
+            description:
+              'The derived 43-character display token; present only when `displayable`.',
+          },
+          path: {
+            type: 'string',
+            description: '`/display/<token>` on this instance.',
+          },
         },
         additionalProperties: false,
       },
@@ -2224,7 +2238,8 @@ export const openApiDocument = {
           success: { type: 'boolean' },
           token: {
             type: 'string',
-            description: 'Shown once; only its SHA-256 is stored.',
+            description:
+              'HMAC-derived token; only its SHA-256 is stored and the GM can re-derive it later.',
           },
           path: {
             type: 'string',

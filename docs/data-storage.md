@@ -626,13 +626,19 @@ the display layer filters hidden tokens and `showHp: false` on the server
 before the payload leaves, so an editor response and a player response come
 from different allowlists.
 
-The display link is a bearer credential: `party.json` keeps only
-`display.hash` = SHA-256 of the 32-byte base64url token, so backups and copies
-do not open the player screen. Issue/rotate replaces the hash (the previous
-address dies immediately), revoke removes it; resolution scans readable
-parties by hash, and revocation, expiry, an archived table or a blocked owner
-all make the public endpoint answer `404`. The token itself is shown to the GM
-once and is never recoverable from disk.
+The display link is a bearer credential derived from the instance secret:
+`party.json` keeps only `display.hash` = SHA-256 of the token, plus
+`createdAt`. The token itself is `HMAC-SHA256(secret, 'display:token:' +
+partyId + ':' + createdAt)` in base64url (43 characters), so the GM can
+re-derive and show the same link after a reload, while a copy of `party.json`
+does not open the screen. The trust boundary is the secret (`DCS_INVITE_KEY`,
+recommended and kept outside the data directory, or the session secret).
+Issue/rotate replaces the hash and `createdAt` (the previous address dies
+immediately), revoke removes the record; resolution scans readable parties by
+hash, and revocation, expiry, an archived table or a blocked owner all make the
+public endpoint answer `404`. If the secret changes, stored hashes still
+resolve old links but the token cannot be re-derived; the panel asks for a
+reissue.
 
 Limits are checked on the server before a write, count and bytes together:
 20 parties per owner, 50 memberships per user, 50 members and 100 grants per

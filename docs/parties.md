@@ -49,9 +49,9 @@ the site header or footer: it is meant for a TV or a tablet standing on the
 table. It has its own theme (light/dark/warm — the same global preference) and
 RU/EN switch, keeps the screen awake with the Screen Wake Lock API, and shows
 only what the server allowlisted: hidden tokens and `showHp: false` vitals never
-reach the page. The GM issues, rotates and revokes the link from the table; the
-token is shown once and only its hash is stored, so an existing link is
-re-issued rather than recovered.
+reach the page. The GM issues, rotates and revokes the one link per table; the token is
+HMAC-derived from the instance secret, the table id and the issue time, so the
+same link is visible in the panel at any time while only its hash is stored.
 
 ## First run and dashboard
 

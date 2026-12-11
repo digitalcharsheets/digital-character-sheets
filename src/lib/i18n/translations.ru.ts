@@ -1873,14 +1873,16 @@ export const ruTranslations = {
   'scenes.screenInactive': 'Ссылки пока нет.',
   'scenes.screenIssue': 'Выпустить ссылку',
   'scenes.screenRotate': 'Перевыпустить',
+  'scenes.screenVisible':
+    'Ссылка видна здесь в любой момент. Перевыпуск сменит адрес — старый сразу перестанет работать.',
+  'scenes.screenStale':
+    'Ссылку не удалось восстановить: секрет инстанса изменился. Перевыпустите её для показа экрана.',
   'scenes.screenRevoke': 'Отозвать',
   'scenes.screenOpen': 'Открыть экран',
   'scenes.screenCopy': 'Копировать ссылку',
   'scenes.screenCopied': 'Ссылка скопирована',
   'scenes.screenCopyFailed':
     'Не удалось скопировать ссылку. Выделите её вручную.',
-  'scenes.screenOnce':
-    'Ссылка показывается один раз: на диске хранится только хэш. Потеряли — перевыпустите.',
   'scenes.screenExpires': 'Действует до {date}',
   'scenes.screenUntilRevoked': 'До отзыва',
   'scenes.screenHint':
@@ -1889,7 +1891,4 @@ export const ruTranslations = {
   'scenes.screenRevokeDesc': 'Старая ссылка перестанет работать сразу.',
   'scenes.screenRotateTitle': 'Перевыпустить ссылку?',
   'scenes.screenRotateDesc': 'Текущая ссылка перестанет работать сразу.',
-  'scenes.screenIssuedTitle': 'Ссылка готова',
-  'scenes.screenIssuedDesc':
-    'Скопируйте сейчас: токен показывается один раз. На сервере хранится только хэш.',
 } satisfies Record<string, string>;
