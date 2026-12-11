@@ -4,6 +4,7 @@ import {
   addPrimitive,
   addToken,
   duplicateTokens,
+  linkTokenToSheet,
   makePolygon,
   makePolyline,
   makeToken,
@@ -69,5 +70,41 @@ describe('пунктир и дубликаты токенов', () => {
       x: 4.5,
       y: 4.5,
     });
+  });
+});
+
+describe('привязка токена к листу', () => {
+  it('врагу и NPC пишет только characterId, PC — ещё и memberId', () => {
+    const enemy = makeToken(GRID, { x: 4, y: 4 }, { label: 'Враг' });
+    const withEnemy = addToken(scene(), enemy);
+    const linked = linkTokenToSheet(withEnemy, enemy.id, {
+      kind: 'enemy',
+      memberId: 'm_abcdefghijklmnop',
+      characterId: 'ch_enemy123',
+      characterName: 'Митраторг',
+    });
+    expect(linked.tokens[0]).toMatchObject({
+      characterId: 'ch_enemy123',
+      label: 'Митраторг',
+    });
+    expect(linked.tokens[0]).not.toHaveProperty('memberId');
+
+    const pc = makeToken(GRID, { x: 4, y: 4 }, { label: 'Игрок', kind: 'pc' });
+    const withPc = addToken(scene(), pc);
+    const linkedPc = linkTokenToSheet(withPc, pc.id, {
+      kind: 'pc',
+      memberId: 'm_abcdefghijklmnop',
+      characterId: 'ch_pc123',
+    });
+    expect(linkedPc.tokens[0]).toMatchObject({
+      memberId: 'm_abcdefghijklmnop',
+      characterId: 'ch_pc123',
+    });
+
+    const unlinked = linkTokenToSheet(linkedPc, pc.id, {
+      kind: 'pc',
+    });
+    expect(unlinked.tokens[0]).not.toHaveProperty('memberId');
+    expect(unlinked.tokens[0]).not.toHaveProperty('characterId');
   });
 });

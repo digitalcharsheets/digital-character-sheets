@@ -30,6 +30,28 @@ describe('тело сохранения сцены', () => {
     expect(body.tokens).toEqual([]);
   });
 
+  it('не отправляет memberId у NPC/врага — сервер такой PATCH отклонит', () => {
+    const scene = makeTestScene({
+      tokens: [
+        {
+          id: 'tk_AAAAAAAAAA',
+          kind: 'enemy',
+          memberId: 'm_abcdefghijklmnop',
+          characterId: 'ch_enemy123',
+          label: 'Митраторг',
+          x: 1,
+          y: 1,
+          size: 1,
+          visible: true,
+          showHp: false,
+        },
+      ],
+    });
+    const body = sceneSaveBody(scene);
+    expect(body.tokens[0]).not.toHaveProperty('memberId');
+    expect(body.tokens[0]).toMatchObject({ characterId: 'ch_enemy123' });
+  });
+
   it('не выдумывает инициативу, если её нет', () => {
     expect(sceneSaveBody(makeTestScene())).not.toHaveProperty('initiative');
   });

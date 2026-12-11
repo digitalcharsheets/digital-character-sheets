@@ -18,6 +18,20 @@ This file does not list plugin versions or game-specific changes after 0.7.0.
 Before 0.7.0, when plugins had no versions of their own, game changes were part
 of the app release and remain in the history below.
 
+## [0.41.8] - 2026-12-11
+
+### Fixed
+
+- **A scene with a linked NPC/enemy can be saved again.** The token inspector
+  stored `memberId` for every roster link, but the server allows it only for
+  `pc` tokens; a scene with an enemy or NPC linked to a sheet therefore failed
+  the whole PATCH (`memberId is allowed for pc tokens only`) and the editor
+  showed just “Could not save the scene”. Linking now writes `memberId` only
+  for PCs (NPCs/enemies are linked by `characterId`), the select still shows the
+  linked sheet through the roster, and the save body strips a stray `memberId`
+  from old drafts as a safety net. Unit tests cover the enemy/NPC link and the
+  sanitized body.
+
 ## [0.41.7] - 2026-12-11
 
 ### Fixed

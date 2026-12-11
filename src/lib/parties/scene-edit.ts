@@ -858,6 +858,37 @@ export function addToken(scene: SceneRecord, token: SceneToken): SceneRecord {
   return { ...scene, tokens: [...scene.tokens, token] };
 }
 
+/**
+ * Связать токен с листом. `memberId` хранится только у PC: у NPC/врагов
+ * сервер разрешает только `characterId`, иначе PATCH отклоняется
+ * (`memberId is allowed for pc tokens only`). Раньше инспектор ставил
+ * `memberId` всем видам — сцена с привязанным врагом не сохранялась.
+ */
+export function linkTokenToSheet(
+  scene: SceneRecord,
+  tokenId: string,
+  link: {
+    kind: SceneTokenKind;
+    memberId?: string;
+    characterId?: string;
+    characterName?: string;
+  },
+): SceneRecord {
+  if (link.characterId === undefined) {
+    return updateToken(scene, tokenId, {
+      memberId: undefined,
+      characterId: undefined,
+    });
+  }
+  return updateToken(scene, tokenId, {
+    ...(link.kind === 'pc' && link.memberId !== undefined
+      ? { memberId: link.memberId }
+      : {}),
+    characterId: link.characterId,
+    ...(link.characterName === undefined ? {} : { label: link.characterName }),
+  });
+}
+
 export function updateToken(
   scene: SceneRecord,
   id: string,
@@ -868,6 +899,11 @@ export function updateToken(
     tokens: scene.tokens.map((token) => {
       if (token.id !== id) return token;
       const next: SceneToken = { ...token, ...patch };
+      // `undefined` в патче означает «отвязать»: JSON его всё равно выбросит,
+      // но в состоянии редактора поле не должно оставаться.
+      if (next.memberId === undefined) delete next.memberId;
+      if (next.characterId === undefined) delete next.characterId;
+      if (next.manualVitals === undefined) delete next.manualVitals;
       const size = next.size;
       return {
         ...next,

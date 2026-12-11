@@ -30,6 +30,7 @@ import { useTranslation } from '@/context/language-context';
 import {
   clampSceneToGrid,
   clearScenePrimitives,
+  linkTokenToSheet,
   reorderPrimitive,
   updateLabelSize,
   updateLabelText,
@@ -592,20 +593,32 @@ export function SceneInspector({
               <Label>{t('scenes.linkCharacter')}</Label>
               <Select
                 value={
-                  selectedToken.memberId && selectedToken.characterId
-                    ? fieldsetKey(
-                        selectedToken.memberId,
-                        selectedToken.characterId,
-                      )
+                  selectedToken.characterId
+                    ? selectedToken.memberId
+                      ? fieldsetKey(
+                          selectedToken.memberId,
+                          selectedToken.characterId,
+                        )
+                      : (() => {
+                          const linked = rosterOptions(
+                            roster,
+                            selectedToken.kind,
+                          ).find(
+                            (item) =>
+                              item.characterId === selectedToken.characterId,
+                          );
+                          return linked
+                            ? fieldsetKey(linked.memberId, linked.characterId)
+                            : 'none';
+                        })()
                     : 'none'
                 }
                 disabled={readOnly}
                 onValueChange={(value) => {
                   if (value === 'none') {
                     onSceneChange(
-                      updateToken(scene, selectedToken.id, {
-                        memberId: undefined,
-                        characterId: undefined,
+                      linkTokenToSheet(scene, selectedToken.id, {
+                        kind: selectedToken.kind,
                       }),
                     );
                     return;
@@ -617,11 +630,12 @@ export function SceneInspector({
                       item.characterId === characterId,
                   );
                   onSceneChange(
-                    updateToken(scene, selectedToken.id, {
+                    linkTokenToSheet(scene, selectedToken.id, {
+                      kind: selectedToken.kind,
                       memberId,
                       characterId,
                       ...(entry?.characterName
-                        ? { label: entry.characterName }
+                        ? { characterName: entry.characterName }
                         : {}),
                     }),
                   );

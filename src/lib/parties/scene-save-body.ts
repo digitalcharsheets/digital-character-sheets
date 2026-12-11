@@ -22,7 +22,13 @@ export function sceneSaveBody(scene: SceneRecord): SceneSaveBody {
     grid: scene.grid,
     background: scene.background,
     primitives: scene.primitives,
-    tokens: scene.tokens,
+    // Страховка для старых черновиков: memberId допустим только у PC,
+    // иначе сервер отклоняет весь PATCH. Инспектор уже не пишет его NPC/врагам.
+    tokens: scene.tokens.map((token) => {
+      if (token.kind === 'pc' || token.memberId === undefined) return token;
+      const { memberId: _unused, ...rest } = token;
+      return rest;
+    }),
     visibleToPlayers: scene.visibleToPlayers,
     ...(scene.initiative === undefined ? {} : { initiative: scene.initiative }),
   };
