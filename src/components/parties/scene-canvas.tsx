@@ -258,7 +258,8 @@ export function SceneCanvas({
   const singleResizable =
     selectedPrimitives.length === 1 &&
     (selectedPrimitives[0].kind === 'rect' ||
-      selectedPrimitives[0].kind === 'ellipse')
+      selectedPrimitives[0].kind === 'ellipse' ||
+      selectedPrimitives[0].kind === 'label')
       ? selectedPrimitives[0]
       : null;
   const resizeBounds = singleResizable
@@ -388,16 +389,14 @@ export function SceneCanvas({
           ? selectedIds
           : [primitive.id];
         onSelect({ kind: 'primitive', ids });
-        if (primitive.kind !== 'label') {
-          event.currentTarget.setPointerCapture(event.pointerId);
-          setDrag({
-            kind: 'move',
-            preview: scene,
-            primitiveIds: ids,
-            start: snapped,
-          });
-          setPreviewScene(scene);
-        }
+        event.currentTarget.setPointerCapture(event.pointerId);
+        setDrag({
+          kind: 'move',
+          preview: scene,
+          primitiveIds: ids,
+          start: snapped,
+        });
+        setPreviewScene(scene);
         return;
       }
       if (!event.shiftKey) onSelect(null);

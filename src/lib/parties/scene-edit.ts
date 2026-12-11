@@ -184,8 +184,9 @@ export interface PlaneBounds {
 }
 
 function labelBounds(primitive: SceneLabelPrimitive): PlaneBounds {
-  const width = Math.max(1.2, [...primitive.text].length * 0.22 + 0.4);
-  const height = 0.6;
+  const scale = primitive.size ?? 1;
+  const width = Math.max(1.2, [...primitive.text].length * 0.22 + 0.4) * scale;
+  const height = 0.6 * scale;
   return {
     x: primitive.x - width / 2,
     y: primitive.y - height / 2,
@@ -689,6 +690,22 @@ function updatePrimitiveById(
   };
 }
 
+/** Масштаб текста метки: 0.5…3 (шаг не ограничен, округляем до сотых). */
+export function updateLabelSize(
+  scene: SceneRecord,
+  id: string,
+  size: number,
+): SceneRecord {
+  const clamped = clamp(
+    Math.round(size * 100) / 100,
+    SCENE_LIMITS.labelSizeMin,
+    SCENE_LIMITS.labelSizeMax,
+  );
+  return updatePrimitiveById(scene, id, (primitive) =>
+    primitive.kind === 'label' ? { ...primitive, size: clamped } : primitive,
+  );
+}
+
 export function updateLabelText(
   scene: SceneRecord,
   id: string,
@@ -920,7 +937,14 @@ export function resizePrimitiveInGrid(
   point: ScenePoint,
 ): SceneRecord {
   const primitive = scene.primitives.find((item) => item.id === id);
-  if (!primitive || primitive.kind === 'label') return scene;
+  if (!primitive) return scene;
+  if (primitive.kind === 'label') {
+    const bounds = labelBounds(primitive);
+    const startDistance = Math.hypot(bounds.w / 2, bounds.h / 2);
+    const distance = Math.hypot(point.x - primitive.x, point.y - primitive.y);
+    const nextSize = ((primitive.size ?? 1) * distance) / startDistance;
+    return updateLabelSize(scene, id, nextSize);
+  }
   if (primitive.kind === 'polyline' || primitive.kind === 'polygon') {
     return scene;
   }

@@ -2000,6 +2000,12 @@ export const openApiDocument = {
               y: { type: 'number', minimum: 0 },
               text: { type: 'string', minLength: 1, maxLength: 80 },
               opacity: { type: 'number', minimum: 0.05, maximum: 1 },
+              size: {
+                type: 'number',
+                minimum: 0.5,
+                maximum: 3,
+                description: 'Label text scale; default 1.',
+              },
             },
             additionalProperties: false,
           },

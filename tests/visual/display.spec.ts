@@ -46,6 +46,10 @@ test.describe('экран игроков', () => {
       // В шапке видны и игра, и редакция; конкретное имя игры — в эталоне.
       await expect(page.getByTestId('display-screen')).toContainText('Edition');
       await expect(page.getByTestId('display-party-card')).toHaveCount(1);
+      // HP на карте — кольцо вокруг токена, а не полоска под ним.
+      expect(await page.getByTestId('token-hp-ring').count()).toBeGreaterThan(
+        0,
+      );
       // На сцене: два врага и союзник-НПС; скрытый шаман отсутствует.
       await expect(page.getByTestId('display-stage-card')).toHaveCount(3);
       // Harpy B — «несвязанный» токен с ручными виталиями (12/30).

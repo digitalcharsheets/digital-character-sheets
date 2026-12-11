@@ -79,9 +79,9 @@ function ShapePrimitive({ primitive }: { primitive: ScenePrimitive }) {
       <text
         x={primitive.x * CELL}
         y={primitive.y * CELL}
-        fontSize={CELL * 0.3}
+        fontSize={CELL * 0.3 * (primitive.size ?? 1)}
         fontWeight={700}
-        letterSpacing={CELL * 0.04}
+        letterSpacing={CELL * 0.04 * (primitive.size ?? 1)}
         fill={SCENE_PALETTE.markerLabel}
         textAnchor="middle"
         dominantBaseline="middle"
@@ -204,9 +204,11 @@ function TokenGlyph({
   const cy = (token.y + token.size / 2) * CELL;
   const color = tokenColor(token);
   const hp = hpFromVitals(token.vitals);
-  const barWidth = radius * 1.7;
-  const barHeight = CELL * 0.13;
-  const barTop = cy + radius * 0.45;
+  // HP — кольцо вокруг кружка, а не полоска под ним: на карте полоса
+  // перекрывала подпись и плохо читалась на ТВ, кольцо же видно со всех сторон.
+  const ringRadius = radius + CELL * 0.12;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const hpStrokeWidth = CELL * 0.14;
   const opacity = token.opacity ?? 1;
 
   return (
@@ -241,28 +243,31 @@ function TokenGlyph({
         {tokenInitials(token.label)}
       </text>
       {hp ? (
-        <g>
-          <rect
-            x={cx - barWidth / 2}
-            y={barTop}
-            width={barWidth}
-            height={barHeight}
-            rx={barHeight / 2}
-            fill={SCENE_PALETTE.hpTrack}
+        <g data-testid="token-hp-ring">
+          <circle
+            cx={cx}
+            cy={cy}
+            r={ringRadius}
+            fill="none"
+            stroke={SCENE_PALETTE.hpTrack}
+            strokeWidth={hpStrokeWidth}
           />
-          <rect
-            x={cx - barWidth / 2}
-            y={barTop}
-            width={barWidth * hpRatio(hp)}
-            height={barHeight}
-            rx={barHeight / 2}
-            fill={
+          <circle
+            cx={cx}
+            cy={cy}
+            r={ringRadius}
+            fill="none"
+            stroke={
               hpTone(hp) === 'low'
                 ? SCENE_PALETTE.hpLow
                 : hpTone(hp) === 'mid'
                   ? SCENE_PALETTE.hpMid
                   : SCENE_PALETTE.hpHigh
             }
+            strokeWidth={hpStrokeWidth}
+            strokeLinecap="round"
+            strokeDasharray={`${ringCircumference * hpRatio(hp)} ${ringCircumference}`}
+            transform={`rotate(-90 ${cx} ${cy})`}
           />
         </g>
       ) : null}

@@ -69,6 +69,8 @@ export interface SceneLabelPrimitive {
   y: number;
   text: string;
   opacity: number;
+  /** Масштаб текста метки: 0.5…3, по умолчанию 1. */
+  size?: number;
 }
 
 export type ScenePrimitive = SceneShapePrimitive | SceneLabelPrimitive;

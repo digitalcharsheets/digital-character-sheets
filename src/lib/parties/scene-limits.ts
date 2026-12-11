@@ -30,6 +30,9 @@ export const SCENE_LIMITS = {
   /** Прозрачность: 0.05…1. */
   opacityMin: 0.05,
   opacityMax: 1,
+  /** Размер текста метки: 0.5…3. */
+  labelSizeMin: 0.5,
+  labelSizeMax: 3,
   /** Толщина линии в клетках: 0.1…2, шаг 0.05. */
   strokeWidthMin: 0.1,
   strokeWidthMax: 2,

@@ -31,6 +31,7 @@ import {
   clampSceneToGrid,
   clearScenePrimitives,
   reorderPrimitive,
+  updateLabelSize,
   updateLabelText,
   updatePolylineWidth,
   updateShapeGeometry,
@@ -176,6 +177,8 @@ export function SceneInspector({
   onBoolean,
   canBoolean,
   onDuplicate,
+  dirty,
+  onSave,
 }: {
   scene: SceneRecord;
   selection: SceneSelection;
@@ -189,6 +192,9 @@ export function SceneInspector({
   onBoolean: (kind: 'merge' | 'subtract') => void;
   canBoolean: boolean;
   onDuplicate: () => void;
+  /** Черновик отличается от сохранённого: подсказка в инициативе. */
+  dirty?: boolean;
+  onSave?: () => void;
 }) {
   const { t } = useTranslation();
   const [deleteSceneOpen, setDeleteSceneOpen] = useState(false);
@@ -432,7 +438,11 @@ export function SceneInspector({
       <SceneInitiativePanel
         scene={scene}
         readOnly={readOnly}
+        active={active}
+        dirty={dirty ?? false}
         onSceneChange={onSceneChange}
+        onShowActive={onShowActive}
+        onSave={onSave}
       />
 
       <section className="border-border bg-background rounded-lg border p-3">
@@ -771,6 +781,25 @@ export function SceneInspector({
                         scene,
                         selectedPrimitive.id,
                         event.target.value,
+                      ),
+                    )
+                  }
+                />
+                <Label htmlFor="label-size">{t('scenes.labelSize')}</Label>
+                <Input
+                  id="label-size"
+                  type="number"
+                  min={0.5}
+                  max={3}
+                  step={0.25}
+                  value={selectedPrimitive.size ?? 1}
+                  disabled={readOnly}
+                  onChange={(event) =>
+                    onSceneChange(
+                      updateLabelSize(
+                        scene,
+                        selectedPrimitive.id,
+                        Number(event.target.value),
                       ),
                     )
                   }

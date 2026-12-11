@@ -381,6 +381,20 @@ function normalizePrimitive(value: unknown, grid: SceneGrid): ScenePrimitive {
     if (!isSnappedCoordinate(value.y, grid.rows)) {
       invalid('label.y is outside the grid');
     }
+    let size: number | undefined;
+    if (value.size !== undefined) {
+      if (
+        typeof value.size !== 'number' ||
+        !Number.isFinite(value.size) ||
+        value.size < SCENE_LIMITS.labelSizeMin ||
+        value.size > SCENE_LIMITS.labelSizeMax
+      ) {
+        invalid(
+          `label.size must be ${SCENE_LIMITS.labelSizeMin}…${SCENE_LIMITS.labelSizeMax}`,
+        );
+      }
+      size = value.size;
+    }
     return {
       id: value.id,
       kind: 'label',
@@ -392,6 +406,7 @@ function normalizePrimitive(value: unknown, grid: SceneGrid): ScenePrimitive {
         label: 'label.text',
       }),
       opacity,
+      ...(size === undefined ? {} : { size }),
     };
   }
 

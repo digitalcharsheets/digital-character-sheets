@@ -1821,6 +1821,11 @@ export const enTranslations = {
   'scenes.clearMapTitle': 'Clear the map?',
   'scenes.clearMapDesc':
     'All shapes and labels on this scene will be removed. Tokens, initiative and the scene itself stay.',
+  'scenes.labelSize': 'Label size',
+  'scenes.initiativeUnsaved':
+    'Changes are not saved yet: press Save (Ctrl/Cmd+S) so the TV sees them.',
+  'scenes.initiativeInactive':
+    'The TV shows initiative only for the active scene.',
   'scenes.sceneName': 'Scene name',
   'scenes.visibleToPlayers': 'Show to players',
   'scenes.visibleToPlayersHint':

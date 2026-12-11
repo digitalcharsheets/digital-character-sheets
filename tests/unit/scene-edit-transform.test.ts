@@ -24,6 +24,7 @@ import {
   scenePointCount,
   sceneWithinLimits,
   tokenAtPoint,
+  updateLabelSize,
   updateLabelText,
   updatePolylineWidth,
   updateShapeGeometry,
@@ -368,5 +369,31 @@ describe('лимиты и очистка карты', () => {
     expect(sceneWithinLimits(source)).toBe(true);
     expect(clearScenePrimitives(source).primitives).toHaveLength(0);
     expect(clearScenePrimitives(source).tokens).toHaveLength(0);
+  });
+});
+
+describe('метки: размер и перетаскивание', () => {
+  it('меняет размер метки и масштабирует её угловой ручкой', () => {
+    const label = makeLabel(GRID, { x: 5, y: 5 }, 'Мост');
+    const source = addPrimitive(scene(), label);
+    const bigger = updateLabelSize(source, label.id, 2);
+    expect(bigger.primitives[0]).toMatchObject({ size: 2 });
+    expect(updateLabelSize(source, label.id, 99).primitives[0]).toMatchObject({
+      size: 3,
+    });
+    expect(updateLabelSize(source, label.id, 0.1).primitives[0]).toMatchObject({
+      size: 0.5,
+    });
+
+    const resized = resizePrimitiveInGrid(source, label.id, 'se', {
+      x: 8,
+      y: 8,
+    });
+    expect(
+      (resized.primitives[0] as { size?: number }).size ?? 1,
+    ).toBeGreaterThan(1);
+
+    const moved = movePrimitivesInGrid(source, [label.id], 1, 1);
+    expect(moved.primitives[0]).toMatchObject({ x: 6, y: 6 });
   });
 });

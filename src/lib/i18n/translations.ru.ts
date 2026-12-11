@@ -1828,6 +1828,11 @@ export const ruTranslations = {
   'scenes.clearMapTitle': 'Очистить карту?',
   'scenes.clearMapDesc':
     'Все фигуры и метки этой сцены будут удалены. Токены, инициатива и сама сцена останутся.',
+  'scenes.labelSize': 'Размер метки',
+  'scenes.initiativeUnsaved':
+    'Изменения ещё не сохранены: нажмите «Сохранить» (Ctrl/Cmd+S), чтобы ТВ их увидел.',
+  'scenes.initiativeInactive':
+    'На ТВ инициатива видна только у активной сцены.',
   'scenes.sceneName': 'Название сцены',
   'scenes.visibleToPlayers': 'Показывать игрокам',
   'scenes.visibleToPlayersHint':

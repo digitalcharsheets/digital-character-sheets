@@ -18,6 +18,26 @@ This file does not list plugin versions or game-specific changes after 0.7.0.
 Before 0.7.0, when plugins had no versions of their own, game changes were part
 of the app release and remain in the history below.
 
+## [0.41.4] - 2026-12-11
+
+### Added
+
+- **Labels can be dragged and scaled.** Clicking and dragging a label moves it
+  like any other primitive; a corner handle scales the text, and the inspector
+  has an explicit “Label size” field (0.5–3, default 1). Hit-testing, selection
+  bounds and the inline editor account for the scale.
+- **Initiative shows why it is not on the TV yet.** When the tracker is enabled
+  but the scene has unsaved changes, the panel shows a warning with a Save
+  button; when the scene is not the active one, it explains that the TV shows
+  initiative only for the active scene and offers “Show on screen”.
+
+### Changed
+
+- **HP is a ring around the token, not a bar under it.** On the map the token
+  circle gets a track ring and a coloured progress arc (same high/mid/low tones)
+  around it; the label below is no longer overlapped. Stage cards keep their
+  horizontal bars.
+
 ## [0.41.3] - 2026-12-11
 
 ### Changed

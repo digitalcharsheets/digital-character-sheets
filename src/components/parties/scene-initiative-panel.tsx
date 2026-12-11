@@ -38,11 +38,21 @@ import type { SceneRecord } from '@/lib/parties/scene-types';
 export function SceneInitiativePanel({
   scene,
   readOnly,
+  active,
+  dirty,
   onSceneChange,
+  onShowActive,
+  onSave,
 }: {
   scene: SceneRecord;
   readOnly: boolean;
+  /** Сцена сейчас на экране игроков: инициатива видна на ТВ только у неё. */
+  active: boolean;
+  /** Есть несохранённые правки: ТВ увидит изменения только после сохранения. */
+  dirty: boolean;
   onSceneChange: (scene: SceneRecord) => void;
+  onShowActive?: () => void;
+  onSave?: () => void;
 }) {
   const { t } = useTranslation();
   const initiative = scene.initiative;
@@ -69,6 +79,43 @@ export function SceneInitiativePanel({
       <p className="text-muted-foreground mt-1 text-xs">
         {t('scenes.initiativeHint')}
       </p>
+
+      {dirty ? (
+        <div className="mt-1 flex flex-wrap items-center gap-2">
+          <p className="text-warning text-xs">
+            {t('scenes.initiativeUnsaved')}
+          </p>
+          {onSave ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={readOnly}
+              onClick={onSave}
+            >
+              {t('scenes.saveNow')}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+      {!active ? (
+        <div className="mt-1 flex flex-wrap items-center gap-2">
+          <p className="text-muted-foreground text-xs">
+            {t('scenes.initiativeInactive')}
+          </p>
+          {onShowActive ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={readOnly}
+              onClick={onShowActive}
+            >
+              {t('scenes.showOnScreen')}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
 
       {enabled ? (
         <div className="mt-2 space-y-2">
