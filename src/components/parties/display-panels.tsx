@@ -133,7 +133,9 @@ export function DisplayPartyPanel({
                 <span
                   aria-hidden
                   className="text-primary-foreground flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold"
-                  style={{ backgroundColor: avatarColor(card.memberId) }}
+                  style={{
+                    backgroundColor: card.color ?? avatarColor(card.memberId),
+                  }}
                 >
                   {tokenInitials(card.characterName)}
                 </span>

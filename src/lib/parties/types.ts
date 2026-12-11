@@ -87,6 +87,8 @@ export interface CharacterPartiesView {
 export interface PartyMemberView {
   id: string;
   displayName: string;
+  /** Цвет иконки: тот же, что у профиля (считается из логина на сервере). */
+  color: string;
   role: PartyRole;
   joinedAt: string;
   /**
@@ -142,6 +144,8 @@ export interface PartyView {
 /** Визитка листа в ростере: без полного листа и без uid владельца. */
 export interface RosterEntryView {
   memberId: string;
+  /** Цвет иконки участника (для токенов PC в редакторе). */
+  memberColor: string;
   memberName: string;
   characterId: string;
   characterName: string | null;
@@ -237,6 +241,8 @@ export interface DisplayConditionView {
 export interface DisplayPartyCardView {
   memberId: string;
   memberName: string;
+  /** Цвет иконки как в профиле (seed — логин). */
+  color?: string;
   characterName: string;
   subtitleKey?: string;
   subtitleValues?: Record<string, string | number>;
@@ -250,6 +256,8 @@ export interface DisplayTokenView {
   kind: SceneTokenKind;
   /** Для PC: участник стола, чтобы подсветить его карточку на экране. */
   memberId?: string;
+  /** Цвет PC-токена как в профиле; у NPC/врага цвет задаёт вид. */
+  color?: string;
   label: string;
   x: number;
   y: number;

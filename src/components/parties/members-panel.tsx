@@ -144,6 +144,7 @@ export function MembersPanel({
                   <Avatar
                     seed={member.displayName}
                     name={member.displayName}
+                    color={member.color}
                     size="sm"
                   />
                   <div className="min-w-0 flex-1">

@@ -1,4 +1,4 @@
-import { resolveMemberDisplayName } from './access';
+import { resolveMemberColor, resolveMemberDisplayName } from './access';
 import { getPartyLastSessionAt } from './docs';
 import type {
   PartyGrantRecord,
@@ -69,6 +69,7 @@ export async function resolveMemberViews(
     members.map(async (member) => ({
       id: member.id,
       displayName: await resolveMemberDisplayName(member),
+      color: await resolveMemberColor(member),
       role: member.role,
       joinedAt: member.joinedAt,
     })),

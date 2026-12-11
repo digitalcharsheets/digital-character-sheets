@@ -1,3 +1,4 @@
+import { resolveMemberColor } from './access';
 import { getPartyLastSessionAt } from './docs';
 import type { PartyRecordV1 } from './record';
 import { buildDisplayNpcSummary, buildDisplayPartyCards } from './roster';
@@ -83,9 +84,14 @@ export async function buildPublicSceneView(
   const tokens: DisplayTokenView[] = [];
   for (const token of scene.tokens) {
     if (!token.visible) continue;
+    const tokenMember =
+      token.kind === 'pc' && token.memberId
+        ? party.members.find((member) => member.id === token.memberId)
+        : null;
     const view: DisplayTokenView = {
       id: token.id,
       kind: token.kind,
+      ...(tokenMember ? { color: await resolveMemberColor(tokenMember) } : {}),
       ...(token.kind === 'pc' && token.memberId
         ? { memberId: token.memberId }
         : {}),

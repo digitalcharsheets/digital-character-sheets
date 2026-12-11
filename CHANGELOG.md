@@ -18,6 +18,22 @@ This file does not list plugin versions or game-specific changes after 0.7.0.
 Before 0.7.0, when plugins had no versions of their own, game changes were part
 of the app release and remain in the history below.
 
+## [0.41.9] - 2026-12-11
+
+### Changed
+
+- **One identity colour everywhere.** The profile avatar, the members list,
+  the TV party card and the PC token now use the same seed — the login — instead
+  of `displayName` or the internal `memberId`. The server computes the colour
+  and exposes it as `color` in member/party-card/display-token views and as
+  `memberColor` in the roster; the editor receives a `memberId → color` map and
+  paints PC tokens with it. `username` and `uid` still never leave the server
+  (D45). NPCs stay green and enemies stay red because that is a role, not an
+  identity; older scenes without a colour map fall back to the previous
+  deterministic hash for one render.
+- Visual baselines for the TV, editor, player scenes and table member screens
+  are regenerated with the unified colours.
+
 ## [0.41.8] - 2026-12-11
 
 ### Fixed

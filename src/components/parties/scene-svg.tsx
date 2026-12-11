@@ -34,6 +34,8 @@ interface SceneSvgProps {
   selectedPrimitiveIds?: string[];
   /** Углы масштаба выбранной фигуры (в клетках). */
   resizeHandles?: ScenePoint[];
+  /** memberId → цвет профиля для PC-токенов в редакторе. */
+  memberColors?: Record<string, string>;
   className?: string;
 }
 
@@ -41,9 +43,16 @@ function toPoints(points: { x: number; y: number }[]): string {
   return points.map((point) => `${point.x * CELL},${point.y * CELL}`).join(' ');
 }
 
-function tokenColor(token: DisplayTokenView): string {
+function tokenColor(
+  token: DisplayTokenView,
+  memberColors?: Record<string, string>,
+): string {
   if (token.kind === 'pc') {
-    return avatarColor(token.memberId ?? token.label);
+    return (
+      token.color ??
+      (token.memberId ? memberColors?.[token.memberId] : undefined) ??
+      avatarColor(token.memberId ?? token.label)
+    );
   }
   return token.kind === 'enemy' ? SCENE_PALETTE.enemy : SCENE_PALETTE.npc;
 }

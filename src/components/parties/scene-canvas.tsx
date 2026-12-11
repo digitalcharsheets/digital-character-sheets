@@ -74,6 +74,8 @@ interface SceneCanvasProps {
   onChange: (scene: SceneRecord) => void;
   onSelect: (selection: SceneSelection) => void;
   onViewChange: (view: SceneView) => void;
+  /** memberId → цвет профиля (PC-токены в редакторе). */
+  memberColors?: Record<string, string>;
 }
 
 type DragState =
@@ -124,6 +126,7 @@ export function SceneCanvas({
   onChange,
   onSelect,
   onViewChange,
+  memberColors,
 }: SceneCanvasProps) {
   const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -607,6 +610,7 @@ export function SceneCanvas({
           scene={shown}
           selectedPrimitiveIds={selectedIds}
           resizeHandles={readOnly ? undefined : resizeHandlePoints}
+          memberColors={memberColors}
         />
       </div>
       {labelEditing ? (

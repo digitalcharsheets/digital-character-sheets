@@ -41,16 +41,18 @@ export interface AvatarProps extends VariantProps<typeof avatarVariants> {
   seed: string;
   /** Отображаемое имя — источник инициалов. */
   name?: string | null;
+  /** Готовый цвет из API (цвет профиля) — важнее seed. */
+  color?: string;
   className?: string;
 }
 
-export function Avatar({ seed, name, size, className }: AvatarProps) {
+export function Avatar({ seed, name, color, size, className }: AvatarProps) {
   return (
     <span
       aria-hidden
       data-testid="user-avatar"
       className={cn(avatarVariants({ size }), className)}
-      style={{ backgroundColor: avatarColor(seed || name || '') }}
+      style={{ backgroundColor: color ?? avatarColor(seed || name || '') }}
     >
       {userInitials(name)}
     </span>

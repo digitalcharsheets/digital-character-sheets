@@ -1451,10 +1451,16 @@ export const openApiDocument = {
       },
       PartyMemberView: {
         type: 'object',
-        required: ['id', 'displayName', 'role', 'joinedAt', 'self'],
+        required: ['id', 'displayName', 'color', 'role', 'joinedAt', 'self'],
         properties: {
           id: { type: 'string' },
           displayName: { type: 'string' },
+          color: {
+            type: 'string',
+            pattern: '^#[0-9A-F]{6}$',
+            description:
+              'Avatar colour derived from the member login on the server, so profile, members, TV card and PC token match.',
+          },
           role: { type: 'string', enum: ['gm', 'player'] },
           joinedAt: { type: 'string', format: 'date-time' },
           self: {
@@ -1698,6 +1704,7 @@ export const openApiDocument = {
         type: 'object',
         required: [
           'memberId',
+          'memberColor',
           'memberName',
           'characterId',
           'characterName',
@@ -1710,6 +1717,11 @@ export const openApiDocument = {
         ],
         properties: {
           memberId: { type: 'string' },
+          memberColor: {
+            type: 'string',
+            pattern: '^#[0-9A-F]{6}$',
+            description: 'Member avatar colour for PC tokens in the editor.',
+          },
           memberName: { type: 'string' },
           characterId: { type: 'string' },
           characterName: { type: 'string', nullable: true },
@@ -2494,6 +2506,11 @@ export const openApiDocument = {
             pattern: '^m_[0-9A-HJKMNP-TV-Z]{10}$',
           },
           memberName: { type: 'string' },
+          color: {
+            type: 'string',
+            pattern: '^#[0-9A-F]{6}$',
+            description: 'Avatar colour of the member.',
+          },
           characterName: { type: 'string' },
           subtitleKey: { type: 'string' },
           subtitleValues: {
@@ -2525,6 +2542,12 @@ export const openApiDocument = {
             pattern: '^m_[0-9A-HJKMNP-TV-Z]{10}$',
             description:
               'PC token owner, so the screen can highlight the matching party card.',
+          },
+          color: {
+            type: 'string',
+            pattern: '^#[0-9A-F]{6}$',
+            description:
+              'PC token colour: same as the profile/member card; NPC/enemy colours come from the kind.',
           },
           label: { type: 'string' },
           x: { type: 'number' },

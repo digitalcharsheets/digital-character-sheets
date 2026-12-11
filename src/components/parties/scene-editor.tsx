@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -95,6 +95,13 @@ export function SceneEditor({
   );
   const [creating, setCreating] = useState(false);
   const [roster, setRoster] = useState<RosterEntryView[]>([]);
+  const memberColors = useMemo(
+    () =>
+      Object.fromEntries(
+        roster.map((entry) => [entry.memberId, entry.memberColor]),
+      ),
+    [roster],
+  );
   const [undo, setUndo] = useState<SceneRecord[]>([]);
   const [redo, setRedo] = useState<SceneRecord[]>([]);
 
@@ -589,6 +596,7 @@ export function SceneEditor({
                   onChange={mutate}
                   onSelect={setSelection}
                   onViewChange={applyView}
+                  memberColors={memberColors}
                 />
               </div>
             )}

@@ -4,7 +4,7 @@ import type { PartySummaryData } from '@/games/types';
 import { getCharacterFromServer } from '@/lib/server-storage';
 import { readStoredUser } from '@/lib/user-schema';
 
-import { resolveMemberDisplayName } from './access';
+import { resolveMemberColor, resolveMemberDisplayName } from './access';
 import type {
   PartyGrantRecord,
   PartyMemberRecord,
@@ -126,12 +126,14 @@ export async function buildPartyRoster(
   for (const grant of visibleGrants) {
     const member = membersById.get(grant.memberId);
     if (!member) continue;
-    const [memberName, loaded] = await Promise.all([
+    const [memberName, memberColor, loaded] = await Promise.all([
       nameFor(member),
+      resolveMemberColor(member),
       characterFor(member, grant),
     ]);
     characters.push({
       memberId: member.id,
+      memberColor,
       memberName,
       characterId: grant.characterId,
       characterName: loaded.characterName,
@@ -180,6 +182,7 @@ export async function buildDisplayPartyCards(
     cards.push({
       memberId: member.id,
       memberName: member.displayName,
+      color: await resolveMemberColor(member),
       characterName: loaded.characterName,
       ...(summary.subtitleKey === undefined
         ? {}

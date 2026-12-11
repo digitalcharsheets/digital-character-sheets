@@ -1,3 +1,4 @@
+import { avatarColor } from '@/lib/avatar';
 import { readStoredUser } from '@/lib/user-schema';
 
 import type {
@@ -108,4 +109,16 @@ export async function resolveMemberDisplayName(
 ): Promise<string> {
   const profile = await readStoredUser(member.uid);
   return profile?.displayName?.trim() || member.displayName;
+}
+
+/**
+ * Цвет иконки участника — тот же, что у профиля: seed — логин (username),
+ * а не displayName и не внутренний memberId. Так игрок узнаёт свой токен,
+ * карточку партии, список участников и аватар в шапке по одному цвету.
+ */
+export async function resolveMemberColor(
+  member: PartyMemberRecord,
+): Promise<string> {
+  const profile = await readStoredUser(member.uid);
+  return avatarColor(profile?.username ?? member.id);
 }
