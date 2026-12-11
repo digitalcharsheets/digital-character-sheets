@@ -42,10 +42,13 @@ export function scenePath(partyId: string, sceneId: string): string {
   return file;
 }
 
-export function makeShape(id: string, type = 'floor') {
+/** Валидная фигура схемы v2: роль поверхности отделена от геометрии. */
+export function makeShape(id: string, role = 'floor') {
   return {
     id,
-    type,
+    kind: 'polygon',
+    role,
+    opacity: 1,
     points: [
       { x: 0, y: 0 },
       { x: 4, y: 0 },

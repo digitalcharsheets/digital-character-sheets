@@ -1,8 +1,14 @@
 /**
- * Модель векторной сцены — без fs и Next: её читают и серверный слой, и
- * клиентские компоненты экрана/редактора. Отдельный файл нужен, чтобы
- * `types.ts` (публичные типы API) мог ссылаться на сцену, не втягивая
+ * Модель векторной сцены (схема v2) — без fs и Next: её читают и серверный
+ * слой, и клиентские компоненты экрана/редактора. Отдельный файл нужен,
+ * чтобы `types.ts` (публичные типы API) мог ссылаться на сцену, не втягивая
  * `scenes.ts` с файловыми операциями в клиентский бандл.
+ *
+ * v2 отделяет **геометрию** (`kind`) от **роли поверхности** (`role`):
+ * прямоугольник, эллипс, полигон и линия — это способ рисовать, а пол/стена/
+ * дверь/вода/опасность/декор — стиль. Так «Объединить/Вычесть» могут менять
+ * геометрию, не теряя смысл поверхности, а новый инструмент не требует новой
+ * роли. Схема v1 читается миграцией на сервере.
  */
 
 /** Единицы «клетки»: подпись сетки, не геометрия. */
@@ -25,31 +31,46 @@ export interface ScenePoint {
   y: number;
 }
 
-export interface SceneShapePrimitive {
+/** Смысл поверхности: задаёт палитру и способ обводки. */
+export type ScenePrimitiveRole =
+  'floor' | 'wall' | 'door' | 'water' | 'hazard' | 'decor';
+
+interface SceneShapeBase {
   id: string;
-  type: 'floor' | 'wall' | 'door' | 'water' | 'hazard';
-  /** Контур в клетках: линия из двух точек или полигон. */
-  points: ScenePoint[];
+  role: ScenePrimitiveRole;
+  /** 0.05…1, по умолчанию 1. */
+  opacity: number;
   /** Подпись зоны («Мост», «Трудная местность»). */
   label?: string;
 }
 
+export type SceneShapePrimitive = SceneShapeBase &
+  (
+    | { kind: 'rect'; x: number; y: number; w: number; h: number }
+    | { kind: 'ellipse'; cx: number; cy: number; rx: number; ry: number }
+    | { kind: 'polygon'; points: ScenePoint[] }
+    | { kind: 'polyline'; points: ScenePoint[] }
+  );
+
 export interface SceneLabelPrimitive {
   id: string;
-  type: 'label';
+  kind: 'label';
   x: number;
   y: number;
   text: string;
+  opacity: number;
 }
 
 export type ScenePrimitive = SceneShapePrimitive | SceneLabelPrimitive;
 
 export type SceneTokenKind = 'pc' | 'npc' | 'enemy';
 
+/** Размер токена в клетках: 1×1, 2×2 или 3×3. */
+export type SceneTokenSize = 1 | 2 | 3;
+
 /**
- * Токен на карте. `color` в v1 нет: цвет выводится из вида (PC — цвет
- * личности, NPC — союзник, враг — опасность), поэтому темы остаются
- * согласованными, а в JSON не попадают произвольные значения.
+ * Токен на карте. Цвет выводится из вида (PC — цвет личности, NPC — союзник,
+ * враг — опасность), поэтому произвольные цвета в JSON не попадают.
  */
 export interface SceneToken {
   id: string;
@@ -62,22 +83,31 @@ export interface SceneToken {
   /** Левый верхний угол токена в клетках; шаг 0.5. */
   x: number;
   y: number;
-  /** 1 — одна клетка, 2 — квадрат 2×2 (крупное существо). */
-  size: 1 | 2;
+  size: SceneTokenSize;
   /** `false` — токен виден только в панели мастера. */
   visible: boolean;
   /** HP уходит на экран только при `true`; у врагов по умолчанию скрыто. */
   showHp: boolean;
+  /** 0.05…1, по умолчанию 1. */
+  opacity?: number;
 }
 
+/** Схема v2. */
+export const SCENE_SCHEMA_VERSION = 2;
+
 export interface SceneRecord {
-  v: 1;
+  v: 2;
   id: string;
   name: string;
   grid: SceneGrid;
   background: SceneBackground;
   primitives: ScenePrimitive[];
   tokens: SceneToken[];
+  /**
+   * Показывать ли сцену игрокам во вкладке «Сцены». По умолчанию `false`:
+   * игрок видит только то, что мастер разрешил явно.
+   */
+  visibleToPlayers: boolean;
   rev: number;
   createdAt: string;
   updatedAt: string;
@@ -97,6 +127,17 @@ export interface SceneSummaryView {
   visibleTokenCount: number;
   /** Сцена сейчас на экране игроков. */
   active: boolean;
+  /** Сцена разрешена игрокам во вкладке «Сцены». */
+  visibleToPlayers: boolean;
+}
+
+/** Что видит игрок в списке сцен: без счётчиков и скрытых токенов. */
+export interface PlayerSceneSummaryView {
+  id: string;
+  name: string;
+  grid: SceneGrid;
+  background: SceneBackground;
+  updatedAt: string;
 }
 
 export interface SceneList {
@@ -117,4 +158,5 @@ export interface ScenePatch {
   background?: SceneBackground;
   primitives?: ScenePrimitive[];
   tokens?: SceneToken[];
+  visibleToPlayers?: boolean;
 }

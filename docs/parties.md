@@ -44,6 +44,15 @@ The dashboard, `/tables`, `/tables/[id]` and `/settings` use the standard conten
 width; the creation wizard uses the wide column and the join confirmation the
 auth column ([architecture.md](architecture.md#page-shell-and-widths)).
 
+The table’s **Scenes** tab is the GM editor: a scene list, a vector canvas
+(rectangle, ellipse, polygon, line, label, token; drag, resize, layers,
+opacity, boolean merge/subtract) and an inspector. It saves with an explicit
+Save button / `Ctrl+S` plus a 60-second safety autosave and a conflict dialog on
+`409`; a scene edit never moves the party `rev`. Each scene has a
+`visibleToPlayers` switch (default off): players get a read-only Scenes tab
+listing only the scenes the GM opened, with hidden tokens and `showHp: false`
+vitals filtered by the server.
+
 The display screen (`/display/[token]`) is a separate full-bleed page without
 the site header or footer: it is meant for a TV or a tablet standing on the
 table. It has its own theme (light/dark/warm — the same global preference) and

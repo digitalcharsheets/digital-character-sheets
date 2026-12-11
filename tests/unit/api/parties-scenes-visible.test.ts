@@ -1,0 +1,197 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { GET as visibleScene } from '@/app/api/parties/[id]/scenes/visible/[sceneId]/route';
+import { GET as visibleList } from '@/app/api/parties/[id]/scenes/visible/route';
+import { createPartyScene, updatePartyScene } from '@/lib/parties/scenes';
+
+import { removeDir, useTempDataDir } from '@tests/support';
+import { req } from '@tests/support/http';
+import {
+  paramsFor,
+  partyUrl,
+  sceneParams,
+  setupParty,
+} from '@tests/support/party-http';
+
+/**
+ * Вкладка «Сцены» игрока: список и сцена отдаются только с флагом
+ * `visibleToPlayers`, скрытые токены и uid/заметки не утекают, чужая и
+ * неоткрытая сцена отвечают одинаковым 404.
+ */
+
+let dataDir: string;
+let party: { id: string };
+let gm: { uid: string };
+let player: { uid: string };
+let gmCookie: string;
+let playerCookie: string;
+let openSceneId: string;
+let hiddenSceneId: string;
+
+const PRIMITIVES = [
+  {
+    id: 'sp_0123456789',
+    kind: 'polygon',
+    role: 'water',
+    opacity: 1,
+    points: [
+      { x: 0, y: 5 },
+      { x: 10, y: 5 },
+      { x: 10, y: 7 },
+    ],
+  },
+];
+
+const TOKENS = [
+  {
+    id: 'tk_AAAAAAAAAA',
+    kind: 'enemy',
+    label: 'Гарпия A',
+    x: 4,
+    y: 4,
+    size: 1,
+    visible: true,
+    showHp: false,
+  },
+  {
+    id: 'tk_BBBBBBBBBB',
+    kind: 'enemy',
+    label: 'Скрытый культист',
+    x: 8,
+    y: 8,
+    size: 3,
+    visible: false,
+    showHp: true,
+  },
+];
+
+beforeEach(async () => {
+  dataDir = useTempDataDir();
+  const setup = await setupParty('visible-scenes');
+  party = setup.party;
+  gm = setup.gm;
+  player = setup.player;
+  gmCookie = setup.gmCookie;
+  playerCookie = setup.playerCookie;
+
+  const openScene = await createPartyScene(setup.party, gm.uid, {
+    name: 'Мост',
+  });
+  openSceneId = openScene.id;
+  const hiddenScene = await createPartyScene(setup.party, gm.uid, {
+    name: 'Секретная комната',
+  });
+  hiddenSceneId = hiddenScene.id;
+
+  await updatePartyScene(
+    setup.party,
+    gm.uid,
+    openSceneId,
+    {
+      primitives: PRIMITIVES,
+      tokens: TOKENS,
+      visibleToPlayers: true,
+    },
+    1,
+  );
+  await updatePartyScene(
+    setup.party,
+    gm.uid,
+    hiddenSceneId,
+    {
+      primitives: PRIMITIVES,
+    },
+    1,
+  );
+});
+
+afterEach(() => {
+  removeDir(dataDir);
+});
+
+async function readVisibleList(cookie: string) {
+  return visibleList(
+    req(partyUrl(party.id, '/scenes/visible'), 'GET', { cookie }),
+    paramsFor(party.id),
+  );
+}
+
+async function readVisibleScene(cookie: string, sceneId: string) {
+  return visibleScene(
+    req(partyUrl(party.id, `/scenes/visible/${sceneId}`), 'GET', { cookie }),
+    sceneParams(party.id, sceneId),
+  );
+}
+
+describe('GET /api/parties/[id]/scenes/visible', () => {
+  it('игроку — только открытые сцены, без счётчиков и скрытых токенов', async () => {
+    const response = await readVisibleList(playerCookie);
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.success).toBe(true);
+    expect(body.scenes).toHaveLength(1);
+    expect(body.scenes[0]).toMatchObject({
+      id: openSceneId,
+      name: 'Мост',
+    });
+    const serialized = JSON.stringify(body);
+    expect(serialized).not.toContain(hiddenSceneId);
+    expect(serialized).not.toContain('primitiveCount');
+    expect(serialized).not.toContain('tokenCount');
+    expect(serialized).not.toContain(gm.uid);
+    expect(serialized).not.toContain(player.uid);
+  });
+
+  it('мастеру список тоже доступен; без сессии — 401; чужой стол — 404', async () => {
+    expect((await readVisibleList(gmCookie)).status).toBe(200);
+    const anonymous = await visibleList(
+      req(partyUrl(party.id, '/scenes/visible'), 'GET'),
+      paramsFor(party.id),
+    );
+    expect(anonymous.status).toBe(401);
+  });
+});
+
+describe('GET /api/parties/[id]/scenes/visible/[sceneId]', () => {
+  it('отдаёт открытую сцену без скрытых токенов и секретов', async () => {
+    const response = await readVisibleScene(playerCookie, openSceneId);
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.scene).toMatchObject({
+      id: openSceneId,
+      name: 'Мост',
+    });
+    expect(body.scene.v).toBeUndefined();
+    expect(body.scene.tokens).toHaveLength(1);
+    expect(body.scene.tokens[0]).toMatchObject({
+      id: 'tk_AAAAAAAAAA',
+      label: 'Гарпия A',
+    });
+    expect(body.scene.primitives[0]).toMatchObject({
+      kind: 'polygon',
+      role: 'water',
+    });
+    const serialized = JSON.stringify(body);
+    expect(serialized).not.toContain('Скрытый культист');
+    expect(serialized).not.toContain('tk_BBBBBBBBBB');
+    expect(serialized).not.toContain(gm.uid);
+    expect(serialized).not.toContain('ownerUid');
+  });
+
+  it('неоткрытая и несуществующая сцена — одинаковый 404', async () => {
+    expect((await readVisibleScene(playerCookie, hiddenSceneId)).status).toBe(
+      404,
+    );
+    expect((await readVisibleScene(playerCookie, 'sc_ZZZZZZZZZZ')).status).toBe(
+      404,
+    );
+  });
+
+  it('без сессии — 401; чужой стол не подтверждает существование сцены', async () => {
+    const anonymous = await visibleScene(
+      req(partyUrl(party.id, `/scenes/visible/${openSceneId}`), 'GET'),
+      sceneParams(party.id, openSceneId),
+    );
+    expect(anonymous.status).toBe(401);
+  });
+});

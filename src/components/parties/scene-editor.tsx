@@ -9,7 +9,11 @@ import { useTranslation } from '@/context/language-context';
 import { useToast } from '@/hooks/use-toast';
 import { useViewportFlags } from '@/hooks/use-viewport-flags';
 import { removePrimitive, removeToken } from '@/lib/parties/scene-edit';
-import type { SceneRecord, SceneSummaryView } from '@/lib/parties/scene-types';
+import type {
+  ScenePrimitiveRole,
+  SceneRecord,
+  SceneSummaryView,
+} from '@/lib/parties/scene-types';
 import type { RosterEntryView } from '@/lib/parties/types';
 
 import { DisplayLinkBox } from './display-link-box';
@@ -58,6 +62,7 @@ export function SceneEditor({
   const [scene, setScene] = useState<SceneRecord | null>(null);
   const [sceneLoading, setSceneLoading] = useState(false);
   const [tool, setTool] = useState<SceneTool>('select');
+  const [activeRole, setActiveRole] = useState<ScenePrimitiveRole>('floor');
   const [selection, setSelection] = useState<SceneSelection>(null);
   const [conflictRemote, setConflictRemote] = useState<SceneRecord | null>(
     null,
@@ -92,6 +97,7 @@ export function SceneEditor({
                     visibleTokenCount: saved.tokens.filter(
                       (token) => token.visible,
                     ).length,
+                    visibleToPlayers: saved.visibleToPlayers,
                   }
                 : item,
             ),
@@ -408,7 +414,9 @@ export function SceneEditor({
           {readOnly ? null : (
             <SceneToolbar
               tool={tool}
+              role={activeRole}
               onToolChange={setTool}
+              onRoleChange={setActiveRole}
               canUndo={undo.length > 0}
               canRedo={redo.length > 0}
               onUndo={undoEdit}
@@ -430,6 +438,7 @@ export function SceneEditor({
                 <SceneCanvas
                   scene={scene}
                   tool={tool}
+                  role={activeRole}
                   selection={selection}
                   readOnly={readOnly}
                   onChange={mutate}

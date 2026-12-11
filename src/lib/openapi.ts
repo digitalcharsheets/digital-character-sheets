@@ -1914,20 +1914,57 @@ export const openApiDocument = {
       },
       ScenePrimitive: {
         description:
-          'A vector primitive. `floor|wall|door|water|hazard` carry a contour of 2–64 points and an optional label; `label` is a single point with text.',
+          'A vector primitive (schema v2). Geometry is `rect | ellipse | polygon | polyline`; `role` is the surface meaning (`floor|wall|door|water|hazard|decor`). `opacity` is 0.05–1. Labels are a separate geometry `kind: "label"` with text. Arrays are rendered bottom-up, so their order is the z-order.',
         oneOf: [
           {
             type: 'object',
-            required: ['id', 'type', 'points'],
+            required: ['id', 'kind', 'role', 'opacity', 'x', 'y', 'w', 'h'],
             properties: {
               id: {
                 type: 'string',
                 pattern: '^sp_[0-9A-HJKMNP-TV-Z]{10}$',
               },
-              type: {
+              kind: { type: 'string', enum: ['rect'] },
+              role: ref('ScenePrimitiveRole'),
+              opacity: { type: 'number', minimum: 0.05, maximum: 1 },
+              x: { type: 'number', minimum: 0 },
+              y: { type: 'number', minimum: 0 },
+              w: { type: 'number', minimum: 0.5 },
+              h: { type: 'number', minimum: 0.5 },
+              label: { type: 'string', maxLength: 80 },
+            },
+            additionalProperties: false,
+          },
+          {
+            type: 'object',
+            required: ['id', 'kind', 'role', 'opacity', 'cx', 'cy', 'rx', 'ry'],
+            properties: {
+              id: {
                 type: 'string',
-                enum: ['floor', 'wall', 'door', 'water', 'hazard'],
+                pattern: '^sp_[0-9A-HJKMNP-TV-Z]{10}$',
               },
+              kind: { type: 'string', enum: ['ellipse'] },
+              role: ref('ScenePrimitiveRole'),
+              opacity: { type: 'number', minimum: 0.05, maximum: 1 },
+              cx: { type: 'number', minimum: 0 },
+              cy: { type: 'number', minimum: 0 },
+              rx: { type: 'number', minimum: 0.5 },
+              ry: { type: 'number', minimum: 0.5 },
+              label: { type: 'string', maxLength: 80 },
+            },
+            additionalProperties: false,
+          },
+          {
+            type: 'object',
+            required: ['id', 'kind', 'role', 'opacity', 'points'],
+            properties: {
+              id: {
+                type: 'string',
+                pattern: '^sp_[0-9A-HJKMNP-TV-Z]{10}$',
+              },
+              kind: { type: 'string', enum: ['polygon', 'polyline'] },
+              role: ref('ScenePrimitiveRole'),
+              opacity: { type: 'number', minimum: 0.05, maximum: 1 },
               points: {
                 type: 'array',
                 minItems: 2,
@@ -1940,20 +1977,25 @@ export const openApiDocument = {
           },
           {
             type: 'object',
-            required: ['id', 'type', 'x', 'y', 'text'],
+            required: ['id', 'kind', 'x', 'y', 'text', 'opacity'],
             properties: {
               id: {
                 type: 'string',
                 pattern: '^sp_[0-9A-HJKMNP-TV-Z]{10}$',
               },
-              type: { type: 'string', enum: ['label'] },
+              kind: { type: 'string', enum: ['label'] },
               x: { type: 'number', minimum: 0 },
               y: { type: 'number', minimum: 0 },
               text: { type: 'string', minLength: 1, maxLength: 80 },
+              opacity: { type: 'number', minimum: 0.05, maximum: 1 },
             },
             additionalProperties: false,
           },
         ],
+      },
+      ScenePrimitiveRole: {
+        type: 'string',
+        enum: ['floor', 'wall', 'door', 'water', 'hazard', 'decor'],
       },
       SceneToken: {
         type: 'object',
@@ -1989,9 +2031,10 @@ export const openApiDocument = {
           label: { type: 'string', minLength: 1, maxLength: 80 },
           x: { type: 'number', minimum: 0 },
           y: { type: 'number', minimum: 0 },
-          size: { type: 'integer', enum: [1, 2] },
+          size: { type: 'integer', enum: [1, 2, 3] },
           visible: { type: 'boolean' },
           showHp: { type: 'boolean' },
+          opacity: { type: 'number', minimum: 0.05, maximum: 1 },
         },
         additionalProperties: false,
       },
@@ -2005,12 +2048,13 @@ export const openApiDocument = {
           'background',
           'primitives',
           'tokens',
+          'visibleToPlayers',
           'rev',
           'createdAt',
           'updatedAt',
         ],
         properties: {
-          v: { type: 'integer', enum: [1] },
+          v: { type: 'integer', enum: [2] },
           id: { type: 'string', pattern: '^sc_[0-9A-HJKMNP-TV-Z]{10}$' },
           name: { type: 'string', minLength: 1, maxLength: 80 },
           grid: ref('SceneGrid'),
@@ -2027,6 +2071,11 @@ export const openApiDocument = {
             type: 'array',
             maxItems: 64,
             items: ref('SceneToken'),
+          },
+          visibleToPlayers: {
+            type: 'boolean',
+            description:
+              'Whether the players’ Scenes tab lists this scene (default false).',
           },
           rev: { type: 'integer', minimum: 1 },
           createdAt: { type: 'string', format: 'date-time' },
@@ -2048,6 +2097,7 @@ export const openApiDocument = {
           'tokenCount',
           'visibleTokenCount',
           'active',
+          'visibleToPlayers',
         ],
         properties: {
           id: { type: 'string', pattern: '^sc_[0-9A-HJKMNP-TV-Z]{10}$' },
@@ -2067,6 +2117,46 @@ export const openApiDocument = {
             type: 'boolean',
             description: 'This scene is the one shown on the TV screen.',
           },
+          visibleToPlayers: {
+            type: 'boolean',
+            description: 'The scene is listed in the players’ Scenes tab.',
+          },
+        },
+        additionalProperties: false,
+      },
+      PlayerSceneSummaryView: {
+        type: 'object',
+        required: ['id', 'name', 'grid', 'background', 'updatedAt'],
+        properties: {
+          id: { type: 'string', pattern: '^sc_[0-9A-HJKMNP-TV-Z]{10}$' },
+          name: { type: 'string' },
+          grid: ref('SceneGrid'),
+          background: {
+            type: 'string',
+            enum: ['stone-dark', 'paper', 'none'],
+          },
+          updatedAt: { type: 'string', format: 'date-time' },
+        },
+        additionalProperties: false,
+      },
+      PlayerSceneListResponse: {
+        type: 'object',
+        required: ['success', 'scenes'],
+        properties: {
+          success: { type: 'boolean' },
+          scenes: {
+            type: 'array',
+            items: ref('PlayerSceneSummaryView'),
+          },
+        },
+        additionalProperties: false,
+      },
+      PlayerSceneResponse: {
+        type: 'object',
+        required: ['success', 'scene'],
+        properties: {
+          success: { type: 'boolean' },
+          scene: ref('DisplaySceneView'),
         },
         additionalProperties: false,
       },
@@ -2324,8 +2414,9 @@ export const openApiDocument = {
           label: { type: 'string' },
           x: { type: 'number' },
           y: { type: 'number' },
-          size: { type: 'integer', enum: [1, 2] },
+          size: { type: 'integer', enum: [1, 2, 3] },
           showHp: { type: 'boolean' },
+          opacity: { type: 'number', minimum: 0.05, maximum: 1 },
           characterName: { type: 'string' },
           vitals: {
             type: 'array',
@@ -4637,6 +4728,38 @@ export const openApiDocument = {
           400: errorResponse('`invalid_id`.'),
           401: { $ref: '#/components/responses/Unauthorized' },
           403: errorResponse('`gm_required` or `party_archived`.'),
+          404: { $ref: '#/components/responses/NotFound' },
+        },
+      },
+    },
+    '/api/parties/{id}/scenes/visible': {
+      get: {
+        tags: ['Parties'],
+        operationId: 'listPlayerVisibleScenes',
+        summary: 'Scenes the GM opened to players',
+        description:
+          'Any party member. Returns only scenes with `visibleToPlayers: true`, without primitive/token counts and without hidden tokens — the players’ Scenes tab is a read-only handout, not the GM editor.',
+        parameters: [paramRef('PartyId')],
+        responses: {
+          200: jsonResponse('Visible scenes.', ref('PlayerSceneListResponse')),
+          400: errorResponse('`invalid_id`.'),
+          401: { $ref: '#/components/responses/Unauthorized' },
+          404: { $ref: '#/components/responses/NotFound' },
+        },
+      },
+    },
+    '/api/parties/{id}/scenes/visible/{sceneId}': {
+      get: {
+        tags: ['Parties'],
+        operationId: 'getPlayerVisibleScene',
+        summary: 'One scene opened to players',
+        description:
+          'Any party member. Answers with the public allowlist view of the scene: hidden tokens and NPC/enemy vitals without `showHp` are filtered server-side; no uids, notes or full sheets. An unopened, unknown or foreign scene answers the same `404`.',
+        parameters: [paramRef('PartyId'), paramRef('SceneId')],
+        responses: {
+          200: jsonResponse('Visible scene.', ref('PlayerSceneResponse')),
+          400: errorResponse('`invalid_id`.'),
+          401: { $ref: '#/components/responses/Unauthorized' },
           404: { $ref: '#/components/responses/NotFound' },
         },
       },

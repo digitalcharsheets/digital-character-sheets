@@ -27,6 +27,7 @@ import {
 import { InviteDialog } from '@/components/parties/invite-dialog';
 import { JournalPanel } from '@/components/parties/journal-panel';
 import { MembersPanel } from '@/components/parties/members-panel';
+import { PlayerSceneView } from '@/components/parties/player-scene-view';
 import { RosterPanel } from '@/components/parties/roster-panel';
 import { SceneEditor } from '@/components/parties/scene-editor';
 import { SettingsPanel } from '@/components/parties/settings-panel';
@@ -460,11 +461,9 @@ export default function TablePage() {
               {t('parties.tabsJournal')}
             </TabsTrigger>
           )}
-          {isGm && (
-            <TabsTrigger value="scenes" data-testid="tab-scenes">
-              {t('parties.tabsScenes')}
-            </TabsTrigger>
-          )}
+          <TabsTrigger value="scenes" data-testid="tab-scenes">
+            {t('parties.tabsScenes')}
+          </TabsTrigger>
           <TabsTrigger value="members" data-testid="tab-members">
             {t('parties.tabsMembers')}
           </TabsTrigger>
@@ -616,14 +615,16 @@ export default function TablePage() {
           />
         </TabsContent>
 
-        {isGm && (
-          <TabsContent value="scenes">
+        <TabsContent value="scenes">
+          {isGm ? (
             <SceneEditor
               partyId={party.id}
               archived={Boolean(party.archivedAt)}
             />
-          </TabsContent>
-        )}
+          ) : (
+            <PlayerSceneView partyId={party.id} />
+          )}
+        </TabsContent>
         <TabsContent value="members">
           <MembersPanel
             party={party}

@@ -43,12 +43,12 @@ describe('resolveTableTab', () => {
     for (const tab of ALL_TABS) expect(resolveTableTab(tab, true)).toBe(tab);
   });
 
-  it('игроку — все, кроме заметок, сцен и настроек', () => {
+  it('игроку — все, кроме заметок и настроек; сцены доступны', () => {
     expect(resolveTableTab('notes', false)).toBe('overview');
-    expect(resolveTableTab('scenes', false)).toBe('overview');
     expect(resolveTableTab('settings', false)).toBe('overview');
+    expect(resolveTableTab('scenes', false)).toBe('scenes');
     for (const tab of ALL_TABS.filter(
-      (tab) => tab !== 'notes' && tab !== 'scenes' && tab !== 'settings',
+      (tab) => tab !== 'notes' && tab !== 'settings',
     )) {
       expect(resolveTableTab(tab, false)).toBe(tab);
     }

@@ -19,6 +19,7 @@ export const SCENE_PALETTE = {
   doorEdge: '#d4b07a', // ui-kit: allow — карта: контур двери
   water: '#2f5a65', // ui-kit: allow — карта: вода
   hazard: '#6b4a2a', // ui-kit: allow — карта: опасная зона
+  decor: '#454b5a', // ui-kit: allow — карта: декор без роли поверхности
   hazardEdge: '#b0834b', // ui-kit: allow — карта: контур опасной зоны
   zoneLabel: '#c9a26e', // ui-kit: allow — карта: подпись зоны
   markerLabel: '#d4b07a', // ui-kit: allow — карта: метка

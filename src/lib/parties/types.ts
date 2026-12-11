@@ -6,6 +6,7 @@ import type {
   SceneGrid,
   ScenePrimitive,
   SceneTokenKind,
+  SceneTokenSize,
 } from './scene-types';
 
 /**
@@ -252,8 +253,10 @@ export interface DisplayTokenView {
   label: string;
   x: number;
   y: number;
-  size: 1 | 2;
+  size: SceneTokenSize;
   showHp: boolean;
+  /** Прозрачность токена, если задана в сцене. */
+  opacity?: number;
   characterName?: string;
   vitals?: DisplayVitalView[];
   conditions?: DisplayConditionView[];

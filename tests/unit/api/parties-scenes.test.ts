@@ -184,7 +184,9 @@ describe('/api/parties/[id]/scenes/[sceneId]', () => {
           primitives: [
             {
               id: 'sp_0123456789',
-              type: 'water',
+              kind: 'polygon',
+              role: 'water',
+              opacity: 1,
               points: [
                 { x: 0, y: 0 },
                 { x: 2, y: 0 },

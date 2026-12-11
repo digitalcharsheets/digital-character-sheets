@@ -165,7 +165,7 @@ describe('сцена: доступ, архив и карантин', () => {
     const futureId = 'sc_0123456789';
     const futurePath = scenePath(party.id, futureId);
     fs.mkdirSync(getPartyScenesDir(party.id)!, { recursive: true });
-    const raw = JSON.stringify({ v: 2, id: futureId, name: 'Будущее' });
+    const raw = JSON.stringify({ v: 3, id: futureId, name: 'Будущее' });
     fs.writeFileSync(futurePath, raw);
 
     expect((await listPartyScenes(party, gmUid)).scenes).toEqual([]);

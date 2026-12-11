@@ -17,19 +17,23 @@ import {
 } from './ids';
 import { jsonByteLength, SCENE_LIMITS } from './limits';
 import type { PartyRecordV1 } from './record';
-import type {
-  SceneActiveState,
-  SceneBackground,
-  SceneGrid,
-  SceneGridUnit,
-  SceneList,
-  ScenePatch,
-  ScenePoint,
-  ScenePrimitive,
-  SceneRecord,
-  SceneShapePrimitive,
-  SceneToken,
-  SceneTokenKind,
+import {
+  SCENE_SCHEMA_VERSION,
+  type PlayerSceneSummaryView,
+  type SceneActiveState,
+  type SceneBackground,
+  type SceneGrid,
+  type SceneGridUnit,
+  type SceneList,
+  type ScenePatch,
+  type ScenePoint,
+  type ScenePrimitive,
+  type ScenePrimitiveRole,
+  type SceneRecord,
+  type SceneShapePrimitive,
+  type SceneToken,
+  type SceneTokenKind,
+  type SceneTokenSize,
 } from './scene-types';
 import { readPartyRecord, updateParty } from './store';
 
@@ -93,12 +97,20 @@ const DEFAULT_GRID: SceneGrid = {
 
 const DEFAULT_BACKGROUND: SceneBackground = 'stone-dark';
 
-const SHAPE_TYPES: ReadonlySet<string> = new Set([
+const SHAPE_ROLES: ReadonlySet<string> = new Set([
   'floor',
   'wall',
   'door',
   'water',
   'hazard',
+  'decor',
+]);
+
+const GEOMETRY_KINDS: ReadonlySet<string> = new Set([
+  'rect',
+  'ellipse',
+  'polygon',
+  'polyline',
 ]);
 
 const TOKEN_KINDS: ReadonlySet<string> = new Set(['pc', 'npc', 'enemy']);
@@ -229,12 +241,105 @@ function normalizePoint(value: unknown, grid: SceneGrid): ScenePoint {
   return { x: value.x as number, y: value.y as number };
 }
 
+function normalizeOpacity(value: unknown): number {
+  if (value === undefined) return 1;
+  if (
+    typeof value !== 'number' ||
+    !Number.isFinite(value) ||
+    value < SCENE_LIMITS.opacityMin ||
+    value > SCENE_LIMITS.opacityMax
+  ) {
+    invalid(
+      `opacity must be ${SCENE_LIMITS.opacityMin}…${SCENE_LIMITS.opacityMax}`,
+    );
+  }
+  return value;
+}
+
+function normalizePoints(value: unknown, grid: SceneGrid): ScenePoint[] {
+  if (!Array.isArray(value)) invalid('geometry.points must be an array');
+  if (
+    value.length < SCENE_LIMITS.minPointsPerPrimitive ||
+    value.length > SCENE_LIMITS.pointsPerPrimitive
+  ) {
+    invalid(
+      `geometry.points must be ${SCENE_LIMITS.minPointsPerPrimitive}…${SCENE_LIMITS.pointsPerPrimitive}`,
+    );
+  }
+  return value.map((point) => normalizePoint(point, grid));
+}
+
+/** Положительный размер в клетках с шагом 0.5 (не меньше 0.5). */
+function normalizeExtent(value: unknown, max: number, label: string): number {
+  if (
+    typeof value !== 'number' ||
+    !Number.isFinite(value) ||
+    value < 0.5 ||
+    value > max ||
+    !Number.isInteger(Math.round(value * 2))
+  ) {
+    invalid(`${label} must be 0.5…${max} with step 0.5`);
+  }
+  return value;
+}
+
+type SceneGeometryPayload = Pick<SceneShapePrimitive, 'kind'> &
+  Record<string, unknown>;
+
+function normalizeGeometry(
+  value: unknown,
+  grid: SceneGrid,
+): SceneGeometryPayload {
+  if (!isRecord(value)) invalid('primitive.geometry must be an object');
+  if (typeof value.kind !== 'string' || !GEOMETRY_KINDS.has(value.kind)) {
+    invalid('primitive.geometry.kind is not supported');
+  }
+  if (value.kind === 'rect') {
+    if (!isSnappedCoordinate(value.x, grid.cols - 0.5)) {
+      invalid('rect.x is outside the grid');
+    }
+    if (!isSnappedCoordinate(value.y, grid.rows - 0.5)) {
+      invalid('rect.y is outside the grid');
+    }
+    const x = value.x as number;
+    const y = value.y as number;
+    const w = normalizeExtent(value.w, grid.cols - x, 'rect.w');
+    const h = normalizeExtent(value.h, grid.rows - y, 'rect.h');
+    return { kind: 'rect', x, y, w, h };
+  }
+  if (value.kind === 'ellipse') {
+    if (!isSnappedCoordinate(value.cx, grid.cols)) {
+      invalid('ellipse.cx is outside the grid');
+    }
+    if (!isSnappedCoordinate(value.cy, grid.rows)) {
+      invalid('ellipse.cy is outside the grid');
+    }
+    const cx = value.cx as number;
+    const cy = value.cy as number;
+    const rx = normalizeExtent(
+      value.rx,
+      Math.min(cx, grid.cols - cx) || grid.cols,
+      'ellipse.rx',
+    );
+    const ry = normalizeExtent(
+      value.ry,
+      Math.min(cy, grid.rows - cy) || grid.rows,
+      'ellipse.ry',
+    );
+    if (cx - rx < 0 || cx + rx > grid.cols) invalid('ellipse exceeds grid');
+    if (cy - ry < 0 || cy + ry > grid.rows) invalid('ellipse exceeds grid');
+    return { kind: 'ellipse', cx, cy, rx, ry };
+  }
+  const points = normalizePoints(value.points, grid);
+  return { kind: value.kind as 'polygon' | 'polyline', points };
+}
+
 function normalizePrimitive(value: unknown, grid: SceneGrid): ScenePrimitive {
   if (!isRecord(value)) invalid('primitive must be an object');
   if (!isScenePrimitiveId(value.id)) invalid('primitive id is invalid');
-  if (typeof value.type !== 'string') invalid('primitive type is invalid');
+  const opacity = normalizeOpacity(value.opacity);
 
-  if (value.type === 'label') {
+  if (value.kind === 'label') {
     if (!isSnappedCoordinate(value.x, grid.cols)) {
       invalid('label.x is outside the grid');
     }
@@ -243,7 +348,7 @@ function normalizePrimitive(value: unknown, grid: SceneGrid): ScenePrimitive {
     }
     return {
       id: value.id,
-      type: 'label',
+      kind: 'label',
       x: value.x as number,
       y: value.y as number,
       text: text(value.text, {
@@ -251,25 +356,20 @@ function normalizePrimitive(value: unknown, grid: SceneGrid): ScenePrimitive {
         max: SCENE_LIMITS.labelChars,
         label: 'label.text',
       }),
+      opacity,
     };
   }
 
-  if (!SHAPE_TYPES.has(value.type)) invalid('primitive type is not supported');
-  if (!Array.isArray(value.points))
-    invalid('primitive.points must be an array');
-  if (
-    value.points.length < SCENE_LIMITS.minPointsPerPrimitive ||
-    value.points.length > SCENE_LIMITS.pointsPerPrimitive
-  ) {
-    invalid(
-      `primitive.points must be ${SCENE_LIMITS.minPointsPerPrimitive}…${SCENE_LIMITS.pointsPerPrimitive}`,
-    );
+  if (typeof value.role !== 'string' || !SHAPE_ROLES.has(value.role)) {
+    invalid('primitive.role is not supported');
   }
-  const primitive: SceneShapePrimitive = {
+  const geometry = normalizeGeometry(value, grid);
+  const primitive = {
     id: value.id,
-    type: value.type as SceneShapePrimitive['type'],
-    points: value.points.map((point) => normalizePoint(point, grid)),
-  };
+    role: value.role as ScenePrimitiveRole,
+    opacity,
+    ...geometry,
+  } as SceneShapePrimitive;
   if (value.label !== undefined) {
     primitive.label = text(value.label, {
       required: false,
@@ -278,6 +378,38 @@ function normalizePrimitive(value: unknown, grid: SceneGrid): ScenePrimitive {
     });
   }
   return primitive;
+}
+
+/**
+ * Миграция примитива схемы v1: старые «типы» были одновременно геометрией и
+ * ролью. Контуры floor/water/hazard становятся полигонами, wall/door —
+ * ломаными (как их и рисовал рендерер v1), label остаётся меткой.
+ */
+function migratePrimitiveV1(value: unknown): unknown {
+  if (!isRecord(value)) return value;
+  if (value.type === 'label') {
+    return {
+      id: value.id,
+      kind: 'label',
+      x: value.x,
+      y: value.y,
+      text: value.text,
+      opacity: 1,
+    };
+  }
+  const role = value.type;
+  if (typeof role !== 'string') return value;
+  const geometry =
+    role === 'wall' || role === 'door'
+      ? { kind: 'polyline', points: value.points }
+      : { kind: 'polygon', points: value.points };
+  return {
+    id: value.id,
+    role,
+    geometry,
+    opacity: 1,
+    ...(value.label === undefined ? {} : { label: value.label }),
+  };
 }
 
 /**
@@ -301,10 +433,10 @@ function normalizeToken(
     invalid('token kind is not supported');
   }
   const kind = value.kind as SceneTokenKind;
-  if (value.size !== 1 && value.size !== 2) {
-    invalid('token size must be 1 or 2');
+  if (value.size !== 1 && value.size !== 2 && value.size !== 3) {
+    invalid('token size must be 1, 2 or 3');
   }
-  const size = value.size as 1 | 2;
+  const size = value.size as SceneTokenSize;
   const maxX = grid.cols - size;
   const maxY = grid.rows - size;
   if (!isSnappedCoordinate(value.x, maxX)) {
@@ -337,6 +469,8 @@ function normalizeToken(
   if (value.showHp !== undefined && typeof value.showHp !== 'boolean') {
     invalid('token.showHp must be a boolean');
   }
+  const opacity =
+    value.opacity === undefined ? undefined : normalizeOpacity(value.opacity);
 
   return {
     id: value.id,
@@ -354,6 +488,7 @@ function normalizeToken(
     visible: value.visible !== false,
     // HP на экране по умолчанию видно у PC и скрыто у NPC/врагов.
     showHp: value.showHp === undefined ? kind === 'pc' : value.showHp === true,
+    ...(opacity === undefined ? {} : { opacity }),
   };
 }
 
@@ -368,7 +503,10 @@ function parseSceneValue(
   strictMembership: boolean,
 ): SceneRecord {
   if (!isRecord(value)) invalid('scene must be an object');
-  if (value.v !== 1) invalid('scene version is not supported');
+  if (value.v !== 1 && value.v !== SCENE_SCHEMA_VERSION) {
+    invalid('scene version is not supported');
+  }
+  const legacy = value.v === 1;
   if (!isSceneId(value.id)) invalid('scene id is invalid');
 
   const name = text(value.name, {
@@ -389,11 +527,24 @@ function parseSceneValue(
   }
   const primitiveIds = new Set<string>();
   const primitives: ScenePrimitive[] = [];
+  let totalPoints = 0;
   for (const raw of value.primitives) {
-    const primitive = normalizePrimitive(raw, grid);
+    const primitive = normalizePrimitive(
+      legacy ? migratePrimitiveV1(raw) : raw,
+      grid,
+    );
     if (primitiveIds.has(primitive.id)) invalid('duplicate primitive id');
     primitiveIds.add(primitive.id);
+    if (primitive.kind !== 'label') {
+      totalPoints +=
+        primitive.kind === 'polygon' || primitive.kind === 'polyline'
+          ? primitive.points.length
+          : 4;
+    }
     primitives.push(primitive);
+  }
+  if (totalPoints > SCENE_LIMITS.totalPointsPerScene) {
+    invalid(`scene.points is longer than ${SCENE_LIMITS.totalPointsPerScene}`);
   }
 
   if (!Array.isArray(value.tokens)) invalid('scene.tokens must be an array');
@@ -419,15 +570,22 @@ function parseSceneValue(
   if (!isValidDate(value.createdAt) || !isValidDate(value.updatedAt)) {
     invalid('scene timestamps are invalid');
   }
+  if (
+    value.visibleToPlayers !== undefined &&
+    typeof value.visibleToPlayers !== 'boolean'
+  ) {
+    invalid('scene.visibleToPlayers must be a boolean');
+  }
 
   return {
-    v: 1,
+    v: SCENE_SCHEMA_VERSION,
     id: value.id,
     name,
     grid,
     background,
     primitives,
     tokens,
+    visibleToPlayers: value.visibleToPlayers === true,
     rev: value.rev,
     createdAt: toIso(value.createdAt),
     updatedAt: toIso(value.updatedAt),
@@ -493,7 +651,10 @@ async function readSceneFile(
   let newer = false;
   try {
     const parsed: unknown = JSON.parse(await fs.readFile(filePath, 'utf8'));
-    newer = isRecord(parsed) && typeof parsed.v === 'number' && parsed.v > 1;
+    newer =
+      isRecord(parsed) &&
+      typeof parsed.v === 'number' &&
+      parsed.v > SCENE_SCHEMA_VERSION;
   } catch {
     newer = false;
   }
@@ -617,10 +778,41 @@ export async function listPartyScenes(
       tokenCount: record.tokens.length,
       visibleTokenCount: record.tokens.filter((token) => token.visible).length,
       active: record.id === activeSceneId,
+      visibleToPlayers: record.visibleToPlayers,
     })),
     activeSceneId,
     scenesRev: party.scenesRev,
   };
+}
+
+/**
+ * Сцены, которые мастер разрешил игрокам: список без счётчиков и скрытых
+ * токенов. Чтение каждой сцены — как для мастера (миграция v1→v2 на лету),
+ * но фильтр `visibleToPlayers` применяется здесь, а не в UI.
+ */
+export async function listPlayerVisibleScenes(
+  party: PartyRecordV1,
+): Promise<PlayerSceneSummaryView[]> {
+  const records = await readScenes(party.id, memberIdsOf(party));
+  return records
+    .filter((record) => record.visibleToPlayers)
+    .map((record) => ({
+      id: record.id,
+      name: record.name,
+      grid: { ...record.grid },
+      background: record.background,
+      updatedAt: record.updatedAt,
+    }));
+}
+
+/** Одна разрешённая сцена целиком; `null` — нет сцены или она не открыта. */
+export async function readPlayerVisibleScene(
+  party: PartyRecordV1,
+  sceneId: string,
+): Promise<SceneRecord | null> {
+  if (!isSceneId(sceneId)) return null;
+  const scene = await readSceneFile(party.id, sceneId, memberIdsOf(party));
+  return scene?.visibleToPlayers ? scene : null;
 }
 
 /**
@@ -709,13 +901,14 @@ export async function createPartyScene(
 
     const id = await allocateSceneId(party.id);
     const record: SceneRecord = {
-      v: 1,
+      v: SCENE_SCHEMA_VERSION,
       id,
       name,
       grid,
       background,
       primitives: [],
       tokens: [],
+      visibleToPlayers: false,
       rev: 1,
       createdAt: now,
       updatedAt: now,
@@ -800,6 +993,9 @@ export async function updatePartyScene(
         ? {}
         : { primitives: patch.primitives }),
       ...(patch.tokens === undefined ? {} : { tokens: patch.tokens }),
+      ...(patch.visibleToPlayers === undefined
+        ? {}
+        : { visibleToPlayers: patch.visibleToPlayers }),
       rev: existing.rev + 1,
       updatedAt: new Date(nowMs).toISOString(),
     };
@@ -967,6 +1163,12 @@ function parseScenePatch(
   }
   if (input.tokens !== undefined) {
     patch.tokens = parseTokens(input.tokens, patch.grid ?? grid);
+  }
+  if (input.visibleToPlayers !== undefined) {
+    if (typeof input.visibleToPlayers !== 'boolean') {
+      invalid('visibleToPlayers must be a boolean');
+    }
+    patch.visibleToPlayers = input.visibleToPlayers;
   }
   return patch;
 }

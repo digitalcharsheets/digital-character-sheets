@@ -52,6 +52,7 @@ interface DraftBody {
   background: SceneRecord['background'];
   primitives: SceneRecord['primitives'];
   tokens: SceneRecord['tokens'];
+  visibleToPlayers: boolean;
 }
 
 function bodyOf(scene: SceneRecord): DraftBody {
@@ -61,6 +62,7 @@ function bodyOf(scene: SceneRecord): DraftBody {
     background: scene.background,
     primitives: scene.primitives,
     tokens: scene.tokens,
+    visibleToPlayers: scene.visibleToPlayers,
   };
 }
 

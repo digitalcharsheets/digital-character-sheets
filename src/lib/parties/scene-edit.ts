@@ -5,28 +5,28 @@ import type {
   SceneLabelPrimitive,
   ScenePoint,
   ScenePrimitive,
+  ScenePrimitiveRole,
   SceneRecord,
   SceneShapePrimitive,
   SceneToken,
   SceneTokenKind,
+  SceneTokenSize,
 } from './scene-types';
 
 /**
  * ─── LANDMARK: SCENE EDITING ──────────────────────────────────────────────
- * Чистые операции редактора сцены: привязка к половине клетки, прямоугольник
- * из протяжки, клэмп при уменьшении сетки, неизменяемые мутации примитивов и
- * токенов, попадание курсора в токен. Модуль без React и DOM, поэтому его
- * проверяет unit-тест, а компонент лишь вызывает эти функции.
+ * Чистые операции редактора сцены (схема v2): привязка к половине клетки,
+ * создание фигур из протяжки, клэмп при уменьшении сетки, неизменяемые
+ * мутации, попадание курсора. Модуль без React и DOM, поэтому его проверяет
+ * unit-тест, а компонент лишь вызывает функции.
  *
  * Правила совпадают с сервером: координаты с шагом 0.5 внутри сетки, токен
- * `size: 2` занимает 2×2 клетки, лимиты — из `SCENE_LIMITS`. Сервер всё равно
- * повторит проверку: редактор не единственная дверь к данным.
+ * `size: 3` занимает 3×3 клетки, прозрачность 0.05…1, лимиты из
+ * `SCENE_LIMITS`. Сервер всё равно повторит проверку.
  */
 
-/** Шаг привязки: половина клетки. */
 export const SCENE_SNAP = 0.5;
 
-/** Привязать значение к сетке 0.5. */
 export function snapCell(value: number): number {
   return Math.round(value / SCENE_SNAP) * SCENE_SNAP;
 }
@@ -35,7 +35,6 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
-/** Точка в клетках: привязана к 0.5 и не выходит за сетку. */
 export function clampScenePoint(
   point: ScenePoint,
   grid: SceneGrid,
@@ -46,37 +45,84 @@ export function clampScenePoint(
   };
 }
 
-/**
- * Прямоугольник из протяжки мышью. `null` — протяжка меньше полклетки в
- * любую сторону: случайный клик не должен добавлять невидимую фигуру.
- */
-export function rectPoints(
+function rectFromPoints(
   start: ScenePoint,
   end: ScenePoint,
   grid: SceneGrid,
-): ScenePoint[] | null {
+): { x: number; y: number; w: number; h: number } | null {
   const first = clampScenePoint(start, grid);
   const second = clampScenePoint(end, grid);
-  const left = Math.min(first.x, second.x);
-  const right = Math.max(first.x, second.x);
-  const top = Math.min(first.y, second.y);
-  const bottom = Math.max(first.y, second.y);
-  if (right - left < SCENE_SNAP || bottom - top < SCENE_SNAP) return null;
-  return [
-    { x: left, y: top },
-    { x: right, y: top },
-    { x: right, y: bottom },
-    { x: left, y: bottom },
-  ];
+  const x = Math.min(first.x, second.x);
+  const y = Math.min(first.y, second.y);
+  const w = Math.abs(first.x - second.x);
+  const h = Math.abs(first.y - second.y);
+  if (w < SCENE_SNAP || h < SCENE_SNAP) return null;
+  return { x, y, w, h };
 }
 
-export type ShapeKind = SceneShapePrimitive['type'];
+/** Прямоугольник из протяжки; `null` — протяжка меньше полклетки. */
+export function makeRect(
+  grid: SceneGrid,
+  start: ScenePoint,
+  end: ScenePoint,
+  role: ScenePrimitiveRole,
+): SceneShapePrimitive | null {
+  const geometry = rectFromPoints(start, end, grid);
+  if (!geometry) return null;
+  return {
+    id: newScenePrimitiveId(),
+    kind: 'rect',
+    role,
+    opacity: 1,
+    ...geometry,
+  };
+}
 
-export function makeShape(
-  type: ShapeKind,
+/** Эллипс из протяжки: центр — середина рамки, радиусы — полуоси. */
+export function makeEllipse(
+  grid: SceneGrid,
+  start: ScenePoint,
+  end: ScenePoint,
+  role: ScenePrimitiveRole,
+): SceneShapePrimitive | null {
+  const geometry = rectFromPoints(start, end, grid);
+  if (!geometry) return null;
+  return {
+    id: newScenePrimitiveId(),
+    kind: 'ellipse',
+    role,
+    opacity: 1,
+    cx: geometry.x + geometry.w / 2,
+    cy: geometry.y + geometry.h / 2,
+    rx: geometry.w / 2,
+    ry: geometry.h / 2,
+  };
+}
+
+export function makePolygon(
   points: ScenePoint[],
+  role: ScenePrimitiveRole,
 ): SceneShapePrimitive {
-  return { id: newScenePrimitiveId(), type, points };
+  return {
+    id: newScenePrimitiveId(),
+    kind: 'polygon',
+    role,
+    opacity: 1,
+    points: points.map((point) => ({ ...point })),
+  };
+}
+
+export function makePolyline(
+  points: ScenePoint[],
+  role: ScenePrimitiveRole,
+): SceneShapePrimitive {
+  return {
+    id: newScenePrimitiveId(),
+    kind: 'polyline',
+    role,
+    opacity: 1,
+    points: points.map((point) => ({ ...point })),
+  };
 }
 
 export function makeLabel(
@@ -87,24 +133,24 @@ export function makeLabel(
   const snapped = clampScenePoint(point, grid);
   return {
     id: newScenePrimitiveId(),
-    type: 'label',
+    kind: 'label',
     x: snapped.x,
     y: snapped.y,
     text,
+    opacity: 1,
   };
 }
 
 export interface MakeTokenOptions {
   kind?: SceneTokenKind;
   label: string;
-  size?: 1 | 2;
+  size?: SceneTokenSize;
   visible?: boolean;
   showHp?: boolean;
   memberId?: string;
   characterId?: string;
 }
 
-/** Новый токен в точке: левый верхний угол привязан и клэмпнут. */
 export function makeToken(
   grid: SceneGrid,
   point: ScenePoint,
@@ -128,10 +174,221 @@ export function makeToken(
   };
 }
 
+export interface PlaneBounds {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+function labelBounds(primitive: SceneLabelPrimitive): PlaneBounds {
+  const width = Math.max(1.2, [...primitive.text].length * 0.22 + 0.4);
+  const height = 0.6;
+  return {
+    x: primitive.x - width / 2,
+    y: primitive.y - height / 2,
+    w: width,
+    h: height,
+  };
+}
+
+function pointsBounds(points: ScenePoint[]): PlaneBounds {
+  const xs = points.map((point) => point.x);
+  const ys = points.map((point) => point.y);
+  const minX = Math.min(...xs);
+  const minY = Math.min(...ys);
+  return {
+    x: minX,
+    y: minY,
+    w: Math.max(...xs) - minX,
+    h: Math.max(...ys) - minY,
+  };
+}
+
+export function primitiveBounds(primitive: ScenePrimitive): PlaneBounds {
+  if (primitive.kind === 'label') return labelBounds(primitive);
+  if (primitive.kind === 'rect') {
+    return {
+      x: primitive.x,
+      y: primitive.y,
+      w: primitive.w,
+      h: primitive.h,
+    };
+  }
+  if (primitive.kind === 'ellipse') {
+    return {
+      x: primitive.cx - primitive.rx,
+      y: primitive.cy - primitive.ry,
+      w: primitive.rx * 2,
+      h: primitive.ry * 2,
+    };
+  }
+  return pointsBounds(primitive.points);
+}
+
+function pointInPolygon(point: ScenePoint, polygon: ScenePoint[]): boolean {
+  let inside = false;
+  for (
+    let index = 0, previous = polygon.length - 1;
+    index < polygon.length;
+    previous = index, index += 1
+  ) {
+    const a = polygon[index];
+    const b = polygon[previous];
+    const crosses =
+      a.y > point.y !== b.y > point.y &&
+      point.x < ((b.x - a.x) * (point.y - a.y)) / (b.y - a.y) + a.x;
+    if (crosses) inside = !inside;
+  }
+  return inside;
+}
+
+function distanceToSegment(
+  point: ScenePoint,
+  a: ScenePoint,
+  b: ScenePoint,
+): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const lengthSquared = dx * dx + dy * dy;
+  if (lengthSquared === 0) {
+    return Math.hypot(point.x - a.x, point.y - a.y);
+  }
+  const t = clamp(
+    ((point.x - a.x) * dx + (point.y - a.y) * dy) / lengthSquared,
+    0,
+    1,
+  );
+  return Math.hypot(point.x - (a.x + t * dx), point.y - (a.y + t * dy));
+}
+
 /**
- * Привести сцену к новой сетке: контуры и токены не должны остаться за
- * краем. Токен `size: 2` у самого края сдвигается внутрь; подписи — тоже.
+ * Попадание курсора в примитив. Для заливок — по геометрии, для линий —
+ * по расстоянию до сегмента (иначе линию нельзя выбрать мышью).
  */
+export function primitiveContainsPoint(
+  primitive: ScenePrimitive,
+  point: ScenePoint,
+  tolerance = 0.25,
+): boolean {
+  if (primitive.kind === 'label') {
+    const bounds = labelBounds(primitive);
+    return (
+      point.x >= bounds.x - tolerance &&
+      point.x <= bounds.x + bounds.w + tolerance &&
+      point.y >= bounds.y - tolerance &&
+      point.y <= bounds.y + bounds.h + tolerance
+    );
+  }
+  if (primitive.kind === 'rect') {
+    const bounds = primitiveBounds(primitive);
+    return (
+      point.x >= bounds.x - tolerance &&
+      point.x <= bounds.x + bounds.w + tolerance &&
+      point.y >= bounds.y - tolerance &&
+      point.y <= bounds.y + bounds.h + tolerance
+    );
+  }
+  if (primitive.kind === 'ellipse') {
+    const dx = (point.x - primitive.cx) / (primitive.rx + tolerance);
+    const dy = (point.y - primitive.cy) / (primitive.ry + tolerance);
+    return dx * dx + dy * dy <= 1;
+  }
+  if (primitive.kind === 'polygon') {
+    if (pointInPolygon(point, primitive.points)) return true;
+    const bounds = pointsBounds(primitive.points);
+    return (
+      point.x >= bounds.x - tolerance &&
+      point.x <= bounds.x + bounds.w + tolerance &&
+      point.y >= bounds.y - tolerance &&
+      point.y <= bounds.y + bounds.h + tolerance &&
+      primitive.points.some((segment) => {
+        const index = primitive.points.indexOf(segment);
+        const next = primitive.points[(index + 1) % primitive.points.length];
+        return distanceToSegment(point, segment, next) <= tolerance;
+      })
+    );
+  }
+  // polyline
+  for (let index = 1; index < primitive.points.length; index += 1) {
+    if (
+      distanceToSegment(
+        point,
+        primitive.points[index - 1],
+        primitive.points[index],
+      ) <= tolerance
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Верхний примитив под точкой (массив рисуется снизу вверх). */
+export function primitiveAtPoint(
+  scene: SceneRecord,
+  point: ScenePoint,
+  tolerance = 0.25,
+): ScenePrimitive | null {
+  for (let index = scene.primitives.length - 1; index >= 0; index -= 1) {
+    const primitive = scene.primitives[index];
+    if (primitiveContainsPoint(primitive, point, tolerance)) return primitive;
+  }
+  return null;
+}
+
+function translatePrimitive(
+  primitive: ScenePrimitive,
+  dx: number,
+  dy: number,
+): ScenePrimitive {
+  if (primitive.kind === 'label') {
+    return { ...primitive, x: primitive.x + dx, y: primitive.y + dy };
+  }
+  if (primitive.kind === 'rect') {
+    return { ...primitive, x: primitive.x + dx, y: primitive.y + dy };
+  }
+  if (primitive.kind === 'ellipse') {
+    return { ...primitive, cx: primitive.cx + dx, cy: primitive.cy + dy };
+  }
+  return {
+    ...primitive,
+    points: primitive.points.map((point) => ({
+      x: point.x + dx,
+      y: point.y + dy,
+    })),
+  };
+}
+
+/** Переместить примитив внутри сетки: дельта привязана, габариты в границах. */
+export function movePrimitiveInGrid(
+  scene: SceneRecord,
+  id: string,
+  dx: number,
+  dy: number,
+): SceneRecord {
+  const primitive = scene.primitives.find((item) => item.id === id);
+  if (!primitive) return scene;
+  const bounds = primitiveBounds(primitive);
+  const limitedDx = clamp(
+    snapCell(dx),
+    -bounds.x,
+    scene.grid.cols - (bounds.x + bounds.w),
+  );
+  const limitedDy = clamp(
+    snapCell(dy),
+    -bounds.y,
+    scene.grid.rows - (bounds.y + bounds.h),
+  );
+  return {
+    ...scene,
+    primitives: scene.primitives.map((item) =>
+      item.id === id ? translatePrimitive(item, limitedDx, limitedDy) : item,
+    ),
+  };
+}
+
+/** Привести сцену к новой сетке: фигуры и токены не остаются за краем. */
 export function clampSceneToGrid(scene: SceneRecord): SceneRecord {
   const { grid } = scene;
   const clampPoint = (point: ScenePoint): ScenePoint => ({
@@ -140,18 +397,36 @@ export function clampSceneToGrid(scene: SceneRecord): SceneRecord {
   });
   return {
     ...scene,
-    grid,
-    primitives: scene.primitives.map((primitive) =>
-      primitive.type === 'label'
-        ? { ...primitive, ...clampPoint(primitive) }
-        : {
-            ...primitive,
-            points: primitive.points.map((point) => clampPoint(point)),
-          },
-    ),
+    primitives: scene.primitives.map((primitive) => {
+      if (primitive.kind === 'label') {
+        return { ...primitive, ...clampPoint(primitive) };
+      }
+      if (primitive.kind === 'rect') {
+        const x = clamp(snapCell(primitive.x), 0, grid.cols - SCENE_SNAP);
+        const y = clamp(snapCell(primitive.y), 0, grid.rows - SCENE_SNAP);
+        return {
+          ...primitive,
+          x,
+          y,
+          w: clamp(snapCell(primitive.w), SCENE_SNAP, grid.cols - x),
+          h: clamp(snapCell(primitive.h), SCENE_SNAP, grid.rows - y),
+        };
+      }
+      if (primitive.kind === 'ellipse') {
+        const rx = clamp(snapCell(primitive.rx), SCENE_SNAP, grid.cols / 2);
+        const ry = clamp(snapCell(primitive.ry), SCENE_SNAP, grid.rows / 2);
+        return {
+          ...primitive,
+          rx,
+          ry,
+          cx: clamp(snapCell(primitive.cx), rx, grid.cols - rx),
+          cy: clamp(snapCell(primitive.cy), ry, grid.rows - ry),
+        };
+      }
+      return { ...primitive, points: primitive.points.map(clampPoint) };
+    }),
     tokens: scene.tokens.map((token) => ({
       ...token,
-      ...clampPoint(token),
       x: clamp(snapCell(token.x), 0, grid.cols - token.size),
       y: clamp(snapCell(token.y), 0, grid.rows - token.size),
     })),
@@ -166,58 +441,173 @@ export function addPrimitive(
   return { ...scene, primitives: [...scene.primitives, primitive] };
 }
 
-export function updatePrimitive(
-  scene: SceneRecord,
-  id: string,
-  patch: Partial<ScenePrimitive>,
-): SceneRecord {
-  return {
-    ...scene,
-    primitives: scene.primitives.map((primitive) =>
-      primitive.id === id
-        ? ({ ...primitive, ...patch } as ScenePrimitive)
-        : primitive,
-    ),
-  };
-}
-
-/** Текст метки: отдельный помощник, чтобы патч не смешивал union-типы. */
-export function updateLabelText(
-  scene: SceneRecord,
-  id: string,
-  text: string,
-): SceneRecord {
-  return {
-    ...scene,
-    primitives: scene.primitives.map((primitive) =>
-      primitive.id === id && primitive.type === 'label'
-        ? { ...primitive, text }
-        : primitive,
-    ),
-  };
-}
-
-/** Тип контура (пол/стена/дверь/вода/опасность) без смены точек. */
-export function updateShapeType(
-  scene: SceneRecord,
-  id: string,
-  type: ShapeKind,
-): SceneRecord {
-  return {
-    ...scene,
-    primitives: scene.primitives.map((primitive) =>
-      primitive.id === id && primitive.type !== 'label'
-        ? { ...primitive, type }
-        : primitive,
-    ),
-  };
-}
-
 export function removePrimitive(scene: SceneRecord, id: string): SceneRecord {
   return {
     ...scene,
     primitives: scene.primitives.filter((primitive) => primitive.id !== id),
   };
+}
+
+/** Поднять/опустить примитив в массиве (порядок = z-order). */
+export function reorderPrimitive(
+  scene: SceneRecord,
+  id: string,
+  direction: 'forward' | 'backward',
+): SceneRecord {
+  const index = scene.primitives.findIndex((primitive) => primitive.id === id);
+  if (index < 0) return scene;
+  const target = direction === 'forward' ? index + 1 : index - 1;
+  if (target < 0 || target >= scene.primitives.length) return scene;
+  const primitives = [...scene.primitives];
+  [primitives[index], primitives[target]] = [
+    primitives[target],
+    primitives[index],
+  ];
+  return { ...scene, primitives };
+}
+
+export function duplicatePrimitive(
+  scene: SceneRecord,
+  id: string,
+): SceneRecord {
+  const primitive = scene.primitives.find((item) => item.id === id);
+  if (!primitive) return scene;
+  const copy = {
+    ...translatePrimitive(primitive, SCENE_SNAP, SCENE_SNAP),
+    id: newScenePrimitiveId(),
+  } as ScenePrimitive;
+  return addPrimitive(scene, copy);
+}
+
+function updatePrimitiveById(
+  scene: SceneRecord,
+  id: string,
+  updater: (primitive: ScenePrimitive) => ScenePrimitive,
+): SceneRecord {
+  return {
+    ...scene,
+    primitives: scene.primitives.map((primitive) =>
+      primitive.id === id ? updater(primitive) : primitive,
+    ),
+  };
+}
+
+export function updateLabelText(
+  scene: SceneRecord,
+  id: string,
+  text: string,
+): SceneRecord {
+  return updatePrimitiveById(scene, id, (primitive) =>
+    primitive.kind === 'label' ? { ...primitive, text } : primitive,
+  );
+}
+
+export function updateShapeRole(
+  scene: SceneRecord,
+  id: string,
+  role: ScenePrimitiveRole,
+): SceneRecord {
+  return updatePrimitiveById(scene, id, (primitive) =>
+    primitive.kind === 'label' ? primitive : { ...primitive, role },
+  );
+}
+
+export function updateShapeLabel(
+  scene: SceneRecord,
+  id: string,
+  label: string,
+): SceneRecord {
+  return updatePrimitiveById(scene, id, (primitive) =>
+    primitive.kind === 'label'
+      ? primitive
+      : { ...primitive, label: label.trim() === '' ? undefined : label },
+  );
+}
+
+export function updateShapeOpacity(
+  scene: SceneRecord,
+  id: string,
+  opacity: number,
+): SceneRecord {
+  const value = clamp(opacity, SCENE_LIMITS.opacityMin, 1);
+  return updatePrimitiveById(scene, id, (primitive) => ({
+    ...primitive,
+    opacity: value,
+  }));
+}
+
+/** Геометрия прямоугольника/эллипса из инспектора: клэмп в сетку. */
+export function updateShapeGeometry(
+  scene: SceneRecord,
+  id: string,
+  patch: Partial<{
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    cx: number;
+    cy: number;
+    rx: number;
+    ry: number;
+  }>,
+): SceneRecord {
+  const primitive = scene.primitives.find((item) => item.id === id);
+  if (!primitive || primitive.kind === 'label') return scene;
+  if (primitive.kind === 'rect') {
+    const x = clamp(
+      snapCell(patch.x ?? primitive.x),
+      0,
+      scene.grid.cols - SCENE_SNAP,
+    );
+    const y = clamp(
+      snapCell(patch.y ?? primitive.y),
+      0,
+      scene.grid.rows - SCENE_SNAP,
+    );
+    return updatePrimitiveById(scene, id, (item) =>
+      item.kind === 'rect'
+        ? {
+            ...item,
+            x,
+            y,
+            w: clamp(
+              snapCell(patch.w ?? item.w),
+              SCENE_SNAP,
+              scene.grid.cols - x,
+            ),
+            h: clamp(
+              snapCell(patch.h ?? item.h),
+              SCENE_SNAP,
+              scene.grid.rows - y,
+            ),
+          }
+        : item,
+    );
+  }
+  if (primitive.kind === 'ellipse') {
+    const rx = clamp(
+      snapCell(patch.rx ?? primitive.rx),
+      SCENE_SNAP,
+      scene.grid.cols / 2,
+    );
+    const ry = clamp(
+      snapCell(patch.ry ?? primitive.ry),
+      SCENE_SNAP,
+      scene.grid.rows / 2,
+    );
+    return updatePrimitiveById(scene, id, (item) =>
+      item.kind === 'ellipse'
+        ? {
+            ...item,
+            rx,
+            ry,
+            cx: clamp(snapCell(patch.cx ?? item.cx), rx, scene.grid.cols - rx),
+            cy: clamp(snapCell(patch.cy ?? item.cy), ry, scene.grid.rows - ry),
+          }
+        : item,
+    );
+  }
+  return scene;
 }
 
 export function addToken(scene: SceneRecord, token: SceneToken): SceneRecord {
@@ -235,8 +625,6 @@ export function updateToken(
     tokens: scene.tokens.map((token) => {
       if (token.id !== id) return token;
       const next: SceneToken = { ...token, ...patch };
-      // Смена размера/вида может вынести токен за край: клэмпим здесь, чтобы
-      // инспектор не присылал заведомо невалидное состояние.
       const size = next.size;
       return {
         ...next,
@@ -251,7 +639,6 @@ export function removeToken(scene: SceneRecord, id: string): SceneRecord {
   return { ...scene, tokens: scene.tokens.filter((token) => token.id !== id) };
 }
 
-/** Перемещение токена с привязкой и клэмпом в новую точку. */
 export function moveToken(
   scene: SceneRecord,
   id: string,
@@ -262,7 +649,6 @@ export function moveToken(
   return updateToken(scene, id, point);
 }
 
-/** Верхний токен под точкой (рисуются в порядке массива, сверху — последний). */
 export function tokenAtPoint(
   scene: SceneRecord,
   point: ScenePoint,
@@ -279,121 +665,4 @@ export function tokenAtPoint(
     }
   }
   return null;
-}
-
-export interface PlaneBounds {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
-/** Оценка габаритов подписи: ширина по символам, высота — строка. */
-function labelBounds(primitive: SceneLabelPrimitive): PlaneBounds {
-  const width = Math.max(1.2, [...primitive.text].length * 0.22 + 0.4);
-  const height = 0.6;
-  return {
-    x: primitive.x - width / 2,
-    y: primitive.y - height / 2,
-    w: width,
-    h: height,
-  };
-}
-
-/** Габариты примитива в клетках: нужны для выбора и клэмпа перемещения. */
-export function primitiveBounds(primitive: ScenePrimitive): PlaneBounds {
-  if (primitive.type === 'label') return labelBounds(primitive);
-  const xs = primitive.points.map((point) => point.x);
-  const ys = primitive.points.map((point) => point.y);
-  const minX = Math.min(...xs);
-  const minY = Math.min(...ys);
-  return {
-    x: minX,
-    y: minY,
-    w: Math.max(...xs) - minX,
-    h: Math.max(...ys) - minY,
-  };
-}
-
-/**
- * Попадание курсора в примитив. Для контуров это bbox с допуском: тонкую
- * стену или дверь иначе невозможно выбрать мышью. Токены проверяются
- * отдельно (`tokenAtPoint`) и имеют приоритет.
- */
-function primitiveContainsPoint(
-  primitive: ScenePrimitive,
-  point: ScenePoint,
-  tolerance = 0.25,
-): boolean {
-  const bounds = primitiveBounds(primitive);
-  return (
-    point.x >= bounds.x - tolerance &&
-    point.x <= bounds.x + bounds.w + tolerance &&
-    point.y >= bounds.y - tolerance &&
-    point.y <= bounds.y + bounds.h + tolerance
-  );
-}
-
-/** Верхний примитив под точкой (массив рисуется снизу вверх). */
-export function primitiveAtPoint(
-  scene: SceneRecord,
-  point: ScenePoint,
-  tolerance = 0.25,
-): ScenePrimitive | null {
-  for (let index = scene.primitives.length - 1; index >= 0; index -= 1) {
-    const primitive = scene.primitives[index];
-    if (primitiveContainsPoint(primitive, point, tolerance)) return primitive;
-  }
-  return null;
-}
-
-/** Сдвиг примитива на дельту в клетках (без привязки — её делает вызывающий). */
-function translatePrimitive(
-  primitive: ScenePrimitive,
-  dx: number,
-  dy: number,
-): ScenePrimitive {
-  if (primitive.type === 'label') {
-    return { ...primitive, x: primitive.x + dx, y: primitive.y + dy };
-  }
-  return {
-    ...primitive,
-    points: primitive.points.map((point) => ({
-      x: point.x + dx,
-      y: point.y + dy,
-    })),
-  };
-}
-
-/**
- * Переместить примитив внутри сетки: дельта привязана к 0.5, а габариты не
- * выходят за край — перетащенный контур не станет невалидной сценой.
- */
-export function movePrimitiveInGrid(
-  scene: SceneRecord,
-  id: string,
-  dx: number,
-  dy: number,
-): SceneRecord {
-  const primitive = scene.primitives.find((item) => item.id === id);
-  if (!primitive) return scene;
-  const bounds = primitiveBounds(primitive);
-  const snappedDx = snapCell(dx);
-  const snappedDy = snapCell(dy);
-  const limitedDx = clamp(
-    snappedDx,
-    -bounds.x,
-    scene.grid.cols - (bounds.x + bounds.w),
-  );
-  const limitedDy = clamp(
-    snappedDy,
-    -bounds.y,
-    scene.grid.rows - (bounds.y + bounds.h),
-  );
-  return {
-    ...scene,
-    primitives: scene.primitives.map((item) =>
-      item.id === id ? translatePrimitive(item, limitedDx, limitedDy) : item,
-    ),
-  };
 }

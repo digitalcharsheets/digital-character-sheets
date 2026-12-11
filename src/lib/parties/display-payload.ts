@@ -1,6 +1,7 @@
 import { getPartyLastSessionAt } from './docs';
 import type { PartyRecordV1 } from './record';
 import { buildDisplayNpcSummary, buildDisplayPartyCards } from './roster';
+import type { SceneRecord } from './scene-types';
 import { readActivePartyScene } from './scenes';
 import type {
   DisplayInitiativeView,
@@ -69,15 +70,18 @@ function copyConditions(
   }));
 }
 
-async function buildScene(
+/**
+ * Публичное представление одной сцены: скрытые токены отсекаются на сервере
+ * (CSS-фильтр не считается защитой), HP/состояния NPC — только по `showHp` и
+ * видимому гранту. Используется и ТВ-экраном (активная сцена), и вкладкой
+ * «Сцены» игрока (сцена с флагом `visibleToPlayers`).
+ */
+export async function buildPublicSceneView(
   party: PartyRecordV1,
-): Promise<DisplaySceneView | null> {
-  const scene = await readActivePartyScene(party);
-  if (!scene) return null;
-
+  scene: SceneRecord,
+): Promise<DisplaySceneView> {
   const tokens: DisplayTokenView[] = [];
   for (const token of scene.tokens) {
-    // Скрытые токены отсекаются на сервере: CSS-фильтр не считается защитой.
     if (!token.visible) continue;
     const view: DisplayTokenView = {
       id: token.id,
@@ -90,6 +94,7 @@ async function buildScene(
       y: token.y,
       size: token.size,
       showHp: token.showHp,
+      ...(token.opacity === undefined ? {} : { opacity: token.opacity }),
     };
     // HP и состояния NPC/врага доступны только по разрешению токена и
     // видимого гранта; PC-виталии идут карточками партии, а не токенами.
@@ -116,6 +121,14 @@ async function buildScene(
     tokens,
     rev: scene.rev,
   };
+}
+
+async function buildScene(
+  party: PartyRecordV1,
+): Promise<DisplaySceneView | null> {
+  const scene = await readActivePartyScene(party);
+  if (!scene) return null;
+  return buildPublicSceneView(party, scene);
 }
 
 /**

@@ -613,11 +613,16 @@ filters before sending. `journal.json` holds sessions; `gmNotes` is removed
 from the player payload. Each document carries its own `rev` for `If-Match`,
 and each file carries a `rev`/`updatedAt`.
 
-`scenes/<scene-id>.json` is a vector scene, not an image: the grid (`cols`,
-`rows`, `unit: ft|m`, `size`), a `background`, up to 300 primitives
-(`floor|wall|door|water|hazard` contours or a `label` point) and up to 64
-tokens (`pc|npc|enemy`, optional `memberId`/`characterId`, visibility and
-`showHp`). Coordinates snap to half a cell. The file carries its own `rev` for
+`scenes/<scene-id>.json` is a vector scene (schema v2), not an image: the grid
+(`cols`, `rows`, `unit: ft|m`, `size`), a `background`, up to 300 primitives
+(geometry `rect|ellipse|polygon|polyline` + surface `role`
+`floor|wall|door|water|hazard|decor` + `opacity`, or a `label` point) and up to
+64 tokens (`pc|npc|enemy`, size 1/2/3 cells, optional `memberId`/`characterId`,
+visibility, `showHp`, `opacity`). Array order is the z-order. Coordinates snap
+to half a cell; `visibleToPlayers` (default `false`) gates the read-only
+players’ Scenes tab. Schema v1 files are migrated on read (floor/water/hazard
+contours become polygons, wall/door become polylines) and written back as v2;
+a newer schema is left untouched. The file carries its own `rev` for
 `If-Match`, `createdAt`/`updatedAt`, never a uid. A scene write is one file
 plus the `scenesRev`/`activeSceneId` fields of `party.json`, performed under
 `withSheetLock('party:<id>')` with `keepRevision`, so it does not move the
@@ -645,8 +650,9 @@ Limits are checked on the server before a write, count and bytes together:
 party, 10 active grants per sheet, 100 documents per file (200 sessions in the
 journal), 50 000 characters per document body, 2 MiB per notes/shared/journal
 file, 20 MiB per party directory, 8 MiB for a party request body, and for
-scenes: 20 per table, 300 primitives, 64 tokens, 64 points per primitive, 80
-characters per name/label, a 24×16 cell grid, and 1 MiB per scene file.
+scenes: 20 per table, 300 primitives, 64 tokens, 64 points per contour, 5000
+points across the scene, opacity 0.05–1, 80 characters per name/label, a 24×16
+cell grid, and 1 MiB per scene file.
 
 Writes use the same rules as sheets: `writeJsonAtomic` with `.bak`, the global
 `withDataLock` for create/join/delete, and `withSheetLock('party:<id>')` for a

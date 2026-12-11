@@ -150,7 +150,9 @@ export async function createDisplayScene(party: PartyRecordV1, gmUid: string) {
       primitives: [
         {
           id: 'sp_0123456789',
-          type: 'water',
+          kind: 'polygon',
+          role: 'water',
+          opacity: 1,
           points: [
             { x: 0, y: 5 },
             { x: 10, y: 5 },

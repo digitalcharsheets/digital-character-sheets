@@ -6,7 +6,7 @@ import {
   tokenInitials,
 } from '@/lib/display-view';
 import { primitiveBounds } from '@/lib/parties/scene-edit';
-import type { ScenePoint, ScenePrimitive } from '@/lib/parties/scene-types';
+import type { ScenePrimitive } from '@/lib/parties/scene-types';
 import type { DisplaySceneView, DisplayTokenView } from '@/lib/parties/types';
 import { cn } from '@/lib/utils';
 
@@ -14,13 +14,14 @@ import { SCENE_CELL_PX, SCENE_PALETTE } from './scene-palette';
 
 /**
  * ─── LANDMARK: SCENE SVG ──────────────────────────────────────────────────
- * Векторная карта без картинок: сетка, примитивы и токены рисуются из JSON.
+ * Векторная карта без картинок: сетка, примитивы схемы v2 и токены из JSON.
  * Компонент чистый (без состояния и запросов), поэтому его же использует
  * редактор сцены; экран лишь передаёт отфильтрованные сервером токены.
  *
- * Карта — контент: цвета берутся из `SCENE_PALETTE`, а не из токенов темы,
- * чтобы светлая тема не превращала «тёмный камень» в белую доску. Подписи
- * токенов читаются на любом фоне за счёт обводки.
+ * Геометрия отделена от роли: заливка/обводка выбирается по `role`, а фигура
+ * может быть прямоугольником, эллипсом, полигоном или линией. Карта — контент:
+ * цвета берутся из `SCENE_PALETTE`, а не из токенов темы, чтобы светлая тема
+ * не превращала «тёмный камень» в белую доску.
  */
 
 const CELL = SCENE_CELL_PX;
@@ -34,16 +35,8 @@ interface SceneSvgProps {
   className?: string;
 }
 
-function toPoints(points: ScenePoint[]): string {
+function toPoints(points: { x: number; y: number }[]): string {
   return points.map((point) => `${point.x * CELL},${point.y * CELL}`).join(' ');
-}
-
-function centroid(points: ScenePoint[]): ScenePoint {
-  const sum = points.reduce(
-    (acc, point) => ({ x: acc.x + point.x, y: acc.y + point.y }),
-    { x: 0, y: 0 },
-  );
-  return { x: sum.x / points.length, y: sum.y / points.length };
 }
 
 function tokenColor(token: DisplayTokenView): string {
@@ -53,8 +46,33 @@ function tokenColor(token: DisplayTokenView): string {
   return token.kind === 'enemy' ? SCENE_PALETTE.enemy : SCENE_PALETTE.npc;
 }
 
+function tokenRadius(size: number): number {
+  if (size >= 3) return CELL * 1.15;
+  if (size === 2) return CELL * 0.8;
+  return CELL * 0.4;
+}
+
+function PrimitiveLabel({ primitive }: { primitive: ScenePrimitive }) {
+  if (primitive.kind === 'label') return null;
+  if (!primitive.label) return null;
+  const bounds = primitiveBounds(primitive);
+  return (
+    <text
+      x={(bounds.x + bounds.w / 2) * CELL}
+      y={(bounds.y + bounds.h / 2) * CELL}
+      fontSize={CELL * 0.24}
+      fontWeight={600}
+      fill={SCENE_PALETTE.zoneLabel}
+      textAnchor="middle"
+      dominantBaseline="middle"
+    >
+      {primitive.label}
+    </text>
+  );
+}
+
 function ShapePrimitive({ primitive }: { primitive: ScenePrimitive }) {
-  if (primitive.type === 'label') {
+  if (primitive.kind === 'label') {
     return (
       <text
         x={primitive.x * CELL}
@@ -65,107 +83,100 @@ function ShapePrimitive({ primitive }: { primitive: ScenePrimitive }) {
         fill={SCENE_PALETTE.markerLabel}
         textAnchor="middle"
         dominantBaseline="middle"
+        opacity={primitive.opacity}
       >
         {primitive.text}
       </text>
     );
   }
 
-  const points = toPoints(primitive.points);
-  const center = centroid(primitive.points);
+  const { role, opacity } = primitive;
+  const dashed = role === 'hazard' || role === 'door';
+  const strokeOnly = role === 'wall' || role === 'door';
+  const strokeColor =
+    role === 'door'
+      ? SCENE_PALETTE.doorEdge
+      : role === 'hazard'
+        ? SCENE_PALETTE.hazardEdge
+        : role === 'wall'
+          ? SCENE_PALETTE.wallEdge
+          : role === 'water'
+            ? SCENE_PALETTE.water
+            : SCENE_PALETTE.floor;
+  const fillColor =
+    role === 'water'
+      ? SCENE_PALETTE.water
+      : role === 'hazard'
+        ? SCENE_PALETTE.hazard
+        : role === 'decor'
+          ? SCENE_PALETTE.decor
+          : SCENE_PALETTE.floor;
+  const fillOpacity = role === 'hazard' ? 0.32 : role === 'water' ? 0.9 : 0.92;
+  const strokeWidth = CELL * (role === 'door' ? 0.2 : 0.24);
 
-  if (primitive.type === 'wall') {
+  const strokeProps = {
+    fill: strokeOnly ? 'none' : fillColor,
+    fillOpacity: strokeOnly ? undefined : fillOpacity,
+    stroke: strokeOnly || dashed ? strokeColor : undefined,
+    strokeWidth: strokeOnly || dashed ? strokeWidth : undefined,
+    strokeDasharray: dashed ? `${CELL * 0.18} ${CELL * 0.14}` : undefined,
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+    opacity,
+  };
+
+  if (primitive.kind === 'rect') {
     return (
       <g>
-        <polyline
-          points={points}
-          fill="none"
-          stroke={SCENE_PALETTE.wallEdge}
-          strokeWidth={CELL * 0.32}
-          strokeLinecap="round"
-          strokeLinejoin="round"
+        <rect
+          x={primitive.x * CELL}
+          y={primitive.y * CELL}
+          width={primitive.w * CELL}
+          height={primitive.h * CELL}
+          {...strokeProps}
         />
-        <polyline
-          points={points}
-          fill="none"
-          stroke={SCENE_PALETTE.wall}
-          strokeWidth={CELL * 0.22}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        {primitive.label ? (
-          <text
-            x={center.x * CELL}
-            y={center.y * CELL}
-            fontSize={CELL * 0.24}
-            fontWeight={600}
-            fill={SCENE_PALETTE.zoneLabel}
-            textAnchor="middle"
-          >
-            {primitive.label}
-          </text>
-        ) : null}
+        <PrimitiveLabel primitive={primitive} />
       </g>
     );
   }
 
-  if (primitive.type === 'door') {
+  if (primitive.kind === 'ellipse') {
     return (
+      <g>
+        <ellipse
+          cx={primitive.cx * CELL}
+          cy={primitive.cy * CELL}
+          rx={primitive.rx * CELL}
+          ry={primitive.ry * CELL}
+          {...strokeProps}
+        />
+        <PrimitiveLabel primitive={primitive} />
+      </g>
+    );
+  }
+
+  const points = toPoints(primitive.points);
+  if (primitive.kind === 'polygon') {
+    return (
+      <g>
+        <polygon points={points} {...strokeProps} />
+        <PrimitiveLabel primitive={primitive} />
+      </g>
+    );
+  }
+
+  return (
+    <g>
       <polyline
         points={points}
         fill="none"
-        stroke={SCENE_PALETTE.doorEdge}
-        strokeWidth={CELL * 0.2}
-        strokeDasharray={`${CELL * 0.22} ${CELL * 0.14}`}
+        stroke={strokeColor}
+        strokeWidth={strokeWidth}
         strokeLinecap="round"
+        strokeLinejoin="round"
+        opacity={opacity}
       />
-    );
-  }
-
-  if (primitive.type === 'hazard') {
-    return (
-      <g>
-        <polygon
-          points={points}
-          fill={SCENE_PALETTE.hazard}
-          fillOpacity={0.32}
-          stroke={SCENE_PALETTE.hazardEdge}
-          strokeWidth={CELL * 0.05}
-          strokeDasharray={`${CELL * 0.18} ${CELL * 0.14}`}
-        />
-        {primitive.label ? (
-          <text
-            x={center.x * CELL}
-            y={center.y * CELL}
-            fontSize={CELL * 0.22}
-            fontWeight={600}
-            fill={SCENE_PALETTE.zoneLabel}
-            textAnchor="middle"
-          >
-            {primitive.label}
-          </text>
-        ) : null}
-      </g>
-    );
-  }
-
-  const fill =
-    primitive.type === 'water' ? SCENE_PALETTE.water : SCENE_PALETTE.floor;
-  return (
-    <g>
-      <polygon points={points} fill={fill} fillOpacity={0.92} />
-      {primitive.label ? (
-        <text
-          x={center.x * CELL}
-          y={center.y * CELL}
-          fontSize={CELL * 0.24}
-          fontWeight={600}
-          fill={SCENE_PALETTE.zoneLabel}
-          textAnchor="middle"
-        >
-          {primitive.label}
-        </text>
-      ) : null}
+      <PrimitiveLabel primitive={primitive} />
     </g>
   );
 }
@@ -177,7 +188,7 @@ function TokenGlyph({
   token: DisplayTokenView;
   active: boolean;
 }) {
-  const radius = CELL * (token.size === 2 ? 0.8 : 0.4);
+  const radius = tokenRadius(token.size);
   const cx = (token.x + token.size / 2) * CELL;
   const cy = (token.y + token.size / 2) * CELL;
   const color = tokenColor(token);
@@ -185,9 +196,10 @@ function TokenGlyph({
   const barWidth = radius * 1.7;
   const barHeight = CELL * 0.13;
   const barTop = cy + radius * 0.45;
+  const opacity = token.opacity ?? 1;
 
   return (
-    <g data-token-id={token.id} data-token-kind={token.kind}>
+    <g data-token-id={token.id} data-token-kind={token.kind} opacity={opacity}>
       {active ? (
         <circle
           cx={cx}
@@ -209,7 +221,7 @@ function TokenGlyph({
       <text
         x={cx}
         y={cy}
-        fontSize={radius * 0.9}
+        fontSize={Math.min(radius * 0.9, CELL * 0.8)}
         fontWeight={700}
         fill={SCENE_PALETTE.tokenText}
         textAnchor="middle"

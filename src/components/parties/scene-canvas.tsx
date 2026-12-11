@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { SCENE_CELL_PX } from '@/components/parties/scene-palette';
 import { SceneSvg } from '@/components/parties/scene-svg';
@@ -10,21 +10,23 @@ import {
   addPrimitive,
   addToken,
   clampScenePoint,
+  makeEllipse,
   makeLabel,
-  makeShape,
+  makePolygon,
+  makePolyline,
+  makeRect,
   makeToken,
   movePrimitiveInGrid,
   moveToken,
   primitiveAtPoint,
-  rectPoints,
   snapCell,
   tokenAtPoint,
   updateLabelText,
-  type ShapeKind,
 } from '@/lib/parties/scene-edit';
 import type {
   SceneLabelPrimitive,
   ScenePoint,
+  ScenePrimitiveRole,
   SceneRecord,
 } from '@/lib/parties/scene-types';
 import { cn } from '@/lib/utils';
@@ -38,26 +40,20 @@ import type { SceneSelection, SceneTool } from './scene-editor-types';
  * вызывается один раз по завершении жеста — иначе undo-стек получал бы по
  * кадру на каждое движение мыши.
  *
+ * Прямоугольник и эллипс рисуются протяжкой, полигон и линия — кликами
+ * (Enter/двойной клик завершает, Escape отменяет, Backspace убирает точку).
+ * Роль поверхности приходит из тулбара: геометрия и смысл разделены.
+ *
  * Координаты считаются с учётом `preserveAspectRatio: meet`: карта
  * вписывается в контейнер с полями, и без поправки на letterbox токен прыгал
  * бы мимо курсора. Текст SVG не перехватывает указатель (см. `SceneSvg`),
  * поэтому подписи не выделяются при перетаскивании.
- *
- * Двойной клик по метке открывает инлайн-поле поверх карты; Enter/blur
- * фиксируют текст, Escape отменяет.
  */
-
-const SHAPE_TOOLS = new Set<SceneTool>([
-  'floor',
-  'wall',
-  'door',
-  'water',
-  'hazard',
-]);
 
 interface SceneCanvasProps {
   scene: SceneRecord;
   tool: SceneTool;
+  role: ScenePrimitiveRole;
   selection: SceneSelection;
   readOnly?: boolean;
   onChange: (scene: SceneRecord) => void;
@@ -84,6 +80,7 @@ interface LabelEditing {
 export function SceneCanvas({
   scene,
   tool,
+  role,
   selection,
   readOnly = false,
   onChange,
@@ -94,6 +91,8 @@ export function SceneCanvas({
   const [drag, setDrag] = useState<DragState | null>(null);
   const [previewScene, setPreviewScene] = useState<SceneRecord | null>(null);
   const [labelEditing, setLabelEditing] = useState<LabelEditing | null>(null);
+  const [polyPoints, setPolyPoints] = useState<ScenePoint[]>([]);
+  const [hoverPoint, setHoverPoint] = useState<ScenePoint | null>(null);
 
   const pointFromEvent = useCallback(
     (event: React.PointerEvent | React.MouseEvent): ScenePoint | null => {
@@ -135,6 +134,45 @@ export function SceneCanvas({
     [scene.grid.cols, scene.grid.rows],
   );
 
+  const finishPolygon = useCallback(
+    (points: ScenePoint[] = polyPoints) => {
+      if (points.length < 2) {
+        setPolyPoints([]);
+        return;
+      }
+      const primitive =
+        tool === 'polygon'
+          ? makePolygon(points, role)
+          : makePolyline(points, role);
+      setPolyPoints([]);
+      setHoverPoint(null);
+      onSelect({ kind: 'primitive', id: primitive.id });
+      onChange(addPrimitive(scene, primitive));
+    },
+    [onChange, onSelect, polyPoints, role, scene, tool],
+  );
+
+  // Клавиатура рисования полигона: Enter завершает, Escape отменяет,
+  // Backspace убирает последнюю точку.
+  useEffect(() => {
+    if (polyPoints.length === 0) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        finishPolygon();
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        setPolyPoints([]);
+        setHoverPoint(null);
+      } else if (event.key === 'Backspace') {
+        event.preventDefault();
+        setPolyPoints((current) => current.slice(0, -1));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [finishPolygon, polyPoints.length]);
+
   const commitLabelEditing = useCallback(
     (value?: string) => {
       if (!labelEditing) return;
@@ -149,7 +187,6 @@ export function SceneCanvas({
 
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (readOnly) return;
-    // Клик по инлайн-полю не должен выбирать/двигать карту под ним.
     if ((event.target as HTMLElement).closest('[data-label-editor]')) return;
     const point = pointFromEvent(event);
     if (!point) return;
@@ -167,7 +204,7 @@ export function SceneCanvas({
       const primitive = primitiveAtPoint(scene, point, 0.2);
       if (primitive) {
         onSelect({ kind: 'primitive', id: primitive.id });
-        if (primitive.type !== 'label') {
+        if (primitive.kind !== 'label') {
           event.currentTarget.setPointerCapture(event.pointerId);
           setDrag({
             kind: 'move',
@@ -183,18 +220,32 @@ export function SceneCanvas({
       return;
     }
 
-    if (SHAPE_TOOLS.has(tool)) {
+    if (tool === 'rect' || tool === 'ellipse') {
       event.currentTarget.setPointerCapture(event.pointerId);
       setDrag({ kind: 'draw', preview: scene, start: snapped });
       setPreviewScene(scene);
       return;
     }
 
+    if (tool === 'polygon' || tool === 'line') {
+      const closePolygon =
+        tool === 'polygon' &&
+        polyPoints.length >= 3 &&
+        Math.hypot(snapped.x - polyPoints[0].x, snapped.y - polyPoints[0].y) <=
+          0.5;
+      if (closePolygon) {
+        finishPolygon();
+        return;
+      }
+      setPolyPoints((current) => [...current, snapped]);
+      setHoverPoint(snapped);
+      return;
+    }
+
     if (tool === 'label') {
       const primitive = makeLabel(scene.grid, snapped, t('scenes.toolLabel'));
-      const next = addPrimitive(scene, primitive);
+      onChange(addPrimitive(scene, primitive));
       onSelect({ kind: 'primitive', id: primitive.id });
-      onChange(next);
       return;
     }
 
@@ -203,19 +254,21 @@ export function SceneCanvas({
         kind: 'enemy',
         label: t('scenes.toolToken'),
       });
-      const next = addToken(scene, token);
+      onChange(addToken(scene, token));
       onSelect({ kind: 'token', id: token.id });
-      onChange(next);
     }
   };
 
   const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (!drag) return;
     const point = pointFromEvent(event);
     if (!point) return;
 
+    if (polyPoints.length > 0) {
+      setHoverPoint(clampScenePoint(point, scene.grid));
+    }
+    if (!drag) return;
+
     if (drag.kind === 'token') {
-      // Привязка до moveToken: превью и финальная позиция совпадают.
       setPreviewScene(
         moveToken(drag.preview, drag.tokenId, {
           x: snapCell(point.x),
@@ -238,12 +291,12 @@ export function SceneCanvas({
       return;
     }
 
-    const points = rectPoints(drag.start, point, scene.grid);
-    if (!points) {
+    const factory = tool === 'ellipse' ? makeEllipse : makeRect;
+    const shape = factory(drag.preview.grid, drag.start, point, role);
+    if (!shape) {
       setPreviewScene(drag.preview);
       return;
     }
-    const shape = makeShape(tool as ShapeKind, points);
     setPreviewScene(addPrimitive(drag.preview, shape));
   };
 
@@ -257,10 +310,16 @@ export function SceneCanvas({
 
   const handleDoubleClick = (event: React.MouseEvent<HTMLDivElement>) => {
     if (readOnly) return;
+    if (polyPoints.length >= 2) {
+      // Двойной клик уже добавил точку дважды; лишнюю убираем.
+      const points = polyPoints.slice(0, -1);
+      finishPolygon(points.length >= 2 ? points : polyPoints);
+      return;
+    }
     const point = pointFromEvent(event);
     if (!point) return;
     const primitive = primitiveAtPoint(scene, point, 0.2);
-    if (!primitive || primitive.type !== 'label') return;
+    if (!primitive || primitive.kind !== 'label') return;
     const label: SceneLabelPrimitive = primitive;
     onSelect({ kind: 'primitive', id: label.id });
     setLabelEditing({
@@ -270,7 +329,23 @@ export function SceneCanvas({
     });
   };
 
+  const previewPolygon =
+    polyPoints.length > 0
+      ? tool === 'polygon'
+        ? makePolygon(
+            hoverPoint ? [...polyPoints, hoverPoint] : polyPoints,
+            role,
+          )
+        : makePolyline(
+            hoverPoint ? [...polyPoints, hoverPoint] : polyPoints,
+            role,
+          )
+      : null;
+
   const rendered = previewScene ?? scene;
+  const shown = previewPolygon
+    ? { ...rendered, primitives: [...rendered.primitives, previewPolygon] }
+    : rendered;
   const selectedPrimitiveId =
     selection?.kind === 'primitive' ? selection.id : null;
 
@@ -293,7 +368,7 @@ export function SceneCanvas({
       }}
       onDoubleClick={handleDoubleClick}
     >
-      <SceneSvg scene={rendered} selectedPrimitiveId={selectedPrimitiveId} />
+      <SceneSvg scene={shown} selectedPrimitiveId={selectedPrimitiveId} />
       {labelEditing ? (
         <div
           data-label-editor
@@ -327,7 +402,9 @@ export function SceneCanvas({
       ) : null}
       {readOnly ? null : (
         <p className="text-muted-foreground bg-card/80 pointer-events-none absolute bottom-2 left-2 rounded px-2 py-1 text-[11px]">
-          {t('scenes.canvasHint')}
+          {polyPoints.length > 0
+            ? t('scenes.polygonHint')
+            : t('scenes.canvasHint')}
         </p>
       )}
     </div>

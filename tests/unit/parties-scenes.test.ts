@@ -39,7 +39,8 @@ describe('сцена: создание и модель', () => {
 
     expect(scene.id).toMatch(/^sc_[0-9A-HJKMNP-TV-Z]{10}$/);
     expect(scene).toMatchObject({
-      v: 1,
+      v: 2,
+      visibleToPlayers: false,
       name: 'Мост через каньон',
       rev: 1,
       background: 'stone-dark',
@@ -191,7 +192,7 @@ describe('сцена: лимиты и проверки', () => {
     const { scene } = await createScene(party, gmUid);
     const invalidTokens = [
       makeToken('tk_0123456789', { memberId: 'm_0123456789' }),
-      makeToken('tk_0123456789', { size: 3 }),
+      makeToken('tk_0123456789', { size: 4 }),
       makeToken('tk_0123456789', { kind: 'pc', showHp: 'yes' }),
       makeToken('tk_0123456789', { visible: 'no' }),
     ];

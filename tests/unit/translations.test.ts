@@ -194,6 +194,10 @@ const SAME_VALUE_ALLOWED = new Set([
   'auth.passwordPlaceholder',
   // Сочетание клавиш одинаково в обеих локалях.
   'scenes.saveShortcut',
+  // Оси координат и размер 3×3 не переводятся.
+  'scenes.geometry.x',
+  'scenes.geometry.y',
+  'scenes.size3',
 ]);
 
 describe('переводы: целостность словарей', () => {

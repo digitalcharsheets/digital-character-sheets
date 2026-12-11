@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 
-import { Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Copy, Trash2 } from 'lucide-react';
 
 import {
   AlertDialog,
@@ -29,21 +29,26 @@ import { Switch } from '@/components/ui/switch';
 import { useTranslation } from '@/context/language-context';
 import {
   clampSceneToGrid,
+  duplicatePrimitive,
+  reorderPrimitive,
   updateLabelText,
-  updatePrimitive,
-  updateShapeType,
+  updateShapeGeometry,
+  updateShapeLabel,
+  updateShapeOpacity,
+  updateShapeRole,
   updateToken,
 } from '@/lib/parties/scene-edit';
 import { SCENE_LIMITS } from '@/lib/parties/scene-limits';
 import type {
   SceneBackground,
   SceneGridUnit,
+  ScenePrimitiveRole,
   SceneRecord,
   SceneTokenKind,
 } from '@/lib/parties/scene-types';
 import type { RosterEntryView } from '@/lib/parties/types';
 
-import type { SceneSelection } from './scene-editor-types';
+import { SCENE_ROLES, type SceneSelection } from './scene-editor-types';
 
 /**
  * ─── LANDMARK: SCENE INSPECTOR ────────────────────────────────────────────
@@ -52,9 +57,9 @@ import type { SceneSelection } from './scene-editor-types';
  * токены и фигуры за краем; сервер повторит проверку и ответит 400, если
  * клиент всё же пришлёт невалидную сцену.
  *
- * Токен можно связать с персонажем ростера: для PC — с листом игрока, для
- * NPC/врага — с листом мастера. Подпись подставляется из имени листа, но её
- * можно переписать.
+ * Для фигур роль поверхности и геометрия редактируются раздельно: у
+ * прямоугольника/эллипса — числовые поля, у полигона/линии — вершины (пока
+ * только счётчик; drag вершин — этап инструментов). Слои — порядком в массиве.
  */
 
 function rosterOptions(
@@ -72,6 +77,88 @@ function rosterOptions(
 function fieldsetKey(memberId: string, characterId: string): string {
   return `${memberId}:${characterId}`;
 }
+
+const ROLE_LABELS: Record<
+  ScenePrimitiveRole,
+  | 'scenes.roleFloor'
+  | 'scenes.roleWall'
+  | 'scenes.roleDoor'
+  | 'scenes.roleWater'
+  | 'scenes.roleHazard'
+  | 'scenes.roleDecor'
+> = {
+  floor: 'scenes.roleFloor',
+  wall: 'scenes.roleWall',
+  door: 'scenes.roleDoor',
+  water: 'scenes.roleWater',
+  hazard: 'scenes.roleHazard',
+  decor: 'scenes.roleDecor',
+};
+
+function OpacityField({
+  id,
+  value,
+  disabled,
+  onChange,
+}: {
+  id: string;
+  value: number;
+  disabled: boolean;
+  onChange: (value: number) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="space-y-1">
+      <Label htmlFor={id}>{t('scenes.opacity')}</Label>
+      <Input
+        id={id}
+        type="number"
+        min={SCENE_LIMITS.opacityMin}
+        max={SCENE_LIMITS.opacityMax}
+        step={0.05}
+        value={value}
+        disabled={disabled}
+        onChange={(event) => onChange(Number(event.target.value))}
+      />
+    </div>
+  );
+}
+
+function GeometryGrid({
+  items,
+  disabled,
+  onChange,
+}: {
+  items: Array<{ key: string; label: string; value: number }>;
+  disabled: boolean;
+  onChange: (key: string, value: number) => void;
+}) {
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      {items.map((item) => (
+        <div key={item.key} className="space-y-1">
+          <Label htmlFor={`geometry-${item.key}`}>{item.label}</Label>
+          <Input
+            id={`geometry-${item.key}`}
+            type="number"
+            step={0.5}
+            value={item.value}
+            disabled={disabled}
+            onChange={(event) => onChange(item.key, Number(event.target.value))}
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const KIND_LABELS = {
+  rect: 'scenes.toolRect',
+  ellipse: 'scenes.toolEllipse',
+  polygon: 'scenes.toolPolygon',
+  polyline: 'scenes.toolLine',
+  label: 'scenes.toolLabel',
+} as const;
 
 export function SceneInspector({
   scene,
@@ -107,6 +194,21 @@ export function SceneInspector({
         null)
       : null;
 
+  const geometryItems =
+    selectedPrimitive?.kind === 'rect'
+      ? (['x', 'y', 'w', 'h'] as const).map((field) => ({
+          key: field,
+          label: t(`scenes.geometry.${field}`),
+          value: selectedPrimitive[field],
+        }))
+      : selectedPrimitive?.kind === 'ellipse'
+        ? (['cx', 'cy', 'rx', 'ry'] as const).map((field) => ({
+            key: field,
+            label: t(`scenes.geometry.${field}`),
+            value: selectedPrimitive[field],
+          }))
+        : null;
+
   const setGrid = (patch: {
     cols?: number;
     rows?: number;
@@ -137,6 +239,20 @@ export function SceneInspector({
     );
   };
 
+  const reorder = (direction: 'forward' | 'backward') => {
+    if (!selectedPrimitive) return;
+    onSceneChange(reorderPrimitive(scene, selectedPrimitive.id, direction));
+  };
+
+  const duplicate = () => {
+    if (!selectedPrimitive) return;
+    const next = duplicatePrimitive(scene, selectedPrimitive.id);
+    const last = next.primitives[next.primitives.length - 1];
+    if (last && last.id !== selectedPrimitive.id) {
+      onSceneChange(next);
+    }
+  };
+
   return (
     <aside
       data-testid="scene-inspector"
@@ -151,7 +267,7 @@ export function SceneInspector({
         </div>
         <div className="mt-2 space-y-2">
           <div className="space-y-1">
-            <Label htmlFor="scene-name">{t('scenes.tokenLabel')}</Label>
+            <Label htmlFor="scene-name">{t('scenes.sceneName')}</Label>
             <Input
               id="scene-name"
               value={scene.name}
@@ -255,6 +371,25 @@ export function SceneInspector({
             </Select>
           </div>
 
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <Label htmlFor="scene-visible-players">
+                {t('scenes.visibleToPlayers')}
+              </Label>
+              <p className="text-muted-foreground text-xs">
+                {t('scenes.visibleToPlayersHint')}
+              </p>
+            </div>
+            <Switch
+              id="scene-visible-players"
+              checked={scene.visibleToPlayers}
+              disabled={readOnly}
+              onCheckedChange={(checked) =>
+                onSceneChange({ ...scene, visibleToPlayers: checked })
+              }
+            />
+          </div>
+
           <div className="flex flex-wrap gap-1.5">
             <Button
               type="button"
@@ -344,7 +479,7 @@ export function SceneInspector({
                   onValueChange={(value) =>
                     onSceneChange(
                       updateToken(scene, selectedToken.id, {
-                        size: value === '2' ? 2 : 1,
+                        size: Number(value) as 1 | 2 | 3,
                       }),
                     )
                   }
@@ -355,10 +490,22 @@ export function SceneInspector({
                   <SelectContent>
                     <SelectItem value="1">{t('scenes.size1')}</SelectItem>
                     <SelectItem value="2">{t('scenes.size2')}</SelectItem>
+                    <SelectItem value="3">{t('scenes.size3')}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
             </div>
+
+            <OpacityField
+              id="token-opacity"
+              value={selectedToken.opacity ?? 1}
+              disabled={readOnly}
+              onChange={(value) =>
+                onSceneChange(
+                  updateToken(scene, selectedToken.id, { opacity: value }),
+                )
+              }
+            />
 
             <div className="space-y-1">
               <Label>{t('scenes.linkCharacter')}</Label>
@@ -394,10 +541,6 @@ export function SceneInspector({
                       characterId,
                       ...(entry?.characterName
                         ? { label: entry.characterName }
-                        : {}),
-                      ...(selectedToken.kind === 'npc' ||
-                      selectedToken.kind === 'enemy'
-                        ? { showHp: selectedToken.showHp }
                         : {}),
                     }),
                   );
@@ -473,7 +616,14 @@ export function SceneInspector({
 
         {selectedPrimitive ? (
           <div className="mt-2 space-y-2">
-            {selectedPrimitive.type === 'label' ? (
+            <div className="flex items-center justify-between gap-2">
+              <Label>{t('scenes.primitiveKind')}</Label>
+              <Badge variant="secondary">
+                {t(KIND_LABELS[selectedPrimitive.kind])}
+              </Badge>
+            </div>
+
+            {selectedPrimitive.kind === 'label' ? (
               <div className="space-y-1">
                 <Label htmlFor="primitive-text">
                   {t('scenes.primitiveText')}
@@ -497,43 +647,33 @@ export function SceneInspector({
             ) : (
               <>
                 <div className="space-y-1">
-                  <Label>{t('scenes.primitiveType')}</Label>
+                  <Label>{t('scenes.primitiveRole')}</Label>
                   <Select
-                    value={selectedPrimitive.type}
+                    value={selectedPrimitive.role}
                     disabled={readOnly}
                     onValueChange={(value) =>
                       onSceneChange(
-                        updateShapeType(
+                        updateShapeRole(
                           scene,
                           selectedPrimitive.id,
-                          value as
-                            'floor' | 'wall' | 'door' | 'water' | 'hazard',
+                          value as ScenePrimitiveRole,
                         ),
                       )
                     }
                   >
-                    <SelectTrigger aria-label={t('scenes.primitiveType')}>
+                    <SelectTrigger aria-label={t('scenes.primitiveRole')}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="floor">
-                        {t('scenes.toolFloor')}
-                      </SelectItem>
-                      <SelectItem value="wall">
-                        {t('scenes.toolWall')}
-                      </SelectItem>
-                      <SelectItem value="door">
-                        {t('scenes.toolDoor')}
-                      </SelectItem>
-                      <SelectItem value="water">
-                        {t('scenes.toolWater')}
-                      </SelectItem>
-                      <SelectItem value="hazard">
-                        {t('scenes.toolHazard')}
-                      </SelectItem>
+                      {SCENE_ROLES.map((role) => (
+                        <SelectItem key={role} value={role}>
+                          {t(ROLE_LABELS[role])}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
+
                 <div className="space-y-1">
                   <Label htmlFor="primitive-label">
                     {t('scenes.primitiveLabel')}
@@ -545,15 +685,111 @@ export function SceneInspector({
                     disabled={readOnly}
                     onChange={(event) =>
                       onSceneChange(
-                        updatePrimitive(scene, selectedPrimitive.id, {
-                          label: event.target.value,
-                        }),
+                        updateShapeLabel(
+                          scene,
+                          selectedPrimitive.id,
+                          event.target.value,
+                        ),
                       )
                     }
                   />
                 </div>
+
+                {geometryItems ? (
+                  <GeometryGrid
+                    items={geometryItems}
+                    disabled={readOnly}
+                    onChange={(key, value) =>
+                      onSceneChange(
+                        updateShapeGeometry(scene, selectedPrimitive.id, {
+                          [key]: value,
+                        }),
+                      )
+                    }
+                  />
+                ) : null}
+
+                {selectedPrimitive.kind === 'polygon' ||
+                selectedPrimitive.kind === 'polyline' ? (
+                  <p className="text-muted-foreground text-xs">
+                    {t('scenes.pointsCount', {
+                      count: selectedPrimitive.points.length,
+                    })}
+                  </p>
+                ) : null}
+
+                <div className="space-y-1">
+                  <Label htmlFor="primitive-opacity">
+                    {t('scenes.opacity')}
+                  </Label>
+                  <Input
+                    id="primitive-opacity"
+                    type="number"
+                    min={SCENE_LIMITS.opacityMin}
+                    max={SCENE_LIMITS.opacityMax}
+                    step={0.05}
+                    value={selectedPrimitive.opacity}
+                    disabled={readOnly}
+                    onChange={(event) =>
+                      onSceneChange(
+                        updateShapeOpacity(
+                          scene,
+                          selectedPrimitive.id,
+                          Number(event.target.value),
+                        ),
+                      )
+                    }
+                  />
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={readOnly}
+                    onClick={() => reorder('forward')}
+                  >
+                    <ArrowUp className="h-3.5 w-3.5" aria-hidden />
+                    {t('scenes.layerForward')}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={readOnly}
+                    onClick={() => reorder('backward')}
+                  >
+                    <ArrowDown className="h-3.5 w-3.5" aria-hidden />
+                    {t('scenes.layerBackward')}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={readOnly}
+                    onClick={duplicate}
+                  >
+                    <Copy className="h-3.5 w-3.5" aria-hidden />
+                    {t('scenes.duplicate')}
+                  </Button>
+                </div>
               </>
             )}
+
+            {selectedPrimitive.kind === 'label' ? (
+              <OpacityField
+                id="label-opacity"
+                value={selectedPrimitive.opacity}
+                disabled={readOnly}
+                onChange={(value) =>
+                  onSceneChange(
+                    updateShapeOpacity(scene, selectedPrimitive.id, value),
+                  )
+                }
+              />
+            ) : null}
+
             <Button
               type="button"
               size="sm"
@@ -565,6 +801,12 @@ export function SceneInspector({
               {t('scenes.deleteSelection')}
             </Button>
           </div>
+        ) : null}
+
+        {!selectedToken && !selectedPrimitive ? (
+          <p className="text-muted-foreground mt-2 text-xs">
+            {t('scenes.selectHint')}
+          </p>
         ) : null}
       </section>
 
@@ -578,12 +820,7 @@ export function SceneInspector({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                setDeleteSceneOpen(false);
-                onDeleteScene();
-              }}
-            >
+            <AlertDialogAction onClick={onDeleteScene}>
               {t('common.delete')}
             </AlertDialogAction>
           </AlertDialogFooter>
