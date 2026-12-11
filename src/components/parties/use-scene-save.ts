@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { sceneSaveBody } from '@/lib/parties/scene-save-body';
 import type { SceneRecord } from '@/lib/parties/scene-types';
 
 /**
@@ -44,26 +45,6 @@ export interface UseSceneSaveOptions {
   onSaved: (saved: SceneRecord) => void;
   onConflict: (remote: SceneRecord) => void;
   onError: () => void;
-}
-
-interface DraftBody {
-  name: string;
-  grid: SceneRecord['grid'];
-  background: SceneRecord['background'];
-  primitives: SceneRecord['primitives'];
-  tokens: SceneRecord['tokens'];
-  visibleToPlayers: boolean;
-}
-
-function bodyOf(scene: SceneRecord): DraftBody {
-  return {
-    name: scene.name,
-    grid: scene.grid,
-    background: scene.background,
-    primitives: scene.primitives,
-    tokens: scene.tokens,
-    visibleToPlayers: scene.visibleToPlayers,
-  };
 }
 
 async function fetchScene(
@@ -154,7 +135,7 @@ export function useSceneSave({
               'Content-Type': 'application/json',
               'If-Match': `"${rev}"`,
             },
-            body: JSON.stringify(bodyOf(draft)),
+            body: JSON.stringify(sceneSaveBody(draft)),
             ...(keepalive ? { keepalive: true } : {}),
           },
         );

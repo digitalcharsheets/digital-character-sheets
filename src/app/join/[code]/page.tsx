@@ -23,7 +23,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/context/language-context';
 import { useLocalAuth } from '@/context/local-auth-context';
-import { normalizeInviteCode } from '@/lib/parties/invite-code';
+import {
+  formatInviteCode,
+  normalizeInviteCode,
+} from '@/lib/parties/invite-code';
 import {
   currentPathname,
   loginPath,
@@ -119,7 +122,7 @@ export default function JoinTablePage() {
               <Input
                 id="join-code"
                 readOnly
-                value={code}
+                value={formatInviteCode(code)}
                 data-testid="join-code-value"
                 className="font-mono text-lg tracking-[0.2em]"
                 onFocus={(event) => event.currentTarget.select()}

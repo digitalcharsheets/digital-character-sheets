@@ -352,6 +352,9 @@ function normalizeGeometry(
     return { kind: 'polygon', points, holes };
   }
   if (value.holes !== undefined) invalid('holes are allowed for polygons only');
+  if (value.dash !== undefined && typeof value.dash !== 'boolean') {
+    invalid('primitive.dash must be a boolean');
+  }
   if (value.kind === 'polyline' && value.width !== undefined) {
     if (
       typeof value.width !== 'number' ||
@@ -363,9 +366,18 @@ function normalizeGeometry(
         `polyline.width must be ${SCENE_LIMITS.strokeWidthMin}…${SCENE_LIMITS.strokeWidthMax}`,
       );
     }
-    return { kind: 'polyline', points, width: value.width };
+    return {
+      kind: 'polyline',
+      points,
+      ...(value.width === undefined ? {} : { width: value.width }),
+      ...(value.dash === true ? { dash: true } : {}),
+    };
+  }
+  if (value.kind === 'polyline' && value.dash === true) {
+    return { kind: 'polyline', points, dash: true };
   }
   if (value.width !== undefined) invalid('width is allowed for polylines only');
+  if (value.dash !== undefined) invalid('dash is allowed for polylines only');
   return { kind: value.kind as 'polygon' | 'polyline', points };
 }
 

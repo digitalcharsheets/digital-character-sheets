@@ -1984,6 +1984,16 @@ export const openApiDocument = {
                 },
               },
               label: { type: 'string', maxLength: 80 },
+              width: {
+                type: 'number',
+                minimum: 0.1,
+                maximum: 2,
+                description: 'Polyline stroke width in cells; default 0.24.',
+              },
+              dash: {
+                type: 'boolean',
+                description: 'Dashed polyline.',
+              },
             },
             additionalProperties: false,
           },

@@ -11,6 +11,15 @@
 export const INVITE_CODE_LENGTH = 8;
 export const INVITE_CODE_RE = /^[0-9A-HJKMNP-TV-Z]{8}$/;
 
+/**
+ * Показать код группами по четыре: `KSKK-XQG4`. Ввод/хэш работают с
+ * нормализованным кодом без дефиса, дефисы — только для чтения вслух.
+ */
+export function formatInviteCode(code: string): string {
+  const normalized = normalizeInviteCode(code) ?? code;
+  return `${normalized.slice(0, 4)}-${normalized.slice(4)}`;
+}
+
 /** Нормализовать ввод человека; `null` — код не той формы. */
 export function normalizeInviteCode(value: unknown): string | null {
   if (typeof value !== 'string') return null;

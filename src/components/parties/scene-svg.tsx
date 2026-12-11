@@ -183,6 +183,9 @@ function ShapePrimitive({ primitive }: { primitive: ScenePrimitive }) {
         fill="none"
         stroke={strokeColor}
         strokeWidth={CELL * (primitive.width ?? (role === 'door' ? 0.2 : 0.24))}
+        strokeDasharray={
+          primitive.dash ? `${CELL * 0.22} ${CELL * 0.14}` : undefined
+        }
         strokeLinecap="round"
         strokeLinejoin="round"
         opacity={opacity}

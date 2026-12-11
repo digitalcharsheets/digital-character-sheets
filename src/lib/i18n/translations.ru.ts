@@ -36,7 +36,7 @@ export const ruTranslations = {
   'dashboard.joinDescription':
     'Вставьте код от мастера. Регистр, пробелы и дефисы не важны.',
   'dashboard.joinCodeLabel': 'Код приглашения',
-  'dashboard.joinCodePlaceholder': 'Например, K7F-2Q9',
+  'dashboard.joinCodePlaceholder': 'Например, KSKK-XQG4',
   'dashboard.joinSubmit': 'Продолжить',
   'dashboard.joinInvalid': 'Введите код приглашения от мастера.',
   // ─── dashboard: первый вход ───
@@ -1840,6 +1840,7 @@ export const ruTranslations = {
   'scenes.playerScreenOpen': 'Открыть экран',
   'scenes.playerScreenStale':
     'У мастера есть активный экран; попросите перевыпустить ссылку.',
+  'scenes.dashed': 'Пунктирная линия',
   'scenes.sceneName': 'Название сцены',
   'scenes.visibleToPlayers': 'Показывать игрокам',
   'scenes.visibleToPlayersHint':

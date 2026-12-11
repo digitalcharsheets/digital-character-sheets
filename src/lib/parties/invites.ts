@@ -38,7 +38,7 @@ import { listPartyRecords, updateParty } from './store';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export { normalizeInviteCode } from './invite-code';
+export { formatInviteCode, normalizeInviteCode } from './invite-code';
 export { hashInviteCode } from './invite-crypto';
 
 export interface InviteOptions {

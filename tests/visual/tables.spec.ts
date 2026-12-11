@@ -25,8 +25,9 @@ import {
  * бы снимок первого входа в параллельном проекте. Снимки списка используют
  * воркерские аккаунты с уже посеянными столами.
  */
-const INVITE_CODE = /^[0-9A-HJKMNP-TV-Z]{8}$/;
+const INVITE_CODE = /^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/;
 const FIXTURE_CODE = 'ABCD2345';
+const FIXTURE_CODE_FORMATTED = 'ABCD-2345';
 
 test.describe('столы: список', () => {
   test('/tables — en', { tag: '@fast' }, async ({ page, context }) => {
@@ -165,7 +166,7 @@ test.describe('вход по коду', () => {
 
       await expect(page.getByTestId('join-confirm')).toBeVisible();
       await expect(page.getByTestId('join-code-value')).toHaveValue(
-        FIXTURE_CODE,
+        FIXTURE_CODE_FORMATTED,
       );
       await expect(page.getByTestId('join-submit')).toBeEnabled();
       await expectNoRawI18nKeys(page, 'join (en)');

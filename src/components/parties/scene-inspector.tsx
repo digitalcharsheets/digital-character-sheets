@@ -33,6 +33,7 @@ import {
   reorderPrimitive,
   updateLabelSize,
   updateLabelText,
+  updatePolylineDash,
   updatePolylineWidth,
   updateShapeGeometry,
   updateShapeLabel,
@@ -743,16 +744,28 @@ export function SceneInspector({
             <p className="text-muted-foreground text-xs">
               {t('scenes.booleanHint')}
             </p>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={readOnly}
-              onClick={onDeleteSelection}
-            >
-              <Trash2 className="h-3.5 w-3.5" aria-hidden />
-              {t('scenes.deleteSelection')}
-            </Button>
+            <div className="flex flex-wrap gap-1.5">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={readOnly}
+                onClick={onDuplicate}
+              >
+                <Copy className="h-3.5 w-3.5" aria-hidden />
+                {t('scenes.duplicate')}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={readOnly}
+                onClick={onDeleteSelection}
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                {t('scenes.deleteSelection')}
+              </Button>
+            </div>
           </div>
         ) : null}
 
@@ -881,6 +894,25 @@ export function SceneInspector({
 
                 {selectedPrimitive.kind === 'polyline' ? (
                   <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <Label htmlFor="primitive-dash">
+                        {t('scenes.dashed')}
+                      </Label>
+                      <Switch
+                        id="primitive-dash"
+                        checked={selectedPrimitive.dash === true}
+                        disabled={readOnly}
+                        onCheckedChange={(checked) =>
+                          onSceneChange(
+                            updatePolylineDash(
+                              scene,
+                              selectedPrimitive.id,
+                              checked,
+                            ),
+                          )
+                        }
+                      />
+                    </div>
                     <Label htmlFor="primitive-stroke">
                       {t('scenes.strokeWidth')}
                     </Label>

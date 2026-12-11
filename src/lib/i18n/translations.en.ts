@@ -36,7 +36,7 @@ export const enTranslations = {
   'dashboard.joinDescription':
     'Paste the code from your GM. Case, spaces and dashes do not matter.',
   'dashboard.joinCodeLabel': 'Invite code',
-  'dashboard.joinCodePlaceholder': 'For example, K7F-2Q9',
+  'dashboard.joinCodePlaceholder': 'For example, KSKK-XQG4',
   'dashboard.joinSubmit': 'Continue',
   'dashboard.joinInvalid': 'Enter the invite code from your GM.',
   // ─── dashboard: first run ───
@@ -1833,6 +1833,7 @@ export const enTranslations = {
   'scenes.playerScreenOpen': 'Open screen',
   'scenes.playerScreenStale':
     'The GM has an active screen; ask them to reissue the link.',
+  'scenes.dashed': 'Dashed line',
   'scenes.sceneName': 'Scene name',
   'scenes.visibleToPlayers': 'Show to players',
   'scenes.visibleToPlayersHint':

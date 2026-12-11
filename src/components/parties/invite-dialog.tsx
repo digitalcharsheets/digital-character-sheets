@@ -26,6 +26,7 @@ import {
   matchGrantPreset,
   type GrantPresetId,
 } from '@/lib/parties/grant-presets';
+import { formatInviteCode } from '@/lib/parties/invite-code';
 import type { PartyMemberView, PartyView } from '@/lib/parties/types';
 import { qrSvgDataUrl } from '@/lib/qr-svg';
 import { joinPath } from '@/lib/routes';
@@ -246,7 +247,7 @@ export function InvitePanel({
               id="invite-code"
               data-testid="invite-code"
               readOnly
-              value={invite.code}
+              value={formatInviteCode(invite.code)}
               className="font-mono text-lg tracking-[0.2em]"
               onFocus={(event) => event.currentTarget.select()}
             />

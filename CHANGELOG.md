@@ -18,6 +18,30 @@ This file does not list plugin versions or game-specific changes after 0.7.0.
 Before 0.7.0, when plugins had no versions of their own, game changes were part
 of the app release and remain in the history below.
 
+## [0.41.6] - 2026-12-11
+
+### Fixed
+
+- **Initiative now saves.** The client save body forgot the `initiative` field,
+  so toggling the tracker changed the draft but the PATCH never carried it and
+  the TV never saw it. The body builder is extracted and unit-tested together
+  with visibility; enabling the tracker and pressing Save now persists round,
+  turn and entries.
+- **Duplicate player tokens.** Ctrl/Cmd+D (and the Duplicate button in the
+  token inspector) now duplicates the selected token — including PC tokens —
+  with a half-cell offset, a new id and the same link/size/HP; previously only
+  primitives could be duplicated.
+
+### Added
+
+- **Dashed lines.** Polylines (walls, paths) have a “Dashed line” switch in the
+  inspector; the flag is part of the scene JSON (`dash: true`) and is rendered
+  with the same thickness control.
+- **Grouped invite code.** The 8-character code is displayed as `KSKK-XQG4`
+  (four plus four) everywhere — invite dialog, named invites and the
+  `/join/<code>` page; input still accepts it with or without hyphens, spaces
+  and lowercase, and the join placeholder shows the same shape.
+
 ## [0.41.5] - 2026-12-11
 
 ### Added

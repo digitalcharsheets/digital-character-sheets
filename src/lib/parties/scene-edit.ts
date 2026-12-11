@@ -691,6 +691,19 @@ function updatePrimitiveById(
 }
 
 /** Масштаб текста метки: 0.5…3 (шаг не ограничен, округляем до сотых). */
+/** Включить/выключить пунктир у линии. */
+export function updatePolylineDash(
+  scene: SceneRecord,
+  id: string,
+  dash: boolean,
+): SceneRecord {
+  return updatePrimitiveById(scene, id, (primitive) =>
+    primitive.kind === 'polyline'
+      ? { ...primitive, ...(dash ? { dash: true } : { dash: undefined }) }
+      : primitive,
+  );
+}
+
 export function updateLabelSize(
   scene: SceneRecord,
   id: string,
@@ -982,6 +995,31 @@ export function resizePrimitiveInGrid(
 }
 
 /** Вставить копии примитивов из буфера, выдав им новые ids. */
+export interface DuplicatedTokens {
+  scene: SceneRecord;
+  ids: string[];
+}
+
+/** Дублировать токены со сдвигом (игроки/враги на поле). */
+export function duplicateTokens(
+  scene: SceneRecord,
+  ids: string[],
+  offset = SCENE_SNAP,
+): DuplicatedTokens {
+  const selected = scene.tokens.filter((token) => ids.includes(token.id));
+  if (selected.length === 0) return { scene, ids: [] };
+  const copies = selected.map((token) => ({
+    ...token,
+    id: newSceneTokenId(),
+    x: clamp(snapCell(token.x + offset), 0, scene.grid.cols - token.size),
+    y: clamp(snapCell(token.y + offset), 0, scene.grid.rows - token.size),
+  }));
+  return {
+    scene: { ...scene, tokens: [...scene.tokens, ...copies] },
+    ids: copies.map((token) => token.id),
+  };
+}
+
 export function insertPrimitives(
   scene: SceneRecord,
   primitives: ScenePrimitive[],

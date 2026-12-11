@@ -12,6 +12,7 @@ import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/context/language-context';
 import { usePartyResource } from '@/hooks/use-party-resource';
 import { useToast } from '@/hooks/use-toast';
+import { formatInviteCode } from '@/lib/parties/invite-code';
 import type {
   NamedInviteStatus,
   NamedInviteView,
@@ -189,7 +190,7 @@ export function NamedInvitesSection({ partyId }: { partyId: string }) {
           <div className="flex flex-col gap-2 sm:flex-row">
             <Input
               readOnly
-              value={issued.code}
+              value={formatInviteCode(issued.code)}
               data-testid="named-invite-code"
               className="font-mono text-sm tracking-[0.2em]"
               onFocus={(event) => event.currentTarget.select()}

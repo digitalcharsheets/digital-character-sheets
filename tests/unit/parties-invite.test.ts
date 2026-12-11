@@ -6,6 +6,7 @@ import { getPartyFile } from '@/lib/data-dir';
 import { newUid } from '@/lib/ids';
 import {
   findPartyByInviteCode,
+  formatInviteCode,
   hashInviteCode,
   issueInvite,
   joinPartyByCode,
@@ -34,6 +35,8 @@ beforeEach(() => {
 describe('код приглашения', () => {
   it('нормализует регистр, дефисы и похожие буквы', () => {
     expect(normalizeInviteCode('abcd-efgh')).toBe('ABCDEFGH');
+    expect(formatInviteCode('KSKKXQG4')).toBe('KSKK-XQG4');
+    expect(formatInviteCode('kskk-xqg4')).toBe('KSKK-XQG4');
     expect(normalizeInviteCode(' ABCD EFGH ')).toBe('ABCDEFGH');
     expect(normalizeInviteCode('OOOO-IIII')).toBe('00001111');
     expect(normalizeInviteCode('OOOO-LLLL')).toBe('00001111');

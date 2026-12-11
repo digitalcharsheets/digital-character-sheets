@@ -59,6 +59,8 @@ export type SceneShapePrimitive = SceneShapeBase &
         points: ScenePoint[];
         /** Толщина линии в клетках, 0.1…2; по умолчанию 0.24. */
         width?: number;
+        /** Пунктирная линия (стены/дорожки). */
+        dash?: boolean;
       }
   );
 

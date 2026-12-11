@@ -15,6 +15,7 @@ import {
 } from '@/lib/parties/scene-boolean';
 import {
   duplicatePrimitives,
+  duplicateTokens,
   insertPrimitives,
   removePrimitive,
   removeToken,
@@ -325,7 +326,14 @@ export function SceneEditor({
   }, [mutate, scene]);
 
   const duplicateSelection = useCallback(() => {
-    if (!scene || selection?.kind !== 'primitive') return;
+    if (!scene || !selection) return;
+    if (selection.kind === 'token') {
+      const { scene: next, ids } = duplicateTokens(scene, [selection.id]);
+      if (ids.length === 0) return;
+      mutate(next);
+      setSelection({ kind: 'token', id: ids[0] });
+      return;
+    }
     const { scene: next, ids } = duplicatePrimitives(scene, selection.ids);
     if (ids.length === 0) return;
     mutate(next);
