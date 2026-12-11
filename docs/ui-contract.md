@@ -246,6 +246,19 @@ The palette board mirrors this page and the tokens above; open it
 when building a new screen, and copy the component anatomy rather than a
 one-off class: [theme-palette.html](/ui/theme-palette.html).
 
+## Scene map content palette
+
+The scene map (the public TV screen and the editor canvas) is content, not
+interface: it is drawn from `src/components/parties/scene-palette.ts` with
+fixed colours, so the light and warm themes change the panels around the map
+but not the drawn "stone", matching the agreed mockup. This is the same kind of
+exception as the avatar identity palette: every literal carries an explicit
+`ui-kit: allow — карта: …` marker, so the colour gate sees it as intentional.
+Map text keeps a dark halo (`tokenLabelHalo`), so token labels stay readable on
+any background. Panels, badges and controls around the map use the normal
+tokens; there is no TV-specific theme — the screen switches the same global
+light/dark/warm.
+
 ## Drift guard
 
 The table below is machine-readable and checked against `src/app/globals.css`

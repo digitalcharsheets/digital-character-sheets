@@ -438,6 +438,17 @@ These suites cover the sheet revision, conflict and freshness behaviour:
 
 ## Visual regression
 
+The public display screen and the scene editor are covered by
+`tests/visual/display.spec.ts`, `scene-editor.spec.ts` and
+`scene-editor.tablet.spec.ts`. The visual setup seeds a dedicated
+`visual-display` account with a party, a vector scene, an active-scene link and
+a display token, so the TV snapshot is the real public payload (the hidden
+token is filtered out) and the editor is opened through `?tab=scenes`. The TV
+shot sets its viewport to 1920×1080 inside the desktop project, because the
+screen is not a separate Playwright project.
+
+
+
 Playwright renders the app in Chromium and compares screenshots with the
 baselines. Host screens keep theirs in `tests/visual/__screenshots__/`; a game
 plugin keeps its own inside the plugin folder, next to the spec:

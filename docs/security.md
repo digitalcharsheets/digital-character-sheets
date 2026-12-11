@@ -449,6 +449,37 @@ URLs.
 `no-store`, `no-referrer`), because the bearer token is part of the URL. See
 [sharing.md](sharing.md) and [`next.config.ts`](../next.config.ts).
 
+## Public display links and scene data
+
+A table can expose a read-only screen for a TV or a tablet: `/display/<token>`
+plus `GET /api/display/<token>`. The link is a bearer credential, so:
+
+- the token is 32 random bytes (43 base64url characters); `party.json` keeps
+  only its SHA-256, the token is shown to the owner-GM once, and "show it
+  again" means reissuing — never reading the disk;
+- one link per table: reissuing replaces the hash (the previous address stops
+  working immediately), revoking removes it. Both are owner-GM-only, and an
+  archived table is read-only for them too;
+- every refusal is the same `404`: unknown, revoked or expired token, archived
+  table, blocked owner. The screen never confirms that a token existed;
+- the payload is an allowlist, not a filtered copy of the party: no uid, email,
+  `ownerUid`, GM notes, handouts, journal, documents, full sheets or the token
+  hash. Hidden scene tokens and `showHp: false` vitals are removed on the
+  server before the response is built, so CSS cannot leak them;
+- NPC/enemy vitals additionally need a players-visible grant: a visible token
+  linked to a hidden NPC shows the label but no HP. PC cards use the plugin's
+  `partySummary` only;
+- headers are `Cache-Control: no-store`, `X-Robots-Tag: noindex, nofollow,
+  noarchive` and `Referrer-Policy: no-referrer`. The public endpoint is rate
+  limited per IP (120 requests/minute), and its `ETag` is computed over the
+  response body, so polling gets `304` without a body;
+- the screen is read-only: no mutation endpoint accepts the display token, the
+  page sends no credentials, and theme/language switches are device-local;
+- scene JSON is validated server-side before every write (grid 24×16, at most
+  300 primitives, 64 tokens, 64 points per primitive, coordinates snapped to
+  0.5 of a cell). The editor saves with a per-scene `If-Match`, so one browser
+  cannot silently overwrite another.
+
 ## Secret rotation and incident response
 
 Secrets and where they live:

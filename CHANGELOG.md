@@ -18,6 +18,61 @@ This file does not list plugin versions or game-specific changes after 0.7.0.
 Before 0.7.0, when plugins had no versions of their own, game changes were part
 of the app release and remain in the history below.
 
+## [0.40.0] - 2026-12-11
+
+### Added
+
+- **Vector scenes per table.** A GM keeps several locations
+  (`parties/<id>/scenes/<sceneId>.json`): a 24×16 cell grid, fixed primitives
+  (floor, wall, door, water, hazard, label), up to 300 primitives and 64 tokens
+  (`pc | npc | enemy`, 1 or 2 cells, visibility and `showHp`), one active scene
+  per table. Scene writes are validated on the server (grid, points, snapped
+  coordinates, total limits) and saved with a per-scene `If-Match`; scene edits
+  bump `party.scenesRev`, not the party `rev`.
+- **Scenes tab in the table screen** (GM only, `?tab=scenes`): scene list, SVG
+  canvas with select/drag/draw tools, 0.5-cell snapping, inspector for the
+  scene and the selected token or shape, undo/redo, keyboard delete, autosave
+  on pause, one-click "Show on screen". The phone view is read-only.
+- **Read-only display link.** The owner-GM issues, rotates or revokes a bearer
+  link; the 32-byte token is shown once and only its SHA-256 is stored in
+  `party.json`. `GET /api/display/<token>` returns a public allowlist payload
+  (table name/edition/last session, the active scene without hidden tokens, PC
+  vitals from `partySummary`, visible NPC/enemy summaries only with
+  `showHp: true` and a players-visible grant, and initiative rows of visible
+  tokens) with an `ETag`, rate limiting and `no-store`/`noindex`/`no-referrer`
+  headers. Any refusal — unknown, revoked, expired, archived or blocked owner —
+  is the same `404`.
+- **`/display/<token>` screen** for a TV or tablet: full-bleed layout without
+  the site header, map, party panel, "on stage" panel and initiative strip,
+  RU/EN switch, the three global themes (light/dark/warm), fullscreen, Screen
+  Wake Lock and polling every 2.5 s (a `304` keeps the current frame); a
+  revoked link switches the open screen to an "unavailable" view.
+
+### Changed
+
+- `party.json` gains optional `scenesRev`, `activeSceneId`, `display` and
+  `initiative`; records written before 0.40.0 are read with defaults, so no
+  schema version bump and no migration are needed.
+- Table tabs are addressable for `?tab=scenes` (GM only; a player's deep link
+  falls back to Overview).
+
+### Security
+
+- Hidden scene tokens and `showHp: false` vitals are filtered on the server
+  before the display payload leaves; the allowlist never includes uid, email,
+  GM notes, handouts, journal, documents, full sheets or the token hash.
+- The display endpoint is rate limited per IP, marked `noindex`/`no-referrer`
+  and never cached; the editor validates every merged scene server-side, and
+  the display token cannot be recovered from disk.
+
+### Documentation
+
+- `docs/api.md` (scene and display endpoints), `docs/data-storage.md` (scenes
+  directory, `display`/`initiative` fields), `docs/security.md` (display link
+  threat model), `docs/parties.md` (the `/display/<token>` route),
+  `docs/ui-contract.md` (map content palette), `docs/testing.md` (visual
+  coverage), `docs/decisions.md` (D39, D40) and the OpenAPI document.
+
 ## [0.39.5] - 2026-12-11
 
 ### Added
