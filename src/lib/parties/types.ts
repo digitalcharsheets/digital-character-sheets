@@ -247,6 +247,8 @@ export interface DisplayPartyCardView {
 export interface DisplayTokenView {
   id: string;
   kind: SceneTokenKind;
+  /** Для PC: участник стола, чтобы подсветить его карточку на экране. */
+  memberId?: string;
   label: string;
   x: number;
   y: number;

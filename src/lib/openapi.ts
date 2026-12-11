@@ -2300,6 +2300,12 @@ export const openApiDocument = {
             pattern: '^tk_[0-9A-HJKMNP-TV-Z]{10}$',
           },
           kind: { type: 'string', enum: ['pc', 'npc', 'enemy'] },
+          memberId: {
+            type: 'string',
+            pattern: '^m_[0-9A-HJKMNP-TV-Z]{10}$',
+            description:
+              'PC token owner, so the screen can highlight the matching party card.',
+          },
           label: { type: 'string' },
           x: { type: 'number' },
           y: { type: 'number' },

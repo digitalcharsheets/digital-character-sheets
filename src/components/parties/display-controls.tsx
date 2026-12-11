@@ -1,0 +1,129 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+
+import { Coffee, Maximize, Minimize, Moon, Sun } from 'lucide-react';
+import { useTheme } from 'next-themes';
+
+import { SCENE_PALETTE } from '@/components/parties/scene-palette';
+import { Button } from '@/components/ui/button';
+import { useTranslation } from '@/context/language-context';
+import { cn } from '@/lib/utils';
+
+const THEMES = [
+  { id: 'dark', icon: Moon, label: 'common.themeDark' },
+  { id: 'light', icon: Sun, label: 'common.themeLight' },
+  { id: 'warm', icon: Coffee, label: 'common.themeLightWarm' },
+] as const;
+
+/**
+ * Переключатели экрана: язык, три глобальные темы и полный экран.
+ *
+ * Тема не «своя ТВ-тема», а та же light/dark/warm, что в приложении: экран
+ * пишет выбор в тот же `next-themes` ключ, поэтому устройство запоминает его
+ * для всех страниц. Язык меняет только это устройство (`setLanguage` пишет
+ * cookie), в стол ничего не сохраняется. `mounted` гасит расхождение
+ * гидратации: сервер не знает выбранную тему.
+ */
+export function DisplayControls() {
+  const { language, setLanguage, t } = useTranslation();
+  const { theme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+    const sync = () => setFullscreen(Boolean(document.fullscreenElement));
+    sync();
+    document.addEventListener('fullscreenchange', sync);
+    return () => document.removeEventListener('fullscreenchange', sync);
+  }, []);
+
+  const toggleFullscreen = useCallback(async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch {
+      // Браузер может запретить fullscreen без жеста — экран остаётся как был.
+    }
+  }, []);
+
+  return (
+    <div className="flex items-center gap-1.5">
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="text-xs font-bold"
+        onClick={() => setLanguage(language === 'en' ? 'ru' : 'en')}
+        aria-label={t('display.language')}
+      >
+        {language === 'en' ? 'EN' : 'RU'}
+      </Button>
+      <div
+        role="group"
+        aria-label={t('display.theme')}
+        className="border-border flex items-center gap-0.5 rounded-md border p-0.5"
+      >
+        {THEMES.map(({ id, icon: Icon, label }) => (
+          <Button
+            key={id}
+            type="button"
+            variant={mounted && theme === id ? 'secondary' : 'ghost'}
+            size="icon-sm"
+            aria-pressed={mounted && theme === id}
+            aria-label={t(label)}
+            onClick={() => setTheme(id)}
+          >
+            <Icon className="h-4 w-4" aria-hidden />
+          </Button>
+        ))}
+      </div>
+      <Button
+        type="button"
+        variant="outline"
+        size="icon-sm"
+        onClick={() => void toggleFullscreen()}
+        aria-label={
+          fullscreen ? t('display.exitFullscreen') : t('display.fullscreen')
+        }
+      >
+        {fullscreen ? (
+          <Minimize className="h-4 w-4" aria-hidden />
+        ) : (
+          <Maximize className="h-4 w-4" aria-hidden />
+        )}
+      </Button>
+    </div>
+  );
+}
+
+/** Легенда карты: цвета контента, поэтому подписи короткие и без статусов. */
+export function SceneLegend({ className }: { className?: string }) {
+  const { t } = useTranslation();
+  const items: Array<{ label: string; color: string }> = [
+    { label: t('display.legendFloor'), color: SCENE_PALETTE.floor },
+    { label: t('display.legendWall'), color: SCENE_PALETTE.wallEdge },
+    { label: t('display.legendWater'), color: SCENE_PALETTE.water },
+    { label: t('display.legendHazard'), color: SCENE_PALETTE.hazardEdge },
+  ];
+  return (
+    <ul
+      className={cn(
+        'border-border bg-card/90 text-muted-foreground flex items-center gap-3 rounded-md border px-2.5 py-1 text-[11px] backdrop-blur',
+        className,
+      )}
+    >
+      {items.map((item) => (
+        <li key={item.label} className="flex items-center gap-1.5">
+          <span
+            aria-hidden
+            className="h-2.5 w-2.5 rounded-sm"
+            style={{ backgroundColor: item.color }}
+          />
+          {item.label}
+        </li>
+      ))}
+    </ul>
+  );
+}

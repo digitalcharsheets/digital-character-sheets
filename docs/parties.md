@@ -34,6 +34,7 @@ invites, documents) is described in [api.md](api.md) and
 | `/tables/[id]/character/[memberId]/[characterId]` | Read-only sheet through a grant |
 | `/join/[code]` | Join confirmation; the membership is created only by `POST` |
 | `/archive` | Archive page in the order **Characters → Tables → Trash**; `?tab=archive\|tables\|trash` selects it |
+| `/display/[token]` | Public read-only screen for a TV/tablet (bearer token, no sign-in): active scene, party vitals, visible NPC/enemies and initiative; polls `/api/display/{token}` every 2.5 s with `ETag`, revokes and archives answer `404` |
 
 The **Tables (N)** popover in a sheet header can also start **Join by code**:
 the code opens the same `/join/<code>` confirmation, and the sheet can be
@@ -42,6 +43,15 @@ attached from the table afterwards.
 The dashboard, `/tables`, `/tables/[id]` and `/settings` use the standard content
 width; the creation wizard uses the wide column and the join confirmation the
 auth column ([architecture.md](architecture.md#page-shell-and-widths)).
+
+The display screen (`/display/[token]`) is a separate full-bleed page without
+the site header or footer: it is meant for a TV or a tablet standing on the
+table. It has its own theme (light/dark/warm — the same global preference) and
+RU/EN switch, keeps the screen awake with the Screen Wake Lock API, and shows
+only what the server allowlisted: hidden tokens and `showHp: false` vitals never
+reach the page. The GM issues, rotates and revokes the link from the table; the
+token is shown once and only its hash is stored, so an existing link is
+re-issued rather than recovered.
 
 ## First run and dashboard
 

@@ -1,0 +1,278 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+import { BrandMark } from '@/components/brand-mark';
+import {
+  DisplayControls,
+  SceneLegend,
+} from '@/components/parties/display-controls';
+import {
+  DisplayInitiativeStrip,
+  DisplayPartyPanel,
+  DisplayStagePanel,
+} from '@/components/parties/display-panels';
+import { DisplayUnavailable } from '@/components/parties/display-unavailable';
+import { SceneSvg } from '@/components/parties/scene-svg';
+import { useTranslation } from '@/context/language-context';
+import { getGameMark } from '@/games/favicons';
+import { pluginEditionLabel } from '@/games/plugin-api';
+import { getPluginManifest } from '@/games/plugin-manifests';
+import type { DisplayPayload } from '@/lib/parties/types';
+import { wakeLockController } from '@/lib/screen-wake-lock';
+
+/**
+ * ─── LANDMARK: DISPLAY SCREEN (/display/<token>) ──────────────────────────
+ * Read-only ТВ-экран: карта, партия, видимые NPC/враги и инициатива. Экран
+ * не мутирует данные — только опрашивает публичный payload раз в 2,5 с с
+ * `If-None-Match` (ответ `304` без тела) и заново запрашивает Wake Lock,
+ * чтобы телевизор не засыпал.
+ *
+ * 404 на опрос означает, что ссылку отозвали или стол архивировали: экран
+ * переходит на «недоступно» без перезагрузки. Ошибки сети — «переподключение»,
+ * экран не теряет последний кадр.
+ *
+ * Первый кадр рендерится из серверного payload, поэтому нет вспышки пустого
+ * экрана; клиент обновляет его на монтировании.
+ */
+
+const POLL_INTERVAL_MS = 2500;
+const POLL_SECONDS = POLL_INTERVAL_MS / 1000;
+
+type Connection = 'live' | 'reconnecting' | 'gone';
+
+function useDisplayPolling(token: string, initialPayload: DisplayPayload) {
+  const [payload, setPayload] = useState(initialPayload);
+  const [connection, setConnection] = useState<Connection>('live');
+  const etagRef = useRef<string | null>(null);
+
+  const poll = useCallback(async () => {
+    if (
+      typeof document !== 'undefined' &&
+      document.visibilityState === 'hidden'
+    ) {
+      return;
+    }
+    try {
+      const response = await fetch(
+        `/api/display/${encodeURIComponent(token)}`,
+        {
+          cache: 'no-store',
+          headers: etagRef.current
+            ? { 'if-none-match': etagRef.current }
+            : undefined,
+        },
+      );
+      if (response.status === 404) {
+        setConnection('gone');
+        return;
+      }
+      if (response.status === 304) {
+        setConnection('live');
+        return;
+      }
+      if (!response.ok) throw new Error(`display poll ${response.status}`);
+      const body = (await response.json()) as { display?: DisplayPayload };
+      if (!body.display) throw new Error('display payload is empty');
+      etagRef.current = response.headers.get('etag');
+      setPayload(body.display);
+      setConnection('live');
+    } catch {
+      setConnection((current) =>
+        current === 'gone' ? current : 'reconnecting',
+      );
+    }
+  }, [token]);
+
+  useEffect(() => {
+    // Первый опрос — таймером, а не в теле эффекта: состояние ставит callback,
+    // и запуск не превращается в каскадный рендер синхронно с монтированием.
+    const kickoff = window.setTimeout(() => void poll(), 0);
+    const interval = window.setInterval(() => void poll(), POLL_INTERVAL_MS);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void poll();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearTimeout(kickoff);
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [poll]);
+
+  return { payload, connection };
+}
+
+/** Экран держит бодрствование устройства: это общий экран, а не вкладка. */
+function useKeepAwake() {
+  useEffect(() => {
+    wakeLockController.setEnabled(true);
+    return () => wakeLockController.setEnabled(false);
+  }, []);
+}
+
+export function DisplayScreen({
+  token,
+  initialPayload,
+}: {
+  token: string;
+  initialPayload: DisplayPayload;
+}) {
+  const { t, tUnsafe, language } = useTranslation();
+  const { payload, connection } = useDisplayPolling(token, initialPayload);
+  useKeepAwake();
+
+  if (connection === 'gone') return <DisplayUnavailable />;
+
+  const scene = payload.scene;
+  const tokens = scene?.tokens ?? [];
+  const initiative = payload.initiative;
+  const turnTokenId = initiative?.turnTokenId ?? null;
+  const turnToken = tokens.find((item) => item.id === turnTokenId) ?? null;
+  const turnMemberId = turnToken?.memberId ?? null;
+
+  const manifest = getPluginManifest(payload.party.systemId);
+  const editionLabel = manifest
+    ? pluginEditionLabel(manifest, language, tUnsafe)
+    : payload.party.systemId;
+
+  const meta = [
+    editionLabel,
+    payload.party.lastSessionAt
+      ? `${t('display.lastSession')} · ${payload.party.lastSessionAt}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  return (
+    <div
+      data-testid="display-screen"
+      className="bg-background text-foreground flex min-h-dvh flex-col"
+    >
+      <header className="border-border flex flex-wrap items-center gap-4 border-b px-6 py-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <BrandMark
+            src={getGameMark(payload.party.systemId)}
+            className="h-10 w-10 max-w-none shrink-0"
+          />
+          <div className="min-w-0">
+            <p className="max-w-80 truncate text-xl font-semibold">
+              {payload.party.name}
+            </p>
+            {meta ? (
+              <p className="text-muted-foreground truncate text-xs">{meta}</p>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="min-w-0 flex-1 text-center">
+          <p className="text-muted-foreground text-[10px] font-semibold tracking-widest uppercase">
+            {t('display.scene')}
+          </p>
+          <p className="truncate text-lg font-semibold">
+            {scene?.name ?? t('display.emptyScene')}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <span
+            role="status"
+            className="border-border bg-card text-muted-foreground flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-semibold"
+          >
+            <span
+              aria-hidden
+              className={
+                connection === 'live'
+                  ? 'bg-success h-2 w-2 rounded-full'
+                  : 'bg-warning h-2 w-2 rounded-full'
+              }
+            />
+            {connection === 'live'
+              ? t('display.live')
+              : t('display.reconnecting')}
+          </span>
+          {initiative ? (
+            <span className="text-muted-foreground text-sm tabular-nums">
+              {t('display.round', { round: initiative.round })}
+            </span>
+          ) : null}
+          {turnToken ? (
+            <span className="text-sm font-semibold">
+              {t('display.turnOf', { name: turnToken.label })}
+            </span>
+          ) : null}
+        </div>
+
+        <DisplayControls />
+      </header>
+
+      <main className="grid min-h-0 flex-1 grid-cols-1 gap-4 p-4 md:grid-cols-2 lg:grid-cols-[minmax(220px,20%)_minmax(0,1fr)_minmax(220px,20%)]">
+        <div className="order-2 min-h-0 lg:order-1">
+          <DisplayPartyPanel
+            cards={payload.partyCards}
+            turnMemberId={turnMemberId}
+          />
+        </div>
+
+        <section className="border-border bg-card order-1 flex min-h-0 flex-col overflow-hidden rounded-lg border md:col-span-2 lg:order-2 lg:col-span-1">
+          <div className="border-border text-muted-foreground flex items-center justify-between border-b px-4 py-2 text-xs">
+            <span className="truncate">
+              {scene?.name ?? t('display.emptyScene')}
+            </span>
+            {scene ? (
+              <span className="shrink-0 tabular-nums">
+                {t('display.grid', {
+                  size: scene.grid.size,
+                  unit:
+                    scene.grid.unit === 'ft'
+                      ? t('display.unitFt')
+                      : t('display.unitM'),
+                  cols: scene.grid.cols,
+                  rows: scene.grid.rows,
+                })}
+              </span>
+            ) : null}
+          </div>
+          <div className="relative min-h-0 flex-1">
+            {scene ? (
+              <SceneSvg
+                scene={scene}
+                turnTokenId={turnTokenId}
+                className="absolute inset-0"
+              />
+            ) : (
+              <div className="flex h-full min-h-60 flex-col items-center justify-center gap-2 px-6 text-center">
+                <p className="text-lg font-semibold">
+                  {t('display.emptyScene')}
+                </p>
+                <p className="text-muted-foreground max-w-md text-sm">
+                  {t('display.emptySceneHint')}
+                </p>
+              </div>
+            )}
+            {scene ? (
+              <SceneLegend className="absolute bottom-3 left-3" />
+            ) : null}
+          </div>
+        </section>
+
+        <div className="order-3 min-h-0 md:col-span-2 lg:col-span-1">
+          <DisplayStagePanel tokens={tokens} turnTokenId={turnTokenId} />
+        </div>
+      </main>
+
+      <footer className="border-border flex flex-wrap items-center gap-4 border-t px-6 py-2.5">
+        <DisplayInitiativeStrip initiative={initiative} tokens={tokens} />
+        <div className="ml-auto flex shrink-0 flex-col items-end">
+          <span className="text-muted-foreground text-[11px]">
+            {t('display.autoRefresh', { seconds: POLL_SECONDS })}
+          </span>
+          <span className="text-muted-foreground text-[11px]">
+            {t('display.hiddenHint')}
+          </span>
+        </div>
+      </footer>
+    </div>
+  );
+}

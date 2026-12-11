@@ -82,6 +82,9 @@ async function buildScene(
     const view: DisplayTokenView = {
       id: token.id,
       kind: token.kind,
+      ...(token.kind === 'pc' && token.memberId
+        ? { memberId: token.memberId }
+        : {}),
       label: token.label,
       x: token.x,
       y: token.y,
