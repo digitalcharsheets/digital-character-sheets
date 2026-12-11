@@ -1932,6 +1932,16 @@ export const openApiDocument = {
               w: { type: 'number', minimum: 0.5 },
               h: { type: 'number', minimum: 0.5 },
               label: { type: 'string', maxLength: 80 },
+              dash: {
+                type: 'boolean',
+                description: 'Dashed contour (any shape, not only polylines).',
+              },
+              dashSpacing: {
+                type: 'number',
+                minimum: 1,
+                maximum: 10,
+                description: 'Dash gap in line widths; default 2.',
+              },
             },
             additionalProperties: false,
           },
@@ -1951,6 +1961,16 @@ export const openApiDocument = {
               rx: { type: 'number', minimum: 0.5 },
               ry: { type: 'number', minimum: 0.5 },
               label: { type: 'string', maxLength: 80 },
+              dash: {
+                type: 'boolean',
+                description: 'Dashed contour (any shape, not only polylines).',
+              },
+              dashSpacing: {
+                type: 'number',
+                minimum: 1,
+                maximum: 10,
+                description: 'Dash gap in line widths; default 2.',
+              },
             },
             additionalProperties: false,
           },
@@ -1992,7 +2012,13 @@ export const openApiDocument = {
               },
               dash: {
                 type: 'boolean',
-                description: 'Dashed polyline.',
+                description: 'Dashed contour (any shape, not only polylines).',
+              },
+              dashSpacing: {
+                type: 'number',
+                minimum: 1,
+                maximum: 10,
+                description: 'Dash gap in line widths; default 2.',
               },
             },
             additionalProperties: false,

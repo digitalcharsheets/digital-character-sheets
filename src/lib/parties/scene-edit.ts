@@ -691,16 +691,32 @@ function updatePrimitiveById(
 }
 
 /** Масштаб текста метки: 0.5…3 (шаг не ограничен, округляем до сотых). */
-/** Включить/выключить пунктир у линии. */
-export function updatePolylineDash(
+/** Включить/выключить пунктирный контур у любой фигуры. */
+export function updateShapeDash(
   scene: SceneRecord,
   id: string,
   dash: boolean,
 ): SceneRecord {
   return updatePrimitiveById(scene, id, (primitive) =>
-    primitive.kind === 'polyline'
+    'role' in primitive
       ? { ...primitive, ...(dash ? { dash: true } : { dash: undefined }) }
       : primitive,
+  );
+}
+
+/** Интервал пунктира в толщинах линии: 1…10. */
+export function updateShapeDashSpacing(
+  scene: SceneRecord,
+  id: string,
+  spacing: number,
+): SceneRecord {
+  const clamped = clamp(
+    Math.round(spacing * 10) / 10,
+    SCENE_LIMITS.dashSpacingMin,
+    SCENE_LIMITS.dashSpacingMax,
+  );
+  return updatePrimitiveById(scene, id, (primitive) =>
+    'role' in primitive ? { ...primitive, dashSpacing: clamped } : primitive,
   );
 }
 

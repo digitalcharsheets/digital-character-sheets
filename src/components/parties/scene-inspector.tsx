@@ -33,8 +33,9 @@ import {
   reorderPrimitive,
   updateLabelSize,
   updateLabelText,
-  updatePolylineDash,
   updatePolylineWidth,
+  updateShapeDash,
+  updateShapeDashSpacing,
   updateShapeGeometry,
   updateShapeLabel,
   updateShapeOpacity,
@@ -892,27 +893,48 @@ export function SceneInspector({
                   </p>
                 ) : null}
 
-                {selectedPrimitive.kind === 'polyline' ? (
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <Label htmlFor="primitive-dash">
-                        {t('scenes.dashed')}
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <Label htmlFor="primitive-dash">{t('scenes.dashed')}</Label>
+                    <Switch
+                      id="primitive-dash"
+                      checked={selectedPrimitive.dash === true}
+                      disabled={readOnly}
+                      onCheckedChange={(checked) =>
+                        onSceneChange(
+                          updateShapeDash(scene, selectedPrimitive.id, checked),
+                        )
+                      }
+                    />
+                  </div>
+                  {selectedPrimitive.dash ? (
+                    <>
+                      <Label htmlFor="primitive-dash-spacing">
+                        {t('scenes.dashSpacing')}
                       </Label>
-                      <Switch
-                        id="primitive-dash"
-                        checked={selectedPrimitive.dash === true}
+                      <Input
+                        id="primitive-dash-spacing"
+                        type="number"
+                        min={1}
+                        max={10}
+                        step={0.5}
+                        value={selectedPrimitive.dashSpacing ?? 2}
                         disabled={readOnly}
-                        onCheckedChange={(checked) =>
+                        onChange={(event) =>
                           onSceneChange(
-                            updatePolylineDash(
+                            updateShapeDashSpacing(
                               scene,
                               selectedPrimitive.id,
-                              checked,
+                              Number(event.target.value),
                             ),
                           )
                         }
                       />
-                    </div>
+                    </>
+                  ) : null}
+                </div>
+                {selectedPrimitive.kind === 'polyline' ? (
+                  <div className="space-y-1">
                     <Label htmlFor="primitive-stroke">
                       {t('scenes.strokeWidth')}
                     </Label>

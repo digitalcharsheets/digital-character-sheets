@@ -655,7 +655,7 @@ party, 10 active grants per sheet, 100 documents per file (200 sessions in the
 journal), 50 000 characters per document body, 2 MiB per notes/shared/journal
 file, 20 MiB per party directory, 8 MiB for a party request body, and for
 scenes: 20 per table, 300 primitives, 64 tokens, 64 points per contour, 5000
-points across the scene, opacity 0.05–1, 80 characters per name/label, a 24×16
+points across the scene, opacity 0.05–1, 80 characters per name/label, a grid up to 24×24 (default 24×16, 1 m cells)
 cell grid, and 1 MiB per scene file.
 
 Writes use the same rules as sheets: `writeJsonAtomic` with `.bak`, the global

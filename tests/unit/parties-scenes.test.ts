@@ -44,7 +44,7 @@ describe('сцена: создание и модель', () => {
       name: 'Мост через каньон',
       rev: 1,
       background: 'stone-dark',
-      grid: { cols: 24, rows: 16, unit: 'ft', size: 5 },
+      grid: { cols: 24, rows: 16, unit: 'm', size: 1 },
       primitives: [],
       tokens: [],
     });
@@ -108,10 +108,10 @@ describe('сцена: лимиты и проверки', () => {
       ).reason,
     ).toBe('invalid_payload');
     for (const grid of [
-      { cols: 25, rows: 16, unit: 'ft', size: 5 },
-      { cols: 24, rows: 17, unit: 'ft', size: 5 },
-      { cols: 3, rows: 16, unit: 'ft', size: 5 },
-      { cols: 24, rows: 16, unit: 'px', size: 5 },
+      { cols: 25, rows: 16, unit: 'm', size: 1 },
+      { cols: 24, rows: 25, unit: 'm', size: 1 },
+      { cols: 3, rows: 16, unit: 'm', size: 1 },
+      { cols: 24, rows: 16, unit: 'px', size: 1 },
     ]) {
       const error = await expectSceneError(
         createPartyScene(party, gmUid, { name: 'Сцена', grid }),

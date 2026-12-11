@@ -1834,6 +1834,7 @@ export const enTranslations = {
   'scenes.playerScreenStale':
     'The GM has an active screen; ask them to reissue the link.',
   'scenes.dashed': 'Dashed line',
+  'scenes.dashSpacing': 'Dash spacing (line widths)',
   'scenes.sceneName': 'Scene name',
   'scenes.visibleToPlayers': 'Show to players',
   'scenes.visibleToPlayersHint':

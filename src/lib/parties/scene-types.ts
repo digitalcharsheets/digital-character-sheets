@@ -42,6 +42,10 @@ interface SceneShapeBase {
   opacity: number;
   /** Подпись зоны («Мост», «Трудная местность»). */
   label?: string;
+  /** Пунктирный контур у любой фигуры (не только линии). */
+  dash?: boolean;
+  /** Интервал пунктира в толщинах линии: 1…10, по умолчанию 2. */
+  dashSpacing?: number;
 }
 
 export type SceneShapePrimitive = SceneShapeBase &
@@ -59,8 +63,6 @@ export type SceneShapePrimitive = SceneShapeBase &
         points: ScenePoint[];
         /** Толщина линии в клетках, 0.1…2; по умолчанию 0.24. */
         width?: number;
-        /** Пунктирная линия (стены/дорожки). */
-        dash?: boolean;
       }
   );
 

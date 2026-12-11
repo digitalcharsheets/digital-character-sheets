@@ -91,10 +91,10 @@ export class PartySceneError extends Error {
 class ScenePayloadError extends Error {}
 
 const DEFAULT_GRID: SceneGrid = {
-  cols: SCENE_LIMITS.gridMaxCols,
-  rows: SCENE_LIMITS.gridMaxRows,
-  unit: 'ft',
-  size: 5,
+  cols: 24,
+  rows: 16,
+  unit: 'm',
+  size: 1,
 };
 
 const DEFAULT_BACKGROUND: SceneBackground = 'stone-dark';
@@ -352,9 +352,6 @@ function normalizeGeometry(
     return { kind: 'polygon', points, holes };
   }
   if (value.holes !== undefined) invalid('holes are allowed for polygons only');
-  if (value.dash !== undefined && typeof value.dash !== 'boolean') {
-    invalid('primitive.dash must be a boolean');
-  }
   if (value.kind === 'polyline' && value.width !== undefined) {
     if (
       typeof value.width !== 'number' ||
@@ -370,14 +367,9 @@ function normalizeGeometry(
       kind: 'polyline',
       points,
       ...(value.width === undefined ? {} : { width: value.width }),
-      ...(value.dash === true ? { dash: true } : {}),
     };
   }
-  if (value.kind === 'polyline' && value.dash === true) {
-    return { kind: 'polyline', points, dash: true };
-  }
   if (value.width !== undefined) invalid('width is allowed for polylines only');
-  if (value.dash !== undefined) invalid('dash is allowed for polylines only');
   return { kind: value.kind as 'polygon' | 'polyline', points };
 }
 
@@ -425,12 +417,31 @@ function normalizePrimitive(value: unknown, grid: SceneGrid): ScenePrimitive {
   if (typeof value.role !== 'string' || !SHAPE_ROLES.has(value.role)) {
     invalid('primitive.role is not supported');
   }
+  if (value.dash !== undefined && typeof value.dash !== 'boolean') {
+    invalid('primitive.dash must be a boolean');
+  }
+  if (value.dashSpacing !== undefined) {
+    if (
+      typeof value.dashSpacing !== 'number' ||
+      !Number.isFinite(value.dashSpacing) ||
+      value.dashSpacing < SCENE_LIMITS.dashSpacingMin ||
+      value.dashSpacing > SCENE_LIMITS.dashSpacingMax
+    ) {
+      invalid(
+        `primitive.dashSpacing must be ${SCENE_LIMITS.dashSpacingMin}…${SCENE_LIMITS.dashSpacingMax}`,
+      );
+    }
+  }
   const geometry = normalizeGeometry(value, grid);
   const primitive = {
     id: value.id,
     role: value.role as ScenePrimitiveRole,
     opacity,
     ...geometry,
+    ...(value.dash === true ? { dash: true } : {}),
+    ...(value.dashSpacing === undefined
+      ? {}
+      : { dashSpacing: value.dashSpacing }),
   } as SceneShapePrimitive;
   if (value.label !== undefined) {
     primitive.label = text(value.label, {

@@ -483,7 +483,7 @@ plus `GET /api/display/<token>`. The link is a bearer credential, so:
   response body, so polling gets `304` without a body;
 - the screen is read-only: no mutation endpoint accepts the display token, the
   page sends no credentials, and theme/language switches are device-local;
-- scene JSON is validated server-side before every write (grid 24×16, at most
+- scene JSON is validated server-side before every write (grid up to 24×24, at most
   300 primitives, 64 tokens, 64 points per primitive, coordinates snapped to
   0.5 of a cell). The editor saves with a per-scene `If-Match`, so one browser
   cannot silently overwrite another.

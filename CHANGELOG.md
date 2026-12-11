@@ -18,6 +18,34 @@ This file does not list plugin versions or game-specific changes after 0.7.0.
 Before 0.7.0, when plugins had no versions of their own, game changes were part
 of the app release and remain in the history below.
 
+## [0.41.7] - 2026-12-11
+
+### Fixed
+
+- **The players’ “Table screen” row no longer depends on public scenes.** It
+  used to render only after the player got at least one visible scene, because
+  the empty-state screen returned before the link card. The row is now rendered
+  in both states and its visibility is decided only by the display-link check
+  (`active`, not revoked/expired, table not archived, owner not blocked) — a
+  scene shown to players is a different permission and no longer gates the
+  screen link.
+
+### Added
+
+- **Dashed contours on every shape, with a spacing control.** `dash` and
+  `dashSpacing` (1–10 line widths, default 2) are part of the shape schema for
+  rectangles, ellipses, polygons and polylines; the inspector shows the switch
+  and spacing for any selected shape (useful for thick hazard/wall outlines),
+  while line thickness stays polyline-only. OpenAPI and validation updated.
+- **Canvas edge zone.** The map is inset by 14 px inside the editor viewport,
+  so resize/move handles at the very edge of the grid stay grabbable instead of
+  being clipped; zoom-to-fit accounts for the inset.
+
+### Changed
+
+- **New scenes start at 24×16 cells, 1 m per cell** (was 5 ft). The maximum grid
+  grows to 24×24 rows/columns; docs and server tests updated.
+
 ## [0.41.6] - 2026-12-11
 
 ### Fixed

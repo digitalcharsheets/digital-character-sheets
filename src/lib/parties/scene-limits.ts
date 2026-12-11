@@ -19,11 +19,11 @@ export const SCENE_LIMITS = {
   /** Название сцены, подпись зоны и метка токена. */
   nameChars: 80,
   labelChars: 80,
-  /** Сетка: 4…24 колонок и 4…16 строк. */
+  /** Сетка: 4…24 колонок и 4…24 строк (по умолчанию сцена 24×16). */
   gridMinCols: 4,
   gridMaxCols: 24,
   gridMinRows: 4,
-  gridMaxRows: 16,
+  gridMaxRows: 24,
   /** Размер клетки в единицах `unit` (5 футов, 2 метра). */
   cellSizeMin: 1,
   cellSizeMax: 100,
@@ -33,6 +33,9 @@ export const SCENE_LIMITS = {
   /** Размер текста метки: 0.5…3. */
   labelSizeMin: 0.5,
   labelSizeMax: 3,
+  /** Интервал пунктира: 1…10 толщин линии. */
+  dashSpacingMin: 1,
+  dashSpacingMax: 10,
   /** Толщина линии в клетках: 0.1…2, шаг 0.05. */
   strokeWidthMin: 0.1,
   strokeWidthMax: 2,

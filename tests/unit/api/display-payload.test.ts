@@ -116,8 +116,8 @@ describe('GET /api/display/<token>: allowlist', () => {
     expect(sceneBody.grid).toMatchObject({
       cols: 24,
       rows: 16,
-      unit: 'ft',
-      size: 5,
+      unit: 'm',
+      size: 1,
     });
     expect(sceneBody.primitives).toHaveLength(1);
     expect(sceneBody.tokens.map((item) => item.id).sort()).toEqual([

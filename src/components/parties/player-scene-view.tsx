@@ -127,13 +127,47 @@ export function PlayerSceneView({ partyId }: { partyId: string }) {
     );
   }
 
+  const screenCard = screen?.active ? (
+    <div
+      data-testid="player-screen-link"
+      className="border-border bg-background flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2"
+    >
+      <h2 className="flex items-center gap-1.5 text-sm font-semibold">
+        <Link2 className="h-4 w-4" aria-hidden />
+        {t('scenes.playerScreen')}
+      </h2>
+      {screen.displayable && screen.path ? (
+        <>
+          <span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">
+            {t('scenes.playerScreenHint')}
+          </span>
+          <Button type="button" size="sm" variant="outline" asChild>
+            <a href={screen.path} target="_blank" rel="noopener noreferrer">
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+              {t('scenes.playerScreenOpen')}
+            </a>
+          </Button>
+        </>
+      ) : (
+        <span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">
+          {t('scenes.playerScreenStale')}
+        </span>
+      )}
+    </div>
+  ) : null;
+
+  // Экран стола зависит от ссылки, а не от наличия публичных сцен: если
+  // мастер открыл ТВ, но сцен игрокам не показывал — ссылка всё равно нужна.
   if (list.length === 0) {
     return (
-      <Alert data-testid="player-scenes-empty">
-        <AlertDescription>
-          {t('scenes.playerEmpty')} {t('scenes.playerEmptyHint')}
-        </AlertDescription>
-      </Alert>
+      <div className="space-y-3" data-testid="player-scenes">
+        {screenCard}
+        <Alert data-testid="player-scenes-empty">
+          <AlertDescription>
+            {t('scenes.playerEmpty')} {t('scenes.playerEmptyHint')}
+          </AlertDescription>
+        </Alert>
+      </div>
     );
   }
 
@@ -143,35 +177,7 @@ export function PlayerSceneView({ partyId }: { partyId: string }) {
 
   return (
     <div className="space-y-3" data-testid="player-scenes">
-      {screen?.active ? (
-        <div
-          data-testid="player-screen-link"
-          className="border-border bg-background flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2"
-        >
-          <h2 className="flex items-center gap-1.5 text-sm font-semibold">
-            <Link2 className="h-4 w-4" aria-hidden />
-            {t('scenes.playerScreen')}
-          </h2>
-          {screen.displayable && screen.path ? (
-            <>
-              <span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">
-                {t('scenes.playerScreenHint')}
-              </span>
-              <Button type="button" size="sm" variant="outline" asChild>
-                <a href={screen.path} target="_blank" rel="noopener noreferrer">
-                  <ExternalLink className="h-3.5 w-3.5" aria-hidden />
-                  {t('scenes.playerScreenOpen')}
-                </a>
-              </Button>
-            </>
-          ) : (
-            <span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">
-              {t('scenes.playerScreenStale')}
-            </span>
-          )}
-        </div>
-      ) : null}
-
+      {screenCard}
       <div
         role="listbox"
         aria-label={t('parties.tabsScenes')}

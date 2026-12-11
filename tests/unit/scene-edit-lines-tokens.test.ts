@@ -7,7 +7,8 @@ import {
   makePolygon,
   makePolyline,
   makeToken,
-  updatePolylineDash,
+  updateShapeDash,
+  updateShapeDashSpacing,
 } from '@/lib/parties/scene-edit';
 
 import {
@@ -16,7 +17,7 @@ import {
 } from '@tests/support/scene-fixtures';
 
 describe('пунктир и дубликаты токенов', () => {
-  it('включает пунктир у линии и не трогает полигоны', () => {
+  it('включает пунктир и интервал у линий и полигонов', () => {
     const line = makePolyline(
       [
         { x: 1, y: 1 },
@@ -25,9 +26,9 @@ describe('пунктир и дубликаты токенов', () => {
       'wall',
     );
     const source = addPrimitive(scene(), line);
-    const dashed = updatePolylineDash(source, line.id, true);
+    const dashed = updateShapeDash(source, line.id, true);
     expect(dashed.primitives[0]).toMatchObject({ dash: true });
-    const solid = updatePolylineDash(dashed, line.id, false);
+    const solid = updateShapeDash(dashed, line.id, false);
     expect((solid.primitives[0] as { dash?: boolean }).dash).toBeUndefined();
 
     const polygon = makePolygon(
@@ -39,9 +40,13 @@ describe('пунктир и дубликаты токенов', () => {
       'wall',
     );
     const withPolygon = addPrimitive(scene(), polygon);
+    const dashedPolygon = updateShapeDash(withPolygon, polygon.id, true);
+    expect(dashedPolygon.primitives[0]).toMatchObject({ dash: true });
+    const spaced = updateShapeDashSpacing(dashedPolygon, polygon.id, 99);
+    expect(spaced.primitives[0]).toMatchObject({ dashSpacing: 10 });
     expect(
-      updatePolylineDash(withPolygon, polygon.id, true).primitives[0],
-    ).not.toHaveProperty('dash');
+      updateShapeDashSpacing(spaced, polygon.id, 0.1).primitives[0],
+    ).toMatchObject({ dashSpacing: 1 });
   });
 
   it('дублирует токен игрока со сдвигом и новым id', () => {

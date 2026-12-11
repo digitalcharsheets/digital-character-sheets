@@ -93,7 +93,9 @@ function ShapePrimitive({ primitive }: { primitive: ScenePrimitive }) {
   }
 
   const { role, opacity } = primitive;
-  const dashed = role === 'hazard' || role === 'door';
+  const dashedByRole = role === 'hazard' || role === 'door';
+  const customDash = primitive.dash === true;
+  const dashed = customDash || dashedByRole;
   const strokeOnly = role === 'wall' || role === 'door';
   const strokeColor =
     role === 'door'
@@ -114,12 +116,18 @@ function ShapePrimitive({ primitive }: { primitive: ScenePrimitive }) {
           ? SCENE_PALETTE.decor
           : SCENE_PALETTE.floor;
   const strokeWidth = CELL * (role === 'door' ? 0.2 : 0.24);
+  const dashSpacing = primitive.dashSpacing ?? 2;
+  const dashArray = customDash
+    ? `${strokeWidth * dashSpacing} ${strokeWidth * dashSpacing}`
+    : dashed
+      ? `${CELL * 0.18} ${CELL * 0.14}`
+      : undefined;
 
   const strokeProps = {
     fill: strokeOnly ? 'none' : fillColor,
     stroke: strokeOnly || dashed ? strokeColor : undefined,
     strokeWidth: strokeOnly || dashed ? strokeWidth : undefined,
-    strokeDasharray: dashed ? `${CELL * 0.18} ${CELL * 0.14}` : undefined,
+    strokeDasharray: dashArray,
     strokeLinecap: 'round' as const,
     strokeLinejoin: 'round' as const,
     opacity,
@@ -184,7 +192,9 @@ function ShapePrimitive({ primitive }: { primitive: ScenePrimitive }) {
         stroke={strokeColor}
         strokeWidth={CELL * (primitive.width ?? (role === 'door' ? 0.2 : 0.24))}
         strokeDasharray={
-          primitive.dash ? `${CELL * 0.22} ${CELL * 0.14}` : undefined
+          primitive.dash
+            ? `${CELL * (primitive.width ?? (role === 'door' ? 0.2 : 0.24)) * (primitive.dashSpacing ?? 2)} ${CELL * (primitive.width ?? (role === 'door' ? 0.2 : 0.24)) * (primitive.dashSpacing ?? 2)}`
+            : undefined
         }
         strokeLinecap="round"
         strokeLinejoin="round"

@@ -107,6 +107,8 @@ interface LabelEditing {
 }
 
 const HANDLE_TOLERANCE = 0.45;
+/** Поле вокруг сетки: крайние ручки не прилипают к границе контейнера. */
+const CANVAS_PADDING = 14;
 
 function clampZoom(zoom: number): number {
   return Math.min(SCENE_ZOOM_MAX, Math.max(SCENE_ZOOM_MIN, zoom));
@@ -138,13 +140,15 @@ export function SceneCanvas({
     const rect = element.getBoundingClientRect();
     const width = scene.grid.cols * SCENE_CELL_PX;
     const height = scene.grid.rows * SCENE_CELL_PX;
-    const fit = Math.min(rect.width / width, rect.height / height);
+    const innerWidth = rect.width - CANVAS_PADDING * 2;
+    const innerHeight = rect.height - CANVAS_PADDING * 2;
+    const fit = Math.min(innerWidth / width, innerHeight / height);
     if (!Number.isFinite(fit) || fit <= 0) return null;
     return {
       rect,
       fit,
-      offsetX: (rect.width - width * fit) / 2,
-      offsetY: (rect.height - height * fit) / 2,
+      offsetX: CANVAS_PADDING + (innerWidth - width * fit) / 2,
+      offsetY: CANVAS_PADDING + (innerHeight - height * fit) / 2,
       cx: rect.width / 2,
       cy: rect.height / 2,
     };
@@ -592,8 +596,9 @@ export function SceneCanvas({
       onDoubleClick={handleDoubleClick}
     >
       <div
-        className="absolute inset-0"
+        className="absolute"
         style={{
+          inset: CANVAS_PADDING,
           transform: `translate(${view.panX}px, ${view.panY}px) scale(${view.zoom})`,
           transformOrigin: 'center',
         }}
