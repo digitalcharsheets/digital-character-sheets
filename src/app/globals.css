@@ -562,3 +562,33 @@ body {
     font-size: 16px;
   }
 }
+
+/* LANDMARK: DISPLAY_LIVE_SYNC
+   Одноразовый пульс точки «В эфире» на ТВ: мягкий на каждом успешном опросе
+   и усиленный, когда пришёл новый payload. Класс навешивается на секунду и
+   снимается вместе с remount по key, поэтому анимация перезапускается
+   каждый синк. При `prefers-reduced-motion` анимация отключается, а текст
+   `role="status"` и так меняется только при смене соединения. */
+@keyframes display-live-sync {
+  from {
+    box-shadow: 0 0 0 0 hsl(var(--success) / 0.55);
+  }
+  to {
+    box-shadow: 0 0 0 7px hsl(var(--success) / 0);
+  }
+}
+
+.display-live-sync {
+  animation: display-live-sync 700ms ease-out 1;
+}
+
+.display-live-sync-strong {
+  animation: display-live-sync 950ms ease-out 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .display-live-sync,
+  .display-live-sync-strong {
+    animation: none;
+  }
+}

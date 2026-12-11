@@ -20,6 +20,7 @@ import { pluginEditionLabel } from '@/games/plugin-api';
 import { getPluginManifest } from '@/games/plugin-manifests';
 import type { DisplayPayload } from '@/lib/parties/types';
 import { wakeLockController } from '@/lib/screen-wake-lock';
+import { cn } from '@/lib/utils';
 
 /**
  * ─── LANDMARK: DISPLAY SCREEN (/display/<token>) ──────────────────────────
@@ -41,9 +42,21 @@ const POLL_SECONDS = POLL_INTERVAL_MS / 1000;
 
 type Connection = 'live' | 'reconnecting' | 'gone';
 
+/**
+ * Сигнал для индикатора «В эфире»: каждый успешный опрос даёт мягкий пульс,
+ * а новый payload — усиленный. Счётчик нужен, чтобы повторный синк с теми же
+ * данными всё равно перезапускал анимацию (remount по key), а не оставался
+ * незамеченным.
+ */
+interface SyncSignal {
+  count: number;
+  strong: boolean;
+}
+
 function useDisplayPolling(token: string, initialPayload: DisplayPayload) {
   const [payload, setPayload] = useState(initialPayload);
   const [connection, setConnection] = useState<Connection>('live');
+  const [sync, setSync] = useState<SyncSignal>({ count: 0, strong: false });
   const etagRef = useRef<string | null>(null);
 
   const poll = useCallback(async () => {
@@ -69,6 +82,7 @@ function useDisplayPolling(token: string, initialPayload: DisplayPayload) {
       }
       if (response.status === 304) {
         setConnection('live');
+        setSync((current) => ({ count: current.count + 1, strong: false }));
         return;
       }
       if (!response.ok) throw new Error(`display poll ${response.status}`);
@@ -77,6 +91,7 @@ function useDisplayPolling(token: string, initialPayload: DisplayPayload) {
       etagRef.current = response.headers.get('etag');
       setPayload(body.display);
       setConnection('live');
+      setSync((current) => ({ count: current.count + 1, strong: true }));
     } catch {
       setConnection((current) =>
         current === 'gone' ? current : 'reconnecting',
@@ -100,7 +115,61 @@ function useDisplayPolling(token: string, initialPayload: DisplayPayload) {
     };
   }, [poll]);
 
-  return { payload, connection };
+  return { payload, connection, sync };
+}
+
+/**
+ * Индикатор «В эфире»: пульс точки на каждом синке, усиленный — когда
+ * пришли новые данные. Анимация одноразовая, уважает `prefers-reduced-motion`
+ * (см. `.display-live-sync` в globals.css); текст и `role="status"` меняются
+ * только при смене состояния соединения, поэтому скринридер не спамится.
+ */
+function LiveBadge({
+  connection,
+  sync,
+}: {
+  connection: Connection;
+  sync: SyncSignal;
+}) {
+  const { t } = useTranslation();
+  const [pulseKey, setPulseKey] = useState(0);
+  const [strong, setStrong] = useState(false);
+
+  useEffect(() => {
+    if (sync.count === 0) return;
+    let resetTimer: number | undefined;
+    const startTimer = window.setTimeout(() => {
+      setPulseKey(sync.count);
+      setStrong(sync.strong);
+      resetTimer = window.setTimeout(
+        () => setPulseKey(0),
+        sync.strong ? 1000 : 750,
+      );
+    }, 0);
+    return () => {
+      window.clearTimeout(startTimer);
+      if (resetTimer !== undefined) window.clearTimeout(resetTimer);
+    };
+  }, [sync]);
+
+  return (
+    <span
+      role="status"
+      className="border-border bg-card text-muted-foreground flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-semibold"
+    >
+      <span
+        aria-hidden
+        key={pulseKey}
+        className={cn(
+          'h-2 w-2 rounded-full',
+          connection === 'live' ? 'bg-success' : 'bg-warning',
+          pulseKey > 0 &&
+            (strong ? 'display-live-sync-strong' : 'display-live-sync'),
+        )}
+      />
+      {connection === 'live' ? t('display.live') : t('display.reconnecting')}
+    </span>
+  );
 }
 
 /** Экран держит бодрствование устройства: это общий экран, а не вкладка. */
@@ -119,7 +188,10 @@ export function DisplayScreen({
   initialPayload: DisplayPayload;
 }) {
   const { t, tUnsafe, language } = useTranslation();
-  const { payload, connection } = useDisplayPolling(token, initialPayload);
+  const { payload, connection, sync } = useDisplayPolling(
+    token,
+    initialPayload,
+  );
   useKeepAwake();
 
   if (connection === 'gone') return <DisplayUnavailable />;
@@ -176,22 +248,7 @@ export function DisplayScreen({
         </div>
 
         <div className="flex items-center gap-3">
-          <span
-            role="status"
-            className="border-border bg-card text-muted-foreground flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-semibold"
-          >
-            <span
-              aria-hidden
-              className={
-                connection === 'live'
-                  ? 'bg-success h-2 w-2 rounded-full'
-                  : 'bg-warning h-2 w-2 rounded-full'
-              }
-            />
-            {connection === 'live'
-              ? t('display.live')
-              : t('display.reconnecting')}
-          </span>
+          <LiveBadge connection={connection} sync={sync} />
           {initiative ? (
             <span className="text-muted-foreground text-sm tabular-nums">
               {t('display.round', { round: initiative.round })}

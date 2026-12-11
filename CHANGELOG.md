@@ -18,6 +18,21 @@ This file does not list plugin versions or game-specific changes after 0.7.0.
 Before 0.7.0, when plugins had no versions of their own, game changes were part
 of the app release and remain in the history below.
 
+## [0.41.1] - 2026-12-11
+
+### Changed
+
+- **The “Live” indicator now pulses on sync.** The green dot gives a soft
+  one-shot pulse on every successful display poll (including `304`) and a
+  stronger, slightly longer pulse when new data actually arrived
+  (`sync.strong`). The pulse is pure CSS, restarts via a React key and is
+  disabled under `prefers-reduced-motion`; the `role="status"` text still
+  changes only with the connection state, so screen readers are not spammed.
+- **The TV header controls are aligned.** Language, the theme group and the
+  fullscreen button are all 32×32 px now (the theme group keeps a 32 px outer
+  frame with 28 px inner buttons and 16 px icons), with equal spacing and
+  `shrink-0`, so the row no longer looks ragged at TV scale.
+
 ## [0.41.0] - 2026-12-11
 
 ### Added

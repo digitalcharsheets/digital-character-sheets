@@ -50,11 +50,13 @@ export function DisplayControls() {
 
   return (
     <div className="flex items-center gap-1.5">
+      {/* Все органы управления — один размер 32×32: язык, группа тем
+          (внешняя рамка с внутренними 28) и полный экран. Иконки 16 px. */}
       <Button
         type="button"
         variant="outline"
-        size="sm"
-        className="text-xs font-bold"
+        size="icon-md"
+        className="shrink-0 text-xs font-bold"
         onClick={() => setLanguage(language === 'en' ? 'ru' : 'en')}
         aria-label={t('display.language')}
       >
@@ -63,7 +65,7 @@ export function DisplayControls() {
       <div
         role="group"
         aria-label={t('display.theme')}
-        className="border-border flex items-center gap-0.5 rounded-md border p-0.5"
+        className="border-border flex h-8 shrink-0 items-center gap-0.5 rounded-md border p-0.5"
       >
         {THEMES.map(({ id, icon: Icon, label }) => (
           <Button
@@ -82,7 +84,8 @@ export function DisplayControls() {
       <Button
         type="button"
         variant="outline"
-        size="icon-sm"
+        size="icon-md"
+        className="shrink-0"
         onClick={() => void toggleFullscreen()}
         aria-label={
           fullscreen ? t('display.exitFullscreen') : t('display.fullscreen')
