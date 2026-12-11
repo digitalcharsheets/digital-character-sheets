@@ -116,6 +116,14 @@ export interface VisualStateFile {
    */
   sandboxAdmin?: VisualAccount;
   /**
+   * Аккаунт мастера для снимков ТВ-экрана и редактора сцен: своя партия со
+   * сценой и дисплейной ссылкой, поэтому мутации редактора не задевают
+   * снимки `/tables` и дашборда.
+   */
+  display?: VisualAccount;
+  /** Партия и токен экрана, посеянные для аккаунта `display`. */
+  displayParty?: { id: string; token: string };
+  /**
    * Служебный администратор временного сервера. Появляется, только когда
    * global-setup знает DCS_DATA_DIR (запуск через scripts/visual.sh). Без
    * него админские снимки честно пропускаются.
@@ -186,6 +194,8 @@ function readStateFile(): VisualStateFile {
     ...(parsed.sandboxAdmin
       ? { sandboxAdmin: normalizeAccount(parsed.sandboxAdmin) }
       : {}),
+    ...(parsed.display ? { display: normalizeAccount(parsed.display) } : {}),
+    ...(parsed.displayParty ? { displayParty: parsed.displayParty } : {}),
   };
 }
 
@@ -275,6 +285,24 @@ export function readTablesState(): VisualState | null {
   const file = readStateFile();
   if (!file.tables) return null;
   return { baseURL: file.baseURL, ...file.tables };
+}
+
+/**
+ * Аккаунт мастера для снимков экрана и редактора сцен; `null` — нет data-dir
+ * или setup не посеял партию со сценой.
+ */
+export function readDisplayState(): VisualState | null {
+  if (!fs.existsSync(STATE_FILE)) return null;
+  const file = readStateFile();
+  if (!file.display) return null;
+  return { baseURL: file.baseURL, ...file.display };
+}
+
+/** Партия и токен экрана для публичной страницы `/display/<token>`. */
+export function readDisplayParty(): { id: string; token: string } | null {
+  if (!fs.existsSync(STATE_FILE)) return null;
+  const file = readStateFile();
+  return file.displayParty ?? null;
 }
 
 /** Пустой аккаунт первого входа; `null` — global-setup не смог его завести. */

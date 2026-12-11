@@ -1162,7 +1162,10 @@ function seedHistoryFixtures(workers: VisualAccount[]): void {
 const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const HOST_PARTY_PROJECTS = new Set(['desktop', 'mobile', 'tablet']);
 
-function seedId(prefix: 'p' | 'm' | 'g' | 's' | 'n', value: number): string {
+function seedId(
+  prefix: 'p' | 'm' | 'g' | 's' | 'n' | 'sc' | 'sp' | 'tk',
+  value: number,
+): string {
   let body = '';
   let rest = value;
   for (let index = 0; index < 10; index += 1) {
@@ -1767,6 +1770,294 @@ function seedPartyFixtures(
   return seeded > 0;
 }
 
+const DISPLAY_USERNAME = 'visual-display';
+const DISPLAY_PLAYER_UID = syntheticUid(9001);
+const DISPLAY_PARTY_ID = seedId('p', 9001);
+const DISPLAY_GM_MEMBER = seedId('m', 9001);
+const DISPLAY_PLAYER_MEMBER = seedId('m', 9002);
+const DISPLAY_PC_CHARACTER = 'visualdisplaypc';
+const DISPLAY_NPC_CHARACTER = 'visualdisplaynpc';
+const DISPLAY_SCENE_ID = seedId('sc', 9001);
+const DISPLAY_TOKEN_PC = seedId('tk', 9001);
+const DISPLAY_TOKEN_ENEMY = seedId('tk', 9002);
+const DISPLAY_TOKEN_ENEMY_TWO = seedId('tk', 9003);
+const DISPLAY_TOKEN_HIDDEN = seedId('tk', 9004);
+const DISPLAY_TOKEN_ALLY = seedId('tk', 9005);
+
+interface DisplayFixtures {
+  account: VisualAccount;
+  partyId: string;
+  token: string;
+}
+
+/**
+ * ─── LANDMARK: DISPLAY FIXTURES ───────────────────────────────────────────
+ * Отдельный стол для снимков ТВ-экрана и редактора сцен: свой аккаунт
+ * `visual-display`, поэтому его партия не появляется в снимках `/tables` и
+ * дашборда, а редактор можно снимать без мутаций воркерских столов.
+ *
+ * Сцена и дисплейная ссылка пишутся в data-dir напрямую (как столы воркеров):
+ * токен известен setup-у, а на диске остаётся только его SHA-256 — снимок
+ * показывает настоящий публичный экран, а не подделку.
+ */
+async function seedDisplayFixtures(
+  baseURL: string,
+  fixtures: GameVisualFixture[],
+): Promise<DisplayFixtures | null> {
+  const dataDir = process.env.DCS_VISUAL_DATA_DIR;
+  if (!dataDir) {
+    console.log(
+      '[visual] /display: DCS_VISUAL_DATA_DIR не задан — снимки экрана и редактора пропущены',
+    );
+    return null;
+  }
+  const fixture =
+    fixtures.find((item) => item.defaultStatus !== 'test') ?? fixtures[0];
+  if (!fixture) return null;
+
+  const account = await seedAccount(baseURL, DISPLAY_USERNAME, {
+    withCharacters: true,
+    fixtures,
+  });
+  const systemId = fixture.pluginId;
+  const template = fixture.character;
+
+  seedSyntheticUser(
+    dataDir,
+    DISPLAY_PLAYER_UID,
+    'visualdisplayplayer',
+    'Anya Petrova',
+  );
+  seedSyntheticCharacter(dataDir, DISPLAY_PLAYER_UID, {
+    id: DISPLAY_PC_CHARACTER,
+    name: 'Mira Voss',
+    systemId,
+    character: template,
+  });
+  seedSyntheticCharacter(dataDir, account.user.uid, {
+    id: DISPLAY_NPC_CHARACTER,
+    name: 'Harpy A',
+    systemId,
+    character: template,
+  });
+
+  const nowIso = daysAgoIso(0);
+  const createdAt = daysAgoIso(40);
+  const token = crypto.randomBytes(32).toString('base64url');
+  const hash = crypto.createHash('sha256').update(token, 'utf8').digest('hex');
+
+  partyFiles(
+    dataDir,
+    {
+      v: 1,
+      id: DISPLAY_PARTY_ID,
+      name: 'The Glass Canyon',
+      description: '',
+      systemId,
+      ownerUid: account.user.uid,
+      createdAt,
+      updatedAt: daysAgoIso(0, 1),
+      rev: 2,
+      grantsRev: 2,
+      scenesRev: 3,
+      activeSceneId: DISPLAY_SCENE_ID,
+      members: [
+        {
+          id: DISPLAY_GM_MEMBER,
+          uid: account.user.uid,
+          role: 'gm',
+          displayName: 'Visual Tester',
+          joinedAt: createdAt,
+        },
+        {
+          id: DISPLAY_PLAYER_MEMBER,
+          uid: DISPLAY_PLAYER_UID,
+          role: 'player',
+          displayName: 'Anya Petrova',
+          joinedAt: daysAgoIso(35),
+        },
+      ],
+      grants: [
+        {
+          id: seedId('g', 9101),
+          memberId: DISPLAY_PLAYER_MEMBER,
+          characterId: DISPLAY_PC_CHARACTER,
+          mode: 'sheet',
+          permissions: PARTY_PERMISSIONS,
+          kind: 'pc',
+          active: true,
+          visibleToPlayers: false,
+          updatedAt: daysAgoIso(35),
+        },
+        {
+          id: seedId('g', 9102),
+          memberId: DISPLAY_GM_MEMBER,
+          characterId: DISPLAY_NPC_CHARACTER,
+          mode: 'sheet',
+          permissions: PARTY_PERMISSIONS,
+          kind: 'npc',
+          active: false,
+          visibleToPlayers: true,
+          updatedAt: daysAgoIso(35),
+        },
+      ],
+      invite: null,
+      settings: {
+        playersSeeRoster: true,
+        playersSeeOtherCharacters: true,
+        playersSeeHandouts: true,
+        playersSeeJournal: true,
+        defaultGrant: { mode: 'sheet', permissions: PARTY_PERMISSIONS },
+      },
+      display: {
+        hash,
+        createdAt: daysAgoIso(1),
+        expiresAt: null,
+      },
+      initiative: {
+        round: 3,
+        turnTokenId: DISPLAY_TOKEN_PC,
+        entries: [
+          { tokenId: DISPLAY_TOKEN_PC, value: 21 },
+          { tokenId: DISPLAY_TOKEN_ENEMY, value: 19 },
+          { tokenId: DISPLAY_TOKEN_ALLY, value: 18 },
+          { tokenId: DISPLAY_TOKEN_ENEMY_TWO, value: 15 },
+        ],
+      },
+    },
+    { sessions: [] },
+  );
+
+  const scene = {
+    v: 1,
+    id: DISPLAY_SCENE_ID,
+    name: 'Bridge over the canyon',
+    grid: { cols: 24, rows: 16, unit: 'ft', size: 5 },
+    background: 'stone-dark',
+    primitives: [
+      {
+        id: seedId('sp', 9201),
+        type: 'water',
+        points: [
+          { x: 0, y: 10 },
+          { x: 24, y: 10 },
+          { x: 24, y: 12.5 },
+          { x: 0, y: 12.5 },
+        ],
+      },
+      {
+        id: seedId('sp', 9202),
+        type: 'floor',
+        points: [
+          { x: 2, y: 7 },
+          { x: 13, y: 7 },
+          { x: 13, y: 9.5 },
+          { x: 2, y: 9.5 },
+        ],
+        label: 'Bridge',
+      },
+      {
+        id: seedId('sp', 9203),
+        type: 'hazard',
+        points: [
+          { x: 14, y: 9 },
+          { x: 18, y: 9 },
+          { x: 18, y: 12 },
+          { x: 14, y: 12 },
+        ],
+        label: 'Difficult terrain',
+      },
+      {
+        id: seedId('sp', 9204),
+        type: 'wall',
+        points: [
+          { x: 15, y: 4 },
+          { x: 21, y: 4 },
+          { x: 22, y: 5.5 },
+        ],
+      },
+      {
+        id: seedId('sp', 9205),
+        type: 'label',
+        x: 4,
+        y: 3,
+        text: 'Canyon',
+      },
+    ],
+    tokens: [
+      {
+        id: DISPLAY_TOKEN_PC,
+        kind: 'pc',
+        memberId: DISPLAY_PLAYER_MEMBER,
+        characterId: DISPLAY_PC_CHARACTER,
+        label: 'Mira Voss',
+        x: 6,
+        y: 8,
+        size: 1,
+        visible: true,
+        showHp: true,
+      },
+      {
+        id: DISPLAY_TOKEN_ENEMY,
+        kind: 'enemy',
+        characterId: DISPLAY_NPC_CHARACTER,
+        label: 'Harpy A',
+        x: 15,
+        y: 4,
+        size: 1,
+        visible: true,
+        showHp: true,
+      },
+      {
+        id: DISPLAY_TOKEN_ENEMY_TWO,
+        kind: 'enemy',
+        characterId: DISPLAY_NPC_CHARACTER,
+        label: 'Harpy B',
+        x: 17.5,
+        y: 6,
+        size: 1,
+        visible: true,
+        showHp: true,
+      },
+      {
+        id: DISPLAY_TOKEN_HIDDEN,
+        kind: 'enemy',
+        characterId: DISPLAY_NPC_CHARACTER,
+        label: 'Shaman',
+        x: 20,
+        y: 2,
+        size: 1,
+        visible: false,
+        showHp: true,
+      },
+      {
+        id: DISPLAY_TOKEN_ALLY,
+        kind: 'npc',
+        characterId: DISPLAY_NPC_CHARACTER,
+        label: 'Guide',
+        x: 3,
+        y: 5,
+        size: 1,
+        visible: true,
+        showHp: true,
+      },
+    ],
+    rev: 3,
+    createdAt,
+    updatedAt: nowIso,
+  };
+
+  const scenesDir = path.join(dataDir, 'parties', DISPLAY_PARTY_ID, 'scenes');
+  fs.mkdirSync(scenesDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(scenesDir, `${DISPLAY_SCENE_ID}.json`),
+    JSON.stringify(scene, null, 2),
+    'utf8',
+  );
+
+  return { account, partyId: DISPLAY_PARTY_ID, token };
+}
+
 export default async function globalSetup(config: FullConfig): Promise<void> {
   const baseURL =
     process.env.DCS_VISUAL_BASE_URL ||
@@ -1839,6 +2130,7 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
     workerCount,
     fixtures,
   );
+  const displayFixtures = await seedDisplayFixtures(baseURL, fixtures);
 
   const adminFixtures = await seedAdminFixtures(baseURL, fixtures);
 
@@ -1852,6 +2144,15 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
     workersPerProject: workerCount,
     partiesSeeded,
     guest,
+    ...(displayFixtures
+      ? {
+          display: displayFixtures.account,
+          displayParty: {
+            id: displayFixtures.partyId,
+            token: displayFixtures.token,
+          },
+        }
+      : {}),
     ...(adminFixtures?.admin ? { admin: adminFixtures.admin } : {}),
     ...(adminFixtures?.sandboxAdmin
       ? { sandboxAdmin: adminFixtures.sandboxAdmin }

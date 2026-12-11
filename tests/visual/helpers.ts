@@ -17,6 +17,8 @@ import { VISUAL_RECOVERY_PHRASE } from './fixtures';
 import {
   readAdminState,
   readCanonicalState,
+  readDisplayParty,
+  readDisplayState,
   readEmptyState,
   readSandboxAdminState,
   readState,
@@ -37,6 +39,11 @@ import {
  *   - каретка и фокус убираются, мышь уводится в угол;
  *   - шрифты дожидаемся через document.fonts.ready.
  */
+
+/** Партия и токен экрана для снимков `/display/<token>` и редактора сцен. */
+export function getDisplayParty(): { id: string; token: string } | null {
+  return readDisplayParty();
+}
 
 /** Абсолютный адрес временного сервера: `context.addCookies` ждёт URL. */
 export function servedUrl(path = '/'): string {
@@ -73,7 +80,13 @@ export interface PrepareOptions {
    *               (появляется только при запуске через scripts/visual.sh).
    */
   account?:
-    'worker' | 'canonical' | 'admin' | 'sandboxAdmin' | 'empty' | 'tables';
+    | 'worker'
+    | 'canonical'
+    | 'admin'
+    | 'sandboxAdmin'
+    | 'empty'
+    | 'tables'
+    | 'display';
   /**
    * `compact` — кладёт в storage предпочтение «плотный вид листа» до загрузки
    * страницы. Нужен снимкам плотного вида: клик по кнопке оставляет в кадре
@@ -134,7 +147,9 @@ export async function prepare(
             ? readEmptyState()
             : account === 'tables'
               ? readTablesState()
-              : getState();
+              : account === 'display'
+                ? readDisplayState()
+                : getState();
 
   if (!state) {
     throw new Error(

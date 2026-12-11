@@ -107,6 +107,8 @@ interface ParsedName {
 // длинный известный префикс, а не первый токен.
 const PAGE_PREFIXES = [
   'stats-editor',
+  'scene-editor',
+  'display',
   'dashboard',
   'settings',
   'login',
