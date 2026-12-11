@@ -50,9 +50,6 @@ export const DISPLAY_TOKEN_GROUP = 4;
 export const DISPLAY_MAX_EXPIRY_DAYS = 365;
 
 const CROCKFORD_CHAR = '0-9A-HJKMNP-TV-Z';
-const GROUPED_TOKEN_RE = new RegExp(
-  `^[${CROCKFORD_CHAR}]{${DISPLAY_TOKEN_GROUP}}(?:-[${CROCKFORD_CHAR}]{${DISPLAY_TOKEN_GROUP}}){3}$`,
-);
 const LEGACY_TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
 const TOKEN_CHAR_RE = new RegExp(`^[${CROCKFORD_CHAR}]$`);
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -208,6 +205,38 @@ export async function resolvePartyDisplay(
   if (!owner || owner.isBlocked) return null;
 
   return { party, expiresAt: party.display.expiresAt };
+}
+
+/**
+ * Ссылка глазами участника стола: игроки видят кнопку экрана, пока мастер не
+ * отозвал ссылку (и пока не истёк срок, стол не в архиве, владелец не заблокирован).
+ * Токен отдаётся участникам намеренно: это их общий экран, а не секрет от них.
+ */
+export interface MemberDisplayLink {
+  active: boolean;
+  displayable?: boolean;
+  path?: string;
+  expiresAt?: string | null;
+}
+
+export async function getMemberDisplayLink(
+  party: PartyRecordV1,
+  options: { nowMs?: number } = {},
+): Promise<MemberDisplayLink> {
+  if (!party.display || party.archivedAt) return { active: false };
+  if (isExpired(party.display, options.nowMs ?? Date.now())) {
+    return { active: false };
+  }
+  const owner = await readStoredUser(party.ownerUid);
+  if (!owner || owner.isBlocked) return { active: false };
+  const token = await deriveDisplayToken(party.id, party.display.createdAt);
+  const displayable = hashesEqual(hashDisplayToken(token), party.display.hash);
+  return {
+    active: true,
+    displayable,
+    expiresAt: party.display.expiresAt,
+    ...(displayable ? { path: `/display/${token}` } : {}),
+  };
 }
 
 /** Состояние ссылки для панели мастера. Архивный стол читается. */

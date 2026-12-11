@@ -1826,6 +1826,13 @@ export const enTranslations = {
     'Changes are not saved yet: press Save (Ctrl/Cmd+S) so the TV sees them.',
   'scenes.initiativeInactive':
     'The TV shows initiative only for the active scene.',
+  'scenes.screenIdleHint':
+    'One link for the whole table; the GM picks the active scene.',
+  'scenes.playerScreen': 'Table screen',
+  'scenes.playerScreenHint': 'Available until the GM revokes the link.',
+  'scenes.playerScreenOpen': 'Open screen',
+  'scenes.playerScreenStale':
+    'The GM has an active screen; ask them to reissue the link.',
   'scenes.sceneName': 'Scene name',
   'scenes.visibleToPlayers': 'Show to players',
   'scenes.visibleToPlayersHint':

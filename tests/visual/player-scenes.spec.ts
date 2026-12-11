@@ -26,6 +26,8 @@ test.describe('сцены игрока', () => {
       await expect(page.getByTestId('player-scenes')).toContainText(
         'Bridge over the canyon',
       );
+      // Пока ссылка активна, игрок видит кнопку экрана стола.
+      await expect(page.getByTestId('player-screen-link')).toBeVisible();
       await expect(page.getByTestId('scene-editor')).toHaveCount(0);
       await expect(page.getByTestId('display-link-box')).toHaveCount(0);
       await expect(page.getByTestId('scene-resize-handle')).toHaveCount(0);

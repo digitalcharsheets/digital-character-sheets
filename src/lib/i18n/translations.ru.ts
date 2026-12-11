@@ -1833,6 +1833,13 @@ export const ruTranslations = {
     'Изменения ещё не сохранены: нажмите «Сохранить» (Ctrl/Cmd+S), чтобы ТВ их увидел.',
   'scenes.initiativeInactive':
     'На ТВ инициатива видна только у активной сцены.',
+  'scenes.screenIdleHint':
+    'Одна ссылка на весь стол; активную сцену выбирает мастер.',
+  'scenes.playerScreen': 'Экран стола',
+  'scenes.playerScreenHint': 'Доступен, пока мастер не отозвал ссылку.',
+  'scenes.playerScreenOpen': 'Открыть экран',
+  'scenes.playerScreenStale':
+    'У мастера есть активный экран; попросите перевыпустить ссылку.',
   'scenes.sceneName': 'Название сцены',
   'scenes.visibleToPlayers': 'Показывать игрокам',
   'scenes.visibleToPlayersHint':

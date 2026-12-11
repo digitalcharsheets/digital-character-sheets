@@ -2359,6 +2359,33 @@ export const openApiDocument = {
         },
         additionalProperties: false,
       },
+      MemberDisplayLinkView: {
+        type: 'object',
+        required: ['active'],
+        description:
+          'Display link as seen by a party member: the players’ Scenes tab uses it to open the shared screen while the GM keeps the link active.',
+        properties: {
+          active: { type: 'boolean' },
+          displayable: { type: 'boolean' },
+          path: {
+            type: 'string',
+            description: '`/display/<token>` when derivable.',
+          },
+          expiresAt: {
+            oneOf: [{ type: 'string', format: 'date-time' }, { type: 'null' }],
+          },
+        },
+        additionalProperties: false,
+      },
+      MemberDisplayLinkResponse: {
+        type: 'object',
+        required: ['success', 'display'],
+        properties: {
+          success: { type: 'boolean' },
+          display: ref('MemberDisplayLinkView'),
+        },
+        additionalProperties: false,
+      },
       DisplayIssueRequest: {
         type: 'object',
         description:
@@ -4891,6 +4918,25 @@ export const openApiDocument = {
           400: { $ref: '#/components/responses/BadRequest' },
           401: { $ref: '#/components/responses/Unauthorized' },
           403: errorResponse('`gm_required` or `party_archived`.'),
+          404: { $ref: '#/components/responses/NotFound' },
+        },
+      },
+    },
+    '/api/parties/{id}/display/visible': {
+      get: {
+        tags: ['Parties'],
+        operationId: 'getMemberDisplayLink',
+        summary: 'Display link for party members',
+        description:
+          'Any party member. Returns the shared screen path while the GM keeps the link active (not revoked, not expired, table not archived, owner not blocked). Managing the link stays GM-only.',
+        parameters: [paramRef('PartyId')],
+        responses: {
+          200: jsonResponse(
+            'Member display link.',
+            ref('MemberDisplayLinkResponse'),
+          ),
+          400: errorResponse('`invalid_id`.'),
+          401: { $ref: '#/components/responses/Unauthorized' },
           404: { $ref: '#/components/responses/NotFound' },
         },
       },

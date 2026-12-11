@@ -18,6 +18,26 @@ This file does not list plugin versions or game-specific changes after 0.7.0.
 Before 0.7.0, when plugins had no versions of their own, game changes were part
 of the app release and remain in the history below.
 
+## [0.41.5] - 2026-12-11
+
+### Added
+
+- **Players can open the table screen from the Scenes tab.** While the GM
+  keeps the display link active, the read-only Scenes tab shows a compact
+  “Table screen” row with an “Open screen” button; revoking the link, expiry,
+  archiving or a blocked owner hides it. The new member endpoint
+  `GET /api/parties/{id}/display/visible` returns only the path (never the
+  management actions), and `docs/security.md` records that the bearer token is
+  shared with every party member by design (D44).
+
+### Changed
+
+- **The GM display-link block is a compact row.** Status, truncated address,
+  copy/open buttons and reissue/revoke icons now fit in one ~44 px line
+  instead of a multi-line card with long hints; expiry and hints moved to
+  tooltips, confirmations stay in dialogs. The editor regains vertical space
+  without hiding the link.
+
 ## [0.41.4] - 2026-12-11
 
 ### Added
