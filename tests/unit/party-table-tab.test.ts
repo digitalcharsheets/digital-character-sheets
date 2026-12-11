@@ -17,6 +17,7 @@ const ALL_TABS = [
   'notes',
   'handouts',
   'journal',
+  'scenes',
   'members',
   'settings',
 ] as const;
@@ -42,11 +43,12 @@ describe('resolveTableTab', () => {
     for (const tab of ALL_TABS) expect(resolveTableTab(tab, true)).toBe(tab);
   });
 
-  it('игроку — все, кроме заметок и настроек', () => {
+  it('игроку — все, кроме заметок, сцен и настроек', () => {
     expect(resolveTableTab('notes', false)).toBe('overview');
+    expect(resolveTableTab('scenes', false)).toBe('overview');
     expect(resolveTableTab('settings', false)).toBe('overview');
     for (const tab of ALL_TABS.filter(
-      (tab) => tab !== 'notes' && tab !== 'settings',
+      (tab) => tab !== 'notes' && tab !== 'scenes' && tab !== 'settings',
     )) {
       expect(resolveTableTab(tab, false)).toBe(tab);
     }

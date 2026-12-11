@@ -1,4 +1,8 @@
-import crypto from 'crypto';
+import {
+  CROCKFORD_ALPHABET,
+  CROCKFORD_BODY_LENGTH,
+  randomCrockfordBody,
+} from './crockford';
 
 /**
  * ─── LANDMARK: PARTY IDS ───────────────────────────────────────────────────
@@ -12,9 +16,7 @@ import crypto from 'crypto';
  * `data-dir.ts` собирает путь только после `isPartyId`.
  */
 
-const BODY_LENGTH = 10;
-/** Crockford base32: цифры и заглавные буквы без I, L, O, U. */
-const CROCKFORD_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+const BODY_LENGTH = CROCKFORD_BODY_LENGTH;
 const CROCKFORD_BODY = '[0-9A-HJKMNP-TV-Z]{10}';
 
 const PARTY_ID_RE = new RegExp(`^p_${CROCKFORD_BODY}$`);
@@ -32,11 +34,7 @@ const SCENE_TOKEN_ID_RE = new RegExp(`^tk_${CROCKFORD_BODY}$`);
  * приглашения: одна реализация алфавита, а не две копии.
  */
 export function randomCrockford(length: number): string {
-  let body = '';
-  for (let index = 0; index < length; index += 1) {
-    body += CROCKFORD_ALPHABET[crypto.randomInt(0, CROCKFORD_ALPHABET.length)];
-  }
-  return body;
+  return randomCrockfordBody(length);
 }
 
 function randomBody(): string {
@@ -147,4 +145,16 @@ export function isScenePrimitiveId(value: unknown): value is string {
 /** Формат id токена сцены. */
 export function isSceneTokenId(value: unknown): value is string {
   return typeof value === 'string' && SCENE_TOKEN_ID_RE.test(value);
+}
+
+/**
+ * Новый id примитива/токена сцены. Генерирует клиент до сохранения, поэтому
+ * функции не тянут серверный `crypto` — только Web Crypto из `crockford.ts`.
+ */
+export function newScenePrimitiveId(): string {
+  return `sp_${randomCrockfordBody(BODY_LENGTH)}`;
+}
+
+export function newSceneTokenId(): string {
+  return `tk_${randomCrockfordBody(BODY_LENGTH)}`;
 }

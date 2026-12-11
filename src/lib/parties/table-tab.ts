@@ -15,6 +15,7 @@ const TABLE_TABS = [
   'notes',
   'handouts',
   'journal',
+  'scenes',
   'members',
   'settings',
 ] as const;
@@ -42,15 +43,17 @@ export function parseTableTab(value: unknown): TableTab {
 }
 
 /**
- * Вкладки, доступные роли. Заметки мастера и настройки стола игроку не
- * показываются вовсе: вкладки нет в списке, и прямой deep link откатывается
- * на обзор. Видимость раздаток/журнала задаётся настройками партии и
+ * Вкладки, доступные роли. Заметки мастера, сцены и настройки стола игроку
+ * не показываются вовсе: вкладки нет в списке, и прямой deep link
+ * откатывается на обзор. Видимость раздаток/журнала задаётся настройками партии и
  * проверяется на странице отдельно (та же настройка закрывает API).
  */
 function tableTabsForRole(isGm: boolean): readonly TableTab[] {
   return isGm
     ? TABLE_TABS
-    : TABLE_TABS.filter((tab) => tab !== 'notes' && tab !== 'settings');
+    : TABLE_TABS.filter(
+        (tab) => tab !== 'notes' && tab !== 'settings' && tab !== 'scenes',
+      );
 }
 
 /**
