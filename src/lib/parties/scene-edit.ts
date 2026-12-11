@@ -2,6 +2,8 @@ import { newScenePrimitiveId, newSceneTokenId } from './ids';
 import { SCENE_LIMITS } from './scene-limits';
 import type {
   SceneGrid,
+  SceneInitiative,
+  SceneInitiativeEntry,
   SceneLabelPrimitive,
   ScenePoint,
   ScenePrimitive,
@@ -421,12 +423,201 @@ export function clampSceneToGrid(scene: SceneRecord): SceneRecord {
   };
 }
 
+export function initiativeEntries(scene: SceneRecord): SceneInitiativeEntry[] {
+  return [...(scene.initiative?.entries ?? [])].sort(
+    (left, right) =>
+      right.value - left.value ||
+      scene.tokens.findIndex((token) => token.id === left.tokenId) -
+        scene.tokens.findIndex((token) => token.id === right.tokenId),
+  );
+}
+
+function withInitiative(
+  scene: SceneRecord,
+  updater: (initiative: SceneInitiative) => SceneInitiative,
+): SceneRecord {
+  const base: SceneInitiative = scene.initiative ?? {
+    enabled: true,
+    round: 1,
+    turnTokenId: null,
+    entries: [],
+  };
+  return { ...scene, initiative: updater(base) };
+}
+
+/** Включить/выключить инициативу сцены; при первом включении — видимые токены. */
+export function enableSceneInitiative(
+  scene: SceneRecord,
+  enabled: boolean,
+): SceneRecord {
+  return withInitiative(scene, (current) => {
+    if (!enabled) return { ...current, enabled: false };
+    if (current.entries.length > 0) return { ...current, enabled: true };
+    const visible = scene.tokens.filter((token) => token.visible);
+    return {
+      enabled: true,
+      round: current.round,
+      turnTokenId: current.turnTokenId ?? visible[0]?.id ?? null,
+      entries: visible.map((token) => ({ tokenId: token.id, value: 0 })),
+    };
+  });
+}
+
+export function updateInitiativeEntry(
+  scene: SceneRecord,
+  tokenId: string,
+  value: number,
+): SceneRecord {
+  const clamped = Math.min(999, Math.max(-999, Math.round(value)));
+  return withInitiative(scene, (current) => ({
+    ...current,
+    entries: current.entries.map((entry) =>
+      entry.tokenId === tokenId ? { ...entry, value: clamped } : entry,
+    ),
+  }));
+}
+
+export function addInitiativeEntry(
+  scene: SceneRecord,
+  tokenId: string,
+): SceneRecord {
+  if (!scene.tokens.some((token) => token.id === tokenId)) return scene;
+  return withInitiative(scene, (current) =>
+    current.entries.some((entry) => entry.tokenId === tokenId)
+      ? current
+      : {
+          ...current,
+          enabled: true,
+          entries: [...current.entries, { tokenId, value: 0 }],
+        },
+  );
+}
+
+export function removeInitiativeEntry(
+  scene: SceneRecord,
+  tokenId: string,
+): SceneRecord {
+  return withInitiative(scene, (current) => ({
+    ...current,
+    entries: current.entries.filter((entry) => entry.tokenId !== tokenId),
+    turnTokenId: current.turnTokenId === tokenId ? null : current.turnTokenId,
+  }));
+}
+
+export function setInitiativeTurn(
+  scene: SceneRecord,
+  tokenId: string | null,
+): SceneRecord {
+  return withInitiative(scene, (current) => {
+    const exists = current.entries.some((entry) => entry.tokenId === tokenId);
+    return {
+      ...current,
+      turnTokenId: tokenId !== null && exists ? tokenId : null,
+    };
+  });
+}
+
+/**
+ * Шаг хода по отсортированному списку. Вперёд с последнего — новый раунд;
+ * назад с первого — предыдущий раунд (не ниже первого).
+ */
+export function advanceInitiative(
+  scene: SceneRecord,
+  direction: 1 | -1,
+): SceneRecord {
+  return withInitiative(scene, (current) => {
+    const sorted = initiativeEntries(scene);
+    if (sorted.length === 0) return current;
+    const index = sorted.findIndex(
+      (entry) => entry.tokenId === current.turnTokenId,
+    );
+    let round = current.round;
+    let nextIndex: number;
+    if (index < 0) {
+      nextIndex = direction > 0 ? 0 : sorted.length - 1;
+    } else if (direction > 0) {
+      nextIndex = index + 1;
+      if (nextIndex >= sorted.length) {
+        nextIndex = 0;
+        round += 1;
+      }
+    } else {
+      nextIndex = index - 1;
+      if (nextIndex < 0) {
+        nextIndex = sorted.length - 1;
+        round = Math.max(1, round - 1);
+      }
+    }
+    return {
+      ...current,
+      round,
+      turnTokenId: sorted[nextIndex]?.tokenId ?? null,
+    };
+  });
+}
+
+export function setInitiativeRound(
+  scene: SceneRecord,
+  round: number,
+): SceneRecord {
+  const clamped = Math.min(999, Math.max(1, Math.round(round)));
+  return withInitiative(scene, (current) => ({ ...current, round: clamped }));
+}
+
+export function resetInitiativeRound(scene: SceneRecord): SceneRecord {
+  return withInitiative(scene, (current) => ({ ...current, round: 1 }));
+}
+
 export function addPrimitive(
   scene: SceneRecord,
   primitive: ScenePrimitive,
 ): SceneRecord {
   if (scene.primitives.length >= SCENE_LIMITS.primitivesPerScene) return scene;
   return { ...scene, primitives: [...scene.primitives, primitive] };
+}
+
+/** Толщина линии в клетках: 0.1…2, шаг 0.05. Для полилиний редактора. */
+export function updatePolylineWidth(
+  scene: SceneRecord,
+  id: string,
+  width: number,
+): SceneRecord {
+  const clamped = clamp(
+    Math.round(width * 20) / 20,
+    SCENE_LIMITS.strokeWidthMin,
+    SCENE_LIMITS.strokeWidthMax,
+  );
+  return updatePrimitiveById(scene, id, (primitive) =>
+    primitive.kind === 'polyline'
+      ? { ...primitive, width: clamped }
+      : primitive,
+  );
+}
+
+/**
+ * Ручные виталии токена без листа. Инспектор правит их по одному полю, поэтому
+ * хелпер сам держит инвариант `0 ≤ current ≤ max ≤ 9999` и целые числа.
+ */
+export function updateTokenManualVitals(
+  scene: SceneRecord,
+  id: string,
+  patch: { current?: number; max?: number },
+): SceneRecord {
+  const token = scene.tokens.find((item) => item.id === id);
+  if (!token) return scene;
+  const base = token.manualVitals ?? { current: 0, max: 1 };
+  const max = clamp(
+    Math.round(patch.max ?? base.max),
+    1,
+    SCENE_LIMITS.manualVitalsMax,
+  );
+  const current = clamp(Math.round(patch.current ?? base.current), 0, max);
+  return {
+    ...scene,
+    tokens: scene.tokens.map((item) =>
+      item.id === id ? { ...item, manualVitals: { current, max } } : item,
+    ),
+  };
 }
 
 export function removePrimitive(scene: SceneRecord, id: string): SceneRecord {

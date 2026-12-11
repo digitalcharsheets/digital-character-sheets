@@ -34,7 +34,13 @@ import type {
 } from '@/lib/parties/scene-types';
 import { cn } from '@/lib/utils';
 
-import type { SceneSelection, SceneTool } from './scene-editor-types';
+import {
+  SCENE_ZOOM_MAX,
+  SCENE_ZOOM_MIN,
+  type SceneSelection,
+  type SceneTool,
+  type SceneView,
+} from './scene-editor-types';
 
 /**
  * ─── LANDMARK: SCENE CANVAS ───────────────────────────────────────────────
@@ -60,9 +66,11 @@ interface SceneCanvasProps {
   tool: SceneTool;
   role: ScenePrimitiveRole;
   selection: SceneSelection;
+  view: SceneView;
   readOnly?: boolean;
   onChange: (scene: SceneRecord) => void;
   onSelect: (selection: SceneSelection) => void;
+  onViewChange: (view: SceneView) => void;
 }
 
 type DragState =
@@ -79,6 +87,13 @@ type DragState =
       preview: SceneRecord;
       primitiveId: string;
       corner: ResizeCorner;
+    }
+  | {
+      kind: 'pan';
+      startClientX: number;
+      startClientY: number;
+      panX: number;
+      panY: number;
     };
 
 interface LabelEditing {
@@ -90,14 +105,20 @@ interface LabelEditing {
 
 const HANDLE_TOLERANCE = 0.45;
 
+function clampZoom(zoom: number): number {
+  return Math.min(SCENE_ZOOM_MAX, Math.max(SCENE_ZOOM_MIN, zoom));
+}
+
 export function SceneCanvas({
   scene,
   tool,
   role,
   selection,
+  view,
   readOnly = false,
   onChange,
   onSelect,
+  onViewChange,
 }: SceneCanvasProps) {
   const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -106,46 +127,101 @@ export function SceneCanvas({
   const [labelEditing, setLabelEditing] = useState<LabelEditing | null>(null);
   const [polyPoints, setPolyPoints] = useState<ScenePoint[]>([]);
   const [hoverPoint, setHoverPoint] = useState<ScenePoint | null>(null);
+  const [spacePressed, setSpacePressed] = useState(false);
+
+  const metrics = useCallback(() => {
+    const element = containerRef.current;
+    if (!element) return null;
+    const rect = element.getBoundingClientRect();
+    const width = scene.grid.cols * SCENE_CELL_PX;
+    const height = scene.grid.rows * SCENE_CELL_PX;
+    const fit = Math.min(rect.width / width, rect.height / height);
+    if (!Number.isFinite(fit) || fit <= 0) return null;
+    return {
+      rect,
+      fit,
+      offsetX: (rect.width - width * fit) / 2,
+      offsetY: (rect.height - height * fit) / 2,
+      cx: rect.width / 2,
+      cy: rect.height / 2,
+    };
+  }, [scene.grid.cols, scene.grid.rows]);
 
   const pointFromEvent = useCallback(
-    (event: React.PointerEvent | React.MouseEvent): ScenePoint | null => {
-      const element = containerRef.current;
-      if (!element) return null;
-      const rect = element.getBoundingClientRect();
-      const width = scene.grid.cols * SCENE_CELL_PX;
-      const height = scene.grid.rows * SCENE_CELL_PX;
-      const scale = Math.min(rect.width / width, rect.height / height);
-      if (!Number.isFinite(scale) || scale <= 0) return null;
-      const offsetX = (rect.width - width * scale) / 2;
-      const offsetY = (rect.height - height * scale) / 2;
+    (
+      event: React.PointerEvent | React.MouseEvent | WheelEvent,
+    ): ScenePoint | null => {
+      const m = metrics();
+      if (!m) return null;
+      const localX =
+        m.cx + (event.clientX - m.rect.left - m.cx - view.panX) / view.zoom;
+      const localY =
+        m.cy + (event.clientY - m.rect.top - m.cy - view.panY) / view.zoom;
       return {
-        x: (event.clientX - rect.left - offsetX) / scale / SCENE_CELL_PX,
-        y: (event.clientY - rect.top - offsetY) / scale / SCENE_CELL_PX,
+        x: (localX - m.offsetX) / m.fit / SCENE_CELL_PX,
+        y: (localY - m.offsetY) / m.fit / SCENE_CELL_PX,
       };
     },
-    [scene.grid.cols, scene.grid.rows],
+    [metrics, view],
   );
 
   const clientFromCell = useCallback(
     (point: ScenePoint): { left: number; top: number } => {
-      const element = containerRef.current;
-      if (!element) return { left: 0, top: 0 };
-      const rect = element.getBoundingClientRect();
-      const width = scene.grid.cols * SCENE_CELL_PX;
-      const height = scene.grid.rows * SCENE_CELL_PX;
-      const scale = Math.min(rect.width / width, rect.height / height);
-      if (!Number.isFinite(scale) || scale <= 0) {
-        return { left: 0, top: 0 };
-      }
-      const offsetX = (rect.width - width * scale) / 2;
-      const offsetY = (rect.height - height * scale) / 2;
+      const m = metrics();
+      if (!m) return { left: 0, top: 0 };
+      const localX = m.offsetX + point.x * SCENE_CELL_PX * m.fit;
+      const localY = m.offsetY + point.y * SCENE_CELL_PX * m.fit;
       return {
-        left: offsetX + point.x * SCENE_CELL_PX * scale,
-        top: offsetY + point.y * SCENE_CELL_PX * scale,
+        left: m.cx + (localX - m.cx) * view.zoom + view.panX,
+        top: m.cy + (localY - m.cy) * view.zoom + view.panY,
       };
     },
-    [scene.grid.cols, scene.grid.rows],
+    [metrics, view],
   );
+
+  // Колесо над картой зумит к курсору и не скроллит страницу. Нативный
+  // слушатель с passive:false, потому что React вешает wheel пассивно.
+  useEffect(() => {
+    const element = containerRef.current;
+    if (!element || readOnly) return;
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const m = metrics();
+      if (!m) return;
+      const localX =
+        m.cx + (event.clientX - m.rect.left - m.cx - view.panX) / view.zoom;
+      const localY =
+        m.cy + (event.clientY - m.rect.top - m.cy - view.panY) / view.zoom;
+      const zoom = clampZoom(view.zoom * (event.deltaY < 0 ? 1.15 : 1 / 1.15));
+      onViewChange({
+        zoom,
+        panX: event.clientX - m.rect.left - m.cx - (localX - m.cx) * zoom,
+        panY: event.clientY - m.rect.top - m.cy - (localY - m.cy) * zoom,
+      });
+    };
+    element.addEventListener('wheel', onWheel, { passive: false });
+    return () => element.removeEventListener('wheel', onWheel);
+  }, [metrics, onViewChange, readOnly, view]);
+
+  // Space включает панорамирование, но только когда фокус не в поле ввода:
+  // иначе пробел в названии сцены/метки перестал бы печататься.
+  useEffect(() => {
+    const isTyping = (target: EventTarget | null) => target !== document.body;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.code !== 'Space' || isTyping(event.target)) return;
+      event.preventDefault();
+      setSpacePressed(true);
+    };
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (event.code === 'Space') setSpacePressed(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  }, []);
 
   const selectedIds = selection?.kind === 'primitive' ? selection.ids : [];
   const selectedPrimitives = scene.primitives.filter((primitive) =>
@@ -223,6 +299,18 @@ export function SceneCanvas({
 
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (readOnly) return;
+    if (event.button === 1 || (spacePressed && event.button === 0)) {
+      event.preventDefault();
+      event.currentTarget.setPointerCapture(event.pointerId);
+      setDrag({
+        kind: 'pan',
+        startClientX: event.clientX,
+        startClientY: event.clientY,
+        panX: view.panX,
+        panY: view.panY,
+      });
+      return;
+    }
     if ((event.target as HTMLElement).closest('[data-label-editor]')) return;
     const point = pointFromEvent(event);
     if (!point) return;
@@ -328,6 +416,14 @@ export function SceneCanvas({
   };
 
   const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (drag?.kind === 'pan') {
+      onViewChange({
+        zoom: view.zoom,
+        panX: drag.panX + (event.clientX - drag.startClientX),
+        panY: drag.panY + (event.clientY - drag.startClientY),
+      });
+      return;
+    }
     const point = pointFromEvent(event);
     if (!point) return;
 
@@ -382,6 +478,10 @@ export function SceneCanvas({
 
   const finishDrag = () => {
     if (!drag) return;
+    if (drag.kind === 'pan') {
+      setDrag(null);
+      return;
+    }
     const next = previewScene;
     setDrag(null);
     setPreviewScene(null);
@@ -439,8 +539,10 @@ export function SceneCanvas({
       role="application"
       aria-label={t('scenes.sceneSection')}
       className={cn(
-        'relative touch-none overflow-hidden rounded-lg',
+        'relative h-full w-full touch-none overflow-hidden rounded-lg',
         readOnly && 'pointer-events-none',
+        spacePressed &&
+          (drag?.kind === 'pan' ? 'cursor-grabbing' : 'cursor-grab'),
       )}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
@@ -449,13 +551,22 @@ export function SceneCanvas({
       onPointerLeave={(event) => {
         if (event.buttons === 0) finishDrag();
       }}
+      onAuxClick={(event) => event.preventDefault()}
       onDoubleClick={handleDoubleClick}
     >
-      <SceneSvg
-        scene={shown}
-        selectedPrimitiveIds={selectedIds}
-        resizeHandles={readOnly ? undefined : resizeHandlePoints}
-      />
+      <div
+        className="absolute inset-0"
+        style={{
+          transform: `translate(${view.panX}px, ${view.panY}px) scale(${view.zoom})`,
+          transformOrigin: 'center',
+        }}
+      >
+        <SceneSvg
+          scene={shown}
+          selectedPrimitiveIds={selectedIds}
+          resizeHandles={readOnly ? undefined : resizeHandlePoints}
+        />
+      </div>
       {labelEditing ? (
         <div
           data-label-editor
@@ -491,7 +602,13 @@ export function SceneCanvas({
         <p className="text-muted-foreground bg-card/80 pointer-events-none absolute bottom-2 left-2 rounded px-2 py-1 text-[11px]">
           {polyPoints.length > 0
             ? t('scenes.polygonHint')
-            : t('scenes.canvasHint')}
+            : t('scenes.canvasHint', {
+                size: scene.grid.size,
+                unit:
+                  scene.grid.unit === 'ft'
+                    ? t('scenes.unitFt')
+                    : t('scenes.unitM'),
+              })}
         </p>
       )}
     </div>

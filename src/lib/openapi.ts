@@ -2050,6 +2050,37 @@ export const openApiDocument = {
         },
         additionalProperties: false,
       },
+      SceneInitiativeEntry: {
+        type: 'object',
+        required: ['tokenId', 'value'],
+        properties: {
+          tokenId: { type: 'string', pattern: '^tk_[0-9A-HJKMNP-TV-Z]{10}$' },
+          value: { type: 'integer', minimum: -999, maximum: 999 },
+        },
+        additionalProperties: false,
+      },
+      SceneInitiative: {
+        type: 'object',
+        required: ['enabled', 'round', 'turnTokenId', 'entries'],
+        description:
+          'Per-scene turn tracker. `enabled: false` hides it on the TV without losing values; entries reference tokens of this scene and are filtered to visible tokens by the public payload.',
+        properties: {
+          enabled: { type: 'boolean' },
+          round: { type: 'integer', minimum: 1, maximum: 999 },
+          turnTokenId: {
+            oneOf: [
+              { type: 'string', pattern: '^tk_[0-9A-HJKMNP-TV-Z]{10}$' },
+              { type: 'null' },
+            ],
+          },
+          entries: {
+            type: 'array',
+            maxItems: 64,
+            items: ref('SceneInitiativeEntry'),
+          },
+        },
+        additionalProperties: false,
+      },
       SceneView: {
         type: 'object',
         required: [
@@ -2089,6 +2120,7 @@ export const openApiDocument = {
             description:
               'Whether the players’ Scenes tab lists this scene (default false).',
           },
+          initiative: ref('SceneInitiative'),
           rev: { type: 'integer', minimum: 1 },
           createdAt: { type: 'string', format: 'date-time' },
           updatedAt: { type: 'string', format: 'date-time' },
@@ -2231,6 +2263,8 @@ export const openApiDocument = {
             maxItems: 64,
             items: ref('SceneToken'),
           },
+          visibleToPlayers: { type: 'boolean' },
+          initiative: ref('SceneInitiative'),
         },
         additionalProperties: false,
       },

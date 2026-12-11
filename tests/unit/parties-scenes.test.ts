@@ -158,6 +158,25 @@ describe('сцена: лимиты и проверки', () => {
       ).reason,
     ).toBe('invalid_payload');
 
+    const badWidth = {
+      ...makeShape('sp_0123456789'),
+      kind: 'polygon' as const,
+      width: 1,
+    };
+    expect(
+      (
+        await expectSceneError(
+          updatePartyScene(
+            party,
+            gmUid,
+            scene.id,
+            { primitives: [badWidth] },
+            1,
+          ),
+        )
+      ).reason,
+    ).toBe('invalid_payload');
+
     const tooManyTokens = Array.from({ length: 65 }, (_, index) =>
       makeToken(`tk_${String(index).padStart(10, '0')}`),
     );
@@ -195,6 +214,12 @@ describe('сцена: лимиты и проверки', () => {
       makeToken('tk_0123456789', { size: 4 }),
       makeToken('tk_0123456789', { kind: 'pc', showHp: 'yes' }),
       makeToken('tk_0123456789', { visible: 'no' }),
+      makeToken('tk_0123456789', {
+        manualVitals: { current: 5, max: 1 },
+      }),
+      makeToken('tk_0123456789', {
+        manualVitals: { current: 1.5, max: 5 },
+      }),
     ];
     for (const bad of invalidTokens) {
       const error = await expectSceneError(

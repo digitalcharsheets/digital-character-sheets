@@ -1789,6 +1789,28 @@ export const enTranslations = {
   'scenes.subtract': 'Subtract',
   'scenes.booleanHint':
     'Merge unites the selected closed shapes; Subtract cuts the others out of the lowest one. Inner holes are kept.',
+  'scenes.vitalsLabel': 'HP / Wounds',
+  'scenes.vitalsCurrent': 'Current',
+  'scenes.vitalsMax': 'Max',
+  'scenes.manualVitalsHint':
+    'For a token without a linked sheet. Shown on screen only when “Show HP” is on.',
+  'scenes.strokeWidth': 'Line thickness (cells)',
+  'scenes.zoomIn': 'Zoom in',
+  'scenes.zoomOut': 'Zoom out',
+  'scenes.zoomFit': 'Fit to view',
+  'scenes.initiative': 'Initiative',
+  'scenes.initiativeHint':
+    'Turn order for this scene. When disabled, the TV hides it but the values are kept.',
+  'scenes.initiativeRound': 'Round',
+  'scenes.initiativeNext': 'Next turn',
+  'scenes.initiativePrevious': 'Previous turn',
+  'scenes.initiativeResetRound': 'Reset round',
+  'scenes.initiativeMakeCurrent': 'Make current',
+  'scenes.initiativeValue': 'Initiative value',
+  'scenes.initiativeRemove': 'Remove from initiative',
+  'scenes.initiativeAdd': 'Add a token',
+  'scenes.initiativeEmpty':
+    'No participants: add tokens below or enable the tracker on a scene with visible tokens.',
   'scenes.sceneName': 'Scene name',
   'scenes.visibleToPlayers': 'Show to players',
   'scenes.visibleToPlayersHint':
@@ -1869,7 +1891,7 @@ export const enTranslations = {
   'scenes.toolToken': 'Token',
   'scenes.undo': 'Undo',
   'scenes.redo': 'Redo',
-  'scenes.canvasHint': 'Click to select; drag to draw; grid 5 ft',
+  'scenes.canvasHint': 'Click to select; drag to draw; {size} {unit} grid',
   'scenes.sceneSection': 'Scene',
   'scenes.grid': 'Grid',
   'scenes.gridCols': 'Columns',

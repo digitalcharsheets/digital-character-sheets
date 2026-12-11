@@ -31,11 +31,13 @@ import {
   clampSceneToGrid,
   reorderPrimitive,
   updateLabelText,
+  updatePolylineWidth,
   updateShapeGeometry,
   updateShapeLabel,
   updateShapeOpacity,
   updateShapeRole,
   updateToken,
+  updateTokenManualVitals,
 } from '@/lib/parties/scene-edit';
 import { SCENE_LIMITS } from '@/lib/parties/scene-limits';
 import type {
@@ -48,6 +50,7 @@ import type {
 import type { RosterEntryView } from '@/lib/parties/types';
 
 import { SCENE_ROLES, type SceneSelection } from './scene-editor-types';
+import { SceneInitiativePanel } from './scene-initiative-panel';
 
 /**
  * ─── LANDMARK: SCENE INSPECTOR ────────────────────────────────────────────
@@ -414,6 +417,12 @@ export function SceneInspector({
         </div>
       </section>
 
+      <SceneInitiativePanel
+        scene={scene}
+        readOnly={readOnly}
+        onSceneChange={onSceneChange}
+      />
+
       <section className="border-border bg-background rounded-lg border p-3">
         <h3 className="text-sm font-semibold">
           {selectedToken
@@ -510,6 +519,50 @@ export function SceneInspector({
                 )
               }
             />
+
+            {selectedToken.characterId ? null : (
+              <div className="space-y-1">
+                <Label htmlFor="token-vitals-current">
+                  {t('scenes.vitalsLabel')}
+                </Label>
+                <div className="grid grid-cols-2 gap-2">
+                  <Input
+                    id="token-vitals-current"
+                    type="number"
+                    min={0}
+                    max={9999}
+                    value={selectedToken.manualVitals?.current ?? 0}
+                    disabled={readOnly}
+                    aria-label={t('scenes.vitalsCurrent')}
+                    onChange={(event) =>
+                      onSceneChange(
+                        updateTokenManualVitals(scene, selectedToken.id, {
+                          current: Number(event.target.value),
+                        }),
+                      )
+                    }
+                  />
+                  <Input
+                    type="number"
+                    min={1}
+                    max={9999}
+                    value={selectedToken.manualVitals?.max ?? 1}
+                    disabled={readOnly}
+                    aria-label={t('scenes.vitalsMax')}
+                    onChange={(event) =>
+                      onSceneChange(
+                        updateTokenManualVitals(scene, selectedToken.id, {
+                          max: Number(event.target.value),
+                        }),
+                      )
+                    }
+                  />
+                </div>
+                <p className="text-muted-foreground text-xs">
+                  {t('scenes.manualVitalsHint')}
+                </p>
+              </div>
+            )}
 
             <div className="space-y-1">
               <Label>{t('scenes.linkCharacter')}</Label>
@@ -783,6 +836,32 @@ export function SceneInspector({
                       count: selectedPrimitive.points.length,
                     })}
                   </p>
+                ) : null}
+
+                {selectedPrimitive.kind === 'polyline' ? (
+                  <div className="space-y-1">
+                    <Label htmlFor="primitive-stroke">
+                      {t('scenes.strokeWidth')}
+                    </Label>
+                    <Input
+                      id="primitive-stroke"
+                      type="number"
+                      min={0.1}
+                      max={2}
+                      step={0.05}
+                      value={selectedPrimitive.width ?? 0.24}
+                      disabled={readOnly}
+                      onChange={(event) =>
+                        onSceneChange(
+                          updatePolylineWidth(
+                            scene,
+                            selectedPrimitive.id,
+                            Number(event.target.value),
+                          ),
+                        )
+                      }
+                    />
+                  </div>
                 ) : null}
 
                 <div className="space-y-1">

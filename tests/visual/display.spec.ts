@@ -46,6 +46,10 @@ test.describe('экран игроков', () => {
       await expect(page.getByTestId('display-party-card')).toHaveCount(1);
       // На сцене: два врага и союзник-НПС; скрытый шаман отсутствует.
       await expect(page.getByTestId('display-stage-card')).toHaveCount(3);
+      // Harpy B — «несвязанный» токен с ручными виталиями (12/30).
+      await expect(
+        page.getByTestId('display-stage-card').filter({ hasText: 'Harpy B' }),
+      ).toContainText('12/30');
       await expect(page.getByTestId('display-initiative')).toContainText(
         'Round 3',
       );

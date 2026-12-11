@@ -20,3 +20,14 @@ export type SceneSelection =
   /** Несколько фигур для перемещения и булевых операций. */
   | { kind: 'primitive'; ids: string[] }
   | null;
+
+/** Масштаб и панорама канваса редактора; запоминаются на сцену в сессии. */
+export interface SceneView {
+  zoom: number;
+  panX: number;
+  panY: number;
+}
+
+export const SCENE_VIEW_DEFAULT: SceneView = { zoom: 1, panX: 0, panY: 0 };
+export const SCENE_ZOOM_MIN = 0.5;
+export const SCENE_ZOOM_MAX = 4;

@@ -1796,6 +1796,28 @@ export const ruTranslations = {
   'scenes.subtract': 'Вычесть',
   'scenes.booleanHint':
     '«Объединить» сливает выбранные замкнутые фигуры; «Вычесть» вырезает остальные из нижней. Внутренние отверстия сохраняются.',
+  'scenes.vitalsLabel': 'HP / Раны',
+  'scenes.vitalsCurrent': 'Текущее',
+  'scenes.vitalsMax': 'Максимум',
+  'scenes.manualVitalsHint':
+    'Для токена без привязанного листа. На экране — только при включённом «Показывать HP».',
+  'scenes.strokeWidth': 'Толщина линии (клетки)',
+  'scenes.zoomIn': 'Приблизить',
+  'scenes.zoomOut': 'Отдалить',
+  'scenes.zoomFit': 'Вписать',
+  'scenes.initiative': 'Инициатива',
+  'scenes.initiativeHint':
+    'Порядок ходов этой сцены. Если выключить, ТВ её скроет, но значения сохранятся.',
+  'scenes.initiativeRound': 'Раунд',
+  'scenes.initiativeNext': 'Следующий ход',
+  'scenes.initiativePrevious': 'Предыдущий ход',
+  'scenes.initiativeResetRound': 'Сбросить раунд',
+  'scenes.initiativeMakeCurrent': 'Сделать текущим',
+  'scenes.initiativeValue': 'Инициатива',
+  'scenes.initiativeRemove': 'Убрать из инициативы',
+  'scenes.initiativeAdd': 'Добавить токен',
+  'scenes.initiativeEmpty':
+    'Участников нет: добавьте токены ниже или включите трекер на сцене с видимыми токенами.',
   'scenes.sceneName': 'Название сцены',
   'scenes.visibleToPlayers': 'Показывать игрокам',
   'scenes.visibleToPlayersHint':
@@ -1876,7 +1898,7 @@ export const ruTranslations = {
   'scenes.toolToken': 'Токен',
   'scenes.undo': 'Отменить',
   'scenes.redo': 'Повторить',
-  'scenes.canvasHint': 'Клик — выбрать; рамка — рисовать; сетка 5 фт',
+  'scenes.canvasHint': 'Клик — выбрать; рамка — рисовать; сетка {size} {unit}',
   'scenes.sceneSection': 'Сцена',
   'scenes.grid': 'Сетка',
   'scenes.gridCols': 'Колонки',

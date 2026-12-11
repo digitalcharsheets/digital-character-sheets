@@ -30,7 +30,14 @@ import type { RosterEntryView } from '@/lib/parties/types';
 import { DisplayLinkBox } from './display-link-box';
 import { SceneCanvas } from './scene-canvas';
 import { SceneConflictDialog } from './scene-conflict-dialog';
-import type { SceneSelection, SceneTool } from './scene-editor-types';
+import {
+  SCENE_VIEW_DEFAULT,
+  SCENE_ZOOM_MAX,
+  SCENE_ZOOM_MIN,
+  type SceneSelection,
+  type SceneTool,
+  type SceneView,
+} from './scene-editor-types';
 import { SceneInspector } from './scene-inspector';
 import { SceneList } from './scene-list';
 import { SceneToolbar } from './scene-toolbar';
@@ -74,6 +81,9 @@ export function SceneEditor({
   const [sceneLoading, setSceneLoading] = useState(false);
   const [tool, setTool] = useState<SceneTool>('select');
   const [activeRole, setActiveRole] = useState<ScenePrimitiveRole>('floor');
+  // Масштаб запоминается на сцену в пределах сессии редактора (не в JSON):
+  // при переключении локаций каждая возвращается к своему виду.
+  const [views, setViews] = useState<Record<string, SceneView>>({});
   const [selection, setSelection] = useState<SceneSelection>(null);
   const clipboardRef = useRef<ScenePrimitive[]>([]);
   const [conflictRemote, setConflictRemote] = useState<SceneRecord | null>(
@@ -351,15 +361,22 @@ export function SceneEditor({
           target.isContentEditable);
       if (editing) return;
       const modifier = event.metaKey || event.ctrlKey;
-      if (modifier && event.key.toLowerCase() === 's') {
+      // Сочетания — по `event.code`, а не `event.key`: в русской раскладке
+      // физическая S даёт «ы», и Ctrl+S/Ctrl+Z переставали работать.
+      if (modifier && event.code === 'KeyS') {
         event.preventDefault();
         saveNow();
         return;
       }
-      if (modifier && event.key.toLowerCase() === 'z') {
+      if (modifier && event.code === 'KeyZ') {
         event.preventDefault();
         if (event.shiftKey) redoEdit();
         else undoEdit();
+        return;
+      }
+      if (modifier && event.code === 'KeyY') {
+        event.preventDefault();
+        redoEdit();
         return;
       }
       if (event.key === 'Escape') {
@@ -371,15 +388,15 @@ export function SceneEditor({
         event.preventDefault();
         deleteSelection();
       }
-      if (modifier && event.key.toLowerCase() === 'c') {
+      if (modifier && event.code === 'KeyC') {
         event.preventDefault();
         copySelection();
       }
-      if (modifier && event.key.toLowerCase() === 'v') {
+      if (modifier && event.code === 'KeyV') {
         event.preventDefault();
         pasteClipboard();
       }
-      if (modifier && event.key.toLowerCase() === 'd') {
+      if (modifier && event.code === 'KeyD') {
         event.preventDefault();
         duplicateSelection();
       }
@@ -452,6 +469,26 @@ export function SceneEditor({
   };
 
   const active = scene ? list?.activeSceneId === scene.id : false;
+  const view = scene
+    ? (views[scene.id] ?? SCENE_VIEW_DEFAULT)
+    : SCENE_VIEW_DEFAULT;
+
+  const applyView = useCallback(
+    (next: SceneView) => {
+      if (!scene) return;
+      setViews((current) => ({ ...current, [scene.id]: next }));
+    },
+    [scene],
+  );
+
+  const zoomBy = (factor: number) => {
+    if (!scene) return;
+    const zoom = Math.min(
+      SCENE_ZOOM_MAX,
+      Math.max(SCENE_ZOOM_MIN, view.zoom * factor),
+    );
+    applyView({ ...view, zoom });
+  };
 
   if (list === null && !listError) {
     return (
@@ -512,6 +549,10 @@ export function SceneEditor({
               canRedo={redo.length > 0}
               onUndo={undoEdit}
               onRedo={redoEdit}
+              zoom={view.zoom}
+              onZoomIn={() => zoomBy(1.25)}
+              onZoomOut={() => zoomBy(1 / 1.25)}
+              onZoomFit={() => applyView(SCENE_VIEW_DEFAULT)}
             />
           )}
           <div className="border-border bg-card relative rounded-lg border p-2">
@@ -531,9 +572,11 @@ export function SceneEditor({
                   tool={tool}
                   role={activeRole}
                   selection={selection}
+                  view={view}
                   readOnly={readOnly}
                   onChange={mutate}
                   onSelect={setSelection}
+                  onViewChange={applyView}
                 />
               </div>
             )}

@@ -1930,16 +1930,6 @@ async function seedDisplayFixtures(
         createdAt: displayCreatedAt,
         expiresAt: null,
       },
-      initiative: {
-        round: 3,
-        turnTokenId: DISPLAY_TOKEN_PC,
-        entries: [
-          { tokenId: DISPLAY_TOKEN_PC, value: 21 },
-          { tokenId: DISPLAY_TOKEN_ENEMY, value: 19 },
-          { tokenId: DISPLAY_TOKEN_ALLY, value: 18 },
-          { tokenId: DISPLAY_TOKEN_ENEMY_TWO, value: 15 },
-        ],
-      },
     },
     { sessions: [] },
   );
@@ -1991,6 +1981,7 @@ async function seedDisplayFixtures(
         kind: 'polyline',
         role: 'wall',
         opacity: 1,
+        width: 0.35,
         points: [
           { x: 15, y: 4 },
           { x: 21, y: 4 },
@@ -2043,13 +2034,13 @@ async function seedDisplayFixtures(
       {
         id: DISPLAY_TOKEN_ENEMY_TWO,
         kind: 'enemy',
-        characterId: DISPLAY_NPC_CHARACTER,
         label: 'Harpy B',
         x: 17.5,
         y: 6,
         size: 1,
         visible: true,
         showHp: true,
+        manualVitals: { current: 12, max: 30 },
       },
       {
         id: DISPLAY_TOKEN_HIDDEN,
@@ -2074,6 +2065,17 @@ async function seedDisplayFixtures(
         showHp: true,
       },
     ],
+    initiative: {
+      enabled: true,
+      round: 3,
+      turnTokenId: DISPLAY_TOKEN_PC,
+      entries: [
+        { tokenId: DISPLAY_TOKEN_PC, value: 21 },
+        { tokenId: DISPLAY_TOKEN_ENEMY, value: 19 },
+        { tokenId: DISPLAY_TOKEN_ALLY, value: 18 },
+        { tokenId: DISPLAY_TOKEN_ENEMY_TWO, value: 15 },
+      ],
+    },
     rev: 3,
     createdAt,
     updatedAt: nowIso,

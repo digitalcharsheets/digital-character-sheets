@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { getPartyFile } from '@/lib/data-dir';
-import { readPartyRecord, updateParty } from '@/lib/parties/store';
+import { getPartyScene, updatePartyScene } from '@/lib/parties/scenes';
+import { readPartyRecord } from '@/lib/parties/store';
 
 import { removeDir, useTempDataDir } from '@tests/support';
 import { cookieFor } from '@tests/support/character-flows';
@@ -168,21 +169,49 @@ describe('GET /api/display/<token>: allowlist', () => {
 });
 
 describe('GET /api/display/<token>: инициатива', () => {
+  it('скрывает инициативу, если трекер сцены выключен', async () => {
+    const current = setup!;
+    const scene = await createDisplayScene(current.party, current.gm.uid);
+    await updatePartyScene(
+      current.party,
+      current.gm.uid,
+      scene.id,
+      {
+        initiative: {
+          enabled: false,
+          round: 3,
+          turnTokenId: 'tk_AAAAAAAAAA',
+          entries: [{ tokenId: 'tk_AAAAAAAAAA', value: 19 }],
+        },
+      },
+      scene.rev,
+    );
+    const token = await issueDisplayToken(current.party.id, gmCookie);
+    const body = (await (await readDisplay(token)).json()) as DisplayBody;
+    expect(body.display.initiative).toBeNull();
+  });
+
   it('фильтрует порядок ходов по видимым токенам', async () => {
     const current = setup!;
-    await createDisplayScene(current.party, current.gm.uid);
-    await updateParty(current.party.id, (record) => ({
-      ...record,
-      initiative: {
-        round: 3,
-        turnTokenId: 'tk_AAAAAAAAAA',
-        entries: [
-          { tokenId: 'tk_AAAAAAAAAA', value: 19 },
-          { tokenId: 'tk_BBBBBBBBBB', value: 18 },
-          { tokenId: 'tk_CCCCCCCCCC', value: 21 },
-        ],
+    const scene = await createDisplayScene(current.party, current.gm.uid);
+    await updatePartyScene(
+      current.party,
+      current.gm.uid,
+      scene.id,
+      {
+        initiative: {
+          enabled: true,
+          round: 3,
+          turnTokenId: 'tk_AAAAAAAAAA',
+          entries: [
+            { tokenId: 'tk_AAAAAAAAAA', value: 19 },
+            { tokenId: 'tk_BBBBBBBBBB', value: 18 },
+            { tokenId: 'tk_CCCCCCCCCC', value: 21 },
+          ],
+        },
       },
-    }));
+      scene.rev,
+    );
 
     const token = await issueDisplayToken(current.party.id, gmCookie);
     const body = (await (await readDisplay(token)).json()) as DisplayBody;
@@ -195,8 +224,13 @@ describe('GET /api/display/<token>: инициатива', () => {
         { tokenId: 'tk_BBBBBBBBBB', value: 18 },
       ],
     });
-    // В записи стола скрытый токен остаётся: фильтр — задача payload.
-    const stored = (await readPartyRecord(current.party.id))!;
-    expect(stored.initiative?.entries).toHaveLength(3);
+    // В сцене скрытый токен остаётся: фильтр — задача payload.
+    const storedParty = (await readPartyRecord(current.party.id))!;
+    const storedScene = (await getPartyScene(
+      storedParty,
+      current.gm.uid,
+      scene.id,
+    ))!;
+    expect(storedScene.initiative?.entries).toHaveLength(3);
   });
 });

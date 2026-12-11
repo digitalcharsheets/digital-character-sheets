@@ -28,6 +28,15 @@ test.describe('редактор сцен', () => {
       await expect(page.getByTestId('display-link-box')).toContainText(
         'The link is active.',
       );
+      // Зум редактора: кнопка/проценты/сброс к «Вписать». После проверки
+      // возвращаем 100%, чтобы кадр снимался в исходном масштабе.
+      await page.getByRole('button', { name: 'Zoom in' }).click();
+      await expect(page.getByText('125%')).toBeVisible();
+      await page.getByRole('button', { name: 'Fit to view' }).click();
+      await expect(page.getByText('100%')).toBeVisible();
+      await expect(
+        page.getByRole('switch', { name: 'Initiative' }),
+      ).toHaveCount(1);
       await expectNoRawI18nKeys(page, 'редактор сцен (en)');
       await expectNoHorizontalOverflow(page);
       expect(

@@ -599,7 +599,7 @@ Every id is checked before it is turned into a path.
 | `scenesRev` | Revision of scenes and the active scene. Scene writes bump this counter, not `rev`/`updatedAt`: dragging a token must not reorder the table list or break an `If-Match` on renaming the table. Missing in older records and read as `0`. |
 | `activeSceneId` | The scene shown on the party display (one per table, `sc_…`). Absent when the display is empty; a dangling id is treated as empty by the display layer. |
 | `display` | `{ hash, createdAt, expiresAt }` for the read-only screen link, or absent when the link is not issued. Only the SHA-256 of the 32-byte token is stored, so a copy of `party.json` cannot open the screen; `expiresAt: null` means "until revoked". A broken record is ignored (fail closed). |
-| `initiative` | `{ round, turnTokenId, entries: [{ tokenId, value }] }` or absent. Order is kept in the party, but the public display payload filters entries by the visible tokens of the active scene, so a hidden token never leaks through its initiative row. |
+| `initiative` | Legacy 0.40 location for the turn tracker; new initiative lives in each scene (`scenes/<id>.json`, D43) and the public payload no longer reads this party field. Kept so old records stay readable; the editor writes the scene copy. |
 
 | `archivedAt`, `archivedBy` | Archive marker: the archive time and the server-only uid of the owner who archived the table (`POST /api/parties/{id}/archive`, cleared by `/restore`). An archived table keeps its directory and is read-only for everyone; `archivedBy` never leaves the server. |
 | `members[]` | `{ id, uid, role: gm\|player, displayName, joinedAt }`. `uid` never leaves the server; `displayName` is a snapshot refreshed from the live profile for API responses. |
@@ -621,7 +621,9 @@ and each file carries a `rev`/`updatedAt`.
 visibility, `showHp`, `opacity`), plus optional polygon `holes` for merged/
 subtracted shapes. Array order is the z-order. Coordinates snap
 to half a cell; `visibleToPlayers` (default `false`) gates the read-only
-players’ Scenes tab. Schema v1 files are migrated on read (floor/water/hazard
+players’ Scenes tab, and the optional `initiative` block (`enabled`, `round`,
+`turnTokenId`, `entries`) is this scene’s turn tracker with a 5000-point budget
+that also covers `holes`. Schema v1 files are migrated on read (floor/water/hazard
 contours become polygons, wall/door become polylines) and written back as v2;
 a newer schema is left untouched. The file carries its own `rev` for
 `If-Match`, `createdAt`/`updatedAt`, never a uid. A scene write is one file

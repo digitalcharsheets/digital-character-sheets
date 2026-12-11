@@ -113,12 +113,10 @@ function ShapePrimitive({ primitive }: { primitive: ScenePrimitive }) {
         : role === 'decor'
           ? SCENE_PALETTE.decor
           : SCENE_PALETTE.floor;
-  const fillOpacity = role === 'hazard' ? 0.32 : role === 'water' ? 0.9 : 0.92;
   const strokeWidth = CELL * (role === 'door' ? 0.2 : 0.24);
 
   const strokeProps = {
     fill: strokeOnly ? 'none' : fillColor,
-    fillOpacity: strokeOnly ? undefined : fillOpacity,
     stroke: strokeOnly || dashed ? strokeColor : undefined,
     strokeWidth: strokeOnly || dashed ? strokeWidth : undefined,
     strokeDasharray: dashed ? `${CELL * 0.18} ${CELL * 0.14}` : undefined,
@@ -184,7 +182,7 @@ function ShapePrimitive({ primitive }: { primitive: ScenePrimitive }) {
         points={points}
         fill="none"
         stroke={strokeColor}
-        strokeWidth={strokeWidth}
+        strokeWidth={CELL * (primitive.width ?? (role === 'door' ? 0.2 : 0.24))}
         strokeLinecap="round"
         strokeLinejoin="round"
         opacity={opacity}

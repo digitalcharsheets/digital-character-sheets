@@ -51,7 +51,8 @@ const TOKENS = [
     y: 4,
     size: 1,
     visible: true,
-    showHp: false,
+    showHp: true,
+    manualVitals: { current: 4, max: 10 },
   },
   {
     id: 'tk_BBBBBBBBBB',
@@ -166,6 +167,7 @@ describe('GET /api/parties/[id]/scenes/visible/[sceneId]', () => {
     expect(body.scene.tokens[0]).toMatchObject({
       id: 'tk_AAAAAAAAAA',
       label: 'Гарпия A',
+      vitals: [{ id: 'hp', value: '4/10' }],
     });
     expect(body.scene.primitives[0]).toMatchObject({
       kind: 'polygon',

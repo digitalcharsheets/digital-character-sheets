@@ -18,6 +18,44 @@ This file does not list plugin versions or game-specific changes after 0.7.0.
 Before 0.7.0, when plugins had no versions of their own, game changes were part
 of the app release and remain in the history below.
 
+## [0.41.2] - 2026-12-11
+
+### Added
+
+- **Per-scene initiative.** Each scene now carries its own turn tracker
+  (`enabled`, `round`, `turnTokenId`, `entries` of `{tokenId, value}`) in its
+  JSON. The GM editor has an initiative section: enable/disable without losing
+  values, edit rolls, make any row current, step to the next/previous turn
+  (wrapping the round), reset the round, remove participants and add hidden
+  tokens. Enabling fills the list with the scene’s visible tokens. The TV
+  payload reads the tracker of the active scene, filters rows by visible
+  tokens and shows nothing when the scene has it disabled; `party.initiative`
+  remains only as legacy 0.40 data.
+- **Zoom and pan in the scene editor.** Mouse wheel zooms to the cursor
+  (50–400 %), toolbar buttons zoom in/out and fit to view, and the field can be
+  panned with the middle button or Space+drag. Zoom is remembered per scene for
+  the editor session (not stored in JSON), and click/handles stay accurate at
+  any scale.
+- **Line thickness and manual token vitals.** Polylines (walls, lines) got an
+  editable `width` (0.1–2 cells, default 0.24). Tokens without a linked sheet
+  can take manual current/max values under the neutral “HP / Wounds” label
+  (the core stays free of game editions), and the TV shows the usual bar only
+  when “Show HP” is on.
+
+### Fixed
+
+- **Ctrl/Cmd shortcuts work on any keyboard layout.** Scene editor actions now
+  use `event.code` (physical key) instead of `event.key`: Ctrl+S saves and
+  Ctrl+Z/Ctrl+Y undo/redo on a Russian layout as well.
+- **Opacity 1 is fully opaque.** Role-based base translucency was removed:
+  floor/water/hazard fills no longer stay semi-transparent at `opacity: 1`;
+  lower the opacity to see the grid through a shape.
+- **The canvas hint follows the scene grid.** It used to hardcode “5 ft”; the
+  hint now interpolates the scene unit and cell size.
+- **The “Live” indicator is visibly pulsing.** The dot itself flashes
+  (opacity .3 → 1) and a larger contrast ring expands on each sync; the
+  stronger variant fires on new data. Reduced-motion still disables it.
+
 ## [0.41.1] - 2026-12-11
 
 ### Changed

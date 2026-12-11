@@ -46,7 +46,10 @@ auth column ([architecture.md](architecture.md#page-shell-and-widths)).
 
 The table’s **Scenes** tab is the GM editor: a scene list, a vector canvas
 (rectangle, ellipse, polygon, line, label, token; drag, resize, layers,
-opacity, boolean merge/subtract) and an inspector. It saves with an explicit
+opacity, line thickness, boolean merge/subtract; wheel zoom and Space/middle-
+button pan) and an inspector with per-scene initiative (enabled toggle, round,
+next/previous turn, manual values) plus manual current/max vitals for unlinked tokens (neutral “HP / Wounds” label, so
+the core stays game-agnostic). It saves with an explicit
 Save button / `Ctrl+S` plus a 60-second safety autosave and a conflict dialog on
 `409`; a scene edit never moves the party `rev`. Each scene has a
 `visibleToPlayers` switch (default off): players get a read-only Scenes tab

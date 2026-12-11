@@ -30,6 +30,11 @@ export const SCENE_LIMITS = {
   /** Прозрачность: 0.05…1. */
   opacityMin: 0.05,
   opacityMax: 1,
+  /** Толщина линии в клетках: 0.1…2, шаг 0.05. */
+  strokeWidthMin: 0.1,
+  strokeWidthMax: 2,
+  /** Ручные виталии токена: 0…9999, максимум ≥ 1. */
+  manualVitalsMax: 9999,
   /** Байты файла одной сцены. */
   sceneFileBytes: 1024 * 1024,
 } as const;

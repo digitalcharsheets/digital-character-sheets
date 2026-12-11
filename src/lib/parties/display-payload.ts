@@ -98,15 +98,27 @@ export async function buildPublicSceneView(
     };
     // HP и состояния NPC/врага доступны только по разрешению токена и
     // видимого гранта; PC-виталии идут карточками партии, а не токенами.
-    if (token.kind !== 'pc' && token.showHp && token.characterId) {
-      const loaded = await buildDisplayNpcSummary(party, token.characterId);
-      if (loaded) {
-        view.characterName = loaded.characterName;
-        if (loaded.summary) {
-          view.vitals = copyVitals(loaded.summary.vitals);
-          const conditions = copyConditions(loaded.summary.conditions);
-          if (conditions) view.conditions = conditions;
+    if (token.kind !== 'pc' && token.showHp) {
+      if (token.characterId) {
+        const loaded = await buildDisplayNpcSummary(party, token.characterId);
+        if (loaded) {
+          view.characterName = loaded.characterName;
+          if (loaded.summary) {
+            view.vitals = copyVitals(loaded.summary.vitals);
+            const conditions = copyConditions(loaded.summary.conditions);
+            if (conditions) view.conditions = conditions;
+          }
         }
+      } else if (token.manualVitals) {
+        // «Несвязанный» токен: значения ввёл мастер, полоса — та же, что у
+        // листа; подпись редакции рисует клиент по `labelKey`.
+        view.vitals = [
+          {
+            id: 'hp',
+            labelKey: 'display.vitalsHp',
+            value: `${token.manualVitals.current}/${token.manualVitals.max}`,
+          },
+        ];
       }
     }
     tokens.push(view);
@@ -125,10 +137,10 @@ export async function buildPublicSceneView(
 
 async function buildScene(
   party: PartyRecordV1,
-): Promise<DisplaySceneView | null> {
-  const scene = await readActivePartyScene(party);
-  if (!scene) return null;
-  return buildPublicSceneView(party, scene);
+): Promise<{ scene: DisplaySceneView; source: SceneRecord } | null> {
+  const source = await readActivePartyScene(party);
+  if (!source) return null;
+  return { scene: await buildPublicSceneView(party, source), source };
 }
 
 /**
@@ -136,11 +148,11 @@ async function buildScene(
  * скрытого врага не попадает на экран даже как число инициативы.
  */
 function buildInitiative(
-  party: PartyRecordV1,
+  source: SceneRecord | null,
   scene: DisplaySceneView | null,
 ): DisplayInitiativeView | null {
-  const initiative = party.initiative;
-  if (!initiative || !scene) return null;
+  const initiative = source?.initiative;
+  if (!initiative?.enabled || !scene) return null;
   const visibleIds = new Set(scene.tokens.map((token) => token.id));
   const entries = initiative.entries
     .filter((entry) => visibleIds.has(entry.tokenId))
@@ -158,7 +170,7 @@ function buildInitiative(
 export async function buildDisplayPayload(
   party: PartyRecordV1,
 ): Promise<DisplayPayload> {
-  const [scene, partyCards, lastSessionAt] = await Promise.all([
+  const [bundle, partyCards, lastSessionAt] = await Promise.all([
     buildScene(party),
     buildDisplayPartyCards(party),
     getPartyLastSessionAt(party.id),
@@ -170,8 +182,8 @@ export async function buildDisplayPayload(
       systemId: party.systemId,
       lastSessionAt,
     },
-    scene,
+    scene: bundle?.scene ?? null,
     partyCards,
-    initiative: buildInitiative(party, scene),
+    initiative: buildInitiative(bundle?.source ?? null, bundle?.scene ?? null),
   };
 }

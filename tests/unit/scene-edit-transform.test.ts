@@ -9,6 +9,7 @@ import {
   makeEllipse,
   makeLabel,
   makePolygon,
+  makePolyline,
   makeRect,
   makeToken,
   movePrimitivesInGrid,
@@ -21,11 +22,13 @@ import {
   resizePrimitiveInGrid,
   tokenAtPoint,
   updateLabelText,
+  updatePolylineWidth,
   updateShapeGeometry,
   updateShapeLabel,
   updateShapeOpacity,
   updateShapeRole,
   updateToken,
+  updateTokenManualVitals,
 } from '@/lib/parties/scene-edit';
 import type { SceneShapePrimitive } from '@/lib/parties/scene-types';
 
@@ -280,5 +283,58 @@ describe('масштаб, группа и буфер', () => {
     const source = addPrimitive(scene(), polygon);
     expect(primitiveAtPoint(source, { x: 6, y: 6 })).toBeNull();
     expect(primitiveAtPoint(source, { x: 3, y: 3 })?.id).toBe(polygon.id);
+  });
+});
+
+describe('толщина линии и ручные виталии', () => {
+  it('меняет толщину полилинии с шагом 0.05 и клэмпом', () => {
+    const polyline = makePolyline(
+      [
+        { x: 1, y: 1 },
+        { x: 5, y: 1 },
+      ],
+      'wall',
+    );
+    const source = addPrimitive(scene(), polyline);
+    const thick = updatePolylineWidth(source, polyline.id, 0.37);
+    expect(thick.primitives[0]).toMatchObject({ width: 0.35 });
+    const clamped = updatePolylineWidth(source, polyline.id, 99);
+    expect(clamped.primitives[0]).toMatchObject({ width: 2 });
+    // Толщина не появляется у полигонов.
+    const polygon = makePolygon(
+      [
+        { x: 1, y: 1 },
+        { x: 5, y: 1 },
+        { x: 5, y: 3 },
+      ],
+      'wall',
+    );
+    const withPolygon = addPrimitive(scene(), polygon);
+    expect(
+      updatePolylineWidth(withPolygon, polygon.id, 1).primitives[0],
+    ).not.toHaveProperty('width');
+  });
+
+  it('правит ручные виталии токена, держа 0 ≤ current ≤ max', () => {
+    const token = makeToken(GRID, { x: 3, y: 3 }, { label: 'Raider' });
+    const source = addToken(scene(), token);
+    let next = updateTokenManualVitals(source, token.id, {
+      current: 7,
+      max: 12,
+    });
+    expect(next.tokens[0].manualVitals).toEqual({ current: 7, max: 12 });
+
+    next = updateTokenManualVitals(next, token.id, { max: 5 });
+    expect(next.tokens[0].manualVitals).toEqual({ current: 5, max: 5 });
+
+    next = updateTokenManualVitals(next, token.id, {
+      current: 99,
+      max: 100,
+    });
+    expect(next.tokens[0].manualVitals).toEqual({ current: 99, max: 100 });
+    expect(
+      updateTokenManualVitals(next, token.id, { current: -5 }).tokens[0]
+        .manualVitals,
+    ).toEqual({ current: 0, max: 100 });
   });
 });

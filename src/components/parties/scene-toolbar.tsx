@@ -4,6 +4,7 @@ import {
   BrickWall,
   Circle,
   DoorOpen,
+  Maximize2,
   MousePointer2,
   Redo2,
   Square,
@@ -12,6 +13,8 @@ import {
   Undo2,
   UserRound,
   Waves,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -78,6 +81,10 @@ interface SceneToolbarProps {
   canRedo: boolean;
   onUndo: () => void;
   onRedo: () => void;
+  zoom: number;
+  onZoomIn: () => void;
+  onZoomOut: () => void;
+  onZoomFit: () => void;
   readOnly?: boolean;
 }
 
@@ -90,6 +97,10 @@ export function SceneToolbar({
   canRedo,
   onUndo,
   onRedo,
+  zoom,
+  onZoomIn,
+  onZoomOut,
+  onZoomFit,
   readOnly = false,
 }: SceneToolbarProps) {
   const { t } = useTranslation();
@@ -138,6 +149,43 @@ export function SceneToolbar({
           title={t('scenes.redo')}
         >
           <Redo2 className="h-4 w-4" aria-hidden />
+        </Button>
+        <span className="bg-border mx-1 h-6 w-px" aria-hidden />
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          disabled={readOnly}
+          onClick={onZoomOut}
+          aria-label={t('scenes.zoomOut')}
+          title={t('scenes.zoomOut')}
+        >
+          <ZoomOut className="h-4 w-4" aria-hidden />
+        </Button>
+        <span className="text-muted-foreground w-10 text-center text-[11px] tabular-nums">
+          {Math.round(zoom * 100)}%
+        </span>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          disabled={readOnly}
+          onClick={onZoomIn}
+          aria-label={t('scenes.zoomIn')}
+          title={t('scenes.zoomIn')}
+        >
+          <ZoomIn className="h-4 w-4" aria-hidden />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          disabled={readOnly}
+          onClick={onZoomFit}
+          aria-label={t('scenes.zoomFit')}
+          title={t('scenes.zoomFit')}
+        >
+          <Maximize2 className="h-4 w-4" aria-hidden />
         </Button>
       </div>
       <div

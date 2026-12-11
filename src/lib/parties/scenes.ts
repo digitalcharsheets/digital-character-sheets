@@ -24,6 +24,8 @@ import {
   type SceneBackground,
   type SceneGrid,
   type SceneGridUnit,
+  type SceneInitiative,
+  type SceneInitiativeEntry,
   type SceneList,
   type ScenePatch,
   type ScenePoint,
@@ -350,6 +352,20 @@ function normalizeGeometry(
     return { kind: 'polygon', points, holes };
   }
   if (value.holes !== undefined) invalid('holes are allowed for polygons only');
+  if (value.kind === 'polyline' && value.width !== undefined) {
+    if (
+      typeof value.width !== 'number' ||
+      !Number.isFinite(value.width) ||
+      value.width < SCENE_LIMITS.strokeWidthMin ||
+      value.width > SCENE_LIMITS.strokeWidthMax
+    ) {
+      invalid(
+        `polyline.width must be ${SCENE_LIMITS.strokeWidthMin}…${SCENE_LIMITS.strokeWidthMax}`,
+      );
+    }
+    return { kind: 'polyline', points, width: value.width };
+  }
+  if (value.width !== undefined) invalid('width is allowed for polylines only');
   return { kind: value.kind as 'polygon' | 'polyline', points };
 }
 
@@ -490,6 +506,7 @@ function normalizeToken(
   }
   const opacity =
     value.opacity === undefined ? undefined : normalizeOpacity(value.opacity);
+  const manualVitals = normalizeManualVitals(value.manualVitals);
 
   return {
     id: value.id,
@@ -508,7 +525,108 @@ function normalizeToken(
     // HP на экране по умолчанию видно у PC и скрыто у NPC/врагов.
     showHp: value.showHp === undefined ? kind === 'pc' : value.showHp === true,
     ...(opacity === undefined ? {} : { opacity }),
+    ...(manualVitals === undefined ? {} : { manualVitals }),
   };
+}
+
+/**
+ * Ручные виталии «несвязанного» токена: целые, максимум ≥ 1, текущее не
+ * больше максимума. Проверяются как данные сцены, а не как лист: сервер не
+ * знает, как редакция считает здоровье.
+ */
+/**
+ * Инициатива сцены. При чтении с диска `tokenIds` — полный набор токенов,
+ * поэтому строка без токена делает сцену невалидной; в патче `tokenIds:null`
+ * проверяет только форму, а состав сверяет финальный разбор сцены.
+ */
+function normalizeInitiative(
+  value: unknown,
+  tokenIds: ReadonlySet<string> | null,
+): SceneInitiative {
+  if (!isRecord(value)) invalid('scene.initiative must be an object');
+  if (typeof value.enabled !== 'boolean') {
+    invalid('initiative.enabled must be a boolean');
+  }
+  if (
+    typeof value.round !== 'number' ||
+    !Number.isInteger(value.round) ||
+    value.round < 1 ||
+    value.round > 999
+  ) {
+    invalid('initiative.round must be an integer 1…999');
+  }
+  if (!Array.isArray(value.entries)) {
+    invalid('initiative.entries must be an array');
+  }
+  if (value.entries.length > SCENE_LIMITS.tokensPerScene) {
+    invalid('initiative.entries is too long');
+  }
+  const seen = new Set<string>();
+  const entries: SceneInitiativeEntry[] = value.entries.map((raw) => {
+    if (!isRecord(raw)) invalid('initiative entry must be an object');
+    if (!isSceneTokenId(raw.tokenId)) invalid('initiative tokenId is invalid');
+    if (tokenIds !== null && !tokenIds.has(raw.tokenId)) {
+      invalid('initiative entry references an unknown token');
+    }
+    if (seen.has(raw.tokenId)) invalid('duplicate initiative token');
+    seen.add(raw.tokenId);
+    if (
+      typeof raw.value !== 'number' ||
+      !Number.isInteger(raw.value) ||
+      raw.value < -999 ||
+      raw.value > 999
+    ) {
+      invalid('initiative.value must be an integer -999…999');
+    }
+    return { tokenId: raw.tokenId, value: raw.value };
+  });
+  const turnTokenId =
+    value.turnTokenId === null || value.turnTokenId === undefined
+      ? null
+      : value.turnTokenId;
+  if (turnTokenId !== null) {
+    if (!isSceneTokenId(turnTokenId))
+      invalid('initiative.turnTokenId is invalid');
+    if (!seen.has(turnTokenId)) {
+      invalid('initiative.turnTokenId must be in entries');
+    }
+  }
+  return {
+    enabled: value.enabled,
+    round: value.round,
+    turnTokenId,
+    entries,
+  };
+}
+
+function normalizeManualVitals(
+  value: unknown,
+): SceneToken['manualVitals'] | undefined {
+  if (value === undefined) return undefined;
+  if (!isRecord(value)) invalid('token.manualVitals must be an object');
+  const { current, max } = value;
+  if (
+    typeof current !== 'number' ||
+    !Number.isInteger(current) ||
+    current < 0 ||
+    current > SCENE_LIMITS.manualVitalsMax
+  ) {
+    invalid(
+      `manualVitals.current must be an integer 0…${SCENE_LIMITS.manualVitalsMax}`,
+    );
+  }
+  if (
+    typeof max !== 'number' ||
+    !Number.isInteger(max) ||
+    max < 1 ||
+    max > SCENE_LIMITS.manualVitalsMax
+  ) {
+    invalid(
+      `manualVitals.max must be an integer 1…${SCENE_LIMITS.manualVitalsMax}`,
+    );
+  }
+  if (current > max) invalid('manualVitals.current cannot exceed max');
+  return { current, max };
 }
 
 /**
@@ -601,6 +719,11 @@ function parseSceneValue(
   ) {
     invalid('scene.visibleToPlayers must be a boolean');
   }
+  const allTokenIds = new Set(tokens.map((token) => token.id));
+  const initiative =
+    value.initiative === undefined
+      ? undefined
+      : normalizeInitiative(value.initiative, allTokenIds);
 
   return {
     v: SCENE_SCHEMA_VERSION,
@@ -611,6 +734,7 @@ function parseSceneValue(
     primitives,
     tokens,
     visibleToPlayers: value.visibleToPlayers === true,
+    ...(initiative === undefined ? {} : { initiative }),
     rev: value.rev,
     createdAt: toIso(value.createdAt),
     updatedAt: toIso(value.updatedAt),
@@ -1021,6 +1145,9 @@ export async function updatePartyScene(
       ...(patch.visibleToPlayers === undefined
         ? {}
         : { visibleToPlayers: patch.visibleToPlayers }),
+      ...(patch.initiative === undefined
+        ? {}
+        : { initiative: patch.initiative }),
       rev: existing.rev + 1,
       updatedAt: new Date(nowMs).toISOString(),
     };
@@ -1194,6 +1321,9 @@ function parseScenePatch(
       invalid('visibleToPlayers must be a boolean');
     }
     patch.visibleToPlayers = input.visibleToPlayers;
+  }
+  if (input.initiative !== undefined) {
+    patch.initiative = normalizeInitiative(input.initiative, null);
   }
   return patch;
 }

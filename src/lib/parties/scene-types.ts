@@ -54,7 +54,12 @@ export type SceneShapePrimitive = SceneShapeBase &
         /** Внутренние кольца (дырки), например после «Вычесть». */
         holes?: ScenePoint[][];
       }
-    | { kind: 'polyline'; points: ScenePoint[] }
+    | {
+        kind: 'polyline';
+        points: ScenePoint[];
+        /** Толщина линии в клетках, 0.1…2; по умолчанию 0.24. */
+        width?: number;
+      }
   );
 
 export interface SceneLabelPrimitive {
@@ -95,6 +100,35 @@ export interface SceneToken {
   showHp: boolean;
   /** 0.05…1, по умолчанию 1. */
   opacity?: number;
+  /**
+   * Ручные виталии для «несвязанного» токена (без листа): текущее/максимум.
+   * На ТВ идут той же полосой, что и виталии листа, но только при `showHp`.
+   */
+  manualVitals?: SceneTokenManualVitals;
+}
+
+/** Ручные виталии токена без листа: целые, current ≤ max. */
+export interface SceneTokenManualVitals {
+  current: number;
+  max: number;
+}
+
+/** Строка инициативы сцены: токен и его бросок. */
+export interface SceneInitiativeEntry {
+  tokenId: string;
+  value: number;
+}
+
+/**
+ * Инициатива принадлежит сцене: у каждой локации свой трекер, и его можно
+ * выключить, не стирая значения (мастер вернёт бой позже). `turnTokenId` —
+ * текущий ход, `round` — номер раунда.
+ */
+export interface SceneInitiative {
+  enabled: boolean;
+  round: number;
+  turnTokenId: string | null;
+  entries: SceneInitiativeEntry[];
 }
 
 /** Схема v2. */
@@ -113,6 +147,8 @@ export interface SceneRecord {
    * игрок видит только то, что мастер разрешил явно.
    */
   visibleToPlayers: boolean;
+  /** Трекер инициативы этой сцены; отсутствует, если бой не заводили. */
+  initiative?: SceneInitiative;
   rev: number;
   createdAt: string;
   updatedAt: string;
@@ -164,4 +200,5 @@ export interface ScenePatch {
   primitives?: ScenePrimitive[];
   tokens?: SceneToken[];
   visibleToPlayers?: boolean;
+  initiative?: SceneInitiative;
 }

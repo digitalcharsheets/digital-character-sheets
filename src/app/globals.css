@@ -564,17 +564,40 @@ body {
 }
 
 /* LANDMARK: DISPLAY_LIVE_SYNC
-   Одноразовый пульс точки «В эфире» на ТВ: мягкий на каждом успешном опросе
-   и усиленный, когда пришёл новый payload. Класс навешивается на секунду и
-   снимается вместе с remount по key, поэтому анимация перезапускается
-   каждый синк. При `prefers-reduced-motion` анимация отключается, а текст
-   `role="status"` и так меняется только при смене соединения. */
+   Одноразовый пульс точки «В эфире» на ТВ: короткое мигание самой точки
+   (opacity .3 → 1) плюс расходящееся кольцо. Мягкий — на каждом успешном
+   опросе, сильный — когда пришёл новый payload. Класс навешивается на
+   секунду и снимается вместе с remount по key, поэтому анимация
+   перезапускается каждый синк. При `prefers-reduced-motion` отключается. */
 @keyframes display-live-sync {
-  from {
-    box-shadow: 0 0 0 0 hsl(var(--success) / 0.55);
+  0% {
+    opacity: 0.3;
+    box-shadow: 0 0 0 0 hsl(var(--foreground) / 0.7);
   }
-  to {
-    box-shadow: 0 0 0 7px hsl(var(--success) / 0);
+
+  35% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 1;
+    box-shadow: 0 0 0 12px hsl(var(--foreground) / 0);
+  }
+}
+
+@keyframes display-live-sync-strong {
+  0% {
+    opacity: 0.2;
+    box-shadow: 0 0 0 0 hsl(var(--foreground) / 0.9);
+  }
+
+  30% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 1;
+    box-shadow: 0 0 0 18px hsl(var(--foreground) / 0);
   }
 }
 
@@ -583,7 +606,7 @@ body {
 }
 
 .display-live-sync-strong {
-  animation: display-live-sync 950ms ease-out 1;
+  animation: display-live-sync-strong 950ms ease-out 1;
 }
 
 @media (prefers-reduced-motion: reduce) {
