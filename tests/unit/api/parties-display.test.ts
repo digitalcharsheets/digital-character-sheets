@@ -1,0 +1,223 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import {
+  DELETE as displayDelete,
+  GET as displayGet,
+  POST as displayPost,
+} from '@/app/api/parties/[id]/display/route';
+import { getPartyFile } from '@/lib/data-dir';
+import { resolvePartyDisplay } from '@/lib/parties/display';
+import { updateParty } from '@/lib/parties/store';
+
+import { removeDir, useTempDataDir } from '@tests/support';
+import { json, req } from '@tests/support/http';
+import { paramsFor, partyUrl, setupParty } from '@tests/support/party-http';
+
+/**
+ * Ссылка экрана игроков: выпуск/перевыпуск/отзыв, хранение только хэша,
+ * срок, права мастера и поведение на архивном столе.
+ */
+
+let dataDir: string;
+let party: { id: string };
+let gmCookie: string;
+let playerCookie: string;
+
+beforeEach(async () => {
+  dataDir = useTempDataDir();
+  const setup = await setupParty('display');
+  party = setup.party;
+  gmCookie = setup.gmCookie;
+  playerCookie = setup.playerCookie;
+});
+
+afterEach(() => {
+  removeDir(dataDir);
+});
+
+function partyFileText(): string {
+  const file = getPartyFile(party.id);
+  if (!file) throw new Error('unexpected party id');
+  return fs.readFileSync(file, 'utf8');
+}
+
+async function issue(): Promise<{ token: string; path: string }> {
+  const response = await displayPost(
+    json({}, { cookie: gmCookie }),
+    paramsFor(party.id),
+  );
+  expect(response.status).toBe(200);
+  const body = await response.json();
+  expect(body.success).toBe(true);
+  return { token: body.token as string, path: body.path as string };
+}
+
+describe('/api/parties/[id]/display', () => {
+  it('выпускает ссылку и хранит только хэш', async () => {
+    const { token, path } = await issue();
+    expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(path).toBe(`/display/${token}`);
+
+    const text = partyFileText();
+    expect(text).not.toContain(token);
+    const expectedHash = crypto
+      .createHash('sha256')
+      .update(token, 'utf8')
+      .digest('hex');
+    expect(text).toContain(expectedHash);
+    expect(text).not.toContain('"hash":"' + token);
+
+    const status = await displayGet(
+      req(partyUrl(party.id, '/display'), 'GET', { cookie: gmCookie }),
+      paramsFor(party.id),
+    );
+    expect(status.status).toBe(200);
+    expect((await status.json()).display).toMatchObject({ active: true });
+  });
+
+  it('перевыпуск гасит прежний токен, отзыв — текущий', async () => {
+    const first = await issue();
+    expect(await resolvePartyDisplay(first.token)).not.toBeNull();
+
+    const second = await issue();
+    expect(await resolvePartyDisplay(first.token)).toBeNull();
+    expect(await resolvePartyDisplay(second.token)).not.toBeNull();
+
+    const revoked = await displayDelete(
+      req(partyUrl(party.id, '/display'), 'DELETE', { cookie: gmCookie }),
+      paramsFor(party.id),
+    );
+    expect(revoked.status).toBe(200);
+    expect(await resolvePartyDisplay(second.token)).toBeNull();
+    expect(partyFileText()).not.toContain('"display"');
+
+    const status = await displayGet(
+      req(partyUrl(party.id, '/display'), 'GET', { cookie: gmCookie }),
+      paramsFor(party.id),
+    );
+    expect((await status.json()).display).toEqual({ active: false });
+
+    // Повторный отзыв безвреден: экран уже закрыт.
+    const repeated = await displayDelete(
+      req(partyUrl(party.id, '/display'), 'DELETE', { cookie: gmCookie }),
+      paramsFor(party.id),
+    );
+    expect(repeated.status).toBe(200);
+  });
+
+  it('проверяет срок ссылки', async () => {
+    for (const days of [0, 366, 1.5, '30']) {
+      const response = await displayPost(
+        json({ days }, { cookie: gmCookie }),
+        paramsFor(party.id),
+      );
+      expect(response.status).toBe(400);
+      expect((await response.json()).reason).toBe('invalid_payload');
+    }
+
+    const response = await displayPost(
+      json({ days: 30 }, { cookie: gmCookie }),
+      paramsFor(party.id),
+    );
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    const expiresAt = Date.parse(body.expiresAt);
+    const expected = Date.now() + 30 * 24 * 60 * 60 * 1000;
+    expect(Math.abs(expiresAt - expected)).toBeLessThan(60_000);
+
+    // Подставляем «прошедшее» время: просроченная ссылка не резолвится.
+    const resolved = await resolvePartyDisplay(body.token, {
+      nowMs: expiresAt + 1000,
+    });
+    expect(resolved).toBeNull();
+  });
+
+  it('только мастер управляет ссылкой', async () => {
+    const anonymous = await displayPost(
+      req(partyUrl(party.id, '/display'), 'POST'),
+      paramsFor(party.id),
+    );
+    expect(anonymous.status).toBe(401);
+
+    for (const action of [
+      () =>
+        displayGet(
+          req(partyUrl(party.id, '/display'), 'GET', { cookie: playerCookie }),
+          paramsFor(party.id),
+        ),
+      () =>
+        displayPost(json({}, { cookie: playerCookie }), paramsFor(party.id)),
+      () =>
+        displayDelete(
+          req(partyUrl(party.id, '/display'), 'DELETE', {
+            cookie: playerCookie,
+          }),
+          paramsFor(party.id),
+        ),
+    ]) {
+      const response = await action();
+      expect(response.status).toBe(403);
+      expect((await response.json()).reason).toBe('gm_required');
+    }
+  });
+
+  it('на архиве статус читается, выпуск и отзыв запрещены', async () => {
+    const { token } = await issue();
+    await updateParty(party.id, (current) => ({
+      ...current,
+      archivedAt: new Date().toISOString(),
+    }));
+
+    const status = await displayGet(
+      req(partyUrl(party.id, '/display'), 'GET', { cookie: gmCookie }),
+      paramsFor(party.id),
+    );
+    expect(status.status).toBe(200);
+    expect((await status.json()).display.active).toBe(true);
+
+    for (const action of [
+      () => displayPost(json({}, { cookie: gmCookie }), paramsFor(party.id)),
+      () =>
+        displayDelete(
+          req(partyUrl(party.id, '/display'), 'DELETE', { cookie: gmCookie }),
+          paramsFor(party.id),
+        ),
+    ]) {
+      const response = await action();
+      expect(response.status).toBe(403);
+      expect((await response.json()).reason).toBe('party_archived');
+    }
+
+    // Архив закрывает экран игроков, но не стирает ссылку: restore её вернёт.
+    expect(await resolvePartyDisplay(token)).toBeNull();
+  });
+
+  it('чужая партия не раскрывается', async () => {
+    const response = await displayGet(
+      req(partyUrl('p_0000000000', '/display'), 'GET', { cookie: gmCookie }),
+      paramsFor('p_0000000000'),
+    );
+    expect(response.status).toBe(404);
+  });
+});
+
+describe('resolvePartyDisplay', () => {
+  it('не принимает токен неправильной формы', async () => {
+    for (const bad of ['', 'short', '../../etc/passwd', 'a'.repeat(44)]) {
+      expect(await resolvePartyDisplay(bad)).toBeNull();
+    }
+  });
+
+  it('не резолвит токен после удаления ссылки из party.json', async () => {
+    const { token } = await issue();
+    await updateParty(party.id, (current) => {
+      const next = { ...current };
+      delete next.display;
+      return next;
+    });
+    expect(await resolvePartyDisplay(token)).toBeNull();
+  });
+});

@@ -28,7 +28,6 @@ import {
   deleteAs,
   paramsFor,
   PARTY_API,
-  partyDisplayRouteDir,
   partyTrashEntries,
   partyUrl,
   restoreAs,
@@ -264,22 +263,5 @@ describe('archivedBy остаётся на сервере', () => {
       expect(raw).not.toContain(gm.uid);
       expect(raw).not.toContain(player.uid);
     }
-  });
-});
-
-describe('display на архиве (P4)', () => {
-  it('маршрута /api/parties/[id]/display нет — недоступен по отсутствию', async () => {
-    const { party, gmCookie } = await setupParty('archive');
-    expect((await archiveAs(gmCookie, party.id)).status).toBe(200);
-
-    // Отдельный публичный дисплей появится в P4; пока его нет, архивный
-    // дисплей закрыт отсутствием маршрута, и добавить его случайно нельзя.
-    expect(fs.existsSync(partyDisplayRouteDir())).toBe(false);
-
-    const detail = await partyGet(
-      req(partyUrl(party.id), 'GET', { cookie: gmCookie }),
-      paramsFor(party.id),
-    );
-    expect(detail.status).toBe(200);
   });
 });

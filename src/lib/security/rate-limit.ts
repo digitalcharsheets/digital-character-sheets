@@ -57,6 +57,12 @@ export const PARTY_JOIN_RATE_LIMIT: RateLimitRule = {
   windowMs: 60_000,
 };
 
+/** Публичный экран стола: опрос раз в 2–3 с, поэтому 120 запросов в минуту на IP. */
+export const DISPLAY_RATE_LIMIT: RateLimitRule = {
+  limit: 120,
+  windowMs: 60_000,
+};
+
 /** Создание стола: 10 в минуту на IP+uid. */
 export const PARTY_CREATE_RATE_LIMIT: RateLimitRule = {
   limit: 10,

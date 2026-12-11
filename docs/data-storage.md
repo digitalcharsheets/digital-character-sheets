@@ -598,6 +598,9 @@ Every id is checked before it is turned into a path.
 | `grantsRev` | Separate revision of grants and NPCs, so autosaving notes never moves it. |
 | `scenesRev` | Revision of scenes and the active scene. Scene writes bump this counter, not `rev`/`updatedAt`: dragging a token must not reorder the table list or break an `If-Match` on renaming the table. Missing in older records and read as `0`. |
 | `activeSceneId` | The scene shown on the party display (one per table, `sc_…`). Absent when the display is empty; a dangling id is treated as empty by the display layer. |
+| `display` | `{ hash, createdAt, expiresAt }` for the read-only screen link, or absent when the link is not issued. Only the SHA-256 of the 32-byte token is stored, so a copy of `party.json` cannot open the screen; `expiresAt: null` means "until revoked". A broken record is ignored (fail closed). |
+| `initiative` | `{ round, turnTokenId, entries: [{ tokenId, value }] }` or absent. Order is kept in the party, but the public display payload filters entries by the visible tokens of the active scene, so a hidden token never leaks through its initiative row. |
+
 | `archivedAt`, `archivedBy` | Archive marker: the archive time and the server-only uid of the owner who archived the table (`POST /api/parties/{id}/archive`, cleared by `/restore`). An archived table keeps its directory and is read-only for everyone; `archivedBy` never leaves the server. |
 | `members[]` | `{ id, uid, role: gm\|player, displayName, joinedAt }`. `uid` never leaves the server; `displayName` is a snapshot refreshed from the live profile for API responses. |
 | `grants[]` | `{ id, memberId, characterId, mode: sheet\|summary, permissions, kind: pc\|npc, active, visibleToPlayers, updatedAt }`. A grant is created by the sheet owner only; a GM cannot grant access to someone else's sheet. At most one `active` grant per member, at most 10 active grants per sheet across all parties. |
@@ -622,6 +625,14 @@ party `rev`. A broken scene file is quarantined as `parties/<party-id>-<scene-id
 the display layer filters hidden tokens and `showHp: false` on the server
 before the payload leaves, so an editor response and a player response come
 from different allowlists.
+
+The display link is a bearer credential: `party.json` keeps only
+`display.hash` = SHA-256 of the 32-byte base64url token, so backups and copies
+do not open the player screen. Issue/rotate replaces the hash (the previous
+address dies immediately), revoke removes it; resolution scans readable
+parties by hash, and revocation, expiry, an archived table or a blocked owner
+all make the public endpoint answer `404`. The token itself is shown to the GM
+once and is never recoverable from disk.
 
 Limits are checked on the server before a write, count and bytes together:
 20 parties per owner, 50 memberships per user, 50 members and 100 grants per

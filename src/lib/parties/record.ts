@@ -12,6 +12,7 @@ import {
   isMemberId,
   isPartyId,
   isSceneId,
+  isSceneTokenId,
   newMemberId,
   newPartyId,
 } from './ids';
@@ -98,6 +99,35 @@ export interface PartyInviteRecord {
   maxUses: number;
 }
 
+/**
+ * Порядок ходов на экране стола. Значения вводит мастер вручную (кубиков в
+ * фазе 2 нет); запись ссылается на токены активной сцены, поэтому скрытый
+ * токен не попадает на экран вместе со всей строкой инициативы.
+ */
+export interface PartyInitiativeEntry {
+  tokenId: string;
+  value: number;
+}
+
+export interface PartyInitiativeRecord {
+  round: number;
+  /** Чей ход; `null` — раунд начался, но ход не отмечен. */
+  turnTokenId: string | null;
+  entries: PartyInitiativeEntry[];
+}
+
+/**
+ * Дисплейная ссылка стола. Сам токен не хранится: иначе копия `party.json`
+ * открывала бы экран игроков без ведома мастера.
+ */
+export interface PartyDisplayRecord {
+  /** SHA-256 токена в hex. */
+  hash: string;
+  createdAt: string;
+  /** `null` — до отзыва. */
+  expiresAt: string | null;
+}
+
 export interface PartyRecordV1 {
   v: 1;
   id: string;
@@ -120,6 +150,13 @@ export interface PartyRecordV1 {
   scenesRev: number;
   /** Активная сцена — одна на стол; `undefined` — ещё ни одна не выбрана. */
   activeSceneId?: string;
+  /**
+   * Read-only ссылка для экрана игроков: на диске только SHA-256 токена.
+   * `undefined` — ссылка не выпущена или отозвана.
+   */
+  display?: PartyDisplayRecord;
+  /** Порядок ходов; `undefined` — инициатива не ведётся. */
+  initiative?: PartyInitiativeRecord;
   archivedAt?: string;
   /** uid владельца, который архивировал; только сервер. */
   archivedBy?: string;
@@ -308,6 +345,64 @@ function normalizeInvite(value: unknown): PartyInviteRecord | null {
   };
 }
 
+const DISPLAY_HASH_RE = /^[0-9a-f]{64}$/;
+
+/**
+ * Инициатива из файла: битая запись не делает партию нечитаемой — экран
+ * просто не показывает порядок ходов (fail closed).
+ */
+function normalizeInitiative(value: unknown): PartyInitiativeRecord | null {
+  if (!isRecord(value)) return null;
+  if (
+    typeof value.round !== 'number' ||
+    !Number.isInteger(value.round) ||
+    value.round < 1 ||
+    value.round > 9999
+  ) {
+    return null;
+  }
+  const rawTurn = value.turnTokenId ?? null;
+  if (rawTurn !== null && !isSceneTokenId(rawTurn)) return null;
+  if (!Array.isArray(value.entries)) return null;
+  const entries: PartyInitiativeEntry[] = [];
+  const tokenIds = new Set<string>();
+  for (const raw of value.entries) {
+    if (!isRecord(raw)) continue;
+    if (!isSceneTokenId(raw.tokenId)) continue;
+    if (tokenIds.has(raw.tokenId)) continue;
+    if (
+      typeof raw.value !== 'number' ||
+      !Number.isInteger(raw.value) ||
+      raw.value < -999 ||
+      raw.value > 999
+    ) {
+      continue;
+    }
+    tokenIds.add(raw.tokenId);
+    entries.push({ tokenId: raw.tokenId, value: raw.value });
+  }
+  return { round: value.round, turnTokenId: rawTurn, entries };
+}
+
+/**
+ * Дисплейная ссылка из файла: битая запись не делает партию нечитаемой —
+ * экран игроков просто закрыт (fail closed).
+ */
+function normalizeDisplay(value: unknown): PartyDisplayRecord | null {
+  if (!isRecord(value)) return null;
+  if (typeof value.hash !== 'string' || !DISPLAY_HASH_RE.test(value.hash)) {
+    return null;
+  }
+  if (!isValidDate(value.createdAt)) return null;
+  const expiresAt = value.expiresAt ?? null;
+  if (expiresAt !== null && !isValidDate(expiresAt)) return null;
+  return {
+    hash: value.hash,
+    createdAt: toIso(value.createdAt),
+    expiresAt: expiresAt === null ? null : toIso(expiresAt),
+  };
+}
+
 /**
  * Собрать запись из прочитанного JSON. `null` — файл не является партией
  * версии 1; вызывающий (store) решает, карантинить его или это более новая
@@ -411,6 +506,10 @@ export function normalizePartyRecord(value: unknown): PartyRecordV1 | null {
   if (isSceneId(value.activeSceneId)) {
     record.activeSceneId = value.activeSceneId;
   }
+  const display = normalizeDisplay(value.display);
+  if (display) record.display = display;
+  const initiative = normalizeInitiative(value.initiative);
+  if (initiative) record.initiative = initiative;
   if (isValidDate(value.archivedAt))
     record.archivedAt = toIso(value.archivedAt);
   if (typeof value.archivedBy === 'string' && isUid(value.archivedBy)) {

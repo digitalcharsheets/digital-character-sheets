@@ -1,6 +1,13 @@
 import type { PartySummaryData } from '@/games/types';
 import type { SharePermissions } from '@/lib/share-permissions';
 
+import type {
+  SceneBackground,
+  SceneGrid,
+  ScenePrimitive,
+  SceneTokenKind,
+} from './scene-types';
+
 /**
  * Публичные типы партии: то, что можно отдать клиенту.
  *
@@ -204,4 +211,85 @@ export interface PartySessionView {
   loot?: string;
   updatedAt: string;
   rev: number;
+}
+
+// ── экран стола (display link, P4) ─────────────────────────────────────────
+// Публичный payload собирается allowlist-ом: uid, заметки, полные листы,
+// скрытые токены и `showHp: false` сюда не попадают. Виталии — витрина
+// плагина (`partySummary`), а не поля листа.
+
+export interface DisplayVitalView {
+  id: string;
+  /** Ключ словаря редакции: переводит клиент, а не сервер. */
+  labelKey: string;
+  value: string;
+}
+
+export interface DisplayConditionView {
+  id: string;
+  labelKey: string;
+  value?: string;
+  tone?: 'success' | 'warning' | 'destructive' | 'info' | 'secondary';
+}
+
+/** Карточка персонажа игрока на экране: виталии без полного листа. */
+export interface DisplayPartyCardView {
+  memberId: string;
+  memberName: string;
+  characterName: string;
+  subtitleKey?: string;
+  subtitleValues?: Record<string, string | number>;
+  vitals: DisplayVitalView[];
+  conditions?: DisplayConditionView[];
+}
+
+/** Токен на экране: только видимые, HP — только при `showHp`. */
+export interface DisplayTokenView {
+  id: string;
+  kind: SceneTokenKind;
+  label: string;
+  x: number;
+  y: number;
+  size: 1 | 2;
+  showHp: boolean;
+  characterName?: string;
+  vitals?: DisplayVitalView[];
+  conditions?: DisplayConditionView[];
+}
+
+export interface DisplaySceneView {
+  id: string;
+  name: string;
+  grid: SceneGrid;
+  background: SceneBackground;
+  primitives: ScenePrimitive[];
+  /** Только видимые токены: фильтр выполнен на сервере. */
+  tokens: DisplayTokenView[];
+  rev: number;
+}
+
+export interface DisplayInitiativeEntryView {
+  tokenId: string;
+  value: number;
+}
+
+export interface DisplayInitiativeView {
+  round: number;
+  turnTokenId: string | null;
+  entries: DisplayInitiativeEntryView[];
+}
+
+export interface DisplayPartyView {
+  name: string;
+  systemId: string;
+  /** Дата последней сессии журнала (`YYYY-MM-DD`) или `null`. */
+  lastSessionAt: string | null;
+}
+
+/** Полный публичный ответ `GET /api/display/<token>`. */
+export interface DisplayPayload {
+  party: DisplayPartyView;
+  scene: DisplaySceneView | null;
+  partyCards: DisplayPartyCardView[];
+  initiative: DisplayInitiativeView | null;
 }

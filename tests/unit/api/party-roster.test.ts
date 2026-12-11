@@ -5,28 +5,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GET as partyCharacterGet } from '@/app/api/parties/[id]/characters/[memberId]/[characterId]/route';
 import { GET as rosterGet } from '@/app/api/parties/[id]/characters/route';
 import { replaceMemberGrants } from '@/lib/parties/grants';
-import { newGrantId } from '@/lib/parties/ids';
 import { readPartyRecord, updateParty } from '@/lib/parties/store';
-import { saveCharacterToServer } from '@/lib/server-storage';
-import { DEFAULT_SHARE_PERMISSIONS } from '@/lib/share-permissions';
 
-import {
-  makeCharacter,
-  readJson,
-  removeDir,
-  userPaths,
-  useTempDataDir,
-} from '@tests/support';
-import { cookieFor, register } from '@tests/support/character-flows';
+import { readJson, removeDir, userPaths, useTempDataDir } from '@tests/support';
+import { cookieFor } from '@tests/support/character-flows';
 import { req } from '@tests/support/http';
-import {
-  addPartyPlayer,
-  createPartyWithPlayer,
-  PARTY_TEST_SYSTEM,
-} from '@tests/support/party-fixtures';
+import { createPartyWithDisplayGrants } from '@tests/support/party-display-grants';
 
 const API = 'http://localhost/api/parties';
-const NOW_ISO = new Date('2026-05-12T18:00:00.000Z').toISOString();
 
 let dataDir: string;
 
@@ -54,85 +40,11 @@ function characterParams(id: string, memberId: string, characterId: string) {
 }
 
 async function setupParty() {
-  const gm = await register('roster-gm');
-  const playerA = await register('roster-a');
-  const playerB = await register('roster-b');
-  const party = await createPartyWithPlayer({
-    ownerUid: gm.uid,
-    playerUid: playerA.uid,
-  });
-  await addPartyPlayer(party.id, playerB.uid, playerB.displayName);
-
-  await saveCharacterToServer(
-    playerA.uid,
-    makeCharacter(PARTY_TEST_SYSTEM, { id: 'char-a', name: 'A' }),
-  );
-  await saveCharacterToServer(
-    playerB.uid,
-    makeCharacter(PARTY_TEST_SYSTEM, { id: 'char-b', name: 'B' }),
-  );
-  await saveCharacterToServer(
-    gm.uid,
-    makeCharacter(PARTY_TEST_SYSTEM, { id: 'char-gm', name: 'NPC' }),
-  );
-  await saveCharacterToServer(
-    gm.uid,
-    makeCharacter(PARTY_TEST_SYSTEM, { id: 'char-secret', name: 'Secret' }),
-  );
-
-  const current = (await readPartyRecord(party.id))!;
-  const memberA = current.members.find((member) => member.uid === playerA.uid)!;
-  const memberB = current.members.find((member) => member.uid === playerB.uid)!;
-  const memberGm = current.members.find((member) => member.uid === gm.uid)!;
-
-  await replaceMemberGrants({
-    partyId: party.id,
-    actorUid: playerA.uid,
-    grants: [
-      {
-        characterId: 'char-a',
-        permissions: { ...DEFAULT_SHARE_PERMISSIONS, notes: false },
-      },
-    ],
-    expectedGrantsRev: current.grantsRev,
-  });
-  const afterA = (await readPartyRecord(party.id))!;
-  await replaceMemberGrants({
-    partyId: party.id,
-    actorUid: playerB.uid,
-    grants: [{ characterId: 'char-b' }],
-    expectedGrantsRev: afterA.grantsRev,
-  });
-
-  await updateParty(party.id, (record) => ({
-    ...record,
-    grants: [
-      ...record.grants,
-      {
-        id: newGrantId(),
-        memberId: memberGm.id,
-        characterId: 'char-gm',
-        mode: 'sheet',
-        permissions: { ...DEFAULT_SHARE_PERMISSIONS },
-        kind: 'npc',
-        active: false,
-        visibleToPlayers: true,
-        updatedAt: NOW_ISO,
-      },
-      {
-        id: newGrantId(),
-        memberId: memberGm.id,
-        characterId: 'char-secret',
-        mode: 'sheet',
-        permissions: { ...DEFAULT_SHARE_PERMISSIONS },
-        kind: 'npc',
-        active: false,
-        visibleToPlayers: false,
-        updatedAt: NOW_ISO,
-      },
-    ],
-  }));
-
+  const { gm, playerA, playerB, party } =
+    await createPartyWithDisplayGrants('roster');
+  const memberA = party.members.find((member) => member.uid === playerA.uid)!;
+  const memberB = party.members.find((member) => member.uid === playerB.uid)!;
+  const memberGm = party.members.find((member) => member.uid === gm.uid)!;
   return { gm, playerA, playerB, party, memberA, memberB, memberGm };
 }
 

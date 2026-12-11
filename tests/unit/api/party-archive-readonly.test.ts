@@ -7,8 +7,6 @@
  * проверяются типами/визуальными сценариями.
  */
 
-import fs from 'node:fs';
-
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { GET as partyCharacterGet } from '@/app/api/parties/[id]/characters/[memberId]/[characterId]/route';
@@ -44,7 +42,6 @@ import {
   itemParams,
   paramsFor,
   PARTY_API,
-  partyDisplayRouteDir,
   partyTrashEntries,
   partyUrl,
 } from '@tests/support/party-http';
@@ -299,24 +296,5 @@ describe('DELETE архивного стола', () => {
     expect(entries.some((entry) => entry.startsWith(`${party.id}-`))).toBe(
       true,
     );
-  });
-});
-
-describe('display на архиве (P4)', () => {
-  it('отдельного маршрута нет: архивный дисплей недоступен по отсутствию', async () => {
-    const { party, gmCookie } = await setupArchivedParty();
-
-    // Телевизионный дисплей — следующий этап; публичного маршрута
-    // `/api/parties/[id]/display` нет, поэтому архив закрыт отсутствием
-    // экрана, а не флагом в данных. Появление каталога здесь — сигнал, что
-    // P4 нужно осознанно решить, как ведёт себя архив.
-    expect(fs.existsSync(partyDisplayRouteDir())).toBe(false);
-
-    const detail = await partyGet(
-      req(partyUrl(party.id), 'GET', { cookie: gmCookie }),
-      paramsFor(party.id),
-    );
-    expect(detail.status).toBe(200);
-    expect(await detail.text()).not.toContain('displayToken');
   });
 });

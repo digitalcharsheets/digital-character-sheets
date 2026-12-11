@@ -1,0 +1,161 @@
+import { getPartyLastSessionAt } from './docs';
+import type { PartyRecordV1 } from './record';
+import { buildDisplayNpcSummary, buildDisplayPartyCards } from './roster';
+import { readActivePartyScene } from './scenes';
+import type {
+  DisplayInitiativeView,
+  DisplayPayload,
+  DisplaySceneView,
+  DisplayTokenView,
+  DisplayVitalView,
+} from './types';
+
+/**
+ * ─── LANDMARK: DISPLAY PAYLOAD ────────────────────────────────────────────
+ * Публичный ответ экрана игроков. Здесь именно allowlist, а не «взять партию
+ * и вырезать лишнее»: в payload попадают только имя/редакция/дата сессии,
+ * активная сцена без скрытых токенов, витрина PC-грантов и порядок ходов по
+ * видимым токенам.
+ *
+ * Что не отдаётся никогда: uid и email участников, `ownerUid`, заметки
+ * мастера, `gmNotes`, документы, полные листы, `hash` дисплейного токена,
+ * скрытые токены и виталии при `showHp: false`. Проверка — тестом по
+ * `JSON.stringify` ответа, а не глазами.
+ *
+ * Виталии считает плагин (`partySummary`), поэтому ядро не знает, где у
+ * редакции HP и раны. Ошибка одного листа не роняет экран: карточка
+ * пропускается.
+ */
+
+const TONE_FALLBACK = new Set([
+  'success',
+  'warning',
+  'destructive',
+  'info',
+  'secondary',
+]);
+
+function copyVitals(
+  vitals: readonly { id: string; labelKey: string; value: string }[],
+): DisplayVitalView[] {
+  return vitals.map((vital) => ({
+    id: vital.id,
+    labelKey: vital.labelKey,
+    value: vital.value,
+  }));
+}
+
+function copyConditions(
+  conditions:
+    | readonly {
+        id: string;
+        labelKey: string;
+        value?: string;
+        tone?: string;
+      }[]
+    | undefined,
+) {
+  if (!conditions) return undefined;
+  return conditions.slice(0, 5).map((condition) => ({
+    id: condition.id,
+    labelKey: condition.labelKey,
+    ...(condition.value === undefined ? {} : { value: condition.value }),
+    ...(condition.tone && TONE_FALLBACK.has(condition.tone)
+      ? {
+          tone: condition.tone as
+            'success' | 'warning' | 'destructive' | 'info' | 'secondary',
+        }
+      : {}),
+  }));
+}
+
+async function buildScene(
+  party: PartyRecordV1,
+): Promise<DisplaySceneView | null> {
+  const scene = await readActivePartyScene(party);
+  if (!scene) return null;
+
+  const tokens: DisplayTokenView[] = [];
+  for (const token of scene.tokens) {
+    // Скрытые токены отсекаются на сервере: CSS-фильтр не считается защитой.
+    if (!token.visible) continue;
+    const view: DisplayTokenView = {
+      id: token.id,
+      kind: token.kind,
+      label: token.label,
+      x: token.x,
+      y: token.y,
+      size: token.size,
+      showHp: token.showHp,
+    };
+    // HP и состояния NPC/врага доступны только по разрешению токена и
+    // видимого гранта; PC-виталии идут карточками партии, а не токенами.
+    if (token.kind !== 'pc' && token.showHp && token.characterId) {
+      const loaded = await buildDisplayNpcSummary(party, token.characterId);
+      if (loaded) {
+        view.characterName = loaded.characterName;
+        if (loaded.summary) {
+          view.vitals = copyVitals(loaded.summary.vitals);
+          const conditions = copyConditions(loaded.summary.conditions);
+          if (conditions) view.conditions = conditions;
+        }
+      }
+    }
+    tokens.push(view);
+  }
+
+  return {
+    id: scene.id,
+    name: scene.name,
+    grid: { ...scene.grid },
+    background: scene.background,
+    primitives: scene.primitives.map((primitive) => ({ ...primitive })),
+    tokens,
+    rev: scene.rev,
+  };
+}
+
+/**
+ * Порядок ходов фильтруется по видимым токенам активной сцены: строка
+ * скрытого врага не попадает на экран даже как число инициативы.
+ */
+function buildInitiative(
+  party: PartyRecordV1,
+  scene: DisplaySceneView | null,
+): DisplayInitiativeView | null {
+  const initiative = party.initiative;
+  if (!initiative || !scene) return null;
+  const visibleIds = new Set(scene.tokens.map((token) => token.id));
+  const entries = initiative.entries
+    .filter((entry) => visibleIds.has(entry.tokenId))
+    .sort((left, right) => right.value - left.value)
+    .map((entry) => ({ tokenId: entry.tokenId, value: entry.value }));
+  if (entries.length === 0) return null;
+  const turnTokenId =
+    initiative.turnTokenId && visibleIds.has(initiative.turnTokenId)
+      ? initiative.turnTokenId
+      : null;
+  return { round: initiative.round, entries, turnTokenId };
+}
+
+/** Собрать публичный payload для разрешённой ссылки. */
+export async function buildDisplayPayload(
+  party: PartyRecordV1,
+): Promise<DisplayPayload> {
+  const [scene, partyCards, lastSessionAt] = await Promise.all([
+    buildScene(party),
+    buildDisplayPartyCards(party),
+    getPartyLastSessionAt(party.id),
+  ]);
+
+  return {
+    party: {
+      name: party.name,
+      systemId: party.systemId,
+      lastSessionAt,
+    },
+    scene,
+    partyCards,
+    initiative: buildInitiative(party, scene),
+  };
+}

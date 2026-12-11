@@ -10,7 +10,11 @@ import type {
   PartyMemberRecord,
   PartyRecordV1,
 } from './record';
-import type { PartyRosterView, RosterEntryView } from './types';
+import type {
+  DisplayPartyCardView,
+  PartyRosterView,
+  RosterEntryView,
+} from './types';
 import { resolveMemberViews } from './views';
 
 /**
@@ -150,5 +154,77 @@ export async function buildPartyRoster(
   return {
     members: await resolveMemberViews(visibleMembers),
     characters,
+  };
+}
+
+/**
+ * Карточки партии для публичного экрана: только активные PC-гранты, только
+ * витрина плагина, без uid и полных листов. Доступность листа проверяется
+ * тем же `loadGrantCharacter`, что и в ростере, поэтому удалённый/архивный
+ * лист или заблокированный владелец не дают данных, а не выдают заглушку.
+ */
+export async function buildDisplayPartyCards(
+  party: PartyRecordV1,
+): Promise<DisplayPartyCardView[]> {
+  const membersById = new Map(
+    party.members.map((member) => [member.id, member]),
+  );
+  const cards: DisplayPartyCardView[] = [];
+  for (const grant of party.grants) {
+    if (grant.kind !== 'pc' || !grant.active) continue;
+    const member = membersById.get(grant.memberId);
+    if (!member) continue;
+    const loaded = await loadGrantCharacter(member, grant, true);
+    if (!loaded.available || !loaded.summary || !loaded.characterName) continue;
+    const { summary } = loaded;
+    cards.push({
+      memberId: member.id,
+      memberName: member.displayName,
+      characterName: loaded.characterName,
+      ...(summary.subtitleKey === undefined
+        ? {}
+        : { subtitleKey: summary.subtitleKey }),
+      ...(summary.subtitleValues === undefined
+        ? {}
+        : { subtitleValues: summary.subtitleValues }),
+      vitals: summary.vitals.map((vital) => ({ ...vital })),
+      ...(summary.conditions === undefined
+        ? {}
+        : {
+            conditions: summary.conditions.map((condition) => ({
+              ...condition,
+            })),
+          }),
+    });
+  }
+  return cards;
+}
+
+/**
+ * Виталии NPC/врага для токена на экране. Скрытый от игроков NPC-грант
+ * (`visibleToPlayers: false`) не даёт данных: токен останется подписью, но
+ * HP/AC/состояния не утекут. HP дополнительно закрывает `showHp` токена —
+ * это решает display-payload, а не эта функция.
+ */
+export async function buildDisplayNpcSummary(
+  party: PartyRecordV1,
+  characterId: string,
+): Promise<{ characterName: string; summary?: PartySummaryData } | null> {
+  const grant = party.grants.find(
+    (candidate) =>
+      candidate.kind === 'npc' &&
+      candidate.characterId === characterId &&
+      candidate.visibleToPlayers,
+  );
+  if (!grant) return null;
+  const member = party.members.find(
+    (candidate) => candidate.id === grant.memberId,
+  );
+  if (!member) return null;
+  const loaded = await loadGrantCharacter(member, grant, true);
+  if (!loaded.available || !loaded.characterName) return null;
+  return {
+    characterName: loaded.characterName,
+    ...(loaded.summary ? { summary: loaded.summary } : {}),
   };
 }

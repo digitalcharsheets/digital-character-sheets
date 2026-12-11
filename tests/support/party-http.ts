@@ -9,7 +9,6 @@
  */
 
 import fs from 'node:fs';
-import path from 'node:path';
 
 import { expect } from 'vitest';
 
@@ -78,23 +77,6 @@ export function partyTrashEntries(partyId: string): string[] {
   if (!partyDir) throw new Error('неожиданный id партии');
   expect(fs.existsSync(partyDir)).toBe(false);
   return fs.readdirSync(getPartyTrashDir());
-}
-
-/**
- * Каталог `/api/parties/[id]/display`: публичного дисплея стола пока нет,
- * поэтому архив закрыт отсутствием маршрута. Путь собирается здесь, чтобы
- * проверка «каталога нет» была одна на все сценарии.
- */
-export function partyDisplayRouteDir(): string {
-  return path.join(
-    process.cwd(),
-    'src',
-    'app',
-    'api',
-    'parties',
-    '[id]',
-    'display',
-  );
 }
 
 /**

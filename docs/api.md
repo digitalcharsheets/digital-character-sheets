@@ -283,6 +283,10 @@ part of the JSON API.
 | `PATCH` | `/api/parties/{id}/scenes/{sceneId}` | cookie | GM only: partial scene update; requires `If-Match: <scene.rev>` (`409 rev_mismatch` with the current revision). Omitted fields keep their values, `primitives`/`tokens` replace the whole list, and the merged scene is validated as a whole. |
 | `DELETE` | `/api/parties/{id}/scenes/{sceneId}` | cookie | GM only: delete a scene. Removing the active one moves the display to the oldest remaining scene, or clears it. |
 | `PUT` | `/api/parties/{id}/active-scene` | cookie | GM only: set `{sceneId}` (or `null`) and bump `scenesRev`; the party `rev`/`updatedAt` do not move, so scene switching does not reorder the table list or break an unrelated `If-Match`. |
+| `GET` | `/api/parties/{id}/display` | cookie | GM only: read-only link status (`active`, `createdAt`, `expiresAt`). The token is never returned — only its SHA-256 is stored, so an existing link can be shown again only by reissuing it. Readable on an archived table. |
+| `POST` | `/api/parties/{id}/display` | cookie | GM only: issue or rotate the display link. A new 32-byte token replaces the previous hash, so the old address stops working immediately (one link per table); the token is returned once. Optional `{days: 1…365 \| null}`, default `null` = until revoked. Archived → `403 party_archived`. |
+| `DELETE` | `/api/parties/{id}/display` | cookie | GM only: revoke the link (idempotent); the screen answers `404` from the next request. Archived → `403 party_archived`. |
+| `GET` | `/api/display/{token}` | none | Public bearer endpoint for the TV screen. Allowlist payload: party name/edition/last session, active scene without hidden tokens, PC vitals from `partySummary`, visible NPC/enemy summaries only with `showHp: true` and a players-visible grant, initiative rows of visible tokens. `ETag` is computed over the body, so polling answers `304` while nothing changed; unknown/revoked/expired/archived/blocked all answer the same `404`. Rate limited per IP; `no-store`, `noindex`, `no-referrer`. |
 | `GET` | `/api/parties/{id}/characters` | cookie | Roster cards without full sheets; players see their own grants and visible NPCs, plus other players' cards as `summary` when `playersSeeRoster` and `playersSeeOtherCharacters` are both on. |
 | `GET` | `/api/parties/{id}/characters/{memberId}/{characterId}` | cookie | Read-only sheet through a grant, sanitized by its permissions; `mode: summary` answers `403 summary_only`. |
 | `POST` | `/api/parties/{id}/leave` | cookie | Player only: leave the party; membership and that member's grants are removed, sheets stay with their owner (`403 owner_cannot_leave` for the GM). Works on an archived table. |
@@ -306,9 +310,11 @@ every write answers `403 party_archived`: card `PATCH`, invitation issuance and
 revocation, `PUT /grants`, and the notes/handouts/journal mutations; joining by
 invite code is refused too, and the invite becomes usable again after restore.
 `archivedBy` holds the owner uid and never leaves the server: `PartyView` has no
-such field and payloads carry no uid. There is no `/api/parties/{id}/display`
-route — the read-only display is P4 — so archived display is unavailable by
-absence. Deleting is a separate action: `DELETE` moves the directory to
+such field and payloads carry no uid. The display link is archived too: status
+stays readable for the GM, issue/revoke answer `403 party_archived`, and the
+public `/api/display/{token}` answers `404` while the table is archived (the
+hash is kept, so restore brings the same link back). Deleting is a separate
+action: `DELETE` moves the directory to
 `.trash/parties/<id>-<timestamp>` with metadata for 14 days, and only the
 operator restores it.
 
