@@ -301,7 +301,7 @@ export function DisplayScreen({
           />
         </div>
 
-        <section className="border-border bg-card order-1 flex aspect-[4/3] min-h-0 flex-col overflow-hidden rounded-lg border md:col-span-2 md:aspect-auto lg:order-2 lg:col-span-1 lg:h-full">
+        <section className="border-border bg-card order-1 flex aspect-[4/3] min-h-0 flex-col overflow-hidden rounded-lg border md:col-span-2 lg:order-2 lg:col-span-1 lg:aspect-auto lg:h-full">
           <div
             className="relative min-h-0 flex-1"
             style={{

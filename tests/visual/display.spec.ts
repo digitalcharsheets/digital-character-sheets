@@ -86,6 +86,33 @@ test.describe('экран игроков', () => {
   );
 
   test(
+    'планшет 810×1080: карта не схлопывается',
+    { tag: ['@fast', '@desktop'] },
+    async ({ page, context }) => {
+      const display = getDisplayParty();
+      test.skip(!display, 'нет посеянной дисплейной ссылки (нужен data-dir)');
+
+      await page.setViewportSize({ width: 810, height: 1080 });
+      await prepare(context, {
+        authenticated: false,
+        language: 'en',
+        theme: 'dark',
+      });
+      await openApp(page, `/display/${display!.token}`);
+      await expect(page.getByTestId('display-screen')).toBeVisible();
+
+      // Регресс: в md-диапазоне (768–1023) `md:aspect-auto` снимал пропорцию
+      // карты до включения `lg:h-full`, и она схлопывалась в нулевую высоту.
+      const map = page.getByTestId('display-scene');
+      await expect(map).toBeVisible();
+      const box = await map.boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThan(300);
+      await expectNoHorizontalOverflow(page);
+      await screenshotPage(page, 'display-tablet-810-en.png');
+    },
+  );
+
+  test(
     'телефон: экран стола читается',
     { tag: ['@mobile'] },
     async ({ page, context }) => {
