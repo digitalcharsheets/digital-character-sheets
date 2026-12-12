@@ -25,6 +25,92 @@ but did not receive annotated release tags, so the tag history restarts with
 the scene fixes it announced were not actually applied; they are corrected in
 0.42.3.
 
+## [0.43.0] - 2026-12-12
+
+### Added
+
+- **Tables and the public screen are part of the data-exchange format.** Export
+  format **4.1** carries scenes (primitives, tokens, folders, initiative, active
+  scene), every table visibility flag and archived sheets; the backup and the
+  right-of-access export include archived sheets, and an import restores them as
+  active with an `archived_restored` warning. The import parser also checks that
+  the game edition is installed and enabled (`table_module_*`) and applies a
+  5-requests-per-minute rate limit.
+- **Non-mutating invite preview.** `GET /api/parties/join?code=` returns the
+  table name, edition, join-time default access and `alreadyMember` for
+  `/join/<code>` without consuming the code or creating a membership.
+- **Table screen polling at 4 s.** The card, roster, documents, journal and
+  invites reload through one `use-party-polling` hook: only while the tab is
+  visible, one request in flight, `If-None-Match`/`304`, `AbortController`,
+  `401` → sign-in and `403`/`404` → access error.
+- **What the GM sees.** A player's table overview lists their sheets with the
+  grant mode and the sections opened to the GM, with a shortcut to the access
+  dialog. The roster gains a per-player filter, and the GM notes panel gains
+  note templates (session, NPC, location, secret).
+- **Default access when creating a table.** The creation wizard offers the
+  access preset (default “no personal”) instead of an implicit server default.
+- **Warnings before binding.** The grants dialog warns about a sheet already
+  used by another table at selection time; `/join` shows the second-table
+  warning after joining.
+- **API:** `If-Match` on `PATCH /api/parties/{id}` (optional, `409
+  rev_mismatch`; invalid header `400 invalid_if_match`), `API_VERSION` 1.5.0.
+  The edit dialog sends the table revision and reports a conflict instead of
+  overwriting another window's edit.
+
+### Changed
+
+- **Legal texts revised (edition 2026-12-12).** The privacy policy and terms now
+  describe tables, grants, GM notes, handouts, the session journal, scenes, the
+  public screen bearer link and request logs, their recipients and retention;
+  the false “no one else receives the data” claim is gone. `PRIVACY_VERSION`
+  and `TERMS_VERSION` are `2026-12-12`, so the next sign-in asks for the current
+  edition; `docs/deployment.md` warns operators who replace the built-in texts.
+- **The profile-menu requirement is withdrawn.** Tables are reachable from the
+  dashboard and `/tables`; the first-run text no longer promises a profile-menu
+  item, and the archived concept/plan documents carry a revision note.
+- **Docs and release history.** Architecture, security invariants, parties,
+  data storage, API map, decisions (600-point scene budget, not 5000), testing
+  map and the feature README are in sync with the code. The CHANGELOG restores
+  the lost `[0.39.0]` section and states that 0.39.0–0.42.1 were internal
+  milestones without signed tags, while 0.42.2 is defective and corrected in
+  0.42.3.
+- **Touch targets:** list and document-action icon buttons are 40×40 on phones;
+  the archived-table view switches back without a reload.
+- **Scenes internals:** `scenes.ts` is split into a file/version service, a
+  validation module and shared errors; scene validation and the migration are
+  covered separately. The remaining large UI/OpenAPI files are tracked in the
+  backlog.
+
+### Fixed
+
+- Scene v1 records migrate to flat v2 primitives instead of being quarantined;
+  the folder move sends a quoted `If-Match`; a save in flight no longer loses
+  edits made meanwhile, and a scene/tab switch keeps the draft in session
+  storage.
+- `__proto__`/`constructor`/`prototype` keys are dropped from imported JSON;
+  revoked grants are removed when a sheet is purged or hard-deleted; restoring
+  a party from the trash checks the 20/50 quotas; the party directory is
+  checked against its own byte quota; expired invites are swept on startup.
+- Secret-bearing paths (`/share`, `/display`, `/join`) are redacted from request
+  logs; `/join` and `/display` send `noindex`/`no-store`/`no-referrer`.
+
+### Security
+
+- The public display link is denied for archived tables and blocked owners;
+  request logs carry no bearer tokens; the invite-key fallback risk (a data-dir
+  copy enables offline code brute force) is documented with the recommendation
+  to set `DCS_INVITE_KEY` outside the data directory.
+
+### Tests and CI
+
+- ETag/`304` tests for the table list, card and roster; `PATCH` `If-Match`
+  matrix; display `429`; security acceptance suites (IDOR, roster, join, docs,
+  archive, quotas, trash, invites) — 59 tests green.
+- CI runs `verify` on pull requests and pushes, visual `@fast` on pull requests
+  and the perf gate nightly; Playwright retries are reduced to 1. Visual
+  baselines for the dashboard, docs, table screen and archived table are
+  updated.
+
 ## [0.42.3] - 2026-12-12
 
 ### Fixed
