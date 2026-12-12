@@ -2,6 +2,10 @@ name: CI
 
 on:
   pull_request:
+  push:
+    branches: [main, thfree-dev]
+  schedule:
+    - cron: '0 3 * * *'
   workflow_dispatch:
 
 permissions:
@@ -39,3 +43,77 @@ jobs:
           name: verify-log
           path: test-results/verify/
           if-no-files-found: ignore
+
+  visual:
+    name: visual
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      # @fast — только быстрые сценарии; полный набор остаётся в локальном
+      # контуре и на стенде, чтобы PR не ждал 20+ минут.
+      - name: Visual (@fast)
+        run: npm run test:visual:fast
+
+      - name: Upload visual artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-results
+          path: |
+            test-results/visual/
+            playwright-report/
+          if-no-files-found: ignore
+
+  perf:
+    name: perf
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Build
+        run: npm run build
+
+      - name: Perf gate
+        run: npm run test:perf -- --assert
+
+      - name: Upload perf artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: perf-results
+          path: .perf-results/
+          if-no-files-found: ignore
+
+  # Ночной `schedule` гоняет только `perf`: verify к этому времени уже
+  # отработал на push в main/thfree-dev.

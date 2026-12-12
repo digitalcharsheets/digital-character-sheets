@@ -83,12 +83,13 @@ const DEFAULT_ROOT = path.resolve(HERE, '../..');
  * Потолок поднят на 1 осознанно; когда SDK-константа уйдёт из публичного API,
  * потолок вернётся к 98.
  *
- * После merge party API + D&D schema v3 + PERF2: P5 убрал клиентский
- * `importCharacterFromJSON` (−1), но асинхронный реестр добавил тест-симы
- * (`listPluginManifests`, `loadGamePluginEngine`, `loadGameModule`,
- * `getGameModuleAsync`, `getGamePluginAsync`, `getLoadedGamePluginEngine`).
- * Потребители ещё переезжают на async-движок; после миграции потолок
- * опускается до фактического.
+ * Потолок `TEST_ONLY_MAX = 99` держит фактическое число после merge party
+ * API, схемы D&D v3 и PERF2. Опускать его можно только вместе с
+ * осознанным удалением тест-симов (`listPluginManifests`,
+ * `loadGamePluginEngine`, `loadGameModule`, `getGameModuleAsync`,
+ * `getGamePluginAsync`, `getLoadedGamePluginEngine` и т.п.), а не «на
+ * единицу», иначе храповик перестаёт ловить новый мёртвый код. Реальный
+ * уровень виден в `--json`-отчёте.
  */
 export const TEST_ONLY_MAX = 99;
 
