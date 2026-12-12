@@ -106,7 +106,9 @@ the site header or footer: it is meant for a TV or a tablet standing on the
 table. It has its own theme (light/dark/warm — the same global preference) and
 RU/EN switch, keeps the screen awake with the Screen Wake Lock API, and shows
 only what the server allowlisted: hidden tokens and `showHp: false` vitals never
-reach the page. The GM issues, rotates and revokes the one link per table; the token is
+reach the page. The party panel lists **every** PC grant of the table, not just
+the active sheet, and a linked PC token with `showHp` draws its HP ring from the
+same `partySummary` allowlist as its card. The GM issues, rotates and revokes the one link per table; the token is
 HMAC-derived from the instance secret, the table id and the issue time, so the
 same link is visible in the panel at any time while only its hash is stored.
 The panel reports the link honestly: `state` is `expired`, `archived` or
@@ -191,14 +193,18 @@ The tab set depends on the role:
 
 - **Overview** — roster preview, latest session, members.
 - **Characters** — roster cards with a search field. The game and edition are
-  shown once in the table header, not repeated on every card. A player's own PC
-  card is marked **My character**, is accented by its border and always leads to
-  the editable sheet, never to the table's read-only copy; other cards open the
-  read-only sheet. A `summary` grant shows only the card and the
-  **Summary only** label; it does not offer a sheet that the API would refuse.
-  The player's own card carries **Open sheet** and **Remove from table**; the
-  latter asks for confirmation and sends the remaining grants as the full
-  `PUT /grants` list.
+  shown once in the table header, not repeated on every card. A card of the
+  viewer's own sheet — a PC for a player, an NPC for the GM — is marked **My
+  character** (own NPC card: the GM badge), is accented and always leads to the
+  editable sheet whatever the grant mode says; the mode badge stays
+  informational. For a player every other card is a card only: another player's
+  PC and a players-visible NPC never open a sheet (`403 summary_only`), and the
+  roster reports them as `summary`. The GM reads grantees' sheets by grant, so
+  on the GM's roster a foreign `sheet` grant opens the read-only copy. A
+  `summary` grant on a foreign sheet shows only the card and the
+  **Summary only** label. The player's own card carries **Open sheet** and
+  **Remove from table**; the latter asks for confirmation and sends the
+  remaining grants as the full `PUT /grants` list.
 - **Notes** — GM only; players never receive the payload.
 - **Handouts** — members see documents allowed by `visibility`; the GM edits.
   The form chooses the audience: **All players** or **Selected players** with
@@ -246,8 +252,11 @@ lists the GM's sheets of the edition and marks each one as visible to players or
 hidden. A hidden NPC stays in the GM roster and disappears for players, so a
 special character can enter a session and be hidden again later. The visibility
 switch on an NPC card applies the same change in one click, and the card shows
-the grant's access mode. This uses `PUT /api/parties/{id}/npcs`; player grants
-are untouched.
+the grant's access mode. A visible NPC reaches players as a **card only**: the
+switch shares the visit card, not the full sheet, and the full sheet answers
+`403 summary_only` for a player. The GM always opens an own NPC from its card —
+the editable sheet, even when the grant says **Summary only**. This uses
+`PUT /api/parties/{id}/npcs`; player grants are untouched.
 
 The NPC dialog uses the same access editor as a player grant: **Full sheet** or
 **Summary only** plus the notes/sheet-notes/backstory/quests sections, the

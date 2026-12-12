@@ -106,6 +106,19 @@ the scene fixes it announced were not actually applied; they are corrected in
   and a stale link (the instance secret changed) still works by hash but is
   reported as `stale` without an address. `API_VERSION` is 1.6.0 (additive
   field).
+- **Players only get a card for another person's sheet.** A players-visible NPC
+  or another player's grant no longer opens a full sheet: `GET
+  /api/parties/{id}/characters/{memberId}/{characterId}` answers `403
+  summary_only` for any grant that is not the caller's own sheet, and the roster
+  shows those entries as `summary` (the plugin visit card stays). The GM still
+  reads grantees' sheets by grant.
+- **The GM opens own cards even from a “Summary only” grant.** A card of the
+  viewer's own sheet (the GM's NPC, a player's PC) always offers **Open sheet**
+  to the editable sheet; the grant mode stays informational on the card.
+- **The TV lists the whole party and draws HP on PC tokens.** The party panel
+  includes every PC grant of the table, not only the active sheet, and a linked
+  PC token with `showHp` takes its vitals from the same `partySummary` allowlist
+  as its card, so the HP ring works for the players' characters in the scene.
 - **The TV page is rate limited and survives a busy link.** The proxy limits
   `/display/<token>` to 30 loads per minute per IP (the token resolution walks
   the table directory), answering `429` with `Retry-After` and the same

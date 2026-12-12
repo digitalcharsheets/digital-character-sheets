@@ -3,7 +3,7 @@ import { sanitizeCharacterForShare } from '@/lib/shared-character';
 import type { Character } from '@/lib/types';
 import { readStoredUser } from '@/lib/user-schema';
 
-import { canReadCharacter } from './access';
+import { canReadCharacter, findMember } from './access';
 import type { PartyRecordV1 } from './record';
 import type { PartyGrantMode } from './types';
 
@@ -45,6 +45,22 @@ export async function readPartyCharacter(
       error: 'Character not found.',
     };
   }
+
+  // Игрок открывает полный лист только своего персонажа. Чужой лист (PC
+  // другого игрока или видимый ему NPC мастера) — всегда визитка: `mode`
+  // гранта тут ни при чём, иначе «показ NPC игрокам» снова отдавал бы лист.
+  const actor = findMember(party, actorUid);
+  const actorIsOwnerGm =
+    actor !== null && actor.role === 'gm' && party.ownerUid === actorUid;
+  if (actor && !actorIsOwnerGm && actor.id !== memberId) {
+    return {
+      ok: false,
+      status: 403,
+      reason: 'summary_only',
+      error: 'Other players see only the character card.',
+    };
+  }
+
   if (grant.mode === 'summary') {
     return {
       ok: false,

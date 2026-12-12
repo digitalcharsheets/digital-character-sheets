@@ -120,6 +120,10 @@ export function canReadParty(party: PartyRecordV1, uid: string): boolean {
  *
  * - PC: владелец листа — всегда; мастер — только при наличии гранта.
  * - NPC: мастер — всегда; игрок — только при `visibleToPlayers`.
+ *
+ * Найденный грант не гарантирует полный лист: `readPartyCharacter` отдаёт
+ * игроку только визитку чужого листа (PC другого игрока или видимый NPC),
+ * полный лист открывает лишь владелец или мастер этого стола.
  */
 export function canReadCharacter(
   party: PartyRecordV1,

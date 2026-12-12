@@ -119,6 +119,14 @@ describe('GET /api/parties/[id]/characters', () => {
         (entry) => entry.characterId === 'char-a',
       ),
     ).toMatchObject({ memberId: memberA.id, active: true, available: true });
+
+    // Видимый NPC тоже только визитка: игрок не открывает чужой лист, даже
+    // если мастер включил показ карточки игрокам.
+    expect(
+      playerRoster.body.characters.find(
+        (entry) => entry.characterId === 'char-gm',
+      ),
+    ).toMatchObject({ kind: 'npc', mode: 'summary', available: true });
   });
 
   it('скрывает состав при playersSeeRoster=false, но оставляет себя', async () => {
@@ -189,8 +197,8 @@ describe('GET /api/parties/[id]/characters/[memberId]/[characterId]', () => {
     expect(JSON.stringify(body)).not.toContain(playerA.uid);
   });
 
-  it('не отдаёт чужой PC и скрытый NPC', async () => {
-    const { playerA, party, memberB, memberGm } = await setupParty();
+  it('чужой лист — только карточка, у мастера свой NPC открыт', async () => {
+    const { gm, playerA, party, memberB, memberGm } = await setupParty();
 
     const foreign = await getCharacter(
       party.id,
@@ -214,7 +222,22 @@ describe('GET /api/parties/[id]/characters/[memberId]/[characterId]', () => {
       memberGm.id,
       'char-gm',
     );
-    expect(visibleNpc.response.status).toBe(200);
+    // Виден игрокам только как карточка: полный лист чужого персонажа не
+    // открывается даже при `mode: 'sheet'`.
+    expect(visibleNpc.response.status).toBe(403);
+    expect(visibleNpc.body).toMatchObject({ reason: 'summary_only' });
+
+    // Мастер открывает свой NPC полностью — и видимого, и скрытого.
+    for (const characterId of ['char-gm', 'char-secret']) {
+      const own = await getCharacter(
+        party.id,
+        gm.uid,
+        memberGm.id,
+        characterId,
+      );
+      expect(own.response.status).toBe(200);
+      expect(own.body).toMatchObject({ mode: 'sheet' });
+    }
   });
 
   it('mode summary закрывает полный лист, blocked owner — 403', async () => {

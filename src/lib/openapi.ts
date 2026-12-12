@@ -2576,6 +2576,8 @@ export const openApiDocument = {
       },
       DisplayPartyCardView: {
         type: 'object',
+        description:
+          'One PC grant of the table (every sheet, not only the active one); the TV party panel lists them all.',
         required: ['memberId', 'memberName', 'characterName', 'vitals'],
         properties: {
           memberId: {
@@ -2637,7 +2639,7 @@ export const openApiDocument = {
             type: 'array',
             items: ref('DisplayVitalView'),
             description:
-              'Only for visible NPC/enemy tokens with `showHp: true` and a players-visible grant.',
+              'Only with `showHp: true`: a linked PC token uses its owner’s grant (the same summary as the party card), an NPC/enemy needs a players-visible grant.',
           },
           conditions: {
             type: 'array',
@@ -4633,7 +4635,7 @@ export const openApiDocument = {
         operationId: 'getPartyCharacter',
         summary: 'Read a sheet through a grant',
         description:
-          'Read-only: the grant decides access (`canReadCharacter`), `mode: summary` answers `403 summary_only`, a blocked owner answers `403 owner_unavailable`. The response is sanitized by the grant permissions: `userId`, `__*` and closed sections never leave the server.',
+          'Read-only: the grant decides access (`canReadCharacter`), `mode: summary` answers `403 summary_only`, a blocked owner answers `403 owner_unavailable`. A player opens only their own sheet: any other grant (another player’s PC or a players-visible NPC) answers `403 summary_only` for the full sheet and stays a card in the roster; the GM reads grantees’ sheets by grant. The response is sanitized by the grant permissions: `userId`, `__*` and closed sections never leave the server.',
         parameters: [
           paramRef('PartyId'),
           paramRef('PartyMemberId'),

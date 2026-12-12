@@ -479,8 +479,10 @@ plus `GET /api/display/<token>`. The link is a bearer credential, so:
   hash. Hidden scene tokens and `showHp: false` vitals are removed on the
   server before the response is built, so CSS cannot leak them;
 - NPC/enemy vitals additionally need a players-visible grant: a visible token
-  linked to a hidden NPC shows the label but no HP. PC cards use the plugin's
-  `partySummary` only;
+  linked to a hidden NPC shows the label but no HP. PC cards and linked PC
+  tokens (`showHp`) use the plugin's `partySummary` only — the visit card is the
+  maximum a player receives for another person's sheet; a full sheet answers
+  `403 summary_only`;
 - headers are `Cache-Control: no-store`, `X-Robots-Tag: noindex, nofollow,
   noarchive` and `Referrer-Policy: no-referrer`. The public endpoint is rate
   limited per IP (120 requests/minute), and its `ETag` is computed over the

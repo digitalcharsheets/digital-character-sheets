@@ -97,10 +97,10 @@ export async function buildPartyRoster(
     member: PartyMemberRecord,
     grant: PartyGrantRecord,
   ): Promise<LoadedGrantCharacter> => {
-    // Чужой PC показывается витриной: витальные данные нужны, полный лист —
-    // нет, поэтому визитка собирается даже при `mode: 'sheet'`.
-    const restricted =
-      !isGm && grant.memberId !== viewer.id && grant.kind === 'pc';
+    // Чужой лист показывается витриной: витальные данные нужны, полный лист —
+    // нет. Правило общее для PC другого игрока и видимого NPC мастера: полный
+    // лист чужого персонажа не открывается даже при `mode: 'sheet'`.
+    const restricted = !isGm && grant.memberId !== viewer.id;
     const key = `${member.id}:${grant.characterId}:${restricted ? 'card' : 'grant'}`;
     let pending = characterCache.get(key);
     if (!pending) {
@@ -130,13 +130,9 @@ export async function buildPartyRoster(
       characterId: grant.characterId,
       characterName: loaded.characterName,
       systemId: party.systemId,
-      // Чужой PC — только витрина: `summary` не даёт кнопки «Открыть лист»,
-      // а API всё равно ответит `403` на полный лист. Видимый NPC сохраняет
-      // режим, который выдал мастер: сводку или полный лист.
-      mode:
-        !isGm && grant.kind === 'pc' && grant.memberId !== viewer.id
-          ? 'summary'
-          : grant.mode,
+      // Любой чужой лист для игрока — только витрина: кнопки «Открыть лист»
+      // нет, а API ответит `403 summary_only` даже на `mode: 'sheet'`.
+      mode: !isGm && grant.memberId !== viewer.id ? 'summary' : grant.mode,
       kind: grant.kind,
       active: grant.active,
       available: loaded.available,
@@ -152,10 +148,12 @@ export async function buildPartyRoster(
 }
 
 /**
- * Карточки партии для публичного экрана: только активные PC-гранты, только
- * витрина плагина, без uid и полных листов. Доступность листа проверяется
- * тем же `loadGrantCharacter`, что и в ростере, поэтому удалённый/архивный
- * лист или заблокированный владелец не дают данных, а не выдают заглушку.
+ * Карточки партии для публичного экрана: все PC-гранты, только витрина
+ * плагина, без uid и полных листов. Показываем и неактивные листы игрока:
+ * на ТВ должен быть весь его состав, а не один «активный» персонаж.
+ * Доступность листа проверяется тем же `loadGrantCharacter`, что и в ростере,
+ * поэтому удалённый/архивный лист или заблокированный владелец не дают
+ * данных, а не выдают заглушку.
  */
 export async function buildDisplayPartyCards(
   party: PartyRecordV1,
@@ -165,7 +163,7 @@ export async function buildDisplayPartyCards(
   );
   const cards: DisplayPartyCardView[] = [];
   for (const grant of party.grants) {
-    if (grant.kind !== 'pc' || !grant.active) continue;
+    if (grant.kind !== 'pc') continue;
     const member = membersById.get(grant.memberId);
     if (!member) continue;
     const loaded = await loadGrantCharacter(member, grant, true);
@@ -204,21 +202,24 @@ export async function buildDisplayPartyCards(
 }
 
 /**
- * Виталии NPC/врага для токена на экране. Скрытый от игроков NPC-грант
- * (`visibleToPlayers: false`) не даёт данных: токен останется подписью, но
- * HP/AC/состояния не утекут. HP дополнительно закрывает `showHp` токена —
- * это решает display-payload, а не эта функция.
+ * Виталии листа для токена на экране: NPC/враг — по видимому гранту мастера,
+ * PC — по гранту своего участника (те же данные, что уже есть в карточке
+ * партии). Скрытый NPC-грант данных не даёт, поэтому токен останется
+ * подписью. HP дополнительно закрывает `showHp` токена — это решает
+ * display-payload, а не эта функция.
  */
-export async function buildDisplayNpcSummary(
+export async function buildDisplayTokenSummary(
   party: PartyRecordV1,
   characterId: string,
+  pcMemberId?: string,
 ): Promise<{ characterName: string; summary?: PartySummaryData } | null> {
-  const grant = party.grants.find(
-    (candidate) =>
-      candidate.kind === 'npc' &&
-      candidate.characterId === characterId &&
-      candidate.visibleToPlayers,
-  );
+  const grant = party.grants.find((candidate) => {
+    if (candidate.characterId !== characterId) return false;
+    if (candidate.kind === 'npc') {
+      return pcMemberId === undefined && candidate.visibleToPlayers;
+    }
+    return pcMemberId !== undefined && candidate.memberId === pcMemberId;
+  });
   if (!grant) return null;
   const member = party.members.find(
     (candidate) => candidate.id === grant.memberId,

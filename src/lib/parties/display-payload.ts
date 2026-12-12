@@ -1,7 +1,7 @@
 import { resolveMemberColor } from './access';
 import { getPartyLastSessionAt } from './docs';
 import type { PartyRecordV1 } from './record';
-import { buildDisplayNpcSummary, buildDisplayPartyCards } from './roster';
+import { buildDisplayPartyCards, buildDisplayTokenSummary } from './roster';
 import type { SceneRecord } from './scene-types';
 import { readActivePartyScene } from './scenes';
 import type {
@@ -108,13 +108,18 @@ export async function buildPublicSceneView(
       showHp: token.showHp,
       ...(token.opacity === undefined ? {} : { opacity: token.opacity }),
     };
-    // HP и состояния NPC/врага доступны только по разрешению токена и
-    // видимого гранта; PC-виталии идут карточками партии, а не токенами.
-    if (token.kind !== 'pc' && token.showHp) {
+    // HP и состояния на токене — только по `showHp` и гранту: NPC/враг по
+    // видимому гранту мастера, PC по гранту своего участника (те же данные,
+    // что уже в карточке партии). Скрытый NPC данных не даёт.
+    if (token.showHp) {
       if (token.characterId) {
-        const loaded = await buildDisplayNpcSummary(party, token.characterId);
+        const loaded = await buildDisplayTokenSummary(
+          party,
+          token.characterId,
+          token.kind === 'pc' ? token.memberId : undefined,
+        );
         if (loaded) {
-          view.characterName = loaded.characterName;
+          if (token.kind !== 'pc') view.characterName = loaded.characterName;
           if (loaded.summary) {
             view.vitals = copyVitals(
               loaded.summary.vitals,

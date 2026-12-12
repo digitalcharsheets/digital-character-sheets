@@ -368,8 +368,12 @@ function RosterCard({
   const { tUnsafe } = useTranslation();
   const isSelf = member?.self === true;
   const isOwnCharacter = isSelf && entry.kind === 'pc';
-  const canOpen = entry.available && entry.mode === 'sheet';
-  const href = isOwnCharacter
+  // Свой лист (PC или NPC мастера) открывается всегда и в редактируемом виде:
+  // это его собственный персонаж, режим гранта на это не влияет. Чужой лист
+  // открывается только при `mode: 'sheet'` и только через стол (read-only).
+  const opensOwnSheet = isSelf;
+  const canOpen = entry.available && (opensOwnSheet || entry.mode === 'sheet');
+  const href = opensOwnSheet
     ? characterPath(entry.characterId)
     : tableCharacterPath(partyId, entry.memberId, entry.characterId);
 

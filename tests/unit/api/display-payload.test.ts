@@ -3,10 +3,17 @@ import fs from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { getPartyFile } from '@/lib/data-dir';
-import { getPartyScene, updatePartyScene } from '@/lib/parties/scenes';
-import { readPartyRecord } from '@/lib/parties/store';
+import { newGrantId } from '@/lib/parties/ids';
+import {
+  createPartyScene,
+  getPartyScene,
+  updatePartyScene,
+} from '@/lib/parties/scenes';
+import { readPartyRecord, updateParty } from '@/lib/parties/store';
+import { saveCharacterToServer } from '@/lib/server-storage';
+import { DEFAULT_SHARE_PERMISSIONS } from '@/lib/share-permissions';
 
-import { removeDir, useTempDataDir } from '@tests/support';
+import { makeCharacter, removeDir, useTempDataDir } from '@tests/support';
 import { cookieFor } from '@tests/support/character-flows';
 import {
   createDisplayScene,
@@ -171,6 +178,91 @@ describe('GET /api/display/<token>: allowlist', () => {
     const body = (await (await readDisplay(token)).json()) as DisplayBody;
     expect(body.display.scene).toBeNull();
     expect(body.display.initiative).toBeNull();
+  });
+});
+
+describe('GET /api/display/<token>: партия и PC-токен', () => {
+  it('показывает все листы игрока и HP на PC-токене', async () => {
+    const current = setup!;
+    const fresh = (await readPartyRecord(current.party.id))!;
+    const memberA = fresh.members.find(
+      (member) => member.uid === current.playerA.uid,
+    )!;
+
+    // Второй лист того же игрока: на ТВ должен быть весь его состав, а не
+    // только «активный» персонаж.
+    await saveCharacterToServer(
+      current.playerA.uid,
+      makeCharacter(PARTY_TEST_SYSTEM, { id: 'char-a2', name: 'Второй лист' }),
+    );
+    await updateParty(current.party.id, (record) => ({
+      ...record,
+      grants: [
+        ...record.grants,
+        {
+          id: newGrantId(),
+          memberId: memberA.id,
+          characterId: 'char-a2',
+          mode: 'sheet' as const,
+          permissions: { ...DEFAULT_SHARE_PERMISSIONS },
+          kind: 'pc' as const,
+          active: false,
+          visibleToPlayers: false,
+          updatedAt: new Date().toISOString(),
+        },
+      ],
+      grantsRev: record.grantsRev + 1,
+    }));
+
+    const withGrants = (await readPartyRecord(current.party.id))!;
+    const scene = await createPartyScene(withGrants, current.gm.uid, {
+      name: 'Мост',
+    });
+    const afterScene = (await readPartyRecord(current.party.id))!;
+    // PC-токен с `showHp`: кольцо HP рисуется по виталию гранта, как и полоса
+    // в карточке партии.
+    await updatePartyScene(
+      afterScene,
+      current.gm.uid,
+      scene.id,
+      {
+        primitives: [],
+        tokens: [
+          {
+            id: 'tk_EEEEEEEEEE',
+            kind: 'pc',
+            label: 'Кай',
+            memberId: memberA.id,
+            characterId: 'char-a',
+            x: 2,
+            y: 2,
+            size: 1,
+            visible: true,
+            showHp: true,
+          },
+        ],
+      },
+      scene.rev,
+    );
+
+    const token = await issueDisplayToken(
+      current.party.id,
+      cookieFor(current.gm.uid).cookie,
+    );
+    const response = await readDisplay(token);
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as DisplayBody;
+
+    expect(body.display.partyCards.map((card) => card.characterName)).toContain(
+      'Второй лист',
+    );
+    const pcToken = body.display.scene!.tokens.find(
+      (item) => item.id === 'tk_EEEEEEEEEE',
+    )!;
+    expect(pcToken.vitals).toBeDefined();
+    expect(pcToken.vitals?.find((vital) => vital.id === 'hp')?.isHealth).toBe(
+      true,
+    );
   });
 });
 
