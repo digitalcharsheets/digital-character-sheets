@@ -1,7 +1,6 @@
-// src/hooks/use-party-resource.ts
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { usePartyPolling } from './use-party-polling';
 
 /**
  * ─── LANDMARK: PARTY RESOURCE ──────────────────────────────────────────────
@@ -9,9 +8,9 @@ import { useCallback, useEffect, useState } from 'react';
  * «ещё грузится / ошибка / готово». Панели отличаются только URL и разметкой,
  * поэтому загрузка живёт здесь, а не четырьмя копиями в компонентах.
  *
- * `setData` нужен после мутации: ответ PUT/POST уже содержит свежий документ,
- * и повторный GET был бы лишним запросом. `loading` выводится из состояния,
- * а не ставится синхронно в эффекте: иначе лишний каскадный рендер.
+ * С версии 0.43 опрос идёт через `usePartyPolling`: ETag, пауза в фоне и
+ * `AbortController` одинаковы для всех панелей. `setData` нужен после
+ * мутации: ответ PUT/POST уже содержит свежий документ, повторный GET лишний.
  */
 export interface PartyResource<T> {
   data: T | null;
@@ -26,54 +25,21 @@ export function usePartyResource<T>(
   enabled = true,
   refreshMs = 0,
 ): PartyResource<T> {
-  const [data, setData] = useState<T | null>(null);
-  const [hasLoaded, setHasLoaded] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const [token, setToken] = useState(0);
-
-  useEffect(() => {
-    if (!enabled || refreshMs <= 0) return;
-    const timer = window.setInterval(
-      () => setToken((value) => value + 1),
-      refreshMs,
-    );
-    return () => window.clearInterval(timer);
-  }, [enabled, refreshMs]);
-
-  useEffect(() => {
-    if (!enabled) return;
-    let active = true;
-    void fetch(url, { cache: 'no-store' })
-      .then(async (response) => {
-        if (!response.ok) throw new Error(`party_resource_${response.status}`);
-        return (await response.json()) as T;
-      })
-      .then((body) => {
-        if (!active) return;
-        setData(body);
-        setFailed(false);
-      })
-      .catch(() => {
-        if (active) setFailed(true);
-      })
-      .finally(() => {
-        if (active) setHasLoaded(true);
-      });
-    return () => {
-      active = false;
-    };
-  }, [url, enabled, token]);
-
-  const reload = useCallback(() => {
-    setFailed(false);
-    setToken((value) => value + 1);
-  }, []);
+  const polling = usePartyPolling<T>(url, {
+    enabled,
+    intervalMs: refreshMs,
+  });
+  // Сеттер из `usePartyPolling` стабилен; обёртка только сужает тип до `T`.
+  const setData = polling.setData as (value: T) => void;
 
   return {
-    data,
-    loading: enabled && !hasLoaded && !failed,
-    failed,
-    reload,
+    data: polling.data,
+    loading: enabled && polling.status === 'loading',
+    failed:
+      polling.status === 'failed' ||
+      polling.status === 'forbidden' ||
+      polling.status === 'not_found',
+    reload: polling.reload,
     setData,
   };
 }

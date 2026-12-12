@@ -1,7 +1,7 @@
 // src/app/tables/[id]/page.tsx
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 
 import {
@@ -24,6 +24,7 @@ import {
   formatPartySessionDate,
   formatSessionDate,
 } from '@/components/parties/format';
+import { GRANT_PERMISSION_ROWS } from '@/components/parties/grant-access-fields';
 import { InviteDialog } from '@/components/parties/invite-dialog';
 import { JournalPanel } from '@/components/parties/journal-panel';
 import { MembersPanel } from '@/components/parties/members-panel';
@@ -49,6 +50,7 @@ import { useLocalAuth } from '@/context/local-auth-context';
 import { getGameDefinition } from '@/games/games';
 import { pluginEditionLabel } from '@/games/plugin-api';
 import { getPluginManifest } from '@/games/plugin-manifests';
+import { usePartyPolling } from '@/hooks/use-party-polling';
 import { usePartyResource } from '@/hooks/use-party-resource';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -57,7 +59,7 @@ import {
   resolveTableTab,
   type TableTab,
 } from '@/lib/parties/table-tab';
-import type { PartySessionView } from '@/lib/parties/types';
+import type { PartyRosterView, PartySessionView } from '@/lib/parties/types';
 import type { PartyDetailView } from '@/lib/parties/views';
 import { currentPathname, loginPath, tablesPath } from '@/lib/routes';
 
@@ -100,9 +102,6 @@ export default function TablePage() {
   const tableId = params?.id ?? '';
   const joined = searchParams.get('welcome') === '1';
 
-  const [detail, setDetail] = useState<PartyDetailView | null>(null);
-  const [notFound, setNotFound] = useState(false);
-  const [loadFailed, setLoadFailed] = useState(false);
   const [retryToken, setRetryToken] = useState(0);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
@@ -121,11 +120,23 @@ export default function TablePage() {
   const [newSessionRequest, setNewSessionRequest] = useState(() =>
     searchParams.get('session') === 'new' ? 1 : 0,
   );
-  const etagRef = useRef<string | null>(null);
   // Идентификатор, а не объект пользователя: контекст отдаёт новый объект на
   // каждом обновлении, и эффект с `[user]` перезапускался бы, отменяя уже
   // полученный ответ (страница навсегда оставалась в загрузке).
   const userId = user?.uid ?? null;
+
+  // Стол опрашивается раз в 4 с с ETag и паузой в фоне: чужая правка видна
+  // без F5, но скрытая вкладка не шлёт запросы. `retryToken` — перезагрузка
+  // после мутации (сохранение участника, настроек, сессии).
+  const partyPoll = usePartyPolling<PartyDetailView & { success: boolean }>(
+    Boolean(userId && tableId)
+      ? `/api/parties/${encodeURIComponent(tableId)}`
+      : null,
+    { intervalMs: 4000, refreshKey: retryToken },
+  );
+  const detail = partyPoll.data;
+  const notFound = partyPoll.status === 'not_found';
+  const loadFailed = partyPoll.status === 'failed';
 
   // Недоступная роли вкладка (например, `?tab=notes` у игрока) откатывается на
   // обзор — и в состоянии, и в адресе, иначе F5 снова показал бы пустоту.
@@ -142,6 +153,16 @@ export default function TablePage() {
   const journal = usePartyResource<{ sessions: PartySessionView[] }>(
     `/api/parties/${tableId}/journal`,
     Boolean(tableId) && activeTab === 'overview' && canSeeJournal,
+    4000,
+  );
+
+  // Игроку «что видит мастер» нужны имена своих листов: грант хранит только
+  // `characterId`, а ростер стола уже отдаёт пары с именами.
+  const playerRoster = usePartyResource<PartyRosterView & { success: boolean }>(
+    `/api/parties/${tableId}/characters`,
+    Boolean(tableId && detail && detail.party.role !== 'gm') &&
+      activeTab === 'overview',
+    4000,
   );
 
   useEffect(() => {
@@ -149,48 +170,6 @@ export default function TablePage() {
       router.replace(loginPath(currentPathname()));
     }
   }, [isUserLoading, user, router]);
-
-  useEffect(() => {
-    if (!userId || !tableId) return;
-    let active = true;
-
-    // ETag: опрос раз в 30 секунд присылает `304`, пока стол не изменился,
-    // поэтому чужое переименование или новая сессия появляются без
-    // перезагрузки, но без повторной отрисовки на каждый тик.
-    const load = async (initial: boolean) => {
-      try {
-        const headers: Record<string, string> = {};
-        if (etagRef.current) headers['if-none-match'] = etagRef.current;
-        const response = await fetch(
-          `/api/parties/${encodeURIComponent(tableId)}`,
-          { cache: 'no-store', headers },
-        );
-        if (response.status === 304) return;
-        if (response.status === 404) {
-          if (active) setNotFound(true);
-          return;
-        }
-        if (!response.ok) throw new Error(`party_${response.status}`);
-        const etag = response.headers.get('etag');
-        if (etag) etagRef.current = etag;
-        const body = (await response.json()) as PartyDetailView & {
-          success: boolean;
-        };
-        if (active) setDetail(body);
-      } catch {
-        // Фоновой ошибке не превращаем экран в «не загрузилось»: уже
-        // показанные данные полезнее повторного запроса.
-        if (active && initial) setLoadFailed(true);
-      }
-    };
-
-    void load(true);
-    const timer = window.setInterval(() => void load(false), 30_000);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-    };
-  }, [userId, tableId, retryToken]);
 
   useEffect(() => {
     if (!detail || activeTab === tab) return;
@@ -257,8 +236,7 @@ export default function TablePage() {
         description={t('tables.loadError')}
         actionLabel={t('common.retry')}
         onAction={() => {
-          setLoadFailed(false);
-          setRetryToken((token) => token + 1);
+          partyPoll.reload();
         }}
         backHref={tablesPath()}
         backLabel={t('tables.backToTables')}
@@ -326,6 +304,24 @@ export default function TablePage() {
     onToggleNpcVisibility: (characterId: string, visible: boolean) =>
       void toggleNpcVisibility(characterId, visible),
   };
+
+  const ownSheetNames = new Map(
+    (playerRoster.data?.characters ?? [])
+      .filter((entry) => entry.characterName)
+      .map((entry) => [entry.characterId, entry.characterName as string]),
+  );
+  const playerGrantCards = isGm
+    ? []
+    : detail.grants.map((grant) => ({
+        grant,
+        name: ownSheetNames.get(grant.characterId) ?? t('parties.untitled'),
+        permissions:
+          grant.mode === 'sheet'
+            ? GRANT_PERMISSION_ROWS.filter(
+                (row) => grant.permissions[row.key],
+              ).map((row) => t(row.label))
+            : [],
+      }));
 
   const RoleIcon = isGm ? Crown : UserRound;
   const manifest = getPluginManifest(party.systemId);
@@ -494,6 +490,63 @@ export default function TablePage() {
             </div>
 
             <div className="space-y-4">
+              {!isGm && (
+                <Card data-testid="what-gm-sees-card">
+                  <CardHeader>
+                    <CardTitle className="text-base">
+                      {t('parties.whatGmSees')}
+                    </CardTitle>
+                    <CardDescription>
+                      {t('parties.whatGmSeesHint')}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-2">
+                    {playerGrantCards.length === 0 ? (
+                      <p className="text-muted-foreground text-sm">
+                        {t('parties.whatGmSeesEmpty')}
+                      </p>
+                    ) : (
+                      playerGrantCards.map(({ grant, name, permissions }) => (
+                        <div
+                          key={grant.id}
+                          className="border-border rounded-md border p-2 text-sm"
+                          data-testid="what-gm-sees-grant"
+                        >
+                          <p className="font-medium">{name}</p>
+                          <p className="text-muted-foreground text-xs">
+                            {grant.mode === 'summary'
+                              ? t('parties.accessModeSummary')
+                              : t('parties.accessModeSheet')}
+                          </p>
+                          {permissions.length > 0 && (
+                            <div className="mt-1 flex flex-wrap gap-1">
+                              {permissions.map((label) => (
+                                <Badge
+                                  key={label}
+                                  variant="outline"
+                                  className="text-[11px]"
+                                >
+                                  {label}
+                                </Badge>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ))
+                    )}
+                    {canAttach && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setGrantsOpen(true)}
+                      >
+                        {t('parties.editAccess')}
+                      </Button>
+                    )}
+                  </CardContent>
+                </Card>
+              )}
+
               {showJournal && (
                 <Card data-testid="latest-session-card">
                   <CardHeader>
@@ -633,7 +686,7 @@ export default function TablePage() {
             canManageMembers={isGm}
             canLeave={!isGm}
             onPartyUpdated={(updated) =>
-              setDetail((current) =>
+              partyPoll.setData((current) =>
                 current ? { ...current, party: updated } : current,
               )
             }
@@ -646,7 +699,7 @@ export default function TablePage() {
             party={party}
             canEdit={isGm}
             onPartyUpdated={(updated) =>
-              setDetail((current) =>
+              partyPoll.setData((current) =>
                 current ? { ...current, party: updated } : current,
               )
             }
@@ -660,7 +713,7 @@ export default function TablePage() {
           open
           onOpenChange={setEditOpen}
           onSaved={(updated) =>
-            setDetail((current) =>
+            partyPoll.setData((current) =>
               current ? { ...current, party: updated } : current,
             )
           }
@@ -674,7 +727,7 @@ export default function TablePage() {
           open={inviteOpen}
           onOpenChange={setInviteOpen}
           onSettingsChanged={(updated) =>
-            setDetail((current) =>
+            partyPoll.setData((current) =>
               current ? { ...current, party: updated } : current,
             )
           }

@@ -71,7 +71,7 @@ export function JournalPanel({
   const journal = usePartyResource<SessionResponse>(
     `/api/parties/${partyId}/journal`,
     true,
-    30_000,
+    4_000,
   );
   const [form, setForm] = useState<{ session: PartySessionView | null } | null>(
     null,

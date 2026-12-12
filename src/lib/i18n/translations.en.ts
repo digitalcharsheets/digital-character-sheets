@@ -94,6 +94,22 @@ export const enTranslations = {
   'parties.tabsOverview': 'Overview',
   'parties.tabsCharacters': 'Characters',
   'parties.tabsNotes': 'Notes',
+  'parties.templatesHint': 'Quick template:',
+  'parties.templateSession': 'Session',
+  'parties.templateSessionTitle': 'Session',
+  'parties.templateSessionBody':
+    '## What happened\n\n## What is next\n\n## Rewards\n',
+  'parties.templateNpc': 'NPC',
+  'parties.templateNpcTitle': 'New NPC',
+  'parties.templateNpcBody': '## Who is this\n\n## Motivation\n\n## Secrets\n',
+  'parties.templateLocation': 'Location',
+  'parties.templateLocationTitle': 'New location',
+  'parties.templateLocationBody':
+    '## Description\n\n## What is here\n\n## Dangers\n',
+  'parties.templateSecret': 'Secret',
+  'parties.templateSecretTitle': 'New secret',
+  'parties.templateSecretBody':
+    '## The truth\n\n## Who knows\n\n## How to reveal\n',
   'parties.tabsHandouts': 'Handouts',
   'parties.tabsJournal': 'Journal',
   'parties.tabsScenes': 'Scenes',
@@ -185,6 +201,11 @@ export const enTranslations = {
     'Turn off to hide the list of members and characters from players.',
   'parties.defaultAccess': 'Default access',
   'parties.accessModeSheet': 'Full sheet',
+  'parties.whatGmSees': 'What the GM sees',
+  'parties.whatGmSeesHint':
+    'The GM sees only what you granted below. Your sheets and edits stay yours.',
+  'parties.whatGmSeesEmpty': 'The GM cannot see your sheets yet.',
+  'parties.editAccess': 'Change access',
   'parties.presetTitle': 'Default access for new players',
   'parties.namedInvitesTitle': 'Named invites',
   'parties.leaveTable': 'Leave table',
@@ -321,6 +342,9 @@ export const enTranslations = {
   'tables.descriptionPlaceholder': 'A short note for your players',
   'tables.create': 'Create table',
   'tables.creating': 'Creating…',
+  'tables.defaultAccessLabel': 'Default access',
+  'tables.defaultAccessHint':
+    'What the GM will see when a player attaches a sheet to this table. It can be changed later in Characters and access.',
   'tables.createFailed': 'Could not create the table.',
   'tables.createdTitle': 'Table created',
   'tables.createdDesc':

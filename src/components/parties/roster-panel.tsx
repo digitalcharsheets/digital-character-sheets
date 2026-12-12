@@ -61,10 +61,11 @@ export function RosterPanel({
 }) {
   const { t } = useTranslation();
   const [query, setQuery] = useState('');
+  const [memberFilter, setMemberFilter] = useState<string>('all');
   const roster = usePartyResource<PartyRosterView & { success: boolean }>(
     `/api/parties/${partyId}/characters`,
     true,
-    30_000,
+    4_000,
   );
   // Роль берём из ответа ростера: при `playersSeeRoster=false` список
   // участников в карточке стола шире, чем в визитках. `self` — из карточки
@@ -139,13 +140,22 @@ export function RosterPanel({
   }
 
   const normalizedQuery = query.trim().toLowerCase();
+  // Фильтр по игроку: у мастера в столе несколько игроков, и «покажи только
+  // Аню» — частый запрос; поиск по имени остаётся вторым слоем.
+  const filterMembers = [
+    ...new Map(entries.map((entry) => [entry.memberId, entry.memberName])),
+  ];
+  const byMember =
+    memberFilter === 'all'
+      ? entries
+      : entries.filter((entry) => entry.memberId === memberFilter);
   const filtered = normalizedQuery
-    ? entries.filter((entry) =>
+    ? byMember.filter((entry) =>
         `${entry.characterName ?? ''} ${entry.memberName}`
           .toLowerCase()
           .includes(normalizedQuery),
       )
-    : entries;
+    : byMember;
 
   return (
     <div className="space-y-3">
@@ -159,6 +169,32 @@ export function RosterPanel({
           data-testid="roster-search"
           className="sm:max-w-xs"
         />
+        {filterMembers.length > 1 && (
+          <div
+            className="flex flex-wrap items-center gap-1"
+            data-testid="roster-player-filter"
+          >
+            <Button
+              type="button"
+              size="sm"
+              variant={memberFilter === 'all' ? 'secondary' : 'ghost'}
+              onClick={() => setMemberFilter('all')}
+            >
+              {t('common.filterAll')}
+            </Button>
+            {filterMembers.map(([memberId, memberName]) => (
+              <Button
+                key={memberId}
+                type="button"
+                size="sm"
+                variant={memberFilter === memberId ? 'secondary' : 'ghost'}
+                onClick={() => setMemberFilter(memberId)}
+              >
+                {memberName}
+              </Button>
+            ))}
+          </div>
+        )}
         {canAttach && onAddCharacter && (
           <Button
             size="sm"

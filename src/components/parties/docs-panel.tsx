@@ -3,13 +3,13 @@
 
 import { useState } from 'react';
 
-import { Plus } from 'lucide-react';
-
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useTranslation } from '@/context/language-context';
 import { usePartyResource } from '@/hooks/use-party-resource';
+import { useToast } from '@/hooks/use-toast';
+import type { TranslationKey } from '@/lib/i18n';
 import type {
   PartyDocTag,
   PartyMemberView,
@@ -23,6 +23,47 @@ import {
   PartySectionHeader,
   PartySectionState,
 } from './party-section';
+
+/**
+ * Каркасы мастерских заметок: кнопка создаёт документ с заголовком,
+ * тегом и скелетом Markdown, чтобы подготовка начиналась не с пустого поля.
+ */
+const NOTE_TEMPLATES: readonly {
+  key: string;
+  label: TranslationKey;
+  title: TranslationKey;
+  body: TranslationKey;
+  tag: PartyDocTag;
+}[] = [
+  {
+    key: 'session',
+    label: 'parties.templateSession',
+    title: 'parties.templateSessionTitle',
+    body: 'parties.templateSessionBody',
+    tag: 'prep',
+  },
+  {
+    key: 'npc',
+    label: 'parties.templateNpc',
+    title: 'parties.templateNpcTitle',
+    body: 'parties.templateNpcBody',
+    tag: 'npc',
+  },
+  {
+    key: 'location',
+    label: 'parties.templateLocation',
+    title: 'parties.templateLocationTitle',
+    body: 'parties.templateLocationBody',
+    tag: 'location',
+  },
+  {
+    key: 'secret',
+    label: 'parties.templateSecret',
+    title: 'parties.templateSecretTitle',
+    body: 'parties.templateSecretBody',
+    tag: 'secret',
+  },
+];
 
 const TAG_LABELS: Record<PartyDocTag, string> = {
   prep: 'parties.tagPrep',
@@ -60,11 +101,12 @@ export function DocsPanel({
   members?: PartyMemberView[];
 }) {
   const { t, tUnsafe } = useTranslation();
+  const { toast } = useToast();
   const isNotes = variant === 'notes';
   const docs = usePartyResource<{ docs: PartyNoteView[] }>(
     `/api/parties/${partyId}/${variant}`,
     true,
-    30_000,
+    4_000,
   );
   const [form, setForm] = useState<{ doc: PartyNoteView | null } | null>(null);
   const [deleting, setDeleting] = useState<PartyNoteView | null>(null);
@@ -107,6 +149,25 @@ export function DocsPanel({
     setDeleting(null);
   };
 
+  const createFromTemplate = async (
+    template: (typeof NOTE_TEMPLATES)[number],
+  ) => {
+    const response = await fetch(`/api/parties/${partyId}/notes`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        title: t(template.title),
+        body: t(template.body),
+        tag: template.tag,
+      }),
+    }).catch(() => null);
+    if (!response?.ok) {
+      toast({ variant: 'destructive', title: t('common.saveFailed') });
+      return;
+    }
+    docs.reload();
+  };
+
   const items = [...(docs.data?.docs ?? [])].sort((left, right) =>
     right.updatedAt.localeCompare(left.updatedAt),
   );
@@ -128,6 +189,29 @@ export function DocsPanel({
         addLabel={canEdit ? addLabel : undefined}
         onAdd={() => setForm({ doc: null })}
       />
+
+      {isNotes && canEdit && (
+        <div
+          className="flex flex-wrap items-center gap-2"
+          data-testid="note-templates"
+        >
+          <span className="text-muted-foreground text-xs">
+            {t('parties.templatesHint')}
+          </span>
+          {NOTE_TEMPLATES.map((template) => (
+            <Button
+              key={template.key}
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => void createFromTemplate(template)}
+              data-testid={`note-template-${template.key}`}
+            >
+              {t(template.label)}
+            </Button>
+          ))}
+        </div>
+      )}
 
       <PartySectionState
         loading={docs.loading}

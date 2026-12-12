@@ -94,6 +94,21 @@ export const ruTranslations = {
   'parties.tabsOverview': 'Обзор',
   'parties.tabsCharacters': 'Персонажи',
   'parties.tabsNotes': 'Заметки',
+  'parties.templatesHint': 'Быстрый каркас:',
+  'parties.templateSession': 'Сессия',
+  'parties.templateSessionTitle': 'Сессия',
+  'parties.templateSessionBody':
+    '## Что произошло\n\n## Что дальше\n\n## Награды\n',
+  'parties.templateNpc': 'НПС',
+  'parties.templateNpcTitle': 'Новый NPC',
+  'parties.templateNpcBody': '## Кто это\n\n## Мотивация\n\n## Секреты\n',
+  'parties.templateLocation': 'Локация',
+  'parties.templateLocationTitle': 'Новая локация',
+  'parties.templateLocationBody':
+    '## Описание\n\n## Что здесь есть\n\n## Опасности\n',
+  'parties.templateSecret': 'Тайна',
+  'parties.templateSecretTitle': 'Новая тайна',
+  'parties.templateSecretBody': '## Суть\n\n## Кто знает\n\n## Как раскрыть\n',
   'parties.tabsHandouts': 'Раздатки',
   'parties.tabsJournal': 'Журнал',
   'parties.tabsScenes': 'Сцены',
@@ -184,6 +199,11 @@ export const ruTranslations = {
     'Выключите, чтобы скрыть от игроков список участников и персонажей.',
   'parties.defaultAccess': 'Доступ по умолчанию',
   'parties.accessModeSheet': 'Полный лист',
+  'parties.whatGmSees': 'Что видит мастер',
+  'parties.whatGmSeesHint':
+    'Мастер видит только то, что вы открыли доступом ниже. Свои листы и правки остаются у вас.',
+  'parties.whatGmSeesEmpty': 'Мастер пока не видит ваши листы.',
+  'parties.editAccess': 'Изменить доступ',
   'parties.presetTitle': 'Доступ по умолчанию для новых игроков',
   'parties.namedInvitesTitle': 'Именные приглашения',
   'parties.leaveTable': 'Покинуть стол',
@@ -323,6 +343,9 @@ export const ruTranslations = {
   'tables.descriptionPlaceholder': 'Короткая заметка для игроков',
   'tables.create': 'Создать стол',
   'tables.creating': 'Создаём…',
+  'tables.defaultAccessLabel': 'Доступ по умолчанию',
+  'tables.defaultAccessHint':
+    'Что увидят мастера игроков, когда привяжут лист к этому столу. Изменить можно позже в «Персонажах и доступе».',
   'tables.createFailed': 'Не удалось создать стол.',
   'tables.createdTitle': 'Стол создан',
   'tables.createdDesc':

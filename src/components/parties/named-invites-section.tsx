@@ -51,7 +51,7 @@ export function NamedInvitesSection({ partyId }: { partyId: string }) {
   const invites = usePartyResource<{
     invites: NamedInviteView[];
     limit: number;
-  }>(`/api/parties/${partyId}/invites`, true, 30_000);
+  }>(`/api/parties/${partyId}/invites`, true, 4_000);
   const [label, setLabel] = useState('');
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);

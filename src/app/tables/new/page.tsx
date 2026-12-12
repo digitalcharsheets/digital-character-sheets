@@ -12,6 +12,10 @@ import { AppFrame } from '@/components/layout/app-frame';
 import { PageHeader } from '@/components/layout/page-header';
 import { PageLoader } from '@/components/loader';
 import {
+  GrantAccessFields,
+  type GrantAccessValue,
+} from '@/components/parties/grant-access-fields';
+import {
   InvitePanel,
   requestInviteCode,
   toInviteInfo,
@@ -38,6 +42,7 @@ import {
   type CatalogEdition,
   type CatalogGame,
 } from '@/hooks/use-game-catalog';
+import { GRANT_PRESETS } from '@/lib/parties/grant-presets';
 import { PARTY_LIMITS } from '@/lib/parties/limits';
 import type { PartyView } from '@/lib/parties/types';
 import { currentPathname, loginPath, tablePath } from '@/lib/routes';
@@ -65,6 +70,9 @@ export default function NewTablePage() {
   const [edition, setEdition] = useState<CatalogEdition | null>(null);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [defaultGrant, setDefaultGrant] = useState<GrantAccessValue>(() => ({
+    ...GRANT_PRESETS.noPersonal,
+  }));
   const [submitting, setSubmitting] = useState(false);
   const [createFailed, setCreateFailed] = useState(false);
   const [nameMissing, setNameMissing] = useState(false);
@@ -106,6 +114,7 @@ export default function NewTablePage() {
           name: trimmed,
           systemId: edition.id,
           ...(description.trim() ? { description: description.trim() } : {}),
+          settings: { defaultGrant },
         }),
       });
       if (!response.ok) throw new Error(`create_${response.status}`);
@@ -338,6 +347,19 @@ export default function NewTablePage() {
                       maxLength={PARTY_LIMITS.descriptionChars}
                       rows={3}
                       placeholder={t('tables.descriptionPlaceholder')}
+                    />
+                  </div>
+
+                  <div className="space-y-2" data-testid="table-default-access">
+                    <Label>{t('tables.defaultAccessLabel')}</Label>
+                    <p className="text-muted-foreground text-xs">
+                      {t('tables.defaultAccessHint')}
+                    </p>
+                    <GrantAccessFields
+                      testIdPrefix="table-default"
+                      suffix="new"
+                      value={defaultGrant}
+                      onChange={setDefaultGrant}
                     />
                   </div>
 
