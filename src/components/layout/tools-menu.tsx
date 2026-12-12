@@ -79,12 +79,17 @@ export function ToolsMenu({ className }: { className?: string }) {
   // текстом: без входа повтор упадёт так же. Слишком большой бэкап не
   // обрезаем молча: файл, который импорт отвергнет, хуже понятной ошибки.
   const handleBackupAll = async () => {
-    const [charactersResult, tablesResult] = await Promise.all([
+    const [charactersResult, archivedResult, tablesResult] = await Promise.all([
       requestExportJson('/api/export'),
+      requestExportJson('/api/export?archived=1'),
       requestExportJson('/api/export?tables=1'),
     ]);
     if (!charactersResult.ok) {
       showExportFailure(charactersResult.reason);
+      return;
+    }
+    if (!archivedResult.ok) {
+      showExportFailure(archivedResult.reason);
       return;
     }
     if (!tablesResult.ok) {
@@ -95,6 +100,7 @@ export function ToolsMenu({ className }: { className?: string }) {
       await import('@/lib/export-utils');
     const backup = buildBackupExport(charactersResult.data as Character[], {
       account: user.username,
+      archivedCharacters: archivedResult.data as Character[],
       tables: tablesResult.data as PortableTable[],
     });
     // Размер не ограничиваем: это доступ к своим данным, а лимиты 8/20 MiB

@@ -57,6 +57,8 @@ export interface ExportMetadata {
   characterCount: number;
   /** Только для `table`/`backup`: сколько столов в файле. */
   tableCount?: number;
+  /** Только для `backup`: сколько архивных листов в файле. */
+  archivedCharacterCount?: number;
   /** Только для `character`: какие секции листа выгружены. */
   config?: GameExportConfig;
   account?: string;
@@ -78,11 +80,14 @@ export interface TableExport {
 export interface BackupExport {
   metadata: ExportMetadata;
   characters: Array<Partial<Character>>;
+  /** Архивные листы: право на доступ отдаёт и их (D16). */
+  archivedCharacters?: Array<Partial<Character>>;
   tables: PortableTable[];
 }
 
 export interface BackupEnvelopeInput {
   characters: Array<Partial<Character>>;
+  archivedCharacters?: Array<Partial<Character>>;
   tables?: PortableTable[];
   account?: string;
   now?: Date;
@@ -91,6 +96,7 @@ export interface BackupEnvelopeInput {
 /** Собрать конверт резервной копии из уже переносимых листов и столов. */
 export function buildBackupEnvelope(input: BackupEnvelopeInput): BackupExport {
   const tables = input.tables ?? [];
+  const archived = input.archivedCharacters ?? [];
   const now = input.now ?? new Date();
   return {
     metadata: {
@@ -101,9 +107,13 @@ export function buildBackupEnvelope(input: BackupEnvelopeInput): BackupExport {
       exportDate: now.toISOString(),
       characterCount: input.characters.length,
       tableCount: tables.length,
+      ...(archived.length > 0
+        ? { archivedCharacterCount: archived.length }
+        : {}),
       ...(input.account ? { account: input.account } : {}),
     },
     characters: input.characters,
+    ...(archived.length > 0 ? { archivedCharacters: archived } : {}),
     tables,
   };
 }

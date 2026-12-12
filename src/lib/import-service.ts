@@ -86,6 +86,7 @@ export type ImportWarningCode =
   | 'journal_restore_failed'
   | 'archive_restore_failed'
   | 'scene_restore_failed'
+  | 'archived_restored'
   | 'copy_on_repeat';
 
 export interface ImportWarning {
@@ -135,6 +136,8 @@ function characterParams(
 async function importCharacters(
   input: ImportServiceInput,
   warnings: ImportWarning[],
+  sheets: Partial<Character>[] = input.parsed.characters,
+  archived = false,
 ): Promise<{
   created: ImportedCharacterSummary[];
   idMap: Map<string, string>;
@@ -142,8 +145,8 @@ async function importCharacters(
   const created: ImportedCharacterSummary[] = [];
   const idMap = new Map<string, string>();
 
-  for (let index = 0; index < input.parsed.characters.length; index += 1) {
-    const sheet = input.parsed.characters[index] as Record<string, unknown>;
+  for (let index = 0; index < sheets.length; index += 1) {
+    const sheet = sheets[index] as Record<string, unknown>;
     const params = characterParams(index, sheet.name);
     const resolved = resolveCharacterSystemId(sheet);
     const gameModule = resolved ? getGameModule(resolved) : undefined;
@@ -185,6 +188,14 @@ async function importCharacters(
         name: saved.name,
         systemId: saved.systemId ?? resolved,
       });
+      if (archived) {
+        // Архивный лист восстанавливаем активным: отдельного «архивного»
+        // импорта нет, а терять данные при переносе нельзя.
+        warnings.push({
+          code: 'archived_restored',
+          params: { name: saved.name },
+        });
+      }
       const oldId = typeof sheet.id === 'string' ? sheet.id : undefined;
       if (oldId) idMap.set(oldId, saved.id);
     } catch (error) {
@@ -512,10 +523,23 @@ export async function importExportData(
   const warnings: ImportWarning[] = [
     ...(input.parsed.warnings as ParseWarning[]),
   ];
-  const { created: characters, idMap } = await importCharacters(
+  const { created: activeCharacters, idMap } = await importCharacters(
     input,
     warnings,
   );
+  const archivedImport =
+    input.parsed.archivedCharacters.length > 0
+      ? await importCharacters(
+          input,
+          warnings,
+          input.parsed.archivedCharacters,
+          true,
+        )
+      : { created: [], idMap: new Map<string, string>() };
+  for (const [oldId, newId] of archivedImport.idMap) {
+    if (!idMap.has(oldId)) idMap.set(oldId, newId);
+  }
+  const characters = [...activeCharacters, ...archivedImport.created];
 
   const tables: ImportedTableSummary[] = [];
   for (const table of input.parsed.tables) {

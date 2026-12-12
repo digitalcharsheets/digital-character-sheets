@@ -153,6 +153,8 @@ export type ParseExportResult =
       kind: ExportKind;
       metadata: ExportMetadata;
       characters: Partial<Character>[];
+      /** Архивные листы из полного бэкапа; импорт восстанавливает их активными. */
+      archivedCharacters: Partial<Character>[];
       tables: PortableTable[];
       warnings: ParseWarning[];
     }
@@ -333,7 +335,15 @@ export function parseExportPayload(
     }
     rawCharacters = obj.characters;
   }
-  if (rawCharacters.length === 0 && tables.length === 0) {
+  const rawArchivedCharacters: any[] =
+    kind === 'backup' && Array.isArray(obj.archivedCharacters)
+      ? obj.archivedCharacters
+      : [];
+  if (
+    rawCharacters.length === 0 &&
+    rawArchivedCharacters.length === 0 &&
+    tables.length === 0
+  ) {
     return {
       ok: false,
       reason: 'empty',
@@ -382,6 +392,26 @@ export function parseExportPayload(
     characters.push(normalized as Partial<Character>);
   }
 
+  const archivedCharacters: Partial<Character>[] = [];
+  for (let index = 0; index < rawArchivedCharacters.length; index += 1) {
+    const normalized = normalizeCharacterRecord(
+      rawArchivedCharacters[index] as Record<string, unknown>,
+      { applyDefaults: true },
+    ).character;
+    const errors = validateCharacterPayload(
+      normalized,
+      characters.length + index,
+    );
+    if (errors.length > 0) {
+      return {
+        ok: false,
+        reason: 'invalid_character',
+        error: errors.join(' '),
+      };
+    }
+    archivedCharacters.push(normalized as Partial<Character>);
+  }
+
   return {
     ok: true,
     kind,
@@ -397,7 +427,12 @@ export function parseExportPayload(
       characterCount: kind === 'table' ? 0 : rawCharacters.length,
       ...(kind === 'character'
         ? { config: normalizeExportConfig(metadata.config) }
-        : { tableCount: tables.length }),
+        : {
+            tableCount: tables.length,
+            ...(archivedCharacters.length > 0
+              ? { archivedCharacterCount: archivedCharacters.length }
+              : {}),
+          }),
       ...(kind === 'backup' &&
       typeof metadata.account === 'string' &&
       metadata.account
@@ -405,6 +440,7 @@ export function parseExportPayload(
         : {}),
     },
     characters,
+    archivedCharacters,
     tables,
     warnings,
   };

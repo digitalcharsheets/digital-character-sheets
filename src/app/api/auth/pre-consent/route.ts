@@ -13,7 +13,11 @@ import {
   rateLimitKey,
 } from '@/lib/security/rate-limit';
 import { authenticateUser, deleteUserAccount } from '@/lib/server-auth';
-import { getCharactersFromServer } from '@/lib/server-storage';
+import {
+  getArchivedCharacterFromServer,
+  getCharactersFromServer,
+  listArchivedCharacters,
+} from '@/lib/server-storage';
 import { sessionCookieName } from '@/lib/session';
 
 /**
@@ -131,15 +135,35 @@ export async function POST(request: Request) {
     // `'use client'`, и вызов оттуда падал на «клиентская функция на сервере».
     // Право на доступ отдаёт всё личное: листы и owner-столы тем же конвертом
     // 4.0, что и обычный «Backup All», без принятия политики.
-    const [characters, tables] = await Promise.all([
-      getCharactersFromServer(auth.user.uid),
-      listOwnerPortableTables(auth.user.uid),
+    const uid = auth.user.uid;
+    const [characters, archivedSummaries, tables] = await Promise.all([
+      getCharactersFromServer(uid),
+      listArchivedCharacters(uid),
+      listOwnerPortableTables(uid),
     ]);
     const portable = characters.map((character) =>
       toPortableCharacter(character as unknown as Record<string, unknown>),
     );
+    // Архивные листы — часть права на доступ (D16): отдаём и их, активными
+    // при импорте (текст предупреждения это называет).
+    const archived = (
+      await Promise.all(
+        archivedSummaries.map((summary) =>
+          getArchivedCharacterFromServer(uid, summary.id),
+        ),
+      )
+    )
+      .filter((character): character is NonNullable<typeof character> =>
+        Boolean(character),
+      )
+      .map((character) =>
+        toPortableCharacter(character as unknown as Record<string, unknown>),
+      );
     const payload = buildBackupEnvelope({
       characters: portable as unknown as Array<
+        Partial<Record<string, unknown>>
+      >,
+      archivedCharacters: archived as unknown as Array<
         Partial<Record<string, unknown>>
       >,
       tables,

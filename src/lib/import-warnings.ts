@@ -28,5 +28,6 @@ export const IMPORT_WARNING_I18N_KEYS: Record<ImportWarningCode, string> = {
   journal_restore_failed: 'io.importWarningJournal',
   archive_restore_failed: 'io.importWarningArchive',
   scene_restore_failed: 'io.importWarningScene',
+  archived_restored: 'io.importWarningArchivedRestored',
   copy_on_repeat: 'io.importWarningCopy',
 };

@@ -27,14 +27,19 @@ import { DEFAULT_SHARE_PERMISSIONS } from '@/lib/share-permissions';
 
 import { makeCharacter, removeDir, useTempDataDir } from '@tests/support';
 import { registerAs } from '@tests/support/api-auth';
+import {
+  EXPORT_URL,
+  exportAs,
+  IMPORT_TEST_DATE,
+  IMPORT_URL,
+  importAs,
+} from '@tests/support/export-import-api';
 import { jsonRequest, req } from '@tests/support/http';
 import { PARTY_TEST_SYSTEM } from '@tests/support/party-fixtures';
 import { makeShape, makeToken } from '@tests/support/party-scenes';
 import { makePortableTable } from '@tests/support/table-fixtures';
 
-const IMPORT_URL = 'http://localhost/api/import';
-const EXPORT_URL = 'http://localhost/api/export';
-const date = new Date('2026-12-10T00:00:00.000Z');
+const date = IMPORT_TEST_DATE;
 
 let dataDir: string;
 
@@ -99,16 +104,6 @@ async function seedOwnerData(uid: string) {
     xp: 150,
   });
   return party;
-}
-
-async function exportAs(cookie: string, query: string) {
-  const res = await exportGet(req(`${EXPORT_URL}${query}`, 'GET', { cookie }));
-  expect(res.status).toBe(200);
-  return res.json();
-}
-
-function importAs(cookie: string, payload: unknown) {
-  return importPost(jsonRequest(IMPORT_URL, 'POST', payload, { cookie }));
 }
 
 describe('POST /api/import', () => {

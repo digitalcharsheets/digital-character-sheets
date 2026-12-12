@@ -1355,6 +1355,8 @@ export const enTranslations = {
     'Table «{name}»: handout «{title}» was limited to certain players; restored visible to all.',
   'io.importWarningJournal':
     'Table «{name}»: session «{title}» was not restored.',
+  'io.importWarningArchivedRestored':
+    'Sheet "{name}" was restored from the archive as an active sheet.',
   'io.importWarningScene': 'Table "{name}": scene "{name}" was not restored.',
   'io.importWarningArchive':
     'Table «{name}»: the archived state was not restored.',

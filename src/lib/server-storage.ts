@@ -800,6 +800,16 @@ export async function unarchiveCharacterFromServer(
   });
 }
 
+/** Полный архивный лист (для выгрузки права на доступ и бэкапа). */
+export async function getArchivedCharacterFromServer(
+  userId: string,
+  characterId: string,
+): Promise<Character | null> {
+  const filePath = getArchiveFile(userId, characterId);
+  if (!filePath) return null;
+  return readCharacterFile(userId, filePath, characterId);
+}
+
 export async function listArchivedCharacters(
   userId: string,
 ): Promise<ArchivedCharacterSummary[]> {

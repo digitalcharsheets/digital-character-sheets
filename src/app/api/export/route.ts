@@ -8,8 +8,10 @@ import {
 } from '@/lib/parties/export';
 import { gmRequired } from '@/lib/parties/http';
 import {
+  getArchivedCharacterFromServer,
   getCharacterFromServer,
   getCharactersFromServer,
+  listArchivedCharacters,
 } from '@/lib/server-storage';
 import { getSessionUid } from '@/lib/session';
 
@@ -58,6 +60,27 @@ export async function GET(request: Request) {
       return jsonError(404, 'Party not found.', 'not_found');
     }
     return NextResponse.json(result.table, { headers: NO_STORE });
+  }
+
+  // Архивные листы — отдельный запрос: их немного и они нужны только
+  // «Backup All»/праву на доступ, а не обычному списку листов.
+  if (searchParams.get('archived') === '1') {
+    const summaries = await listArchivedCharacters(uid);
+    const archived = await Promise.all(
+      summaries.map((summary) =>
+        getArchivedCharacterFromServer(uid, summary.id),
+      ),
+    );
+    return NextResponse.json(
+      archived
+        .filter((character): character is NonNullable<typeof character> =>
+          Boolean(character),
+        )
+        .map((character) =>
+          toPortableCharacter(character as unknown as Record<string, unknown>),
+        ),
+      { headers: NO_STORE },
+    );
   }
 
   const characterId = searchParams.get('characterId');

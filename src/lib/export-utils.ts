@@ -189,6 +189,7 @@ export function buildBackupExport(
   characters: Character[],
   options: {
     account?: string;
+    archivedCharacters?: Character[];
     tables?: PortableTable[];
     now?: Date;
   } = {},
@@ -202,8 +203,17 @@ export function buildBackupExport(
       ) as unknown as Character,
   );
   assertExportable(portable, { allowUnknownSystem: true });
+  const archived = (options.archivedCharacters ?? []).map(
+    (character) =>
+      toPortableCharacter(
+        normalizeCharacterRecord(
+          character as unknown as Record<string, unknown>,
+        ).character as unknown as Record<string, unknown>,
+      ) as unknown as Partial<Character>,
+  );
   return buildBackupEnvelope({
     characters: portable as unknown as Partial<Character>[],
+    archivedCharacters: archived,
     tables: assertPortableTables(options.tables ?? []),
     account: options.account,
     now: options.now,

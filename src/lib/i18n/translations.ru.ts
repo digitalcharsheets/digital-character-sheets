@@ -1364,6 +1364,8 @@ export const ruTranslations = {
   'io.importWarningJournal':
     'Стол «{name}»: сессия «{title}» не восстановлена.',
   'io.importWarningArchive': 'Стол «{name}»: архивный статус не восстановлен.',
+  'io.importWarningArchivedRestored':
+    'Лист «{name}» восстановлен из архива как активный.',
   'io.importWarningScene': 'Стол «{name}»: сцена «{name}» не восстановлена.',
   'io.importWarningCopy':
     'Импорт всегда создаёт новые копии: повторный импорт того же файла добавит ещё один набор.',
