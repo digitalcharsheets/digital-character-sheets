@@ -1331,6 +1331,12 @@ export const enTranslations = {
     'Character #{index} ({name}): sheet quota exceeded; character import stopped.',
   'io.importWarningStorage':
     'Character #{index} ({name}): storage error; the sheet was not saved.',
+  'io.importWarningTableInvalid':
+    'Table "{name}" was not created: unknown system.',
+  'io.importWarningTableModuleForbidden':
+    'Table "{name}" was not created: the system is not available for your role.',
+  'io.importWarningTableModuleDisabled':
+    'Table "{name}" was not created: the game is disabled by the administrator.',
   'io.importWarningTableCreate':
     'Table «{name}» was not created (limit or storage error).',
   'io.importWarningGrantsRestore': 'Table «{name}»: grants were not restored.',

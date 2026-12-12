@@ -1339,6 +1339,12 @@ export const ruTranslations = {
     'Персонаж #{index} ({name}): превышена квота листов, импорт листов остановлен.',
   'io.importWarningStorage':
     'Персонаж #{index} ({name}): ошибка хранилища, лист не сохранён.',
+  'io.importWarningTableInvalid':
+    'Стол «{name}» не создан: неизвестная редакция.',
+  'io.importWarningTableModuleForbidden':
+    'Стол «{name}» не создан: редакция недоступна вашей роли.',
+  'io.importWarningTableModuleDisabled':
+    'Стол «{name}» не создан: игра отключена администратором.',
   'io.importWarningTableCreate':
     'Стол «{name}» не создан (лимит или ошибка хранилища).',
   'io.importWarningGrantsRestore': 'Стол «{name}»: гранты не восстановлены.',

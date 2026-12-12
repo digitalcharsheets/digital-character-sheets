@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GET as exportGet } from '@/app/api/export/route';
 import { POST as importPost } from '@/app/api/import/route';
 import { buildBackupExport, buildTableExport } from '@/lib/export-utils';
+import { setModuleEnabled, setModuleStatus } from '@/lib/game-catalog';
 import { createNote, createSession, createShared } from '@/lib/parties/docs';
 import { createParty, updateParty } from '@/lib/parties/store';
 import { resetAuthRateLimits } from '@/lib/security/rate-limit';
@@ -238,5 +239,60 @@ describe('POST /api/import', () => {
     const res = await importAs(user.cookie, buildTableExport(table, date));
     expect(res.status).toBe(413);
     expect((await res.json()).reason).toBe('payload_too_large');
+  });
+});
+
+describe('каталог редакций при импорте стола', () => {
+  it('стол отключённого плагина не создаётся', async () => {
+    const owner = await registerAs('imp-disabled');
+    const party = await seedOwnerData(owner.uid);
+    const table = await exportAs(owner.cookie, `?tableId=${party.id}`);
+    await setModuleEnabled(PARTY_TEST_SYSTEM, false);
+
+    const second = await registerAs('imp-disabled-second');
+    const body = await (
+      await importAs(second.cookie, buildTableExport(table, date))
+    ).json();
+
+    expect(body.tables).toEqual([]);
+    expect(body.warnings).toContainEqual({
+      code: 'table_module_disabled',
+      params: { name: 'Стол мастера' },
+    });
+  });
+
+  it('стол скрытой редакции не создаётся для обычной роли', async () => {
+    const owner = await registerAs('imp-hidden');
+    const party = await seedOwnerData(owner.uid);
+    const table = await exportAs(owner.cookie, `?tableId=${party.id}`);
+    await setModuleStatus(PARTY_TEST_SYSTEM, 'hidden');
+
+    const second = await registerAs('imp-hidden-second');
+    const body = await (
+      await importAs(second.cookie, buildTableExport(table, date))
+    ).json();
+
+    expect(body.tables).toEqual([]);
+    expect(body.warnings).toContainEqual({
+      code: 'table_module_forbidden',
+      params: { name: 'Стол мастера' },
+    });
+  });
+
+  it('неизвестная редакция не создаёт стол', async () => {
+    const owner = await registerAs('imp-unknown');
+    const party = await seedOwnerData(owner.uid);
+    const table = await exportAs(owner.cookie, `?tableId=${party.id}`);
+    const payload = buildBackupExport([], { tables: [table], now: date });
+    payload.tables[0].systemId = 'missing-plugin';
+
+    const second = await registerAs('imp-unknown-second');
+    const body = await (await importAs(second.cookie, payload)).json();
+
+    expect(body.tables).toEqual([]);
+    expect(body.warnings).toContainEqual({
+      code: 'table_invalid',
+      params: { name: 'Стол мастера' },
+    });
   });
 });

@@ -68,6 +68,9 @@ export type ImportWarningCode =
   | 'character_invalid'
   | 'character_quota'
   | 'character_storage'
+  | 'table_invalid'
+  | 'table_module_forbidden'
+  | 'table_module_disabled'
   | 'table_create_failed'
   | 'grants_restore_failed'
   | 'grants_unresolved'
@@ -330,12 +333,32 @@ async function importTable(
   idMap: Map<string, string>,
   warnings: ImportWarning[],
 ): Promise<ImportedTableSummary | null> {
+  // Импорт — такой же путь создания стола, как `POST /api/parties`: стол
+  // отключённого, скрытого для роли или неизвестного плагина не должен
+  // появляться в `data/parties` и не должен обходить каталог редакций.
+  const resolved = resolveCharacterSystemId({ systemId: table.systemId });
+  if (!resolved) {
+    warnings.push({ code: 'table_invalid', params: { name: table.name } });
+    return null;
+  }
+  const availability = await moduleAvailability(input.role, resolved);
+  if (availability !== 'ok') {
+    warnings.push({
+      code:
+        availability === 'disabled'
+          ? 'table_module_disabled'
+          : 'table_module_forbidden',
+      params: { name: table.name },
+    });
+    return null;
+  }
+
   let party: PartyRecordV1;
   try {
     party = await createParty({
       name: table.name,
       description: table.description,
-      systemId: table.systemId,
+      systemId: resolved,
       ownerUid: input.uid,
       ownerDisplayName: input.displayName,
       settings: table.settings,
