@@ -6,7 +6,9 @@ import {
 } from '@/app/api/parties/[id]/route';
 import { POST as trashRestore } from '@/app/api/parties/trash/[id]/restore/route';
 import { GET as trashGet } from '@/app/api/parties/trash/route';
+import { PARTY_LIMITS } from '@/lib/parties/limits';
 import type { PartyRecordV1 } from '@/lib/parties/record';
+import { createParty } from '@/lib/parties/store';
 
 import { removeDir, useTempDataDir } from '@tests/support';
 import { cookieFor, register } from '@tests/support/character-flows';
@@ -137,5 +139,40 @@ describe('/api/parties/trash', () => {
       paramsFor(party.id),
     );
     expect(again.status).toBe(404);
+  });
+});
+
+describe('квоты при восстановлении из корзины', () => {
+  it('не даёт превысить лимит своих столов циклом удалить → создать → restore', async () => {
+    const gm = await register('restore-quota');
+    const owned: PartyRecordV1[] = [];
+    for (let index = 0; index < PARTY_LIMITS.partiesPerUser; index += 1) {
+      owned.push(
+        await createParty({
+          name: `Стол ${index}`,
+          systemId: SYSTEM,
+          ownerUid: gm.uid,
+          ownerDisplayName: 'GM',
+        }),
+      );
+    }
+    // Один стол в корзине, на его место создаём новый — лимит снова занят.
+    const target = owned[0];
+    await trash(target.id, gm.uid);
+    await createParty({
+      name: 'Стол вместо удалённого',
+      systemId: SYSTEM,
+      ownerUid: gm.uid,
+      ownerDisplayName: 'GM',
+    });
+
+    const restored = await trashRestore(
+      req(`${API}/trash/${target.id}/restore`, 'POST', cookieFor(gm.uid)),
+      paramsFor(target.id),
+    );
+    expect(restored.status).toBe(409);
+    expect(await restored.json()).toMatchObject({
+      reason: 'party_limit',
+    });
   });
 });

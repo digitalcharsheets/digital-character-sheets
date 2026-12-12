@@ -12,6 +12,8 @@ import {
 } from '@/lib/trash';
 
 import { isPartyId } from './ids';
+import { PARTY_LIMITS } from './limits';
+import { listPartyRecords } from './store';
 
 /**
  * ─── LANDMARK: PARTY TRASH ────────────────────────────────────────────────
@@ -163,6 +165,34 @@ export async function restoreTrashedParty(
         status: 404,
         reason: 'not_found',
         error: 'Party not found in trash.',
+      };
+    }
+
+    // Восстановление возвращает стол в `data/parties`, поэтому держим те же
+    // квоты, что `createParty`: иначе циклом «удалить → создать → восстановить»
+    // можно превысить 20/50 и раздуть каталог.
+    const parties = await listPartyRecords();
+    if (
+      parties.filter((party) => party.ownerUid === actorUid).length >=
+      PARTY_LIMITS.partiesPerUser
+    ) {
+      return {
+        ok: false,
+        status: 409,
+        reason: 'party_limit',
+        error: `Party limit reached (${PARTY_LIMITS.partiesPerUser}).`,
+      };
+    }
+    if (
+      parties.filter((party) =>
+        party.members.some((member) => member.uid === actorUid),
+      ).length >= PARTY_LIMITS.membershipsPerUser
+    ) {
+      return {
+        ok: false,
+        status: 409,
+        reason: 'membership_limit',
+        error: `Membership limit reached (${PARTY_LIMITS.membershipsPerUser}).`,
       };
     }
 
