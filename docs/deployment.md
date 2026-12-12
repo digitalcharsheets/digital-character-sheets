@@ -265,6 +265,16 @@ consent gate. That is meant for a private instance with no outside users: any
 instance that collects accounts still processes personal data, so hiding the
 policy does not remove the obligation — see `docs/operator-kit/` when it lands.
 
+**Tables and the public screen add data categories.** From 0.42 an instance
+stores table memberships, grants, the GM's notes, handouts, the session journal,
+vector scenes and the public screen link, and its request logs are part of the
+operator's processing. If the instance replaces the built-in policy with its own
+text, that text must name these categories, the recipients (table members by
+grant, anyone holding the screen link, the operator) and the retention periods,
+and its version must change — a changed text without a new version breaks the
+consent log. `PRIVACY_VERSION` 2026-12-12 / `TERMS_VERSION` 2026-12-12 ship with
+0.43.
+
 Runtime switches that an administrator flips on a live site (registration,
 sign-in for staff only, maintenance) live in `<data-dir>/site-settings.json`
 and are edited on `/admin`, not here: the config file is read once per process.

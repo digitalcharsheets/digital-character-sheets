@@ -25,6 +25,7 @@ import { json } from '@tests/support/http';
  */
 
 let dataDir: string;
+let userUid: string;
 
 const base = {
   username: 'legacy-user',
@@ -66,6 +67,7 @@ beforeEach(async () => {
   resetWriteSeqGuard();
   const res = await register();
   expect(res.status).toBe(200);
+  userUid = (await res.clone().json()).user.uid;
   // Свежий аккаунт принимал политику при регистрации; удаляем журнал, чтобы
   // получить состояние «аккаунт есть, согласия нет».
   fs.rmSync(consentsFile(), { force: true });
@@ -146,5 +148,31 @@ describe('POST /api/auth: политика для существующих ак�
       termsVersion: TERMS_VERSION,
     });
     expect(accepted.status).toBe(200);
+  });
+});
+
+describe('смена редакции политики', () => {
+  it('принятие старой редакции не даёт сессию: нужна действующая', async () => {
+    fs.writeFileSync(
+      consentsFile(),
+      `${JSON.stringify({
+        uid: userUid,
+        at: new Date().toISOString(),
+        version: '2000-01-01',
+        source: 'register',
+      })}\n`,
+    );
+
+    const denied = await login({});
+    expect(denied.status).toBe(403);
+    expect((await denied.json()).reason).toBe('privacy_consent_required');
+
+    const accepted = await login({
+      consent: true,
+      privacyVersion: PRIVACY_VERSION,
+      termsVersion: TERMS_VERSION,
+    });
+    expect(accepted.status).toBe(200);
+    expect((await accepted.json()).reason).toBeUndefined();
   });
 });

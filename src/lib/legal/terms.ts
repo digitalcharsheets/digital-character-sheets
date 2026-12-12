@@ -9,7 +9,7 @@ import type { PolicyContext } from './privacy';
  * Версия живёт рядом с версией политики и пишется в журнал согласий: правка
  * текста — новая редакция, а не молчаливая замена.
  */
-export const TERMS_VERSION = '2026-12-02';
+export const TERMS_VERSION = '2026-12-12';
 
 const RU = `## О чём этот документ
 
@@ -58,6 +58,21 @@ const RU = `## О чём этот документ
   книг, чужие изображения и чужие персональные данные без разрешения.
 - Гостевые ссылки — ваша ответственность: кто получил ссылку, тот увидит лист в
   режиме чтения. Ссылку можно отозвать в любой момент.
+
+## Столы и публичный экран
+
+- Стол — это общая кампания: мастер создаёт его и приглашает игроков. Каждый
+  игрок сам решает, какие его листы видит стол и какие разделы (заметки,
+  заметки листа, предыстория, квесты) открыты.
+- Заметки мастера видит только мастер. Раздатки и журнал сессий видны столу так,
+  как их открыл мастер.
+- Мастер не получает чужой лист без гранта владельца и не может выдать доступ к
+  чужому листу.
+- Ссылка на экран стола — секрет: у кого она есть, тот видит активную сцену,
+  виталии партии, видимых NPC и инициативу в режиме чтения, без входа. Делитесь
+  ею только с теми, кому доверяете, и отзывайте, когда она больше не нужна.
+- Всё, что вы кладёте в общий стол или на экран, не должно нарушать права
+  третьих лиц и содержать чужие персональные данные без их согласия.
 
 ## Что нельзя
 
@@ -169,6 +184,23 @@ terms.
   no third-party artwork, no other people's personal data without permission.
 - Guest links are your responsibility: whoever has the link sees the sheet
   read-only. A link can be revoked at any time.
+
+## Tables and the public screen
+
+- A table is a shared campaign: the GM creates it and invites players. Each
+  player decides which of their sheets the table can see and which sections
+  (notes, sheet notes, backstory, quests) are open.
+- The GM's notes are visible only to the GM. Handouts and the session journal
+  are visible to the table as the GM sets them.
+- The GM never gets a sheet without the owner's grant and cannot grant access
+  to someone else's sheet.
+- The public screen link is a bearer secret: whoever has it sees the active
+  scene, party vitals, visible NPCs and initiative read-only, without signing
+  in. Share it only with people you trust and revoke it when it is no longer
+  needed.
+- Everything you put into a shared table or on the screen must not infringe
+  third-party rights and must not contain other people's personal data without
+  their consent.
 
 ## What is not allowed
 

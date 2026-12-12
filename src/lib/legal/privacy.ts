@@ -187,6 +187,8 @@ to you.${postalEn(ctx)}${registryEn(ctx)}
 ${mailShortEn(ctx)}
 - No analytics, no advertising, no third-party CDN, no selling of data.
 - The data lives on a server in Russia.
+- Tables share only what a sheet owner grants; the GM's notes never reach
+  players, and the table screen is a bearer link that can be revoked.
 - Deleting an account deletes it at once; a shadow copy lives for 14 days and is
   then destroyed.
 
@@ -210,6 +212,15 @@ how long.
   Retention: until the account is deleted.
 ${mailRowEn(ctx)}- **Your sheets.** Character sheets, notes, change history, guest links. Basis:
   art. 6(1)(5). Retention: until the sheet or the account is deleted.
+- **Tables.** Membership in a table (role, join date), grants for your sheets,
+  the GM's notes, handouts, the session journal, vector scenes and the public
+  screen link. Basis: art. 6(1)(5). Retention: until the table or the account
+  is deleted; a deleted table lives in the trash for 14 days.
+- **Requests served.** HTTP path (bearer tokens and invite codes are redacted
+  before logging), status, request id and the account id for signed-in
+  requests. Basis: art. 6(1)(7), protection from attacks and diagnostics.
+  Retention: the operator's web-server log rotation, normally up to 14 days;
+  the application keeps no request log files of its own.
 - **Protection from password guessing and overload.** IP address and login in the
   rate-limit window of sign-in, registration and search. Basis: art. 6(1)(7), our
   legitimate interest in protecting the service. Retention: no longer than 60
@@ -231,8 +242,19 @@ consequences by automated processing and we do not profile anyone.
 
 ## Who else can see it
 
-${hostingEn(ctx)} No one else receives the data, and nothing is transferred
-abroad.
+${hostingEn(ctx)} Your data is not transferred abroad. Within the instance it
+is visible only to these people:
+
+- **members of a table** — what the sheet owner granted them: the sheet and the
+  sections the owner opened, the GM's handouts and the session recap;
+- **whoever holds the table screen link** — the active scene, party vitals,
+  visible NPCs/enemies and initiative, read-only; never the GM's notes, hidden
+  tokens or full sheets;
+- **the operator** — the data directory and backups, as the person who runs the
+  server.
+
+A GM sees only what a player granted and cannot open someone else's sheet
+without a grant; the GM's own notes never reach players.
 
 ## How long we keep it
 
@@ -240,6 +262,11 @@ abroad.
 - deleted sheets and accounts — 14 days in the trash, then deleted by the service
   at the next cleanup. The copy exists so that an accidental deletion can be
   undone;
+- tables and their notes, handouts, journal and scenes — until you delete the
+  table or the account; an archived table is read-only and kept until the owner
+  deletes it; a deleted table lives in the trash for 14 days;
+- the table screen link — until the GM revokes or rotates it; rotating it or
+  changing the instance secret invalidates the old link;
 - sessions — 14 days or until you sign out;
 ${mailRetentionEn(ctx)}- IP address and login in the rate-limit window — up to 60 minutes;
 - IP address in the web server access logs — up to 14 days (diagnostics and
@@ -370,6 +397,8 @@ ${operatorRu(ctx)} Это не компания: инстанс ведёт од�
 ${mailShortRu(ctx)}
 - Аналитики, рекламы, сторонних CDN и продажи данных нет.
 - Данные лежат на сервере в России.
+- Столы открывают только то, что разрешил владелец листа; заметки мастера
+  игрокам не видны, а экран стола — ссылка-секрет, которую можно отозвать.
 - Удаление аккаунта удаляет его сразу; теневая копия живёт 14 дней, затем
   уничтожается.
 
@@ -393,6 +422,15 @@ ${mailShortRu(ctx)}
   до удаления аккаунта.
 ${mailRowRu(ctx)}- **Ваши листы.** Листы персонажей, заметки, история изменений, гостевые ссылки.
   Основание: п. 5 ч. 1 ст. 6. Срок: до удаления листа или аккаунта.
+- **Столы.** Членство в столе (роль, дата вступления), гранты на ваши листы,
+  заметки мастера, раздатки, журнал сессий, векторные сцены и публичная ссылка
+  экрана. Основание: п. 5 ч. 1 ст. 6. Срок: до удаления стола или аккаунта;
+  удалённый стол лежит в корзине 14 дней.
+- **Обслуженные запросы.** HTTP-путь (bearer-токены и коды приглашений
+  вырезаются до записи в журнал), статус, идентификатор запроса и
+  идентификатор аккаунта для запросов с сессией. Основание: п. 7 ч. 1 ст. 6,
+  защита от атак и диагностика. Срок: ротация журнала веб-сервера у оператора,
+  обычно до 14 дней; собственных файлов журнала запросов приложение не ведёт.
 - **Защита от подбора пароля и перегрузки.** IP-адрес и логин в окне ограничения
   попыток входа, регистрации и поиска. Основание: п. 7 ч. 1 ст. 6, законный
   интерес в защите сервиса. Срок: не дольше 60 минут.
@@ -413,13 +451,30 @@ ${mailRowRu(ctx)}- **Ваши листы.** Листы персонажей, з�
 
 ## Кто ещё может их видеть
 
-${hostingRu(ctx)} Другим лицам данные не передаются, за рубеж — тоже.
+${hostingRu(ctx)} За рубеж данные не передаются. Внутри инстанса их видят
+только эти лица:
+
+- **участники стола** — то, что им разрешил владелец листа: сам лист и
+  открытые разделы, раздатки мастера и recap сессий;
+- **тот, у кого есть ссылка на экран стола** — активная сцена, виталии партии,
+  видимые NPC/враги и инициатива, только чтение; никогда — заметки мастера,
+  скрытые токены или полные листы;
+- **оператор** — каталог данных и резервные копии, как лицо, которое ведёт
+  сервер.
+
+Мастер видит только то, что разрешил игрок, и не может открыть чужой лист без
+гранта; собственные заметки мастера игрокам не отдаются.
 
 ## Сколько храним
 
 - аккаунт, листы и история — до удаления;
 - удалённые листы и аккаунты — 14 дней в корзине, затем сервис удаляет их при
   ближайшей очистке. Копия нужна, чтобы случайное удаление можно было отменить;
+- столы и их заметки, раздатки, журнал и сцены — до удаления стола или
+  аккаунта; архивный стол доступен только для чтения, пока владелец его не
+  удалит; удалённый стол лежит в корзине 14 дней;
+- ссылка на экран стола — до перевыпуска или отзыва мастером; перевыпуск ссылки
+  или смена секрета инстанса делает старую ссылку недействительной;
 - сессии — 14 дней или до выхода;
 ${mailRetentionRu(ctx)}
 - IP-адрес и логин в окне ограничения — до 60 минут;
