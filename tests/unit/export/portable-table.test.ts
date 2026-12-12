@@ -181,6 +181,9 @@ describe('toPortableTable', () => {
     expect(table.systemId).toBe('test-system');
     expect(table.settings).toEqual({
       playersSeeRoster: false,
+      playersSeeOtherCharacters: false,
+      playersSeeHandouts: true,
+      playersSeeJournal: true,
       defaultGrant: { mode: 'summary', permissions },
     });
     // Только гранты владельца: чужой грант на char-b не попадает.
@@ -326,5 +329,48 @@ describe('parsePortableTable', () => {
     expect(parsePortableTable([]).ok).toBe(false);
     expect(parsePortableTable('table').ok).toBe(false);
     expect(parsePortableTable(null).ok).toBe(false);
+  });
+});
+
+describe('настройки стола в файле 4.1', () => {
+  it('переносит все четыре флага и не расширяет видимость при импорте', () => {
+    const table = toPortableTable(
+      source({
+        settings: {
+          playersSeeRoster: false,
+          playersSeeOtherCharacters: true,
+          playersSeeHandouts: false,
+          playersSeeJournal: false,
+          defaultGrant: { mode: 'summary', permissions },
+        },
+      }) as never,
+    );
+    const json = JSON.parse(JSON.stringify(table));
+    const parsed = parsePortableTable(json);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.table!.settings).toEqual({
+      playersSeeRoster: false,
+      playersSeeOtherCharacters: true,
+      playersSeeHandouts: false,
+      playersSeeJournal: false,
+      defaultGrant: { mode: 'summary', permissions },
+    });
+  });
+
+  it('для 4.0 без флагов берёт серверные дефолты', () => {
+    const parsed = parsePortableTable({
+      name: 'Стол',
+      description: '',
+      systemId: 'test-system',
+      settings: { playersSeeRoster: true },
+    });
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.table!.settings).toMatchObject({
+      playersSeeOtherCharacters: false,
+      playersSeeHandouts: true,
+      playersSeeJournal: true,
+    });
   });
 });

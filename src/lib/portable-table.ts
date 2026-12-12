@@ -78,6 +78,12 @@ export interface PortableSession {
 
 export interface PortableTableSettings {
   playersSeeRoster: boolean;
+  /** Показывать игрокам чужие PC (по умолчанию скрыты). */
+  playersSeeOtherCharacters: boolean;
+  /** Показывать вкладку раздаток. */
+  playersSeeHandouts: boolean;
+  /** Показывать вкладку журнала. */
+  playersSeeJournal: boolean;
   defaultGrant: {
     mode: PartyGrantMode;
     permissions: SharePermissions;
@@ -123,6 +129,9 @@ export class PortableTableExportError extends Error {
 function portableSettings(settings: PartySettings): PortableTableSettings {
   return {
     playersSeeRoster: settings.playersSeeRoster,
+    playersSeeOtherCharacters: settings.playersSeeOtherCharacters,
+    playersSeeHandouts: settings.playersSeeHandouts,
+    playersSeeJournal: settings.playersSeeJournal,
     defaultGrant: {
       mode: settings.defaultGrant.mode,
       permissions: { ...settings.defaultGrant.permissions },
@@ -474,8 +483,13 @@ function parseSettings(
   label: string,
   errors: string[],
 ): PortableTableSettings {
+  // Дефолты совпадают с `createPartyRecord`: 4.0 не нёс три флага, поэтому
+  // для старых файлов берём серверные значения по умолчанию.
   const defaults: PortableTableSettings = {
     playersSeeRoster: true,
+    playersSeeOtherCharacters: false,
+    playersSeeHandouts: true,
+    playersSeeJournal: true,
     defaultGrant: {
       mode: 'sheet',
       permissions: { ...DEFAULT_SHARE_PERMISSIONS },
@@ -487,14 +501,25 @@ function parseSettings(
     return defaults;
   }
 
-  let playersSeeRoster = defaults.playersSeeRoster;
-  if (raw.playersSeeRoster !== undefined) {
-    if (typeof raw.playersSeeRoster !== 'boolean') {
-      errors.push(`${label}.playersSeeRoster: ожидалось true | false.`);
-    } else {
-      playersSeeRoster = raw.playersSeeRoster;
+  const readFlag = (
+    key:
+      | 'playersSeeRoster'
+      | 'playersSeeOtherCharacters'
+      | 'playersSeeHandouts'
+      | 'playersSeeJournal',
+  ): boolean => {
+    const value = raw[key];
+    if (value === undefined) return defaults[key];
+    if (typeof value !== 'boolean') {
+      errors.push(`${label}.${key}: ожидалось true | false.`);
+      return defaults[key];
     }
-  }
+    return value;
+  };
+  const playersSeeRoster = readFlag('playersSeeRoster');
+  const playersSeeOtherCharacters = readFlag('playersSeeOtherCharacters');
+  const playersSeeHandouts = readFlag('playersSeeHandouts');
+  const playersSeeJournal = readFlag('playersSeeJournal');
 
   let mode = defaults.defaultGrant.mode;
   let permissions = defaults.defaultGrant.permissions;
@@ -525,7 +550,13 @@ function parseSettings(
     }
   }
 
-  return { playersSeeRoster, defaultGrant: { mode, permissions } };
+  return {
+    playersSeeRoster,
+    playersSeeOtherCharacters,
+    playersSeeHandouts,
+    playersSeeJournal,
+    defaultGrant: { mode, permissions },
+  };
 }
 
 const TABLE_KEYS = new Set([

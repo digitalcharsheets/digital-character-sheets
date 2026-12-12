@@ -23,6 +23,9 @@ export function makePortableTable(
     systemId: 'test-system',
     settings: {
       playersSeeRoster: true,
+      playersSeeOtherCharacters: false,
+      playersSeeHandouts: true,
+      playersSeeJournal: true,
       defaultGrant: {
         mode: 'sheet',
         permissions: { ...TEST_PERMISSIONS },
