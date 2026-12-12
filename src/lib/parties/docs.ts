@@ -22,6 +22,7 @@ import {
 } from './ids';
 import { jsonByteLength, PARTY_LIMITS } from './limits';
 import type { PartyMemberRecord, PartyRecordV1 } from './record';
+import { assertPartyDirFits } from './store';
 import {
   PARTY_DOC_TAGS,
   type PartyDocTag,
@@ -464,6 +465,7 @@ async function writeDocFile<T>(
       { limit: 'bytes' },
     );
   }
+  await assertPartyDirFits(partyId, jsonByteLength(file));
   await writeJsonAtomic(filePath, file, { backup: true });
 }
 

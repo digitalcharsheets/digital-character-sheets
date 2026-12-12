@@ -11,10 +11,13 @@ import {
 } from '@/lib/data-dir';
 import { newUid } from '@/lib/ids';
 import { newMemberId, newPartyId } from '@/lib/parties/ids';
+import { PARTY_LIMITS } from '@/lib/parties/limits';
 import { createPartyRecord, type PartyRecordV1 } from '@/lib/parties/record';
 import {
+  assertPartyDirFits,
   createParty,
   listPartyRecords,
+  partyDirBytes,
   readPartyRecord,
   updateParty,
 } from '@/lib/parties/store';
@@ -334,5 +337,29 @@ describe('лимиты', () => {
         ownerDisplayName: 'Master',
       }),
     ).rejects.toMatchObject({ code: 'membership_limit' });
+  });
+});
+
+describe('квота каталога партии', () => {
+  it('считает все файлы каталога, а не только party.json', async () => {
+    const party = await createParty({
+      name: 'Квота',
+      systemId: SYSTEM_ID,
+      ownerUid,
+      ownerDisplayName: 'Master',
+    });
+    const dir = getPartyDir(party.id)!;
+    fs.mkdirSync(path.join(dir, 'scenes'), { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, 'scenes', 'sc_0123456789.json'),
+      'x'.repeat(4096),
+    );
+
+    const total = await partyDirBytes(party.id);
+    expect(total).toBeGreaterThanOrEqual(4096);
+    await expect(assertPartyDirFits(party.id, 0)).resolves.toBeUndefined();
+    await expect(
+      assertPartyDirFits(party.id, PARTY_LIMITS.partyDirBytes),
+    ).rejects.toMatchObject({ code: 'record_too_large' });
   });
 });

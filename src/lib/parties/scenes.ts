@@ -37,7 +37,7 @@ import {
   type SceneTokenKind,
   type SceneTokenSize,
 } from './scene-types';
-import { readPartyRecord, updateParty } from './store';
+import { assertPartyDirFits, readPartyRecord, updateParty } from './store';
 
 /**
  * ─── LANDMARK: PARTY SCENES ───────────────────────────────────────────────
@@ -914,6 +914,7 @@ async function writeSceneFile(
       { limit: 'bytes' },
     );
   }
+  await assertPartyDirFits(partyId, jsonByteLength(record));
   await fs.mkdir(dir, { recursive: true });
   await writeJsonAtomic(filePath, record, { backup: true });
 }

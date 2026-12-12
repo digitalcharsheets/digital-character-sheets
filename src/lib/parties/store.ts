@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import path from 'node:path';
 
 import { quarantineFile } from '@/lib/character-quarantine';
 import { getPartiesDir, getPartyDir, getPartyFile } from '@/lib/data-dir';
@@ -137,6 +138,57 @@ export async function listPartyRecords(): Promise<PartyRecordV1[]> {
 }
 
 /**
+ * Суммарный размер всех файлов каталога партии (рекурсивно: `scenes/`,
+ * `invites.json`, документы). `PARTY_LIMITS.partyDirBytes` обещает лимит
+ * каталога, а не только `party.json`, поэтому считаем на каждой записи.
+ */
+export async function partyDirBytes(partyId: string): Promise<number> {
+  const dir = getPartyDir(partyId);
+  if (!dir) return 0;
+  let total = 0;
+  const walk = async (current: string): Promise<void> => {
+    let entries;
+    try {
+      entries = await fs.readdir(current, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const full = path.join(current, entry.name);
+      if (entry.isDirectory()) {
+        await walk(full);
+        continue;
+      }
+      try {
+        total += (await fs.stat(full)).size;
+      } catch {
+        // Файл исчез между readdir и stat — не повод падать.
+      }
+    }
+  };
+  await walk(dir);
+  return total;
+}
+
+/**
+ * Не дать каталогу партии выйти за `partyDirBytes` перед записью. Проверка
+ * консервативная (старая версия файла учитывается в текущем размере), поэтому
+ * на границе лимита может отказать чуть раньше — лучше, чем диск сверх квоты.
+ */
+export async function assertPartyDirFits(
+  partyId: string,
+  extraBytes: number,
+): Promise<void> {
+  const current = await partyDirBytes(partyId);
+  if (current + extraBytes > PARTY_LIMITS.partyDirBytes) {
+    throw new PartyStoreError(
+      'record_too_large',
+      'Party directory exceeds the byte limit.',
+    );
+  }
+}
+
+/**
  * Создать партию. Лимиты проверяются по всем партиям: `partiesPerUser` — где
  * uid владелец, `membershipsPerUser` — где он вообще участник (свои и чужие
  * столы вместе).
@@ -166,12 +218,7 @@ export async function createParty(
     }
 
     const record = createPartyRecord(input);
-    if (jsonByteLength(record) > PARTY_LIMITS.partyDirBytes) {
-      throw new PartyStoreError(
-        'record_too_large',
-        'Party record exceeds the directory byte limit.',
-      );
-    }
+    await assertPartyDirFits(record.id, jsonByteLength(record));
 
     const dir = getPartyDir(record.id);
     const filePath = getPartyFile(record.id);
@@ -235,12 +282,7 @@ export async function updateParty(
         'Party updater produced an invalid record.',
       );
     }
-    if (jsonByteLength(checked) > PARTY_LIMITS.partyDirBytes) {
-      throw new PartyStoreError(
-        'record_too_large',
-        'Party record exceeds the directory byte limit.',
-      );
-    }
+    await assertPartyDirFits(partyId, jsonByteLength(checked));
 
     const filePath = getPartyFile(partyId);
     if (!filePath) {
