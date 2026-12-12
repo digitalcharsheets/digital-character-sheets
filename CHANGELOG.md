@@ -18,7 +18,55 @@ This file does not list plugin versions or game-specific changes after 0.7.0.
 Before 0.7.0, when plugins had no versions of their own, game changes were part
 of the app release and remain in the history below.
 
+## [0.42.3] - 2026-12-12
+
+### Fixed
+
+- **Moving a scene into another folder works now (0.42.2 correction).** The
+  0.42.2 entry below described the intended header fix, but the change was
+  never applied: the folder `PATCH` still sent `If-Match: <rev>` without quotes
+  and the server answered `400 invalid_if_match`. The header is now built by a
+  single helper used by both the scene save and the folder move, and a unit
+  test fails if the quotes are dropped.
+- **Scenes created in 0.40.0 (schema v1) are readable again.** The v1→v2
+  migration produced a nested `geometry` while the normalizer expects a flat
+  primitive, so existing scenes were quarantined instead of upgraded.
+- **Unsaved scene edits survive a save in flight.** The PATCH response
+  overwrote the draft with the sent snapshot, silently discarding edits made
+  during the request; only `rev`/`updatedAt` are merged into the current draft
+  now.
+- **Switching a scene or a table tab keeps the draft.** Leaving a scene with
+  unsaved changes asks whether to save first, and an unmounted editor restores
+  its draft from `sessionStorage` when the same revision comes back.
+- **Clearing a scene folder is saved.** The save body omitted `folder` for an
+  empty value, so the server kept the previous folder; it now sends
+  `folder: null`.
+- **Deleting a character removes its party grants after the trash.** The
+  revoke helper existed but was not called from production code, so dangling
+  grants stayed in rosters and quota counters.
+- **Display tokens and invite codes no longer reach request logs.** The request
+  logger redacts `/display/*`, `/api/display/*` and `/join/*` like `/share/*`.
+- **`/join`, `/display` and `/tables` are closed from indexing.** Token pages
+  also send `Cache-Control: no-store` and `Referrer-Policy: no-referrer`.
+- **Import cannot create a table for a disabled, hidden or unknown edition.**
+  The catalog check used by `POST /api/parties` is applied to the owner-table
+  import as well.
+- **Restoring a table from the trash respects the 20/50 quotas** instead of
+  letting a delete → create → restore cycle exceed them.
+
+### Security
+
+- Request logs no longer contain bearer display tokens or invite codes.
+
+### Documentation
+
+- `docs/parties.md` — scene draft guard and folder clearing.
+
 ## [0.42.2] - 2026-12-12
+
+> **Correction (0.42.3):** this entry described the intended fix, but the
+> header change was not applied in 0.42.2 — the folder move still failed with
+> `400 invalid_if_match`. The actual fix is in 0.42.3.
 
 ### Fixed
 
