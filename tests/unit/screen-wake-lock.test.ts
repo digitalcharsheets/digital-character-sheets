@@ -94,6 +94,64 @@ describe('Screen Wake Lock', () => {
     expect(controller.getState().active).toBe(false);
   });
 
+  it('удержание страницы держит блокировку при выключенной настройке', async () => {
+    const fake = environment({});
+    const controller = createWakeLockController(fake.env);
+
+    // Порядок как в приложении: экран стола берёт удержание, затем оболочка
+    // применяет настройку «не выключать экран» (по умолчанию выключена) и не
+    // должна погасить уже взятую блокировку.
+    const releaseHold = controller.hold();
+    controller.setEnabled(false);
+    await flush();
+    expect(fake.requests).toHaveLength(1);
+    expect(controller.getState().active).toBe(true);
+
+    releaseHold();
+    await flush();
+    expect(controller.getState().active).toBe(false);
+  });
+
+  it('настройка и удержание складываются и не дублируют запрос', async () => {
+    const fake = environment({});
+    const controller = createWakeLockController(fake.env);
+
+    controller.setEnabled(true);
+    const releaseHold = controller.hold();
+    await flush();
+    expect(fake.requests).toHaveLength(1);
+
+    releaseHold();
+    await flush();
+    // Настройка всё ещё держит блокировку.
+    expect(controller.getState().active).toBe(true);
+
+    controller.setEnabled(false);
+    await flush();
+    expect(controller.getState().active).toBe(false);
+  });
+
+  it('освобождение удержания идемпотентно', async () => {
+    const fake = environment({});
+    const controller = createWakeLockController(fake.env);
+
+    const releaseFirst = controller.hold();
+    const releaseSecond = controller.hold();
+    await flush();
+    expect(fake.requests).toHaveLength(1);
+
+    // Эффект в StrictMode вызывает cleanup дважды — второй вызов не должен
+    // отпустить блокировку, которую держит второе удержание.
+    releaseFirst();
+    releaseFirst();
+    await flush();
+    expect(controller.getState().active).toBe(true);
+
+    releaseSecond();
+    await flush();
+    expect(controller.getState().active).toBe(false);
+  });
+
   it('возврат вкладки заново запрашивает блокировку после release', async () => {
     const fake = environment({});
     const controller = createWakeLockController(fake.env);

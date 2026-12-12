@@ -174,12 +174,14 @@ function LiveBadge({
   );
 }
 
-/** Экран держит бодрствование устройства: это общий экран, а не вкладка. */
+/**
+ * Экран держит бодрствование устройства: это общий экран, а не вкладка.
+ * Держим его именно удержанием страницы, а не глобальной настройкой: оболочка
+ * приложения применяет настройку (по умолчанию выключена) своим эффектом и
+ * иначе погасила бы блокировку сразу после запроса.
+ */
 function useKeepAwake() {
-  useEffect(() => {
-    wakeLockController.setEnabled(true);
-    return () => wakeLockController.setEnabled(false);
-  }, []);
+  useEffect(() => wakeLockController.hold(), []);
 }
 
 export function DisplayScreen({

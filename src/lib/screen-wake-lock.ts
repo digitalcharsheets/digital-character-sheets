@@ -6,6 +6,13 @@
  * перезагрузку; запрос идёт после действия пользователя (переключатель), а
  * также при монтировании, если настройка была включена.
  *
+ * Держать экран бодрым может не только настройка: публичный ТВ-экран
+ * (`/display/<token>`) просит блокировку сам, независимо от неё. Поэтому
+ * источников два и они складываются: глобальная настройка и «удержания»
+ * страницей (`hold()`). Без этого эффект родительской оболочки, применяющий
+ * настройку (по умолчанию выключена), гасил бы блокировку экрана сразу после
+ * её запроса.
+ *
  * API нет в части браузеров (и в SSR) — тогда состояние `supported: false`,
  * приложение работает как обычно.
  */
@@ -30,7 +37,13 @@ export interface WakeLockState {
 }
 
 export interface WakeLockController {
+  /** Глобальная настройка «не выключать экран» (`ui-keep-awake`). */
   setEnabled(enabled: boolean): void;
+  /**
+   * Удержание блокировки страницей: возвращает функцию-освобождение.
+   * Экран стола держит её сам, чтобы ТВ не засыпал при выключенной настройке.
+   */
+  hold(): () => void;
   sync(): void;
   getState(): WakeLockState;
   subscribe(listener: () => void): () => void;
@@ -45,7 +58,11 @@ const SERVER_STATE: WakeLockState = {
 export function createWakeLockController(
   env: WakeLockEnvironment,
 ): WakeLockController {
-  let enabled = false;
+  let settingsEnabled = false;
+  let holds = 0;
+  // Причин держать экран две: настройка и удержание страницей. Блокировка
+  // нужна, пока жива хотя бы одна.
+  const shouldHold = () => settingsEnabled || holds > 0;
   let sentinel: WakeLockSentinelLike | null = null;
   let requesting = false;
   let state: WakeLockState = {
@@ -77,12 +94,12 @@ export function createWakeLockController(
   };
 
   const acquire = async (): Promise<void> => {
-    if (!enabled || !env.supported || requesting || sentinel) return;
+    if (!shouldHold() || !env.supported || requesting || sentinel) return;
     if (!env.isVisible()) return;
     requesting = true;
     try {
       const lock = await env.request();
-      if (!enabled) {
+      if (!shouldHold()) {
         await lock.release();
         return;
       }
@@ -93,8 +110,8 @@ export function createWakeLockController(
         sentinel = null;
         setState({ active: false });
         // Браузер отпускает блокировку при скрытии вкладки; вернувшись,
-        // запрашиваем снова, если настройка всё ещё включена.
-        if (enabled && env.isVisible()) void acquire();
+        // запрашиваем снова, если экран всё ещё должен бодрствовать.
+        if (shouldHold() && env.isVisible()) void acquire();
       });
     } catch {
       setState({ active: false, error: true });
@@ -104,7 +121,10 @@ export function createWakeLockController(
   };
 
   const sync = () => {
-    if (!enabled) return;
+    if (!shouldHold()) {
+      void release();
+      return;
+    }
     if (!env.isVisible()) {
       void release();
       return;
@@ -116,12 +136,21 @@ export function createWakeLockController(
 
   return {
     setEnabled(next: boolean) {
-      enabled = next;
-      if (!next) {
-        void release();
-        return;
-      }
-      void acquire();
+      if (settingsEnabled === next) return;
+      settingsEnabled = next;
+      if (shouldHold()) void acquire();
+      else void release();
+    },
+    hold() {
+      holds += 1;
+      if (holds === 1 && shouldHold()) void acquire();
+      let released = false;
+      return () => {
+        if (released) return;
+        released = true;
+        holds -= 1;
+        if (holds === 0 && !settingsEnabled) void release();
+      };
     },
     sync,
     getState: () => state,

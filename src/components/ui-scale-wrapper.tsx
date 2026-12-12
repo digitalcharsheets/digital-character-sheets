@@ -12,6 +12,8 @@ export function UIScaleWrapper({ children }: { children: ReactNode }) {
 
   // Настройка «не выключать экран» живёт в UI-настройках; сам блокировщик
   // переживает навигацию, потому что подключён здесь, а не на /settings.
+  // Это лишь одна из двух причин держать блокировку: экран стола держит её
+  // сам через hold(), поэтому его ТВ не засыпает при выключенной настройке.
   useEffect(() => {
     wakeLockController.setEnabled(keepScreenAwake);
   }, [keepScreenAwake]);
