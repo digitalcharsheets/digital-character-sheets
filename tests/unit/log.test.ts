@@ -12,12 +12,20 @@ describe('structured log', () => {
     vi.restoreAllMocks();
   });
 
-  it('скрывает share-токен в пути журнала', () => {
+  it('скрывает токены и коды приглашений в пути журнала', () => {
     expect(safeLogPath('/share/secret-token')).toBe('/share/[token]');
     expect(safeLogPath('/share/secret-token/extra')).toBe(
       '/share/[token]/extra',
     );
+    expect(safeLogPath('/display/ABCDEFGHIJKLMNOP')).toBe('/display/[token]');
+    expect(safeLogPath('/api/display/ABCDEFGHIJKLMNOP')).toBe(
+      '/api/display/[token]',
+    );
+    expect(safeLogPath('/join/ABCD1234')).toBe('/join/[code]');
     expect(safeLogPath('/character/abc')).toBe('/character/abc');
+    // Сами разделы без токена — не секрет.
+    expect(safeLogPath('/display')).toBe('/display');
+    expect(safeLogPath('/join')).toBe('/join');
   });
 
   it('принимает валидный request id и создаёт UUID вместо мусора', () => {

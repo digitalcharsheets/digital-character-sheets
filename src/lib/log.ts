@@ -18,9 +18,24 @@ export type LogFields = Record<string, unknown>;
 const SENSITIVE_KEY = /(password|secret|token|authorization|cookie|email)/i;
 const REQUEST_ID_RE = /^[A-Za-z0-9._-]{8,128}$/;
 
-/** Путь для журнала: share-токен — секрет, его сегмент заменяется. */
+/**
+ * Путь для журнала: сегменты-секреты заменяются. `share` и `display` несут
+ * bearer-токены, `join` — код приглашения: любой из них в логе равен утечке
+ * доступа, поэтому редакция общая и не зависит от того, какой роут её вызвал.
+ */
+const SECRET_PATH_RULES: ReadonlyArray<[RegExp, string]> = [
+  [/^\/share\/[^/]+(?=\/|$)/, '/share/[token]'],
+  [/^\/display\/[^/]+(?=\/|$)/, '/display/[token]'],
+  [/^\/api\/display\/[^/]+(?=\/|$)/, '/api/display/[token]'],
+  [/^\/join\/[^/]+(?=\/|$)/, '/join/[code]'],
+];
+
+/** Путь для журнала: токены экрана и коды приглашений в журнал не попадают. */
 export function safeLogPath(pathname: string): string {
-  return pathname.replace(/^\/share\/[^/]+(?=\/|$)/, '/share/[token]');
+  return SECRET_PATH_RULES.reduce(
+    (safe, [pattern, replacement]) => safe.replace(pattern, replacement),
+    pathname,
+  );
 }
 
 /** Принять входящий request id только в безопасной форме, иначе создать новый. */

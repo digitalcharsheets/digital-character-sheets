@@ -183,3 +183,26 @@ describe('next.config: кэш API списка', () => {
     ).toBe('no-store');
   });
 });
+
+describe('next.config: приватность столов и приглашений', () => {
+  const getRuleHeaders = async (source: string) => {
+    const headers = await nextConfig.headers?.();
+    const entry = headers!.find((item) => item.source === source);
+    expect(entry, `нет правила для ${source}`).toBeTruthy();
+    return new Map(entry!.headers.map((header) => [header.key, header.value]));
+  };
+
+  it('/join и /display закрыты от индексации, кэша и Referer', async () => {
+    for (const source of ['/join/:path*', '/display/:path*']) {
+      const headers = await getRuleHeaders(source);
+      expect(headers.get('X-Robots-Tag')).toContain('noindex');
+      expect(headers.get('Cache-Control')).toBe('no-store');
+      expect(headers.get('Referrer-Policy')).toBe('no-referrer');
+    }
+  });
+
+  it('/tables не индексируется', async () => {
+    const headers = await getRuleHeaders('/tables/:path*');
+    expect(headers.get('X-Robots-Tag')).toContain('noindex');
+  });
+});

@@ -242,6 +242,41 @@ const nextConfig: NextConfig = {
           { key: 'Referrer-Policy', value: 'no-referrer' },
         ],
       },
+      {
+        /*
+          Код приглашения — bearer-секрет в URL: страница подтверждения не
+          должна попадать в индекс, кэш или Referer внешнего сайта.
+        */
+        source: '/join/:path*',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' },
+          { key: 'Cache-Control', value: 'no-store' },
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+        ],
+      },
+      {
+        /*
+          Ссылка на экран — bearer-токен в URL. `metadata.robots` страницы
+          закрывает индексацию, но заголовки нужны и для кэша/Referer.
+        */
+        source: '/display/:path*',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' },
+          { key: 'Cache-Control', value: 'no-store' },
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+        ],
+      },
+      {
+        /*
+          HTML столов — приватный экран с составом партии и заметками:
+          индексировать его незачем. `Cache-Control: no-store` уже даёт
+          общее правило для HTML выше.
+        */
+        source: '/tables/:path*',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' },
+        ],
+      },
     ];
   },
 };
