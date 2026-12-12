@@ -51,7 +51,10 @@ button pan) and an inspector with per-scene initiative (enabled toggle, round,
 next/previous turn, manual values) plus manual current/max vitals for unlinked tokens (neutral “HP / Wounds” label, so
 the core stays game-agnostic). It saves with an explicit
 Save button / `Ctrl+S` plus a 60-second safety autosave and a conflict dialog on
-`409`; a scene edit never moves the party `rev`. Each scene has a
+`409`; a scene edit never moves the party `rev`. Unsaved edits are kept when the
+GM switches scenes (a save/discard dialog appears) or leaves the Scenes tab (the
+draft is restored from `sessionStorage` when the same scene revision is opened
+again), and clearing the folder field saves an explicit empty folder. Each scene has a
 `visibleToPlayers` switch (default off): players get a read-only Scenes tab
 listing only the scenes the GM opened, with hidden tokens and `showHp: false`
 vitals filtered by the server.
