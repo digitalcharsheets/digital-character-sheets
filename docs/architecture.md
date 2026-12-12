@@ -153,9 +153,10 @@ Sheet URLs are built by `characterPath()` in
 routes use `tablesPath()`/`tablePath()`. There is deliberately no redirect from
 the old root `/<id>` route, so bookmarks of that form now answer `404`.
 
-`/display/<token>` is the only core page outside `AppFrame`: it is full-bleed,
-without the header, footer or width tokens, because it fills a TV or a tablet
-at the table (see [parties.md](parties.md)).
+`/display/<token>` (the public TV screen) and `/share/<token>` (the guest sheet
+link) are the core pages outside `AppFrame`: they are full-bleed, without the
+header, footer or width tokens, because the TV fills a screen and the guest link
+is opened for one sheet (see [parties.md](parties.md)).
 
 ## Request flow
 

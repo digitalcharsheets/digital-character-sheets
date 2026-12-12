@@ -13,8 +13,10 @@ invites, documents) is described in [api.md](api.md) and
 
 ## Terms
 
-- A **table** (UI) is a party/campaign with one game edition. "Scene" and the TV
-  display are a separate phase; they are not part of this layer.
+- A **table** (UI) is a party/campaign with one game edition.
+- A **scene** is a vector map inside a table — floor, walls, water, tokens and
+  per-scene initiative; the TV screen shows the active one. Scenes belong to the
+  table layer and have their own API and storage.
 - A **member** is an account in a table. The role belongs to the membership, not
   to the account: the same user can be a GM at one table and a player at another.
 - A **grant** lets a table see a sheet. It belongs to the sheet owner; the GM
@@ -44,10 +46,12 @@ The dashboard, `/tables`, `/tables/[id]` and `/settings` use the standard conten
 width; the creation wizard uses the wide column and the join confirmation the
 auth column ([architecture.md](architecture.md#page-shell-and-widths)).
 
-The table’s **Scenes** tab opens as a **gallery**: one card per scene with a
-server-sanitized SVG preview (the same renderer as the editor), folder, shape
-and token counts, and an “on screen” badge. A card opens the scene in a
-full-screen read-only viewer (zoom, fit, `Esc` to close). The **Edit mode**
+For the GM the table’s **Scenes** tab opens as a **gallery**: one card per scene
+with a server-sanitized SVG preview (the same renderer as the editor), folder,
+shape and token counts, and an “on screen” badge. A card opens the scene in a
+full-screen read-only viewer (zoom, fit, `Esc` to close). A player’s read-only
+Scenes tab is simpler: the opened scenes are compact chips and the selected one
+renders inline — no gallery, edit mode or full-screen viewer. The **Edit mode**
 toggle (GM only, not on an archived table or a phone) reveals creation and
 ordering: a drag-and-drop scene list with folders; a card opens the scene in a
 full-screen editor over the whole app. On a tablet (768–1299 px) the properties panel becomes a slide-over opened
@@ -350,9 +354,11 @@ subtitle is either `subtitleParts` — translatable facts (`labelKey?`,
 `Adeptus Mechanicus · Sage` instead of a raw `role: sage` id — or the older
 plain `subtitleKey`/`subtitleValues` template. A condition may carry a free-text
 `title` for its tooltip (for example, the full list behind a “+N” overflow
-badge). The host does not know where a particular edition keeps HP, wounds or
-conditions, and the contract has no `initiative` field — turn order belongs to
-the display phase.
+badge). The HP bar and the token HP ring are built from the vital with
+`id: 'hp'`; a plugin that exposes health under another id (Dark Heresy uses
+`wounds`) shows that vital as text instead. Initiative lives in the scene record
+(`initiative`) and is rendered by the display layer; the summary contract does
+not carry turn order.
 
 The roster endpoint computes the summary server-side from the sheet it already
 reads for the visit card, so the UI does not issue one extra request per member.

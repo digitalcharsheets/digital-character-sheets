@@ -245,7 +245,8 @@ export const openApiDocument = {
           'Read-only display token: 16 Crockford characters in four groups, e.g. `ABCD-EFGH-JKMN-PQRS` (80 bits). Old 43-character base64url links keep resolving by hash until reissued. A wrong, revoked, expired or archived link answers the same `404`.',
         schema: {
           type: 'string',
-          pattern: '^[0-9A-HJKMNP-TV-Z]{4}(?:-[0-9A-HJKMNP-TV-Z]{4}){3}$',
+          pattern:
+            '^(?:[0-9A-HJKMNP-TV-Z]{4}(?:-[0-9A-HJKMNP-TV-Z]{4}){3}|[A-Za-z0-9_-]{43})$',
         },
       },
       SceneId: {

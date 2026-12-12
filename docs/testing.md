@@ -314,7 +314,7 @@ fixtures take the first installed plugin, `PARTY_TEST_SYSTEM`):
 | `tests/unit/api/party-idor-write.test.ts` | write matrix for `PATCH`, grants, notes/handouts/journal, invite, archive/restore and delete; a foreign `docId`/`sessionId` is not found inside the caller's party; the archived table is read-only |
 | `tests/unit/api/character-parties.test.ts` | owner-only `GET /api/characters/{id}/parties`, multi-table counts |
 | `tests/unit/api/party-join.test.ts` | `GET /join?code=` preview is non-mutating (no `uses` growth, no membership), `POST /join` idempotency and rate limit, `alreadyMember` |
-| `tests/unit/api/party-archive.test.ts` | owner-only archive/restore, `?archived=1` list split, `409 party_already_archived`/`party_not_archived`, `archivedBy` absent from every response, delete still moves to `.trash/parties`, no display route |
+| `tests/unit/api/party-archive.test.ts` | owner-only archive/restore, `?archived=1` list split, `409 party_already_archived`/`party_not_archived`, `archivedBy` absent from every response, delete still moves to `.trash/parties` |
 | `tests/unit/api/party-archive-readonly.test.ts` | archived read-only matrix: `PATCH`, invite, grants, notes/handouts and journal writes answer `403 party_archived`; card, archive list, roster and the sheet through a grant stay readable for both roles; the owner still deletes to trash |
 | `tests/unit/api/party-archive-invite.test.ts` | an archived party cannot issue or revoke an invite (`403 party_archived`); the status read stays allowed and never returns the code |
 | `tests/unit/parties-scenes.test.ts`, `parties-scenes-lifecycle.test.ts`, `parties-scenes-order.test.ts` | scene schema v2, v1 migration, ids/paths, create/update/delete under the party lock, reorder, active scene, quarantined files, limits |
@@ -324,7 +324,11 @@ fixtures take the first installed plugin, `PARTY_TEST_SYSTEM`):
 | `tests/unit/scene-view.test.ts` | gallery/viewer model: scene → SVG view keeps hidden tokens for the GM and drops scene metadata |
 | `tests/unit/scene-selection.test.ts` | marquee selection of shapes and tokens, Shift-click toggling, group bounds and clamped group move |
 | `tests/visual/scene-editor.spec.ts`, `scene-editor.tablet.spec.ts` | gallery, read-only viewer, full-screen editor, token panel, on-map shape panel, marquee group, tablet slide-over properties and dark/warm themes; axe serious/critical on the editor and viewer |
-| `tests/unit/display-view.test.ts` | public display allowlist: active scene, hidden tokens and `showHp:false` vitals filtered, NPC visibility, initiative rows, `ETag` body |
+| `tests/unit/api/display-payload.test.ts` | public display allowlist: active scene, hidden tokens and `showHp:false` vitals filtered, NPC visibility, initiative rows |
+| `tests/unit/api/display-screen.test.ts` | display screen access: `ETag`/`304`, revoke/archive/unknown token `404`, rate limit |
+| `tests/unit/api/party-display.test.ts` | display link lifecycle: issue/rotate/revoke, only the hash is stored, expiry, archived status `active:false` |
+| `tests/unit/api/display-visible.test.ts` | member-visible link path and `active:false` after revoke |
+| `tests/unit/display-view.test.ts` | helpers for the TV screen: token initials, HP parsing/ratio/tone from plugin vitals |
 | `tests/unit/export/portable-table-scenes.test.ts` | export 4.1 scenes (`characterId`, tokens, active scene), GM-note and unknown-field warnings |
 | `tests/unit/api/import-archived.test.ts` | archived sheets in the backup restore as active with the `archived_restored` warning |
 | `tests/unit/legal-tables.test.ts` | policy and terms name tables, recipients and retention in both locales; old false claim is gone |
