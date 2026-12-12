@@ -2001,6 +2001,7 @@ export const ruTranslations = {
   'scenes.saved': 'Сохранено',
   'scenes.saving': 'Сохраняем…',
   'scenes.toolSelect': 'Выбор',
+  'scenes.toolHand': 'Рука',
   'scenes.toolFloor': 'Пол',
   'scenes.toolWall': 'Стена',
   'scenes.toolDoor': 'Дверь',

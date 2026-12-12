@@ -103,6 +103,11 @@ test.describe('редактор сцен', () => {
         maxDiffPixelRatio: 0.02,
       });
 
+      // Esc снимает выделение, но не закрывает полноэкранный редактор.
+      await page.keyboard.press('Escape');
+      await expect(page.getByText('Selected token')).toHaveCount(0);
+      await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
+
       // Правка значений фигуры прямо на карте: мини-панель X/Y/W/H и роли.
       const rectBox = await page
         .locator('[data-primitive-kind="rect"]')
@@ -138,6 +143,21 @@ test.describe('редактор сцен', () => {
         maxDiffPixelRatio: 0.02,
       });
 
+      // Рука перемещает карту левой кнопкой, не меняя выделение.
+      await page.getByRole('button', { name: 'Hand' }).click();
+      const canvasBox = await page.getByTestId('scene-canvas').boundingBox();
+      expect(canvasBox).not.toBeNull();
+      await page.mouse.move(canvasBox!.x + 120, canvasBox!.y + 120);
+      await page.mouse.down();
+      await page.mouse.move(canvasBox!.x + 200, canvasBox!.y + 160);
+      await page.mouse.up();
+      // Esc в руке возвращает «Выбор», а не закрывает сцену.
+      await page.keyboard.press('Escape');
+      await expect(
+        page.getByRole('button', { name: 'Select' }),
+      ).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
+
       // «Готово» сохраняет черновик и возвращает в галерею.
       await page.getByTestId('scene-editor-done').click();
       await expect(page.getByTestId('scene-editor-overlay')).toHaveCount(0);
@@ -145,6 +165,14 @@ test.describe('редактор сцен', () => {
       await expect(
         page.getByTestId('scene-gallery-open').first(),
       ).toBeFocused();
+
+      // Без выделения и активного инструмента Esc по-прежнему закрывает сцену.
+      await page.getByTestId('scene-gallery-open').first().click();
+      await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
+      // После предыдущего выбора первый Esc снимает его, второй закрывает.
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('scene-editor-overlay')).toHaveCount(0);
     },
   );
 

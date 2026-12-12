@@ -1995,6 +1995,7 @@ export const enTranslations = {
   'scenes.saved': 'Saved',
   'scenes.saving': 'Saving…',
   'scenes.toolSelect': 'Select',
+  'scenes.toolHand': 'Hand',
   'scenes.toolFloor': 'Floor',
   'scenes.toolWall': 'Wall',
   'scenes.toolDoor': 'Door',

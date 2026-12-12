@@ -4,6 +4,7 @@ import {
   BrickWall,
   Circle,
   DoorOpen,
+  Hand,
   Maximize2,
   MousePointer2,
   Redo2,
@@ -35,6 +36,7 @@ const TOOLS: Array<{
   icon: typeof Square;
   label:
     | 'scenes.toolSelect'
+    | 'scenes.toolHand'
     | 'scenes.toolRect'
     | 'scenes.toolEllipse'
     | 'scenes.toolPolygon'
@@ -43,6 +45,7 @@ const TOOLS: Array<{
     | 'scenes.toolToken';
 }> = [
   { id: 'select', icon: MousePointer2, label: 'scenes.toolSelect' },
+  { id: 'hand', icon: Hand, label: 'scenes.toolHand' },
   { id: 'rect', icon: Square, label: 'scenes.toolRect' },
   { id: 'ellipse', icon: Circle, label: 'scenes.toolEllipse' },
   { id: 'polygon', icon: TriangleAlert, label: 'scenes.toolPolygon' },

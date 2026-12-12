@@ -259,19 +259,26 @@ export function SceneEditor({
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
       const target = event.target;
       if (
         target instanceof HTMLElement &&
-        (target.closest('input, textarea, select, [role="dialog"]') ||
-          target.isContentEditable)
+        (target.closest('input, textarea, select') || target.isContentEditable)
       ) {
         return;
       }
       // Открытый диалог (конфликт/несохранённый черновик) обрабатывает Esc сам;
-      // так же поступают inline-редакторы подписи и мини-панель фигуры.
-      if (document.querySelector('[role="alertdialog"]')) return;
-      if (document.querySelector('[data-shape-editor], [data-label-editor]')) {
+      // так же поступают inline-редакторы подписи, мини-панель фигуры и полигон.
+      if (
+        document.querySelector(
+          '[role="alertdialog"], [data-shape-editor], [data-label-editor], [data-polygon-active="true"]',
+        )
+      ) {
+        return;
+      }
+      if (tool === 'hand') {
+        event.preventDefault();
+        setTool('select');
         return;
       }
       void backToGallery();
@@ -281,7 +288,7 @@ export function SceneEditor({
       window.removeEventListener('keydown', onKeyDown);
       document.body.style.overflow = previousOverflow;
     };
-  }, [backToGallery, editorOpen]);
+  }, [backToGallery, editorOpen, tool]);
 
   // Фокус не уходит из полноэкранного редактора в интерфейс под ним.
   useEffect(() => {
@@ -730,6 +737,15 @@ export function SceneEditor({
           target.tagName === 'SELECT' ||
           target.isContentEditable);
       if (editing) return;
+      // Внутренние окна и незавершённые инструменты имеют приоритет над
+      // снятием выделения: иначе Esc закроет не то состояние.
+      if (
+        document.querySelector(
+          '[role="alertdialog"], [data-shape-editor], [data-label-editor], [data-polygon-active="true"]',
+        )
+      ) {
+        return;
+      }
       const modifier = event.metaKey || event.ctrlKey;
       // Сочетания — по `event.code`, а не `event.key`: в русской раскладке
       // физическая S даёт «ы», и Ctrl+S/Ctrl+Z переставали работать.
@@ -775,7 +791,13 @@ export function SceneEditor({
         return;
       }
       if (event.key === 'Escape') {
-        setSelection(null);
+        // Если отменять нечего, не перехватываем Esc: его обработает
+        // глобальный выход из полноэкранного редактора.
+        if (!selection && tool !== 'hand') return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (tool === 'hand') setTool('select');
+        else setSelection(null);
         return;
       }
       if (event.key === 'Delete' || event.key === 'Backspace') {
@@ -796,8 +818,8 @@ export function SceneEditor({
         duplicateSelection();
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [
     copySelection,
     deleteSelection,
@@ -809,6 +831,8 @@ export function SceneEditor({
     saveNow,
     scene,
     selection,
+    setTool,
+    tool,
     undoEdit,
   ]);
 

@@ -368,6 +368,7 @@ export function SceneCanvas({
         finishPolygon();
       } else if (event.key === 'Escape') {
         event.preventDefault();
+        event.stopImmediatePropagation();
         setPolyPoints([]);
         setHoverPoint(null);
       } else if (event.key === 'Backspace') {
@@ -375,8 +376,8 @@ export function SceneCanvas({
         setPolyPoints((current) => current.slice(0, -1));
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [finishPolygon, polyPoints.length]);
 
   const commitLabelEditing = useCallback(
@@ -393,7 +394,10 @@ export function SceneCanvas({
 
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (readOnly) return;
-    if (event.button === 1 || (spacePressed && event.button === 0)) {
+    if (
+      event.button === 1 ||
+      (event.button === 0 && (spacePressed || tool === 'hand'))
+    ) {
       event.preventDefault();
       event.currentTarget.setPointerCapture(event.pointerId);
       setDrag({
@@ -670,10 +674,14 @@ export function SceneCanvas({
   useEffect(() => {
     if (!shapeEditing) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setShapeEditing(null);
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        setShapeEditing(null);
+      }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [shapeEditing]);
 
   const shapeTarget = shapeEditing
@@ -695,6 +703,7 @@ export function SceneCanvas({
     <div
       ref={containerRef}
       data-testid="scene-canvas"
+      data-polygon-active={polyPoints.length > 0 ? 'true' : undefined}
       role="application"
       style={{
         backgroundColor:
@@ -708,7 +717,7 @@ export function SceneCanvas({
       className={cn(
         'relative h-full w-full touch-none overflow-hidden rounded-lg',
         readOnly && 'pointer-events-none',
-        spacePressed &&
+        (tool === 'hand' || spacePressed) &&
           (drag?.kind === 'pan' ? 'cursor-grabbing' : 'cursor-grab'),
       )}
       onPointerDown={handlePointerDown}

@@ -4,7 +4,14 @@ import type { ScenePrimitiveRole } from '@/lib/parties/scene-types';
 
 /** Геометрические инструменты: роль поверхности выбирается отдельно. */
 export type SceneTool =
-  'select' | 'rect' | 'ellipse' | 'polygon' | 'line' | 'label' | 'token';
+  | 'select'
+  | 'hand'
+  | 'rect'
+  | 'ellipse'
+  | 'polygon'
+  | 'line'
+  | 'label'
+  | 'token';
 
 export const SCENE_ROLES: ScenePrimitiveRole[] = [
   'floor',
