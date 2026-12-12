@@ -15,11 +15,7 @@ export const SCENE_ROLES: ScenePrimitiveRole[] = [
   'decor',
 ];
 
-export type SceneSelection =
-  | { kind: 'token'; id: string }
-  /** Несколько фигур для перемещения и булевых операций. */
-  | { kind: 'primitive'; ids: string[] }
-  | null;
+export type { SceneSelection } from '@/lib/parties/scene-selection';
 
 /** Масштаб и панорама канваса редактора; запоминаются на сцену в сессии. */
 export interface SceneView {

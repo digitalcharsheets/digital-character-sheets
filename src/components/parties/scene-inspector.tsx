@@ -45,6 +45,11 @@ import {
   updateTokenManualVitals,
 } from '@/lib/parties/scene-edit';
 import { SCENE_LIMITS } from '@/lib/parties/scene-limits';
+import {
+  primitiveIdsOf,
+  selectionCount,
+  tokenIdsOf,
+} from '@/lib/parties/scene-selection';
 import type {
   SceneBackground,
   SceneGridUnit,
@@ -180,6 +185,8 @@ export function SceneInspector({
   onBoolean,
   canBoolean,
   onDuplicate,
+  onApplyRole,
+  onMoveLayer,
   dirty,
   onSave,
   tab = 'properties',
@@ -198,6 +205,8 @@ export function SceneInspector({
   onBoolean: (kind: 'merge' | 'subtract') => void;
   canBoolean: boolean;
   onDuplicate: () => void;
+  onApplyRole: (role: ScenePrimitiveRole) => void;
+  onMoveLayer: (direction: 'forward' | 'backward') => void;
   /** Черновик отличается от сохранённого: подсказка в инициативе. */
   dirty?: boolean;
   onSave?: () => void;
@@ -210,15 +219,17 @@ export function SceneInspector({
     selection?.kind === 'token'
       ? (scene.tokens.find((token) => token.id === selection.id) ?? null)
       : null;
-  const selectedPrimitives =
-    selection?.kind === 'primitive'
-      ? scene.primitives.filter((primitive) =>
-          selection.ids.includes(primitive.id),
-        )
-      : [];
+  const selectedPrimitiveIds = new Set(primitiveIdsOf(selection));
+  const selectedTokenIds = new Set(tokenIdsOf(selection));
+  const selectedPrimitives = scene.primitives.filter((primitive) =>
+    selectedPrimitiveIds.has(primitive.id),
+  );
+  const selectedTokens = scene.tokens.filter((token) =>
+    selectedTokenIds.has(token.id),
+  );
   const selectedPrimitive =
     selectedPrimitives.length === 1 ? selectedPrimitives[0] : null;
-  const multipleSelected = selectedPrimitives.length > 1;
+  const multipleSelected = selectionCount(selection) > 1;
 
   const geometryItems =
     selectedPrimitive?.kind === 'rect'
@@ -484,7 +495,7 @@ export function SceneInspector({
               ? t('scenes.selectedToken')
               : multipleSelected
                 ? t('scenes.multiSelection', {
-                    count: selectedPrimitives.length,
+                    count: selectionCount(selection),
                   })
                 : selectedPrimitive
                   ? t('scenes.selectedPrimitive')
@@ -745,7 +756,7 @@ export function SceneInspector({
           ) : null}
 
           {multipleSelected ? (
-            <div className="mt-2 space-y-2">
+            <div className="mt-2 space-y-3">
               <ul className="space-y-1 text-xs">
                 {selectedPrimitives.map((primitive) => (
                   <li
@@ -760,40 +771,84 @@ export function SceneInspector({
                     </span>
                   </li>
                 ))}
+                {selectedTokens.map((token) => (
+                  <li
+                    key={token.id}
+                    className="text-muted-foreground flex items-center justify-between gap-2"
+                  >
+                    <span>{t('scenes.toolToken')}</span>
+                    <span>{token.label}</span>
+                  </li>
+                ))}
               </ul>
-              <div className="flex flex-wrap gap-1.5">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={readOnly || !canBoolean}
-                  onClick={() => onBoolean('merge')}
-                >
-                  {t('scenes.merge')}
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={readOnly || !canBoolean}
-                  onClick={() => onBoolean('subtract')}
-                >
-                  {t('scenes.subtract')}
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={readOnly}
-                  onClick={onDuplicate}
-                >
-                  <Copy className="h-3.5 w-3.5" aria-hidden />
-                  {t('scenes.duplicate')}
-                </Button>
-              </div>
-              <p className="text-muted-foreground text-xs">
-                {t('scenes.booleanHint')}
-              </p>
+
+              {selectedPrimitives.length > 0 ? (
+                <>
+                  <div className="space-y-1">
+                    <Label>{t('scenes.roleLabel')}</Label>
+                    <div className="flex flex-wrap gap-1">
+                      {SCENE_ROLES.map((role) => (
+                        <Button
+                          key={role}
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={readOnly}
+                          onClick={() => onApplyRole(role)}
+                        >
+                          {t(ROLE_LABELS[role])}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={readOnly}
+                      onClick={() => onMoveLayer('forward')}
+                    >
+                      <ArrowUp className="h-3.5 w-3.5" aria-hidden />
+                      {t('scenes.layerForward')}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={readOnly}
+                      onClick={() => onMoveLayer('backward')}
+                    >
+                      <ArrowDown className="h-3.5 w-3.5" aria-hidden />
+                      {t('scenes.layerBackward')}
+                    </Button>
+                  </div>
+                </>
+              ) : null}
+
+              {selectedPrimitives.length > 1 ? (
+                <div className="flex flex-wrap gap-1.5">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={readOnly || !canBoolean}
+                    onClick={() => onBoolean('merge')}
+                  >
+                    {t('scenes.merge')}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={readOnly || !canBoolean}
+                    onClick={() => onBoolean('subtract')}
+                  >
+                    {t('scenes.subtract')}
+                  </Button>
+                </div>
+              ) : null}
+
               <div className="flex flex-wrap gap-1.5">
                 <Button
                   type="button"
@@ -816,6 +871,11 @@ export function SceneInspector({
                   {t('scenes.deleteSelection')}
                 </Button>
               </div>
+              {selectedPrimitives.length > 1 ? (
+                <p className="text-muted-foreground text-xs">
+                  {t('scenes.booleanHint')}
+                </p>
+              ) : null}
             </div>
           ) : null}
 

@@ -32,6 +32,8 @@ interface SceneSvgProps {
   turnTokenId?: string | null;
   /** Выбранные в редакторе примитивы: показываются пунктирной рамкой. */
   selectedPrimitiveIds?: string[];
+  /** Выбранные токены: рамка вокруг клетки токена. */
+  selectedTokenIds?: string[];
   /** Углы масштаба выбранной фигуры (в клетках). */
   resizeHandles?: ScenePoint[];
   /** memberId → цвет профиля для PC-токенов в редакторе. */
@@ -314,6 +316,7 @@ export function SceneSvg({
   scene,
   turnTokenId,
   selectedPrimitiveIds,
+  selectedTokenIds,
   resizeHandles,
   className,
 }: SceneSvgProps) {
@@ -408,6 +411,26 @@ export function SceneSvg({
           active={token.id === turnTokenId}
         />
       ))}
+      {(selectedTokenIds ?? []).map((tokenId) => {
+        const token = scene.tokens.find((item) => item.id === tokenId);
+        if (!token) return null;
+        const pad = CELL * 0.12;
+        return (
+          <rect
+            key={`token-selection-${tokenId}`}
+            data-testid="token-selection"
+            x={token.x * CELL - pad}
+            y={token.y * CELL - pad}
+            width={token.size * CELL + pad * 2}
+            height={token.size * CELL + pad * 2}
+            fill="none"
+            stroke={SCENE_PALETTE.markerLabel}
+            strokeWidth={CELL * 0.07}
+            strokeDasharray={`${CELL * 0.16} ${CELL * 0.1}`}
+            rx={CELL * 0.2}
+          />
+        );
+      })}
     </svg>
   );
 }

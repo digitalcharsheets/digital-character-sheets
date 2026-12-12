@@ -80,6 +80,23 @@ test.describe('редактор сцен', () => {
         mask: [page.getByTestId('display-link-url')],
         maskColor: '#e2e2e6',
       });
+      // Рамка по всей карте выделяет фигуры и токены; панель показывает
+      // групповые действия, а не свойства одного объекта.
+      const canvas = page.getByTestId('scene-canvas');
+      const box = await canvas.boundingBox();
+      expect(box).not.toBeNull();
+      await page.mouse.move(box!.x + 4, box!.y + 4);
+      await page.mouse.down();
+      await page.mouse.move(box!.x + box!.width - 4, box!.y + box!.height - 4, {
+        steps: 8,
+      });
+      await page.mouse.up();
+      await expect(page.getByText(/Selected: \d+/)).toBeVisible();
+      await expect(page.getByTestId('token-selection').first()).toBeVisible();
+      await screenshotPage(page, 'scene-editor-multiselect-en.png', {
+        maskColor: '#e2e2e6',
+      });
+
       // «Готово» сохраняет черновик и возвращает в галерею.
       await page.getByTestId('scene-editor-done').click();
       await expect(page.getByTestId('scene-editor-overlay')).toHaveCount(0);

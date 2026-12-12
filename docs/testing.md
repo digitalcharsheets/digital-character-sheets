@@ -322,6 +322,7 @@ fixtures take the first installed plugin, `PARTY_TEST_SYSTEM`):
 | `tests/unit/scene-edit*.test.ts`, `scene-boolean.test.ts` | editor operations: move/resize/rotate, labels, tokens, initiative, line widths/dashes, one-shot polygon booleans |
 | `tests/unit/scene-save-body.test.ts`, `scene-draft-storage.test.ts` | `If-Match` helpers, saved revision reconciliation, sessionStorage draft restore/clear |
 | `tests/unit/scene-view.test.ts` | gallery/viewer model: scene → SVG view keeps hidden tokens for the GM and drops scene metadata |
+| `tests/unit/scene-selection.test.ts` | marquee selection of shapes and tokens, Shift-click toggling, group bounds and clamped group move |
 | `tests/unit/display-view.test.ts` | public display allowlist: active scene, hidden tokens and `showHp:false` vitals filtered, NPC visibility, initiative rows, `ETag` body |
 | `tests/unit/export/portable-table-scenes.test.ts` | export 4.1 scenes (`characterId`, tokens, active scene), GM-note and unknown-field warnings |
 | `tests/unit/api/import-archived.test.ts` | archived sheets in the backup restore as active with the `archived_restored` warning |

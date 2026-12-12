@@ -31,11 +31,13 @@ import {
   insertPrimitives,
   removePrimitive,
   removeToken,
+  reorderPrimitives,
   scenePointCount,
   sceneWithinLimits,
 } from '@/lib/parties/scene-edit';
 import { SCENE_LIMITS } from '@/lib/parties/scene-limits';
 import { sceneIfMatch } from '@/lib/parties/scene-save-body';
+import { primitiveIdsOf, tokenIdsOf } from '@/lib/parties/scene-selection';
 import type {
   ScenePrimitive,
   ScenePrimitiveRole,
@@ -582,27 +584,55 @@ export function SceneEditor({
 
   const deleteSelection = useCallback(() => {
     if (!scene || !selection) return;
-    if (selection.kind === 'token') {
-      mutate(removeToken(scene, selection.id));
-    } else if (selection.ids.length === 1) {
-      mutate(removePrimitive(scene, selection.ids[0]));
+    const primitiveIds = primitiveIdsOf(selection);
+    const tokenIds = tokenIdsOf(selection);
+    if (primitiveIds.length === 1 && tokenIds.length === 0) {
+      mutate(removePrimitive(scene, primitiveIds[0]));
+    } else if (tokenIds.length === 1 && primitiveIds.length === 0) {
+      mutate(removeToken(scene, tokenIds[0]));
     } else {
-      const ids = new Set(selection.ids);
+      const primitives = new Set(primitiveIds);
+      const tokens = new Set(tokenIds);
       mutate({
         ...scene,
         primitives: scene.primitives.filter(
-          (primitive) => !ids.has(primitive.id),
+          (primitive) => !primitives.has(primitive.id),
         ),
+        tokens: scene.tokens.filter((token) => !tokens.has(token.id)),
       });
     }
     setSelection(null);
   }, [mutate, scene, selection]);
 
+  const applySelectionRole = useCallback(
+    (role: ScenePrimitiveRole) => {
+      if (!scene) return;
+      const ids = new Set(primitiveIdsOf(selection));
+      if (ids.size === 0) return;
+      mutate({
+        ...scene,
+        primitives: scene.primitives.map((primitive) =>
+          ids.has(primitive.id) ? { ...primitive, role } : primitive,
+        ),
+      });
+    },
+    [mutate, scene, selection],
+  );
+
+  const moveSelectionLayer = useCallback(
+    (direction: 'forward' | 'backward') => {
+      if (!scene) return;
+      const ids = primitiveIdsOf(selection);
+      if (ids.length === 0) return;
+      mutate(reorderPrimitives(scene, ids, direction));
+    },
+    [mutate, scene, selection],
+  );
+
   const selectedPrimitives = useCallback((): ScenePrimitive[] => {
-    if (!scene || selection?.kind !== 'primitive') return [];
-    return scene.primitives.filter((primitive) =>
-      selection.ids.includes(primitive.id),
-    );
+    if (!scene) return [];
+    const ids = new Set(primitiveIdsOf(selection));
+    return scene.primitives.filter((primitive) => ids.has(primitive.id));
   }, [scene, selection]);
 
   const copySelection = useCallback(() => {
@@ -618,25 +648,41 @@ export function SceneEditor({
 
   const duplicateSelection = useCallback(() => {
     if (!scene || !selection) return;
-    if (selection.kind === 'token') {
-      const { scene: next, ids } = duplicateTokens(scene, [selection.id]);
-      if (ids.length === 0) return;
-      mutate(next);
-      setSelection({ kind: 'token', id: ids[0] });
-      return;
-    }
-    const { scene: next, ids } = duplicatePrimitives(scene, selection.ids);
-    if (ids.length === 0) return;
+    const tokenIds = tokenIdsOf(selection);
+    const primitiveIds = primitiveIdsOf(selection);
+    let next = scene;
+    const tokens = tokenIds.length > 0 ? duplicateTokens(next, tokenIds) : null;
+    if (tokens) next = tokens.scene;
+    const primitives =
+      primitiveIds.length > 0 ? duplicatePrimitives(next, primitiveIds) : null;
+    if (primitives) next = primitives.scene;
+    if (!tokens && !primitives) return;
     mutate(next);
-    setSelection({ kind: 'primitive', ids });
+    if (tokens && primitives) {
+      setSelection({
+        kind: 'mixed',
+        primitiveIds: primitives.ids,
+        tokenIds: tokens.ids,
+      });
+    } else if (tokens) {
+      setSelection(
+        tokens.ids.length === 1
+          ? { kind: 'token', id: tokens.ids[0] }
+          : { kind: 'mixed', primitiveIds: [], tokenIds: tokens.ids },
+      );
+    } else if (primitives) {
+      setSelection({ kind: 'primitive', ids: primitives.ids });
+    }
   }, [mutate, scene, selection]);
 
   const applyBoolean = (kind: 'merge' | 'subtract') => {
-    if (!scene || selection?.kind !== 'primitive') return;
+    if (!scene) return;
+    const ids = primitiveIdsOf(selection);
+    if (ids.length < 2) return;
     const result =
       kind === 'merge'
-        ? mergePrimitives(scene, selection.ids)
-        : subtractPrimitives(scene, selection.ids);
+        ? mergePrimitives(scene, ids)
+        : subtractPrimitives(scene, ids);
     if (!result) {
       toast({ variant: 'destructive', title: t('scenes.booleanFailed') });
       return;
@@ -1119,11 +1165,10 @@ export function SceneEditor({
                 onSceneChange={mutate}
                 onDeleteSelection={deleteSelection}
                 onBoolean={applyBoolean}
-                canBoolean={canBoolean(
-                  scene,
-                  selection?.kind === 'primitive' ? selection.ids : [],
-                )}
+                canBoolean={canBoolean(scene, primitiveIdsOf(selection))}
                 onDuplicate={duplicateSelection}
+                onApplyRole={applySelectionRole}
+                onMoveLayer={moveSelectionLayer}
                 onShowActive={() => void showActive()}
                 onDeleteScene={() => void deleteScene()}
               />

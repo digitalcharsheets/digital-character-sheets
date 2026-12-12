@@ -19,7 +19,6 @@ import {
   makePolyline,
   makeRect,
   makeToken,
-  movePrimitivesInGrid,
   moveToken,
   primitiveAtPoint,
   primitiveBounds,
@@ -29,6 +28,17 @@ import {
   updateLabelText,
   type ResizeCorner,
 } from '@/lib/parties/scene-edit';
+import {
+  marqueeRect,
+  marqueeSelection,
+  primitiveIdsOf,
+  selectionBounds,
+  selectionCount,
+  togglePrimitiveInSelection,
+  toggleTokenInSelection,
+  tokenIdsOf,
+  translateSelectionInGrid,
+} from '@/lib/parties/scene-selection';
 import type {
   SceneLabelPrimitive,
   ScenePoint,
@@ -83,8 +93,13 @@ type DragState =
   | {
       kind: 'move';
       preview: SceneRecord;
-      primitiveIds: string[];
+      selection: SceneSelection;
       start: ScenePoint;
+    }
+  | {
+      kind: 'marquee';
+      start: ScenePoint;
+      current: ScenePoint;
     }
   | { kind: 'draw'; preview: SceneRecord; start: ScenePoint }
   | {
@@ -258,7 +273,10 @@ export function SceneCanvas({
     };
   }, []);
 
-  const selectedIds = selection?.kind === 'primitive' ? selection.ids : [];
+  const selectedIds = primitiveIdsOf(selection);
+  const selectedTokenIds = tokenIdsOf(selection);
+  const groupBounds =
+    selectionCount(selection) > 1 ? selectionBounds(scene, selection) : null;
   const selectedPrimitives = scene.primitives.filter((primitive) =>
     selectedIds.includes(primitive.id),
   );
@@ -376,9 +394,29 @@ export function SceneCanvas({
 
       const token = tokenAtPoint(scene, point);
       if (token) {
-        onSelect({ kind: 'token', id: token.id });
+        if (event.shiftKey) {
+          onSelect(toggleTokenInSelection(selection, token.id));
+          return;
+        }
+        const inGroup =
+          selection !== null &&
+          selectionCount(selection) > 1 &&
+          selectedTokenIds.includes(token.id);
+        const nextSelection: SceneSelection = inGroup
+          ? selection
+          : { kind: 'token', id: token.id };
+        onSelect(nextSelection);
         event.currentTarget.setPointerCapture(event.pointerId);
-        setDrag({ kind: 'token', preview: scene, tokenId: token.id });
+        if (inGroup) {
+          setDrag({
+            kind: 'move',
+            preview: scene,
+            selection: nextSelection,
+            start: snapped,
+          });
+        } else {
+          setDrag({ kind: 'token', preview: scene, tokenId: token.id });
+        }
         setPreviewScene(scene);
         return;
       }
@@ -386,27 +424,31 @@ export function SceneCanvas({
       const primitive = primitiveAtPoint(scene, point, 0.2);
       if (primitive) {
         if (event.shiftKey) {
-          const next = selectedIds.includes(primitive.id)
-            ? selectedIds.filter((id) => id !== primitive.id)
-            : [...selectedIds, primitive.id];
-          onSelect(next.length === 0 ? null : { kind: 'primitive', ids: next });
+          onSelect(togglePrimitiveInSelection(selection, primitive.id));
           return;
         }
-        const ids = selectedIds.includes(primitive.id)
-          ? selectedIds
-          : [primitive.id];
-        onSelect({ kind: 'primitive', ids });
+        const inGroup =
+          selection !== null &&
+          selectionCount(selection) > 1 &&
+          selectedIds.includes(primitive.id);
+        const nextSelection: SceneSelection = inGroup
+          ? selection
+          : { kind: 'primitive', ids: [primitive.id] };
+        onSelect(nextSelection);
         event.currentTarget.setPointerCapture(event.pointerId);
         setDrag({
           kind: 'move',
           preview: scene,
-          primitiveIds: ids,
+          selection: nextSelection,
           start: snapped,
         });
         setPreviewScene(scene);
         return;
       }
+      // Пустое место: тянем рамку выделения, а не просто сбрасываем выбор.
       if (!event.shiftKey) onSelect(null);
+      event.currentTarget.setPointerCapture(event.pointerId);
+      setDrag({ kind: 'marquee', start: snapped, current: snapped });
       return;
     }
 
@@ -478,12 +520,17 @@ export function SceneCanvas({
       return;
     }
 
+    if (drag.kind === 'marquee') {
+      setDrag({ ...drag, current: clampScenePoint(point, scene.grid) });
+      return;
+    }
+
     if (drag.kind === 'move') {
       const target = clampScenePoint(point, scene.grid);
       setPreviewScene(
-        movePrimitivesInGrid(
+        translateSelectionInGrid(
           drag.preview,
-          drag.primitiveIds,
+          drag.selection,
           target.x - drag.start.x,
           target.y - drag.start.y,
         ),
@@ -515,6 +562,12 @@ export function SceneCanvas({
   const finishDrag = () => {
     if (!drag) return;
     if (drag.kind === 'pan') {
+      setDrag(null);
+      return;
+    }
+    if (drag.kind === 'marquee') {
+      const rect = marqueeRect(drag.start, drag.current, scene.grid);
+      onSelect(marqueeSelection(scene, rect));
       setDrag(null);
       return;
     }
@@ -609,9 +662,27 @@ export function SceneCanvas({
         <SceneSvg
           scene={shown}
           selectedPrimitiveIds={selectedIds}
+          selectedTokenIds={selectedTokenIds}
           resizeHandles={readOnly ? undefined : resizeHandlePoints}
           memberColors={memberColors}
         />
+        {drag?.kind === 'marquee'
+          ? (() => {
+              const rect = marqueeRect(drag.start, drag.current, scene.grid);
+              return (
+                <div
+                  className="border-primary bg-primary/10 pointer-events-none absolute border"
+                  style={{
+                    left: rect.x * SCENE_CELL_PX,
+                    top: rect.y * SCENE_CELL_PX,
+                    width: rect.w * SCENE_CELL_PX,
+                    height: rect.h * SCENE_CELL_PX,
+                  }}
+                  data-testid="scene-marquee"
+                />
+              );
+            })()
+          : null}
       </div>
       {labelEditing ? (
         <div

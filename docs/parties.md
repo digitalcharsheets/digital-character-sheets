@@ -58,6 +58,12 @@ background, player visibility and the display link) and **Turns**
 (conflict/error keeps the editor open) and returns to the gallery. Phone and
 archived tables stay read-only.
 
+Inside the editor, dragging on empty space draws a selection marquee that
+picks up shapes and tokens together; Shift-click toggles a single object. The
+group panel can move, duplicate and delete the selection, change the layer
+order and apply a surface role to every selected shape (layer and role stay
+shape-only; group scale/rotation is out of scope for this version).
+
 The editor itself is a vector canvas
 (rectangle, ellipse, polygon, line, label, token; drag, resize, layers,
 opacity, line thickness, boolean merge/subtract; wheel zoom and Space/middle-

@@ -343,7 +343,7 @@ export function primitiveAtPoint(
   return null;
 }
 
-function translatePrimitive(
+export function translatePrimitive(
   primitive: ScenePrimitive,
   dx: number,
   dy: number,
@@ -657,6 +657,47 @@ export function removePrimitive(scene: SceneRecord, id: string): SceneRecord {
     ...scene,
     primitives: scene.primitives.filter((primitive) => primitive.id !== id),
   };
+}
+
+/**
+ * Поднять/опустить группу фигур, сохраняя их взаимный порядок. Один шаг —
+ * обмен с ближайшим невыделенным соседом; так группа не «схлопывается» и не
+ * перескакивает через чужие фигуры.
+ */
+export function reorderPrimitives(
+  scene: SceneRecord,
+  ids: string[],
+  direction: 'forward' | 'backward',
+): SceneRecord {
+  const selected = new Set(ids);
+  if (selected.size === 0) return scene;
+  const primitives = [...scene.primitives];
+  if (direction === 'forward') {
+    for (let index = primitives.length - 2; index >= 0; index -= 1) {
+      if (
+        selected.has(primitives[index].id) &&
+        !selected.has(primitives[index + 1].id)
+      ) {
+        [primitives[index], primitives[index + 1]] = [
+          primitives[index + 1],
+          primitives[index],
+        ];
+      }
+    }
+  } else {
+    for (let index = 1; index < primitives.length; index += 1) {
+      if (
+        selected.has(primitives[index].id) &&
+        !selected.has(primitives[index - 1].id)
+      ) {
+        [primitives[index], primitives[index - 1]] = [
+          primitives[index - 1],
+          primitives[index],
+        ];
+      }
+    }
+  }
+  return { ...scene, primitives };
 }
 
 /** Поднять/опустить примитив в массиве (порядок = z-order). */
