@@ -49,19 +49,25 @@ test.describe('редактор сцен', () => {
       await page.getByTestId('scenes-edit-mode').click();
       await expect(page.getByTestId('scene-list-item')).toHaveCount(1);
       await page.getByTestId('scene-gallery-open').first().click();
+      await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
       await expect(page.getByTestId('scene-canvas')).toBeVisible();
-      await expect(page.getByTestId('display-link-box')).toContainText(
-        'The link is active.',
-      );
       // Зум редактора: кнопка/проценты/сброс к «Вписать». После проверки
       // возвращаем 100%, чтобы кадр снимался в исходном масштабе.
       await page.getByRole('button', { name: 'Zoom in' }).click();
       await expect(page.getByText('125%')).toBeVisible();
       await page.getByRole('button', { name: 'Fit to view' }).click();
       await expect(page.getByText('100%')).toBeVisible();
+      // Настройки сцены и ссылка экрана живут на вкладке «Сцена».
+      const overlay = page.getByTestId('scene-editor-overlay');
+      await overlay.getByRole('tab', { name: 'Scene' }).click();
+      await expect(page.getByTestId('display-link-box')).toContainText(
+        'The link is active.',
+      );
+      await overlay.getByRole('tab', { name: 'Turns' }).click();
       await expect(
         page.getByRole('switch', { name: 'Initiative' }),
       ).toHaveCount(1);
+      await overlay.getByRole('tab', { name: 'Properties' }).click();
       await expectNoRawI18nKeys(page, 'редактор сцен (en)');
       await expectNoHorizontalOverflow(page);
       expect(
@@ -74,6 +80,10 @@ test.describe('редактор сцен', () => {
         mask: [page.getByTestId('display-link-url')],
         maskColor: '#e2e2e6',
       });
+      // «Готово» сохраняет черновик и возвращает в галерею.
+      await page.getByTestId('scene-editor-done').click();
+      await expect(page.getByTestId('scene-editor-overlay')).toHaveCount(0);
+      await expect(page.getByTestId('scenes-gallery')).toBeVisible();
     },
   );
 

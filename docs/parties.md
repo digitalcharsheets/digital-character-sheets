@@ -49,8 +49,14 @@ server-sanitized SVG preview (the same renderer as the editor), folder, shape
 and token counts, and an “on screen” badge. A card opens the scene in a
 full-screen read-only viewer (zoom, fit, `Esc` to close). The **Edit mode**
 toggle (GM only, not on an archived table or a phone) reveals creation and
-ordering: a drag-and-drop scene list with folders, plus the editor for the
-selected scene. Phone and archived tables stay read-only.
+ordering: a drag-and-drop scene list with folders; a card opens the scene in a
+full-screen editor over the whole app. The editor header carries the save
+state, undo/redo, Save and Done, and the right panel has three tabs:
+**Properties** (the selected shape or token), **Scene** (name, folder, grid,
+background, player visibility and the display link) and **Turns**
+(initiative). Closing the editor via Done or `Esc` saves a dirty draft first
+(conflict/error keeps the editor open) and returns to the gallery. Phone and
+archived tables stay read-only.
 
 The editor itself is a vector canvas
 (rectangle, ellipse, polygon, line, label, token; drag, resize, layers,

@@ -42,6 +42,7 @@ import type {
   SceneSummaryView,
 } from '@/lib/parties/scene-types';
 import type { RosterEntryView } from '@/lib/parties/types';
+import { cn } from '@/lib/utils';
 
 import { DisplayLinkBox } from './display-link-box';
 import { SceneCanvas } from './scene-canvas';
@@ -98,6 +99,10 @@ export function SceneEditor({
   const [editMode, setEditMode] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
   const [viewerId, setViewerId] = useState<string | null>(null);
+  const [panelTab, setPanelTab] = useState<
+    'properties' | 'scene' | 'initiative'
+  >('properties');
+  const focusBeforeEditor = useRef<HTMLElement | null>(null);
 
   const [list, setList] = useState<SceneListData | null>(null);
   const [listError, setListError] = useState(false);
@@ -192,6 +197,10 @@ export function SceneEditor({
   }, []);
 
   const openEditor = useCallback((id: string) => {
+    focusBeforeEditor.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
     setSelectedId(id);
     setEditMode(true);
     setEditorOpen(true);
@@ -218,7 +227,35 @@ export function SceneEditor({
       if (!saved) return;
     }
     setEditorOpen(false);
+    window.setTimeout(() => focusBeforeEditor.current?.focus(), 0);
   }, [readOnly, saveController]);
+
+  // Полноэкранный редактор: блокируем прокрутку страницы и закрываем по Esc
+  // с тем же сохранением, что и кнопка «Готово».
+  useEffect(() => {
+    if (!editorOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.closest('input, textarea, select, [role="dialog"]') ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      // Открытый диалог (конфликт/несохранённый черновик) обрабатывает Esc сам.
+      if (document.querySelector('[role="alertdialog"]')) return;
+      void backToGallery();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [backToGallery, editorOpen]);
 
   // Переключение сцены с несохранёнными правками: сначала спрашиваем, потом
   // грузим другую сцену (loadScene сбросил бы черновик молча).
@@ -853,133 +890,134 @@ export function SceneEditor({
   }
 
   return (
-    <div data-testid="scene-editor" className="space-y-3">
-      {readOnly ? (
-        <Alert>
-          <AlertDescription>
-            {archived ? t('scenes.archived') : t('scenes.mobileReadOnly')}
-          </AlertDescription>
-        </Alert>
-      ) : null}
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div
+      data-testid="scene-editor-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label={t('scenes.title')}
+      className="bg-background fixed inset-0 z-50 flex flex-col"
+    >
+      <header className="border-border flex h-14 flex-none items-center gap-2 border-b px-3">
         <Button
           type="button"
           variant="ghost"
           size="sm"
           onClick={() => void backToGallery()}
+          data-testid="scene-editor-back"
         >
-          {t('scenes.backToScenes')}
+          ← {t('scenes.backToScenes')}
         </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => void leaveEditMode()}
-        >
-          {t('scenes.exitEditMode')}
-        </Button>
-      </div>
-      {/* Одна ссылка на стол, а не на сцену: видна всегда, даже когда
-          мастер смотрит другую локацию. */}
-      <DisplayLinkBox partyId={partyId} readOnly={readOnly} />
-
-      <div className="desk:grid-cols-12 grid gap-3 md:grid-cols-2">
-        <div className="desk:col-span-3 min-w-0">
-          <SceneList
-            scenes={list?.scenes ?? []}
-            activeSceneId={list?.activeSceneId ?? null}
-            selectedId={selectedId}
-            readOnly={readOnly}
-            creating={creating}
-            onSelect={handleSelectScene}
-            onCreate={(name) => void createScene(name)}
-            onReorder={(ids) => void reorderScenes(ids)}
-            onMoveScene={(id, folder, beforeId) =>
-              void moveSceneToFolder(id, folder, beforeId)
-            }
-          />
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold">
+            {scene?.name ?? t('scenes.loading')}
+          </p>
+          <p className="text-muted-foreground text-[11px]">
+            {t('scenes.overlayHint')}
+          </p>
         </div>
-
-        <section className="desk:col-span-6 flex min-w-0 flex-col gap-2">
-          {readOnly ? null : (
-            <SceneToolbar
-              tool={tool}
-              role={activeRole}
-              onToolChange={setTool}
-              onRoleChange={setActiveRole}
-              canUndo={undo.length > 0}
-              canRedo={redo.length > 0}
-              onUndo={undoEdit}
-              onRedo={redoEdit}
-              zoom={view.zoom}
-              onZoomIn={() => zoomBy(1.25)}
-              onZoomOut={() => zoomBy(1 / 1.25)}
-              onZoomFit={() => applyView(SCENE_VIEW_DEFAULT)}
-            />
+        <span
+          className={cn(
+            'ml-2 hidden rounded-full px-2 py-1 text-[11px] font-semibold sm:inline-flex',
+            saveController.saving
+              ? 'bg-muted text-muted-foreground'
+              : saveController.dirty
+                ? 'bg-secondary text-secondary-foreground'
+                : 'bg-primary/10 text-primary',
           )}
-          <div className="border-border bg-card relative rounded-lg border p-2">
+          data-testid="scene-save-state"
+        >
+          {saveController.saving
+            ? t('scenes.saving')
+            : saveController.status === 'error'
+              ? t('scenes.saveFailed')
+              : saveController.dirty
+                ? t('scenes.dirty')
+                : t('scenes.saved')}
+        </span>
+        <div className="ml-auto" />
+        <div className="flex items-center gap-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t('scenes.undo')}
+            disabled={undo.length === 0}
+            onClick={undoEdit}
+          >
+            ↶
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t('scenes.redo')}
+            disabled={redo.length === 0}
+            onClick={redoEdit}
+          >
+            ↷
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={overLimits || saveController.saving}
+            onClick={() => void saveController.saveNow()}
+          >
+            {t('scenes.saveNow')}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => void backToGallery()}
+            data-testid="scene-editor-done"
+          >
+            {t('scenes.closeEditor')}
+          </Button>
+        </div>
+      </header>
+
+      <div className="flex min-h-0 flex-1">
+        <main className="bg-muted/30 flex min-w-0 flex-1 flex-col gap-2 p-3">
+          <SceneToolbar
+            tool={tool}
+            role={activeRole}
+            onToolChange={setTool}
+            onRoleChange={setActiveRole}
+            canUndo={undo.length > 0}
+            canRedo={redo.length > 0}
+            onUndo={undoEdit}
+            onRedo={redoEdit}
+            zoom={view.zoom}
+            onZoomIn={() => zoomBy(1.25)}
+            onZoomOut={() => zoomBy(1 / 1.25)}
+            onZoomFit={() => applyView(SCENE_VIEW_DEFAULT)}
+          />
+          <div className="border-border bg-card relative min-h-0 flex-1 overflow-hidden rounded-lg border p-2">
             {sceneLoading || !scene ? (
-              <div className="flex aspect-[3/2] items-center justify-center">
+              <div className="flex h-full items-center justify-center">
                 <Skeleton className="h-full w-full" />
               </div>
             ) : (
-              <div
-                className="w-full"
-                style={{
-                  aspectRatio: `${scene.grid.cols} / ${scene.grid.rows}`,
-                }}
-              >
-                <SceneCanvas
-                  scene={scene}
-                  tool={tool}
-                  role={activeRole}
-                  selection={selection}
-                  view={view}
-                  readOnly={readOnly}
-                  onChange={mutate}
-                  onSelect={setSelection}
-                  onViewChange={applyView}
-                  memberColors={memberColors}
-                />
-              </div>
+              <SceneCanvas
+                scene={scene}
+                tool={tool}
+                role={activeRole}
+                selection={selection}
+                view={view}
+                onChange={mutate}
+                onSelect={setSelection}
+                onViewChange={applyView}
+                memberColors={memberColors}
+              />
             )}
           </div>
-          {overLimits ? (
-            <p className="text-warning px-1 text-xs">
-              {t('scenes.overLimits')}
-            </p>
-          ) : null}
-          <div className="text-muted-foreground flex items-center justify-between gap-2 px-1 text-xs">
-            <span className="flex items-center gap-2">
-              {readOnly ? null : (
-                <>
-                  <span>
-                    {saveController.saving
-                      ? t('scenes.saving')
-                      : saveController.status === 'error'
-                        ? t('scenes.saveFailed')
-                        : saveController.dirty
-                          ? t('scenes.dirty')
-                          : t('scenes.saved')}
-                  </span>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={
-                      !saveController.dirty ||
-                      saveController.saving ||
-                      overLimits
-                    }
-                    onClick={() => saveController.saveNow()}
-                  >
-                    {t('scenes.saveNow')}
-                  </Button>
-                  <span className="hidden sm:inline">
-                    {t('scenes.saveShortcut')}
-                  </span>
-                </>
-              )}
+          <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-2 px-1 text-[11px]">
+            <span>
+              {t('scenes.saveShortcut')} ·{' '}
+              {t('scenes.canvasHint', {
+                size: scene?.grid.size ?? 5,
+                unit: scene?.grid.unit ?? 'ft',
+              })}
             </span>
             <span className="tabular-nums">
               {scene
@@ -997,29 +1035,64 @@ export function SceneEditor({
                 : null}
             </span>
           </div>
-        </section>
+          {overLimits ? (
+            <p className="text-warning px-1 text-xs">
+              {t('scenes.overLimits')}
+            </p>
+          ) : null}
+        </main>
 
-        {scene && !isSmallScreen ? (
-          <div className="desk:col-span-3 min-h-0 md:col-span-2">
-            <SceneInspector
-              scene={scene}
-              selection={selection}
-              readOnly={readOnly}
-              active={active}
-              roster={roster}
-              onSceneChange={mutate}
-              onDeleteSelection={deleteSelection}
-              onBoolean={applyBoolean}
-              canBoolean={canBoolean(
-                scene,
-                selection?.kind === 'primitive' ? selection.ids : [],
-              )}
-              onDuplicate={duplicateSelection}
-              onShowActive={() => void showActive()}
-              onDeleteScene={() => void deleteScene()}
-            />
+        <aside className="border-border bg-background flex w-[360px] flex-none flex-col border-l">
+          <div className="border-border flex gap-1 border-b p-2" role="tablist">
+            {(
+              [
+                ['properties', 'scenes.panelProperties'],
+                ['scene', 'scenes.panelScene'],
+                ['initiative', 'scenes.panelInitiative'],
+              ] as const
+            ).map(([value, label]) => (
+              <Button
+                key={value}
+                type="button"
+                role="tab"
+                aria-selected={panelTab === value}
+                variant={panelTab === value ? 'secondary' : 'ghost'}
+                size="sm"
+                className="flex-1 text-xs"
+                onClick={() => setPanelTab(value)}
+              >
+                {t(label)}
+              </Button>
+            ))}
           </div>
-        ) : null}
+          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
+            {panelTab === 'scene' ? (
+              <DisplayLinkBox partyId={partyId} readOnly={readOnly} />
+            ) : null}
+            {scene ? (
+              <SceneInspector
+                tab={panelTab}
+                scene={scene}
+                selection={selection}
+                readOnly={readOnly}
+                active={active}
+                roster={roster}
+                dirty={saveController.dirty}
+                onSave={() => void saveController.saveNow()}
+                onSceneChange={mutate}
+                onDeleteSelection={deleteSelection}
+                onBoolean={applyBoolean}
+                canBoolean={canBoolean(
+                  scene,
+                  selection?.kind === 'primitive' ? selection.ids : [],
+                )}
+                onDuplicate={duplicateSelection}
+                onShowActive={() => void showActive()}
+                onDeleteScene={() => void deleteScene()}
+              />
+            ) : null}
+          </div>
+        </aside>
       </div>
 
       <SceneConflictDialog
