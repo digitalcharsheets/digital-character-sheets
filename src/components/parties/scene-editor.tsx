@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
@@ -103,6 +104,7 @@ export function SceneEditor({
     'properties' | 'scene' | 'initiative'
   >('properties');
   const focusBeforeEditor = useRef<HTMLElement | null>(null);
+  const overlayRef = useRef<HTMLDivElement | null>(null);
 
   const [list, setList] = useState<SceneListData | null>(null);
   const [listError, setListError] = useState(false);
@@ -256,6 +258,39 @@ export function SceneEditor({
       document.body.style.overflow = previousOverflow;
     };
   }, [backToGallery, editorOpen]);
+
+  // Фокус не уходит из полноэкранного редактора в интерфейс под ним.
+  useEffect(() => {
+    if (!editorOpen) return;
+    const root = overlayRef.current;
+    if (!root) return;
+    const focusables = () =>
+      Array.from(
+        root.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((element) => element.offsetParent !== null);
+    const first = root.querySelector<HTMLElement>(
+      '[data-testid="scene-editor-back"]',
+    );
+    first?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab') return;
+      const items = focusables();
+      if (items.length === 0) return;
+      const current = document.activeElement;
+      const index = items.indexOf(current as HTMLElement);
+      if (event.shiftKey && (index <= 0 || current === root)) {
+        event.preventDefault();
+        items[items.length - 1].focus();
+      } else if (!event.shiftKey && index === items.length - 1) {
+        event.preventDefault();
+        items[0].focus();
+      }
+    };
+    root.addEventListener('keydown', onKeyDown);
+    return () => root.removeEventListener('keydown', onKeyDown);
+  }, [editorOpen]);
 
   // Переключение сцены с несохранёнными правками: сначала спрашиваем, потом
   // грузим другую сцену (loadScene сбросил бы черновик молча).
@@ -889,8 +924,10 @@ export function SceneEditor({
     );
   }
 
-  return (
+  if (typeof document === 'undefined') return null;
+  return createPortal(
     <div
+      ref={overlayRef}
       data-testid="scene-editor-overlay"
       role="dialog"
       aria-modal="true"
@@ -1140,6 +1177,7 @@ export function SceneEditor({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </div>,
+    document.body,
   );
 }
