@@ -23,6 +23,7 @@ export const SCENE_PALETTE = {
   hazardEdge: '#b0834b', // ui-kit: allow — карта: контур опасной зоны
   zoneLabel: '#c9a26e', // ui-kit: allow — карта: подпись зоны
   markerLabel: '#d4b07a', // ui-kit: allow — карта: метка
+  turnRing: '#f2c94c', // ui-kit: allow — карта: кольцо активного хода
   npc: '#2f7d5c', // ui-kit: allow — карта: союзник
   enemy: '#a8453f', // ui-kit: allow — карта: враг
   tokenText: '#ffffff', // ui-kit: allow — карта: инициалы токена

@@ -2578,11 +2578,22 @@ export const openApiDocument = {
         type: 'object',
         description:
           'One PC grant of the table (every sheet, not only the active one); the TV party panel lists them all.',
-        required: ['memberId', 'memberName', 'characterName', 'vitals'],
+        required: [
+          'memberId',
+          'characterId',
+          'memberName',
+          'characterName',
+          'vitals',
+        ],
         properties: {
           memberId: {
             type: 'string',
             pattern: '^m_[0-9A-HJKMNP-TV-Z]{10}$',
+          },
+          characterId: {
+            type: 'string',
+            description:
+              'The sheet this card stands for; a member with several sheets has several cards.',
           },
           memberName: { type: 'string' },
           color: {

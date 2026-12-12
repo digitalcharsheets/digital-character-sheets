@@ -233,20 +233,15 @@ function TokenGlyph({
   const ringRadius = radius + CELL * 0.12;
   const ringCircumference = 2 * Math.PI * ringRadius;
   const hpStrokeWidth = CELL * 0.14;
+  // Кольцо хода живёт между кружком токена и кольцом HP: снаружи его
+  // перекрывал толстый HP-ободок, и подсветка «чей ход» пропадала ровно у
+  // тех токенов, у которых есть здоровье.
+  const turnRingRadius = radius + CELL * 0.06;
+  const turnStrokeWidth = CELL * 0.07;
   const opacity = token.opacity ?? 1;
 
   return (
     <g data-token-id={token.id} data-token-kind={token.kind} opacity={opacity}>
-      {active ? (
-        <circle
-          cx={cx}
-          cy={cy}
-          r={radius + CELL * 0.1}
-          fill="none"
-          stroke={SCENE_PALETTE.markerLabel}
-          strokeWidth={CELL * 0.08}
-        />
-      ) : null}
       <circle
         cx={cx}
         cy={cy}
@@ -294,6 +289,17 @@ function TokenGlyph({
             transform={`rotate(-90 ${cx} ${cy})`}
           />
         </g>
+      ) : null}
+      {active ? (
+        <circle
+          data-testid="token-turn-ring"
+          cx={cx}
+          cy={cy}
+          r={turnRingRadius}
+          fill="none"
+          stroke={SCENE_PALETTE.turnRing}
+          strokeWidth={turnStrokeWidth}
+        />
       ) : null}
       <text
         x={cx}

@@ -39,6 +39,7 @@ interface DisplayBody {
     party: { name: string; systemId: string; lastSessionAt: string | null };
     partyCards: Array<{
       memberId: string;
+      characterId: string;
       memberName: string;
       characterName: string;
       vitals: Array<{ id: string; value: string; isHealth?: boolean }>;

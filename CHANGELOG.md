@@ -106,6 +106,13 @@ the scene fixes it announced were not actually applied; they are corrected in
   and a stale link (the instance secret changed) still works by hash but is
   reported as `stale` without an address. `API_VERSION` is 1.6.0 (additive
   field).
+- **The turn highlight stays visible next to HP.** The gold ring of the active
+  turn now sits between the token and the HP ring instead of under it, so a
+  token with `showHp` keeps its turn marker.
+- **Several sheets of one player no longer collide on the TV party panel.**
+  `DisplayPartyCardView` gained `characterId` and the card key is
+  `memberId:characterId`, fixing the duplicate-key console error after the
+  panel started listing every PC grant.
 - **Players only get a card for another person's sheet.** A players-visible NPC
   or another player's grant no longer opens a full sheet: `GET
   /api/parties/{id}/characters/{memberId}/{characterId}` answers `403

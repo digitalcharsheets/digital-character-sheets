@@ -128,7 +128,7 @@ export function DisplayPartyPanel({
           const active = card.memberId === turnMemberId;
           return (
             <article
-              key={card.memberId}
+              key={`${card.memberId}:${card.characterId}`}
               data-testid="display-party-card"
               data-active={active ? 'true' : undefined}
               className={cn(

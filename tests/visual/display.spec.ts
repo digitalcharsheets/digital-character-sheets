@@ -50,6 +50,8 @@ test.describe('экран игроков', () => {
       expect(await page.getByTestId('token-hp-ring').count()).toBeGreaterThan(
         0,
       );
+      // Кольцо активного хода не теряется под HP-ободком: оно внутри него.
+      await expect(page.getByTestId('token-turn-ring')).toHaveCount(1);
       // На сцене: два врага и союзник-НПС; скрытый шаман отсутствует.
       await expect(page.getByTestId('display-stage-card')).toHaveCount(3);
       // Harpy B — «несвязанный» токен с ручными виталиями (12/30).

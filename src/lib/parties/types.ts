@@ -257,6 +257,8 @@ export interface DisplayConditionView {
 /** Карточка персонажа игрока на экране: виталии без полного листа. */
 export interface DisplayPartyCardView {
   memberId: string;
+  /** Один участник может иметь несколько листов: пара уникальна для ключа. */
+  characterId: string;
   memberName: string;
   /** Цвет иконки как в профиле (seed — логин). */
   color?: string;

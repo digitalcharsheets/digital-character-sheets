@@ -171,6 +171,7 @@ export async function buildDisplayPartyCards(
     const { summary } = loaded;
     cards.push({
       memberId: member.id,
+      characterId: grant.characterId,
       memberName: member.displayName,
       color: await resolveMemberColor(member),
       characterName: loaded.characterName,
