@@ -11,10 +11,27 @@ import { useTranslation } from '@/context/language-context';
 import { groupScenesByFolder } from '@/lib/parties/scene-groups';
 import type { SceneRecord, SceneSummaryView } from '@/lib/parties/scene-types';
 import { toDisplaySceneView } from '@/lib/parties/scene-view';
+import type { DisplaySceneView } from '@/lib/parties/types';
 import { cn } from '@/lib/utils';
 
 import { SCENE_PALETTE } from './scene-palette';
 import { SceneSvg } from './scene-svg';
+
+/**
+ * Что нужно витрине от сводки сцены. Мастер присылает `SceneSummaryView`,
+ * игрок — `PlayerSceneSummaryView`: здесь только общие поля, иначе витрина
+ * знала бы о разнице ролей больше, чем ей нужно.
+ */
+type GallerySceneView = Pick<
+  SceneSummaryView,
+  | 'id'
+  | 'name'
+  | 'grid'
+  | 'background'
+  | 'primitiveCount'
+  | 'tokenCount'
+  | 'folder'
+>;
 
 /**
  * ─── LANDMARK: SCENES GALLERY ──────────────────────────────────────────────
@@ -22,7 +39,8 @@ import { SceneSvg } from './scene-svg';
  * SVG-рендером, что и редактор, папки/счётчики/«на экране». В режиме
  * просмотра карточка открывает read-only просмотр, в режиме редактирования —
  * редактор. Превью запрашивается лениво, когда карточка появляется в кадре:
- * у стола до 50 сцен, и грузить их все сразу незачем.
+ * у стола до 50 сцен, и грузить их все сразу незачем. `audience` меняет только
+ * источник превью: у игрока нет доступа к GM-эндпоинту сцены.
  */
 export function ScenesGallery({
   partyId,
@@ -30,14 +48,17 @@ export function ScenesGallery({
   activeSceneId,
   editMode,
   readOnly,
+  audience = 'gm',
   onOpen,
   onEdit,
 }: {
   partyId: string;
-  scenes: SceneSummaryView[];
+  scenes: GallerySceneView[];
   activeSceneId: string | null;
   editMode: boolean;
   readOnly: boolean;
+  /** Чьи превью грузить: у игрока отдельный allowlist-эндпоинт. */
+  audience?: 'gm' | 'player';
   onOpen: (id: string) => void;
   onEdit?: (id: string) => void;
 }) {
@@ -76,6 +97,7 @@ export function ScenesGallery({
                 active={scene.id === activeSceneId}
                 editMode={editMode}
                 readOnly={readOnly}
+                audience={audience}
                 onOpen={() =>
                   editMode && onEdit ? onEdit(scene.id) : onOpen(scene.id)
                 }
@@ -94,13 +116,15 @@ function SceneCard({
   active,
   editMode,
   readOnly,
+  audience,
   onOpen,
 }: {
   partyId: string;
-  scene: SceneSummaryView;
+  scene: GallerySceneView;
   active: boolean;
   editMode: boolean;
   readOnly: boolean;
+  audience: 'gm' | 'player';
   onOpen: () => void;
 }) {
   const { t } = useTranslation();
@@ -135,6 +159,7 @@ function SceneCard({
             partyId={partyId}
             sceneId={scene.id}
             name={scene.name}
+            audience={audience}
           />
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-transparent opacity-0 transition-opacity group-hover:opacity-100" />
           {active && (
@@ -198,31 +223,40 @@ function SceneThumbnail({
   partyId,
   sceneId,
   name: _name,
+  audience,
 }: {
   partyId: string;
   sceneId: string;
   name: string;
+  audience: 'gm' | 'player';
 }) {
   const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const [scene, setScene] = useState<SceneRecord | null>(null);
+  const [preview, setPreview] = useState<DisplaySceneView | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    if (scene || failed) return;
+    if (preview || failed) return;
     const target = containerRef.current;
     if (!target) return;
     let cancelled = false;
     const load = async () => {
       try {
-        const response = await fetch(
-          `/api/parties/${partyId}/scenes/${sceneId}`,
-          { cache: 'no-store' },
-        );
+        const url =
+          audience === 'player'
+            ? `/api/parties/${partyId}/scenes/visible/${sceneId}`
+            : `/api/parties/${partyId}/scenes/${sceneId}`;
+        const response = await fetch(url, { cache: 'no-store' });
         if (!response.ok) throw new Error(`scene ${response.status}`);
-        const body = (await response.json()) as { scene?: SceneRecord };
+        const body = (await response.json()) as {
+          scene?: SceneRecord | DisplaySceneView;
+        };
         if (!body.scene) throw new Error('scene is empty');
-        if (!cancelled) setScene(body.scene);
+        // Мастер получает запись сцены (у неё есть `v`), игрок — allowlist-вид:
+        // для превью нужна только общая display-форма.
+        const next =
+          'v' in body.scene ? toDisplaySceneView(body.scene) : body.scene;
+        if (!cancelled) setPreview(next);
       } catch {
         if (!cancelled) setFailed(true);
       }
@@ -247,7 +281,7 @@ function SceneThumbnail({
       cancelled = true;
       observer.disconnect();
     };
-  }, [failed, partyId, scene, sceneId]);
+  }, [audience, failed, partyId, preview, sceneId]);
 
   if (failed) {
     return (
@@ -259,7 +293,7 @@ function SceneThumbnail({
       </div>
     );
   }
-  if (!scene) {
+  if (!preview) {
     return (
       <div ref={containerRef} className="h-full w-full">
         <Skeleton className="h-full w-full rounded-none" />
@@ -268,7 +302,7 @@ function SceneThumbnail({
   }
   return (
     <div ref={containerRef} className="h-full w-full">
-      <SceneSvg scene={toDisplaySceneView(scene)} />
+      <SceneSvg scene={preview} />
     </div>
   );
 }

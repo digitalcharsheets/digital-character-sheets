@@ -46,6 +46,11 @@ the scene fixes it announced were not actually applied; they are corrected in
   the server tags this vital as `isHealth` in the public payload. The TV HP bar
   and the token ring now follow the declared vital instead of a hard-coded
   `hp` id, so `showHp` works for every edition.
+- **A player’s Scenes tab is a gallery, like the GM’s.** The visible-scenes
+  endpoint now returns the folder, the active scene id and the counts of visible
+  shapes and tokens; the tab renders the same `ScenesGallery` cards (with the
+  “On screen” badge) and opens the same read-only full-screen `SceneViewer`,
+  without edit mode or the editor.
 - Plugin SDK 1.8 (additive).
 
 ### Changed
@@ -56,9 +61,32 @@ the scene fixes it announced were not actually applied; they are corrected in
   hidden for players, so the two roles no longer have two different controls
   for the same link (`DisplayLinkBox` gained an `audience` prop and the player
   card was removed from `player-scene-view.tsx`).
+- **One access entry per table.** The roster header button is the only way into
+  the access dialog for both roles: the duplicate button on the player’s own
+  card and **Change access** in the “What the GM sees” card are gone. The roster
+  is fetched once per page instead of twice (`RosterPanel` receives the
+  `usePartyResource` result from `/tables/[id]`), so a player no longer issues
+  the same `GET /api/parties/{id}/characters` twice every 4 s.
+- **The access dialog fits a long roster and a phone.** Rows are compact
+  (checkbox, name, **In table** / **My character** / **Summary only** badges and
+  an icon remove), the access editor is a collapsed section with a one-line
+  summary and the three presets from `grant-presets.ts`, the mode hint and the
+  multi-table warning appear once, and the dialog has a single scroll area. The
+  footer shows the selected count next to Cancel and Save, and rows stack with a
+  40 px touch target below `md`.
 
 ### Fixed
 
+- **A player can remove their own sheet from the table.** The own PC card
+  gained **Remove from table** with a confirmation. It sends the remaining
+  grants as the full `PUT /api/parties/{id}/grants` list with `If-Match`, and a
+  `409 grants_conflict` tells the user the sheet was not removed and refreshes
+  the table instead of silently overwriting another window.
+- **The GM manages NPC access like a player grant.** The roster header button
+  becomes **NPC & access** when the GM has own NPCs, an NPC card shows the
+  granted access mode, and the NPC dialog keeps `mode`/`permissions` editable
+  for a hidden NPC — the explanation that players do not see it yet sits above
+  the fields instead of replacing them.
 - **A player’s Scenes tab and the display-link status stay fresh.** The player
   tab now polls the opened scenes and the selected scene every 4 s (paused in
   the background, like the other table panels) and offers a retry when a scene
@@ -78,6 +106,16 @@ the scene fixes it announced were not actually applied; they are corrected in
   and a stale link (the instance secret changed) still works by hash but is
   reported as `stale` without an address. `API_VERSION` is 1.6.0 (additive
   field).
+- **The TV page is rate limited and survives a busy link.** The proxy limits
+  `/display/<token>` to 30 loads per minute per IP (the token resolution walks
+  the table directory), answering `429` with `Retry-After` and the same
+  `noindex`/`no-referrer` headers; metadata and the page share one resolution
+  per request. The client pauses on `429` instead of calling it “reconnecting”,
+  stops polling after `404` and keeps the last frame otherwise.
+- **Condition tooltips reach the TV.** The public payload keeps the plugin’s
+  free-text `title` on an NPC/enemy condition, so the “+N” critical-wound badge
+  opens the full list the contract promises (`docs/parties.md`, API docs and
+  OpenAPI updated).
 
 ## [0.44.0] - 2026-12-12
 
@@ -106,16 +144,6 @@ the scene fixes it announced were not actually applied; they are corrected in
 - **Tablet layout**: the properties panel becomes a slide-over opened from the
   header, editor controls get 40 px touch targets; the phone keeps the gallery
   and the read-only viewer.
-- **The TV page is rate limited and survives a busy link.** The proxy limits
-  `/display/<token>` to 30 loads per minute per IP (the token resolution walks
-  the table directory), answering `429` with `Retry-After` and the same
-  `noindex`/`no-referrer` headers; metadata and the page share one resolution
-  per request. The client pauses on `429` instead of calling it “reconnecting”,
-  stops polling after `404` and keeps the last frame otherwise.
-- **Condition tooltips reach the TV.** The public payload keeps the plugin’s
-  free-text `title` on an NPC/enemy condition, so the “+N” critical-wound badge
-  opens the full list the contract promises (`docs/parties.md`, API docs and
-  OpenAPI updated).
 
 ### Changed
 

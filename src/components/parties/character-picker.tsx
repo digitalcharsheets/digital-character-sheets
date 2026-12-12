@@ -2,16 +2,19 @@
 
 import type { ReactNode } from 'react';
 
-import { Loader2 } from 'lucide-react';
+import { Loader2, X } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 
 /**
  * ─── LANDMARK: CHARACTER PICKER ───────────────────────────────────────────
- * Общая оболочка списка «свои листы этой редакции» для двух диалогов:
- * привязка PC игроком и добавление NPC мастером. Загрузка, ошибка, пустое
- * состояние и строка с чекбоксом не должны расходиться между ними.
+ * Общая оболочка списка «свои листы этой редакции» для диалога доступа:
+ * загрузка, ошибка, пустое состояние и компактная строка с чекбоксом.
+ *
+ * Своего скролла у списка нет намеренно: длинный список прокручивает сам
+ * диалог, иначе внутри модалки появляется второй скроллбар, а на телефоне —
+ * вложенная прокрутка, в которую легко промахнуться.
  */
 export function CharacterPickerShell({
   loading,
@@ -53,15 +56,13 @@ export function CharacterPickerShell({
     );
   }
   if (isEmpty) return <>{empty}</>;
-  return (
-    <ul className="max-h-72 space-y-1 overflow-y-auto pr-1">{children}</ul>
-  );
+  return <ul className="space-y-1">{children}</ul>;
 }
 
 /**
- * «Убрать из стола» у уже выданного листа. Общая кнопка для PC и NPC: оба
- * диалога снимают грант одним и тем же действием, поэтому разметка живёт
- * здесь, а не копией в каждом.
+ * «Убрать из стола» у уже выданного листа. Иконочная кнопка с тач-целью
+ * 40 px на телефоне: в компактной строке текстовая кнопка вытесняла имя
+ * листа, а промах по крестику — обычное дело.
  */
 export function CharacterPickerRemove({
   onClick,
@@ -75,13 +76,14 @@ export function CharacterPickerRemove({
   return (
     <Button
       type="button"
-      size="xs"
+      size="icon-xs-touch"
       variant="ghost"
       className="text-destructive-soft-foreground"
       onClick={onClick}
+      aria-label={label}
       data-testid={testId}
     >
-      {label}
+      <X aria-hidden />
     </Button>
   );
 }
@@ -91,6 +93,7 @@ export function CharacterPickerRow({
   checked,
   onToggle,
   label,
+  badges,
   headerAction,
   children,
   testId,
@@ -100,6 +103,8 @@ export function CharacterPickerRow({
   checked: boolean;
   onToggle: () => void;
   label: string;
+  /** Статусы строки: «в столе», «мой персонаж», «только сводка». */
+  badges?: ReactNode;
   headerAction?: ReactNode;
   children?: ReactNode;
   testId?: string;
@@ -107,19 +112,27 @@ export function CharacterPickerRow({
 }) {
   return (
     <li className="rounded-md border p-2" data-testid={testId}>
-      <div className="flex items-center gap-3">
+      <div className="flex items-start gap-2">
         <Checkbox
           id={id}
           checked={checked}
           onCheckedChange={onToggle}
+          className="mt-0.5"
           data-testid={checkboxTestId ?? `${id}-checkbox`}
         />
-        <label
-          htmlFor={id}
-          className="min-w-0 flex-1 cursor-pointer text-sm font-medium"
-        >
-          {label}
-        </label>
+        <div className="min-w-0 flex-1">
+          <label
+            htmlFor={id}
+            className="block cursor-pointer text-sm font-medium break-words"
+          >
+            {label}
+          </label>
+          {badges && (
+            <div className="mt-1 flex flex-wrap items-center gap-1">
+              {badges}
+            </div>
+          )}
+        </div>
         {headerAction}
       </div>
       {checked && children}

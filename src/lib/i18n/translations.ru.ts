@@ -88,6 +88,8 @@ export const ruTranslations = {
     'Лист в {count} столах. НР, инвентарь и заметки общие; для отдельной ветки создайте копию.',
   'parties.multiTableWarning_other':
     'Лист в {count} столах. НР, инвентарь и заметки общие; для отдельной ветки создайте копию.',
+  'parties.multiTableWarningBulk':
+    'Уже есть в других столах: {count}. НР, инвентарь и заметки общие; для отдельной ветки создайте копию.',
   'parties.multiTableLimit': 'До {limit} столов на лист.',
   'parties.attachFromTable': 'Привязка выполняется из стола',
   // ─── parties: страница стола, ростер, документы, журнал, участники ───
@@ -203,9 +205,9 @@ export const ruTranslations = {
   'parties.accessModeSheet': 'Полный лист',
   'parties.whatGmSees': 'Что видит мастер',
   'parties.whatGmSeesHint':
-    'Мастер видит только то, что вы открыли доступом ниже. Свои листы и правки остаются у вас.',
+    'Мастер видит только то, что вы открыли в «Персонажи и доступ». Свои листы и правки остаются у вас.',
   'parties.whatGmSeesEmpty': 'Мастер пока не видит ваши листы.',
-  'parties.editAccess': 'Изменить доступ',
+  'parties.presetManual': 'Вручную',
   'parties.presetTitle': 'Доступ по умолчанию для новых игроков',
   'parties.namedInvitesTitle': 'Именные приглашения',
   'parties.leaveTable': 'Покинуть стол',
@@ -251,6 +253,7 @@ export const ruTranslations = {
   'parties.presetFailed': 'Не удалось обновить доступ по умолчанию.',
   'parties.joinedTitle': 'Уже вступили',
   'parties.noPlayersYet': 'Игроков пока нет.',
+  'parties.accessSectionsCount': 'разделов: {count}',
   'parties.accessModeHint':
     'Полный лист открывает разрешённые разделы; сводка — только карточку и основные показатели.',
   'parties.npcHiddenAccessHint':
@@ -271,6 +274,8 @@ export const ruTranslations = {
   'parties.addCharacter': 'Добавить персонажа',
   'parties.addCharacterHint':
     'Выберите листы этой редакции. Мастер увидит их с доступом, который вы зададите здесь.',
+  'parties.grantInTable': 'В столе',
+  'parties.grantSelectedCount': 'Выбрано: {count}',
   'parties.attachTitle': 'Ваши персонажи в этом столе',
   'parties.attachEmpty': 'У вас пока нет листов этой редакции.',
   'parties.attachCreate': 'Создать персонажа',
@@ -278,13 +283,22 @@ export const ruTranslations = {
   'parties.attachFailed': 'Не удалось обновить персонажей',
   'parties.attachConflict':
     'Доступ изменился в другом окне. Закройте и откройте окно заново, чтобы увидеть текущее состояние.',
+  'parties.npcAccess': 'NPC и доступ',
   'parties.addNpc': 'Добавить NPC',
   'parties.npcDialogTitle': 'Персонажи мастера (NPC)',
   'parties.npcDialogHint':
     'Свои листы в этом столе. Игроки видят NPC только пока включена видимость; выключите её, чтобы убрать персонажа из их поля зрения.',
+  'parties.npcHiddenBadge': 'Скрыт от игроков',
   'parties.npcVisible': 'Виден игрокам',
   'parties.npcSaved': 'NPC обновлены',
   'parties.npcFailed': 'Не удалось обновить NPC',
+  'parties.detachTitle': 'Убрать этот лист из стола?',
+  'parties.detachDesc':
+    'Лист «{name}» перестанет быть в этом столе. Сам лист и другие его столы не меняются.',
+  'parties.detachSuccess': 'Лист убран из стола',
+  'parties.detachFailed': 'Не удалось убрать лист из стола.',
+  'parties.detachConflict':
+    'Доступ изменился в другом окне, поэтому лист не убран. Данные обновлены — попробуйте ещё раз.',
   'parties.removeCharacter': 'Убрать из стола',
   'parties.accessMode': 'Доступ',
   'parties.editTable': 'Редактировать стол',
@@ -1796,6 +1810,7 @@ export const ruTranslations = {
   'display.screen': 'Экран стола',
   'display.live': 'В эфире',
   'display.reconnecting': 'Переподключение…',
+  'display.rateLimited': 'Слишком часто — ждём немного.',
   'display.offline': 'Нет связи',
   'display.grid': 'Сетка {size} {unit} · {cols}×{rows}',
   'display.unitFt': 'фт',
@@ -1810,7 +1825,6 @@ export const ruTranslations = {
   'display.hpHidden': 'HP скрыт',
   'display.lastSession': 'Последняя сессия',
   'display.scene': 'Сцена',
-  'display.rateLimited': 'Слишком часто — ждём немного.',
   'display.party': 'Партия',
   'display.onStage': 'На сцене',
   'display.initiative': 'Инициатива',

@@ -182,13 +182,34 @@ export interface SceneSummaryView {
   folder?: string;
 }
 
-/** Что видит игрок в списке сцен: без счётчиков и скрытых токенов. */
+/**
+ * Что видит игрок в списке сцен. Это витрина вкладки «Сцены», а не список
+ * мастера: счётчики считаются только по видимым объектам (скрытые токены
+ * игрок не видит и не должен угадывать их число), а служебных полей вроде
+ * uid здесь нет.
+ */
 export interface PlayerSceneSummaryView {
   id: string;
   name: string;
   grid: SceneGrid;
   background: SceneBackground;
+  createdAt: string;
   updatedAt: string;
+  primitiveCount: number;
+  /** Только видимые игрокам токены: скрытые сервер не считает. */
+  tokenCount: number;
+  /** Папка/тема для группировки в витрине; отсутствует — без папки. */
+  folder?: string;
+}
+
+/**
+ * Ответ `/scenes/visible`: активная сцена экрана отдаётся отдельно от списка
+ * и только если она открыта игрокам — иначе её `id` подтверждал бы скрытую
+ * сцену.
+ */
+export interface PlayerSceneList {
+  scenes: PlayerSceneSummaryView[];
+  activeSceneId: string | null;
 }
 
 export interface SceneList {

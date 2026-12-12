@@ -246,6 +246,8 @@ test.describe('стол мастера', { tag: '@desktop' }, () => {
       // В фикстуре NPC принадлежат напарнику, а не мастеру: переключателя
       // видимости у них быть не должно, но диалог своих NPC доступен.
       await expect(page.getByTestId('roster-npc-visible')).toHaveCount(0);
+      // Режим доступа NPC виден на карточке, а не только внутри диалога.
+      await expect(page.getByTestId('roster-npc-mode')).toHaveCount(3);
       await page.getByTestId('roster-add-npc').click();
       await expect(page.getByTestId('npc-dialog')).toBeVisible();
       await page.getByRole('button', { name: 'Cancel', exact: true }).click();
@@ -312,8 +314,10 @@ test.describe('стол мастера', { tag: '@desktop' }, () => {
         await expect(page.getByTestId('npc-dialog')).toBeVisible();
 
         // Поля доступа появляются у выбранной строки: диалог не показывает
-        // редактор для листа, который не станет NPC.
+        // редактор для листа, который не станет NPC. Редактор свёрнут в одну
+        // строку итога, поэтому сначала раскрываем его.
         await page.getByTestId(`npc-checkbox-${characterId}`).click();
+        await page.getByTestId(`npc-access-${characterId}`).click();
         const modeTrigger = page.getByTestId(`npc-mode-${characterId}`);
         await expect(modeTrigger).toBeVisible();
         await expect(
@@ -327,14 +331,13 @@ test.describe('стол мастера', { tag: '@desktop' }, () => {
           0,
         );
 
-        // Скрытый NPC: редактор доступа не имеет смысла, вместо него подсказка.
+        // Скрытый NPC: доступ настраивается заранее, поэтому поля остаются,
+        // а над ними появляется пояснение — не вместо редактора.
         await page.getByTestId(`npc-visible-${characterId}`).click();
         await expect(
           page.getByTestId(`npc-hidden-access-hint-${characterId}`),
         ).toBeVisible();
-        await expect(page.getByTestId(`npc-mode-${characterId}`)).toHaveCount(
-          0,
-        );
+        await expect(page.getByTestId(`npc-mode-${characterId}`)).toBeVisible();
 
         // Возврат видимости возвращает выбор режима (он не сброшен).
         await page.getByTestId(`npc-visible-${characterId}`).click();
@@ -780,13 +783,17 @@ test.describe('стол игрока', { tag: '@desktop' }, () => {
       await expect(
         page.getByTestId('roster-add-character').first(),
       ).toBeVisible();
-      await expect(page.getByTestId('roster-manage-access')).toBeVisible();
-      await page.getByTestId('roster-manage-access').click();
+      // Вход в доступ один — кнопка шапки ростера; на карточке его больше нет.
+      await expect(page.getByTestId('roster-manage-access')).toHaveCount(0);
+      await page.getByTestId('roster-add-character').first().click();
       await expect(page.getByTestId('grants-dialog')).toBeVisible();
       await expect(
         page.getByTestId('grants-dialog').getByRole('checkbox').first(),
       ).toBeChecked();
       // Доступ меняется прямо в диалоге: режим, разделы и снятие листа.
+      // Редактор свёрнут в строку итога, раскрываем его один раз.
+      await expect(page.locator('[data-testid^="grant-mode-"]')).toHaveCount(0);
+      await page.locator('[data-testid^="grant-access-"]').first().click();
       await expect(
         page.locator('[data-testid^="grant-mode-"]').first(),
       ).toBeVisible();
@@ -813,6 +820,17 @@ test.describe('стол игрока', { tag: '@desktop' }, () => {
 
       await page.getByRole('button', { name: 'Cancel', exact: true }).click();
       await expect(page.getByTestId('grants-dialog')).toHaveCount(0);
+
+      // Снятие своего листа — с карточки и с подтверждением; отмена оставляет
+      // грант, поэтому сценарий не меняет эталонный состав стола.
+      await page.getByTestId('roster-remove-character').click();
+      await expect(page.getByTestId('roster-remove-confirm')).toBeVisible();
+      await page
+        .getByRole('alertdialog')
+        .getByRole('button', { name: 'Cancel', exact: true })
+        .click();
+      await expect(page.getByTestId('roster-remove-confirm')).toHaveCount(0);
+      await expect(page.getByTestId('roster-card')).toHaveCount(3);
       await screenshotPage(page, 'table-player-overview-en.png');
     },
   );

@@ -50,11 +50,14 @@ For the GM the table’s **Scenes** tab opens as a **gallery**: one card per sce
 with a server-sanitized SVG preview (the same renderer as the editor), folder,
 shape and token counts, and an “on screen” badge. A card opens the scene in a
 full-screen read-only viewer (zoom, fit, `Esc` to close). A player’s read-only
-Scenes tab is simpler: the opened scenes are compact chips and the selected one
-renders inline — no gallery, edit mode or full-screen viewer. Both the list and
-the selected scene are polled every 4 s with the visibility pause used by the
-rest of the table, so a scene the GM opens or hides during a game appears
-without a reload; a failed scene shows a retry button. The **Edit mode**
+Scenes tab uses the same gallery: the same previews, folders, counts and “on
+screen” badge, and a card opens the same full-screen viewer; the player only has
+no edit mode and no editor. The counts and the badge come from
+`/scenes/visible`, which counts visible objects only and reports the active
+scene id only while that scene is opened to players. Both the list and the
+opened scene are polled every 4 s with the visibility pause used by the rest of
+the table, so a scene the GM opens or hides during a game appears without a
+reload; a failed list shows a retry button. The **Edit mode**
 toggle (GM only, not on an archived table or a phone) reveals creation and
 ordering: a drag-and-drop scene list with folders; a card opens the scene in a
 full-screen editor over the whole app. On a tablet (768–1299 px) the properties panel becomes a slide-over opened
@@ -94,8 +97,8 @@ Save button / `Ctrl+S` plus a 60-second safety autosave and a conflict dialog on
 GM switches scenes (a save/discard dialog appears) or leaves the Scenes tab (the
 draft is restored from `sessionStorage` when the same scene revision is opened
 again), and clearing the folder field saves an explicit empty folder. Each scene has a
-`visibleToPlayers` switch (default off): players get a read-only Scenes tab
-listing only the scenes the GM opened, with hidden tokens and `showHp: false`
+`visibleToPlayers` switch (default off): players get a read-only Scenes gallery
+of only the scenes the GM opened, with hidden tokens and `showHp: false`
 vitals filtered by the server.
 
 The display screen (`/display/[token]`) is a separate full-bleed page without
@@ -192,8 +195,10 @@ The tab set depends on the role:
   card is marked **My character**, is accented by its border and always leads to
   the editable sheet, never to the table's read-only copy; other cards open the
   read-only sheet. A `summary` grant shows only the card and the
-  **Summary only** label with **Characters & access**; it does not offer a sheet
-  that the API would refuse.
+  **Summary only** label; it does not offer a sheet that the API would refuse.
+  The player's own card carries **Open sheet** and **Remove from table**; the
+  latter asks for confirmation and sends the remaining grants as the full
+  `PUT /grants` list.
 - **Notes** — GM only; players never receive the payload.
 - **Handouts** — members see documents allowed by `visibility`; the GM edits.
   The form chooses the audience: **All players** or **Selected players** with
@@ -219,33 +224,38 @@ The owner-GM also edits the table name and description from the header
 (**Edit table**, `PATCH /api/parties/{id}`); the edition is fixed, and an
 archived table hides the action.
 
-A player attaches their own sheets from the **Characters** tab with **Add
-character**: the dialog lists the caller's sheets of that edition and saves the
-whole selected set through `PUT /api/parties/{id}/grants` with `If-Match` on
-`grantsRev`. Grants that already exist keep their `mode` and `permissions`;
-unchecking a sheet removes its grant. The same action is offered after joining
-by code — the table opens on the characters tab and the welcome banner carries
-the button — so a new member has a direct path to a character. Each selected
-sheet also exposes its own access: **full sheet** or **summary only**, and the
-notes/sheet-notes/backstory/quests sections. The **Remove from table** action
-unsets the grant; Save applies the whole selection. The same dialog opens from
-the **Characters & access** button on the player's own card, so access can be
-changed after joining as well as during it. A GM cannot grant someone else's
-sheet.
+A player attaches their own sheets from the **Characters** tab with the
+**Characters & access** button in the roster header: the dialog lists the
+caller's sheets of that edition and saves the whole selected set through
+`PUT /api/parties/{id}/grants` with `If-Match` on `grantsRev`. Grants that already exist keep their `mode` and
+`permissions`; unchecking a sheet removes its grant. The same button is offered
+after joining by code — the table opens on the characters tab and the welcome
+banner carries it — so a new member has a direct path to a character. The dialog
+is the only entry: rows are compact (checkbox, name and the **In table** / **My
+character** / **Summary only** badges), and the access editor is a collapsed
+section with a one-line summary (mode plus the number of allowed sections), the
+three presets from `grant-presets.ts` (**Full sheet**, **Without personal**,
+**Visiting card**, or **Custom** for a hand-picked combination) and the
+notes/sheet-notes/backstory/quests sections. The mode hint appears once for the
+whole list, the multi-table warning is a single alert, and the footer shows the
+selected count next to Cancel and Save. A GM cannot grant someone else's sheet.
 
-The GM's own sheets are a separate collection: **Add NPC** on the characters
-tab lists the GM's sheets of the edition and marks each one as visible to
-players or hidden. A hidden NPC stays in the GM roster and disappears for
-players, so a special character can enter a session and be hidden again later.
-The visibility switch on an NPC card applies the same change in one click. This
-uses `PUT /api/parties/{id}/npcs`; player grants are untouched.
+The GM's own sheets are a separate collection. The roster header button reads
+**Add NPC** until the GM has own NPCs and **NPC & access** after that; the dialog
+lists the GM's sheets of the edition and marks each one as visible to players or
+hidden. A hidden NPC stays in the GM roster and disappears for players, so a
+special character can enter a session and be hidden again later. The visibility
+switch on an NPC card applies the same change in one click, and the card shows
+the grant's access mode. This uses `PUT /api/parties/{id}/npcs`; player grants
+are untouched.
 
 The NPC dialog uses the same access editor as a player grant: **Full sheet** or
-**Summary only** plus the notes/sheet-notes/backstory/quests sections. A hidden
-NPC has no access to configure, so the dialog shows an explanation instead of
-the fields and keeps the choice for when the NPC becomes visible. **Remove from
-table** in the same dialog drops the NPC from the saved list. Both dialogs share
-one component, so the two kinds of grant cannot drift apart.
+**Summary only** plus the notes/sheet-notes/backstory/quests sections, the
+presets and the same `409 grants_conflict` handling. A hidden NPC keeps the
+fields so its access can be prepared in advance; the explanation that players do
+not see it yet sits above the editor, not instead of it. **Remove from table**
+in the same dialog drops the NPC from the saved list. Both roles share one
+component, so the two kinds of grant cannot drift apart.
 
 The page polls the table card, roster, document panels and journal every **4 s**
 (`use-party-polling`): only while the tab is visible, one request in flight,

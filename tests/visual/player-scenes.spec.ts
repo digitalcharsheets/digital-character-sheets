@@ -10,23 +10,40 @@ import {
 } from './helpers';
 
 /**
- * Вкладка «Сцены» игрока: только сцены с флагом `visibleToPlayers`, только
- * чтение. Редакторских контролов здесь быть не должно, а блок «Экран стола» —
- * тот же `DisplayLinkBox`, что у мастера: те же статус, адрес, открытие и
+ * Вкладка «Сцены» игрока: те же витрина и read-only просмотрщик, что у
+ * мастера, но только сцены с флагом `visibleToPlayers`. Редактора, режима
+ * правки и edit-контролов здесь быть не должно, а блок «Экран стола» — тот же
+ * `DisplayLinkBox`, что у мастера: те же статус, адрес, открытие и
  * копирование, но без выпуска/перевыпуска/отзыва ссылки.
  */
 test.describe('сцены игрока', () => {
   test(
-    'desktop: read-only карта открытой сцены',
+    'desktop: витрина и read-only просмотрщик',
     { tag: ['@fast', '@desktop'] },
     async ({ page, context }) => {
       const display = getDisplayParty();
       test.skip(!display, 'нет посеянной сцены (нужен data-dir)');
 
       await openPlayerScenesTab(page, context, display!.id);
-      await expect(page.getByTestId('player-scenes')).toContainText(
-        'Bridge over the canyon',
-      );
+      // Витрина та же, что у мастера: карточка, превью, счётчики, папка и
+      // бейдж «на экране» (активная сцена открыта игрокам).
+      const panel = page.getByTestId('player-scenes');
+      await expect(panel.getByTestId('scenes-gallery')).toBeVisible();
+      await expect(panel.getByTestId('scene-gallery-card')).toHaveCount(1);
+      const card = panel.getByTestId('scene-gallery-card').first();
+      await expect(card).toContainText('Bridge over the canyon');
+      await expect(card).toContainText('On screen');
+      // Счётчик токенов считает только видимые: в сцене пять токенов, один
+      // скрыт мастером, поэтому на карточке четыре.
+      await expect(card).toContainText('6 shapes · 4 tokens');
+      // Редакторских контролов у игрока нет ни в карточке, ни на вкладке.
+      await expect(panel.getByTestId('scenes-edit-mode')).toHaveCount(0);
+      await expect(panel.getByTestId('scene-editor')).toHaveCount(0);
+      await expect(panel.getByTestId('scene-editor-overlay')).toHaveCount(0);
+      await expect(
+        panel.getByRole('button', { name: 'Edit', exact: true }),
+      ).toHaveCount(0);
+
       // Тот же блок экрана, что у мастера, но только с открытием и копией.
       const linkBox = page.getByTestId('display-link-box');
       await expect(linkBox).toBeVisible();
@@ -47,8 +64,6 @@ test.describe('сцены игрока', () => {
         linkBox.getByRole('link', { name: 'Open screen' }),
       ).toHaveAttribute('href', `/display/${display!.token}`);
 
-      await expect(page.getByTestId('scene-editor')).toHaveCount(0);
-      await expect(page.getByTestId('scene-resize-handle')).toHaveCount(0);
       await expectNoRawI18nKeys(page, 'сцены игрока (en)');
       await expectNoHorizontalOverflow(page);
       expect(
@@ -61,6 +76,68 @@ test.describe('сцены игрока', () => {
         mask: [page.getByTestId('display-link-url')],
         maskColor: '#e2e2e6',
       });
+
+      // Карточка открывает тот же полноэкранный просмотрщик, что у мастера.
+      await page.getByTestId('scene-gallery-open').first().click();
+      const viewer = page.getByTestId('scene-viewer');
+      await expect(viewer).toBeVisible();
+      await expect(page.getByTestId('scene-canvas')).toBeVisible();
+      await expect(page.getByTestId('scene-resize-handle')).toHaveCount(0);
+      await expect(
+        page.getByRole('switch', { name: 'Initiative' }),
+      ).toHaveCount(0);
+      expect(
+        await blockingViolations(page),
+        'просмотр сцены игроком: axe serious/critical',
+      ).toEqual([]);
+      await screenshotPage(page, 'player-scenes-viewer-desktop-en.png', {
+        maskAvatar: false,
+        maxDiffPixelRatio: 0.02,
+      });
+
+      // Esc закрывает просмотр и возвращает в галерею.
+      await page.keyboard.press('Escape');
+      await expect(viewer).toHaveCount(0);
+      await expect(page.getByTestId('scenes-gallery')).toBeVisible();
+    },
+  );
+
+  test(
+    'phone: витрина карточками и полноэкранный просмотр',
+    { tag: ['@mobile'] },
+    async ({ page, context }) => {
+      const display = getDisplayParty();
+      test.skip(!display, 'нет посеянной сцены (нужен data-dir)');
+
+      await openPlayerScenesTab(page, context, display!.id);
+      const panel = page.getByTestId('player-scenes');
+      await expect(panel.getByTestId('scenes-gallery')).toBeVisible();
+      await expect(panel.getByTestId('scene-gallery-card')).toHaveCount(1);
+      await expect(panel.getByTestId('scenes-edit-mode')).toHaveCount(0);
+      await expect(panel.getByTestId('scene-editor')).toHaveCount(0);
+      await expectNoHorizontalOverflow(page);
+      expect(
+        await blockingViolations(page),
+        'сцены игрока (телефон): axe serious/critical',
+      ).toEqual([]);
+
+      await page.getByTestId('scene-gallery-open').first().click();
+      const viewer = page.getByTestId('scene-viewer');
+      await expect(viewer).toBeVisible();
+      // Просмотрщик занимает весь вьюпорт телефона, как у мастера.
+      const viewport = page.viewportSize();
+      const box = await viewer.boundingBox();
+      expect(viewport).not.toBeNull();
+      expect(box).not.toBeNull();
+      expect(box!.x).toBe(0);
+      expect(box!.y).toBe(0);
+      // Размеры округляем: DPR телефона даёт дробные CSS-пиксели.
+      expect(Math.round(box!.width)).toBe(viewport!.width);
+      expect(Math.round(box!.height)).toBe(viewport!.height);
+      await expect(page.getByTestId('scene-resize-handle')).toHaveCount(0);
+      await page.getByTestId('scene-viewer-close').click();
+      await expect(viewer).toHaveCount(0);
+      await expect(page.getByTestId('scenes-gallery')).toBeVisible();
     },
   );
 });

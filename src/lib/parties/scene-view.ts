@@ -1,4 +1,9 @@
-import type { SceneRecord } from './scene-types';
+import {
+  SCENE_SCHEMA_VERSION,
+  type PlayerSceneSummaryView,
+  type SceneRecord,
+  type SceneToken,
+} from './scene-types';
 import type { DisplaySceneView, DisplayTokenView } from './types';
 
 /**
@@ -27,5 +32,40 @@ export function toDisplaySceneView(scene: SceneRecord): DisplaySceneView {
     primitives: scene.primitives.map((primitive) => ({ ...primitive })),
     tokens,
     rev: scene.rev,
+  };
+}
+
+/**
+ * Обратная сборка для вкладки игрока: read-only просмотрщик типизирован
+ * записью сцены (внутри та же `SceneCanvas`, что у мастера), а сервер отдаёт
+ * игроку allowlist-вид без служебных полей записи. Просмотрщику нужны только
+ * имя, геометрия и видимые токены, поэтому дополняем вид полями списка, а не
+ * возвращаем отфильтрованную сцену в схему: скрытые токены к этому моменту
+ * уже вырезаны сервером, `visibleToPlayers` здесь — факт доступа, а не флаг
+ * хранения.
+ */
+export function toPlayerSceneRecord(
+  view: DisplaySceneView,
+  summary: Pick<PlayerSceneSummaryView, 'createdAt' | 'updatedAt'>,
+): SceneRecord {
+  return {
+    v: SCENE_SCHEMA_VERSION,
+    id: view.id,
+    name: view.name,
+    grid: { ...view.grid },
+    background: view.background,
+    primitives: view.primitives.map((primitive) => ({ ...primitive })),
+    // `visible` обязателен в записи сцены; у allowlist-вида все токены уже
+    // видимые, поэтому константа честная. Остальные поля токена (цвет, HP,
+    // состояния) сохраняем: `SceneSvg` рисует их игроку так же, как на экране
+    // стола, а в записи мастера их и не было — они приходят из display-слоя.
+    tokens: view.tokens.map((token): SceneToken => ({
+      ...token,
+      visible: true,
+    })),
+    visibleToPlayers: true,
+    rev: view.rev,
+    createdAt: summary.createdAt,
+    updatedAt: summary.updatedAt,
   };
 }

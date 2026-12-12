@@ -1,28 +1,30 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslation } from '@/context/language-context';
 import { usePartyResource } from '@/hooks/use-party-resource';
-import type {
-  PlayerSceneSummaryView,
-  SceneBackground,
-  SceneGrid,
-} from '@/lib/parties/scene-types';
+import type { PlayerSceneList } from '@/lib/parties/scene-types';
+import { toPlayerSceneRecord } from '@/lib/parties/scene-view';
 import type { DisplaySceneView } from '@/lib/parties/types';
 
 import { DisplayLinkBox } from './display-link-box';
-import { SceneSvg } from './scene-svg';
+import { SceneViewer } from './scene-viewer';
+import { ScenesGallery } from './scenes-gallery';
 
 /**
  * ─── LANDMARK: PLAYER SCENES ──────────────────────────────────────────────
- * Вкладка «Сцены» глазами игрока: только сцены, которые мастер открыл
- * (`visibleToPlayers`), и только read-only. Список и карта приходят из
- * `/api/parties/:id/scenes/visible*` — сервер уже вырезал скрытые токены и
- * HP без `showHp`, поэтому компонент не фильтрует ничего сам.
+ * Вкладка «Сцены» глазами игрока: та же витрина, что у мастера (превью,
+ * папки, счётчики, «на экране»), но только сцены, которые мастер открыл
+ * (`visibleToPlayers`), и только read-only. Редактора и режима правки здесь
+ * нет: карточка открывает полноэкранный просмотрщик, как у мастера.
+ *
+ * Список и открытая сцена приходят из `/api/parties/:id/scenes/visible*` —
+ * сервер уже вырезал скрытые токены и HP без `showHp`, поэтому компонент
+ * ничего не фильтрует сам и не считает скрытых объектов.
  *
  * Оба ресурса идут через общий опрос стола (4 с, пауза в фоне, ETag): мастер
  * включает видимость сцены или выпускает/отзывает ссылку во время игры, и
@@ -32,31 +34,45 @@ import { SceneSvg } from './scene-svg';
  * убирает выпуск/перевыпуск/отзыв, но оставляет открытие и копирование,
  * чтобы у обеих сторон был один и тот же контрол.
  *
- * Активная сцена ТВ-экрана здесь не управляет показом: игрок открывает ту
- * локацию, которую хочет посмотреть, как раздатку.
+ * «На экране» помечает активную сцену ТВ, но просмотр от неё не зависит:
+ * игрок открывает ту локацию, которую хочет посмотреть, как раздатку.
  */
 export function PlayerSceneView({ partyId }: { partyId: string }) {
   const { t } = useTranslation();
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Сцена, открытая в просмотрщике. Отдельно от `activeSceneId`: бейдж
+  // «на экране» показывает ТВ, а не выбор игрока.
+  const [viewerId, setViewerId] = useState<string | null>(null);
 
-  const list = usePartyResource<{ scenes?: PlayerSceneSummaryView[] }>(
+  const list = usePartyResource<PlayerSceneList>(
     `/api/parties/${partyId}/scenes/visible`,
     true,
     4000,
   );
   const scenes = list.data?.scenes ?? null;
-  // Пока игрок не выбрал сцену сам, показываем первую открытую. Отдельного
-  // состояния «первая» не держим: список обновляется опросом, и сцена может
-  // пропасть, если мастер снял видимость.
-  const activeId = selectedId ?? scenes?.[0]?.id ?? null;
-  const sceneResource = usePartyResource<{ scene?: DisplaySceneView }>(
-    activeId
-      ? `/api/parties/${partyId}/scenes/visible/${encodeURIComponent(activeId)}`
+
+  const viewerResource = usePartyResource<{ scene?: DisplaySceneView }>(
+    viewerId
+      ? `/api/parties/${partyId}/scenes/visible/${encodeURIComponent(viewerId)}`
       : `/api/parties/${partyId}/scenes/visible`,
-    Boolean(activeId),
+    viewerId !== null,
     4000,
   );
-  const scene = sceneResource.data?.scene ?? null;
+  const viewerView = viewerResource.data?.scene ?? null;
+  const viewerSummary = viewerId
+    ? (scenes?.find((scene) => scene.id === viewerId) ?? null)
+    : null;
+  // Просмотрщик типизирован записью сцены (внутри та же карта, что у
+  // мастера), а игрок получает allowlist-вид: собираем запись из вида и
+  // строки списка. Если мастер снял видимость, опрос вернёт 404 — просмотр
+  // закрывается, а не показывает устаревшую карту.
+  const viewerScene =
+    viewerView && viewerSummary && !viewerResource.failed
+      ? toPlayerSceneRecord(viewerView, viewerSummary)
+      : null;
+
+  // Стабильный колбэк: просмотрщик держит на нём эффект фокуса, а опрос
+  // списка перерисовывает родителя каждые 4 с.
+  const closeViewer = useCallback(() => setViewerId(null), []);
 
   if (list.failed && scenes === null) {
     return (
@@ -95,64 +111,20 @@ export function PlayerSceneView({ partyId }: { partyId: string }) {
     );
   }
 
-  const selected = scenes.find((item) => item.id === activeId) ?? scenes[0];
-  const grid: SceneGrid | null = scene?.grid ?? selected?.grid ?? null;
-  const background: SceneBackground = scene?.background ?? 'stone-dark';
-  const loading = sceneResource.loading && !scene;
-
   return (
     <div className="space-y-3" data-testid="player-scenes">
       <DisplayLinkBox partyId={partyId} audience="player" />
-      <div
-        role="listbox"
-        aria-label={t('parties.tabsScenes')}
-        className="flex flex-wrap gap-1.5"
-      >
-        {scenes.map((item) => (
-          <Button
-            key={item.id}
-            type="button"
-            role="option"
-            aria-selected={item.id === activeId}
-            variant={item.id === activeId ? 'secondary' : 'outline'}
-            size="sm"
-            onClick={() => setSelectedId(item.id)}
-          >
-            {item.name}
-          </Button>
-        ))}
-      </div>
-
-      <div className="border-border bg-card relative rounded-lg border p-2">
-        {loading ? (
-          <div className="flex aspect-[3/2] items-center justify-center">
-            <Skeleton className="h-full w-full" />
-          </div>
-        ) : scene && grid && !sceneResource.failed ? (
-          <div
-            className="w-full"
-            style={{ aspectRatio: `${grid.cols} / ${grid.rows}` }}
-          >
-            <SceneSvg scene={scene} />
-          </div>
-        ) : (
-          <div className="text-muted-foreground flex aspect-[3/2] flex-col items-center justify-center gap-3 px-6 text-center text-sm">
-            <span>{t('scenes.loadError')}</span>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => sceneResource.reload()}
-            >
-              {t('scenes.retry')}
-            </Button>
-          </div>
-        )}
-      </div>
-      {scene ? (
-        <p className="text-muted-foreground px-1 text-xs">
-          {scene.grid.cols}×{scene.grid.rows} · {scene.name}
-          {background === 'paper' ? ` · ${t('scenes.backgroundPaper')}` : ''}
-        </p>
+      <ScenesGallery
+        partyId={partyId}
+        scenes={scenes}
+        activeSceneId={list.data?.activeSceneId ?? null}
+        editMode={false}
+        readOnly
+        audience="player"
+        onOpen={setViewerId}
+      />
+      {viewerScene ? (
+        <SceneViewer scene={viewerScene} onClose={closeViewer} />
       ) : null}
     </div>
   );

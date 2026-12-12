@@ -2246,7 +2246,16 @@ export const openApiDocument = {
       },
       PlayerSceneSummaryView: {
         type: 'object',
-        required: ['id', 'name', 'grid', 'background', 'updatedAt'],
+        required: [
+          'id',
+          'name',
+          'grid',
+          'background',
+          'createdAt',
+          'updatedAt',
+          'primitiveCount',
+          'tokenCount',
+        ],
         properties: {
           id: { type: 'string', pattern: '^sc_[0-9A-HJKMNP-TV-Z]{10}$' },
           name: { type: 'string' },
@@ -2255,18 +2264,40 @@ export const openApiDocument = {
             type: 'string',
             enum: ['stone-dark', 'paper', 'none'],
           },
+          createdAt: { type: 'string', format: 'date-time' },
           updatedAt: { type: 'string', format: 'date-time' },
+          primitiveCount: { type: 'integer', minimum: 0 },
+          tokenCount: {
+            type: 'integer',
+            minimum: 0,
+            description:
+              'Visible tokens only: hidden tokens are never counted for players.',
+          },
+          folder: {
+            type: 'string',
+            maxLength: 40,
+            description:
+              'Optional folder for grouping in the players’ gallery.',
+          },
         },
         additionalProperties: false,
       },
       PlayerSceneListResponse: {
         type: 'object',
-        required: ['success', 'scenes'],
+        required: ['success', 'scenes', 'activeSceneId'],
         properties: {
           success: { type: 'boolean' },
           scenes: {
             type: 'array',
             items: ref('PlayerSceneSummaryView'),
+          },
+          activeSceneId: {
+            description:
+              'The scene on the TV screen, returned only when the GM opened it to players; `null` otherwise.',
+            oneOf: [
+              { type: 'string', pattern: '^sc_[0-9A-HJKMNP-TV-Z]{10}$' },
+              { type: 'null' },
+            ],
           },
         },
         additionalProperties: false,
@@ -2531,6 +2562,11 @@ export const openApiDocument = {
           id: { type: 'string' },
           labelKey: { type: 'string' },
           value: { type: 'string' },
+          title: {
+            type: 'string',
+            description:
+              'Free-text tooltip from the plugin, e.g. the full list behind a “+N” overflow badge. Not translated by the host.',
+          },
           tone: {
             type: 'string',
             enum: ['success', 'warning', 'destructive', 'info', 'secondary'],
@@ -2562,11 +2598,6 @@ export const openApiDocument = {
           },
           vitals: { type: 'array', items: ref('DisplayVitalView') },
           conditions: {
-          title: {
-            type: 'string',
-            description:
-              'Free-text tooltip from the plugin, e.g. the full list behind a “+N” overflow badge. Not translated by the host.',
-          },
             type: 'array',
             maxItems: 5,
             items: ref('DisplayConditionView'),
@@ -4955,7 +4986,7 @@ export const openApiDocument = {
         operationId: 'listPlayerVisibleScenes',
         summary: 'Scenes the GM opened to players',
         description:
-          'Any party member. Returns only scenes with `visibleToPlayers: true`, without primitive/token counts and without hidden tokens — the players’ Scenes tab is a read-only handout, not the GM editor.',
+          'Any party member. Returns only scenes with `visibleToPlayers: true`, with the folder, the counts of visible shapes/tokens and the active scene id when the on-screen scene is opened; hidden tokens are neither returned nor counted — the players’ Scenes tab is a read-only gallery, not the GM editor.',
         parameters: [paramRef('PartyId')],
         responses: {
           200: jsonResponse('Visible scenes.', ref('PlayerSceneListResponse')),

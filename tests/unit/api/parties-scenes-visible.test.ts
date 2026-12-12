@@ -2,7 +2,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { GET as visibleScene } from '@/app/api/parties/[id]/scenes/visible/[sceneId]/route';
 import { GET as visibleList } from '@/app/api/parties/[id]/scenes/visible/route';
-import { createPartyScene, updatePartyScene } from '@/lib/parties/scenes';
+import type { PartyRecordV1 } from '@/lib/parties/record';
+import {
+  createPartyScene,
+  setPartyActiveScene,
+  updatePartyScene,
+} from '@/lib/parties/scenes';
 
 import { removeDir, useTempDataDir } from '@tests/support';
 import { req } from '@tests/support/http';
@@ -14,13 +19,14 @@ import {
 } from '@tests/support/party-http';
 
 /**
- * Вкладка «Сцены» игрока: список и сцена отдаются только с флагом
- * `visibleToPlayers`, скрытые токены и uid/заметки не утекают, чужая и
- * неоткрытая сцена отвечают одинаковым 404.
+ * Вкладка «Сцены» игрока: витрина и сцена отдаются только с флагом
+ * `visibleToPlayers`; счётчики считаются по видимым объектам, скрытые токены
+ * не утекают ни телом, ни числом, `activeSceneId` не подтверждает скрытую
+ * сцену, а чужая и неоткрытая сцена отвечают одинаковым 404.
  */
 
 let dataDir: string;
-let party: { id: string };
+let party: PartyRecordV1;
 let gm: { uid: string };
 let player: { uid: string };
 let gmCookie: string;
@@ -92,6 +98,7 @@ beforeEach(async () => {
       primitives: PRIMITIVES,
       tokens: TOKENS,
       visibleToPlayers: true,
+      folder: 'Акт 1',
     },
     1,
   );
@@ -125,25 +132,50 @@ async function readVisibleScene(cookie: string, sceneId: string) {
 }
 
 describe('GET /api/parties/[id]/scenes/visible', () => {
-  it('игроку — только открытые сцены, без счётчиков и скрытых токенов', async () => {
+  it('игроку — витрина открытой сцены без скрытых токенов и секретов', async () => {
     const response = await readVisibleList(playerCookie);
     expect(response.status).toBe(200);
     const body = await response.json();
-    expect(body.success).toBe(true);
-    expect(body.scenes).toHaveLength(1);
-    expect(body.scenes[0]).toMatchObject({
-      id: openSceneId,
-      name: 'Мост',
+    // Список мастера сюда не протекает: только общие поля витрины, счётчики
+    // по видимым объектам и сцена на экране.
+    expect(body).toEqual({
+      success: true,
+      activeSceneId: openSceneId,
+      scenes: [
+        {
+          id: openSceneId,
+          name: 'Мост',
+          grid: { cols: 24, rows: 16, unit: 'm', size: 1 },
+          background: 'stone-dark',
+          createdAt: expect.any(String),
+          updatedAt: expect.any(String),
+          primitiveCount: 1,
+          // Скрытый культист не считается: игрок не должен угадывать его число.
+          tokenCount: 1,
+          folder: 'Акт 1',
+        },
+      ],
     });
     const serialized = JSON.stringify(body);
     expect(serialized).not.toContain(hiddenSceneId);
-    expect(serialized).not.toContain('primitiveCount');
-    expect(serialized).not.toContain('tokenCount');
+    expect(serialized).not.toContain('tk_BBBBBBBBBB');
+    expect(serialized).not.toContain('Скрытый культист');
+    expect(serialized).not.toContain('visibleTokenCount');
     expect(serialized).not.toContain(gm.uid);
     expect(serialized).not.toContain(player.uid);
   });
 
-  it('мастеру список тоже доступен; без сессии — 401; чужой стол — 404', async () => {
+  it('активная скрытая сцена не подтверждается ни id, ни бейджем', async () => {
+    await setPartyActiveScene(party, gm.uid, hiddenSceneId);
+
+    const response = await readVisibleList(playerCookie);
+    const body = await response.json();
+
+    expect(body.activeSceneId).toBeNull();
+    expect(JSON.stringify(body)).not.toContain(hiddenSceneId);
+  });
+
+  it('мастеру витрина тоже доступна; без сессии — 401', async () => {
     expect((await readVisibleList(gmCookie)).status).toBe(200);
     const anonymous = await visibleList(
       req(partyUrl(party.id, '/scenes/visible'), 'GET'),

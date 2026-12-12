@@ -4,8 +4,18 @@
 import { useState } from 'react';
 import Link from 'next/link';
 
-import { FileText, Settings2, UserPlus } from 'lucide-react';
+import { FileText, UserMinus, UserPlus } from 'lucide-react';
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -13,7 +23,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { useTranslation } from '@/context/language-context';
-import { usePartyResource } from '@/hooks/use-party-resource';
+import type { PartyResource } from '@/hooks/use-party-resource';
 import type {
   PartyGrantView,
   PartyMemberView,
@@ -30,51 +40,72 @@ import { SummarySubtitle } from './summary-subtitle';
  * лист — данные приходят из `GET /characters` без содержимого. Редакция и
  * игра уже стоят в шапке стола, поэтому в карточке не повторяются.
  *
+ * Ростер приходит пропсом, а не своим запросом: игроку те же имена листов
+ * нужны карточке «Что видит мастер», и второй GET `/characters` раз в 4 с был
+ * буквально копией первого.
+ *
  * Своя PC-карточка всегда ведёт на собственный лист (`/character/...`), даже
  * если грант в столе read-only: владельцу незачем открывать свою копию через
  * стол. «Мой персонаж» — бейдж карточки, а не подпись кнопки; остальные ведут
  * на read-only лист стола. `mode: summary` листа не открывает: API ответил бы
- * `403 summary_only`, поэтому карточка честно говорит «только сводка» и
- * предлагает только доступ.
+ * `403 summary_only`, поэтому карточка честно говорит «только сводка».
+ *
+ * Вход в настройку доступа у стола один — кнопка шапки ростера: у игрока она
+ * называется «Персонажи и доступ», у мастера «NPC и доступ»/«Добавить NPC».
+ * На карточке остаются действия над самим листом: открыть и снять со стола.
  */
 export function RosterPanel({
   partyId,
   members,
+  roster,
   canAttach = false,
   onAddCharacter,
-  hasOwnGrants = false,
   canManageNpcs = false,
   onManageNpcs,
   npcGrants = [],
   onToggleNpcVisibility,
+  onRemoveCharacter,
 }: {
   partyId: string;
   members: PartyMemberView[];
+  /** Ростер стола: один ресурс на страницу, чтобы не дублировать GET. */
+  roster: PartyResource<PartyRosterView & { success: boolean }>;
   /** Игрок в активном столе: можно привязать свой лист. */
   canAttach?: boolean;
   onAddCharacter?: () => void;
-  /** У игрока уже есть листы в столе: кнопка говорит о доступе, не о «добавить». */
-  hasOwnGrants?: boolean;
   /** Мастер в активном столе: можно управлять NPC-листами. */
   canManageNpcs?: boolean;
   onManageNpcs?: () => void;
   npcGrants?: PartyGrantView[];
   onToggleNpcVisibility?: (characterId: string, visible: boolean) => void;
+  /** Снять свой лист со стола; `true` — карточка исчезла из ростера. */
+  onRemoveCharacter?: (characterId: string) => Promise<boolean>;
 }) {
   const { t } = useTranslation();
   const [query, setQuery] = useState('');
   const [memberFilter, setMemberFilter] = useState<string>('all');
-  const roster = usePartyResource<PartyRosterView & { success: boolean }>(
-    `/api/parties/${partyId}/characters`,
-    true,
-    4_000,
-  );
+  const [removal, setRemoval] = useState<RosterEntryView | null>(null);
+  const [removing, setRemoving] = useState(false);
   // Роль берём из ответа ростера: при `playersSeeRoster=false` список
   // участников в карточке стола шире, чем в визитках. `self` — из карточки
   // стола, потому что ростер его не считает.
   const selfIds = new Set(
     members.filter((member) => member.self).map((member) => member.id),
   );
+  // У игрока вход один и всегда один и тот же: и привязка, и смена доступа
+  // живут в одном диалоге, поэтому подпись не должна прыгать между
+  // «добавить» и «доступ».
+  const playerEntryLabel = t('parties.characterAccess');
+  const gmEntryLabel =
+    npcGrants.length > 0 ? t('parties.npcAccess') : t('parties.addNpc');
+
+  const confirmRemoval = async () => {
+    if (!removal || !onRemoveCharacter || removing) return;
+    setRemoving(true);
+    const done = await onRemoveCharacter(removal.characterId);
+    setRemoving(false);
+    if (done) setRemoval(null);
+  };
 
   if (roster.loading) {
     return (
@@ -134,7 +165,7 @@ export function RosterPanel({
             data-testid="roster-add-npc"
           >
             <UserPlus aria-hidden className="mr-2 h-4 w-4" />
-            {t('parties.addNpc')}
+            {gmEntryLabel}
           </Button>
         )}
       </div>
@@ -205,9 +236,7 @@ export function RosterPanel({
             data-testid="roster-add-character"
           >
             <UserPlus aria-hidden className="mr-2 h-4 w-4" />
-            {hasOwnGrants
-              ? t('parties.characterAccess')
-              : t('parties.addCharacter')}
+            {playerEntryLabel}
           </Button>
         )}
         {canManageNpcs && onManageNpcs && (
@@ -218,7 +247,7 @@ export function RosterPanel({
             data-testid="roster-add-npc"
           >
             <UserPlus aria-hidden className="mr-2 h-4 w-4" />
-            {t('parties.addNpc')}
+            {gmEntryLabel}
           </Button>
         )}
       </div>
@@ -250,9 +279,13 @@ export function RosterPanel({
                 npc: t('parties.npcBadge'),
                 roleGm: t('parties.roleGm'),
                 rolePlayer: t('parties.rolePlayer'),
+                accessSheet: t('parties.accessModeSheet'),
+                remove: t('parties.removeCharacter'),
               }}
-              onManageAccess={
-                canAttach && onAddCharacter ? onAddCharacter : undefined
+              onRemove={
+                canAttach && onRemoveCharacter
+                  ? () => setRemoval(entry)
+                  : undefined
               }
               npcVisible={
                 npcGrants.find(
@@ -264,6 +297,37 @@ export function RosterPanel({
           ))}
         </div>
       )}
+
+      <AlertDialog
+        open={removal !== null}
+        onOpenChange={(open) => !open && !removing && setRemoval(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('parties.detachTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('parties.detachDesc', {
+                name: removal?.characterName ?? t('parties.untitled'),
+              })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={removing}>
+              {t('common.cancel')}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={removing}
+              onClick={(event) => {
+                event.preventDefault();
+                void confirmRemoval();
+              }}
+              data-testid="roster-remove-confirm"
+            >
+              {t('parties.removeCharacter')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
@@ -278,6 +342,8 @@ interface RosterLabels {
   npc: string;
   roleGm: string;
   rolePlayer: string;
+  accessSheet: string;
+  remove: string;
 }
 
 function RosterCard({
@@ -285,7 +351,7 @@ function RosterCard({
   member,
   partyId,
   labels,
-  onManageAccess,
+  onRemove,
   npcVisible,
   onToggleNpcVisibility,
 }: {
@@ -294,7 +360,8 @@ function RosterCard({
   member?: { role: 'gm' | 'player'; self: boolean };
   partyId: string;
   labels: RosterLabels;
-  onManageAccess?: () => void;
+  /** Снять свой лист со стола: действие есть только у своей PC-карточки. */
+  onRemove?: () => void;
   npcVisible?: boolean;
   onToggleNpcVisibility?: (characterId: string, visible: boolean) => void;
 }) {
@@ -333,8 +400,18 @@ function RosterCard({
             </Badge>
           )}
           {entry.active && <Badge variant="success">{labels.active}</Badge>}
-          {entry.mode === 'summary' && (
-            <Badge variant="warning">{labels.summaryOnly}</Badge>
+          {/* Режим доступа у NPC — такой же видимый признак, как «только
+              сводка» у PC: по карточке видно, что игроки получат. */}
+          {entry.kind === 'npc' ? (
+            <Badge variant="outline" data-testid="roster-npc-mode">
+              {entry.mode === 'summary'
+                ? labels.summaryOnly
+                : labels.accessSheet}
+            </Badge>
+          ) : (
+            entry.mode === 'summary' && (
+              <Badge variant="warning">{labels.summaryOnly}</Badge>
+            )
           )}
           {entry.kind === 'npc' &&
             onToggleNpcVisibility &&
@@ -425,15 +502,16 @@ function RosterCard({
               {labels.unavailable}
             </p>
           )}
-          {isOwnCharacter && onManageAccess && (
+          {isOwnCharacter && onRemove && (
             <Button
-              size="sm"
-              variant="outline"
-              onClick={onManageAccess}
-              data-testid="roster-manage-access"
+              size="dense"
+              variant="ghost"
+              className="text-destructive-soft-foreground"
+              onClick={onRemove}
+              data-testid="roster-remove-character"
             >
-              <Settings2 aria-hidden className="mr-2 h-4 w-4" />
-              {tUnsafe('parties.characterAccess')}
+              <UserMinus aria-hidden />
+              {labels.remove}
             </Button>
           )}
         </div>

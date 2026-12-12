@@ -20,7 +20,7 @@ import type { PartyRecordV1 } from './record';
 import { PartySceneError, type PartySceneReason } from './scene-errors';
 import {
   SCENE_SCHEMA_VERSION,
-  type PlayerSceneSummaryView,
+  type PlayerSceneList,
   type SceneActiveState,
   type SceneBackground,
   type SceneGrid,
@@ -281,23 +281,39 @@ export async function listPartyScenes(
 }
 
 /**
- * Сцены, которые мастер разрешил игрокам: список без счётчиков и скрытых
- * токенов. Чтение каждой сцены — как для мастера (миграция v1→v2 на лету),
- * но фильтр `visibleToPlayers` применяется здесь, а не в UI.
+ * Сцены, которые мастер разрешил игрокам: витрина вкладки «Сцены». Счётчики
+ * считаются только по видимым объектам, поэтому скрытые токены не утекают
+ * даже числом, а `activeSceneId` отдаётся лишь для открытой сцены: `id`
+ * скрытой активной сцены подтвердил бы её существование. Чтение каждой сцены
+ * — как для мастера (миграция v1→v2 на лету), но фильтр `visibleToPlayers`
+ * применяется здесь, а не в UI.
  */
 export async function listPlayerVisibleScenes(
   party: PartyRecordV1,
-): Promise<PlayerSceneSummaryView[]> {
+): Promise<PlayerSceneList> {
   const records = await readScenes(party.id, memberIdsOf(party));
-  return records
+  const activeSceneId = party.activeSceneId ?? null;
+  const scenes = records
     .filter((record) => record.visibleToPlayers)
     .map((record) => ({
       id: record.id,
       name: record.name,
       grid: { ...record.grid },
       background: record.background,
+      createdAt: record.createdAt,
       updatedAt: record.updatedAt,
+      primitiveCount: record.primitives.length,
+      tokenCount: record.tokens.filter((token) => token.visible).length,
+      ...(record.folder === undefined ? {} : { folder: record.folder }),
     }));
+  return {
+    scenes,
+    activeSceneId:
+      activeSceneId !== null &&
+      scenes.some((scene) => scene.id === activeSceneId)
+        ? activeSceneId
+        : null,
+  };
 }
 
 /** Одна разрешённая сцена целиком; `null` — нет сцены или она не открыта. */

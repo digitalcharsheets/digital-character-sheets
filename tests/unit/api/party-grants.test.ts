@@ -127,6 +127,60 @@ describe('PUT /api/parties/[id]/grants', () => {
     expect(clearedBody.grantsRev).toBe(createdBody.grantsRev + 1);
   });
 
+  it('снятие активного листа переназначает активного на оставшийся', async () => {
+    const { player, party } = await seed();
+    await saveCharacterToServer(
+      player.uid,
+      makeCharacter(SYSTEM, { id: 'char-b', name: 'B' }),
+    );
+    const url = grantsUrl(party.id);
+    const cookie = cookieFor(player.uid).cookie;
+
+    // Активный — первый в списке: именно его «Убрать из стола» на карточке и
+    // снимает, поэтому проверяем не только удаление, но и переназначение.
+    const created = await grantsPut(
+      jsonRequest(
+        url,
+        'PUT',
+        { grants: [{ characterId: 'char-a' }, { characterId: 'char-b' }] },
+        { cookie, 'if-match': `"${party.grantsRev}"` },
+      ),
+      paramsFor(party.id),
+    );
+    expect(created.status).toBe(200);
+    const createdBody = await created.json();
+    expect(
+      createdBody.grants.map(
+        (grant: { characterId: string; active: boolean }) => [
+          grant.characterId,
+          grant.active,
+        ],
+      ),
+    ).toEqual([
+      ['char-a', true],
+      ['char-b', false],
+    ]);
+
+    const removed = await grantsPut(
+      jsonRequest(
+        url,
+        'PUT',
+        { grants: [{ characterId: 'char-b' }] },
+        { cookie, 'if-match': `"${createdBody.grantsRev}"` },
+      ),
+      paramsFor(party.id),
+    );
+    expect(removed.status).toBe(200);
+    const removedBody = await removed.json();
+    expect(removedBody.grantsRev).toBe(createdBody.grantsRev + 1);
+    expect(removedBody.grants).toHaveLength(1);
+    expect(removedBody.grants[0]).toMatchObject({
+      characterId: 'char-b',
+      active: true,
+      kind: 'pc',
+    });
+  });
+
   it('не даёт выдать чужой лист и не пускает GM', async () => {
     const { gm, player, party } = await seed();
     await saveCharacterToServer(

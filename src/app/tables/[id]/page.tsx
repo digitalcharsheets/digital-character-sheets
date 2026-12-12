@@ -16,8 +16,7 @@ import {
 import { AppFrame } from '@/components/layout/app-frame';
 import { PageHeader } from '@/components/layout/page-header';
 import { PageLoader } from '@/components/loader';
-import { CharacterGrantsDialog } from '@/components/parties/character-grants-dialog';
-import { CharacterNpcDialog } from '@/components/parties/character-npc-dialog';
+import { CharacterAccessDialog } from '@/components/parties/character-access-dialog';
 import { DocsPanel } from '@/components/parties/docs-panel';
 import { EditTableDialog } from '@/components/parties/edit-table-dialog';
 import {
@@ -53,6 +52,7 @@ import { getPluginManifest } from '@/games/plugin-manifests';
 import { usePartyPolling } from '@/hooks/use-party-polling';
 import { usePartyResource } from '@/hooks/use-party-resource';
 import { useToast } from '@/hooks/use-toast';
+import { buildMemberGrantsPayload } from '@/lib/parties/grant-selection';
 import {
   DEFAULT_TABLE_TAB,
   parseTableTab,
@@ -156,14 +156,22 @@ export default function TablePage() {
     4000,
   );
 
-  // Игроку «что видит мастер» нужны имена своих листов: грант хранит только
-  // `characterId`, а ростер стола уже отдаёт пары с именами.
-  const playerRoster = usePartyResource<PartyRosterView & { success: boolean }>(
+  // Ростер — один ресурс на страницу: из него же берутся имена листов для
+  // карточки «Что видит мастер». Отдельный запрос там был вторым GET тех же
+  // данных раз в 4 с.
+  const roster = usePartyResource<PartyRosterView & { success: boolean }>(
     `/api/parties/${tableId}/characters`,
-    Boolean(tableId && detail && detail.party.role !== 'gm') &&
-      activeTab === 'overview',
+    Boolean(tableId) &&
+      (activeTab === 'overview' || activeTab === 'characters'),
     4000,
   );
+
+  // Мутация меняет и карточку (grantsRev), и ростер: перезапрашиваем оба,
+  // иначе снятая или скрытая карточка живёт на экране до следующего тика.
+  const reloadTableData = () => {
+    setRetryToken((token) => token + 1);
+    roster.reload();
+  };
 
   useEffect(() => {
     if (!isUserLoading && !user) {
@@ -290,23 +298,79 @@ export default function TablePage() {
       });
       return;
     }
-    setRetryToken((token) => token + 1);
+    reloadTableData();
   };
+
+  // Снять свой лист со стола: `PUT /grants` принимает полный список, поэтому
+  // отправляем все остальные гранты как есть, чтобы не сбросить доступ к ним.
+  const removeOwnCharacter = async (characterId: string): Promise<boolean> => {
+    const remaining = detail.grants.filter(
+      (grant) => grant.characterId !== characterId,
+    );
+    const payload = buildMemberGrantsPayload(
+      remaining.map((grant) => grant.characterId),
+      remaining.map((grant) => ({
+        characterId: grant.characterId,
+        mode: grant.mode,
+        permissions: grant.permissions,
+      })),
+    );
+    try {
+      const response = await fetch(`/api/parties/${party.id}/grants`, {
+        method: 'PUT',
+        headers: {
+          'content-type': 'application/json',
+          'if-match': `"${party.grantsRev}"`,
+        },
+        body: JSON.stringify({ grants: payload }),
+      });
+      if (response.status === 409) {
+        const body = (await response.json().catch(() => null)) as {
+          reason?: string;
+        } | null;
+        toast({
+          title: t('common.error'),
+          description:
+            body?.reason === 'grants_conflict'
+              ? t('parties.detachConflict')
+              : t('parties.detachFailed'),
+          variant: 'destructive',
+        });
+        // Чужую правку не перезаписываем: перечитываем карточку, чтобы
+        // пользователь увидел свежий grantsRev и смог повторить действие.
+        reloadTableData();
+        return false;
+      }
+      if (!response.ok) throw new Error(`detach_${response.status}`);
+      toast({ title: t('parties.detachSuccess') });
+      reloadTableData();
+      return true;
+    } catch {
+      toast({
+        title: t('common.error'),
+        description: t('parties.detachFailed'),
+        variant: 'destructive',
+      });
+      return false;
+    }
+  };
+
   const rosterProps = {
     partyId: party.id,
     members,
+    roster,
     canAttach,
     onAddCharacter: () => setGrantsOpen(true),
-    hasOwnGrants: detail.grants.length > 0,
     canManageNpcs: canEdit,
     onManageNpcs: () => setNpcsOpen(true),
     npcGrants,
     onToggleNpcVisibility: (characterId: string, visible: boolean) =>
       void toggleNpcVisibility(characterId, visible),
+    onRemoveCharacter: removeOwnCharacter,
   };
 
   const ownSheetNames = new Map(
-    (playerRoster.data?.characters ?? [])
+    (roster.data?.characters ?? [])
       .filter((entry) => entry.characterName)
       .map((entry) => [entry.characterId, entry.characterName as string]),
   );
@@ -481,10 +545,7 @@ export default function TablePage() {
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <RosterPanel
-                    key={`roster-overview-${retryToken}`}
-                    {...rosterProps}
-                  />
+                  <RosterPanel {...rosterProps} />
                 </CardContent>
               </Card>
             </div>
@@ -533,15 +594,6 @@ export default function TablePage() {
                           )}
                         </div>
                       ))
-                    )}
-                    {canAttach && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setGrantsOpen(true)}
-                      >
-                        {t('parties.editAccess')}
-                      </Button>
                     )}
                   </CardContent>
                 </Card>
@@ -636,10 +688,7 @@ export default function TablePage() {
         </TabsContent>
 
         <TabsContent value="characters">
-          <RosterPanel
-            key={`roster-characters-${retryToken}`}
-            {...rosterProps}
-          />
+          <RosterPanel {...rosterProps} />
         </TabsContent>
 
         {isGm && (
@@ -690,7 +739,7 @@ export default function TablePage() {
                 current ? { ...current, party: updated } : current,
               )
             }
-            onMembersChanged={() => setRetryToken((token) => token + 1)}
+            onMembersChanged={reloadTableData}
           />
         </TabsContent>
 
@@ -735,33 +784,28 @@ export default function TablePage() {
       )}
 
       {canEdit && npcsOpen && (
-        <CharacterNpcDialog
-          partyId={party.id}
-          systemId={party.systemId}
-          npcs={npcGrants}
-          excludeCharacterIds={detail.grants
-            .filter(
-              (grant) => grant.kind === 'pc' && grant.memberId === selfMemberId,
-            )
-            .map((grant) => grant.characterId)}
-          grantsRev={party.grantsRev}
+        <CharacterAccessDialog
+          audience="gm"
+          party={party}
+          grants={detail.grants}
           defaults={party.settings.defaultGrant}
+          members={members}
           open
           onOpenChange={setNpcsOpen}
-          onSaved={() => setRetryToken((token) => token + 1)}
+          onSaved={reloadTableData}
         />
       )}
 
       {canAttach && grantsOpen && (
-        <CharacterGrantsDialog
-          partyId={party.id}
-          systemId={party.systemId}
+        <CharacterAccessDialog
+          audience="player"
+          party={party}
           grants={detail.grants}
-          grantsRev={party.grantsRev}
           defaults={party.settings.defaultGrant}
+          members={members}
           open
           onOpenChange={setGrantsOpen}
-          onSaved={() => setRetryToken((token) => token + 1)}
+          onSaved={reloadTableData}
         />
       )}
     </AppFrame>

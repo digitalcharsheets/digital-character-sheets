@@ -36,14 +36,16 @@ export const GRANT_PERMISSION_ROWS: readonly {
 /**
  * ─── LANDMARK: GRANT ACCESS FIELDS ────────────────────────────────────────
  * Один редактор доступа для гранта игрока и NPC мастера: режим
- * (`sheet`/`summary`) и разрешённые разделы. Раньше эти поля были только в
- * диалоге игрока, поэтому мастер не мог настроить собственного NPC так же,
- * как игрок свой лист.
+ * (`sheet`/`summary`) и разрешённые разделы.
  *
  * В режиме `summary` разделы не рендерятся: сводка их не открывает, и
  * оставленные на экране чекбоксы обещали бы доступ, которого нет. Выбор
  * разделов хранится в значении родителя, поэтому возврат на `sheet`
  * восстанавливает прежние галочки.
+ *
+ * В диалоге доступа подсказка «что даёт режим» показывается один раз на весь
+ * список (`compact`), а в мастере создания стола и настройках — рядом с
+ * полями, как раньше: там это единственное место, где она объясняет выбор.
  */
 export function GrantAccessFields({
   testIdPrefix,
@@ -51,6 +53,7 @@ export function GrantAccessFields({
   value,
   onChange,
   disabled = false,
+  compact = false,
 }: {
   /** `grant` для игрока, `npc` для NPC: на этом строится test id. */
   testIdPrefix: string;
@@ -59,6 +62,8 @@ export function GrantAccessFields({
   value: GrantAccessValue;
   onChange: (next: GrantAccessValue) => void;
   disabled?: boolean;
+  /** Диалог доступа: без разделителя и подсказки (её показывает сам диалог). */
+  compact?: boolean;
 }) {
   const { t } = useTranslation();
   const modeId = `${testIdPrefix}-mode-${suffix}`;
@@ -75,7 +80,7 @@ export function GrantAccessFields({
   };
 
   return (
-    <div className="mt-2 space-y-2 border-t pt-2">
+    <div className={compact ? 'space-y-2' : 'mt-2 space-y-2 border-t pt-2'}>
       <div className="flex flex-wrap items-center gap-2">
         <Label htmlFor={modeId} className="text-muted-foreground text-xs">
           {t('parties.accessMode')}
@@ -103,16 +108,18 @@ export function GrantAccessFields({
         </Select>
       </div>
 
-      <p className="text-muted-foreground text-xs">
-        {t('parties.accessModeHint')}
-      </p>
+      {compact ? null : (
+        <p className="text-muted-foreground text-xs">
+          {t('parties.accessModeHint')}
+        </p>
+      )}
 
       {value.mode === 'sheet' && (
         <div className="grid gap-1 sm:grid-cols-2">
           {GRANT_PERMISSION_ROWS.map((permission) => (
             <label
               key={permission.key}
-              className="flex cursor-pointer items-center gap-2 text-xs"
+              className="flex cursor-pointer items-center gap-2 py-1 text-xs sm:py-0"
             >
               <Checkbox
                 checked={Boolean(value.permissions[permission.key])}

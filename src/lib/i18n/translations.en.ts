@@ -88,6 +88,8 @@ export const enTranslations = {
     'This sheet is in {count} tables. HP, inventory and notes are shared; create a copy for a separate branch.',
   'parties.multiTableWarning_other':
     'This sheet is in {count} tables. HP, inventory and notes are shared; create a copy for a separate branch.',
+  'parties.multiTableWarningBulk':
+    'Already in other tables: {count}. HP, inventory and notes are shared; create a copy for a separate branch.',
   'parties.multiTableLimit': 'Up to {limit} tables per sheet.',
   'parties.attachFromTable': 'Attaching is done from the table',
   // ─── parties: table page, roster, docs, journal, members ───
@@ -205,9 +207,9 @@ export const enTranslations = {
   'parties.accessModeSheet': 'Full sheet',
   'parties.whatGmSees': 'What the GM sees',
   'parties.whatGmSeesHint':
-    'The GM sees only what you granted below. Your sheets and edits stay yours.',
+    'The GM sees only what you allowed in “Characters & access”. Your sheets and edits stay yours.',
   'parties.whatGmSeesEmpty': 'The GM cannot see your sheets yet.',
-  'parties.editAccess': 'Change access',
+  'parties.presetManual': 'Custom',
   'parties.presetTitle': 'Default access for new players',
   'parties.namedInvitesTitle': 'Named invites',
   'parties.leaveTable': 'Leave table',
@@ -251,6 +253,7 @@ export const enTranslations = {
   'parties.presetFailed': 'Could not update the default access.',
   'parties.joinedTitle': 'Already joined',
   'parties.noPlayersYet': 'No players have joined yet.',
+  'parties.accessSectionsCount': 'sections: {count}',
   'parties.accessModeHint':
     'A full sheet opens the allowed sections; summary shows only the card and its vitals.',
   'parties.npcHiddenAccessHint':
@@ -271,6 +274,8 @@ export const enTranslations = {
   'parties.addCharacter': 'Add character',
   'parties.addCharacterHint':
     'Choose sheets of this edition. The GM sees them with the access you set here.',
+  'parties.grantInTable': 'In table',
+  'parties.grantSelectedCount': 'Selected: {count}',
   'parties.attachTitle': 'Your characters in this table',
   'parties.attachEmpty': 'You have no sheets of this edition yet.',
   'parties.attachCreate': 'Create a character',
@@ -278,13 +283,22 @@ export const enTranslations = {
   'parties.attachFailed': 'Could not update characters',
   'parties.attachConflict':
     'Access changed in another window. Close and reopen this dialog to see the current state.',
+  'parties.npcAccess': 'NPCs & access',
   'parties.addNpc': 'Add NPC',
   'parties.npcDialogTitle': 'GM characters (NPC)',
   'parties.npcDialogHint':
     'Your own sheets in this table. Players see an NPC only while it is visible; hide it to take the character out of their view.',
+  'parties.npcHiddenBadge': 'Hidden from players',
   'parties.npcVisible': 'Visible to players',
   'parties.npcSaved': 'NPCs updated',
   'parties.npcFailed': 'Could not update NPCs',
+  'parties.detachTitle': 'Remove this sheet from the table?',
+  'parties.detachDesc':
+    'The sheet “{name}” stops being part of this table. The sheet itself and its other tables stay untouched.',
+  'parties.detachSuccess': 'Sheet removed from the table',
+  'parties.detachFailed': 'Could not remove the sheet from the table.',
+  'parties.detachConflict':
+    'Access changed in another window, so the sheet was not removed. The table data is refreshed — try again.',
   'parties.removeCharacter': 'Remove from table',
   'parties.accessMode': 'Access',
   'parties.editTable': 'Edit table',
@@ -1790,6 +1804,7 @@ export const enTranslations = {
   'display.screen': 'Table screen',
   'display.live': 'Live',
   'display.reconnecting': 'Reconnecting…',
+  'display.rateLimited': 'Too many updates — waiting a bit.',
   'display.offline': 'No connection',
   'display.grid': '{size} {unit} grid · {cols}×{rows}',
   'display.unitFt': 'ft',
@@ -1804,7 +1819,6 @@ export const enTranslations = {
   'display.hpHidden': 'HP hidden',
   'display.lastSession': 'Last session',
   'display.scene': 'Scene',
-  'display.rateLimited': 'Too many updates — waiting a bit.',
   'display.party': 'Party',
   'display.onStage': 'On stage',
   'display.initiative': 'Initiative',
