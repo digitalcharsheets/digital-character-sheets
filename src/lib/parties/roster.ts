@@ -4,7 +4,12 @@ import type { PartySummaryData } from '@/games/types';
 import { getCharacterFromServer } from '@/lib/server-storage';
 import { readStoredUser } from '@/lib/user-schema';
 
-import { resolveMemberColor, resolveMemberDisplayName } from './access';
+import {
+  resolveMemberColor,
+  resolveMemberDisplayName,
+  visibleGrants,
+  visibleMembers,
+} from './access';
 import type {
   PartyGrantRecord,
   PartyMemberRecord,
@@ -68,23 +73,10 @@ export async function buildPartyRoster(
   actorUid: string,
 ): Promise<PartyRosterView> {
   const isGm = viewer.role === 'gm' && party.ownerUid === actorUid;
-  const visibleMembers =
-    isGm || party.settings.playersSeeRoster
-      ? party.members
-      : party.members.filter((member) => member.id === viewer.id);
-
-  // Чужие PC — только если мастер включил видимость состава и самих
-  // персонажей: иначе карточка выдала бы имя игрока, которого он скрыл.
-  const showOtherCharacters =
-    isGm ||
-    (party.settings.playersSeeRoster &&
-      party.settings.playersSeeOtherCharacters);
-  const visibleGrants = party.grants.filter(
-    (grant) =>
-      isGm ||
-      grant.memberId === viewer.id ||
-      (grant.kind === 'npc' ? grant.visibleToPlayers : showOtherCharacters),
-  );
+  // Матрица видимости — в `access.ts`: карточка стола считает счётчики по тем
+  // же спискам, поэтому расходиться им нельзя.
+  const members = visibleMembers(party, viewer);
+  const grants = visibleGrants(party, viewer);
 
   const membersById = new Map(
     party.members.map((member) => [member.id, member]),
@@ -123,7 +115,7 @@ export async function buildPartyRoster(
   };
 
   const characters: RosterEntryView[] = [];
-  for (const grant of visibleGrants) {
+  for (const grant of grants) {
     const member = membersById.get(grant.memberId);
     if (!member) continue;
     const [memberName, memberColor, loaded] = await Promise.all([
@@ -154,7 +146,7 @@ export async function buildPartyRoster(
   }
 
   return {
-    members: await resolveMemberViews(visibleMembers),
+    members: await resolveMemberViews(members),
     characters,
   };
 }

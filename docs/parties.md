@@ -119,7 +119,9 @@ dashboard. The screen disappears on its own once a table or a sheet exists.
 
 The dashboard shows up to three recent tables above the character cards. The
 role filter counts "All / Running / Playing"; the cards show the edition, the
-member and character counts and the latest journal date. `lastSessionAt` comes
+member and character counts and the latest journal date. Those counts describe
+what the viewer can open: for a player they include only the members and sheets
+their settings expose, so the header and the roster never disagree. `lastSessionAt` comes
 from the journal, not from the table's `updatedAt`: renaming a table must not
 look like a played session.
 

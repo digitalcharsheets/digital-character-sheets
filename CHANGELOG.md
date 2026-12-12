@@ -53,6 +53,11 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ### Fixed
 
+- **Table cards count only what the viewer can see.** `memberCount`,
+  `grantCount` and `activeGrantCount` in `PartyView` now come from the same
+  visibility matrix as the roster and the Members tab, so a player no longer
+  sees hidden NPCs and other players’ sheets in the header while the tabs show
+  fewer.
 - **The GM’s table-screen panel no longer calls a dead link active.**
   `GET /api/parties/{id}/display` now returns `state` (`none`, `active`,
   `stale`, `expired`, `archived`, `blocked`) and reports `active: false` when

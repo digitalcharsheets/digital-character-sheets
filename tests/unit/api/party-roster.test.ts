@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { GET as partyCharacterGet } from '@/app/api/parties/[id]/characters/[memberId]/[characterId]/route';
 import { GET as rosterGet } from '@/app/api/parties/[id]/characters/route';
+import { GET as partyGet } from '@/app/api/parties/[id]/route';
 import { replaceMemberGrants } from '@/lib/parties/grants';
 import { readPartyRecord, updateParty } from '@/lib/parties/store';
 
@@ -130,6 +131,40 @@ describe('GET /api/parties/[id]/characters', () => {
     const roster = await getRoster(party.id, playerA.uid);
     expect(roster.body.members).toHaveLength(1);
     expect(roster.body.members[0].id).toBeTruthy();
+  });
+  it('карточка стола считает по видимым составу и грантам', async () => {
+    const { gm, playerA, party } = await setupParty();
+    const detail = async (uid: string) => {
+      const response = await partyGet(
+        req(`${API}/${party.id}`, 'GET', { cookie: cookieFor(uid).cookie }),
+        paramsFor(party.id),
+      );
+      expect(response.status).toBe(200);
+      return (await response.json()) as {
+        party: { memberCount: number; grantCount: number };
+      };
+    };
+
+    const gmView = await detail(gm.uid);
+    expect(gmView.party).toMatchObject({ memberCount: 3, grantCount: 4 });
+
+    // Игроку видны свои листы и видимый NPC; чужие PC и скрытые строки
+    // состава в счётчики не попадают — иначе шапка обещает больше, чем есть
+    // на вкладках.
+    const playerView = await detail(playerA.uid);
+    const roster = await getRoster(party.id, playerA.uid);
+    expect(playerView.party.memberCount).toBe(roster.body.members.length);
+    expect(playerView.party.grantCount).toBe(roster.body.characters.length);
+    expect(playerView.party.grantCount).toBe(2);
+
+    await updateParty(party.id, (record) => ({
+      ...record,
+      settings: { ...record.settings, playersSeeRoster: false },
+    }));
+    const hidden = await detail(playerA.uid);
+    const hiddenRoster = await getRoster(party.id, playerA.uid);
+    expect(hidden.party.memberCount).toBe(1);
+    expect(hidden.party.grantCount).toBe(hiddenRoster.body.characters.length);
   });
 });
 

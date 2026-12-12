@@ -173,7 +173,9 @@ export function DocsPanel({
   );
   const hint = isNotes
     ? t('parties.notesEmptyDesc')
-    : t('parties.handoutsEmptyDesc');
+    : canEdit
+      ? t('parties.handoutsEmptyDesc')
+      : t('parties.handoutsEmptyPlayerDesc');
   const addLabel = isNotes ? t('parties.addNote') : t('parties.addHandout');
   const emptyTitle = isNotes
     ? t('parties.notesEmptyTitle')

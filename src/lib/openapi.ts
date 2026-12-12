@@ -1435,9 +1435,20 @@ export const openApiDocument = {
             format: 'date-time',
             nullable: true,
           },
-          memberCount: { type: 'integer' },
-          grantCount: { type: 'integer' },
-          activeGrantCount: { type: 'integer' },
+          memberCount: {
+            type: 'integer',
+            description:
+              'Members the caller can see: everyone for the GM; for a player everyone only with `playersSeeRoster`, otherwise just themselves.',
+          },
+          grantCount: {
+            type: 'integer',
+            description:
+              'Sheets the caller can see: all for the GM; a player gets their own grants, visible NPCs and, with both roster settings on, other players’ cards.',
+          },
+          activeGrantCount: {
+            type: 'integer',
+            description: 'The same visible set as `grantCount`, active only.',
+          },
           lastSessionAt: {
             type: 'string',
             format: 'date',

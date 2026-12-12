@@ -137,7 +137,11 @@ export function JournalPanel({
   return (
     <div className="space-y-4" data-testid="journal-panel">
       <PartySectionHeader
-        hint={t('parties.journalEmptyDesc')}
+        hint={
+          canEdit
+            ? t('parties.journalEmptyDesc')
+            : t('parties.journalEmptyPlayerDesc')
+        }
         addLabel={canEdit ? t('parties.addSession') : undefined}
         onAdd={() => setForm({ session: null })}
       />

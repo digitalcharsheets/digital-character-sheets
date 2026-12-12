@@ -1,4 +1,10 @@
-import { resolveMemberColor, resolveMemberDisplayName } from './access';
+import {
+  isOwnerGm,
+  resolveMemberColor,
+  resolveMemberDisplayName,
+  visibleGrants,
+  visibleMembers,
+} from './access';
 import { getPartyLastSessionAt } from './docs';
 import type {
   PartyGrantRecord,
@@ -28,6 +34,11 @@ export async function toPartyView(
   party: PartyRecordV1,
   member: PartyMemberRecord,
 ): Promise<PartyView> {
+  // Счётчики считаем по видимым зрителю строкам: у игрока за скрытыми
+  // настройками стоят чужие листы и состав, и «4 characters» в шапке при
+  // одной карточке в ростере — ложь, которую видно на одном экране.
+  const members = visibleMembers(party, member);
+  const grants = visibleGrants(party, member);
   return {
     id: party.id,
     name: party.name,
@@ -39,9 +50,9 @@ export async function toPartyView(
     rev: party.rev,
     grantsRev: party.grantsRev,
     archivedAt: party.archivedAt ?? null,
-    memberCount: party.members.length,
-    grantCount: party.grants.length,
-    activeGrantCount: party.grants.filter((grant) => grant.active).length,
+    memberCount: members.length,
+    grantCount: grants.length,
+    activeGrantCount: grants.filter((grant) => grant.active).length,
     lastSessionAt: await getPartyLastSessionAt(party.id),
     settings: party.settings,
   };
@@ -97,11 +108,8 @@ export async function buildPartyDetail(
   viewer: PartyMemberRecord,
   actorUid: string,
 ): Promise<PartyDetailView> {
-  const isGm = viewer.role === 'gm' && party.ownerUid === actorUid;
-  const members =
-    isGm || party.settings.playersSeeRoster
-      ? party.members
-      : party.members.filter((member) => member.id === viewer.id);
+  const isGm = isOwnerGm(party, viewer) && party.ownerUid === actorUid;
+  const members = visibleMembers(party, viewer);
   const grants = isGm
     ? party.grants
     : party.grants.filter((grant) => grant.memberId === viewer.id);

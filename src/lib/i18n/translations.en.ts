@@ -158,8 +158,10 @@ export const enTranslations = {
   'parties.handoutsEmptyTitle': 'No handouts yet',
   'parties.handoutsEmptyDesc':
     'Handouts are visible to the players you choose.',
+  'parties.handoutsEmptyPlayerDesc': 'The GM shared these handouts with you.',
   'parties.journalEmptyTitle': 'No sessions yet',
   'parties.journalEmptyDesc': 'Record what happened after a game.',
+  'parties.journalEmptyPlayerDesc': 'Recaps of past sessions appear here.',
   'parties.addNote': 'Add note',
   'parties.addHandout': 'Add handout',
   'parties.recordSession': 'Record session',

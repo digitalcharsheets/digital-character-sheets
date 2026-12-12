@@ -66,6 +66,49 @@ export function findGrant(
   );
 }
 
+/** Владелец-мастер: роль `gm` и uid совпадает с владельцем стола. */
+export function isOwnerGm(
+  party: PartyRecordV1,
+  member: PartyMemberRecord,
+): boolean {
+  return member.role === 'gm' && party.ownerUid === member.uid;
+}
+
+/**
+ * Состав, который видит зритель: мастер — всех; игрок — всех только при
+ * `playersSeeRoster`, иначе лишь себя. Счётчики карточки стола считают по
+ * этому же списку, иначе шапка обещает больше участников, чем показывает
+ * вкладка «Участники».
+ */
+export function visibleMembers(
+  party: PartyRecordV1,
+  viewer: PartyMemberRecord,
+): PartyMemberRecord[] {
+  if (isOwnerGm(party, viewer) || party.settings.playersSeeRoster) {
+    return party.members;
+  }
+  return party.members.filter((member) => member.id === viewer.id);
+}
+
+/**
+ * Гранты, которые видит зритель: мастер — все; игрок — свои, открытые ему NPC
+ * и чужие PC при включённых `playersSeeRoster` и `playersSeeOtherCharacters`.
+ * Это ровно те строки, из которых собирается ростер.
+ */
+export function visibleGrants(
+  party: PartyRecordV1,
+  viewer: PartyMemberRecord,
+): PartyGrantRecord[] {
+  if (isOwnerGm(party, viewer)) return party.grants;
+  const showOtherCharacters =
+    party.settings.playersSeeRoster && party.settings.playersSeeOtherCharacters;
+  return party.grants.filter(
+    (grant) =>
+      grant.memberId === viewer.id ||
+      (grant.kind === 'npc' ? grant.visibleToPlayers : showOtherCharacters),
+  );
+}
+
 /** Членство достаточно, чтобы читать партию (архив тоже читается). */
 export function canReadParty(party: PartyRecordV1, uid: string): boolean {
   return findMember(party, uid) !== null;
