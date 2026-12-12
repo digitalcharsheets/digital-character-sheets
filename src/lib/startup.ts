@@ -11,6 +11,7 @@ import { getDataDir } from './data-dir';
 import { rebuildEmailIndex } from './mail/email-index';
 import { cleanupMailStorage } from './mail/outbox';
 import { pruneEmailTokens } from './mail/tokens';
+import { sweepPartyRecords, type PartySweepReport } from './parties/sweep';
 import {
   hashLegacyRecoveryPhrases,
   type HashLegacyPhrasesReport,
@@ -51,6 +52,8 @@ export interface StartupReport {
   phrases: HashLegacyPhrasesReport | null;
   admin: ServiceAdminReport | null;
   trash: TrashCleanupReport | null;
+  /** Уборка `data/parties`: висячие гранты и истёкшие инвайты. */
+  parties: PartySweepReport | null;
   emails: number | null;
   mailTokens: number | null;
   mailCleanup: { removed: number; events: number } | null;
@@ -134,6 +137,7 @@ export async function runStartupMaintenance(
     phrases: null,
     admin: null,
     trash: null,
+    parties: null,
     emails: null,
     mailTokens: null,
     mailCleanup: null,
@@ -156,6 +160,26 @@ export async function runStartupMaintenance(
     const message = error instanceof Error ? error.message : String(error);
     report.errors.push(`character normalization failed: ${message}`);
     console.error('[dcs] startup: character normalization failed:', error);
+  }
+
+  // Столы: каскады могли не дойти до конца (сбой посреди удаления листа,
+  // ручная правка), поэтому на старте снимаем висячие гранты и просроченные
+  // инвайты. Шаг идемпотентен и версию стола не двигает.
+  try {
+    report.parties = await sweepPartyRecords();
+    if (report.parties.expiredInvites > 0 || report.parties.issues.length > 0) {
+      console.info(
+        `[dcs] startup: столы проверены — всего ${report.parties.parties}, ` +
+          `истёкших инвайтов ${report.parties.expiredInvites}`,
+      );
+      for (const issue of report.parties.issues) {
+        console.warn(`[dcs] startup: ${issue}`);
+      }
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    report.errors.push(`party sweep failed: ${message}`);
+    console.error('[dcs] startup: party sweep failed:', error);
   }
 
   try {
