@@ -8,7 +8,7 @@ Digital Character Sheets распространяется по лицензии 
 Полные тексты лицензий лежат в самих пакетах
 (`node_modules/<пакет>/LICENSE*`).
 
-Всего пакетов: 936.
+Всего пакетов: 887.
 
 ## Сводка
 
@@ -28,7 +28,7 @@ Digital Character Sheets распространяется по лицензии 
 | CC0-1.0 | 1 |
 | ISC | 29 |
 | LGPL-3.0-or-later | 10 |
-| MIT | 809 |
+| MIT | 760 |
 | MIT-0 | 2 |
 | MPL-2.0 | 14 |
 | Python-2.0 | 1 |
@@ -68,32 +68,6 @@ Digital Character Sheets распространяется по лицензии 
 | @emnapi/runtime | 2.0.0-beta.3 | MIT | development, optional |
 | @emnapi/wasi-threads | 1.2.3 | MIT | development, optional |
 | @emnapi/wasi-threads | 2.2.0 | MIT | development, optional |
-| @esbuild/aix-ppc64 | 0.28.2 | MIT | production, optional |
-| @esbuild/android-arm | 0.28.2 | MIT | production, optional |
-| @esbuild/android-arm64 | 0.28.2 | MIT | production, optional |
-| @esbuild/android-x64 | 0.28.2 | MIT | production, optional |
-| @esbuild/darwin-arm64 | 0.28.2 | MIT | production, optional |
-| @esbuild/darwin-x64 | 0.28.2 | MIT | production, optional |
-| @esbuild/freebsd-arm64 | 0.28.2 | MIT | production, optional |
-| @esbuild/freebsd-x64 | 0.28.2 | MIT | production, optional |
-| @esbuild/linux-arm | 0.28.2 | MIT | production, optional |
-| @esbuild/linux-arm64 | 0.28.2 | MIT | production, optional |
-| @esbuild/linux-ia32 | 0.28.2 | MIT | production, optional |
-| @esbuild/linux-loong64 | 0.28.2 | MIT | production, optional |
-| @esbuild/linux-mips64el | 0.28.2 | MIT | production, optional |
-| @esbuild/linux-ppc64 | 0.28.2 | MIT | production, optional |
-| @esbuild/linux-riscv64 | 0.28.2 | MIT | production, optional |
-| @esbuild/linux-s390x | 0.28.2 | MIT | production, optional |
-| @esbuild/linux-x64 | 0.28.2 | MIT | production, optional |
-| @esbuild/netbsd-arm64 | 0.28.2 | MIT | production, optional |
-| @esbuild/netbsd-x64 | 0.28.2 | MIT | production, optional |
-| @esbuild/openbsd-arm64 | 0.28.2 | MIT | production, optional |
-| @esbuild/openbsd-x64 | 0.28.2 | MIT | production, optional |
-| @esbuild/openharmony-arm64 | 0.28.2 | MIT | production, optional |
-| @esbuild/sunos-x64 | 0.28.2 | MIT | production, optional |
-| @esbuild/win32-arm64 | 0.28.2 | MIT | production, optional |
-| @esbuild/win32-ia32 | 0.28.2 | MIT | production, optional |
-| @esbuild/win32-x64 | 0.28.2 | MIT | production, optional |
 | @eslint-community/eslint-utils | 4.10.1 | MIT | development |
 | @eslint-community/eslint-utils | 4.9.1 | MIT | development |
 | @eslint-community/regexpp | 4.12.3 | MIT | development |
@@ -111,6 +85,7 @@ Digital Character Sheets распространяется по лицензии 
 | @fuma-translate/react | 1.0.2 | MIT | production |
 | @fumadocs/tailwind | 0.1.5 | MIT | production |
 | @fumari/image-size | 0.1.1 | MIT | production |
+| @fumari/oxc-wasm | 0.1.0 | MIT | production |
 | @hookform/resolvers | 7.0.10 | MIT | production |
 | @humanfs/core | 0.19.2 | Apache-2.0 | development |
 | @humanfs/node | 0.16.8 | Apache-2.0 | development |
@@ -361,19 +336,6 @@ Digital Character Sheets распространяется по лицензии 
 | @unrs/resolver-binding-win32-x64-msvc | 1.13.0 | MIT | development, optional |
 | @vitest/mocker | 5.1.2 | MIT | development |
 | @vitest/spy | 5.1.2 | MIT | development |
-| @yuku-core/binding-android-arm64 | 0.19.0 | MIT | production, optional |
-| @yuku-core/binding-darwin-arm64 | 0.19.0 | MIT | production, optional |
-| @yuku-core/binding-darwin-x64 | 0.19.0 | MIT | production, optional |
-| @yuku-core/binding-freebsd-x64 | 0.19.0 | MIT | production, optional |
-| @yuku-core/binding-linux-arm-gnu | 0.19.0 | MIT | production, optional |
-| @yuku-core/binding-linux-arm-musl | 0.19.0 | MIT | production, optional |
-| @yuku-core/binding-linux-arm64-gnu | 0.19.0 | MIT | production, optional |
-| @yuku-core/binding-linux-arm64-musl | 0.19.0 | MIT | production, optional |
-| @yuku-core/binding-linux-x64-gnu | 0.19.0 | MIT | production, optional |
-| @yuku-core/binding-linux-x64-musl | 0.19.0 | MIT | production, optional |
-| @yuku-core/binding-win32-arm64 | 0.19.0 | MIT | production, optional |
-| @yuku-core/binding-win32-x64 | 0.19.0 | MIT | production, optional |
-| @yuku-toolchain/types | 0.19.0 | MIT | production |
 | acorn | 7.4.1 | MIT | development |
 | acorn | 8.19.0 | MIT | production |
 | acorn-jsx | 5.3.2 | MIT | production |
@@ -431,7 +393,6 @@ Digital Character Sheets распространяется по лицензии 
 | character-entities-legacy | 3.0.0 | MIT | production |
 | character-parser | 2.2.0 | MIT | development |
 | character-reference-invalid | 2.0.1 | MIT | production |
-| chokidar | 6.0.0 | MIT | production |
 | class-variance-authority | 0.7.1 | Apache-2.0 | production |
 | cli-table3 | 0.6.5 | MIT | development |
 | client-only | 0.0.1 | MIT | production |
@@ -487,7 +448,6 @@ Digital Character Sheets распространяется по лицензии 
 | es-to-primitive | 1.3.4 | MIT | development |
 | esast-util-from-estree | 2.0.0 | MIT | production |
 | esast-util-from-js | 2.0.1 | MIT | production |
-| esbuild | 0.28.2 | MIT | production |
 | escalade | 3.2.0 | MIT | development |
 | escape-string-regexp | 4.0.0 | MIT | development |
 | escape-string-regexp | 5.0.0 | MIT | production |
@@ -538,12 +498,11 @@ Digital Character Sheets распространяется по лицензии 
 | for-each | 0.3.5 | MIT | development |
 | form-data | 4.0.6 | MIT | development |
 | formatly | 0.12.3 | MIT | development |
-| framer-motion | 14.14.0 | MIT | production |
 | fs-extra | 11.4.1 | MIT | development |
 | fsevents | 2.3.3 | MIT | production, optional |
-| fumadocs-core | 16.19.8 | MIT | production |
-| fumadocs-mdx | 15.6.4 | MIT | production |
-| fumadocs-ui | 16.19.8 | MIT | production |
+| fumadocs-core | 16.20.4 | MIT | production |
+| fumadocs-mdx | 16.1.2 | MIT | production |
+| fumadocs-ui | 16.20.4 | MIT | production |
 | function-bind | 1.1.2 | MIT | development |
 | function.prototype.name | 1.2.0 | MIT | development |
 | functions-have-names | 1.2.3 | MIT | development |
@@ -744,9 +703,6 @@ Digital Character Sheets распространяется по лицензии 
 | minimatch | 11.0.8 | BlueOak-1.0.0 | development |
 | minimatch | 3.1.5 | ISC | development |
 | minimist | 1.2.8 | MIT | development |
-| motion | 14.14.0 | MIT | production |
-| motion-dom | 14.14.0 | MIT | production |
-| motion-utils | 14.7.0 | MIT | production |
 | ms | 2.1.3 | MIT | production |
 | nanoid | 3.3.20 | MIT | production |
 | nanoid | 6.0.2 | MIT | production |
@@ -829,7 +785,6 @@ Digital Character Sheets распространяется по лицензии 
 | react-remove-scroll | 2.7.2 | MIT | production |
 | react-remove-scroll-bar | 2.3.8 | MIT | production |
 | react-style-singleton | 2.2.3 | MIT | production |
-| readdirp | 5.1.1 | MIT | production |
 | recma-build-jsx | 1.0.0 | MIT | production |
 | recma-jsx | 1.0.1 | MIT | production |
 | recma-parse | 1.0.0 | MIT | production |
@@ -912,7 +867,7 @@ Digital Character Sheets распространяется по лицензии 
 | tapable | 2.3.3 | MIT | development |
 | timestring | 6.0.0 | MIT | development |
 | tinybench | 6.2.3 | MIT | development |
-| tinyexec | 1.3.1 | MIT | production |
+| tinyexec | 1.5.1 | MIT | production |
 | tinyglobby | 0.2.17 | MIT | production |
 | to-regex-range | 5.0.1 | MIT | development |
 | token-stream | 1.0.0 | MIT | development |
@@ -937,7 +892,6 @@ Digital Character Sheets распространяется по лицензии 
 | unist-util-is | 6.0.1 | MIT | production |
 | unist-util-position | 5.0.0 | MIT | production |
 | unist-util-position-from-estree | 2.0.0 | MIT | production |
-| unist-util-remove-position | 5.0.0 | MIT | production |
 | unist-util-stringify-position | 4.0.0 | MIT | production |
 | unist-util-visit | 5.2.0 | MIT | production |
 | unist-util-visit-parents | 6.1.0 | MIT | production |
@@ -967,9 +921,6 @@ Digital Character Sheets распространяется по лицензии 
 | yallist | 3.1.1 | ISC | development |
 | yaml | 2.9.1 | ISC | production |
 | yocto-queue | 0.1.0 | MIT | development |
-| yuku-analyzer | 0.19.0 | MIT | production |
-| yuku-ast | 0.19.0 | MIT | production |
-| yuku-core | 0.19.0 | MIT | production |
 | zbsearch | 4.0.4 | Apache-2.0 | production |
 | zod | 4.6.7 | MIT | production |
 | zod-validation-error | 4.0.2 | MIT | development |

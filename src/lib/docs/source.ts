@@ -17,6 +17,9 @@ import { defineDocs } from 'fumadocs-mdx/macro';
  */
 const docs = defineDocs({
   dir: 'docs',
+  // Страница читает toc из page.data при статической генерации, поэтому
+  // коллекция грузится целиком, а не по требованию.
+  docs: { async: false },
 });
 
 const README_PATHS = new Set(['README.md', 'docs/README.md']);
