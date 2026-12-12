@@ -5071,12 +5071,46 @@ export const openApiDocument = {
       },
     },
     '/api/parties/join': {
+      get: {
+        tags: ['Parties'],
+        operationId: 'previewPartyInvite',
+        summary: 'Preview a party by invite code',
+        description:
+          'Non-mutating preview for the `/join/<code>` confirmation page: the code is not consumed and no membership is created. A wrong, expired or exhausted code answers the same `404 not_found`; party members and uids are never returned.',
+        parameters: [
+          {
+            name: 'code',
+            in: 'query',
+            required: true,
+            schema: { type: 'string' },
+          },
+        ],
+        responses: {
+          200: jsonResponse('Party preview for the confirmation page.', {
+            type: 'object',
+            properties: {
+              success: { type: 'boolean' },
+              name: { type: 'string' },
+              description: { type: 'string' },
+              systemId: { type: 'string' },
+              alreadyMember: { type: 'boolean' },
+              defaultGrant: ref('PartyDefaultGrant'),
+            },
+          }),
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          404: errorResponse(
+            'The code is unknown, expired or exhausted (the same answer for all three).',
+          ),
+          429: { $ref: '#/components/responses/RateLimited' },
+        },
+      },
       post: {
         tags: ['Parties'],
         operationId: 'joinParty',
         summary: 'Join a party by invite code',
         description:
-          'The only invite mutation: a wrong, expired or exhausted code answers the same `404 not_found`. An existing member gets an idempotent `200` and the code is not consumed again. `GET` is not defined here, so a link cannot join the caller.',
+          'The only invite mutation: a wrong, expired or exhausted code answers the same `404 not_found`. An existing member gets an idempotent `200` and the code is not consumed again. `GET ?code=` is a read-only preview and never joins the caller.',
         requestBody: jsonBody(ref('PartyJoinRequest')),
         responses: {
           200: jsonResponse(

@@ -2,7 +2,11 @@ import { NextResponse } from 'next/server';
 
 import { tooManyRequests } from '@/lib/api/rate-limit';
 import { jsonError, NO_STORE, unauthorized } from '@/lib/api/respond';
-import { joinPartyByCode, normalizeInviteCode } from '@/lib/parties/invites';
+import {
+  joinPartyByCode,
+  normalizeInviteCode,
+  resolveInviteCode,
+} from '@/lib/parties/invites';
 import { readAuthJson } from '@/lib/security/payload';
 import {
   getAuthRateLimiter,
@@ -13,7 +17,7 @@ import { getSessionUid } from '@/lib/session';
 import { readStoredUser } from '@/lib/user-schema';
 
 /**
- * ─── LANDMARK: POST /api/parties/join ─────────────────────────────────────
+ * ─── LANDMARK: /api/parties/join ──────────────────────────────────────────
  * Единственная мутация приглашения. Код приходит телом, а не из URL: он не
  * попадает в логи, историю браузера и Referer. `GET /join/<code>` (P2)
  * показывает подтверждение и ничего не меняет — клик по ссылке не вступает
@@ -25,6 +29,10 @@ import { readStoredUser } from '@/lib/user-schema';
  *
  * Лимитер — общий (IP+uid), 10 попыток в минуту; счётчик подбора кода не
  * обнуляется успехом, в отличие от пароля.
+ *
+ * `GET ?code=` — немутирующее превью для страницы подтверждения: название,
+ * редакция и доступ по умолчанию; `uses` не растёт, членство не создаётся.
+ * Так игрок понимает, куда вступает, не нажимая кнопку вслепую.
  */
 export async function POST(request: Request) {
   const uid = await getSessionUid(request);
@@ -64,6 +72,43 @@ export async function POST(request: Request) {
       success: true,
       partyId: outcome.party.id,
       alreadyMember: outcome.alreadyMember,
+    },
+    { headers: NO_STORE },
+  );
+}
+
+export async function GET(request: Request) {
+  const uid = await getSessionUid(request);
+  if (!uid) return unauthorized();
+
+  const stored = await readStoredUser(uid);
+  if (!stored || stored.isBlocked) return unauthorized();
+
+  const limiter = getAuthRateLimiter();
+  const decision = limiter.check(
+    rateLimitKey('party-join-preview', request, uid),
+    PARTY_JOIN_RATE_LIMIT,
+  );
+  if (!decision.allowed) return tooManyRequests(decision);
+
+  const code = normalizeInviteCode(
+    new URL(request.url).searchParams.get('code'),
+  );
+  if (!code) return jsonError(404, 'Invite not found.', 'not_found');
+
+  const resolved = await resolveInviteCode(code);
+  if (!resolved) {
+    return jsonError(404, 'Invite not found.', 'not_found');
+  }
+  const party = resolved.party;
+  return NextResponse.json(
+    {
+      success: true,
+      name: party.name,
+      ...(party.description ? { description: party.description } : {}),
+      systemId: party.systemId,
+      alreadyMember: party.members.some((member) => member.uid === uid),
+      defaultGrant: party.settings.defaultGrant,
     },
     { headers: NO_STORE },
   );

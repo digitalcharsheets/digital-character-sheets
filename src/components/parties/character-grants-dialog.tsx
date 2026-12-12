@@ -1,11 +1,12 @@
 // src/components/parties/character-grants-dialog.tsx
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 
 import { Loader2 } from 'lucide-react';
 
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -68,7 +69,7 @@ export function CharacterGrantsDialog({
   onOpenChange: (open: boolean) => void;
   onSaved: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, tPlural } = useTranslation();
   const { toast } = useToast();
   const { characters, sameEdition } = useOwnSheets(systemId, open);
   const [selected, setSelected] = useState<Set<string>>(
@@ -84,6 +85,7 @@ export function CharacterGrantsDialog({
       ),
   );
   const [busy, setBusy] = useState(false);
+  const [activeTables, setActiveTables] = useState<Record<string, number>>({});
   const [failed, setFailed] = useState<'conflict' | 'generic' | null>(null);
   const createHref = `/new?edition=${encodeURIComponent(systemId)}`;
 
@@ -110,6 +112,42 @@ export function CharacterGrantsDialog({
   const setAccess = (characterId: string, next: GrantAccessValue) => {
     setSettings((current) => ({ ...current, [characterId]: next }));
   };
+
+  // Сколько столов уже используют каждый лист: предупреждение о втором столе
+  // показываем в момент привязки, а не после (см. README фичи).
+  useEffect(() => {
+    if (!open) return;
+    const sheets = (characters.data ?? []).filter(
+      (character) => character.systemId === systemId,
+    );
+    if (sheets.length === 0) return;
+    let active = true;
+    void Promise.all(
+      sheets.map(async (sheet) => {
+        try {
+          const response = await fetch(
+            `/api/characters/${encodeURIComponent(sheet.id)}/parties`,
+            { cache: 'no-store' },
+          );
+          if (!response.ok) return [sheet.id, 0] as const;
+          const body = (await response.json()) as {
+            parties?: Array<{ archivedAt: string | null }>;
+          };
+          return [
+            sheet.id,
+            (body.parties ?? []).filter((party) => !party.archivedAt).length,
+          ] as const;
+        } catch {
+          return [sheet.id, 0] as const;
+        }
+      }),
+    ).then((pairs) => {
+      if (active) setActiveTables(Object.fromEntries(pairs));
+    });
+    return () => {
+      active = false;
+    };
+  }, [open, characters.data, systemId]);
 
   const submit = async () => {
     if (busy) return;
@@ -222,6 +260,21 @@ export function CharacterGrantsDialog({
                   ) : undefined
                 }
               >
+                {checked &&
+                  (() => {
+                    const uses = activeTables[character.id] ?? 0;
+                    const becomes = isExisting ? uses : uses + 1;
+                    if (becomes <= 1) return null;
+                    return (
+                      <Alert variant="warning" data-testid="multi-table-hint">
+                        <AlertDescription className="text-xs">
+                          {tPlural('parties.multiTableWarning', becomes, {
+                            limit: 10,
+                          })}
+                        </AlertDescription>
+                      </Alert>
+                    );
+                  })()}
                 <GrantAccessFields
                   testIdPrefix="grant"
                   suffix={character.id}

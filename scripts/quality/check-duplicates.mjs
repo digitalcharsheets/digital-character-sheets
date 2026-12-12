@@ -24,6 +24,12 @@ const ALLOWLIST = [
   { path: 'public/vendor/', reason: 'вендорная копия SheetJS' },
   { path: 'src/lib/i18n/translations.', reason: 'ключевой каркас en/ru' },
   { path: '.generated.', reason: 'генерация из манифестов' },
+  {
+    path: 'src/app/join/',
+    reason:
+      'страница подтверждения повторяет каркас UI-импортов карточки настроек; ' +
+      'клон — импорты примитивов, а не логика',
+  },
 ];
 
 const IGNORE = [

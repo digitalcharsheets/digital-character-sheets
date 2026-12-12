@@ -49,7 +49,7 @@ export function DocActions({
   return (
     <div className="flex gap-1">
       <Button
-        size="icon-sm"
+        size="icon-sm-touch"
         variant="ghost"
         aria-label={t('common.edit')}
         title={t('common.edit')}
@@ -58,7 +58,7 @@ export function DocActions({
         <Pencil aria-hidden className="h-3.5 w-3.5" />
       </Button>
       <Button
-        size="icon-sm"
+        size="icon-sm-touch"
         variant="ghost"
         aria-label={t('common.delete')}
         title={t('common.delete')}

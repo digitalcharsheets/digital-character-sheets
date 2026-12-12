@@ -11,6 +11,7 @@ import { AppFrame } from '@/components/layout/app-frame';
 import { PageHeader } from '@/components/layout/page-header';
 import { PageLoader } from '@/components/loader';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -23,6 +24,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/context/language-context';
 import { useLocalAuth } from '@/context/local-auth-context';
+import { pluginEditionLabel } from '@/games/plugin-api';
+import { getPluginManifest } from '@/games/plugin-manifests';
 import {
   formatInviteCode,
   normalizeInviteCode,
@@ -47,7 +50,7 @@ type JoinError = 'invalid' | 'rate' | 'failed' | null;
  * успеха — стол с `?welcome=1`, чтобы страница стола показала подтверждение.
  */
 export default function JoinTablePage() {
-  const { t } = useTranslation();
+  const { t, tUnsafe, language } = useTranslation();
   const { user, isUserLoading } = useLocalAuth();
   const router = useRouter();
   const params = useParams<{ code: string }>();
@@ -56,12 +59,51 @@ export default function JoinTablePage() {
 
   const [joining, setJoining] = useState(false);
   const [error, setError] = useState<JoinError>(null);
+  const [preview, setPreview] = useState<{
+    name: string;
+    description?: string;
+    systemId: string;
+    alreadyMember: boolean;
+    defaultGrant: { mode: 'sheet' | 'summary' };
+  } | null>(null);
+  const [previewInvalid, setPreviewInvalid] = useState(false);
 
   useEffect(() => {
     if (!isUserLoading && !user) {
       router.replace(loginPath(currentPathname()));
     }
   }, [isUserLoading, user, router]);
+
+  // Превью стола — немутирующий GET: `uses` не растёт, членство не создаётся.
+  useEffect(() => {
+    if (!user || !code) return;
+    let active = true;
+    void fetch(`/api/parties/join?code=${encodeURIComponent(code)}`, {
+      cache: 'no-store',
+    })
+      .then(async (response) => {
+        if (response.status === 404) {
+          if (active) setPreviewInvalid(true);
+          return null;
+        }
+        if (!response.ok) return null;
+        return (await response.json()) as typeof preview;
+      })
+      .then((body) => {
+        if (active && body) setPreview(body);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [user, code]);
+
+  const previewManifest = preview
+    ? getPluginManifest(preview.systemId)
+    : undefined;
+  const previewEdition = previewManifest
+    ? pluginEditionLabel(previewManifest, language, tUnsafe)
+    : undefined;
 
   if (isUserLoading || !user) {
     return <PageLoader variant="tables" />;
@@ -131,6 +173,39 @@ export default function JoinTablePage() {
           ) : (
             <Alert variant="destructive" data-testid="join-invalid-code">
               <AlertDescription>{t('tables.joinNoCode')}</AlertDescription>
+            </Alert>
+          )}
+
+          {preview && (
+            <div
+              className="border-border space-y-1 rounded-md border p-3 text-sm"
+              data-testid="join-preview"
+            >
+              <p className="font-medium">{preview.name}</p>
+              {previewEdition && (
+                <p className="text-muted-foreground text-xs">
+                  {previewEdition}
+                </p>
+              )}
+              <p className="text-muted-foreground text-xs">
+                {t('tables.joinPreviewAccess')}:{' '}
+                {preview.defaultGrant.mode === 'summary'
+                  ? t('parties.accessModeSummary')
+                  : t('parties.accessModeSheet')}
+              </p>
+              {preview.alreadyMember && (
+                <Badge variant="secondary">
+                  {t('tables.joinAlreadyMember')}
+                </Badge>
+              )}
+            </div>
+          )}
+
+          {previewInvalid && (
+            <Alert variant="destructive" data-testid="join-preview-invalid">
+              <AlertDescription>
+                {t('tables.joinPreviewInvalid')}
+              </AlertDescription>
             </Alert>
           )}
 

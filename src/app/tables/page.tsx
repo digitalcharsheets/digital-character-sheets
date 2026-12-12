@@ -80,9 +80,15 @@ export default function TablesPage() {
   const [locallyArchivedIds, setLocallyArchivedIds] = useState<string[]>([]);
 
   useEffect(() => {
-    setArchivedView(
-      new URLSearchParams(window.location.search).get('archived') === '1',
-    );
+    const sync = () =>
+      setArchivedView(
+        new URLSearchParams(window.location.search).get('archived') === '1',
+      );
+    sync();
+    // Возврат из архива в активные и кнопка «назад» меняют только query:
+    // без подписки вид оставался архивным до F5.
+    window.addEventListener('popstate', sync);
+    return () => window.removeEventListener('popstate', sync);
   }, []);
 
   const visibleActiveParties = useMemo(
@@ -158,7 +164,11 @@ export default function TablesPage() {
             {archivedView ? (
               <>
                 <Button variant="outline" size="sm" asChild>
-                  <Link href="/tables" data-testid="tables-back-active">
+                  <Link
+                    href="/tables"
+                    data-testid="tables-back-active"
+                    onClick={() => setArchivedView(false)}
+                  >
                     {t('tables.backToActive')}
                   </Link>
                 </Button>
@@ -283,7 +293,7 @@ export default function TablesPage() {
                       <div className="flex items-center gap-1">
                         <Button
                           variant="outline"
-                          size="icon-sm"
+                          size="icon-sm-touch"
                           aria-label={t('tables.inviteTitle')}
                           title={t('tables.inviteTitle')}
                           data-testid="party-invite"
@@ -293,7 +303,7 @@ export default function TablesPage() {
                         </Button>
                         <Button
                           variant="ghost"
-                          size="icon-sm"
+                          size="icon-sm-touch"
                           aria-label={t('tables.exportAction')}
                           title={t('tables.exportAction')}
                           data-testid="party-export"
@@ -303,7 +313,7 @@ export default function TablesPage() {
                         </Button>
                         <Button
                           variant="ghost"
-                          size="icon-sm"
+                          size="icon-sm-touch"
                           aria-label={t('tables.archiveAction')}
                           title={t('tables.archiveAction')}
                           data-testid="party-archive"

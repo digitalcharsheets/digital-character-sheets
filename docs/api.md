@@ -296,6 +296,7 @@ part of the JSON API.
 | `GET` | `/api/parties/{id}/characters/{memberId}/{characterId}` | cookie | Read-only sheet through a grant, sanitized by its permissions; `mode: summary` answers `403 summary_only`. |
 | `POST` | `/api/parties/{id}/leave` | cookie | Player only: leave the party; membership and that member's grants are removed, sheets stay with their owner (`403 owner_cannot_leave` for the GM). Works on an archived table. |
 | `DELETE` | `/api/parties/{id}/members/{memberId}` | cookie | Owner-GM only: remove a player with the same effect; the GM cannot be removed (`403 cannot_remove_gm`), a foreign member or a non-member answers `404`. |
+| `GET` | `/api/parties/join` | cookie | Read-only preview for `/join/<code>` (`?code=`): name, edition, join-time default access and `alreadyMember`; the code is not consumed and no membership is created. Unknown/expired/exhausted codes share one `404 not_found`. Rate limited (10/minute per IP + uid). |
 | `POST` | `/api/parties/join` | cookie | Join a party by an invite code (`{code}`), common or named. Case, dashes and O/I/L are normalized. Unknown, expired and exhausted codes share one `404 not_found`; an existing member gets `200 {alreadyMember: true}` without consuming the code again. Rate limited (10/minute per IP + uid). |
 
 Common invite codes are stored only as `HMAC-SHA256(secret, 'party-invite:' + code)`

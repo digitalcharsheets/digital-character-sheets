@@ -387,6 +387,10 @@ export const enTranslations = {
   'tables.joinTitle': 'Join a table',
   'tables.joinDescription':
     'You were invited to a table. Joining adds you to its roster.',
+  'tables.joinPreviewAccess': 'Default access',
+  'tables.joinPreviewInvalid':
+    'The code is invalid or expired. Ask the GM for a fresh link.',
+  'tables.joinAlreadyMember': 'You are already in this table',
   'tables.joinCodeLabel': 'Invite code',
   'tables.joinButton': 'Join the table',
   'tables.joining': 'Joining…',

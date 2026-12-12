@@ -389,6 +389,10 @@ export const ruTranslations = {
   'tables.joinTitle': 'Вступить в стол',
   'tables.joinDescription':
     'Вас пригласили в стол. Вступление добавит вас в состав участников.',
+  'tables.joinPreviewAccess': 'Доступ по умолчанию',
+  'tables.joinPreviewInvalid':
+    'Код недействителен или истёк. Попросите мастерскую ссылку заново.',
+  'tables.joinAlreadyMember': 'Вы уже в этом столе',
   'tables.joinCodeLabel': 'Код приглашения',
   'tables.joinButton': 'Вступить',
   'tables.joining': 'Вступаем…',

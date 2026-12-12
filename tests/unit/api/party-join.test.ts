@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import * as joinModule from '@/app/api/parties/join/route';
-import { POST as joinRoute } from '@/app/api/parties/join/route';
+import {
+  GET as joinPreview,
+  POST as joinRoute,
+} from '@/app/api/parties/join/route';
 import { issueInvite } from '@/lib/parties/invites';
-import { createParty } from '@/lib/parties/store';
+import { createParty, readPartyRecord } from '@/lib/parties/store';
 import { resetAuthRateLimits } from '@/lib/security/rate-limit';
 
 import { removeDir, useTempDataDir } from '@tests/support';
@@ -38,10 +40,62 @@ afterEach(() => {
 });
 
 describe('POST /api/parties/join', () => {
-  it('не экспортирует GET: ссылка не вступает в стол', () => {
-    // GET-страница подтверждения появится в P2 и не будет мутировать;
-    // сейчас GET-обработчика у роута нет вовсе.
-    expect((joinModule as Record<string, unknown>).GET).toBeUndefined();
+  it('GET-превью не экспортирует членство: только данные стола', async () => {
+    const gm = await register('join-preview-gm');
+    const player = await register('join-preview-player');
+    const party = await makeParty(gm.uid, gm.displayName);
+    const issued = await issueInvite(party.id, gm.uid);
+    expect(issued.ok).toBe(true);
+    if (!issued.ok) return;
+
+    const response = await joinPreview(
+      new Request(
+        `http://localhost/api/parties/join?code=${encodeURIComponent(issued.code)}`,
+        { headers: { cookie: cookieFor(player.uid).cookie } },
+      ),
+    );
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body).toMatchObject({
+      success: true,
+      name: 'Стол',
+      systemId: 'test-system',
+      alreadyMember: false,
+    });
+    expect(body.defaultGrant).toMatchObject({ mode: 'sheet' });
+
+    // Код не израсходован, членство не создано.
+    const after = (await readPartyRecord(party.id))!;
+    expect(after.invite?.uses).toBe(0);
+    expect(after.members).toHaveLength(party.members.length);
+  });
+
+  it('GET-превью: 401 без сессии, 404 на неверный код, alreadyMember у участника', async () => {
+    const anonymous = await joinPreview(
+      new Request('http://localhost/api/parties/join?code=ABCDEFGH'),
+    );
+    expect(anonymous.status).toBe(401);
+
+    const player = await register('join-preview-2');
+    const wrong = await joinPreview(
+      new Request('http://localhost/api/parties/join?code=ABCDEFGH', {
+        headers: { cookie: cookieFor(player.uid).cookie },
+      }),
+    );
+    expect(wrong.status).toBe(404);
+
+    const gm = await register('join-preview-gm-2');
+    const party = await makeParty(gm.uid, gm.displayName);
+    const issued = await issueInvite(party.id, gm.uid);
+    if (!issued.ok) throw new Error('invite failed');
+    const own = await joinPreview(
+      new Request(
+        `http://localhost/api/parties/join?code=${encodeURIComponent(issued.code)}`,
+        { headers: { cookie: cookieFor(gm.uid).cookie } },
+      ),
+    );
+    expect(own.status).toBe(200);
+    expect(await own.json()).toMatchObject({ alreadyMember: true });
   });
 
   it('без сессии — 401, неверный код — одинаковый 404', async () => {
