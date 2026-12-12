@@ -1,0 +1,166 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+
+import { Maximize2, Minus, Plus, X } from 'lucide-react';
+
+import { Button } from '@/components/ui/button';
+import { useTranslation } from '@/context/language-context';
+import type {
+  ScenePrimitiveRole,
+  SceneRecord,
+} from '@/lib/parties/scene-types';
+
+import { SceneCanvas } from './scene-canvas';
+import {
+  SCENE_VIEW_DEFAULT,
+  SCENE_ZOOM_MAX,
+  SCENE_ZOOM_MIN,
+  type SceneView,
+} from './scene-editor-types';
+
+const VIEW_ROLE: ScenePrimitiveRole = 'floor';
+const VIEWER_SHELL = '#15171d'; // ui-kit: allow — фон read-only просмотра, вне палитры темы
+
+/**
+ * ─── LANDMARK: SCENE VIEWER ───────────────────────────────────────────────
+ * Полноэкранный read-only просмотр сцены: только карта, зум и «вписать».
+ * Инструменты и панели свойств сюда не попадают — редактирование живёт в
+ * отдельном режиме. Esc/крестик закрывают и возвращают фокус на карточку.
+ */
+export function SceneViewer({
+  scene,
+  memberColors,
+  onClose,
+}: {
+  scene: SceneRecord;
+  memberColors?: Record<string, string>;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const [view, setView] = useState<SceneView>(SCENE_VIEW_DEFAULT);
+  const closeRef = useRef<HTMLButtonElement | null>(null);
+  const previousFocus = useRef<Element | null>(null);
+
+  useEffect(() => {
+    previousFocus.current = document.activeElement;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    closeRef.current?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = previousOverflow;
+      const target = previousFocus.current;
+      if (target instanceof HTMLElement) target.focus();
+    };
+  }, [onClose]);
+
+  const zoomBy = (factor: number) =>
+    setView((current) => ({
+      ...current,
+      zoom: Math.min(
+        SCENE_ZOOM_MAX,
+        Math.max(SCENE_ZOOM_MIN, current.zoom * factor),
+      ),
+    }));
+  if (typeof document === 'undefined') return null;
+  return createPortal(
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={t('scenes.viewerTitle', { name: scene.name })}
+      className="fixed inset-0 z-50 flex flex-col"
+      data-testid="scene-viewer"
+      style={{ backgroundColor: VIEWER_SHELL }}
+    >
+      <header className="flex h-14 flex-none items-center gap-3 border-b border-white/10 px-4 text-white">
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold">{scene.name}</p>
+          <p className="text-[11px] text-white/55">{t('scenes.viewerHint')}</p>
+        </div>
+        <div className="ml-auto flex items-center gap-2">
+          <Button
+            ref={closeRef}
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t('scenes.viewerClose')}
+            onClick={onClose}
+            className="text-white hover:bg-white/15 hover:text-white"
+            data-testid="scene-viewer-close"
+          >
+            <X className="h-5 w-5" aria-hidden />
+          </Button>
+        </div>
+      </header>
+
+      <div className="flex min-h-0 flex-1 items-center justify-center p-4 md:p-6">
+        <div
+          className="relative max-h-full w-full overflow-hidden rounded-xl shadow-2xl"
+          style={{
+            aspectRatio: `${scene.grid.cols} / ${scene.grid.rows}`,
+            maxWidth: 'min(100%, 1600px)',
+            maxHeight: '100%',
+          }}
+        >
+          <SceneCanvas
+            scene={scene}
+            tool="select"
+            role={VIEW_ROLE}
+            selection={null}
+            view={view}
+            readOnly
+            onChange={() => undefined}
+            onSelect={() => undefined}
+            onViewChange={setView}
+            memberColors={memberColors}
+          />
+        </div>
+      </div>
+
+      <footer className="flex h-14 flex-none items-center justify-center gap-2 border-t border-white/10 text-white">
+        <div className="flex items-center overflow-hidden rounded-lg border border-white/15 bg-white/5">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="text-white hover:bg-white/15 hover:text-white"
+            aria-label={t('scenes.zoomOut')}
+            onClick={() => zoomBy(1 / 1.25)}
+          >
+            <Minus className="h-4 w-4" aria-hidden />
+          </Button>
+          <span className="min-w-14 text-center text-xs font-semibold tabular-nums">
+            {Math.round(view.zoom * 100)}%
+          </span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="text-white hover:bg-white/15 hover:text-white"
+            aria-label={t('scenes.zoomIn')}
+            onClick={() => zoomBy(1.25)}
+          >
+            <Plus className="h-4 w-4" aria-hidden />
+          </Button>
+        </div>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="text-white hover:bg-white/15 hover:text-white"
+          onClick={() => setView(SCENE_VIEW_DEFAULT)}
+        >
+          <Maximize2 className="mr-1.5 h-4 w-4" aria-hidden />
+          {t('scenes.zoomFit')}
+        </Button>
+      </footer>
+    </div>,
+    document.body,
+  );
+}

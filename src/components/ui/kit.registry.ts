@@ -155,6 +155,14 @@ export const ALLOWANCES = {
   /** Сырые `button/input/select/textarea` в ядре вне `components/ui`. */
   rawControls: [
     {
+      file: 'src/components/parties/scenes-gallery.tsx',
+      count: 1,
+      reason:
+        'карточка сцены — кликабельная область-ссылка на всю карточку, не контрол кита',
+      until:
+        'пересмотреть, если в ките появится полноразмерная карточка-кнопка',
+    },
+    {
       file: 'src/app/global-error.tsx',
       count: 2,
       reason: 'standalone-страница вне темы, инлайновые стили',

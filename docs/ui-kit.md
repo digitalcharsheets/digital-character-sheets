@@ -82,6 +82,7 @@ compares counts exactly: adding a site or leaving a stale entry fails.
 
 | file | count | why it exists | removed when |
 | --- | --- | --- | --- |
+| `src/components/parties/scenes-gallery.tsx` | 1 | карточка сцены — кликабельная область-ссылка на всю карточку, не контрол кита | пересмотреть, если в ките появится полноразмерная карточка-кнопка |
 | `src/app/global-error.tsx` | 2 | standalone-страница вне темы, инлайновые стили | не снимается: тема недоступна |
 | `src/components/settings/totp-card.tsx` | 2 | копируемое значение секрета и URI, а не действие | не снимается: семантика копирования |
 | `src/components/characters/sortable-character-card.tsx` | 1 | drag-хэндл: нужны ref/listeners dnd-kit | не снимается: контракт dnd-kit |

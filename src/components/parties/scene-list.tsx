@@ -17,6 +17,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/context/language-context';
+import { groupScenesByFolder } from '@/lib/parties/scene-groups';
 import { SCENE_LIMITS } from '@/lib/parties/scene-limits';
 import type { SceneSummaryView } from '@/lib/parties/scene-types';
 import { cn } from '@/lib/utils';
@@ -58,15 +59,7 @@ export function SceneList({
   const [name, setName] = useState('');
   const [draggingId, setDraggingId] = useState<string | null>(null);
 
-  const groups = scenes.reduce<
-    { folder: string | undefined; scenes: SceneSummaryView[] }[]
-  >((result, scene) => {
-    const folder = scene.folder?.trim() || undefined;
-    const group = result.find((item) => item.folder === folder);
-    if (group) group.scenes.push(scene);
-    else result.push({ folder, scenes: [scene] });
-    return result;
-  }, []);
+  const groups = groupScenesByFolder(scenes);
 
   const moveScene = (targetId: string) => {
     if (!draggingId || draggingId === targetId) return;

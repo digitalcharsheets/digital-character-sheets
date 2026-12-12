@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import { blockingViolations } from './axe';
-import { openSceneEditorTab } from './editor-helpers';
+import { openSceneEditorTab, openScenesTab } from './editor-helpers';
 import {
   expectNoHorizontalOverflow,
   expectNoRawI18nKeys,
@@ -23,8 +23,33 @@ test.describe('редактор сцен', () => {
       const display = getDisplayParty();
       test.skip(!display, 'нет посеянной сцены (нужен data-dir)');
 
-      await openSceneEditorTab(page, context, display!.id);
+      await openScenesTab(page, context, display!.id);
+      await expect(page.getByTestId('scene-gallery-card')).toHaveCount(1);
+      await expect(page.getByTestId('display-link-box')).toContainText(
+        'The link is active.',
+      );
+      await screenshotPage(page, 'scenes-gallery-desktop-en.png', {
+        mask: [page.getByTestId('display-link-url')],
+        maskColor: '#e2e2e6',
+      });
+
+      // Просмотр: карточка открывает сцену на весь экран без инструментов.
+      await page.getByTestId('scene-gallery-open').first().click();
+      await expect(page.getByTestId('scene-viewer')).toBeVisible();
+      await expect(
+        page.getByRole('switch', { name: 'Initiative' }),
+      ).toHaveCount(0);
+      await screenshotPage(page, 'scene-viewer-desktop-en.png', {
+        maskColor: '#15171d',
+      });
+      await page.getByTestId('scene-viewer-close').click();
+      await expect(page.getByTestId('scene-viewer')).toHaveCount(0);
+
+      // Редактирование: включаем режим и открываем сцену из галереи.
+      await page.getByTestId('scenes-edit-mode').click();
       await expect(page.getByTestId('scene-list-item')).toHaveCount(1);
+      await page.getByTestId('scene-gallery-open').first().click();
+      await expect(page.getByTestId('scene-canvas')).toBeVisible();
       await expect(page.getByTestId('display-link-box')).toContainText(
         'The link is active.',
       );
@@ -59,13 +84,14 @@ test.describe('редактор сцен', () => {
       const display = getDisplayParty();
       test.skip(!display, 'нет посеянной сцены (нужен data-dir)');
 
-      await openSceneEditorTab(page, context, display!.id);
+      await openScenesTab(page, context, display!.id);
       await expect(
         page.getByText('The scene editor is available on desktop', {
           exact: false,
         }),
       ).toBeVisible();
-      await screenshotPage(page, 'scene-editor-mobile-en.png', {
+      await expect(page.getByTestId('scenes-edit-mode')).toHaveCount(0);
+      await screenshotPage(page, 'scenes-gallery-mobile-en.png', {
         mask: [page.getByTestId('display-link-url')],
         maskColor: '#e2e2e6',
       });

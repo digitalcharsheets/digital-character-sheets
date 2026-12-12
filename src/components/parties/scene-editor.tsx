@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Switch } from '@/components/ui/switch';
 import { useTranslation } from '@/context/language-context';
 import { useToast } from '@/hooks/use-toast';
 import { useViewportFlags } from '@/hooks/use-viewport-flags';
@@ -57,6 +58,8 @@ import {
 import { SceneInspector } from './scene-inspector';
 import { SceneList } from './scene-list';
 import { SceneToolbar } from './scene-toolbar';
+import { SceneViewer } from './scene-viewer';
+import { ScenesGallery } from './scenes-gallery';
 import { useSceneSave } from './use-scene-save';
 
 /**
@@ -89,6 +92,12 @@ export function SceneEditor({
   const { isSmallScreen } = useViewportFlags();
   // На телефоне редактор только читает (D7): инструменты и инспектор скрыты.
   const readOnly = archived || isSmallScreen;
+  // Витрина сцен — режим по умолчанию; редактирование включается осознанно и
+  // не запоминается между визитами. `editorOpen` отличает галерею от самого
+  // редактора внутри режима редактирования.
+  const [editMode, setEditMode] = useState(false);
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [viewerId, setViewerId] = useState<string | null>(null);
 
   const [list, setList] = useState<SceneListData | null>(null);
   const [listError, setListError] = useState(false);
@@ -176,6 +185,40 @@ export function SceneEditor({
   // каждом изменении, поэтому им нельзя быть зависимостью загрузки сцены —
   // иначе `loadScene` в эффекте зацикливал бы GET.
   const { markDirty, reset: resetSceneSave, saveNow } = saveController;
+
+  const openViewer = useCallback((id: string) => {
+    setSelectedId(id);
+    setViewerId(id);
+  }, []);
+
+  const openEditor = useCallback((id: string) => {
+    setSelectedId(id);
+    setEditMode(true);
+    setEditorOpen(true);
+  }, []);
+
+  const enterEditMode = useCallback(() => {
+    setEditMode(true);
+    setEditorOpen(false);
+  }, []);
+
+  const leaveEditMode = useCallback(async (): Promise<void> => {
+    if (!readOnly && saveController.dirty) {
+      const saved = await saveController.saveNow();
+      if (!saved) return;
+    }
+    setEditMode(false);
+    setEditorOpen(false);
+    setViewerId(null);
+  }, [readOnly, saveController]);
+
+  const backToGallery = useCallback(async (): Promise<void> => {
+    if (!readOnly && saveController.dirty) {
+      const saved = await saveController.saveNow();
+      if (!saved) return;
+    }
+    setEditorOpen(false);
+  }, [readOnly, saveController]);
 
   // Переключение сцены с несохранёнными правками: сначала спрашиваем, потом
   // грузим другую сцену (loadScene сбросил бы черновик молча).
@@ -621,7 +664,10 @@ export function SceneEditor({
       if (!response.ok) throw new Error(`create scene ${response.status}`);
       const body = (await response.json()) as { scene?: SceneRecord };
       await loadList();
-      if (body.scene) setSelectedId(body.scene.id);
+      if (body.scene) {
+        setSelectedId(body.scene.id);
+        setEditorOpen(true);
+      }
     } catch {
       toast({ variant: 'destructive', title: t('scenes.saveError') });
     } finally {
@@ -706,6 +752,106 @@ export function SceneEditor({
     );
   }
 
+  const modeSwitch = readOnly ? null : (
+    <label className="flex items-center gap-2 text-xs">
+      <span className="text-muted-foreground">
+        {editMode ? t('scenes.exitEditMode') : t('scenes.enterEditMode')}
+      </span>
+      <Switch
+        checked={editMode}
+        onCheckedChange={(checked) => {
+          if (checked) enterEditMode();
+          else void leaveEditMode();
+        }}
+        data-testid="scenes-edit-mode"
+      />
+    </label>
+  );
+
+  if (!editMode || readOnly) {
+    return (
+      <div data-testid="scene-editor" className="space-y-3">
+        {readOnly ? (
+          <Alert>
+            <AlertDescription>
+              {archived ? t('scenes.archived') : t('scenes.mobileReadOnly')}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+        <DisplayLinkBox partyId={partyId} readOnly={readOnly} />
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold">{t('scenes.title')}</h2>
+            <p className="text-muted-foreground text-xs">
+              {t('scenes.galleryHint')}
+            </p>
+          </div>
+          {modeSwitch}
+        </div>
+        <ScenesGallery
+          partyId={partyId}
+          scenes={list?.scenes ?? []}
+          activeSceneId={list?.activeSceneId ?? null}
+          editMode={false}
+          readOnly={readOnly}
+          onOpen={openViewer}
+        />
+        {viewerId !== null && scene?.id === viewerId ? (
+          <SceneViewer
+            scene={scene}
+            memberColors={memberColors}
+            onClose={() => setViewerId(null)}
+          />
+        ) : null}
+      </div>
+    );
+  }
+
+  if (!editorOpen) {
+    return (
+      <div data-testid="scene-editor" className="space-y-3">
+        <DisplayLinkBox partyId={partyId} readOnly={readOnly} />
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold">{t('scenes.title')}</h2>
+            <p className="text-muted-foreground text-xs">
+              {t('scenes.galleryHint')}
+            </p>
+          </div>
+          {modeSwitch}
+        </div>
+        <div className="desk:grid-cols-12 grid gap-3 md:grid-cols-2">
+          <div className="desk:col-span-3 min-w-0">
+            <SceneList
+              scenes={list?.scenes ?? []}
+              activeSceneId={list?.activeSceneId ?? null}
+              selectedId={selectedId}
+              readOnly={readOnly}
+              creating={creating}
+              onSelect={handleSelectScene}
+              onCreate={(name) => void createScene(name)}
+              onReorder={(ids) => void reorderScenes(ids)}
+              onMoveScene={(id, folder, beforeId) =>
+                void moveSceneToFolder(id, folder, beforeId)
+              }
+            />
+          </div>
+          <div className="desk:col-span-9 min-w-0">
+            <ScenesGallery
+              partyId={partyId}
+              scenes={list?.scenes ?? []}
+              activeSceneId={list?.activeSceneId ?? null}
+              editMode
+              readOnly={readOnly}
+              onOpen={openViewer}
+              onEdit={openEditor}
+            />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div data-testid="scene-editor" className="space-y-3">
       {readOnly ? (
@@ -715,6 +861,24 @@ export function SceneEditor({
           </AlertDescription>
         </Alert>
       ) : null}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => void backToGallery()}
+        >
+          {t('scenes.backToScenes')}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => void leaveEditMode()}
+        >
+          {t('scenes.exitEditMode')}
+        </Button>
+      </div>
       {/* Одна ссылка на стол, а не на сцену: видна всегда, даже когда
           мастер смотрит другую локацию. */}
       <DisplayLinkBox partyId={partyId} readOnly={readOnly} />

@@ -44,7 +44,15 @@ The dashboard, `/tables`, `/tables/[id]` and `/settings` use the standard conten
 width; the creation wizard uses the wide column and the join confirmation the
 auth column ([architecture.md](architecture.md#page-shell-and-widths)).
 
-The table’s **Scenes** tab is the GM editor: a scene list, a vector canvas
+The table’s **Scenes** tab opens as a **gallery**: one card per scene with a
+server-sanitized SVG preview (the same renderer as the editor), folder, shape
+and token counts, and an “on screen” badge. A card opens the scene in a
+full-screen read-only viewer (zoom, fit, `Esc` to close). The **Edit mode**
+toggle (GM only, not on an archived table or a phone) reveals creation and
+ordering: a drag-and-drop scene list with folders, plus the editor for the
+selected scene. Phone and archived tables stay read-only.
+
+The editor itself is a vector canvas
 (rectangle, ellipse, polygon, line, label, token; drag, resize, layers,
 opacity, line thickness, boolean merge/subtract; wheel zoom and Space/middle-
 button pan) and an inspector with per-scene initiative (enabled toggle, round,
