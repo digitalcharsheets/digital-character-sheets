@@ -52,6 +52,7 @@ type JoinError = 'invalid' | 'rate' | 'failed' | null;
 export default function JoinTablePage() {
   const { t, tUnsafe, language } = useTranslation();
   const { user, isUserLoading } = useLocalAuth();
+  const userUid = user?.uid ?? null;
   const router = useRouter();
   const params = useParams<{ code: string }>();
   const rawCode = params?.code ?? '';
@@ -76,7 +77,7 @@ export default function JoinTablePage() {
 
   // Превью стола — немутирующий GET: `uses` не растёт, членство не создаётся.
   useEffect(() => {
-    if (!user || !code) return;
+    if (!userUid || !code) return;
     let active = true;
     void fetch(`/api/parties/join?code=${encodeURIComponent(code)}`, {
       cache: 'no-store',
@@ -96,7 +97,7 @@ export default function JoinTablePage() {
     return () => {
       active = false;
     };
-  }, [user, code]);
+  }, [userUid, code]);
 
   const previewManifest = preview
     ? getPluginManifest(preview.systemId)
