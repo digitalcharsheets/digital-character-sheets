@@ -32,6 +32,7 @@ import { withDataLock, withSheetLock } from './data-lock';
 import { writeJsonAtomic } from './fs-atomic';
 import { diffCharacterRecords } from './history-diff';
 import { isUid } from './ids';
+import { revokePartyGrantsForCharacter } from './parties/grant-revoke';
 import { enforceCharacterQuota } from './quotas';
 import { invalidateCachedFile, readThroughCache } from './read-cache';
 import { resolveCharacterFile } from './security/paths';
@@ -652,6 +653,15 @@ export async function deleteCharacterFromServer(
       );
     }
     await deleteCharacterHistory(userId, characterId);
+    // Жёсткое удаление (не корзина) тоже не должно оставлять висячих грантов.
+    await revokePartyGrantsForCharacter(userId, characterId, {
+      locked: true,
+    }).catch((error: unknown) => {
+      console.error(
+        `Failed to revoke party grants for deleted character ${characterId}:`,
+        error,
+      );
+    });
     return true;
   });
 }
@@ -1015,6 +1025,16 @@ async function purgeTrashEntryLocked(
   }
   await fs.unlink(metaFile).catch(() => undefined);
   await deleteCharacterHistory(userId, characterId);
+  // Окончательная очистка — последняя точка, где можно снять гранты: до неё
+  // архив/корзина обратимы и гранты сохраняются осознанно (D10 ARCHIVE).
+  await revokePartyGrantsForCharacter(userId, characterId, {
+    locked: true,
+  }).catch((error: unknown) => {
+    console.error(
+      `Failed to revoke party grants for purged character ${characterId}:`,
+      error,
+    );
+  });
   await revokeShareForCharacter(userId, characterId, { locked: true }).catch(
     () => undefined,
   );

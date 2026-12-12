@@ -13,7 +13,9 @@ import { readPartyRecord } from '@/lib/parties/store';
 import { deleteUserAccount, registerUser } from '@/lib/server-auth';
 import {
   archiveCharacterFromServer,
+  purgeTrashEntry,
   saveCharacterToServer,
+  trashCharacterFromServer,
   unarchiveCharacterFromServer,
 } from '@/lib/server-storage';
 
@@ -292,5 +294,50 @@ describe('архив листа не разрушает грант', () => {
       'archive-grant',
     );
     expect(allowed.response.status).toBe(200);
+  });
+});
+
+describe('окончательная очистка листа снимает гранты', () => {
+  it('purge после корзины убирает грант, ростер и слот лимита', async () => {
+    const gm = await register('purge-gm');
+    const player = await register('purge-player');
+    const party = await createPartyWithPlayer({
+      ownerUid: gm.uid,
+      playerUid: player.uid,
+    });
+    await saveCharacterToServer(
+      player.uid,
+      makeCharacter(PARTY_TEST_SYSTEM, {
+        id: 'purge-grant',
+        name: 'Удаляемый',
+        userId: player.uid,
+      }),
+    );
+    const current = (await readPartyRecord(party.id))!;
+    await replaceMemberGrants({
+      partyId: party.id,
+      actorUid: player.uid,
+      grants: [{ characterId: 'purge-grant' }],
+      expectedGrantsRev: current.grantsRev,
+    });
+
+    // Архив и корзина обратимы — грант сохраняется (D10 ARCHIVE).
+    await trashCharacterFromServer(player.uid, 'purge-grant');
+    const trashed = (await readPartyRecord(party.id))!;
+    expect(
+      trashed.grants.some((grant) => grant.characterId === 'purge-grant'),
+    ).toBe(true);
+
+    expect(await purgeTrashEntry(player.uid, 'purge-grant')).toBe(true);
+    const purged = (await readPartyRecord(party.id))!;
+    expect(
+      purged.grants.some((grant) => grant.characterId === 'purge-grant'),
+    ).toBe(false);
+    const roster = await getRoster(party.id, gm.uid);
+    expect(
+      roster.body.characters.find(
+        (entry) => entry.characterId === 'purge-grant',
+      ),
+    ).toBeUndefined();
   });
 });
