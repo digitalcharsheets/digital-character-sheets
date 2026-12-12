@@ -56,11 +56,11 @@ describe('hpFromVitals', () => {
     const wounds = [
       {
         id: 'wounds',
-        labelKey: 'dh2.party.wounds',
+        labelKey: 'test.party.wounds',
         value: '14/15',
         isHealth: true,
       },
-      { id: 'fate', labelKey: 'dh2.party.fate', value: '3/3' },
+      { id: 'fate', labelKey: 'test.party.fate', value: '3/3' },
     ];
     expect(hpFromVitals(wounds)).toEqual({ current: 14, max: 15 });
     expect(isHealthVital(wounds[0])).toBe(true);
@@ -72,7 +72,7 @@ describe('hpFromVitals', () => {
       { id: 'hp', labelKey: 'legacy.hp', value: '1/1' },
       {
         id: 'wounds',
-        labelKey: 'dh.party.wounds',
+        labelKey: 'test.party.wounds',
         value: '9/10',
         isHealth: true,
       },
