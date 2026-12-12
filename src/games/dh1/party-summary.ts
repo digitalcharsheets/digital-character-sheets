@@ -57,6 +57,7 @@ export function dh1PartySummary(character: DH1Character): PartySummaryData {
 
   return {
     subtitleParts: facts,
+    healthVitalId: 'wounds',
     vitals: [
       {
         id: 'wounds',

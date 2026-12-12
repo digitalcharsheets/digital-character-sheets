@@ -24,6 +24,15 @@ export interface HpValue {
 }
 
 /**
+ * Виталий здоровья. Плагин помечает его флагом `isHealth` через
+ * `partySummary.healthVitalId`; запасной путь `id === 'hp'` нужен для
+ * payload'ов без разметки и для ручных виталиев токена.
+ */
+export function isHealthVital(vital: DisplayVitalView): boolean {
+  return vital.isHealth === true || vital.id === 'hp';
+}
+
+/**
  * Виталий HP из витрины плагина. Значение — строка плагина (`38/52`), а не
  * поле листа: ядро не знает, как редакция считает здоровье. Нечисловой или
  * отсутствующий HP — `null`, и полоса не рисуется.
@@ -32,7 +41,9 @@ export function hpFromVitals(
   vitals: readonly DisplayVitalView[] | undefined,
 ): HpValue | null {
   if (!vitals) return null;
-  const vital = vitals.find((item) => item.id === 'hp');
+  const vital =
+    vitals.find((item) => item.isHealth === true) ??
+    vitals.find((item) => item.id === 'hp');
   if (!vital) return null;
   const match = /^\s*(-?\d+)\s*\/\s*(\d+)\s*$/u.exec(vital.value);
   if (!match) return null;

@@ -2516,6 +2516,11 @@ export const openApiDocument = {
               'Edition dictionary key; the client translates it, the server does not know the language of the TV.',
           },
           value: { type: 'string' },
+          isHealth: {
+            type: 'boolean',
+            description:
+              'The plugin declared this vital as health (`partySummary.healthVitalId`); the screen draws the HP bar and ring from it. Set by the server, not by the client.',
+          },
         },
         additionalProperties: false,
       },

@@ -51,6 +51,7 @@ export function dnd5ePartySummary(character: DnD5eCharacter): PartySummaryData {
       className: character.characterClass,
       level: character.level,
     },
+    healthVitalId: 'hp',
     vitals: [
       {
         id: 'hp',

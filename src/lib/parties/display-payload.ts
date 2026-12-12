@@ -39,11 +39,13 @@ const TONE_FALLBACK = new Set([
 
 function copyVitals(
   vitals: readonly { id: string; labelKey: string; value: string }[],
+  healthVitalId?: string,
 ): DisplayVitalView[] {
   return vitals.map((vital) => ({
     id: vital.id,
     labelKey: vital.labelKey,
     value: vital.value,
+    ...(vital.id === healthVitalId ? { isHealth: true } : {}),
   }));
 }
 
@@ -110,7 +112,10 @@ export async function buildPublicSceneView(
         if (loaded) {
           view.characterName = loaded.characterName;
           if (loaded.summary) {
-            view.vitals = copyVitals(loaded.summary.vitals);
+            view.vitals = copyVitals(
+              loaded.summary.vitals,
+              loaded.summary.healthVitalId,
+            );
             const conditions = copyConditions(loaded.summary.conditions);
             if (conditions) view.conditions = conditions;
           }
@@ -123,6 +128,7 @@ export async function buildPublicSceneView(
             id: 'hp',
             labelKey: 'display.vitalsHp',
             value: `${token.manualVitals.current}/${token.manualVitals.max}`,
+            isHealth: true,
           },
         ];
       }

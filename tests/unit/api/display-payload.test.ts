@@ -34,7 +34,7 @@ interface DisplayBody {
       memberId: string;
       memberName: string;
       characterName: string;
-      vitals: Array<{ id: string; value: string }>;
+      vitals: Array<{ id: string; value: string; isHealth?: boolean }>;
       conditions?: unknown[];
     }>;
     scene: {
@@ -46,7 +46,7 @@ interface DisplayBody {
         kind: string;
         label: string;
         showHp: boolean;
-        vitals?: Array<{ id: string; value: string }>;
+        vitals?: Array<{ id: string; value: string; isHealth?: boolean }>;
         characterName?: string;
       }>;
       primitives: unknown[];
@@ -104,6 +104,9 @@ describe('GET /api/display/<token>: allowlist', () => {
       (item) => item.characterName === 'Кай Морн',
     )!;
     expect(card.vitals.map((vital) => vital.id)).toContain('hp');
+    // Здоровье помечает плагин (`partySummary.healthVitalId`), из флага
+    // клиент рисует полосу и кольцо, а не угадывает по id.
+    expect(card.vitals.find((vital) => vital.id === 'hp')?.isHealth).toBe(true);
     expect(card).not.toHaveProperty('sheet');
 
     // Сцена: скрытый токен отсутствует, данные сетки и примитивов на месте.
@@ -131,6 +134,9 @@ describe('GET /api/display/<token>: allowlist', () => {
     expect(harpy).toMatchObject({ kind: 'enemy', showHp: true });
     expect(harpy.characterName).toBe('Гарпия A');
     expect(harpy.vitals?.map((vital) => vital.id)).toContain('hp');
+    expect(harpy.vitals?.find((vital) => vital.id === 'hp')?.isHealth).toBe(
+      true,
+    );
 
     // Скрытый от игроков NPC-грант не даёт виталий даже видимому токену.
     const shaman = sceneBody.tokens.find(

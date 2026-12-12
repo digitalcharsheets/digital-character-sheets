@@ -9,6 +9,7 @@ import {
   hpFromVitals,
   hpRatio,
   hpTone,
+  isHealthVital,
   tokenInitials,
 } from '@/lib/display-view';
 import type {
@@ -84,7 +85,7 @@ function Conditions({
 function OtherVitals({ vitals }: { vitals?: readonly DisplayVitalView[] }) {
   const { tUnsafe } = useTranslation();
   if (!vitals) return null;
-  const rest = vitals.filter((vital) => vital.id !== 'hp');
+  const rest = vitals.filter((vital) => !isHealthVital(vital));
   if (rest.length === 0) return null;
   return (
     <p className="text-muted-foreground mt-1 text-xs">

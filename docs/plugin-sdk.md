@@ -338,9 +338,11 @@ Rules:
 - `matchesLegacyImport` / `legacyImportName` / `convertLegacyImport` — optional
   Firestore/2.x converter for your game, used by the offline migration (the old
   `/api/import` endpoint was removed).
-- `partySummary(character)` (SDK 1.7, extended in 1.8, optional) — the table
-  showcase: up to three vitals (`{ id, labelKey, value }`) and up to five
-  conditions (`{ id, labelKey, value?, tone?, title? }`). For the subtitle use
+- `partySummary(character)` (SDK 1.7, extended in 1.8 and 1.9, optional) — the
+  table showcase: up to three vitals (`{ id, labelKey, value }`) and up to five
+  conditions (`{ id, labelKey, value?, tone?, title? }`). `healthVitalId` (SDK
+  1.9) names the vital the host treats as health: the public screen draws its
+  HP bar and token ring from it (`hp` for D&D, `wounds` for Dark Heresy). For the subtitle use
   `subtitleParts` (SDK 1.8) — an array of translatable facts
   (`{ labelKey?, valueKey?, value? }`) joined with ` · ` by the host, e.g.
   `Адептус Механикус · Мудрец`; the older `subtitleKey`/`subtitleValues` pair

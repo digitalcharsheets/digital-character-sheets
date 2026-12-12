@@ -584,6 +584,12 @@ export interface PartySummaryData {
    * `subtitleKey`/`subtitleValues`; сами подписи уходят в `title`/`aria`.
    */
   subtitleParts?: readonly PartySummaryFact[];
+  /**
+   * `id` виталия, который редакция считает здоровьем: по нему экран стола
+   * рисует полосу и кольцо HP. Плагин сам решает, что это (`hp` у D&D,
+   * `wounds` у Dark Heresy); без поля экран покажет виталии только текстом.
+   */
+  healthVitalId?: string;
   /** Не больше трёх: витрина, а не лист. */
   vitals: readonly PartySummaryVital[];
   /** Не больше пяти: состояния/раны/эффекты. */

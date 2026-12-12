@@ -11,6 +11,16 @@ release that introduced it.
 
 ## [Unreleased]
 
+### Changed
+
+- The visit card declares health for the public screen: `partySummary.healthVitalId` marks the vital the TV draws the HP bar and token ring from (`wounds`), so `showHp` works for the edition instead of the host looking for a hard-coded `hp` id (Plugin SDK 1.9).
+
+## [Unreleased]
+
+### Changed
+
+- The visit card now declares health for the public screen: `partySummary.healthVitalId` marks the vital the TV draws its HP bar and ring from (`wounds`), so `showHp` works for the edition instead of the host looking for a hard-coded `hp` id (Plugin SDK 1.9).
+
 ## [1.33.0] - 2026-12-08
 
 ### Fixed

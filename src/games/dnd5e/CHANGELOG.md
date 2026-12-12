@@ -9,6 +9,12 @@ plugin. The format follows
 when the stored character format changes, and the migration is listed with the
 release that introduced it.
 
+## [Unreleased]
+
+### Changed
+
+- The visit card declares health for the public screen: `partySummary.healthVitalId` marks the vital the TV draws the HP bar and token ring from (`hp`), so `showHp` works for the edition instead of the host looking for a hard-coded `hp` id (Plugin SDK 1.9).
+
 ## [1.24.0] - 2026-12-09
 
 ### Added

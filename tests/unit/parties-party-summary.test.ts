@@ -7,9 +7,10 @@ import { exampleModule } from '../fixtures/example-plugin';
 /**
  * ─── LANDMARK: PARTY SUMMARY CONTRACT ─────────────────────────────────────
  * Витрина стола — необязательный контракт плагина: ядро не знает, где у
- * редакции HP, раны или состояния. Тест идёт по реестру, а не по списку
- * игр: новый плагин с `partySummary` проверяется без правок хоста, а без
- * него карточка стола просто остаётся именем.
+ * редакции HP, раны или состояния; плагин сам объявляет здоровье
+ * (`healthVitalId`), и по нему экран рисует полосу. Тест идёт по реестру, а
+ * не по списку игр: новый плагин с `partySummary` проверяется без правок
+ * хоста, а без него карточка стола просто остаётся именем.
  *
  * Инварианты: до трёх витальных значений, до пяти состояний, подписи —
  * ключи словаря плагина, и никакой `initiative` (порядок ходов — P4).
@@ -71,6 +72,12 @@ describe('partySummary плагинов', () => {
       for (const vital of summary.vitals) {
         expect(keys[vital.labelKey], vital.labelKey).toBeTruthy();
         expect(vital.value).not.toBe('');
+      }
+      if (summary.healthVitalId) {
+        expect(
+          summary.vitals.some((vital) => vital.id === summary.healthVitalId),
+          'healthVitalId указывает на один из виталиев',
+        ).toBe(true);
       }
       for (const condition of summary.conditions ?? []) {
         expect(keys[condition.labelKey], condition.labelKey).toBeTruthy();

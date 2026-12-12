@@ -238,6 +238,11 @@ export interface DisplayVitalView {
   /** Ключ словаря редакции: переводит клиент, а не сервер. */
   labelKey: string;
   value: string;
+  /**
+   * Здоровье по контракту плагина (`partySummary.healthVitalId`): из него
+   * строятся полоса и кольцо. Выставляет сервер, клиент не угадывает по id.
+   */
+  isHealth?: boolean;
 }
 
 export interface DisplayConditionView {

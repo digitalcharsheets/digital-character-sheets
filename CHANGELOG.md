@@ -40,6 +40,12 @@ the scene fixes it announced were not actually applied; they are corrected in
   overflow badge whose `title` lists every hidden name; the duplicate fatigue
   badge is gone, since fatigue already has its own vital tile. The contract
   gained an optional free-text `title` on a summary condition.
+- **The table screen uses the health vital the plugin declares.**
+  `partySummary` gained the optional `healthVitalId` (Plugin SDK 1.9,
+  additive): D&D 5e marks `hp`, both Dark Heresy editions mark `wounds`, and
+  the server tags this vital as `isHealth` in the public payload. The TV HP bar
+  and the token ring now follow the declared vital instead of a hard-coded
+  `hp` id, so `showHp` works for every edition.
 - Plugin SDK 1.8 (additive).
 
 ### Changed

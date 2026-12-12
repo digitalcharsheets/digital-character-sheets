@@ -4,6 +4,7 @@ import {
   hpFromVitals,
   hpRatio,
   hpTone,
+  isHealthVital,
   tokenInitials,
 } from '@/lib/display-view';
 
@@ -48,6 +49,34 @@ describe('hpFromVitals', () => {
 
   it('не уходит ниже нуля, но сохраняет отрицательный ввод в 0', () => {
     expect(hpFromVitals(vitals('-5/20'))).toEqual({ current: 0, max: 20 });
+  });
+
+  it('берёт здоровье по флагу плагина, а не только по id', () => {
+    const wounds = [
+      {
+        id: 'wounds',
+        labelKey: 'dh2.party.wounds',
+        value: '14/15',
+        isHealth: true,
+      },
+      { id: 'fate', labelKey: 'dh2.party.fate', value: '3/3' },
+    ];
+    expect(hpFromVitals(wounds)).toEqual({ current: 14, max: 15 });
+    expect(isHealthVital(wounds[0])).toBe(true);
+    expect(isHealthVital(wounds[1])).toBe(false);
+  });
+
+  it('помеченное здоровье приоритетнее устаревшего id hp', () => {
+    const vitals = [
+      { id: 'hp', labelKey: 'legacy.hp', value: '1/1' },
+      {
+        id: 'wounds',
+        labelKey: 'dh.party.wounds',
+        value: '9/10',
+        isHealth: true,
+      },
+    ];
+    expect(hpFromVitals(vitals)).toEqual({ current: 9, max: 10 });
   });
 });
 

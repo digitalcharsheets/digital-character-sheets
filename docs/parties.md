@@ -357,11 +357,11 @@ subtitle is either `subtitleParts` — translatable facts (`labelKey?`,
 `Adeptus Mechanicus · Sage` instead of a raw `role: sage` id — or the older
 plain `subtitleKey`/`subtitleValues` template. A condition may carry a free-text
 `title` for its tooltip (for example, the full list behind a “+N” overflow
-badge). The HP bar and the token HP ring are built from the vital with
-`id: 'hp'`; a plugin that exposes health under another id (Dark Heresy uses
-`wounds`) shows that vital as text instead. Initiative lives in the scene record
-(`initiative`) and is rendered by the display layer; the summary contract does
-not carry turn order.
+badge). The plugin declares health with `healthVitalId` (D&D 5e marks `hp`,
+Dark Heresy marks `wounds`), and the server tags that vital as `isHealth` in the
+public payload, so the HP bar and the token ring follow the edition instead of a
+hard-coded id. Initiative lives in the scene record (`initiative`) and is
+rendered by the display layer; the summary contract does not carry turn order.
 
 The roster endpoint computes the summary server-side from the sheet it already
 reads for the visit card, so the UI does not issue one extra request per member.
