@@ -36,6 +36,8 @@ const EXPORT_FORMAT_MAJOR = 4;
  */
 const LEGACY_EXPORT_MAJORS = [2, 3];
 
+const UNSAFE_OBJECT_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
 export const sanitizeData = (data: any): any => {
   if (Array.isArray(data)) {
     return data.map(sanitizeData);
@@ -44,6 +46,9 @@ export const sanitizeData = (data: any): any => {
     const sanitizedObj: any = {};
     for (const [key, value] of Object.entries(data)) {
       const cleanKey = key.trim();
+      // `__proto__`/`constructor`/`prototype` не должны менять прототип
+      // разобранного узла: это hardening импорта недоверенного JSON.
+      if (UNSAFE_OBJECT_KEYS.has(cleanKey)) continue;
       // userId, провенанс миграции, старые Firestore-поля и служебные
       // маркеры записи не переносятся (см. character-portable.ts).
       if (isNonPortableField(cleanKey)) continue;

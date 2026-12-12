@@ -181,3 +181,15 @@ describe('filterCharacterForExport', () => {
     expect(filtered.name).toBeDefined();
   });
 });
+
+describe('sanitizeData: prototype hardening', () => {
+  it('отбрасывает __proto__/constructor/prototype в недоверенном JSON', () => {
+    const input = JSON.parse(
+      '{"name":"Герой","__proto__":{"polluted":true},"constructor":{"x":1},"prototype":{"y":2}}',
+    ) as Record<string, unknown>;
+    const clean = sanitizeData(input) as Record<string, unknown>;
+
+    expect(clean).toEqual({ name: 'Герой' });
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+});
