@@ -69,6 +69,15 @@ export const PARTY_CREATE_RATE_LIMIT: RateLimitRule = {
   windowMs: 60_000,
 };
 
+/**
+ * Импорт: один запрос может создать до квоты листов и столов, поэтому
+ * ограничиваем чаще, чем создание по одному.
+ */
+export const IMPORT_RATE_LIMIT: RateLimitRule = {
+  limit: 5,
+  windowMs: 60_000,
+};
+
 /** Перевыпуск приглашения: 20 в минуту на IP+uid. */
 export const PARTY_INVITE_RATE_LIMIT: RateLimitRule = {
   limit: 20,

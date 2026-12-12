@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 
+import { tooManyRequests } from '@/lib/api/rate-limit';
 import { jsonError, NO_STORE, unauthorized } from '@/lib/api/respond';
 import {
   EXPORT_BACKUP_IMPORT_MAX_BYTES,
@@ -9,6 +10,11 @@ import {
 import { parseExportPayload } from '@/lib/export-parse';
 import { importExportData } from '@/lib/import-service';
 import { readJsonObject } from '@/lib/security/payload';
+import {
+  getAuthRateLimiter,
+  IMPORT_RATE_LIMIT,
+  rateLimitKey,
+} from '@/lib/security/rate-limit';
 import { getStoredUser } from '@/lib/server-auth';
 import { getSessionUid } from '@/lib/session';
 import { normalizeUserRole } from '@/lib/user-role';
@@ -33,6 +39,13 @@ export async function POST(request: Request) {
 
   const stored = await getStoredUser(uid);
   if (!stored || stored.isBlocked) return unauthorized();
+
+  const limiter = getAuthRateLimiter();
+  const decision = limiter.check(
+    rateLimitKey('import', request, uid),
+    IMPORT_RATE_LIMIT,
+  );
+  if (!decision.allowed) return tooManyRequests(decision);
 
   const parsedBody = await readJsonObject(
     request,
