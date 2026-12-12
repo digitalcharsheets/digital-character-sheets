@@ -111,6 +111,7 @@ export function SceneEditor({
     'properties' | 'scene' | 'initiative'
   >('properties');
   const focusBeforeEditor = useRef<HTMLElement | null>(null);
+  const focusSceneIdRef = useRef<string | null>(null);
   const overlayRef = useRef<HTMLDivElement | null>(null);
 
   const [list, setList] = useState<SceneListData | null>(null);
@@ -210,6 +211,7 @@ export function SceneEditor({
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null;
+    focusSceneIdRef.current = id;
     setSelectedId(id);
     setEditMode(true);
     setEditorOpen(true);
@@ -236,7 +238,18 @@ export function SceneEditor({
       if (!saved) return;
     }
     setEditorOpen(false);
-    window.setTimeout(() => focusBeforeEditor.current?.focus(), 0);
+    window.setTimeout(() => {
+      // Галерея размонтируется на время редактора, поэтому прежний DOM-узел
+      // уже мёртв: возвращаем фокус на карточку той же сцены в новой разметке.
+      const sceneId = focusSceneIdRef.current;
+      const card =
+        sceneId === null
+          ? null
+          : document.querySelector<HTMLElement>(
+              `[data-scene-id="${sceneId}"] [data-testid="scene-gallery-open"]`,
+            );
+      (card ?? focusBeforeEditor.current)?.focus();
+    }, 0);
   }, [readOnly, saveController]);
 
   // Полноэкранный редактор: блокируем прокрутку страницы и закрываем по Esc

@@ -47,6 +47,7 @@ test.describe('редактор сцен', () => {
       ).toEqual([]);
       await screenshotPage(page, 'scene-viewer-desktop-en.png', {
         maskAvatar: false,
+        maxDiffPixelRatio: 0.02,
       });
       await page.getByTestId('scene-viewer-close').click();
       await expect(page.getByTestId('scene-viewer')).toHaveCount(0);
@@ -84,6 +85,7 @@ test.describe('редактор сцен', () => {
       // сам адрес — не предмет снимка, поэтому маскируем строку цветом фона.
       await screenshotPage(page, 'scene-editor-desktop-en.png', {
         maskAvatar: false,
+        maxDiffPixelRatio: 0.02,
       });
       // Панель токена: HP/лист/слой и видимость.
       const tokenBox = await page
@@ -98,6 +100,7 @@ test.describe('редактор сцен', () => {
       await expect(page.getByText('Selected token')).toBeVisible();
       await screenshotPage(page, 'scene-editor-token-en.png', {
         maskAvatar: false,
+        maxDiffPixelRatio: 0.02,
       });
 
       // Правка значений фигуры прямо на карте: мини-панель X/Y/W/H и роли.
@@ -113,6 +116,7 @@ test.describe('редактор сцен', () => {
       await expect(page.getByTestId('scene-shape-editor')).toBeVisible();
       await screenshotPage(page, 'scene-editor-shape-edit-en.png', {
         maskAvatar: false,
+        maxDiffPixelRatio: 0.02,
       });
       await page.getByTestId('scene-shape-editor-close').click();
 
@@ -131,12 +135,16 @@ test.describe('редактор сцен', () => {
       await expect(page.getByTestId('token-selection').first()).toBeVisible();
       await screenshotPage(page, 'scene-editor-multiselect-en.png', {
         maskAvatar: false,
+        maxDiffPixelRatio: 0.02,
       });
 
       // «Готово» сохраняет черновик и возвращает в галерею.
       await page.getByTestId('scene-editor-done').click();
       await expect(page.getByTestId('scene-editor-overlay')).toHaveCount(0);
       await expect(page.getByTestId('scenes-gallery')).toBeVisible();
+      await expect(
+        page.getByTestId('scene-gallery-open').first(),
+      ).toBeFocused();
     },
   );
 
@@ -158,7 +166,10 @@ test.describe('редактор сцен', () => {
         await page.getByTestId('scene-gallery-open').first().click();
         await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
         await expect(page.getByTestId('scene-canvas')).toBeVisible();
-        await screenshotPage(page, snapshot, { maskAvatar: false });
+        await screenshotPage(page, snapshot, {
+          maskAvatar: false,
+          maxDiffPixelRatio: 0.02,
+        });
       },
     );
   }

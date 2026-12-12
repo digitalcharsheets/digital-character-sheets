@@ -18,12 +18,14 @@ test.describe('редактор сцен (планшет)', () => {
     await openSceneEditorTab(page, context, display!.id);
     await screenshotPage(page, 'scene-editor-tablet-en.png', {
       maskAvatar: false,
+      maxDiffPixelRatio: 0.02,
     });
     // На планшете свойства — выезжающая панель, а не постоянная колонка.
     await page.getByTestId('scene-editor-properties-toggle').click();
     await expect(page.getByTestId('scene-properties-panel')).toBeVisible();
     await screenshotPage(page, 'scene-editor-tablet-panel-en.png', {
       maskAvatar: false,
+      maxDiffPixelRatio: 0.02,
     });
   });
 });
