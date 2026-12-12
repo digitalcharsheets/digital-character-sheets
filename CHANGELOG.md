@@ -25,6 +25,48 @@ but did not receive annotated release tags, so the tag history restarts with
 the scene fixes it announced were not actually applied; they are corrected in
 0.42.3.
 
+## [0.44.0] - 2026-12-12
+
+### Added
+
+- **Scenes open as a gallery, then a full-screen editor.** The table’s Scenes
+  tab lists scene cards with SVG previews, folders, counts and an “on screen”
+  badge; previews load lazily. A card opens a read-only full-screen viewer
+  (zoom, fit, Esc). The **Edit mode** toggle (GM only, not archived, not on a
+  phone) reveals the scene list with folders/order and opens the editor in a
+  full-screen overlay above the app.
+- **Full-screen editor shell**: portal, `aria-modal`, focus trap, locked page
+  scroll, save state, undo/redo, Save and Done; closing by Done/Esc/Back saves a
+  dirty draft first and keeps the editor open on conflict/error. The right
+  panel has **Properties / Scene / Turns** tabs; the display link lives on the
+  Scene tab.
+- **Mixed multi-selection**: a marquee picks shapes and tokens together,
+  Shift-click toggles one object, the group has a shared bounding box and can
+  be moved (grid-snapped, clamped), duplicated, deleted, re-layered and given a
+  surface role (layer and role are shape-only).
+- **Token panel and on-map editing**: HP bar and manual vitals for unlinked
+  tokens, type, size, opacity, linked sheet with “Open sheet”, token layer
+  order, visibility switches; double-click a label to edit it in place,
+  double-click a rectangle/ellipse for a small X/Y/W/H + role panel right on the
+  map; arrow keys nudge the selection (Shift for a larger step).
+- **Tablet layout**: the properties panel becomes a slide-over opened from the
+  header, editor controls get 40 px touch targets; the phone keeps the gallery
+  and the read-only viewer.
+
+### Changed
+
+- The 60-second safety autosave remains and is named in the editor status; a
+  dirty draft is additionally saved when the editor closes.
+- Editor screenshots and baselines now cover the gallery, viewer, editor,
+  token panel, on-map shape panel, marquee group, tablet slide-over and the
+  dark/warm themes; the viewer and editor are checked with axe
+  serious/critical.
+
+### Fixed
+
+- Focus no longer escapes the full-screen editor or viewer with Tab; the avatar
+  mask in overlay screenshots no longer paints a magenta block on dark themes.
+
 ## [0.43.0] - 2026-12-12
 
 ### Added
