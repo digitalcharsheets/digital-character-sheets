@@ -8,7 +8,7 @@ Digital Character Sheets распространяется по лицензии 
 Полные тексты лицензий лежат в самих пакетах
 (`node_modules/<пакет>/LICENSE*`).
 
-Всего пакетов: 888.
+Всего пакетов: 887.
 
 ## Сводка
 
@@ -28,7 +28,7 @@ Digital Character Sheets распространяется по лицензии 
 | CC0-1.0 | 1 |
 | ISC | 29 |
 | LGPL-3.0-or-later | 10 |
-| MIT | 761 |
+| MIT | 760 |
 | MIT-0 | 2 |
 | MPL-2.0 | 14 |
 | Python-2.0 | 1 |
@@ -232,7 +232,6 @@ Digital Character Sheets распространяется по лицензии 
 | @radix-ui/react-use-size | 1.1.5 | MIT | production |
 | @radix-ui/react-visually-hidden | 1.2.13 | MIT | production |
 | @radix-ui/rect | 1.1.3 | MIT | production |
-| @ramka/react | 0.1.1 | MIT | production |
 | @rolldown/binding-android-arm-eabi | 1.2.18 | MIT | production, optional |
 | @rolldown/binding-android-arm64 | 1.2.18 | MIT | production, optional |
 | @rolldown/binding-darwin-arm64 | 1.2.18 | MIT | production, optional |
@@ -501,9 +500,9 @@ Digital Character Sheets распространяется по лицензии 
 | formatly | 0.12.3 | MIT | development |
 | fs-extra | 11.4.1 | MIT | development |
 | fsevents | 2.3.3 | MIT | production, optional |
-| fumadocs-core | 16.20.1 | MIT | production |
-| fumadocs-mdx | 16.0.1 | MIT | production |
-| fumadocs-ui | 16.20.1 | MIT | production |
+| fumadocs-core | 16.20.4 | MIT | production |
+| fumadocs-mdx | 16.1.2 | MIT | production |
+| fumadocs-ui | 16.20.4 | MIT | production |
 | function-bind | 1.1.2 | MIT | development |
 | function.prototype.name | 1.2.0 | MIT | development |
 | functions-have-names | 1.2.3 | MIT | development |
