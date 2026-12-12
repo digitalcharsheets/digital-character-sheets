@@ -53,6 +53,11 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ### Fixed
 
+- **A player’s Scenes tab and the display-link status stay fresh.** The player
+  tab now polls the opened scenes and the selected scene every 4 s (paused in
+  the background, like the other table panels) and offers a retry when a scene
+  fails to load; the shared “Table screen” block polls its status every 10 s, so
+  a link revoked from another tab stops looking active without a reload.
 - **Table cards count only what the viewer can see.** `memberCount`,
   `grantCount` and `activeGrantCount` in `PartyView` now come from the same
   visibility matrix as the roster and the Members tab, so a player no longer

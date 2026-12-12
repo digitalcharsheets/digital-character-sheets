@@ -1828,7 +1828,6 @@ export const enTranslations = {
   'scenes.playerEmpty': 'The GM has not opened any scenes yet.',
   'scenes.playerEmptyHint':
     'Scenes appear here when the GM marks them as visible to players.',
-  'scenes.playerLoadError': 'Could not load the scene.',
   'scenes.booleanFailed':
     'Nothing to combine: select at least two closed shapes (rectangle, ellipse, polygon).',
   'scenes.multiSelection': 'Selected: {count}',

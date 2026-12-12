@@ -51,7 +51,10 @@ with a server-sanitized SVG preview (the same renderer as the editor), folder,
 shape and token counts, and an “on screen” badge. A card opens the scene in a
 full-screen read-only viewer (zoom, fit, `Esc` to close). A player’s read-only
 Scenes tab is simpler: the opened scenes are compact chips and the selected one
-renders inline — no gallery, edit mode or full-screen viewer. The **Edit mode**
+renders inline — no gallery, edit mode or full-screen viewer. Both the list and
+the selected scene are polled every 4 s with the visibility pause used by the
+rest of the table, so a scene the GM opens or hides during a game appears
+without a reload; a failed scene shows a retry button. The **Edit mode**
 toggle (GM only, not on an archived table or a phone) reveals creation and
 ordering: a drag-and-drop scene list with folders; a card opens the scene in a
 full-screen editor over the whole app. On a tablet (768–1299 px) the properties panel becomes a slide-over opened

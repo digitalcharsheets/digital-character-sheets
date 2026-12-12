@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import { Copy, ExternalLink, Link2, RefreshCw, Trash2 } from 'lucide-react';
 
@@ -17,6 +17,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/context/language-context';
+import { usePartyPolling } from '@/hooks/use-party-polling';
 import { useToast } from '@/hooks/use-toast';
 import type { DisplayLinkState } from '@/lib/parties/types';
 
@@ -34,7 +35,9 @@ import type { DisplayLinkState } from '@/lib/parties/types';
  * контрола.
  *
  * Выпуск/перевыпуск сразу гасит прежний адрес: на ТВ открытый экран
- * перестаёт обновляться и уходит в «недоступно».
+ * перестаёт обновляться и уходит в «недоступно». Статус опрашивается редко
+ * (10 с): мастер может отозвать ссылку из другой вкладки, и панель не должна
+ * показывать мёртвый адрес до перезагрузки.
  */
 
 interface DisplayStatus {
@@ -62,7 +65,6 @@ export function DisplayLinkBox({
 }) {
   const { t, language } = useTranslation();
   const { toast } = useToast();
-  const [status, setStatus] = useState<DisplayStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<PendingAction>(null);
 
@@ -71,22 +73,13 @@ export function DisplayLinkBox({
     audience === 'gm'
       ? `/api/parties/${partyId}/display`
       : `/api/parties/${partyId}/display/visible`;
-
-  const loadStatus = useCallback(async () => {
-    try {
-      const response = await fetch(endpoint, { cache: 'no-store' });
-      if (!response.ok) return;
-      const body = (await response.json()) as { display?: DisplayStatus };
-      if (body.display) setStatus(body.display);
-    } catch {
-      // Состояние ссылки — подсказка: сеть недоступна, экран работает и без неё.
-    }
-  }, [endpoint]);
-
-  useEffect(() => {
-    const kickoff = window.setTimeout(() => void loadStatus(), 0);
-    return () => window.clearTimeout(kickoff);
-  }, [loadStatus]);
+  // Тот же опрос, что у остальных панелей стола: пауза в фоне, один запрос,
+  // 404/403 останавливают его. Ошибка сети не гасит последний известный
+  // статус — ссылка уже показана, и мигать блоком из-за таймаута незачем.
+  const statusPoll = usePartyPolling<{ display?: DisplayStatus }>(endpoint, {
+    intervalMs: 10_000,
+  });
+  const status = statusPoll.data?.display ?? null;
 
   const issue = async () => {
     setBusy(true);
@@ -103,14 +96,16 @@ export function DisplayLinkBox({
         createdAt: string;
         expiresAt: string | null;
       };
-      setStatus({
-        active: true,
-        state: 'active',
-        displayable: true,
-        token: body.token,
-        path: body.path,
-        createdAt: body.createdAt,
-        expiresAt: body.expiresAt,
+      statusPoll.setData({
+        display: {
+          active: true,
+          state: 'active',
+          displayable: true,
+          token: body.token,
+          path: body.path,
+          createdAt: body.createdAt,
+          expiresAt: body.expiresAt,
+        },
       });
       toast({ title: t('scenes.screenActive') });
     } catch {
@@ -128,7 +123,7 @@ export function DisplayLinkBox({
         method: 'DELETE',
       });
       if (!response.ok) throw new Error(`display revoke ${response.status}`);
-      setStatus({ active: false });
+      statusPoll.setData({ display: { active: false, state: 'none' } });
     } catch {
       toast({ variant: 'destructive', title: t('scenes.saveFailed') });
     } finally {

@@ -1834,7 +1834,6 @@ export const ruTranslations = {
   'scenes.playerEmpty': 'Мастер пока не открыл ни одной сцены.',
   'scenes.playerEmptyHint':
     'Сцены появятся здесь, когда мастер отметит их видимыми для игроков.',
-  'scenes.playerLoadError': 'Не удалось загрузить сцену.',
   'scenes.booleanFailed':
     'Нечего объединять: выберите минимум две замкнутые фигуры (прямоугольник, эллипс, полигон).',
   'scenes.multiSelection': 'Выбрано: {count}',
