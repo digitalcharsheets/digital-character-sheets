@@ -485,6 +485,13 @@ plus `GET /api/display/<token>`. The link is a bearer credential, so:
   noarchive` and `Referrer-Policy: no-referrer`. The public endpoint is rate
   limited per IP (120 requests/minute), and its `ETag` is computed over the
   response body, so polling gets `304` without a body;
+- the page `/display/<token>` is rate limited per IP as well (30 loads/minute):
+  resolving a token walks the table directory, and an anonymous flood of junk
+  links would be disk work on every request. The proxy answers `429` with
+  `Retry-After` and the same `noindex`/`no-referrer` headers; metadata and the
+  page share one resolution per request. The polling API keeps its own limit,
+  and the client pauses on `429`, stops on `404` and shows “reconnecting”
+  otherwise;
 - the screen is read-only: no mutation endpoint accepts the display token, the
   page sends no credentials, and theme/language switches are device-local;
 - identity colours are precomputed server-side from the login and exposed as

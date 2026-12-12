@@ -1810,6 +1810,7 @@ export const ruTranslations = {
   'display.hpHidden': 'HP скрыт',
   'display.lastSession': 'Последняя сессия',
   'display.scene': 'Сцена',
+  'display.rateLimited': 'Слишком часто — ждём немного.',
   'display.party': 'Партия',
   'display.onStage': 'На сцене',
   'display.initiative': 'Инициатива',

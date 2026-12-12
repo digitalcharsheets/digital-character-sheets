@@ -2562,6 +2562,11 @@ export const openApiDocument = {
           },
           vitals: { type: 'array', items: ref('DisplayVitalView') },
           conditions: {
+          title: {
+            type: 'string',
+            description:
+              'Free-text tooltip from the plugin, e.g. the full list behind a “+N” overflow badge. Not translated by the host.',
+          },
             type: 'array',
             maxItems: 5,
             items: ref('DisplayConditionView'),

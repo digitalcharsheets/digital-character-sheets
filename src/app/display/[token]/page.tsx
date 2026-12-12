@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
@@ -18,13 +19,20 @@ import { buildDisplayPayload } from '@/lib/parties/display-payload';
  */
 export const dynamic = 'force-dynamic';
 
+/**
+ * Метаданные и рендер живут в одном запросе: без кэша токен резолвится
+ * дважды, то есть дважды перебирается каталог столов. `cache()` схлопывает
+ * оба вызова в один резолв на запрос.
+ */
+const resolveForRequest = cache(resolvePartyDisplay);
+
 export async function generateMetadata({
   params,
 }: {
   params: Promise<{ token: string }>;
 }): Promise<Metadata> {
   const { token } = await params;
-  const resolved = await resolvePartyDisplay(token);
+  const resolved = await resolveForRequest(token);
   return {
     title: resolved ? resolved.party.name : 'Display',
     robots: { index: false, follow: false },
@@ -38,7 +46,7 @@ export default async function DisplayPage({
   params: Promise<{ token: string }>;
 }) {
   const { token } = await params;
-  const resolved = await resolvePartyDisplay(token);
+  const resolved = await resolveForRequest(token);
   if (!resolved) notFound();
 
   const payload = await buildDisplayPayload(resolved.party);

@@ -57,6 +57,18 @@ export const PARTY_JOIN_RATE_LIMIT: RateLimitRule = {
   windowMs: 60_000,
 };
 
+/**
+ * Страница ТВ-экрана: каждый заход резолвит токен по каталогу столов
+ * (метаданные и рендер кэшируются в один резолв), поэтому 30 загрузок в
+ * минуту на IP хватает для перезагрузок, но не для анонимного флуда по
+ * мусорным ссылкам. Опрос с самого экрана идёт в `/api/display/*` — у него
+ * свой лимит.
+ */
+export const DISPLAY_PAGE_RATE_LIMIT: RateLimitRule = {
+  limit: 30,
+  windowMs: 60_000,
+};
+
 /** Публичный экран стола: опрос раз в 2–3 с, поэтому 120 запросов в минуту на IP. */
 export const DISPLAY_RATE_LIMIT: RateLimitRule = {
   limit: 120,

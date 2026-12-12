@@ -5,7 +5,10 @@ import { NextRequest } from 'next/server';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { resetAuthRateLimits } from '@/lib/security/rate-limit';
+import {
+  DISPLAY_PAGE_RATE_LIMIT,
+  resetAuthRateLimits,
+} from '@/lib/security/rate-limit';
 import { resetWriteSeqGuard } from '@/lib/server-storage';
 import { resetSiteSettingsCache, writeSiteSettings } from '@/lib/site-settings';
 import { proxy } from '@/proxy';
@@ -117,5 +120,32 @@ describe('proxy: режим обслуживания', () => {
     expect(response.headers.get('x-middleware-rewrite') ?? '').toContain(
       '/maintenance',
     );
+  });
+});
+
+describe('proxy: лимит страницы ТВ-экрана', () => {
+  const displayRequest = () =>
+    new NextRequest('http://localhost/display/ABCD-EFGH-JKMN-PQRS', {
+      headers: { 'x-forwarded-for': '203.0.113.7' },
+    });
+
+  it('пропускает страницу и режет анонимный флуд 429 с Retry-After', async () => {
+    for (let index = 0; index < DISPLAY_PAGE_RATE_LIMIT.limit; index += 1) {
+      const response = await proxy(displayRequest());
+      expect(response.headers.get('x-middleware-next')).toBe('1');
+    }
+
+    const blocked = await proxy(displayRequest());
+    expect(blocked.status).toBe(429);
+    expect(Number(blocked.headers.get('retry-after'))).toBeGreaterThan(0);
+    expect(blocked.headers.get('cache-control')).toContain('no-store');
+
+    // API опрашивается отдельно: лимит страницы его не режет.
+    const api = await proxy(
+      new NextRequest('http://localhost/api/display/ABCD-EFGH-JKMN-PQRS', {
+        headers: { 'x-forwarded-for': '203.0.113.7' },
+      }),
+    );
+    expect(api.headers.get('x-middleware-next')).toBe('1');
   });
 });

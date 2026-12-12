@@ -20,6 +20,7 @@ import { useTranslation } from '@/context/language-context';
 import { getGameMark } from '@/games/favicons';
 import { pluginEditionLabel } from '@/games/plugin-api';
 import { getPluginManifest } from '@/games/plugin-manifests';
+import { retryAfterMs } from '@/lib/display-view';
 import type { DisplayPayload } from '@/lib/parties/types';
 import { wakeLockController } from '@/lib/screen-wake-lock';
 import { cn } from '@/lib/utils';
@@ -42,7 +43,7 @@ import { cn } from '@/lib/utils';
 const POLL_INTERVAL_MS = 2500;
 const POLL_SECONDS = POLL_INTERVAL_MS / 1000;
 
-type Connection = 'live' | 'reconnecting' | 'gone';
+type Connection = 'live' | 'reconnecting' | 'gone' | 'rate_limited';
 
 /**
  * Сигнал для индикатора «В эфире»: каждый успешный опрос даёт мягкий пульс,
@@ -60,8 +61,13 @@ function useDisplayPolling(token: string, initialPayload: DisplayPayload) {
   const [connection, setConnection] = useState<Connection>('live');
   const [sync, setSync] = useState<SyncSignal>({ count: 0, strong: false });
   const etagRef = useRef<string | null>(null);
+  // 404 истребляет ссылку навсегда: опрос останавливается, а не долбит мёртвый
+  // адрес каждые 2,5 с. 429 — временная пауза из `Retry-After`.
+  const stoppedRef = useRef(false);
+  const blockedUntilRef = useRef(0);
 
   const poll = useCallback(async () => {
+    if (stoppedRef.current || Date.now() < blockedUntilRef.current) return;
     if (
       typeof document !== 'undefined' &&
       document.visibilityState === 'hidden'
@@ -79,10 +85,21 @@ function useDisplayPolling(token: string, initialPayload: DisplayPayload) {
         },
       );
       if (response.status === 404) {
+        stoppedRef.current = true;
         setConnection('gone');
         return;
       }
+      if (response.status === 429) {
+        // Слишком частый опрос: ждём столько, сколько просит сервер, и не
+        // теряем последний кадр. Следующий тик после паузы проверит снова.
+        blockedUntilRef.current =
+          Date.now() +
+          retryAfterMs(response.headers.get('retry-after'), POLL_INTERVAL_MS);
+        setConnection('rate_limited');
+        return;
+      }
       if (response.status === 304) {
+        blockedUntilRef.current = 0;
         setConnection('live');
         setSync((current) => ({ count: current.count + 1, strong: false }));
         return;
@@ -92,6 +109,7 @@ function useDisplayPolling(token: string, initialPayload: DisplayPayload) {
       if (!body.display) throw new Error('display payload is empty');
       etagRef.current = response.headers.get('etag');
       setPayload(body.display);
+      blockedUntilRef.current = 0;
       setConnection('live');
       setSync((current) => ({ count: current.count + 1, strong: true }));
     } catch {
@@ -169,7 +187,11 @@ function LiveBadge({
             (strong ? 'display-live-sync-strong' : 'display-live-sync'),
         )}
       />
-      {connection === 'live' ? t('display.live') : t('display.reconnecting')}
+      {connection === 'live'
+        ? t('display.live')
+        : connection === 'rate_limited'
+          ? t('display.rateLimited')
+          : t('display.reconnecting')}
     </span>
   );
 }

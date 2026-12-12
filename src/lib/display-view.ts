@@ -55,6 +55,22 @@ export function hpFromVitals(
   return { current: Math.max(0, current), max };
 }
 
+/**
+ * Пауза перед следующим опросом из `Retry-After` (секунды). Мусор и
+ * отсутствие заголовка дают обычный интервал, но не больше минуты: сервер
+ * может попросить подождать дольше, а экран не должен замирать навсегда.
+ */
+export function retryAfterMs(
+  header: string | null,
+  fallbackMs: number,
+  maxMs = 60_000,
+): number {
+  const seconds = header === null ? NaN : Number.parseInt(header.trim(), 10);
+  const base =
+    Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : fallbackMs;
+  return Math.min(base, maxMs);
+}
+
 /** Доля HP для полосы: 1 — полное здоровье, 0 — ноль и ниже. */
 export function hpRatio(hp: HpValue): number {
   return Math.min(1, Math.max(0, hp.current / hp.max));

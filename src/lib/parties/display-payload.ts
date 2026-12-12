@@ -56,6 +56,7 @@ function copyConditions(
         labelKey: string;
         value?: string;
         tone?: string;
+        title?: string;
       }[]
     | undefined,
 ) {
@@ -64,6 +65,9 @@ function copyConditions(
     id: condition.id,
     labelKey: condition.labelKey,
     ...(condition.value === undefined ? {} : { value: condition.value }),
+    // Полный перечень за «+N» обещан контрактом как title: без него бейдж
+    // не раскрывает, какие именно состояния скрыты.
+    ...(condition.title === undefined ? {} : { title: condition.title }),
     ...(condition.tone && TONE_FALLBACK.has(condition.tone)
       ? {
           tone: condition.tone as

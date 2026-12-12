@@ -1804,6 +1804,7 @@ export const enTranslations = {
   'display.hpHidden': 'HP hidden',
   'display.lastSession': 'Last session',
   'display.scene': 'Scene',
+  'display.rateLimited': 'Too many updates — waiting a bit.',
   'display.party': 'Party',
   'display.onStage': 'On stage',
   'display.initiative': 'Initiative',

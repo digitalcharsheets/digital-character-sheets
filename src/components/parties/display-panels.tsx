@@ -66,6 +66,7 @@ function Conditions({
     labelKey: string;
     value?: string;
     tone?: 'success' | 'warning' | 'destructive' | 'info' | 'secondary';
+    title?: string;
   }[];
 }) {
   const { tUnsafe } = useTranslation();
@@ -73,7 +74,11 @@ function Conditions({
   return (
     <div className="mt-1.5 flex flex-wrap gap-1">
       {conditions.slice(0, 5).map((condition) => (
-        <Badge key={condition.id} variant={condition.tone ?? 'secondary'}>
+        <Badge
+          key={condition.id}
+          variant={condition.tone ?? 'secondary'}
+          title={condition.title}
+        >
           {tUnsafe(condition.labelKey)}
           {condition.value ? ` ${condition.value}` : ''}
         </Badge>

@@ -5,6 +5,7 @@ import {
   hpRatio,
   hpTone,
   isHealthVital,
+  retryAfterMs,
   tokenInitials,
 } from '@/lib/display-view';
 
@@ -77,6 +78,24 @@ describe('hpFromVitals', () => {
       },
     ];
     expect(hpFromVitals(vitals)).toEqual({ current: 9, max: 10 });
+  });
+});
+
+describe('retryAfterMs', () => {
+  it('читает Retry-After в секундах', () => {
+    expect(retryAfterMs('12', 2500)).toBe(12_000);
+    expect(retryAfterMs(' 5 ', 2500)).toBe(5_000);
+  });
+
+  it('без заголовка и на мусоре — обычный интервал', () => {
+    expect(retryAfterMs(null, 2500)).toBe(2500);
+    expect(retryAfterMs('soon', 2500)).toBe(2500);
+    expect(retryAfterMs('0', 2500)).toBe(2500);
+    expect(retryAfterMs('-3', 2500)).toBe(2500);
+  });
+
+  it('не ждёт дольше минуты', () => {
+    expect(retryAfterMs('3600', 2500)).toBe(60_000);
   });
 });
 

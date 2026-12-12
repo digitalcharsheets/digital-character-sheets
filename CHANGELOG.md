@@ -106,6 +106,16 @@ the scene fixes it announced were not actually applied; they are corrected in
 - **Tablet layout**: the properties panel becomes a slide-over opened from the
   header, editor controls get 40 px touch targets; the phone keeps the gallery
   and the read-only viewer.
+- **The TV page is rate limited and survives a busy link.** The proxy limits
+  `/display/<token>` to 30 loads per minute per IP (the token resolution walks
+  the table directory), answering `429` with `Retry-After` and the same
+  `noindex`/`no-referrer` headers; metadata and the page share one resolution
+  per request. The client pauses on `429` instead of calling it “reconnecting”,
+  stops polling after `404` and keeps the last frame otherwise.
+- **Condition tooltips reach the TV.** The public payload keeps the plugin’s
+  free-text `title` on an NPC/enemy condition, so the “+N” critical-wound badge
+  opens the full list the contract promises (`docs/parties.md`, API docs and
+  OpenAPI updated).
 
 ### Changed
 

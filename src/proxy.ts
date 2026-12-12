@@ -2,6 +2,11 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 import { createRequestId, logEvent, safeLogPath } from '@/lib/log';
 import { csrfOriginRejected } from '@/lib/security/csrf';
+import {
+  DISPLAY_PAGE_RATE_LIMIT,
+  getAuthRateLimiter,
+  rateLimitKey,
+} from '@/lib/security/rate-limit';
 import { getSessionUid } from '@/lib/session';
 import { readSiteSettingsCached } from '@/lib/site-settings';
 import { readStoredUser } from '@/lib/user-schema';
@@ -58,6 +63,9 @@ async function handleRequest(
   const maintenance = await maintenanceResponse(request, requestId);
   if (maintenance) return maintenance;
 
+  const displayLimited = displayPageRateLimit(request);
+  if (displayLimited) return displayLimited;
+
   return NextResponse.next({
     request: {
       headers: withRequestContext(
@@ -65,6 +73,35 @@ async function handleRequest(
         requestId,
         request.nextUrl.pathname,
       ),
+    },
+  });
+}
+
+/**
+ * Страница ТВ-экрана без логина: резолв токена сканирует каталог столов, и
+ * анонимный флуд по несуществующим ссылкам — это работа с диском на каждый
+ * запрос. Лимит стоит в прокси, а не в самой странице: RSC-страница не умеет
+ * отдать 429, а `notFound()` соврал бы про причину отказа. `Retry-After`
+ * клиент-браузер уважает сам, ТВ-экран опрашивает API со своим лимитом.
+ */
+function displayPageRateLimit(request: NextRequest): NextResponse | null {
+  if (request.method !== 'GET' && request.method !== 'HEAD') return null;
+  const { pathname } = request.nextUrl;
+  if (!/^\/display\/[^/]+\/?$/.test(pathname)) return null;
+
+  const decision = getAuthRateLimiter().check(
+    rateLimitKey('display-page', request),
+    DISPLAY_PAGE_RATE_LIMIT,
+  );
+  if (decision.allowed) return null;
+
+  return new NextResponse('Too many requests', {
+    status: 429,
+    headers: {
+      'Cache-Control': 'no-store, max-age=0',
+      'Retry-After': String(decision.retryAfterSeconds),
+      'X-Robots-Tag': 'noindex, nofollow, noarchive',
+      'Referrer-Policy': 'no-referrer',
     },
   });
 }
