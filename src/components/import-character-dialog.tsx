@@ -299,6 +299,11 @@ export function ImportCharacterDialog({
           <DialogDescription>{t('io.importDashboardDesc')}</DialogDescription>
         </DialogHeader>
 
+        <Alert>
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>{t('io.importGmNotesWarning')}</AlertDescription>
+        </Alert>
+
         <div
           className="space-y-4 py-4"
           onDragOver={handleZoneDragOver}

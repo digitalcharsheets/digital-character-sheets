@@ -259,13 +259,27 @@ describe('parsePortableTable', () => {
     ]);
   });
 
-  it('сцены до P4 не теряются молча', () => {
+  it('сцены разбираются, а не отбрасываются с warning', () => {
     const parsed = parsePortableTable({
       ...makePortableTable(),
-      scenes: [{ id: 'scene-1' }],
+      scenes: [
+        {
+          name: 'Мост',
+          grid: { cols: 24, rows: 16, unit: 'ft', size: 5 },
+          background: 'stone-dark',
+          primitives: [],
+          tokens: [],
+          visibleToPlayers: true,
+        },
+      ],
     });
     expect(parsed.ok).toBe(true);
-    expect(parsed.warnings).toEqual([{ code: 'scenes_unsupported' }]);
+    expect(parsed.warnings).toEqual([]);
+    expect(parsed.table!.scenes).toHaveLength(1);
+    expect(parsed.table!.scenes![0]).toMatchObject({
+      name: 'Мост',
+      visibleToPlayers: true,
+    });
   });
 
   it('не принимает member ids в visibility', () => {

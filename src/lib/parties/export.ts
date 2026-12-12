@@ -8,6 +8,7 @@ import { getPartyForMember, requireGm } from './access';
 import { listJournal, listNotes, listShared } from './docs';
 import { isPartyId } from './ids';
 import type { PartyMemberRecord, PartyRecordV1 } from './record';
+import { getPartyScene, listPartyScenes } from './scenes';
 import { listPartyRecords } from './store';
 
 /**
@@ -31,17 +32,26 @@ async function collectTable(
   ownerUid: string,
   member: PartyMemberRecord,
 ): Promise<PortableTable> {
-  const [notes, shared, journal] = await Promise.all([
+  const [notes, shared, journal, sceneList] = await Promise.all([
     listNotes(party, ownerUid),
     listShared(party, member),
     listJournal(party, member),
+    listPartyScenes(party, ownerUid),
   ]);
+  // Сцены выгружаются целиком (мастер видит и скрытые токены), в порядке
+  // стола: индекс активной сцены остаётся валидным при переносе.
+  const scenes = await Promise.all(
+    sceneList.scenes.map((summary) =>
+      getPartyScene(party, ownerUid, summary.id),
+    ),
+  );
   const source: PortableTableSource = {
     party,
     ownerUid,
     notes,
     shared,
     journal,
+    scenes,
   };
   return toPortableTable(source);
 }

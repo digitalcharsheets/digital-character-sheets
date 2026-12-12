@@ -11,7 +11,13 @@ import { POST as importPost } from '@/app/api/import/route';
 import { buildBackupExport, buildTableExport } from '@/lib/export-utils';
 import { setModuleEnabled, setModuleStatus } from '@/lib/game-catalog';
 import { createNote, createSession, createShared } from '@/lib/parties/docs';
-import { createParty, updateParty } from '@/lib/parties/store';
+import {
+  createPartyScene,
+  getPartyScene,
+  listPartyScenes,
+  updatePartyScene,
+} from '@/lib/parties/scenes';
+import { createParty, readPartyRecord, updateParty } from '@/lib/parties/store';
 import { resetAuthRateLimits } from '@/lib/security/rate-limit';
 import {
   resetWriteSeqGuard,
@@ -23,6 +29,7 @@ import { makeCharacter, removeDir, useTempDataDir } from '@tests/support';
 import { registerAs } from '@tests/support/api-auth';
 import { jsonRequest, req } from '@tests/support/http';
 import { PARTY_TEST_SYSTEM } from '@tests/support/party-fixtures';
+import { makeShape, makeToken } from '@tests/support/party-scenes';
 import { makePortableTable } from '@tests/support/table-fixtures';
 
 const IMPORT_URL = 'http://localhost/api/import';
@@ -293,6 +300,66 @@ describe('каталог редакций при импорте стола', () 
     expect(body.warnings).toContainEqual({
       code: 'table_invalid',
       params: { name: 'Стол мастера' },
+    });
+  });
+});
+
+describe('сцены в полном бэкапе', () => {
+  it('переносит сцены, папку, активную и мапит NPC-токен на новый лист', async () => {
+    const owner = await registerAs('imp-scenes');
+    const party = await seedOwnerData(owner.uid);
+    const scene = await createPartyScene(party, owner.uid, {
+      name: 'Мост',
+      grid: { cols: 24, rows: 16, unit: 'ft', size: 5 },
+      background: 'stone-dark',
+    });
+    await updatePartyScene(
+      party,
+      owner.uid,
+      scene.id,
+      {
+        primitives: [makeShape('sp_0123456789', 'floor')],
+        tokens: [
+          {
+            ...makeToken('tk_0123456789'),
+            kind: 'npc',
+            characterId: 'char-a',
+            memberId: undefined,
+          },
+        ],
+        visibleToPlayers: true,
+        folder: 'Акт I',
+      },
+      scene.rev,
+    );
+
+    const character = await exportAs(owner.cookie, '?characterId=char-a');
+    const table = await exportAs(owner.cookie, `?tableId=${party.id}`);
+    expect(table.scenes).toHaveLength(1);
+    const backup = buildBackupExport([character], {
+      tables: [table],
+      now: date,
+    });
+
+    const second = await registerAs('imp-scenes-second');
+    const body = await (await importAs(second.cookie, backup)).json();
+    expect(body.tables).toHaveLength(1);
+    const importedParty = (await readPartyRecord(body.tables[0].id))!;
+    const list = await listPartyScenes(importedParty, second.uid);
+    expect(list.scenes).toHaveLength(1);
+    expect(importedParty.activeSceneId).toBe(list.scenes[0].id);
+
+    const detail = await getPartyScene(
+      importedParty,
+      second.uid,
+      list.scenes[0].id,
+    );
+    expect(detail.primitives).toHaveLength(1);
+    expect(detail.visibleToPlayers).toBe(true);
+    expect(detail.folder).toBe('Акт I');
+    expect(detail.tokens[0]).toMatchObject({
+      kind: 'npc',
+      characterId: body.characters[0].id,
     });
   });
 });

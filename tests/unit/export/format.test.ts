@@ -75,7 +75,7 @@ describe('export format', () => {
       exportDate: date.toISOString(),
       characterCount: 1,
     });
-    expect(payload.metadata.version).toBe('4.0');
+    expect(payload.metadata.version).toBe('4.1');
     expect(payload.metadata.tableCount).toBeUndefined();
     expect(payload.metadata.config).toEqual(DEFAULT_EXPORT_CONFIG);
     expect((payload.character as any).userId).toBeUndefined();
@@ -88,7 +88,7 @@ describe('export format', () => {
 
     expect(payload.metadata).toMatchObject({
       kind: 'table',
-      version: '4.0',
+      version: EXPORT_FORMAT_VERSION,
       characterCount: 0,
       tableCount: 1,
       exportDate: date.toISOString(),
@@ -124,7 +124,7 @@ describe('export format', () => {
 
     expect(payload.metadata).toMatchObject({
       kind: 'backup',
-      version: '4.0',
+      version: EXPORT_FORMAT_VERSION,
       characterCount: 2,
       tableCount: 1,
       account: 'petya',

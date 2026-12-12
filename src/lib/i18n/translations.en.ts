@@ -770,6 +770,10 @@ export const enTranslations = {
   'common.backToDashboard': 'Back to Dashboard',
   'common.tools': 'Tools',
   'common.statsEditor': 'Stats Editor',
+  'common.backupConfirmTitle': 'Download the full backup?',
+  'common.backupConfirmDesc':
+    'The file contains GM notes, handouts and table journals. Keep it secret: import creates new copies.',
+  'common.backupConfirmAction': 'Download backup',
   'common.backupAll': 'Backup All',
   'common.bulkEditor': 'Bulk Editor',
   'common.bulkEditorDesc':
@@ -1309,6 +1313,8 @@ export const enTranslations = {
   'io.importSuccessDashboard': 'Character successfully created! Redirecting...',
   'io.importResultSummary':
     'Imported: {characters} characters, {tables} tables.',
+  'io.importGmNotesWarning':
+    'A backup file may contain GM notes and handouts — keep it secret.',
   'io.importWarningsTitle': 'Skipped or adjusted:',
   'io.importNothingCreated': 'No data was imported.',
   'io.importTooLarge':
@@ -1349,6 +1355,7 @@ export const enTranslations = {
     'Table «{name}»: handout «{title}» was limited to certain players; restored visible to all.',
   'io.importWarningJournal':
     'Table «{name}»: session «{title}» was not restored.',
+  'io.importWarningScene': 'Table "{name}": scene "{name}" was not restored.',
   'io.importWarningArchive':
     'Table «{name}»: the archived state was not restored.',
   'io.importWarningCopy':

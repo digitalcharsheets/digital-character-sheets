@@ -2,6 +2,15 @@
 
 import { PARTY_LIMITS } from './parties/limits';
 import type { PartyRecordV1 } from './parties/record';
+import { SCENE_LIMITS } from './parties/scene-limits';
+import type {
+  SceneBackground,
+  SceneGrid,
+  SceneInitiative,
+  ScenePrimitive,
+  SceneRecord,
+  SceneToken,
+} from './parties/scene-types';
 import {
   PARTY_DOC_TAGS,
   type PartyDocTag,
@@ -76,6 +85,26 @@ export interface PortableSession {
   loot?: string;
 }
 
+/**
+ * Токен сцены в файле: без `memberId` — иначе перенос уносил бы внутренние
+ * id участников, которых в файле нет. `characterId` остаётся и маппится на
+ * новый лист при импорте (NPC мастера), либо отбрасывается, если лист не
+ * выгружался (PC игроков).
+ */
+export type PortableSceneToken = Omit<SceneToken, 'memberId'>;
+
+/** Сцена в переносимом столе: id/rev/время выдаёт сервер при импорте. */
+export interface PortableScene {
+  name: string;
+  grid: SceneGrid;
+  background: SceneBackground;
+  primitives: ScenePrimitive[];
+  tokens: PortableSceneToken[];
+  visibleToPlayers: boolean;
+  folder?: string;
+  initiative?: SceneInitiative;
+}
+
 export interface PortableTableSettings {
   playersSeeRoster: boolean;
   /** Показывать игрокам чужие PC (по умолчанию скрыты). */
@@ -99,8 +128,9 @@ export interface PortableTable {
   notes?: PortableDoc[];
   shared?: PortableDoc[];
   journal?: PortableSession[];
-  /** Сцены P4: поле зарезервировано, до P4 экспорт его не заполняет. */
-  scenes?: unknown[];
+  scenes?: PortableScene[];
+  /** Индекс активной сцены в `scenes`; индексы стабильны при переносе. */
+  activeSceneIndex?: number;
   archivedAt?: string;
 }
 
@@ -112,6 +142,8 @@ export interface PortableTableSource {
   notes: PartyNoteView[];
   shared: PartyNoteView[];
   journal: PartySessionView[];
+  /** Сцены стола в порядке `listPartyScenes`; `[]` — сцен нет. */
+  scenes?: SceneRecord[];
 }
 
 export type PortableTableExportErrorCode = 'owner_only';
@@ -151,6 +183,31 @@ function portableDoc(
   if (doc.tag) result.tag = doc.tag;
   if (options.shared) {
     result.visibility = doc.visibility === 'all' ? 'all' : 'restricted';
+  }
+  return result;
+}
+
+/** Сцена без id/rev/времени и без `memberId` у токенов. */
+function portableScene(scene: SceneRecord): PortableScene {
+  const result: PortableScene = {
+    name: scene.name,
+    grid: { ...scene.grid },
+    background: scene.background,
+    primitives: scene.primitives.map((primitive) => ({ ...primitive })),
+    tokens: scene.tokens.map((token) => {
+      const { memberId: _unused, ...rest } = token;
+      return rest;
+    }),
+    visibleToPlayers: scene.visibleToPlayers,
+  };
+  if (scene.folder !== undefined) result.folder = scene.folder;
+  if (scene.initiative !== undefined) {
+    result.initiative = {
+      enabled: scene.initiative.enabled,
+      round: scene.initiative.round,
+      turnTokenId: scene.initiative.turnTokenId,
+      entries: scene.initiative.entries.map((entry) => ({ ...entry })),
+    };
   }
   return result;
 }
@@ -208,6 +265,14 @@ export function toPortableTable(source: PortableTableSource): PortableTable {
       if (session.loot !== undefined) portable.loot = session.loot;
       return portable;
     });
+  }
+  const scenes = source.scenes ?? [];
+  if (scenes.length > 0) {
+    table.scenes = scenes.map(portableScene);
+    const activeIndex = scenes.findIndex(
+      (scene) => scene.id === party.activeSceneId,
+    );
+    if (activeIndex >= 0) table.activeSceneIndex = activeIndex;
   }
   if (party.archivedAt) table.archivedAt = party.archivedAt;
   return table;
@@ -569,8 +634,79 @@ const TABLE_KEYS = new Set([
   'shared',
   'journal',
   'scenes',
+  'activeSceneIndex',
   'archivedAt',
 ]);
+
+/**
+ * Сцена из файла: проверяем конверт и структуру, а содержимое (геометрия,
+ * токены, инициатива) окончательно валидирует серверный сервис сцен при
+ * импорте. Здесь важно не потерять поля и не пропустить `memberId`.
+ */
+function parseScene(
+  raw: unknown,
+  label: string,
+  errors: string[],
+): PortableScene | null {
+  const started = errors.length;
+  if (!isRecord(raw)) {
+    errors.push(`${label}: ожидался объект.`);
+    return null;
+  }
+  const name = readText(
+    raw.name,
+    `${label}.name`,
+    SCENE_LIMITS.nameChars,
+    errors,
+    {
+      required: true,
+    },
+  );
+  if (!isRecord(raw.grid)) errors.push(`${label}.grid: ожидался объект.`);
+  if (typeof raw.background !== 'string') {
+    errors.push(`${label}.background: ожидалась строка.`);
+  }
+  if (!Array.isArray(raw.primitives)) {
+    errors.push(`${label}.primitives: ожидался массив.`);
+  }
+  if (!Array.isArray(raw.tokens)) {
+    errors.push(`${label}.tokens: ожидался массив.`);
+  }
+  if (
+    raw.visibleToPlayers !== undefined &&
+    typeof raw.visibleToPlayers !== 'boolean'
+  ) {
+    errors.push(`${label}.visibleToPlayers: ожидалось true | false.`);
+  }
+  let folder: string | undefined;
+  if (raw.folder !== undefined) {
+    folder = readText(raw.folder, `${label}.folder`, 40, errors);
+  }
+  if (errors.length > started) return null;
+
+  const tokens = (raw.tokens as unknown[]).flatMap((token) => {
+    if (!isRecord(token)) {
+      errors.push(`${label}.tokens: элемент не объект.`);
+      return [];
+    }
+    // `memberId` не переносим: состав стола в файл не входит.
+    const { memberId: _unused, ...rest } = token;
+    return [rest as PortableSceneToken];
+  });
+
+  return {
+    name: name as string,
+    grid: raw.grid as SceneGrid,
+    background: raw.background as SceneBackground,
+    primitives: raw.primitives as ScenePrimitive[],
+    tokens,
+    visibleToPlayers: raw.visibleToPlayers === true,
+    ...(folder === undefined ? {} : { folder }),
+    ...(raw.initiative === undefined
+      ? {}
+      : { initiative: raw.initiative as SceneInitiative }),
+  };
+}
 
 /**
  * Разобрать и проверить переносимый стол из файла. Возвращает либо
@@ -689,11 +825,33 @@ export function parsePortableTable(
     }
   }
 
+  let scenes: PortableScene[] | undefined;
   if (raw.scenes !== undefined) {
     if (!Array.isArray(raw.scenes)) {
       errors.push(`${label}.scenes: ожидался массив.`);
-    } else if (raw.scenes.length > 0) {
-      warnings.push({ code: 'scenes_unsupported' });
+    } else if (raw.scenes.length > SCENE_LIMITS.scenesPerParty) {
+      errors.push(
+        `${label}.scenes: больше ${SCENE_LIMITS.scenesPerParty} штук.`,
+      );
+    } else {
+      scenes = [];
+      raw.scenes.forEach((scene, index) => {
+        const parsed = parseScene(scene, `${label}.scenes[${index}]`, errors);
+        if (parsed) scenes!.push(parsed);
+      });
+    }
+  }
+
+  let activeSceneIndex: number | undefined;
+  if (raw.activeSceneIndex !== undefined) {
+    if (
+      typeof raw.activeSceneIndex !== 'number' ||
+      !Number.isInteger(raw.activeSceneIndex) ||
+      raw.activeSceneIndex < 0
+    ) {
+      errors.push(`${label}.activeSceneIndex: ожидался индекс сцены.`);
+    } else {
+      activeSceneIndex = raw.activeSceneIndex;
     }
   }
 
@@ -714,6 +872,8 @@ export function parsePortableTable(
   if (notes) table.notes = notes;
   if (shared) table.shared = shared;
   if (journal) table.journal = journal;
+  if (scenes) table.scenes = scenes;
+  if (activeSceneIndex !== undefined) table.activeSceneIndex = activeSceneIndex;
   if (archivedAt) table.archivedAt = archivedAt;
   return { ok: true, table, errors: [], warnings };
 }

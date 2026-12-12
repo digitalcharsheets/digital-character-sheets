@@ -1,9 +1,20 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 
 import { FileDown, Settings2, Wrench } from 'lucide-react';
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -32,6 +43,7 @@ export function ToolsMenu({ className }: { className?: string }) {
   const { t } = useTranslation();
   const { user } = useLocalAuth();
   const { toast } = useToast();
+  const [backupConfirmOpen, setBackupConfirmOpen] = useState(false);
 
   // Оба инструмента требуют сессии: редактор уводит на логин, резервная копия
   // без владельца бессмысленна. У гостя меню обещало бы действия, которых нет.
@@ -116,15 +128,34 @@ export function ToolsMenu({ className }: { className?: string }) {
         </DropdownMenuItem>
         <DropdownMenuItem
           className="flex cursor-pointer items-center"
-          onSelect={() => {
-            void handleBackupAll();
-          }}
+          onSelect={() => setBackupConfirmOpen(true)}
           data-testid="tools-backup"
         >
           <FileDown className="mr-2 h-4 w-4" />
           <span>{t('common.backupAll')}</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
+
+      {/* Полный бэкап содержит GM-заметки и раздатки: предупреждаем до скачивания,
+          как в диалоге экспорта стола, а не после. */}
+      <AlertDialog open={backupConfirmOpen} onOpenChange={setBackupConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t('common.backupConfirmTitle')}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('common.backupConfirmDesc')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void handleBackupAll()}>
+              {t('common.backupConfirmAction')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </DropdownMenu>
   );
 }

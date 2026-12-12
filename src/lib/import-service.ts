@@ -18,6 +18,12 @@ import { newGrantId } from './parties/ids';
 import { PARTY_LIMITS } from './parties/limits';
 import { archiveParty } from './parties/manage';
 import type { PartyGrantRecord, PartyRecordV1 } from './parties/record';
+import type { SceneRecord, SceneToken } from './parties/scene-types';
+import {
+  createPartyScene,
+  setPartyActiveScene,
+  updatePartyScene,
+} from './parties/scenes';
 import { createParty, updateParty } from './parties/store';
 import type {
   PortableDoc,
@@ -79,6 +85,7 @@ export type ImportWarningCode =
   | 'shared_visibility_reset'
   | 'journal_restore_failed'
   | 'archive_restore_failed'
+  | 'scene_restore_failed'
   | 'copy_on_repeat';
 
 export interface ImportWarning {
@@ -327,6 +334,75 @@ function buildOwnerGrants(
   return grants.slice(0, PARTY_LIMITS.grantsPerParty);
 }
 
+/**
+ * Сцены: сервер выдаёт новые id/rev, содержимое переносится как есть. Токены
+ * без `memberId` (состав стола в файл не входит); `characterId` маппится на
+ * новый лист, если лист выгружался (NPC мастера), иначе связь отбрасывается.
+ * Активная сцена восстанавливается по индексу в порядке файла.
+ */
+async function restoreScenes(
+  party: PartyRecordV1,
+  actorUid: string,
+  scenes: PortableTable['scenes'],
+  activeSceneIndex: number | undefined,
+  idMap: Map<string, string>,
+  warnings: ImportWarning[],
+): Promise<void> {
+  if (!scenes || scenes.length === 0) return;
+  const created: SceneRecord[] = [];
+  for (const scene of scenes) {
+    try {
+      const record = await createPartyScene(party, actorUid, {
+        name: scene.name,
+        grid: scene.grid,
+        background: scene.background,
+      });
+      const tokens = scene.tokens.map((token) => {
+        const { memberId: _unused, ...rest } = token as SceneToken;
+        const mapped = token.characterId
+          ? idMap.get(token.characterId)
+          : undefined;
+        if (mapped !== undefined) {
+          return { ...rest, characterId: mapped };
+        }
+        const { characterId: _dropped, ...withoutLink } = rest;
+        return withoutLink;
+      });
+      await updatePartyScene(
+        party,
+        actorUid,
+        record.id,
+        {
+          primitives: scene.primitives,
+          tokens,
+          visibleToPlayers: scene.visibleToPlayers,
+          ...(scene.folder === undefined ? {} : { folder: scene.folder }),
+          ...(scene.initiative === undefined
+            ? {}
+            : { initiative: scene.initiative }),
+        },
+        record.rev,
+      );
+      created.push(record);
+    } catch (error) {
+      warnings.push({
+        code: 'scene_restore_failed',
+        params: { name: scene.name },
+      });
+      console.error('Import: scene restore failed', error);
+    }
+  }
+  const active =
+    activeSceneIndex === undefined ? undefined : created[activeSceneIndex];
+  if (active) {
+    try {
+      await setPartyActiveScene(party, actorUid, active.id);
+    } catch (error) {
+      console.error('Import: active scene restore failed', error);
+    }
+  }
+}
+
 async function importTable(
   input: ImportServiceInput,
   table: PortableTable,
@@ -407,6 +483,15 @@ async function importTable(
       warnings,
     );
   }
+
+  await restoreScenes(
+    party,
+    input.uid,
+    table.scenes,
+    table.activeSceneIndex,
+    idMap,
+    warnings,
+  );
 
   if (table.archivedAt) {
     const archived = await archiveParty(party.id, input.uid);

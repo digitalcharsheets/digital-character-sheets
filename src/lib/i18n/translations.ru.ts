@@ -780,6 +780,10 @@ export const ruTranslations = {
   'common.backToDashboard': 'Назад на панель управления',
   'common.tools': 'Инструменты',
   'common.statsEditor': 'Редактор характеристик',
+  'common.backupConfirmTitle': 'Скачать полный бэкап?',
+  'common.backupConfirmDesc':
+    'Файл содержит заметки мастера, раздатки и журнал столов. Храните его как секрет: импорт создаёт новые копии.',
+  'common.backupConfirmAction': 'Скачать бэкап',
   'common.backupAll': 'Резервное копирование всего',
   'common.bulkEditor': 'Массовый редактор',
   'common.bulkEditorDesc':
@@ -1317,6 +1321,8 @@ export const ruTranslations = {
   'io.importSuccessDashboard': 'Персонаж успешно создан! Перенаправление...',
   'io.importResultSummary':
     'Импортировано: персонажей — {characters}, столов — {tables}.',
+  'io.importGmNotesWarning':
+    'Файл бэкапа может содержать заметки мастера и раздатки — храните его как секрет.',
   'io.importWarningsTitle': 'Пропущено или изменено:',
   'io.importNothingCreated': 'Данные не импортированы.',
   'io.importTooLarge':
@@ -1358,6 +1364,7 @@ export const ruTranslations = {
   'io.importWarningJournal':
     'Стол «{name}»: сессия «{title}» не восстановлена.',
   'io.importWarningArchive': 'Стол «{name}»: архивный статус не восстановлен.',
+  'io.importWarningScene': 'Стол «{name}»: сцена «{name}» не восстановлена.',
   'io.importWarningCopy':
     'Импорт всегда создаёт новые копии: повторный импорт того же файла добавит ещё один набор.',
   'io.exportJSON': 'Выгрузить JSON-файл',
