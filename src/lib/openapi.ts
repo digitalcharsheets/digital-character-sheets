@@ -2388,9 +2388,19 @@ export const openApiDocument = {
       },
       DisplayStatusView: {
         type: 'object',
-        required: ['active'],
+        required: ['active', 'state'],
         properties: {
-          active: { type: 'boolean' },
+          active: {
+            type: 'boolean',
+            description:
+              'The screen opens with the current link; true only for `active` and `stale`.',
+          },
+          state: {
+            type: 'string',
+            enum: ['none', 'active', 'stale', 'expired', 'archived', 'blocked'],
+            description:
+              'Why the screen is available or not: `none` — no link, `active` — the screen opens, `stale` — the old link still resolves by hash but the instance secret changed so the address cannot be re-derived, `expired` — the lifetime is over, `archived` — the table is archived (the hash is kept for restore), `blocked` — the owner is blocked.',
+          },
           createdAt: { type: 'string', format: 'date-time' },
           expiresAt: {
             oneOf: [{ type: 'string', format: 'date-time' }, { type: 'null' }],
@@ -4977,7 +4987,7 @@ export const openApiDocument = {
         operationId: 'getPartyDisplayStatus',
         summary: 'Display link status',
         description:
-          'GM only. Reports whether a read-only display link exists, when it was issued and when it expires. The token itself is never returned: only its hash is stored, so an existing link can be shown again only by reissuing it. Readable on an archived table.',
+          'GM only. Reports whether a read-only display link exists, when it was issued and when it expires, and why the screen is down when it is (`state`: `none`, `active`, `stale`, `expired`, `archived`, `blocked`). `active` is true only while the TV screen opens. The token and `path` are returned only when the current instance secret can re-derive the link (`displayable`); otherwise the link must be reissued. Readable on an archived table, where `active` is false and `state` is `archived` while the hash is kept for restore.',
         parameters: [paramRef('PartyId')],
         responses: {
           200: jsonResponse('Display status.', ref('DisplayStatusResponse')),
@@ -4992,7 +5002,7 @@ export const openApiDocument = {
         operationId: 'issuePartyDisplay',
         summary: 'Issue or rotate the display link',
         description:
-          'GM only. A new 32-byte token replaces the previous hash, so the old address stops working immediately (D2, one link per table). The token is returned once. Archived parties are read-only.',
+          'GM only. A new token (16 Crockford characters, 80 bits) replaces the previous hash, so the old address stops working immediately (D2, one link per table). The token is returned once. Archived parties are read-only.',
         parameters: [paramRef('PartyId')],
         requestBody: {
           required: false,

@@ -116,6 +116,7 @@ describe('/api/parties/[id]/display', () => {
       const staleBody = await stale.json();
       expect(staleBody.display).toMatchObject({
         active: true,
+        state: 'stale',
         displayable: false,
       });
       expect(staleBody.display.token).toBeUndefined();
@@ -146,7 +147,10 @@ describe('/api/parties/[id]/display', () => {
       req(partyUrl(party.id, '/display'), 'GET', { cookie: gmCookie }),
       paramsFor(party.id),
     );
-    expect((await status.json()).display).toEqual({ active: false });
+    expect((await status.json()).display).toEqual({
+      active: false,
+      state: 'none',
+    });
 
     // Повторный отзыв безвреден: экран уже закрыт.
     const repeated = await displayDelete(
@@ -224,7 +228,12 @@ describe('/api/parties/[id]/display', () => {
       paramsFor(party.id),
     );
     expect(status.status).toBe(200);
-    expect((await status.json()).display.active).toBe(true);
+    const archivedStatus = (await status.json()).display;
+    // Ссылка в `party.json` осталась (restore её вернёт), но экран закрыт:
+    // панель не должна показывать живой адрес у архивного стола.
+    expect(archivedStatus).toMatchObject({ active: false, state: 'archived' });
+    expect(archivedStatus.token).toBeUndefined();
+    expect(archivedStatus.path).toBeUndefined();
 
     for (const action of [
       () => displayPost(json({}, { cookie: gmCookie }), paramsFor(party.id)),
@@ -241,6 +250,45 @@ describe('/api/parties/[id]/display', () => {
 
     // Архив закрывает экран игроков, но не стирает ссылку: restore её вернёт.
     expect(await resolvePartyDisplay(token)).toBeNull();
+  });
+
+  it('честно сообщает об истёкшей ссылке и выпускает новую', async () => {
+    const response = await displayPost(
+      json({ days: 30 }, { cookie: gmCookie }),
+      paramsFor(party.id),
+    );
+    expect(response.status).toBe(200);
+
+    // Сдвигаем срок в прошлое: экран и API уже отвечают 404.
+    const past = new Date(Date.now() - 60_000).toISOString();
+    await updateParty(party.id, (current) => ({
+      ...current,
+      display: current.display
+        ? { ...current.display, expiresAt: past }
+        : undefined,
+    }));
+
+    const status = await displayGet(
+      req(partyUrl(party.id, '/display'), 'GET', { cookie: gmCookie }),
+      paramsFor(party.id),
+    );
+    const expired = (await status.json()).display;
+    expect(expired).toMatchObject({
+      active: false,
+      state: 'expired',
+      expiresAt: past,
+    });
+    expect(expired.token).toBeUndefined();
+    expect(expired.path).toBeUndefined();
+
+    // Новая ссылка оживляет экран и снова даёт адрес.
+    const again = await displayPost(
+      json({}, { cookie: gmCookie }),
+      paramsFor(party.id),
+    );
+    expect(again.status).toBe(200);
+    const issued = await again.json();
+    expect(issued.path).toBe(`/display/${issued.token}`);
   });
 
   it('чужая партия не раскрывается', async () => {

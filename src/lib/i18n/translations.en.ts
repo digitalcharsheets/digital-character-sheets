@@ -2034,6 +2034,12 @@ export const enTranslations = {
     'The link is visible here at any time. Reissuing changes the address — the old one stops working immediately.',
   'scenes.screenStale':
     'The link cannot be restored because the instance secret changed. Reissue it to show the screen.',
+  'scenes.screenDead': 'The link is inactive.',
+  'scenes.screenExpired':
+    'The link has expired. Issue a new one to show the screen.',
+  'scenes.screenArchived':
+    'The table is archived: the screen is unavailable, and the link resumes after the table is restored.',
+  'scenes.screenBlocked': 'The owner is blocked: the screen is unavailable.',
   'scenes.screenRevoke': 'Revoke',
   'scenes.screenOpen': 'Open screen',
   'scenes.screenCopy': 'Copy link',

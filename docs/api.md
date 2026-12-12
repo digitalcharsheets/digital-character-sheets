@@ -288,7 +288,7 @@ part of the JSON API.
 | `GET` | `/api/parties/{id}/scenes/visible` | cookie | Any member: scenes with `visibleToPlayers: true` only, without primitive/token counts and without hidden tokens. This is the players’ read-only Scenes tab, not the GM list. |
 | `GET` | `/api/parties/{id}/scenes/visible/{sceneId}` | cookie | Any member: the public allowlist view of one opened scene (hidden tokens and `showHp:false` vitals filtered server-side; no uids/notes/full sheets). Unopened, unknown or foreign scenes answer the same `404`. |
 | `PUT` | `/api/parties/{id}/active-scene` | cookie | GM only: set `{sceneId}` (or `null`) and bump `scenesRev`; the party `rev`/`updatedAt` do not move, so scene switching does not reorder the table list or break an unrelated `If-Match`. |
-| `GET` | `/api/parties/{id}/display` | cookie | GM only: link status (`active`, `createdAt`, `expiresAt`) plus `displayable`, `token` and `path` when the instance secret can re-derive the link. The token is HMAC-derived from the party id and issue time; only its SHA-256 is stored. If the secret changed, `displayable: false` and the GM reissues. Readable on an archived table. |
+| `GET` | `/api/parties/{id}/display` | cookie | GM only: link status (`active`, `state`, `createdAt`, `expiresAt`) plus `displayable`, `token` and `path` when the instance secret can re-derive the link. `state` names why the screen is down: `none`, `expired`, `archived`, `blocked`, or `stale` (the old link still resolves by hash, but the address cannot be re-derived and the GM reissues). `active` is true only for `active`/`stale`. The token is HMAC-derived from the party id and issue time; only its SHA-256 is stored. Readable on an archived table: `active: false`, `state: "archived"`, the hash is kept for restore. |
 | `POST` | `/api/parties/{id}/display` | cookie | GM only: issue or rotate the display link. A new issue time changes the derived token and replaces the previous hash, so the old address stops working immediately (one link per table); the token and `path` are returned. Optional `{days: 1…365 \| null}`, default `null` = until revoked. Archived → `403 party_archived`. |
 | `DELETE` | `/api/parties/{id}/display` | cookie | GM only: revoke the link (idempotent); the screen answers `404` from the next request. Archived → `403 party_archived`. |
 | `GET` | `/api/display/{token}` | none | Public bearer endpoint for the TV screen. Allowlist payload: party name/edition/last session, active scene without hidden tokens, PC vitals from `partySummary`, visible NPC/enemy summaries only with `showHp: true` and a players-visible grant, initiative rows of visible tokens of the active scene when its per-scene tracker is enabled. `ETag` is computed over the body, so polling answers `304` while nothing changed; unknown/revoked/expired/archived/blocked all answer the same `404`. Rate limited per IP; `no-store`, `noindex`, `no-referrer`. |
@@ -317,9 +317,10 @@ revocation, `PUT /grants`, and the notes/handouts/journal mutations; joining by
 invite code is refused too, and the invite becomes usable again after restore.
 `archivedBy` holds the owner uid and never leaves the server: `PartyView` has no
 such field and payloads carry no uid. The display link is archived too: status
-stays readable for the GM, issue/revoke answer `403 party_archived`, and the
-public `/api/display/{token}` answers `404` while the table is archived (the
-hash is kept, so restore brings the same link back). Deleting is a separate
+stays readable for the GM (`active: false`, `state: "archived"`), issue/revoke
+answer `403 party_archived`, and the public `/api/display/{token}` answers `404`
+while the table is archived (the hash is kept, so restore brings the same link
+back). Deleting is a separate
 action: `DELETE` moves the directory to
 `.trash/parties/<id>-<timestamp>` with metadata for 14 days, and only the
 operator restores it.

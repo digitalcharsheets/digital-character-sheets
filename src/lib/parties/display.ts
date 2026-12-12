@@ -9,6 +9,7 @@ import { crockfordFromDigest } from './ids';
 import { hashesEqual } from './invite-crypto';
 import type { PartyDisplayRecord, PartyRecordV1 } from './record';
 import { listPartyRecords, readPartyRecord, updateParty } from './store';
+import type { DisplayLinkState } from './types';
 
 /**
  * ─── LANDMARK: DISPLAY TOKEN ──────────────────────────────────────────────
@@ -80,9 +81,14 @@ export class PartyDisplayError extends Error {
  * Состояние ссылки для панели мастера. Токен присутствует, только если
  * текущий секрет инстанса позволяет восстановить ровно ту ссылку, чей хэш
  * лежит на диске (`displayable`).
+ *
+ * `state` объясняет панели, почему экран доступен или нет, чтобы она не
+ * показывала просроченную или архивную ссылку активной. Оно не влияет на
+ * нахождение экрана по токену: за это отвечает `resolvePartyDisplay`.
  */
 export interface DisplayStatus {
   active: boolean;
+  state: DisplayLinkState;
   createdAt?: string;
   expiresAt?: string | null;
   displayable?: boolean;
@@ -243,17 +249,44 @@ export async function getMemberDisplayLink(
 export async function getPartyDisplayStatus(
   party: PartyRecordV1,
   actorUid: string,
+  options: { nowMs?: number } = {},
 ): Promise<DisplayStatus> {
   assertGm(party, actorUid);
-  if (!party.display) return { active: false };
-  const token = await deriveDisplayToken(party.id, party.display.createdAt);
+  if (!party.display) return { active: false, state: 'none' };
+
+  const { createdAt, expiresAt } = party.display;
+  const base = { createdAt, expiresAt };
+  // Порядок причин: сначала то, что гасит экран независимо от ссылки (архив
+  // и владелец), затем срок самой ссылки, и только потом восстановимость
+  // адреса. Архив не стирает запись — после восстановления стола ссылка
+  // снова оживёт с тем же токеном, поэтому `token` здесь не отдаём: пока
+  // архив, показывать в панели живой адрес нельзя.
+  if (party.archivedAt) return { active: false, state: 'archived', ...base };
+
+  if (isExpired(party.display, options.nowMs ?? Date.now())) {
+    return { active: false, state: 'expired', ...base };
+  }
+
+  const owner = await readStoredUser(party.ownerUid);
+  if (!owner || owner.isBlocked) {
+    return { active: false, state: 'blocked', ...base };
+  }
+
+  const token = await deriveDisplayToken(party.id, createdAt);
   const displayable = hashesEqual(hashDisplayToken(token), party.display.hash);
+  if (!displayable) {
+    // Секрет инстанса сменился: старый адрес ещё открывает экран, но
+    // восстановить его нельзя — мастер перевыпускает ссылку.
+    return { active: true, state: 'stale', ...base, displayable: false };
+  }
+
   return {
     active: true,
-    createdAt: party.display.createdAt,
-    expiresAt: party.display.expiresAt,
-    displayable,
-    ...(displayable ? { token, path: `/display/${token}` } : {}),
+    state: 'active',
+    ...base,
+    displayable: true,
+    token,
+    path: `/display/${token}`,
   };
 }
 
@@ -337,6 +370,7 @@ export async function issuePartyDisplay(
 
   return {
     active: true,
+    state: 'active',
     displayable: true,
     createdAt: issued.createdAt,
     expiresAt: issued.expiresAt,

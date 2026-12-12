@@ -99,6 +99,10 @@ only what the server allowlisted: hidden tokens and `showHp: false` vitals never
 reach the page. The GM issues, rotates and revokes the one link per table; the token is
 HMAC-derived from the instance secret, the table id and the issue time, so the
 same link is visible in the panel at any time while only its hash is stored.
+The panel reports the link honestly: `state` is `expired`, `archived` or
+`blocked` when the TV would answer `404`, and only an active link offers the
+address and the copy/open actions; a `stale` link (the instance secret changed)
+keeps working by hash but has to be reissued to show its address again.
 The GM’s Scenes tab and a player’s read-only Scenes tab share one “Table screen”
 block: the status, the address and the copy/open actions look the same, and the
 player only loses the issue, reissue and revoke controls (`audience` prop of

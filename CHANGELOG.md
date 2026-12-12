@@ -51,6 +51,18 @@ the scene fixes it announced were not actually applied; they are corrected in
   for the same link (`DisplayLinkBox` gained an `audience` prop and the player
   card was removed from `player-scene-view.tsx`).
 
+### Fixed
+
+- **The GM’s table-screen panel no longer calls a dead link active.**
+  `GET /api/parties/{id}/display` now returns `state` (`none`, `active`,
+  `stale`, `expired`, `archived`, `blocked`) and reports `active: false` when
+  the table is archived, the owner is blocked or the link has expired, so the
+  Scenes tab asks for a new link instead of offering a copy/open that answers
+  `404`. The status stays readable on an archived table for the restore path,
+  and a stale link (the instance secret changed) still works by hash but is
+  reported as `stale` without an address. `API_VERSION` is 1.6.0 (additive
+  field).
+
 ## [0.44.0] - 2026-12-12
 
 ### Added

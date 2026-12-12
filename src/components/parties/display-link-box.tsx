@@ -18,6 +18,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/context/language-context';
 import { useToast } from '@/hooks/use-toast';
+import type { DisplayLinkState } from '@/lib/parties/types';
 
 /**
  * ─── LANDMARK: DISPLAY LINK BOX ───────────────────────────────────────────
@@ -38,6 +39,8 @@ import { useToast } from '@/hooks/use-toast';
 
 interface DisplayStatus {
   active: boolean;
+  /** Причина состояния; у участника приходит только из `/display/visible`. */
+  state?: DisplayLinkState;
   createdAt?: string;
   expiresAt?: string | null;
   displayable?: boolean;
@@ -102,6 +105,7 @@ export function DisplayLinkBox({
       };
       setStatus({
         active: true,
+        state: 'active',
         displayable: true,
         token: body.token,
         path: body.path,
@@ -145,10 +149,25 @@ export function DisplayLinkBox({
   };
 
   const active = Boolean(status?.active);
+  const state: DisplayLinkState = status?.state ?? (active ? 'active' : 'none');
   const displayable = Boolean(status?.displayable && status?.path);
   const showLink = audience === 'gm' || active;
 
   if (!showLink) return null;
+
+  // Выпустить новую ссылку мастер может, когда её нет или истёк срок. Архив и
+  // блокировка владельца гасят экран независимо от ссылки — выпуск запрещён
+  // на сервере, поэтому кнопку не показываем.
+  const canIssue =
+    audience === 'gm' && (state === 'none' || state === 'expired');
+  const inactiveHint =
+    state === 'expired'
+      ? t('scenes.screenExpired')
+      : state === 'archived'
+        ? t('scenes.screenArchived')
+        : state === 'blocked'
+          ? t('scenes.screenBlocked')
+          : t('scenes.screenIdleHint');
 
   const url =
     status?.path && typeof window !== 'undefined'
@@ -165,13 +184,14 @@ export function DisplayLinkBox({
     <section
       data-testid="display-link-box"
       data-audience={audience}
+      data-state={state}
       className="border-border bg-background flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-lg border px-3 py-2"
       title={
         active
           ? expiry
             ? t('scenes.screenExpires', { date: expiry })
             : t('scenes.screenUntilRevoked')
-          : t('scenes.screenHint')
+          : inactiveHint
       }
     >
       <h3 className="flex shrink-0 items-center gap-1.5 text-sm font-semibold">
@@ -179,7 +199,11 @@ export function DisplayLinkBox({
         {t('scenes.screen')}
       </h3>
       <Badge variant={active ? 'success' : 'secondary'}>
-        {active ? t('scenes.screenActive') : t('scenes.screenInactive')}
+        {active
+          ? t('scenes.screenActive')
+          : state === 'none'
+            ? t('scenes.screenInactive')
+            : t('scenes.screenDead')}
       </Badge>
 
       {active && displayable ? (
@@ -195,7 +219,7 @@ export function DisplayLinkBox({
             ? audience === 'gm'
               ? t('scenes.screenStale')
               : t('scenes.playerScreenStale')
-            : t('scenes.screenIdleHint')}
+            : inactiveHint}
         </span>
       )}
 
@@ -251,7 +275,7 @@ export function DisplayLinkBox({
                 <Trash2 className="h-4 w-4" aria-hidden />
               </Button>
             </>
-          ) : (
+          ) : canIssue ? (
             <Button
               type="button"
               size="sm"
@@ -261,7 +285,7 @@ export function DisplayLinkBox({
               <Link2 className="h-3.5 w-3.5" aria-hidden />
               {t('scenes.screenIssue')}
             </Button>
-          )
+          ) : null
         ) : null}
       </div>
 
