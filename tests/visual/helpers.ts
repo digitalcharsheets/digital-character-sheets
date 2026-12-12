@@ -438,6 +438,8 @@ export async function screenshotPage(
   options: {
     mask?: Locator[];
     maskColor?: string;
+    /** Не маскировать аватар: полноэкранный оверлей всё равно его скрывает. */
+    maskAvatar?: boolean;
     maxDiffPixelRatio?: number;
   } = {},
 ): Promise<void> {
@@ -447,7 +449,9 @@ export async function screenshotPage(
     // от номера воркера: под параллельной нагрузкой он меняется от запуска к
     // запуску. Цвет — украшение личности, не предмет снимка, поэтому маска.
     mask: [
-      page.locator('[data-testid="user-avatar"]'),
+      ...(options.maskAvatar === false
+        ? []
+        : [page.locator('[data-testid="user-avatar"]')]),
       ...(options.mask ?? []),
     ],
     ...(options.maskColor !== undefined

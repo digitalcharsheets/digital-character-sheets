@@ -1,4 +1,4 @@
-import { test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 import { openSceneEditorTab } from './editor-helpers';
 import { getDisplayParty, screenshotPage } from './helpers';
@@ -17,8 +17,13 @@ test.describe('редактор сцен (планшет)', () => {
 
     await openSceneEditorTab(page, context, display!.id);
     await screenshotPage(page, 'scene-editor-tablet-en.png', {
-      mask: [page.getByTestId('display-link-url')],
-      maskColor: '#e2e2e6',
+      maskAvatar: false,
+    });
+    // На планшете свойства — выезжающая панель, а не постоянная колонка.
+    await page.getByTestId('scene-editor-properties-toggle').click();
+    await expect(page.getByTestId('scene-properties-panel')).toBeVisible();
+    await screenshotPage(page, 'scene-editor-tablet-panel-en.png', {
+      maskAvatar: false,
     });
   });
 });

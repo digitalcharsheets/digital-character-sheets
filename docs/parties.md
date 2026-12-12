@@ -50,8 +50,11 @@ and token counts, and an “on screen” badge. A card opens the scene in a
 full-screen read-only viewer (zoom, fit, `Esc` to close). The **Edit mode**
 toggle (GM only, not on an archived table or a phone) reveals creation and
 ordering: a drag-and-drop scene list with folders; a card opens the scene in a
-full-screen editor over the whole app. The editor header carries the save
-state, undo/redo, Save and Done, and the right panel has three tabs:
+full-screen editor over the whole app. On a tablet (768–1299 px) the properties panel becomes a slide-over opened
+from the header, and the editor’s controls get 40 px touch targets; a phone
+still only gets the gallery and the read-only viewer. The editor header
+carries the save state, undo/redo, Save and Done, and the right panel has
+three tabs:
 **Properties** (the selected shape or token), **Scene** (name, folder, grid,
 background, player visibility and the display link) and **Turns**
 (initiative). Closing the editor via Done or `Esc` saves a dirty draft first

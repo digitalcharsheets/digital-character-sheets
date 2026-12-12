@@ -6,6 +6,8 @@ import {
   expectNoHorizontalOverflow,
   expectNoRawI18nKeys,
   getDisplayParty,
+  openApp,
+  prepare,
   screenshotPage,
 } from './helpers';
 
@@ -39,8 +41,12 @@ test.describe('редактор сцен', () => {
       await expect(
         page.getByRole('switch', { name: 'Initiative' }),
       ).toHaveCount(0);
+      expect(
+        await blockingViolations(page),
+        'просмотр сцены: axe serious/critical',
+      ).toEqual([]);
       await screenshotPage(page, 'scene-viewer-desktop-en.png', {
-        maskColor: '#15171d',
+        maskAvatar: false,
       });
       await page.getByTestId('scene-viewer-close').click();
       await expect(page.getByTestId('scene-viewer')).toHaveCount(0);
@@ -77,8 +83,7 @@ test.describe('редактор сцен', () => {
       // Порт временного сервера в ссылке меняется от прогона к прогону:
       // сам адрес — не предмет снимка, поэтому маскируем строку цветом фона.
       await screenshotPage(page, 'scene-editor-desktop-en.png', {
-        mask: [page.getByTestId('display-link-url')],
-        maskColor: '#e2e2e6',
+        maskAvatar: false,
       });
       // Панель токена: HP/лист/слой и видимость.
       const tokenBox = await page
@@ -92,7 +97,7 @@ test.describe('редактор сцен', () => {
       );
       await expect(page.getByText('Selected token')).toBeVisible();
       await screenshotPage(page, 'scene-editor-token-en.png', {
-        maskColor: '#e2e2e6',
+        maskAvatar: false,
       });
 
       // Правка значений фигуры прямо на карте: мини-панель X/Y/W/H и роли.
@@ -107,7 +112,7 @@ test.describe('редактор сцен', () => {
       );
       await expect(page.getByTestId('scene-shape-editor')).toBeVisible();
       await screenshotPage(page, 'scene-editor-shape-edit-en.png', {
-        maskColor: '#e2e2e6',
+        maskAvatar: false,
       });
       await page.getByTestId('scene-shape-editor-close').click();
 
@@ -125,7 +130,7 @@ test.describe('редактор сцен', () => {
       await expect(page.getByText(/Selected: \d+/)).toBeVisible();
       await expect(page.getByTestId('token-selection').first()).toBeVisible();
       await screenshotPage(page, 'scene-editor-multiselect-en.png', {
-        maskColor: '#e2e2e6',
+        maskAvatar: false,
       });
 
       // «Готово» сохраняет черновик и возвращает в галерею.
@@ -134,6 +139,29 @@ test.describe('редактор сцен', () => {
       await expect(page.getByTestId('scenes-gallery')).toBeVisible();
     },
   );
+
+  for (const [theme, snapshot] of [
+    ['dark', 'scene-editor-dark-en.png'],
+    ['warm', 'scene-editor-warm-en.png'],
+  ] as const) {
+    test(
+      `desktop: редактор в теме ${theme}`,
+      { tag: ['@desktop'] },
+      async ({ page, context }) => {
+        const display = getDisplayParty();
+        test.skip(!display, 'нет посеянной сцены (нужен data-dir)');
+
+        await prepare(context, { account: 'display', language: 'en', theme });
+        await openApp(page, `/tables/${display!.id}?tab=scenes`);
+        await expect(page.getByTestId('scenes-gallery')).toBeVisible();
+        await page.getByTestId('scenes-edit-mode').click();
+        await page.getByTestId('scene-gallery-open').first().click();
+        await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
+        await expect(page.getByTestId('scene-canvas')).toBeVisible();
+        await screenshotPage(page, snapshot, { maskAvatar: false });
+      },
+    );
+  }
 
   test(
     'phone: редактор только читает',

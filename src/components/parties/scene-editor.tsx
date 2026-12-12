@@ -97,7 +97,7 @@ export function SceneEditor({
 }) {
   const { t } = useTranslation();
   const { toast } = useToast();
-  const { isSmallScreen } = useViewportFlags();
+  const { isSmallScreen, isTabletScreen } = useViewportFlags();
   // На телефоне редактор только читает (D7): инструменты и инспектор скрыты.
   const readOnly = archived || isSmallScreen;
   // Витрина сцен — режим по умолчанию; редактирование включается осознанно и
@@ -106,6 +106,7 @@ export function SceneEditor({
   const [editMode, setEditMode] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
   const [viewerId, setViewerId] = useState<string | null>(null);
+  const [panelOpen, setPanelOpen] = useState(false);
   const [panelTab, setPanelTab] = useState<
     'properties' | 'scene' | 'initiative'
   >('properties');
@@ -789,7 +790,6 @@ export function SceneEditor({
     deleteSelection,
     duplicateSelection,
     mutate,
-    mutate,
     pasteClipboard,
     readOnly,
     redoEdit,
@@ -1012,7 +1012,10 @@ export function SceneEditor({
       role="dialog"
       aria-modal="true"
       aria-label={t('scenes.title')}
-      className="bg-background fixed inset-0 z-50 flex flex-col"
+      className={cn(
+        'bg-background fixed inset-0 z-50 flex flex-col',
+        isTabletScreen && '[&_button]:min-h-10 [&_button]:min-w-10',
+      )}
     >
       <header className="border-border flex h-14 flex-none items-center gap-2 border-b px-3">
         <Button
@@ -1073,6 +1076,17 @@ export function SceneEditor({
           >
             ↷
           </Button>
+          {isTabletScreen ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setPanelOpen((current) => !current)}
+              data-testid="scene-editor-properties-toggle"
+            >
+              {t('scenes.panelProperties')}
+            </Button>
+          ) : null}
           <Button
             type="button"
             variant="outline"
@@ -1159,7 +1173,24 @@ export function SceneEditor({
           ) : null}
         </main>
 
-        <aside className="border-border bg-background flex w-[360px] flex-none flex-col border-l">
+        {isTabletScreen && panelOpen ? (
+          <Button
+            type="button"
+            variant="ghost"
+            aria-label={t('common.close')}
+            className="absolute inset-0 top-14 z-10 rounded-none bg-black/30 hover:bg-black/30"
+            onClick={() => setPanelOpen(false)}
+          />
+        ) : null}
+        <aside
+          className={cn(
+            'border-border bg-background flex w-[360px] flex-none flex-col border-l',
+            isTabletScreen &&
+              'fixed top-14 right-0 bottom-0 z-20 w-[340px] shadow-2xl',
+            isTabletScreen && !panelOpen && 'hidden',
+          )}
+          data-testid="scene-properties-panel"
+        >
           <div className="border-border flex gap-1 border-b p-2" role="tablist">
             {(
               [

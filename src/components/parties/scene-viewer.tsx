@@ -41,6 +41,7 @@ export function SceneViewer({
   const { t } = useTranslation();
   const [view, setView] = useState<SceneView>(SCENE_VIEW_DEFAULT);
   const closeRef = useRef<HTMLButtonElement | null>(null);
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const previousFocus = useRef<Element | null>(null);
 
   useEffect(() => {
@@ -49,7 +50,26 @@ export function SceneViewer({
     document.body.style.overflow = 'hidden';
     closeRef.current?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') {
+        onClose();
+        return;
+      }
+      if (event.key !== 'Tab' || !rootRef.current) return;
+      const items = Array.from(
+        rootRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((element) => element.offsetParent !== null);
+      if (items.length === 0) return;
+      const current = document.activeElement;
+      const index = items.indexOf(current as HTMLElement);
+      if (event.shiftKey && (index <= 0 || current === rootRef.current)) {
+        event.preventDefault();
+        items[items.length - 1].focus();
+      } else if (!event.shiftKey && index === items.length - 1) {
+        event.preventDefault();
+        items[0].focus();
+      }
     };
     document.addEventListener('keydown', onKeyDown);
     return () => {
@@ -71,6 +91,7 @@ export function SceneViewer({
   if (typeof document === 'undefined') return null;
   return createPortal(
     <div
+      ref={rootRef}
       role="dialog"
       aria-modal="true"
       aria-label={t('scenes.viewerTitle', { name: scene.name })}
