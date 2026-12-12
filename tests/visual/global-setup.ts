@@ -16,6 +16,19 @@ import {
   type VisualUser,
 } from './state';
 
+// Живой общий код для визуального сценария `/join`: превью стола требует
+// разрешимый код. Ключ задаёт `scripts/visual.sh`; без него инвайт не сеем.
+const FIXTURE_INVITE_CODE = 'ABCD2345';
+const FIXTURE_INVITE_HASH = process.env.DCS_INVITE_KEY?.trim()
+  ? crypto
+      .createHmac(
+        'sha256',
+        Buffer.from(process.env.DCS_INVITE_KEY.trim(), 'base64'),
+      )
+      .update(`party-invite:${FIXTURE_INVITE_CODE}`)
+      .digest('hex')
+  : null;
+
 /**
  * Один раз на прогон:
  *   1. проверяет, что сервер отвечает;
@@ -1534,7 +1547,17 @@ function seedPartyFixtures(
           grant(8, partnerMemberId, partnerNpcIds[1], 'npc', false),
           grant(9, partnerMemberId, partnerNpcIds[2], 'npc', false),
         ],
-        invite: null,
+        // Живой общий код для визуального сценария `/join`: превью стола
+        // требует разрешимый код, иначе страница честно показала бы «истёк».
+        invite: FIXTURE_INVITE_HASH
+          ? {
+              hash: FIXTURE_INVITE_HASH,
+              createdAt: daysAgoIso(1),
+              expiresAt: daysAgoIso(-6),
+              uses: 0,
+              maxUses: 50,
+            }
+          : null,
         settings: {
           playersSeeRoster: true,
           defaultGrant: { mode: 'sheet', permissions: PARTY_PERMISSIONS },

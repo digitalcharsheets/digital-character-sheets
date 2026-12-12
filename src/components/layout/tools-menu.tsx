@@ -156,7 +156,10 @@ export function ToolsMenu({ className }: { className?: string }) {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-            <AlertDialogAction onClick={() => void handleBackupAll()}>
+            <AlertDialogAction
+              data-testid="backup-confirm"
+              onClick={() => void handleBackupAll()}
+            >
               {t('common.backupConfirmAction')}
             </AlertDialogAction>
           </AlertDialogFooter>

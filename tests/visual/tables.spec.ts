@@ -102,7 +102,7 @@ test.describe('столы: список', () => {
       };
       expect(payload.metadata).toMatchObject({
         kind: 'table',
-        version: '4.0',
+        version: '4.1',
         tableCount: 1,
       });
       expect(payload.table.name).toBeTruthy();
@@ -125,8 +125,10 @@ test.describe('столы: список', () => {
       await openApp(page, '/tables');
 
       await page.getByTestId('tools-menu-trigger').click();
-      const downloadPromise = page.waitForEvent('download');
       await page.getByTestId('tools-backup').click();
+      // Полный бэкап предупреждает о GM-заметках до скачивания.
+      const downloadPromise = page.waitForEvent('download');
+      await page.getByTestId('backup-confirm').click();
       const download = await downloadPromise;
       expect(download.suggestedFilename()).toMatch(
         /^dcs_backup_.+_\d{4}-\d{2}-\d{2}\.json$/,
@@ -141,7 +143,7 @@ test.describe('столы: список', () => {
       };
       expect(payload.metadata).toMatchObject({
         kind: 'backup',
-        version: '4.0',
+        version: '4.1',
       });
       // Посеянный аккаунт владеет одним столом; игрок в чужом в бэкап не идёт.
       expect(payload.metadata.tableCount).toBeGreaterThan(0);
@@ -1271,7 +1273,11 @@ test.describe('создание стола и приглашение', { tag: '@
     { tag: '@fast' },
     async ({ page, context }) => {
       await prepare(context, { account: 'tables' });
-      await openApp(page, '/join/ZZZZZZZZ');
+      // Превью несуществующего кода отвечает 404, и `networkidle` на этой
+      // странице не наступает (роутер продолжает префетч ссылок). Ждём
+      // готовности карточки: дальше проверяем поведение кнопки, не сеть.
+      await page.goto('/join/ZZZZZZZZ', { waitUntil: 'domcontentloaded' });
+      await expect(page.getByTestId('join-confirm')).toBeVisible();
 
       await page.getByTestId('join-submit').click();
       await expect(page.getByTestId('join-error')).toBeVisible();
