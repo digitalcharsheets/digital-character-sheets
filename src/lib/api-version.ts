@@ -6,4 +6,4 @@
  * Отдаётся клиенту заголовком `X-API-Version` и попадает в `info.version`
  * OpenAPI, чтобы обе стороны говорили об одном числе.
  */
-export const API_VERSION = '1.4.0';
+export const API_VERSION = '1.5.0';
