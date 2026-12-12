@@ -2,8 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { sceneSaveBody } from '@/lib/parties/scene-save-body';
+import {
+  applySavedRevision,
+  sceneIfMatch,
+  sceneSaveBody,
+} from '@/lib/parties/scene-save-body';
 import type { SceneRecord } from '@/lib/parties/scene-types';
+
+import { clearSceneDraft, saveSceneDraft } from './scene-draft-storage';
 
 /**
  * ─── LANDMARK: SCENE SAVE PIPELINE ────────────────────────────────────────
@@ -30,8 +36,8 @@ export interface SceneSaveController {
   saving: boolean;
   /** Черновик изменился: вызывается из мутаций редактора. */
   markDirty: (next: SceneRecord) => void;
-  /** Сохранить сейчас (ручная кнопка/Ctrl+S). */
-  saveNow: () => void;
+  /** Сохранить сейчас (ручная кнопка/Ctrl+S); `true` — сервер принял. */
+  saveNow: () => Promise<boolean>;
   /** Сохранить поверх серверной версии после выбора в диалоге 409. */
   forceSave: (serverRev: number) => void;
   /** Перечитать серверную версию (после reload/без сохранения). */
@@ -78,12 +84,19 @@ export function useSceneSave({
   const inFlightRef = useRef(false);
   const pendingRef = useRef(false);
   const versionRef = useRef(0);
+  // Статус нужен в cleanup-эффектах и обработчике visibility: state-замыкание
+  // там устаревает, а черновик сохранять надо по факту «есть несохранённое».
+  const statusRef = useRef<SceneSaveStatus>('clean');
   const timerRef = useRef<number | null>(null);
   const callbacksRef = useRef({ onSaved, onConflict, onError });
 
   useEffect(() => {
     callbacksRef.current = { onSaved, onConflict, onError };
   }, [onSaved, onConflict, onError]);
+
+  useEffect(() => {
+    statusRef.current = status;
+  }, [status]);
 
   // Смена документа (другая сцена) — новый базовый rev и чистый статус.
   // Правка той же сцены сюда не входит: черновик ведёт markDirty.
@@ -106,17 +119,17 @@ export function useSceneSave({
   }, []);
 
   const performSaveRef = useRef<
-    (revOverride?: number, keepalive?: boolean) => Promise<void>
-  >(async () => undefined);
+    (revOverride?: number, keepalive?: boolean) => Promise<boolean>
+  >(async () => true);
 
   const performSave = useCallback(
-    async (revOverride?: number, keepalive = false): Promise<void> => {
+    async (revOverride?: number, keepalive = false): Promise<boolean> => {
       const draft = draftRef.current;
       const rev = revOverride ?? serverRevRef.current;
-      if (!draft || rev === null || readOnly) return;
+      if (!draft || rev === null || readOnly) return true;
       if (inFlightRef.current) {
         pendingRef.current = true;
-        return;
+        return false;
       }
 
       inFlightRef.current = true;
@@ -133,7 +146,7 @@ export function useSceneSave({
             method: 'PATCH',
             headers: {
               'Content-Type': 'application/json',
-              'If-Match': `"${rev}"`,
+              'If-Match': sceneIfMatch(rev),
             },
             body: JSON.stringify(sceneSaveBody(draft)),
             ...(keepalive ? { keepalive: true } : {}),
@@ -141,6 +154,9 @@ export function useSceneSave({
         );
 
         if (response.status === 409) {
+          // Пока шёл PATCH, мастер мог уйти на другую сцену: тогда конфликт
+          // уже не про текущий экран, и диалог поверх новой сцены не нужен.
+          if (draftRef.current?.id !== draft.id) return true;
           conflictHit = true;
           pendingRef.current = false;
           const remote =
@@ -148,21 +164,23 @@ export function useSceneSave({
             ({ ...draft, rev: rev + 1 } as SceneRecord);
           callbacksRef.current.onConflict(remote);
           setStatus('dirty');
-          return;
+          return false;
         }
         if (!response.ok) throw new Error(`save ${response.status}`);
 
         const body = (await response.json()) as { scene?: SceneRecord };
         if (!body.scene) throw new Error('saved scene is empty');
         const saved = body.scene;
+        clearSceneDraft(partyId, draft.id);
+        const current = draftRef.current;
+        const sameScene = current !== null && current.id === draft.id;
+        // Правки, сделанные во время запроса, остаются в черновике: сохраняем
+        // только новые rev/updatedAt. Иначе следующая очередь отправила бы
+        // устаревший снимок, а UI показал бы «сохранено».
+        draftRef.current = applySavedRevision(current, draft, saved);
+        if (!sameScene) return true;
         serverRevRef.current = saved.rev;
-        draftRef.current = {
-          ...draft,
-          rev: saved.rev,
-          updatedAt: saved.updatedAt,
-        };
         callbacksRef.current.onSaved(saved);
-
         if (versionRef.current !== versionAtStart) {
           // Пока сохраняли, мастер продолжил править: сразу в очередь.
           pendingRef.current = true;
@@ -170,9 +188,13 @@ export function useSceneSave({
         } else {
           setStatus('saved');
         }
+        return true;
       } catch {
-        callbacksRef.current.onError();
-        setStatus('error');
+        if (draftRef.current?.id === draft.id) {
+          callbacksRef.current.onError();
+          setStatus('error');
+        }
+        return false;
       } finally {
         inFlightRef.current = false;
         if (!conflictHit && pendingRef.current) {
@@ -198,9 +220,7 @@ export function useSceneSave({
     [readOnly],
   );
 
-  const saveNow = useCallback(() => {
-    void performSave();
-  }, [performSave]);
+  const saveNow = useCallback(() => performSave(), [performSave]);
 
   const forceSave = useCallback(
     (serverRev: number) => {
@@ -221,6 +241,21 @@ export function useSceneSave({
     },
     [clearTimer],
   );
+
+  // Размонтирование редактора (переход на другую вкладку стола) не должно
+  // стоить черновика: отдаём его sessionStorage, восстановим при возврате.
+  useEffect(() => {
+    if (readOnly) return;
+    return () => {
+      const draft = draftRef.current;
+      if (
+        draft &&
+        (statusRef.current === 'dirty' || statusRef.current === 'error')
+      ) {
+        saveSceneDraft(partyId, draft);
+      }
+    };
+  }, [partyId, readOnly]);
 
   // Страховочный автосейв: редактор работает без явных «точек сохранения»,
   // падение вкладки не должно стоить всей сцены.
@@ -244,7 +279,10 @@ export function useSceneSave({
     };
     const onVisibilityChange = () => {
       if (document.visibilityState !== 'hidden') return;
-      if (status === 'dirty') void performSave(undefined, true);
+      if (status !== 'dirty') return;
+      const draft = draftRef.current;
+      if (draft) saveSceneDraft(partyId, draft);
+      void performSave(undefined, true);
     };
     window.addEventListener('beforeunload', onBeforeUnload);
     document.addEventListener('visibilitychange', onVisibilityChange);
@@ -252,7 +290,7 @@ export function useSceneSave({
       window.removeEventListener('beforeunload', onBeforeUnload);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [performSave, readOnly, status]);
+  }, [partyId, performSave, readOnly, status]);
 
   return {
     status,

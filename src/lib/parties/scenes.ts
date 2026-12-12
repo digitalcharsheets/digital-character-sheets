@@ -472,14 +472,17 @@ function migratePrimitiveV1(value: unknown): unknown {
   }
   const role = value.type;
   if (typeof role !== 'string') return value;
+  // Плоский примитив v2: `kind` лежит рядом с `role`, а не во вложенном
+  // `geometry` — иначе `normalizeGeometry` не находит `kind` и сцена уходит
+  // в карантин.
   const geometry =
     role === 'wall' || role === 'door'
-      ? { kind: 'polyline', points: value.points }
-      : { kind: 'polygon', points: value.points };
+      ? { kind: 'polyline' as const, points: value.points }
+      : { kind: 'polygon' as const, points: value.points };
   return {
     id: value.id,
     role,
-    geometry,
+    ...geometry,
     opacity: 1,
     ...(value.label === undefined ? {} : { label: value.label }),
   };

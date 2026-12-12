@@ -1880,6 +1880,12 @@ export const ruTranslations = {
   'scenes.geometry.ry': 'Радиус Y',
   'scenes.saveNow': 'Сохранить',
   'scenes.dirty': 'Есть несохранённые изменения',
+  'scenes.unsavedSwitchTitle': 'Есть несохранённые правки',
+  'scenes.unsavedSwitchDesc':
+    'В текущей сцене есть изменения, которые ещё не сохранены. Сохранить их перед переходом?',
+  'scenes.saveAndSwitch': 'Сохранить и перейти',
+  'scenes.switchWithoutSave': 'Перейти без сохранения',
+  'scenes.draftRestored': 'Восстановлен несохранённый черновик',
   'scenes.saveShortcut': 'Ctrl+S',
   'scenes.conflictDesc':
     'Сцена сохранена в другом окне. Выберите, какую версию оставить.',

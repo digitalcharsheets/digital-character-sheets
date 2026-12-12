@@ -1873,6 +1873,12 @@ export const enTranslations = {
   'scenes.geometry.ry': 'Radius Y',
   'scenes.saveNow': 'Save',
   'scenes.dirty': 'Unsaved changes',
+  'scenes.unsavedSwitchTitle': 'Unsaved changes',
+  'scenes.unsavedSwitchDesc':
+    'The current scene has changes that are not saved yet. Save them before switching?',
+  'scenes.saveAndSwitch': 'Save and switch',
+  'scenes.switchWithoutSave': 'Switch without saving',
+  'scenes.draftRestored': 'Restored the unsaved draft',
   'scenes.saveShortcut': 'Ctrl+S',
   'scenes.conflictDesc':
     'Another window saved this scene. Choose which version to keep.',

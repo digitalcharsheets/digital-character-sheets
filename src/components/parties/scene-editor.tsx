@@ -3,6 +3,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslation } from '@/context/language-context';
@@ -23,6 +33,7 @@ import {
   sceneWithinLimits,
 } from '@/lib/parties/scene-edit';
 import { SCENE_LIMITS } from '@/lib/parties/scene-limits';
+import { sceneIfMatch } from '@/lib/parties/scene-save-body';
 import type {
   ScenePrimitive,
   ScenePrimitiveRole,
@@ -34,6 +45,7 @@ import type { RosterEntryView } from '@/lib/parties/types';
 import { DisplayLinkBox } from './display-link-box';
 import { SceneCanvas } from './scene-canvas';
 import { SceneConflictDialog } from './scene-conflict-dialog';
+import { clearSceneDraft, takeSceneDraft } from './scene-draft-storage';
 import {
   SCENE_VIEW_DEFAULT,
   SCENE_ZOOM_MAX,
@@ -93,6 +105,8 @@ export function SceneEditor({
   const [conflictRemote, setConflictRemote] = useState<SceneRecord | null>(
     null,
   );
+  // Сцена, на которую просят перейти, пока в текущей есть несохранённые правки.
+  const [pendingSceneId, setPendingSceneId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [roster, setRoster] = useState<RosterEntryView[]>([]);
   const memberColors = useMemo(
@@ -162,6 +176,35 @@ export function SceneEditor({
   // каждом изменении, поэтому им нельзя быть зависимостью загрузки сцены —
   // иначе `loadScene` в эффекте зацикливал бы GET.
   const { markDirty, reset: resetSceneSave, saveNow } = saveController;
+
+  // Переключение сцены с несохранёнными правками: сначала спрашиваем, потом
+  // грузим другую сцену (loadScene сбросил бы черновик молча).
+  const handleSelectScene = useCallback(
+    (id: string) => {
+      if (id === selectedId) return;
+      if (!readOnly && saveController.dirty) {
+        setPendingSceneId(id);
+        return;
+      }
+      setSelectedId(id);
+    },
+    [readOnly, saveController.dirty, selectedId],
+  );
+
+  const leaveWithoutSaving = useCallback(() => {
+    if (scene) clearSceneDraft(partyId, scene.id);
+    const target = pendingSceneId;
+    setPendingSceneId(null);
+    if (target) setSelectedId(target);
+  }, [partyId, pendingSceneId, scene]);
+
+  const saveAndLeave = useCallback(async () => {
+    const saved = await saveController.saveNow();
+    if (!saved) return; // тост/диалог конфликта уже показаны, остаёмся на сцене
+    const target = pendingSceneId;
+    setPendingSceneId(null);
+    if (target) setSelectedId(target);
+  }, [pendingSceneId, saveController]);
 
   const applyList = useCallback(
     (next: SceneListData) => {
@@ -270,7 +313,7 @@ export function SceneEditor({
             method: 'PATCH',
             headers: {
               'Content-Type': 'application/json',
-              'If-Match': String(source.rev),
+              'If-Match': sceneIfMatch(source.rev),
             },
             body: JSON.stringify({ folder: folder ?? null }),
           });
@@ -345,6 +388,19 @@ export function SceneEditor({
         if (!body.scene) throw new Error('scene is empty');
         setScene(body.scene);
         resetSceneSave(body.scene);
+        // Черновик, отданный sessionStorage при размонтировании редактора
+        // (переход на другую вкладку стола), возвращаем только если он
+        // относится к той же версии сцены, что уже на сервере.
+        const restored = takeSceneDraft(partyId, sceneId);
+        if (
+          restored &&
+          restored.id === body.scene.id &&
+          restored.rev === body.scene.rev
+        ) {
+          setScene(restored);
+          markDirty(restored);
+          toast({ title: t('scenes.draftRestored') });
+        }
         setConflictRemote(null);
         setUndo([]);
         setRedo([]);
@@ -355,7 +411,7 @@ export function SceneEditor({
         setSceneLoading(false);
       }
     },
-    [loadList, partyId, resetSceneSave, t, toast],
+    [loadList, markDirty, partyId, resetSceneSave, t, toast],
   );
 
   useEffect(() => {
@@ -496,7 +552,7 @@ export function SceneEditor({
       // физическая S даёт «ы», и Ctrl+S/Ctrl+Z переставали работать.
       if (modifier && event.code === 'KeyS') {
         event.preventDefault();
-        saveNow();
+        void saveNow();
         return;
       }
       if (modifier && event.code === 'KeyZ') {
@@ -549,6 +605,12 @@ export function SceneEditor({
   ]);
 
   const createScene = async (name: string) => {
+    // Создание сразу переключает редактор на новую сцену: сохраняем текущий
+    // черновик, иначе он потеряется без вопроса.
+    if (!readOnly && saveController.dirty) {
+      const saved = await saveController.saveNow();
+      if (!saved) return;
+    }
     setCreating(true);
     try {
       const response = await fetch(`/api/parties/${partyId}/scenes`, {
@@ -665,7 +727,7 @@ export function SceneEditor({
             selectedId={selectedId}
             readOnly={readOnly}
             creating={creating}
-            onSelect={setSelectedId}
+            onSelect={handleSelectScene}
             onCreate={(name) => void createScene(name)}
             onReorder={(ids) => void reorderScenes(ids)}
             onMoveScene={(id, folder, beforeId) =>
@@ -801,7 +863,10 @@ export function SceneEditor({
         open={conflictRemote !== null}
         onReload={() => {
           setConflictRemote(null);
-          if (scene) void loadScene(scene.id);
+          if (scene) {
+            clearSceneDraft(partyId, scene.id);
+            void loadScene(scene.id);
+          }
         }}
         onKeepMine={() => {
           if (conflictRemote) saveController.forceSave(conflictRemote.rev);
@@ -809,6 +874,35 @@ export function SceneEditor({
         }}
         onCancel={() => setConflictRemote(null)}
       />
+
+      <AlertDialog
+        open={pendingSceneId !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingSceneId(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t('scenes.unsavedSwitchTitle')}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('scenes.unsavedSwitchDesc')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setPendingSceneId(null)}>
+              {t('common.cancel')}
+            </AlertDialogCancel>
+            <AlertDialogCancel onClick={leaveWithoutSaving}>
+              {t('scenes.switchWithoutSave')}
+            </AlertDialogCancel>
+            <AlertDialogAction onClick={() => void saveAndLeave()}>
+              {t('scenes.saveAndSwitch')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

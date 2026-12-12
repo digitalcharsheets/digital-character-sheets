@@ -8,7 +8,8 @@ export interface SceneSaveBody {
   primitives: SceneRecord['primitives'];
   tokens: SceneRecord['tokens'];
   visibleToPlayers: boolean;
-  folder?: string;
+  /** `null` очищает папку; отсутствие поля сервер трактует как «не менять». */
+  folder: string | null;
   initiative?: SceneRecord['initiative'];
 }
 
@@ -31,7 +32,39 @@ export function sceneSaveBody(scene: SceneRecord): SceneSaveBody {
       return rest;
     }),
     visibleToPlayers: scene.visibleToPlayers,
-    ...(scene.folder === undefined ? {} : { folder: scene.folder }),
+    // `undefined` в теле означает «оставить как есть», поэтому очистка папки
+    // обязана уходить явным `null`: иначе поле не перезаписывается.
+    folder: scene.folder ?? null,
     ...(scene.initiative === undefined ? {} : { initiative: scene.initiative }),
   };
+}
+
+/**
+ * `If-Match` сцены: сервер принимает только `"<rev>"` — кавычки часть ETag.
+ * Строка собирается в одном месте, а не в каждом вызове PATCH: однажды
+ * заголовок без кавычек уже стоил неработающего переноса в папку.
+ */
+export function sceneIfMatch(rev: number): string {
+  return `"${rev}"`;
+}
+
+/** Метаданные ответа сервера, которые нужно перенести в черновик. */
+export interface SavedSceneMeta {
+  rev: number;
+  updatedAt: string;
+}
+
+/**
+ * Черновик после успешного PATCH. Правки, сделанные во время запроса, уже
+ * лежат в `current`, и затирать их устаревшим `sent` нельзя: иначе следующее
+ * сохранение отправит старый снимок, а UI покажет «сохранено». Если сцена
+ * успела смениться, новый черновик не трогаем вовсе.
+ */
+export function applySavedRevision(
+  current: SceneRecord | null,
+  sent: SceneRecord,
+  saved: SavedSceneMeta,
+): SceneRecord | null {
+  if (!current || current.id !== sent.id) return current;
+  return { ...current, rev: saved.rev, updatedAt: saved.updatedAt };
 }
