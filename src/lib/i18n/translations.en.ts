@@ -1873,9 +1873,6 @@ export const enTranslations = {
     'The TV shows initiative only for the active scene.',
   'scenes.screenIdleHint':
     'One link for the whole table; the GM picks the active scene.',
-  'scenes.playerScreen': 'Table screen',
-  'scenes.playerScreenHint': 'Available until the GM revokes the link.',
-  'scenes.playerScreenOpen': 'Open screen',
   'scenes.playerScreenStale':
     'The GM has an active screen; ask them to reissue the link.',
   'scenes.dashed': 'Dashed line',
@@ -2028,7 +2025,7 @@ export const enTranslations = {
   'scenes.primitiveText': 'Text',
   'scenes.deleteSelection': 'Delete',
   'scenes.limitReached': 'Limit reached ({limit})',
-  'scenes.screen': 'Player screen',
+  'scenes.screen': 'Table screen',
   'scenes.screenActive': 'The link is active.',
   'scenes.screenInactive': 'No link yet.',
   'scenes.screenIssue': 'Create link',

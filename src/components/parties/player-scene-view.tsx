@@ -2,8 +2,6 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
-import { ExternalLink, Link2 } from 'lucide-react';
-
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -16,6 +14,7 @@ import type {
 import type { DisplaySceneView } from '@/lib/parties/types';
 import { cn } from '@/lib/utils';
 
+import { DisplayLinkBox } from './display-link-box';
 import { SceneSvg } from './scene-svg';
 
 /**
@@ -24,6 +23,10 @@ import { SceneSvg } from './scene-svg';
  * (`visibleToPlayers`), и только read-only. Список и карта приходят из
  * `/api/parties/:id/scenes/visible*` — сервер уже вырезал скрытые токены и
  * HP без `showHp`, поэтому компонент не фильтрует ничего сам.
+ *
+ * Блок «Экран стола» — тот же `DisplayLinkBox`, что у мастера: роль игрока
+ * убирает выпуск/перевыпуск/отзыв, но оставляет открытие и копирование,
+ * чтобы у обеих сторон был один и тот же контрол.
  *
  * Активная сцена ТВ-экрана здесь не управляет показом: игрок открывает ту
  * локацию, которую хочет посмотреть, как раздатку.
@@ -35,32 +38,16 @@ export function PlayerSceneView({ partyId }: { partyId: string }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [scene, setScene] = useState<DisplaySceneView | null>(null);
   const [loading, setLoading] = useState(false);
-  const [screen, setScreen] = useState<{
-    active: boolean;
-    displayable?: boolean;
-    path?: string;
-  } | null>(null);
 
   const loadList = useCallback(async () => {
     try {
-      const [response, screenResponse] = await Promise.all([
-        fetch(`/api/parties/${partyId}/scenes/visible`, {
-          cache: 'no-store',
-        }),
-        fetch(`/api/parties/${partyId}/display/visible`, {
-          cache: 'no-store',
-        }),
-      ]);
+      const response = await fetch(`/api/parties/${partyId}/scenes/visible`, {
+        cache: 'no-store',
+      });
       if (!response.ok) throw new Error(`visible scenes ${response.status}`);
       const body = (await response.json()) as {
         scenes?: PlayerSceneSummaryView[];
       };
-      if (screenResponse.ok) {
-        const display = (await screenResponse.json()) as {
-          display?: { active: boolean; displayable?: boolean; path?: string };
-        };
-        setScreen(display.display ?? null);
-      }
       const scenes = body.scenes ?? [];
       setList(scenes);
       setSelectedId((current) => current ?? scenes[0]?.id ?? null);
@@ -127,41 +114,12 @@ export function PlayerSceneView({ partyId }: { partyId: string }) {
     );
   }
 
-  const screenCard = screen?.active ? (
-    <div
-      data-testid="player-screen-link"
-      className="border-border bg-background flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2"
-    >
-      <h2 className="flex items-center gap-1.5 text-sm font-semibold">
-        <Link2 className="h-4 w-4" aria-hidden />
-        {t('scenes.playerScreen')}
-      </h2>
-      {screen.displayable && screen.path ? (
-        <>
-          <span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">
-            {t('scenes.playerScreenHint')}
-          </span>
-          <Button type="button" size="sm" variant="outline" asChild>
-            <a href={screen.path} target="_blank" rel="noopener noreferrer">
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden />
-              {t('scenes.playerScreenOpen')}
-            </a>
-          </Button>
-        </>
-      ) : (
-        <span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">
-          {t('scenes.playerScreenStale')}
-        </span>
-      )}
-    </div>
-  ) : null;
-
   // Экран стола зависит от ссылки, а не от наличия публичных сцен: если
   // мастер открыл ТВ, но сцен игрокам не показывал — ссылка всё равно нужна.
   if (list.length === 0) {
     return (
       <div className="space-y-3" data-testid="player-scenes">
-        {screenCard}
+        <DisplayLinkBox partyId={partyId} audience="player" />
         <Alert data-testid="player-scenes-empty">
           <AlertDescription>
             {t('scenes.playerEmpty')} {t('scenes.playerEmptyHint')}
@@ -177,7 +135,7 @@ export function PlayerSceneView({ partyId }: { partyId: string }) {
 
   return (
     <div className="space-y-3" data-testid="player-scenes">
-      {screenCard}
+      <DisplayLinkBox partyId={partyId} audience="player" />
       <div
         role="listbox"
         aria-label={t('parties.tabsScenes')}

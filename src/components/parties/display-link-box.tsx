@@ -21,10 +21,16 @@ import { useToast } from '@/hooks/use-toast';
 
 /**
  * ─── LANDMARK: DISPLAY LINK BOX ───────────────────────────────────────────
- * Блок «Экран игроков»: одна read-only ссылка на стол. Компактная строка —
- * статус, усечённый адрес и действия; длинные подсказки ушли в title/диалоги,
- * чтобы блок не отнимал высоту у редактора. Токен восстанавливается HMAC-ом
- * из секрета, поэтому после перезагрузки панели ссылка не теряется.
+ * Один блок «Экран стола» для мастера и игрока: статус, адрес и действия.
+ * Роль меняет только возможности, а не вёрстку: мастер выпускает,
+ * перевыпускает и отзывает ссылку, участник — открывает и копирует её.
+ * Прятать приходится именно кнопки управления, поэтому разметка одна.
+ *
+ * Мастер читает токен из `/display` (ссылка восстанавливается HMAC-ом из
+ * секрета и не теряется после перезагрузки), участник — из `/display/visible`,
+ * где сервер отдаёт только путь к общему экрану. Пока ссылки нет, игроку
+ * показывать нечего: блок не рендерится, чтобы вкладка не пухла от мёртвого
+ * контрола.
  *
  * Выпуск/перевыпуск сразу гасит прежний адрес: на ТВ открытый экран
  * перестаёт обновляться и уходит в «недоступно».
@@ -43,9 +49,12 @@ type PendingAction = 'rotate' | 'revoke' | null;
 
 export function DisplayLinkBox({
   partyId,
+  audience,
   readOnly = false,
 }: {
   partyId: string;
+  /** `gm` — панель мастера с управлением ссылкой; `player` — только просмотр. */
+  audience: 'gm' | 'player';
   readOnly?: boolean;
 }) {
   const { t, language } = useTranslation();
@@ -54,18 +63,22 @@ export function DisplayLinkBox({
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<PendingAction>(null);
 
+  const canManage = audience === 'gm' && !readOnly;
+  const endpoint =
+    audience === 'gm'
+      ? `/api/parties/${partyId}/display`
+      : `/api/parties/${partyId}/display/visible`;
+
   const loadStatus = useCallback(async () => {
     try {
-      const response = await fetch(`/api/parties/${partyId}/display`, {
-        cache: 'no-store',
-      });
+      const response = await fetch(endpoint, { cache: 'no-store' });
       if (!response.ok) return;
       const body = (await response.json()) as { display?: DisplayStatus };
       if (body.display) setStatus(body.display);
     } catch {
       // Состояние ссылки — подсказка: сеть недоступна, экран работает и без неё.
     }
-  }, [partyId]);
+  }, [endpoint]);
 
   useEffect(() => {
     const kickoff = window.setTimeout(() => void loadStatus(), 0);
@@ -133,6 +146,10 @@ export function DisplayLinkBox({
 
   const active = Boolean(status?.active);
   const displayable = Boolean(status?.displayable && status?.path);
+  const showLink = audience === 'gm' || active;
+
+  if (!showLink) return null;
+
   const url =
     status?.path && typeof window !== 'undefined'
       ? `${window.location.origin}${status.path}`
@@ -147,6 +164,7 @@ export function DisplayLinkBox({
   return (
     <section
       data-testid="display-link-box"
+      data-audience={audience}
       className="border-border bg-background flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-lg border px-3 py-2"
       title={
         active
@@ -173,7 +191,11 @@ export function DisplayLinkBox({
         </code>
       ) : (
         <span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">
-          {active ? t('scenes.screenStale') : t('scenes.screenIdleHint')}
+          {active
+            ? audience === 'gm'
+              ? t('scenes.screenStale')
+              : t('scenes.playerScreenStale')
+            : t('scenes.screenIdleHint')}
         </span>
       )}
 
@@ -203,78 +225,82 @@ export function DisplayLinkBox({
             </Button>
           </>
         ) : null}
-        {active ? (
-          <>
+        {audience === 'gm' ? (
+          active ? (
+            <>
+              <Button
+                type="button"
+                size="icon-sm"
+                variant="ghost"
+                disabled={busy || !canManage}
+                onClick={() => setPending('rotate')}
+                aria-label={t('scenes.screenRotate')}
+                title={t('scenes.screenRotate')}
+              >
+                <RefreshCw className="h-4 w-4" aria-hidden />
+              </Button>
+              <Button
+                type="button"
+                size="icon-sm"
+                variant="ghost"
+                disabled={busy || !canManage}
+                onClick={() => setPending('revoke')}
+                aria-label={t('scenes.screenRevoke')}
+                title={t('scenes.screenRevoke')}
+              >
+                <Trash2 className="h-4 w-4" aria-hidden />
+              </Button>
+            </>
+          ) : (
             <Button
               type="button"
-              size="icon-sm"
-              variant="ghost"
-              disabled={busy || readOnly}
-              onClick={() => setPending('rotate')}
-              aria-label={t('scenes.screenRotate')}
-              title={t('scenes.screenRotate')}
+              size="sm"
+              disabled={busy || !canManage}
+              onClick={() => void issue()}
             >
-              <RefreshCw className="h-4 w-4" aria-hidden />
+              <Link2 className="h-3.5 w-3.5" aria-hidden />
+              {t('scenes.screenIssue')}
             </Button>
-            <Button
-              type="button"
-              size="icon-sm"
-              variant="ghost"
-              disabled={busy || readOnly}
-              onClick={() => setPending('revoke')}
-              aria-label={t('scenes.screenRevoke')}
-              title={t('scenes.screenRevoke')}
-            >
-              <Trash2 className="h-4 w-4" aria-hidden />
-            </Button>
-          </>
-        ) : (
-          <Button
-            type="button"
-            size="sm"
-            disabled={busy || readOnly}
-            onClick={() => void issue()}
-          >
-            <Link2 className="h-3.5 w-3.5" aria-hidden />
-            {t('scenes.screenIssue')}
-          </Button>
-        )}
+          )
+        ) : null}
       </div>
 
-      <AlertDialog
-        open={pending !== null}
-        onOpenChange={(open) => {
-          if (!open) setPending(null);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {pending === 'revoke'
-                ? t('scenes.screenRevokeTitle')
-                : t('scenes.screenRotateTitle')}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {pending === 'revoke'
-                ? t('scenes.screenRevokeDesc')
-                : t('scenes.screenRotateDesc')}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                if (pending === 'revoke') void revoke();
-                else void issue();
-              }}
-            >
-              {pending === 'revoke'
-                ? t('scenes.screenRevoke')
-                : t('scenes.screenRotate')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {audience === 'gm' ? (
+        <AlertDialog
+          open={pending !== null}
+          onOpenChange={(open) => {
+            if (!open) setPending(null);
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>
+                {pending === 'revoke'
+                  ? t('scenes.screenRevokeTitle')
+                  : t('scenes.screenRotateTitle')}
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                {pending === 'revoke'
+                  ? t('scenes.screenRevokeDesc')
+                  : t('scenes.screenRotateDesc')}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={() => {
+                  if (pending === 'revoke') void revoke();
+                  else void issue();
+                }}
+              >
+                {pending === 'revoke'
+                  ? t('scenes.screenRevoke')
+                  : t('scenes.screenRotate')}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      ) : null}
     </section>
   );
 }

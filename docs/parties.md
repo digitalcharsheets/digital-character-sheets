@@ -99,6 +99,11 @@ only what the server allowlisted: hidden tokens and `showHp: false` vitals never
 reach the page. The GM issues, rotates and revokes the one link per table; the token is
 HMAC-derived from the instance secret, the table id and the issue time, so the
 same link is visible in the panel at any time while only its hash is stored.
+The GM’s Scenes tab and a player’s read-only Scenes tab share one “Table screen”
+block: the status, the address and the copy/open actions look the same, and the
+player only loses the issue, reissue and revoke controls (`audience` prop of
+`DisplayLinkBox`). A player without an active link sees no block at all, since
+there is nothing to open.
 
 ## First run and dashboard
 

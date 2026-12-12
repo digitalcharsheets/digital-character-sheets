@@ -1879,9 +1879,6 @@ export const ruTranslations = {
     'На ТВ инициатива видна только у активной сцены.',
   'scenes.screenIdleHint':
     'Одна ссылка на весь стол; активную сцену выбирает мастер.',
-  'scenes.playerScreen': 'Экран стола',
-  'scenes.playerScreenHint': 'Доступен, пока мастер не отозвал ссылку.',
-  'scenes.playerScreenOpen': 'Открыть экран',
   'scenes.playerScreenStale':
     'У мастера есть активный экран; попросите перевыпустить ссылку.',
   'scenes.dashed': 'Пунктирная линия',
@@ -2034,7 +2031,7 @@ export const ruTranslations = {
   'scenes.primitiveText': 'Текст',
   'scenes.deleteSelection': 'Удалить',
   'scenes.limitReached': 'Достигнут лимит ({limit})',
-  'scenes.screen': 'Экран игроков',
+  'scenes.screen': 'Экран стола',
   'scenes.screenActive': 'Ссылка активна.',
   'scenes.screenInactive': 'Ссылки пока нет.',
   'scenes.screenIssue': 'Выпустить ссылку',

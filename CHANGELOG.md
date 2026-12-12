@@ -42,6 +42,15 @@ the scene fixes it announced were not actually applied; they are corrected in
   gained an optional free-text `title` on a summary condition.
 - Plugin SDK 1.8 (additive).
 
+### Changed
+
+- **One table-screen block for the GM and a player.** A player’s read-only
+  Scenes tab now renders the same “Table screen” block as the GM: status,
+  address, copy and open. Only the issue, reissue and revoke controls are
+  hidden for players, so the two roles no longer have two different controls
+  for the same link (`DisplayLinkBox` gained an `audience` prop and the player
+  card was removed from `player-scene-view.tsx`).
+
 ## [0.44.0] - 2026-12-12
 
 ### Added

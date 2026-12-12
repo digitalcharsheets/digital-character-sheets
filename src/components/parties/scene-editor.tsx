@@ -943,7 +943,7 @@ export function SceneEditor({
             </AlertDescription>
           </Alert>
         ) : null}
-        <DisplayLinkBox partyId={partyId} readOnly={readOnly} />
+        <DisplayLinkBox partyId={partyId} audience="gm" readOnly={readOnly} />
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold">{t('scenes.title')}</h2>
@@ -975,7 +975,7 @@ export function SceneEditor({
   if (!editorOpen) {
     return (
       <div data-testid="scene-editor" className="space-y-3">
-        <DisplayLinkBox partyId={partyId} readOnly={readOnly} />
+        <DisplayLinkBox partyId={partyId} audience="gm" readOnly={readOnly} />
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold">{t('scenes.title')}</h2>
@@ -1228,7 +1228,11 @@ export function SceneEditor({
           </div>
           <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
             {panelTab === 'scene' ? (
-              <DisplayLinkBox partyId={partyId} readOnly={readOnly} />
+              <DisplayLinkBox
+                partyId={partyId}
+                audience="gm"
+                readOnly={readOnly}
+              />
             ) : null}
             {scene ? (
               <SceneInspector
