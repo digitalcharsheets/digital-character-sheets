@@ -64,6 +64,15 @@ group panel can move, duplicate and delete the selection, change the layer
 order and apply a surface role to every selected shape (layer and role stay
 shape-only; group scale/rotation is out of scope for this version).
 
+A token’s Properties tab collects HP (a bar plus manual current/max for
+unlinked tokens), kind and size, opacity, the linked sheet with an “Open
+sheet” shortcut, token layer order and both visibility switches. Double-click
+a label to edit its text in place; double-click a rectangle or ellipse to open
+a small panel with X/Y/W/H and the surface role right on the map. Arrow keys
+nudge the selection by half a cell, Shift+arrows by 2.5 cells. Alongside the
+explicit Save there is a safety autosave once a minute and a save when the
+editor closes.
+
 The editor itself is a vector canvas
 (rectangle, ellipse, polygon, line, label, token; drag, resize, layers,
 opacity, line thickness, boolean merge/subtract; wheel zoom and Space/middle-

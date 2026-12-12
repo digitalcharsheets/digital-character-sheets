@@ -80,6 +80,37 @@ test.describe('редактор сцен', () => {
         mask: [page.getByTestId('display-link-url')],
         maskColor: '#e2e2e6',
       });
+      // Панель токена: HP/лист/слой и видимость.
+      const tokenBox = await page
+        .locator('[data-token-id]')
+        .first()
+        .boundingBox();
+      expect(tokenBox).not.toBeNull();
+      await page.mouse.click(
+        tokenBox!.x + tokenBox!.width / 2,
+        tokenBox!.y + tokenBox!.height / 2,
+      );
+      await expect(page.getByText('Selected token')).toBeVisible();
+      await screenshotPage(page, 'scene-editor-token-en.png', {
+        maskColor: '#e2e2e6',
+      });
+
+      // Правка значений фигуры прямо на карте: мини-панель X/Y/W/H и роли.
+      const rectBox = await page
+        .locator('[data-primitive-kind="rect"]')
+        .first()
+        .boundingBox();
+      expect(rectBox).not.toBeNull();
+      await page.mouse.dblclick(
+        rectBox!.x + Math.min(rectBox!.width / 2, 20),
+        rectBox!.y + Math.min(rectBox!.height / 2, 20),
+      );
+      await expect(page.getByTestId('scene-shape-editor')).toBeVisible();
+      await screenshotPage(page, 'scene-editor-shape-edit-en.png', {
+        maskColor: '#e2e2e6',
+      });
+      await page.getByTestId('scene-shape-editor-close').click();
+
       // Рамка по всей карте выделяет фигуры и токены; панель показывает
       // групповые действия, а не свойства одного объекта.
       const canvas = page.getByTestId('scene-canvas');

@@ -1938,6 +1938,11 @@ export const ruTranslations = {
   'scenes.conflictKeepMine': 'Сохранить мою',
   'scenes.conflictReload': 'Загрузить версию сервера',
   'scenes.title': 'Сцены',
+  'scenes.onMapHint': 'Enter/Esc — закрыть; значения применяются сразу',
+  'scenes.autosaveHint': 'автосохранение раз в минуту',
+  'scenes.openSheet': 'Открыть лист',
+  'scenes.linkedVitalsHint':
+    'HP берётся из листа персонажа; ручные виталии доступны только несвязанному токену.',
   'scenes.overlayHint': 'Редактор сцены · Esc — сохранить и вернуться',
   'scenes.closeEditor': 'Готово',
   'scenes.panelProperties': 'Свойства',

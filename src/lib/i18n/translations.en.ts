@@ -1932,6 +1932,11 @@ export const enTranslations = {
   'scenes.conflictKeepMine': 'Keep my version',
   'scenes.conflictReload': 'Load server version',
   'scenes.title': 'Scenes',
+  'scenes.onMapHint': 'Enter/Esc to close; values apply immediately',
+  'scenes.autosaveHint': 'autosave once a minute',
+  'scenes.openSheet': 'Open sheet',
+  'scenes.linkedVitalsHint':
+    'HP comes from the character sheet; manual vitals are for an unlinked token.',
   'scenes.overlayHint': 'Scene editor · Esc saves and returns',
   'scenes.closeEditor': 'Done',
   'scenes.panelProperties': 'Properties',

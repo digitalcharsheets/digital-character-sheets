@@ -365,7 +365,11 @@ export function SceneSvg({
       <rect width={width} height={height} fill={baseFill} />
       <rect width={width} height={height} fill={`url(#${gridId})`} />
       {scene.primitives.map((primitive) => (
-        <g key={primitive.id} data-primitive-id={primitive.id}>
+        <g
+          key={primitive.id}
+          data-primitive-id={primitive.id}
+          data-primitive-kind={primitive.kind}
+        >
           <ShapePrimitive primitive={primitive} />
         </g>
       ))}

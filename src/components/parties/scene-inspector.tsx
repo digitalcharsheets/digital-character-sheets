@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 
 import { ArrowDown, ArrowUp, Copy, Eraser, Trash2 } from 'lucide-react';
 
@@ -32,6 +33,7 @@ import {
   clearScenePrimitives,
   linkTokenToSheet,
   reorderPrimitive,
+  reorderToken,
   updateLabelSize,
   updateLabelText,
   updatePolylineWidth,
@@ -174,6 +176,7 @@ const KIND_LABELS = {
 
 export function SceneInspector({
   scene,
+  partyId,
   selection,
   readOnly,
   active,
@@ -192,6 +195,7 @@ export function SceneInspector({
   tab = 'properties',
 }: {
   scene: SceneRecord;
+  partyId: string;
   /** Какая вкладка панели видна в полноэкранном редакторе. */
   tab?: 'properties' | 'scene' | 'initiative';
   selection: SceneSelection;
@@ -230,6 +234,11 @@ export function SceneInspector({
   const selectedPrimitive =
     selectedPrimitives.length === 1 ? selectedPrimitives[0] : null;
   const multipleSelected = selectionCount(selection) > 1;
+
+  const characterHref =
+    selectedToken?.characterId && selectedToken.memberId
+      ? `/tables/${partyId}/character/${selectedToken.memberId}/${selectedToken.characterId}`
+      : null;
 
   const geometryItems =
     selectedPrimitive?.kind === 'rect'
@@ -627,8 +636,40 @@ export function SceneInspector({
                   <p className="text-muted-foreground text-xs">
                     {t('scenes.manualVitalsHint')}
                   </p>
+                  {(() => {
+                    const current = selectedToken.manualVitals?.current ?? 0;
+                    const max = Math.max(
+                      1,
+                      selectedToken.manualVitals?.max ?? 1,
+                    );
+                    const percent = Math.max(
+                      0,
+                      Math.min(100, Math.round((current / max) * 100)),
+                    );
+                    return (
+                      <div
+                        className="bg-muted h-2 overflow-hidden rounded-full"
+                        role="progressbar"
+                        aria-valuemin={0}
+                        aria-valuemax={max}
+                        aria-valuenow={current}
+                        aria-label={t('scenes.vitalsLabel')}
+                      >
+                        <span
+                          className="bg-primary block h-full rounded-full transition-[width]"
+                          style={{ width: `${percent}%` }}
+                        />
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
+
+              {selectedToken.characterId ? (
+                <p className="text-muted-foreground text-xs">
+                  {t('scenes.linkedVitalsHint')}
+                </p>
+              ) : null}
 
               <div className="space-y-1">
                 <Label>{t('scenes.linkCharacter')}</Label>
@@ -700,6 +741,41 @@ export function SceneInspector({
                     ))}
                   </SelectContent>
                 </Select>
+              </div>
+
+              {characterHref ? (
+                <Button asChild size="sm" variant="outline">
+                  <Link href={characterHref}>{t('scenes.openSheet')}</Link>
+                </Button>
+              ) : null}
+
+              <div className="flex flex-wrap gap-1.5">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={readOnly}
+                  onClick={() =>
+                    onSceneChange(
+                      reorderToken(scene, selectedToken.id, 'forward'),
+                    )
+                  }
+                >
+                  {t('scenes.layerForward')}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={readOnly}
+                  onClick={() =>
+                    onSceneChange(
+                      reorderToken(scene, selectedToken.id, 'backward'),
+                    )
+                  }
+                >
+                  {t('scenes.layerBackward')}
+                </Button>
               </div>
 
               <div className="flex items-center justify-between gap-2">

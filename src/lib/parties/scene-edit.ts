@@ -894,6 +894,21 @@ export function updateShapeGeometry(
   return scene;
 }
 
+/** Поднять/опустить токен в массиве отрисовки. */
+export function reorderToken(
+  scene: SceneRecord,
+  id: string,
+  direction: 'forward' | 'backward',
+): SceneRecord {
+  const index = scene.tokens.findIndex((token) => token.id === id);
+  if (index < 0) return scene;
+  const target = direction === 'forward' ? index + 1 : index - 1;
+  if (target < 0 || target >= scene.tokens.length) return scene;
+  const tokens = [...scene.tokens];
+  [tokens[index], tokens[target]] = [tokens[target], tokens[index]];
+  return { ...scene, tokens };
+}
+
 export function addToken(scene: SceneRecord, token: SceneToken): SceneRecord {
   if (scene.tokens.length >= SCENE_LIMITS.tokensPerScene) return scene;
   return { ...scene, tokens: [...scene.tokens, token] };

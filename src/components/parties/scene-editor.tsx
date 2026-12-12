@@ -37,7 +37,11 @@ import {
 } from '@/lib/parties/scene-edit';
 import { SCENE_LIMITS } from '@/lib/parties/scene-limits';
 import { sceneIfMatch } from '@/lib/parties/scene-save-body';
-import { primitiveIdsOf, tokenIdsOf } from '@/lib/parties/scene-selection';
+import {
+  primitiveIdsOf,
+  tokenIdsOf,
+  translateSelectionInGrid,
+} from '@/lib/parties/scene-selection';
 import type {
   ScenePrimitive,
   ScenePrimitiveRole,
@@ -250,8 +254,12 @@ export function SceneEditor({
       ) {
         return;
       }
-      // Открытый диалог (конфликт/несохранённый черновик) обрабатывает Esc сам.
+      // Открытый диалог (конфликт/несохранённый черновик) обрабатывает Esc сам;
+      // так же поступают inline-редакторы подписи и мини-панель фигуры.
       if (document.querySelector('[role="alertdialog"]')) return;
+      if (document.querySelector('[data-shape-editor], [data-label-editor]')) {
+        return;
+      }
       void backToGallery();
     };
     window.addEventListener('keydown', onKeyDown);
@@ -727,6 +735,31 @@ export function SceneEditor({
         redoEdit();
         return;
       }
+      if (
+        selection &&
+        scene &&
+        (event.key === 'ArrowLeft' ||
+          event.key === 'ArrowRight' ||
+          event.key === 'ArrowUp' ||
+          event.key === 'ArrowDown')
+      ) {
+        event.preventDefault();
+        const step = event.shiftKey ? 2.5 : 0.5;
+        const dx =
+          event.key === 'ArrowLeft'
+            ? -step
+            : event.key === 'ArrowRight'
+              ? step
+              : 0;
+        const dy =
+          event.key === 'ArrowUp'
+            ? -step
+            : event.key === 'ArrowDown'
+              ? step
+              : 0;
+        mutate(translateSelectionInGrid(scene, selection, dx, dy));
+        return;
+      }
       if (event.key === 'Escape') {
         setSelection(null);
         return;
@@ -755,6 +788,7 @@ export function SceneEditor({
     copySelection,
     deleteSelection,
     duplicateSelection,
+    mutate,
     mutate,
     pasteClipboard,
     readOnly,
@@ -1154,6 +1188,7 @@ export function SceneEditor({
             ) : null}
             {scene ? (
               <SceneInspector
+                partyId={partyId}
                 tab={panelTab}
                 scene={scene}
                 selection={selection}

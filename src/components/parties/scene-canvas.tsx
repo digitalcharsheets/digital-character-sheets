@@ -2,12 +2,22 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { X } from 'lucide-react';
+
 import {
   SCENE_CELL_PX,
   SCENE_PALETTE,
 } from '@/components/parties/scene-palette';
 import { SceneSvg } from '@/components/parties/scene-svg';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { useTranslation } from '@/context/language-context';
 import {
   addPrimitive,
@@ -26,6 +36,8 @@ import {
   snapCell,
   tokenAtPoint,
   updateLabelText,
+  updateShapeGeometry,
+  updateShapeRole,
   type ResizeCorner,
 } from '@/lib/parties/scene-edit';
 import {
@@ -48,6 +60,7 @@ import type {
 import { cn } from '@/lib/utils';
 
 import {
+  SCENE_ROLES,
   SCENE_ZOOM_MAX,
   SCENE_ZOOM_MIN,
   type SceneSelection,
@@ -123,6 +136,28 @@ interface LabelEditing {
   top: number;
 }
 
+const KIND_LABELS_CANVAS: Record<
+  'rect' | 'ellipse' | 'polygon' | 'polyline',
+  | 'scenes.toolRect'
+  | 'scenes.toolEllipse'
+  | 'scenes.toolPolygon'
+  | 'scenes.toolLine'
+> = {
+  rect: 'scenes.toolRect',
+  ellipse: 'scenes.toolEllipse',
+  polygon: 'scenes.toolPolygon',
+  polyline: 'scenes.toolLine',
+};
+
+const ROLE_LABELS_CANVAS = {
+  floor: 'scenes.roleFloor',
+  wall: 'scenes.roleWall',
+  door: 'scenes.roleDoor',
+  water: 'scenes.roleWater',
+  hazard: 'scenes.roleHazard',
+  decor: 'scenes.roleDecor',
+} as const;
+
 const HANDLE_TOLERANCE = 0.45;
 /** Поле вокруг сетки: крайние ручки не прилипают к границе контейнера. */
 const CANVAS_PADDING = 14;
@@ -148,6 +183,11 @@ export function SceneCanvas({
   const [drag, setDrag] = useState<DragState | null>(null);
   const [previewScene, setPreviewScene] = useState<SceneRecord | null>(null);
   const [labelEditing, setLabelEditing] = useState<LabelEditing | null>(null);
+  const [shapeEditing, setShapeEditing] = useState<{
+    id: string;
+    left: number;
+    top: number;
+  } | null>(null);
   const [polyPoints, setPolyPoints] = useState<ScenePoint[]>([]);
   const [hoverPoint, setHoverPoint] = useState<ScenePoint | null>(null);
   const [spacePressed, setSpacePressed] = useState(false);
@@ -587,13 +627,30 @@ export function SceneCanvas({
     const point = pointFromEvent(event);
     if (!point) return;
     const primitive = primitiveAtPoint(scene, point, 0.2);
-    if (!primitive || primitive.kind !== 'label') return;
-    const label: SceneLabelPrimitive = primitive;
-    onSelect({ kind: 'primitive', ids: [label.id] });
-    setLabelEditing({
-      id: label.id,
-      text: label.text,
-      ...clientFromCell({ x: label.x, y: label.y }),
+    if (!primitive) return;
+    onSelect({ kind: 'primitive', ids: [primitive.id] });
+    if (primitive.kind === 'label') {
+      const label: SceneLabelPrimitive = primitive;
+      setLabelEditing({
+        id: label.id,
+        text: label.text,
+        ...clientFromCell({ x: label.x, y: label.y }),
+      });
+      return;
+    }
+    if (primitive.kind !== 'rect' && primitive.kind !== 'ellipse') return;
+    const rect = containerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    setShapeEditing({
+      id: primitive.id,
+      left: Math.max(
+        8,
+        Math.min(event.clientX - rect.left + 8, rect.width - 250),
+      ),
+      top: Math.max(
+        8,
+        Math.min(event.clientY - rect.top + 8, rect.height - 150),
+      ),
     });
   };
 
@@ -609,6 +666,19 @@ export function SceneCanvas({
             role,
           )
       : null;
+
+  useEffect(() => {
+    if (!shapeEditing) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setShapeEditing(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [shapeEditing]);
+
+  const shapeTarget = shapeEditing
+    ? scene.primitives.find((primitive) => primitive.id === shapeEditing.id)
+    : null;
 
   const rendered = previewScene ?? scene;
   const shown = previewPolygon
@@ -713,6 +783,101 @@ export function SceneCanvas({
             }}
             onBlur={() => commitLabelEditing()}
           />
+        </div>
+      ) : null}
+      {shapeEditing &&
+      shapeTarget &&
+      (shapeTarget.kind === 'rect' || shapeTarget.kind === 'ellipse') ? (
+        <div
+          data-shape-editor
+          data-testid="scene-shape-editor"
+          className="border-border bg-background absolute z-20 w-60 rounded-lg border p-2 shadow-lg"
+          style={{ left: shapeEditing.left, top: shapeEditing.top }}
+          onPointerDown={(event) => event.stopPropagation()}
+        >
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold">
+              {t(KIND_LABELS_CANVAS[shapeTarget.kind])}
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t('common.close')}
+              data-testid="scene-shape-editor-close"
+              onClick={() => setShapeEditing(null)}
+            >
+              <X className="h-3.5 w-3.5" aria-hidden />
+            </Button>
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            {(shapeTarget.kind === 'rect'
+              ? ([
+                  ['x', shapeTarget.x],
+                  ['y', shapeTarget.y],
+                  ['w', shapeTarget.w],
+                  ['h', shapeTarget.h],
+                ] as const)
+              : ([
+                  ['cx', shapeTarget.cx],
+                  ['cy', shapeTarget.cy],
+                  ['rx', shapeTarget.rx],
+                  ['ry', shapeTarget.ry],
+                ] as const)
+            ).map(([field, value]) => (
+              <label key={field} className="space-y-0.5 text-[11px]">
+                <span className="text-muted-foreground">
+                  {t(`scenes.geometry.${field}`)}
+                </span>
+                <Input
+                  type="number"
+                  step={0.5}
+                  min={0}
+                  value={value}
+                  className="h-8"
+                  onChange={(event) =>
+                    onChange(
+                      updateShapeGeometry(scene, shapeTarget.id, {
+                        [field]: Number(event.target.value),
+                      }),
+                    )
+                  }
+                />
+              </label>
+            ))}
+          </div>
+          <div className="mt-1.5 space-y-0.5">
+            <span className="text-muted-foreground text-[11px]">
+              {t('scenes.roleLabel')}
+            </span>
+            <Select
+              value={shapeTarget.role}
+              onValueChange={(value) => {
+                if (value === shapeTarget.role) return;
+                onChange(
+                  updateShapeRole(
+                    scene,
+                    shapeTarget.id,
+                    value as ScenePrimitiveRole,
+                  ),
+                );
+              }}
+            >
+              <SelectTrigger className="h-8" aria-label={t('scenes.roleLabel')}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {SCENE_ROLES.map((role) => (
+                  <SelectItem key={role} value={role}>
+                    {t(ROLE_LABELS_CANVAS[role])}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <p className="text-muted-foreground mt-1 text-[10px]">
+            {t('scenes.onMapHint')}
+          </p>
         </div>
       ) : null}
       {readOnly ? null : (
