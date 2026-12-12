@@ -9,7 +9,7 @@ import { createPartyTrashMeta } from '@/lib/trash';
 
 import { getPartyForMember, requireGm } from './access';
 import { parsePartySettings, PartyValidationError } from './record';
-import { updateParty } from './store';
+import { PartyStoreError, updateParty } from './store';
 import type { PartyView } from './types';
 import { toPartyView } from './views';
 
@@ -35,7 +35,7 @@ export interface PartyDetailsInput {
 
 export type PartyDetailsOutcome =
   | { ok: true; party: PartyView }
-  | { ok: false; status: 400 | 403 | 404; reason: string; error: string };
+  | { ok: false; status: 400 | 403 | 404 | 409; reason: string; error: string };
 
 function invalid(reason: string, error: string): PartyDetailsOutcome {
   return { ok: false, status: 400, reason, error };
@@ -45,6 +45,7 @@ export async function updatePartyDetails(
   partyId: string,
   actorUid: string,
   input: PartyDetailsInput,
+  options: { expectedRev?: number } = {},
 ): Promise<PartyDetailsOutcome> {
   const membership = await getPartyForMember(partyId, actorUid);
   if (!membership) {
@@ -127,12 +128,24 @@ export async function updatePartyDetails(
     return invalid('invalid_payload', 'Nothing to update.');
   }
 
-  const saved = await updateParty(partyId, (current) => ({
-    ...current,
-    name,
-    description,
-    settings,
-  }));
+  let saved: Awaited<ReturnType<typeof updateParty>>;
+  try {
+    saved = await updateParty(
+      partyId,
+      (current) => ({ ...current, name, description, settings }),
+      { expectedRev: options.expectedRev },
+    );
+  } catch (error) {
+    if (error instanceof PartyStoreError && error.code === 'rev_mismatch') {
+      return {
+        ok: false,
+        status: 409,
+        reason: 'rev_mismatch',
+        error: 'The table changed in another request.',
+      };
+    }
+    throw error;
+  }
   if (!saved) {
     return {
       ok: false,

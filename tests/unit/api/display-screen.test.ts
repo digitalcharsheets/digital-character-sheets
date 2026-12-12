@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DELETE as displayDelete } from '@/app/api/parties/[id]/display/route';
 import { updatePartyScene } from '@/lib/parties/scenes';
 import { readPartyRecord, updateParty } from '@/lib/parties/store';
+import { resetAuthRateLimits } from '@/lib/security/rate-limit';
 
 import { removeDir, useTempDataDir } from '@tests/support';
 import { cookieFor } from '@tests/support/character-flows';
@@ -95,5 +96,22 @@ describe('GET /api/display/<token>: кэш и отказ', () => {
       archivedAt: new Date().toISOString(),
     }));
     expect((await requestDisplay(second)).status).toBe(404);
+  });
+});
+
+describe('GET /api/display/<token>: лимит', () => {
+  it('после 120 запросов в минуту отвечает 429 с Retry-After', async () => {
+    const current = setup!;
+    await createDisplayScene(current.party, current.gm.uid);
+    const token = await issueDisplayToken(current.party.id, gmCookie);
+    resetAuthRateLimits();
+
+    for (let attempt = 0; attempt < 120; attempt += 1) {
+      const response = await requestDisplay(token);
+      expect(response.status).toBe(200);
+    }
+    const limited = await requestDisplay(token);
+    expect(limited.status).toBe(429);
+    expect(Number(limited.headers.get('retry-after'))).toBeGreaterThan(0);
   });
 });

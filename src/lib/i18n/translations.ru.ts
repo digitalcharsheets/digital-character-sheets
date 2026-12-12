@@ -293,6 +293,8 @@ export const ruTranslations = {
   'parties.tableDescription': 'Описание',
   'parties.tableSaved': 'Стол обновлён',
   'parties.tableSaveFailed': 'Не удалось обновить стол',
+  'parties.tableSaveConflict':
+    'Стол изменили в другом окне. Закройте окно и откройте его заново.',
   // ─── tables: список, мастер создания, приглашение и вход ───
   'tables.title': 'Мои столы',
   'tables.description': 'Все кампании, в которых вы ведёте или играете.',

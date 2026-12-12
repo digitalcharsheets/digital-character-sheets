@@ -36,7 +36,11 @@ import {
  */
 
 export type PartyStoreErrorCode =
-  'party_limit' | 'membership_limit' | 'record_too_large' | 'invalid_record';
+  | 'party_limit'
+  | 'membership_limit'
+  | 'record_too_large'
+  | 'invalid_record'
+  | 'rev_mismatch';
 
 export class PartyStoreError extends Error {
   readonly code: PartyStoreErrorCode;
@@ -59,6 +63,12 @@ export interface UpdatePartyOptions {
    * поднимало бы стол в списке «свежих» без правки самой партии.
    */
   keepRevision?: boolean;
+  /**
+   * Оптимистичная блокировка по `rev`: если запись уже ушла вперёд, мутация
+   * отклоняется `rev_mismatch` вместо перезаписи чужой правки. Проверка
+   * внутри лока, поэтому не гоняется с параллельной записью.
+   */
+  expectedRev?: number;
 }
 
 /** Версия файла до нормализации: нужна, чтобы не карантинить более новый v. */
@@ -250,6 +260,15 @@ export async function updateParty(
   const run = async (): Promise<PartyRecordV1 | null> => {
     const current = await readPartyRecord(partyId);
     if (!current) return null;
+    if (
+      options.expectedRev !== undefined &&
+      current.rev !== options.expectedRev
+    ) {
+      throw new PartyStoreError(
+        'rev_mismatch',
+        'The party changed in another request.',
+      );
+    }
 
     const next = updater(current);
     if (!next) return null;

@@ -293,6 +293,8 @@ export const enTranslations = {
   'parties.tableDescription': 'Description',
   'parties.tableSaved': 'Table updated',
   'parties.tableSaveFailed': 'Could not update the table',
+  'parties.tableSaveConflict':
+    'The table changed in another window. Close this dialog and open it again.',
   // ─── tables: list, create wizard, invite and join ───
   'tables.title': 'My Tables',
   'tables.description': 'Every campaign you run or play in.',

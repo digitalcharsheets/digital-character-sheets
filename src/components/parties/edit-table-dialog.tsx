@@ -65,9 +65,21 @@ export function EditTableDialog({
     try {
       const response = await fetch(`/api/parties/${party.id}`, {
         method: 'PATCH',
-        headers: { 'content-type': 'application/json' },
+        headers: {
+          'content-type': 'application/json',
+          'if-match': `"${party.rev}"`,
+        },
         body: JSON.stringify({ name: trimmedName, description }),
       });
+      if (response.status === 409) {
+        setFailed(true);
+        toast({
+          title: t('common.error'),
+          description: t('parties.tableSaveConflict'),
+          variant: 'destructive',
+        });
+        return;
+      }
       if (!response.ok) throw new Error(`table_${response.status}`);
       const body = (await response.json()) as { party: PartyView };
       onSaved(body.party);

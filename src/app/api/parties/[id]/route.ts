@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { entityTag, respondWithEntityTag } from '@/lib/api/etag';
 import { jsonError, NO_STORE } from '@/lib/api/respond';
+import { parseIfMatchHeader } from '@/lib/character-conflict';
 import { withPartyContext } from '@/lib/parties/http';
 import { MAX_PARTY_BODY_BYTES } from '@/lib/parties/limits';
 import { deleteParty, updatePartyDetails } from '@/lib/parties/manage';
@@ -47,7 +48,25 @@ export async function PATCH(
       return jsonError(parsed.status, parsed.error, parsed.reason);
     }
 
-    const outcome = await updatePartyDetails(party.id, uid, parsed.body);
+    // Необязательный `If-Match`: клиент, показавший карточку, присылает
+    // `rev` и не перезаписывает чужое переименование. Без заголовка правка
+    // остаётся совместимой со старыми клиентами.
+    const ifMatch = request.headers.get('if-match');
+    let expectedRev: number | undefined;
+    if (ifMatch !== null) {
+      const parsedRev = parseIfMatchHeader(ifMatch);
+      if (!parsedRev) {
+        return jsonError(400, 'Invalid If-Match header.', 'invalid_if_match');
+      }
+      if (!('any' in parsedRev)) expectedRev = parsedRev.revs[0];
+    }
+
+    const outcome = await updatePartyDetails(
+      party.id,
+      uid,
+      parsed.body,
+      expectedRev === undefined ? {} : { expectedRev },
+    );
     if (!outcome.ok) {
       return jsonError(outcome.status, outcome.error, outcome.reason);
     }
