@@ -12,15 +12,16 @@ this format. The legacy Firestore migration lives offline — the former
 
 ## JSON envelope
 
-All JSON exports share the same envelope. Version **4.0** is additive to 3.0:
-`kind` grew to `character | table | backup` and a backup gained `tables`.
+All JSON exports share the same envelope. Version **4.1** is additive to 4.0
+and 3.0: a table gained `scenes` and `activeSceneIndex`, `settings` gained all
+four visibility flags, and a backup gained `archivedCharacters`.
 
 ```json
 {
   "metadata": {
     "appName": "Digital Character Sheets",
     "format": "dcs-export",
-    "version": "4.0",
+    "version": "4.1",
     "kind": "character",
     "exportDate": "2026-11-08T21:32:41.717Z",
     "characterCount": 1,
@@ -39,10 +40,11 @@ All JSON exports share the same envelope. Version **4.0** is additive to 3.0:
 - `kind: "character"` — one `character`, plus the `config` of exported sheet
   sections.
 - `kind: "table"` — one `table` (see [Tables](#tables)).
-- `kind: "backup"` — `characters` and `tables` arrays, optionally `account`.
-  Either array may be empty, but not both.
+- `kind: "backup"` — `characters`, `archivedCharacters` and `tables` arrays,
+  optionally `account`. All arrays may be empty, but not every one at once.
 - `characterCount` is always present; `tableCount` is present for `table` and
-  `backup` exports.
+  `backup` exports; `archivedCharacterCount` is present when a backup carries
+  archived sheets.
 
 The app name is not part of the format version: import accepts older values
 (`DigitalCharsheets-qwen`), so backups made before the rename keep opening.
@@ -53,12 +55,16 @@ New exports always write `Digital Character Sheets`.
 A portable table carries only the owner's personal data. The owner is the
 exporter: tables where the user is a player are never exported.
 
-- identity: `name`, `description`, `systemId`, `settings` and `archivedAt`;
+- identity: `name`, `description`, `systemId`, `archivedAt` and the full
+  `settings` (roster, other characters, handouts, journal, default grant);
 - `grants` of the owner only: `characterRef` (the source sheet id),
   `mode`, `permissions`, `kind`, `active`, `visibleToPlayers`;
 - `notes` (GM notes), `shared` (notes/handouts) and `journal` (sessions with
   GM notes, recap, XP and loot);
-- `scenes` is reserved for the display phase and ignored by the current import.
+- `scenes` with vector primitives and tokens, `activeSceneIndex` (index in the
+  array) and, per scene, `visibleToPlayers`, `folder` and the initiative
+  tracker. Tokens keep `characterId` but never `memberId`: member ids are not
+  portable, so an import drops the link to a sheet that was not exported.
 
 Never exported: account uids (`uid`, `ownerUid`, `archivedBy`), party members
 and their `m_…` ids, other members' grants, the invite hash and display
@@ -87,7 +93,7 @@ Excel remains character-only; tables are JSON only. The sheet follows the same
 base name and starts with the same technical block before the human-readable
 sections:
 
-`App`, `Format`, `Format version` (`4.0`), `Kind`, `Export date`,
+`App`, `Format`, `Format version` (`4.1`), `Kind`, `Export date`,
 `Character ID`, `Character`, `Game system`.
 
 The human-readable section titles and row labels live in the module adapter
@@ -103,7 +109,10 @@ The sheet is named after the character.
 The user-facing import accepts only the `dcs-export` format and validates
 `appName`, `format`, version, `kind`, the payload fields and the counts.
 
-- **4.0** natively: character, table and backup.
+- **4.1** natively: character, table and backup, including scenes and archived
+  sheets.
+- **4.0** natively: character, table and backup; a table has no scenes and a
+  backup has no archived sheets.
 - **3.0** natively: character and backup; the format has no tables, so a 3.0
   file claiming `kind: table` is rejected.
 - **2.0 / 2.1** with migration to the v2 sheet (edition split, `systemId`,
@@ -115,9 +124,10 @@ Unknown `kind` or a newer major version is rejected with a machine `reason`
 code; the UI translates it through `io.importError*`.
 
 A table file is validated by the same parser the import uses. Unknown fields
-and fields of a future phase (scenes) are reported as warnings instead of being
-dropped silently; member-scoped values keep only their meaning (see
-[Tables](#tables)).
+are reported as warnings instead of being dropped silently; scenes are
+validated by the server scene service on import, and an archived sheet is
+restored as an active one with a warning. Member-scoped values keep only their
+meaning (see [Tables](#tables)).
 
 The import takes at most **8 MiB** for a table file and **20 MiB** for a full
 backup; a larger file is rejected with `payload_too_large`, not truncated.
@@ -131,7 +141,7 @@ The server-owned `rev` counter of a sheet is not exported and is ignored on
 import: the revision belongs to one file on one server, and a sheet written
 into another account starts its own count.
 
-Exports always use format **4.0**. Each character has a machine `systemId`
+Exports always use format **4.1**. Each character has a machine `systemId`
 (`dnd5e`, `dh1`, `dh2`), the module `schemaVersion` (`3` for `dnd5e`, `10` for
 `dh1`, `8` for `dh2`), and the legacy `gameSystem` mirror that is kept for
 consumers still being migrated. Dark Heresy divination fields are stable IDs
@@ -157,11 +167,13 @@ local accounts separately and runs the same character normalizer).
 
 ## Right of access
 
-`POST /api/auth/pre-consent` returns a 4.0 backup envelope with the account's
-sheets and owner tables before the privacy policy is accepted. The right of
+`POST /api/auth/pre-consent` returns a 4.1 backup envelope with the account's
+sheets, archived sheets and owner tables before the privacy policy is
+accepted. The right of
 access does not depend on consent, so the export is available without it. The
-same envelope is built by **Backup All** from `GET /api/export` (sheets) and
-`GET /api/export?tables=1` (owner tables). Export is never truncated or
+same envelope is built by **Backup All** from `GET /api/export` (sheets),
+`GET /api/export?archived=1` (archived sheets) and `GET /api/export?tables=1`
+(owner tables). Export is never truncated or
 size-capped: the 8 MiB table and 20 MiB backup limits belong to import, and a
 data-subject export must not be refused for size.
 
