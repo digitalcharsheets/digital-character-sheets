@@ -55,7 +55,7 @@ export const enTranslations = {
   'dashboard.welcomePlayerCreate': 'Create character',
   'dashboard.welcomePlayerJoin': 'Join by code',
   'dashboard.welcomeNote':
-    'Tables and characters are always available from the dashboard and the profile menu. Picking a role never blocks the other path.',
+    'Tables and characters are always available from the dashboard: the full table list is on the Tables page, characters stay in Characters. Picking a role never blocks the other path.',
   'dashboard.welcomeDismiss': 'Skip the welcome',
   // ─── parties: shared role and card labels ───
   'parties.roleGm': 'GM',

@@ -12,8 +12,10 @@ the layout, the auth/session model and what happens at server start.
 
 The app is a **self-hosted Next.js application** intended to run on
 infrastructure you control. It has no database and no
-external backend: user profiles and character sheets are JSON files in a data
-directory, and the same Node process serves both the UI and the API.
+external backend: user profiles, character sheets, tables (parties) and their
+scenes are JSON files in a data directory, and the same Node process serves both
+the UI and the API. Cross-account data lives in `data/parties/` — the one entity
+read by several accounts; sheets stay under `users/<uid>/characters/`.
 
 Games and editions are **modules**: every sheet type, form, validator, demo,
 translations and export adapter lives under `src/games/<systemId>/`, and the
@@ -87,10 +89,16 @@ importer still accepts is summarised in
 ```
 src/
   app/                 Next.js App Router: pages + API route handlers
-    api/               HTTP API (auth, characters, admin, docs)
+    api/               HTTP API (auth, characters, admin, docs, parties, display)
     admin/             Admin panel page
+    tables/            Tables (parties): list, creation wizard, table screen
+    join/              Invite confirmation (`/join/<code>`)
+    display/           Public read-only table screen (`/display/<token>`)
+    archive/           Characters, tables and trash in one archive page
   components/          Host UI shell (header, sidebar, dialogs) + shadcn
-                       primitives; game sheets/sections live in src/games
+                       primitives; game sheets/sections live in src/games;
+                       table UI lives in components/parties
+  components/parties/  Dashboard tables, roster, docs, journal, invite, scenes
   context/             LocalAuthProvider, CharacterProvider, language
   games/               Game plugins (contract, generated registry,
                        dnd5e/dh1/dh2): a plugin folder owns its plugin.json,
@@ -99,8 +107,10 @@ src/
                        produced from the manifests
   lib/                 Server auth/session, storage, export, OpenAPI, schema,
                        game catalog and module access
+  lib/parties/         Party records, access/grants, invites, documents, scenes,
+                       display links and export
   instrumentation.ts   Runs startup maintenance when the server starts
-  hooks/               UI helpers (toasts, mobile, display settings)
+  hooks/               UI helpers (toasts, mobile, display settings, table polling)
 tests/
   unit/                Vitest: lib/API/storage/OpenAPI
   integration/         Vitest: mail flows through a loopback SMTP server
@@ -121,6 +131,14 @@ docs/                  This documentation
 | `/share/<token>` | Public read-only sheet from a bearer share link; no session, `noindex`/`no-store` |
 | `/character/<id>/history` | Owner-only change history for one sheet |
 | `/new`, `/new/manual` | Creation wizard (catalog pick / manual sheet) |
+| `/tables` | Table list (active by default, `?archived=1` is the read-only archive view) |
+| `/tables/new` | Game → edition → details; the edition is fixed on creation |
+| `/tables/[id]` | Table screen, role-aware (overview, roster, docs, journal, scenes, members, settings) |
+| `/tables/[id]/character/[memberId]/[characterId]` | Read-only sheet through a grant |
+| `/join/<code>` | Invite confirmation; membership is created only by `POST`, `GET` is a read-only preview |
+| `/archive` | Archive page: Characters → Tables → Trash (`?tab=`) |
+| `/display/<token>` | Public read-only table screen for a TV/tablet (bearer token, no sign-in) |
+| `/settings` | Profile, sessions («sign out everywhere»), account deletion |
 | `/login` | Sign in, registration and the two-step recovery |
 | `/settings` | Profile, sessions («sign out everywhere»), account deletion |
 | `/admin` | Administrator panel (HTML shell; data via `/api/admin/*`) |
@@ -131,9 +149,13 @@ docs/                  This documentation
 | `/error/<code>` | Informational page for a supported HTTP status (`400`, `401`, `403`, `409`, `413`, `429`, `500`, `503`); an unknown code is a real 404 |
 
 Sheet URLs are built by `characterPath()` in
-[`src/lib/routes.ts`](../src/lib/routes.ts); share URLs use `sharePath()`. There
-is deliberately no redirect from the old root `/<id>` route, so bookmarks of
-that form now answer `404`.
+[`src/lib/routes.ts`](../src/lib/routes.ts); share URLs use `sharePath()`, table
+routes use `tablesPath()`/`tablePath()`. There is deliberately no redirect from
+the old root `/<id>` route, so bookmarks of that form now answer `404`.
+
+`/display/<token>` is the only core page outside `AppFrame`: it is full-bleed,
+without the header, footer or width tokens, because it fills a TV or a tablet
+at the table (see [parties.md](parties.md)).
 
 ## Request flow
 

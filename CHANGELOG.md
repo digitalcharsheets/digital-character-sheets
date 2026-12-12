@@ -18,6 +18,13 @@ This file does not list plugin versions or game-specific changes after 0.7.0.
 Before 0.7.0, when plugins had no versions of their own, game changes were part
 of the app release and remain in the history below.
 
+**Release history note (2026-12-12).** Versions 0.39.0–0.42.1 were internal
+milestones of the table feature: they were verified and released to the stand
+but did not receive annotated release tags, so the tag history restarts with
+0.42.2/0.42.3. Their entries stay below as history. 0.42.2 is **defective**:
+the scene fixes it announced were not actually applied; they are corrected in
+0.42.3.
+
 ## [0.42.3] - 2026-12-12
 
 ### Fixed
@@ -585,6 +592,7 @@ of the app release and remain in the history below.
   disabled, while tabs, collapsible sections, popovers and dialogs stay
   usable.
 
+## [0.39.0] - 2026-12-10
 
 ### Added
 

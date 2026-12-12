@@ -32,7 +32,7 @@ invites, documents) is described in [api.md](api.md) and
 | `/tables/new` | Game → edition → details; the edition is fixed on creation |
 | `/tables/[id]` | Table screen, role-aware |
 | `/tables/[id]/character/[memberId]/[characterId]` | Read-only sheet through a grant |
-| `/join/[code]` | Join confirmation; the membership is created only by `POST` |
+| `/join/[code]` | Join confirmation: `GET ?code=` previews the table (name, edition, default access, `alreadyMember`) without mutating; membership is created only by `POST` |
 | `/archive` | Archive page in the order **Characters → Tables → Trash**; `?tab=archive\|tables\|trash` selects it |
 | `/display/[token]` | Public read-only screen for a TV/tablet (bearer token, no sign-in): active scene, party vitals, visible NPC/enemies and initiative; polls `/api/display/{token}` every 2.5 s with `ETag`, revokes and archives answer `404` |
 
@@ -114,12 +114,15 @@ code's `uses`.
 
 `/join/[code]` is a confirmation screen: `GET` renders it and never mutates.
 Membership is created by `POST /api/parties/join` with the code in the body, so
-a link preview or a click does not add a member. Unknown, expired and exhausted
-codes share one `404`; an existing member gets an idempotent `200`.
+a link preview or a click does not add a member. The page first asks
+`GET /api/parties/join?code=` for a read-only preview — table name, edition, the
+join-time default access and `alreadyMember` — and shows it above the button;
+the preview does not consume `uses`. Unknown, expired and exhausted codes share
+one `404`; an existing member gets an idempotent `200`.
 
 ## The table screen
 
-The selected tab is part of the address: `?tab=overview|characters|notes|handouts|journal|members|settings`.
+The selected tab is part of the address: `?tab=overview|characters|notes|handouts|journal|scenes|members|settings`.
 Opening a link or reloading the page restores the tab, an unknown or
 role-forbidden value falls back to **Overview** (a player never gets the GM
 notes tab, not even through a direct link). Switching tabs rewrites the address
@@ -194,10 +197,13 @@ the fields and keeps the choice for when the NPC becomes visible. **Remove from
 table** in the same dialog drops the NPC from the saved list. Both dialogs share
 one component, so the two kinds of grant cannot drift apart.
 
-The page polls the table card with an `ETag` every 30 seconds and the document
-panels on the same interval; a stale `304` costs no render, and a background
-error never replaces data that is already visible. Edits use `If-Match` with the
-document revision (`428` without it, `409` on a mismatch).
+The page polls the table card, roster, document panels and journal every **4 s**
+(`use-party-polling`): only while the tab is visible, one request in flight,
+`If-None-Match` with the `ETag` (`304` costs no render), and an
+`AbortController` on unmount or tab switch. A background error never replaces
+data that is already visible; `401` sends the user to sign-in, `403`/`404` stop
+polling and show the access error. Edits use `If-Match` with the document
+revision (`428` without it, `409` on a mismatch).
 
 Archived tables open read-only; see [Archived tables](#archived-tables). The
 read-only sheet is shared by the table view and a guest link: action buttons

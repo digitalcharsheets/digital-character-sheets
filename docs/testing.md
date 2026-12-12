@@ -313,10 +313,18 @@ fixtures take the first installed plugin, `PARTY_TEST_SYSTEM`):
 | `tests/unit/api/party-idor-read.test.ts` | read matrix owner/member/stranger/no session across the card, roster, notes, handouts, journal, invite status and the sheet; cross-party `partyId`/`memberId`/`characterId` answer `404`; the party list carries only memberships; malformed ids answer `400`; no uid in any `2xx` |
 | `tests/unit/api/party-idor-write.test.ts` | write matrix for `PATCH`, grants, notes/handouts/journal, invite, archive/restore and delete; a foreign `docId`/`sessionId` is not found inside the caller's party; the archived table is read-only |
 | `tests/unit/api/character-parties.test.ts` | owner-only `GET /api/characters/{id}/parties`, multi-table counts |
-| `tests/unit/api/party-join.test.ts` | `POST /join` idempotency and rate limit |
+| `tests/unit/api/party-join.test.ts` | `GET /join?code=` preview is non-mutating (no `uses` growth, no membership), `POST /join` idempotency and rate limit, `alreadyMember` |
 | `tests/unit/api/party-archive.test.ts` | owner-only archive/restore, `?archived=1` list split, `409 party_already_archived`/`party_not_archived`, `archivedBy` absent from every response, delete still moves to `.trash/parties`, no display route |
 | `tests/unit/api/party-archive-readonly.test.ts` | archived read-only matrix: `PATCH`, invite, grants, notes/handouts and journal writes answer `403 party_archived`; card, archive list, roster and the sheet through a grant stay readable for both roles; the owner still deletes to trash |
 | `tests/unit/api/party-archive-invite.test.ts` | an archived party cannot issue or revoke an invite (`403 party_archived`); the status read stays allowed and never returns the code |
+| `tests/unit/parties-scenes.test.ts`, `parties-scenes-lifecycle.test.ts`, `parties-scenes-order.test.ts` | scene schema v2, v1 migration, ids/paths, create/update/delete under the party lock, reorder, active scene, quarantined files, limits |
+| `tests/unit/parties-scenes-migration.test.ts` | v1 geometry flattened into v2 primitives on read through `getPartyScene` |
+| `tests/unit/scene-edit*.test.ts`, `scene-boolean.test.ts` | editor operations: move/resize/rotate, labels, tokens, initiative, line widths/dashes, one-shot polygon booleans |
+| `tests/unit/scene-save-body.test.ts`, `scene-draft-storage.test.ts` | `If-Match` helpers, saved revision reconciliation, sessionStorage draft restore/clear |
+| `tests/unit/display-view.test.ts` | public display allowlist: active scene, hidden tokens and `showHp:false` vitals filtered, NPC visibility, initiative rows, `ETag` body |
+| `tests/unit/export/portable-table-scenes.test.ts` | export 4.1 scenes (`characterId`, tokens, active scene), GM-note and unknown-field warnings |
+| `tests/unit/api/import-archived.test.ts` | archived sheets in the backup restore as active with the `archived_restored` warning |
+| `tests/unit/legal-tables.test.ts` | policy and terms name tables, recipients and retention in both locales; old false claim is gone |
 | `tests/unit/parties-trash.test.ts` | `PartyTrashMeta` (version/kind/`partyId`/retention), delete → `.trash/parties` + `.bak`, expired entry removed by cleanup, archive never auto-deleted, operator-restore fixture |
 | `tests/unit/parties-cascade.test.ts` | account deletion cascade (owned party trashed, membership and grants removed from other owners' parties, failures logged), character archive keeping grants and restoring access, no deadlock under `{locked:true}` |
 | `tests/unit/export/portable-table.test.ts` | owner-only portable table: no uid/member ids/invite hash, restricted visibility and owner attendance, grant limits, parser rejects bad modes/dates/member-id visibility, scenes/unknown fields only warn |

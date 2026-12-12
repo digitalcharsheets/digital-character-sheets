@@ -173,10 +173,13 @@ src/lib (session, storage, auth)    ← path and format validation
     cascade moves parties owned by the uid to `.trash/parties` (with a
     `meta.json`) and removes the uid's member record and grants from parties
     owned by someone else; other owners' parties are never deleted. Each
-    per-party failure is logged and does not abort the deletion. Restoring a
-    party is operator-only: the script refuses paths outside
-    `.trash/parties`, unsafe party ids and an existing `parties/<id>`
+    per-party failure is logged and does not abort the deletion. A party is
+    restored by its owner from the Trash tab
+    (`POST /api/parties/trash/{id}/restore`) or by the operator script; both
+    refuse paths outside `.trash/parties`, unsafe party ids and an existing
+    `parties/<id>`, and the owner restore also enforces the 20/50 quotas
     ([`cascade.ts`](../src/lib/parties/cascade.ts),
+    [`trash.ts`](../src/lib/parties/trash.ts),
     [`scripts/trash.mjs`](../scripts/trash.mjs)). Automatic trash cleanup
     deletes a party shadow copy only when it carries a valid `meta.json` with
     an elapsed `expiresAt`; an archive (`archivedAt`) lives in `data/parties`
@@ -190,8 +193,9 @@ src/lib (session, storage, auth)    ← path and format validation
     the notes/handouts/journal writes all answer `403 party_archived`
     ([`manage.ts`](../src/lib/parties/manage.ts),
     [`invites.ts`](../src/lib/parties/invites.ts),
-    [`docs.ts`](../src/lib/parties/docs.ts)). There is no display endpoint
-    yet, so an archived table cannot open a second screen by a missed flag.
+    [`docs.ts`](../src/lib/parties/docs.ts)). The public display link
+    (`/display/<token>`) answers the same `404` for an archived table, so the
+    archive cannot leak the screen by a missed flag.
 
 18. **An import creates only the importer's own data, with new ids.** The
     authenticated `POST /api/import` takes the owner from the session, never
