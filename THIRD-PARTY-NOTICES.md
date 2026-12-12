@@ -8,7 +8,7 @@ Digital Character Sheets распространяется по лицензии 
 Полные тексты лицензий лежат в самих пакетах
 (`node_modules/<пакет>/LICENSE*`).
 
-Всего пакетов: 936.
+Всего пакетов: 957.
 
 ## Сводка
 
@@ -28,8 +28,8 @@ Digital Character Sheets распространяется по лицензии 
 | CC0-1.0 | 1 |
 | ISC | 29 |
 | LGPL-3.0-or-later | 10 |
-| MIT | 809 |
-| MIT-0 | 2 |
+| MIT | 829 |
+| MIT-0 | 3 |
 | MPL-2.0 | 14 |
 | Python-2.0 | 1 |
 | Unlicense | 1 |
@@ -111,7 +111,7 @@ Digital Character Sheets распространяется по лицензии 
 | @fuma-translate/react | 1.0.2 | MIT | production |
 | @fumadocs/tailwind | 0.1.5 | MIT | production |
 | @fumari/image-size | 0.1.1 | MIT | production |
-| @hookform/resolvers | 7.0.10 | MIT | production |
+| @hookform/resolvers | 7.0.12 | MIT | production |
 | @humanfs/core | 0.19.2 | Apache-2.0 | development |
 | @humanfs/node | 0.16.8 | Apache-2.0 | development |
 | @humanfs/types | 0.15.0 | Apache-2.0 | development |
@@ -160,16 +160,28 @@ Digital Character Sheets распространяется по лицензии 
 | @minimistjs/subarg | 1.0.0 | MIT | development |
 | @napi-rs/wasm-runtime | 1.2.2 | MIT | development, optional |
 | @napi-rs/wasm-runtime | 1.2.7 | MIT | development, optional |
-| @next/env | 16.4.6 | MIT | production |
-| @next/eslint-plugin-next | 16.4.6 | MIT | development |
-| @next/swc-darwin-arm64 | 16.4.6 | MIT | production, optional |
-| @next/swc-darwin-x64 | 16.4.6 | MIT | production, optional |
-| @next/swc-linux-arm64-gnu | 16.4.6 | MIT | production, optional |
-| @next/swc-linux-arm64-musl | 16.4.6 | MIT | production, optional |
-| @next/swc-linux-x64-gnu | 16.4.6 | MIT | production, optional |
-| @next/swc-linux-x64-musl | 16.4.6 | MIT | production, optional |
-| @next/swc-win32-arm64-msvc | 16.4.6 | MIT | production, optional |
-| @next/swc-win32-x64-msvc | 16.4.6 | MIT | production, optional |
+| @next/env | 16.5.1 | MIT | production |
+| @next/eslint-plugin-next | 16.5.1 | MIT | development |
+| @next/safe-image-optimization | 0.0.5 | MIT | production |
+| @next/safe-image-optimization-darwin-arm64 | 0.0.5 | MIT | production, optional |
+| @next/safe-image-optimization-darwin-x64 | 0.0.5 | MIT | production, optional |
+| @next/safe-image-optimization-freebsd-wasm | 0.0.5 | MIT | production, optional |
+| @next/safe-image-optimization-linux-arm64-gnu | 0.0.5 | MIT | production, optional |
+| @next/safe-image-optimization-linux-arm64-musl | 0.0.5 | MIT | production, optional |
+| @next/safe-image-optimization-linux-riscv64-gnu | 0.0.5 | MIT | production, optional |
+| @next/safe-image-optimization-linux-x64-gnu | 0.0.5 | MIT | production, optional |
+| @next/safe-image-optimization-linux-x64-musl | 0.0.5 | MIT | production, optional |
+| @next/safe-image-optimization-webcontainers-wasm | 0.0.5 | MIT | production, optional |
+| @next/safe-image-optimization-win32-arm64-msvc | 0.0.5 | MIT | production, optional |
+| @next/safe-image-optimization-win32-x64-msvc | 0.0.5 | MIT | production, optional |
+| @next/swc-darwin-arm64 | 16.5.1 | MIT | production, optional |
+| @next/swc-darwin-x64 | 16.5.1 | MIT | production, optional |
+| @next/swc-linux-arm64-gnu | 16.5.1 | MIT | production, optional |
+| @next/swc-linux-arm64-musl | 16.5.1 | MIT | production, optional |
+| @next/swc-linux-x64-gnu | 16.5.1 | MIT | production, optional |
+| @next/swc-linux-x64-musl | 16.5.1 | MIT | production, optional |
+| @next/swc-win32-arm64-msvc | 16.5.1 | MIT | production, optional |
+| @next/swc-win32-x64-msvc | 16.5.1 | MIT | production, optional |
 | @nodelib/fs.scandir | 2.1.5 | MIT | development |
 | @nodelib/fs.stat | 2.0.5 | MIT | development |
 | @nodelib/fs.walk | 1.2.8 | MIT | development |
@@ -215,48 +227,61 @@ Digital Character Sheets распространяется по лицензии 
 | @oxc-resolver/binding-win32-arm64-msvc | 11.25.0 | MIT | development, optional |
 | @oxc-resolver/binding-win32-x64-msvc | 11.25.0 | MIT | development, optional |
 | @playwright/test | 1.65.2 | Apache-2.0 | production |
-| @radix-ui/number | 1.1.3 | MIT | production |
 | @radix-ui/primitive | 1.2.0 | MIT | production |
-| @radix-ui/react-accordion | 1.3.1 | MIT | production |
-| @radix-ui/react-arrow | 1.1.17 | MIT | production |
-| @radix-ui/react-checkbox | 1.4.1 | MIT | production |
-| @radix-ui/react-collapsible | 1.2.1 | MIT | production |
+| @radix-ui/react-accordion | 1.3.4 | MIT | production |
+| @radix-ui/react-arrow | 1.1.20 | MIT | production |
+| @radix-ui/react-checkbox | 1.4.4 | MIT | production |
+| @radix-ui/react-collapsible | 1.2.4 | MIT | production |
 | @radix-ui/react-collection | 1.2.0 | MIT | production |
+| @radix-ui/react-collection | 1.2.3 | MIT | production |
 | @radix-ui/react-compose-refs | 1.1.5 | MIT | production |
+| @radix-ui/react-compose-refs | 1.1.7 | MIT | production |
 | @radix-ui/react-context | 1.3.0 | MIT | production |
-| @radix-ui/react-dialog | 1.3.1 | MIT | production |
+| @radix-ui/react-context | 1.3.2 | MIT | production |
+| @radix-ui/react-dialog | 1.3.4 | MIT | production |
 | @radix-ui/react-direction | 1.2.0 | MIT | production |
+| @radix-ui/react-direction | 1.2.2 | MIT | production |
 | @radix-ui/react-dismissable-layer | 1.2.1 | MIT | production |
-| @radix-ui/react-dropdown-menu | 2.2.1 | MIT | production |
-| @radix-ui/react-focus-guards | 1.2.0 | MIT | production |
-| @radix-ui/react-focus-scope | 1.3.1 | MIT | production |
+| @radix-ui/react-dismissable-layer | 1.2.4 | MIT | production |
+| @radix-ui/react-dropdown-menu | 2.2.4 | MIT | production |
+| @radix-ui/react-focus-guards | 1.2.2 | MIT | production |
+| @radix-ui/react-focus-scope | 1.3.4 | MIT | production |
 | @radix-ui/react-id | 1.1.4 | MIT | production |
-| @radix-ui/react-label | 2.1.17 | MIT | production |
-| @radix-ui/react-menu | 2.2.1 | MIT | production |
+| @radix-ui/react-id | 1.1.6 | MIT | production |
+| @radix-ui/react-label | 2.1.20 | MIT | production |
+| @radix-ui/react-menu | 2.2.4 | MIT | production |
 | @radix-ui/react-navigation-menu | 1.4.1 | MIT | production |
-| @radix-ui/react-popover | 1.3.1 | MIT | production |
-| @radix-ui/react-popper | 1.4.0 | MIT | production |
-| @radix-ui/react-portal | 1.2.0 | MIT | production |
+| @radix-ui/react-popover | 1.3.4 | MIT | production |
+| @radix-ui/react-popper | 1.4.3 | MIT | production |
+| @radix-ui/react-portal | 1.2.3 | MIT | production |
 | @radix-ui/react-presence | 1.1.11 | MIT | production |
+| @radix-ui/react-presence | 1.1.13 | MIT | production |
 | @radix-ui/react-primitive | 2.2.0 | MIT | production |
-| @radix-ui/react-roving-focus | 1.2.1 | MIT | production |
-| @radix-ui/react-scroll-area | 1.4.0 | MIT | production |
-| @radix-ui/react-select | 2.4.1 | MIT | production |
-| @radix-ui/react-separator | 1.2.0 | MIT | production |
+| @radix-ui/react-primitive | 2.2.3 | MIT | production |
+| @radix-ui/react-roving-focus | 1.2.4 | MIT | production |
+| @radix-ui/react-scroll-area | 1.4.3 | MIT | production |
+| @radix-ui/react-select | 2.4.4 | MIT | production |
+| @radix-ui/react-separator | 1.2.3 | MIT | production |
 | @radix-ui/react-slot | 1.5.0 | MIT | production |
-| @radix-ui/react-tabs | 1.2.1 | MIT | production |
-| @radix-ui/react-toast | 1.3.1 | MIT | production |
-| @radix-ui/react-tooltip | 1.4.1 | MIT | production |
+| @radix-ui/react-slot | 1.5.3 | MIT | production |
+| @radix-ui/react-tabs | 1.2.4 | MIT | production |
+| @radix-ui/react-toast | 1.3.4 | MIT | production |
+| @radix-ui/react-tooltip | 1.4.4 | MIT | production |
 | @radix-ui/react-use-callback-ref | 1.1.5 | MIT | production |
+| @radix-ui/react-use-callback-ref | 1.1.7 | MIT | production |
 | @radix-ui/react-use-controllable-state | 1.3.0 | MIT | production |
+| @radix-ui/react-use-controllable-state | 1.3.3 | MIT | production |
 | @radix-ui/react-use-effect-event | 0.0.5 | MIT | production |
-| @radix-ui/react-use-is-hydrated | 0.1.3 | MIT | production |
+| @radix-ui/react-use-effect-event | 0.0.7 | MIT | production |
+| @radix-ui/react-use-is-hydrated | 0.1.5 | MIT | production |
 | @radix-ui/react-use-layout-effect | 1.1.4 | MIT | production |
+| @radix-ui/react-use-layout-effect | 1.1.6 | MIT | production |
 | @radix-ui/react-use-previous | 1.1.4 | MIT | production |
-| @radix-ui/react-use-rect | 1.1.4 | MIT | production |
-| @radix-ui/react-use-size | 1.1.5 | MIT | production |
+| @radix-ui/react-use-size | 1.1.7 | MIT | production |
 | @radix-ui/react-visually-hidden | 1.2.13 | MIT | production |
-| @radix-ui/rect | 1.1.3 | MIT | production |
+| @radix-ui/react-visually-hidden | 1.2.16 | MIT | production |
+| @radix-ui/utils | 0.0.5 | MIT | production |
+| @ramka/react | 0.1.1 | MIT | production |
 | @rolldown/binding-android-arm-eabi | 1.2.18 | MIT | production, optional |
 | @rolldown/binding-android-arm64 | 1.2.18 | MIT | production, optional |
 | @rolldown/binding-darwin-arm64 | 1.2.18 | MIT | production, optional |
@@ -274,11 +299,11 @@ Digital Character Sheets распространяется по лицензии 
 | @rolldown/binding-win32-x64-msvc | 1.2.18 | MIT | production, optional |
 | @rolldown/pluginutils | 1.1.0 | MIT | production |
 | @rtsao/scc | 1.1.0 | MIT | development |
-| @scalar/client-side-rendering | 0.4.27 | MIT | production |
-| @scalar/helpers | 0.21.0 | MIT | production |
-| @scalar/nextjs-api-reference | 0.12.26 | MIT | production |
-| @scalar/schemas | 0.22.1 | MIT | production |
-| @scalar/types | 0.34.1 | MIT | production |
+| @scalar/client-side-rendering | 0.4.29 | MIT | production |
+| @scalar/helpers | 0.21.2 | MIT | production |
+| @scalar/nextjs-api-reference | 0.12.28 | MIT | production |
+| @scalar/schemas | 0.23.0 | MIT | production |
+| @scalar/types | 0.35.0 | MIT | production |
 | @scalar/validation | 0.6.9 | MIT | production |
 | @shikijs/core | 4.6.0 | MIT | production |
 | @shikijs/engine-javascript | 4.6.0 | MIT | production |
@@ -290,7 +315,7 @@ Digital Character Sheets распространяется по лицензии 
 | @shikijs/vscode-textmate | 10.1.0 | MIT | production |
 | @standard-schema/spec | 1.1.0 | MIT | production |
 | @standard-schema/utils | 0.3.0 | MIT | production |
-| @swc/helpers | 0.5.23 | Apache-2.0 | production |
+| @swc/helpers | 0.5.24 | Apache-2.0 | production |
 | @tailwindcss/node | 4.3.5 | MIT | development |
 | @tailwindcss/oxide | 4.3.5 | MIT | development |
 | @tailwindcss/oxide-android-arm64 | 4.3.5 | MIT | development, optional |
@@ -382,7 +407,6 @@ Digital Character Sheets распространяется по лицензии 
 | ansi-regex | 5.0.1 | MIT | development |
 | ansi-styles | 4.3.0 | MIT | development |
 | argparse | 2.0.1 | Python-2.0 | development |
-| aria-hidden | 1.2.4 | MIT | production |
 | aria-query | 5.3.2 | Apache-2.0 | development |
 | array-buffer-byte-length | 1.0.2 | MIT | development |
 | array-includes | 3.2.0 | MIT | development |
@@ -492,7 +516,7 @@ Digital Character Sheets распространяется по лицензии 
 | escape-string-regexp | 4.0.0 | MIT | development |
 | escape-string-regexp | 5.0.0 | MIT | production |
 | eslint | 9.39.5 | MIT | development |
-| eslint-config-next | 16.4.6 | MIT | development |
+| eslint-config-next | 16.5.1 | MIT | development |
 | eslint-import-resolver-node | 0.3.10 | MIT | development |
 | eslint-import-resolver-typescript | 3.10.1 | ISC | development |
 | eslint-module-utils | 2.14.0 | MIT | development |
@@ -538,12 +562,11 @@ Digital Character Sheets распространяется по лицензии 
 | for-each | 0.3.5 | MIT | development |
 | form-data | 4.0.6 | MIT | development |
 | formatly | 0.12.3 | MIT | development |
-| framer-motion | 14.14.0 | MIT | production |
 | fs-extra | 11.4.1 | MIT | development |
 | fsevents | 2.3.3 | MIT | production, optional |
-| fumadocs-core | 16.19.8 | MIT | production |
+| fumadocs-core | 16.20.1 | MIT | production |
 | fumadocs-mdx | 15.6.4 | MIT | production |
-| fumadocs-ui | 16.19.8 | MIT | production |
+| fumadocs-ui | 16.20.1 | MIT | production |
 | function-bind | 1.1.2 | MIT | development |
 | function.prototype.name | 1.2.0 | MIT | development |
 | functions-have-names | 1.2.3 | MIT | development |
@@ -554,7 +577,7 @@ Digital Character Sheets распространяется по лицензии 
 | get-proto | 1.0.1 | MIT | development |
 | get-stream | 5.2.0 | MIT | development |
 | get-symbol-description | 1.1.0 | MIT | development |
-| get-tsconfig | 4.14.3 | MIT | development |
+| get-tsconfig | 4.14.6 | MIT | development |
 | github-slugger | 2.0.0 | ISC | production |
 | glob-parent | 5.1.2 | ISC | development |
 | glob-parent | 6.0.2 | ISC | development |
@@ -652,7 +675,7 @@ Digital Character Sheets распространяется по лицензии 
 | jstransformer | 1.0.0 | MIT | development |
 | jsx-ast-utils | 3.3.5 | MIT | development |
 | keyv | 4.5.4 | MIT | development |
-| knip | 6.53.0 | ISC | development |
+| knip | 6.54.0 | ISC | development |
 | language-subtag-registry | 0.3.23 | CC0-1.0 | development |
 | language-tags | 1.0.9 | MIT | development |
 | levn | 0.4.1 | MIT | development |
@@ -676,7 +699,7 @@ Digital Character Sheets распространяется по лицензии 
 | longest-streak | 3.1.0 | MIT | production |
 | loose-envify | 1.4.0 | MIT | development |
 | lru-cache | 5.1.1 | ISC | development |
-| lucide-react | 1.86.0 | ISC | production |
+| lucide-react | 1.89.0 | ISC | production |
 | magic-string | 1.4.5 | MIT | production |
 | manage-path | 2.0.0 | MIT | development |
 | markdown-extensions | 2.0.0 | MIT | production |
@@ -744,20 +767,18 @@ Digital Character Sheets распространяется по лицензии 
 | minimatch | 11.0.8 | BlueOak-1.0.0 | development |
 | minimatch | 3.1.5 | ISC | development |
 | minimist | 1.2.8 | MIT | development |
-| motion | 14.14.0 | MIT | production |
-| motion-dom | 14.14.0 | MIT | production |
-| motion-utils | 14.7.0 | MIT | production |
 | ms | 2.1.3 | MIT | production |
 | nanoid | 3.3.20 | MIT | production |
 | nanoid | 6.0.2 | MIT | production |
 | napi-postinstall | 0.3.8 | MIT | development |
 | natural-compare | 1.4.0 | MIT | development |
-| next | 16.4.6 | MIT | production |
+| next | 16.5.1 | MIT | production |
 | next-themes | 0.4.6 | MIT | production |
 | node-exports-info | 1.6.2 | MIT | development |
 | node-releases | 2.0.63 | MIT | development |
 | node-sarif-builder | 4.1.0 | MIT | development |
-| nodemailer | 10.6.2 | MIT-0 | production |
+| nodemailer | 10.6.3 | MIT-0 | development |
+| nodemailer | 10.6.5 | MIT-0 | production |
 | npm-run-path | 4.0.1 | MIT | development |
 | npm-to-yarn | 3.2.0 | MIT | production |
 | object-assign | 4.1.1 | MIT | development |
@@ -798,7 +819,7 @@ Digital Character Sheets распространяется по лицензии 
 | postcss | 8.5.32 | MIT | production |
 | postcss | 8.5.34 | MIT | production |
 | prelude-ls | 1.2.1 | MIT | development |
-| prettier | 3.10.1 | MIT | development |
+| prettier | 3.10.2 | MIT | development |
 | prettier-plugin-tailwindcss | 0.8.1 | MIT | development |
 | pretty-bytes | 5.6.0 | MIT | development |
 | progress | 2.0.3 | MIT | development |
@@ -823,7 +844,7 @@ Digital Character Sheets распространяется по лицензии 
 | queue-microtask | 1.2.3 | MIT | development |
 | react | 19.3.1 | MIT | production |
 | react-dom | 19.3.1 | MIT | production |
-| react-hook-form | 7.92.0 | MIT | production |
+| react-hook-form | 7.93.0 | MIT | production |
 | react-is | 16.13.1 | MIT | development |
 | react-markdown | 10.1.0 | MIT | production |
 | react-remove-scroll | 2.7.2 | MIT | production |
@@ -878,7 +899,7 @@ Digital Character Sheets распространяется по лицензии 
 | side-channel-weakmap | 1.0.2 | MIT | development |
 | signal-exit | 3.0.7 | ISC | development |
 | smol-toml | 1.9.1 | BSD-3-Clause | development |
-| smtp-server | 3.21.8 | MIT-0 | development |
+| smtp-server | 3.21.9 | MIT-0 | development |
 | source-map | 0.7.6 | BSD-3-Clause | production |
 | source-map-js | 1.3.0 | BSD-3-Clause | production |
 | space-separated-tokens | 2.0.2 | MIT | production |
