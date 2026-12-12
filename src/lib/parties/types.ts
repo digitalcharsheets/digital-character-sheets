@@ -1,4 +1,4 @@
-import type { PartySummaryData } from '@/games/types';
+import type { PartySummaryData, PartySummaryFact } from '@/games/types';
 import type { SharePermissions } from '@/lib/share-permissions';
 
 import type {
@@ -235,6 +235,8 @@ export interface DisplayConditionView {
   labelKey: string;
   value?: string;
   tone?: 'success' | 'warning' | 'destructive' | 'info' | 'secondary';
+  /** Полный перечень для `title`; поле не переводится. */
+  title?: string;
 }
 
 /** Карточка персонажа игрока на экране: виталии без полного листа. */
@@ -246,6 +248,8 @@ export interface DisplayPartyCardView {
   characterName: string;
   subtitleKey?: string;
   subtitleValues?: Record<string, string | number>;
+  /** Переводимые факты подзаголовка (бэкграунд, роль, ранг). */
+  subtitleParts?: readonly PartySummaryFact[];
   vitals: DisplayVitalView[];
   conditions?: DisplayConditionView[];
 }

@@ -57,6 +57,16 @@ export function homeWorldLabel(id: string, t: Translate): string {
   return label(HOME_WORLD_KEYS, id, t);
 }
 
+/** Ключ словаря бэкграунда без переводчика: нужен серверной витрине стола. */
+export function backgroundKey(id: string): string | undefined {
+  return BACKGROUND_KEYS.get(id);
+}
+
+/** Ключ словаря роли без переводчика: нужен серверной витрине стола. */
+export function roleKey(id: string): string | undefined {
+  return ROLE_KEYS.get(id);
+}
+
 export function backgroundLabel(id: string, t: Translate): string {
   return label(BACKGROUND_KEYS, id, t);
 }

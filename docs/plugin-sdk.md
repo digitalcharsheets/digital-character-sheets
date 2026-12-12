@@ -338,10 +338,15 @@ Rules:
 - `matchesLegacyImport` / `legacyImportName` / `convertLegacyImport` — optional
   Firestore/2.x converter for your game, used by the offline migration (the old
   `/api/import` endpoint was removed).
-- `partySummary(character)` (SDK 1.7, optional) — the table showcase: a
-  `subtitleKey`, up to three vitals (`{ id, labelKey, value }`) and up to five
-  conditions (`{ id, labelKey, value?, tone? }`). Labels are keys of the plugin
-  dictionary; the host translates them with `tUnsafe`. The contract has no
+- `partySummary(character)` (SDK 1.7, extended in 1.8, optional) — the table
+  showcase: up to three vitals (`{ id, labelKey, value }`) and up to five
+  conditions (`{ id, labelKey, value?, tone?, title? }`). For the subtitle use
+  `subtitleParts` (SDK 1.8) — an array of translatable facts
+  (`{ labelKey?, valueKey?, value? }`) joined with ` · ` by the host, e.g.
+  `Адептус Механикус · Мудрец`; the older `subtitleKey`/`subtitleValues` pair
+  stays for plain templates. Labels are keys of the plugin dictionary; the
+  host translates them with `tUnsafe`. `title` on a condition is free text for
+  the tooltip (for example, the full list behind a “+N” overflow badge). The contract has no
   `initiative` field (turn order belongs to the display phase). The table's
   roster endpoint calls it server-side from the sheet it already reads, so a
   plugin without the hook still renders the visit card. Gate:

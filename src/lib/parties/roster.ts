@@ -190,6 +190,9 @@ export async function buildDisplayPartyCards(
       ...(summary.subtitleValues === undefined
         ? {}
         : { subtitleValues: summary.subtitleValues }),
+      ...(summary.subtitleParts === undefined
+        ? {}
+        : { subtitleParts: summary.subtitleParts }),
       vitals: summary.vitals.map((vital) => ({ ...vital })),
       ...(summary.conditions === undefined
         ? {}

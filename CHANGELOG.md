@@ -25,6 +25,23 @@ but did not receive annotated release tags, so the tag history restarts with
 the scene fixes it announced were not actually applied; they are corrected in
 0.42.3.
 
+## [Unreleased]
+
+### Added
+
+- **Visit cards on the table show a translated background and role.** The
+  `partySummary` contract gained `subtitleParts`: an array of translatable
+  facts (`labelKey?`, `valueKey?`, `value?`) that the host joins with ` · `.
+  Dark Heresy 2e now shows `Adeptus Mechanicus · Sage` instead of the raw
+  `Роль: sage` id, Dark Heresy 1e shows the home world and rank, and the public
+  display screen renders the same facts.
+- **Critical conditions no longer disappear behind the five-badge cap.**
+  Both Dark Heresy editions show up to four critical wounds plus a “+N”
+  overflow badge whose `title` lists every hidden name; the duplicate fatigue
+  badge is gone, since fatigue already has its own vital tile. The contract
+  gained an optional free-text `title` on a summary condition.
+- Plugin SDK 1.8 (additive).
+
 ## [0.44.0] - 2026-12-12
 
 ### Added

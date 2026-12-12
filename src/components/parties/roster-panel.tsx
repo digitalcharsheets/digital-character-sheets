@@ -22,6 +22,8 @@ import type {
 } from '@/lib/parties/types';
 import { characterPath, tableCharacterPath } from '@/lib/routes';
 
+import { SummarySubtitle } from './summary-subtitle';
+
 /**
  * ─── LANDMARK: PARTY ROSTER ────────────────────────────────────────────────
  * Визитки состава: имя персонажа, кто его ведёт и доступ. Карточка не тянет
@@ -361,14 +363,12 @@ function RosterCard({
 
         {entry.summary && (
           <div className="space-y-1.5">
-            {entry.summary.subtitleKey && (
-              <p className="text-muted-foreground text-xs">
-                {tUnsafe(
-                  entry.summary.subtitleKey,
-                  entry.summary.subtitleValues,
-                )}
-              </p>
-            )}
+            <SummarySubtitle
+              facts={entry.summary.subtitleParts}
+              subtitleKey={entry.summary.subtitleKey}
+              subtitleValues={entry.summary.subtitleValues}
+              className="text-muted-foreground text-xs"
+            />
             <div className="grid grid-cols-3 gap-1.5">
               {entry.summary.vitals.slice(0, 3).map((vital) => (
                 <div
@@ -389,6 +389,7 @@ function RosterCard({
                     <Badge
                       key={condition.id}
                       variant={condition.tone ?? 'secondary'}
+                      title={condition.title}
                     >
                       {tUnsafe(condition.labelKey)}
                       {condition.value ? ` ${condition.value}` : ''}

@@ -552,11 +552,38 @@ export interface PartySummaryCondition {
   labelKey: string;
   value?: string;
   tone?: 'success' | 'warning' | 'destructive' | 'info' | 'secondary';
+  /**
+   * Свободный текст для `title`: полный перечень или пояснение, которое не
+   * помещается в бейдж. Сюда можно класть имена состояний как есть — ядро не
+   * переводит это поле.
+   */
+  title?: string;
+}
+
+/**
+ * Один переводимый факт подзаголовка визитки: подпись и значение — ключи
+ * словаря плагина. Нужен там, где значение хранится как смысловой id
+ * (`background: 'adeptus-mechanicus'`), а не как готовая строка: сервер
+ * витрины не знает локаль, а карточка обязана показать «Адептус Механикус».
+ */
+export interface PartySummaryFact {
+  /** Подпись («Бэкграунд»); необязательна, в видимом тексте не выводится. */
+  labelKey?: string;
+  /** Ключ словаря для значения. */
+  valueKey?: string;
+  /** Значение как есть, когда ключа нет (legacy/неизвестный id). */
+  value?: string;
 }
 
 export interface PartySummaryData {
   subtitleKey?: string;
   subtitleValues?: Record<string, string | number>;
+  /**
+   * Подзаголовок из нескольких переводимых фактов; ядро соединяет значения
+   * через « · » (например, «Адептус Механикус · Мудрец»). Приоритетнее
+   * `subtitleKey`/`subtitleValues`; сами подписи уходят в `title`/`aria`.
+   */
+  subtitleParts?: readonly PartySummaryFact[];
   /** Не больше трёх: витрина, а не лист. */
   vitals: readonly PartySummaryVital[];
   /** Не больше пяти: состояния/раны/эффекты. */

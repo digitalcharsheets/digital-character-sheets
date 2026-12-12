@@ -1,6 +1,7 @@
 'use client';
 
 import { SCENE_PALETTE } from '@/components/parties/scene-palette';
+import { SummarySubtitle } from '@/components/parties/summary-subtitle';
 import { Badge } from '@/components/ui/badge';
 import { useTranslation } from '@/context/language-context';
 import { avatarColor } from '@/lib/avatar';
@@ -101,7 +102,7 @@ export function DisplayPartyPanel({
   cards: DisplayPartyCardView[];
   turnMemberId: string | null;
 }) {
-  const { t, tUnsafe } = useTranslation();
+  const { t } = useTranslation();
 
   return (
     <aside
@@ -146,11 +147,12 @@ export function DisplayPartyPanel({
                   <p className="text-muted-foreground truncate text-xs">
                     {card.memberName}
                   </p>
-                  {card.subtitleKey ? (
-                    <p className="text-muted-foreground truncate text-xs">
-                      {tUnsafe(card.subtitleKey, card.subtitleValues)}
-                    </p>
-                  ) : null}
+                  <SummarySubtitle
+                    facts={card.subtitleParts}
+                    subtitleKey={card.subtitleKey}
+                    subtitleValues={card.subtitleValues}
+                    className="text-muted-foreground truncate text-xs"
+                  />
                   <HpBar vitals={card.vitals} />
                   <OtherVitals vitals={card.vitals} />
                   <Conditions conditions={card.conditions} />

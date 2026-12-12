@@ -58,6 +58,16 @@ describe('partySummary плагинов', () => {
       if (summary.subtitleKey) {
         expect(keys[summary.subtitleKey], summary.subtitleKey).toBeTruthy();
       }
+      for (const fact of summary.subtitleParts ?? []) {
+        if (fact.labelKey)
+          expect(keys[fact.labelKey], fact.labelKey).toBeTruthy();
+        if (fact.valueKey)
+          expect(keys[fact.valueKey], fact.valueKey).toBeTruthy();
+        expect(
+          fact.valueKey || fact.value,
+          'у факта есть значение',
+        ).toBeTruthy();
+      }
       for (const vital of summary.vitals) {
         expect(keys[vital.labelKey], vital.labelKey).toBeTruthy();
         expect(vital.value).not.toBe('');

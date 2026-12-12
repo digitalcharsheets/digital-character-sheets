@@ -332,10 +332,16 @@ is owner-only: a GM reading the sheet through a grant does not receive it.
 ## partySummary
 
 The table screen shows a compact sheet summary. It is an optional plugin
-contract (`GameModule#partySummary`): the plugin returns a subtitle, up to three
-vitals and up to five conditions as dictionary keys and values. The host does
-not know where a particular edition keeps HP, wounds or conditions, and the
-contract has no `initiative` field — turn order belongs to the display phase.
+contract (`GameModule#partySummary`): the plugin returns up to three vitals and
+up to five conditions as dictionary keys and values, plus a subtitle. The
+subtitle is either `subtitleParts` — translatable facts (`labelKey?`,
+`valueKey?`, `value?`) joined with ` · ` by the host, e.g. a translated
+`Adeptus Mechanicus · Sage` instead of a raw `role: sage` id — or the older
+plain `subtitleKey`/`subtitleValues` template. A condition may carry a free-text
+`title` for its tooltip (for example, the full list behind a “+N” overflow
+badge). The host does not know where a particular edition keeps HP, wounds or
+conditions, and the contract has no `initiative` field — turn order belongs to
+the display phase.
 
 The roster endpoint computes the summary server-side from the sheet it already
 reads for the visit card, so the UI does not issue one extra request per member.
