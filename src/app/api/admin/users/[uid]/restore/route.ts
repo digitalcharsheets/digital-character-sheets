@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 
+import { restoreUserByAdmin } from '@/lib/admin';
 import { requireAdminSudo } from '@/lib/admin-auth';
 import type { AdminActionReason } from '@/lib/admin-types';
-import { restoreUserByAdmin } from '@/lib/admin-users';
 import { jsonError } from '@/lib/api/respond';
 
 function statusForReason(reason?: AdminActionReason): number {

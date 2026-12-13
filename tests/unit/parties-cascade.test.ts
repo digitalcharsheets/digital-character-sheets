@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DELETE as purgeTrashEntryRoute } from '@/app/api/characters/trash/[id]/route';
 import { GET as partyCharacterGet } from '@/app/api/parties/[id]/characters/[memberId]/[characterId]/route';
 import { GET as rosterGet } from '@/app/api/parties/[id]/characters/route';
-import { deleteUserByAdmin } from '@/lib/admin-users';
+import { deleteUserByAdmin } from '@/lib/admin';
 import {
   archiveCharacterFromServer,
   saveCharacterToServer,

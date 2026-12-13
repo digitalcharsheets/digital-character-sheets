@@ -18,7 +18,7 @@ import {
   deleteUserByAdmin,
   restoreUserByAdmin,
   updateUserByAdmin,
-} from '@/lib/admin-users';
+} from '@/lib/admin';
 import { resetWriteSeqGuard } from '@/lib/characters';
 import { getAccountReservationsFile, getAccountTrashDir } from '@/lib/data-dir';
 import { withDataLock } from '@/lib/data-lock';

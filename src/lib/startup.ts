@@ -11,7 +11,7 @@ import {
 import {
   pruneAccountReservations,
   rebuildAccountReservations,
-} from './account-reservations';
+} from '@/lib/identity';
 import { ensureServiceAdmin, type ServiceAdminReport } from './admin-bootstrap';
 import { getDataDir } from './data-dir';
 import {

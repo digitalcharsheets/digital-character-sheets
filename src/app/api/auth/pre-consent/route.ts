@@ -7,7 +7,6 @@ import {
   listArchivedCharacters,
   toPortableCharacter,
 } from '@/lib/characters';
-import { buildBackupEnvelope } from '@/lib/export-shared';
 import { authenticateUser, deleteUserAccount } from '@/lib/identity';
 import { isConsentCurrent } from '@/lib/legal/consent-gate';
 import { latestConsent } from '@/lib/legal/consents';
@@ -18,7 +17,8 @@ import {
   rateLimitKey,
 } from '@/lib/security/rate-limit';
 import { sessionCookieName } from '@/lib/session';
-import { listOwnerPortableTables } from '@/lib/transfer/party-export';
+import { listOwnerPortableTables } from '@/lib/transfer';
+import { buildBackupEnvelope } from '@/lib/transfer/shared';
 
 /**
  * ─── LANDMARK: PRE-CONSENT DATA RIGHTS ─────────────────────────────────────

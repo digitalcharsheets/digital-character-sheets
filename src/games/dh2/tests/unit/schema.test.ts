@@ -12,7 +12,7 @@ import {
   normalizeCharacterRecord,
   type NormalizeCharactersReport,
 } from '@/lib/characters';
-import { parseExportPayload } from '@/lib/export-utils';
+import { parseExportPayload } from '@/lib/transfer/shared';
 
 import { removeDir, useTempDataDir } from '@tests/support';
 

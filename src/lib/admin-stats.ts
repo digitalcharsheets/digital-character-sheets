@@ -2,7 +2,7 @@ import fs from 'fs/promises';
 import os from 'os';
 
 import type { AdminOverview } from './admin-types';
-import { listUsersForAdmin } from './admin-users';
+import { listUsersForAdmin } from './admin';
 import { getDataDir } from './data-dir';
 import { summarizeSessions } from './security/sessions';
 

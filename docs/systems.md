@@ -27,7 +27,7 @@ is in [architecture.md](architecture.md); this page says what the folders mean.
 | **scene** | Vector scenes: document model, limits, validation, edit operations, renderer and editor panels | `@/lib/scene` (`src/lib/scene/index.ts`), `src/components/scene/`, persistence `src/lib/parties/scenes.ts` | kernel, ui-kit | enforced |
 | **display** | The public TV screen: link policy, payload allowlist, rate limits, screen UI | `@/lib/display` (`src/lib/display/index.ts`), `src/components/display/`, `/display/<token>`, `/api/display/<token>` | kernel, scene, parties (read-only), games (contract) | enforced |
 | **identity/auth** | Accounts, sessions, two-step sign-in, TOTP, recovery, sudo window, reservations | `@/lib/identity` (`src/lib/identity/index.ts`), `src/lib/auth/`, `src/lib/{totp-service,account-reservations,email-otp-service}.ts`, `/api/auth/**` | kernel, mail, characters, parties, compliance | enforced |
-| **admin/ops** | Admin panel and API: users, roles, site settings, games catalog, mail status | `src/lib/admin-*.ts`, `src/components/admin/`, `/admin`, `/api/admin/**` | kernel, identity, mail, games (contract) | documented |
+| **admin/ops** | Admin panel and API: users, roles, site settings, games catalog, mail status | `@/lib/admin` (`src/lib/admin/index.ts`), `src/lib/admin-*.ts`, `src/components/admin/`, `/admin`, `/api/admin/**` | kernel, identity, mail, characters, parties, games (contract), ui-kit | enforced |
 | **mail** | Optional email channel: queue, campaigns, letters, bounce/consent rules | `@/lib/mail` (`src/lib/mail/index.ts`), `/api/auth/email*`, `/api/admin/mail/**` | kernel | enforced |
 | **compliance** | Privacy/terms texts, consent gate, privacy versions, legal scan tooling | `src/lib/legal/`, `scripts/legal/`, [security.md](security.md), [go-live.md](go-live.md) | kernel | documented |
 | **transfer** | Portable JSON/Excel export and import, limits and error reasons, export manifest, owner-table export | `src/lib/portable-table.ts`, `src/lib/import-service.ts`, `src/lib/export-*.ts`, `src/lib/transfer/` (`party-export.ts`, `export-manifest.ts`), `src/components/transfer/`, `/api/export*`, `/api/import` | kernel, characters, parties, scene | documented |
@@ -169,16 +169,16 @@ name is filled in as the team grows.
 
 ## Enforcement snapshot (2026-12-13)
 
-Eight systems are `enforced` today: `kernel`, `scene`, `display`, `parties`,
-`characters`, `identity`, `mail` and `api-contract`. Six are `documented` and
-join the gate in wave 3 — `admin` and `transfer` with a new public entry, while
-`ui-kit`, `games`, `compliance` and `engineering-meta` keep their current
+Nine systems are `enforced` today: `kernel`, `scene`, `display`, `parties`,
+`characters`, `identity`, `mail`, `admin` and `api-contract`. Five are
+`documented` and join the gate in wave 3 — `transfer` with a new public entry,
+while `ui-kit`, `games`, `compliance` and `engineering-meta` keep their current
 status.
 
 The project-wide allowlist is **empty**. Every violation found so far is fixed:
 `parties`, `display`, `characters`, `identity` and `mail` have no entries, the
 display/parties cycle is gone, the scene adapter lives in the scene engine, and
-the table export moved to the transfer system. Budget exceptions are 8, all
+the table export moved to the transfer system. Budget exceptions are 7, all
 ratchet ceilings that may only shrink.
 
 ## Related

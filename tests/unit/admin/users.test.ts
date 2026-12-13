@@ -15,7 +15,7 @@ import { GET as adminUsersGet } from '@/app/api/admin/users/route';
 import { POST as loginRoute } from '@/app/api/auth/route';
 import { GET as sessionRoute } from '@/app/api/auth/session/route';
 import { GET as charactersGet } from '@/app/api/characters/route';
-import { deleteUserByAdmin, updateUserByAdmin } from '@/lib/admin-users';
+import { deleteUserByAdmin, updateUserByAdmin } from '@/lib/admin';
 import { resetWriteSeqGuard, saveCharacterToServer } from '@/lib/characters';
 import { getAccountTrashDir } from '@/lib/data-dir';
 import { authenticateUser } from '@/lib/identity';

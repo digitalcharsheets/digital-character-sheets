@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 
+import { listCharactersForAdmin } from '@/lib/admin';
 import { requireAdmin } from '@/lib/admin-auth';
-import { listCharactersForAdmin } from '@/lib/admin-users';
 import { jsonError } from '@/lib/api/respond';
 
 /**

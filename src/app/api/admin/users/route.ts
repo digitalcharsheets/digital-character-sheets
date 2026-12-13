@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
 
-import { requireAdmin, requireAdminSudo } from '@/lib/admin-auth';
-import type { AdminActionReason, AdminUserStatus } from '@/lib/admin-types';
 import {
   createUserByAdmin,
   listUsersForAdmin,
   type AdminUsersSort,
-} from '@/lib/admin-users';
+} from '@/lib/admin';
+import { requireAdmin, requireAdminSudo } from '@/lib/admin-auth';
+import type { AdminActionReason, AdminUserStatus } from '@/lib/admin-types';
 import { jsonError } from '@/lib/api/respond';
 import { isUserRole } from '@/lib/user-role';
 

@@ -42,7 +42,7 @@ import { useUISettings } from '@/hooks/use-ui-settings';
 import {
   DEFAULT_EXPORT_CONFIG,
   exportCharacterToJSON,
-} from '@/lib/export-utils';
+} from '@/lib/transfer/shared';
 import { resolveHostTheme } from '@/lib/game-theme';
 import {
   characterPath,

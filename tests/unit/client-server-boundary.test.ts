@@ -15,7 +15,7 @@ import { describe, expect, it } from 'vitest';
 const ROOTS = ['src/app', 'src/components', 'src/context', 'src/hooks'];
 const CLIENT = /^\s*['"]use client['"]/;
 const SERVER_MODULE =
-  /^@\/lib\/(security\/(password|scrypt|phrase)|identity|characters|session|user-schema|user-index|shares|admin-users|admin-auth|character-history|character-schema|game-catalog)$/;
+  /^@\/lib\/(security\/(password|scrypt|phrase)|identity|characters|session|user-schema|user-index|shares|admin|admin-auth|character-history|character-schema|game-catalog)$/;
 const NODE_MODULE = /^(node:)?(fs|crypto|util|path|os)$/;
 
 function walk(dir: string): string[] {

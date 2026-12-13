@@ -54,7 +54,7 @@ describe('GET /api/admin/users — фильтры и страницы', () => {
     const admin = await seedAdmin();
     await seedUser('hero');
     const blocked = await seedUser('blocked-hero');
-    const { updateUserByAdmin } = await import('@/lib/admin-users');
+    const { updateUserByAdmin } = await import('@/lib/admin');
     expect(
       (await updateUserByAdmin(admin.uid, blocked.uid, { isBlocked: true }))
         .success,
@@ -82,7 +82,7 @@ describe('GET /api/admin/users — фильтры и страницы', () => {
   it('показывает удалённый аккаунт со статусом и сроком корзины', async () => {
     const admin = await seedAdmin();
     const user = await seedUser('deleted-hero');
-    const { deleteUserByAdmin } = await import('@/lib/admin-users');
+    const { deleteUserByAdmin } = await import('@/lib/admin');
     expect((await deleteUserByAdmin(admin.uid, user.uid)).success).toBe(true);
 
     const headers = await sudoHeaders(admin.uid);
@@ -193,7 +193,7 @@ describe('создание и восстановление через API', () =
     );
     expect(duplicate.status).toBe(409);
 
-    await import('@/lib/admin-users').then(({ deleteUserByAdmin }) =>
+    await import('@/lib/admin').then(({ deleteUserByAdmin }) =>
       deleteUserByAdmin(admin.uid, body.user.uid),
     );
 
@@ -274,7 +274,7 @@ describe('листы и статистика', () => {
       makeCharacter(firstModule.id, { userId: user.uid, id: 'stats-sheet' }),
     );
 
-    const { deleteUserByAdmin } = await import('@/lib/admin-users');
+    const { deleteUserByAdmin } = await import('@/lib/admin');
     expect((await deleteUserByAdmin(admin.uid, user.uid)).success).toBe(true);
 
     const headers = await sudoHeaders(admin.uid);

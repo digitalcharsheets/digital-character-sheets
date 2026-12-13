@@ -13,7 +13,7 @@ import { getSessionUid } from '@/lib/session';
 import {
   getPortableTableForOwner,
   listOwnerPortableTables,
-} from '@/lib/transfer/party-export';
+} from '@/lib/transfer';
 
 /**
  * ─── LANDMARK: PORTABLE EXPORT ──────────────────────────────────────────────

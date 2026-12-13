@@ -32,7 +32,10 @@ the panel never becomes a third way to set them.
 
 | Area | Files | Responsibility |
 | --- | --- | --- |
-| Users and roles | [`src/lib/admin-users.ts`](../../src/lib/admin-users.ts) (1 189 lines) | List, filter, create, edit, promote/demote, reset password, block, delete into trash, restore, per-user sheet list; also reads mail contact status. |
+| Entry | [`src/lib/admin/index.ts`](../../src/lib/admin/index.ts) | One public entry: the 6 actions and 4 types the admin routes and components use. |
+| Users | [`src/lib/admin/users/`](../../src/lib/admin/users) — `list.ts` (62), `filters.ts` (108), `summary.ts` (41), `create.ts` (86), `patch.ts` (308), `types.ts` (31) | List, filter, sort, page, create, and the one transactional patch (name, login change, password reset, role, block/unblock) with the post-lock session/OTP revocation. |
+| Account lifecycle | [`src/lib/admin/account/`](../../src/lib/admin/account) — `delete.ts` (159), `restore.ts` (188), `characters.ts` (129) | Delete into the 14-day trash (with the party cascade, login/email index updates and the reservation), restore, and the per-user sheet list (active/archive/trash). |
+| Shared and roles | [`src/lib/admin/internal.ts`](../../src/lib/admin/internal.ts) (135), `roles.ts` (17), `stats/index.ts` (23) | Directory helpers, `hasOtherActiveAdmin` (the last-admin invariant) and the list counters. |
 | Guards | [`src/lib/admin-auth.ts`](../../src/lib/admin-auth.ts) (89) | `requireAdmin` and `requireAdminSudo`-style server checks; role normalisation. |
 | Types and bootstrap | [`src/lib/admin-types.ts`](../../src/lib/admin-types.ts) (137), [`src/lib/admin-bootstrap.ts`](../../src/lib/admin-bootstrap.ts) (123) | Shared admin DTOs and the first-administrator bootstrap. |
 | Stats and settings | [`src/lib/admin-stats.ts`](../../src/lib/admin-stats.ts) (74) | Overview counters (active/deleted users, sign-ins, live sessions, load). |
@@ -41,11 +44,17 @@ the panel never becomes a third way to set them.
 
 ## Public entry
 
-There is no admin entry yet: routes and components import `@/lib/admin-users`
-and the small `admin-*` modules directly. The target is `src/lib/admin/index.ts`
-with `users`, `roles`, `settings`, `catalog`, `stats` and `bootstrap` behind it;
-`admin-users.ts` is split by those domains, and `components/admin` keeps the
-screens.
+[`src/lib/admin/index.ts`](../../src/lib/admin/index.ts) is the only import
+path for the admin routes and components; a deep import into `src/lib/admin/**`
+fails `npm run systems:check`. `admin-users.ts` no longer exists: the user and
+account domains live in `admin/users/` and `admin/account/`, while the small
+`admin-*.ts` modules (auth, types, bootstrap, stats) stay next to them.
+
+The system imports `@/lib/identity` for account creation and reservations and
+`@/lib/mail` for the contact status; the account-deletion flow additionally
+cascades the user's tables through `@/lib/parties` and revokes the guest share
+links through `@/lib/characters` — both inside the same deletion, which is why
+those dependencies are allowed.
 
 ## Invariants
 
@@ -81,9 +90,8 @@ party cascade through the identity deletion flow. `components/admin` may use
 
 ## Gates and tests
 
-- `npm run systems:check` lists admin in `scripts/systems/systems.json`
-  (`documented` today, `enforced` after wave 3); new files stay within the
-  800-line budget.
+- `npm run systems:check` lists admin as `enforced`: imports only within the
+  allowed list, no deep imports into its folder, new files at most 800 lines.
 - Unit tests: `tests/unit/admin/api.test.ts`, `bootstrap.test.ts`,
   `games.test.ts`, `games-demo.test.ts`, `reservations.test.ts`,
   `users.test.ts`, plus `tests/unit/admin-helpers.test.ts`.
@@ -93,14 +101,15 @@ party cascade through the identity deletion flow. `components/admin` may use
 
 ## Known debt
 
-- `admin-users.ts` (1 189) mixes users, roles, password reset, blocking,
-  trash-based deletion and restore, plus contact-email state.
-- No public entry, and `components/admin` still reaches into the same module
-  from every screen.
-- `admin → characters` and `admin → parties` imports are outside the allowed
-  dependency list.
-- Without an entry every screen and route resolves `admin-*` paths itself, so
-  moving a module touches the panel in many places.
+- The account-deletion cascade duplicates part of the identity deletion flow
+  (trash move, party cascade, share revocation). It works and is tested, but a
+  later change should move the whole orchestration into identity and leave the
+  admin module as the API surface.
+- `updateUserByAdmin` (308) is a single transactional patch with five branches;
+  splitting it further would change locking, so it stays one function.
+- The overview counters (`admin-stats.ts`) and the list counters
+  (`admin/stats/`) are two modules with similar names; naming is a candidate
+  for a cleanup.
 
 ## Related
 

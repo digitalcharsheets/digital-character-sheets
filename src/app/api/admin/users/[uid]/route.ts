@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
 
+import { deleteUserByAdmin, updateUserByAdmin } from '@/lib/admin';
 import { requireAdminSudo } from '@/lib/admin-auth';
 import type {
   AdminActionReason,
   AdminUserUpdatePatch,
 } from '@/lib/admin-types';
-import { deleteUserByAdmin, updateUserByAdmin } from '@/lib/admin-users';
 import { jsonError } from '@/lib/api/respond';
 import { getInstanceConfig } from '@/lib/config';
 import { getStoredUser } from '@/lib/identity';

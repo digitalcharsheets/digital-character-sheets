@@ -23,7 +23,7 @@ import { startCreationReview } from '@/games/shared/creation-review';
 import {
   IMPORT_ERROR_I18N_KEYS,
   type ExportParseErrorReason,
-} from '@/lib/export-utils';
+} from '@/lib/transfer/shared';
 import { IMPORT_WARNING_I18N_KEYS } from '@/lib/import-warnings';
 import { characterPath } from '@/lib/routes';
 import { cn } from '@/lib/utils';

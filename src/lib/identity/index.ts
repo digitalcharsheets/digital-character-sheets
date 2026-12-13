@@ -32,6 +32,10 @@
  * чтобы админка и служебные скрипты не тянули приватный путь модуля.
  */
 export { hashPassword } from '../security/password';
+
+// Резервы логина/адреса после удаления — часть жизненного цикла аккаунта,
+// поэтому админка и регистрация берут их из входа, а не по пути файла.
+export * from '../account-reservations';
 export type { StoredUser } from '../user-schema';
 
 export { deleteOwnAccount } from './account/delete-route';
