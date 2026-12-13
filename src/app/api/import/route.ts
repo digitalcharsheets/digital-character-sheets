@@ -2,14 +2,6 @@ import { NextResponse } from 'next/server';
 
 import { tooManyRequests } from '@/lib/api/rate-limit';
 import { jsonError, NO_STORE, unauthorized } from '@/lib/api/respond';
-import {
-  EXPORT_BACKUP_IMPORT_MAX_BYTES,
-  EXPORT_TABLE_IMPORT_MAX_BYTES,
-  exportJsonBytes,
-} from '@/lib/export-limits';
-import { parseExportPayload } from '@/lib/export-parse';
-import { getStoredUser } from '@/lib/identity';
-import { importExportData } from '@/lib/import-service';
 import { readJsonObject } from '@/lib/security/payload';
 import {
   getAuthRateLimiter,
@@ -17,7 +9,15 @@ import {
   rateLimitKey,
 } from '@/lib/security/rate-limit';
 import { getSessionUid } from '@/lib/session';
+import { importExportData } from '@/lib/transfer';
+import {
+  EXPORT_BACKUP_IMPORT_MAX_BYTES,
+  EXPORT_TABLE_IMPORT_MAX_BYTES,
+  exportJsonBytes,
+  parseExportPayload,
+} from '@/lib/transfer/shared';
 import { normalizeUserRole } from '@/lib/user-role';
+import { readStoredUser } from '@/lib/user-schema';
 
 /**
  * ─── LANDMARK: POST /api/import ────────────────────────────────────────────
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
   const uid = await getSessionUid(request);
   if (!uid) return unauthorized();
 
-  const stored = await getStoredUser(uid);
+  const stored = await readStoredUser(uid);
   if (!stored || stored.isBlocked) return unauthorized();
 
   const limiter = getAuthRateLimiter();

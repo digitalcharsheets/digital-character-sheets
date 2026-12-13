@@ -34,9 +34,10 @@ assigns fresh revisions.
 
 | Area | Files | Responsibility |
 | --- | --- | --- |
+| Entry | [`src/lib/transfer/index.ts`](../../src/lib/transfer/index.ts) (29) and the client-safe [`src/lib/transfer/shared.ts`](../../src/lib/transfer/shared.ts) | Two entries: the server entry adds the import service, the manifest and the owner-table export; `shared.ts` is the envelope, portable shapes and the client-side assembly. |
 | Envelope | [`src/lib/export-shared.ts`](../../src/lib/export-shared.ts) (139), [`src/lib/export-request.ts`](../../src/lib/export-request.ts) (30), [`src/lib/export-limits.ts`](../../src/lib/export-limits.ts) (19) | Envelope constants and builders shared by the client and the server, the export request helper and the import size limits. |
 | Envelope assembly | [`src/lib/export-utils.ts`](../../src/lib/export-utils.ts) (519) | Client export assembly, import parsing and validation, file names and the Excel workbook writer. |
-| Import | [`src/lib/import-service.ts`](../../src/lib/import-service.ts) (555), [`src/lib/export-parse.ts`](../../src/lib/export-parse.ts) (447) | Import orchestration (create characters/tables, warnings) and the strict envelope parser. Owned by transfer; the file moves to `src/lib/transfer/` in wave 3. |
+| Import | [`src/lib/transfer/import-service.ts`](../../src/lib/transfer/import-service.ts) (555), [`src/lib/export-parse.ts`](../../src/lib/export-parse.ts) (449) | Import orchestration (create characters/tables, warnings) and the strict envelope parser. |
 | Portable table | [`src/lib/portable-table.ts`](../../src/lib/portable-table.ts) (880), [`src/lib/transfer/party-export.ts`](../../src/lib/transfer/party-export.ts) (105) | The portable table shape, the owner-only sanitizer, import validation and the owner-table export. |
 | Manifest | [`src/lib/transfer/export-manifest.ts`](../../src/lib/transfer/export-manifest.ts) (233) | Parity manifest of 4.1: entities and fields that must be present (`backup`, `table`, `settings`, `grant`, `doc`, `session`, `scene`, `sceneToken`, `character`) and the explicit exclusions with reasons and policy references. |
 | UI | [`src/components/transfer/table-export-dialog.tsx`](../../src/components/transfer/table-export-dialog.tsx) (110), [`src/components/import-character-dialog.tsx`](../../src/components/import-character-dialog.tsx) (391) | Table export dialog and the import dialog. |
@@ -44,11 +45,12 @@ assigns fresh revisions.
 
 ## Public entry
 
-There is no transfer entry yet: routes and components import
-`@/lib/portable-table`, `@/lib/export-*`, `@/lib/import-service` and
-`@/lib/transfer/*` by path. The target is `src/lib/transfer/index.ts` with
-`portable-table`, `export`, `import`, `manifest` and `party-export` behind it,
-and `import-service.ts` grouped into `src/lib/transfer/`.
+[`src/lib/transfer/index.ts`](../../src/lib/transfer/index.ts) is the server
+entry and [`shared.ts`](../../src/lib/transfer/shared.ts) the client-safe one;
+routes import the entry and the dialogs import `shared`, so `fs` never reaches
+the browser bundle. A deep import into `src/lib/transfer/**` or into
+`portable-table`/`export-*` fails `npm run systems:check`. The import service
+now lives inside `src/lib/transfer/`.
 
 ## Invariants
 
@@ -79,19 +81,19 @@ and `import-service.ts` grouped into `src/lib/transfer/`.
 
 ## Consumers and dependencies
 
-The allowed dependencies are `kernel`, `characters`, `parties` and `scene`.
-Transfer reads sheets through the characters storage, tables through the
-parties service and validates scenes through the scene entry; `identity` calls
-the right-of-access backup from the pre-consent route. Two imports sit outside
-the list: `src/app/api/import/route.ts` reads the stored profile (a
-`transfer → identity` edge) and `import-service.ts` still contributes the
-`characters → transfer` edge until it moves into `src/lib/transfer/`.
+The allowed dependencies are `kernel`, `characters`, `parties`, `scene`, the
+games contract and `ui-kit` (the export dialog). Transfer reads sheets through
+the characters entry, tables through the parties entry (the import service
+creates parties, notes, sessions and scenes through it) and the portable
+tables. The import route checks the blocked flag through the kernel profile
+reader, so `transfer → identity` is zero; the portable-table module reads the
+party types through the client-safe `@/lib/parties/shared` entry.
 
 ## Gates and tests
 
-- `npm run systems:check` lists transfer in `scripts/systems/systems.json`
-  (`documented` today, `enforced` after wave 3); `portable-table.ts` (880) keeps
-  a ratchet budget until it is split.
+- `npm run systems:check` lists transfer as `enforced`: imports only within the
+  allowed list, no deep imports into its folder, new files at most 800 lines;
+  `portable-table.ts` (880) keeps a ratchet budget until it is split.
 - Unit tests: `tests/unit/export/` (`excel`, `format`, `import`, `merge`,
   `portable-table`, `portable-table-scenes`, `sanitize-filter`) and
   `tests/unit/export-completeness.test.ts`, which enforces the manifest, plus
@@ -104,11 +106,13 @@ the list: `src/app/api/import/route.ts` reads the stored profile (a
 
 - No public entry; the export/import modules are spread over `src/lib` and
   `src/lib/transfer`.
-- `portable-table.ts` (880) keeps a budget exception that may only shrink.
-- `import-service.ts` is still a file in `src/lib`, and its path entry created
-  the `characters → transfer` edge.
-- `docs/export-format.md` still names a component
-  (`src/components/export-import-dialog.tsx`) that no longer exists.
+- `portable-table.ts` (880) keeps a budget exception that may only shrink: the
+  portable table, the owner-only sanitizer and the import validation are one
+  document shape and are not split yet.
+- `export-utils.ts` (521) both assembles the envelope and builds the Excel
+  workbook; the worker split is the next step if the file grows.
+- The client dialogs still import `@/lib/transfer/shared` rather than a hook
+  layer; moving them to a transfer hook is a UI job, not a contract change.
 
 ## Related
 

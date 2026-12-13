@@ -5,35 +5,39 @@ import {
   newCharacterId,
   prepareNewCharacter,
   sanitizeCharacterPayload,
+  saveCharacterToServer,
 } from '@/lib/characters';
+import {
+  archiveParty,
+  createNote,
+  createParty,
+  createPartyScene,
+  createSession,
+  createShared,
+  PARTY_LIMITS,
+  setPartyActiveScene,
+  updateParty,
+  updatePartyScene,
+  type PartyGrantRecord,
+  type PartyRecordV1,
+} from '@/lib/parties';
 import type { SceneRecord, SceneToken } from '@/lib/scene';
 
-import { saveCharacterToServer } from './characters';
-import { newGrantId } from './entity-ids';
+import { newGrantId } from '../entity-ids';
 import type {
   ParseExportResult,
   ParseWarning,
   ParseWarningCode,
-} from './export-parse';
-import { canAccessModule, isModuleEnabled } from './game-catalog';
-import { createNote, createSession, createShared } from './parties/docs';
-import { PARTY_LIMITS } from './parties/limits';
-import { archiveParty } from './parties/manage';
-import type { PartyGrantRecord, PartyRecordV1 } from './parties/record';
-import {
-  createPartyScene,
-  setPartyActiveScene,
-  updatePartyScene,
-} from './parties/scenes';
-import { createParty, updateParty } from './parties/store';
+} from '../export-parse';
+import { canAccessModule, isModuleEnabled } from '../game-catalog';
 import type {
   PortableDoc,
   PortableSession,
   PortableTable,
-} from './portable-table';
-import { QuotaExceededError } from './quotas';
-import type { Character } from './types';
-import type { UserRole } from './user-role';
+} from '../portable-table';
+import { QuotaExceededError } from '../quotas';
+import type { Character } from '../types';
+import type { UserRole } from '../user-role';
 
 /**
  * ─── LANDMARK: IMPORT SERVICE ──────────────────────────────────────────────

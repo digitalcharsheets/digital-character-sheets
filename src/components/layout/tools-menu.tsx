@@ -27,8 +27,7 @@ import { useTranslation } from '@/context/language-context';
 import { useLocalAuth } from '@/context/local-auth-context';
 import { useToast } from '@/hooks/use-toast';
 import { downloadJSON } from '@/lib/download';
-import { requestExportJson } from '@/lib/transfer/shared';
-import type { PortableTable } from '@/lib/transfer/shared';
+import { requestExportJson, type PortableTable } from '@/lib/transfer/shared';
 import { type Character } from '@/lib/types';
 import { cn } from '@/lib/utils';
 

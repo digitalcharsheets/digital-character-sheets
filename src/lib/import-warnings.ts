@@ -1,4 +1,4 @@
-import type { ImportWarningCode } from './import-service';
+import type { ImportWarningCode } from '@/lib/transfer';
 
 /**
  * Коды предупреждений импорта → ключи словаря. Сервер отдаёт только код и

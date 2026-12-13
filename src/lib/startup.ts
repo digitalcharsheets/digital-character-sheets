@@ -3,15 +3,15 @@ import {
   type NormalizeCharactersReport,
 } from '@/lib/characters';
 import {
+  pruneAccountReservations,
+  rebuildAccountReservations,
+} from '@/lib/identity';
+import {
   cleanupMailStorage,
   pruneEmailTokens,
   rebuildEmailIndex,
 } from '@/lib/mail';
 
-import {
-  pruneAccountReservations,
-  rebuildAccountReservations,
-} from '@/lib/identity';
 import { ensureServiceAdmin, type ServiceAdminReport } from './admin-bootstrap';
 import { getDataDir } from './data-dir';
 import {

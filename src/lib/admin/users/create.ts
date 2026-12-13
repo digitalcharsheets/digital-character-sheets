@@ -1,7 +1,5 @@
-import {
-  findReservedEmail,
-  findReservedLogin,
-} from '@/lib/identity';
+import { findReservedEmail, findReservedLogin } from '@/lib/identity';
+
 import type { AdminActionResponse } from '../../admin-types';
 import { registerUser } from '../../identity';
 import { normalizeLogin } from '../../ids';

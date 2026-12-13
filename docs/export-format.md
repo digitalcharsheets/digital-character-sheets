@@ -201,8 +201,12 @@ own origin, so the CSP (`script-src 'self'`) needs no exception. Measured on
 - [`src/lib/export-utils.ts`](../src/lib/export-utils.ts) — envelope assembly
   for the client, import parsing and validation, file names and the Excel
   workbook writer.
+- [`src/lib/transfer/index.ts`](../src/lib/transfer/index.ts) — the system entry
+  (server); [`src/lib/transfer/shared.ts`](../src/lib/transfer/shared.ts) — the
+  client-safe part.
 - [`src/lib/portable-table.ts`](../src/lib/portable-table.ts) — portable table
-  shape, owner-only sanitizer and import validation.
+  shape, owner-only sanitizer and import validation; imported through
+  `@/lib/transfer/shared`.
 - [`src/lib/transfer/export-manifest.ts`](../src/lib/transfer/export-manifest.ts)
   — parity manifest of the 4.1 format: entities and fields that must be in the
   file (`backup`, `table`, `settings`, `grant`, `doc`, `session`, `scene`,

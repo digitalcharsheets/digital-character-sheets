@@ -1,13 +1,7 @@
 {
   "//": "Матрица систем проекта. Источник истины для scripts/systems/check.mjs и docs/systems.md.",
   "//format": "paths: точный путь, префикс (оканчивается '/') или glob с '*' в пределах одного сегмента. systems проверяются по порядку: первое совпадение выигрывает.",
-  "enforced": [
-    "kernel",
-    "scene",
-    "display",
-    "parties",
-    "api-contract"
-  ],
+  "enforced": ["kernel", "scene", "display", "parties", "api-contract"],
   "systems": [
     {
       "id": "kernel",
@@ -34,106 +28,54 @@
         "src/lib/crockford.ts",
         "src/lib/user-role.ts"
       ],
-      "mayDependOn": [
-        "games"
-      ],
-      "publicEntries": [
-        "*"
-      ]
+      "mayDependOn": ["games"],
+      "publicEntries": ["*"]
     },
     {
       "id": "scene",
       "title": "Scene",
       "status": "enforced",
-      "paths": [
-        "src/lib/scene/",
-        "src/components/scene/"
-      ],
-      "mayDependOn": [
-        "kernel",
-        "ui-kit"
-      ],
-      "publicEntries": [
-        "src/lib/scene/index.ts",
-        "src/components/scene/"
-      ]
+      "paths": ["src/lib/scene/", "src/components/scene/"],
+      "mayDependOn": ["kernel", "ui-kit"],
+      "publicEntries": ["src/lib/scene/index.ts", "src/components/scene/"]
     },
     {
       "id": "display",
       "title": "Display",
       "status": "enforced",
-      "paths": [
-        "src/lib/display/",
-        "src/components/display/"
-      ],
-      "mayDependOn": [
-        "kernel",
-        "scene",
-        "parties",
-        "ui-kit",
-        "games"
-      ],
-      "publicEntries": [
-        "src/lib/display/index.ts",
-        "src/components/display/"
-      ]
+      "paths": ["src/lib/display/", "src/components/display/"],
+      "mayDependOn": ["kernel", "scene", "parties", "ui-kit", "games"],
+      "publicEntries": ["src/lib/display/index.ts", "src/components/display/"]
     },
     {
       "id": "parties",
       "title": "Parties",
       "status": "enforced",
-      "paths": [
-        "src/lib/parties/",
-        "src/components/parties/"
-      ],
-      "mayDependOn": [
-        "kernel",
-        "scene",
-        "characters",
-        "games",
-        "ui-kit"
-      ],
-      "publicEntries": [
-        "src/lib/parties/index.ts",
-        "src/lib/parties/shared.ts"
-      ]
+      "paths": ["src/lib/parties/", "src/components/parties/"],
+      "mayDependOn": ["kernel", "scene", "characters", "games", "ui-kit"],
+      "publicEntries": ["src/lib/parties/index.ts", "src/lib/parties/shared.ts"]
     },
     {
       "id": "api-contract",
       "title": "API contract",
       "status": "enforced",
-      "paths": [
-        "src/lib/openapi/"
-      ],
-      "mayDependOn": [
-        "kernel",
-        "games"
-      ],
-      "publicEntries": [
-        "src/lib/openapi/index.ts"
-      ]
+      "paths": ["src/lib/openapi/"],
+      "mayDependOn": ["kernel", "games"],
+      "publicEntries": ["src/lib/openapi/index.ts"]
     },
     {
       "id": "ui-kit",
       "title": "UI kit",
       "status": "documented",
-      "paths": [
-        "src/components/ui/"
-      ],
-      "mayDependOn": [
-        "kernel"
-      ],
-      "publicEntries": [
-        "src/components/ui/"
-      ]
+      "paths": ["src/components/ui/"],
+      "mayDependOn": ["kernel"],
+      "publicEntries": ["src/components/ui/"]
     },
     {
       "id": "games",
       "title": "Games",
       "status": "documented",
-      "paths": [
-        "src/games/"
-      ],
+      "paths": ["src/games/"],
       "mayDependOn": [],
       "publicEntries": [
         "src/games/*.ts",
@@ -154,11 +96,7 @@
         "src/components/sheets/",
         "src/context/characters/"
       ],
-      "mayDependOn": [
-        "kernel",
-        "ui-kit",
-        "games"
-      ],
+      "mayDependOn": ["kernel", "ui-kit", "games"],
       "publicEntries": [
         "src/lib/characters/index.ts",
         "src/lib/characters/shared.ts"
@@ -175,16 +113,8 @@
         "src/lib/totp-service.ts",
         "src/lib/email-otp-service.ts"
       ],
-      "mayDependOn": [
-        "kernel",
-        "mail",
-        "characters",
-        "parties",
-        "compliance"
-      ],
-      "publicEntries": [
-        "src/lib/identity/index.ts"
-      ]
+      "mayDependOn": ["kernel", "mail", "characters", "parties", "compliance"],
+      "publicEntries": ["src/lib/identity/index.ts"]
     },
     {
       "id": "admin",
@@ -206,60 +136,47 @@
         "parties",
         "ui-kit"
       ],
-      "publicEntries": [
-        "src/lib/admin/index.ts"
-      ]
+      "publicEntries": ["src/lib/admin/index.ts"]
     },
     {
       "id": "mail",
       "title": "Mail",
       "status": "enforced",
-      "paths": [
-        "src/lib/mail/"
-      ],
-      "mayDependOn": [
-        "kernel"
-      ],
-      "publicEntries": [
-        "src/lib/mail/index.ts"
-      ]
+      "paths": ["src/lib/mail/"],
+      "mayDependOn": ["kernel"],
+      "publicEntries": ["src/lib/mail/index.ts"]
     },
     {
       "id": "compliance",
       "title": "Compliance",
       "status": "documented",
-      "paths": [
-        "src/lib/legal/",
-        "scripts/legal/"
-      ],
-      "mayDependOn": [
-        "kernel"
-      ],
-      "publicEntries": [
-        "*"
-      ]
+      "paths": ["src/lib/legal/", "scripts/legal/"],
+      "mayDependOn": ["kernel"],
+      "publicEntries": ["*"]
     },
     {
       "id": "transfer",
       "title": "Transfer",
-      "status": "documented",
+      "status": "enforced",
       "paths": [
+        "src/lib/transfer/",
         "src/lib/portable-table.ts",
         "src/lib/export-*.ts",
-        "src/lib/import-service.ts",
         "src/app/api/export/",
         "src/app/api/import/",
-        "src/lib/transfer/",
         "src/components/transfer/"
       ],
       "mayDependOn": [
         "kernel",
         "characters",
         "parties",
-        "scene"
+        "scene",
+        "ui-kit",
+        "games"
       ],
       "publicEntries": [
-        "*"
+        "src/lib/transfer/index.ts",
+        "src/lib/transfer/shared.ts"
       ]
     },
     {
@@ -273,9 +190,7 @@
         "vitest.config.ts"
       ],
       "mayDependOn": [],
-      "publicEntries": [
-        "*"
-      ]
+      "publicEntries": ["*"]
     }
   ]
 }

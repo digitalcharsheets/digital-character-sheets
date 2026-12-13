@@ -3,6 +3,7 @@ import fs from 'fs/promises';
 import path from 'path';
 
 import { isLoginReserved } from '@/lib/identity';
+
 import { getDataDir } from './data-dir';
 import { createServiceAdmin } from './identity';
 import { normalizeLogin } from './ids';

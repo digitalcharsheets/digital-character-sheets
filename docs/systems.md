@@ -30,7 +30,7 @@ is in [architecture.md](architecture.md); this page says what the folders mean.
 | **admin/ops** | Admin panel and API: users, roles, site settings, games catalog, mail status | `@/lib/admin` (`src/lib/admin/index.ts`), `src/lib/admin-*.ts`, `src/components/admin/`, `/admin`, `/api/admin/**` | kernel, identity, mail, characters, parties, games (contract), ui-kit | enforced |
 | **mail** | Optional email channel: queue, campaigns, letters, bounce/consent rules | `@/lib/mail` (`src/lib/mail/index.ts`), `/api/auth/email*`, `/api/admin/mail/**` | kernel | enforced |
 | **compliance** | Privacy/terms texts, consent gate, privacy versions, legal scan tooling | `src/lib/legal/`, `scripts/legal/`, [security.md](security.md), [go-live.md](go-live.md) | kernel | documented |
-| **transfer** | Portable JSON/Excel export and import, limits and error reasons, export manifest, owner-table export | `src/lib/portable-table.ts`, `src/lib/import-service.ts`, `src/lib/export-*.ts`, `src/lib/transfer/` (`party-export.ts`, `export-manifest.ts`), `src/components/transfer/`, `/api/export*`, `/api/import` | kernel, characters, parties, scene | documented |
+| **transfer** | Portable JSON/Excel export and import, limits and error reasons, export manifest, owner-table export | `@/lib/transfer` (`src/lib/transfer/index.ts`, client-safe `shared.ts`), `src/lib/portable-table.ts`, `src/lib/export-*.ts`, `src/components/transfer/`, `/api/export*`, `/api/import` | kernel, characters, parties, scene, games (contract), ui-kit | enforced |
 | **api-contract** | OpenAPI document, API pages, Scalar docs, docs map generator | `src/lib/openapi/` (`index.ts` + домены `auth`, `characters`, `tables`, `scene`, `display`, `admin`, `transfer`, `common`), [api.md](api.md), `scripts/docs/` | kernel, games (contract) | enforced |
 | **engineering-meta** | Scripts, tests, pre-deploy gate, configs, generators | `scripts/**`, `tests/{unit,integration,visual,support}`, `scripts/predeploy.sh` | — | documented |
 
@@ -63,8 +63,9 @@ transfer), and the rest stay documented.
   `characters` and `parties` (account deletion revokes share links and cascades
   the owner's tables) and on `compliance` (the consent journal); `mail` on
   `kernel` only (the profile reader and the address normaliser are kernel
-  modules), `admin` on `kernel`, `identity`, `mail` and the games catalog, and
-  `transfer` on `kernel`, `characters`, `parties` and `scene`.
+  modules), `admin` on `kernel`, `identity`, `mail`, `characters`, `parties` and the games
+  catalog, and `transfer` on `kernel`, `characters`, `parties`, `scene`, the
+  games contract and `ui-kit`.
 - `games` talks to the host only through the plugin API (the existing plugin
   gates enforce the list in `scripts/plugins/boundaries.json`); the core never
   imports a plugin folder.
@@ -169,11 +170,10 @@ name is filled in as the team grows.
 
 ## Enforcement snapshot (2026-12-13)
 
-Nine systems are `enforced` today: `kernel`, `scene`, `display`, `parties`,
-`characters`, `identity`, `mail`, `admin` and `api-contract`. Five are
-`documented` and join the gate in wave 3 — `transfer` with a new public entry,
-while `ui-kit`, `games`, `compliance` and `engineering-meta` keep their current
-status.
+Ten systems are `enforced` today: `kernel`, `scene`, `display`, `parties`,
+`characters`, `identity`, `mail`, `admin`, `transfer` and `api-contract`. Four
+are `documented` and keep their status in wave 3: `ui-kit`, `games`,
+`compliance` and `engineering-meta`.
 
 The project-wide allowlist is **empty**. Every violation found so far is fixed:
 `parties`, `display`, `characters`, `identity` and `mail` have no entries, the

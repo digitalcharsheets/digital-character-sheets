@@ -1,6 +1,17 @@
 // src/lib/portable-table.ts
 
 import {
+  PARTY_DOC_TAGS,
+  PARTY_LIMITS,
+  type PartyDocTag,
+  type PartyGrantKind,
+  type PartyGrantMode,
+  type PartyNoteView,
+  type PartyRecordV1,
+  type PartySessionView,
+  type PartySettings,
+} from '@/lib/parties/shared';
+import {
   SCENE_LIMITS,
   type SceneBackground,
   type SceneGrid,
@@ -10,17 +21,6 @@ import {
   type SceneToken,
 } from '@/lib/scene';
 
-import { PARTY_LIMITS } from './parties/limits';
-import type { PartyRecordV1 } from './parties/record';
-import {
-  PARTY_DOC_TAGS,
-  type PartyDocTag,
-  type PartyGrantKind,
-  type PartyGrantMode,
-  type PartyNoteView,
-  type PartySessionView,
-  type PartySettings,
-} from './parties/types';
 import {
   DEFAULT_SHARE_PERMISSIONS,
   parseSharePermissions,

@@ -39,10 +39,6 @@ import type { SheetHandle } from '@/games/types';
 import { useCompactSectionScroll } from '@/hooks/use-compact-section-scroll';
 import { useGameUiSlots } from '@/hooks/use-game-ui-slots';
 import { useUISettings } from '@/hooks/use-ui-settings';
-import {
-  DEFAULT_EXPORT_CONFIG,
-  exportCharacterToJSON,
-} from '@/lib/transfer/shared';
 import { resolveHostTheme } from '@/lib/game-theme';
 import {
   characterPath,
@@ -50,6 +46,10 @@ import {
   historyPath,
   loginPath,
 } from '@/lib/routes';
+import {
+  DEFAULT_EXPORT_CONFIG,
+  exportCharacterToJSON,
+} from '@/lib/transfer/shared';
 
 export default function CharacterPage() {
   const params = useParams<{ id: string }>();
