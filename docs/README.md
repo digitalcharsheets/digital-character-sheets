@@ -39,7 +39,8 @@ deploying lives here, one topic per page.
 | [adr/0004-legacy-aliases.md](adr/0004-legacy-aliases.md) | ADR: legacy game names never guess the edition; unknown sheets open read-only |
 | [adr/0005-scrypt-parameters.md](adr/0005-scrypt-parameters.md) | ADR: scrypt `N=2^15` and transparent rehashing of old hashes |
 | [adr/0007-two-step-sign-in.md](adr/0007-two-step-sign-in.md) | ADR: a five-minute signed challenge between the password and the session, plus a hashed six-digit code by mail that can stand alone as the second factor |
-| [adr/0008-systems-as-enforced-modules.md](adr/0008-systems-as-enforced-modules.md) | ADR: systems with public entries, a dependency gate and file budgets in verify; structural contracts pinned by equivalence tests |
+| [adr/0008-systems-boundaries.md](adr/0008-systems-boundaries.md) | ADR: systems with public entries, a dependency gate and file budgets in verify; structural contracts pinned by equivalence tests |
+| [adr/0009-scene-system.md](adr/0009-scene-system.md) | ADR: the scene engine with pure layers, one renderer and two adapters; persistence stays with the table |
 | [adr/0006-mail-channel.md](adr/0006-mail-channel.md) | ADR: an optional mail channel keyed by contactEmail copied from the login, with a config switch and no separate email input |
 | [admin.md](admin.md) | `/admin`, roles, first administrator, profile checks, block/delete rules |
 | [mail.md](mail.md) | Optional email channel: contactEmail, verification, reset, security/service letters, queue and operations |
