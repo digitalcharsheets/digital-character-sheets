@@ -5,14 +5,6 @@
     {
       "rule": "edge",
       "from": "kernel",
-      "to": "parties",
-      "max": 2,
-      "reason": "data-dir.ts и trash.ts проверяют party/scene id через lib/parties/ids.ts: валидаторы id принадлежат домену, а нужны kernel",
-      "removeBy": "этап 3 — перенести валидаторы id в kernel"
-    },
-    {
-      "rule": "edge",
-      "from": "kernel",
       "to": "characters",
       "max": 3,
       "reason": "api/respond.ts и trash.ts знают server-storage и character-history: HTTP-хелперы и корзина пока живут в ядре",
@@ -36,27 +28,11 @@
     },
     {
       "rule": "edge",
-      "from": "scene",
-      "to": "parties",
-      "max": 16,
-      "reason": "Ядро сцены ещё физически живёт в lib/parties и импортирует party-типы, ids и limits; после выноса в src/lib/scene оно зависит только от kernel",
-      "removeBy": "этап 3 — scene core"
-    },
-    {
-      "rule": "edge",
-      "from": "scene",
-      "to": "characters",
-      "max": 2,
-      "reason": "scene-http.ts и scenes.ts читают character-conflict/character-quarantine для ревизий листа",
-      "removeBy": "этап 3 — scene core"
-    },
-    {
-      "rule": "edge",
-      "from": "scene",
+      "from": "parties",
       "to": "display",
       "max": 1,
-      "reason": "SceneSvg берёт hp-хелперы из lib/display-view.ts до появления SceneRenderModel",
-      "removeBy": "этап 3 — render model"
+      "reason": "display-payload.ts собирает HP/инициалы через lib/display-view.ts — общие view-хелперы до появления системы display",
+      "removeBy": "этап 5 — display/"
     },
     {
       "rule": "edge",
@@ -70,17 +46,17 @@
       "rule": "deep",
       "from": "display",
       "to": "parties",
-      "max": 15,
-      "reason": "У parties нет index.ts: экран читает стол напрямую (publicEntries пуст)",
+      "max": 20,
+      "reason": "У parties нет index.ts: экран читает стол и UI сцены напрямую (publicEntries пуст)",
       "removeBy": "этап 6 — parties index.ts"
     },
     {
       "rule": "cycle",
-      "from": "display,kernel,parties,scene",
+      "from": "display,parties",
       "to": "",
       "max": 1,
-      "reason": "Взаимные легаси-импорты четырёх систем (kernel→parties, scene→parties, scene→display и обратные) образуют одну сильно связную группу",
-      "removeBy": "этап 11 — после разрыва связей этапами 3/5/6"
+      "reason": "Экран читает parties напрямую, а display-payload использует display-view: взаимные импорты до появления публичных входов",
+      "removeBy": "этап 6 — parties index.ts / этап 5 — display"
     }
   ]
 }

@@ -28,12 +28,17 @@ import {
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { useTranslation } from '@/context/language-context';
+import type { RosterEntryView } from '@/lib/parties/types';
 import {
   clampSceneToGrid,
   clearScenePrimitives,
   linkTokenToSheet,
+  primitiveIdsOf,
   reorderPrimitive,
   reorderToken,
+  SCENE_LIMITS,
+  selectionCount,
+  tokenIdsOf,
   updateLabelSize,
   updateLabelText,
   updatePolylineWidth,
@@ -45,21 +50,12 @@ import {
   updateShapeRole,
   updateToken,
   updateTokenManualVitals,
-} from '@/lib/parties/scene-edit';
-import { SCENE_LIMITS } from '@/lib/parties/scene-limits';
-import {
-  primitiveIdsOf,
-  selectionCount,
-  tokenIdsOf,
-} from '@/lib/parties/scene-selection';
-import type {
-  SceneBackground,
-  SceneGridUnit,
-  ScenePrimitiveRole,
-  SceneRecord,
-  SceneTokenKind,
-} from '@/lib/parties/scene-types';
-import type { RosterEntryView } from '@/lib/parties/types';
+  type SceneBackground,
+  type SceneGridUnit,
+  type ScenePrimitiveRole,
+  type SceneRecord,
+  type SceneTokenKind,
+} from '@/lib/scene';
 
 import { SCENE_ROLES, type SceneSelection } from './scene-editor-types';
 import { SceneInitiativePanel } from './scene-initiative-panel';

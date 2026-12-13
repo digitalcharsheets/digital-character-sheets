@@ -9,35 +9,29 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslation } from '@/context/language-context';
 import { useToast } from '@/hooks/use-toast';
 import { useViewportFlags } from '@/hooks/use-viewport-flags';
+import type { RosterEntryView } from '@/lib/parties/types';
 import {
   canBoolean,
-  mergePrimitives,
-  subtractPrimitives,
-} from '@/lib/parties/scene-boolean';
-import {
   duplicatePrimitives,
   duplicateTokens,
   insertPrimitives,
+  mergePrimitives,
+  primitiveIdsOf,
   removePrimitive,
   removeToken,
   reorderPrimitives,
+  SCENE_LIMITS,
+  sceneIfMatch,
   scenePointCount,
   sceneWithinLimits,
-} from '@/lib/parties/scene-edit';
-import { SCENE_LIMITS } from '@/lib/parties/scene-limits';
-import { sceneIfMatch } from '@/lib/parties/scene-save-body';
-import {
-  primitiveIdsOf,
+  subtractPrimitives,
   tokenIdsOf,
   translateSelectionInGrid,
-} from '@/lib/parties/scene-selection';
-import type {
-  ScenePrimitive,
-  ScenePrimitiveRole,
-  SceneRecord,
-  SceneSummaryView,
-} from '@/lib/parties/scene-types';
-import type { RosterEntryView } from '@/lib/parties/types';
+  type ScenePrimitive,
+  type ScenePrimitiveRole,
+  type SceneRecord,
+  type SceneSummaryView,
+} from '@/lib/scene';
 import { cn } from '@/lib/utils';
 
 import { DisplayLinkBox } from './display-link-box';

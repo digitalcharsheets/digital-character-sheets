@@ -7,10 +7,6 @@ import {
   getPartySharedFile,
 } from '@/lib/data-dir';
 import { withSheetLock } from '@/lib/data-lock';
-import { writeJsonAtomic } from '@/lib/fs-atomic';
-import { readThroughCache } from '@/lib/read-cache';
-
-import { requireGm } from './access';
 import {
   isMemberId,
   isNoteId,
@@ -19,7 +15,11 @@ import {
   newNoteId,
   newSessionId,
   newSharedId,
-} from './ids';
+} from '@/lib/entity-ids';
+import { writeJsonAtomic } from '@/lib/fs-atomic';
+import { readThroughCache } from '@/lib/read-cache';
+
+import { requireGm } from './access';
 import { jsonByteLength, PARTY_LIMITS } from './limits';
 import type { PartyMemberRecord, PartyRecordV1 } from './record';
 import { assertPartyDirFits } from './store';

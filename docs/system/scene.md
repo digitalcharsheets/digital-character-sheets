@@ -25,35 +25,59 @@ A scene lives in its own file, `parties/<id>/scenes/<sceneId>.json`; the scene i
 
 ## Current files
 
-The scene engine is 11 modules under `src/lib/parties/` (3 233 lines) plus persistence in [`scenes.ts`](../../src/lib/parties/scenes.ts) (707 lines):
+The scene engine is a system under `src/lib/scene/` (3 233 lines) with a single public entry, plus persistence in [`scenes.ts`](../../src/lib/parties/scenes.ts) (707 lines):
 
 | File | Lines | Responsibility |
 | --- | --- | --- |
-| `scene-types.ts` | 236 | Document types, tokens, initiative and `SCENE_SCHEMA_VERSION` |
-| `scene-limits.ts` | 46 | `SCENE_LIMITS` shared by the server and the editor |
-| `scene-validation.ts` | 835 | Parse/normalize, v1 migration, patch, membership and limits |
-| `scene-edit.ts` | 1 175 | Pure editor operations on the document |
-| `scene-boolean.ts` | 273 | One-shot merge/subtract through `polygon-clipping` |
-| `scene-selection.ts` | 208 | Editor selection model and group move |
-| `scene-save-body.ts` | 70 | PATCH body and `If-Match` helpers |
-| `scene-http.ts` | 269 | Route wrapper: body parsing, `If-Match`, error envelope |
-| `scene-groups.ts` | 18 | Folder grouping that keeps one order |
-| `scene-errors.ts` | 32 | HTTP status and machine-readable `reason` |
-| `scene-view.ts` | 71 | Record to SVG view model for `SceneSvg` |
+| [`model/index.ts`](../../src/lib/scene/model/index.ts) | 236 | Document types, tokens, initiative and `SCENE_SCHEMA_VERSION` |
+| [`limits.ts`](../../src/lib/scene/limits.ts) | 46 | `SCENE_LIMITS` shared by the server and the editor |
+| [`validation/index.ts`](../../src/lib/scene/validation/index.ts) | 835 | Parse/normalize, v1 migration, patch, membership and limits |
+| [`ops/edit.ts`](../../src/lib/scene/ops/edit.ts) | 1 176 | Pure editor operations on the document |
+| [`ops/boolean.ts`](../../src/lib/scene/ops/boolean.ts) | 273 | One-shot merge/subtract through `polygon-clipping` |
+| [`ops/selection.ts`](../../src/lib/scene/ops/selection.ts) | 208 | Editor selection model and group move |
+| [`save-body.ts`](../../src/lib/scene/save-body.ts) | 70 | PATCH body and `If-Match` helpers |
+| [`ops/groups.ts`](../../src/lib/scene/ops/groups.ts) | 18 | Folder grouping that keeps one order |
+| [`errors.ts`](../../src/lib/scene/errors.ts) | 32 | HTTP status and machine-readable `reason` |
+| [`render-model.ts`](../../src/lib/scene/render-model.ts) | 124 | `SceneRenderModel`, `toRenderModel(doc, presentation)` — the render boundary |
+| [`index.ts`](../../src/lib/scene/index.ts) | 24 | The only public entry of the system |
+
+Persistence and HTTP stay with the data owner: [`scenes.ts`](../../src/lib/parties/scenes.ts)
+(707) writes files under the `party:<id>` lock, and
+[`scene-http.ts`](../../src/lib/parties/scene-http.ts) (269) is the route wrapper
+that parses the body and the `If-Match` header. The SVG view adapter
+[`scene-view.ts`](../../src/lib/parties/scene-view.ts) also lives in parties, next
+to the `DisplaySceneView` it builds from a record.
 
 Persistence writes atomically with a `.bak` copy under the `party:<id>` lock and bumps `scenesRev`. UI orchestration lives in `src/components/parties/`: [`scene-svg.tsx`](../../src/components/parties/scene-svg.tsx) is the only SVG renderer, [`scene-canvas.tsx`](../../src/components/parties/scene-canvas.tsx) the interactive wrapper, [`scene-editor.tsx`](../../src/components/parties/scene-editor.tsx) (1 275) and [`scene-inspector.tsx`](../../src/components/parties/scene-inspector.tsx) (1 283) the editor and its properties panel. Around them sit `scene-toolbar.tsx`, `scene-initiative-panel.tsx`, `scene-create-dialog.tsx`, `scene-conflict-dialog.tsx`, `scene-draft-storage.ts`, `use-scene-save.ts`, `scene-editor-types.ts` and the `scenes-gallery.tsx` / `scene-card.tsx` / `scene-viewer.tsx` / `player-scene-view.tsx` set; palette constants are in [`scene-palette.ts`](../../src/components/parties/scene-palette.ts).
 
 ## Public entry
 
-Today the scene API is table-scoped under `/api/parties/{id}/`: `GET`/`POST /scenes`, `GET`/`PATCH`/`DELETE /scenes/{sceneId}`, `PUT /scenes/order`, `PUT /active-scene` and the member-only `GET /scenes/visible` plus `GET /scenes/visible/{sceneId}` ([api.md](../api.md)). The GM routes require the owner-GM; the `visible` pair serves any member and returns only scenes flagged `visibleToPlayers`, with hidden tokens already removed. There is no single module entry yet: consumers import the `scene-*` modules and `scenes.ts` directly.
+`src/lib/scene/index.ts` is the only public entry: it re-exports the document
+types, `SCENE_LIMITS`, validation, the pure `ops` and the error class. Inside
+`src/lib/scene/` the layout is `model/` (document and schema), `ops/` (edit,
+boolean, selection, groups), `validation/` (parse, migrate, limits), plus
+`limits.ts`, `save-body.ts`, `errors.ts`. Importers (`scenes.ts`, the route
+wrapper, components, fixtures) use `@/lib/scene`, not the internal files.
 
-The target public entry is `src/lib/scene/index.ts`: its intended exports are the document types `SceneDocument` and `SceneRenderModel`, `SCENE_LIMITS`, `normalizeScene()`, `ops` and `toRenderModel(doc)`, with the engine directories `src/lib/scene/{model/,ops/,render-model.ts,limits.ts,validation/}` and the UI in `src/components/scene/`. The engine must not learn about parties, grants or display tokens: authorized data and presentation arrive through parties/display adapters, persistence stays in `parties/scenes.ts` and UI orchestration stays in `parties/scene-editor.tsx` ([systems.md](../systems.md)).
+The API is table-scoped under `/api/parties/{id}/`: `GET`/`POST /scenes`,
+`GET`/`PATCH`/`DELETE /scenes/{sceneId}`, `PUT /scenes/order`,
+`PUT /active-scene` and the member-only `GET /scenes/visible` plus
+`GET /scenes/visible/{sceneId}` ([api.md](../api.md)). The GM routes require the
+owner-GM; the `visible` pair serves any member and returns only scenes flagged
+`visibleToPlayers`, with hidden tokens already removed.
+
+The render boundary is `toRenderModel(doc, presentation)` in
+[`render-model.ts`](../../src/lib/scene/render-model.ts): a missing
+presentation is an adapter error, not a silent guess. The engine must not learn about
+parties, grants or display tokens: authorized data and presentation arrive
+through parties/display adapters, persistence stays in `parties/scenes.ts` and UI
+orchestration stays in `parties/scene-editor.tsx` ([systems.md](../systems.md)).
 
 ## Render flow
 
-`SceneSvg` is the only renderer. It is a pure component without state or requests, so the editor canvas, the gallery preview and the public display share one drawing path instead of three. Geometry is drawn by `kind`, fill and stroke by `role`; colours come from `SCENE_PALETTE` and are absolute values, because the map is content and must not follow the light or warm UI themes.
+`SceneSvg` is the only renderer. It is a pure component without state or requests, so the editor canvas, the gallery preview, the player tab and the public display share one drawing path instead of four. Geometry is drawn by `kind`, fill and stroke by `role`; colours come from `SCENE_PALETTE` and are absolute values, because the map is content and must not follow the light or warm UI themes.
 
-`scene-view.ts` converts a stored record into the SVG view model for GM previews and keeps hidden tokens, because the GM sees the scene whole. `toPlayerSceneRecord()` rebuilds a record from the server-filtered allowlist view so the player's read-only viewer can reuse the same canvas. HP parsing, HP tone and token initials are shared helpers from [`display-view.ts`](../../src/lib/display-view.ts), not scene-specific code.
+The renderer consumes `SceneRenderModel` from [`render-model.ts`](../../src/lib/scene/render-model.ts): geometry plus a per-token `presentation` (colour, initials, prepared HP ring). It does not know `DisplaySceneView`, `memberId`, vitals or the avatar. The adapters live in [`scene-render.ts`](../../src/components/parties/scene-render.ts): the editor/gallery adapter takes a stored record and the member-colour map (HP stays absent, as before), and the display/player adapter takes the server-filtered allowlist view and computes the HP ring through the shared [`display-view.ts`](../../src/lib/display-view.ts) helpers. `toPlayerSceneRecord()` rebuilds a record from that view so the player's read-only viewer reuses the same canvas.
 
 ## Invariants
 
@@ -77,16 +101,18 @@ The target public entry is `src/lib/scene/index.ts`: its intended exports are th
 ## Gates
 
 - 13 unit files / 2 073 lines: nine `tests/unit/scene-*` files (booleans, draft storage, edit and transforms, initiative, lines and tokens, save body, selection, view) and four `tests/unit/parties-scenes*` files (schema v2, migration, lifecycle and locks, order and active scene).
+- `tests/unit/scene/render-model.test.ts` proves the render boundary: geometry and presentation are copied, a missing presentation throws, and the two adapters produce the colour/initials/HP the renderer draws.
 - Three visual specs — `tests/visual/scene-editor.spec.ts`, `scene-editor.tablet.spec.ts`, `player-scenes.spec.ts` — with PNG baselines in `tests/visual/__screenshots__` and axe checks on the editor and viewer.
-- `npm run systems:check` marks the scene as `enforced` in `scripts/systems/systems.json`: it may depend on kernel and the UI kit only. The legacy `scene → parties`, `scene → characters` and `scene → display-view` imports are recorded in `scripts/systems/allowlist.json` with ceilings and removal deadlines for the render-model refactor.
+- `npm run systems:check` marks `src/lib/scene/` as the `scene` system: it may depend on the kernel only, and its public entry is `src/lib/scene/index.ts`. There are no legacy scene violations in the allowlist; the two large files (`ops/edit.ts` 1 176, `validation/index.ts` 835) keep a size ceiling that may only shrink.
 - `tests/unit/openapi.test.ts` compares the documented paths and methods with every `src/app/api/**/route.ts`, so a new scene endpoint without a spec fails the unit suite.
 - The page is registered in the docs map: `npm run docs:check` gates the map and meta sync, and `tests/unit/docs-integrity.test.ts` gates frontmatter, title parity and internal links.
 
 ## Known debt
 
 - Two monoliths carry most of the UI: `scene-editor.tsx` (1 275) and `scene-inspector.tsx` (1 283).
-- There is no `SceneRenderModel` contract. `SceneSvg` consumes `DisplaySceneView` and pulls HP and colours from the shared `display-view.ts` helpers, so the presentation boundary is implicit.
-- Client scene data is spread across the editor: nine direct `fetch` calls in `scene-editor.tsx` rather than one resource hook. The target engine entry needs an adapter before this can shrink.
+- The render adapter for the public view still computes the HP ring through the shared `display-view.ts` helpers, so the display and scene presentation helpers leak into each other until the display system owns them.
+- Client scene data is spread across the editor: nine direct `fetch` calls in `scene-editor.tsx` rather than one resource hook.
+- The two large engine files (`ops/edit.ts`, `validation/index.ts`) are above the 800-line default budget; they keep a ratchet ceiling and may only shrink.
 
 ## Related
 

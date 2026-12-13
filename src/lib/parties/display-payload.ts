@@ -1,8 +1,9 @@
+import type { SceneRecord } from '@/lib/scene';
+
 import { resolveMemberColor } from './access';
 import { getPartyLastSessionAt } from './docs';
 import type { PartyRecordV1 } from './record';
 import { buildDisplayPartyCards, buildDisplayTokenSummary } from './roster';
-import type { SceneRecord } from './scene-types';
 import { readActivePartyScene } from './scenes';
 import type {
   DisplayInitiativeView,

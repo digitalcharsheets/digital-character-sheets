@@ -3,7 +3,8 @@ import {
   type PlayerSceneSummaryView,
   type SceneRecord,
   type SceneToken,
-} from './scene-types';
+} from '@/lib/scene';
+
 import type { DisplaySceneView, DisplayTokenView } from './types';
 
 /**

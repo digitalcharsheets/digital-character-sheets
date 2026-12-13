@@ -12,9 +12,9 @@ import {
   getUsersDir,
 } from './data-dir';
 import { withDataLock } from './data-lock';
+import { isPartyId } from './entity-ids';
 import { writeJsonAtomic } from './fs-atomic';
 import { isUid } from './ids';
-import { isPartyId } from './parties/ids';
 import { clearReadCache, invalidateCachedFile } from './read-cache';
 import { isSafeId } from './security/paths';
 

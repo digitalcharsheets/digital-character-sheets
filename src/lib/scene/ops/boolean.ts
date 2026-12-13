@@ -1,14 +1,15 @@
 import polygonClipping from 'polygon-clipping';
 
-import { newScenePrimitiveId } from './ids';
-import { SCENE_LIMITS } from './scene-limits';
+import { newScenePrimitiveId } from '@/lib/entity-ids';
+
+import { SCENE_LIMITS } from '../limits';
 import type {
   ScenePoint,
   ScenePrimitive,
   ScenePrimitiveRole,
   SceneRecord,
   SceneShapePrimitive,
-} from './scene-types';
+} from '../model';
 
 /**
  * ─── LANDMARK: SCENE BOOLEANS ─────────────────────────────────────────────

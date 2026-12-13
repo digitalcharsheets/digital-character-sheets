@@ -1,13 +1,10 @@
-import { avatarColor } from '@/lib/avatar';
 import {
-  hpFromVitals,
-  hpRatio,
-  hpTone,
-  tokenInitials,
-} from '@/lib/display-view';
-import { primitiveBounds } from '@/lib/parties/scene-edit';
-import type { ScenePoint, ScenePrimitive } from '@/lib/parties/scene-types';
-import type { DisplaySceneView, DisplayTokenView } from '@/lib/parties/types';
+  primitiveBounds,
+  type ScenePoint,
+  type ScenePrimitive,
+  type SceneRenderModel,
+  type SceneRenderToken,
+} from '@/lib/scene';
 import { cn } from '@/lib/utils';
 
 import { SCENE_CELL_PX, SCENE_PALETTE } from './scene-palette';
@@ -27,7 +24,7 @@ import { SCENE_CELL_PX, SCENE_PALETTE } from './scene-palette';
 const CELL = SCENE_CELL_PX;
 
 interface SceneSvgProps {
-  scene: DisplaySceneView;
+  scene: SceneRenderModel;
   /** Токен, чей сейчас ход: рисуется кольцом. */
   turnTokenId?: string | null;
   /** Выбранные в редакторе примитивы: показываются пунктирной рамкой. */
@@ -36,27 +33,11 @@ interface SceneSvgProps {
   selectedTokenIds?: string[];
   /** Углы масштаба выбранной фигуры (в клетках). */
   resizeHandles?: ScenePoint[];
-  /** memberId → цвет профиля для PC-токенов в редакторе. */
-  memberColors?: Record<string, string>;
   className?: string;
 }
 
 function toPoints(points: { x: number; y: number }[]): string {
   return points.map((point) => `${point.x * CELL},${point.y * CELL}`).join(' ');
-}
-
-function tokenColor(
-  token: DisplayTokenView,
-  memberColors?: Record<string, string>,
-): string {
-  if (token.kind === 'pc') {
-    return (
-      token.color ??
-      (token.memberId ? memberColors?.[token.memberId] : undefined) ??
-      avatarColor(token.memberId ?? token.label)
-    );
-  }
-  return token.kind === 'enemy' ? SCENE_PALETTE.enemy : SCENE_PALETTE.npc;
 }
 
 function tokenRadius(size: number): number {
@@ -220,14 +201,13 @@ function TokenGlyph({
   token,
   active,
 }: {
-  token: DisplayTokenView;
+  token: SceneRenderToken;
   active: boolean;
 }) {
   const radius = tokenRadius(token.size);
   const cx = (token.x + token.size / 2) * CELL;
   const cy = (token.y + token.size / 2) * CELL;
-  const color = tokenColor(token);
-  const hp = hpFromVitals(token.vitals);
+  const { color, initials, hp } = token.presentation;
   // HP — кольцо вокруг кружка, а не полоска под ним: на карте полоса
   // перекрывала подпись и плохо читалась на ТВ, кольцо же видно со всех сторон.
   const ringRadius = radius + CELL * 0.12;
@@ -259,7 +239,7 @@ function TokenGlyph({
         textAnchor="middle"
         dominantBaseline="central"
       >
-        {tokenInitials(token.label)}
+        {initials}
       </text>
       {hp ? (
         <g data-testid="token-hp-ring">
@@ -277,15 +257,15 @@ function TokenGlyph({
             r={ringRadius}
             fill="none"
             stroke={
-              hpTone(hp) === 'low'
+              hp.tone === 'low'
                 ? SCENE_PALETTE.hpLow
-                : hpTone(hp) === 'mid'
+                : hp.tone === 'mid'
                   ? SCENE_PALETTE.hpMid
                   : SCENE_PALETTE.hpHigh
             }
             strokeWidth={hpStrokeWidth}
             strokeLinecap="round"
-            strokeDasharray={`${ringCircumference * hpRatio(hp)} ${ringCircumference}`}
+            strokeDasharray={`${ringCircumference * hp.ratio} ${ringCircumference}`}
             transform={`rotate(-90 ${cx} ${cy})`}
           />
         </g>

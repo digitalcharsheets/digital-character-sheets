@@ -9,8 +9,8 @@ import {
   getPartyDir,
   getPartyFile,
 } from '@/lib/data-dir';
+import { newMemberId, newPartyId } from '@/lib/entity-ids';
 import { newUid } from '@/lib/ids';
-import { newMemberId, newPartyId } from '@/lib/parties/ids';
 import { PARTY_LIMITS } from '@/lib/parties/limits';
 import { createPartyRecord, type PartyRecordV1 } from '@/lib/parties/record';
 import {

@@ -3,6 +3,7 @@ import path from 'node:path';
 
 import { getPartyDir, getPartyFile, getPartyTrashDir } from '@/lib/data-dir';
 import { withDataLock } from '@/lib/data-lock';
+import { isPartyId } from '@/lib/entity-ids';
 import { invalidateCachedFile } from '@/lib/read-cache';
 import {
   isTrashExpired,
@@ -11,7 +12,6 @@ import {
   TRASH_RETENTION_DAYS,
 } from '@/lib/trash';
 
-import { isPartyId } from './ids';
 import { PARTY_LIMITS } from './limits';
 import { listPartyRecords } from './store';
 

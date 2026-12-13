@@ -1,20 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  canBoolean,
-  mergePrimitives,
-  subtractPrimitives,
-} from '@/lib/parties/scene-boolean';
-import {
   addPrimitive,
+  canBoolean,
   makeEllipse,
   makePolygon,
   makeRect,
-} from '@/lib/parties/scene-edit';
-import type {
-  ScenePrimitive,
-  SceneShapePrimitive,
-} from '@/lib/parties/scene-types';
+  mergePrimitives,
+  subtractPrimitives,
+  type ScenePrimitive,
+  type SceneShapePrimitive,
+} from '@/lib/scene';
 
 import {
   TEST_SCENE_GRID as GRID,

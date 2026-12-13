@@ -4,10 +4,10 @@ import path from 'node:path';
 import { quarantineFile } from '@/lib/character-quarantine';
 import { getPartiesDir, getPartyDir, getPartyFile } from '@/lib/data-dir';
 import { withDataLock, withSheetLock } from '@/lib/data-lock';
+import { isPartyId } from '@/lib/entity-ids';
 import { writeJsonAtomic } from '@/lib/fs-atomic';
 import { readThroughCache } from '@/lib/read-cache';
 
-import { isPartyId } from './ids';
 import { jsonByteLength, PARTY_LIMITS } from './limits';
 import {
   createPartyRecord,

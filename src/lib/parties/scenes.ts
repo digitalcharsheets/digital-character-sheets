@@ -3,23 +3,29 @@ import fs from 'node:fs/promises';
 import { quarantineFile } from '@/lib/character-quarantine';
 import { getPartySceneFile, getPartyScenesDir } from '@/lib/data-dir';
 import { withSheetLock } from '@/lib/data-lock';
-import { writeJsonAtomic } from '@/lib/fs-atomic';
-import { readThroughCache } from '@/lib/read-cache';
-import { isSafeId } from '@/lib/security/paths';
-
-import { requireGm } from './access';
 import {
   isMemberId,
   isSceneId,
   isScenePrimitiveId,
   isSceneTokenId,
   newSceneId,
-} from './ids';
-import { jsonByteLength, SCENE_LIMITS } from './limits';
-import type { PartyRecordV1 } from './record';
-import { PartySceneError, type PartySceneReason } from './scene-errors';
+} from '@/lib/entity-ids';
+import { writeJsonAtomic } from '@/lib/fs-atomic';
+import { readThroughCache } from '@/lib/read-cache';
 import {
+  asPayload,
+  DEFAULT_BACKGROUND,
+  DEFAULT_GRID,
+  isRecord,
+  normalizeBackground,
+  normalizeGrid,
+  normalizeSceneRecord,
+  parseScenePatch,
+  parseSceneValue,
+  PartySceneError,
   SCENE_SCHEMA_VERSION,
+  text,
+  type PartySceneReason,
   type PlayerSceneList,
   type SceneActiveState,
   type SceneBackground,
@@ -37,23 +43,16 @@ import {
   type SceneToken,
   type SceneTokenKind,
   type SceneTokenSize,
-} from './scene-types';
-import {
-  asPayload,
-  DEFAULT_BACKGROUND,
-  DEFAULT_GRID,
-  isRecord,
-  normalizeBackground,
-  normalizeGrid,
-  normalizeSceneRecord,
-  parseScenePatch,
-  parseSceneValue,
-  text,
-} from './scene-validation';
+} from '@/lib/scene';
+import { isSafeId } from '@/lib/security/paths';
+
+import { requireGm } from './access';
+import { jsonByteLength, SCENE_LIMITS } from './limits';
+import type { PartyRecordV1 } from './record';
 import { assertPartyDirFits, readPartyRecord, updateParty } from './store';
 
-export { PartySceneError, type PartySceneReason } from './scene-errors';
-export { normalizeSceneRecord } from './scene-validation';
+export { PartySceneError, type PartySceneReason } from '@/lib/scene';
+export { normalizeSceneRecord } from '@/lib/scene';
 
 /**
  * ─── LANDMARK: PARTY SCENES ───────────────────────────────────────────────

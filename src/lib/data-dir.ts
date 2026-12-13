@@ -1,6 +1,6 @@
 import path from 'path';
 
-import { isPartyId, isSceneId } from './parties/ids';
+import { isPartyId, isSceneId } from './entity-ids';
 import { isSafeId, resolveInside } from './security/paths';
 
 /**

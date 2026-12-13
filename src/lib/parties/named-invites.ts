@@ -2,9 +2,9 @@ import fs from 'node:fs/promises';
 
 import { getPartyInvitesFile } from '@/lib/data-dir';
 import { withSheetLock } from '@/lib/data-lock';
+import { isInviteId, newInviteId } from '@/lib/entity-ids';
 import { writeJsonAtomic } from '@/lib/fs-atomic';
 
-import { isInviteId, newInviteId } from './ids';
 import { normalizeInviteCode } from './invite-code';
 import {
   generateInviteCode,

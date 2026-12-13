@@ -3,7 +3,6 @@ import path from 'path';
 import { describe, expect, it } from 'vitest';
 
 import { getPartiesDir, getPartyDir, getPartyFile } from '@/lib/data-dir';
-import { newUid } from '@/lib/ids';
 import {
   isGrantId,
   isMemberId,
@@ -11,7 +10,8 @@ import {
   newGrantId,
   newMemberId,
   newPartyId,
-} from '@/lib/parties/ids';
+} from '@/lib/entity-ids';
+import { newUid } from '@/lib/ids';
 import {
   createPartyRecord,
   normalizePartyRecord,

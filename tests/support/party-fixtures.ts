@@ -10,8 +10,8 @@
  * раздувать индекс кита: он нужен только сценариям партий.
  */
 
+import { newMemberId } from '@/lib/entity-ids';
 import { newUid } from '@/lib/ids';
-import { newMemberId } from '@/lib/parties/ids';
 import type { PartyRecordV1 } from '@/lib/parties/record';
 import { createParty, updateParty } from '@/lib/parties/store';
 import { saveCharacterToServer } from '@/lib/server-storage';

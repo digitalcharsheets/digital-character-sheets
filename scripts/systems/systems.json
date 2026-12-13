@@ -23,7 +23,9 @@
         "src/lib/env.ts",
         "src/lib/deep-equal.ts",
         "src/lib/session.ts",
-        "src/lib/user-schema.ts"
+        "src/lib/user-schema.ts",
+        "src/lib/entity-ids.ts",
+        "src/lib/crockford.ts"
       ],
       "mayDependOn": ["games"],
       "publicEntries": ["*"]
@@ -32,34 +34,9 @@
       "id": "scene",
       "title": "Scene",
       "status": "enforced",
-      "paths": [
-        "src/lib/parties/scene-*.ts",
-        "src/lib/parties/scenes.ts",
-        "src/components/parties/scene-svg.tsx",
-        "src/components/parties/scene-canvas.tsx",
-        "src/components/parties/scene-palette.ts",
-        "src/components/parties/scene-toolbar.tsx",
-        "src/components/parties/scene-viewer.tsx",
-        "src/components/parties/scene-initiative-panel.tsx",
-        "src/components/parties/scene-card.tsx",
-        "src/components/parties/scene-create-dialog.tsx",
-        "src/components/parties/scene-conflict-dialog.tsx",
-        "src/components/parties/scene-draft-storage.ts",
-        "src/components/parties/scene-editor-types.ts",
-        "src/components/parties/scenes-gallery.tsx",
-        "src/components/parties/player-scene-view.tsx",
-        "src/components/parties/use-scene-save.ts"
-      ],
-      "mayDependOn": ["kernel", "ui-kit"],
-      "publicEntries": [
-        "src/lib/parties/scene-*.ts",
-        "src/lib/parties/scenes.ts",
-        "src/components/parties/scene-*.tsx",
-        "src/components/parties/scene-*.ts",
-        "src/components/parties/scenes-gallery.tsx",
-        "src/components/parties/player-scene-view.tsx",
-        "src/components/parties/use-scene-save.ts"
-      ]
+      "paths": ["src/lib/scene/"],
+      "mayDependOn": ["kernel"],
+      "publicEntries": ["src/lib/scene/index.ts"]
     },
     {
       "id": "display",

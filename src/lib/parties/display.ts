@@ -1,11 +1,11 @@
 import crypto from 'node:crypto';
 
 import { withSheetLock } from '@/lib/data-lock';
+import { crockfordFromDigest } from '@/lib/entity-ids';
 import { getSessionSecret } from '@/lib/session';
 import { readStoredUser } from '@/lib/user-schema';
 
 import { requireGm } from './access';
-import { crockfordFromDigest } from './ids';
 import { hashesEqual } from './invite-crypto';
 import type { PartyDisplayRecord, PartyRecordV1 } from './record';
 import { listPartyRecords, readPartyRecord, updateParty } from './store';

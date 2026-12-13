@@ -12,7 +12,7 @@ import {
   setInitiativeRound,
   setInitiativeTurn,
   updateInitiativeEntry,
-} from '@/lib/parties/scene-edit';
+} from '@/lib/scene';
 
 import {
   TEST_SCENE_GRID as GRID,

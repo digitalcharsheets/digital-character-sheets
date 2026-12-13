@@ -1,5 +1,6 @@
 import { resolveCharacterSystemId } from '@/games/character-system';
 import { withDataLock } from '@/lib/data-lock';
+import { newGrantId } from '@/lib/entity-ids';
 import { isSafeId } from '@/lib/security/paths';
 import { getCharacterFromServer } from '@/lib/server-storage';
 import {
@@ -8,7 +9,6 @@ import {
 } from '@/lib/share-permissions';
 
 import { findMember, getPartyForMember, requireGm } from './access';
-import { newGrantId } from './ids';
 import { PARTY_LIMITS } from './limits';
 import type {
   PartyGrantRecord,

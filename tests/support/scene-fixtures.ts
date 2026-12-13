@@ -1,4 +1,4 @@
-import type { SceneGrid, SceneRecord } from '@/lib/parties/scene-types';
+import type { SceneGrid, SceneRecord } from '@/lib/scene';
 
 /**
  * Общая сцена для unit-тестов редактора и булевых операций: без fs и без

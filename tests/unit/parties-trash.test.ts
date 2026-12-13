@@ -4,8 +4,8 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { getPartyDir, getPartyFile, getPartyTrashDir } from '@/lib/data-dir';
+import { newPartyId } from '@/lib/entity-ids';
 import { newUid } from '@/lib/ids';
-import { newPartyId } from '@/lib/parties/ids';
 import { archiveParty, deleteParty } from '@/lib/parties/manage';
 import { readPartyRecord } from '@/lib/parties/store';
 import {

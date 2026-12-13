@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { getPartyFile } from '@/lib/data-dir';
-import { newGrantId } from '@/lib/parties/ids';
+import { newGrantId } from '@/lib/entity-ids';
 import {
   createPartyScene,
   getPartyScene,

@@ -1,12 +1,14 @@
 import { resolveCharacterSystemId } from '@/games/character-system';
 import { getGameModule } from '@/games/registry';
 import type { SystemId } from '@/games/types';
+import type { SceneRecord, SceneToken } from '@/lib/scene';
 
 import { newCharacterId } from './character-id';
 import {
   prepareNewCharacter,
   sanitizeCharacterPayload,
 } from './character-payload';
+import { newGrantId } from './entity-ids';
 import type {
   ParseExportResult,
   ParseWarning,
@@ -14,11 +16,9 @@ import type {
 } from './export-parse';
 import { canAccessModule, isModuleEnabled } from './game-catalog';
 import { createNote, createSession, createShared } from './parties/docs';
-import { newGrantId } from './parties/ids';
 import { PARTY_LIMITS } from './parties/limits';
 import { archiveParty } from './parties/manage';
 import type { PartyGrantRecord, PartyRecordV1 } from './parties/record';
-import type { SceneRecord, SceneToken } from './parties/scene-types';
 import {
   createPartyScene,
   setPartyActiveScene,

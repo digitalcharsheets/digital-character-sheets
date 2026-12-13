@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  applySavedRevision,
-  sceneIfMatch,
-  sceneSaveBody,
-} from '@/lib/parties/scene-save-body';
+import { applySavedRevision, sceneIfMatch, sceneSaveBody } from '@/lib/scene';
 
 import { makeTestScene } from '@tests/support/scene-fixtures';
 

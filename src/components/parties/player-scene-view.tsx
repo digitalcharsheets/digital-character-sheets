@@ -7,9 +7,9 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslation } from '@/context/language-context';
 import { usePartyResource } from '@/hooks/use-party-resource';
-import type { PlayerSceneList } from '@/lib/parties/scene-types';
 import { toPlayerSceneRecord } from '@/lib/parties/scene-view';
 import type { DisplaySceneView } from '@/lib/parties/types';
+import type { PlayerSceneList } from '@/lib/scene';
 
 import { DisplayLinkBox } from './display-link-box';
 import { SceneViewer } from './scene-viewer';

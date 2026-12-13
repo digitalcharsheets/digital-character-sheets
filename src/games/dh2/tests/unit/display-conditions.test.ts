@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { newGrantId } from '@/lib/parties/ids';
+import { newGrantId } from '@/lib/entity-ids';
 import { createPartyScene, updatePartyScene } from '@/lib/parties/scenes';
 import { readPartyRecord, updateParty } from '@/lib/parties/store';
 import { saveCharacterToServer } from '@/lib/server-storage';

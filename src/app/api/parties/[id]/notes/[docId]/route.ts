@@ -1,10 +1,10 @@
+import { isNoteId } from '@/lib/entity-ids';
 import {
   handleDocDelete,
   handleDocUpdate,
   type DocItemOptions,
 } from '@/lib/parties/doc-http';
 import { deleteNote, updateNote } from '@/lib/parties/docs';
-import { isNoteId } from '@/lib/parties/ids';
 
 type Params = { id: string; docId: string };
 

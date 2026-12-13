@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/context/language-context';
-import type { SceneRecord } from '@/lib/parties/scene-types';
+import type { SceneRecord } from '@/lib/scene';
 
 /**
  * Диалог конфликта сохранения (`409`): сервер уже принял чужую версию сцены.

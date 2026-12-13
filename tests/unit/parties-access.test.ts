@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { newGrantId, newMemberId } from '@/lib/entity-ids';
 import { newUid } from '@/lib/ids';
 import {
   canReadCharacter,
@@ -10,7 +11,6 @@ import {
   requireGm,
   resolveMemberDisplayName,
 } from '@/lib/parties/access';
-import { newGrantId, newMemberId } from '@/lib/parties/ids';
 import {
   createPartyRecord,
   type PartyGrantRecord,

@@ -1,13 +1,12 @@
 import type { PartySummaryData, PartySummaryFact } from '@/games/types';
-import type { SharePermissions } from '@/lib/share-permissions';
-
 import type {
   SceneBackground,
   SceneGrid,
   ScenePrimitive,
   SceneTokenKind,
   SceneTokenSize,
-} from './scene-types';
+} from '@/lib/scene';
+import type { SharePermissions } from '@/lib/share-permissions';
 
 /**
  * Публичные типы партии: то, что можно отдать клиенту.

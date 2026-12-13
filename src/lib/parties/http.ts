@@ -2,13 +2,13 @@ import { NextResponse } from 'next/server';
 
 import { jsonError, NO_STORE, unauthorized } from '@/lib/api/respond';
 import { parseIfMatchHeader } from '@/lib/character-conflict';
+import { isPartyId } from '@/lib/entity-ids';
 import { readJsonObject } from '@/lib/security/payload';
 import { getSessionUid } from '@/lib/session';
 
 import { getPartyForMember } from './access';
 import { PartyDocsError } from './docs';
 import type { ReplaceGrantsOutcome } from './grants';
-import { isPartyId } from './ids';
 import { MAX_PARTY_BODY_BYTES } from './limits';
 import type { PartyMemberRecord, PartyRecordV1 } from './record';
 import { PartyStoreError } from './store';

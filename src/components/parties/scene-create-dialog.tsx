@@ -14,7 +14,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/context/language-context';
-import { SCENE_LIMITS } from '@/lib/parties/scene-limits';
+import { SCENE_LIMITS } from '@/lib/scene';
 
 /**
  * ─── LANDMARK: SCENE CREATE DIALOG ────────────────────────────────────────

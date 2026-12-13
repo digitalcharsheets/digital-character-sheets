@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 
 import { jsonError, NO_STORE } from '@/lib/api/respond';
+import { isMemberId } from '@/lib/entity-ids';
 import { withPartyContext } from '@/lib/parties/http';
-import { isMemberId } from '@/lib/parties/ids';
 import { readPartyCharacter } from '@/lib/parties/party-character';
 import { isSafeId } from '@/lib/security/paths';
 

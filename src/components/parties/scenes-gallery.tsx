@@ -29,8 +29,7 @@ import { Folder, GripVertical, Shapes } from 'lucide-react';
 
 import { CreateCardTile } from '@/components/create-card-tile';
 import { useTranslation } from '@/context/language-context';
-import { groupScenesByFolder } from '@/lib/parties/scene-groups';
-import { SCENE_LIMITS } from '@/lib/parties/scene-limits';
+import { groupScenesByFolder, SCENE_LIMITS } from '@/lib/scene';
 import { cn } from '@/lib/utils';
 
 import { SceneCard, type GallerySceneView } from './scene-card';

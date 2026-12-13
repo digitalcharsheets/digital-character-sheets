@@ -1,10 +1,10 @@
+import type { SceneGrid, SceneRecord, SceneToken } from '../model';
 import {
   movePrimitivesInGrid,
   primitiveBounds,
   snapCell,
   translatePrimitive,
-} from './scene-edit';
-import type { SceneGrid, SceneRecord, SceneToken } from './scene-types';
+} from './edit';
 
 /**
  * ─── LANDMARK: SCENE SELECTION ────────────────────────────────────────────

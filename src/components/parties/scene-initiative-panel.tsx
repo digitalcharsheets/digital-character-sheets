@@ -24,8 +24,8 @@ import {
   setInitiativeRound,
   setInitiativeTurn,
   updateInitiativeEntry,
-} from '@/lib/parties/scene-edit';
-import type { SceneRecord } from '@/lib/parties/scene-types';
+  type SceneRecord,
+} from '@/lib/scene';
 
 /**
  * ─── LANDMARK: SCENE INITIATIVE ───────────────────────────────────────────

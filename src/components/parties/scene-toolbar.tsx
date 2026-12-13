@@ -20,7 +20,7 @@ import {
 
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/context/language-context';
-import type { ScenePrimitiveRole } from '@/lib/parties/scene-types';
+import type { ScenePrimitiveRole } from '@/lib/scene';
 import { cn } from '@/lib/utils';
 
 import { SCENE_ROLES, type SceneTool } from './scene-editor-types';

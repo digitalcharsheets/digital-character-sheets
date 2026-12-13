@@ -6,8 +6,8 @@ import {
   applySavedRevision,
   sceneIfMatch,
   sceneSaveBody,
-} from '@/lib/parties/scene-save-body';
-import type { SceneRecord } from '@/lib/parties/scene-types';
+  type SceneRecord,
+} from '@/lib/scene';
 
 import { clearSceneDraft, saveSceneDraft } from './scene-draft-storage';
 

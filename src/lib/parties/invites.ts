@@ -1,7 +1,7 @@
 import { withDataLock } from '@/lib/data-lock';
+import { newMemberId } from '@/lib/entity-ids';
 
 import { getPartyForMember, requireGm } from './access';
-import { newMemberId } from './ids';
 /**
  * ─── LANDMARK: PARTY INVITES ──────────────────────────────────────────────
  * Код приглашения — короткий bearer-секрет (8 символов Crockford base32),

@@ -1,4 +1,4 @@
-import type { SceneRecord } from './scene-types';
+import type { SceneRecord } from './model';
 
 /** Тело PATCH сцены: все поля, которые редактор сохраняет целиком. */
 export interface SceneSaveBody {

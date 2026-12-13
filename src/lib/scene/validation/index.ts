@@ -4,16 +4,16 @@
  * Вынесено из `scenes.ts`, чтобы сервис (файлы, версии, активная сцена)
  * и валидатор читались и правились раздельно.
  */
-import { isSafeId } from '@/lib/security/paths';
-
 import {
   isMemberId,
   isSceneId,
   isScenePrimitiveId,
   isSceneTokenId,
-} from './ids';
-import { SCENE_LIMITS } from './limits';
-import { PartySceneError } from './scene-errors';
+} from '@/lib/entity-ids';
+import { isSafeId } from '@/lib/security/paths';
+
+import { PartySceneError } from '../errors';
+import { SCENE_LIMITS } from '../limits';
 import {
   SCENE_SCHEMA_VERSION,
   type SceneBackground,
@@ -30,7 +30,7 @@ import {
   type SceneToken,
   type SceneTokenKind,
   type SceneTokenSize,
-} from './scene-types';
+} from '../model';
 
 /** Внутренний сигнал «поле не прошло проверку»; наружу уходит как 400. */
 class ScenePayloadError extends Error {}

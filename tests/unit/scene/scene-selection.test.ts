@@ -8,8 +8,8 @@ import {
   toggleTokenInSelection,
   tokenIdsOf,
   translateSelectionInGrid,
-} from '@/lib/parties/scene-selection';
-import type { SceneRecord } from '@/lib/parties/scene-types';
+  type SceneRecord,
+} from '@/lib/scene';
 
 /**
  * ─── LANDMARK: SCENE SELECTION ────────────────────────────────────────────

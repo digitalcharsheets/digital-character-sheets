@@ -1,6 +1,6 @@
 /** Состояние редактора сцены, общее для панелей и канваса. */
 
-import type { ScenePrimitiveRole } from '@/lib/parties/scene-types';
+import type { ScenePrimitiveRole } from '@/lib/scene';
 
 /** Геометрические инструменты: роль поверхности выбирается отдельно. */
 export type SceneTool =
@@ -22,7 +22,7 @@ export const SCENE_ROLES: ScenePrimitiveRole[] = [
   'decor',
 ];
 
-export type { SceneSelection } from '@/lib/parties/scene-selection';
+export type { SceneSelection } from '@/lib/scene';
 
 /** Масштаб и панорама канваса редактора; запоминаются на сцену в сессии. */
 export interface SceneView {

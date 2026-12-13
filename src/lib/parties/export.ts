@@ -1,3 +1,4 @@
+import { isPartyId } from '@/lib/entity-ids';
 import {
   toPortableTable,
   type PortableTable,
@@ -6,7 +7,6 @@ import {
 
 import { getPartyForMember, requireGm } from './access';
 import { listJournal, listNotes, listShared } from './docs';
-import { isPartyId } from './ids';
 import type { PartyMemberRecord, PartyRecordV1 } from './record';
 import { getPartyScene, listPartyScenes } from './scenes';
 import { listPartyRecords } from './store';

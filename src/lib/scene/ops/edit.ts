@@ -1,5 +1,6 @@
-import { newScenePrimitiveId, newSceneTokenId } from './ids';
-import { SCENE_LIMITS } from './scene-limits';
+import { newScenePrimitiveId, newSceneTokenId } from '@/lib/entity-ids';
+
+import { SCENE_LIMITS } from '../limits';
 import type {
   SceneGrid,
   SceneInitiative,
@@ -13,7 +14,7 @@ import type {
   SceneToken,
   SceneTokenKind,
   SceneTokenSize,
-} from './scene-types';
+} from '../model';
 
 /**
  * ─── LANDMARK: SCENE EDITING ──────────────────────────────────────────────

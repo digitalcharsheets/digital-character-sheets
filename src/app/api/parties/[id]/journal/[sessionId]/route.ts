@@ -1,10 +1,10 @@
+import { isSessionId } from '@/lib/entity-ids';
 import {
   handleDocDelete,
   handleDocUpdate,
   type DocItemOptions,
 } from '@/lib/parties/doc-http';
 import { deleteSession, updateSession } from '@/lib/parties/docs';
-import { isSessionId } from '@/lib/parties/ids';
 
 type Params = { id: string; sessionId: string };
 

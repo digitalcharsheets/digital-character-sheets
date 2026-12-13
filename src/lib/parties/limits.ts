@@ -52,7 +52,7 @@ export const PARTY_LIMITS = {
 export const MAX_PARTY_BODY_BYTES = 8 * 1024 * 1024;
 
 /** Лимиты сцен лежат в чистом модуле: их читает и клиент-редактор. */
-export { SCENE_LIMITS } from './scene-limits';
+export { SCENE_LIMITS } from '@/lib/scene';
 
 /**
  * Размер JSON в байтах UTF-8. `Buffer.byteLength` строки, а не `.length`:

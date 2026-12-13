@@ -66,9 +66,9 @@
       "removeBy": "этап 4 — оркестратор ≤ 600"
     },
     {
-      "path": "src/lib/parties/scene-edit.ts",
-      "max": 1175,
-      "reason": "редакторские операции сцены переезжают в scene",
+      "path": "src/lib/scene/ops/edit.ts",
+      "max": 1176,
+      "reason": "редакторские операции сцены; переформат импортов при переносе в систему scene дал +1 строку — файл только уменьшается",
       "removeBy": "этап 3 — scene core"
     },
     {
@@ -84,15 +84,15 @@
       "removeBy": "этап 4 — scene UI split"
     },
     {
-      "path": "src/lib/parties/scene-validation.ts",
+      "path": "src/lib/scene/validation/index.ts",
       "max": 835,
       "reason": "валидация сцены переезжает в scene",
       "removeBy": "этап 3 — scene core"
     },
     {
       "path": "src/lib/portable-table.ts",
-      "max": 879,
-      "reason": "формат экспорта 4.1; файл только уменьшается",
+      "max": 880,
+      "reason": "формат экспорта 4.1; переформат импортов при переносе в систему scene дал +1 строку — файл только уменьшается",
       "removeBy": "этап 10 — manifest; волна 3 — transfer"
     },
     {

@@ -15,6 +15,7 @@ import {
 } from '@/components/parties/display-panels';
 import { DisplayUnavailable } from '@/components/parties/display-unavailable';
 import { SCENE_PALETTE } from '@/components/parties/scene-palette';
+import { renderModelFromDisplayView } from '@/components/parties/scene-render';
 import { SceneSvg } from '@/components/parties/scene-svg';
 import { useTranslation } from '@/context/language-context';
 import { getGameMark } from '@/games/favicons';
@@ -338,7 +339,7 @@ export function DisplayScreen({
           >
             {scene ? (
               <SceneSvg
-                scene={scene}
+                scene={renderModelFromDisplayView(scene)}
                 turnTokenId={turnTokenId}
                 className="absolute inset-0"
               />

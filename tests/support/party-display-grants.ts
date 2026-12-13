@@ -9,8 +9,8 @@
 
 import { GET as displayGet } from '@/app/api/display/[token]/route';
 import { POST as displayPost } from '@/app/api/parties/[id]/display/route';
+import { newGrantId } from '@/lib/entity-ids';
 import { replaceMemberGrants } from '@/lib/parties/grants';
-import { newGrantId } from '@/lib/parties/ids';
 import type { PartyRecordV1 } from '@/lib/parties/record';
 import { createPartyScene, updatePartyScene } from '@/lib/parties/scenes';
 import { readPartyRecord, updateParty } from '@/lib/parties/store';

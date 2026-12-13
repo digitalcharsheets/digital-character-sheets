@@ -1,6 +1,6 @@
 'use client';
 
-import type { SceneRecord } from '@/lib/parties/scene-types';
+import type { SceneRecord } from '@/lib/scene';
 
 /**
  * ─── LANDMARK: SCENE DRAFT STORAGE ───────────────────────────────────────

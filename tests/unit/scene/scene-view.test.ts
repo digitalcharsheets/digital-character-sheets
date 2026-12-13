@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import type { SceneRecord } from '@/lib/parties/scene-types';
 import { toDisplaySceneView } from '@/lib/parties/scene-view';
+import type { SceneRecord } from '@/lib/scene';
 
 /**
  * ─── LANDMARK: SCENE VIEW MODEL ───────────────────────────────────────────

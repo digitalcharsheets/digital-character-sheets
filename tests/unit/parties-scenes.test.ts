@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { PartyRecordV1 } from '@/lib/parties/record';
-import { SCENE_LIMITS } from '@/lib/parties/scene-limits';
 import { createPartyScene, updatePartyScene } from '@/lib/parties/scenes';
+import { SCENE_LIMITS } from '@/lib/scene';
 
 import { removeDir, useTempDataDir } from '@tests/support';
 import {

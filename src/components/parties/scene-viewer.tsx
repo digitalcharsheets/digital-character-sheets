@@ -7,10 +7,7 @@ import { Maximize2, Minus, Pencil, Plus, X } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/context/language-context';
-import type {
-  ScenePrimitiveRole,
-  SceneRecord,
-} from '@/lib/parties/scene-types';
+import type { ScenePrimitiveRole, SceneRecord } from '@/lib/scene';
 
 import { SceneCanvas } from './scene-canvas';
 import {

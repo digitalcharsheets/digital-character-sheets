@@ -35,7 +35,7 @@ files / 12,503 lines, and `src/app/api/parties` 30 route files / 48 handlers.
 | Grants | `grants.ts`, `grant-revoke.ts`, `grant-presets.ts`, `grant-selection.ts`, `character-parties.ts`, `party-character.ts` | Owner grant list, revocation and presets, the sheet → tables list, sheet reads through a grant. |
 | Invites | `invites.ts`, `invite-code.ts`, `invite-crypto.ts`, `invite-fields.ts`, `named-invites.ts`, `crockford.ts` | Code format and HMAC, common and named invites, joining. |
 | Documents and journal | [`docs.ts`](../../src/lib/parties/docs.ts), `doc-http.ts` | `notes.json`, `shared.json` and `journal.json` plus their HTTP envelope. |
-| Scenes | `scenes.ts`, `scene-*.ts` | Scene file persistence, validation, save body, edit operations, visible views. |
+| Scenes | `scenes.ts` (persistence/service), `scene-http.ts` (route wrapper), `scene-view.ts` (SVG view adapter) | Scene file persistence, save body, active-scene service and the adapters to the scene engine in `src/lib/scene/`. |
 | Lifecycle | `manage.ts`, `sweep.ts`, `cascade.ts`, `trash.ts` | Details, archive/unarchive, startup sweep, account-deletion cascade, trash list/restore. |
 | Views and export | `roster.ts`, [`export.ts`](../../src/lib/parties/export.ts), `table-tab.ts` | Roster cards, portable table export, `?tab=` parsing. |
 
@@ -113,8 +113,9 @@ storage, query and policy; handlers stay thin adapters. On the client, hooks
 - `npm run systems:check` (`scripts/systems/`) enforces the parties boundary:
   the system is `enforced` in `systems.json` with `mayDependOn` equal to kernel,
   scene, characters, the plugin contract and the UI kit. A `deep` import from
-  another system into party internals and the `parties → transfer` edge are
-  currently in `allowlist.json` with a ceiling and a removal deadline.
+  another system into party internals, the `parties → transfer` edge and the
+  `parties → display-view` helper are currently in `allowlist.json` with a
+  ceiling and a removal deadline.
 - Unit tests (`tests/unit/api/parties-*.test.ts`, the party support builders) and
   visual regression cover behaviour; `plugins:imports` and `plugins:purity` keep
   the kernel free of game knowledge; `npm run verify` runs lint, typecheck, unit
@@ -124,8 +125,9 @@ storage, query and policy; handlers stay thin adapters. On the client, hooks
 
 - No `index.ts`: the contract is implicit, and every consumer names an internal
   file.
-- Scene code physically lives in `src/lib/parties`, so this system mixes tables
-  with map documents while the scene system is extracted.
+- Scene persistence and the SVG view adapter live in `src/lib/parties` by design
+  (the data owner keeps files, locks and `requireGm`), while the engine itself is
+  the `src/lib/scene` system. The boundary is enforced by `systems:check`.
 - Two monoliths: [`scene-editor.tsx`](../../src/components/parties/scene-editor.tsx)
   (1,275 lines) and [`scene-inspector.tsx`](../../src/components/parties/scene-inspector.tsx)
   (1,283 lines).

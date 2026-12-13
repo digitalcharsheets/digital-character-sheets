@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { X } from 'lucide-react';
 
@@ -29,34 +29,30 @@ import {
   makePolyline,
   makeRect,
   makeToken,
+  marqueeRect,
+  marqueeSelection,
   moveToken,
   primitiveAtPoint,
   primitiveBounds,
+  primitiveIdsOf,
   resizePrimitiveInGrid,
+  selectionBounds,
+  selectionCount,
   snapCell,
+  togglePrimitiveInSelection,
+  toggleTokenInSelection,
   tokenAtPoint,
+  tokenIdsOf,
+  translateSelectionInGrid,
   updateLabelText,
   updateShapeGeometry,
   updateShapeRole,
   type ResizeCorner,
-} from '@/lib/parties/scene-edit';
-import {
-  marqueeRect,
-  marqueeSelection,
-  primitiveIdsOf,
-  selectionBounds,
-  selectionCount,
-  togglePrimitiveInSelection,
-  toggleTokenInSelection,
-  tokenIdsOf,
-  translateSelectionInGrid,
-} from '@/lib/parties/scene-selection';
-import type {
-  SceneLabelPrimitive,
-  ScenePoint,
-  ScenePrimitiveRole,
-  SceneRecord,
-} from '@/lib/parties/scene-types';
+  type SceneLabelPrimitive,
+  type ScenePoint,
+  type ScenePrimitiveRole,
+  type SceneRecord,
+} from '@/lib/scene';
 import { cn } from '@/lib/utils';
 
 import {
@@ -67,6 +63,7 @@ import {
   type SceneTool,
   type SceneView,
 } from './scene-editor-types';
+import { renderModelFromRecord } from './scene-render';
 
 /**
  * ─── LANDMARK: SCENE CANVAS ───────────────────────────────────────────────
@@ -699,6 +696,10 @@ export function SceneCanvas({
   const shown = previewPolygon
     ? { ...rendered, primitives: [...rendered.primitives, previewPolygon] }
     : rendered;
+  const renderScene = useMemo(
+    () => renderModelFromRecord(shown, memberColors),
+    [shown, memberColors],
+  );
 
   const resizeHandlePoints = handlePoints
     ? (Object.keys(handlePoints) as ResizeCorner[]).map(
@@ -746,11 +747,10 @@ export function SceneCanvas({
         }}
       >
         <SceneSvg
-          scene={shown}
+          scene={renderScene}
           selectedPrimitiveIds={selectedIds}
           selectedTokenIds={selectedTokenIds}
           resizeHandles={readOnly ? undefined : resizeHandlePoints}
-          memberColors={memberColors}
         />
         {drag?.kind === 'marquee'
           ? (() => {

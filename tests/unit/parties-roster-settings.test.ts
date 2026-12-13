@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { newGrantId } from '@/lib/parties/ids';
+import { newGrantId } from '@/lib/entity-ids';
 import type { PartyRecordV1 } from '@/lib/parties/record';
 import { buildPartyRoster } from '@/lib/parties/roster';
 import { updateParty } from '@/lib/parties/store';

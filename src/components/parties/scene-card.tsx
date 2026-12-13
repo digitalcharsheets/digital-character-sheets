@@ -19,12 +19,13 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslation } from '@/context/language-context';
-import type { SceneRecord, SceneSummaryView } from '@/lib/parties/scene-types';
 import { toDisplaySceneView } from '@/lib/parties/scene-view';
 import type { DisplaySceneView } from '@/lib/parties/types';
+import type { SceneRecord, SceneSummaryView } from '@/lib/scene';
 import { cn } from '@/lib/utils';
 
 import { SCENE_PALETTE } from './scene-palette';
+import { renderModelFromDisplayView } from './scene-render';
 import { SceneSvg } from './scene-svg';
 
 /**
@@ -355,7 +356,7 @@ function SceneThumbnail({
   }
   return (
     <div ref={containerRef} className="h-full w-full">
-      <SceneSvg scene={preview} />
+      <SceneSvg scene={renderModelFromDisplayView(preview)} />
     </div>
   );
 }

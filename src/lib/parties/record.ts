@@ -1,3 +1,12 @@
+import {
+  isGrantId,
+  isMemberId,
+  isPartyId,
+  isSceneId,
+  isSceneTokenId,
+  newMemberId,
+  newPartyId,
+} from '@/lib/entity-ids';
 import { isUid } from '@/lib/ids';
 import { isSafeId } from '@/lib/security/paths';
 import {
@@ -7,15 +16,6 @@ import {
   type SharePermissions,
 } from '@/lib/share-permissions';
 
-import {
-  isGrantId,
-  isMemberId,
-  isPartyId,
-  isSceneId,
-  isSceneTokenId,
-  newMemberId,
-  newPartyId,
-} from './ids';
 import {
   isInviteHash,
   isInviteMaxUses,

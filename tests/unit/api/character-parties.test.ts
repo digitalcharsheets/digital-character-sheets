@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { GET as characterPartiesGet } from '@/app/api/characters/[id]/parties/route';
+import { newMemberId } from '@/lib/entity-ids';
 import { replaceMemberGrants } from '@/lib/parties/grants';
-import { newMemberId } from '@/lib/parties/ids';
 import type { PartyRecordV1 } from '@/lib/parties/record';
 import { createParty, updateParty } from '@/lib/parties/store';
 

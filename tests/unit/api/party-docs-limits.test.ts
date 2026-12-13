@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { POST as notesPost } from '@/app/api/parties/[id]/notes/route';
 import { getPartyNotesFile } from '@/lib/data-dir';
-import { newNoteId } from '@/lib/parties/ids';
+import { newNoteId } from '@/lib/entity-ids';
 import { PARTY_LIMITS } from '@/lib/parties/limits';
 import { createParty, readPartyRecord, updateParty } from '@/lib/parties/store';
 

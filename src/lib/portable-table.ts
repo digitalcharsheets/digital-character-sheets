@@ -1,16 +1,17 @@
 // src/lib/portable-table.ts
 
+import {
+  SCENE_LIMITS,
+  type SceneBackground,
+  type SceneGrid,
+  type SceneInitiative,
+  type ScenePrimitive,
+  type SceneRecord,
+  type SceneToken,
+} from '@/lib/scene';
+
 import { PARTY_LIMITS } from './parties/limits';
 import type { PartyRecordV1 } from './parties/record';
-import { SCENE_LIMITS } from './parties/scene-limits';
-import type {
-  SceneBackground,
-  SceneGrid,
-  SceneInitiative,
-  ScenePrimitive,
-  SceneRecord,
-  SceneToken,
-} from './parties/scene-types';
 import {
   PARTY_DOC_TAGS,
   type PartyDocTag,

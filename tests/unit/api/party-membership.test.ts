@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { POST as leavePost } from '@/app/api/parties/[id]/leave/route';
 import { DELETE as memberDelete } from '@/app/api/parties/[id]/members/[memberId]/route';
-import { newGrantId } from '@/lib/parties/ids';
+import { newGrantId } from '@/lib/entity-ids';
 import type { PartyRecordV1 } from '@/lib/parties/record';
 import { readPartyRecord, updateParty } from '@/lib/parties/store';
 import {

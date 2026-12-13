@@ -33,8 +33,8 @@ import {
   updateShapeRole,
   updateToken,
   updateTokenManualVitals,
-} from '@/lib/parties/scene-edit';
-import type { SceneShapePrimitive } from '@/lib/parties/scene-types';
+  type SceneShapePrimitive,
+} from '@/lib/scene';
 
 import {
   TEST_SCENE_GRID as GRID,
