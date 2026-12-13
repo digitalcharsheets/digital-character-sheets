@@ -35,6 +35,7 @@ description: "UI kit inventory generated from kit.registry.ts: components, size 
 | `separator` | `separator.tsx` | — |
 | `sheet` | `sheet.tsx` | — |
 | `skeleton` | `skeleton.tsx` | — |
+| `summary-subtitle` | `summary-subtitle.tsx` | — |
 | `switch` | `switch.tsx` | — |
 | `table` | `table.tsx` | — |
 | `tabs` | `tabs.tsx` | — |
