@@ -8,14 +8,13 @@ Digital Character Sheets распространяется по лицензии 
 Полные тексты лицензий лежат в самих пакетах
 (`node_modules/<пакет>/LICENSE*`).
 
-Всего пакетов: 887.
+Всего пакетов: 878.
 
 ## Сводка
 
 | Лицензия | Пакетов |
 | --- | --- |
 | (MIT AND Zlib) | 1 |
-| (MIT OR CC0-1.0) | 1 |
 | (WTFPL OR MIT) | 1 |
 | 0BSD | 1 |
 | Apache-2.0 | 44 |
@@ -28,7 +27,7 @@ Digital Character Sheets распространяется по лицензии 
 | CC0-1.0 | 1 |
 | ISC | 29 |
 | LGPL-3.0-or-later | 10 |
-| MIT | 760 |
+| MIT | 752 |
 | MIT-0 | 2 |
 | MPL-2.0 | 14 |
 | Python-2.0 | 1 |
@@ -249,12 +248,6 @@ Digital Character Sheets распространяется по лицензии 
 | @rolldown/binding-win32-x64-msvc | 1.2.18 | MIT | production, optional |
 | @rolldown/pluginutils | 1.1.0 | MIT | production |
 | @rtsao/scc | 1.1.0 | MIT | development |
-| @scalar/client-side-rendering | 0.4.27 | MIT | production |
-| @scalar/helpers | 0.21.0 | MIT | production |
-| @scalar/nextjs-api-reference | 0.12.26 | MIT | production |
-| @scalar/schemas | 0.22.1 | MIT | production |
-| @scalar/types | 0.34.1 | MIT | production |
-| @scalar/validation | 0.6.9 | MIT | production |
 | @shikijs/core | 4.6.0 | MIT | production |
 | @shikijs/engine-javascript | 4.6.0 | MIT | production |
 | @shikijs/engine-oniguruma | 4.6.0 | MIT | production |
@@ -705,7 +698,6 @@ Digital Character Sheets распространяется по лицензии 
 | minimist | 1.2.8 | MIT | development |
 | ms | 2.1.3 | MIT | production |
 | nanoid | 3.3.20 | MIT | production |
-| nanoid | 6.0.2 | MIT | production |
 | napi-postinstall | 0.3.8 | MIT | development |
 | natural-compare | 1.4.0 | MIT | development |
 | next | 16.4.6 | MIT | production |
@@ -861,7 +853,6 @@ Digital Character Sheets распространяется по лицензии 
 | styled-jsx | 5.1.6 | MIT | production |
 | supports-color | 7.2.0 | MIT | development |
 | supports-preserve-symlinks-flag | 1.0.0 | MIT | development |
-| tagged-tag | 1.0.0 | MIT | production |
 | tailwind-merge | 3.7.3 | MIT | production |
 | tailwindcss | 4.3.5 | MIT | production |
 | tapable | 2.3.3 | MIT | development |
@@ -878,7 +869,6 @@ Digital Character Sheets распространяется по лицензии 
 | tslib | 2.8.1 | 0BSD | development, optional + production |
 | tw-animate-css | 1.4.0 | MIT | development |
 | type-check | 0.4.0 | MIT | development |
-| type-fest | 5.10.0 | (MIT OR CC0-1.0) | production |
 | typed-array-buffer | 1.0.3 | MIT | development |
 | typed-array-byte-length | 1.0.3 | MIT | development |
 | typed-array-byte-offset | 1.0.5 | MIT | development |

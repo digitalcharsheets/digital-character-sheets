@@ -358,8 +358,9 @@ the index back to LF.
 
 - Next.js 16 / React 19 / Tailwind CSS 4 / TypeScript 6.
 - Lockfile is the source of truth; use `npm ci` for clean installs.
-- The Scalar docs dependency lives in `dependencies` because `/api/docs` needs
-  it at runtime.
+- `/api/docs` has no npm dependency of its own: the route serves a small HTML
+  shell and the pinned vendored Scalar bundle from `public/vendor/scalar/` does
+  the UI. There is no runtime integration package to keep in step with it.
 - `xlsx` is a build/test dependency. Production code never imports the npm
   package: the classic export worker loads the generated
   `public/vendor/xlsx/xlsx.mini.min.js`, and `scripts/vendor-xlsx.mjs` rebuilds
