@@ -27,6 +27,82 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+## [0.46.0] - 2026-12-13
+
+Internal architecture release: the app is split into documented, gate-checked
+systems. There are no user-facing changes — the HTTP API, export format 4.1,
+data-storage layout, UI text and behaviour are the same as 0.45.0.
+
+### Added
+
+- **An enforced systems map.** `docs/systems.md` and `docs/system/*` describe
+  fourteen systems with owners, responsibilities, public entries and allowed
+  dependencies; [ADR 0008](docs/adr/0008-systems-as-enforced-modules.md) records
+  the decision. `npm run systems:check` (part of `npm run verify`) fails on a
+  cross-system import outside `mayDependOn`, a deep import into another
+  system's internals, a cycle among enforced systems or a file above its
+  budget. The allowlist is a ratchet (`max`/`reason`/`removeBy`, may only
+  shrink); it now holds only three kernel wave-3 edges (characters, identity,
+  mail). The PR template asks which system a change touches.
+- **A legal data map and a “text = code” gate.**
+  `src/lib/legal/data-map.ts` lists the processed data categories, recipients
+  and retention periods; `tests/unit/legal-data-map.test.ts` checks every
+  marker in the RU and EN privacy policy and terms and pins the version rule
+  (a text edit must change `PRIVACY_VERSION`/`TERMS_VERSION` and its recorded
+  hash; two versions cannot share a hash). The texts themselves are unchanged.
+- **An export parity manifest.** `src/lib/transfer/export-manifest.ts` lists
+  what format 4.1 must contain and what it must never contain (account uid,
+  member ids, invites, display tokens, credentials);
+  `tests/unit/export-completeness.test.ts` enforces it as a ratchet without
+  changing the format.
+
+### Changed
+
+- **The OpenAPI document is split by domain.** `src/lib/openapi.ts` (5 798
+  lines) became `src/lib/openapi/` (`common`, `auth`, `characters`, `tables`,
+  `scene`, `display`, `admin`, `transfer`, plus `helpers.ts` and an
+  `index.ts` assembler; `auth`/`tables` further split into paths/schemas).
+  `tests/unit/openapi-equivalence.test.ts` pins the canonical SHA-256 of the
+  assembled document, so the contract is byte-for-byte equivalent.
+- **The i18n dictionaries are split by domain.**
+  `src/lib/i18n/translations/<domain>.<locale>.ts` (common, settings, io,
+  dashboard, history, shell, auth, tables, scenes, display, admin, transfer,
+  legal) with 32-line assemblers; keys and values are identical
+  (`tests/unit/i18n-split-equivalence.test.ts` hashes both dictionaries). A
+  string now goes to the file of its domain, both locales in one change.
+- **`parties` has public entries and a client layer.** Server code imports
+  `@/lib/parties`, client components `@/lib/parties/shared`; scene persistence
+  is split into `scenes.ts` (service), `scenes-store.ts` (file layer) and
+  `scenes-policy.ts` (GM/archived/member checks); scene client requests live in
+  `src/components/scene/scene-client.ts`, and the editor and gallery do not
+  call the API directly.
+- **`display` and `scene` are complete systems.** The public screen is
+  assembled from `src/lib/display/` + `src/components/display/`; the scene
+  engine owns the render model and both adapters (stored record and display
+  allowlist view), so the former parties/display cycle and deep imports are
+  gone.
+- **Owner-table export moved to the transfer system**
+  (`src/lib/transfer/party-export.ts`, `src/components/transfer/`), removing
+  the `parties → transfer` edge.
+- Documentation updated: `docs/systems.md`, `docs/system/{kernel,parties,
+  scene,display}.md`, `docs/openapi` layout in `docs/api.md`, `docs/i18n.md`,
+  `docs/testing.md`, `docs/security.md`, `CONTRIBUTING.md`, `docs/adr/0008`.
+
+### Fixed
+
+- Nothing user-facing: no API, data, UI or behaviour changes. PNG baselines
+  were not re-photographed.
+
+### Notes
+
+- Verification for the release: `npm run verify` green (2 781 unit tests, the
+  build and 98/98 smoke checks on the stand) and `npm run test:visual --grep
+  "@fast"` 179/179. The full visual run has known pre-existing failures
+  outside this plan (stale `scene-editor.tablet` baseline without the “Hand”
+  toolbar button, plugin and audit scenes from TABLES2); the list is in the
+  workspace tracker `_NEW_SYSTEMS_PROMPT.md` §8.
+- `package.json` scripts: `systems:check` added in 0.46.0.
+
 ## [0.45.0] - 2026-12-13
 
 ### Added
