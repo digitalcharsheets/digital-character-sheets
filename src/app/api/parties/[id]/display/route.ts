@@ -7,8 +7,11 @@ import {
   PartyDisplayError,
   revokePartyDisplay,
 } from '@/lib/display';
-import { withPartyContext, type PartyRouteContext } from '@/lib/parties/http';
-import { MAX_PARTY_BODY_BYTES } from '@/lib/parties/limits';
+import {
+  MAX_PARTY_BODY_BYTES,
+  withPartyContext,
+  type PartyRouteContext,
+} from '@/lib/parties';
 import { readJsonObject } from '@/lib/security/payload';
 
 /**

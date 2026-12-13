@@ -7,12 +7,17 @@ import {
   requireModuleAccess,
   resolveRequestedSystemId,
 } from '@/lib/module-access';
-import { storeErrorResponse } from '@/lib/parties/http';
-import { issueInvite } from '@/lib/parties/invites';
-import { MAX_PARTY_BODY_BYTES } from '@/lib/parties/limits';
-import { PartyValidationError, type PartyRecordV1 } from '@/lib/parties/record';
-import { createParty, PartyStoreError } from '@/lib/parties/store';
-import { listPartyViewsForUser, toPartyView } from '@/lib/parties/views';
+import {
+  createParty,
+  issueInvite,
+  listPartyViewsForUser,
+  MAX_PARTY_BODY_BYTES,
+  PartyStoreError,
+  PartyValidationError,
+  storeErrorResponse,
+  toPartyView,
+  type PartyRecordV1,
+} from '@/lib/parties';
 import { readJsonObject } from '@/lib/security/payload';
 import {
   getAuthRateLimiter,

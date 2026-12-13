@@ -4,8 +4,8 @@ import {
   GRANT_PRESET_IDS,
   GRANT_PRESETS,
   matchGrantPreset,
-} from '@/lib/parties/grant-presets';
-import type { PartyDefaultGrant } from '@/lib/parties/types';
+  type PartyDefaultGrant,
+} from '@/lib/parties';
 
 describe('grant presets', () => {
   it('каждый пресет узнаётся обратно', () => {

@@ -19,7 +19,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useTranslation } from '@/context/language-context';
 import { useToast } from '@/hooks/use-toast';
-import type { PartyView } from '@/lib/parties/types';
+import type { PartyView } from '@/lib/parties/shared';
 
 /**
  * ─── LANDMARK: EDIT TABLE DIALOG ──────────────────────────────────────────

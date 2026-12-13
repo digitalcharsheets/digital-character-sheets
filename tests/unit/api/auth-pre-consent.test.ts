@@ -5,8 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { POST as preConsent } from '@/app/api/auth/pre-consent/route';
 import { PRIVACY_VERSION } from '@/lib/legal/privacy';
-import { createNote } from '@/lib/parties/docs';
-import { createParty } from '@/lib/parties/store';
+import { createNote, createParty } from '@/lib/parties';
 import { resetAuthRateLimits } from '@/lib/security/rate-limit';
 import { resetWriteSeqGuard } from '@/lib/server-storage';
 

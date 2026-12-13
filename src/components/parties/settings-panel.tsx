@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useTranslation } from '@/context/language-context';
 import { useToast } from '@/hooks/use-toast';
-import type { PartySettings, PartyView } from '@/lib/parties/types';
+import type { PartySettings, PartyView } from '@/lib/parties/shared';
 
 import {
   GrantAccessFields,

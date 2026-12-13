@@ -55,17 +55,26 @@ Full schemas and trash lifecycle: [data-storage.md](../data-storage.md).
 
 ## Public entry
 
-There is no `src/lib/parties/index.ts` today: 77 files in `src` import deep
-paths such as `@/lib/parties/store`, including 70 imports in API route
-handlers, 30 component files and 8 imports in `src/app/tables`. The shared HTTP
-wrapper and the types module are the de-facto contract.
+[`index.ts`](../../src/lib/parties/index.ts) is the server public entry and
+[`shared.ts`](../../src/lib/parties/shared.ts) is the client-safe one (view
+types, grant presets, invite-code format, table tab, scene view adapters);
+every server consumer imports `@/lib/parties`, client components import
+`@/lib/parties/shared`, and the module files behind them are internal (`store`, `access`, grants, invites, docs, journal,
+scene persistence, archive/trash). The HTTP wrapper and the types module are
+re-exported from the entry, so route handlers stay thin adapters without naming
+internal files.
 
-The target contract is one `src/lib/parties/index.ts` with internals split by
-domain: `store/`, `access/`, `grants/`, `docs/`, `journal/`, `scenes/`. Scene
-persistence (`scenes.ts`) stays here as storage and service, split into
-storage, query and policy; handlers stay thin adapters. On the client, hooks
-(`use-scene-editor-data`, `use-scene-mutations`, `use-roster`) replace direct
-`fetch`; today only `use-scene-save.ts` and `use-party-resource` exist.
+Scene persistence is split: `scenes.ts` keeps the public service (list, read,
+create, update, delete, reorder, active scene — 546 lines), `scenes-store.ts`
+owns the file layer (read/write/quarantine, 176) and `scenes-policy.ts` owns
+GM/archived/member checks (32); the engine itself is `src/lib/scene`.
+
+Client data for the scenes tab lives in one layer:
+[`scene-client.ts`](../../src/components/scene/scene-client.ts) (list, one
+scene, preview, roster, create, folder PATCH with `If-Match`, order, delete,
+active scene) plus the hooks `use-scene-data` (list/folders/roster),
+`use-scene-save` (PATCH queue) and the controller; `scene-editor.tsx` and the
+gallery contain no direct `fetch`.
 
 ## Invariants
 
@@ -112,10 +121,10 @@ storage, query and policy; handlers stay thin adapters. On the client, hooks
 
 - `npm run systems:check` (`scripts/systems/`) enforces the parties boundary:
   the system is `enforced` in `systems.json` with `mayDependOn` equal to kernel,
-  scene, characters, the plugin contract and the UI kit. A `deep` import from
-  another system into party internals, the `parties → transfer` edge and the
-  `parties → display-view` helper are currently in `allowlist.json` with a
-  ceiling and a removal deadline.
+  scene, characters, the plugin contract and the UI kit; `index.ts` is the only
+  public entry. One `deep` import (`display-panels` → `summary-subtitle`),
+  the `parties → display` adapter edge and the `parties → transfer` edge remain
+  in `allowlist.json` with ceilings and removal deadlines.
 - Unit tests (`tests/unit/api/parties-*.test.ts`, the party support builders) and
   visual regression cover behaviour; `plugins:imports` and `plugins:purity` keep
   the kernel free of game knowledge; `npm run verify` runs lint, typecheck, unit
@@ -123,8 +132,6 @@ storage, query and policy; handlers stay thin adapters. On the client, hooks
 
 ## Known debt
 
-- No `index.ts`: the contract is implicit, and every consumer names an internal
-  file.
 - Scene persistence and the SVG view adapter live in `src/lib/parties` by design
   (the data owner keeps files, locks and `requireGm`), while the engine itself is
   the `src/lib/scene` system. The boundary is enforced by `systems:check`.
@@ -132,9 +139,12 @@ storage, query and policy; handlers stay thin adapters. On the client, hooks
   [`scene-editor.tsx`](../../src/components/parties/scene-editor.tsx) view (481)
   and [`scene-inspector.tsx`](../../src/components/parties/scene-inspector.tsx)
   panel switcher (102); panels and controller live in `src/components/scene/`.
-- Client data is scattered: nine direct `fetch` calls in `scene-editor.tsx`,
-  lazy per-card preview fetches in the gallery, `usePartyResource` per panel and
-  polling on the TV screen.
+- Scene client data is one layer now, but the table page and other panels still
+  use `usePartyResource`-style polling per panel; a shared table client layer is
+  next when those panels move.
+- `scenes.ts` is smaller but not yet split by domain inside the file: the
+  public service still holds the read/write orchestration for all scene
+  operations.
 
 ## Related
 

@@ -22,7 +22,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useTranslation } from '@/context/language-context';
 import { usePartyResource } from '@/hooks/use-party-resource';
-import type { PartyMemberView, PartySessionView } from '@/lib/parties/types';
+import type { PartyMemberView, PartySessionView } from '@/lib/parties/shared';
 
 import { DocDeleteDialog } from './doc-delete-dialog';
 import { formatSessionDate } from './format';

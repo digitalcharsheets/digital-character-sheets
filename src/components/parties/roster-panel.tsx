@@ -29,7 +29,7 @@ import type {
   PartyMemberView,
   PartyRosterView,
   RosterEntryView,
-} from '@/lib/parties/types';
+} from '@/lib/parties/shared';
 import { characterPath, tableCharacterPath } from '@/lib/routes';
 
 import { SummarySubtitle } from './summary-subtitle';

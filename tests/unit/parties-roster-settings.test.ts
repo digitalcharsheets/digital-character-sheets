@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { newGrantId } from '@/lib/entity-ids';
-import type { PartyRecordV1 } from '@/lib/parties/record';
-import { buildPartyRoster } from '@/lib/parties/roster';
-import { updateParty } from '@/lib/parties/store';
+import {
+  buildPartyRoster,
+  updateParty,
+  type PartyRecordV1,
+} from '@/lib/parties';
 import { saveCharacterToServer } from '@/lib/server-storage';
 import { DEFAULT_SHARE_PERMISSIONS } from '@/lib/share-permissions';
 

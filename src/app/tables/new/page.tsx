@@ -42,9 +42,11 @@ import {
   type CatalogEdition,
   type CatalogGame,
 } from '@/hooks/use-game-catalog';
-import { GRANT_PRESETS } from '@/lib/parties/grant-presets';
-import { PARTY_LIMITS } from '@/lib/parties/limits';
-import type { PartyView } from '@/lib/parties/types';
+import {
+  GRANT_PRESETS,
+  PARTY_LIMITS,
+  type PartyView,
+} from '@/lib/parties/shared';
 import { currentPathname, loginPath, tablePath } from '@/lib/routes';
 
 /**

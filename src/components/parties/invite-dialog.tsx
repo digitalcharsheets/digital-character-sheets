@@ -22,12 +22,13 @@ import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/context/language-context';
 import { useToast } from '@/hooks/use-toast';
 import {
+  formatInviteCode,
   GRANT_PRESETS,
   matchGrantPreset,
   type GrantPresetId,
-} from '@/lib/parties/grant-presets';
-import { formatInviteCode } from '@/lib/parties/invite-code';
-import type { PartyMemberView, PartyView } from '@/lib/parties/types';
+  type PartyMemberView,
+  type PartyView,
+} from '@/lib/parties/shared';
 import { qrSvgDataUrl } from '@/lib/qr-svg';
 import { joinPath } from '@/lib/routes';
 

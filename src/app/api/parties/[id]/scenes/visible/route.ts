@@ -1,8 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { NO_STORE } from '@/lib/api/respond';
-import { withPartyContext } from '@/lib/parties/http';
-import { listPlayerVisibleScenes } from '@/lib/parties/scenes';
+import { listPlayerVisibleScenes, withPartyContext } from '@/lib/parties';
 
 /**
  * ─── LANDMARK: /api/parties/[id]/scenes/visible ──────────────────────────

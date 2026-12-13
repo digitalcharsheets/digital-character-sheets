@@ -5,7 +5,7 @@ import {
   hpTone,
   tokenInitials,
 } from '@/lib/display/view';
-import type { DisplaySceneView } from '@/lib/parties/types';
+import type { DisplaySceneView } from '@/lib/parties';
 import {
   SCENE_PALETTE,
   toRenderModel,

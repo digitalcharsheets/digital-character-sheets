@@ -14,8 +14,7 @@ import {
   GET as sharedGet,
   POST as sharedPost,
 } from '@/app/api/parties/[id]/shared/route';
-import { replaceMemberGrants } from '@/lib/parties/grants';
-import { readPartyRecord } from '@/lib/parties/store';
+import { readPartyRecord, replaceMemberGrants } from '@/lib/parties';
 import { saveCharacterToServer } from '@/lib/server-storage';
 
 import { makeCharacter } from '@tests/support';

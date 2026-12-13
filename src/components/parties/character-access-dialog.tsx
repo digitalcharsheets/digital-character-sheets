@@ -28,17 +28,15 @@ import { useTranslation } from '@/context/language-context';
 import { useToast } from '@/hooks/use-toast';
 import type { TranslationKey } from '@/lib/i18n';
 import {
+  buildMemberGrantsPayload,
   GRANT_PRESETS,
   matchGrantPreset,
   type GrantPresetId,
-} from '@/lib/parties/grant-presets';
-import { buildMemberGrantsPayload } from '@/lib/parties/grant-selection';
-import type {
-  PartyDefaultGrant,
-  PartyGrantView,
-  PartyMemberView,
-  PartyView,
-} from '@/lib/parties/types';
+  type PartyDefaultGrant,
+  type PartyGrantView,
+  type PartyMemberView,
+  type PartyView,
+} from '@/lib/parties/shared';
 import { cn } from '@/lib/utils';
 
 import {

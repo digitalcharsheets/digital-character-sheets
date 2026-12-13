@@ -19,7 +19,7 @@ import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/context/language-context';
 import { usePartyPolling } from '@/hooks/use-party-polling';
 import { useToast } from '@/hooks/use-toast';
-import type { DisplayLinkState } from '@/lib/parties/types';
+import type { DisplayLinkState } from '@/lib/parties/shared';
 
 /**
  * ─── LANDMARK: DISPLAY LINK BOX ───────────────────────────────────────────

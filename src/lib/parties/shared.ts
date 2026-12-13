@@ -1,0 +1,16 @@
+/**
+ * ─── LANDMARK: PARTIES SHARED ────────────────────────────────────────────
+ * Клиент-безопасный вход системы столов: типы представлений, палитра пресетов
+ * доступа, разбор `?tab=`, формат кода приглашения и view-адаптеры сцены.
+ * Серверный же вход (`@/lib/parties`) тянет fs/crypto и в браузерный бандл
+ * попадать не должен; клиентские компоненты импортируют только этот файл.
+ */
+export * from './types';
+export * from './limits';
+export * from './invite-code';
+export * from './grant-presets';
+export * from './grant-selection';
+export * from './table-tab';
+export * from './scene-view';
+export type { PartyDetailView } from './views';
+export type { NamedInviteStatus, NamedInviteView } from './named-invites';

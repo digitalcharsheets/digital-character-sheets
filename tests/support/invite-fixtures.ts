@@ -1,7 +1,7 @@
 import { afterEach, beforeEach } from 'vitest';
 
 import { newUid } from '@/lib/ids';
-import { createParty } from '@/lib/parties/store';
+import { createParty } from '@/lib/parties';
 
 import { removeDir, useTempDataDir as tempDataDir } from '@tests/support';
 

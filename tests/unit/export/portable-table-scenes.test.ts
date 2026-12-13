@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { newUid } from '@/lib/ids';
-import type { PartyRecordV1 } from '@/lib/parties/record';
+import type { PartyRecordV1 } from '@/lib/parties';
 import { parsePortableTable, toPortableTable } from '@/lib/portable-table';
 
 import { removeDir, useTempDataDir } from '@tests/support';

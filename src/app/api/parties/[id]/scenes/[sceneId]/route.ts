@@ -1,13 +1,11 @@
 import {
+  deletePartyScene,
+  getPartyScene,
   handleSceneDelete,
   handleSceneRead,
   handleSceneUpdate,
-} from '@/lib/parties/scene-http';
-import {
-  deletePartyScene,
-  getPartyScene,
   updatePartyScene,
-} from '@/lib/parties/scenes';
+} from '@/lib/parties';
 
 /**
  * ─── LANDMARK: /api/parties/[id]/scenes/[sceneId] ────────────────────────

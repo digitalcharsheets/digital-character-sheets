@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/select';
 import { useTranslation } from '@/context/language-context';
 import type { TranslationKey } from '@/lib/i18n';
-import type { PartyGrantMode } from '@/lib/parties/types';
+import type { PartyGrantMode } from '@/lib/parties/shared';
 import type {
   SharePermissionKey,
   SharePermissions,

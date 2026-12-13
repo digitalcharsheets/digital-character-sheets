@@ -32,7 +32,7 @@ import type {
   PartyMemberView,
   PartySettings,
   PartyView,
-} from '@/lib/parties/types';
+} from '@/lib/parties/shared';
 import { tablesPath } from '@/lib/routes';
 import type { SharePermissionKey } from '@/lib/share-permissions';
 

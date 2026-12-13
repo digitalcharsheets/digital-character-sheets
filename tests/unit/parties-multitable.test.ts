@@ -3,12 +3,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { withDataLock } from '@/lib/data-lock';
 import { newUid } from '@/lib/ids';
 import {
+  PARTY_LIMITS,
+  readPartyRecord,
   replaceMemberGrants,
   revokePartyGrantsForCharacter,
-} from '@/lib/parties/grants';
-import { PARTY_LIMITS } from '@/lib/parties/limits';
-import type { PartyRecordV1 } from '@/lib/parties/record';
-import { readPartyRecord, updateParty } from '@/lib/parties/store';
+  updateParty,
+  type PartyRecordV1,
+} from '@/lib/parties';
 
 import { removeDir, useTempDataDir } from '@tests/support';
 import {

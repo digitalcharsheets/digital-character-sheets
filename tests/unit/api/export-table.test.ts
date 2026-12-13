@@ -6,9 +6,14 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { GET as exportGet } from '@/app/api/export/route';
-import { createNote, createSession, createShared } from '@/lib/parties/docs';
-import type { PartyRecordV1 } from '@/lib/parties/record';
-import { createParty, updateParty } from '@/lib/parties/store';
+import {
+  createNote,
+  createParty,
+  createSession,
+  createShared,
+  updateParty,
+  type PartyRecordV1,
+} from '@/lib/parties';
 import { resetAuthRateLimits } from '@/lib/security/rate-limit';
 import { resetWriteSeqGuard } from '@/lib/server-storage';
 import { DEFAULT_SHARE_PERMISSIONS } from '@/lib/share-permissions';

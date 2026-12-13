@@ -1,6 +1,8 @@
-import { replaceMemberGrants } from '@/lib/parties/grants';
-import { handleReplaceGrants } from '@/lib/parties/http';
-import { toGrantView } from '@/lib/parties/views';
+import {
+  handleReplaceGrants,
+  replaceMemberGrants,
+  toGrantView,
+} from '@/lib/parties';
 
 /**
  * ─── LANDMARK: PUT /api/parties/[id]/grants ────────────────────────────────

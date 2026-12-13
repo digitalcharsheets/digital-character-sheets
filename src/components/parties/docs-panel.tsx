@@ -14,7 +14,7 @@ import type {
   PartyDocTag,
   PartyMemberView,
   PartyNoteView,
-} from '@/lib/parties/types';
+} from '@/lib/parties/shared';
 
 import { DocDeleteDialog } from './doc-delete-dialog';
 import { DocFormDialog, type DocFormValues } from './doc-form-dialog';

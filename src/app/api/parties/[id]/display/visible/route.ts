@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { NO_STORE } from '@/lib/api/respond';
 import { getMemberDisplayLink } from '@/lib/display';
-import { withPartyContext } from '@/lib/parties/http';
+import { withPartyContext } from '@/lib/parties';
 
 /**
  * ─── LANDMARK: /api/parties/[id]/display/visible ─────────────────────────

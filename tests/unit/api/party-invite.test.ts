@@ -5,7 +5,7 @@ import {
   GET as inviteGet,
   POST as invitePost,
 } from '@/app/api/parties/[id]/invite/route';
-import { joinPartyByCode } from '@/lib/parties/invites';
+import { joinPartyByCode } from '@/lib/parties';
 import { resetAuthRateLimits } from '@/lib/security/rate-limit';
 
 import { removeDir, useTempDataDir } from '@tests/support';

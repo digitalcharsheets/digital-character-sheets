@@ -4,8 +4,7 @@ import {
   GET as joinPreview,
   POST as joinRoute,
 } from '@/app/api/parties/join/route';
-import { issueInvite } from '@/lib/parties/invites';
-import { createParty, readPartyRecord } from '@/lib/parties/store';
+import { createParty, issueInvite, readPartyRecord } from '@/lib/parties';
 import { resetAuthRateLimits } from '@/lib/security/rate-limit';
 
 import { removeDir, useTempDataDir } from '@tests/support';

@@ -6,8 +6,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { POST as notesPost } from '@/app/api/parties/[id]/notes/route';
 import { getPartyNotesFile } from '@/lib/data-dir';
 import { newNoteId } from '@/lib/entity-ids';
-import { PARTY_LIMITS } from '@/lib/parties/limits';
-import { createParty, readPartyRecord, updateParty } from '@/lib/parties/store';
+import {
+  createParty,
+  PARTY_LIMITS,
+  readPartyRecord,
+  updateParty,
+} from '@/lib/parties';
 
 import { removeDir, useTempDataDir } from '@tests/support';
 import { cookieFor, register } from '@tests/support/character-flows';

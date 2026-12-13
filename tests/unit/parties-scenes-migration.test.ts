@@ -3,8 +3,11 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import type { PartyRecordV1 } from '@/lib/parties/record';
-import { getPartyScene, PartySceneError } from '@/lib/parties/scenes';
+import {
+  getPartyScene,
+  PartySceneError,
+  type PartyRecordV1,
+} from '@/lib/parties';
 
 import { removeDir, useTempDataDir } from '@tests/support';
 import { newSceneParty, scenePath } from '@tests/support/party-scenes';

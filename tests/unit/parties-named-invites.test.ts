@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
 import { newUid } from '@/lib/ids';
-import { joinPartyByCode } from '@/lib/parties/invites';
-import { PARTY_LIMITS } from '@/lib/parties/limits';
 import {
   createNamedInvite,
   findNamedInviteByCode,
+  joinPartyByCode,
   listNamedInvites,
   markNamedInviteAccepted,
+  PARTY_LIMITS,
   readNamedInvites,
   revokeNamedInvite,
-} from '@/lib/parties/named-invites';
+} from '@/lib/parties';
 
 import {
   INVITE_TEST_DAY,

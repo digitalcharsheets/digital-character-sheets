@@ -5,19 +5,18 @@ import { newUid } from '@/lib/ids';
 import {
   canReadCharacter,
   canReadParty,
+  createParty,
+  createPartyRecord,
   findGrant,
   findMember,
   getPartyForMember,
   requireGm,
   resolveMemberDisplayName,
-} from '@/lib/parties/access';
-import {
-  createPartyRecord,
+  updateParty,
   type PartyGrantRecord,
   type PartyMemberRecord,
   type PartyRecordV1,
-} from '@/lib/parties/record';
-import { createParty, updateParty } from '@/lib/parties/store';
+} from '@/lib/parties';
 import { DEFAULT_SHARE_PERMISSIONS } from '@/lib/share-permissions';
 
 import { createUserFolder, removeDir, useTempDataDir } from '@tests/support';

@@ -1,8 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { newGrantId } from '@/lib/entity-ids';
-import { createPartyScene, updatePartyScene } from '@/lib/parties/scenes';
-import { readPartyRecord, updateParty } from '@/lib/parties/store';
+import {
+  createPartyScene,
+  readPartyRecord,
+  updateParty,
+  updatePartyScene,
+} from '@/lib/parties';
 import { saveCharacterToServer } from '@/lib/server-storage';
 import { DEFAULT_SHARE_PERMISSIONS } from '@/lib/share-permissions';
 

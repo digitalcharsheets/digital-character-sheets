@@ -1,5 +1,9 @@
-import { handleDocCreate, handleDocList } from '@/lib/parties/doc-http';
-import { createSession, listJournal } from '@/lib/parties/docs';
+import {
+  createSession,
+  handleDocCreate,
+  handleDocList,
+  listJournal,
+} from '@/lib/parties';
 
 /**
  * ─── LANDMARK: /api/parties/[id]/journal ──────────────────────────────────

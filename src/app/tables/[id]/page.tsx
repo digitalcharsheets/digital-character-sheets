@@ -52,15 +52,16 @@ import { getPluginManifest } from '@/games/plugin-manifests';
 import { usePartyPolling } from '@/hooks/use-party-polling';
 import { usePartyResource } from '@/hooks/use-party-resource';
 import { useToast } from '@/hooks/use-toast';
-import { buildMemberGrantsPayload } from '@/lib/parties/grant-selection';
 import {
+  buildMemberGrantsPayload,
   DEFAULT_TABLE_TAB,
   parseTableTab,
   resolveTableTab,
+  type PartyDetailView,
+  type PartyRosterView,
+  type PartySessionView,
   type TableTab,
-} from '@/lib/parties/table-tab';
-import type { PartyRosterView, PartySessionView } from '@/lib/parties/types';
-import type { PartyDetailView } from '@/lib/parties/views';
+} from '@/lib/parties/shared';
 import { currentPathname, loginPath, tablesPath } from '@/lib/routes';
 
 /**
@@ -101,7 +102,6 @@ export default function TablePage() {
   const searchParams = useSearchParams();
   const tableId = params?.id ?? '';
   const joined = searchParams.get('welcome') === '1';
-
   const [retryToken, setRetryToken] = useState(0);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);

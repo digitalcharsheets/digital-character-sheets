@@ -2,15 +2,16 @@ import crypto from 'node:crypto';
 
 import { withSheetLock } from '@/lib/data-lock';
 import { crockfordFromDigest } from '@/lib/entity-ids';
-import { requireGm } from '@/lib/parties/access';
-import { hashesEqual } from '@/lib/parties/invite-crypto';
-import type { PartyDisplayRecord, PartyRecordV1 } from '@/lib/parties/record';
 import {
+  hashesEqual,
   listPartyRecords,
   readPartyRecord,
+  requireGm,
   updateParty,
-} from '@/lib/parties/store';
-import type { DisplayLinkState } from '@/lib/parties/types';
+  type DisplayLinkState,
+  type PartyDisplayRecord,
+  type PartyRecordV1,
+} from '@/lib/parties';
 import { getSessionSecret } from '@/lib/session';
 import { readStoredUser } from '@/lib/user-schema';
 

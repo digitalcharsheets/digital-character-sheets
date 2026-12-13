@@ -33,6 +33,13 @@ import {
   type SceneRecord,
 } from '@/lib/scene';
 
+import {
+  createSceneRequest,
+  deleteSceneRequest,
+  fetchSceneRecord,
+  patchSceneFolder,
+  setActiveSceneRequest,
+} from './scene-client';
 import { useSceneData } from './use-scene-data';
 import { useSceneShortcuts } from './use-scene-shortcuts';
 
@@ -269,28 +276,22 @@ export function useSceneEditorController({
     async (sceneId: string) => {
       setSceneLoading(true);
       try {
-        const response = await fetch(
-          `/api/parties/${partyId}/scenes/${sceneId}`,
-          { cache: 'no-store' },
-        );
-        if (response.status === 404) {
+        const record = await fetchSceneRecord(partyId, sceneId);
+        if (!record) {
           await loadList();
           setScene(null);
           return;
         }
-        if (!response.ok) throw new Error(`scene ${response.status}`);
-        const body = (await response.json()) as { scene?: SceneRecord };
-        if (!body.scene) throw new Error('scene is empty');
-        setScene(body.scene);
-        resetSceneSave(body.scene);
+        setScene(record);
+        resetSceneSave(record);
         // Черновик, отданный sessionStorage при размонтировании редактора
         // (переход на другую вкладку стола), возвращаем только если он
         // относится к той же версии сцены, что уже на сервере.
         const restored = takeSceneDraft(partyId, sceneId);
         if (
           restored &&
-          restored.id === body.scene.id &&
-          restored.rev === body.scene.rev
+          restored.id === record.id &&
+          restored.rev === record.rev
         ) {
           setScene(restored);
           markDirty(restored);
@@ -497,34 +498,19 @@ export function useSceneEditorController({
     folder?: string,
   ): Promise<boolean> => {
     try {
-      const response = await fetch(`/api/parties/${partyId}/scenes`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name }),
-      });
-      if (!response.ok) throw new Error(`create scene ${response.status}`);
-      const body = (await response.json()) as { scene?: SceneRecord };
-      if (!body.scene) throw new Error('create scene: empty response');
-      let created = body.scene;
+      let created = await createSceneRequest(partyId, name);
       // Папка не входит в POST (контракт создания) и сохраняется отдельным
       // PATCH. Если он упал, сцена уже создана: не теряем её и открываем
       // редактор, где папку можно выставить ещё раз.
       if (folder) {
         try {
-          const moved = await fetch(
-            `/api/parties/${partyId}/scenes/${created.id}`,
-            {
-              method: 'PATCH',
-              headers: {
-                'Content-Type': 'application/json',
-                'If-Match': sceneIfMatch(created.rev),
-              },
-              body: JSON.stringify({ folder }),
-            },
+          const moved = await patchSceneFolder(
+            partyId,
+            created.id,
+            created.rev,
+            folder,
           );
-          if (!moved.ok) throw new Error(`move scene ${moved.status}`);
-          const movedBody = (await moved.json()) as { scene?: SceneRecord };
-          if (movedBody.scene) created = movedBody.scene;
+          if (moved) created = moved;
         } catch {
           toast({ variant: 'destructive', title: t('scenes.saveError') });
         }
@@ -542,10 +528,7 @@ export function useSceneEditorController({
 
   const deleteScene = async (id: string) => {
     try {
-      const response = await fetch(`/api/parties/${partyId}/scenes/${id}`, {
-        method: 'DELETE',
-      });
-      if (!response.ok) throw new Error(`delete scene ${response.status}`);
+      await deleteSceneRequest(partyId, id);
       if (viewerId === id) setViewerId(null);
       if (scene?.id === id) {
         setScene(null);
@@ -567,12 +550,7 @@ export function useSceneEditorController({
       current ? { ...current, activeSceneId: id } : current,
     );
     try {
-      const response = await fetch(`/api/parties/${partyId}/active-scene`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sceneId: id }),
-      });
-      if (!response.ok) throw new Error(`active scene ${response.status}`);
+      await setActiveSceneRequest(partyId, id);
     } catch {
       setList((current) =>
         current ? { ...current, activeSceneId: previous } : current,

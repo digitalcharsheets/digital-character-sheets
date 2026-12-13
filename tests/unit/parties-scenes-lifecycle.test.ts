@@ -3,16 +3,16 @@ import fs from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { getPartyScenesDir, getQuarantineDir } from '@/lib/data-dir';
-import type { PartyRecordV1 } from '@/lib/parties/record';
 import {
   createPartyScene,
   deletePartyScene,
   getPartyScene,
   listPartyScenes,
   setPartyActiveScene,
+  updateParty,
   updatePartyScene,
-} from '@/lib/parties/scenes';
-import { updateParty } from '@/lib/parties/store';
+  type PartyRecordV1,
+} from '@/lib/parties';
 
 import { readJson, removeDir, useTempDataDir } from '@tests/support';
 import {

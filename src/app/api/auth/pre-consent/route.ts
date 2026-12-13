@@ -5,7 +5,7 @@ import { toPortableCharacter } from '@/lib/character-portable';
 import { buildBackupEnvelope } from '@/lib/export-shared';
 import { isConsentCurrent } from '@/lib/legal/consent-gate';
 import { latestConsent } from '@/lib/legal/consents';
-import { listOwnerPortableTables } from '@/lib/parties/export';
+import { listOwnerPortableTables } from '@/lib/parties';
 import { readAuthJson } from '@/lib/security/payload';
 import {
   getAuthRateLimiter,

@@ -12,7 +12,7 @@ import { useTranslation } from '@/context/language-context';
 import { getGameDefinition } from '@/games/games';
 import { pluginEditionLabel } from '@/games/plugin-api';
 import { getPluginManifest } from '@/games/plugin-manifests';
-import type { PartyView } from '@/lib/parties/types';
+import type { PartyView } from '@/lib/parties/shared';
 import { tablePath } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 

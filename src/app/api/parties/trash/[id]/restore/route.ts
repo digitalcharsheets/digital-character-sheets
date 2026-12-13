@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { jsonError, NO_STORE, unauthorized } from '@/lib/api/respond';
-import { restoreTrashedParty } from '@/lib/parties/trash';
+import { restoreTrashedParty } from '@/lib/parties';
 import { getSessionUid } from '@/lib/session';
 
 /**

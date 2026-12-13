@@ -2,8 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { jsonError, NO_STORE } from '@/lib/api/respond';
 import { buildPublicSceneView } from '@/lib/display';
-import { withPartyContext } from '@/lib/parties/http';
-import { readPlayerVisibleScene } from '@/lib/parties/scenes';
+import { readPlayerVisibleScene, withPartyContext } from '@/lib/parties';
 
 /**
  * ─── LANDMARK: /api/parties/[id]/scenes/visible/[sceneId] ────────────────

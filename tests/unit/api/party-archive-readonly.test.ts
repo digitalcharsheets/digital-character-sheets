@@ -23,9 +23,11 @@ import { PUT as sharedPut } from '@/app/api/parties/[id]/shared/[docId]/route';
 import { POST as sharedPost } from '@/app/api/parties/[id]/shared/route';
 import { POST as joinRoute } from '@/app/api/parties/join/route';
 import { GET as partiesGet } from '@/app/api/parties/route';
-import { replaceMemberGrants } from '@/lib/parties/grants';
-import { issueInvite } from '@/lib/parties/invites';
-import { readPartyRecord } from '@/lib/parties/store';
+import {
+  issueInvite,
+  readPartyRecord,
+  replaceMemberGrants,
+} from '@/lib/parties';
 import { resetAuthRateLimits } from '@/lib/security/rate-limit';
 import { saveCharacterToServer } from '@/lib/server-storage';
 

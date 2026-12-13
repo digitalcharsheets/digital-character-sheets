@@ -43,7 +43,7 @@ import { usePartyAccent } from '@/hooks/use-party-accent';
 import { usePartyList } from '@/hooks/use-party-list';
 import { useToast } from '@/hooks/use-toast';
 import type { Language } from '@/lib/language';
-import type { PartyView } from '@/lib/parties/types';
+import type { PartyView } from '@/lib/parties/shared';
 import { currentPathname, loginPath, tablePath } from '@/lib/routes';
 
 /**

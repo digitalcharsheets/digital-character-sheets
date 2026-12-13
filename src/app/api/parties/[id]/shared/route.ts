@@ -1,5 +1,9 @@
-import { handleDocCreate, handleDocList } from '@/lib/parties/doc-http';
-import { createShared, listShared } from '@/lib/parties/docs';
+import {
+  createShared,
+  handleDocCreate,
+  handleDocList,
+  listShared,
+} from '@/lib/parties';
 
 /**
  * ─── LANDMARK: /api/parties/[id]/shared ───────────────────────────────────

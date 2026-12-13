@@ -1,8 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { jsonError, NO_STORE } from '@/lib/api/respond';
-import { withPartyContext } from '@/lib/parties/http';
-import { restoreParty } from '@/lib/parties/manage';
+import { restoreParty, withPartyContext } from '@/lib/parties';
 
 /**
  * ─── LANDMARK: PARTY RESTORE (/api/parties/[id]/restore) ───────────────────

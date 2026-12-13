@@ -4,7 +4,7 @@ import {
   DEFAULT_TABLE_TAB,
   parseTableTab,
   resolveTableTab,
-} from '@/lib/parties/table-tab';
+} from '@/lib/parties';
 
 /**
  * Разбор вкладки стола. Deep link с опечаткой не должен показывать пустой

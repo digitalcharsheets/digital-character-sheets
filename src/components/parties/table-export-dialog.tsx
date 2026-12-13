@@ -18,7 +18,7 @@ import { useToast } from '@/hooks/use-toast';
 import { downloadJSON } from '@/lib/download';
 import { requestExportJson } from '@/lib/export-request';
 import { buildTableExport, exportFileName } from '@/lib/export-utils';
-import type { PartyView } from '@/lib/parties/types';
+import type { PartyView } from '@/lib/parties/shared';
 import type { PortableTable } from '@/lib/portable-table';
 
 /**

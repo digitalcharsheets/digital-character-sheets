@@ -1,14 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { newUid } from '@/lib/ids';
-import { canReadCharacter } from '@/lib/parties/access';
 import {
+  canReadCharacter,
   parseIncomingGrants,
+  readPartyRecord,
   replaceMemberGrants,
+  updateParty,
+  type PartyRecordV1,
   type ReplaceGrantsOutcome,
-} from '@/lib/parties/grants';
-import type { PartyRecordV1 } from '@/lib/parties/record';
-import { readPartyRecord, updateParty } from '@/lib/parties/store';
+} from '@/lib/parties';
 import { saveCharacterToServer } from '@/lib/server-storage';
 
 import { makeCharacter, removeDir, useTempDataDir } from '@tests/support';

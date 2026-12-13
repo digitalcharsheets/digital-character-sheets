@@ -1,5 +1,9 @@
-import { handleSceneCreate, handleSceneList } from '@/lib/parties/scene-http';
-import { createPartyScene, listPartyScenes } from '@/lib/parties/scenes';
+import {
+  createPartyScene,
+  handleSceneCreate,
+  handleSceneList,
+  listPartyScenes,
+} from '@/lib/parties';
 
 /**
  * ─── LANDMARK: /api/parties/[id]/scenes ──────────────────────────────────

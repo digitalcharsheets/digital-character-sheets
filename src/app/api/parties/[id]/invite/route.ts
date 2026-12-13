@@ -2,14 +2,15 @@ import { NextResponse } from 'next/server';
 
 import { tooManyRequests } from '@/lib/api/rate-limit';
 import { jsonError, NO_STORE } from '@/lib/api/respond';
-import { requireGm } from '@/lib/parties/access';
-import { gmRequired, withPartyContext } from '@/lib/parties/http';
 import {
+  gmRequired,
   issueInvite,
+  PARTY_LIMITS,
   readInviteStatus,
+  requireGm,
   revokeInvite,
-} from '@/lib/parties/invites';
-import { PARTY_LIMITS } from '@/lib/parties/limits';
+  withPartyContext,
+} from '@/lib/parties';
 import { readJsonObject } from '@/lib/security/payload';
 import {
   getAuthRateLimiter,

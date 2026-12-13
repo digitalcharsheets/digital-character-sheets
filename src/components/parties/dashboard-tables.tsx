@@ -17,7 +17,7 @@ import {
 } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslation } from '@/context/language-context';
-import type { PartyView } from '@/lib/parties/types';
+import type { PartyView } from '@/lib/parties/shared';
 import { newTablePath, tablesPath } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 

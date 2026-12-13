@@ -7,9 +7,10 @@ import { newGrantId } from '@/lib/entity-ids';
 import {
   createPartyScene,
   getPartyScene,
+  readPartyRecord,
+  updateParty,
   updatePartyScene,
-} from '@/lib/parties/scenes';
-import { readPartyRecord, updateParty } from '@/lib/parties/store';
+} from '@/lib/parties';
 import { saveCharacterToServer } from '@/lib/server-storage';
 import { DEFAULT_SHARE_PERMISSIONS } from '@/lib/share-permissions';
 

@@ -399,6 +399,22 @@ The roster endpoint computes the summary server-side from the sheet it already
 reads for the visit card, so the UI does not issue one extra request per member.
 A plugin without the method simply shows the name and the edition.
 
+## System contract and scene client
+
+The tables layer is a system with a single module entry: server code imports
+`@/lib/parties`, and the files behind it are internal. Scene files are
+persisted inside the table (`scenes.ts`), while the scene engine itself is the
+separate `@/lib/scene` system; the table keeps the route wrapper, the active
+scene service and the player/read adapters.
+
+Client data for the Scenes tab is one module,
+[`src/components/scene/scene-client.ts`](../src/components/scene/scene-client.ts):
+list, one scene, gallery preview, roster, create, folder `PATCH` with
+`If-Match`, order, delete and active scene. The editor and the gallery do not
+call the API themselves; they use that client through `use-scene-data`,
+`use-scene-save` and the editor controller. `DisplayLinkBox` stays here: the
+link is table settings, not part of the public screen.
+
 ## Related
 
 - [api.md](api.md) — party, grant, invite, document and journal endpoints.

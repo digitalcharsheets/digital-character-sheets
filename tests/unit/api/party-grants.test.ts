@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { PUT as grantsPut } from '@/app/api/parties/[id]/grants/route';
-import type { PartyRecordV1 } from '@/lib/parties/record';
+import type { PartyRecordV1 } from '@/lib/parties';
 import { saveCharacterToServer } from '@/lib/server-storage';
 
 import { makeCharacter, removeDir, useTempDataDir } from '@tests/support';

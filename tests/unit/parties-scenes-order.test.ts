@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import type { PartyRecordV1 } from '@/lib/parties/record';
 import {
   getPartyScene,
   listPartyScenes,
   reorderPartyScenes,
   updatePartyScene,
-} from '@/lib/parties/scenes';
+  type PartyRecordV1,
+} from '@/lib/parties';
 
 import { removeDir, useTempDataDir } from '@tests/support';
 import {

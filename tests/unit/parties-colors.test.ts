@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { avatarColor } from '@/lib/avatar';
-import { resolveMemberColor } from '@/lib/parties/access';
-import { resolveMemberViews } from '@/lib/parties/views';
+import { resolveMemberColor, resolveMemberViews } from '@/lib/parties';
 
 import { removeDir, useTempDataDir } from '@tests/support';
 import { setupParty } from '@tests/support/party-http';

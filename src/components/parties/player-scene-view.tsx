@@ -8,8 +8,10 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslation } from '@/context/language-context';
 import { usePartyResource } from '@/hooks/use-party-resource';
-import { toPlayerSceneRecord } from '@/lib/parties/scene-view';
-import type { DisplaySceneView } from '@/lib/parties/types';
+import {
+  toPlayerSceneRecord,
+  type DisplaySceneView,
+} from '@/lib/parties/shared';
 import type { PlayerSceneList } from '@/lib/scene';
 
 import { DisplayLinkBox } from './display-link-box';

@@ -38,7 +38,7 @@ import { useLocalAuth } from '@/context/local-auth-context';
 import { usePartyAccent } from '@/hooks/use-party-accent';
 import { usePartyList } from '@/hooks/use-party-list';
 import { useToast } from '@/hooks/use-toast';
-import type { PartyView } from '@/lib/parties/types';
+import type { PartyView } from '@/lib/parties/shared';
 import { currentPathname, loginPath, newTablePath } from '@/lib/routes';
 
 /**

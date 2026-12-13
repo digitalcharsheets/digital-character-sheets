@@ -1,8 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { jsonError, NO_STORE } from '@/lib/api/respond';
-import { withPartyContext } from '@/lib/parties/http';
-import { leaveParty } from '@/lib/parties/membership';
+import { leaveParty, withPartyContext } from '@/lib/parties';
 
 /**
  * ─── LANDMARK: /api/parties/[id]/leave ───────────────────────────────────

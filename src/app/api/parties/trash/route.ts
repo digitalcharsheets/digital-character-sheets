@@ -1,10 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { NO_STORE, unauthorized } from '@/lib/api/respond';
-import {
-  listTrashedParties,
-  PARTY_TRASH_RETENTION_DAYS,
-} from '@/lib/parties/trash';
+import { listTrashedParties, PARTY_TRASH_RETENTION_DAYS } from '@/lib/parties';
 import { getSessionUid } from '@/lib/session';
 
 /**

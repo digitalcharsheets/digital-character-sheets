@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildMemberGrantsPayload } from '@/lib/parties/grant-selection';
+import { buildMemberGrantsPayload } from '@/lib/parties';
 import { DEFAULT_SHARE_PERMISSIONS } from '@/lib/share-permissions';
 
 /**

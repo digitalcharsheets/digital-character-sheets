@@ -1,6 +1,6 @@
 import { entityTag, respondWithEntityTag } from '@/lib/api/etag';
 import { characterNotFound, withOwner } from '@/lib/api/respond';
-import { listPartiesForCharacter } from '@/lib/parties/character-parties';
+import { listPartiesForCharacter } from '@/lib/parties';
 
 /**
  * ─── LANDMARK: GET /api/characters/[id]/parties ─────────────────────────────

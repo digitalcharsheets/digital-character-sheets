@@ -12,11 +12,11 @@ import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/context/language-context';
 import { usePartyResource } from '@/hooks/use-party-resource';
 import { useToast } from '@/hooks/use-toast';
-import { formatInviteCode } from '@/lib/parties/invite-code';
-import type {
-  NamedInviteStatus,
-  NamedInviteView,
-} from '@/lib/parties/named-invites';
+import {
+  formatInviteCode,
+  type NamedInviteStatus,
+  type NamedInviteView,
+} from '@/lib/parties/shared';
 import { joinPath } from '@/lib/routes';
 
 const STATUS_VARIANT: Record<

@@ -10,10 +10,14 @@
 import { GET as displayGet } from '@/app/api/display/[token]/route';
 import { POST as displayPost } from '@/app/api/parties/[id]/display/route';
 import { newGrantId } from '@/lib/entity-ids';
-import { replaceMemberGrants } from '@/lib/parties/grants';
-import type { PartyRecordV1 } from '@/lib/parties/record';
-import { createPartyScene, updatePartyScene } from '@/lib/parties/scenes';
-import { readPartyRecord, updateParty } from '@/lib/parties/store';
+import {
+  createPartyScene,
+  readPartyRecord,
+  replaceMemberGrants,
+  updateParty,
+  updatePartyScene,
+  type PartyRecordV1,
+} from '@/lib/parties';
 import { saveCharacterToServer } from '@/lib/server-storage';
 import { DEFAULT_SHARE_PERMISSIONS } from '@/lib/share-permissions';
 

@@ -10,14 +10,18 @@ import { GET as exportGet } from '@/app/api/export/route';
 import { POST as importPost } from '@/app/api/import/route';
 import { buildBackupExport, buildTableExport } from '@/lib/export-utils';
 import { setModuleEnabled, setModuleStatus } from '@/lib/game-catalog';
-import { createNote, createSession, createShared } from '@/lib/parties/docs';
 import {
+  createNote,
+  createParty,
   createPartyScene,
+  createSession,
+  createShared,
   getPartyScene,
   listPartyScenes,
+  readPartyRecord,
+  updateParty,
   updatePartyScene,
-} from '@/lib/parties/scenes';
-import { createParty, readPartyRecord, updateParty } from '@/lib/parties/store';
+} from '@/lib/parties';
 import { resetAuthRateLimits } from '@/lib/security/rate-limit';
 import {
   resetWriteSeqGuard,

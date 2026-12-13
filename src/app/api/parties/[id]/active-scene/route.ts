@@ -1,5 +1,4 @@
-import { handleActiveSceneSet } from '@/lib/parties/scene-http';
-import { setPartyActiveScene } from '@/lib/parties/scenes';
+import { handleActiveSceneSet, setPartyActiveScene } from '@/lib/parties';
 
 /**
  * ─── LANDMARK: /api/parties/[id]/active-scene ────────────────────────────

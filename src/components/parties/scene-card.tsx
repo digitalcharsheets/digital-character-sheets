@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Folder, MonitorPlay, Pencil, Trash2 } from 'lucide-react';
 
 import { renderModelFromDisplayView } from '@/components/display/scene-render';
+import { fetchScenePreview } from '@/components/scene/scene-client';
 import { SceneSvg } from '@/components/scene/scene-svg';
 import {
   AlertDialog,
@@ -21,8 +22,10 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslation } from '@/context/language-context';
-import { toDisplaySceneView } from '@/lib/parties/scene-view';
-import type { DisplaySceneView } from '@/lib/parties/types';
+import {
+  toDisplaySceneView,
+  type DisplaySceneView,
+} from '@/lib/parties/shared';
 import {
   SCENE_PALETTE,
   type SceneRecord,
@@ -298,20 +301,12 @@ function SceneThumbnail({
     let cancelled = false;
     const load = async () => {
       try {
-        const url =
-          audience === 'player'
-            ? `/api/parties/${partyId}/scenes/visible/${sceneId}`
-            : `/api/parties/${partyId}/scenes/${sceneId}`;
-        const response = await fetch(url, { cache: 'no-store' });
-        if (!response.ok) throw new Error(`scene ${response.status}`);
-        const body = (await response.json()) as {
-          scene?: SceneRecord | DisplaySceneView;
-        };
-        if (!body.scene) throw new Error('scene is empty');
+        const raw = await fetchScenePreview(partyId, sceneId, audience);
         // Мастер получает запись сцены (у неё есть `v`), игрок — allowlist-вид:
         // для превью нужна только общая display-форма.
-        const next =
-          'v' in body.scene ? toDisplaySceneView(body.scene) : body.scene;
+        const next = (
+          'v' in raw ? toDisplaySceneView(raw as unknown as SceneRecord) : raw
+        ) as DisplaySceneView;
         if (!cancelled) setPreview(next);
       } catch {
         if (!cancelled) setFailed(true);

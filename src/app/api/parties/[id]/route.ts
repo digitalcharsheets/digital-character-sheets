@@ -3,10 +3,13 @@ import { NextResponse } from 'next/server';
 import { entityTag, respondWithEntityTag } from '@/lib/api/etag';
 import { jsonError, NO_STORE } from '@/lib/api/respond';
 import { parseIfMatchHeader } from '@/lib/character-conflict';
-import { withPartyContext } from '@/lib/parties/http';
-import { MAX_PARTY_BODY_BYTES } from '@/lib/parties/limits';
-import { deleteParty, updatePartyDetails } from '@/lib/parties/manage';
-import { buildPartyDetail } from '@/lib/parties/views';
+import {
+  buildPartyDetail,
+  deleteParty,
+  MAX_PARTY_BODY_BYTES,
+  updatePartyDetails,
+  withPartyContext,
+} from '@/lib/parties';
 import { readJsonObject } from '@/lib/security/payload';
 
 /**

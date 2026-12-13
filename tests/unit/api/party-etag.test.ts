@@ -6,7 +6,7 @@ import {
   PATCH as partyPatch,
 } from '@/app/api/parties/[id]/route';
 import { GET as partiesGet } from '@/app/api/parties/route';
-import { createParty, readPartyRecord } from '@/lib/parties/store';
+import { createParty, readPartyRecord } from '@/lib/parties';
 
 import { removeDir, useTempDataDir } from '@tests/support';
 import { cookieFor, register } from '@tests/support/character-flows';

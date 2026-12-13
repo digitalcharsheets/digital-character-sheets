@@ -1,8 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { jsonError, NO_STORE } from '@/lib/api/respond';
-import { withPartyContext } from '@/lib/parties/http';
-import { archiveParty } from '@/lib/parties/manage';
+import { archiveParty, withPartyContext } from '@/lib/parties';
 
 /**
  * ─── LANDMARK: PARTY ARCHIVE (/api/parties/[id]/archive) ───────────────────

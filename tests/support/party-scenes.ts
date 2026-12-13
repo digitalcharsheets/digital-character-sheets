@@ -8,9 +8,12 @@
 
 import { getPartySceneFile } from '@/lib/data-dir';
 import { newUid } from '@/lib/ids';
-import type { PartyRecordV1 } from '@/lib/parties/record';
-import { createPartyScene, PartySceneError } from '@/lib/parties/scenes';
-import { readPartyRecord } from '@/lib/parties/store';
+import {
+  createPartyScene,
+  PartySceneError,
+  readPartyRecord,
+  type PartyRecordV1,
+} from '@/lib/parties';
 
 import { createPartyWithPlayer } from './party-fixtures';
 

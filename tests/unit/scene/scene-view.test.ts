@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { toDisplaySceneView } from '@/lib/parties/scene-view';
+import { toDisplaySceneView } from '@/lib/parties';
 import type { SceneRecord } from '@/lib/scene';
 
 /**

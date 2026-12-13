@@ -16,7 +16,7 @@ import type {
   DisplayPartyCardView,
   DisplayTokenView,
   DisplayVitalView,
-} from '@/lib/parties/types';
+} from '@/lib/parties/shared';
 import { SCENE_PALETTE } from '@/lib/scene';
 import { cn } from '@/lib/utils';
 

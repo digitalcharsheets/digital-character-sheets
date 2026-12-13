@@ -1,5 +1,9 @@
-import { handleDocCreate, handleDocList } from '@/lib/parties/doc-http';
-import { createNote, listNotes } from '@/lib/parties/docs';
+import {
+  createNote,
+  handleDocCreate,
+  handleDocList,
+  listNotes,
+} from '@/lib/parties';
 
 /**
  * ─── LANDMARK: /api/parties/[id]/notes ────────────────────────────────────

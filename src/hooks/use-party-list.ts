@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
-import type { PartyView } from '@/lib/parties/types';
+import type { PartyView } from '@/lib/parties/shared';
 
 /**
  * ─── LANDMARK: USE_PARTY_LIST ───────────────────────────────────────────────

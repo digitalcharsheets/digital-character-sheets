@@ -8,8 +8,7 @@ import { GET as rosterGet } from '@/app/api/parties/[id]/characters/route';
 import { deleteUserByAdmin } from '@/lib/admin-users';
 import { getPartyDir, getPartyTrashDir } from '@/lib/data-dir';
 import { newUid } from '@/lib/ids';
-import { replaceMemberGrants } from '@/lib/parties/grants';
-import { readPartyRecord } from '@/lib/parties/store';
+import { readPartyRecord, replaceMemberGrants } from '@/lib/parties';
 import { deleteUserAccount, registerUser } from '@/lib/server-auth';
 import {
   archiveCharacterFromServer,

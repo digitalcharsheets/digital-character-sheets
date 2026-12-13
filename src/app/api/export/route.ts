@@ -4,9 +4,9 @@ import { jsonError, NO_STORE, unauthorized } from '@/lib/api/respond';
 import { toPortableCharacter } from '@/lib/character-portable';
 import {
   getPortableTableForOwner,
+  gmRequired,
   listOwnerPortableTables,
-} from '@/lib/parties/export';
-import { gmRequired } from '@/lib/parties/http';
+} from '@/lib/parties';
 import {
   getArchivedCharacterFromServer,
   getCharacterFromServer,

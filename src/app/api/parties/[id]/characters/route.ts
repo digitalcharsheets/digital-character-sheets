@@ -1,6 +1,5 @@
 import { entityTag, respondWithEntityTag } from '@/lib/api/etag';
-import { withPartyContext } from '@/lib/parties/http';
-import { buildPartyRoster } from '@/lib/parties/roster';
+import { buildPartyRoster, withPartyContext } from '@/lib/parties';
 
 /**
  * ─── LANDMARK: GET /api/parties/[id]/characters ───────────────────────────

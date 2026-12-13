@@ -12,9 +12,10 @@ import {
   joinPartyByCode,
   normalizeInviteCode,
   readInviteStatus,
+  readPartyRecord,
   revokeInvite,
-} from '@/lib/parties/invites';
-import { readPartyRecord, updateParty } from '@/lib/parties/store';
+  updateParty,
+} from '@/lib/parties';
 
 import {
   INVITE_TEST_DAY,

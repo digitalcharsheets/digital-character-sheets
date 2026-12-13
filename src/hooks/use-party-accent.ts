@@ -8,7 +8,7 @@ import type { SystemId } from '@/games/types';
 import { useEditionThemeFlags } from '@/hooks/use-edition-theme';
 import { useUISettings } from '@/hooks/use-ui-settings';
 import { gameAccentCss } from '@/lib/game-theme';
-import type { PartyView } from '@/lib/parties/types';
+import type { PartyView } from '@/lib/parties/shared';
 
 /**
  * ─── LANDMARK: PARTY ACCENT ─────────────────────────────────────────────────

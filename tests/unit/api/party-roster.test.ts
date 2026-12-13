@@ -5,8 +5,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GET as partyCharacterGet } from '@/app/api/parties/[id]/characters/[memberId]/[characterId]/route';
 import { GET as rosterGet } from '@/app/api/parties/[id]/characters/route';
 import { GET as partyGet } from '@/app/api/parties/[id]/route';
-import { replaceMemberGrants } from '@/lib/parties/grants';
-import { readPartyRecord, updateParty } from '@/lib/parties/store';
+import {
+  readPartyRecord,
+  replaceMemberGrants,
+  updateParty,
+} from '@/lib/parties';
 
 import { readJson, removeDir, userPaths, useTempDataDir } from '@tests/support';
 import { cookieFor } from '@tests/support/character-flows';

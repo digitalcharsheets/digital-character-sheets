@@ -21,7 +21,7 @@ import {
   GET as sharedGet,
   POST as sharedPost,
 } from '@/app/api/parties/[id]/shared/route';
-import { readPartyRecord, updateParty } from '@/lib/parties/store';
+import { readPartyRecord, updateParty } from '@/lib/parties';
 
 import { removeDir, useTempDataDir } from '@tests/support';
 import { cookieFor, register } from '@tests/support/character-flows';

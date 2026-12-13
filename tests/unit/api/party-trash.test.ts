@@ -6,9 +6,7 @@ import {
 } from '@/app/api/parties/[id]/route';
 import { POST as trashRestore } from '@/app/api/parties/trash/[id]/restore/route';
 import { GET as trashGet } from '@/app/api/parties/trash/route';
-import { PARTY_LIMITS } from '@/lib/parties/limits';
-import type { PartyRecordV1 } from '@/lib/parties/record';
-import { createParty } from '@/lib/parties/store';
+import { createParty, PARTY_LIMITS, type PartyRecordV1 } from '@/lib/parties';
 
 import { removeDir, useTempDataDir } from '@tests/support';
 import { cookieFor, register } from '@tests/support/character-flows';

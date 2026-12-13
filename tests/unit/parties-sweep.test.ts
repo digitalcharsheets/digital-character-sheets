@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { newUid } from '@/lib/ids';
-import type { PartyRecordV1 } from '@/lib/parties/record';
-import { readPartyRecord, updateParty } from '@/lib/parties/store';
-import { sweepPartyRecords } from '@/lib/parties/sweep';
+import {
+  readPartyRecord,
+  sweepPartyRecords,
+  updateParty,
+  type PartyRecordV1,
+} from '@/lib/parties';
 
 import { removeDir, useTempDataDir } from '@tests/support';
 import { createPartyWithPlayer } from '@tests/support/party-fixtures';

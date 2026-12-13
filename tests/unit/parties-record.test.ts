@@ -17,7 +17,7 @@ import {
   normalizePartyRecord,
   PartyValidationError,
   type PartyRecordV1,
-} from '@/lib/parties/record';
+} from '@/lib/parties';
 
 const NOW = Date.parse('2026-05-12T18:00:00.000Z');
 const NOW_ISO = new Date(NOW).toISOString();

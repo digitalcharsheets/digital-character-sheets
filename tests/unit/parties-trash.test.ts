@@ -6,8 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { getPartyDir, getPartyFile, getPartyTrashDir } from '@/lib/data-dir';
 import { newPartyId } from '@/lib/entity-ids';
 import { newUid } from '@/lib/ids';
-import { archiveParty, deleteParty } from '@/lib/parties/manage';
-import { readPartyRecord } from '@/lib/parties/store';
+import { archiveParty, deleteParty, readPartyRecord } from '@/lib/parties';
 import {
   cleanupExpiredTrash,
   createPartyTrashMeta,

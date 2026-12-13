@@ -13,7 +13,7 @@ import {
   POST as scenesPost,
 } from '@/app/api/parties/[id]/scenes/route';
 import { getPartySceneFile } from '@/lib/data-dir';
-import { readPartyRecord, updateParty } from '@/lib/parties/store';
+import { readPartyRecord, updateParty } from '@/lib/parties';
 
 import { removeDir, useTempDataDir } from '@tests/support';
 import { json, jsonRequest, req } from '@tests/support/http';

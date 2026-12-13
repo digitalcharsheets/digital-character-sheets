@@ -6,7 +6,7 @@ import {
   joinPartyByCode,
   normalizeInviteCode,
   resolveInviteCode,
-} from '@/lib/parties/invites';
+} from '@/lib/parties';
 import { readAuthJson } from '@/lib/security/payload';
 import {
   getAuthRateLimiter,

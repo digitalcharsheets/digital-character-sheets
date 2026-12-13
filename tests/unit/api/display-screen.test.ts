@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { DELETE as displayDelete } from '@/app/api/parties/[id]/display/route';
-import { updatePartyScene } from '@/lib/parties/scenes';
-import { readPartyRecord, updateParty } from '@/lib/parties/store';
+import { readPartyRecord, updateParty, updatePartyScene } from '@/lib/parties';
 import { resetAuthRateLimits } from '@/lib/security/rate-limit';
 
 import { removeDir, useTempDataDir } from '@tests/support';

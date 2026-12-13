@@ -2,12 +2,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { GET as visibleScene } from '@/app/api/parties/[id]/scenes/visible/[sceneId]/route';
 import { GET as visibleList } from '@/app/api/parties/[id]/scenes/visible/route';
-import type { PartyRecordV1 } from '@/lib/parties/record';
 import {
   createPartyScene,
   setPartyActiveScene,
   updatePartyScene,
-} from '@/lib/parties/scenes';
+  type PartyRecordV1,
+} from '@/lib/parties';
 
 import { removeDir, useTempDataDir } from '@tests/support';
 import { req } from '@tests/support/http';

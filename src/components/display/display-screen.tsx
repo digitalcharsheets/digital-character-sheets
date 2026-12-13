@@ -21,7 +21,7 @@ import { getGameMark } from '@/games/favicons';
 import { pluginEditionLabel } from '@/games/plugin-api';
 import { getPluginManifest } from '@/games/plugin-manifests';
 import { retryAfterMs } from '@/lib/display/view';
-import type { DisplayPayload } from '@/lib/parties/types';
+import type { DisplayPayload } from '@/lib/parties/shared';
 import { SCENE_PALETTE } from '@/lib/scene';
 import { wakeLockController } from '@/lib/screen-wake-lock';
 import { cn } from '@/lib/utils';

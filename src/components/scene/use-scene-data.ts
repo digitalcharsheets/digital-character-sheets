@@ -4,16 +4,18 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { useTranslation } from '@/context/language-context';
 import { useToast } from '@/hooks/use-toast';
-import { sceneIfMatch, type SceneSummaryView } from '@/lib/scene';
+import type { SceneSummaryView } from '@/lib/scene';
 
+import {
+  fetchRoster,
+  fetchSceneList,
+  patchSceneFolder,
+  reorderScenesRequest,
+  type SceneListData,
+} from './scene-client';
 import type { SceneRosterEntry } from './scene-roster';
 
-/** Ответ `GET /api/parties/<built-in function id>/scenes`: список, активная сцена, ревизия порядка. */
-export interface SceneListData {
-  scenes: SceneSummaryView[];
-  activeSceneId: string | null;
-  scenesRev: number;
-}
+export type { SceneListData } from './scene-client';
 
 /**
  * ─── LANDMARK: SCENE DATA ─────────────────────────────────────────────────
@@ -70,16 +72,7 @@ export function useSceneData(partyId: string) {
 
   const loadList = useCallback(async () => {
     try {
-      const response = await fetch(`/api/parties/${partyId}/scenes`, {
-        cache: 'no-store',
-      });
-      if (!response.ok) throw new Error(`scenes list ${response.status}`);
-      const body = (await response.json()) as SceneListData;
-      applyList({
-        scenes: body.scenes,
-        activeSceneId: body.activeSceneId,
-        scenesRev: body.scenesRev,
-      });
+      applyList(await fetchSceneList(partyId));
       setListError(false);
     } catch {
       setListError(true);
@@ -88,12 +81,7 @@ export function useSceneData(partyId: string) {
 
   const persistSceneOrder = useCallback(
     async (ids: string[]) => {
-      const response = await fetch(`/api/parties/${partyId}/scenes/order`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ids }),
-      });
-      if (!response.ok) throw new Error(`scenes order ${response.status}`);
+      await reorderScenesRequest(partyId, ids);
     },
     [partyId],
   );
@@ -139,21 +127,8 @@ export function useSceneData(partyId: string) {
       let nextRev = source.rev;
       try {
         if ((source.folder?.trim() || undefined) !== folder) {
-          const response = await fetch(`/api/parties/${partyId}/scenes/${id}`, {
-            method: 'PATCH',
-            headers: {
-              'Content-Type': 'application/json',
-              'If-Match': sceneIfMatch(source.rev),
-            },
-            body: JSON.stringify({ folder: folder ?? null }),
-          });
-          if (!response.ok) throw new Error(`scene move ${response.status}`);
-          const saved = (await response.json()) as {
-            scene?: { rev?: number };
-          };
-          if (typeof saved.scene?.rev === 'number') {
-            nextRev = saved.scene.rev;
-          }
+          const saved = await patchSceneFolder(partyId, id, source.rev, folder);
+          if (typeof saved?.rev === 'number') nextRev = saved.rev;
         }
         await persistSceneOrder(ids);
         setList((current) =>
@@ -183,14 +158,8 @@ export function useSceneData(partyId: string) {
     let cancelled = false;
     (async () => {
       try {
-        const response = await fetch(`/api/parties/${partyId}/characters`, {
-          cache: 'no-store',
-        });
-        if (!response.ok) return;
-        const body = (await response.json()) as {
-          characters?: SceneRosterEntry[];
-        };
-        if (!cancelled && body.characters) setRoster(body.characters);
+        const entries = await fetchRoster(partyId);
+        if (!cancelled && entries) setRoster(entries);
       } catch {
         // Ростер — подсказка для привязки токенов: без него редактор работает.
       }

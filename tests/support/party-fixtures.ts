@@ -12,8 +12,7 @@
 
 import { newMemberId } from '@/lib/entity-ids';
 import { newUid } from '@/lib/ids';
-import type { PartyRecordV1 } from '@/lib/parties/record';
-import { createParty, updateParty } from '@/lib/parties/store';
+import { createParty, updateParty, type PartyRecordV1 } from '@/lib/parties';
 import { saveCharacterToServer } from '@/lib/server-storage';
 
 import { makeCharacter, pluginIds } from './fixtures';

@@ -12,7 +12,7 @@ import {
   GET as inviteGet,
   POST as invitePost,
 } from '@/app/api/parties/[id]/invite/route';
-import { readPartyRecord } from '@/lib/parties/store';
+import { readPartyRecord } from '@/lib/parties';
 
 import { removeDir, useTempDataDir } from '@tests/support';
 import { json, req } from '@tests/support/http';

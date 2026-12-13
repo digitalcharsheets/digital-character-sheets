@@ -1,5 +1,4 @@
-import { handleSceneReorder } from '@/lib/parties/scene-http';
-import { reorderPartyScenes } from '@/lib/parties/scenes';
+import { handleSceneReorder, reorderPartyScenes } from '@/lib/parties';
 
 /**
  * Порядок сцен в списке мастера. Только GM и только не архивный стол;

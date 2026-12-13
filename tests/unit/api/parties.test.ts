@@ -13,7 +13,7 @@ import {
   POST as partiesPost,
 } from '@/app/api/parties/route';
 import { getDataDir } from '@/lib/data-dir';
-import { createParty, readPartyRecord, updateParty } from '@/lib/parties/store';
+import { createParty, readPartyRecord, updateParty } from '@/lib/parties';
 
 import { removeDir, useTempDataDir } from '@tests/support';
 import { cookieFor, register } from '@tests/support/character-flows';

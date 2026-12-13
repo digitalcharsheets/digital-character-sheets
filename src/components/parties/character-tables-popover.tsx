@@ -19,7 +19,7 @@ import { useTranslation } from '@/context/language-context';
 import { pluginEditionLabel } from '@/games/plugin-api';
 import { getPluginManifest } from '@/games/plugin-manifests';
 import { usePartyResource } from '@/hooks/use-party-resource';
-import type { CharacterPartiesView } from '@/lib/parties/types';
+import type { CharacterPartiesView } from '@/lib/parties/shared';
 import { tablePath } from '@/lib/routes';
 
 import { JoinByCodeDialog } from './join-by-code-dialog';

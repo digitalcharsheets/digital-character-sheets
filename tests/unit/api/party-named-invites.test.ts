@@ -6,9 +6,12 @@ import {
   POST as invitesPost,
 } from '@/app/api/parties/[id]/invites/route';
 import { POST as joinPost } from '@/app/api/parties/join/route';
-import { listNamedInvites } from '@/lib/parties/named-invites';
-import type { PartyRecordV1 } from '@/lib/parties/record';
-import { readPartyRecord, updateParty } from '@/lib/parties/store';
+import {
+  listNamedInvites,
+  readPartyRecord,
+  updateParty,
+  type PartyRecordV1,
+} from '@/lib/parties';
 
 import { removeDir, useTempDataDir } from '@tests/support';
 import { cookieFor, register } from '@tests/support/character-flows';

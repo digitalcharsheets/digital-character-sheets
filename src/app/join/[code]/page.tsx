@@ -26,10 +26,7 @@ import { useTranslation } from '@/context/language-context';
 import { useLocalAuth } from '@/context/local-auth-context';
 import { pluginEditionLabel } from '@/games/plugin-api';
 import { getPluginManifest } from '@/games/plugin-manifests';
-import {
-  formatInviteCode,
-  normalizeInviteCode,
-} from '@/lib/parties/invite-code';
+import { formatInviteCode, normalizeInviteCode } from '@/lib/parties/shared';
 import {
   currentPathname,
   loginPath,

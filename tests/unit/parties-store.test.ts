@@ -11,16 +11,17 @@ import {
 } from '@/lib/data-dir';
 import { newMemberId, newPartyId } from '@/lib/entity-ids';
 import { newUid } from '@/lib/ids';
-import { PARTY_LIMITS } from '@/lib/parties/limits';
-import { createPartyRecord, type PartyRecordV1 } from '@/lib/parties/record';
 import {
   assertPartyDirFits,
   createParty,
+  createPartyRecord,
   listPartyRecords,
+  PARTY_LIMITS,
   partyDirBytes,
   readPartyRecord,
   updateParty,
-} from '@/lib/parties/store';
+  type PartyRecordV1,
+} from '@/lib/parties';
 
 import { readJson, removeDir, useTempDataDir } from '@tests/support';
 
