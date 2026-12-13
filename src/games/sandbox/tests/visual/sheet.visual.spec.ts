@@ -111,6 +111,21 @@ test.describe('лист песочницы', { tag: '@plugin:sandbox' }, () => {
   );
 
   test(
+    'desktop: правка коллекции (ru)',
+    { tag: ['@desktop'] },
+    async ({ page, context }) => {
+      await prepare(context, { account: 'sandboxAdmin', language: 'ru' });
+      await openApp(page, sheetPath(sandboxGameCharacterId('sandbox')));
+
+      await page.getByTestId('sandbox-collection-edit').click();
+      await screenshotElement(
+        page.locator('#collection-section:visible').first(),
+        'sheet-sandbox-edit-collection-ru.png',
+      );
+    },
+  );
+
+  test(
     'desktop: перестановка предметов сохраняется',
     { tag: ['@desktop'] },
     async ({ page, context }) => {
@@ -125,24 +140,25 @@ test.describe('лист песочницы', { tag: '@plugin:sandbox' }, () => {
       await page.getByTestId('sandbox-collection-edit').click();
       const rows = page.locator('#collection-section [data-sortable-id]');
       await expect(rows).toHaveCount(4);
+      // Клавиатурный drag (dnd-kit): он не зависит от геометрии и не
+      // флакует при скролле, в отличие от mouse.move по центрам строк.
       const handle = page.getByTestId('reorder-handle').first();
-      const target = rows.nth(2);
-      const handleBox = await handle.boundingBox();
-      const targetBox = await target.boundingBox();
-      if (!handleBox || !targetBox) throw new Error('нет геометрии drag');
-      await page.mouse.move(
-        handleBox.x + handleBox.width / 2,
-        handleBox.y + handleBox.height / 2,
+      await handle.focus();
+      await page.keyboard.press('Space');
+      await page.waitForTimeout(150);
+      await page.keyboard.press('ArrowDown');
+      await page.waitForTimeout(150);
+      // PUT может уйти и на drop (автосейв секции), и по кнопке сохранения:
+      // ждём ответ, зарегистрировав ожидание до обоих действий.
+      const saved = page.waitForResponse(
+        (response) =>
+          response.url().includes('/api/characters/') &&
+          response.request().method() === 'PUT',
+        { timeout: 15000 },
       );
-      await page.mouse.down();
-      await page.mouse.move(
-        targetBox.x + targetBox.width / 2,
-        targetBox.y + targetBox.height / 2,
-        { steps: 15 },
-      );
-      await page.mouse.up();
-
+      await page.keyboard.press('Space');
       await page.getByTestId('sandbox-collection-save').click();
+      expect((await saved).ok()).toBe(true);
       await page.reload();
 
       const firstAfter = await page
@@ -151,21 +167,6 @@ test.describe('лист песочницы', { tag: '@plugin:sandbox' }, () => {
         .innerText();
       expect(firstAfter).not.toBe(firstBefore);
       expect(firstAfter).toContain('Rations');
-    },
-  );
-
-  test(
-    'desktop: правка коллекции (ru)',
-    { tag: ['@desktop'] },
-    async ({ page, context }) => {
-      await prepare(context, { account: 'sandboxAdmin', language: 'ru' });
-      await openApp(page, sheetPath(sandboxGameCharacterId('sandbox')));
-
-      await page.getByTestId('sandbox-collection-edit').click();
-      await screenshotElement(
-        page.locator('#collection-section:visible').first(),
-        'sheet-sandbox-edit-collection-ru.png',
-      );
     },
   );
 
