@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { characterDeleteFailure } from '@/lib/character-delete-error';
+import { characterDeleteFailure } from '@/lib/characters';
 
 describe('characterDeleteFailure', () => {
   it('404 и reason not_found — листа уже нет', () => {

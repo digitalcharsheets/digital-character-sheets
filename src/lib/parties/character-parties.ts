@@ -1,4 +1,4 @@
-import { getCharacterFromServer } from '@/lib/server-storage';
+import { getCharacterFromServer } from '@/lib/characters';
 
 import { PARTY_LIMITS } from './limits';
 import { listPartyRecords } from './store';

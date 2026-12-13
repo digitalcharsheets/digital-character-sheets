@@ -1,14 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  collapseSessionChanges,
-  groupHistorySessions,
-} from '@/lib/history-session';
+import { collapseSessionChanges, groupHistorySessions } from '@/lib/characters';
 import type {
   HistoryChange,
   HistoryRevision,
   HistorySource,
-} from '@/lib/history-types';
+} from '@/lib/characters/shared';
 
 function revision(
   id: string,

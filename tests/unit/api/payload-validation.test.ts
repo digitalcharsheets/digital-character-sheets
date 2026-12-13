@@ -10,11 +10,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { PUT as characterPut } from '@/app/api/characters/[id]/route';
 import { POST as charactersPost } from '@/app/api/characters/route';
+import { resetWriteSeqGuard, saveCharacterToServer } from '@/lib/characters';
 import { resetAuthRateLimits } from '@/lib/security/rate-limit';
-import {
-  resetWriteSeqGuard,
-  saveCharacterToServer,
-} from '@/lib/server-storage';
 import type { Character } from '@/lib/types';
 
 import {

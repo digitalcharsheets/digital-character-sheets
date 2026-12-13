@@ -2,14 +2,14 @@ import fs from 'fs';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { readHistory } from '@/lib/character-history';
-import { getHistoryFile } from '@/lib/data-dir';
-import { newUid } from '@/lib/ids';
 import {
   deleteCharacterFromServer,
+  readHistory,
   saveCharacterToServer,
   updateCharacterOnServer,
-} from '@/lib/server-storage';
+} from '@/lib/characters';
+import { getHistoryFile } from '@/lib/data-dir';
+import { newUid } from '@/lib/ids';
 import type { Character } from '@/lib/types';
 
 import {

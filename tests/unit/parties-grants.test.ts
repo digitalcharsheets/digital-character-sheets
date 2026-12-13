@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { saveCharacterToServer } from '@/lib/characters';
 import { newUid } from '@/lib/ids';
 import {
   canReadCharacter,
@@ -10,7 +11,6 @@ import {
   type PartyRecordV1,
   type ReplaceGrantsOutcome,
 } from '@/lib/parties';
-import { saveCharacterToServer } from '@/lib/server-storage';
 
 import { makeCharacter, removeDir, useTempDataDir } from '@tests/support';
 import {

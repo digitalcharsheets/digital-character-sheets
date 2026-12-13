@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatHistoryValue, resolveHistoryLabel } from '@/lib/history-labels';
+import {
+  formatHistoryValue,
+  resolveHistoryLabel,
+} from '@/lib/characters/shared';
 
 import { sandboxHistory } from '../../history';
 

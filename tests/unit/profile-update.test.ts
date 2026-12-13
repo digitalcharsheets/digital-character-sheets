@@ -3,6 +3,7 @@ import fs from 'node:fs';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { saveCharacterToServer } from '@/lib/characters';
 import { newUid } from '@/lib/ids';
 import { verifyPassword } from '@/lib/security/password';
 import {
@@ -15,7 +16,6 @@ import {
   getStoredUser,
   updateUserProfile,
 } from '@/lib/server-auth';
-import { saveCharacterToServer } from '@/lib/server-storage';
 import { resolveLogin } from '@/lib/user-index';
 
 import {

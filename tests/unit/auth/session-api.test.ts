@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { GET as sessionRoute } from '@/app/api/auth/session/route';
-import { resetWriteSeqGuard } from '@/lib/server-storage';
+import { resetWriteSeqGuard } from '@/lib/characters';
 
 import { removeDir, sessionHeaders, useTempDataDir } from '@tests/support';
 import { get, seedAdmin } from '@tests/support/admin-flows';

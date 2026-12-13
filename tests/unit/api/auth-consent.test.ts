@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { POST as registerRoute } from '@/app/api/auth/register/route';
+import { resetWriteSeqGuard } from '@/lib/characters';
 import {
   latestConsentVersion,
   markConsentsErased,
@@ -12,7 +13,6 @@ import {
 import { PRIVACY_VERSION } from '@/lib/legal/privacy';
 import { TERMS_VERSION } from '@/lib/legal/terms';
 import { resetAuthRateLimits } from '@/lib/security/rate-limit';
-import { resetWriteSeqGuard } from '@/lib/server-storage';
 
 import { removeDir, useTempDataDir } from '@tests/support';
 

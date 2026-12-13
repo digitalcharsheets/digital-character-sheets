@@ -2,15 +2,8 @@ import fs from 'fs';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { getSharesFile, getUserDir } from '@/lib/data-dir';
-import { newUid } from '@/lib/ids';
-import { deleteUserAccount, registerUser } from '@/lib/server-auth';
 import {
   deleteCharacterFromServer,
-  saveCharacterToServer,
-} from '@/lib/server-storage';
-import { DEFAULT_SHARE_PERMISSIONS } from '@/lib/share-permissions';
-import {
   getShareForCharacter,
   hashShareToken,
   isShareToken,
@@ -18,8 +11,13 @@ import {
   resolveShareToken,
   revokeShareForCharacter,
   revokeSharesForUser,
+  saveCharacterToServer,
   updateShareForCharacter,
-} from '@/lib/shares';
+} from '@/lib/characters';
+import { getSharesFile, getUserDir } from '@/lib/data-dir';
+import { newUid } from '@/lib/ids';
+import { deleteUserAccount, registerUser } from '@/lib/server-auth';
+import { DEFAULT_SHARE_PERMISSIONS } from '@/lib/share-permissions';
 
 import {
   createUserFolder,

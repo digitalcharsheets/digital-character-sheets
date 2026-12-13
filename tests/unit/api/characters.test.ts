@@ -16,9 +16,9 @@ import {
   GET as charactersGet,
   POST as charactersPost,
 } from '@/app/api/characters/route';
+import { resetWriteSeqGuard } from '@/lib/characters';
 import { resetAuthRateLimits } from '@/lib/security/rate-limit';
 import { authenticateUser } from '@/lib/server-auth';
-import { resetWriteSeqGuard } from '@/lib/server-storage';
 
 import {
   makeCharacter,

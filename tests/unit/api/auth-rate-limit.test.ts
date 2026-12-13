@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { POST as loginRoute } from '@/app/api/auth/route';
+import { resetWriteSeqGuard } from '@/lib/characters';
 import { resetAuthRateLimits } from '@/lib/security/rate-limit';
-import { resetWriteSeqGuard } from '@/lib/server-storage';
 
 import { removeDir, useTempDataDir } from '@tests/support';
 import { json } from '@tests/support/http';

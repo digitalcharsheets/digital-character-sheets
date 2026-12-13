@@ -1,13 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { appendHistory } from '@/lib/character-history';
+import {
+  appendHistory,
+  issueShareToken,
+  saveCharacterToServer,
+} from '@/lib/characters';
 import { newUid } from '@/lib/ids';
-import { saveCharacterToServer } from '@/lib/server-storage';
 import {
   resolveSharedSheet,
   sanitizeCharacterForShare,
 } from '@/lib/shared-character';
-import { issueShareToken } from '@/lib/shares';
 import type { Character } from '@/lib/types';
 
 import {

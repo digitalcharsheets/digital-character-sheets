@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import {
   validateCharacterData,
   validateCharacterPatch,
-} from '@/lib/character-payload';
+} from '@/lib/characters';
 
 import { createDh2Defaults } from '../../defaults';
 import { dh2Module } from '../../index';

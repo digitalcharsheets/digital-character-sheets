@@ -33,13 +33,11 @@ import {
   formatHistoryDate,
   formatHistoryValue,
   resolveHistoryLabel,
-} from '@/lib/history-labels';
-import type {
-  HistoryChange,
-  HistorySession,
-  HistoryStorageInfo,
-  StoredValue,
-} from '@/lib/history-types';
+  type HistoryChange,
+  type HistorySession,
+  type HistoryStorageInfo,
+  type StoredValue,
+} from '@/lib/characters/shared';
 import { characterPath } from '@/lib/routes';
 import { diffTextLines, type TextDiff } from '@/lib/text-diff';
 import type { Character } from '@/lib/types';

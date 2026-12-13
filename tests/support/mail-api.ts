@@ -1,7 +1,7 @@
 import { afterEach, beforeEach } from 'vitest';
 
+import { resetWriteSeqGuard } from '@/lib/characters';
 import { resetAuthRateLimits } from '@/lib/security/rate-limit';
-import { resetWriteSeqGuard } from '@/lib/server-storage';
 
 import { removeDir, useTempDataDir } from './data-dir';
 import {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { toPortableCharacter } from '@/lib/character-portable';
+import { toPortableCharacter } from '@/lib/characters';
 import { buildBackupEnvelope } from '@/lib/export-shared';
 import {
   EXPORT_EXCLUSIONS,

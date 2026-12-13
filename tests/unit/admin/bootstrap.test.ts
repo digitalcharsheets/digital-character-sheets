@@ -10,11 +10,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { GET as adminCharactersGet } from '@/app/api/admin/users/[uid]/characters/route';
 import { ensureServiceAdmin, INITIAL_ADMIN_FILE } from '@/lib/admin-bootstrap';
+import { resetWriteSeqGuard, saveCharacterToServer } from '@/lib/characters';
 import { authenticateUser } from '@/lib/server-auth';
-import {
-  resetWriteSeqGuard,
-  saveCharacterToServer,
-} from '@/lib/server-storage';
 import { runStartupMaintenance } from '@/lib/startup';
 import { resolveLogin } from '@/lib/user-index';
 import { readStoredUser, USER_SCHEMA_VERSION } from '@/lib/user-schema';

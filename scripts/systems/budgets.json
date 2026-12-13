@@ -30,12 +30,6 @@
       "removeBy": "волна 3 — admin/ops"
     },
     {
-      "path": "src/lib/server-storage.ts",
-      "max": 1076,
-      "reason": "characters собираются в систему в волне 3; файл только уменьшается",
-      "removeBy": "волна 3 — characters"
-    },
-    {
       "path": "src/lib/scene/ops/edit.ts",
       "max": 1176,
       "reason": "редакторские операции сцены; переформат импортов при переносе в систему scene дал +1 строку — файл только уменьшается",
@@ -72,22 +66,10 @@
       "removeBy": "волна 3 — при касании"
     },
     {
-      "path": "src/context/character-context.tsx",
-      "max": 1686,
-      "reason": "существующий размер; файл только уменьшается",
-      "removeBy": "волна 3 — characters/page split"
-    },
-    {
       "path": "src/app/login/page.tsx",
       "max": 1394,
       "reason": "существующий размер; файл только уменьшается",
       "removeBy": "волна 3 — identity"
-    },
-    {
-      "path": "src/app/archive/page.tsx",
-      "max": 865,
-      "reason": "существующий размер; файл только уменьшается",
-      "removeBy": "волна 3 — characters"
     },
     {
       "path": "src/app/tables/[id]/page.tsx",

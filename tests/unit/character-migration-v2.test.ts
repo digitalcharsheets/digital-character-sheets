@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { getGamePlugin } from '@/games/registry';
-import { normalizeCharacterRecord } from '@/lib/character-version';
+import { normalizeCharacterRecord } from '@/lib/characters';
 
 import { hasPlugin, makeCharacter } from '@tests/support';
 

@@ -7,12 +7,16 @@ import {
   respondWithEntityTag,
 } from '@/lib/api/etag';
 import { jsonError, unauthorized } from '@/lib/api/respond';
-import { newCharacterId } from '@/lib/character-id';
-import { applyCharacterOrder } from '@/lib/character-order';
 import {
+  applyCharacterOrder,
+  getCharacterListSignature,
+  getCharactersFromServer,
+  getCharacterSummariesFromServer,
+  newCharacterId,
   prepareNewCharacter,
   sanitizeCharacterPayload,
-} from '@/lib/character-payload';
+  saveCharacterToServer,
+} from '@/lib/characters';
 import {
   requireModuleAccess,
   resolveRequestedSystemId,
@@ -20,12 +24,6 @@ import {
 import { QuotaExceededError } from '@/lib/quotas';
 import { readJsonObject } from '@/lib/security/payload';
 import { getStoredUser } from '@/lib/server-auth';
-import {
-  getCharacterListSignature,
-  getCharactersFromServer,
-  getCharacterSummariesFromServer,
-  saveCharacterToServer,
-} from '@/lib/server-storage';
 import { getSessionUid } from '@/lib/session';
 import { Character } from '@/lib/types';
 

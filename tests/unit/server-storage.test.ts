@@ -10,7 +10,7 @@ import {
   resetWriteSeqGuard,
   saveCharacterToServer,
   updateCharacterOnServer,
-} from '@/lib/server-storage';
+} from '@/lib/characters';
 
 import {
   createUserFolder,

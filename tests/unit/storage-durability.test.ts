@@ -5,16 +5,16 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { listGameModules } from '@/games/registry';
-import { getCharactersDir, getDataDir, getUserFile } from '@/lib/data-dir';
-import { writeJsonAtomic } from '@/lib/fs-atomic';
-import { getAccountUsage } from '@/lib/quotas';
 import {
   deleteCharacterFromServer,
   getCharacterFromServer,
   getCharactersFromServer,
   saveCharacterToServer,
   updateCharacterOnServer,
-} from '@/lib/server-storage';
+} from '@/lib/characters';
+import { getCharactersDir, getDataDir, getUserFile } from '@/lib/data-dir';
+import { writeJsonAtomic } from '@/lib/fs-atomic';
+import { getAccountUsage } from '@/lib/quotas';
 import { writeStoredUser } from '@/lib/user-schema';
 
 import {

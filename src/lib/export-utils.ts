@@ -8,9 +8,11 @@ import {
 } from '@/games/character-system';
 import { getGameDefinition } from '@/games/games';
 import type { ExcelCell, ExportTranslate } from '@/games/types';
+import {
+  normalizeCharacterRecord,
+  toPortableCharacter,
+} from '@/lib/characters/shared';
 
-import { toPortableCharacter } from './character-portable';
-import { normalizeCharacterRecord } from './character-version';
 import { validateCharacterPayload } from './export-parse';
 import {
   buildBackupEnvelope,

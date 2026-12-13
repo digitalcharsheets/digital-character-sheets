@@ -9,8 +9,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { PUT as profileRoute } from '@/app/api/auth/profile/route';
 import { POST as loginRoute } from '@/app/api/auth/route';
+import { resetWriteSeqGuard } from '@/lib/characters';
 import { resetAuthRateLimits } from '@/lib/security/rate-limit';
-import { resetWriteSeqGuard } from '@/lib/server-storage';
 
 import {
   loginIndexPath,

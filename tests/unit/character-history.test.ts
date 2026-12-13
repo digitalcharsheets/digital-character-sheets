@@ -9,9 +9,9 @@ import {
   deleteCharacterHistory,
   getHistoryMaxBytes,
   readHistory,
-} from '@/lib/character-history';
+} from '@/lib/characters';
+import type { HistoryChange, HistorySummary } from '@/lib/characters/shared';
 import { getHistoryFile } from '@/lib/data-dir';
-import type { HistoryChange, HistorySummary } from '@/lib/history-types';
 import { newUid } from '@/lib/ids';
 
 import { removeDir, useTempDataDir } from '@tests/support';

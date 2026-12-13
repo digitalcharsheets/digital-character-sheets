@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { buildBackupExport } from '@/lib/export-utils';
-import { resetAuthRateLimits } from '@/lib/security/rate-limit';
 import {
   archiveCharacterFromServer,
   getCharactersFromServer,
   saveCharacterToServer,
-} from '@/lib/server-storage';
+} from '@/lib/characters';
+import { buildBackupExport } from '@/lib/export-utils';
+import { resetAuthRateLimits } from '@/lib/security/rate-limit';
 
 import { makeCharacter, removeDir, useTempDataDir } from '@tests/support';
 import { registerAs } from '@tests/support/api-auth';

@@ -24,8 +24,8 @@ import {
   DELETE as purgeTrashRoute,
   GET as trashList,
 } from '@/app/api/characters/trash/route';
+import { resetWriteSeqGuard } from '@/lib/characters';
 import { resetAuthRateLimits } from '@/lib/security/rate-limit';
-import { resetWriteSeqGuard } from '@/lib/server-storage';
 
 import {
   makeCharacter,

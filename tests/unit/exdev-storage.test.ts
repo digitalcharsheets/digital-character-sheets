@@ -8,7 +8,7 @@ import {
   resetWriteSeqGuard,
   saveCharacterToServer,
   updateCharacterOnServer,
-} from '@/lib/server-storage';
+} from '@/lib/characters';
 
 import {
   makeCharacter,
@@ -19,7 +19,7 @@ import {
 } from '@tests/support';
 
 /**
- * Фолбэк на EXDEV в (await writeJsonAtomic(src/lib/server-storage.ts)).
+ * Фолбэк на EXDEV в `writeJsonAtomic` (хранилище листов).
  *
  * Ветка почти недостижима естественным путём: tmp лежит рядом с целевым файлом,
  * а такой rename EXDEV не даёт. Она нужна для FUSE/сетевых ФС, поэтому ошибка

@@ -85,16 +85,21 @@
     {
       "id": "characters",
       "title": "Characters",
-      "status": "documented",
+      "status": "enforced",
       "paths": [
-        "src/lib/server-storage.ts",
+        "src/lib/characters/",
         "src/lib/character-*.ts",
         "src/lib/shares.ts",
         "src/lib/history-*.ts",
-        "src/components/sheets/"
+        "src/context/character-context.tsx",
+        "src/components/sheets/",
+        "src/context/characters/"
       ],
       "mayDependOn": ["kernel", "ui-kit", "games"],
-      "publicEntries": ["*"]
+      "publicEntries": [
+        "src/lib/characters/index.ts",
+        "src/lib/characters/shared.ts"
+      ]
     },
     {
       "id": "identity",

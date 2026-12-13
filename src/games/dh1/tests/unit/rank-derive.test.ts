@@ -18,7 +18,7 @@ import type { GameExportConfig } from '@/games/types';
 import {
   normalizeAllCharacters,
   type NormalizeCharactersReport,
-} from '@/lib/character-schema';
+} from '@/lib/characters';
 import { translations } from '@/lib/i18n/translations';
 
 import { removeDir, useTempDataDir } from '@tests/support';

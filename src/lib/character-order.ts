@@ -1,4 +1,4 @@
-import { isSafeId } from './security/paths';
+export { CHARACTER_ORDER_MAX, normalizeCharacterOrder } from './user-schema';
 
 /**
  * ─── LANDMARK: CHARACTER ORDER ─────────────────────────────────────────────
@@ -9,27 +9,6 @@ import { isSafeId } from './security/paths';
  * Массив — только подсказка сортировки: неизвестные и новые id не теряются,
  * они просто идут после заданных в прежнем порядке (по mtime, «свежие сверху»).
  */
-
-/** Больше пятисот карточек один человек вряд ли переставляет вручную. */
-export const CHARACTER_ORDER_MAX = 500;
-
-/**
- * Привести значение из профиля/запроса к безопасному списку id: только
- * `[A-Za-z0-9_-]`, без дублей, с лимитом. `undefined` — значение не массив
- * (его нельзя трактовать как «порядок»).
- */
-export function normalizeCharacterOrder(value: unknown): string[] | undefined {
-  if (!Array.isArray(value)) return undefined;
-  const seen = new Set<string>();
-  const result: string[] = [];
-  for (const item of value) {
-    if (!isSafeId(item) || seen.has(item)) continue;
-    seen.add(item);
-    result.push(item);
-    if (result.length >= CHARACTER_ORDER_MAX) break;
-  }
-  return result;
-}
 
 /**
  * Порядок для выдачи: известные id — как задал пользователь, остальные — в

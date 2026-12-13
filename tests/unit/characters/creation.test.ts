@@ -16,8 +16,10 @@ import {
   listGameModules,
   type AnyGameModule,
 } from '@/games/registry';
-import { applyCharacterDerive } from '@/lib/character-derive';
-import { normalizeCharacterRecord } from '@/lib/character-version';
+import {
+  applyCharacterDerive,
+  normalizeCharacterRecord,
+} from '@/lib/characters';
 
 import { readJson, removeDir, userPaths, useTempDataDir } from '@tests/support';
 import {

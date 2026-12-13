@@ -6,10 +6,13 @@ import {
   PATCH as sharePatch,
   POST as sharePost,
 } from '@/app/api/characters/[id]/share/route';
+import {
+  getShareForCharacter,
+  resolveShareToken,
+  saveCharacterToServer,
+} from '@/lib/characters';
 import { newUid } from '@/lib/ids';
-import { saveCharacterToServer } from '@/lib/server-storage';
 import { DEFAULT_SHARE_PERMISSIONS } from '@/lib/share-permissions';
-import { getShareForCharacter, resolveShareToken } from '@/lib/shares';
 
 import {
   createUserFolder,

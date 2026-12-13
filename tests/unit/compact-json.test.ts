@@ -4,13 +4,14 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { listGameModules } from '@/games/registry';
-import { appendHistory, readHistory } from '@/lib/character-history';
+import {
+  appendHistory,
+  getCharacterFromServer,
+  readHistory,
+  saveCharacterToServer,
+} from '@/lib/characters';
 import { writeJsonAtomic } from '@/lib/fs-atomic';
 import { newUid } from '@/lib/ids';
-import {
-  getCharacterFromServer,
-  saveCharacterToServer,
-} from '@/lib/server-storage';
 
 import {
   makeCharacter,

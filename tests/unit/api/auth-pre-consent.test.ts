@@ -4,10 +4,10 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { POST as preConsent } from '@/app/api/auth/pre-consent/route';
+import { resetWriteSeqGuard } from '@/lib/characters';
 import { PRIVACY_VERSION } from '@/lib/legal/privacy';
 import { createNote, createParty } from '@/lib/parties';
 import { resetAuthRateLimits } from '@/lib/security/rate-limit';
-import { resetWriteSeqGuard } from '@/lib/server-storage';
 
 import { removeDir, useTempDataDir } from '@tests/support';
 import { registerAs, TEST_PASSWORD } from '@tests/support/api-auth';

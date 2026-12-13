@@ -5,14 +5,6 @@
     {
       "rule": "edge",
       "from": "kernel",
-      "to": "characters",
-      "max": 3,
-      "reason": "api/respond.ts и trash.ts знают server-storage и character-history: HTTP-хелперы и корзина пока живут в ядре",
-      "removeBy": "волна 3 — characters собирается в систему"
-    },
-    {
-      "rule": "edge",
-      "from": "kernel",
       "to": "identity",
       "max": 1,
       "reason": "api/profile-delete.ts удаляет аккаунт через server-auth: identity ещё не выделена из ядра",

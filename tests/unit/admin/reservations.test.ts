@@ -19,6 +19,7 @@ import {
   restoreUserByAdmin,
   updateUserByAdmin,
 } from '@/lib/admin-users';
+import { resetWriteSeqGuard } from '@/lib/characters';
 import { getAccountReservationsFile, getAccountTrashDir } from '@/lib/data-dir';
 import { withDataLock } from '@/lib/data-lock';
 import {
@@ -31,7 +32,6 @@ import {
   authenticateUser,
   registerUser,
 } from '@/lib/server-auth';
-import { resetWriteSeqGuard } from '@/lib/server-storage';
 import { cleanupExpiredTrash } from '@/lib/trash';
 import { resolveLogin } from '@/lib/user-index';
 import { readStoredUser, writeStoredUser } from '@/lib/user-schema';

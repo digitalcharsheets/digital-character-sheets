@@ -14,9 +14,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PUT as characterPut } from '@/app/api/characters/[id]/route';
 import { POST as charactersPost } from '@/app/api/characters/route';
 import { listGameModules } from '@/games/registry';
-import { readHistory } from '@/lib/character-history';
+import { readHistory, resetWriteSeqGuard } from '@/lib/characters';
 import { resetAuthRateLimits } from '@/lib/security/rate-limit';
-import { resetWriteSeqGuard } from '@/lib/server-storage';
 
 import {
   makeCharacter,

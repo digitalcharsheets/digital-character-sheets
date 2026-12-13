@@ -1,12 +1,13 @@
 import {
+  normalizeAllCharacters,
+  type NormalizeCharactersReport,
+} from '@/lib/characters';
+
+import {
   pruneAccountReservations,
   rebuildAccountReservations,
 } from './account-reservations';
 import { ensureServiceAdmin, type ServiceAdminReport } from './admin-bootstrap';
-import {
-  normalizeAllCharacters,
-  type NormalizeCharactersReport,
-} from './character-schema';
 import { getDataDir } from './data-dir';
 import { rebuildEmailIndex } from './mail/email-index';
 import { cleanupMailStorage } from './mail/outbox';

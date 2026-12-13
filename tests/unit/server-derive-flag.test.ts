@@ -5,7 +5,7 @@ import {
   healCharacterDerive,
   isServerDeriveEnabled,
   SERVER_DERIVE_FLAG,
-} from '@/lib/character-derive';
+} from '@/lib/characters';
 
 /**
  * ─── LANDMARK: SERVER DERIVE FLAG ─────────────────────────────────────────

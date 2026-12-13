@@ -1,8 +1,12 @@
 import { NextResponse } from 'next/server';
 
-import { jsonError, NO_STORE, withOwnedCharacter } from '@/lib/api/respond';
-import { deleteCharacterHistory, readHistory } from '@/lib/character-history';
-import { groupHistorySessions } from '@/lib/history-session';
+import { jsonError, NO_STORE } from '@/lib/api/respond';
+import {
+  deleteCharacterHistory,
+  groupHistorySessions,
+  readHistory,
+  withOwnedCharacter,
+} from '@/lib/characters';
 
 /**
  * ─── LANDMARK: HISTORY API (/api/characters/[id]/history) ──────────────────

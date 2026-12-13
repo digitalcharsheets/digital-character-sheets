@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 
-import { quarantineFile } from '@/lib/character-quarantine';
+import { quarantineFile } from '@/lib/characters';
 import {
   getPartyJournalFile,
   getPartyNotesFile,

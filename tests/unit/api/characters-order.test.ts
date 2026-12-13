@@ -9,10 +9,7 @@ import {
   POST as charactersPost,
 } from '@/app/api/characters/route';
 import { listGameModules } from '@/games/registry';
-import {
-  applyCharacterOrder,
-  normalizeCharacterOrder,
-} from '@/lib/character-order';
+import { applyCharacterOrder, normalizeCharacterOrder } from '@/lib/characters';
 import { getCharactersDir } from '@/lib/data-dir';
 import { resetAuthRateLimits } from '@/lib/security/rate-limit';
 import { getStoredUser } from '@/lib/server-auth';

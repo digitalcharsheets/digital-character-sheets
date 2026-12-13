@@ -11,12 +11,12 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { listGameModules } from '@/games/registry';
-import { newUid } from '@/lib/ids';
-import { clearReadCache, readJsonThroughCache } from '@/lib/read-cache';
 import {
   getCharactersFromServer,
   saveCharacterToServer,
-} from '@/lib/server-storage';
+} from '@/lib/characters';
+import { newUid } from '@/lib/ids';
+import { clearReadCache, readJsonThroughCache } from '@/lib/read-cache';
 
 import { makeCharacter, removeDir, useTempDataDir } from '@tests/support';
 

@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import { dh1History } from '@/games/dh1/history';
-import { formatHistoryValue, resolveHistoryLabel } from '@/lib/history-labels';
-import type { HistoryChange } from '@/lib/history-types';
+import {
+  formatHistoryValue,
+  resolveHistoryLabel,
+  type HistoryChange,
+} from '@/lib/characters/shared';
 import { translations } from '@/lib/i18n/translations';
 
 /**

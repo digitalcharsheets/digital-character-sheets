@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 
-import { quarantineFile } from '@/lib/character-quarantine';
+import { quarantineFile } from '@/lib/characters';
 import { getPartySceneFile, getPartyScenesDir } from '@/lib/data-dir';
 import { withSheetLock } from '@/lib/data-lock';
 import {

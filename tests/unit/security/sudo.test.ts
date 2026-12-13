@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { resetWriteSeqGuard } from '@/lib/characters';
 import { resetAuthRateLimits } from '@/lib/security/rate-limit';
 import {
   clearSessionSudo,
@@ -7,7 +8,6 @@ import {
   revokeSession,
 } from '@/lib/security/sessions';
 import { clearSudo, issueSudo, readSudo } from '@/lib/security/sudo';
-import { resetWriteSeqGuard } from '@/lib/server-storage';
 import { createSession, readSession } from '@/lib/session';
 
 import { removeDir, useTempDataDir } from '@tests/support';

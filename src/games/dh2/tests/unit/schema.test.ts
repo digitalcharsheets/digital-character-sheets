@@ -9,9 +9,9 @@ import type { DH2Character } from '@/games/dh2/types';
 import { getGameModule } from '@/games/registry';
 import {
   normalizeAllCharacters,
+  normalizeCharacterRecord,
   type NormalizeCharactersReport,
-} from '@/lib/character-schema';
-import { normalizeCharacterRecord } from '@/lib/character-version';
+} from '@/lib/characters';
 import { parseExportPayload } from '@/lib/export-utils';
 
 import { removeDir, useTempDataDir } from '@tests/support';

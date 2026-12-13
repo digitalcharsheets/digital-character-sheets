@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { diffCharacterRecords } from '@/lib/history-diff';
-import type { HistoryChange } from '@/lib/history-types';
+import { diffCharacterRecords } from '@/lib/characters';
+import type { HistoryChange } from '@/lib/characters/shared';
 
 function makeBase(): Record<string, unknown> {
   return {

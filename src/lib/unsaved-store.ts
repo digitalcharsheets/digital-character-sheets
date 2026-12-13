@@ -1,4 +1,5 @@
-import { readCharacterRevision } from './character-revision';
+import { readCharacterRevision } from '@/lib/characters/shared';
+
 import type { Character } from './types';
 
 /**

@@ -29,7 +29,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { useTranslation } from '@/context/language-context';
-import { formatHistoryDate } from '@/lib/history-labels';
+import { formatHistoryDate } from '@/lib/characters/shared';
 import { type Character, type Quest } from '@/lib/types';
 import { cn } from '@/lib/utils';
 

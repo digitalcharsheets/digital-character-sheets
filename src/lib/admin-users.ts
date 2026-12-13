@@ -3,6 +3,7 @@ import type { Dirent } from 'node:fs';
 import path from 'path';
 
 import { resolveCharacterSystemId } from '@/games/character-system';
+import { revokeSharesForUser } from '@/lib/characters';
 
 import {
   addAccountReservation,
@@ -20,6 +21,7 @@ import {
   type AdminUserSummary,
   type AdminUserUpdatePatch,
 } from './admin-types';
+import { resetWriteSeqGuard } from './characters';
 import { getAccountTrashDir, getCharactersDir, getUserDir } from './data-dir';
 import { withDataLock } from './data-lock';
 import { isUid, normalizeLogin } from './ids';
@@ -39,8 +41,6 @@ import { revokeEmailOtpCode } from './security/email-otp-store';
 import { hashPasswordAsync, passwordPolicyError } from './security/password';
 import { revokeAllSessionsForUser } from './security/sessions';
 import { registerUser, type StoredUser } from './server-auth';
-import { resetWriteSeqGuard } from './server-storage';
-import { revokeSharesForUser } from './shares';
 import {
   isTrashExpired,
   moveAccountToTrash,

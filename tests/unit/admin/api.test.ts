@@ -13,13 +13,13 @@ import {
   POST as adminUsersPost,
 } from '@/app/api/admin/users/route';
 import { listGameModules } from '@/games/registry';
-import { registerUser } from '@/lib/server-auth';
 import {
   archiveCharacterFromServer,
   resetWriteSeqGuard,
   saveCharacterToServer,
   trashCharacterFromServer,
-} from '@/lib/server-storage';
+} from '@/lib/characters';
+import { registerUser } from '@/lib/server-auth';
 
 import {
   makeCharacter,

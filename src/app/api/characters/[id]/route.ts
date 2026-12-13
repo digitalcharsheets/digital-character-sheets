@@ -3,27 +3,21 @@ import { NextResponse } from 'next/server';
 import { resolveCharacterSystemId } from '@/games/character-system-meta';
 import { getGameModuleAsync } from '@/games/registry-meta';
 import { entityTag, respondWithEntityTag } from '@/lib/api/etag';
-import {
-  characterNotFound,
-  jsonError,
-  unauthorized,
-  withOwnedCharacter,
-} from '@/lib/api/respond';
-import {
-  parseIfMatchHeader,
-  RevisionMismatchError,
-} from '@/lib/character-conflict';
-import { validateCharacterPatch } from '@/lib/character-payload';
-import { QuotaExceededError } from '@/lib/quotas';
-import { isSafeId } from '@/lib/security/paths';
-import { readJsonObject } from '@/lib/security/payload';
+import { characterNotFound, jsonError, unauthorized } from '@/lib/api/respond';
 import {
   getCharacterFromServer,
+  parseIfMatchHeader,
+  RevisionMismatchError,
   trashArchivedCharacterFromServer,
   trashCharacterFromServer,
   updateCharacterOnServer,
+  validateCharacterPatch,
+  withOwnedCharacter,
   type WriteToken,
-} from '@/lib/server-storage';
+} from '@/lib/characters';
+import { QuotaExceededError } from '@/lib/quotas';
+import { isSafeId } from '@/lib/security/paths';
+import { readJsonObject } from '@/lib/security/payload';
 import { getSessionUid } from '@/lib/session';
 import type { Character } from '@/lib/types';
 

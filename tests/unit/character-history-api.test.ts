@@ -4,10 +4,13 @@ import {
   DELETE as historyDelete,
   GET as historyGet,
 } from '@/app/api/characters/[id]/history/route';
-import { appendHistory, deleteCharacterHistory } from '@/lib/character-history';
-import type { HistoryChange } from '@/lib/history-types';
+import {
+  appendHistory,
+  deleteCharacterHistory,
+  saveCharacterToServer,
+} from '@/lib/characters';
+import type { HistoryChange } from '@/lib/characters/shared';
 import { newUid } from '@/lib/ids';
-import { saveCharacterToServer } from '@/lib/server-storage';
 
 import {
   createUserFolder,

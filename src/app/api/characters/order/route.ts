@@ -1,10 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { jsonError, unauthorized } from '@/lib/api/respond';
-import {
-  CHARACTER_ORDER_MAX,
-  normalizeCharacterOrder,
-} from '@/lib/character-order';
+import { CHARACTER_ORDER_MAX, normalizeCharacterOrder } from '@/lib/characters';
 import { readAuthJson } from '@/lib/security/payload';
 import {
   AUTH_MUTATION_RATE_LIMIT,

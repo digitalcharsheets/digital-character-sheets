@@ -6,7 +6,7 @@ import {
   isShareToken,
   SHARE_TOKEN_BYTES,
   SHARE_TOKEN_LENGTH,
-} from '@/lib/shares';
+} from '@/lib/characters';
 
 describe('share token helpers', () => {
   it('генерирует уникальные токены нужной длины', () => {

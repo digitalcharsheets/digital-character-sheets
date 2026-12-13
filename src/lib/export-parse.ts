@@ -1,7 +1,9 @@
 import { resolveCharacterSystemId } from '@/games/character-system';
+import {
+  isNonPortableField,
+  normalizeCharacterRecord,
+} from '@/lib/characters/shared';
 
-import { isNonPortableField } from './character-portable';
-import { normalizeCharacterRecord } from './character-version';
 import {
   DEFAULT_EXPORT_CONFIG,
   EXPORT_APP_NAME,

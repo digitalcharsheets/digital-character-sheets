@@ -30,26 +30,32 @@ characters provides the portable character shape they call.
 
 | Area | Files | Responsibility |
 | --- | --- | --- |
-| Storage | [`src/lib/server-storage.ts`](../../src/lib/server-storage.ts) (1 076 lines) | Read, write, create, delete, list active/archived/trashed sheets, revision guard, per-request payload shaping, quarantine of unreadable files. |
+| Storage | [`src/lib/characters/store/`](../../src/lib/characters/store) — `read.ts` (265), `write.ts` (372), `archive.ts` (160), `trash.ts` (249), `internal.ts` (66) | Read, write, create, delete, list active/archived/trashed sheets, revision guard, per-request payload shaping, quarantine of unreadable files. |
 | Shape and rules | `src/lib/character-*.ts` — `schema`, `version`, `derive`, `revision`, `conflict`, `payload`, `order`, `portable`, `freshness`, `save-events`, `delete-error`, `quarantine`, `id` | Schema version and migrations, server-side derived values (ADR 0003), revision bookkeeping, section ordering, portable shape, freshness channel, delete error codes. |
 | History | [`src/lib/character-history.ts`](../../src/lib/character-history.ts) (402), `history-diff.ts` (544), `history-labels.ts` (268), `history-session.ts` (270), `history-types.ts` (165) | Diff model, keyed-array matching, truncation, session grouping, owner API and screen data. |
 | Shares | [`src/lib/shares.ts`](../../src/lib/shares.ts) (472), [`src/lib/shared-character.ts`](../../src/lib/shared-character.ts) | Guest links: token issue/revoke, permissions, 7/30/90-day lifetime, server-side filtering of hidden sections. |
 | Transfer boundary | [`src/lib/import-service.ts`](../../src/lib/import-service.ts) (555), [`src/lib/character-portable.ts`](../../src/lib/character-portable.ts) (55) | Import orchestration (owned by `transfer`, the file moves to `src/lib/transfer/` in wave 3) and the portable character shape that export/import call. |
-| UI | [`src/components/sheets/`](../../src/components/sheets) (14 files, 3 656 lines) | Sheet shell, compact sidebar, notes, conditions, quest journal, narrative and shared views, state banners, sortable rows. |
+| UI | [`src/components/sheets/`](../../src/components/sheets) (sheet shell, compact sidebar, notes, conditions, quest journal, narrative and shared views, state banners, sortable rows), `archive/` (page sections and the archive hook), [`src/context/character-context.tsx`](../../src/context/character-context.tsx) (643) + `src/context/characters/` (provider split: bootstrap, freshness, save pipeline) | Sheet and archive screens, and the client context that owns the unsaved draft and the save queue. |
 | Routes | `src/app/api/characters/**` (11 handlers), `/share/<token>` | List/create, read/save/delete, archive and restore, history, parties of a sheet, share link, order, trash. |
 
 ## Public entry
 
-There is no characters entry yet: consumers import `@/lib/server-storage`,
-`@/lib/shares`, `@/lib/character-history` and the helper modules directly. That
-is why the kernel still reaches into the domain: `src/lib/api/respond.ts` calls
-the storage read and `src/lib/trash.ts` calls history cleanup.
+[`src/lib/characters/index.ts`](../../src/lib/characters/index.ts) is the server
+entry: storage (`store/`), history, guest shares, the pure sheet helpers and
+`withOwnedCharacter` (session + safe id + the sheet exists). Every consumer —
+routes, `parties`, `identity`, `transfer`, `admin` — imports it instead of a
+file path, and `npm run systems:check` fails a deep import.
 
-The target is one server entry `src/lib/characters/index.ts` and one
-client-safe entry `src/lib/characters/shared.ts` (types and pure helpers),
-with `store/`, `history/`, `shares/`, `versions/` and `context/` behind them.
-`kernel → characters` then drops to zero and the two HTTP helpers take the
-sheet lookup from the caller instead of importing the storage.
+[`src/lib/characters/shared.ts`](../../src/lib/characters/shared.ts) is the
+client-safe entry: summary types, history format and labels, revision/conflict
+helpers and the save-event emitter. Client components import only this entry,
+so `fs` never reaches the browser bundle.
+
+The kernel no longer imports the domain: `src/lib/api/respond.ts` keeps the
+HTTP helpers without the sheet lookup, and the expired-trash sweep in
+`src/lib/trash.ts` removes the journal file by the path helper the kernel
+already owns (`data-dir.getHistoryFile`) instead of calling characters code.
+Both `kernel → characters` imports are gone from the allowlist.
 
 ## Invariants
 
@@ -78,22 +84,26 @@ sheet lookup from the caller instead of importing the storage.
 
 ## Consumers and dependencies
 
-`parties` reads sheets through the storage (roster and grants), `display`
+`parties` reads sheets through the entry (roster and grants), `display`
 receives a filtered projection through the scene/party payload, `transfer`
 builds portable characters and imports them, `admin` lists a user's sheets,
 and `identity` revokes shares and normalises sheet order during account
 deletion. The allowed dependencies are `kernel`, `ui-kit` and `games` (plugin
-contract). Two imports sit outside that list: `server-storage.ts` calls
-`parties/grant-revoke` when a sheet is deleted, and
-`components/sheets/unknown-sheet-view.tsx` uses `lib/export-utils` for the JSON
-download of an unreadable sheet. `import-service.ts` is mapped to `transfer` in
-`scripts/systems/systems.json` from wave 3, which removes the other
-`characters → parties` and `characters → scene` imports it carried.
+contract) — and the system imports nothing else: `systems:check` reports no
+outgoing edges outside that list.
+
+Two cascades deliberately live in the HTTP adapter, not in the storage: the
+trash-purge routes revoke the table grants of the purged sheet through the
+`parties` entry, and the unknown-sheet view receives its JSON export through an
+`onExport` prop built by the page from the transfer entry. That keeps
+`characters → parties` and `characters → transfer` at zero without giving up the
+behaviour.
 
 ## Gates and tests
 
-- `npm run systems:check` lists characters in `scripts/systems/systems.json`
-  (`documented` today, `enforced` after wave 3) with a file budget of 800 lines.
+- `npm run systems:check` lists characters in `scripts/systems/systems.json` as
+  `enforced`: no outgoing import outside `kernel`, `ui-kit` and the plugin
+  contract, no deep import into its files, new files at most 800 lines.
 - Unit tests cover storage, revisions, migrations, archive, trash, shares and
   history: `tests/unit/character-*.test.ts`, `tests/unit/server-storage.test.ts`,
   `tests/unit/local-storage.test.ts`, `tests/unit/exdev-storage.test.ts`,
@@ -107,20 +117,17 @@ download of an unreadable sheet. `import-service.ts` is mapped to `transfer` in
 
 ## Known debt
 
-- `server-storage.ts` (1 076) mixes reading, writing, archive, trash and
-  payload shaping; `character-context.tsx` (1 686) and `archive/page.tsx` (865)
-  are above the 800-line budget.
-- No public entry, so every consumer depends on a file path and the kernel
-  imports the domain directly.
-- `import-service.ts` belongs to transfer and is mapped there, but the file
+- `import-service.ts` belongs to transfer (and is mapped there), but the file
   still sits in `src/lib` next to the storage code and moves into
   `src/lib/transfer/` later.
-- `server-storage.ts → parties/grant-revoke` and
-  `unknown-sheet-view → export-utils` are cross-system imports that the entry
-  work has to route through a public entry or an adapter.
-- `shares.ts` is listed in the paths of both characters and identity in
-  `systems.json`; the owner is characters, and the identity entry is removed in
-  wave 3.
+- `character-context.tsx` keeps the provider, the draft and the save queue in
+  one file (643 lines); the heavy effects already live in
+  `src/context/characters/`, and the next split would be the draft state.
+- The `__page`/`__seq` stale-write guard is in-memory, so a restart forgets the
+  sequence of in-flight writes (the guard protects seconds, not durability).
+- `history/` and `shares/` are behind the entry but their files still live in
+  `src/lib` (`character-history.ts`, `history-*.ts`, `shares.ts`); moving them
+  into the folder changes no consumer and is left for the next change there.
 
 ## Related
 

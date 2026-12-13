@@ -7,11 +7,11 @@ import { describe, expect, it } from 'vitest';
 
 import { listGameModules } from '@/games/registry';
 import {
+  normalizeCharacterRecord,
   readCharacterRevision,
   setCharacterRevision,
   stampCharacterRevision,
-} from '@/lib/character-revision';
-import { normalizeCharacterRecord } from '@/lib/character-version';
+} from '@/lib/characters';
 
 describe('readCharacterRevision', () => {
   it('отсутствующее или нечисловое поле читается как 0', () => {

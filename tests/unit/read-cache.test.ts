@@ -5,6 +5,11 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { listGameModules } from '@/games/registry';
+import {
+  getCharacterFromServer,
+  saveCharacterToServer,
+  updateCharacterOnServer,
+} from '@/lib/characters';
 import { getSessionsFile } from '@/lib/data-dir';
 import { writeJsonAtomic } from '@/lib/fs-atomic';
 import { newUid } from '@/lib/ids';
@@ -14,11 +19,6 @@ import {
   isSessionActive,
   revokeSession,
 } from '@/lib/security/sessions';
-import {
-  getCharacterFromServer,
-  saveCharacterToServer,
-  updateCharacterOnServer,
-} from '@/lib/server-storage';
 
 import {
   makeCharacter,

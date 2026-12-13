@@ -1,20 +1,23 @@
 import { cache } from 'react';
 
-import { readHistory } from './character-history';
-import { groupHistorySessions } from './history-session';
+import {
+  groupHistorySessions,
+  readHistory,
+  resolveShareToken,
+} from '@/lib/characters';
 import {
   type HistoryChange,
   type HistorySession,
   type SharedHistoryPage,
   type StoredValue,
-} from './history-types';
-import { getCharacterFromServer } from './server-storage';
+} from '@/lib/characters/shared';
+
+import { getCharacterFromServer } from './characters';
 import {
   DEFAULT_SHARE_PERMISSIONS,
   SHARE_PERMISSION_KEYS,
   type SharePermissions,
 } from './share-permissions';
-import { resolveShareToken } from './shares';
 import type { Character } from './types';
 
 /**

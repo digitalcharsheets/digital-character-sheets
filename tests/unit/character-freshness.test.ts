@@ -10,7 +10,7 @@ import {
   ifNoneMatchHeaders,
   mergeServerCharacters,
   shouldApplyServerCharacter,
-} from '@/lib/character-freshness';
+} from '@/lib/characters';
 import type { Character } from '@/lib/types';
 
 function sheet(id: string, rev: number | undefined, name = id): Character {

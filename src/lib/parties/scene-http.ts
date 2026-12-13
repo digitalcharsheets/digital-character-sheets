@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { jsonError, NO_STORE } from '@/lib/api/respond';
-import { parseIfMatchHeader } from '@/lib/character-conflict';
+import { parseIfMatchHeader } from '@/lib/characters';
 import { readJsonObject } from '@/lib/security/payload';
 
 import {

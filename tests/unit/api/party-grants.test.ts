@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { PUT as grantsPut } from '@/app/api/parties/[id]/grants/route';
+import { saveCharacterToServer } from '@/lib/characters';
 import type { PartyRecordV1 } from '@/lib/parties';
-import { saveCharacterToServer } from '@/lib/server-storage';
 
 import { makeCharacter, removeDir, useTempDataDir } from '@tests/support';
 import { cookieFor, register } from '@tests/support/character-flows';

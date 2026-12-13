@@ -9,9 +9,9 @@
 
 import fs from 'node:fs/promises';
 
+import { saveCharacterToServer } from '@/lib/characters';
 import { getUserDir, getUserFile } from '@/lib/data-dir';
 import { writeJsonAtomic } from '@/lib/fs-atomic';
-import { saveCharacterToServer } from '@/lib/server-storage';
 import type { Character } from '@/lib/types';
 import { USER_SCHEMA_VERSION } from '@/lib/user-schema';
 

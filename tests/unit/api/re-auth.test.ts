@@ -8,8 +8,8 @@ import {
   GET as reauthGet,
   POST as reauthPost,
 } from '@/app/api/auth/re-auth/route';
+import { resetWriteSeqGuard } from '@/lib/characters';
 import { totpCodeForStep } from '@/lib/security/totp';
-import { resetWriteSeqGuard } from '@/lib/server-storage';
 
 import { removeDir, useTempDataDir } from '@tests/support';
 import { loginAs, TEST_PASSWORD } from '@tests/support/api-auth';

@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 
 import { jsonError, NO_STORE, withOwner } from '@/lib/api/respond';
+import { restoreCharacterFromTrash } from '@/lib/characters';
 import { QuotaExceededError } from '@/lib/quotas';
-import { restoreCharacterFromTrash } from '@/lib/server-storage';
 
 /**
  * ─── LANDMARK: RESTORE FROM TRASH (/api/characters/[id]/restore) ────────────

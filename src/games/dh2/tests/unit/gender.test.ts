@@ -8,7 +8,7 @@ import { normalizeDh2 } from '@/games/dh2/normalize';
 import { dh2CharacterSchema } from '@/games/dh2/schema';
 import { DH2_SCHEMA_VERSION } from '@/games/dh2/schema-version';
 import { getGameModule } from '@/games/registry';
-import { formatHistoryValue } from '@/lib/history-labels';
+import { formatHistoryValue } from '@/lib/characters/shared';
 
 /**
  * ─── LANDMARK: DH2 GENDER TESTS ───────────────────────────────────────────

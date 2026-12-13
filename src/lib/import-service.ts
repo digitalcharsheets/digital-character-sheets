@@ -1,13 +1,14 @@
 import { resolveCharacterSystemId } from '@/games/character-system';
 import { getGameModule } from '@/games/registry';
 import type { SystemId } from '@/games/types';
-import type { SceneRecord, SceneToken } from '@/lib/scene';
-
-import { newCharacterId } from './character-id';
 import {
+  newCharacterId,
   prepareNewCharacter,
   sanitizeCharacterPayload,
-} from './character-payload';
+} from '@/lib/characters';
+import type { SceneRecord, SceneToken } from '@/lib/scene';
+
+import { saveCharacterToServer } from './characters';
 import { newGrantId } from './entity-ids';
 import type {
   ParseExportResult,
@@ -31,7 +32,6 @@ import type {
   PortableTable,
 } from './portable-table';
 import { QuotaExceededError } from './quotas';
-import { saveCharacterToServer } from './server-storage';
 import type { Character } from './types';
 import type { UserRole } from './user-role';
 

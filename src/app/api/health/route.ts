@@ -4,9 +4,9 @@ import fsSync from 'node:fs';
 import { NextResponse } from 'next/server';
 
 import { getAppInfo } from '@/lib/app-info';
+import { characterListCacheStats } from '@/lib/characters';
 import { getDataDir } from '@/lib/data-dir';
 import { readCacheStats } from '@/lib/read-cache';
-import { characterListCacheStats } from '@/lib/server-storage';
 
 /**
  * ─── LANDMARK: HEALTH ───────────────────────────────────────────────────────

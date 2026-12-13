@@ -1,7 +1,12 @@
 import { NextResponse } from 'next/server';
 
 import { jsonError } from '@/lib/api/respond';
-import { toPortableCharacter } from '@/lib/character-portable';
+import {
+  getArchivedCharacterFromServer,
+  getCharactersFromServer,
+  listArchivedCharacters,
+  toPortableCharacter,
+} from '@/lib/characters';
 import { buildBackupEnvelope } from '@/lib/export-shared';
 import { isConsentCurrent } from '@/lib/legal/consent-gate';
 import { latestConsent } from '@/lib/legal/consents';
@@ -12,11 +17,6 @@ import {
   rateLimitKey,
 } from '@/lib/security/rate-limit';
 import { authenticateUser, deleteUserAccount } from '@/lib/server-auth';
-import {
-  getArchivedCharacterFromServer,
-  getCharactersFromServer,
-  listArchivedCharacters,
-} from '@/lib/server-storage';
 import { sessionCookieName } from '@/lib/session';
 import { listOwnerPortableTables } from '@/lib/transfer/party-export';
 

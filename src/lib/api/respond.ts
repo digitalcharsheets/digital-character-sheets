@@ -1,9 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { isSafeId } from '@/lib/security/paths';
-import { getCharacterFromServer } from '@/lib/server-storage';
 import { getSessionUid } from '@/lib/session';
-import type { Character } from '@/lib/types';
 
 /** API-ответы с приватными данными не кэшируются. */
 export const NO_STORE = { 'Cache-Control': 'no-store' } as const;
@@ -63,21 +61,4 @@ export async function withOwner(
   if (!uid) return unauthorized();
   if (!isSafeId(id)) return invalidCharacterId();
   return handler({ uid, id });
-}
-
-/** То же плюс проверка, что лист существует и принадлежит сессии. */
-export async function withOwnedCharacter(
-  request: Request,
-  params: Promise<{ id: string }>,
-  handler: (context: {
-    uid: string;
-    id: string;
-    character: Character;
-  }) => Promise<Response>,
-): Promise<Response> {
-  return withOwner(request, params, async ({ uid, id }) => {
-    const character = await getCharacterFromServer(uid, id);
-    if (!character) return characterNotFound();
-    return handler({ uid, id, character });
-  });
 }

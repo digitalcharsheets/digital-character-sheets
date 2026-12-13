@@ -1,4 +1,4 @@
-import { getCharacterFromServer } from '@/lib/server-storage';
+import { getCharacterFromServer } from '@/lib/characters';
 import { sanitizeCharacterForShare } from '@/lib/shared-character';
 import type { Character } from '@/lib/types';
 import { readStoredUser } from '@/lib/user-schema';

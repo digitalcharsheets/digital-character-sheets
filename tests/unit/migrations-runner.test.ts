@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { CharacterMigration } from '@/games/types';
-import { applyCharacterMigrations } from '@/lib/character-version';
+import { applyCharacterMigrations } from '@/lib/characters';
 
 /**
  * ─── LANDMARK: MIGRATIONS RUNNER TESTS ────────────────────────────────────

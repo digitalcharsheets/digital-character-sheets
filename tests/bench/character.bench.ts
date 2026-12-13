@@ -1,8 +1,10 @@
 import { test } from 'vitest';
 
-import { applyCharacterDerive } from '@/lib/character-derive';
-import { normalizeCharacterRecord } from '@/lib/character-version';
-import { diffCharacterRecords } from '@/lib/history-diff';
+import {
+  applyCharacterDerive,
+  diffCharacterRecords,
+  normalizeCharacterRecord,
+} from '@/lib/characters';
 
 import { makeCharacter } from '@tests/support';
 

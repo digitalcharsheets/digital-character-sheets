@@ -13,10 +13,6 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { useTranslation } from '@/context/language-context';
-import {
-  DEFAULT_EXPORT_CONFIG,
-  exportCharacterToJSON,
-} from '@/lib/export-utils';
 import { type Character } from '@/lib/types';
 
 /**
@@ -27,10 +23,16 @@ import { type Character } from '@/lib/types';
 export function UnknownSheetView({
   character,
   hideActions = false,
+  onExport,
 }: {
   character: Character;
   /** Гостю оставляем только просмотр: без копирования и экспорта файла. */
   hideActions?: boolean;
+  /**
+   * Выгрузка файла приходит снаружи: формат экспорта принадлежит системе
+   * переноса, и листу не нужно тянуть её в свой бандл ради одной кнопки.
+   */
+  onExport?: () => void;
 }) {
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
@@ -71,15 +73,12 @@ export function UnknownSheetView({
                 )}
                 {copied ? t('common.jsonCopied') : t('common.copyJson')}
               </Button>
-              <Button
-                size="sm"
-                onClick={() =>
-                  exportCharacterToJSON(character, DEFAULT_EXPORT_CONFIG)
-                }
-              >
-                <FileJson className="mr-2 h-4 w-4" />
-                {t('io.exportJSON')}
-              </Button>
+              {onExport && (
+                <Button size="sm" onClick={onExport}>
+                  <FileJson className="mr-2 h-4 w-4" />
+                  {t('io.exportJSON')}
+                </Button>
+              )}
             </>
           )}
         </div>

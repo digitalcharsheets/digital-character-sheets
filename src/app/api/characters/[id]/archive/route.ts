@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
 
 import { jsonError, NO_STORE, withOwner } from '@/lib/api/respond';
-import { QuotaExceededError } from '@/lib/quotas';
 import {
   archiveCharacterFromServer,
   unarchiveCharacterFromServer,
-} from '@/lib/server-storage';
+} from '@/lib/characters';
+import { QuotaExceededError } from '@/lib/quotas';
 
 /**
  * ─── LANDMARK: CHARACTER ARCHIVE (/api/characters/[id]/archive) ─────────────

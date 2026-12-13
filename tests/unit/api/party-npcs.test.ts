@@ -2,12 +2,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { GET as rosterGet } from '@/app/api/parties/[id]/characters/route';
 import { PUT as npcsPut } from '@/app/api/parties/[id]/npcs/route';
+import { saveCharacterToServer } from '@/lib/characters';
 import {
   readPartyRecord,
   updateParty,
   type PartyRecordV1,
 } from '@/lib/parties';
-import { saveCharacterToServer } from '@/lib/server-storage';
 
 import { makeCharacter, removeDir, useTempDataDir } from '@tests/support';
 import { cookieFor, register } from '@tests/support/character-flows';

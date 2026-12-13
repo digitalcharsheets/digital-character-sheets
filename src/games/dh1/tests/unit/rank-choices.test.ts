@@ -12,7 +12,7 @@ import { normalizeDh1 } from '@/games/dh1/normalize';
 import { dh1CharacterSchema } from '@/games/dh1/schema';
 import { getGameModule } from '@/games/registry';
 import type { GameExportConfig } from '@/games/types';
-import { normalizeCharacterRecord } from '@/lib/character-version';
+import { normalizeCharacterRecord } from '@/lib/characters';
 import { translations } from '@/lib/i18n/translations';
 
 /**

@@ -21,3 +21,19 @@ const merge = extendTailwindMerge({
 export function cn(...inputs: ClassValue[]) {
   return merge(clsx(inputs));
 }
+
+/**
+ * Дата карточки в локали интерфейса. Старые записи могут не иметь поля, а
+ * «Invalid Date» в карточке хуже честного прочерка.
+ */
+export function formatDateMedium(
+  value: string | null | undefined,
+  language: 'ru' | 'en',
+): string {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  return new Intl.DateTimeFormat(language === 'ru' ? 'ru-RU' : 'en-GB', {
+    dateStyle: 'medium',
+  }).format(date);
+}

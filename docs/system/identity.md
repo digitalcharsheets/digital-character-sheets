@@ -122,8 +122,8 @@ adds the dependency consciously. `mail` sends the letters the flows need, and
   whole login screen state.
 - No public entry, and the kernel imports the domain through
   `src/lib/api/profile-delete.ts`.
-- `shares.ts` is listed in the paths of both characters and identity; the owner
-  is characters, and the identity entry is removed in wave 3.
+- `shares.ts` is owned by characters; identity imports it through the
+  characters entry during account deletion.
 - `totp-service.ts` and `email-otp-service.ts` live in the `src/lib` root and
   are not mapped to identity yet; the `api/totp.ts` type import is why mapping
   them has to wait for the entry.

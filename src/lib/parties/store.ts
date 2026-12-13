@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { quarantineFile } from '@/lib/character-quarantine';
+import { quarantineFile } from '@/lib/characters';
 import { getPartiesDir, getPartyDir, getPartyFile } from '@/lib/data-dir';
 import { withDataLock, withSheetLock } from '@/lib/data-lock';
 import { isPartyId } from '@/lib/entity-ids';

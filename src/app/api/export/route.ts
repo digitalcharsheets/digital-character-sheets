@@ -1,14 +1,14 @@
 import { NextResponse } from 'next/server';
 
 import { jsonError, NO_STORE, unauthorized } from '@/lib/api/respond';
-import { toPortableCharacter } from '@/lib/character-portable';
-import { gmRequired } from '@/lib/parties';
 import {
   getArchivedCharacterFromServer,
   getCharacterFromServer,
   getCharactersFromServer,
   listArchivedCharacters,
-} from '@/lib/server-storage';
+  toPortableCharacter,
+} from '@/lib/characters';
+import { gmRequired } from '@/lib/parties';
 import { getSessionUid } from '@/lib/session';
 import {
   getPortableTableForOwner,

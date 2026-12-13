@@ -4,7 +4,7 @@ import { createDh2Defaults } from '@/games/dh2/defaults';
 import { migrateDh2V6toV7 } from '@/games/dh2/migrations';
 import { DH2_SCHEMA_VERSION } from '@/games/dh2/schema-version';
 import { getGameModule } from '@/games/registry';
-import { normalizeCharacterRecord } from '@/lib/character-version';
+import { normalizeCharacterRecord } from '@/lib/characters';
 
 /**
  * ─── LANDMARK: DH2 INFLUENCE ADVANCES REMOVED ────────────────────────────

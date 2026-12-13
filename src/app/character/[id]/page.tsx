@@ -39,6 +39,10 @@ import type { SheetHandle } from '@/games/types';
 import { useCompactSectionScroll } from '@/hooks/use-compact-section-scroll';
 import { useGameUiSlots } from '@/hooks/use-game-ui-slots';
 import { useUISettings } from '@/hooks/use-ui-settings';
+import {
+  DEFAULT_EXPORT_CONFIG,
+  exportCharacterToJSON,
+} from '@/lib/export-utils';
 import { resolveHostTheme } from '@/lib/game-theme';
 import {
   characterPath,
@@ -330,7 +334,12 @@ export default function CharacterPage() {
             />
           )}
           {sheetState.reason === 'plugin_missing' ? (
-            <UnknownSheetView character={character} />
+            <UnknownSheetView
+              character={character}
+              onExport={() =>
+                exportCharacterToJSON(character, DEFAULT_EXPORT_CONFIG)
+              }
+            />
           ) : (
             <div inert={isDisabled}>
               <CharacterSheet

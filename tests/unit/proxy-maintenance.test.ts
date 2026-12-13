@@ -5,11 +5,11 @@ import { NextRequest } from 'next/server';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { resetWriteSeqGuard } from '@/lib/characters';
 import {
   DISPLAY_PAGE_RATE_LIMIT,
   resetAuthRateLimits,
 } from '@/lib/security/rate-limit';
-import { resetWriteSeqGuard } from '@/lib/server-storage';
 import { resetSiteSettingsCache, writeSiteSettings } from '@/lib/site-settings';
 import { proxy } from '@/proxy';
 

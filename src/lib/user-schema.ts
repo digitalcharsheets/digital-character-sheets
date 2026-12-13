@@ -1,7 +1,6 @@
 import fs from 'fs/promises';
 import type { Dirent } from 'node:fs';
 
-import { normalizeCharacterOrder } from './character-order';
 import { getUserDir, getUserFile, getUsersDir } from './data-dir';
 import { withDataLock } from './data-lock';
 import { writeJsonAtomic } from './fs-atomic';
@@ -9,6 +8,7 @@ import { defaultDisplayName, isUid, normalizeLogin } from './ids';
 import { parseLanguage, type Language } from './language';
 import { normalizeEmail } from './mail/address';
 import { readThroughCache } from './read-cache';
+import { isSafeId } from './security/paths';
 import { isUserRole, type UserRole } from './user-role';
 
 /**
@@ -39,6 +39,34 @@ import { isUserRole, type UserRole } from './user-role';
  * репортятся как отсутствующие: администратор может задать пароль через
  * /admin, а вход по пустому хешу и так невозможен.
  */
+
+/**
+ * ─── LANDMARK: CHARACTER ORDER ─────────────────────────────────────────────
+ * Порядок карточек персонажей — подсказка сортировки в профиле
+ * (`user.json#characterOrder`), а не в листе: `rev` и экспорт не меняются.
+ * Нормализация живёт рядом со схемой профиля, потому что проверяет его поле.
+ */
+
+/** Больше пятисот карточек один человек вряд ли переставляет вручную. */
+export const CHARACTER_ORDER_MAX = 500;
+
+/**
+ * Привести значение из профиля/запроса к безопасному списку id: только
+ * `[A-Za-z0-9_-]`, без дублей, с лимитом. `undefined` — значение не массив
+ * (его нельзя трактовать как «порядок»).
+ */
+export function normalizeCharacterOrder(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const item of value) {
+    if (!isSafeId(item) || seen.has(item)) continue;
+    seen.add(item);
+    result.push(item);
+    if (result.length >= CHARACTER_ORDER_MAX) break;
+  }
+  return result;
+}
 
 export const USER_SCHEMA_VERSION = 8;
 

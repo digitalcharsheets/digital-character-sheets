@@ -3,13 +3,13 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { normalizeAllCharacters } from '@/lib/character-schema';
-import { getCharactersDir } from '@/lib/data-dir';
 import {
   getCharacterFromServer,
+  normalizeAllCharacters,
   saveCharacterToServer,
   updateCharacterOnServer,
-} from '@/lib/server-storage';
+} from '@/lib/characters';
+import { getCharactersDir } from '@/lib/data-dir';
 
 import {
   makeCharacter,

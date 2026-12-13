@@ -8,7 +8,7 @@ import { gamePlugins } from '@/games/registry';
 import {
   applyCharacterMigrations,
   normalizeCharacterRecord,
-} from '@/lib/character-version';
+} from '@/lib/characters';
 
 /**
  * ─── LANDMARK: MIGRATION CHAINS ───────────────────────────────────────────

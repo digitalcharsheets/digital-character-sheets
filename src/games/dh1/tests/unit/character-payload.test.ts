@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { getGameModule } from '@/games/registry';
-import { sanitizeCharacterPayload } from '@/lib/character-payload';
+import { sanitizeCharacterPayload } from '@/lib/characters';
 
 /**
  * ─── LANDMARK: CHARACTER PAYLOAD ALLOWLIST ────────────────────────────────

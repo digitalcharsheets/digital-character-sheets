@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { GET as exportGet } from '@/app/api/export/route';
+import { resetWriteSeqGuard } from '@/lib/characters';
 import {
   createNote,
   createParty,
@@ -15,7 +16,6 @@ import {
   type PartyRecordV1,
 } from '@/lib/parties';
 import { resetAuthRateLimits } from '@/lib/security/rate-limit';
-import { resetWriteSeqGuard } from '@/lib/server-storage';
 import { DEFAULT_SHARE_PERMISSIONS } from '@/lib/share-permissions';
 
 import { removeDir, useTempDataDir } from '@tests/support';

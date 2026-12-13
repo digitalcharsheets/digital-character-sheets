@@ -20,7 +20,7 @@ import { useCompactSectionScroll } from '@/hooks/use-compact-section-scroll';
 import { useGameModule } from '@/hooks/use-game-module';
 import { useGameUiSlots } from '@/hooks/use-game-ui-slots';
 import { useViewportFlags } from '@/hooks/use-viewport-flags';
-import type { SharedHistoryPage } from '@/lib/history-types';
+import type { SharedHistoryPage } from '@/lib/characters/shared';
 import type { SharePermissions } from '@/lib/share-permissions';
 import type { Character } from '@/lib/types';
 

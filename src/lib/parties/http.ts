@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { jsonError, NO_STORE, unauthorized } from '@/lib/api/respond';
-import { parseIfMatchHeader } from '@/lib/character-conflict';
+import { parseIfMatchHeader } from '@/lib/characters';
 import { isPartyId } from '@/lib/entity-ids';
 import { readJsonObject } from '@/lib/security/payload';
 import { getSessionUid } from '@/lib/session';

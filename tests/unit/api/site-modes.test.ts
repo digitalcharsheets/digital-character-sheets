@@ -9,10 +9,10 @@ import {
 } from '@/app/api/admin/settings/route';
 import { POST as registerRoute } from '@/app/api/auth/register/route';
 import { POST as loginRoute } from '@/app/api/auth/route';
+import { resetWriteSeqGuard } from '@/lib/characters';
 import { PRIVACY_VERSION } from '@/lib/legal/privacy';
 import { TERMS_VERSION } from '@/lib/legal/terms';
 import { resetAuthRateLimits } from '@/lib/security/rate-limit';
-import { resetWriteSeqGuard } from '@/lib/server-storage';
 import {
   readSiteSettings,
   resetSiteSettingsCache,

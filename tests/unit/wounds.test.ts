@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { listGameModules } from '@/games/registry';
 import { clampResourcePoints, clampWoundPoints } from '@/games/shared/points';
-import { validateCharacterPatch } from '@/lib/character-payload';
+import { validateCharacterPatch } from '@/lib/characters';
 
 import { makeCharacter } from '@tests/support';
 

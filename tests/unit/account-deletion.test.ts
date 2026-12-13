@@ -3,6 +3,10 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import {
+  getCharactersFromServer,
+  saveCharacterToServer,
+} from '@/lib/characters';
 import { getAccountTrashDir } from '@/lib/data-dir';
 import { newUid } from '@/lib/ids';
 import {
@@ -11,10 +15,6 @@ import {
   getStoredUser,
   registerUser,
 } from '@/lib/server-auth';
-import {
-  getCharactersFromServer,
-  saveCharacterToServer,
-} from '@/lib/server-storage';
 import { resolveLogin } from '@/lib/user-index';
 
 import {

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { entityTag, respondWithEntityTag } from '@/lib/api/etag';
 import { jsonError, NO_STORE } from '@/lib/api/respond';
-import { parseIfMatchHeader } from '@/lib/character-conflict';
+import { parseIfMatchHeader } from '@/lib/characters';
 import {
   buildPartyDetail,
   deleteParty,

@@ -14,6 +14,7 @@ import { PUT as profileRoute } from '@/app/api/auth/profile/route';
 import { POST as registerRoute } from '@/app/api/auth/register/route';
 import { POST as loginRoute } from '@/app/api/auth/route';
 import { GET as charactersGet } from '@/app/api/characters/route';
+import { resetWriteSeqGuard } from '@/lib/characters';
 import { isUid } from '@/lib/ids';
 import { PRIVACY_VERSION } from '@/lib/legal/privacy';
 import { TERMS_VERSION } from '@/lib/legal/terms';
@@ -22,7 +23,6 @@ import {
   recoveryPhraseMatches,
 } from '@/lib/security/phrase';
 import { resetAuthRateLimits } from '@/lib/security/rate-limit';
-import { resetWriteSeqGuard } from '@/lib/server-storage';
 
 import {
   loginIndexPath,

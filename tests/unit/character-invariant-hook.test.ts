@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { listGameModules } from '@/games/registry';
-import { validateCharacterData } from '@/lib/character-payload';
+import { validateCharacterData } from '@/lib/characters';
 
 const gameModule = listGameModules()[0];
 

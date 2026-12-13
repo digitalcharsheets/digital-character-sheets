@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { createDh2Defaults } from '@/games/dh2/defaults';
 import { DH2_SCHEMA_VERSION } from '@/games/dh2/schema-version';
-import { normalizeCharacterRecord } from '@/lib/character-version';
+import { normalizeCharacterRecord } from '@/lib/characters';
 
 /**
  * ─── LANDMARK: DH2 SCHEMA VERSION TESTS ──────────────────────────────────

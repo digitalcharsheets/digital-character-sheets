@@ -5,7 +5,7 @@ import path from 'node:path';
 
 import { beforeAll, describe, test } from 'vitest';
 
-import { appendHistory, readHistory } from '@/lib/character-history';
+import { appendHistory, readHistory } from '@/lib/characters';
 import { writeJsonAtomic } from '@/lib/fs-atomic';
 import { countActiveSessions } from '@/lib/security/sessions';
 

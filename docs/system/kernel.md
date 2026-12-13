@@ -72,7 +72,7 @@ consumers stop depending on internal file placement.
   on the next read, and a write in this process invalidates the key at once.
   The cache, and the locks, are correct only with one Node process per data
   directory. The character-list cache is a separate 64-entry / 60-second cache
-  in [`src/lib/server-storage.ts`](../../src/lib/server-storage.ts).
+  in [`src/lib/characters/store/read.ts`](../../src/lib/characters/store/read.ts).
 - The uid always comes from the session, never from a query parameter or body.
   Admin authorization (`requireAdmin` in
   [`src/lib/admin-auth.ts`](../../src/lib/admin-auth.ts)) runs on the server and
@@ -114,9 +114,9 @@ components share `routes.ts`, `utils.ts`, `deep-equal.ts` and `i18n`.
   `npm run verify`, cover the kernel like any other source.
 - `npm run systems:check` marks the kernel as an enforced system in
   `scripts/systems/systems.json`: it may import the plugin contract modules of
-  `src/games` but no other system, and its files follow the size budgets. The
-  legacy `kernel → parties` imports are recorded in `scripts/systems/allowlist.json`
-  with a ceiling and a removal deadline.
+  `src/games` but no other system, and its files follow the size budgets. Its
+  remaining legacy edges (`kernel → identity`, `kernel → mail`) are recorded in
+  `scripts/systems/allowlist.json` with a ceiling and a removal deadline.
 
 ## Known debt
 

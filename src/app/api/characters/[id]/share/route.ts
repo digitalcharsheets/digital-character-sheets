@@ -1,17 +1,6 @@
 import { NextResponse } from 'next/server';
 
-import {
-  jsonError,
-  NO_STORE,
-  withOwnedCharacter,
-  withOwner,
-} from '@/lib/api/respond';
-import { sharePath } from '@/lib/routes';
-import { readJsonObject } from '@/lib/security/payload';
-import {
-  parseSharePermissions,
-  parseSharePermissionsPatch,
-} from '@/lib/share-permissions';
+import { jsonError, NO_STORE, withOwner } from '@/lib/api/respond';
 import {
   DEFAULT_SHARE_EXPIRY_DAYS,
   getShareForCharacter,
@@ -19,7 +8,14 @@ import {
   issueShareToken,
   revokeShareForCharacter,
   updateShareForCharacter,
-} from '@/lib/shares';
+  withOwnedCharacter,
+} from '@/lib/characters';
+import { sharePath } from '@/lib/routes';
+import { readJsonObject } from '@/lib/security/payload';
+import {
+  parseSharePermissions,
+  parseSharePermissionsPatch,
+} from '@/lib/share-permissions';
 
 /**
  * ─── LANDMARK: SHARE API (/api/characters/[id]/share) ──────────────────────

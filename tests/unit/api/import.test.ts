@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { GET as exportGet } from '@/app/api/export/route';
 import { POST as importPost } from '@/app/api/import/route';
+import { resetWriteSeqGuard, saveCharacterToServer } from '@/lib/characters';
 import { buildBackupExport, buildTableExport } from '@/lib/export-utils';
 import { setModuleEnabled, setModuleStatus } from '@/lib/game-catalog';
 import {
@@ -23,10 +24,6 @@ import {
   updatePartyScene,
 } from '@/lib/parties';
 import { resetAuthRateLimits } from '@/lib/security/rate-limit';
-import {
-  resetWriteSeqGuard,
-  saveCharacterToServer,
-} from '@/lib/server-storage';
 import { DEFAULT_SHARE_PERMISSIONS } from '@/lib/share-permissions';
 
 import { makeCharacter, removeDir, useTempDataDir } from '@tests/support';

@@ -9,9 +9,9 @@ import { POST as backupCodesRoute } from '@/app/api/auth/totp/backup-codes/route
 import { POST as disableRoute } from '@/app/api/auth/totp/disable/route';
 import { POST as enableRoute } from '@/app/api/auth/totp/enable/route';
 import { POST as setupRoute } from '@/app/api/auth/totp/setup/route';
+import { resetWriteSeqGuard } from '@/lib/characters';
 import { resetAuthRateLimits } from '@/lib/security/rate-limit';
 import { totpCodeForStep } from '@/lib/security/totp';
-import { resetWriteSeqGuard } from '@/lib/server-storage';
 
 import {
   readJson,

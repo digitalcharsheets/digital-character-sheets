@@ -4,15 +4,15 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { listGameModules } from '@/games/registry';
-import { diffCharacterRecords } from '@/lib/history-diff';
+import { diffCharacterRecords } from '@/lib/characters';
 import {
   formatHistoryDate,
   formatHistoryValue,
   HISTORY_SHARED_KEYS,
   humanizeHistoryPath,
   resolveHistoryLabel,
-} from '@/lib/history-labels';
-import type { HistoryChange } from '@/lib/history-types';
+  type HistoryChange,
+} from '@/lib/characters/shared';
 import { translations } from '@/lib/i18n/translations';
 
 /**

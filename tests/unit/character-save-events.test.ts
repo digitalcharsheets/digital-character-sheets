@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   emitCharacterSaveResult,
   subscribeCharacterSaveResults,
-} from '@/lib/character-save-events';
+} from '@/lib/characters';
 
 describe('character save events', () => {
   it('доставляет результат каждому подписчику', () => {

@@ -2,10 +2,11 @@ import { NextResponse } from 'next/server';
 
 import { jsonError, NO_STORE, unauthorized } from '@/lib/api/respond';
 import {
+  deleteCharacterHistory,
   listArchivedCharacters,
   listTrashedCharacters,
   trashAllArchived,
-} from '@/lib/server-storage';
+} from '@/lib/characters';
 import { getSessionUid } from '@/lib/session';
 import { cleanupExpiredTrash, TRASH_RETENTION_DAYS } from '@/lib/trash';
 

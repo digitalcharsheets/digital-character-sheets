@@ -9,6 +9,7 @@
 
 import { GET as displayGet } from '@/app/api/display/[token]/route';
 import { POST as displayPost } from '@/app/api/parties/[id]/display/route';
+import { saveCharacterToServer } from '@/lib/characters';
 import { newGrantId } from '@/lib/entity-ids';
 import {
   createPartyScene,
@@ -18,7 +19,6 @@ import {
   updatePartyScene,
   type PartyRecordV1,
 } from '@/lib/parties';
-import { saveCharacterToServer } from '@/lib/server-storage';
 import { DEFAULT_SHARE_PERMISSIONS } from '@/lib/share-permissions';
 
 import { register } from './character-flows';

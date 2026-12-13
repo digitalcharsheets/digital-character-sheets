@@ -6,9 +6,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { POST as charactersPost } from '@/app/api/characters/route';
 import { listGameModules } from '@/games/registry';
+import { resetWriteSeqGuard } from '@/lib/characters';
 import { MAX_ACCOUNT_BYTES, MAX_SHEETS_PER_ACCOUNT } from '@/lib/quotas';
 import { resetAuthRateLimits } from '@/lib/security/rate-limit';
-import { resetWriteSeqGuard } from '@/lib/server-storage';
 
 import {
   makeCharacter,

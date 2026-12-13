@@ -3,14 +3,6 @@ import fs from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
-  getAccountTrashDir,
-  getArchiveDir,
-  getTrashDir,
-  getTrashFile,
-  getTrashMetaFile,
-} from '@/lib/data-dir';
-import { newUid } from '@/lib/ids';
-import {
   archiveCharacterFromServer,
   getCharacterFromServer,
   listArchivedCharacters,
@@ -23,7 +15,15 @@ import {
   trashArchivedCharacterFromServer,
   trashCharacterFromServer,
   unarchiveCharacterFromServer,
-} from '@/lib/server-storage';
+} from '@/lib/characters';
+import {
+  getAccountTrashDir,
+  getArchiveDir,
+  getTrashDir,
+  getTrashFile,
+  getTrashMetaFile,
+} from '@/lib/data-dir';
+import { newUid } from '@/lib/ids';
 import {
   cleanupExpiredTrash,
   moveAccountToTrash,

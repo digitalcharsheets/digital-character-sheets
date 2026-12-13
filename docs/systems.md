@@ -22,7 +22,7 @@ is in [architecture.md](architecture.md); this page says what the folders mean.
 | **kernel** | Data directory, atomic JSON writes, locks, read cache, trash, config, ids, routes, API helpers, security foundations, i18n | `src/lib/{data-dir,fs-atomic,data-lock,read-cache,trash,config,ids,routes,utils}.ts`, `src/lib/api/`, `src/lib/security/`, `src/lib/i18n/` | plugin contract modules only | enforced |
 | **ui-kit** | Shared UI primitives (Radix/shadcn), size pairs, kit registry | `@/components/ui/*`, `src/components/ui/kit.registry.ts` | kernel | documented |
 | **games** | Game plugins: manifest, registry, sheet/form/sections, dictionaries, export adapters | `src/games/plugin-api.ts`, `src/games/plugin-host.ts`, `src/games/types.ts`, `src/games/<id>/plugin.json` | plugin API only | documented (plugin gates) |
-| **characters** | Character sheets: storage, schema/versioning, revisions, history, shares, trash, Excel/JSON export | `src/lib/server-storage.ts`, `src/lib/character-*.ts`, `src/lib/history-*.ts`, `src/lib/shares.ts`, `src/components/sheets/` | kernel, ui-kit, games (contract) | documented |
+| **characters** | Character sheets: storage, schema/versioning, revisions, history, shares, trash, Excel/JSON export | `@/lib/characters` (`index.ts`, client-safe `shared.ts`), `src/context/character-context.tsx` + `src/context/characters/`, `src/components/sheets/` | kernel, ui-kit, games (contract) | enforced |
 | **parties** | Tables: membership and grants, invites, documents, journal, archive/trash, scene persistence | `@/lib/parties` (`index.ts`, client-safe `shared.ts`), `/api/parties/**`, `src/components/parties/*` | kernel, scene, characters, games (contract), ui-kit | enforced |
 | **scene** | Vector scenes: document model, limits, validation, edit operations, renderer and editor panels | `@/lib/scene` (`src/lib/scene/index.ts`), `src/components/scene/`, persistence `src/lib/parties/scenes.ts` | kernel, ui-kit | enforced |
 | **display** | The public TV screen: link policy, payload allowlist, rate limits, screen UI | `@/lib/display` (`src/lib/display/index.ts`), `src/components/display/`, `/display/<token>`, `/api/display/<token>` | kernel, scene, parties (read-only), games (contract) | enforced |
@@ -166,19 +166,18 @@ name is filled in as the team grows.
 
 ## Enforcement snapshot (2026-12-13)
 
-Five systems are `enforced` today: `kernel`, `scene`, `display`, `parties` and
-`api-contract`. Nine are `documented` and join the gate in wave 3, five of them
-with a new public entry — `characters`, `identity`, `mail`, `admin` and
-`transfer`; the other four (`ui-kit`, `games`, `compliance`,
-`engineering-meta`) keep their current status.
+Six systems are `enforced` today: `kernel`, `scene`, `display`, `parties`,
+`characters` and `api-contract`. Eight are `documented` and join the gate in
+wave 3 — `identity`, `mail`, `admin` and `transfer` with a new public entry,
+while `ui-kit`, `games`, `compliance` and `engineering-meta` keep their current
+status.
 
-The project-wide allowlist holds exactly three legacy edges — kernel →
-characters (3), kernel → identity (1), kernel → mail (3) — all planned for
-wave 3 when those systems get their public entries. Every other violation is
-fixed: `parties` and `display` have no entries, the display/parties cycle is
-gone, the scene adapter lives in the scene engine, and the table export moved
-to the transfer system. Budget exceptions are 13, all ratchet ceilings that
-may only shrink.
+The project-wide allowlist holds exactly two legacy edges — kernel → identity
+(1) and kernel → mail (3) — both planned for wave 3 when those systems get
+their public entries. Every other violation is fixed: `parties`, `display` and
+`characters` have no entries, the display/parties cycle is gone, the scene
+adapter lives in the scene engine, and the table export moved to the transfer
+system. Budget exceptions are 10, all ratchet ceilings that may only shrink.
 
 ## Related
 

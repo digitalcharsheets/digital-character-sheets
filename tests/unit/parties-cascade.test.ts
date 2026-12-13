@@ -3,20 +3,20 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { DELETE as purgeTrashEntryRoute } from '@/app/api/characters/trash/[id]/route';
 import { GET as partyCharacterGet } from '@/app/api/parties/[id]/characters/[memberId]/[characterId]/route';
 import { GET as rosterGet } from '@/app/api/parties/[id]/characters/route';
 import { deleteUserByAdmin } from '@/lib/admin-users';
+import {
+  archiveCharacterFromServer,
+  saveCharacterToServer,
+  trashCharacterFromServer,
+  unarchiveCharacterFromServer,
+} from '@/lib/characters';
 import { getPartyDir, getPartyTrashDir } from '@/lib/data-dir';
 import { newUid } from '@/lib/ids';
 import { readPartyRecord, replaceMemberGrants } from '@/lib/parties';
 import { deleteUserAccount, registerUser } from '@/lib/server-auth';
-import {
-  archiveCharacterFromServer,
-  purgeTrashEntry,
-  saveCharacterToServer,
-  trashCharacterFromServer,
-  unarchiveCharacterFromServer,
-} from '@/lib/server-storage';
 
 import {
   makeCharacter,
@@ -25,7 +25,7 @@ import {
   useTempDataDir,
 } from '@tests/support';
 import { cookieFor, register } from '@tests/support/character-flows';
-import { req } from '@tests/support/http';
+import { params, req } from '@tests/support/http';
 import {
   createPartyWithPlayer,
   PARTY_TEST_SYSTEM,
@@ -327,7 +327,14 @@ describe('окончательная очистка листа снимает г
       trashed.grants.some((grant) => grant.characterId === 'purge-grant'),
     ).toBe(true);
 
-    expect(await purgeTrashEntry(player.uid, 'purge-grant')).toBe(true);
+    // Гранты снимает HTTP-адаптер: у системы листов нет ребра в parties.
+    const purgedResponse = await purgeTrashEntryRoute(
+      req('http://localhost/api/characters/trash/purge-grant', 'DELETE', {
+        cookie: cookieFor(player.uid).cookie,
+      }),
+      params('purge-grant'),
+    );
+    expect(purgedResponse.status).toBe(200);
     const purged = (await readPartyRecord(party.id))!;
     expect(
       purged.grants.some((grant) => grant.characterId === 'purge-grant'),

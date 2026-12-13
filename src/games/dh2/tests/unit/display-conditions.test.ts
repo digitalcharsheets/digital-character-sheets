@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { saveCharacterToServer } from '@/lib/characters';
 import { newGrantId } from '@/lib/entity-ids';
 import {
   createPartyScene,
@@ -7,7 +8,6 @@ import {
   updateParty,
   updatePartyScene,
 } from '@/lib/parties';
-import { saveCharacterToServer } from '@/lib/server-storage';
 import { DEFAULT_SHARE_PERMISSIONS } from '@/lib/share-permissions';
 
 import { makeCharacter, removeDir, useTempDataDir } from '@tests/support';

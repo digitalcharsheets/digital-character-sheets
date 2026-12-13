@@ -1,8 +1,8 @@
 import { resolveCharacterSystemId } from '@/games/character-system';
+import { getCharacterFromServer } from '@/lib/characters';
 import { withDataLock } from '@/lib/data-lock';
 import { newGrantId } from '@/lib/entity-ids';
 import { isSafeId } from '@/lib/security/paths';
-import { getCharacterFromServer } from '@/lib/server-storage';
 import {
   parseSharePermissions,
   type SharePermissions,
@@ -517,6 +517,6 @@ export function parseIncomingNpcs(
   return { ok: true, npcs };
 }
 
-// Функция вынесена в отдельный модуль, чтобы `server-storage` мог снимать
+// Функция вынесена в отдельный модуль, чтобы хранилище листов могло снимать
 // гранты при окончательной очистке листа без циклического импорта.
 export { revokePartyGrantsForCharacter } from './grant-revoke';

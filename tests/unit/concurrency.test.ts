@@ -4,15 +4,16 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { listGameModules } from '@/games/registry';
-import { appendHistory, readHistory } from '@/lib/character-history';
-import { newUid } from '@/lib/ids';
-import { registerUser } from '@/lib/server-auth';
 import {
+  appendHistory,
   getCharacterFromServer,
   getCharactersFromServer,
+  readHistory,
   saveCharacterToServer,
   updateCharacterOnServer,
-} from '@/lib/server-storage';
+} from '@/lib/characters';
+import { newUid } from '@/lib/ids';
+import { registerUser } from '@/lib/server-auth';
 
 import {
   makeCharacter,

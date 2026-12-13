@@ -967,5 +967,5 @@ regular user flow; see [api.md](api.md) for its current status.
 - [architecture.md](architecture.md) — auth/session and startup checks
 - [admin.md](admin.md) — profile normalization and admin operations
 - [`src/lib/data-dir.ts`](../src/lib/data-dir.ts),
-  [`src/lib/server-storage.ts`](../src/lib/server-storage.ts),
+  [`src/lib/characters/store/`](../src/lib/characters/store),
   [`src/lib/user-schema.ts`](../src/lib/user-schema.ts)

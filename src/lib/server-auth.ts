@@ -1,7 +1,9 @@
 import fs from 'fs/promises';
 
+import { normalizeCharacterOrder, revokeSharesForUser } from '@/lib/characters';
+
 import { isEmailReserved, isLoginReserved } from './account-reservations';
-import { normalizeCharacterOrder } from './character-order';
+import { resetWriteSeqGuard } from './characters';
 import { getUserFile } from './data-dir';
 import { withDataLock } from './data-lock';
 import { defaultDisplayName, isUid, newUid, normalizeLogin } from './ids';
@@ -48,8 +50,6 @@ import {
   getTotpKey,
   verifyTotpCode,
 } from './security/totp';
-import { resetWriteSeqGuard } from './server-storage';
-import { revokeSharesForUser } from './shares';
 import { moveAccountToTrash } from './trash';
 import {
   readLoginIndexForUpdate,

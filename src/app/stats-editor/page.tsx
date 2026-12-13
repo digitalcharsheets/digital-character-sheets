@@ -31,7 +31,7 @@ import type {
 import { useAllGameUiSlots } from '@/hooks/use-game-ui-slots';
 import { useViewportFlags } from '@/hooks/use-viewport-flags';
 import { normalizeBulkValues } from '@/lib/bulk-editor-values';
-import { subscribeCharacterSaveResults } from '@/lib/character-save-events';
+import { subscribeCharacterSaveResults } from '@/lib/characters/shared';
 import { currentPathname, loginPath } from '@/lib/routes';
 import { type Character } from '@/lib/types';
 

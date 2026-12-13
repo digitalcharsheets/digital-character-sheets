@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { GeneratedPluginRegistration } from '@/games/plugin-api';
 import { gamePlugins } from '@/games/registry';
-import { normalizeCharacterRecord } from '@/lib/character-version';
+import { normalizeCharacterRecord } from '@/lib/characters';
 
 /**
  * ─── LANDMARK: DERIVED VALUES DOCTOR ──────────────────────────────────────

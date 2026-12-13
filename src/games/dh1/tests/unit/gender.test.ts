@@ -11,7 +11,7 @@ import { DH1_SCHEMA_VERSION } from '@/games/dh1/schema-version';
 import type { DH1Character } from '@/games/dh1/types';
 import { getGameModule } from '@/games/registry';
 import type { GameExportConfig } from '@/games/types';
-import { formatHistoryValue } from '@/lib/history-labels';
+import { formatHistoryValue } from '@/lib/characters/shared';
 
 /**
  * ─── LANDMARK: DH1 GENDER TESTS ───────────────────────────────────────────

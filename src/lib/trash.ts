@@ -2,9 +2,9 @@ import fs from 'fs/promises';
 import type { Dirent } from 'node:fs';
 import path from 'path';
 
-import { deleteCharacterHistory } from './character-history';
 import {
   getAccountTrashDir,
+  getHistoryFile,
   getPartyTrashDir,
   getTrashDir,
   getTrashMetaFile,
@@ -328,7 +328,13 @@ async function cleanupCharacterTrash(
     try {
       await fs.unlink(path.join(trashDir, entry.name));
       await fs.unlink(metaFile).catch(() => undefined);
-      await deleteCharacterHistory(uid, characterId);
+      // Журнал изменений живёт по пути, который знает `data-dir`: удаляем файл
+      // вместе с записью корзины, чтобы не оставлять сирот после срока.
+      const historyFile = getHistoryFile(uid, characterId);
+      if (historyFile) {
+        await fs.unlink(historyFile).catch(() => undefined);
+        invalidateCachedFile(historyFile);
+      }
       report.characters += 1;
     } catch (error) {
       report.errors.push(

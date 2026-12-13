@@ -1,7 +1,7 @@
 import { resolveCharacterSystemId } from '@/games/character-system';
 import { getGameModule } from '@/games/registry';
 import type { PartySummaryData } from '@/games/types';
-import { getCharacterFromServer } from '@/lib/server-storage';
+import { getCharacterFromServer } from '@/lib/characters';
 import { readStoredUser } from '@/lib/user-schema';
 
 import {

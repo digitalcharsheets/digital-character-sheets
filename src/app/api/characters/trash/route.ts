@@ -1,7 +1,12 @@
 import { NextResponse } from 'next/server';
 
 import { NO_STORE, unauthorized } from '@/lib/api/respond';
-import { listTrashedCharacters, purgeTrash } from '@/lib/server-storage';
+import {
+  deleteCharacterHistory,
+  listTrashedCharacters,
+  purgeTrash,
+} from '@/lib/characters';
+import { revokePartyGrantsForCharacter } from '@/lib/parties';
 import { getSessionUid } from '@/lib/session';
 import { cleanupExpiredTrash, TRASH_RETENTION_DAYS } from '@/lib/trash';
 
@@ -34,6 +39,12 @@ export async function DELETE(request: Request) {
   const uid = await getSessionUid(request);
   if (!uid) return unauthorized();
 
-  const removed = await purgeTrash(uid);
+  const removed = await purgeTrash(uid, {
+    onPurged: async (userId, characterId) => {
+      await revokePartyGrantsForCharacter(userId, characterId, {
+        locked: true,
+      });
+    },
+  });
   return NextResponse.json({ success: true, removed }, { headers: NO_STORE });
 }
