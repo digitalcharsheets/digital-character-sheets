@@ -1,4 +1,5 @@
 import type { PolicyContext } from './privacy';
+import termsVersion from './terms-version.json';
 
 /**
  * ─── LANDMARK: TERMS OF USE (OFFER) ────────────────────────────────────────
@@ -9,7 +10,7 @@ import type { PolicyContext } from './privacy';
  * Версия живёт рядом с версией политики и пишется в журнал согласий: правка
  * текста — новая редакция, а не молчаливая замена.
  */
-export const TERMS_VERSION = '2026-12-12';
+export const TERMS_VERSION: string = termsVersion.version;
 
 const RU = `## О чём этот документ
 

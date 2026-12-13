@@ -36,7 +36,12 @@ const PRIVACY_VERSION = JSON.parse(
     'utf8',
   ),
 ).version;
-const TERMS_VERSION = '2026-12-02';
+const TERMS_VERSION = JSON.parse(
+  fs.readFileSync(
+    path.join(process.cwd(), 'src/lib/legal/terms-version.json'),
+    'utf8',
+  ),
+).version;
 
 const argv = process.argv.slice(2);
 const opts = {
