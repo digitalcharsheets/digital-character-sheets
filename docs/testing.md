@@ -965,6 +965,12 @@ permissive licences pass, GPL/AGPL fail, LGPL passes only for the native
 `npm run licenses:check` also verifies that
 [`THIRD-PARTY-NOTICES.md`](../THIRD-PARTY-NOTICES.md) matches
 `package-lock.json`; after a dependency change run `npm run licenses:write`.
+The release archive has its own gate: `scripts/release.mjs` writes
+`licenses/` (texts for the packages actually shipped, vendored assets and
+`OFL` fonts) plus `THIRD-PARTY-NOTICES.md`, then fails before packing if any
+of those files is missing. The generator is pure and covered by
+`tests/unit/release-licenses.test.ts`; `npm run verify` therefore checks the
+rules, while the artifact itself is checked at packaging and acceptance.
 
 Useful flags: `--skip-build`, `--skip-unit`, `--skip-smoke`, `--base-url URL`,
 `--keep` (keep the temp data/logs). The real `./data` is never touched.

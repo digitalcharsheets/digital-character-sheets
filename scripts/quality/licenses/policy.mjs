@@ -55,7 +55,7 @@ export const RESTRICTED = [
     idPrefix: 'LGPL-',
     test: (pkg) => /^@img\/sharp(?:-|$)/.test(pkg),
     reason:
-      'нативные бинарники libvips для sharp: не входят в JS-бандл, линкуются динамически, не изменялись',
+      'нативные бинарники libvips для sharp: в репозитории и dev-сборке допустимы (линкуются динамически, не изменялись), но в релизный архив попадать не должны — это проверяет scripts/release/licenses.mjs и исключение sharp из standalone',
   },
 ];
 

@@ -930,7 +930,7 @@ Digital Character Sheets распространяется по лицензии 
 
 - **MPL-2.0** — @axe-core/playwright, axe-core, lightningcss, lightningcss-android-arm64, lightningcss-darwin-arm64, lightningcss-darwin-x64 и ещё 8: файловый copyleft: файлы пакета не изменялись, исходники доступны в самом пакете.
 - **CC-BY-4.0** — caniuse-lite: данные распространяются с указанием авторства; attribution — в этом файле.
-- **LGPL-3.0-or-later** — @img/sharp-libvips-darwin-arm64, @img/sharp-libvips-darwin-x64, @img/sharp-libvips-linux-arm, @img/sharp-libvips-linux-arm64, @img/sharp-libvips-linux-ppc64, @img/sharp-libvips-linux-riscv64 и ещё 8: нативные бинарники libvips для sharp: не входят в JS-бандл, линкуются динамически, не изменялись.
+- **LGPL-3.0-or-later** — @img/sharp-libvips-darwin-arm64, @img/sharp-libvips-darwin-x64, @img/sharp-libvips-linux-arm, @img/sharp-libvips-linux-arm64, @img/sharp-libvips-linux-ppc64, @img/sharp-libvips-linux-riscv64 и ещё 8: нативные бинарники libvips для sharp: в репозитории и dev-сборке допустимы (линкуются динамически, не изменялись), но в релизный архив попадать не должны — это проверяет scripts/release/licenses.mjs и исключение sharp из standalone.
 - **xlsx 0.20.3** — Apache-2.0, вендоренный tarball `vendor/xlsx-0.20.3.tgz`;
   причина и SHA-256 — `vendor/README.md`, текст лицензии лежит внутри архива.
 - **Cormorant Garamond и Forum** — SIL OFL 1.1; текст лицензии рядом

@@ -279,6 +279,19 @@ for (const file of licenseBundle.files) {
   writeFileSync(target, file.content);
 }
 cpSync(noticesPath, join(stageDir, 'THIRD-PARTY-NOTICES.md'));
+/*
+  Гейт проверяет не только собранный в памяти комплект, но и то, что каждый
+  файл реально лёг в stage: опечатка в пути или неудачная запись не должны
+  оставить «почти полный» архив.
+*/
+for (const relative of [
+  'THIRD-PARTY-NOTICES.md',
+  ...licenseBundle.files.map((file) => file.path),
+]) {
+  if (!existsSync(join(stageDir, relative))) {
+    fail(`в stage нет ${relative} — комплект лицензий неполон`);
+  }
+}
 console.log(
   `release: лицензии — пакетов ${licenseBundle.report.packages.length}, ` +
     `вендоренных ассетов ${licenseBundle.report.vendored.length}, ` +
