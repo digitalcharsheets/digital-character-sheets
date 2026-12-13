@@ -1,9 +1,4 @@
 {
-  "assets": [
-    {
-      "path": "public/vendor/scalar/api-reference-1.78.0.js",
-      "reason": "путь собирается в src/app/api/docs/route.ts из SCALAR_VERSION и отдаётся с того же origin; статическая ссылка на версионный файл завела бы вторую точку правды"
-    }
-  ],
+  "assets": [],
   "css": []
 }

@@ -26,6 +26,28 @@ the scene fixes it announced were not actually applied; they are corrected in
 0.42.3.
 
 
+## [Unreleased]
+
+### Changed
+
+- **Release archives carry third-party licenses and no native modules.** The
+  archive now ships `THIRD-PARTY-NOTICES.md` and `licenses/`: full texts for the
+  packages actually traced into the build, the vendored Scalar and SheetJS
+  assets and the `OFL` fonts. Packaging fails if the bundle is incomplete.
+  `sharp`/libvips are no longer traced into the archive (image optimization is
+  disabled), which removes the only LGPL dependency and about 19 MB of native
+  binaries from the shipped artifact. Operators get the same archive on any OS
+  with Node.js; no action is required on upgrade.
+
+### Removed
+
+- **`@scalar/nextjs-api-reference` is no longer a dependency.** `/api/docs`
+  serves a small local HTML shell and the pinned
+  `public/vendor/scalar/api-reference-1.78.0.js` bundle; the page, its CSP and
+  its tests are unchanged. `xlsx` stays in the repository as a build/test
+  dependency only: the shipped Excel export uses the generated
+  `public/vendor/xlsx/xlsx.mini.min.js`.
+
 ## [0.47.0] - 2026-12-13
 
 ### Added

@@ -33,9 +33,11 @@ dependencies and the generated `.next/` directory.
 - `SHA256SUMS.sig` (when `DCS_RELEASE_SIGNING_KEY` is set)
 
 The archive contains `server.js`, `start.js`, the traced `node_modules`,
-`.next/server`, `.next/static`, `public/`, `dcs.config.example.json` and this
-page. It runs with Node.js >= 22.12 and needs neither `npm install` nor a
-network connection:
+`.next/server`, `.next/static`, `public/`, `dcs.config.example.json`,
+`THIRD-PARTY-NOTICES.md`, `licenses/` (full texts for the packages actually
+shipped, the vendored Scalar/SheetJS assets and the `OFL` fonts) and this page.
+It runs with Node.js >= 22.12 and needs neither `npm install` nor a network
+connection:
 
 ```bash
 tar -xzf dcs-<version>-node.tar.gz
@@ -54,7 +56,14 @@ ssh-keygen -Y verify -f keys/allowed_signers \
 
 `start.js` sets `DCS_GIT_COMMIT` and `DCS_BUILD_DATE` for `/api/version`; the
 data directory, `dcs.config.json` and the session secret stay outside the
-archive. `data/`, `.git` and the local config are never packed. Fonts
+archive. `data/`, `.git` and the local config are never packed.
+
+The archive has no native modules: image optimization is disabled
+(`images.unoptimized`), so `sharp`/libvips are build-time tools and are not
+traced. That keeps the same `.tar.gz`/`.zip` valid on any OS with Node.js and
+removes the only LGPL dependency from the shipped artifact. `scripts/release.mjs`
+fails before packing if the license bundle is incomplete; the packages actually
+shipped and their texts are listed in `licenses/README.md`. Fonts
 (`next/font/local`) and `xlsx` are vendored, so the build does not depend on
 Google Fonts or `cdn.sheetjs.com`.
 
