@@ -1,0 +1,233 @@
+/**
+ * ─── LANDMARK: EXPORT MANIFEST ────────────────────────────────────────────
+ * Parity-манифест экспорта 4.1: какие сущности и поля обязаны попадать в файл
+ * (`dcs-export`), что явно исключено и почему. Это единственный источник для
+ * `tests/unit/export-completeness.test.ts`: новый ключ в конверте/столе/сцене
+ * без записи здесь роняет тест, а исключения проверяются выборочным обходом
+ * ключей — чтобы uid, участники, инвайты и токены не вернулись молча.
+ *
+ * Формат 4.1 не меняется: манифест описывает то, что уже экспортируется.
+ * Причина исключения всегда ссылается на политику/решение, а не на «так
+ * исторически вышло».
+ */
+
+export interface ExportShape {
+  /** Обязательные ключи объекта. */
+  required: readonly string[];
+  /** Допустимые необязательные ключи; всё остальное — ошибка храповика. */
+  optional: readonly string[];
+}
+
+export interface ExportManifestEntry {
+  id: string;
+  title: string;
+  /** Где сущность живёт: конверт бэкапа, лист или стол. */
+  document: 'backup' | 'character' | 'table';
+  shape: ExportShape;
+  note?: string;
+}
+
+export interface ExportExclusion {
+  id: string;
+  title: string;
+  /** Ключи, которых не должно быть ни в одном объекте экспорта. */
+  forbiddenKeys: readonly string[];
+  reason: string;
+  /** Где записано правило (политика/решение/security). */
+  policyRef: string;
+}
+
+export const EXPORT_FORMAT_VERSION = '4.1';
+
+export const EXPORT_MANIFEST: readonly ExportManifestEntry[] = [
+  {
+    id: 'backup',
+    title: 'Конверт полного бэкапа',
+    document: 'backup',
+    shape: {
+      required: ['metadata', 'characters', 'tables'],
+      optional: ['archivedCharacters'],
+    },
+    note: 'Архивные листы идут отдельно: право на доступ отдаёт и их (D16).',
+  },
+  {
+    id: 'backup.metadata',
+    title: 'Метаданные конверта',
+    document: 'backup',
+    shape: {
+      required: [
+        'appName',
+        'format',
+        'version',
+        'kind',
+        'exportDate',
+        'characterCount',
+      ],
+      optional: ['tableCount', 'archivedCharacterCount', 'config', 'account'],
+    },
+  },
+  {
+    id: 'table',
+    title: 'Переносимый стол',
+    document: 'table',
+    shape: {
+      required: ['name', 'description', 'systemId', 'settings', 'grants'],
+      optional: [
+        'notes',
+        'shared',
+        'journal',
+        'scenes',
+        'activeSceneIndex',
+        'archivedAt',
+      ],
+    },
+    note: 'Гранты — только владельца; чужие и участники не экспортируются.',
+  },
+  {
+    id: 'table.settings',
+    title: 'Настройки стола',
+    document: 'table',
+    shape: {
+      required: [
+        'playersSeeRoster',
+        'playersSeeOtherCharacters',
+        'playersSeeHandouts',
+        'playersSeeJournal',
+        'defaultGrant',
+      ],
+      optional: [],
+    },
+  },
+  {
+    id: 'table.grant',
+    title: 'Грант владельца',
+    document: 'table',
+    shape: {
+      required: [
+        'characterRef',
+        'mode',
+        'permissions',
+        'kind',
+        'active',
+        'visibleToPlayers',
+      ],
+      optional: [],
+    },
+  },
+  {
+    id: 'table.doc',
+    title: 'Заметка/раздатка',
+    document: 'table',
+    shape: {
+      required: ['title', 'body'],
+      optional: ['kind', 'tag', 'visibility'],
+    },
+  },
+  {
+    id: 'table.session',
+    title: 'Сессия журнала',
+    document: 'table',
+    shape: {
+      required: ['title', 'date', 'recap', 'attended'],
+      optional: ['gmNotes', 'xp', 'loot'],
+    },
+  },
+  {
+    id: 'table.scene',
+    title: 'Сцена в экспорте',
+    document: 'table',
+    shape: {
+      required: [
+        'name',
+        'grid',
+        'background',
+        'primitives',
+        'tokens',
+        'visibleToPlayers',
+      ],
+      optional: ['folder', 'initiative'],
+    },
+  },
+  {
+    id: 'table.sceneToken',
+    title: 'Токен сцены в экспорте',
+    document: 'table',
+    shape: {
+      required: ['id', 'kind', 'label', 'x', 'y', 'size', 'visible', 'showHp'],
+      optional: ['characterId', 'opacity', 'manualVitals'],
+    },
+    note: 'memberId вырезан: перенос не должен уносить id участников.',
+  },
+  {
+    id: 'character',
+    title: 'Лист в экспорте',
+    document: 'character',
+    shape: {
+      required: ['name', 'systemId', 'schemaVersion'],
+      optional: [],
+    },
+    note: 'Остальные поля листа принадлежат плагину и его схеме; их набор задаёт игра, а не core.',
+  },
+];
+
+export const EXPORT_EXCLUSIONS: readonly ExportExclusion[] = [
+  {
+    id: 'account-uid',
+    title: 'uid владельца и участников',
+    forbiddenKeys: ['uid', 'ownerUid', 'archivedBy', 'members'],
+    reason:
+      'Аккаунт не переносится: импорт создаёт новые uid; uid и список участников — чужие персональные данные.',
+    policyRef:
+      'docs/security.md § Data directory privacy; docs/export-format.md',
+  },
+  {
+    id: 'member-ids',
+    title: 'Идентификаторы участников',
+    forbiddenKeys: ['memberId', 'members', 'ownerMemberId'],
+    reason:
+      'm_…-идентификаторы раскрывают состав стола; в файле остаются только гранты владельца по characterRef.',
+    policyRef: 'docs/security.md § Trust boundaries',
+  },
+  {
+    id: 'invites',
+    title: 'Коды и хэши приглашений',
+    forbiddenKeys: ['invite', 'invites', 'hash', 'inviteHash'],
+    reason:
+      'Приглашение — bearer-секрет; импорт его не восстанавливает, поэтому ни код, ни HMAC в файл не попадают.',
+    policyRef: 'docs/security.md § Invariants; portable-table.ts',
+  },
+  {
+    id: 'display-token',
+    title: 'Токен и хэш ссылки экрана',
+    forbiddenKeys: ['display', 'displayHash', 'token', 'tokenHash'],
+    reason:
+      'Ссылка на экран — bearer-креденшл; новый инстанс выдаёт свою, старый токен в переносе бессмысленен и опасен.',
+    policyRef: 'docs/security.md § Public display links and scene data',
+  },
+  {
+    id: 'credentials',
+    title: 'Секреты аутентификации',
+    forbiddenKeys: [
+      'passwordHash',
+      'recoveryPhraseHash',
+      'totpSecret',
+      'backupCodes',
+      'sessionSecret',
+      'email',
+      'contactEmail',
+    ],
+    reason:
+      'Пароли/фразы/2FA/сессии и почтовые контакты не входят в экспорт листов и столов.',
+    policyRef:
+      'docs/security.md § Authentication, Sessions; docs/deployment.md',
+  },
+];
+
+/** Все ключи манифеста для документа (для рекурсивных проверок). */
+export function manifestShapes(
+  document: ExportManifestEntry['document'],
+): readonly ExportShape[] {
+  return EXPORT_MANIFEST.filter((entry) => entry.document === document).map(
+    (entry) => entry.shape,
+  );
+}

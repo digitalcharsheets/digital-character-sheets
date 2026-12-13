@@ -203,6 +203,14 @@ own origin, so the CSP (`script-src 'self'`) needs no exception. Measured on
   workbook writer.
 - [`src/lib/portable-table.ts`](../src/lib/portable-table.ts) — portable table
   shape, owner-only sanitizer and import validation.
+- [`src/lib/transfer/export-manifest.ts`](../src/lib/transfer/export-manifest.ts)
+  — parity manifest of the 4.1 format: entities and fields that must be in the
+  file (`backup`, `table`, `settings`, `grant`, `doc`, `session`, `scene`,
+  `sceneToken`, `character`) and the explicit exclusions (account uid, member
+  ids, invites, display token, credentials) with reasons and policy references.
+  `tests/unit/export-completeness.test.ts` enforces it as a ratchet: a new
+  envelope/table/scene key without a manifest entry fails, and a forbidden key
+  anywhere in the export fails. The format itself does not change here.
 - [`src/games/dnd5e/export.ts`](../src/games/dnd5e/export.ts),
   [`src/games/dh1/export.ts`](../src/games/dh1/export.ts),
   [`src/games/dh2/export.ts`](../src/games/dh2/export.ts) — JSON field

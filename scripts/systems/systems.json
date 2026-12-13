@@ -142,7 +142,8 @@
         "src/lib/portable-table.ts",
         "src/lib/export-*.ts",
         "src/app/api/export/",
-        "src/app/api/import/"
+        "src/app/api/import/",
+        "src/lib/transfer/"
       ],
       "mayDependOn": ["kernel", "characters", "parties", "scene"],
       "publicEntries": ["*"]
