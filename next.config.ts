@@ -91,6 +91,17 @@ const nextConfig: NextConfig = {
   */
   output: 'standalone',
   /*
+    Единственный нативный модуль в трассировке — sharp и его libvips
+    (`@img/**`, около 19 МБ): Next тянет их из `image-optimizer`, хотя
+    оптимизация изображений выключена (`images.unoptimized`). Sharp нужен
+    только скрипту иконок на этапе сборки, поэтому в standalone его не кладём:
+    архив остаётся платформенно-нейтральным (ни одного `*.node`) и не несёт
+    LGPL-библиотеку libvips.
+  */
+  outputFileTracingExcludes: {
+    '*': ['node_modules/sharp/**/*', 'node_modules/@img/**/*'],
+  },
+  /*
     Next 16 по умолчанию блокирует cross-origin обращения к dev-ресурсам
     (/_next/hmr и т.п.). Хосты стенда перечислены в локальном
     `dcs.config.json` (`dev.allowedOrigins`): у каждого инстанса свои, и
