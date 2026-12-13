@@ -84,6 +84,15 @@ the scene fixes it announced were not actually applied; they are corrected in
   to at most ten tables (`409 grant_limit`), which is also what the popover
   warns about.
 
+- **The GM’s Scenes tab is one dashboard-style gallery.** The edit-mode toggle and
+  the separate drag list are gone: cards carry the pencil (full-screen editor)
+  and a circular activation control (the active scene pulses green and the
+  control is disabled), **Open** and a confirmed delete sit in the card footer,
+  dragging by the handle reorders scenes and moves them between folders, and a
+  **New scene** tile opens a dialog with a name and a folder
+  (`scenes-gallery.tsx`, `scene-card.tsx`, `scene-create-dialog.tsx`,
+  `scene-editor.tsx`; `scene-list.tsx` removed).
+
 ### Fixed
 
 - **A player can remove their own sheet from the table.** The own PC card
@@ -145,6 +154,15 @@ the scene fixes it announced were not actually applied; they are corrected in
   free-text `title` on an NPC/enemy condition, so the “+N” critical-wound badge
   opens the full list the contract promises (`docs/parties.md`, API docs and
   OpenAPI updated).
+
+- **Mouse wheel zooms the scene viewer.** The read-only canvas no longer hides
+  the wheel target behind `pointer-events-none` in the viewer, so wheel zoom
+  works without scrolling the page; the GM also gets an **Edit** button in the
+  viewer header (`scene-canvas.tsx`, `scene-viewer.tsx`).
+- **Negative HP is shown honestly on the table screen.** `hpFromVitals` keeps
+  the parsed negative value instead of clamping it to zero, so a Dark Heresy
+  character below zero reads `-5/20`; the TV number turns destructive while the
+  bar/ring stays empty (`display-view.ts`, `display-panels.tsx`).
 
 ## [0.44.0] - 2026-12-12
 

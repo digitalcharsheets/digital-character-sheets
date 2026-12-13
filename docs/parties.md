@@ -46,25 +46,32 @@ The dashboard, `/tables`, `/tables/[id]` and `/settings` use the standard conten
 width; the creation wizard uses the wide column and the join confirmation the
 auth column ([architecture.md](architecture.md#page-shell-and-widths)).
 
-For the GM the table’s **Scenes** tab opens as a **gallery**: one card per scene
-with a server-sanitized SVG preview (the same renderer as the editor), folder,
-shape and token counts, and an “on screen” badge. A card opens the scene in a
-full-screen read-only viewer (zoom, fit, `Esc` to close). A player’s read-only
-Scenes tab uses the same gallery: the same previews, folders, counts and “on
-screen” badge, and a card opens the same full-screen viewer; the player only has
-no edit mode and no editor. The counts and the badge come from
+For the GM the table’s **Scenes** tab is a single dashboard-style **gallery**:
+one card per scene with a server-sanitized SVG preview (the same renderer as the
+editor), folder, shape and token counts, and an “on screen” badge. The GM card
+carries a pencil (opens the full-screen editor), a circular activation control
+(puts the scene on the table screen; the active scene shows a pulsing green
+indicator and the control is disabled), and **Open** plus a delete action with
+confirmation. Dragging a card by its handle reorders the scene and moves it
+between folders. A **New scene** tile at the end opens a dialog with a name and
+a folder — an existing one from the datalist or a new one typed in — matching
+the create tiles on the dashboard. A player’s read-only Scenes tab uses the
+same gallery: the same previews, folders, counts and “on screen” badge, and a
+card opens the same full-screen viewer, but with no pencil, activation, delete,
+create or drag controls. The counts and the badge come from
 `/scenes/visible`, which counts visible objects only and reports the active
 scene id only while that scene is opened to players. Both the list and the
 opened scene are polled every 4 s with the visibility pause used by the rest of
 the table, so a scene the GM opens or hides during a game appears without a
-reload; a failed list shows a retry button. The **Edit mode**
-toggle (GM only, not on an archived table or a phone) reveals creation and
-ordering: a drag-and-drop scene list with folders; a card opens the scene in a
-full-screen editor over the whole app. On a tablet (768–1299 px) the properties panel becomes a slide-over opened
-from the header, and the editor’s controls get 40 px touch targets; a phone
-still only gets the gallery and the read-only viewer. The editor header
-carries the save state, undo/redo, Save and Done, and the right panel has
-three tabs:
+reload; a failed list shows a retry button.
+
+The read-only viewer zooms with the mouse wheel as well as the `−`/`+`/fit
+controls, and the GM can jump straight into the editor from its header. The
+editor opens over the whole app. On a tablet (768–1299 px) the properties panel
+becomes a slide-over opened from the header, and the editor’s controls get 40 px
+touch targets; a phone still only gets the gallery and the read-only viewer.
+The editor header carries the save state, undo/redo, Save and Done, and the
+right panel has three tabs:
 **Properties** (the selected shape or token), **Scene** (name, folder, grid,
 background, player visibility and the display link) and **Turns**
 (initiative). Closing the editor via Done or `Esc` saves a dirty draft first
@@ -99,7 +106,9 @@ draft is restored from `sessionStorage` when the same scene revision is opened
 again), and clearing the folder field saves an explicit empty folder. Each scene has a
 `visibleToPlayers` switch (default off): players get a read-only Scenes gallery
 of only the scenes the GM opened, with hidden tokens and `showHp: false`
-vitals filtered by the server.
+vitals filtered by the server. Negative HP is preserved rather than clamped:
+both Dark Heresy editions allow critical wounds below zero, so the TV prints
+`-5/20` and leaves the bar/ring empty instead of showing a fake `0/20`.
 
 The display screen (`/display/[token]`) is a separate full-bleed page without
 the site header or footer: it is meant for a TV or a tablet standing on the

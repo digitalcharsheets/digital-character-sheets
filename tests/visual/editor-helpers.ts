@@ -21,9 +21,9 @@ export async function openScenesTab(
 }
 
 /**
- * Открыть полноэкранный редактор: режим редактирования → карточка сцены.
- * Галерея — режим по умолчанию, поэтому тесты редактора должны пройти этот
- * путь, а не ждать канвас сразу.
+ * Открыть полноэкранный редактор: карандаш на карточке сцены.
+ * Галерея — единственный режим вкладки, поэтому тесты редактора должны
+ * пройти этот путь, а не ждать канвас сразу.
  */
 export async function openSceneEditorTab(
   page: Page,
@@ -31,8 +31,7 @@ export async function openSceneEditorTab(
   partyId: string,
 ): Promise<void> {
   await openScenesTab(page, context, partyId);
-  await page.getByTestId('scenes-edit-mode').click();
-  await page.getByTestId('scene-gallery-open').first().click();
+  await page.getByTestId('scene-gallery-edit').first().click();
   await expect(page.getByTestId('scene-canvas')).toBeVisible();
 }
 

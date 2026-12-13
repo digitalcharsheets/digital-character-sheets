@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import { blockingViolations } from './axe';
-import { openSceneEditorTab, openScenesTab } from './editor-helpers';
+import { openScenesTab } from './editor-helpers';
 import {
   expectNoHorizontalOverflow,
   expectNoRawI18nKeys,
@@ -26,7 +26,7 @@ test.describe('редактор сцен', () => {
       test.skip(!display, 'нет посеянной сцены (нужен data-dir)');
 
       await openScenesTab(page, context, display!.id);
-      await expect(page.getByTestId('scene-gallery-card')).toHaveCount(1);
+      await expect(page.getByTestId('scene-gallery-card')).toHaveCount(2);
       await expect(page.getByTestId('display-link-box')).toContainText(
         'The link is active.',
       );
@@ -49,13 +49,46 @@ test.describe('редактор сцен', () => {
         maskAvatar: false,
         maxDiffPixelRatio: 0.02,
       });
+      // Колесо мыши в просмотре зумит карту, не прокручивая страницу.
+      const viewerCanvas = await page.getByTestId('scene-canvas').boundingBox();
+      expect(viewerCanvas).not.toBeNull();
+      await page.mouse.move(
+        viewerCanvas!.x + viewerCanvas!.width / 2,
+        viewerCanvas!.y + viewerCanvas!.height / 2,
+      );
+      await page.mouse.wheel(0, -120);
+      await expect(page.getByText('115%')).toBeVisible();
+      await page.getByRole('button', { name: 'Fit to view' }).click();
+      await expect(page.getByText('100%')).toBeVisible();
       await page.getByTestId('scene-viewer-close').click();
       await expect(page.getByTestId('scene-viewer')).toHaveCount(0);
 
-      // Редактирование: включаем режим и открываем сцену из галереи.
-      await page.getByTestId('scenes-edit-mode').click();
-      await expect(page.getByTestId('scene-list-item')).toHaveCount(1);
-      await page.getByTestId('scene-gallery-open').first().click();
+      // Кружок активации у активной сцены: зелёный индикатор и disabled;
+      // удаление спрятано за подтверждением, отмена ничего не удаляет.
+      const activate = page.getByTestId('scene-gallery-activate').first();
+      await expect(activate).toHaveAttribute('aria-pressed', 'true');
+      await expect(activate).toBeDisabled();
+      await expect(page.getByTestId('scene-gallery-activate')).toHaveCount(2);
+      await page.getByTestId('scene-gallery-delete').first().click();
+      await expect(page.getByRole('alertdialog')).toContainText(
+        'Delete the scene',
+      );
+      await page.getByRole('button', { name: 'Cancel' }).click();
+      await expect(page.getByTestId('scene-gallery-card')).toHaveCount(2);
+
+      // Плитка создания в стиле дашборда открывает диалог с именем и папкой.
+      await page.getByTestId('scene-create-tile').click();
+      const createDialog = page.getByRole('dialog');
+      await expect(createDialog).toContainText('New scene');
+      await expect(createDialog.getByLabel('Folder')).toBeVisible();
+      // Плитка живёт в последней папке — её название уже подставлено.
+      await expect(createDialog.getByLabel('Folder')).toHaveValue('Chapter 1');
+      await createDialog.getByRole('button', { name: 'Cancel' }).click();
+
+      // Редактирование: карандаш на карточке открывает тот же полноэкранный
+      // редактор без отдельного режима.
+      await expect(page.getByTestId('scene-gallery-edit')).toHaveCount(2);
+      await page.getByTestId('scene-gallery-edit').first().click();
       await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
       await expect(page.getByTestId('scene-canvas')).toBeVisible();
       // Зум редактора: кнопка/проценты/сброс к «Вписать». После проверки
@@ -166,8 +199,9 @@ test.describe('редактор сцен', () => {
         page.getByTestId('scene-gallery-open').first(),
       ).toBeFocused();
 
-      // Без выделения и активного инструмента Esc по-прежнему закрывает сцену.
-      await page.getByTestId('scene-gallery-open').first().click();
+      // Без выделения и активного инструмента Esc по-прежнему закрывает сцену:
+      // открываем редактор карандашом, а не просмотр карточки.
+      await page.getByTestId('scene-gallery-edit').first().click();
       await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
       // После предыдущего выбора первый Esc снимает его, второй закрывает.
       await page.keyboard.press('Escape');
@@ -190,8 +224,7 @@ test.describe('редактор сцен', () => {
         await prepare(context, { account: 'display', language: 'en', theme });
         await openApp(page, `/tables/${display!.id}?tab=scenes`);
         await expect(page.getByTestId('scenes-gallery')).toBeVisible();
-        await page.getByTestId('scenes-edit-mode').click();
-        await page.getByTestId('scene-gallery-open').first().click();
+        await page.getByTestId('scene-gallery-edit').first().click();
         await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
         await expect(page.getByTestId('scene-canvas')).toBeVisible();
         await screenshotPage(page, snapshot, {
@@ -215,7 +248,8 @@ test.describe('редактор сцен', () => {
           exact: false,
         }),
       ).toBeVisible();
-      await expect(page.getByTestId('scenes-edit-mode')).toHaveCount(0);
+      await expect(page.getByTestId('scene-gallery-edit')).toHaveCount(0);
+      await expect(page.getByTestId('scene-create-tile')).toHaveCount(0);
       await screenshotPage(page, 'scenes-gallery-mobile-en.png', {
         mask: [page.getByTestId('display-link-url')],
         maskColor: '#e2e2e6',

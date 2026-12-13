@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-import { Maximize2, Minus, Plus, X } from 'lucide-react';
+import { Maximize2, Minus, Pencil, Plus, X } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/context/language-context';
@@ -25,18 +25,23 @@ const VIEWER_SHELL = '#15171d'; // ui-kit: allow — фон read-only просм
 
 /**
  * ─── LANDMARK: SCENE VIEWER ───────────────────────────────────────────────
- * Полноэкранный read-only просмотр сцены: только карта, зум и «вписать».
- * Инструменты и панели свойств сюда не попадают — редактирование живёт в
- * отдельном режиме. Esc/крестик закрывают и возвращают фокус на карточку.
+ * Полноэкранный read-only просмотр сцены: только карта, зум (кнопки и
+ * колесо) и «вписать». Инструменты и панели свойств сюда не попадают —
+ * редактирование живёт в отдельном полноэкранном редакторе; у мастера в
+ * шапке есть кнопка перехода в него. Esc/крестик закрывают и возвращают
+ * фокус на карточку.
  */
 export function SceneViewer({
   scene,
   memberColors,
   onClose,
+  onEdit,
 }: {
   scene: SceneRecord;
   memberColors?: Record<string, string>;
   onClose: () => void;
+  /** Мастеру — переход в редактор прямо из просмотра; у игрока его нет. */
+  onEdit?: () => void;
 }) {
   const { t } = useTranslation();
   const [view, setView] = useState<SceneView>(SCENE_VIEW_DEFAULT);
@@ -105,6 +110,19 @@ export function SceneViewer({
           <p className="text-[11px] text-white/55">{t('scenes.viewerHint')}</p>
         </div>
         <div className="ml-auto flex items-center gap-2">
+          {onEdit ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onEdit}
+              className="border-white/20 bg-white/5 text-white hover:bg-white/15 hover:text-white"
+              data-testid="scene-viewer-edit"
+            >
+              <Pencil className="mr-1.5 h-4 w-4" aria-hidden />
+              {t('scenes.openEditor')}
+            </Button>
+          ) : null}
           <Button
             ref={closeRef}
             type="button"
@@ -136,6 +154,7 @@ export function SceneViewer({
             selection={null}
             view={view}
             readOnly
+            wheelZoom
             onChange={() => undefined}
             onSelect={() => undefined}
             onViewChange={setView}

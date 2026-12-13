@@ -4,19 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Switch } from '@/components/ui/switch';
 import { useTranslation } from '@/context/language-context';
 import { useToast } from '@/hooks/use-toast';
 import { useViewportFlags } from '@/hooks/use-viewport-flags';
@@ -54,6 +43,7 @@ import { cn } from '@/lib/utils';
 import { DisplayLinkBox } from './display-link-box';
 import { SceneCanvas } from './scene-canvas';
 import { SceneConflictDialog } from './scene-conflict-dialog';
+import { SceneCreateDialog } from './scene-create-dialog';
 import { clearSceneDraft, takeSceneDraft } from './scene-draft-storage';
 import {
   SCENE_VIEW_DEFAULT,
@@ -64,7 +54,6 @@ import {
   type SceneView,
 } from './scene-editor-types';
 import { SceneInspector } from './scene-inspector';
-import { SceneList } from './scene-list';
 import { SceneToolbar } from './scene-toolbar';
 import { SceneViewer } from './scene-viewer';
 import { ScenesGallery } from './scenes-gallery';
@@ -72,14 +61,15 @@ import { useSceneSave } from './use-scene-save';
 
 /**
  * ─── LANDMARK: SCENE EDITOR ───────────────────────────────────────────────
- * Вкладка «Сцены» стола мастера: список локаций, канвас и инспектор.
+ * Вкладка «Сцены» стола мастера: витрина локаций, полноэкранный просмотр и
+ * редактор с канвасом и инспектором.
  * Редактор держит черновик сцены и стек undo/redo. Сохранение — в
  * `use-scene-save`: ручное (`Ctrl+S`/кнопка), страховочный автосейв раз в
  * минуту, очередь PATCH с `rev` из последнего ответа сервера. `409` не
  * глотается: диалог даёт выбрать серверную версию или свою.
  *
- * Мобильная версия только читает (D7): инструменты и инспектор скрыты,
- * остаются список и карта. Архивный стол — тоже только чтение.
+ * Мобильная версия только читает (D7): действия карточки и редактор скрыты,
+ * остаются витрина и read-only просмотр. Архивный стол — тоже только чтение.
  */
 
 interface SceneListData {
@@ -100,12 +90,15 @@ export function SceneEditor({
   const { isSmallScreen, isTabletScreen } = useViewportFlags();
   // На телефоне редактор только читает (D7): инструменты и инспектор скрыты.
   const readOnly = archived || isSmallScreen;
-  // Витрина сцен — режим по умолчанию; редактирование включается осознанно и
-  // не запоминается между визитами. `editorOpen` отличает галерею от самого
-  // редактора внутри режима редактирования.
-  const [editMode, setEditMode] = useState(false);
+  // Витрина сцен — единственный режим вкладки: полноэкранный редактор
+  // открывается карточкой и закрывается сохранением черновика. `viewerId`
+  // отличает read-only просмотр от редактора.
   const [editorOpen, setEditorOpen] = useState(false);
   const [viewerId, setViewerId] = useState<string | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createFolder, setCreateFolder] = useState<string | undefined>(
+    undefined,
+  );
   const [panelOpen, setPanelOpen] = useState(false);
   const [panelTab, setPanelTab] = useState<
     'properties' | 'scene' | 'initiative'
@@ -129,9 +122,6 @@ export function SceneEditor({
   const [conflictRemote, setConflictRemote] = useState<SceneRecord | null>(
     null,
   );
-  // Сцена, на которую просят перейти, пока в текущей есть несохранённые правки.
-  const [pendingSceneId, setPendingSceneId] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
   const [roster, setRoster] = useState<RosterEntryView[]>([]);
   const memberColors = useMemo(
     () =>
@@ -213,24 +203,8 @@ export function SceneEditor({
         : null;
     focusSceneIdRef.current = id;
     setSelectedId(id);
-    setEditMode(true);
     setEditorOpen(true);
   }, []);
-
-  const enterEditMode = useCallback(() => {
-    setEditMode(true);
-    setEditorOpen(false);
-  }, []);
-
-  const leaveEditMode = useCallback(async (): Promise<void> => {
-    if (!readOnly && saveController.dirty) {
-      const saved = await saveController.saveNow();
-      if (!saved) return;
-    }
-    setEditMode(false);
-    setEditorOpen(false);
-    setViewerId(null);
-  }, [readOnly, saveController]);
 
   const backToGallery = useCallback(async (): Promise<void> => {
     if (!readOnly && saveController.dirty) {
@@ -322,35 +296,6 @@ export function SceneEditor({
     root.addEventListener('keydown', onKeyDown);
     return () => root.removeEventListener('keydown', onKeyDown);
   }, [editorOpen]);
-
-  // Переключение сцены с несохранёнными правками: сначала спрашиваем, потом
-  // грузим другую сцену (loadScene сбросил бы черновик молча).
-  const handleSelectScene = useCallback(
-    (id: string) => {
-      if (id === selectedId) return;
-      if (!readOnly && saveController.dirty) {
-        setPendingSceneId(id);
-        return;
-      }
-      setSelectedId(id);
-    },
-    [readOnly, saveController.dirty, selectedId],
-  );
-
-  const leaveWithoutSaving = useCallback(() => {
-    if (scene) clearSceneDraft(partyId, scene.id);
-    const target = pendingSceneId;
-    setPendingSceneId(null);
-    if (target) setSelectedId(target);
-  }, [partyId, pendingSceneId, scene]);
-
-  const saveAndLeave = useCallback(async () => {
-    const saved = await saveController.saveNow();
-    if (!saved) return; // тост/диалог конфликта уже показаны, остаёмся на сцене
-    const target = pendingSceneId;
-    setPendingSceneId(null);
-    if (target) setSelectedId(target);
-  }, [pendingSceneId, saveController]);
 
   const applyList = useCallback(
     (next: SceneListData) => {
@@ -836,14 +781,10 @@ export function SceneEditor({
     undoEdit,
   ]);
 
-  const createScene = async (name: string) => {
-    // Создание сразу переключает редактор на новую сцену: сохраняем текущий
-    // черновик, иначе он потеряется без вопроса.
-    if (!readOnly && saveController.dirty) {
-      const saved = await saveController.saveNow();
-      if (!saved) return;
-    }
-    setCreating(true);
+  const createScene = async (
+    name: string,
+    folder?: string,
+  ): Promise<boolean> => {
     try {
       const response = await fetch(`/api/parties/${partyId}/scenes`, {
         method: 'POST',
@@ -852,46 +793,79 @@ export function SceneEditor({
       });
       if (!response.ok) throw new Error(`create scene ${response.status}`);
       const body = (await response.json()) as { scene?: SceneRecord };
-      await loadList();
-      if (body.scene) {
-        setSelectedId(body.scene.id);
-        setEditorOpen(true);
+      if (!body.scene) throw new Error('create scene: empty response');
+      let created = body.scene;
+      // Папка не входит в POST (контракт создания) и сохраняется отдельным
+      // PATCH. Если он упал, сцена уже создана: не теряем её и открываем
+      // редактор, где папку можно выставить ещё раз.
+      if (folder) {
+        try {
+          const moved = await fetch(
+            `/api/parties/${partyId}/scenes/${created.id}`,
+            {
+              method: 'PATCH',
+              headers: {
+                'Content-Type': 'application/json',
+                'If-Match': sceneIfMatch(created.rev),
+              },
+              body: JSON.stringify({ folder }),
+            },
+          );
+          if (!moved.ok) throw new Error(`move scene ${moved.status}`);
+          const movedBody = (await moved.json()) as { scene?: SceneRecord };
+          if (movedBody.scene) created = movedBody.scene;
+        } catch {
+          toast({ variant: 'destructive', title: t('scenes.saveError') });
+        }
       }
+      await loadList();
+      setSelectedId(created.id);
+      setEditorOpen(true);
+      return true;
     } catch {
       toast({ variant: 'destructive', title: t('scenes.saveError') });
-    } finally {
-      setCreating(false);
+      await loadList();
+      return false;
     }
   };
 
-  const deleteScene = async () => {
-    if (!scene) return;
+  const deleteScene = async (id: string) => {
     try {
-      const response = await fetch(
-        `/api/parties/${partyId}/scenes/${scene.id}`,
-        { method: 'DELETE' },
-      );
+      const response = await fetch(`/api/parties/${partyId}/scenes/${id}`, {
+        method: 'DELETE',
+      });
       if (!response.ok) throw new Error(`delete scene ${response.status}`);
-      setSelectedId(null);
+      if (viewerId === id) setViewerId(null);
+      if (scene?.id === id) {
+        setScene(null);
+        setEditorOpen(false);
+      }
+      setSelectedId((current) => (current === id ? null : current));
       await loadList();
     } catch {
       toast({ variant: 'destructive', title: t('scenes.saveError') });
     }
   };
 
-  const showActive = async () => {
-    if (!scene) return;
+  const showActive = async (id: string) => {
+    if (list?.activeSceneId === id) return;
+    const previous = list?.activeSceneId ?? null;
+    // Оптимистично: переключение сцены — быстрый жест во время игры, и ждать
+    // ответа сервера, чтобы подсветить кружок, незачем.
+    setList((current) =>
+      current ? { ...current, activeSceneId: id } : current,
+    );
     try {
       const response = await fetch(`/api/parties/${partyId}/active-scene`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sceneId: scene.id }),
+        body: JSON.stringify({ sceneId: id }),
       });
       if (!response.ok) throw new Error(`active scene ${response.status}`);
-      setList((current) =>
-        current ? { ...current, activeSceneId: scene.id } : current,
-      );
     } catch {
+      setList((current) =>
+        current ? { ...current, activeSceneId: previous } : current,
+      );
       toast({ variant: 'destructive', title: t('scenes.saveError') });
     }
   };
@@ -941,23 +915,16 @@ export function SceneEditor({
     );
   }
 
-  const modeSwitch = readOnly ? null : (
-    <label className="flex items-center gap-2 text-xs">
-      <span className="text-muted-foreground">
-        {editMode ? t('scenes.exitEditMode') : t('scenes.enterEditMode')}
-      </span>
-      <Switch
-        checked={editMode}
-        onCheckedChange={(checked) => {
-          if (checked) enterEditMode();
-          else void leaveEditMode();
-        }}
-        data-testid="scenes-edit-mode"
-      />
-    </label>
-  );
+  const folders = Array.from(
+    new Set(
+      (list?.scenes ?? [])
+        .map((item) => item.folder?.trim())
+        .filter((item): item is string => Boolean(item)),
+    ),
+  ).sort((left, right) => left.localeCompare(right));
+  const totalScenes = list?.scenes.length ?? 0;
 
-  if (!editMode || readOnly) {
+  if (!editorOpen) {
     return (
       <div data-testid="scene-editor" className="space-y-3">
         {readOnly ? (
@@ -972,71 +939,73 @@ export function SceneEditor({
           <div>
             <h2 className="text-base font-semibold">{t('scenes.title')}</h2>
             <p className="text-muted-foreground text-xs">
-              {t('scenes.galleryHint')}
+              {readOnly
+                ? t('scenes.galleryHintViewOnly')
+                : t('scenes.galleryHint')}
             </p>
           </div>
-          {modeSwitch}
+          <span
+            className="text-muted-foreground text-xs tabular-nums"
+            title={t('scenes.limitHint', {
+              limit: SCENE_LIMITS.scenesPerParty,
+            })}
+          >
+            {totalScenes} / {SCENE_LIMITS.scenesPerParty}
+          </span>
         </div>
         <ScenesGallery
           partyId={partyId}
           scenes={list?.scenes ?? []}
           activeSceneId={list?.activeSceneId ?? null}
-          editMode={false}
           readOnly={readOnly}
           onOpen={openViewer}
+          onEdit={readOnly ? undefined : openEditor}
+          onActivate={readOnly ? undefined : (id) => void showActive(id)}
+          onDelete={readOnly ? undefined : (id) => void deleteScene(id)}
+          onCreate={
+            readOnly
+              ? undefined
+              : (folder) => {
+                  setCreateFolder(folder);
+                  setCreateOpen(true);
+                }
+          }
+          onReorder={readOnly ? undefined : (ids) => void reorderScenes(ids)}
+          onMoveScene={
+            readOnly
+              ? undefined
+              : (id, folder, beforeId) =>
+                  void moveSceneToFolder(id, folder, beforeId)
+          }
         />
         {viewerId !== null && scene?.id === viewerId ? (
           <SceneViewer
             scene={scene}
             memberColors={memberColors}
             onClose={() => setViewerId(null)}
+            onEdit={
+              readOnly
+                ? undefined
+                : () => {
+                    const id = scene.id;
+                    setViewerId(null);
+                    openEditor(id);
+                  }
+            }
           />
         ) : null}
-      </div>
-    );
-  }
-
-  if (!editorOpen) {
-    return (
-      <div data-testid="scene-editor" className="space-y-3">
-        <DisplayLinkBox partyId={partyId} audience="gm" readOnly={readOnly} />
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="text-base font-semibold">{t('scenes.title')}</h2>
-            <p className="text-muted-foreground text-xs">
-              {t('scenes.galleryHint')}
-            </p>
-          </div>
-          {modeSwitch}
-        </div>
-        <div className="desk:grid-cols-12 grid gap-3 md:grid-cols-2">
-          <div className="desk:col-span-3 min-w-0">
-            <SceneList
-              scenes={list?.scenes ?? []}
-              activeSceneId={list?.activeSceneId ?? null}
-              selectedId={selectedId}
-              readOnly={readOnly}
-              creating={creating}
-              onSelect={handleSelectScene}
-              onCreate={(name) => void createScene(name)}
-              onReorder={(ids) => void reorderScenes(ids)}
-              onMoveScene={(id, folder, beforeId) =>
-                void moveSceneToFolder(id, folder, beforeId)
-              }
-            />
-          </div>
-          <div className="desk:col-span-9 min-w-0">
-            <ScenesGallery
-              partyId={partyId}
-              scenes={list?.scenes ?? []}
-              activeSceneId={list?.activeSceneId ?? null}
-              editMode
-              readOnly={readOnly}
-              onOpen={openViewer}
-              onEdit={openEditor}
-            />
-          </div>
-        </div>
+        {readOnly ? null : (
+          <SceneCreateDialog
+            open={createOpen}
+            onOpenChange={(open) => {
+              setCreateOpen(open);
+              if (!open) setCreateFolder(undefined);
+            }}
+            folders={folders}
+            initialFolder={createFolder}
+            onCreate={createScene}
+          />
+        )}
       </div>
     );
   }
@@ -1276,8 +1245,8 @@ export function SceneEditor({
                 onDuplicate={duplicateSelection}
                 onApplyRole={applySelectionRole}
                 onMoveLayer={moveSelectionLayer}
-                onShowActive={() => void showActive()}
-                onDeleteScene={() => void deleteScene()}
+                onShowActive={() => void showActive(scene.id)}
+                onDeleteScene={() => void deleteScene(scene.id)}
               />
             ) : null}
           </div>
@@ -1300,35 +1269,6 @@ export function SceneEditor({
         }}
         onCancel={() => setConflictRemote(null)}
       />
-
-      <AlertDialog
-        open={pendingSceneId !== null}
-        onOpenChange={(open) => {
-          if (!open) setPendingSceneId(null);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {t('scenes.unsavedSwitchTitle')}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {t('scenes.unsavedSwitchDesc')}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setPendingSceneId(null)}>
-              {t('common.cancel')}
-            </AlertDialogCancel>
-            <AlertDialogCancel onClick={leaveWithoutSaving}>
-              {t('scenes.switchWithoutSave')}
-            </AlertDialogCancel>
-            <AlertDialogAction onClick={() => void saveAndLeave()}>
-              {t('scenes.saveAndSwitch')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>,
     document.body,
   );

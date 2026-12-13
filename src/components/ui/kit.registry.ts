@@ -155,12 +155,25 @@ export const ALLOWANCES = {
   /** Сырые `button/input/select/textarea` в ядре вне `components/ui`. */
   rawControls: [
     {
-      file: 'src/components/parties/scenes-gallery.tsx',
+      file: 'src/components/parties/scene-card.tsx',
       count: 1,
       reason:
-        'карточка сцены — кликабельная область-ссылка на всю карточку, не контрол кита',
+        'превью сцены — кликабельная область на всю карточку, не контрол кита',
       until:
         'пересмотреть, если в ките появится полноразмерная карточка-кнопка',
+    },
+    {
+      file: 'src/components/parties/scenes-gallery.tsx',
+      count: 1,
+      reason: 'drag-хэндл сцены: нужны ref/listeners dnd-kit',
+      until: 'не снимается: контракт dnd-kit',
+    },
+    {
+      file: 'src/components/create-card-tile.tsx',
+      count: 1,
+      reason:
+        'плитка создания как кнопка в той же сетке, где открывается диалог',
+      until: 'пересмотреть, если у кита появится вариант плитки с onClick',
     },
     {
       file: 'src/app/global-error.tsx',

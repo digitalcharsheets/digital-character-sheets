@@ -49,7 +49,7 @@ describe('hpFromVitals', () => {
   });
 
   it('не уходит ниже нуля, но сохраняет отрицательный ввод в 0', () => {
-    expect(hpFromVitals(vitals('-5/20'))).toEqual({ current: 0, max: 20 });
+    expect(hpFromVitals(vitals('-5/20'))).toEqual({ current: -5, max: 20 });
   });
 
   it('берёт здоровье по флагу плагина, а не только по id', () => {
@@ -103,6 +103,7 @@ describe('hpRatio и hpTone', () => {
   it('ограничивает долю диапазоном 0…1', () => {
     expect(hpRatio({ current: 60, max: 52 })).toBe(1);
     expect(hpRatio({ current: 0, max: 52 })).toBe(0);
+    expect(hpRatio({ current: -5, max: 52 })).toBe(0);
     expect(hpRatio({ current: 26, max: 52 })).toBe(0.5);
   });
 
@@ -112,5 +113,6 @@ describe('hpRatio и hpTone', () => {
     expect(hpTone({ current: 34, max: 52 })).toBe('mid');
     expect(hpTone({ current: 17, max: 52 })).toBe('low');
     expect(hpTone({ current: 0, max: 52 })).toBe('low');
+    expect(hpTone({ current: -5, max: 52 })).toBe('low');
   });
 });

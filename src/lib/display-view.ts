@@ -52,7 +52,10 @@ export function hpFromVitals(
   if (!Number.isFinite(current) || !Number.isFinite(max) || max <= 0) {
     return null;
   }
-  return { current: Math.max(0, current), max };
+  // Отрицательный запас здоровья — не ошибка: тёмные ереси уходят в минус
+  // (критические раны), и обрезать его до нуля значило бы врать на экране.
+  // Долю для полосы/кольца отдельно зажимает `hpRatio`.
+  return { current, max };
 }
 
 /**
@@ -71,7 +74,7 @@ export function retryAfterMs(
   return Math.min(base, maxMs);
 }
 
-/** Доля HP для полосы: 1 — полное здоровье, 0 — ноль и ниже. */
+/** Доля HP для полосы: 1 — полное здоровье, 0 — ноль и ниже (в т.ч. отрицательный HP). */
 export function hpRatio(hp: HpValue): number {
   return Math.min(1, Math.max(0, hp.current / hp.max));
 }

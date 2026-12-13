@@ -118,7 +118,6 @@ export function PlayerSceneView({ partyId }: { partyId: string }) {
         partyId={partyId}
         scenes={scenes}
         activeSceneId={list.data?.activeSceneId ?? null}
-        editMode={false}
         readOnly
         audience="player"
         onOpen={setViewerId}

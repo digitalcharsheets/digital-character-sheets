@@ -37,7 +37,10 @@ test.describe('сцены игрока', () => {
       // скрыт мастером, поэтому на карточке четыре.
       await expect(card).toContainText('6 shapes · 4 tokens');
       // Редакторских контролов у игрока нет ни в карточке, ни на вкладке.
-      await expect(panel.getByTestId('scenes-edit-mode')).toHaveCount(0);
+      await expect(panel.getByTestId('scene-gallery-edit')).toHaveCount(0);
+      await expect(panel.getByTestId('scene-gallery-activate')).toHaveCount(0);
+      await expect(panel.getByTestId('scene-gallery-delete')).toHaveCount(0);
+      await expect(panel.getByTestId('scene-create-tile')).toHaveCount(0);
       await expect(panel.getByTestId('scene-editor')).toHaveCount(0);
       await expect(panel.getByTestId('scene-editor-overlay')).toHaveCount(0);
       await expect(
@@ -113,7 +116,10 @@ test.describe('сцены игрока', () => {
       const panel = page.getByTestId('player-scenes');
       await expect(panel.getByTestId('scenes-gallery')).toBeVisible();
       await expect(panel.getByTestId('scene-gallery-card')).toHaveCount(1);
-      await expect(panel.getByTestId('scenes-edit-mode')).toHaveCount(0);
+      await expect(panel.getByTestId('scene-gallery-edit')).toHaveCount(0);
+      await expect(panel.getByTestId('scene-gallery-activate')).toHaveCount(0);
+      await expect(panel.getByTestId('scene-gallery-delete')).toHaveCount(0);
+      await expect(panel.getByTestId('scene-create-tile')).toHaveCount(0);
       await expect(panel.getByTestId('scene-editor')).toHaveCount(0);
       await expectNoHorizontalOverflow(page);
       expect(

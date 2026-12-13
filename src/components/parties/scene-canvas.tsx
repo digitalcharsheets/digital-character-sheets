@@ -94,6 +94,12 @@ interface SceneCanvasProps {
   selection: SceneSelection;
   view: SceneView;
   readOnly?: boolean;
+  /**
+   * Разрешить зум колесом в read-only просмотре. Превью в карточке и макет
+   * экрана колесо не перехватывают, а полноэкранный просмотрщик — да: там
+   * это единственный способ приблизить карту без кнопок.
+   */
+  wheelZoom?: boolean;
   onChange: (scene: SceneRecord) => void;
   onSelect: (selection: SceneSelection) => void;
   onViewChange: (view: SceneView) => void;
@@ -173,6 +179,7 @@ export function SceneCanvas({
   selection,
   view,
   readOnly = false,
+  wheelZoom = false,
   onChange,
   onSelect,
   onViewChange,
@@ -271,7 +278,7 @@ export function SceneCanvas({
   // слушатель с passive:false, потому что React вешает wheel пассивно.
   useEffect(() => {
     const element = containerRef.current;
-    if (!element || readOnly) return;
+    if (!element || (readOnly && !wheelZoom)) return;
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
       const m = metrics();
@@ -291,7 +298,7 @@ export function SceneCanvas({
     };
     element.addEventListener('wheel', onWheel, { passive: false });
     return () => element.removeEventListener('wheel', onWheel);
-  }, [clampPan, metrics, onViewChange, readOnly, view]);
+  }, [clampPan, metrics, onViewChange, readOnly, view, wheelZoom]);
 
   // Space включает панорамирование, но только когда фокус не в поле ввода:
   // иначе пробел в названии сцены/метки перестал бы печататься.
@@ -716,7 +723,7 @@ export function SceneCanvas({
       aria-label={t('scenes.sceneSection')}
       className={cn(
         'relative h-full w-full touch-none overflow-hidden rounded-lg',
-        readOnly && 'pointer-events-none',
+        readOnly && !wheelZoom && 'pointer-events-none',
         (tool === 'hand' || spacePressed) &&
           (drag?.kind === 'pan' ? 'cursor-grabbing' : 'cursor-grab'),
       )}

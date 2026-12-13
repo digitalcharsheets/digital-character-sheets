@@ -51,7 +51,14 @@ function HpBar({ vitals }: { vitals?: readonly DisplayVitalView[] }) {
           }}
         />
       </div>
-      <p className="text-muted-foreground mt-0.5 text-right text-xs tabular-nums">
+      <p
+        className={cn(
+          'mt-0.5 text-right text-xs tabular-nums',
+          hp.current < 0
+            ? 'text-destructive-soft-foreground'
+            : 'text-muted-foreground',
+        )}
+      >
         {hp.current}/{hp.max}
       </p>
     </div>

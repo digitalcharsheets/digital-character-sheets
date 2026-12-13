@@ -1801,6 +1801,7 @@ const DISPLAY_PLAYER_MEMBER = seedId('m', 9002);
 const DISPLAY_PC_CHARACTER = 'visualdisplaypc';
 const DISPLAY_NPC_CHARACTER = 'visualdisplaynpc';
 const DISPLAY_SCENE_ID = seedId('sc', 9001);
+const DISPLAY_SCENE_TWO_ID = seedId('sc', 9002);
 const DISPLAY_TOKEN_PC = seedId('tk', 9001);
 const DISPLAY_TOKEN_ENEMY = seedId('tk', 9002);
 const DISPLAY_TOKEN_ENEMY_TWO = seedId('tk', 9003);
@@ -2114,6 +2115,40 @@ async function seedDisplayFixtures(
   fs.writeFileSync(
     path.join(scenesDir, `${DISPLAY_SCENE_ID}.json`),
     JSON.stringify(scene, null, 2),
+    'utf8',
+  );
+
+  // Вторая сцена в папке и скрытая от игроков: даёт витрине группу и
+  // проверку перетаскивания между папками, не меняя счётчики игрока.
+  const secondScene = {
+    v: 2,
+    id: DISPLAY_SCENE_TWO_ID,
+    name: 'Camp by the river',
+    grid: { cols: 20, rows: 12, unit: 'ft', size: 5 },
+    background: 'paper',
+    visibleToPlayers: false,
+    folder: 'Chapter 1',
+    primitives: [
+      {
+        id: seedId('sp', 9301),
+        kind: 'rect',
+        role: 'floor',
+        opacity: 1,
+        x: 2,
+        y: 2,
+        w: 16,
+        h: 8,
+        label: 'Camp',
+      },
+    ],
+    tokens: [],
+    rev: 1,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  };
+  fs.writeFileSync(
+    path.join(scenesDir, `${DISPLAY_SCENE_TWO_ID}.json`),
+    JSON.stringify(secondScene, null, 2),
     'utf8',
   );
 
