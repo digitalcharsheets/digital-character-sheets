@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { getState, openApp, prepare } from './helpers';
+import { openApp, seedTempAccountSheet } from './helpers';
 
 /**
  * Свежесть дашборда: возврат в приложение (pageshow из bfcache) перечитывает
@@ -11,14 +11,14 @@ test.describe('свежесть данных', () => {
   test(
     'дашборд перечитывает список по pageshow и валидирует его через ETag',
     { tag: '@desktop' },
-    async ({ page, context }) => {
-      const state = getState();
-      await prepare(context);
-      await openApp(page, '/');
-
-      const firstId = Object.values(state.characters)[0];
-      expect(firstId, 'в фикстурах есть хотя бы один лист').toBeTruthy();
+    async ({ page }) => {
+      // Свой временный аккаунт: переименование листа пишет ревизию, и на
+      // общем фикстурном листе она добавляла сессию в чужой тест истории.
       const freshName = `Свежесть ${Date.now().toString(36)}`;
+      const firstId = await seedTempAccountSheet(page, 'dnd5e', {
+        name: 'Свежесть temp',
+      });
+      await openApp(page, '/');
 
       // Имитируем другое устройство: меняем имя мимо этого клиента, с
       // честным If-Match, как это сделал бы второй экземпляр приложения.

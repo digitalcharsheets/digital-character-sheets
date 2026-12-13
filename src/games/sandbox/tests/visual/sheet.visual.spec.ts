@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import {
+  createCharacterViaApi,
   expectNoRawI18nKeys,
   expectThemeFont,
   openApp,
@@ -11,6 +12,7 @@ import {
   screenshotPage,
   sheetPath,
 } from '../../../../../tests/visual/helpers';
+import sandboxFixture from '../fixtures/visual';
 
 /**
  * Лист песочницы: эталон раскладки и мобильного рейла.
@@ -130,7 +132,13 @@ test.describe('лист песочницы', { tag: '@plugin:sandbox' }, () => {
     { tag: ['@desktop'] },
     async ({ page, context }) => {
       await prepare(context, { account: 'sandboxAdmin' });
-      await openApp(page, sheetPath(sandboxGameCharacterId('sandbox')));
+      // Свой лист: аккаунт песочницы общий для всех проектов, и перестановка
+      // на посеянном листе меняла порядок в мобильном скриншоте.
+      const reorderId = await createCharacterViaApi(page, {
+        ...sandboxFixture,
+        name: `Reorder ${Date.now().toString(36)}`,
+      });
+      await openApp(page, sheetPath(reorderId));
 
       const firstBefore = await page
         .locator('[data-testid="sandbox-item-list"] li')
