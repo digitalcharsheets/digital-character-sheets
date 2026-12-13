@@ -11,6 +11,7 @@ import { useCharacterContext, useTranslation } from '@/games/plugin-host';
 import { cn } from '@/lib/utils';
 
 import { abilityModifier, deriveDnd5e } from './derive';
+import { syncMulticlassDisabled } from './progression-rules';
 import { longRestPatch } from './rest';
 import { DndAttunementSection } from './sections/attunement-section';
 import { DndCharacterInfoSection } from './sections/character-info-section';
@@ -238,11 +239,28 @@ export const DndSheet = React.forwardRef<any, DndSheetProps>(
     }, [isAnyEditing, setHasUnsavedChanges]);
 
     // Опыт больше не ждёт кнопку Save: Add и ручной ввод пишутся сразу.
+    // Вместе с уровнем пересчитываем и ветки мультикласса: после снижения
+    // опыта они могут выйти за бюджет, и отдельный патч без `multiclasses`
+    // сервер отклоняет по инварианту — опыт пропадал вместе с правкой.
     const handlePersistExperience = React.useCallback(
       (experiencePoints: number, level: number) => {
-        updateCharacter(character.id, { experiencePoints, level });
+        const nextProgression = syncMulticlassDisabled({
+          ...progressionData,
+          experiencePoints,
+          level,
+        });
+        if (nextProgression !== progressionData) {
+          setProgressionData(nextProgression);
+        }
+        updateCharacter(character.id, {
+          experiencePoints,
+          level,
+          ...(nextProgression.isMulticlass
+            ? { multiclasses: nextProgression.multiclasses }
+            : {}),
+        });
       },
-      [character.id, updateCharacter],
+      [character.id, progressionData, updateCharacter],
     );
 
     // Производные значения считает та же функция, что и сервер:

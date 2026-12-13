@@ -37,6 +37,18 @@ release that introduced it.
   clears the class list on disable and adds a first eligible class on enable —
   otherwise the server invariant rejected the sheet and the toggle silently
   reverted.
+- Multiclassing works end to end: adding a class, its level and the Save
+  button keep the class list, and the derived hit dice show the split
+  (e.g. `3d6+2d8+2d8`). Lowering experience now re-evaluates the branches in
+  the same save instead of failing with `400`: overflow branches are paused
+  (`isDisabled`) and re-enabled when the level comes back, so a paused
+  multiclass at level 1 is a valid state. The toggle is disabled with a hint
+  when the character is level 1 or no class matches the ability scores, and a
+  click that would leave "multiclassing on with no class" no longer corrupts
+  the sheet.
+- Multiclass rule messages are translated (`dnd.multiclassNeedsLevel2`,
+  `dnd.multiclassNoClassAvailable`).
+
 - Character Info saves only the fields changed in that edit session, so saving
   the card no longer overwrites notes written in the Notes panel with a stale
   copy. Companion sub-sections and "show section" toggles now have unique DOM

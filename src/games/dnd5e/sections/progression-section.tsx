@@ -37,6 +37,7 @@ import { calculateLevelFromExp } from '../experience';
 import {
   activeMulticlassLevel,
   clampMulticlassLevel,
+  firstAvailableMulticlass,
   MULTICLASS_REQUIREMENTS,
   syncMulticlassDisabled,
   toggleMulticlass,
@@ -165,6 +166,18 @@ export function DndProgressionSection({
   const mainClassLevel = progressionData.isMulticlass
     ? Math.max(1, progressionData.level - activeMcLevelSum)
     : progressionData.level;
+
+  // Включить мультикласс нельзя, если уровень ещё первый (нет второго
+  // уровня, которым берут второй класс) или ни один класс не проходит
+  // проверку характеристик: сервер отклонил бы такой лист.
+  const multiclassLocked =
+    !progressionData.isMulticlass &&
+    (progressionData.level < 2 ||
+      firstAvailableMulticlass(progressionData, stats) === undefined);
+  const multiclassLockedReason =
+    progressionData.level < 2
+      ? t('dnd.multiclassNeedsLevel2')
+      : t('dnd.multiclassNoClassAvailable');
 
   const renderClassSelectItems = (
     currentClass: string,
@@ -322,6 +335,10 @@ export function DndProgressionSection({
                   <Checkbox
                     aria-label={t('dnd.multiclass')}
                     checked={progressionData.isMulticlass}
+                    disabled={multiclassLocked}
+                    title={
+                      multiclassLocked ? multiclassLockedReason : undefined
+                    }
                     onCheckedChange={(v) => {
                       const isChecked = !!v;
                       const next = toggleMulticlass(

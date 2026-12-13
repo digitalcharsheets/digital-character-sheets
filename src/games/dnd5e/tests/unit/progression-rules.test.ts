@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   activeMulticlassLevel,
   clampMulticlassLevel,
+  firstAvailableMulticlass,
   syncMulticlassDisabled,
   toggleMulticlass,
   type MulticlassStats,
@@ -57,7 +58,7 @@ describe('dnd5e: мультикласс', () => {
     expect(next.multiclasses[0].class).not.toBe('Wizard');
   });
 
-  it('не добавляет класс, требования которого не выполнены', () => {
+  it('не включает мультикласс, если ни один класс не подходит', () => {
     const weak: MulticlassStats = {
       ...STATS,
       strength: 8,
@@ -68,10 +69,14 @@ describe('dnd5e: мультикласс', () => {
       charisma: 8,
     };
 
-    const next = toggleMulticlass(base(), true, weak);
+    const data = base();
+    const next = toggleMulticlass(data, true, weak);
 
-    expect(next.isMulticlass).toBe(true);
-    expect(next.multiclasses).toEqual([]);
+    // Включённый мультикласс без веток сервер отклоняет, поэтому клик
+    // не должен менять состояние.
+    expect(next).toBe(data);
+    expect(next.isMulticlass).toBe(false);
+    expect(firstAvailableMulticlass(data, weak)).toBeUndefined();
   });
 
   it('включение с активными классами оставляет список как есть', () => {
@@ -99,6 +104,38 @@ describe('dnd5e: мультикласс', () => {
     expect(next.multiclasses[0].isDisabled).toBeFalsy();
     expect(next.multiclasses[1].isDisabled).toBe(true);
     expect(activeMulticlassLevel(next)).toBe(2);
+  });
+
+  it('приостанавливает все ветки, если опыт опустил уровень', () => {
+    const data = base({
+      level: 1,
+      isMulticlass: true,
+      multiclasses: [
+        { class: 'Rogue', level: 2 },
+        { class: 'Fighter', level: 1 },
+      ],
+    });
+
+    const next = syncMulticlassDisabled(data);
+
+    expect(next.multiclasses.every((entry) => entry.isDisabled)).toBe(true);
+    expect(activeMulticlassLevel(next)).toBe(0);
+    // Возврат уровня включает ветки обратно.
+    expect(
+      syncMulticlassDisabled({ ...next, level: 6 }).multiclasses.map(
+        (entry) => entry.isDisabled ?? false,
+      ),
+    ).toEqual([false, false]);
+  });
+
+  it('первый доступный класс учитывает основного и уже взятых', () => {
+    const data = base({
+      multiclasses: [{ class: 'Artificer', level: 1 }],
+    });
+    const available = firstAvailableMulticlass(data, STATS);
+    expect(available).toBeDefined();
+    expect(available).not.toBe('Wizard');
+    expect(available).not.toBe('Artificer');
   });
 
   it('не меняет объект, если флаги уже верные', () => {

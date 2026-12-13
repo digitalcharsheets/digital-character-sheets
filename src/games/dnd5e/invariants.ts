@@ -24,10 +24,16 @@ export function validateDnd5e(
   if (character.isMulticlass) {
     const active = multiclasses.filter((entry) => !entry.isDisabled);
     if (active.length === 0) {
-      issues.push({
-        path: 'multiclasses',
-        message: 'Multiclassing is on but no class is listed',
-      });
+      // Все ветки отключены — это «приостановленный» мультикласс: опыт
+      // опустил уровень ниже суммы веток. Такой лист должен сохраняться,
+      // иначе снижение опыта (и возврат к нему) невозможно, а введённый XP
+      // теряется. Совсем пустой список при включённом флаге — ошибка.
+      if (multiclasses.length === 0) {
+        issues.push({
+          path: 'multiclasses',
+          message: 'Multiclassing is on but no class is listed',
+        });
+      }
     } else {
       const multiclassLevels = active.reduce(
         (sum, entry) => sum + entry.level,

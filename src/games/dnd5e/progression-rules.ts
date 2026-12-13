@@ -55,10 +55,31 @@ export function activeMulticlassLevel(data: ProgressionData): number {
 }
 
 /**
+ * Класс, который можно взять вторым: не основной, ещё не взят и проходит
+ * проверку характеристик. `undefined` — брать нечего.
+ */
+export function firstAvailableMulticlass(
+  data: ProgressionData,
+  stats: MulticlassStats,
+): string | undefined {
+  const used = new Set([
+    data.characterClass,
+    ...(data.multiclasses ?? []).map((entry) => entry.class),
+  ]);
+  return DND_CLASS_NAMES.find(
+    (className) =>
+      !used.has(className) &&
+      (MULTICLASS_REQUIREMENTS[className]?.(stats) ?? true),
+  );
+}
+
+/**
  * Переключает мультикласс, не нарушая серверных инвариантов:
  * при выключении список веток очищается (иначе лист отклоняется записью
  * «классы есть, мультикласс выключен»), при включении без веток добавляется
  * первый доступный класс (иначе — «мультикласс включён, классов нет»).
+ * Если подходящего класса нет, включение не происходит: включённый
+ * мультикласс без веток сервер тоже отклонит.
  */
 export function toggleMulticlass(
   data: ProgressionData,
@@ -67,17 +88,14 @@ export function toggleMulticlass(
 ): ProgressionData {
   let multiclasses = enabled ? [...(data.multiclasses ?? [])] : [];
   if (enabled && multiclasses.every((entry) => entry.isDisabled)) {
-    const used = new Set([
-      data.characterClass,
-      ...multiclasses.map((entry) => entry.class),
-    ]);
-    const available = DND_CLASS_NAMES.find(
-      (className) =>
-        !used.has(className) &&
-        (MULTICLASS_REQUIREMENTS[className]?.(stats) ?? true),
+    const available = firstAvailableMulticlass(
+      { ...data, multiclasses },
+      stats,
     );
     if (available) {
       multiclasses = [{ class: available, level: 1, isDisabled: false }];
+    } else {
+      return data;
     }
   }
   return { ...data, isMulticlass: enabled, multiclasses };
