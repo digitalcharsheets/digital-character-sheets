@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { jsonError, NO_STORE } from '@/lib/api/respond';
-import { buildPublicSceneView } from '@/lib/parties/display-payload';
+import { buildPublicSceneView } from '@/lib/display';
 import { withPartyContext } from '@/lib/parties/http';
 import { readPlayerVisibleScene } from '@/lib/parties/scenes';
 

@@ -2,9 +2,8 @@ import { cache } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
-import { DisplayScreen } from '@/components/parties/display-screen';
-import { resolvePartyDisplay } from '@/lib/parties/display';
-import { buildDisplayPayload } from '@/lib/parties/display-payload';
+import { DisplayScreen } from '@/components/display/display-screen';
+import { buildDisplayPayload, resolvePartyDisplay } from '@/lib/display';
 
 /**
  * ─── LANDMARK: PUBLIC DISPLAY PAGE (/display/<token>) ─────────────────────

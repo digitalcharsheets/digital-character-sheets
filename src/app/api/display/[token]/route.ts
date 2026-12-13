@@ -4,10 +4,10 @@ import { NextResponse } from 'next/server';
 
 import { jsonError, rateLimited } from '@/lib/api/respond';
 import {
+  buildDisplayPayload,
   normalizeDisplayToken,
   resolvePartyDisplay,
-} from '@/lib/parties/display';
-import { buildDisplayPayload } from '@/lib/parties/display-payload';
+} from '@/lib/display';
 import {
   DISPLAY_RATE_LIMIT,
   getAuthRateLimiter,

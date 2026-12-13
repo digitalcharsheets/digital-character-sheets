@@ -126,7 +126,7 @@ The renderer consumes `SceneRenderModel` from [`render-model.ts`](../../src/lib/
 ## Known debt
 
 - The scene data and save path still call the table endpoints directly (`use-scene-data`, `use-scene-save`); a shared client module (`scene-client`) is the next step for parties and the gallery.
-- The render adapter for the public view still computes the HP ring through the shared `display-view.ts` helpers, so the display and scene presentation helpers leak into each other until the display system owns them.
+- The render adapter for the public view (`src/components/display/scene-render.ts`) still computes the HP ring through the display `view.ts` helpers, so the display and scene presentation helpers leak into each other.
 - The canvas (`scene-canvas.tsx`, 915) and the two engine modules are above the 800-line default budget and keep a ratchet ceiling.
 - The two large engine files (`ops/edit.ts`, `validation/index.ts`) and the canvas are above the 800-line default budget; they keep a ratchet ceiling and may only shrink.
 - `scene-editor.tsx` (1 275) is still the orchestrator monolith: the overlay, panel and client layer move out next, and the file keeps a ceiling until then.

@@ -4,7 +4,7 @@ import {
   hpRatio,
   hpTone,
   tokenInitials,
-} from '@/lib/display-view';
+} from '@/lib/display/view';
 import type { DisplaySceneView } from '@/lib/parties/types';
 import {
   SCENE_PALETTE,

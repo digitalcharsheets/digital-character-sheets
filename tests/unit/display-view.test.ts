@@ -7,7 +7,7 @@ import {
   isHealthVital,
   retryAfterMs,
   tokenInitials,
-} from '@/lib/display-view';
+} from '@/lib/display/view';
 
 /**
  * Помощники экрана: инициалы и разбор HP. Подпись «38/52» приходит строкой

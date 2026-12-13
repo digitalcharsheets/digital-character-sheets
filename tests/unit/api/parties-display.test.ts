@@ -9,10 +9,7 @@ import {
   POST as displayPost,
 } from '@/app/api/parties/[id]/display/route';
 import { getPartyFile } from '@/lib/data-dir';
-import {
-  normalizeDisplayToken,
-  resolvePartyDisplay,
-} from '@/lib/parties/display';
+import { normalizeDisplayToken, resolvePartyDisplay } from '@/lib/display';
 import { updateParty } from '@/lib/parties/store';
 
 import { removeDir, useTempDataDir } from '@tests/support';

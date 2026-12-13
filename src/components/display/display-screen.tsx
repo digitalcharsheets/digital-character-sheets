@@ -7,20 +7,20 @@ import { BrandMark } from '@/components/brand-mark';
 import {
   DisplayControls,
   SceneLegend,
-} from '@/components/parties/display-controls';
+} from '@/components/display/display-controls';
 import {
   DisplayInitiativeStrip,
   DisplayPartyPanel,
   DisplayStagePanel,
-} from '@/components/parties/display-panels';
-import { DisplayUnavailable } from '@/components/parties/display-unavailable';
-import { renderModelFromDisplayView } from '@/components/parties/scene-render';
+} from '@/components/display/display-panels';
+import { DisplayUnavailable } from '@/components/display/display-unavailable';
+import { renderModelFromDisplayView } from '@/components/display/scene-render';
 import { SceneSvg } from '@/components/scene/scene-svg';
 import { useTranslation } from '@/context/language-context';
 import { getGameMark } from '@/games/favicons';
 import { pluginEditionLabel } from '@/games/plugin-api';
 import { getPluginManifest } from '@/games/plugin-manifests';
-import { retryAfterMs } from '@/lib/display-view';
+import { retryAfterMs } from '@/lib/display/view';
 import type { DisplayPayload } from '@/lib/parties/types';
 import { SCENE_PALETTE } from '@/lib/scene';
 import { wakeLockController } from '@/lib/screen-wake-lock';

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { NO_STORE } from '@/lib/api/respond';
-import { getMemberDisplayLink } from '@/lib/parties/display';
+import { getMemberDisplayLink } from '@/lib/display';
 import { withPartyContext } from '@/lib/parties/http';
 
 /**

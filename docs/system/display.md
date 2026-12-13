@@ -17,15 +17,17 @@ Theme, language and fullscreen are device-local choices, not table state. Pollin
 
 ## Current files
 
-Link and payload logic lives in `src/lib/parties/`:
+The system is `src/lib/display/` with a single public entry:
 
 | File | Lines | Responsibility |
 | --- | --- | --- |
-| [`display.ts`](../../src/lib/parties/display.ts) | 411 | Token derivation, hash lookup, resolve, issue/reissue/revoke, GM and member status |
-| [`display-payload.ts`](../../src/lib/parties/display-payload.ts) | 210 | Allowlist payload and `buildPublicSceneView()` |
-| [`display-view.ts`](../../src/lib/display-view.ts) | 90 | Shared helpers: token initials, HP parsing/ratio/tone, `Retry-After` parsing |
+| [`link.ts`](../../src/lib/display/link.ts) | ~400 | Token derivation, hash lookup, resolve, issue/reissue/revoke, GM and member status |
+| [`payload.ts`](../../src/lib/display/payload.ts) | ~210 | Allowlist payload and `buildPublicSceneView()` |
+| [`policy.ts`](../../src/lib/display/policy.ts) | ~35 | Token format, legacy format, expiry bounds |
+| [`view.ts`](../../src/lib/display/view.ts) | ~35 | Shared helpers: `Retry-After`; HP/initials re-exported from the kernel `vitals` |
+| [`index.ts`](../../src/lib/display/index.ts) | ~12 | The only public entry of the system |
 
-The screen UI is five components under `src/components/parties/`, 1 193 lines in total: `display-screen.tsx` (392) with polling and the TV layout, `display-panels.tsx` (301) for party, stage and initiative, `display-controls.tsx` (132) for language, themes and fullscreen, `display-link-box.tsx` (325) for the link status and actions, and `display-unavailable.tsx` (43) for the single unavailable view.
+The screen UI is four components under `src/components/display/`: `display-screen.tsx` with polling and the TV layout, `display-panels.tsx` for party, stage and initiative, `display-controls.tsx` for language, themes and fullscreen, and `display-unavailable.tsx` for the single unavailable view; `scene-render.ts` builds the `SceneRenderModel` for `SceneSvg`. `DisplayLinkBox` stays in `src/components/parties/`, because managing the link is part of the table screen rather than the public screen.
 
 The routes are thin: `src/app/display/[token]/page.tsx` (54) and `not-found.tsx` (10) serve the page; `src/app/api/display/[token]/route.ts` (93) serves the payload; `src/app/api/parties/[id]/display/route.ts` (93) and `.../display/visible/route.ts` (21) manage and expose the link.
 
@@ -35,7 +37,7 @@ The page resolves the token on every request, renders the first frame on the ser
 
 The API is `GET` only. The bearer token is checked on each request, so revoke, expiry, archiving the table and blocking the owner take effect immediately. A success is `{ success: true, display: payload }` under the security headers; every failure is the same `404` with `reason: not_found`, which does not identify the table.
 
-Today the system is split between `src/lib/parties/` and `src/components/parties/`. The target public entry is `src/lib/display/index.ts` with `link.ts`, `payload.ts` and `policy.ts`, and the UI in `src/components/display/{display-screen,display-panels,display-controls,display-unavailable}`. It depends on kernel primitives, the scene render model and read-only parties data. `DisplayLinkBox` stays in `parties`, because managing the link is part of the table screen rather than the public screen ([systems.md](../systems.md)).
+`src/lib/display/index.ts` is the only public entry: it re-exports the link service, the allowlist payload, the token policy and the view helpers. It depends on kernel primitives, the scene render model and read-only parties data; `src/components/display/` is the UI entry for the screen ([systems.md](../systems.md)).
 
 ## Link policy
 
@@ -70,23 +72,23 @@ Initiative is `null` when the tracker is disabled, the table has no active scene
 - A TV or tablet browser opens `/display/<token>` without signing in; for a table it is the only surface that needs no account.
 - The GM's Scenes tab on the table screen uses `DisplayLinkBox` to issue, reissue, revoke and inspect the link and its state.
 - The players' Scenes tab uses the same `DisplayLinkBox` in its open-and-copy mode, fed by the `visible` endpoint, and `PlayerSceneView` for read-only scenes.
-- The scene system supplies `SceneSvg` and a server-filtered scene view; `display-panels.tsx` and `SceneSvg` share the HP helpers from `display-view.ts`.
+- The scene system supplies `SceneSvg` and a server-filtered scene view; `display-panels.tsx` and `SceneSvg` share the HP helpers from the kernel `vitals` and the display `view.ts` helpers.
 
 ## Gates
 
-- Six unit files, 1 026 lines: `tests/unit/api/display-payload.test.ts`, `api/display-screen.test.ts`, `api/display-visible.test.ts`, `api/parties-display.test.ts`, `tests/unit/display-page.test.ts` and `display-view.test.ts`. They cover the allowlist, `ETag`/`304`, revoke/archive/`404`, the 120-request limit, issue/rotate/revoke with only the hash on disk, the member-visible path, page metadata and the view helpers.
-- `npm run systems:check` marks the display as `enforced` in `scripts/systems/systems.json`: it may depend on kernel, scene, parties (read-only), the plugin contract and the UI kit. The legacy deep imports into party internals are recorded in `scripts/systems/allowlist.json` until parties gets its `index.ts`.
+- Six unit files: `tests/unit/api/display-payload.test.ts`, `api/display-screen.test.ts`, `api/display-visible.test.ts`, `api/parties-display.test.ts`, `tests/unit/display-page.test.ts` and `display-view.test.ts`. They cover the allowlist, `ETag`/`304`, revoke/archive/`404`, the 120-request limit, issue/rotate/revoke with only the hash on disk, the member-visible path, page metadata and the view helpers.
+- `npm run systems:check` marks `src/lib/display/` + `src/components/display/` as the `display` system: it may depend on kernel, scene, parties (read-only), the plugin contract and the UI kit, and its public entries are `src/lib/display/index.ts` and the component folder. Legacy deep imports into party internals and the `parties → display` adapter edge are recorded in `scripts/systems/allowlist.json` until parties gets its `index.ts`.
 - `tests/unit/proxy-maintenance.test.ts` covers the 30-loads-per-minute page limit in the proxy; `tests/unit/openapi.test.ts` keeps the documented route in sync with `src/app/api/**/route.ts`.
 - `tests/visual/display.spec.ts` is the browser gate and a smoke of the real route: it opens a seeded `/display/<token>`, asserts the first frame (scene, stage cards, party card, initiative), runs axe, checks no raw i18n keys and no horizontal overflow, and screenshots TV 1920×1080 in three themes plus RU, the 810×1080 tablet and the phone layout, with baselines under `tests/visual/__screenshots__`.
 
 ## Known debt
 
-- The allowlist, the link policy and the UI are spread between `src/lib/parties` and `src/components/parties`; there is no single public entry that would let another consumer use the screen without importing party internals.
+- The link and payload still read party records through deep `@/lib/parties/*` imports (allowlisted until the parties `index.ts`), and the payload serves the screen directly from those internals.
 - View and HP helpers are shared with the scene renderer in `src/lib/display-view.ts`, so the display and scene presentation contracts leak into each other.
-- The target `src/lib/display/{index,link,payload,policy}.ts` and `src/components/display/` layout does not exist yet; today's imports are the de-facto boundary.
+- The gallery card in parties imports the display adapter (`scene-render.ts`) to reuse the render model; the edge is allowlisted until the table client layer lands.
 
 ## Related
 
 - [security.md](../security.md), [systems.md](../systems.md), [data-storage.md](../data-storage.md), [parties.md](../parties.md), [api.md](../api.md), [testing.md](../testing.md), [decisions.md](../decisions.md), [architecture.md](../architecture.md)
 - [`display.ts`](../../src/lib/parties/display.ts), [`display-payload.ts`](../../src/lib/parties/display-payload.ts), [`display-view.ts`](../../src/lib/display-view.ts)
-- [`src/app/display/[token]/page.tsx`](../../src/app/display/[token]/page.tsx), [`src/app/api/display/[token]/route.ts`](../../src/app/api/display/[token]/route.ts), [`display-screen.tsx`](../../src/components/parties/display-screen.tsx)
+- [`src/app/display/[token]/page.tsx`](../../src/app/display/[token]/page.tsx), [`src/app/api/display/[token]/route.ts`](../../src/app/api/display/[token]/route.ts), [`display-screen.tsx`](../../src/components/display/display-screen.tsx)

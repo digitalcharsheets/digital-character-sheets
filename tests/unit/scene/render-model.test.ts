@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { renderModelFromDisplayView } from '@/components/parties/scene-render';
+import { renderModelFromDisplayView } from '@/components/display/scene-render';
 import {
   SCENE_PALETTE,
   toRenderModel,

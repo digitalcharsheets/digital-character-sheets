@@ -10,7 +10,7 @@ import {
   hpTone,
   isHealthVital,
   tokenInitials,
-} from '@/lib/display-view';
+} from '@/lib/display/view';
 import type {
   DisplayInitiativeView,
   DisplayPartyCardView,

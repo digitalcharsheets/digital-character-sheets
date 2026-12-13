@@ -1,4 +1,4 @@
-import { DisplayUnavailable } from '@/components/parties/display-unavailable';
+import { DisplayUnavailable } from '@/components/display/display-unavailable';
 
 /**
  * Недоступная ссылка экрана: тот же вид, что и при отзыве во время просмотра.

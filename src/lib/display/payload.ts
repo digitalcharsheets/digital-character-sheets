@@ -1,17 +1,19 @@
-import type { SceneRecord } from '@/lib/scene';
-
-import { resolveMemberColor } from './access';
-import { getPartyLastSessionAt } from './docs';
-import type { PartyRecordV1 } from './record';
-import { buildDisplayPartyCards, buildDisplayTokenSummary } from './roster';
-import { readActivePartyScene } from './scenes';
+import { resolveMemberColor } from '@/lib/parties/access';
+import { getPartyLastSessionAt } from '@/lib/parties/docs';
+import type { PartyRecordV1 } from '@/lib/parties/record';
+import {
+  buildDisplayPartyCards,
+  buildDisplayTokenSummary,
+} from '@/lib/parties/roster';
+import { readActivePartyScene } from '@/lib/parties/scenes';
 import type {
   DisplayInitiativeView,
   DisplayPayload,
   DisplaySceneView,
   DisplayTokenView,
   DisplayVitalView,
-} from './types';
+} from '@/lib/parties/types';
+import type { SceneRecord } from '@/lib/scene';
 
 /**
  * ─── LANDMARK: DISPLAY PAYLOAD ────────────────────────────────────────────

@@ -42,21 +42,9 @@
       "id": "display",
       "title": "Display",
       "status": "enforced",
-      "paths": [
-        "src/lib/parties/display.ts",
-        "src/lib/parties/display-payload.ts",
-        "src/lib/display-view.ts",
-        "src/components/parties/display-screen.tsx",
-        "src/components/parties/display-panels.tsx",
-        "src/components/parties/display-controls.tsx",
-        "src/components/parties/display-unavailable.tsx"
-      ],
+      "paths": ["src/lib/display/", "src/components/display/"],
       "mayDependOn": ["kernel", "scene", "parties", "ui-kit", "games"],
-      "publicEntries": [
-        "src/lib/parties/display.ts",
-        "src/lib/parties/display-payload.ts",
-        "src/lib/display-view.ts"
-      ]
+      "publicEntries": ["src/lib/display/index.ts", "src/components/display/"]
     },
     {
       "id": "parties",

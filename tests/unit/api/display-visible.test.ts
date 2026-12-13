@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { GET as memberDisplay } from '@/app/api/parties/[id]/display/visible/route';
-import { issuePartyDisplay, revokePartyDisplay } from '@/lib/parties/display';
+import { issuePartyDisplay, revokePartyDisplay } from '@/lib/display';
 
 import { removeDir, useTempDataDir } from '@tests/support';
 import { req } from '@tests/support/http';

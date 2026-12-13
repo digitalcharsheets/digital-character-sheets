@@ -2,14 +2,27 @@ import crypto from 'node:crypto';
 
 import { withSheetLock } from '@/lib/data-lock';
 import { crockfordFromDigest } from '@/lib/entity-ids';
+import { requireGm } from '@/lib/parties/access';
+import { hashesEqual } from '@/lib/parties/invite-crypto';
+import type { PartyDisplayRecord, PartyRecordV1 } from '@/lib/parties/record';
+import {
+  listPartyRecords,
+  readPartyRecord,
+  updateParty,
+} from '@/lib/parties/store';
+import type { DisplayLinkState } from '@/lib/parties/types';
 import { getSessionSecret } from '@/lib/session';
 import { readStoredUser } from '@/lib/user-schema';
 
-import { requireGm } from './access';
-import { hashesEqual } from './invite-crypto';
-import type { PartyDisplayRecord, PartyRecordV1 } from './record';
-import { listPartyRecords, readPartyRecord, updateParty } from './store';
-import type { DisplayLinkState } from './types';
+import {
+  DAY_MS,
+  DISPLAY_MAX_EXPIRY_DAYS,
+  DISPLAY_TOKEN_CHARS,
+  DISPLAY_TOKEN_GROUP,
+  LEGACY_TOKEN_RE,
+  TOKEN_CHAR_RE,
+  type DisplayExpiryDays,
+} from './policy';
 
 /**
  * ─── LANDMARK: DISPLAY TOKEN ──────────────────────────────────────────────
@@ -38,25 +51,6 @@ import type { DisplayLinkState } from './types';
  * экрана. Отзыв, архив стола, блокировка владельца и удаление партии
  * инвалидируют экран (fail closed).
  */
-
-/**
- * Токен — 16 символов Crockford base32 (80 бит), сгруппированные по четыре:
- * `ABCD-EFGH-JKMN-PQRS`. Такой код можно продиктовать и набрать на ТВ-пульте;
- * для bearer-ссылки с HMAC-производной и рейт-лимитом 80 бит достаточно.
- * Старые 43-символьные base64url ссылки продолжают разрешаться по хэшу, пока
- * их не перевыпустят.
- */
-export const DISPLAY_TOKEN_CHARS = 16;
-export const DISPLAY_TOKEN_GROUP = 4;
-export const DISPLAY_MAX_EXPIRY_DAYS = 365;
-
-const CROCKFORD_CHAR = '0-9A-HJKMNP-TV-Z';
-const LEGACY_TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
-const TOKEN_CHAR_RE = new RegExp(`^[${CROCKFORD_CHAR}]$`);
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-/** Длительность ссылки из тела запроса. `null` — до отзыва. */
-export type DisplayExpiryDays = number | null;
 
 export type PartyDisplayReason =
   'invalid_payload' | 'gm_required' | 'party_archived' | 'not_found';

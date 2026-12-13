@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Folder, MonitorPlay, Pencil, Trash2 } from 'lucide-react';
 
+import { renderModelFromDisplayView } from '@/components/display/scene-render';
 import { SceneSvg } from '@/components/scene/scene-svg';
 import {
   AlertDialog,
@@ -28,8 +29,6 @@ import {
   type SceneSummaryView,
 } from '@/lib/scene';
 import { cn } from '@/lib/utils';
-
-import { renderModelFromDisplayView } from './scene-render';
 
 /**
  * Что нужно карточке от сводки сцены. Мастер присылает `SceneSummaryView`,
