@@ -204,7 +204,7 @@ src/lib (session, storage, auth)    ← path and format validation
     Grants are restored only through the old→new character map built by the same
     import; unresolved refs become warnings, and invite hashes, display tokens
     and other members are not imported at all
-    ([`import-service.ts`](../src/lib/import-service.ts),
+    ([`import-service.ts`](../src/lib/transfer/import-service.ts),
     [`portable-table.ts`](../src/lib/portable-table.ts)).
 
 ## Authentication

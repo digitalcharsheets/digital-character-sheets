@@ -64,7 +64,7 @@ other roles through the admin API beyond the existing `totpEnabled` summary.
   httpOnly `__Host-dcs_sudo` cookie. The password is never read from the admin
   request body; the UI uses `sudoFetch`, gets `403 reason: sudo_required`, opens
   the shared dialog and retries once.
-- Invariants enforced by [`src/lib/admin-users.ts`](../src/lib/admin-users.ts):
+- Invariants enforced by [`src/lib/admin`](../src/lib/admin) (`users/` and `account/`):
   - you cannot demote or block your own account;
   - you cannot delete your own account from `/admin` (use `/settings`);
   - you cannot demote, block or delete the **last active administrator**;
@@ -253,5 +253,5 @@ skipped. See [testing.md](testing.md) for the commands.
 
 - [api.md](api.md) — admin endpoints and status codes
 - [data-storage.md](data-storage.md) — `user.json` fields and the login index
-- [`src/lib/admin-users.ts`](../src/lib/admin-users.ts),
+- [`src/lib/admin`](../src/lib/admin) (`index.ts`, `users/`, `account/`),
   [`src/lib/admin-bootstrap.ts`](../src/lib/admin-bootstrap.ts)

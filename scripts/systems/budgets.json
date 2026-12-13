@@ -21,37 +21,37 @@
       "path": "src/lib/scene/ops/edit.ts",
       "max": 1176,
       "reason": "редакторские операции сцены; переформат импортов при переносе в систему scene дал +1 строку — файл только уменьшается",
-      "removeBy": "этап 3 — scene core"
+      "removeBy": "волна 4 — отдельный split по решению владельца"
     },
     {
       "path": "src/lib/parties/docs.ts",
       "max": 1069,
       "reason": "документы/журнал стола разрезаются вместе с parties",
-      "removeBy": "этап 6 — parties split"
+      "removeBy": "волна 4 — отдельный split по решению владельца"
     },
     {
       "path": "src/components/scene/scene-canvas.tsx",
-      "max": 915,
-      "reason": "канвас сцены после переноса в components/scene и render model; файл только уменьшается",
-      "removeBy": "этап 4 — scene UI split"
+      "max": 911,
+      "reason": "канвас сцены; файл только уменьшается (сейчас 911)",
+      "removeBy": "волна 4 — отдельный split по решению владельца"
     },
     {
       "path": "src/lib/scene/validation/index.ts",
       "max": 835,
       "reason": "валидация сцены переезжает в scene",
-      "removeBy": "этап 3 — scene core"
+      "removeBy": "волна 4 — отдельный split по решению владельца"
     },
     {
       "path": "src/lib/portable-table.ts",
       "max": 880,
       "reason": "формат экспорта 4.1; переформат импортов при переносе в систему scene дал +1 строку — файл только уменьшается",
-      "removeBy": "этап 10 — manifest; волна 3 — transfer"
+      "removeBy": "волна 4 — отдельный split по решению владельца"
     },
     {
       "path": "src/lib/qr-codegen.ts",
       "max": 1055,
       "reason": "существующий размер; файл только уменьшается",
-      "removeBy": "волна 3 — при касании"
+      "removeBy": "волна 4 — отдельный split по решению владельца"
     }
   ]
 }

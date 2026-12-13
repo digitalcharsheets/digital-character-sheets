@@ -81,12 +81,13 @@ those dependencies are allowed.
 
 ## Consumers and dependencies
 
-The allowed dependencies are `kernel`, `identity`, `mail` and `games` (the
-plugin catalog contract). Today `admin-users.ts` also imports `characters`
-(share revocation and sheet list helpers) and `parties`, which are recorded as
-debt: the per-user sheet list can go through the characters entry, and the
-party cascade through the identity deletion flow. `components/admin` may use
-`lib/admin`, the kernel and the UI kit.
+The allowed dependencies are `kernel`, `identity`, `mail`, `characters`,
+`parties`, `games` (the plugin catalog contract) and `ui-kit` (the screens).
+The account-deletion flow deliberately cascades the user's tables through the
+parties entry and revokes the guest share links through the characters entry
+inside the same lock; that duplication of the identity deletion flow is
+recorded as debt above. `components/admin` uses the `@/lib/admin` entry, the
+kernel and the UI kit.
 
 ## Gates and tests
 

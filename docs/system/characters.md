@@ -34,7 +34,7 @@ characters provides the portable character shape they call.
 | Shape and rules | `src/lib/character-*.ts` — `schema`, `version`, `derive`, `revision`, `conflict`, `payload`, `order`, `portable`, `freshness`, `save-events`, `delete-error`, `quarantine`, `id` | Schema version and migrations, server-side derived values (ADR 0003), revision bookkeeping, section ordering, portable shape, freshness channel, delete error codes. |
 | History | [`src/lib/character-history.ts`](../../src/lib/character-history.ts) (402), `history-diff.ts` (544), `history-labels.ts` (268), `history-session.ts` (270), `history-types.ts` (165) | Diff model, keyed-array matching, truncation, session grouping, owner API and screen data. |
 | Shares | [`src/lib/shares.ts`](../../src/lib/shares.ts) (472), [`src/lib/shared-character.ts`](../../src/lib/shared-character.ts) | Guest links: token issue/revoke, permissions, 7/30/90-day lifetime, server-side filtering of hidden sections. |
-| Transfer boundary | [`src/lib/import-service.ts`](../../src/lib/import-service.ts) (555), [`src/lib/character-portable.ts`](../../src/lib/character-portable.ts) (55) | Import orchestration (owned by `transfer`, the file moves to `src/lib/transfer/` in wave 3) and the portable character shape that export/import call. |
+| Transfer boundary | [`src/lib/transfer/import-service.ts`](../../src/lib/transfer/import-service.ts) (555), [`src/lib/character-portable.ts`](../../src/lib/character-portable.ts) (55) | Import orchestration (owned by `transfer`, which calls the characters entry) and the portable character shape that export/import call. |
 | UI | [`src/components/sheets/`](../../src/components/sheets) (sheet shell, compact sidebar, notes, conditions, quest journal, narrative and shared views, state banners, sortable rows), `archive/` (page sections and the archive hook), [`src/context/character-context.tsx`](../../src/context/character-context.tsx) (643) + `src/context/characters/` (provider split: bootstrap, freshness, save pipeline) | Sheet and archive screens, and the client context that owns the unsaved draft and the save queue. |
 | Routes | `src/app/api/characters/**` (11 handlers), `/share/<token>` | List/create, read/save/delete, archive and restore, history, parties of a sheet, share link, order, trash. |
 
@@ -117,9 +117,6 @@ behaviour.
 
 ## Known debt
 
-- `import-service.ts` belongs to transfer (and is mapped there), but the file
-  still sits in `src/lib` next to the storage code and moves into
-  `src/lib/transfer/` later.
 - `character-context.tsx` keeps the provider, the draft and the save queue in
   one file (643 lines); the heavy effects already live in
   `src/context/characters/`, and the next split would be the draft state.

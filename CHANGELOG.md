@@ -25,7 +25,60 @@ but did not receive annotated release tags, so the tag history restarts with
 the scene fixes it announced were not actually applied; they are corrected in
 0.42.3.
 
+
 ## [Unreleased]
+
+### Added
+
+- **Public entries for the five remaining systems.** `characters`, `identity`,
+  `mail`, `admin` and `transfer` now have one import path each
+  (`@/lib/characters`, `@/lib/identity`, `@/lib/mail`, `@/lib/admin`,
+  `@/lib/transfer`; `characters` and `transfer` also have a client-safe
+  `shared.ts`). The systems map and the gate treat them as `enforced`; the
+  project-wide allowlist is empty, so a new cross-system import fails
+  `npm run verify`. [ADR 0010](docs/adr/0010-wave-3-boundaries.md) and D47
+  record the decision.
+- **One client data layer for the table screen.** `src/components/tables/data/`
+  (`use-table-resource`, `use-table-data`) is the only place the table panels
+  fetch data; `usePartyResource` stays the internal polling primitive and the
+  table page is a thin composition of sections.
+- **System pages for the five systems** (`docs/system/characters.md`,
+  `identity.md`, `mail.md`, `admin.md`, `transfer.md`) with responsibilities,
+  files, entries, invariants, dependencies, gates and known debt.
+
+### Changed
+
+- **The kernel no longer imports domain systems.** The sheet lookup moved to
+  the characters entry, the expired-trash sweep removes the journal by the
+  path the kernel owns, the own-account deletion handler and the TOTP failure
+  type moved to identity/security, the mail error helper moved to the mail
+  system, and the canonical email-address normaliser lives in the kernel.
+- **Large modules split below the 800-line budget:** `server-storage` (1 076),
+  `server-auth` (1 735), `admin-users` (1 189), `character-context` (1 686),
+  `login/page` (1 394), `archive/page` (865) and `tables/[id]/page` (813).
+  Behaviour, markup, texts and URLs are unchanged.
+- **Dependency map:** `identity` may depend on characters/parties/compliance
+  (account deletion cascades shares and tables, consents are recorded there),
+  `admin` on characters/parties, `transfer` on the games contract, and all
+  component systems on `ui-kit`. Cycles and deep imports are gate errors.
+
+### Fixed
+
+- **The plugin create form has its “Cancel” button again.** The shared wizard
+  refactor dropped the `onCancel` prop, so dnd5e/dh1/dh2 forms rendered no
+  cancel action next to the primary button.
+- **Visual suite is green end to end:** the docs and profile-menu baselines
+  were stale, the tablet scene-editor baseline predates the Hand tool, the
+  sandbox history depended on a reorder test mutating the shared fixture, and
+  the freshness test wrote into the seeded sheet. Baselines were re-shot
+  deliberately (host and plugin separately); no check was skipped.
+- **Flaky table-settings scenario** passed 3/3 runs under the full parallel
+  projector and is no longer reported as flaky.
+
+### Note
+
+- No HTTP API, data-schema, export-format 4.1, `PRIVACY_VERSION`, plugin SDK
+  or palette changes in this release.
 
 ## [0.46.0] - 2026-12-13
 

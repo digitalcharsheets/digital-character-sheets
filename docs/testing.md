@@ -524,9 +524,9 @@ The core shell is part of the screenshots, not just of the CSS:
   `/settings`, `/stats-editor`, `/admin`, `/admin/users`, `/admin/manage`, `/admin/mail`,
   `/reset-password`, `/verify-email`, errors and 404. The legal pages keep
   their text/version SHA: adding the ToC changed anchors, not the article.
-- The full suite is 533 project runs (363 unique cases) and 333 PNG baselines:
-  138 host (desktop 64, mobile 56, tablet 18) and 195 plugin (desktop-games
-  126, mobile-games 61, tablet-games 8). `npm run test:visual:update` rewrites baselines; update
+- The full suite is 617 project runs (4 skipped included) and 389 PNG
+  baselines: 194 host (desktop 102, mobile 67, tablet 25) and 195 plugin
+  (desktop-games 126, mobile-games 61, tablet-games 8). `npm run test:visual:update` rewrites baselines; update
   them deliberately after a shell/width/theme change, never to hide a diff.
 - `scripts/visual.sh` builds the app (unless `--skip-build`), starts a temporary
   production server with a temporary data directory, and runs Playwright.

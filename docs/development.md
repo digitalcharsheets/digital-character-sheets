@@ -174,7 +174,7 @@ heavy job; wall-clock, 2026-12-08. Visual runs use the default 4 workers.
 | `npm run test:visual:fast` | the same plus `next build` (~2.7 min) | ~6 min |
 | `npm run test:visual:games -- --skip-build` | 179 plugin-screen runs | ~6.5 min |
 | `npm run test:visual:host -- --skip-build` | 354 host-screen runs | ≈9–10 min (estimated from the full-run share) |
-| `npm run test:visual -- --skip-build` | 533 runs, 363 cases, 333 PNG baselines | ~16 min |
+| `npm run test:visual -- --skip-build` | 617 runs, 389 PNG baselines | ~16 min |
 | `npm run test:visual` | the same plus `next build` | ~19 min |
 | `npm run test:smoke` | 98 HTTP checks against a running server | ~10 s |
 | `npm run verify` | the full gate without visual | ~11–15 min |
