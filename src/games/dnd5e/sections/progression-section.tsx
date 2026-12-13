@@ -32,36 +32,18 @@ import {
 import { useCharacterContext, useTranslation } from '@/games/plugin-host';
 import { cn } from '@/lib/utils';
 
+import { DND_CLASS_NAMES } from '../classes';
 import { calculateLevelFromExp } from '../experience';
+import {
+  activeMulticlassLevel,
+  clampMulticlassLevel,
+  MULTICLASS_REQUIREMENTS,
+  syncMulticlassDisabled,
+  toggleMulticlass,
+  type MulticlassStats,
+  type ProgressionData,
+} from '../progression-rules';
 import type { DnDMulticlass } from '../types';
-
-// LANDMARK: MULTICLASS_REQUIREMENTS
-// Пороги мультикласса по правилам 5e: класс открывается, если соблюдены
-// требования и по основной, и по новой характеристике.
-type DnDStats = {
-  strength: number;
-  dexterity: number;
-  constitution: number;
-  intelligence: number;
-  wisdom: number;
-  charisma: number;
-};
-
-const MULTICLASS_REQUIREMENTS: Record<string, (stats: DnDStats) => boolean> = {
-  Artificer: (s) => s.intelligence >= 13,
-  Barbarian: (s) => s.strength >= 13,
-  Bard: (s) => s.charisma >= 13,
-  Cleric: (s) => s.wisdom >= 13,
-  Druid: (s) => s.wisdom >= 13,
-  Fighter: (s) => s.strength >= 13 || s.dexterity >= 13,
-  Monk: (s) => s.dexterity >= 13 && s.wisdom >= 13,
-  Paladin: (s) => s.strength >= 13 && s.charisma >= 13,
-  Ranger: (s) => s.dexterity >= 13 && s.wisdom >= 13,
-  Rogue: (s) => s.dexterity >= 13,
-  Sorcerer: (s) => s.charisma >= 13,
-  Warlock: (s) => s.charisma >= 13,
-  Wizard: (s) => s.intelligence >= 13,
-};
 
 // Внутренние имена классов английские (они же в данных листа); для UI
 // нужен ключ словаря, поэтому перевод идёт через отдельную карту.
@@ -80,8 +62,6 @@ const CLASS_TRANSLATION_KEYS: Record<string, string> = {
   Warlock: 'dnd.classWarlock',
   Wizard: 'dnd.classWizard',
 };
-
-const DND_CLASSES = Object.keys(CLASS_TRANSLATION_KEYS);
 
 const EditSaveButton = ({
   editing,
@@ -116,14 +96,6 @@ const EditSaveButton = ({
   );
 };
 
-export interface ProgressionData {
-  characterClass: string;
-  level: number;
-  experiencePoints: number;
-  isMulticlass: boolean;
-  multiclasses: DnDMulticlass[];
-}
-
 interface ProgressionSectionProps {
   /**
    * Префикс для `id`: нужен, когда секция рендерится ещё и в листе
@@ -138,9 +110,17 @@ interface ProgressionSectionProps {
   isProgressionEditing: boolean;
   setIsProgressionEditing: React.Dispatch<React.SetStateAction<boolean>>;
   handleSaveProgression: () => void;
-  stats: DnDStats;
+  stats: MulticlassStats;
   /** Немедленно сохраняет опыт и уровень (кнопка Add и ввод в поле опыта). */
   onPersistExperience: (experiencePoints: number, level: number) => void;
+  /**
+   * Немедленно сохраняет флаг мультикласса: тумблер виден и вне режима
+   * редактирования, а значит не может ждать кнопку Save.
+   */
+  onPersistProgression?: (patch: {
+    isMulticlass: boolean;
+    multiclasses: DnDMulticlass[];
+  }) => void;
 }
 
 export function DndProgressionSection({
@@ -153,6 +133,7 @@ export function DndProgressionSection({
   handleSaveProgression,
   stats,
   onPersistExperience,
+  onPersistProgression,
   idPrefix,
 }: ProgressionSectionProps) {
   const idp = idPrefix ? `${idPrefix}-` : '';
@@ -174,33 +155,13 @@ export function DndProgressionSection({
   );
 
   React.useEffect(() => {
-    if (
-      progressionData.multiclasses &&
-      progressionData.multiclasses.length > 0
-    ) {
-      const maxTotalMcAllowed = Math.max(0, progressionData.level - 1);
-      let sum = 0;
-
-      const updated = progressionData.multiclasses.map((m) => {
-        sum += m.level;
-        const isDisabled = sum > maxTotalMcAllowed;
-        return { ...m, isDisabled };
-      });
-
-      const isDifferent = updated.some(
-        (m, i) => m.isDisabled !== progressionData.multiclasses[i].isDisabled,
-      );
-      if (isDifferent) {
-        setProgressionData((prev) => ({ ...prev, multiclasses: updated }));
-      }
-    }
+    setProgressionData((prev) => {
+      const synced = syncMulticlassDisabled(prev);
+      return synced === prev ? prev : synced;
+    });
   }, [progressionData.level, progressionData.multiclasses, setProgressionData]);
 
-  const activeMcLevelSum =
-    progressionData.multiclasses?.reduce(
-      (sum, mc) => sum + (mc.isDisabled ? 0 : mc.level),
-      0,
-    ) || 0;
+  const activeMcLevelSum = activeMulticlassLevel(progressionData);
   const mainClassLevel = progressionData.isMulticlass
     ? Math.max(1, progressionData.level - activeMcLevelSum)
     : progressionData.level;
@@ -211,7 +172,7 @@ export function DndProgressionSection({
   ) => {
     const isMulticlassSelect = currentIndex >= 0;
 
-    return DND_CLASSES.map((c) => {
+    return DND_CLASS_NAMES.map((c) => {
       const meetsRequirements = isMulticlassSelect
         ? (MULTICLASS_REQUIREMENTS[c]?.(stats) ?? true)
         : true;
@@ -363,11 +324,19 @@ export function DndProgressionSection({
                     checked={progressionData.isMulticlass}
                     onCheckedChange={(v) => {
                       const isChecked = !!v;
-                      setProgressionData({
-                        ...progressionData,
-                        isMulticlass: isChecked,
-                      });
+                      const next = toggleMulticlass(
+                        progressionData,
+                        isChecked,
+                        stats,
+                      );
+                      setProgressionData(next);
                       if (isChecked) setIsMulticlassOpen(true);
+                      // Тумблер работает и в режиме чтения: сохраняем сразу,
+                      // иначе после перезагрузки он выглядел бы сломанным.
+                      onPersistProgression?.({
+                        isMulticlass: next.isMulticlass,
+                        multiclasses: next.multiclasses,
+                      });
                     }}
                     onClick={(e) => e.stopPropagation()}
                   />
@@ -405,33 +374,15 @@ export function DndProgressionSection({
                                 type="number"
                                 aria-label={t('dnd.classLevel')}
                                 value={mc.level}
-                                onChange={(e) => {
-                                  const rawVal = parseInt(e.target.value) || 1;
-                                  const n = [...progressionData.multiclasses];
-                                  const otherMcSum =
-                                    progressionData.multiclasses.reduce(
-                                      (sum, m, i) =>
-                                        i === idx ? sum : sum + m.level,
-                                      0,
-                                    );
-                                  const maxTotalMcAllowed = Math.max(
-                                    0,
-                                    progressionData.level - 1,
-                                  );
-                                  const maxAllowed = Math.max(
-                                    1,
-                                    maxTotalMcAllowed - otherMcSum,
-                                  );
-                                  const newMcLevel = Math.max(
-                                    1,
-                                    Math.min(maxAllowed, rawVal),
-                                  );
-                                  n[idx].level = newMcLevel;
-                                  setProgressionData({
-                                    ...progressionData,
-                                    multiclasses: n,
-                                  });
-                                }}
+                                onChange={(e) =>
+                                  setProgressionData((prev) =>
+                                    clampMulticlassLevel(
+                                      prev,
+                                      idx,
+                                      parseInt(e.target.value, 10) || 1,
+                                    ),
+                                  )
+                                }
                                 className="h-8 w-16 text-center"
                               />
                               <Button
@@ -485,7 +436,7 @@ export function DndProgressionSection({
                             progressionData.characterClass,
                             ...progressionData.multiclasses.map((m) => m.class),
                           ];
-                          const avail = DND_CLASSES.filter(
+                          const avail = DND_CLASS_NAMES.filter(
                             (c) =>
                               !used.includes(c) &&
                               (MULTICLASS_REQUIREMENTS[c]?.(stats) ?? true),

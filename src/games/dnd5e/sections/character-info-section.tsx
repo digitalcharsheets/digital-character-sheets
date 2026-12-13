@@ -307,14 +307,42 @@ export const DndCharacterInfoSection = React.forwardRef<
   const [headerData, setHeaderData] =
     React.useState<HeaderData>(initialHeaderData);
   const [isHeaderEditing, setIsHeaderEditing] = React.useState(false);
+  /**
+   * Снимок полей на момент входа в редактирование. Сохраняем только
+   * изменённые поля: иначе карточка отправляла и свою старую копию заметок,
+   * затирая текст, сохранённый панелью «Заметки» (её правка обновляет
+   * `character.notes`, но локальный черновик карточки её не видел).
+   */
+  const baselineRef = React.useRef({
+    name: initialName,
+    header: initialHeaderData,
+  });
 
+  // Обновляем черновик из свежего листа, пока пользователь не редактирует:
+  // после сохранения другой панели поля должны отражать актуальные данные.
   React.useEffect(() => {
+    if (isHeaderEditing) return;
     setName(initialName);
     setHeaderData(initialHeaderData);
-  }, [characterId]);
+  }, [characterId, initialName, initialHeaderData, isHeaderEditing]);
+
+  const handleStartEditing = React.useCallback(() => {
+    baselineRef.current = { name, header: { ...headerData } };
+    setIsHeaderEditing(true);
+  }, [name, headerData]);
 
   const handleSaveHeader = React.useCallback(() => {
-    updateCharacter(characterId, { name, ...headerData });
+    const baseline = baselineRef.current;
+    const patch: Partial<HeaderData> & { name?: string } = {};
+    if (name !== baseline.name) patch.name = name;
+    for (const key of Object.keys(headerData) as (keyof HeaderData)[]) {
+      if (headerData[key] !== baseline.header[key]) {
+        patch[key] = headerData[key];
+      }
+    }
+    if (Object.keys(patch).length > 0) {
+      updateCharacter(characterId, patch);
+    }
     setIsHeaderEditing(false);
   }, [characterId, name, headerData, updateCharacter]);
 
@@ -350,7 +378,7 @@ export const DndCharacterInfoSection = React.forwardRef<
             {(showEditButtons || isHeaderEditing) && (
               <EditSaveButton
                 editing={isHeaderEditing}
-                onEdit={() => setIsHeaderEditing(true)}
+                onEdit={handleStartEditing}
                 onSave={handleSaveHeader}
               />
             )}

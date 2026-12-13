@@ -174,6 +174,7 @@ export const DndSheet = React.forwardRef<any, DndSheetProps>(
     const characterInfoRef = React.useRef<{ saveAll: () => void }>(null);
     const combatRef = React.useRef<{ saveAll: () => void }>(null);
     const boonsRef = React.useRef<{ saveAll: () => void }>(null);
+    const spellsRef = React.useRef<{ saveAll: () => void }>(null);
 
     const [isProgressionEditing, setIsProgressionEditing] =
       React.useState(false);
@@ -313,6 +314,7 @@ export const DndSheet = React.forwardRef<any, DndSheetProps>(
       attunementRef.current?.saveAll();
       inventoryRef.current?.saveAll();
       boonsRef.current?.saveAll();
+      spellsRef.current?.saveAll();
     }, [
       isProgressionEditing,
       isStatsEditing,
@@ -473,6 +475,9 @@ export const DndSheet = React.forwardRef<any, DndSheetProps>(
               handleSaveProgression={handleSaveProgression}
               stats={stats}
               onPersistExperience={handlePersistExperience}
+              onPersistProgression={(patch) =>
+                updateCharacter(character.id, patch)
+              }
             />
             {(progressionData.level >= 20 ||
               character.allowDivineBoonsBeforeLevel20) && (
@@ -768,6 +773,7 @@ export const DndSheet = React.forwardRef<any, DndSheetProps>(
         </div>
         <div className="flex flex-col gap-8">
           <DndSpellsSection
+            ref={spellsRef}
             characterId={character.id}
             initialSpells={character.spells || []}
             initialSpellSlots={character.spellSlots}

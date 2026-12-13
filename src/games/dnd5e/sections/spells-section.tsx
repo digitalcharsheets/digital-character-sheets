@@ -94,18 +94,24 @@ interface SpellsSectionProps {
   proficiencyBonus?: number;
 }
 
-export function DndSpellsSection({
-  characterId,
-  initialSpells,
-  initialSpellSlots,
-  isCompactView,
-  isPhoneView,
-  activeCompactSection,
-  initialSpellcastingEntries,
-  stats,
-  proficiencyBonus,
-  idPrefix,
-}: SpellsSectionProps) {
+export const DndSpellsSection = React.forwardRef<
+  { saveAll: () => void },
+  SpellsSectionProps
+>(function DndSpellsSection(
+  {
+    characterId,
+    initialSpells,
+    initialSpellSlots,
+    isCompactView,
+    isPhoneView,
+    activeCompactSection,
+    initialSpellcastingEntries,
+    stats,
+    proficiencyBonus,
+    idPrefix,
+  },
+  ref,
+) {
   const idp = idPrefix ? `${idPrefix}-` : '';
   const { updateCharacter, showEditButtons, hideNotes } = useCharacterContext();
   const { t } = useTranslation();
@@ -123,7 +129,14 @@ export function DndSpellsSection({
   const [isSpellcastingEditing, setIsSpellcastingEditing] =
     React.useState(false);
 
+  // Синхронизация с сервером только вне редактирования. Пропсы приходят
+  // новыми массивами после любого сохранения, а кнопки ячеек и автосохранение
+  // заклинательских записей пишут в контекст прямо из этого режима — эффект
+  // без проверки возвращал введённое имя/флаг «подготовлено» к сохранённому.
+  const isAnySpellEditing = editingLevel !== null || isSpellcastingEditing;
+
   React.useEffect(() => {
+    if (isAnySpellEditing) return;
     setSpells(initialSpells);
     setSpellSlots(initialSpellSlots || DEFAULT_SLOTS);
     setSpellcastingEntries(initialSpellcastingEntries || []);
@@ -132,6 +145,7 @@ export function DndSpellsSection({
     initialSpells,
     initialSpellSlots,
     initialSpellcastingEntries,
+    isAnySpellEditing,
   ]);
 
   // Формулы атаки и DC — из `derive`: у листа, секции и сервера один источник.
@@ -184,6 +198,21 @@ export function DndSpellsSection({
   const handleSaveSpellcasting = React.useCallback(() => {
     setIsSpellcastingEditing(false);
   }, []);
+
+  // Хостовый «сохранить всё» (уход со страницы, история, гостевая ссылка)
+  // обязан забрать и открытый редактор заклинаний: без этого введённые имена,
+  // флаги и ячейки терялись при навигации.
+  React.useImperativeHandle(
+    ref,
+    () => ({
+      saveAll: () => {
+        if (editingLevel === null) return;
+        updateCharacter(characterId, { spells, spellSlots });
+        setEditingLevel(null);
+      },
+    }),
+    [characterId, editingLevel, spells, spellSlots, updateCharacter],
+  );
 
   const renderSpellBox = (level: number, title: string) => {
     const levelSpells = spells.filter((s) => s.level === level);
@@ -340,15 +369,18 @@ export function DndSpellsSection({
                       </Label>
                       <Textarea
                         defaultValue={spell.notes || ''}
-                        onBlur={(e) =>
-                          setSpells(
-                            spells.map((s) =>
-                              s.id === spell.id
-                                ? { ...s, notes: e.target.value }
-                                : s,
-                            ),
-                          )
-                        }
+                        onBlur={(e) => {
+                          const updated = spells.map((s) =>
+                            s.id === spell.id
+                              ? { ...s, notes: e.target.value }
+                              : s,
+                          );
+                          setSpells(updated);
+                          // Остальные заметки листа (предметы, настройка,
+                          // записи заклинателя) пишутся на blur сразу; без
+                          // этого текст жил до перезагрузки и пропадал.
+                          updateCharacter(characterId, { spells: updated });
+                        }}
                         placeholder={t('common.addNotes')}
                         className="mt-2 min-h-[100px] text-sm"
                       />
@@ -651,4 +683,4 @@ export function DndSpellsSection({
       </CollapsibleContent>
     </Collapsible>
   );
-}
+});

@@ -304,10 +304,10 @@ export function CompanionSheet({
   const combatStats = React.useMemo(
     () => ({
       armorClass: companion.armorClass,
-      speed:
-        typeof companion.speed === 'string'
-          ? parseInt(companion.speed) || 30
-          : companion.speed,
+      // Скорость спутника в схеме — строка (shortString): «5 ft, fly 60 ft».
+      // parseInt здесь терял хвост и отдавал секции число, из-за чего PUT
+      // отклонялся валидацией как «speed: expected string, received number».
+      speed: companion.speed ?? '30',
       hitPoints: companion.hitPoints || { current: 10, max: 10 },
       temporaryHitPoints: companion.temporaryHitPoints || 0,
       deathSaves: companion.deathSaves || { successes: 0, failures: 0 },
@@ -413,14 +413,14 @@ export function CompanionSheet({
           ).map((key) => (
             <div key={key} className="flex items-center gap-2">
               <Checkbox
-                id={`show-${key}`}
+                id={`show-${companion.id}-${key}`}
                 checked={show[key as keyof typeof show]}
                 onCheckedChange={() =>
                   toggleVisibility(key as keyof typeof show)
                 }
               />
               <Label
-                htmlFor={`show-${key}`}
+                htmlFor={`show-${companion.id}-${key}`}
                 className="cursor-pointer text-sm capitalize"
               >
                 {t(SECTION_LABELS[key])}
@@ -435,7 +435,7 @@ export function CompanionSheet({
           <div className="flex flex-col items-stretch gap-6 md:flex-row">
             {show.progression && (
               <DndProgressionSection
-                idPrefix="companion"
+                idPrefix={`companion-${companion.id}`}
                 progressionData={progressionData}
                 setProgressionData={setProgressionData}
                 expToCount={expToCount}
@@ -445,12 +445,13 @@ export function CompanionSheet({
                 handleSaveProgression={handleSaveProgression}
                 stats={stats}
                 onPersistExperience={handlePersistExperience}
+                onPersistProgression={(patch) => onUpdate(patch)}
               />
             )}
 
             {show.divineBoons && (
               <DndDivineBoonsSection
-                idPrefix="companion"
+                idPrefix={`companion-${companion.id}`}
                 ref={boonsRef}
                 characterId={`companion-${companion.id}`}
                 initialBoons={companion.divineBoons || []}
@@ -461,7 +462,7 @@ export function CompanionSheet({
 
             {show.info && (
               <DndCharacterInfoSection
-                idPrefix="companion"
+                idPrefix={`companion-${companion.id}`}
                 ref={characterInfoRef}
                 characterId={`companion-${companion.id}`}
                 initialName={companion.name}
@@ -485,7 +486,7 @@ export function CompanionSheet({
           <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-12">
             {show.stats && (
               <DndStatsSection
-                idPrefix="companion"
+                idPrefix={`companion-${companion.id}`}
                 characterId={`companion-${companion.id}`}
                 stats={stats}
                 setStats={setStats}
@@ -512,7 +513,7 @@ export function CompanionSheet({
 
             {show.stats && (
               <DndSavesSkillsSection
-                idPrefix="companion"
+                idPrefix={`companion-${companion.id}`}
                 characterId={`companion-${companion.id}`}
                 savingThrows={savingThrows}
                 setSavingThrows={setSavingThrows}
@@ -535,7 +536,7 @@ export function CompanionSheet({
 
             {show.combat && (
               <DndCombatSection
-                idPrefix="companion"
+                idPrefix={`companion-${companion.id}`}
                 key={`combat-${companion.id}`}
                 ref={combatRef}
                 characterId={`companion-${companion.id}`}
@@ -561,13 +562,15 @@ export function CompanionSheet({
                 manualHitDice={companion.hitDice || 'None'}
                 onManualHitDiceChange={(value) => onUpdate({ hitDice: value })}
                 onLongRest={() => onUpdate(longRestPatch(companion))}
+                hideAttacks={!show.attacks}
+                hideHitDice={!show.hitDice}
               />
             )}
 
             <div className="space-y-6 md:col-span-3">
               {show.narrative && (
                 <DndNarrativeSection
-                  idPrefix="companion"
+                  idPrefix={`companion-${companion.id}`}
                   ref={narrativeRef}
                   characterId={`companion-${companion.id}`}
                   initialData={{
@@ -584,13 +587,13 @@ export function CompanionSheet({
               {show.inventory && (
                 <>
                   <DndAttunementSection
-                    idPrefix="companion"
+                    idPrefix={`companion-${companion.id}`}
                     ref={attunementRef}
                     characterId={`companion-${companion.id}`}
                     initialItems={companion.attunementItems || []}
                   />
                   <DndInventorySection
-                    idPrefix="companion"
+                    idPrefix={`companion-${companion.id}`}
                     ref={inventoryRef}
                     characterId={`companion-${companion.id}`}
                     initialCurrency={
@@ -611,7 +614,7 @@ export function CompanionSheet({
 
           {show.spells && (
             <DndSpellsSection
-              idPrefix="companion"
+              idPrefix={`companion-${companion.id}`}
               characterId={`companion-${companion.id}`}
               initialSpells={companion.spells || []}
               initialSpellSlots={companion.spellSlots}

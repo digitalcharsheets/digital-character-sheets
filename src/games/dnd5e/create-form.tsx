@@ -48,6 +48,7 @@ import { hitDieForClass } from './classes';
 import { createDnd5eDefaults } from './defaults';
 import { abilityModifier } from './derive';
 import { calculateLevelFromExp } from './experience';
+import { formNumber } from './form-values';
 
 // Map internal English names to translation keys
 const RACE_TRANSLATION_KEYS: Record<string, string> = {
@@ -323,16 +324,19 @@ export function DndCharacterForm({
   const watchedCon = form.watch('constitution');
   const watchedClass = form.watch('characterClass');
 
+  // Уровень — производная от опыта, поэтому показываем его прямо от
+  // наблюдаемого опыта: `setValue('level')` сам по себе не перерисовывает
+  // строку «Level (Auto-calculated)», и она застревала на 1.
+  const derivedLevel = calculateLevelFromExp(formNumber(watchedExp, 0));
+
   React.useEffect(() => {
-    if (watchedExp !== undefined) {
-      form.setValue('level', calculateLevelFromExp(watchedExp));
-    }
-  }, [watchedExp, form]);
+    form.setValue('level', derivedLevel);
+  }, [derivedLevel, form]);
 
   React.useEffect(() => {
     if (form.getValues('level') !== 1) return;
     // HP первого уровня = максимум кости класса + мод Тел (PHB).
-    const conMod = abilityModifier(watchedCon);
+    const conMod = abilityModifier(formNumber(watchedCon, 10));
     form.setValue('max', Math.max(1, hitDieForClass(watchedClass) + conMod));
   }, [watchedClass, watchedCon, form]);
 
@@ -426,7 +430,7 @@ export function DndCharacterForm({
                     {t('dnd.levelAutoCalculated')}
                   </Label>
                   <div className="border-input bg-muted flex h-10 w-full items-center rounded-md border px-3 py-2 text-sm font-bold">
-                    {form.getValues('level')}
+                    {derivedLevel}
                   </div>
                 </div>
                 <FormField

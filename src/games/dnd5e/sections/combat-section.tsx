@@ -28,6 +28,7 @@ import { cn } from '@/lib/utils';
 
 import { DND_CLASS_NAMES, hitDieForClass } from '../classes';
 import { abilityModifier, spellAttackBonus, spellSaveDc } from '../derive';
+import { formatSpeed } from '../form-values';
 import {
   DAMAGE_TYPE_LABEL_KEYS,
   DND_DAMAGE_TYPES,
@@ -72,7 +73,13 @@ const EditSaveButton = ({
 
 interface CombatStats {
   armorClass: number;
-  speed: number;
+  /**
+   * У персонажа скорость — целое в футах, у спутника — строка вида
+   * «5 ft, fly 60 ft» (schema.ts: `speed` спутника = shortString). Секция
+   * обязана хранить оба варианта, иначе сохранение спутника отправляло в
+   * `companions[].speed` число и сервер отвечал 400.
+   */
+  speed: number | string;
   /** Бонус инициативы сверх модификатора Ловкости (Alert и т.п.). */
   initiative: number;
   hitPoints: { current: number; max: number };
@@ -111,6 +118,10 @@ interface CombatSectionProps {
   onManualHitDiceChange?: (value: string) => void;
   /** Долгий отдых: применяет эффекты PHB в родителе (лист или спутник). */
   onLongRest?: () => void;
+  /** Скрыть карточку костей хитов: у спутника её включает showHitDice. */
+  hideHitDice?: boolean;
+  /** Скрыть карточку атак: у спутника её включает showAttacks. */
+  hideAttacks?: boolean;
 }
 
 export const DndCombatSection = React.forwardRef<
@@ -136,6 +147,8 @@ export const DndCombatSection = React.forwardRef<
       manualHitDice,
       onManualHitDiceChange,
       onLongRest,
+      hideHitDice,
+      hideAttacks,
     },
     ref,
   ) => {
@@ -177,7 +190,20 @@ export const DndCombatSection = React.forwardRef<
     const [isSpellcastingEditing, setIsSpellcastingEditing] =
       React.useState(false);
 
+    // Пока открыт хотя бы один редактор, локальный черновик нельзя
+    // перетирать пропсами. Родитель передаёт `initialCombatStats` новым
+    // объектом на каждый рендер, а автосохранение соседнего поля (например,
+    // заметок HP) обновляет контекст — эффект ниже возвращал черновик к
+    // сохранённым значениям прямо во время редактирования.
+    const isAnyEditing =
+      isCombatStatsEditing ||
+      isHpEditing ||
+      isAttacksEditing ||
+      isResourcesEditing ||
+      isSpellcastingEditing;
+
     React.useEffect(() => {
+      if (isAnyEditing) return;
       setCombatStats(initialCombatStats);
       setExhaustion(initialExhaustion);
       setHitDiceUsed(initialHitDiceUsed);
@@ -203,6 +229,7 @@ export const DndCombatSection = React.forwardRef<
       initialAttacks,
       initialCombatResources,
       initialSpellcastingEntries,
+      isAnyEditing,
     ]);
 
     React.useEffect(() => {
@@ -319,6 +346,7 @@ export const DndCombatSection = React.forwardRef<
       characterId,
       combatStats.armorClass,
       combatStats.speed,
+      combatStats.initiative,
       updateCharacter,
     ]);
     const handleSaveHp = React.useCallback(() => {
@@ -635,20 +663,34 @@ export const DndCombatSection = React.forwardRef<
                 {t('dnd.speed')}
               </Label>
               {isCombatStatsEditing ? (
-                <Input
-                  type="number"
-                  aria-label={t('dnd.speed')}
-                  value={combatStats.speed === 0 ? '' : combatStats.speed}
-                  onChange={(e) =>
-                    setCombatStats({
-                      ...combatStats,
-                      speed: parseInt(e.target.value) || 0,
-                    })
-                  }
-                  className="h-9 w-full text-center"
-                />
+                typeof combatStats.speed === 'string' ? (
+                  <Input
+                    type="text"
+                    aria-label={t('dnd.speed')}
+                    value={combatStats.speed}
+                    onChange={(e) =>
+                      setCombatStats({ ...combatStats, speed: e.target.value })
+                    }
+                    className="h-9 w-full text-center"
+                  />
+                ) : (
+                  <Input
+                    type="number"
+                    aria-label={t('dnd.speed')}
+                    value={combatStats.speed === 0 ? '' : combatStats.speed}
+                    onChange={(e) =>
+                      setCombatStats({
+                        ...combatStats,
+                        speed: parseInt(e.target.value) || 0,
+                      })
+                    }
+                    className="h-9 w-full text-center"
+                  />
+                )
               ) : (
-                <div className="text-sm font-bold">{combatStats.speed}ft</div>
+                <div className="text-sm font-bold">
+                  {formatSpeed(combatStats.speed)}
+                </div>
               )}
             </div>
           </CardContent>
@@ -1033,7 +1075,10 @@ export const DndCombatSection = React.forwardRef<
           </CardContent>
         </Card>
 
-        <Card id={`${idp}hit-dice-card`}>
+        <Card
+          id={`${idp}hit-dice-card`}
+          className={hideHitDice ? 'hidden' : undefined}
+        >
           <CardHeader className="flex flex-row items-center justify-between px-4 pt-2 pb-2">
             <CardTitle className="text-muted-foreground text-10px font-bold tracking-tight uppercase">
               {t('dnd.hitDice')}
@@ -1124,7 +1169,10 @@ export const DndCombatSection = React.forwardRef<
           </CardContent>
         </Card>
 
-        <Card id={`${idp}attacks-and-spellcasting-box`}>
+        <Card
+          id={`${idp}attacks-and-spellcasting-box`}
+          className={hideAttacks ? 'hidden' : undefined}
+        >
           <CardHeader className="flex flex-row items-center justify-between px-4 pt-2 pb-2">
             <CardTitle className="text-muted-foreground text-10px font-bold tracking-tight uppercase">
               {t('dnd.attacksAndSpellcasting')}

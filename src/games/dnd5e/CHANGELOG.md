@@ -9,6 +9,39 @@ plugin. The format follows
 when the stored character format changes, and the migration is listed with the
 release that introduced it.
 
+## [1.25.1] - 2026-12-13
+
+### Fixed
+
+- Saving a companion's Combat Stats no longer fails with 400: the section kept
+  the companion's `speed` as a parsed number while the schema stores a string
+  ("5 ft, fly 60 ft"), so every such save was rejected and the companion's text
+  was lost. The speed field now keeps a string when the stored value is a
+  string, and the sheet shows the full text instead of `5ft`.
+- Combat Stats edits are no longer reverted: the Save callback was missing
+  `initiative` in its dependency list, so changing only the initiative bonus
+  wrote the stale value. The section also stopped overwriting open drafts
+  (HP, attacks, resources, spellcasting) whenever a sibling autosave
+  re-rendered the parent.
+- Spell list edits (renamed or added spells, prepared flags) survive the
+  spell-slot +/- buttons; the section used to reseed its local list from props
+  on every save of the same card and lost the draft. The spell-notes popover now
+  saves on blur instead of writing only to local state, and the host's
+  "save all" (history, share link, navigation) now flushes an open spell
+  editor.
+- The create form calculates the level from experience and the first-level Hit
+  Points from Constitution: `watch` returns the raw string of a number input,
+  so the helpers treated it as empty and the level box stuck at 1 while Max HP
+  ignored the ability modifier.
+- The multiclass toggle persists immediately when used outside edit mode,
+  clears the class list on disable and adds a first eligible class on enable —
+  otherwise the server invariant rejected the sheet and the toggle silently
+  reverted.
+- Character Info saves only the fields changed in that edit session, so saving
+  the card no longer overwrites notes written in the Notes panel with a stale
+  copy. Companion sub-sections and "show section" toggles now have unique DOM
+  ids, and unchecking "Attacks" or "Hit Dice" actually hides those cards.
+
 ## [1.25.0] - 2026-12-13
 
 ### Changed
