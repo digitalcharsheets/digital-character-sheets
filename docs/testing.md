@@ -854,8 +854,9 @@ These run by hand against a built server and are not part of `npm run verify`:
 2. line endings: LF in the index and the working tree (`npm run eol:check`);
 3. Prettier check;
 4. ESLint, plugin boundaries, core purity and reverse imports; the systems gate
-   (`npm run systems:check` — imports between kernel/scene/display/parties/
-   api-contract, cycles and file budgets); regenerate the plugin
+   (`npm run systems:check` — imports between all fourteen systems, cycles
+   and file budgets; five systems are enforced today: kernel, scene, display,
+   parties, api-contract); regenerate the plugin
    registry/dictionaries from the manifests (the files are not tracked); build
    icons (`npm run icons:build`) and check the UI kit docs
    (`scripts/ui/kit-doc.mjs --check`); check that `docs/meta.json` matches the
@@ -880,9 +881,12 @@ These run by hand against a built server and are not part of `npm run verify`:
 ### Systems and file-size gate
 
 `npm run systems:check` (`scripts/systems/check.mjs`) makes the boundaries in
-[systems.md](systems.md) visible to the gate: which files belong to `kernel`,
-`scene`, `display`, `parties` and `api-contract`, what each system may import and
-which files are its public entries. It fails on four things:
+[systems.md](systems.md) visible to the gate: which files belong to each of the
+fourteen systems, what each system may import and which files are its public
+entries. Enforced today: `kernel`, `scene`, `display`, `parties`,
+`api-contract`; the rest are documented and join the gate in wave 3. The
+project-wide allowlist is down to three legacy kernel edges (characters,
+identity, mail), all with `reason` and `removeBy`. It fails on four things:
 
 1. an import from one system into a system that is not in its `mayDependOn`;
 2. an import into another system that bypasses its `publicEntries` (a deep
