@@ -110,10 +110,15 @@ storage, query and policy; handlers stay thin adapters. On the client, hooks
 
 ## Gates
 
-Only general checks apply: unit tests (`tests/unit/api/parties-*.test.ts`, the
-party support builders) and visual regression cover behaviour; `plugins:imports`
-and `plugins:purity` keep the kernel free of game knowledge; `npm run verify`
-runs lint, typecheck, unit and layout. No check enforces the parties boundary.
+- `npm run systems:check` (`scripts/systems/`) enforces the parties boundary:
+  the system is `enforced` in `systems.json` with `mayDependOn` equal to kernel,
+  scene, characters, the plugin contract and the UI kit. A `deep` import from
+  another system into party internals and the `parties → transfer` edge are
+  currently in `allowlist.json` with a ceiling and a removal deadline.
+- Unit tests (`tests/unit/api/parties-*.test.ts`, the party support builders) and
+  visual regression cover behaviour; `plugins:imports` and `plugins:purity` keep
+  the kernel free of game knowledge; `npm run verify` runs lint, typecheck, unit
+  and layout.
 
 ## Known debt
 

@@ -39,6 +39,7 @@ npm run test:integration    # mail integration tests only (~15 s)
 npm run test:changed        # Vitest for files affected by the current diff
 npm run test:plugin -- dh1  # unit tests of one plugin (id, fixture name or path)
 npm run test:layout         # host test layout: 400-line limit and game placement
+npm run systems:check       # system boundaries (imports, cycles) and file budgets
 npm run plugins:layout      # plugin folder skeleton and test naming
 npm run plugins:conformance # manifest ↔ module contract for every plugin
 npm run deadcode:check      # dead exports / files without importers
@@ -852,9 +853,11 @@ These run by hand against a built server and are not part of `npm run verify`:
 1. lockfile check (`npm ci --dry-run`);
 2. line endings: LF in the index and the working tree (`npm run eol:check`);
 3. Prettier check;
-4. ESLint, plugin boundaries, core purity and reverse imports; regenerate the
-   plugin registry/dictionaries from the manifests (the files are not tracked);
-   build icons (`npm run icons:build`) and check the UI kit docs
+4. ESLint, plugin boundaries, core purity and reverse imports; the systems gate
+   (`npm run systems:check` — imports between kernel/scene/display/parties/
+   api-contract, cycles and file budgets); regenerate the plugin
+   registry/dictionaries from the manifests (the files are not tracked); build
+   icons (`npm run icons:build`) and check the UI kit docs
    (`scripts/ui/kit-doc.mjs --check`); check that `docs/meta.json` matches the
    map in `docs/README.md`; test layout (`npm run test:layout`) and plugin
    layout (`npm run plugins:layout`); legal scan (`scripts/legal/scan.mjs`) —
@@ -873,6 +876,32 @@ These run by hand against a built server and are not part of `npm run verify`:
 8. production build and the presence of the `404`/`500` artifacts;
 9. HTTP smoke test against a temporary server, including `/docs` (200),
    `/docs/no-such-page` (404) and `/api/search` (JSON results).
+
+### Systems and file-size gate
+
+`npm run systems:check` (`scripts/systems/check.mjs`) makes the boundaries in
+[systems.md](systems.md) visible to the gate: which files belong to `kernel`,
+`scene`, `display`, `parties` and `api-contract`, what each system may import and
+which files are its public entries. It fails on four things:
+
+1. an import from one system into a system that is not in its `mayDependOn`;
+2. an import into another system that bypasses its `publicEntries` (a deep
+   import, e.g. `@/lib/parties/scenes` instead of the parties entry);
+3. a cycle: a strongly connected group of enforced systems;
+4. a file over its budget: new files are capped by `defaultMaxLines` (800),
+   and the existing large files listed in `budgets.json` may only shrink.
+
+Config lives in `scripts/systems/`: `systems.json` (paths, allowed
+dependencies, public entries), `allowlist.json` (legacy violations with `max`,
+`reason` and `removeBy`) and `budgets.json` (line ceilings, scope, exceptions).
+The ratchet is strict: a violation without an allowlist entry fails, a count
+above `max` fails, an allowlist entry that is no longer used fails (remove it),
+an exception for a file that is gone or already under the default budget fails,
+and shrinking the debt lets the next commit lower `max`. Fix the code by moving
+it to the owning system or importing through the public entry; paying the debt
+in the same change is preferred, an allowlist entry is for work that cannot land
+in this PR. `node scripts/systems/check.mjs --json` prints the same report as
+JSON for CI.
 
 The dead-code gate is a ratchet. An export with no references outside its own
 file fails the build, and so does a `src/` file nobody imports. Exceptions live

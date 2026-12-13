@@ -63,6 +63,7 @@ Deployment details, reverse proxy and environment variables:
 | `npm run eol:fix` | Rewrite CRLF → LF in the working tree; nothing else changes (`format` runs it first). |
 | `npm run typecheck` | `tsc --noEmit`. |
 | `npm run deadcode:check` | Dead exports and files without importers; allowlist with reasons and a `test-only` cap (also a step of `npm run verify`). |
+| `npm run systems:check` | System boundaries (imports, cycles) and file-size budgets; rules in `scripts/systems/`, allowlist with `max`/`reason`/`removeBy` (also a step of `npm run verify`). |
 | `npm run deps:check` | `knip`: unused/undeclared dependencies and binaries; exceptions with reasons live in `knip.jsonc` (also a step of `npm run verify`). |
 | `npm run assets:check` | Assets in `public/` without a reference and CSS classes without a consumer; allowlist with reasons in `scripts/quality/asset-allowlist.json` (also a step of `npm run verify`). |
 | `npm run plugins:generate` | Regenerate `src/games/*.generated.ts` from the manifests (also `postinstall`, `predev`, `prebuild`, `pretest`). |

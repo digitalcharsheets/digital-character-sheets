@@ -19,27 +19,27 @@ is in [architecture.md](architecture.md); this page says what the folders mean.
 
 | System | Responsibility | Current entry points | May depend on | Status |
 | --- | --- | --- | --- | --- |
-| **kernel** | Data directory, atomic JSON writes, locks, read cache, trash, config, ids, routes, API helpers, security foundations, i18n | `src/lib/{data-dir,fs-atomic,data-lock,read-cache,trash,config,ids,routes,utils}.ts`, `src/lib/api/`, `src/lib/security/`, `src/lib/i18n/` | — (Node and external packages only) | documented |
+| **kernel** | Data directory, atomic JSON writes, locks, read cache, trash, config, ids, routes, API helpers, security foundations, i18n | `src/lib/{data-dir,fs-atomic,data-lock,read-cache,trash,config,ids,routes,utils}.ts`, `src/lib/api/`, `src/lib/security/`, `src/lib/i18n/` | plugin contract modules only | enforced |
 | **ui-kit** | Shared UI primitives (Radix/shadcn), size pairs, kit registry | `@/components/ui/*`, `src/components/ui/kit.registry.ts` | kernel | documented |
 | **games** | Game plugins: manifest, registry, sheet/form/sections, dictionaries, export adapters | `src/games/plugin-api.ts`, `src/games/plugin-host.ts`, `src/games/types.ts`, `src/games/<id>/plugin.json` | plugin API only | enforced (plugin gates) |
 | **characters** | Character sheets: storage, schema/versioning, revisions, history, shares, trash, Excel/JSON export | `src/lib/server-storage.ts`, `src/lib/character-*.ts`, `src/lib/shares.ts`, `src/lib/history-*.ts`, `src/components/sheets/` | kernel, plugin API | documented |
-| **parties** | Tables: membership and grants, invites, documents, journal, archive/trash, scene persistence | `src/lib/parties/*` (no single entry yet), `/api/parties/**`, `src/components/parties/*` | kernel, scene | documented |
-| **scene** | Vector scenes: document model, limits, validation, edit operations, the SVG renderer | `src/lib/parties/scene-*`, `src/lib/parties/scenes.ts`, `src/components/parties/scene-*` | kernel | documented |
-| **display** | The public TV screen: link policy, payload allowlist, rate limits, screen UI | `src/lib/parties/display*.ts`, `src/components/parties/display-*`, `/display/<token>`, `/api/display/<token>` | kernel, scene, parties (read-only) | documented |
+| **parties** | Tables: membership and grants, invites, documents, journal, archive/trash, scene persistence | `src/lib/parties/*` (no single entry yet), `/api/parties/**`, `src/components/parties/*` | kernel, scene, characters, games (contract), ui-kit | enforced |
+| **scene** | Vector scenes: document model, limits, validation, edit operations, the SVG renderer | `src/lib/parties/scene-*`, `src/lib/parties/scenes.ts`, `src/components/parties/scene-*` | kernel, ui-kit | enforced |
+| **display** | The public TV screen: link policy, payload allowlist, rate limits, screen UI | `src/lib/parties/display*.ts`, `src/components/parties/display-*`, `/display/<token>`, `/api/display/<token>` | kernel, scene, parties (read-only), games (contract) | enforced |
 | **identity/auth** | Accounts, sessions, two-step sign-in, TOTP, recovery, sudo window, shares | `src/lib/server-auth.ts`, `src/lib/session.ts`, `src/lib/user-schema.ts`, `src/lib/security/`, `/api/auth/**` | kernel, mail | documented |
 | **admin/ops** | Admin panel and API: users, roles, site settings, games catalog, mail status | `src/lib/admin-*.ts`, `src/components/admin/`, `/admin`, `/api/admin/**` | kernel, identity | documented |
 | **mail** | Optional email channel: queue, campaigns, letters, bounce/consent rules | `src/lib/mail/`, `src/lib/api/mail.ts` | kernel | documented |
 | **compliance** | Privacy/terms texts, consent gate, privacy versions, legal scan tooling | `src/lib/legal/`, `scripts/legal/`, [security.md](security.md), [go-live.md](go-live.md) | kernel | documented |
 | **transfer** | Portable JSON/Excel export and import, limits and error reasons | `src/lib/portable-table.ts`, `src/lib/import-service.ts`, `src/lib/export-*.ts`, `/api/export*`, `/api/import` | kernel, characters, parties, scene | documented |
-| **api-contract** | OpenAPI document, API pages, Scalar docs, docs map generator | `src/lib/openapi.ts`, [api.md](api.md), `scripts/docs/` | domain types only | documented |
+| **api-contract** | OpenAPI document, API pages, Scalar docs, docs map generator | `src/lib/openapi.ts`, [api.md](api.md), `scripts/docs/` | kernel, games (contract) | enforced |
 | **engineering-meta** | Scripts, tests, pre-deploy gate, configs, generators | `scripts/**`, `tests/{unit,integration,visual,support}`, `scripts/predeploy.sh` | — | documented |
 
 `Status` — what is enforced **today**: `enforced` means a gate in
-`npm run verify` fails a violation; `documented` means the rules below are
-review rules for the boundary gate that owns these systems. The games have had
-hard gates since the plugin isolation work; the core systems are covered
-indirectly by unit tests, `test:layout`, `docs:check`, lint and the licence/legal
-steps of the gate.
+`npm run verify` fails a violation. The games have had hard gates since the
+plugin isolation work; `kernel`, `scene`, `display`, `parties` and
+`api-contract` are checked by `npm run systems:check` (import direction, cycles,
+file budgets, allowlist ratchet). `documented` systems are described here but
+their imports are not enforced yet.
 
 ## Dependency rules
 
@@ -88,13 +88,18 @@ authorised render model, not a party record.
   `check-core-imports.mjs` (core never imports a plugin folder),
   `check-core-purity.mjs` (core does not know game ids/fields), plugin layout and
   conformance. The allowlist files carry a reason and a removal deadline.
-- **Core systems** — unit tests, `npm run test:layout` (test placement and the
-  400-line cap), `docs:check`, `plugins:imports`, ESLint and the legal/licence
-  steps of `npm run verify`. Until a boundary gate exists, a review must check
-  the dependency rules above.
-- **File budgets** — new files stay small; the known large files
-  (`openapi.ts`, `translations.*`, `scene-editor.tsx`, `scene-inspector.tsx`)
-  may only shrink. A budget increase needs a decision and the owner's approval.
+- **Core systems** — `npm run systems:check` (`scripts/systems/check.mjs`)
+  reads `scripts/systems/systems.json` (paths, `mayDependOn`, `publicEntries`)
+  and fails on a forbidden import, a deep import into another system, a cycle
+  between enforced systems and an over-budget file. Legacy violations live in
+  `scripts/systems/allowlist.json` with `max`, `reason` and `removeBy`; the
+  ratchet only goes down and an unused entry is itself an error.
+- **File budgets** — new application files stay ≤ 800 lines; the existing large
+  files in `scripts/systems/budgets.json` may only shrink (the ceiling is the
+  current size). Tests keep their own 400-line cap in `npm run test:layout`. A
+  budget increase needs a decision and the owner's approval.
+- **Other checks** — unit tests, `docs:check`, `plugins:imports`, ESLint and the
+  legal/licence steps still cover behaviour and documentation.
 
 ## Owners
 

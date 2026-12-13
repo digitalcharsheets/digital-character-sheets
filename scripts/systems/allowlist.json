@@ -1,0 +1,86 @@
+{
+  "//": "Легаси-нарушения границ и бюджетов: храповик. max — потолок вхождений; больше нельзя, меньше — можно (max опускается следующим коммитом), ноль — запись удаляется. Каждая запись обязана иметь reason и removeBy.",
+  "//rules": "edge — импорт из системы в систему, которой нет в mayDependOn; deep — импорт в чужую систему не через publicEntries; cycle — циклическая группа enforced-систем (ключ — отсортированные id через запятую).",
+  "entries": [
+    {
+      "rule": "edge",
+      "from": "kernel",
+      "to": "parties",
+      "max": 2,
+      "reason": "data-dir.ts и trash.ts проверяют party/scene id через lib/parties/ids.ts: валидаторы id принадлежат домену, а нужны kernel",
+      "removeBy": "этап 3 — перенести валидаторы id в kernel"
+    },
+    {
+      "rule": "edge",
+      "from": "kernel",
+      "to": "characters",
+      "max": 3,
+      "reason": "api/respond.ts и trash.ts знают server-storage и character-history: HTTP-хелперы и корзина пока живут в ядре",
+      "removeBy": "волна 3 — characters собирается в систему"
+    },
+    {
+      "rule": "edge",
+      "from": "kernel",
+      "to": "identity",
+      "max": 1,
+      "reason": "api/profile-delete.ts удаляет аккаунт через server-auth: identity ещё не выделена из ядра",
+      "removeBy": "волна 3 — identity"
+    },
+    {
+      "rule": "edge",
+      "from": "kernel",
+      "to": "mail",
+      "max": 3,
+      "reason": "api/mail.ts и security/second-factors.ts читают mail/config.ts, чтобы узнать, включён ли канал",
+      "removeBy": "волна 3 — mail/config"
+    },
+    {
+      "rule": "edge",
+      "from": "scene",
+      "to": "parties",
+      "max": 16,
+      "reason": "Ядро сцены ещё физически живёт в lib/parties и импортирует party-типы, ids и limits; после выноса в src/lib/scene оно зависит только от kernel",
+      "removeBy": "этап 3 — scene core"
+    },
+    {
+      "rule": "edge",
+      "from": "scene",
+      "to": "characters",
+      "max": 2,
+      "reason": "scene-http.ts и scenes.ts читают character-conflict/character-quarantine для ревизий листа",
+      "removeBy": "этап 3 — scene core"
+    },
+    {
+      "rule": "edge",
+      "from": "scene",
+      "to": "display",
+      "max": 1,
+      "reason": "SceneSvg берёт hp-хелперы из lib/display-view.ts до появления SceneRenderModel",
+      "removeBy": "этап 3 — render model"
+    },
+    {
+      "rule": "edge",
+      "from": "parties",
+      "to": "transfer",
+      "max": 4,
+      "reason": "table-export-dialog и lib/parties/export.ts используют portable-table и export-utils",
+      "removeBy": "этап 6 — parties contract (перенос экспорта в transfer)"
+    },
+    {
+      "rule": "deep",
+      "from": "display",
+      "to": "parties",
+      "max": 15,
+      "reason": "У parties нет index.ts: экран читает стол напрямую (publicEntries пуст)",
+      "removeBy": "этап 6 — parties index.ts"
+    },
+    {
+      "rule": "cycle",
+      "from": "display,kernel,parties,scene",
+      "to": "",
+      "max": 1,
+      "reason": "Взаимные легаси-импорты четырёх систем (kernel→parties, scene→parties, scene→display и обратные) образуют одну сильно связную группу",
+      "removeBy": "этап 11 — после разрыва связей этапами 3/5/6"
+    }
+  ]
+}

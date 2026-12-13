@@ -260,6 +260,17 @@ node scripts/plugins/check-core-imports.mjs \
   || die "Ядро импортирует папки игр (см. вывод выше; контракт — docs/game-modules.md § Import boundaries)"
 ok "ядро импортирует только контракт игр"
 
+# Границы систем проекта: kernel/scene/display/parties/api-contract. Плагины
+# проверяются выше; у остальных систем направления импортов не видел никто, а
+# hot-spot рос молча. Легаси-нарушения и потолки строк — только в allowlist и
+# budgets с причиной и сроком; храповик не даёт списку расти.
+step "4/9 границы систем (scripts/systems/check.mjs)"
+node scripts/systems/check.mjs \
+  || die "Нарушены границы систем или бюджеты файлов (см. вывод; правила — scripts/systems/systems.json, долг — allowlist.json)"
+node scripts/systems/check.mjs --json >/dev/null \
+  || die "systems:check --json упал: JSON-режим для CI должен работать"
+ok "границы систем и бюджеты файлов соблюдены"
+
 # Реестр, словари и семейства игр генерируются из манифестов и не хранятся в
 # git: чистая копия иначе не пройдёт typecheck и unit. Генерируем, а не
 # сверяем: сверять нечего, файла в индексе нет. Идемпотентно (~1 с).

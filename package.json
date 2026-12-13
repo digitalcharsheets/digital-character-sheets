@@ -46,6 +46,7 @@
     "test:integration": "vitest run tests/integration",
     "test:changed": "vitest run --changed",
     "test:layout": "node scripts/tests/check-test-layout.mjs",
+    "systems:check": "node scripts/systems/check.mjs",
     "plugins:doctor": "vitest run tests/unit/plugins-doctor.test.ts",
     "vendor:xlsx": "node scripts/vendor-xlsx.mjs",
     "test:watch": "vitest",

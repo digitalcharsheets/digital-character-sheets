@@ -1,0 +1,199 @@
+{
+  "//": "Матрица систем проекта. Источник истины для scripts/systems/check.mjs и docs/systems.md.",
+  "//format": "paths: точный путь, префикс (оканчивается '/') или glob с '*' в пределах одного сегмента. systems проверяются по порядку: первое совпадение выигрывает.",
+  "enforced": ["kernel", "scene", "display", "parties", "api-contract"],
+  "systems": [
+    {
+      "id": "kernel",
+      "title": "Kernel",
+      "status": "enforced",
+      "paths": [
+        "src/lib/api/",
+        "src/lib/security/",
+        "src/lib/i18n/",
+        "src/lib/data-dir.ts",
+        "src/lib/fs-atomic.ts",
+        "src/lib/data-lock.ts",
+        "src/lib/read-cache.ts",
+        "src/lib/trash.ts",
+        "src/lib/config.ts",
+        "src/lib/ids.ts",
+        "src/lib/routes.ts",
+        "src/lib/utils.ts",
+        "src/lib/env.ts",
+        "src/lib/deep-equal.ts",
+        "src/lib/session.ts",
+        "src/lib/user-schema.ts"
+      ],
+      "mayDependOn": ["games"],
+      "publicEntries": ["*"]
+    },
+    {
+      "id": "scene",
+      "title": "Scene",
+      "status": "enforced",
+      "paths": [
+        "src/lib/parties/scene-*.ts",
+        "src/lib/parties/scenes.ts",
+        "src/components/parties/scene-svg.tsx",
+        "src/components/parties/scene-canvas.tsx",
+        "src/components/parties/scene-palette.ts",
+        "src/components/parties/scene-toolbar.tsx",
+        "src/components/parties/scene-viewer.tsx",
+        "src/components/parties/scene-initiative-panel.tsx",
+        "src/components/parties/scene-card.tsx",
+        "src/components/parties/scene-create-dialog.tsx",
+        "src/components/parties/scene-conflict-dialog.tsx",
+        "src/components/parties/scene-draft-storage.ts",
+        "src/components/parties/scene-editor-types.ts",
+        "src/components/parties/scenes-gallery.tsx",
+        "src/components/parties/player-scene-view.tsx",
+        "src/components/parties/use-scene-save.ts"
+      ],
+      "mayDependOn": ["kernel", "ui-kit"],
+      "publicEntries": [
+        "src/lib/parties/scene-*.ts",
+        "src/lib/parties/scenes.ts",
+        "src/components/parties/scene-*.tsx",
+        "src/components/parties/scene-*.ts",
+        "src/components/parties/scenes-gallery.tsx",
+        "src/components/parties/player-scene-view.tsx",
+        "src/components/parties/use-scene-save.ts"
+      ]
+    },
+    {
+      "id": "display",
+      "title": "Display",
+      "status": "enforced",
+      "paths": [
+        "src/lib/parties/display.ts",
+        "src/lib/parties/display-payload.ts",
+        "src/lib/display-view.ts",
+        "src/components/parties/display-screen.tsx",
+        "src/components/parties/display-panels.tsx",
+        "src/components/parties/display-controls.tsx",
+        "src/components/parties/display-unavailable.tsx"
+      ],
+      "mayDependOn": ["kernel", "scene", "parties", "ui-kit", "games"],
+      "publicEntries": [
+        "src/lib/parties/display.ts",
+        "src/lib/parties/display-payload.ts",
+        "src/lib/display-view.ts"
+      ]
+    },
+    {
+      "id": "parties",
+      "title": "Parties",
+      "status": "enforced",
+      "paths": ["src/lib/parties/", "src/components/parties/"],
+      "mayDependOn": ["kernel", "scene", "characters", "games", "ui-kit"],
+      "publicEntries": []
+    },
+    {
+      "id": "api-contract",
+      "title": "API contract",
+      "status": "enforced",
+      "paths": ["src/lib/openapi.ts"],
+      "mayDependOn": ["kernel", "games"],
+      "publicEntries": ["*"]
+    },
+    {
+      "id": "ui-kit",
+      "title": "UI kit",
+      "status": "documented",
+      "paths": ["src/components/ui/"],
+      "mayDependOn": ["kernel"],
+      "publicEntries": ["src/components/ui/"]
+    },
+    {
+      "id": "games",
+      "title": "Games",
+      "status": "documented",
+      "paths": ["src/games/"],
+      "mayDependOn": [],
+      "publicEntries": [
+        "src/games/*.ts",
+        "src/games/shared/",
+        "src/games/i18n/"
+      ]
+    },
+    {
+      "id": "characters",
+      "title": "Characters",
+      "status": "documented",
+      "paths": [
+        "src/lib/server-storage.ts",
+        "src/lib/character-*.ts",
+        "src/lib/shares.ts",
+        "src/lib/history-*.ts",
+        "src/lib/import-service.ts",
+        "src/components/sheets/"
+      ],
+      "mayDependOn": ["kernel", "ui-kit", "games"],
+      "publicEntries": ["*"]
+    },
+    {
+      "id": "identity",
+      "title": "Identity and auth",
+      "status": "documented",
+      "paths": ["src/lib/server-auth.ts", "src/lib/auth/", "src/lib/shares.ts"],
+      "mayDependOn": ["kernel", "mail"],
+      "publicEntries": ["*"]
+    },
+    {
+      "id": "admin",
+      "title": "Admin and ops",
+      "status": "documented",
+      "paths": [
+        "src/lib/admin-*.ts",
+        "src/components/admin/",
+        "src/app/api/admin/",
+        "src/app/admin/"
+      ],
+      "mayDependOn": ["kernel", "identity", "games", "mail"],
+      "publicEntries": ["*"]
+    },
+    {
+      "id": "mail",
+      "title": "Mail",
+      "status": "documented",
+      "paths": ["src/lib/mail/"],
+      "mayDependOn": ["kernel"],
+      "publicEntries": ["*"]
+    },
+    {
+      "id": "compliance",
+      "title": "Compliance",
+      "status": "documented",
+      "paths": ["src/lib/legal/", "scripts/legal/"],
+      "mayDependOn": ["kernel"],
+      "publicEntries": ["*"]
+    },
+    {
+      "id": "transfer",
+      "title": "Transfer",
+      "status": "documented",
+      "paths": [
+        "src/lib/portable-table.ts",
+        "src/lib/export-*.ts",
+        "src/app/api/export/",
+        "src/app/api/import/"
+      ],
+      "mayDependOn": ["kernel", "characters", "parties", "scene"],
+      "publicEntries": ["*"]
+    },
+    {
+      "id": "engineering-meta",
+      "title": "Engineering meta",
+      "status": "documented",
+      "paths": [
+        "scripts/",
+        "tests/",
+        "playwright.config.ts",
+        "vitest.config.ts"
+      ],
+      "mayDependOn": [],
+      "publicEntries": ["*"]
+    }
+  ]
+}

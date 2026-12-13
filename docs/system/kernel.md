@@ -112,7 +112,11 @@ components share `routes.ts`, `utils.ts`, `deep-equal.ts` and `i18n`.
   fields; the remaining CSS selectors are a ratchet.
 - `npm run lint` (ESLint) and `npm run typecheck`, both steps of
   `npm run verify`, cover the kernel like any other source.
-- There is no kernel-specific gate: no import map and no entry-point check.
+- `npm run systems:check` marks the kernel as an enforced system in
+  `scripts/systems/systems.json`: it may import the plugin contract modules of
+  `src/games` but no other system, and its files follow the size budgets. The
+  legacy `kernel → parties` imports are recorded in `scripts/systems/allowlist.json`
+  with a ceiling and a removal deadline.
 
 ## Known debt
 

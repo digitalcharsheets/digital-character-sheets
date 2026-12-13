@@ -78,6 +78,7 @@ The target public entry is `src/lib/scene/index.ts`: its intended exports are th
 
 - 13 unit files / 2 073 lines: nine `tests/unit/scene-*` files (booleans, draft storage, edit and transforms, initiative, lines and tokens, save body, selection, view) and four `tests/unit/parties-scenes*` files (schema v2, migration, lifecycle and locks, order and active scene).
 - Three visual specs — `tests/visual/scene-editor.spec.ts`, `scene-editor.tablet.spec.ts`, `player-scenes.spec.ts` — with PNG baselines in `tests/visual/__screenshots__` and axe checks on the editor and viewer.
+- `npm run systems:check` marks the scene as `enforced` in `scripts/systems/systems.json`: it may depend on kernel and the UI kit only. The legacy `scene → parties`, `scene → characters` and `scene → display-view` imports are recorded in `scripts/systems/allowlist.json` with ceilings and removal deadlines for the render-model refactor.
 - `tests/unit/openapi.test.ts` compares the documented paths and methods with every `src/app/api/**/route.ts`, so a new scene endpoint without a spec fails the unit suite.
 - The page is registered in the docs map: `npm run docs:check` gates the map and meta sync, and `tests/unit/docs-integrity.test.ts` gates frontmatter, title parity and internal links.
 

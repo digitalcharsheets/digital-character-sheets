@@ -75,6 +75,7 @@ Initiative is `null` when the tracker is disabled, the table has no active scene
 ## Gates
 
 - Six unit files, 1 026 lines: `tests/unit/api/display-payload.test.ts`, `api/display-screen.test.ts`, `api/display-visible.test.ts`, `api/parties-display.test.ts`, `tests/unit/display-page.test.ts` and `display-view.test.ts`. They cover the allowlist, `ETag`/`304`, revoke/archive/`404`, the 120-request limit, issue/rotate/revoke with only the hash on disk, the member-visible path, page metadata and the view helpers.
+- `npm run systems:check` marks the display as `enforced` in `scripts/systems/systems.json`: it may depend on kernel, scene, parties (read-only), the plugin contract and the UI kit. The legacy deep imports into party internals are recorded in `scripts/systems/allowlist.json` until parties gets its `index.ts`.
 - `tests/unit/proxy-maintenance.test.ts` covers the 30-loads-per-minute page limit in the proxy; `tests/unit/openapi.test.ts` keeps the documented route in sync with `src/app/api/**/route.ts`.
 - `tests/visual/display.spec.ts` is the browser gate and a smoke of the real route: it opens a seeded `/display/<token>`, asserts the first frame (scene, stage cards, party card, initiative), runs axe, checks no raw i18n keys and no horizontal overflow, and screenshots TV 1920×1080 in three themes plus RU, the 810×1080 tablet and the phone layout, with baselines under `tests/visual/__screenshots__`.
 
