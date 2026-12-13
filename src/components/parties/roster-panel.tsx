@@ -275,7 +275,6 @@ export function RosterPanel({
                 unavailable: t('parties.characterUnavailable'),
                 summaryOnly: t('parties.summaryOnly'),
                 summaryOnlyHint: t('parties.summaryOnlyHint'),
-                active: t('parties.activeCharacter'),
                 npc: t('parties.npcBadge'),
                 roleGm: t('parties.roleGm'),
                 rolePlayer: t('parties.rolePlayer'),
@@ -338,7 +337,6 @@ interface RosterLabels {
   unavailable: string;
   summaryOnly: string;
   summaryOnlyHint: string;
-  active: string;
   npc: string;
   roleGm: string;
   rolePlayer: string;
@@ -403,7 +401,6 @@ function RosterCard({
               {labels.myCharacter}
             </Badge>
           )}
-          {entry.active && <Badge variant="success">{labels.active}</Badge>}
           {/* Режим доступа у NPC — такой же видимый признак, как «только
               сводка» у PC: по карточке видно, что игроки получат. */}
           {entry.kind === 'npc' ? (

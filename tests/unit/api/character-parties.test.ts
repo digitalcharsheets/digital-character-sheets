@@ -179,7 +179,8 @@ describe('GET /api/characters/[id]/parties', () => {
 
     const { body } = await getParties(characterId, cookieFor(owner.uid).cookie);
     expect(body.parties).toHaveLength(2);
-    // Активный стол идёт первым; архивный лист в нём неактивен.
+    // Список стабилен по имени, `active` остаётся внутренней пометкой;
+    // архивный стол помечен и неактивен в нём.
     expect(body.parties[0]).toMatchObject({ id: active.id, active: true });
     expect(body.parties[1]).toMatchObject({
       id: second.id,

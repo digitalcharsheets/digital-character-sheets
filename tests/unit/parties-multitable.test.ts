@@ -51,13 +51,9 @@ afterEach(() => {
 });
 
 describe('multi-table', () => {
-  it('не даёт держать лист активным более чем в 10 столах', async () => {
+  it('не даёт привязать лист больше чем к 10 столам', async () => {
     const parties: PartyRecordV1[] = [];
-    for (
-      let index = 0;
-      index < PARTY_LIMITS.activeGrantsPerCharacter;
-      index += 1
-    ) {
+    for (let index = 0; index < PARTY_LIMITS.tablesPerSheet; index += 1) {
       parties.push(await makePartyWithPlayer());
     }
 
@@ -82,13 +78,33 @@ describe('multi-table', () => {
     expect(refreshed.grants.filter((grant) => grant.active)).toHaveLength(1);
   });
 
+  it('считает в лимите и неактивные привязки листа', async () => {
+    // char-b нигде не будет активным (первым в списке идёт char-a), но
+    // привязан к десяти столам — лимит про привязки, а не про активность.
+    const parties: PartyRecordV1[] = [];
+    for (let index = 0; index < PARTY_LIMITS.tablesPerSheet; index += 1) {
+      parties.push(await makePartyWithPlayer());
+    }
+    for (const party of parties) {
+      expect(
+        (
+          await grantTarget(party, playerUid, [
+            { characterId: 'char-a' },
+            { characterId: 'char-b' },
+          ])
+        ).ok,
+      ).toBe(true);
+    }
+
+    const extra = await makePartyWithPlayer();
+    expect(
+      await grantTarget(extra, playerUid, [{ characterId: 'char-b' }]),
+    ).toMatchObject({ ok: false, status: 409, reason: 'grant_limit' });
+  });
+
   it('снятие гранта освобождает место в лимите', async () => {
     const parties: PartyRecordV1[] = [];
-    for (
-      let index = 0;
-      index < PARTY_LIMITS.activeGrantsPerCharacter;
-      index += 1
-    ) {
+    for (let index = 0; index < PARTY_LIMITS.tablesPerSheet; index += 1) {
       parties.push(await makePartyWithPlayer());
     }
     for (const party of parties) {

@@ -75,6 +75,15 @@ the scene fixes it announced were not actually applied; they are corrected in
   footer shows the selected count next to Cancel and Save, and rows stack with a
   40 px touch target below `md`.
 
+- **The “active” PC grant is no longer a UI concept.** The roster card, the
+  access dialog and the sheet’s “Tables (N)” popover stop showing the **Active**
+  badge: the server still keeps one active grant per member internally (the
+  first attached sheet, or the previous one when it survives), but the user has
+  no control over it and it drives no visible behaviour. The multi-table limit
+  now counts **attachments** instead of “active” grants: a sheet can be attached
+  to at most ten tables (`409 grant_limit`), which is also what the popover
+  warns about.
+
 ### Fixed
 
 - **A player can remove their own sheet from the table.** The own PC card

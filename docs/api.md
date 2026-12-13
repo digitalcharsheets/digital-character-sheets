@@ -160,7 +160,7 @@ Accounts already over a limit keep read/save-without-growth access.
 | `PATCH` | `/api/characters/{id}/share` | cookie | Update the active link without rotating the token: body `{ "permissions"?: {...}, "includeHistory"?: boolean }`, at least one field. Omitted permission keys keep their current values. `404 share_not_found` when no link is active. |
 | `DELETE` | `/api/characters/{id}/share` | cookie | Revoke the link; idempotent. |
 | `GET` | `/api/characters/{id}/history` | cookie | Change-history sessions, newest first (`limit`, `before` cursor). |
-| `GET` | `/api/characters/{id}/parties` | cookie | Owner-only list of parties where the sheet has a grant (name, edition, role, `archivedAt`, active, multi-table counts). The GM of a party does not receive this list. |
+| `GET` | `/api/characters/{id}/parties` | cookie | Owner-only list of parties where the sheet has a grant (name, edition, role, `archivedAt`). `active`/`activeCount` are an internal marker (one active PC grant per member); `limit` is the maximum number of tables one sheet can be attached to. The GM of a party does not receive this list. |
 | `DELETE` | `/api/characters/{id}/history` | cookie | Clear the change log; the sheet is untouched. |
 | `POST` | `/api/characters/{id}/archive` | cookie | Move the sheet to the archive and revoke its share link; archived sheets leave the active list and do not count toward the limit. |
 | `DELETE` | `/api/characters/{id}/archive` | cookie | Restore the sheet from the archive; the limit is checked again (`409 quota_exceeded`). |
@@ -264,7 +264,7 @@ part of the JSON API.
 | `GET` | `/api/parties/{id}/invites` | cookie | GM only: named invites with `status: pending\|accepted\|expired\|revoked`, `uses`, `maxUses` and timestamps; never the code. |
 | `DELETE` | `/api/parties/{id}/invites/{inviteId}` | cookie | GM only: revoke a named invite; already joined members keep access. Archived → `403 party_archived`. |
 | `DELETE` | `/api/parties/{id}/invite` | cookie | GM only: revoke the code; members keep access. Archived → `403 party_archived` (the status read stays allowed). |
-| `PUT` | `/api/parties/{id}/grants` | cookie | Player only: replace own PC grants with a full list. Requires `If-Match: <grantsRev>` (`428` without it, `409 grants_conflict` on a mismatch). |
+| `PUT` | `/api/parties/{id}/grants` | cookie | Player only: replace own PC grants with a full list. Requires `If-Match: <grantsRev>` (`428` without it, `409 grants_conflict` on a mismatch). A sheet can be attached to at most 10 tables (`409 grant_limit`); which grant is marked active is internal and not shown in the UI. |
 | `PUT` | `/api/parties/{id}/npcs` | cookie | Owner-GM only: replace own NPC grants with a full list (`kind: npc`). Each entry may set `mode`, `permissions` and `visibleToPlayers` (default `true`); hidden NPCs stay in the GM roster and disappear for players. Same `If-Match`/`409` contract as `/grants`; player grants are not touched. |
 | `GET` | `/api/parties/{id}/notes` | cookie | GM only: notes from `notes.json`. Players never receive them (`403 gm_required`). |
 | `POST` | `/api/parties/{id}/notes` | cookie | GM only: create a note. Limits: 100 documents, 50 000 characters per body, 2 MiB per file. |

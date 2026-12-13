@@ -45,16 +45,13 @@ export async function listPartiesForCharacter(
       kind: activeGrant.kind,
     });
   }
-  // Активный стол — первым: это контекст «моего персонажа» по умолчанию.
-  links.sort(
-    (left, right) =>
-      Number(right.active) - Number(left.active) ||
-      left.name.localeCompare(right.name),
-  );
+  // «Активный» грант — внутренняя пометка и в UI не показывается, поэтому
+  // список стабилен по имени, а не по ней.
+  links.sort((left, right) => left.name.localeCompare(right.name));
 
   return {
     parties: links,
     activeCount: links.filter((link) => link.active).length,
-    limit: PARTY_LIMITS.activeGrantsPerCharacter,
+    limit: PARTY_LIMITS.tablesPerSheet,
   };
 }

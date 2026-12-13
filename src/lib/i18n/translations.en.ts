@@ -144,7 +144,6 @@ export const enTranslations = {
   'parties.summaryOnly': 'Summary only',
   'parties.summaryOnlyHint':
     'This table shares only the character card, not the full sheet.',
-  'parties.activeCharacter': 'Active',
   'parties.npcBadge': 'NPC',
   'parties.readOnlySheetTitle': 'Read-only sheet',
   'parties.readOnlySheetHint':

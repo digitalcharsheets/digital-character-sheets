@@ -1308,7 +1308,7 @@ export const openApiDocument = {
           active: {
             type: 'boolean',
             description:
-              "This sheet is the member's active character in the party.",
+              'Internal marker: the server keeps one active PC grant per member (the roster and the access dialog do not show it).',
           },
           mode: { type: 'string', enum: ['sheet', 'summary'] },
           kind: { type: 'string', enum: ['pc', 'npc'] },
@@ -1448,7 +1448,8 @@ export const openApiDocument = {
           },
           activeGrantCount: {
             type: 'integer',
-            description: 'The same visible set as `grantCount`, active only.',
+            description:
+              'The same visible set as `grantCount`, counting grants the server marks active. The marker is internal (one active PC grant per member) and the UI does not show it.',
           },
           lastSessionAt: {
             type: 'string',
@@ -2808,12 +2809,12 @@ export const openApiDocument = {
           activeCount: {
             type: 'integer',
             description:
-              'How many parties hold this sheet as the active character.',
+              'How many of these parties mark the grant as active (an internal marker, not shown in the UI).',
           },
           limit: {
             type: 'integer',
             description:
-              'Maximum active grants for one sheet (multi-table warning).',
+              'Maximum tables one sheet can be attached to (multi-table warning).',
           },
         },
         additionalProperties: false,
@@ -4572,7 +4573,7 @@ export const openApiDocument = {
         operationId: 'replacePartyGrants',
         summary: 'Replace my grants',
         description:
-          'A player replaces their own PC grants with a full list. `If-Match: <grantsRev>` is required (`428` without it); a mismatch answers `409 grants_conflict` with the current revision and writes nothing. Each sheet must belong to the caller and match the party edition; a sheet may be active in at most 10 parties.',
+          'A player replaces their own PC grants with a full list. `If-Match: <grantsRev>` is required (`428` without it); a mismatch answers `409 grants_conflict` with the current revision and writes nothing. Each sheet must belong to the caller and match the party edition; a sheet can be attached to at most 10 tables (`409 grant_limit`).',
         parameters: [paramRef('PartyId')],
         requestBody: jsonBody(ref('PartyGrantsRequest')),
         responses: {

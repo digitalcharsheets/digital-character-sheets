@@ -142,8 +142,6 @@ export function CharacterAccessDialog({
     excludeCharacterIds,
   );
   const existingIds = new Set(ownGrants.map((grant) => grant.characterId));
-  const activeCharacterId =
-    ownGrants.find((grant) => grant.active)?.characterId ?? null;
 
   const [selected, setSelected] = useState<Set<string>>(
     () => new Set(ownGrants.map((grant) => grant.characterId)),
@@ -387,11 +385,6 @@ export function CharacterAccessDialog({
                         data-testid={`${testIdPrefix}-in-table-${character.id}`}
                       >
                         {t('parties.grantInTable')}
-                      </Badge>
-                    )}
-                    {character.id === activeCharacterId && (
-                      <Badge variant="outline">
-                        {t('parties.myCharacter')}
                       </Badge>
                     )}
                     {checked && current.mode === 'summary' && (

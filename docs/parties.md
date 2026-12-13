@@ -360,11 +360,15 @@ not by a separate flag.
 
 ## Multi-table warning
 
-One sheet can be active in up to ten tables of the same edition. The sheet data
-is shared: HP, inventory and notes change everywhere at once. The "Tables (N)"
-popover in the sheet header warns about this and links to the tables; attaching a
-sheet is done from the table, never from the sheet. The character-to-tables list
-is owner-only: a GM reading the sheet through a grant does not receive it.
+One sheet can be attached to up to ten tables of the same edition. The sheet
+data is shared: HP, inventory and notes change everywhere at once. The
+"Tables (N)" popover in the sheet header warns about this and links to the
+tables; attaching a sheet is done from the table, never from the sheet. The
+character-to-tables list is owner-only: a GM reading the sheet through a grant
+does not receive it. The server still keeps one PC grant per member marked
+**active** internally (the first attached sheet at first save, the previous one
+when it survives), but this marker is not shown in the roster, the access dialog
+or the popover.
 
 ## partySummary
 

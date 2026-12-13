@@ -160,11 +160,6 @@ export function CharacterTablesPopover({
                           </p>
                         )}
                         <div className="mt-1 flex flex-wrap gap-1">
-                          {party.active && (
-                            <Badge variant="success">
-                              {t('parties.activeCharacter')}
-                            </Badge>
-                          )}
                           {party.archivedAt && (
                             <Badge variant="secondary">
                               {t('parties.archived')}

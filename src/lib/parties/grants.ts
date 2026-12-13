@@ -335,29 +335,25 @@ export async function replaceMemberGrants(
       role: 'player',
       parse: (value, defaults) => parseIncomingGrants(value, defaults),
       validate: async (party, member, grants) => {
-        const previousActive = party.grants.find(
-          (grant) => grant.memberId === member.id && grant.active,
-        )?.characterId;
-        const activeCharacterId =
-          previousActive &&
-          grants.some((grant) => grant.characterId === previousActive)
-            ? previousActive
-            : (grants[0]?.characterId ?? null);
-        if (!activeCharacterId) return null;
-        const activeCount = await countActiveGrantsForCharacter(
-          member.uid,
-          activeCharacterId,
-          party.id,
-        );
-        if (activeCount + 1 <= PARTY_LIMITS.activeGrantsPerCharacter) {
-          return null;
+        // Лимит считает привязки, а не «активность»: лист можно привязать не
+        // больше чем к десяти столам, иначе одна и та же запись множится по
+        // кампаниям. «Активный» грант — внутренняя пометка, к лимиту не
+        // относится.
+        for (const grant of grants) {
+          const attached = await countTablesForCharacter(
+            member.uid,
+            grant.characterId,
+            party.id,
+          );
+          if (attached + 1 <= PARTY_LIMITS.tablesPerSheet) continue;
+          return {
+            ok: false,
+            status: 409,
+            reason: 'grant_limit',
+            error: `A sheet can be attached to at most ${PARTY_LIMITS.tablesPerSheet} tables.`,
+          };
         }
-        return {
-          ok: false,
-          status: 409,
-          reason: 'grant_limit',
-          error: `A sheet can be active in at most ${PARTY_LIMITS.activeGrantsPerCharacter} parties.`,
-        };
+        return null;
       },
       build: (party, member, grants, nowIso) => {
         const previousActive = party.grants.find(
@@ -438,10 +434,11 @@ export async function replaceGmNpcGrants(
 }
 
 /**
- * Активные гранты на лист во всех партиях, кроме указанной. Нужен, чтобы
- * лимит «10 столов на лист» считался по системе, а не по одной партии.
+ * Привязки листа к столам, кроме указанного. Лимит «10 столов на лист»
+ * считается по системе, а не по одной партии; «активность» гранта здесь не
+ * важна — она остаётся внутренней пометкой.
  */
-async function countActiveGrantsForCharacter(
+async function countTablesForCharacter(
   ownerUid: string,
   characterId: string,
   exceptPartyId: string,
@@ -451,14 +448,15 @@ async function countActiveGrantsForCharacter(
     if (party.id === exceptPartyId) continue;
     const member = findMember(party, ownerUid);
     if (!member) continue;
-    for (const grant of party.grants) {
-      if (
-        grant.memberId === member.id &&
-        grant.characterId === characterId &&
-        grant.active
-      ) {
-        count += 1;
-      }
+    if (
+      party.grants.some(
+        (grant) =>
+          grant.memberId === member.id &&
+          grant.characterId === characterId &&
+          grant.kind === 'pc',
+      )
+    ) {
+      count += 1;
     }
   }
   return count;

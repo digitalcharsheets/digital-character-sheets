@@ -16,8 +16,8 @@ export const PARTY_LIMITS = {
   membersPerParty: 50,
   /** Грантов в одной партии. */
   grantsPerParty: 100,
-  /** Активных грантов на один лист персонажа (multi-table). */
-  activeGrantsPerCharacter: 10,
+  /** Столов, к которым можно привязать один лист (multi-table). */
+  tablesPerSheet: 10,
   /** Документов в notes.json или shared.json. */
   documentsPerFile: 100,
   /** Сессий в journal.json. */

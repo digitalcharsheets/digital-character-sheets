@@ -143,7 +143,6 @@ export const ruTranslations = {
   'parties.summaryOnly': 'Только сводка',
   'parties.summaryOnlyHint':
     'Этот стол делится только визиткой персонажа, не полным листом.',
-  'parties.activeCharacter': 'Активный',
   'parties.npcBadge': 'НПС',
   'parties.readOnlySheetTitle': 'Лист только для чтения',
   'parties.readOnlySheetHint':
