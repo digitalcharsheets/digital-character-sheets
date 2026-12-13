@@ -1,0 +1,154 @@
+---
+title: "Systems map"
+description: "The project's internal systems: responsibilities, public entries, dependency rules, owners and gates"
+---
+
+# Systems map
+
+The application is one Next.js process and one repository, but internally it is
+a set of **systems**: a folder (or a small group of files) with a responsibility,
+a public entry, rules for what it may import and an owner. This page is the map:
+which systems exist, which entry points are public, which dependencies are
+allowed, who owns what and what is enforced today.
+
+Systems are not npm packages. There is one consumer (this application), so the
+contract is an `index.ts` plus a gate, not a published package. The folder tree
+is in [architecture.md](architecture.md); this page says what the folders mean.
+
+## The systems
+
+| System | Responsibility | Current entry points | May depend on | Status |
+| --- | --- | --- | --- | --- |
+| **kernel** | Data directory, atomic JSON writes, locks, read cache, trash, config, ids, routes, API helpers, security foundations, i18n | `src/lib/{data-dir,fs-atomic,data-lock,read-cache,trash,config,ids,routes,utils}.ts`, `src/lib/api/`, `src/lib/security/`, `src/lib/i18n/` | — (Node and external packages only) | documented |
+| **ui-kit** | Shared UI primitives (Radix/shadcn), size pairs, kit registry | `@/components/ui/*`, `src/components/ui/kit.registry.ts` | kernel | documented |
+| **games** | Game plugins: manifest, registry, sheet/form/sections, dictionaries, export adapters | `src/games/plugin-api.ts`, `src/games/plugin-host.ts`, `src/games/types.ts`, `src/games/<id>/plugin.json` | plugin API only | enforced (plugin gates) |
+| **characters** | Character sheets: storage, schema/versioning, revisions, history, shares, trash, Excel/JSON export | `src/lib/server-storage.ts`, `src/lib/character-*.ts`, `src/lib/shares.ts`, `src/lib/history-*.ts`, `src/components/sheets/` | kernel, plugin API | documented |
+| **parties** | Tables: membership and grants, invites, documents, journal, archive/trash, scene persistence | `src/lib/parties/*` (no single entry yet), `/api/parties/**`, `src/components/parties/*` | kernel, scene | documented |
+| **scene** | Vector scenes: document model, limits, validation, edit operations, the SVG renderer | `src/lib/parties/scene-*`, `src/lib/parties/scenes.ts`, `src/components/parties/scene-*` | kernel | documented |
+| **display** | The public TV screen: link policy, payload allowlist, rate limits, screen UI | `src/lib/parties/display*.ts`, `src/components/parties/display-*`, `/display/<token>`, `/api/display/<token>` | kernel, scene, parties (read-only) | documented |
+| **identity/auth** | Accounts, sessions, two-step sign-in, TOTP, recovery, sudo window, shares | `src/lib/server-auth.ts`, `src/lib/session.ts`, `src/lib/user-schema.ts`, `src/lib/security/`, `/api/auth/**` | kernel, mail | documented |
+| **admin/ops** | Admin panel and API: users, roles, site settings, games catalog, mail status | `src/lib/admin-*.ts`, `src/components/admin/`, `/admin`, `/api/admin/**` | kernel, identity | documented |
+| **mail** | Optional email channel: queue, campaigns, letters, bounce/consent rules | `src/lib/mail/`, `src/lib/api/mail.ts` | kernel | documented |
+| **compliance** | Privacy/terms texts, consent gate, privacy versions, legal scan tooling | `src/lib/legal/`, `scripts/legal/`, [security.md](security.md), [go-live.md](go-live.md) | kernel | documented |
+| **transfer** | Portable JSON/Excel export and import, limits and error reasons | `src/lib/portable-table.ts`, `src/lib/import-service.ts`, `src/lib/export-*.ts`, `/api/export*`, `/api/import` | kernel, characters, parties, scene | documented |
+| **api-contract** | OpenAPI document, API pages, Scalar docs, docs map generator | `src/lib/openapi.ts`, [api.md](api.md), `scripts/docs/` | domain types only | documented |
+| **engineering-meta** | Scripts, tests, pre-deploy gate, configs, generators | `scripts/**`, `tests/{unit,integration,visual,support}`, `scripts/predeploy.sh` | — | documented |
+
+`Status` — what is enforced **today**: `enforced` means a gate in
+`npm run verify` fails a violation; `documented` means the rules below are
+review rules for the boundary gate that owns these systems. The games have had
+hard gates since the plugin isolation work; the core systems are covered
+indirectly by unit tests, `test:layout`, `docs:check`, lint and the licence/legal
+steps of the gate.
+
+## Dependency rules
+
+- `app/**` — thin adapters: pages and route handlers call public entries of
+  systems and their API, never the internals of another system.
+- `components/<system>` may import `lib/<system>`, `kernel` and `ui-kit`; a
+  component of one system imports another system only through its public entry.
+- `lib/<system>` may import `kernel` and the domain dependencies listed above.
+  It must not import `@/components`, `@/app`, `next/*` or `node:*` outside the
+  kernel (explicit exceptions live in the boundary allowlist).
+- `scene` depends on `kernel` only: it must not import `parties`, `display`,
+  `@/games`, `next/*` or `node:*`.
+- `display` depends on `kernel`, `scene` and read-only parties data;
+  `parties` depends on `kernel` and `scene`.
+- `api-contract` may import domain types (`import type`) or keep its own
+  schemas; it has no runtime imports from `app/` or `components/`.
+- `games` talks to the host only through the plugin API (the existing plugin
+  gates enforce the list in `scripts/plugins/boundaries.json`); the core never
+  imports a plugin folder.
+- Cycles between systems are errors. No system imports `app/`.
+
+A deep import (`@/lib/parties/scenes` from another system) is a violation even
+when it compiles; the public entry is the only allowed path.
+
+## Target entry points
+
+The systems that this architecture work owns get a single public entry and a
+folder split by domain, without new packages:
+
+```text
+src/lib/scene/{index.ts, model/, ops/, render-model.ts, limits.ts, validation/}
+src/lib/display/{index.ts, link.ts, payload.ts, policy.ts}
+src/lib/parties/{index.ts, store/, access/, grants/, docs/, journal/, scenes/}
+src/components/scene/{scene-svg, scene-canvas, scene-viewer, toolbar/, properties/}
+src/components/display/{display-screen, display-panels, display-controls, display-unavailable}
+```
+
+Persistence stays with the data owner: `parties` keeps `scenes.ts` (fs, locks,
+`requireGm`), HTTP handlers stay thin adapters, and UI orchestration of the
+table keeps living in `components/parties`. The render engine receives an
+authorised render model, not a party record.
+
+## Where boundaries are enforced
+
+- **Games** — `scripts/plugins/check-boundaries.mjs` (import allowlist),
+  `check-core-imports.mjs` (core never imports a plugin folder),
+  `check-core-purity.mjs` (core does not know game ids/fields), plugin layout and
+  conformance. The allowlist files carry a reason and a removal deadline.
+- **Core systems** — unit tests, `npm run test:layout` (test placement and the
+  400-line cap), `docs:check`, `plugins:imports`, ESLint and the legal/licence
+  steps of `npm run verify`. Until a boundary gate exists, a review must check
+  the dependency rules above.
+- **File budgets** — new files stay small; the known large files
+  (`openapi.ts`, `translations.*`, `scene-editor.tsx`, `scene-inspector.tsx`)
+  may only shrink. A budget increase needs a decision and the owner's approval.
+
+## Owners
+
+CODEOWNERS is deliberately not used: for two or three people a table is enough,
+and GitHub handles would only block small PRs. The **role** is the contract; the
+name is filled in as the team grows.
+
+| System | Owner (role) |
+| --- | --- |
+| kernel | core maintainer (to be named) |
+| ui-kit | UI maintainer (to be named) |
+| games | games maintainer (to be named) |
+| characters | core maintainer (to be named) |
+| parties | tables maintainer (to be named) |
+| scene | tables maintainer (to be named) |
+| display | tables maintainer (to be named) |
+| identity/auth | core maintainer (to be named) |
+| admin/ops | core maintainer (to be named) |
+| mail | core maintainer (to be named) |
+| compliance | product/legal owner (to be named) |
+| transfer | core maintainer (to be named) |
+| api-contract | core maintainer (to be named) |
+| engineering-meta | core maintainer (to be named) |
+
+## How two or three developers work
+
+- **Branch per task → PR into `thfree-dev` → review by a second person → merge.**
+  CI runs on PR and push; `main`/`dev` are fast-forward only and protected.
+- **One active change per system.** While a system is being changed, one author
+  owns it until the PR is merged; the others take other systems. This is not a
+  feature freeze — it is a rule for "who is writing into this folder right now".
+- **Small PRs.** One system per PR; a diff touching three or more systems is
+  split. A contract change is a PR with the `index.ts` first, implementation
+  after.
+- **Hot files.** `src/lib/openapi.ts` and `src/lib/i18n/translations.*` are
+  edited one line at a time (or not at all) until they are split;
+  `scripts/plugins/*.generated.ts` and `src/games/*.generated.ts` are never
+  edited by hand; `CHANGELOG.md` gets one bullet in its own subsection; PNG
+  baselines go in a separate commit; `docs/api.md` gets one line per endpoint.
+- **Gate before merge.** `npm run verify` is green; UI changes also run the
+  targeted visual specs and the `@fast` set. Never weaken a check to make it
+  pass (see `AGENTS.md` §1).
+- **Release.** One release at a time by the release playbook
+  (`_RELEASE_RULES.md` in the workspace, outside the app repository); the
+  version and the changelog are part of the release commit only.
+
+## Related
+
+- [architecture.md](architecture.md) — stack, layout, request flow, client state.
+- [system/kernel.md](system/kernel.md) — storage, locks, reads and the API layer.
+- [system/parties.md](system/parties.md) — tables, grants, invites and scenes.
+- [system/scene.md](system/scene.md) — the scene document and the renderer.
+- [system/display.md](system/display.md) — the public screen and its policy.
+- [testing.md](testing.md) — the gates in `npm run verify`.
+- [development.md](development.md) — scripts, style and remote gates.
+- [decisions.md](decisions.md) — the architectural decisions behind these rules.
+- [`AGENTS.md`](../AGENTS.md) — the stop-list and architectural invariants.

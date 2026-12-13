@@ -56,6 +56,9 @@ its id to the group flag.
 
 ### Who owns what
 
+Folder ownership and the system boundaries are in [systems.md](systems.md):
+a "thing" below names the code that owns a mechanic, not a system.
+
 | Thing | Owner | Where |
 |---|---|---|
 | Sheet layout and responsive rules | the edition | `src/games/<id>/sheet.module.css` |
@@ -121,6 +124,10 @@ scripts/plugins/       plugin manifest validation, registry/i18n generation and
                        import-boundary check (`npm run plugins:*`)
 docs/                  This documentation
 ```
+
+Folders describe the layout, not the boundaries: [systems.md](systems.md) is
+the map of systems — responsibilities, public entries, allowed dependencies and
+owners.
 
 ### Pages
 

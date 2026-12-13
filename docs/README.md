@@ -15,6 +15,11 @@ deploying lives here, one topic per page.
 | File | What it covers |
 | --- | --- |
 | [architecture.md](architecture.md) | Stack, application layout, auth/session flow, startup checks, client state |
+| [systems.md](systems.md) | The project's internal systems: responsibilities, public entries, dependency rules, owners and gates |
+| [system/kernel.md](system/kernel.md) | Kernel primitives: atomic storage, locks, read cache, config, ids, routes, API helpers, security and i18n |
+| [system/parties.md](system/parties.md) | Tables as a system: records, access matrix, grants, invites, documents, journal and scene persistence |
+| [system/scene.md](system/scene.md) | Vector scenes: document model, validation, operations, the single renderer and its consumers |
+| [system/display.md](system/display.md) | The public TV screen: bearer link policy, payload allowlist, rate limits and the display route |
 | [ui-contract.md](ui-contract.md) | Core UI palette: light/dark/warm tokens, surfaces, fields, borders and status families |
 | [ui-kit.md](ui-kit.md) | UI kit inventory generated from `kit.registry.ts`: components, size pairs and open allowances |
 | [plugin-sdk.md](plugin-sdk.md) | **SDK v1**: manifest, entry points, sheet/form, UI slots, i18n, migrations, conformance |

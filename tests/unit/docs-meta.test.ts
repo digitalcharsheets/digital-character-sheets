@@ -105,6 +105,32 @@ describe('docs/meta.json: карта → порядок страниц', () => {
     expect(meta.get('adr/meta.json')?.pages).toEqual(['0001-a']);
   });
 
+  it('папка темы получает свою meta.json и место в корне', () => {
+    const rows = generator.parseMap(
+      README.replace(
+        '| [two.md](two.md) | Second |',
+        '| [systems/scene.md](systems/scene.md) | Scene |\n| [two.md](two.md) | Second |',
+      ),
+    );
+    const meta = generator.buildMeta(rows);
+    expect([...meta.keys()]).toEqual([
+      'meta.json',
+      'adr/meta.json',
+      'systems/meta.json',
+    ]);
+    expect(meta.get('meta.json')?.pages).toEqual([
+      'one',
+      'adr',
+      'systems',
+      'two',
+      'external:[API reference](/api/docs)',
+    ]);
+    expect(meta.get('systems/meta.json')).toEqual({
+      title: 'Systems',
+      pages: ['scene'],
+    });
+  });
+
   it('нормальная карта генерируется и сходится в режиме --check', () => {
     const docs = writeDocs();
     const { errors, files } = generator.generate(docs);

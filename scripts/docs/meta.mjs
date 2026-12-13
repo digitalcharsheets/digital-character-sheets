@@ -23,8 +23,15 @@ const DEFAULT_APP_DIR = path.resolve(HERE, '../..');
 
 const ROOT_META = 'meta.json';
 const ADR_DIR = 'adr';
-const ADR_META = 'adr/meta.json';
 const README = 'README.md';
+/**
+ * Заголовки папок в сайдбаре. Папка без записи получает имя с заглавной буквы;
+ * ADR — исторически аббревиатура, поэтому заголовок задан явно.
+ */
+const FOLDER_TITLES = new Map([
+  [ADR_DIR, 'ADR'],
+  ['system', 'Systems'],
+]);
 /**
  * Пункт-ссылка в конце сайдбара: API-справочник живёт вне markdown-статей.
  * `external:` обязателен: без него Fumadocs рендерит Next-ссылку и префетчит
@@ -131,19 +138,22 @@ export function validateMap(docsDir, rows) {
 export function buildMeta(rows) {
   const files = new Map();
   const topicPages = [];
-  const adrPages = [];
-  let adrSeen = false;
+  /** Папка → слаги её страниц; одна meta.json на папку. */
+  const folders = new Map();
 
   for (const row of rows) {
-    if (row.path.startsWith(`${ADR_DIR}/`)) {
-      if (!adrSeen) {
-        adrSeen = true;
-        topicPages.push(ADR_DIR);
-      }
-      adrPages.push(slugOf(row.path.slice(ADR_DIR.length + 1)));
+    const slash = row.path.indexOf('/');
+    if (slash === -1) {
+      topicPages.push(slugOf(row.path));
       continue;
     }
-    topicPages.push(slugOf(row.path));
+    const folder = row.path.slice(0, slash);
+    const rest = row.path.slice(slash + 1);
+    if (!folders.has(folder)) {
+      folders.set(folder, []);
+      topicPages.push(folder);
+    }
+    folders.get(folder).push(slugOf(rest));
   }
 
   files.set(ROOT_META, {
@@ -151,8 +161,10 @@ export function buildMeta(rows) {
     pages: [...topicPages, API_LINK],
   });
 
-  if (adrPages.length > 0) {
-    files.set(ADR_META, { title: 'ADR', pages: adrPages });
+  for (const [folder, pages] of folders) {
+    const title =
+      FOLDER_TITLES.get(folder) ?? folder.charAt(0).toUpperCase() + folder.slice(1);
+    files.set(`${folder}/meta.json`, { title, pages });
   }
 
   return files;
@@ -161,6 +173,18 @@ export function buildMeta(rows) {
 /** Канонический JSON: два пробела и перевод строки в конце. */
 function serialize(meta) {
   return `${JSON.stringify(meta, null, 2)}\n`;
+}
+
+/** `meta.json` вложенных папок docs/ — по одному на папку. */
+function listFolderMetas(docsDir) {
+  const found = [];
+  for (const entry of fs.readdirSync(docsDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    if (fs.existsSync(path.join(docsDir, entry.name, 'meta.json'))) {
+      found.push(`${entry.name}/meta.json`);
+    }
+  }
+  return found;
 }
 
 /**
@@ -221,11 +245,12 @@ export function run(appDir, { check }) {
     return 1;
   }
 
-  // Лишний ADR-meta при пустом разделе — тоже рассинхрон с картой.
-  const adrMeta = path.join(docsDir, ADR_META);
-  if (!files.has(ADR_META) && fs.existsSync(adrMeta)) {
+  // meta.json папки, которой нет в карте, — тоже рассинхрон: страницы такой
+  // папки выпали бы из навигации или висели в ней без файлов.
+  for (const relative of listFolderMetas(docsDir)) {
+    if (files.has(relative)) continue;
     console.error(
-      `✗ docs/${ADR_META}: в карте нет ни одного ADR — удалите файл или добавьте строки`,
+      `✗ docs/${relative}: в карте нет страниц этой папки — удалите файл или добавьте строки`,
     );
     return 1;
   }
