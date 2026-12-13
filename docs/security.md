@@ -552,6 +552,22 @@ re-hashing; anything unexpected there is worth reading after an upgrade.
 - Rotating `.session-secret` (or `DCS_SESSION_SECRET`) invalidates every
   outstanding cookie; see [deployment.md](deployment.md).
 
+## Legal text and the data map
+
+The privacy policy and the terms describe only what the code really processes.
+Their structure lives in [`src/lib/legal/data-map.ts`](../src/lib/legal/data-map.ts):
+data categories (account, mail contact, sheets, tables/scenes/screen, request
+logs, rate-limit window, consent, sessions), recipients (table members, screen
+link holders, the operator) and retention periods (until deletion, 14-day trash,
+60-minute rate window, three-year consent fact, 14-day sessions, mail queue,
+backups). `tests/unit/legal-data-map.test.ts` checks every marker in the RU and
+EN text of both documents, and enforces the version rule: the current
+`PRIVACY_VERSION`/`TERMS_VERSION` must match the map, the full-text hash must
+match the recorded history entry, and two versions cannot share one hash — so a
+text edit without a version bump and a version bump without a text edit both
+fail the gate. When you change what the code processes, update the map, the
+document text and its version in the same change.
+
 ## Related
 
 - [architecture.md](architecture.md) — request flow and module layout

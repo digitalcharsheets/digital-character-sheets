@@ -903,6 +903,19 @@ in the same change is preferred, an allowlist entry is for work that cannot land
 in this PR. `node scripts/systems/check.mjs --json` prints the same report as
 JSON for CI.
 
+### Legal text gate
+
+`tests/unit/legal-data-map.test.ts` keeps the legal texts and the data map in
+sync: [`src/lib/legal/data-map.ts`](../src/lib/legal/data-map.ts) lists the data
+categories, recipients and retention periods, and the test requires each marker
+in the RU and EN privacy policy and, where the terms regulate the topic, in the
+terms. It also pins the version rule: the current `PRIVACY_VERSION` and
+`TERMS_VERSION` must match the map, the SHA-256 of the full text must match the
+recorded entry for that version, and two versions may not share a hash — a text
+edit without a version bump, or a version bump without a text edit, fails.
+`legal-tables`, `legal-toc` and `docs-integrity` stay green. The rule is also in
+`AGENTS.md` §10 and `CONTRIBUTING.md`.
+
 The dead-code gate is a ratchet. An export with no references outside its own
 file fails the build, and so does a `src/` file nobody imports. Exceptions live
 in `scripts/quality/dead-code-allowlist.json` and must carry a `reason`; an

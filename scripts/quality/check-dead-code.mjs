@@ -83,15 +83,17 @@ const DEFAULT_ROOT = path.resolve(HERE, '../..');
  * Потолок поднят на 1 осознанно; когда SDK-константа уйдёт из публичного API,
  * потолок вернётся к 98.
  *
- * Потолок `TEST_ONLY_MAX = 99` держит фактическое число после merge party
- * API, схемы D&D v3 и PERF2. Опускать его можно только вместе с
- * осознанным удалением тест-симов (`listPluginManifests`,
+ * Потолок `TEST_ONLY_MAX = 104` держит фактическое число после SYSTEMS:
+ * +5 к 99 дала карта юридических данных (`src/lib/legal/data-map.ts`) —
+ * она по замыслу потребляется только тестом «текст = код», поэтому это
+ * осознанный тест-сим, а не мёртвый прод-экспорт. Опускать потолок можно
+ * только вместе с осознанным удалением тест-симов (`listPluginManifests`,
  * `loadGamePluginEngine`, `loadGameModule`, `getGameModuleAsync`,
  * `getGamePluginAsync`, `getLoadedGamePluginEngine` и т.п.), а не «на
  * единицу», иначе храповик перестаёт ловить новый мёртвый код. Реальный
  * уровень виден в `--json`-отчёте.
  */
-export const TEST_ONLY_MAX = 99;
+export const TEST_ONLY_MAX = 104;
 
 /** Файлы, которые Next или генератор вызывает сам, а не по импорту. */
 const ENTRY_PATTERNS = [

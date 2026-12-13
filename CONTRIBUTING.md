@@ -92,3 +92,13 @@ workflow is enabled, it must be green before a merge. If a change is out of
 scope, it may be closed with an explanation and moved to the backlog.
 
 Thank you for helping.
+
+
+## Legal texts and versions
+
+The privacy policy and the terms describe only what the code processes. Their
+structure is in [`src/lib/legal/data-map.ts`](src/lib/legal/data-map.ts) and is
+checked by `tests/unit/legal-data-map.test.ts`. A content edit must change
+`PRIVACY_VERSION` (`PRIVACY_VERSION` in `src/lib/legal/privacy.ts`) or
+`TERMS_VERSION` and update the version hash in the data map in the same change;
+a version bump without a content edit fails the test.
