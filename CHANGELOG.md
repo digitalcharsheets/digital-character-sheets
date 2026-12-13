@@ -27,6 +27,8 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+## [0.45.0] - 2026-12-13
+
 ### Added
 
 - **Visit cards on the table show a translated background and role.** The
@@ -92,6 +94,11 @@ the scene fixes it announced were not actually applied; they are corrected in
   **New scene** tile opens a dialog with a name and a folder
   (`scenes-gallery.tsx`, `scene-card.tsx`, `scene-create-dialog.tsx`,
   `scene-editor.tsx`; `scene-list.tsx` removed).
+- Game plugins: [DH1 1.34.0](src/games/dh1/CHANGELOG.md),
+  [DH2 1.32.0](src/games/dh2/CHANGELOG.md) and
+  [D&D 5e 1.25.0](src/games/dnd5e/CHANGELOG.md) declare the health vital for
+  the table screen (`healthVitalId`, Plugin SDK 1.9); each keeps its own
+  changelog and version.
 
 ### Fixed
 
