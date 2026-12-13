@@ -18,18 +18,6 @@
   ],
   "exceptions": [
     {
-      "path": "src/lib/i18n/translations.ru.ts",
-      "max": 2080,
-      "reason": "hot-spot: словарь RU одним файлом",
-      "removeBy": "этап 8 — split по доменам"
-    },
-    {
-      "path": "src/lib/i18n/translations.en.ts",
-      "max": 2073,
-      "reason": "hot-spot: словарь EN одним файлом",
-      "removeBy": "этап 8 — split по доменам"
-    },
-    {
       "path": "src/lib/server-auth.ts",
       "max": 1735,
       "reason": "identity собирается в систему в волне 3; файл только уменьшается",

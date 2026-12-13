@@ -1,0 +1,41 @@
+/** RU-словарь домена «history»: ключи/значения перенесены из монолита без изменений. */
+export const ruHistory = {
+  'history.backToSheet': 'Вернуться к листу',
+  'history.title': 'История изменений',
+  'history.diffSkipped': 'строк без изменений',
+  'history.diffTruncated':
+    'Текст слишком длинный — показан целиком, без построчного сравнения.',
+  'history.subtitle': 'Что менялось в листе — по игровым сессиям.',
+  'history.button': 'История',
+  'history.empty': 'Изменений пока нет',
+  'history.emptyHint':
+    'Журнал начнёт заполняться с первого сохранения после включения функции.',
+  'history.loadError': 'Не удалось загрузить историю изменений.',
+  'history.clear': 'Очистить историю',
+  'history.clearConfirmTitle': 'Очистить историю изменений?',
+  'history.clearConfirmDesc':
+    'Это необратимо. Сам лист персонажа не затрагивается.',
+  'history.clearError': 'Не удалось очистить историю.',
+  'history.cleared': 'История очищена.',
+  'history.totalRevisions': 'Ревизий',
+  'history.totalSessions': 'Сессий',
+  'history.oldestLabel': 'Самое старое изменение',
+  'history.truncatedNotice': 'Старые ревизии удалены по лимиту хранения.',
+  'history.notBackup':
+    'Это журнал изменений, а не бэкап. Полный бэкап — копия каталога данных.',
+  'history.showMore': 'Показать ещё',
+  'history.noMore': 'Больше изменений нет',
+  'history.tooManyChanges': 'Слишком много изменений, чтобы показать построчно',
+  'history.markerCreated': 'Персонаж создан',
+  'history.markerMigrated': 'Лист мигрирован',
+  'history.added': 'Добавлено',
+  'history.removed': 'Удалено',
+  'history.changed': 'Изменено',
+  'history.before': 'Было',
+  'history.after': 'Стало',
+  'history.arrayAdded': 'Добавленные значения',
+  'history.arrayRemoved': 'Удалённые значения',
+  'history.truncatedValue': 'обрезано',
+  'history.valuesCount': 'значений',
+  'history.revisionsCount': 'ревизий',
+} satisfies Record<string, string>;
