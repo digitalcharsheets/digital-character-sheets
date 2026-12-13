@@ -91,7 +91,6 @@
         "src/lib/character-*.ts",
         "src/lib/shares.ts",
         "src/lib/history-*.ts",
-        "src/lib/import-service.ts",
         "src/components/sheets/"
       ],
       "mayDependOn": ["kernel", "ui-kit", "games"],
@@ -101,7 +100,11 @@
       "id": "identity",
       "title": "Identity and auth",
       "status": "documented",
-      "paths": ["src/lib/server-auth.ts", "src/lib/auth/", "src/lib/shares.ts"],
+      "paths": [
+        "src/lib/server-auth.ts",
+        "src/lib/auth/",
+        "src/lib/account-reservations.ts"
+      ],
       "mayDependOn": ["kernel", "mail"],
       "publicEntries": ["*"]
     },
@@ -141,6 +144,7 @@
       "paths": [
         "src/lib/portable-table.ts",
         "src/lib/export-*.ts",
+        "src/lib/import-service.ts",
         "src/app/api/export/",
         "src/app/api/import/",
         "src/lib/transfer/",

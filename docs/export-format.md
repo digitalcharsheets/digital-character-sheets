@@ -225,7 +225,7 @@ own origin, so the CSP (`script-src 'self'`) needs no exception. Measured on
 - [`src/app/api/export/route.ts`](../src/app/api/export/route.ts) — HTTP export.
 - [`src/app/api/auth/pre-consent/route.ts`](../src/app/api/auth/pre-consent/route.ts)
   — right-of-access backup.
-- [`src/components/export-import-dialog.tsx`](../src/components/export-import-dialog.tsx)
+- [`src/components/transfer/table-export-dialog.tsx`](../src/components/transfer/table-export-dialog.tsx)
   and [`src/components/import-character-dialog.tsx`](../src/components/import-character-dialog.tsx)
   — UI.
 

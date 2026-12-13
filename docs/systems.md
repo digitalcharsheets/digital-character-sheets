@@ -21,16 +21,16 @@ is in [architecture.md](architecture.md); this page says what the folders mean.
 | --- | --- | --- | --- | --- |
 | **kernel** | Data directory, atomic JSON writes, locks, read cache, trash, config, ids, routes, API helpers, security foundations, i18n | `src/lib/{data-dir,fs-atomic,data-lock,read-cache,trash,config,ids,routes,utils}.ts`, `src/lib/api/`, `src/lib/security/`, `src/lib/i18n/` | plugin contract modules only | enforced |
 | **ui-kit** | Shared UI primitives (Radix/shadcn), size pairs, kit registry | `@/components/ui/*`, `src/components/ui/kit.registry.ts` | kernel | documented |
-| **games** | Game plugins: manifest, registry, sheet/form/sections, dictionaries, export adapters | `src/games/plugin-api.ts`, `src/games/plugin-host.ts`, `src/games/types.ts`, `src/games/<id>/plugin.json` | plugin API only | enforced (plugin gates) |
-| **characters** | Character sheets: storage, schema/versioning, revisions, history, shares, trash, Excel/JSON export | `src/lib/server-storage.ts`, `src/lib/character-*.ts`, `src/lib/shares.ts`, `src/lib/history-*.ts`, `src/components/sheets/` | kernel, plugin API | documented |
+| **games** | Game plugins: manifest, registry, sheet/form/sections, dictionaries, export adapters | `src/games/plugin-api.ts`, `src/games/plugin-host.ts`, `src/games/types.ts`, `src/games/<id>/plugin.json` | plugin API only | documented (plugin gates) |
+| **characters** | Character sheets: storage, schema/versioning, revisions, history, shares, trash, Excel/JSON export | `src/lib/server-storage.ts`, `src/lib/character-*.ts`, `src/lib/history-*.ts`, `src/lib/shares.ts`, `src/components/sheets/` | kernel, ui-kit, games (contract) | documented |
 | **parties** | Tables: membership and grants, invites, documents, journal, archive/trash, scene persistence | `@/lib/parties` (`index.ts`, client-safe `shared.ts`), `/api/parties/**`, `src/components/parties/*` | kernel, scene, characters, games (contract), ui-kit | enforced |
 | **scene** | Vector scenes: document model, limits, validation, edit operations, renderer and editor panels | `@/lib/scene` (`src/lib/scene/index.ts`), `src/components/scene/`, persistence `src/lib/parties/scenes.ts` | kernel, ui-kit | enforced |
 | **display** | The public TV screen: link policy, payload allowlist, rate limits, screen UI | `@/lib/display` (`src/lib/display/index.ts`), `src/components/display/`, `/display/<token>`, `/api/display/<token>` | kernel, scene, parties (read-only), games (contract) | enforced |
-| **identity/auth** | Accounts, sessions, two-step sign-in, TOTP, recovery, sudo window, shares | `src/lib/server-auth.ts`, `src/lib/session.ts`, `src/lib/user-schema.ts`, `src/lib/security/`, `/api/auth/**` | kernel, mail | documented |
-| **admin/ops** | Admin panel and API: users, roles, site settings, games catalog, mail status | `src/lib/admin-*.ts`, `src/components/admin/`, `/admin`, `/api/admin/**` | kernel, identity | documented |
-| **mail** | Optional email channel: queue, campaigns, letters, bounce/consent rules | `src/lib/mail/`, `src/lib/api/mail.ts` | kernel | documented |
+| **identity/auth** | Accounts, sessions, two-step sign-in, TOTP, recovery, sudo window, reservations | `src/lib/server-auth.ts`, `src/lib/auth/`, `src/lib/{totp-service,account-reservations,email-otp-service}.ts`, `/api/auth/**` | kernel, mail | documented |
+| **admin/ops** | Admin panel and API: users, roles, site settings, games catalog, mail status | `src/lib/admin-*.ts`, `src/components/admin/`, `/admin`, `/api/admin/**` | kernel, identity, mail, games (contract) | documented |
+| **mail** | Optional email channel: queue, campaigns, letters, bounce/consent rules | `src/lib/mail/`, `/api/auth/email*`, `/api/admin/mail/**` | kernel | documented |
 | **compliance** | Privacy/terms texts, consent gate, privacy versions, legal scan tooling | `src/lib/legal/`, `scripts/legal/`, [security.md](security.md), [go-live.md](go-live.md) | kernel | documented |
-| **transfer** | Portable JSON/Excel export and import, limits and error reasons, export manifest, owner-table export | `src/lib/portable-table.ts`, `src/lib/import-service.ts`, `src/lib/export-*.ts`, `src/lib/transfer/` (`party-export.ts`, `export-manifest.ts`), `src/components/transfer/`, `/api/export*`, `/api/import` | kernel, characters, parties, scene, ui-kit | documented (wave 3: enforce) |
+| **transfer** | Portable JSON/Excel export and import, limits and error reasons, export manifest, owner-table export | `src/lib/portable-table.ts`, `src/lib/import-service.ts`, `src/lib/export-*.ts`, `src/lib/transfer/` (`party-export.ts`, `export-manifest.ts`), `src/components/transfer/`, `/api/export*`, `/api/import` | kernel, characters, parties, scene | documented |
 | **api-contract** | OpenAPI document, API pages, Scalar docs, docs map generator | `src/lib/openapi/` (`index.ts` + домены `auth`, `characters`, `tables`, `scene`, `display`, `admin`, `transfer`, `common`), [api.md](api.md), `scripts/docs/` | kernel, games (contract) | enforced |
 | **engineering-meta** | Scripts, tests, pre-deploy gate, configs, generators | `scripts/**`, `tests/{unit,integration,visual,support}`, `scripts/predeploy.sh` | — | documented |
 
@@ -39,7 +39,9 @@ is in [architecture.md](architecture.md); this page says what the folders mean.
 plugin isolation work; `kernel`, `scene`, `display`, `parties` and
 `api-contract` are checked by `npm run systems:check` (import direction, cycles,
 file budgets, allowlist ratchet). `documented` systems are described here but
-their imports are not enforced yet.
+their imports are not enforced yet: the five wave-3 systems get their public
+entries and `enforced` status one by one (characters, identity, mail, admin,
+transfer), and the rest stay documented.
 
 ## Dependency rules
 
@@ -56,6 +58,10 @@ their imports are not enforced yet.
   `parties` depends on `kernel` and `scene`.
 - `api-contract` may import domain types (`import type`) or keep its own
   schemas; it has no runtime imports from `app/` or `components/`.
+- `characters` depends on `kernel`, `ui-kit` and the plugin contract; it owns
+  shares (guest sheets) and history. `identity` depends on `kernel` and `mail`,
+  `mail` on `kernel` only, `admin` on `kernel`, `identity`, `mail` and the games
+  catalog, and `transfer` on `kernel`, `characters`, `parties` and `scene`.
 - `games` talks to the host only through the plugin API (the existing plugin
   gates enforce the list in `scripts/plugins/boundaries.json`); the core never
   imports a plugin folder.
@@ -73,14 +79,22 @@ folder split by domain, without new packages:
 src/lib/scene/{index.ts, model/, ops/, render-model.ts, limits.ts, validation/}
 src/lib/display/{index.ts, link.ts, payload.ts, policy.ts}
 src/lib/parties/{index.ts, store/, access/, grants/, docs/, journal/, scenes/}
+src/lib/characters/{index.ts, shared.ts, store/, history/, shares/, versions/, context/}
+src/lib/identity/{index.ts, login/, recovery/, sessions/, second-factor/, account/, totp/}
+src/lib/mail/{index.ts, config, outbox, transport, worker, templates/}
+src/lib/admin/{index.ts, users/, roles/, settings/, catalog/, stats/, bootstrap/}
+src/lib/transfer/{index.ts, portable-table, export, import, manifest, party-export}
 src/components/scene/{scene-svg, scene-canvas, scene-viewer, toolbar/, properties/}
 src/components/display/{display-screen, display-panels, display-controls, display-unavailable}
+src/components/tables/data/{use-table-data, use-table-resource}
 ```
 
 Persistence stays with the data owner: `parties` keeps `scenes.ts` (fs, locks,
 `requireGm`), HTTP handlers stay thin adapters, and UI orchestration of the
 table keeps living in `components/parties`. The render engine receives an
-authorised render model, not a party record.
+authorised render model, not a party record. The table client layer
+(`components/tables/data/`) is part of `parties`: one hook per data need on top
+of the client-safe entry, so panels stop polling on their own.
 
 ## Where boundaries are enforced
 
@@ -107,22 +121,25 @@ CODEOWNERS is deliberately not used: for two or three people a table is enough,
 and GitHub handles would only block small PRs. The **role** is the contract; the
 name is filled in as the team grows.
 
-| System | Owner (role) |
-| --- | --- |
-| kernel | core maintainer (to be named) |
-| ui-kit | UI maintainer (to be named) |
-| games | games maintainer (to be named) |
-| characters | core maintainer (to be named) |
-| parties | tables maintainer (to be named) |
-| scene | tables maintainer (to be named) |
-| display | tables maintainer (to be named) |
-| identity/auth | core maintainer (to be named) |
-| admin/ops | core maintainer (to be named) |
-| mail | core maintainer (to be named) |
-| compliance | product/legal owner (to be named) |
-| transfer | core maintainer (to be named) |
-| api-contract | core maintainer (to be named) |
-| engineering-meta | core maintainer (to be named) |
+| System | Owner (role) | Wave |
+| --- | --- | --- |
+| kernel | core maintainer (to be named) | shipped |
+| ui-kit | UI maintainer (to be named) | — |
+| games | games maintainer (to be named) | — |
+| characters | core maintainer (to be named) | wave 3 |
+| parties | tables maintainer (to be named) | shipped |
+| scene | tables maintainer (to be named) | shipped |
+| display | tables maintainer (to be named) | shipped |
+| identity/auth | core maintainer (to be named) | wave 3 |
+| admin/ops | core maintainer (to be named) | wave 3 |
+| mail | core maintainer (to be named) | wave 3 |
+| compliance | product/legal owner (to be named) | — |
+| transfer | core maintainer (to be named) | wave 3 |
+| api-contract | core maintainer (to be named) | shipped |
+| engineering-meta | core maintainer (to be named) | — |
+
+`Wave` names the architecture wave that gives the system its public entry and
+`enforced` status; a dash means the system has no upcoming boundary change.
 
 ## How two or three developers work
 
@@ -149,13 +166,19 @@ name is filled in as the team grows.
 
 ## Enforcement snapshot (2026-12-13)
 
-All fourteen systems are `enforced`. The project-wide allowlist holds exactly
-three legacy edges — kernel → characters (3), kernel → identity (1), kernel →
-mail (3) — all planned for wave 3 when those systems get their public entries.
-Every other violation is fixed: `parties` and `display` have no entries, the
-display/parties cycle is gone, the scene adapter lives in the scene engine, and
-the table export moved to the transfer system. Budget exceptions are 13, all
-ratchet ceilings that may only shrink.
+Five systems are `enforced` today: `kernel`, `scene`, `display`, `parties` and
+`api-contract`. Nine are `documented` and join the gate in wave 3, five of them
+with a new public entry — `characters`, `identity`, `mail`, `admin` and
+`transfer`; the other four (`ui-kit`, `games`, `compliance`,
+`engineering-meta`) keep their current status.
+
+The project-wide allowlist holds exactly three legacy edges — kernel →
+characters (3), kernel → identity (1), kernel → mail (3) — all planned for
+wave 3 when those systems get their public entries. Every other violation is
+fixed: `parties` and `display` have no entries, the display/parties cycle is
+gone, the scene adapter lives in the scene engine, and the table export moved
+to the transfer system. Budget exceptions are 13, all ratchet ceilings that
+may only shrink.
 
 ## Related
 
@@ -164,6 +187,14 @@ ratchet ceilings that may only shrink.
 - [system/parties.md](system/parties.md) — tables, grants, invites and scenes.
 - [system/scene.md](system/scene.md) — the scene document and the renderer.
 - [system/display.md](system/display.md) — the public screen and its policy.
+- [system/characters.md](system/characters.md) — sheet storage, revisions,
+  history, shares, archive and trash.
+- [system/identity.md](system/identity.md) — accounts, sessions, second factors,
+  recovery and sudo.
+- [system/mail.md](system/mail.md) — the optional email channel and its queue.
+- [system/admin.md](system/admin.md) — the operator panel, roles and settings.
+- [system/transfer.md](system/transfer.md) — the portable envelope, manifest and
+  import rules.
 - [testing.md](testing.md) — the gates in `npm run verify`.
 - [development.md](development.md) — scripts, style and remote gates.
 - [decisions.md](decisions.md) — the architectural decisions behind these rules.

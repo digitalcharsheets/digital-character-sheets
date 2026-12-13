@@ -4,6 +4,11 @@
     "kernel",
     "parties",
     "scene",
-    "display"
+    "display",
+    "characters",
+    "identity",
+    "mail",
+    "admin",
+    "transfer"
   ]
 }

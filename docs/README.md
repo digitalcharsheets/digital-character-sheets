@@ -20,6 +20,11 @@ deploying lives here, one topic per page.
 | [system/parties.md](system/parties.md) | Tables as a system: records, access matrix, grants, invites, documents, journal and scene persistence |
 | [system/scene.md](system/scene.md) | Vector scenes: document model, validation, operations, the single renderer and its consumers |
 | [system/display.md](system/display.md) | The public TV screen: bearer link policy, payload allowlist, rate limits and the display route |
+| [system/characters.md](system/characters.md) | Character sheets as a system: storage, revisions, change history, guest shares, archive and trash |
+| [system/identity.md](system/identity.md) | Accounts and sessions as a system: registration, sign-in, two-factor, recovery, sudo and account deletion |
+| [system/mail.md](system/mail.md) | The optional email channel as a system: contact address, verification, reset, queue, transport and letters |
+| [system/admin.md](system/admin.md) | The admin panel as a system: users and roles, site settings, the games catalog, stats and mail status |
+| [system/transfer.md](system/transfer.md) | Portable export and import as a system: the 4.1 envelope, the parity manifest, tables, Excel and limits |
 | [ui-contract.md](ui-contract.md) | Core UI palette: light/dark/warm tokens, surfaces, fields, borders and status families |
 | [ui-kit.md](ui-kit.md) | UI kit inventory generated from `kit.registry.ts`: components, size pairs and open allowances |
 | [plugin-sdk.md](plugin-sdk.md) | **SDK v1**: manifest, entry points, sheet/form, UI slots, i18n, migrations, conformance |
@@ -41,6 +46,7 @@ deploying lives here, one topic per page.
 | [adr/0007-two-step-sign-in.md](adr/0007-two-step-sign-in.md) | ADR: a five-minute signed challenge between the password and the session, plus a hashed six-digit code by mail that can stand alone as the second factor |
 | [adr/0008-systems-boundaries.md](adr/0008-systems-boundaries.md) | ADR: systems with public entries, a dependency gate and file budgets in verify; structural contracts pinned by equivalence tests |
 | [adr/0009-scene-system.md](adr/0009-scene-system.md) | ADR: the scene engine with pure layers, one renderer and two adapters; persistence stays with the table |
+| [adr/0010-wave-3-boundaries.md](adr/0010-wave-3-boundaries.md) | ADR: five public entries, the kernel edges removed and one table data layer in wave 3 |
 | [adr/0006-mail-channel.md](adr/0006-mail-channel.md) | ADR: an optional mail channel keyed by contactEmail copied from the login, with a config switch and no separate email input |
 | [admin.md](admin.md) | `/admin`, roles, first administrator, profile checks, block/delete rules |
 | [mail.md](mail.md) | Optional email channel: contactEmail, verification, reset, security/service letters, queue and operations |
