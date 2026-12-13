@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { openApp, seedTempAccountSheet } from './helpers';
+import { getState, openApp, prepare, seedTempAccountSheet } from './helpers';
 
 /**
  * Свежесть дашборда: возврат в приложение (pageshow из bfcache) перечитывает
@@ -11,11 +11,21 @@ test.describe('свежесть данных', () => {
   test(
     'дашборд перечитывает список по pageshow и валидирует его через ETag',
     { tag: '@desktop' },
-    async ({ page }) => {
+    async ({ page, context }) => {
+      // Сессия воркера нужна, чтобы прочитать systemId посеянного листа;
+      // писать будем только на своём временном аккаунте.
+      await prepare(context);
       // Свой временный аккаунт: переименование листа пишет ревизию, и на
       // общем фикстурном листе она добавляла сессию в чужой тест истории.
       const freshName = `Свежесть ${Date.now().toString(36)}`;
-      const firstId = await seedTempAccountSheet(page, 'dnd5e', {
+      // Редакцию берём у посеянного листа, а не литералом: host-сценарию
+      // важна свежесть дашборда, а не конкретная игра (D24).
+      const seeded = await page.request.get(
+        `/api/characters/${encodeURIComponent(getState().dndId)}`,
+      );
+      expect(seeded.ok()).toBe(true);
+      const { systemId } = (await seeded.json()) as { systemId: string };
+      const firstId = await seedTempAccountSheet(page, systemId, {
         name: 'Свежесть temp',
       });
       await openApp(page, '/');
