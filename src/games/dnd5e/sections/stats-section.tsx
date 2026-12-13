@@ -18,6 +18,7 @@ import { useCharacterContext, useTranslation } from '@/games/plugin-host';
 import { cn } from '@/lib/utils';
 
 import { abilityModifier } from '../derive';
+import { clampInt } from '../form-values';
 
 type DnDStats = {
   strength: number;
@@ -102,7 +103,7 @@ const StatBox = ({
         {editing ? (
           <Input
             type="number"
-            aria-label={t('common.addNotes')}
+            aria-label={label}
             min={1}
             max={30}
             value={value === 0 ? '' : value}
@@ -269,7 +270,10 @@ export function DndStatsSection({
                 value={stats[key as keyof DnDStats]}
                 editing={isStatsEditing}
                 onChange={(e) =>
-                  setStats({ ...stats, [key]: parseInt(e.target.value) || 1 })
+                  setStats({
+                    ...stats,
+                    [key]: clampInt(e.target.value, 1, 30, 1),
+                  })
                 }
                 isCompactView={isCompactView}
                 notes={statNotes?.[key as keyof DnDStatNotes]}

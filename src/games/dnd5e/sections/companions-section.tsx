@@ -23,20 +23,40 @@ interface CompanionsSectionProps {
   activeCompactSection: string;
 }
 
-export function DndCompanionsSection({
-  characterId,
-  companions,
-  setCompanions,
-  isCompactView,
-  isPhoneView,
-  activeCompactSection,
-}: CompanionsSectionProps) {
+export const DndCompanionsSection = React.forwardRef<
+  { saveAll: () => void },
+  CompanionsSectionProps
+>(function DndCompanionsSection(
+  {
+    characterId,
+    companions,
+    setCompanions,
+    isCompactView,
+    isPhoneView,
+    activeCompactSection,
+  },
+  ref,
+) {
   const { updateCharacter, showEditButtons } = useCharacterContext();
   const { t } = useTranslation();
   const [isCompanionsOpen, setIsCompanionsOpen] = React.useState(true);
   const [editingCompanionId, setEditingCompanionId] = React.useState<
     string | null
   >(null);
+  /** Открытые редакторы вложенных листов спутников. */
+  const sheetRefs = React.useRef(
+    new Map<string, { saveAll: () => void } | null>(),
+  );
+
+  React.useImperativeHandle(
+    ref,
+    () => ({
+      saveAll: () => {
+        for (const sheet of sheetRefs.current.values()) sheet?.saveAll();
+      },
+    }),
+    [],
+  );
 
   const handleAddCompanion = () => {
     const newCompanion: DnDCompanion = {
@@ -131,6 +151,9 @@ export function DndCompanionsSection({
         {companions.map((comp) => (
           <CompanionSheet
             key={comp.id}
+            ref={(handle) => {
+              sheetRefs.current.set(comp.id, handle);
+            }}
             companion={comp}
             onUpdate={(updates) => updateCompanion(comp.id, updates)}
             onDelete={() => handleDeleteCompanion(comp.id)}
@@ -156,4 +179,4 @@ export function DndCompanionsSection({
       </CollapsibleContent>
     </Collapsible>
   );
-}
+});

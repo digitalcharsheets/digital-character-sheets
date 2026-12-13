@@ -17,6 +17,7 @@ import {
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -46,7 +47,12 @@ import {
 import type { CreateFormProps } from '../types';
 import { hitDieForClass } from './classes';
 import { createDnd5eDefaults } from './defaults';
-import { abilityModifier } from './derive';
+import {
+  abilityModifier,
+  proficiencyBonusForLevel,
+  spellAttackBonus,
+  spellSaveDc,
+} from './derive';
 import { calculateLevelFromExp } from './experience';
 import { formNumber } from './form-values';
 
@@ -323,6 +329,15 @@ export function DndCharacterForm({
   const watchedExp = form.watch('experiencePoints');
   const watchedCon = form.watch('constitution');
   const watchedClass = form.watch('characterClass');
+  const watchedSpellAbility = form.watch('spellcastingAbility');
+  const watchedAbilityScores = {
+    strength: formNumber(form.watch('strength'), 10),
+    dexterity: formNumber(form.watch('dexterity'), 10),
+    constitution: formNumber(form.watch('constitution'), 10),
+    intelligence: formNumber(form.watch('intelligence'), 10),
+    wisdom: formNumber(form.watch('wisdom'), 10),
+    charisma: formNumber(form.watch('charisma'), 10),
+  };
 
   // Уровень — производная от опыта, поэтому показываем его прямо от
   // наблюдаемого опыта: `setValue('level')` сам по себе не перерисовывает
@@ -339,6 +354,26 @@ export function DndCharacterForm({
     const conMod = abilityModifier(formNumber(watchedCon, 10));
     form.setValue('max', Math.max(1, hitDieForClass(watchedClass) + conMod));
   }, [watchedClass, watchedCon, form]);
+
+  // Бонус атаки и СЛ заклинаний — производные от характеристики заклинателя,
+  // уровня и характеристик (derive.ts). Показываем расчёт, а не свободный
+  // ввод: сервер всё равно пересчитывает эти значения при создании.
+  const proficiencyBonus = proficiencyBonusForLevel(derivedLevel);
+  const derivedSpellAttack = spellAttackBonus(
+    watchedSpellAbility,
+    watchedAbilityScores,
+    proficiencyBonus,
+  );
+  const derivedSpellSaveDc = spellSaveDc(
+    watchedSpellAbility,
+    watchedAbilityScores,
+    proficiencyBonus,
+  );
+
+  React.useEffect(() => {
+    form.setValue('spellAttackBonus', derivedSpellAttack);
+    form.setValue('spellSaveDifficulty', derivedSpellSaveDc);
+  }, [derivedSpellAttack, derivedSpellSaveDc, form]);
 
   const handleInvalid = (errors: FieldErrors) => {
     // RHF фокусирует только «нативные» поля; Select на мобильном может
@@ -830,39 +865,32 @@ export function DndCharacterForm({
                     </FormItem>
                   )}
                 />
-                <FormField
-                  control={form.control}
-                  name="spellAttackBonus"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('dnd.spellAttackBonus')}</FormLabel>
-                      <FormControl>
-                        <Input placeholder="+0" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="spellSaveDifficulty"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('dnd.spellSaveDC')}</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          min={0}
-                          max={100}
-                          step={1}
-                          placeholder="8"
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                <FormItem>
+                  <FormLabel>{t('dnd.spellAttackBonus')}</FormLabel>
+                  <FormControl>
+                    <Input
+                      value={derivedSpellAttack}
+                      disabled
+                      aria-label={t('dnd.spellAttackBonus')}
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    {t('dnd.calculatedFromSpellAbility')}
+                  </FormDescription>
+                </FormItem>
+                <FormItem>
+                  <FormLabel>{t('dnd.spellSaveDC')}</FormLabel>
+                  <FormControl>
+                    <Input
+                      value={derivedSpellSaveDc}
+                      disabled
+                      aria-label={t('dnd.spellSaveDC')}
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    {t('dnd.calculatedFromSpellAbility')}
+                  </FormDescription>
+                </FormItem>
               </div>
             </div>
           </CardContent>

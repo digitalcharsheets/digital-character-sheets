@@ -176,6 +176,7 @@ export const DndSheet = React.forwardRef<any, DndSheetProps>(
     const combatRef = React.useRef<{ saveAll: () => void }>(null);
     const boonsRef = React.useRef<{ saveAll: () => void }>(null);
     const spellsRef = React.useRef<{ saveAll: () => void }>(null);
+    const companionsRef = React.useRef<{ saveAll: () => void }>(null);
 
     const [isProgressionEditing, setIsProgressionEditing] =
       React.useState(false);
@@ -219,11 +220,58 @@ export const DndSheet = React.forwardRef<any, DndSheetProps>(
       updateCharacter(character.id, { companions: resolvedCompanions });
     };
 
+    // ─── LANDMARK: DND_REMOTE_RESYNC ───
+    // Обновление листа из другой вкладки/устройства приходит новым объектом
+    // `character`, но локальные редакторы инициализируются один раз. Без
+    // синхронизации Save отправлял старые массивы и откатывал чужую правку.
+    // Открытый редактор не трогаем: в нём живёт черновик пользователя.
     React.useEffect(() => {
-      if (character.level !== progressionData.level) {
-        updateCharacter(character.id, { level: progressionData.level });
-      }
-    }, [progressionData.level, character.id, character.level, updateCharacter]);
+      if (isStatsEditing) return;
+      setStats(character.stats);
+    }, [character.stats, isStatsEditing]);
+
+    React.useEffect(() => {
+      if (isSavesEditing) return;
+      setSavingThrows(
+        character.savingThrows && character.savingThrows.length > 0
+          ? character.savingThrows
+          : [],
+      );
+    }, [character.savingThrows, isSavesEditing]);
+
+    React.useEffect(() => {
+      if (isSkillsEditing) return;
+      setSkills(
+        character.skills && character.skills.length > 0
+          ? character.skills
+          : DEFAULT_SKILLS,
+      );
+    }, [character.skills, isSkillsEditing]);
+
+    React.useEffect(() => {
+      if (isOtherProficienciesEditing) return;
+      setOtherProficienciesAndLanguages(
+        character.otherProficienciesAndLanguages || [],
+      );
+    }, [character.otherProficienciesAndLanguages, isOtherProficienciesEditing]);
+
+    React.useEffect(() => {
+      if (isProgressionEditing) return;
+      setProgressionData({
+        characterClass: character.characterClass,
+        level: character.level,
+        experiencePoints: character.experiencePoints || 0,
+        isMulticlass: character.isMulticlass || false,
+        multiclasses: character.multiclasses || [],
+      });
+    }, [
+      character.characterClass,
+      character.level,
+      character.experiencePoints,
+      character.isMulticlass,
+      character.multiclasses,
+      isProgressionEditing,
+    ]);
 
     // ─── LANDMARK: DND_DIRTY_TRACKING ───
     // Пока открыт хотя бы один редактор секции, уход со страницы должен
@@ -333,6 +381,7 @@ export const DndSheet = React.forwardRef<any, DndSheetProps>(
       inventoryRef.current?.saveAll();
       boonsRef.current?.saveAll();
       spellsRef.current?.saveAll();
+      companionsRef.current?.saveAll();
     }, [
       isProgressionEditing,
       isStatsEditing,
@@ -795,15 +844,13 @@ export const DndSheet = React.forwardRef<any, DndSheetProps>(
             characterId={character.id}
             initialSpells={character.spells || []}
             initialSpellSlots={character.spellSlots}
-            initialSpellcastingEntries={character.spellcastingEntries || []}
-            stats={stats}
-            proficiencyBonus={proficiencyBonus}
             isCompactView={isPhoneView}
             isPhoneView={isPhoneView}
             activeCompactSection={activeCompactSection}
           />
 
           <DndCompanionsSection
+            ref={companionsRef}
             characterId={character.id}
             companions={companions}
             setCompanions={setCompanions}

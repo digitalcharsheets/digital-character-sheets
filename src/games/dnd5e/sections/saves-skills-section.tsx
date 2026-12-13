@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { useCharacterContext, useTranslation } from '@/games/plugin-host';
 import { cn } from '@/lib/utils';
 
+import { clampInt } from '../form-values';
 import type { DnDSavingThrow, DnDSkill } from '../types';
 
 // Внутренние имена навыков — английские, для UI нужны ключ словаря и
@@ -210,7 +211,9 @@ export function DndSavesSkillsSection({
                         onChange={(e) => {
                           const rawVal = e.target.value;
                           const val =
-                            rawVal === '' ? undefined : parseInt(rawVal, 10);
+                            rawVal === ''
+                              ? undefined
+                              : clampInt(rawVal, -100, 100, 0);
                           const updated = savingThrows.map((s, idx) =>
                             idx === i ? { ...s, manualModifier: val } : s,
                           );
@@ -334,7 +337,9 @@ export function DndSavesSkillsSection({
                         onChange={(e) => {
                           const rawVal = e.target.value;
                           const val =
-                            rawVal === '' ? undefined : parseInt(rawVal, 10);
+                            rawVal === ''
+                              ? undefined
+                              : clampInt(rawVal, -100, 100, 0);
                           const updated = skills.map((s, idx) =>
                             idx === i ? { ...s, manualModifier: val } : s,
                           );

@@ -26,9 +26,9 @@ import { Textarea } from '@/components/ui/textarea';
 import { useCharacterContext, useTranslation } from '@/games/plugin-host';
 import { cn } from '@/lib/utils';
 
-import { spellAttackBonus, spellSaveDc } from '../derive';
+import { clampInt } from '../form-values';
 import { SectionHeader } from '../kit';
-import type { DnDAbility, Spell, SpellcastingEntry } from '../types';
+import type { Spell } from '../types';
 
 const EditSaveButton = ({
   editing,
@@ -89,9 +89,6 @@ interface SpellsSectionProps {
   /** Телефонная подача: только она прячет соседние секции (компакт — нет). */
   isPhoneView: boolean;
   activeCompactSection: string;
-  initialSpellcastingEntries?: SpellcastingEntry[];
-  stats?: Record<string, number>;
-  proficiencyBonus?: number;
 }
 
 export const DndSpellsSection = React.forwardRef<
@@ -105,9 +102,6 @@ export const DndSpellsSection = React.forwardRef<
     isCompactView,
     isPhoneView,
     activeCompactSection,
-    initialSpellcastingEntries,
-    stats,
-    proficiencyBonus,
     idPrefix,
   },
   ref,
@@ -123,81 +117,17 @@ export const DndSpellsSection = React.forwardRef<
   const [editingLevel, setEditingLevel] = React.useState<number | null>(null);
   const [newSpellName, setNewSpellName] = React.useState('');
 
-  const [spellcastingEntries, setSpellcastingEntries] = React.useState<
-    SpellcastingEntry[]
-  >(initialSpellcastingEntries || []);
-  const [isSpellcastingEditing, setIsSpellcastingEditing] =
-    React.useState(false);
-
   // Синхронизация с сервером только вне редактирования. Пропсы приходят
   // новыми массивами после любого сохранения, а кнопки ячеек и автосохранение
   // заклинательских записей пишут в контекст прямо из этого режима — эффект
   // без проверки возвращал введённое имя/флаг «подготовлено» к сохранённому.
-  const isAnySpellEditing = editingLevel !== null || isSpellcastingEditing;
+  const isAnySpellEditing = editingLevel !== null;
 
   React.useEffect(() => {
     if (isAnySpellEditing) return;
     setSpells(initialSpells);
     setSpellSlots(initialSpellSlots || DEFAULT_SLOTS);
-    setSpellcastingEntries(initialSpellcastingEntries || []);
-  }, [
-    characterId,
-    initialSpells,
-    initialSpellSlots,
-    initialSpellcastingEntries,
-    isAnySpellEditing,
-  ]);
-
-  // Формулы атаки и DC — из `derive`: у листа, секции и сервера один источник.
-  const abilityScores = stats ?? {};
-  const calculateSpellAttack = (ability: DnDAbility | 'none') =>
-    spellAttackBonus(ability, abilityScores, proficiencyBonus || 0);
-
-  const calculateSpellSaveDC = (ability: DnDAbility | 'none') =>
-    spellSaveDc(ability, abilityScores, proficiencyBonus || 0);
-
-  const handleSpellcastingFieldChange = (
-    id: string,
-    field: keyof SpellcastingEntry,
-    value: string | number,
-  ) => {
-    setSpellcastingEntries((prev) => {
-      const updated = prev.map((entry) => {
-        if (entry.id !== id) return entry;
-        const newEntry = { ...entry, [field]: value };
-        if (field === 'ability' && typeof value === 'string') {
-          const ability = value as DnDAbility | 'none';
-          newEntry.attackBonus = calculateSpellAttack(ability);
-          newEntry.saveDC = calculateSpellSaveDC(ability);
-        }
-        return newEntry;
-      });
-      updateCharacter(characterId, { spellcastingEntries: updated });
-      return updated;
-    });
-  };
-
-  const addSpellcastingEntry = () => {
-    const newEntry: SpellcastingEntry = {
-      id: `spellcast-${Date.now()}`,
-      ability: 'none',
-      attackBonus: '+0',
-      saveDC: 10,
-    };
-    const updated = [...spellcastingEntries, newEntry];
-    setSpellcastingEntries(updated);
-    updateCharacter(characterId, { spellcastingEntries: updated });
-  };
-
-  const removeSpellcastingEntry = (id: string) => {
-    const updated = spellcastingEntries.filter((e) => e.id !== id);
-    setSpellcastingEntries(updated);
-    updateCharacter(characterId, { spellcastingEntries: updated });
-  };
-
-  const handleSaveSpellcasting = React.useCallback(() => {
-    setIsSpellcastingEditing(false);
-  }, []);
+  }, [characterId, initialSpells, initialSpellSlots, isAnySpellEditing]);
 
   // Хостовый «сохранить всё» (уход со страницы, история, гостевая ссылка)
   // обязан забрать и открытый редактор заклинаний: без этого введённые имена,
@@ -493,187 +423,6 @@ export const DndSpellsSection = React.forwardRef<
       </div>
 
       <CollapsibleContent className="space-y-6">
-        {isPhoneView && (
-          <Card className="mb-6">
-            <CardHeader className="flex flex-row items-center justify-between px-4 pt-2 pb-2">
-              <CardTitle className="text-muted-foreground text-10px font-bold tracking-tight uppercase">
-                {t('dnd.spellcastingStats')}
-              </CardTitle>
-              {(showEditButtons || isSpellcastingEditing) && (
-                <EditSaveButton
-                  editing={isSpellcastingEditing}
-                  onEdit={() => setIsSpellcastingEditing(true)}
-                  onSave={handleSaveSpellcasting}
-                />
-              )}
-            </CardHeader>
-            <CardContent className="space-y-2 p-4 pt-0">
-              {spellcastingEntries.map((entry) => (
-                <div
-                  key={entry.id}
-                  className="border-muted/20 bg-muted/10 grid grid-cols-12 items-center gap-2 rounded border p-2"
-                >
-                  <div className="col-span-6 w-full">
-                    <div className="mb-1 flex items-center gap-1">
-                      {!hideNotes && (
-                        <Popover>
-                          <PopoverTrigger asChild>
-                            <Button
-                              variant={entry.notes ? 'secondary' : 'ghost'}
-                              size="icon"
-                              className="h-5 w-5 shrink-0"
-                              title={t('common.notes')}
-                            >
-                              <Info className="h-3 w-3" />
-                            </Button>
-                          </PopoverTrigger>
-                          <PopoverContent className="w-64">
-                            <Label className="mb-2 block text-xs">
-                              {t('common.notes')}:{' '}
-                              {entry.ability === 'none'
-                                ? t('dnd.spellcasting')
-                                : t(`common.${entry.ability}`)}
-                            </Label>
-                            <Textarea
-                              defaultValue={entry.notes || ''}
-                              onBlur={(e) => {
-                                const updated = spellcastingEntries.map((en) =>
-                                  en.id === entry.id
-                                    ? { ...en, notes: e.target.value }
-                                    : en,
-                                );
-                                setSpellcastingEntries(updated);
-                                updateCharacter(characterId, {
-                                  spellcastingEntries: updated,
-                                });
-                              }}
-                              placeholder={t('common.addNotes')}
-                              className="mt-2 min-h-[100px] text-sm"
-                            />
-                          </PopoverContent>
-                        </Popover>
-                      )}
-                      <Label className="text-muted-foreground text-9px uppercase">
-                        {t('dnd.ability')}
-                      </Label>
-                    </div>
-                    {isSpellcastingEditing ? (
-                      <Select
-                        value={entry.ability}
-                        onValueChange={(v) =>
-                          handleSpellcastingFieldChange(entry.id, 'ability', v)
-                        }
-                      >
-                        <SelectTrigger className="h-8 text-xs">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="none">
-                            {t('common.none')}
-                          </SelectItem>
-                          <SelectItem value="strength">
-                            {t('common.strength')}
-                          </SelectItem>
-                          <SelectItem value="dexterity">
-                            {t('common.dexterity')}
-                          </SelectItem>
-                          <SelectItem value="constitution">
-                            {t('common.constitution')}
-                          </SelectItem>
-                          <SelectItem value="intelligence">
-                            {t('common.intelligence')}
-                          </SelectItem>
-                          <SelectItem value="wisdom">
-                            {t('common.wisdom')}
-                          </SelectItem>
-                          <SelectItem value="charisma">
-                            {t('common.charisma')}
-                          </SelectItem>
-                        </SelectContent>
-                      </Select>
-                    ) : (
-                      <span className="text-xs font-bold">
-                        {entry.ability === 'none'
-                          ? t('common.none')
-                          : t(`common.${entry.ability}`)}
-                      </span>
-                    )}
-                  </div>
-                  <div className="col-span-3 w-full">
-                    <Label className="text-muted-foreground text-9px mb-1 block uppercase">
-                      {t('dnd.atkBonus')}
-                    </Label>
-                    {isSpellcastingEditing ? (
-                      <Input
-                        value={entry.attackBonus}
-                        onChange={(e) =>
-                          handleSpellcastingFieldChange(
-                            entry.id,
-                            'attackBonus',
-                            e.target.value,
-                          )
-                        }
-                        className="h-8 text-center text-xs"
-                      />
-                    ) : (
-                      <span className="text-xs font-bold">
-                        {entry.attackBonus || '-'}
-                      </span>
-                    )}
-                  </div>
-                  <div className="col-span-2 w-full">
-                    <Label className="text-muted-foreground text-9px mb-1 block uppercase">
-                      {t('dnd.spellSaveDC')}
-                    </Label>
-                    {isSpellcastingEditing ? (
-                      <Input
-                        type="number"
-                        aria-label={t('dnd.spellSaveDC')}
-                        value={entry.saveDC}
-                        onChange={(e) =>
-                          handleSpellcastingFieldChange(
-                            entry.id,
-                            'saveDC',
-                            parseInt(e.target.value) || 0,
-                          )
-                        }
-                        className="h-8 text-center text-xs"
-                      />
-                    ) : (
-                      <span className="text-xs font-bold">
-                        {entry.saveDC || '-'}
-                      </span>
-                    )}
-                  </div>
-                  <div className="col-span-1 flex justify-end">
-                    {isSpellcastingEditing && (
-                      <Button
-                        variant="ghost"
-                        size="icon-md"
-                        className="text-destructive-soft-foreground shrink-0"
-                        onClick={() => removeSpellcastingEntry(entry.id)}
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              ))}
-              {isSpellcastingEditing && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="text-10px mt-2 h-8 w-full"
-                  onClick={addSpellcastingEntry}
-                >
-                  <Plus className="mr-1 h-3 w-3" />{' '}
-                  {t('dnd.addSpellcastingEntry')}
-                </Button>
-              )}
-            </CardContent>
-          </Card>
-        )}
-
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
           {renderSpellBox(0, t('dnd.cantrips'))}
           {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((lvl) =>

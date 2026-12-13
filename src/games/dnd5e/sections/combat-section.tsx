@@ -23,12 +23,13 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { useCharacterContext, useTranslation } from '@/games/plugin-host';
+import { FIELD_LIMITS } from '@/games/shared/limits';
 import type { CombatResource } from '@/games/shared/types';
 import { cn } from '@/lib/utils';
 
 import { DND_CLASS_NAMES, hitDieForClass } from '../classes';
 import { abilityModifier, spellAttackBonus, spellSaveDc } from '../derive';
-import { formatSpeed } from '../form-values';
+import { clampInt, formatSpeed } from '../form-values';
 import {
   DAMAGE_TYPE_LABEL_KEYS,
   DND_DAMAGE_TYPES,
@@ -177,6 +178,14 @@ export const DndCombatSection = React.forwardRef<
       React.useState<Record<string, number>>(initialHitDiceUsed);
     const [attacks, setAttacks] = React.useState<DnDAttack[]>(initialAttacks);
     const [isAttacksEditing, setIsAttacksEditing] = React.useState(false);
+    /**
+     * Черновики бонуса атаки: `<input type="number">` нельзя контролировать
+     * числом, иначе «-» при вводе отрицательного значения сразу превращался
+     * бы в 0 и минус было не напечатать.
+     */
+    const [attackBonusDrafts, setAttackBonusDrafts] = React.useState<
+      Record<string, string>
+    >({});
     const [combatResources, setCombatResources] = React.useState<
       CombatResource[]
     >(initialCombatResources);
@@ -436,7 +445,7 @@ export const DndCombatSection = React.forwardRef<
         prev.map((r) => {
           if (r.id !== id) return r;
           if (field === 'max') {
-            const newMax = Math.max(0, parseInt(String(value), 10) || 0);
+            const newMax = clampInt(value, 0, FIELD_LIMITS.pool, 0);
             return { ...r, max: newMax, current: Math.min(r.current, newMax) };
           }
           return { ...r, [field]: value };
@@ -616,7 +625,7 @@ export const DndCombatSection = React.forwardRef<
                   onChange={(e) =>
                     setCombatStats({
                       ...combatStats,
-                      armorClass: parseInt(e.target.value) || 10,
+                      armorClass: clampInt(e.target.value, 0, 100, 0),
                     })
                   }
                   className="h-9 w-full text-center"
@@ -644,7 +653,7 @@ export const DndCombatSection = React.forwardRef<
                   onChange={(e) =>
                     setCombatStats({
                       ...combatStats,
-                      initiative: parseInt(e.target.value) || 0,
+                      initiative: clampInt(e.target.value, -100, 100, 0),
                     })
                   }
                   className="h-9 w-full text-center"
@@ -681,7 +690,7 @@ export const DndCombatSection = React.forwardRef<
                     onChange={(e) =>
                       setCombatStats({
                         ...combatStats,
-                        speed: parseInt(e.target.value) || 0,
+                        speed: clampInt(e.target.value, 0, 1000, 0),
                       })
                     }
                     className="h-9 w-full text-center"
@@ -689,7 +698,7 @@ export const DndCombatSection = React.forwardRef<
                 )
               ) : (
                 <div className="text-sm font-bold">
-                  {formatSpeed(combatStats.speed)}
+                  {formatSpeed(combatStats.speed, t('dnd.feetShort'))}
                 </div>
               )}
             </div>
@@ -771,7 +780,12 @@ export const DndCombatSection = React.forwardRef<
                           ...combatStats,
                           hitPoints: {
                             ...combatStats.hitPoints,
-                            max: parseInt(e.target.value) || 0,
+                            max: clampInt(
+                              e.target.value,
+                              0,
+                              FIELD_LIMITS.pool,
+                              0,
+                            ),
                           },
                         })
                       }
@@ -801,7 +815,12 @@ export const DndCombatSection = React.forwardRef<
                           ...combatStats,
                           hitPoints: {
                             ...combatStats.hitPoints,
-                            current: parseInt(e.target.value) || 0,
+                            current: clampInt(
+                              e.target.value,
+                              -FIELD_LIMITS.pool,
+                              FIELD_LIMITS.pool,
+                              0,
+                            ),
                           },
                         })
                       }
@@ -831,7 +850,12 @@ export const DndCombatSection = React.forwardRef<
                       onChange={(e) =>
                         setCombatStats({
                           ...combatStats,
-                          temporaryHitPoints: parseInt(e.target.value) || 0,
+                          temporaryHitPoints: clampInt(
+                            e.target.value,
+                            0,
+                            FIELD_LIMITS.pool,
+                            0,
+                          ),
                         })
                       }
                       className="h-8 text-center"
@@ -1385,7 +1409,7 @@ export const DndCombatSection = React.forwardRef<
                         handleSpellcastingFieldChange(
                           entry.id,
                           'saveDC',
-                          parseInt(e.target.value) || 0,
+                          clampInt(e.target.value, 0, 100, 0),
                         )
                       }
                       className="h-8 text-center text-xs"
@@ -1531,15 +1555,48 @@ export const DndCombatSection = React.forwardRef<
                         type="number"
                         aria-label={t('dnd.atkBonus')}
                         value={
-                          atk.attackBonus === undefined ? '' : atk.attackBonus
+                          attackBonusDrafts[atk.id] ??
+                          (atk.attackBonus === undefined
+                            ? ''
+                            : String(atk.attackBonus))
                         }
                         onChange={(e) => {
-                          const value = e.target.value.trim();
+                          const raw = e.target.value;
+                          setAttackBonusDrafts((previous) => ({
+                            ...previous,
+                            [atk.id]: raw,
+                          }));
+                          const trimmed = raw.trim();
+                          if (trimmed === '') {
+                            handleAttackFieldChange(
+                              atk.id,
+                              'attackBonus',
+                              undefined,
+                            );
+                          } else if (/^-?\d+$/.test(trimmed)) {
+                            handleAttackFieldChange(
+                              atk.id,
+                              'attackBonus',
+                              clampInt(trimmed, -100, 100, 0),
+                            );
+                          }
+                        }}
+                        onBlur={() => {
+                          const raw = attackBonusDrafts[atk.id];
+                          if (raw === undefined) return;
+                          const trimmed = raw.trim();
                           handleAttackFieldChange(
                             atk.id,
                             'attackBonus',
-                            value === '' ? undefined : parseInt(value) || 0,
+                            trimmed === '' || trimmed === '-'
+                              ? undefined
+                              : clampInt(trimmed, -100, 100, 0),
                           );
+                          setAttackBonusDrafts((previous) => {
+                            const next = { ...previous };
+                            delete next[atk.id];
+                            return next;
+                          });
                         }}
                         className="h-8 text-center text-xs"
                         placeholder="+0"

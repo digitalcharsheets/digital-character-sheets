@@ -458,7 +458,6 @@
   "dnd.spellcasting": "Spellcasting",
   "dnd.spellcastingAbility": "Spellcasting Ability",
   "dnd.spellcastingClass": "Spellcasting Class",
-  "dnd.spellcastingStats": "Spellcasting Stats",
   "dnd.spells": "Spells",
   "dnd.successes": "Successes",
   "dnd.symbol": "Symbol",
@@ -481,5 +480,7 @@
   "games.dnd5e.description": "The current D&D edition: d20, advantage and three pillars of play.",
   "games.dnd5e.name": "5th Edition",
   "dnd.multiclassNeedsLevel2": "Multiclassing is available from level 2.",
-  "dnd.multiclassNoClassAvailable": "No class matches your ability scores yet."
+  "dnd.multiclassNoClassAvailable": "No class matches your ability scores yet.",
+  "dnd.calculatedFromSpellAbility": "Calculated from the spellcasting ability",
+  "dnd.feetShort": "ft"
 }

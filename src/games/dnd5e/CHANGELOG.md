@@ -9,6 +9,33 @@ plugin. The format follows
 when the stored character format changes, and the migration is listed with the
 release that introduced it.
 
+## [1.25.2] - 2026-12-13
+
+### Fixed
+
+- Create form: Spell Attack Bonus and Spell Save DC are now computed from the
+  chosen spellcasting ability, level and ability scores and shown read-only
+  (INT 16, level 5 → +6 / 14). Before, the fields accepted input that the
+  server silently replaced by the same formula on create.
+- Editor fields clamp to schema limits instead of poisoning the whole save:
+  ability scores 1–30, manual save/skill modifiers ±100, money 0–1e9, armor
+  class 0–100, initiative ±100, speed 0–1000, hit points within the pool,
+  spell save DC 0–100. A value such as 31 in Strength or −1 gold no longer
+  rejects the rest of the same Save with a generic error.
+- Combat fields stop fighting the user: a negative attack bonus (−3) can be
+  typed and is kept, clearing Armor Class stores 0 instead of silently writing
+  10, and the speed suffix follows the locale (`ft` / `фт`).
+- The phone layout has a single spellcasting-entry editor again: the duplicate
+  card in the spell list was removed, entries are edited in Combat like on
+  desktop, so two editors can no longer overwrite each other.
+- The sheet resyncs Statistics, Saves, Skills, Proficiencies and Progression
+  from a fresh record when no editor is open, so a save after a change made in
+  another tab/device no longer writes back the stale arrays (and the old
+  level write-back effect was removed).
+- Host "save all" (History, share link, leaving the page) now flushes open
+  companion editors as well; before, companion sub-section refs were created
+  but never called and the draft was lost on navigation.
+
 ## [1.25.1] - 2026-12-13
 
 ### Fixed

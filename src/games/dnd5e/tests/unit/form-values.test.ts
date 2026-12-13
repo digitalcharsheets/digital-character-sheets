@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatSpeed, formNumber } from '@/games/dnd5e/form-values';
+import { clampInt, formatSpeed, formNumber } from '@/games/dnd5e/form-values';
 
 /**
  * Поля формы RHF отдают строки, а формулы и схема ждут числа. Эти помощники —
@@ -26,6 +26,17 @@ describe('dnd5e: значения формы', () => {
     expect(formNumber(undefined, 10)).toBe(10);
   });
 
+  it('ограничивает значения границами схемы', () => {
+    expect(clampInt('31', 1, 30, 1)).toBe(30);
+    expect(clampInt('0', 1, 30, 1)).toBe(1);
+    expect(clampInt(16, 1, 30, 1)).toBe(16);
+    expect(clampInt('-3', -100, 100, 0)).toBe(-3);
+    expect(clampInt('150', -100, 100, 0)).toBe(100);
+    expect(clampInt('', 1, 30, 10)).toBe(10);
+    expect(clampInt('abc', 1, 30, 10)).toBe(10);
+    expect(clampInt('12.9', 0, 20, 0)).toBe(12);
+  });
+
   it('дописывает футы числу и короткой строке, но не обрезает текст', () => {
     expect(formatSpeed(30)).toBe('30ft');
     expect(formatSpeed(0)).toBe('0ft');
@@ -33,5 +44,6 @@ describe('dnd5e: значения формы', () => {
     expect(formatSpeed(' 30 ')).toBe('30ft');
     expect(formatSpeed('5 ft, fly 60 ft')).toBe('5 ft, fly 60 ft');
     expect(formatSpeed('30 ft')).toBe('30 ft');
+    expect(formatSpeed(30, 'фт')).toBe('30фт');
   });
 });

@@ -16,8 +16,10 @@ import {
 } from '@/components/ui/popover';
 import { Textarea } from '@/components/ui/textarea';
 import { useCharacterContext, useTranslation } from '@/games/plugin-host';
+import { FIELD_LIMITS } from '@/games/shared/limits';
 import { cn } from '@/lib/utils';
 
+import { clampInt } from '../form-values';
 import type { InventoryItem } from '../types';
 
 const EditSaveButton = ({
@@ -145,7 +147,7 @@ export const DndInventorySection = React.forwardRef<
                     onChange={(e) =>
                       setCurrency({
                         ...currency,
-                        [c]: parseInt(e.target.value) || 0,
+                        [c]: clampInt(e.target.value, 0, FIELD_LIMITS.money, 0),
                       })
                     }
                     className="text-10px h-6 p-0 text-center"

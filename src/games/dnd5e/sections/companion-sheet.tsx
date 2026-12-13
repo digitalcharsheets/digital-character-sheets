@@ -184,13 +184,13 @@ interface CompanionSheetProps {
   onToggleEdit: () => void;
 }
 
-export function CompanionSheet({
-  companion,
-  onUpdate,
-  onDelete,
-  isEditing,
-  onToggleEdit,
-}: CompanionSheetProps) {
+export const CompanionSheet = React.forwardRef<
+  { saveAll: () => void },
+  CompanionSheetProps
+>(function CompanionSheet(
+  { companion, onUpdate, onDelete, isEditing, onToggleEdit },
+  ref,
+) {
   const { t } = useTranslation();
   const { showEditButtons } = useCharacterContext();
   const narrativeRef = React.useRef<{ saveAll: () => void }>(null);
@@ -199,6 +199,7 @@ export function CompanionSheet({
   const characterInfoRef = React.useRef<{ saveAll: () => void }>(null);
   const combatRef = React.useRef<{ saveAll: () => void }>(null);
   const boonsRef = React.useRef<{ saveAll: () => void }>(null);
+  const spellsRef = React.useRef<{ saveAll: () => void }>(null);
 
   const [isProgressionEditing, setIsProgressionEditing] = React.useState(false);
   const [isStatsEditing, setIsStatsEditing] = React.useState(false);
@@ -333,6 +334,41 @@ export function CompanionSheet({
       `show${key.charAt(0).toUpperCase() + key.slice(1)}` as keyof DnDCompanion;
     onUpdate({ [fieldKey]: !show[key] });
   };
+
+  // Хостовый «сохранить всё» (история, гостевая ссылка, уход со страницы)
+  // должен забрать и открытые редакторы спутника: до этого ссылки на секции
+  // создавались, но не вызывались, и правка терялась при навигации.
+  React.useImperativeHandle(
+    ref,
+    () => ({
+      saveAll: () => {
+        if (isProgressionEditing) handleSaveProgression();
+        if (isStatsEditing) handleSaveStats();
+        if (isSavesEditing) handleSaveSaves();
+        if (isSkillsEditing) handleSaveSkills();
+        if (isOtherProficienciesEditing) handleSaveOtherProf();
+        characterInfoRef.current?.saveAll();
+        combatRef.current?.saveAll();
+        narrativeRef.current?.saveAll();
+        attunementRef.current?.saveAll();
+        inventoryRef.current?.saveAll();
+        boonsRef.current?.saveAll();
+        spellsRef.current?.saveAll();
+      },
+    }),
+    [
+      isProgressionEditing,
+      isStatsEditing,
+      isSavesEditing,
+      isSkillsEditing,
+      isOtherProficienciesEditing,
+      handleSaveProgression,
+      handleSaveStats,
+      handleSaveSaves,
+      handleSaveSkills,
+      handleSaveOtherProf,
+    ],
+  );
 
   return (
     <Card className="border-2 p-6">
@@ -614,13 +650,11 @@ export function CompanionSheet({
 
           {show.spells && (
             <DndSpellsSection
+              ref={spellsRef}
               idPrefix={`companion-${companion.id}`}
               characterId={`companion-${companion.id}`}
               initialSpells={companion.spells || []}
               initialSpellSlots={companion.spellSlots}
-              initialSpellcastingEntries={companion.spellcastingEntries || []}
-              stats={stats}
-              proficiencyBonus={profBonus}
               isCompactView={false}
               isPhoneView={false}
               activeCompactSection=""
@@ -630,4 +664,4 @@ export function CompanionSheet({
       </CardContent>
     </Card>
   );
-}
+});
