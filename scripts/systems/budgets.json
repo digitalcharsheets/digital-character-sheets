@@ -18,12 +18,6 @@
   ],
   "exceptions": [
     {
-      "path": "src/lib/openapi.ts",
-      "max": 5798,
-      "reason": "hot-spot: один файл на весь API-контракт",
-      "removeBy": "этап 7 — split по доменам"
-    },
-    {
       "path": "src/lib/i18n/translations.ru.ts",
       "max": 2080,
       "reason": "hot-spot: словарь RU одним файлом",

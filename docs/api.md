@@ -16,7 +16,7 @@ over the same origin as the UI and authenticates with a signed HttpOnly cookie.
 | **`/api/openapi.json`** | The OpenAPI 3.1 document itself. |
 | **`/docs`** | Human-readable engineering documentation (the same `docs/*.md`, rendered by the app). |
 
-The source of truth is [`src/lib/openapi.ts`](../src/lib/openapi.ts). The Scalar
+The source of truth is [`src/lib/openapi/`](../src/lib/openapi/index.ts) (assembled from domain modules: `common`, `auth`, `characters`, `tables`, `scene`, `display`, `admin`, `transfer`). The Scalar
 UI is served by [`src/app/api/docs/route.ts`](../src/app/api/docs/route.ts) and
 builds itself in the browser from a pinned bundle vendored in
 [`public/vendor/scalar/`](../public/vendor/scalar/README.md)
@@ -82,7 +82,7 @@ a half-empty badge. The full commit, branch and build date live in the tooltip.
 
 The application `version` comes from the root `package.json`
 (`APP_VERSION` in [`src/lib/app-info.ts`](../src/lib/app-info.ts)). The OpenAPI
-contract version in [`src/lib/openapi.ts`](../src/lib/openapi.ts)
+contract version in [`src/lib/openapi/index.ts`](../src/lib/openapi/index.ts)
 (`info.version`) is a separate number.
 
 ### Authentication
@@ -424,4 +424,4 @@ Rules and invariants: [admin.md](admin.md).
 - [architecture.md](architecture.md) — auth/session implementation
 - [admin.md](admin.md) — admin endpoints and invariants
 - [export-format.md](export-format.md) — portable JSON/Excel envelope
-- [`src/lib/openapi.ts`](../src/lib/openapi.ts) — spec source
+- [`src/lib/openapi/`](../src/lib/openapi/index.ts) — spec source, split by domain

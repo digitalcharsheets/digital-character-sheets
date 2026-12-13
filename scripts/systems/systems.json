@@ -58,9 +58,9 @@
       "id": "api-contract",
       "title": "API contract",
       "status": "enforced",
-      "paths": ["src/lib/openapi.ts"],
+      "paths": ["src/lib/openapi/"],
       "mayDependOn": ["kernel", "games"],
-      "publicEntries": ["*"]
+      "publicEntries": ["src/lib/openapi/index.ts"]
     },
     {
       "id": "ui-kit",

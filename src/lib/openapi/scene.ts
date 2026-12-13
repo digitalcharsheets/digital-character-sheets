@@ -1,0 +1,631 @@
+import {
+  errorResponse,
+  jsonBody,
+  jsonResponse,
+  paramRef,
+  ref,
+} from './helpers';
+
+/** Фрагмент OpenAPI-документа: scene. Собран из монолита без изменения контракта. */
+export const scenePaths = {
+  '/api/parties/{id}/scenes': {
+    get: {
+      tags: ['Parties'],
+      operationId: 'listPartyScenes',
+      summary: 'Scenes of a table',
+      description:
+        'GM only. Returns summaries (no primitives/tokens) ordered by `sceneOrder` (creation time for the rest) plus `activeSceneId` and `scenesRev`. A broken scene file is quarantined and skipped; a newer version is left untouched. Archived parties stay readable.',
+      parameters: [paramRef('PartyId')],
+      responses: {
+        200: jsonResponse('Scenes.', ref('SceneListResponse')),
+        400: { $ref: '#/components/responses/BadRequest' },
+        401: { $ref: '#/components/responses/Unauthorized' },
+        403: errorResponse('`gm_required`.'),
+        404: { $ref: '#/components/responses/NotFound' },
+      },
+    },
+    post: {
+      tags: ['Parties'],
+      operationId: 'createPartyScene',
+      summary: 'Create a scene',
+      description:
+        'GM only. Defaults: 24×16 grid, 1 m cells, `stone-dark` background, empty primitives and tokens. The first scene — or one replacing a vanished active scene — becomes active. Limits: 50 scenes per table, 300 primitives, 64 tokens, 64 points per primitive, 600 points per scene, 1 MiB per scene file.',
+      parameters: [paramRef('PartyId')],
+      requestBody: jsonBody(ref('SceneCreateRequest')),
+      responses: {
+        201: jsonResponse('Scene created.', ref('SceneResponse')),
+        400: { $ref: '#/components/responses/BadRequest' },
+        401: { $ref: '#/components/responses/Unauthorized' },
+        403: errorResponse('`gm_required` or `party_archived`.'),
+        404: { $ref: '#/components/responses/NotFound' },
+        409: errorResponse('`quota_exceeded` (`limit: scenes | bytes`).'),
+        413: errorResponse('The request body is over 8 MiB.'),
+      },
+    },
+  },
+  '/api/parties/{id}/scenes/order': {
+    put: {
+      tags: ['Parties'],
+      operationId: 'reorderPartyScenes',
+      summary: 'Reorder scenes',
+      description:
+        'GM only. Persists the scene order used by the GM list (drag and drop). `ids` must contain every scene exactly once; a stale set answers `409 rev_mismatch`. Bumps `scenesRev`.',
+      parameters: [paramRef('PartyId')],
+      requestBody: jsonBody({
+        type: 'object',
+        required: ['ids'],
+        additionalProperties: false,
+        properties: {
+          ids: {
+            type: 'array',
+            maxItems: 50,
+            items: {
+              type: 'string',
+              pattern: '^sc_[0-9A-HJKMNP-TV-Z]{10}$',
+            },
+          },
+        },
+      }),
+      responses: {
+        200: jsonResponse('New order.', ref('SceneListResponse')),
+        400: { $ref: '#/components/responses/BadRequest' },
+        401: { $ref: '#/components/responses/Unauthorized' },
+        403: errorResponse('`gm_required` or `party_archived`.'),
+        404: { $ref: '#/components/responses/NotFound' },
+        409: errorResponse('`rev_mismatch` — the scene set changed.'),
+      },
+    },
+  },
+  '/api/parties/{id}/scenes/{sceneId}': {
+    get: {
+      tags: ['Parties'],
+      operationId: 'getPartyScene',
+      summary: 'One scene, for the GM editor',
+      description:
+        'GM only. Returns the full scene, including hidden tokens: the display payload is a separate server-side allowlist and never reuses this response.',
+      parameters: [paramRef('PartyId'), paramRef('SceneId')],
+      responses: {
+        200: jsonResponse('Scene.', ref('SceneResponse')),
+        400: errorResponse('`invalid_id`.'),
+        401: { $ref: '#/components/responses/Unauthorized' },
+        403: errorResponse('`gm_required`.'),
+        404: { $ref: '#/components/responses/NotFound' },
+      },
+    },
+    patch: {
+      tags: ['Parties'],
+      operationId: 'updatePartyScene',
+      summary: 'Update a scene',
+      description:
+        'GM only. Requires `If-Match: <scene.rev>`; a mismatch answers `409 rev_mismatch` with the current revision. Omitted fields keep their values, `primitives`/`tokens` replace the whole list, and the merged scene is validated as a whole (a smaller grid cannot leave tokens outside).',
+      parameters: [paramRef('PartyId'), paramRef('SceneId')],
+      requestBody: jsonBody(ref('ScenePatchRequest')),
+      responses: {
+        200: jsonResponse('Scene updated.', ref('SceneResponse')),
+        400: { $ref: '#/components/responses/BadRequest' },
+        401: { $ref: '#/components/responses/Unauthorized' },
+        403: errorResponse('`gm_required` or `party_archived`.'),
+        404: { $ref: '#/components/responses/NotFound' },
+        409: errorResponse('`rev_mismatch` or `quota_exceeded`.'),
+        413: errorResponse('The request body is over 8 MiB.'),
+        428: errorResponse('`if_match_required`.'),
+      },
+    },
+    delete: {
+      tags: ['Parties'],
+      operationId: 'deletePartyScene',
+      summary: 'Delete a scene',
+      description:
+        'GM only. Removing the active scene moves the display to the oldest remaining scene, or clears it when none is left.',
+      parameters: [paramRef('PartyId'), paramRef('SceneId')],
+      responses: {
+        200: jsonResponse(
+          'Scene deleted; active scene state returned.',
+          ref('SceneDeleteResponse'),
+        ),
+        400: errorResponse('`invalid_id`.'),
+        401: { $ref: '#/components/responses/Unauthorized' },
+        403: errorResponse('`gm_required` or `party_archived`.'),
+        404: { $ref: '#/components/responses/NotFound' },
+      },
+    },
+  },
+  '/api/parties/{id}/scenes/visible': {
+    get: {
+      tags: ['Parties'],
+      operationId: 'listPlayerVisibleScenes',
+      summary: 'Scenes the GM opened to players',
+      description:
+        'Any party member. Returns only scenes with `visibleToPlayers: true`, with the folder, the counts of visible shapes/tokens and the active scene id when the on-screen scene is opened; hidden tokens are neither returned nor counted — the players’ Scenes tab is a read-only gallery, not the GM editor.',
+      parameters: [paramRef('PartyId')],
+      responses: {
+        200: jsonResponse('Visible scenes.', ref('PlayerSceneListResponse')),
+        400: errorResponse('`invalid_id`.'),
+        401: { $ref: '#/components/responses/Unauthorized' },
+        404: { $ref: '#/components/responses/NotFound' },
+      },
+    },
+  },
+  '/api/parties/{id}/scenes/visible/{sceneId}': {
+    get: {
+      tags: ['Parties'],
+      operationId: 'getPlayerVisibleScene',
+      summary: 'One scene opened to players',
+      description:
+        'Any party member. Answers with the public allowlist view of the scene: hidden tokens and NPC/enemy vitals without `showHp` are filtered server-side; no uids, notes or full sheets. An unopened, unknown or foreign scene answers the same `404`.',
+      parameters: [paramRef('PartyId'), paramRef('SceneId')],
+      responses: {
+        200: jsonResponse('Visible scene.', ref('PlayerSceneResponse')),
+        400: errorResponse('`invalid_id`.'),
+        401: { $ref: '#/components/responses/Unauthorized' },
+        404: { $ref: '#/components/responses/NotFound' },
+      },
+    },
+  },
+  '/api/parties/{id}/active-scene': {
+    put: {
+      tags: ['Parties'],
+      operationId: 'setPartyActiveScene',
+      summary: 'Choose the scene on the display',
+      description:
+        'GM only. Sets `activeSceneId` (or clears it with `null`) and bumps `scenesRev`, which the TV polls; the party `rev`/`updatedAt` do not move, so scene switching does not reorder the table list or break an unrelated `If-Match`.',
+      parameters: [paramRef('PartyId')],
+      requestBody: jsonBody(ref('SceneActiveRequest')),
+      responses: {
+        200: jsonResponse(
+          'Active scene state.',
+          ref('SceneActiveStateResponse'),
+        ),
+        400: { $ref: '#/components/responses/BadRequest' },
+        401: { $ref: '#/components/responses/Unauthorized' },
+        403: errorResponse('`gm_required` or `party_archived`.'),
+        404: { $ref: '#/components/responses/NotFound' },
+        413: errorResponse('The request body is over 8 MiB.'),
+      },
+    },
+  },
+};
+
+export const sceneSchemas = {
+  SceneGrid: {
+    type: 'object',
+    required: ['cols', 'rows', 'unit', 'size'],
+    description:
+      'Abstract grid. `size` is the cell size in `unit` (5 ft, 2 m); v1 caps the grid at 24×16 cells.',
+    properties: {
+      cols: { type: 'integer', minimum: 4, maximum: 24 },
+      rows: { type: 'integer', minimum: 4, maximum: 16 },
+      unit: { type: 'string', enum: ['ft', 'm'] },
+      size: { type: 'integer', minimum: 1, maximum: 100 },
+    },
+    additionalProperties: false,
+  },
+  ScenePoint: {
+    type: 'object',
+    required: ['x', 'y'],
+    description:
+      'Point in cells. Coordinates snap to 0.5 and stay inside the grid.',
+    properties: {
+      x: { type: 'number', minimum: 0 },
+      y: { type: 'number', minimum: 0 },
+    },
+    additionalProperties: false,
+  },
+  ScenePrimitive: {
+    description:
+      'A vector primitive (schema v2). Geometry is `rect | ellipse | polygon | polyline`; `role` is the surface meaning (`floor|wall|door|water|hazard|decor`). `opacity` is 0.05–1. Labels are a separate geometry `kind: "label"` with text. Arrays are rendered bottom-up, so their order is the z-order.',
+    oneOf: [
+      {
+        type: 'object',
+        required: ['id', 'kind', 'role', 'opacity', 'x', 'y', 'w', 'h'],
+        properties: {
+          id: {
+            type: 'string',
+            pattern: '^sp_[0-9A-HJKMNP-TV-Z]{10}$',
+          },
+          kind: { type: 'string', enum: ['rect'] },
+          role: ref('ScenePrimitiveRole'),
+          opacity: { type: 'number', minimum: 0.05, maximum: 1 },
+          x: { type: 'number', minimum: 0 },
+          y: { type: 'number', minimum: 0 },
+          w: { type: 'number', minimum: 0.5 },
+          h: { type: 'number', minimum: 0.5 },
+          label: { type: 'string', maxLength: 80 },
+          dash: {
+            type: 'boolean',
+            description: 'Dashed contour (any shape, not only polylines).',
+          },
+          dashSpacing: {
+            type: 'number',
+            minimum: 1,
+            maximum: 10,
+            description: 'Dash gap in line widths; default 2.',
+          },
+        },
+        additionalProperties: false,
+      },
+      {
+        type: 'object',
+        required: ['id', 'kind', 'role', 'opacity', 'cx', 'cy', 'rx', 'ry'],
+        properties: {
+          id: {
+            type: 'string',
+            pattern: '^sp_[0-9A-HJKMNP-TV-Z]{10}$',
+          },
+          kind: { type: 'string', enum: ['ellipse'] },
+          role: ref('ScenePrimitiveRole'),
+          opacity: { type: 'number', minimum: 0.05, maximum: 1 },
+          cx: { type: 'number', minimum: 0 },
+          cy: { type: 'number', minimum: 0 },
+          rx: { type: 'number', minimum: 0.5 },
+          ry: { type: 'number', minimum: 0.5 },
+          label: { type: 'string', maxLength: 80 },
+          dash: {
+            type: 'boolean',
+            description: 'Dashed contour (any shape, not only polylines).',
+          },
+          dashSpacing: {
+            type: 'number',
+            minimum: 1,
+            maximum: 10,
+            description: 'Dash gap in line widths; default 2.',
+          },
+        },
+        additionalProperties: false,
+      },
+      {
+        type: 'object',
+        required: ['id', 'kind', 'role', 'opacity', 'points'],
+        properties: {
+          id: {
+            type: 'string',
+            pattern: '^sp_[0-9A-HJKMNP-TV-Z]{10}$',
+          },
+          kind: { type: 'string', enum: ['polygon', 'polyline'] },
+          role: ref('ScenePrimitiveRole'),
+          opacity: { type: 'number', minimum: 0.05, maximum: 1 },
+          points: {
+            type: 'array',
+            minItems: 2,
+            maxItems: 64,
+            items: ref('ScenePoint'),
+          },
+          holes: {
+            type: 'array',
+            description:
+              'Inner rings kept by Merge/Subtract; rendered with fill-rule evenodd.',
+            maxItems: 64,
+            items: {
+              type: 'array',
+              minItems: 3,
+              maxItems: 64,
+              items: ref('ScenePoint'),
+            },
+          },
+          label: { type: 'string', maxLength: 80 },
+          width: {
+            type: 'number',
+            minimum: 0.1,
+            maximum: 2,
+            description: 'Polyline stroke width in cells; default 0.24.',
+          },
+          dash: {
+            type: 'boolean',
+            description: 'Dashed contour (any shape, not only polylines).',
+          },
+          dashSpacing: {
+            type: 'number',
+            minimum: 1,
+            maximum: 10,
+            description: 'Dash gap in line widths; default 2.',
+          },
+        },
+        additionalProperties: false,
+      },
+      {
+        type: 'object',
+        required: ['id', 'kind', 'x', 'y', 'text', 'opacity'],
+        properties: {
+          id: {
+            type: 'string',
+            pattern: '^sp_[0-9A-HJKMNP-TV-Z]{10}$',
+          },
+          kind: { type: 'string', enum: ['label'] },
+          x: { type: 'number', minimum: 0 },
+          y: { type: 'number', minimum: 0 },
+          text: { type: 'string', minLength: 1, maxLength: 80 },
+          opacity: { type: 'number', minimum: 0.05, maximum: 1 },
+          size: {
+            type: 'number',
+            minimum: 0.5,
+            maximum: 3,
+            description: 'Label text scale; default 1.',
+          },
+        },
+        additionalProperties: false,
+      },
+    ],
+  },
+  ScenePrimitiveRole: {
+    type: 'string',
+    enum: ['floor', 'wall', 'door', 'water', 'hazard', 'decor'],
+  },
+  SceneToken: {
+    type: 'object',
+    required: ['id', 'kind', 'label', 'x', 'y', 'size', 'visible', 'showHp'],
+    description:
+      'A token on the map. `visible: false` keeps it in the GM editor only; the display payload filters it out on the server. `showHp` defaults to true for PC and false for NPC/enemy.',
+    properties: {
+      id: {
+        type: 'string',
+        pattern: '^tk_[0-9A-HJKMNP-TV-Z]{10}$',
+      },
+      kind: { type: 'string', enum: ['pc', 'npc', 'enemy'] },
+      memberId: {
+        type: 'string',
+        pattern: '^m_[0-9A-HJKMNP-TV-Z]{10}$',
+        description: 'PC token owner; must belong to the party.',
+      },
+      characterId: {
+        type: 'string',
+        pattern: '^[A-Za-z0-9_-]{1,64}$',
+        description:
+          'Sheet id; the display payload returns a summary, never the full sheet.',
+      },
+      label: { type: 'string', minLength: 1, maxLength: 80 },
+      x: { type: 'number', minimum: 0 },
+      y: { type: 'number', minimum: 0 },
+      size: { type: 'integer', enum: [1, 2, 3] },
+      visible: { type: 'boolean' },
+      showHp: { type: 'boolean' },
+      opacity: { type: 'number', minimum: 0.05, maximum: 1 },
+    },
+    additionalProperties: false,
+  },
+  SceneInitiativeEntry: {
+    type: 'object',
+    required: ['tokenId', 'value'],
+    properties: {
+      tokenId: { type: 'string', pattern: '^tk_[0-9A-HJKMNP-TV-Z]{10}$' },
+      value: { type: 'integer', minimum: -999, maximum: 999 },
+    },
+    additionalProperties: false,
+  },
+  SceneInitiative: {
+    type: 'object',
+    required: ['enabled', 'round', 'turnTokenId', 'entries'],
+    description:
+      'Per-scene turn tracker. `enabled: false` hides it on the TV without losing values; entries reference tokens of this scene and are filtered to visible tokens by the public payload.',
+    properties: {
+      enabled: { type: 'boolean' },
+      round: { type: 'integer', minimum: 1, maximum: 999 },
+      turnTokenId: {
+        oneOf: [
+          { type: 'string', pattern: '^tk_[0-9A-HJKMNP-TV-Z]{10}$' },
+          { type: 'null' },
+        ],
+      },
+      entries: {
+        type: 'array',
+        maxItems: 64,
+        items: ref('SceneInitiativeEntry'),
+      },
+    },
+    additionalProperties: false,
+  },
+  SceneView: {
+    type: 'object',
+    required: [
+      'v',
+      'id',
+      'name',
+      'grid',
+      'background',
+      'primitives',
+      'tokens',
+      'visibleToPlayers',
+      'rev',
+      'createdAt',
+      'updatedAt',
+    ],
+    properties: {
+      v: { type: 'integer', enum: [2] },
+      id: { type: 'string', pattern: '^sc_[0-9A-HJKMNP-TV-Z]{10}$' },
+      name: { type: 'string', minLength: 1, maxLength: 80 },
+      grid: ref('SceneGrid'),
+      background: {
+        type: 'string',
+        enum: ['stone-dark', 'paper', 'none'],
+      },
+      primitives: {
+        type: 'array',
+        maxItems: 300,
+        items: ref('ScenePrimitive'),
+      },
+      tokens: {
+        type: 'array',
+        maxItems: 64,
+        items: ref('SceneToken'),
+      },
+      visibleToPlayers: {
+        type: 'boolean',
+        description:
+          'Whether the players’ Scenes tab lists this scene (default false).',
+      },
+      folder: {
+        type: 'string',
+        maxLength: 40,
+        description: 'Optional folder for grouping scenes in the GM list.',
+      },
+      initiative: ref('SceneInitiative'),
+      rev: { type: 'integer', minimum: 1 },
+      createdAt: { type: 'string', format: 'date-time' },
+      updatedAt: { type: 'string', format: 'date-time' },
+    },
+    additionalProperties: false,
+  },
+  SceneSummaryView: {
+    type: 'object',
+    required: [
+      'id',
+      'name',
+      'grid',
+      'background',
+      'rev',
+      'createdAt',
+      'updatedAt',
+      'primitiveCount',
+      'tokenCount',
+      'visibleTokenCount',
+      'active',
+      'visibleToPlayers',
+    ],
+    properties: {
+      id: { type: 'string', pattern: '^sc_[0-9A-HJKMNP-TV-Z]{10}$' },
+      name: { type: 'string' },
+      grid: ref('SceneGrid'),
+      background: {
+        type: 'string',
+        enum: ['stone-dark', 'paper', 'none'],
+      },
+      rev: { type: 'integer', minimum: 1 },
+      createdAt: { type: 'string', format: 'date-time' },
+      updatedAt: { type: 'string', format: 'date-time' },
+      primitiveCount: { type: 'integer', minimum: 0 },
+      tokenCount: { type: 'integer', minimum: 0 },
+      visibleTokenCount: { type: 'integer', minimum: 0 },
+      active: {
+        type: 'boolean',
+        description: 'This scene is the one shown on the TV screen.',
+      },
+      visibleToPlayers: {
+        type: 'boolean',
+        description: 'The scene is listed in the players’ Scenes tab.',
+      },
+      folder: {
+        type: 'string',
+        maxLength: 40,
+        description: 'Optional folder for grouping in the GM list.',
+      },
+    },
+    additionalProperties: false,
+  },
+  SceneListResponse: {
+    type: 'object',
+    required: ['success', 'scenes', 'activeSceneId', 'scenesRev'],
+    properties: {
+      success: { type: 'boolean' },
+      scenes: { type: 'array', items: ref('SceneSummaryView') },
+      activeSceneId: {
+        oneOf: [
+          { type: 'string', pattern: '^sc_[0-9A-HJKMNP-TV-Z]{10}$' },
+          { type: 'null' },
+        ],
+      },
+      scenesRev: { type: 'integer', minimum: 0 },
+    },
+    additionalProperties: false,
+  },
+  SceneResponse: {
+    type: 'object',
+    required: ['success', 'scene'],
+    properties: {
+      success: { type: 'boolean' },
+      scene: ref('SceneView'),
+    },
+    additionalProperties: false,
+  },
+  SceneCreateRequest: {
+    type: 'object',
+    required: ['name'],
+    properties: {
+      name: { type: 'string', minLength: 1, maxLength: 80 },
+      grid: ref('SceneGrid'),
+      background: {
+        type: 'string',
+        enum: ['stone-dark', 'paper', 'none'],
+      },
+    },
+    additionalProperties: false,
+  },
+  ScenePatchRequest: {
+    type: 'object',
+    description:
+      'Omitted fields keep their values; `primitives` and `tokens` replace the whole list. Requires `If-Match: <scene.rev>`.',
+    properties: {
+      name: { type: 'string', minLength: 1, maxLength: 80 },
+      grid: ref('SceneGrid'),
+      background: {
+        type: 'string',
+        enum: ['stone-dark', 'paper', 'none'],
+      },
+      primitives: {
+        type: 'array',
+        maxItems: 300,
+        items: ref('ScenePrimitive'),
+      },
+      tokens: {
+        type: 'array',
+        maxItems: 64,
+        items: ref('SceneToken'),
+      },
+      visibleToPlayers: { type: 'boolean' },
+      folder: {
+        oneOf: [{ type: 'string', maxLength: 40 }, { type: 'null' }],
+        description: '`null` or an empty string clears the folder.',
+      },
+      initiative: ref('SceneInitiative'),
+    },
+    additionalProperties: false,
+  },
+  SceneActiveRequest: {
+    type: 'object',
+    required: ['sceneId'],
+    description:
+      'The scene shown on the display; `null` leaves the screen empty.',
+    properties: {
+      sceneId: {
+        oneOf: [
+          { type: 'string', pattern: '^sc_[0-9A-HJKMNP-TV-Z]{10}$' },
+          { type: 'null' },
+        ],
+      },
+    },
+    additionalProperties: false,
+  },
+  SceneActiveStateResponse: {
+    type: 'object',
+    required: ['success', 'activeSceneId', 'scenesRev'],
+    properties: {
+      success: { type: 'boolean' },
+      activeSceneId: {
+        oneOf: [
+          { type: 'string', pattern: '^sc_[0-9A-HJKMNP-TV-Z]{10}$' },
+          { type: 'null' },
+        ],
+      },
+      scenesRev: {
+        type: 'integer',
+        minimum: 0,
+        description:
+          'Counter the display polls for; scene edits do not move the party `rev`.',
+      },
+    },
+    additionalProperties: false,
+  },
+  SceneDeleteResponse: {
+    type: 'object',
+    required: ['success', 'activeSceneId', 'scenesRev'],
+    properties: {
+      success: { type: 'boolean' },
+      activeSceneId: {
+        oneOf: [
+          { type: 'string', pattern: '^sc_[0-9A-HJKMNP-TV-Z]{10}$' },
+          { type: 'null' },
+        ],
+      },
+      scenesRev: { type: 'integer', minimum: 0 },
+    },
+    additionalProperties: false,
+  },
+};

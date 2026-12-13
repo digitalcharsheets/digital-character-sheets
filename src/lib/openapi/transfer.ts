@@ -1,0 +1,149 @@
+import {
+  GAME_SYSTEM_NAMES,
+  jsonBody,
+  jsonResponse,
+  paramRef,
+  ref,
+  SYSTEM_IDS,
+} from './helpers';
+
+/** Фрагмент OpenAPI-документа: transfer. Собран из монолита без изменения контракта. */
+export const transferPaths = {
+  '/api/export': {
+    get: {
+      tags: ['Import/Export'],
+      operationId: 'exportCharacters',
+      summary: 'Export sheets or tables in the portable format',
+      parameters: [
+        paramRef('CharacterIdQuery'),
+        paramRef('TableIdQuery'),
+        paramRef('TablesQuery'),
+      ],
+      responses: {
+        200: jsonResponse(
+          'An array (all sheets), one sheet, one portable table or the owner tables.',
+          ref('ExportResponse'),
+        ),
+        401: { $ref: '#/components/responses/Unauthorized' },
+        403: {
+          description:
+            'The caller is a member of the table but not its owner-GM (`reason: gm_required`).',
+        },
+        404: { $ref: '#/components/responses/NotFound' },
+      },
+    },
+  },
+  '/api/import': {
+    post: {
+      tags: ['Import/Export'],
+      operationId: 'importExport',
+      summary: 'Import a portable character, table or backup',
+      description:
+        'Creates new copies in the caller account: characters first, then owner tables with grants mapped to the new sheet ids. 3.0 files are still accepted; invites, display tokens and other members are not restored. A table file is limited to 8 MiB and a backup to 20 MiB.',
+      requestBody: jsonBody({
+        type: 'object',
+        additionalProperties: true,
+      }),
+      responses: {
+        200: jsonResponse('Created characters and tables with warnings.', {
+          type: 'object',
+          properties: {
+            success: { type: 'boolean' },
+            kind: { type: 'string' },
+            characters: { type: 'array', items: { type: 'object' } },
+            tables: { type: 'array', items: { type: 'object' } },
+            warnings: { type: 'array', items: { type: 'string' } },
+          },
+          additionalProperties: true,
+        }),
+        400: { $ref: '#/components/responses/BadRequest' },
+        401: { $ref: '#/components/responses/Unauthorized' },
+        413: {
+          description:
+            'A table file is over 8 MiB or a backup over 20 MiB (`reason: payload_too_large`).',
+        },
+        500: { $ref: '#/components/responses/ServerError' },
+      },
+    },
+  },
+};
+
+export const transferSchemas = {
+  PortableCharacter: {
+    type: 'object',
+    required: ['id', 'systemId', 'schemaVersion'],
+    properties: {
+      id: { type: 'string' },
+      systemId: {
+        type: 'string',
+        enum: SYSTEM_IDS,
+        description: 'Machine game/edition id; discriminant of the sheet.',
+      },
+      schemaVersion: {
+        type: 'integer',
+        description:
+          'Schema version of the sheet; the value is the plugin’s ' +
+          '`schemaVersion` (see `Sheet_<systemId>`).',
+      },
+      gameSystem: {
+        type: 'string',
+        enum: GAME_SYSTEM_NAMES,
+        description: 'Legacy mirror of systemId.',
+      },
+      name: { type: 'string' },
+    },
+    additionalProperties: true,
+    description:
+      'Export shape: no `userId`, no migration provenance, no Firestore leftovers. Edition fields come from the plugin export adapter.',
+  },
+  PortableTable: {
+    type: 'object',
+    required: ['name', 'description', 'systemId', 'grants'],
+    properties: {
+      name: { type: 'string' },
+      description: { type: 'string' },
+      systemId: { type: 'string' },
+      settings: { type: 'object', additionalProperties: true },
+      grants: {
+        type: 'array',
+        description: 'Grants of the owner only; no other members appear.',
+        items: {
+          type: 'object',
+          required: ['characterRef', 'mode', 'kind'],
+          properties: {
+            characterRef: {
+              type: 'string',
+              description: 'Source sheet id; the import maps it to a new id.',
+            },
+            mode: { type: 'string', enum: ['sheet', 'summary'] },
+            kind: { type: 'string', enum: ['pc', 'npc'] },
+            permissions: {
+              type: 'object',
+              additionalProperties: { type: 'boolean' },
+            },
+            active: { type: 'boolean' },
+            visibleToPlayers: { type: 'boolean' },
+          },
+        },
+      },
+      notes: { type: 'array', items: { type: 'object' } },
+      shared: { type: 'array', items: { type: 'object' } },
+      journal: { type: 'array', items: { type: 'object' } },
+      scenes: { type: 'array', items: { type: 'object' } },
+      archivedAt: { type: 'string' },
+    },
+    additionalProperties: true,
+    description:
+      'Owner-only export shape of a table: settings, owner grants, GM notes, handouts and journal. No uids, members, member ids, invite hash or display token.',
+  },
+  ExportResponse: {
+    oneOf: [
+      { type: 'array', items: ref('PortableCharacter') },
+      ref('PortableCharacter'),
+      ref('PortableTable'),
+      { type: 'array', items: ref('PortableTable') },
+    ],
+    description:
+      'An array (all sheets), a single sheet when `characterId` is provided, a portable table when `tableId` is provided, or the owner tables when `tables=1`.',
+  },
+};
