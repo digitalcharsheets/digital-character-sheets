@@ -113,6 +113,7 @@ export const KIT: readonly KitPrimitive[] = [
   { id: 'separator', file: 'separator.tsx' },
   { id: 'sheet', file: 'sheet.tsx' },
   { id: 'skeleton', file: 'skeleton.tsx' },
+  { id: 'summary-subtitle', file: 'summary-subtitle.tsx' },
   { id: 'switch', file: 'switch.tsx' },
   { id: 'table', file: 'table.tsx' },
   { id: 'tabs', file: 'tabs.tsx' },

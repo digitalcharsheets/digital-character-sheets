@@ -1,5 +1,11 @@
 import { avatarColor } from '@/lib/avatar';
-import { tokenInitials } from '@/lib/vitals';
+import {
+  hpFromVitals,
+  hpRatio,
+  hpTone,
+  tokenInitials,
+  type VitalLike,
+} from '@/lib/vitals';
 
 import type {
   SceneBackground,
@@ -133,6 +139,45 @@ export function toRenderModel(
  * участников или детерминированный цвет личности, NPC/враг — по виду.
  * Ручные виталии токена рендер, как и раньше, кольцом не рисует.
  */
+/** Токен allowlist-вида экрана: presentation уже посчитана сервером. */
+export type DisplaySceneTokenInput = SceneDocumentInput['tokens'][number] & {
+  readonly color?: string;
+  readonly memberId?: string;
+  readonly vitals?: readonly VitalLike[];
+};
+
+/** Публичный allowlist-вид сцены, который экран получает от display-слоя. */
+export type DisplaySceneInput = Omit<SceneDocumentInput, 'tokens'> & {
+  readonly tokens: ReadonlyArray<DisplaySceneTokenInput>;
+};
+
+/**
+ * Модель рендера из публичного allowlist-вида: `/display` и вкладка игрока.
+ * Адаптер живёт в движке сцены, а не в display: иначе parties-галерея тянула
+ * бы display-систему только ради превью. Presentation берётся из вида (цвет
+ * PC, виталии), инициалы — из подписи токена.
+ */
+export function toRenderModelFromDisplayScene(
+  view: DisplaySceneInput,
+): SceneRenderModel {
+  const presentation: Record<string, SceneTokenPresentation> = {};
+  for (const token of view.tokens) {
+    const hp = hpFromVitals(token.vitals ?? []);
+    presentation[token.id] = {
+      color:
+        token.color ??
+        (token.kind === 'enemy'
+          ? SCENE_PALETTE.enemy
+          : token.kind === 'npc'
+            ? SCENE_PALETTE.npc
+            : avatarColor(token.memberId ?? token.label)),
+      initials: tokenInitials(token.label),
+      ...(hp ? { hp: { ratio: hpRatio(hp), tone: hpTone(hp) } } : {}),
+    };
+  }
+  return toRenderModel(view, presentation);
+}
+
 export function toRenderModelFromRecord(
   scene: SceneRecord,
   memberColors?: Readonly<Record<string, string>>,

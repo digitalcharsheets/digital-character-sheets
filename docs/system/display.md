@@ -27,7 +27,7 @@ The system is `src/lib/display/` with a single public entry:
 | [`view.ts`](../../src/lib/display/view.ts) | ~35 | Shared helpers: `Retry-After`; HP/initials re-exported from the kernel `vitals` |
 | [`index.ts`](../../src/lib/display/index.ts) | ~12 | The only public entry of the system |
 
-The screen UI is four components under `src/components/display/`: `display-screen.tsx` with polling and the TV layout, `display-panels.tsx` for party, stage and initiative, `display-controls.tsx` for language, themes and fullscreen, and `display-unavailable.tsx` for the single unavailable view; `scene-render.ts` builds the `SceneRenderModel` for `SceneSvg`. `DisplayLinkBox` stays in `src/components/parties/`, because managing the link is part of the table screen rather than the public screen.
+The screen UI is four components under `src/components/display/`: `display-screen.tsx` with polling and the TV layout, `display-panels.tsx` for party, stage and initiative, `display-controls.tsx` for language, themes and fullscreen, and `display-unavailable.tsx` for the single unavailable view. The scene adapter moved into the scene engine: `toRenderModelFromDisplayScene()` in `src/lib/scene/render-model.ts` turns the server allowlist view into the `SceneRenderModel` for `SceneSvg`, so neither the screen nor the gallery imports the other system's UI. `SummarySubtitle` lives in the UI kit (it only joins translated facts), and `DisplayLinkBox` stays in `src/components/parties/`, because managing the link is part of the table screen rather than the public screen.
 
 The routes are thin: `src/app/display/[token]/page.tsx` (54) and `not-found.tsx` (10) serve the page; `src/app/api/display/[token]/route.ts` (93) serves the payload; `src/app/api/parties/[id]/display/route.ts` (93) and `.../display/visible/route.ts` (21) manage and expose the link.
 
@@ -77,15 +77,15 @@ Initiative is `null` when the tracker is disabled, the table has no active scene
 ## Gates
 
 - Six unit files: `tests/unit/api/display-payload.test.ts`, `api/display-screen.test.ts`, `api/display-visible.test.ts`, `api/parties-display.test.ts`, `tests/unit/display-page.test.ts` and `display-view.test.ts`. They cover the allowlist, `ETag`/`304`, revoke/archive/`404`, the 120-request limit, issue/rotate/revoke with only the hash on disk, the member-visible path, page metadata and the view helpers.
-- `npm run systems:check` marks `src/lib/display/` + `src/components/display/` as the `display` system: it may depend on kernel, scene, parties (read-only), the plugin contract and the UI kit, and its public entries are `src/lib/display/index.ts` and the component folder. Legacy deep imports into party internals and the `parties → display` adapter edge are recorded in `scripts/systems/allowlist.json` until parties gets its `index.ts`.
+- `npm run systems:check` marks `src/lib/display/` + `src/components/display/` as the `display` system: it may depend on kernel, scene, parties (read-only), the plugin contract and the UI kit, and its public entries are `src/lib/display/index.ts` and the component folder. The screen reads parties only through `@/lib/parties` (or `@/lib/parties/shared` in client code), so the display system has no deep imports and no allowlist entries; the former `parties → display` edge and the display/parties cycle are gone.
 - `tests/unit/proxy-maintenance.test.ts` covers the 30-loads-per-minute page limit in the proxy; `tests/unit/openapi.test.ts` keeps the documented route in sync with `src/app/api/**/route.ts`.
 - `tests/visual/display.spec.ts` is the browser gate and a smoke of the real route: it opens a seeded `/display/<token>`, asserts the first frame (scene, stage cards, party card, initiative), runs axe, checks no raw i18n keys and no horizontal overflow, and screenshots TV 1920×1080 in three themes plus RU, the 810×1080 tablet and the phone layout, with baselines under `tests/visual/__screenshots__`.
 
 ## Known debt
 
-- The link and payload still read party records through deep `@/lib/parties/*` imports (allowlisted until the parties `index.ts`), and the payload serves the screen directly from those internals.
-- View and HP helpers are shared with the scene renderer in `src/lib/display-view.ts`, so the display and scene presentation contracts leak into each other.
-- The gallery card in parties imports the display adapter (`scene-render.ts`) to reuse the render model; the edge is allowlisted until the table client layer lands.
+- The screen polls `GET /api/display/<token>` every few seconds; SSE was shelved in TABLES2 and is still the next transport step.
+- `DisplayLinkBox` remains in `src/components/parties/`: issuing and rotating the link is table settings, not part of the public screen.
+- HP/initials helpers now live in the kernel `vitals.ts`; `src/lib/display/view.ts` keeps only the `Retry-After` parser and re-exports them for the screen.
 
 ## Related
 

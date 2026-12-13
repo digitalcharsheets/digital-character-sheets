@@ -30,7 +30,7 @@ is in [architecture.md](architecture.md); this page says what the folders mean.
 | **admin/ops** | Admin panel and API: users, roles, site settings, games catalog, mail status | `src/lib/admin-*.ts`, `src/components/admin/`, `/admin`, `/api/admin/**` | kernel, identity | documented |
 | **mail** | Optional email channel: queue, campaigns, letters, bounce/consent rules | `src/lib/mail/`, `src/lib/api/mail.ts` | kernel | documented |
 | **compliance** | Privacy/terms texts, consent gate, privacy versions, legal scan tooling | `src/lib/legal/`, `scripts/legal/`, [security.md](security.md), [go-live.md](go-live.md) | kernel | documented |
-| **transfer** | Portable JSON/Excel export and import, limits and error reasons | `src/lib/portable-table.ts`, `src/lib/import-service.ts`, `src/lib/export-*.ts`, `/api/export*`, `/api/import` | kernel, characters, parties, scene | documented |
+| **transfer** | Portable JSON/Excel export and import, limits and error reasons, export manifest, owner-table export | `src/lib/portable-table.ts`, `src/lib/import-service.ts`, `src/lib/export-*.ts`, `src/lib/transfer/` (`party-export.ts`, `export-manifest.ts`), `src/components/transfer/`, `/api/export*`, `/api/import` | kernel, characters, parties, scene, ui-kit | documented (wave 3: enforce) |
 | **api-contract** | OpenAPI document, API pages, Scalar docs, docs map generator | `src/lib/openapi/` (`index.ts` + домены `auth`, `characters`, `tables`, `scene`, `display`, `admin`, `transfer`, `common`), [api.md](api.md), `scripts/docs/` | kernel, games (contract) | enforced |
 | **engineering-meta** | Scripts, tests, pre-deploy gate, configs, generators | `scripts/**`, `tests/{unit,integration,visual,support}`, `scripts/predeploy.sh` | — | documented |
 
@@ -134,9 +134,9 @@ name is filled in as the team grows.
 - **Small PRs.** One system per PR; a diff touching three or more systems is
   split. A contract change is a PR with the `index.ts` first, implementation
   after.
-- **Hot files.** `src/lib/i18n/translations.*` are edited one line at a time
-  until they are split; the OpenAPI document is split by domain, so a change
-  touches only its domain file;
+- **Hot files.** The OpenAPI document and the i18n dictionaries are split by
+  domain, so a change touches only its domain file (an i18n string goes to the
+  file of its domain, both locales in one change);
   `scripts/plugins/*.generated.ts` and `src/games/*.generated.ts` are never
   edited by hand; `CHANGELOG.md` gets one bullet in its own subsection; PNG
   baselines go in a separate commit; `docs/api.md` gets one line per endpoint.
@@ -146,6 +146,16 @@ name is filled in as the team grows.
 - **Release.** One release at a time by the release playbook
   (`_RELEASE_RULES.md` in the workspace, outside the app repository); the
   version and the changelog are part of the release commit only.
+
+## Enforcement snapshot (2026-12-13)
+
+All fourteen systems are `enforced`. The project-wide allowlist holds exactly
+three legacy edges — kernel → characters (3), kernel → identity (1), kernel →
+mail (3) — all planned for wave 3 when those systems get their public entries.
+Every other violation is fixed: `parties` and `display` have no entries, the
+display/parties cycle is gone, the scene adapter lives in the scene engine, and
+the table export moved to the transfer system. Budget exceptions are 13, all
+ratchet ceilings that may only shrink.
 
 ## Related
 

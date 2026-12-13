@@ -1,15 +1,21 @@
 'use client';
 
 import { useTranslation } from '@/context/language-context';
-import type { PartySummaryFact } from '@/games/types';
+
+/** Локальная структурная форма факта: ui-kit не зависит от parties/games. */
+export interface SummaryFactInput {
+  labelKey?: string;
+  valueKey?: string;
+  value?: string;
+}
 
 /**
  * Подзаголовок визитки из переводимых фактов плагина (бэкграунд, роль,
  * ранг). Ядро только складывает значения через « · » и переводит ключи;
  * сами подписи остаются в `title`, чтобы не растягивать карточку.
  *
- * Общий компонент для карточки состава и публичного экрана: иначе одна и та
- * же сборка строки живёт в двух местах и расходится.
+ * Общий компонент для карточки состава и публичного экрана: ui-kit не знает
+ * про столы, поэтому факты приходят структурной формой.
  */
 export function SummarySubtitle({
   facts,
@@ -17,7 +23,7 @@ export function SummarySubtitle({
   subtitleValues,
   className,
 }: {
-  facts?: readonly PartySummaryFact[];
+  facts?: readonly SummaryFactInput[];
   /** Старый шаблон на случай, если плагин ещё не перешёл на факты. */
   subtitleKey?: string;
   subtitleValues?: Record<string, string | number>;

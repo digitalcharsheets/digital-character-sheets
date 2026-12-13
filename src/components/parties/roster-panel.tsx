@@ -21,6 +21,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
+import { SummarySubtitle } from '@/components/ui/summary-subtitle';
 import { Switch } from '@/components/ui/switch';
 import { useTranslation } from '@/context/language-context';
 import type { PartyResource } from '@/hooks/use-party-resource';
@@ -31,8 +32,6 @@ import type {
   RosterEntryView,
 } from '@/lib/parties/shared';
 import { characterPath, tableCharacterPath } from '@/lib/routes';
-
-import { SummarySubtitle } from './summary-subtitle';
 
 /**
  * ─── LANDMARK: PARTY ROSTER ────────────────────────────────────────────────

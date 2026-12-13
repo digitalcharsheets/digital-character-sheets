@@ -1,7 +1,7 @@
 'use client';
 
-import { SummarySubtitle } from '@/components/parties/summary-subtitle';
 import { Badge } from '@/components/ui/badge';
+import { SummarySubtitle } from '@/components/ui/summary-subtitle';
 import { useTranslation } from '@/context/language-context';
 import { avatarColor } from '@/lib/avatar';
 import {

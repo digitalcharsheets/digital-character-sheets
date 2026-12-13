@@ -13,7 +13,7 @@ import { PageLoader } from '@/components/loader';
 import { InviteDialog } from '@/components/parties/invite-dialog';
 import { JoinByCodeDialog } from '@/components/parties/join-by-code-dialog';
 import { PartyCard } from '@/components/parties/party-card';
-import { TableExportDialog } from '@/components/parties/table-export-dialog';
+import { TableExportDialog } from '@/components/transfer/table-export-dialog';
 import {
   AlertDialog,
   AlertDialogAction,

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { renderModelFromDisplayView } from '@/components/display/scene-render';
 import {
   SCENE_PALETTE,
   toRenderModel,
+  toRenderModelFromDisplayScene,
   toRenderModelFromRecord,
   type SceneToken,
   type SceneTokenPresentation,
@@ -151,7 +151,7 @@ describe('scene: адаптеры presentation', () => {
         },
       ],
     };
-    const model = renderModelFromDisplayView(view);
+    const model = toRenderModelFromDisplayScene(view);
     const prepared = model.tokens[0].presentation;
     expect(prepared.color).toBe('#fa0');
     expect(prepared.initials).toBe('АМ');

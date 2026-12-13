@@ -121,10 +121,12 @@ gallery contain no direct `fetch`.
 
 - `npm run systems:check` (`scripts/systems/`) enforces the parties boundary:
   the system is `enforced` in `systems.json` with `mayDependOn` equal to kernel,
-  scene, characters, the plugin contract and the UI kit; `index.ts` is the only
-  public entry. One `deep` import (`display-panels` → `summary-subtitle`),
-  the `parties → display` adapter edge and the `parties → transfer` edge remain
-  in `allowlist.json` with ceilings and removal deadlines.
+  scene, characters, the plugin contract and the UI kit; `index.ts` and
+  `shared.ts` are the only public entries and the system has **no allowlist
+  entries**: the former deep `display-panels → summary-subtitle` import is gone
+  (the component moved to the UI kit), and so are the `parties → display` and
+  `parties → transfer` edges. Only the kernel's wave-3 edges (characters,
+  identity, mail) remain in `allowlist.json` project-wide.
 - Unit tests (`tests/unit/api/parties-*.test.ts`, the party support builders) and
   visual regression cover behaviour; `plugins:imports` and `plugins:purity` keep
   the kernel free of game knowledge; `npm run verify` runs lint, typecheck, unit
@@ -139,12 +141,15 @@ gallery contain no direct `fetch`.
   [`scene-editor.tsx`](../../src/components/parties/scene-editor.tsx) view (481)
   and [`scene-inspector.tsx`](../../src/components/parties/scene-inspector.tsx)
   panel switcher (102); panels and controller live in `src/components/scene/`.
-- Scene client data is one layer now, but the table page and other panels still
-  use `usePartyResource`-style polling per panel; a shared table client layer is
-  next when those panels move.
-- `scenes.ts` is smaller but not yet split by domain inside the file: the
-  public service still holds the read/write orchestration for all scene
-  operations.
+- The table page (`src/app/tables/[id]/page.tsx`, 813) is not split in this
+  plan: it is a wave-3 candidate; its panels still use `usePartyResource`-style
+  polling instead of a shared table client layer.
+- `DisplayLinkBox` stays in `src/components/parties/` by design: issuing and
+  rotating the link is table settings, not part of the public screen.
+- Export code no longer belongs to parties: the owner-table builder
+  (`src/lib/transfer/party-export.ts`) and the export dialog
+  (`src/components/transfer/table-export-dialog.tsx`) live in the transfer
+  system, which may depend on parties.
 
 ## Related
 

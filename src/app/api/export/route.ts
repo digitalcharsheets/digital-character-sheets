@@ -2,11 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { jsonError, NO_STORE, unauthorized } from '@/lib/api/respond';
 import { toPortableCharacter } from '@/lib/character-portable';
-import {
-  getPortableTableForOwner,
-  gmRequired,
-  listOwnerPortableTables,
-} from '@/lib/parties';
+import { gmRequired } from '@/lib/parties';
 import {
   getArchivedCharacterFromServer,
   getCharacterFromServer,
@@ -14,6 +10,10 @@ import {
   listArchivedCharacters,
 } from '@/lib/server-storage';
 import { getSessionUid } from '@/lib/session';
+import {
+  getPortableTableForOwner,
+  listOwnerPortableTables,
+} from '@/lib/transfer/party-export';
 
 /**
  * ─── LANDMARK: PORTABLE EXPORT ──────────────────────────────────────────────

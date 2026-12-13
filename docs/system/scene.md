@@ -93,7 +93,7 @@ orchestration stays in the thin `parties/scene-editor.tsx` view and its controll
 
 `SceneSvg` is the only renderer. It is a pure component without state or requests, so the editor canvas, the gallery preview, the player tab and the public display share one drawing path instead of four. Geometry is drawn by `kind`, fill and stroke by `role`; colours come from `SCENE_PALETTE` and are absolute values, because the map is content and must not follow the light or warm UI themes.
 
-The renderer consumes `SceneRenderModel` from [`render-model.ts`](../../src/lib/scene/render-model.ts): geometry plus a per-token `presentation` (colour, initials, prepared HP ring). It does not know `DisplaySceneView`, `memberId`, vitals or the avatar. The adapters live in [`scene-render.ts`](../../src/components/parties/scene-render.ts): the editor/gallery adapter takes a stored record and the member-colour map (HP stays absent, as before), and the display/player adapter takes the server-filtered allowlist view and computes the HP ring through the shared [`display-view.ts`](../../src/lib/display-view.ts) helpers. `toPlayerSceneRecord()` rebuilds a record from that view so the player's read-only viewer reuses the same canvas.
+The renderer consumes `SceneRenderModel` from [`render-model.ts`](../../src/lib/scene/render-model.ts): geometry plus a per-token `presentation` (colour, initials, prepared HP ring). It does not know `DisplaySceneView`, `memberId`, vitals or the avatar. Both adapters live in the engine: `toRenderModelFromRecord()` takes a stored record and the member-colour map (HP stays absent, as before), and `toRenderModelFromDisplayScene()` takes the structurally typed server allowlist view (colour and vitals included) and computes the HP ring through the kernel `vitals.ts` helpers. `toPlayerSceneRecord()` rebuilds a record from that view so the player's read-only viewer reuses the same canvas, and the gallery card imports `toRenderModelFromDisplayScene` from `@/lib/scene` instead of the display system.
 
 ## Invariants
 
@@ -117,19 +117,17 @@ The renderer consumes `SceneRenderModel` from [`render-model.ts`](../../src/lib/
 ## Gates
 
 - 13 unit files / 2 073 lines: nine `tests/unit/scene-*` files (booleans, draft storage, edit and transforms, initiative, lines and tokens, save body, selection, view) and four `tests/unit/parties-scenes*` files (schema v2, migration, lifecycle and locks, order and active scene).
-- `tests/unit/scene/render-model.test.ts` proves the render boundary: geometry and presentation are copied, a missing presentation throws, and the two adapters produce the colour/initials/HP the renderer draws.
+- `tests/unit/scene/render-model.test.ts` proves the render boundary: geometry and presentation are copied, a missing presentation throws, and the two adapters (record and display view) produce the colour/initials/HP the renderer draws.
 - Three visual specs — `tests/visual/scene-editor.spec.ts`, `scene-editor.tablet.spec.ts`, `player-scenes.spec.ts` — with PNG baselines in `tests/visual/__screenshots__` and axe checks on the editor and viewer.
-- `npm run systems:check` marks `src/lib/scene/` and `src/components/scene/` as the `scene` system: the engine may depend on the kernel only, the UI may also use the UI kit, and the public entries are `src/lib/scene/index.ts` plus the component folder. There are no legacy scene violations in the allowlist, and the editor view, inspector wrapper and all panels are inside the default 800-line budget; only the engine's `ops/edit.ts` (1 176), `validation/index.ts` (835) and `scene-canvas.tsx` (915) keep a ratchet ceiling.
+- `npm run systems:check` marks `src/lib/scene/` and `src/components/scene/` as the `scene` system: the engine may depend on the kernel only, the UI may also use the UI kit, and the public entries are `src/lib/scene/index.ts` plus the component folder. There are no legacy scene violations in the allowlist, the editor view, inspector wrapper, all panels and the client layer are inside the default 800-line budget, and the scene service is split into `scenes.ts` (546), `scenes-store.ts` (176) and `scenes-policy.ts` (32); only the engine's `ops/edit.ts` (1 176), `validation/index.ts` (835) and `scene-canvas.tsx` (915) keep a ratchet ceiling.
 - `tests/unit/openapi.test.ts` compares the documented paths and methods with every `src/app/api/**/route.ts`, so a new scene endpoint without a spec fails the unit suite.
 - The page is registered in the docs map: `npm run docs:check` gates the map and meta sync, and `tests/unit/docs-integrity.test.ts` gates frontmatter, title parity and internal links.
 
 ## Known debt
 
-- The scene data and save path still call the table endpoints directly (`use-scene-data`, `use-scene-save`); a shared client module (`scene-client`) is the next step for parties and the gallery.
-- The render adapter for the public view (`src/components/display/scene-render.ts`) still computes the HP ring through the display `view.ts` helpers, so the display and scene presentation helpers leak into each other.
-- The canvas (`scene-canvas.tsx`, 915) and the two engine modules are above the 800-line default budget and keep a ratchet ceiling.
-- The two large engine files (`ops/edit.ts`, `validation/index.ts`) and the canvas are above the 800-line default budget; they keep a ratchet ceiling and may only shrink.
-- `scene-editor.tsx` (1 275) is still the orchestrator monolith: the overlay, panel and client layer move out next, and the file keeps a ceiling until then.
+- The canvas (`scene-canvas.tsx`, 915) and the two engine modules (`ops/edit.ts` 1 176, `validation/index.ts` 835) are above the 800-line default budget and keep a ratchet ceiling; they may only shrink.
+- Scene client data is one layer (`scene-client.ts` + `use-scene-data`/`use-scene-save`/controller), but the table page still fetches its own panels through `usePartyResource`; that shared table client layer is wave 3.
+- The player's read-only viewer rebuilds a scene record from the allowlist view (`toPlayerSceneRecord`); a viewer that renders the view directly would drop that step.
 
 ## Related
 

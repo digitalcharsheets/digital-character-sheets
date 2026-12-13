@@ -4,7 +4,6 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Folder, MonitorPlay, Pencil, Trash2 } from 'lucide-react';
 
-import { renderModelFromDisplayView } from '@/components/display/scene-render';
 import { fetchScenePreview } from '@/components/scene/scene-client';
 import { SceneSvg } from '@/components/scene/scene-svg';
 import {
@@ -28,6 +27,7 @@ import {
 } from '@/lib/parties/shared';
 import {
   SCENE_PALETTE,
+  toRenderModelFromDisplayScene,
   type SceneRecord,
   type SceneSummaryView,
 } from '@/lib/scene';
@@ -353,7 +353,7 @@ function SceneThumbnail({
   }
   return (
     <div ref={containerRef} className="h-full w-full">
-      <SceneSvg scene={renderModelFromDisplayView(preview)} />
+      <SceneSvg scene={toRenderModelFromDisplayScene(preview)} />
     </div>
   );
 }

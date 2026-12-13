@@ -1,4 +1,4 @@
-// src/components/parties/table-export-dialog.tsx
+// src/components/transfer/table-export-dialog.tsx
 'use client';
 
 import { useState } from 'react';
