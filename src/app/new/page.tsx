@@ -272,6 +272,10 @@ export default function ManualCharacterCreationPage() {
                 }
               >
                 <Form
+                  // Отмена рядом с основной кнопкой — общий паттерн мастера.
+                  // Пропадала после merge-рефакторинга мастера: плагины рисуют
+                  // кнопку только при наличии колбэка (dnd5e, dh1, dh2).
+                  onCancel={() => router.push('/')}
                   onCreated={(characterId, completion) =>
                     // Плагин сам просит панель после создания (SDK:
                     // CreateFormCompletion); ядро не знает правил игры.
