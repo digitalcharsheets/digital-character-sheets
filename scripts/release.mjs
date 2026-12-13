@@ -23,6 +23,12 @@ import {
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import {
+  assertComplete,
+  collectLicenseBundle,
+  LicenseBundleError,
+} from './release/licenses.mjs';
+
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const version = pkg.version;
@@ -246,6 +252,37 @@ writeFileSync(
     `process.on('SIGTERM', () => shutdown('SIGTERM'));\n` +
     `process.on('SIGINT', () => shutdown('SIGINT'));\n` +
     `require('./server.js');\n`,
+);
+
+/*
+  Комплект сторонних лицензий: тексты по фактической поставке, вендоренные
+  ассеты и OFL шрифтов. Генерируется из stage, потому что трассировка Next не
+  копирует LICENSE-файлы пакетов: список пакетов берётся из поставки, тексты —
+  из установленного node_modules с проверкой версий. Неполный комплект роняет
+  упаковку до создания архивов.
+*/
+const noticesPath = join(root, 'THIRD-PARTY-NOTICES.md');
+if (!existsSync(noticesPath)) {
+  fail('нет THIRD-PARTY-NOTICES.md — запустите `npm run licenses:write`');
+}
+let licenseBundle;
+try {
+  licenseBundle = collectLicenseBundle({ stageDir, repoRoot: root });
+  assertComplete(licenseBundle);
+} catch (error) {
+  if (error instanceof LicenseBundleError) fail(error.message);
+  throw error;
+}
+for (const file of licenseBundle.files) {
+  const target = join(stageDir, file.path);
+  mkdirSync(dirname(target), { recursive: true });
+  writeFileSync(target, file.content);
+}
+cpSync(noticesPath, join(stageDir, 'THIRD-PARTY-NOTICES.md'));
+console.log(
+  `release: лицензии — пакетов ${licenseBundle.report.packages.length}, ` +
+    `вендоренных ассетов ${licenseBundle.report.vendored.length}, ` +
+    `шрифтов ${licenseBundle.report.fonts.length}`,
 );
 
 const tarPath = join(distDir, `${folder}-node.tar.gz`);
