@@ -26,7 +26,7 @@ the scene fixes it announced were not actually applied; they are corrected in
 0.42.3.
 
 
-## [Unreleased]
+## [0.47.0] - 2026-12-13
 
 ### Added
 
