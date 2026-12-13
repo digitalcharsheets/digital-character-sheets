@@ -6,6 +6,7 @@ import Link from 'next/link';
 
 import { FileText, UserMinus, UserPlus } from 'lucide-react';
 
+import type { TableResource } from '@/components/tables/data/use-table-resource';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -24,7 +25,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { SummarySubtitle } from '@/components/ui/summary-subtitle';
 import { Switch } from '@/components/ui/switch';
 import { useTranslation } from '@/context/language-context';
-import type { PartyResource } from '@/hooks/use-party-resource';
 import type {
   PartyGrantView,
   PartyMemberView,
@@ -68,7 +68,7 @@ export function RosterPanel({
   partyId: string;
   members: PartyMemberView[];
   /** Ростер стола: один ресурс на страницу, чтобы не дублировать GET. */
-  roster: PartyResource<PartyRosterView & { success: boolean }>;
+  roster: TableResource<PartyRosterView & { success: boolean }>;
   /** Игрок в активном столе: можно привязать свой лист. */
   canAttach?: boolean;
   onAddCharacter?: () => void;

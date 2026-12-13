@@ -3,11 +3,11 @@
 import { useCallback, useState } from 'react';
 
 import { SceneViewer } from '@/components/scene/scene-viewer';
+import { useTableResource } from '@/components/tables/data/use-table-resource';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslation } from '@/context/language-context';
-import { usePartyResource } from '@/hooks/use-party-resource';
 import {
   toPlayerSceneRecord,
   type DisplaySceneView,
@@ -45,14 +45,14 @@ export function PlayerSceneView({ partyId }: { partyId: string }) {
   // «на экране» показывает ТВ, а не выбор игрока.
   const [viewerId, setViewerId] = useState<string | null>(null);
 
-  const list = usePartyResource<PlayerSceneList>(
+  const list = useTableResource<PlayerSceneList>(
     `/api/parties/${partyId}/scenes/visible`,
     true,
     4000,
   );
   const scenes = list.data?.scenes ?? null;
 
-  const viewerResource = usePartyResource<{ scene?: DisplaySceneView }>(
+  const viewerResource = useTableResource<{ scene?: DisplaySceneView }>(
     viewerId
       ? `/api/parties/${partyId}/scenes/visible/${encodeURIComponent(viewerId)}`
       : `/api/parties/${partyId}/scenes/visible`,

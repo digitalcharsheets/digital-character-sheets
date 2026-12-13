@@ -51,7 +51,11 @@
       "id": "parties",
       "title": "Parties",
       "status": "enforced",
-      "paths": ["src/lib/parties/", "src/components/parties/"],
+      "paths": [
+        "src/lib/parties/",
+        "src/components/parties/",
+        "src/components/tables/"
+      ],
       "mayDependOn": ["kernel", "scene", "characters", "games", "ui-kit"],
       "publicEntries": ["src/lib/parties/index.ts", "src/lib/parties/shared.ts"]
     },

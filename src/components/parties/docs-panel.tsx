@@ -3,11 +3,11 @@
 
 import { useState } from 'react';
 
+import { useTableResource } from '@/components/tables/data/use-table-resource';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useTranslation } from '@/context/language-context';
-import { usePartyResource } from '@/hooks/use-party-resource';
 import { useToast } from '@/hooks/use-toast';
 import type { TranslationKey } from '@/lib/i18n';
 import type {
@@ -103,7 +103,7 @@ export function DocsPanel({
   const { t, tUnsafe } = useTranslation();
   const { toast } = useToast();
   const isNotes = variant === 'notes';
-  const docs = usePartyResource<{ docs: PartyNoteView[] }>(
+  const docs = useTableResource<{ docs: PartyNoteView[] }>(
     `/api/parties/${partyId}/${variant}`,
     true,
     4_000,

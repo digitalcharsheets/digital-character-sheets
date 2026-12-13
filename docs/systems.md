@@ -178,7 +178,7 @@ are `documented` and keep their status in wave 3: `ui-kit`, `games`,
 The project-wide allowlist is **empty**. Every violation found so far is fixed:
 `parties`, `display`, `characters`, `identity` and `mail` have no entries, the
 display/parties cycle is gone, the scene adapter lives in the scene engine, and
-the table export moved to the transfer system. Budget exceptions are 7, all
+the table export moved to the transfer system. Budget exceptions are 6, all
 ratchet ceilings that may only shrink.
 
 ## Related

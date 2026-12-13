@@ -1,6 +1,6 @@
 'use client';
 
-import { usePartyPolling } from './use-party-polling';
+import { usePartyPolling, type PartyPollingStatus } from './use-party-polling';
 
 /**
  * ─── LANDMARK: PARTY RESOURCE ──────────────────────────────────────────────
@@ -11,13 +11,27 @@ import { usePartyPolling } from './use-party-polling';
  * С версии 0.43 опрос идёт через `usePartyPolling`: ETag, пауза в фоне и
  * `AbortController` одинаковы для всех панелей. `setData` нужен после
  * мутации: ответ PUT/POST уже содержит свежий документ, повторный GET лишний.
+ *
+ * Хук — внутренний примитив экрана стола: панели и страница используют
+ * `useTableResource` из `src/components/tables/data`, чтобы контракт был один.
  */
+
+/** Значение или апдейтер: ответ мутации и частичное обновление карточки. */
+export type PartyResourceUpdater<T> =
+  T | null | ((current: T | null) => T | null);
+
 export interface PartyResource<T> {
   data: T | null;
+  /**
+   * Полный статус опроса. `not_found` нельзя схлопывать в `failed`: странице
+   * стола нужен отдельный экран «стол не найден» вместо ошибки загрузки.
+   */
+  status: PartyPollingStatus;
   loading: boolean;
   failed: boolean;
+  notFound: boolean;
   reload: () => void;
-  setData: (value: T) => void;
+  setData: (updater: PartyResourceUpdater<T>) => void;
 }
 
 export function usePartyResource<T>(
@@ -29,17 +43,17 @@ export function usePartyResource<T>(
     enabled,
     intervalMs: refreshMs,
   });
-  // Сеттер из `usePartyPolling` стабилен; обёртка только сужает тип до `T`.
-  const setData = polling.setData as (value: T) => void;
 
   return {
     data: polling.data,
+    status: polling.status,
     loading: enabled && polling.status === 'loading',
     failed:
       polling.status === 'failed' ||
       polling.status === 'forbidden' ||
       polling.status === 'not_found',
+    notFound: polling.status === 'not_found',
     reload: polling.reload,
-    setData,
+    setData: polling.setData,
   };
 }

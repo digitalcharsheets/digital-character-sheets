@@ -5,12 +5,12 @@ import { useState } from 'react';
 
 import { Copy, Plus } from 'lucide-react';
 
+import { useTableResource } from '@/components/tables/data/use-table-resource';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/context/language-context';
-import { usePartyResource } from '@/hooks/use-party-resource';
 import { useToast } from '@/hooks/use-toast';
 import {
   formatInviteCode,
@@ -48,7 +48,7 @@ const STATUS_LABEL = {
 export function NamedInvitesSection({ partyId }: { partyId: string }) {
   const { t, tUnsafe } = useTranslation();
   const { toast } = useToast();
-  const invites = usePartyResource<{
+  const invites = useTableResource<{
     invites: NamedInviteView[];
     limit: number;
   }>(`/api/parties/${partyId}/invites`, true, 4_000);

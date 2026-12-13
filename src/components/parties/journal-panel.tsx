@@ -5,6 +5,7 @@ import { useState, type FormEvent } from 'react';
 
 import { Plus } from 'lucide-react';
 
+import { useTableResource } from '@/components/tables/data/use-table-resource';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -21,7 +22,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useTranslation } from '@/context/language-context';
-import { usePartyResource } from '@/hooks/use-party-resource';
 import type { PartyMemberView, PartySessionView } from '@/lib/parties/shared';
 
 import { DocDeleteDialog } from './doc-delete-dialog';
@@ -68,7 +68,7 @@ export function JournalPanel({
   onSaved?: () => void;
 }) {
   const { t, language } = useTranslation();
-  const journal = usePartyResource<SessionResponse>(
+  const journal = useTableResource<SessionResponse>(
     `/api/parties/${partyId}/journal`,
     true,
     4_000,

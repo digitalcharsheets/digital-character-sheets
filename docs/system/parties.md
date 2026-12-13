@@ -38,6 +38,8 @@ files / 12,503 lines, and `src/app/api/parties` 30 route files / 48 handlers.
 | Scenes | `scenes.ts` (persistence/service), `scene-http.ts` (route wrapper), `scene-view.ts` (SVG view adapter) | Scene file persistence, save body, active-scene service and the adapters to the scene engine in `src/lib/scene/`. |
 | Lifecycle | `manage.ts`, `sweep.ts`, `cascade.ts`, `trash.ts` | Details, archive/unarchive, startup sweep, account-deletion cascade, trash list/restore. |
 | Views and export | `roster.ts`, [`export.ts`](../../src/lib/parties/export.ts), `table-tab.ts` | Roster cards, portable table export, `?tab=` parsing. |
+| Table client | [`src/components/tables/data/`](../../src/components/tables/data) — `use-table-resource.ts` (27), `use-table-data.ts` (84) | The one client data layer of the table screen: a typed resource over `usePartyResource` (the internal primitive) and the page-level aggregate (detail, roster, journal). |
+| Table screen | `src/app/tables/[id]/page.tsx` (328), [`src/components/tables/`](../../src/components/tables) — `use-table-page.ts` (184) + section components (29–173) | Tabs, access derivation and URL state in the hook; overview, roster, notes, journal, scenes, members, settings and dialogs in sections. |
 
 ## Storage
 
@@ -141,9 +143,13 @@ gallery contain no direct `fetch`.
   [`scene-editor.tsx`](../../src/components/parties/scene-editor.tsx) view (481)
   and [`scene-inspector.tsx`](../../src/components/parties/scene-inspector.tsx)
   panel switcher (102); panels and controller live in `src/components/scene/`.
-- The table page (`src/app/tables/[id]/page.tsx`, 813) is not split in this
-  plan: it is a wave-3 candidate; its panels still use `usePartyResource`-style
-  polling instead of a shared table client layer.
+- The table screen has one data layer now: panels use `useTableResource` and
+  the page uses `useTableData`; `usePartyResource` stays the internal polling
+  primitive. The page is 328 lines and its sections live in
+  `src/components/tables/`.
+- The panel hooks still name their URLs themselves (`journal`, `docs`,
+  `invites`); a later change can move the URL map into `use-table-data` when a
+  second screen needs the same resources.
 - `DisplayLinkBox` stays in `src/components/parties/` by design: issuing and
   rotating the link is table settings, not part of the public screen.
 - Export code no longer belongs to parties: the owner-table builder

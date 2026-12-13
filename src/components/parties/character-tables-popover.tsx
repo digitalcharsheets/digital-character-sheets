@@ -6,6 +6,7 @@ import Link from 'next/link';
 
 import { Link2, Users } from 'lucide-react';
 
+import { useTableResource } from '@/components/tables/data/use-table-resource';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -18,7 +19,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslation } from '@/context/language-context';
 import { pluginEditionLabel } from '@/games/plugin-api';
 import { getPluginManifest } from '@/games/plugin-manifests';
-import { usePartyResource } from '@/hooks/use-party-resource';
 import type { CharacterPartiesView } from '@/lib/parties/shared';
 import { tablePath } from '@/lib/routes';
 
@@ -45,7 +45,7 @@ export function CharacterTablesPopover({
   const { t, tUnsafe, tPlural, language } = useTranslation();
   const [open, setOpen] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
-  const resource = usePartyResource<CharacterPartiesView>(
+  const resource = useTableResource<CharacterPartiesView>(
     `/api/characters/${encodeURIComponent(characterId)}/parties`,
   );
 

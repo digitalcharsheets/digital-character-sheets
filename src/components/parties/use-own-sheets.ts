@@ -1,6 +1,6 @@
 'use client';
 
-import { usePartyResource } from '@/hooks/use-party-resource';
+import { useTableResource } from '@/components/tables/data/use-table-resource';
 
 /**
  * Свои листы выбранной редакции для диалогов привязки: один запрос
@@ -19,7 +19,7 @@ export function useOwnSheets(
   open: boolean,
   excludeCharacterIds: readonly string[] = [],
 ) {
-  const characters = usePartyResource<CharacterSummary[]>(
+  const characters = useTableResource<CharacterSummary[]>(
     '/api/characters?view=summary',
     open,
   );
