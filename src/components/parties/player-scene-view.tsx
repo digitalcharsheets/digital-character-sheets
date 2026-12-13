@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from 'react';
 
+import { SceneViewer } from '@/components/scene/scene-viewer';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -12,7 +13,6 @@ import type { DisplaySceneView } from '@/lib/parties/types';
 import type { PlayerSceneList } from '@/lib/scene';
 
 import { DisplayLinkBox } from './display-link-box';
-import { SceneViewer } from './scene-viewer';
 import { ScenesGallery } from './scenes-gallery';
 
 /**

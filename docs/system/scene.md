@@ -19,9 +19,9 @@ Schema v2 separates geometry (`kind`) from surface meaning (`role`), so a boolea
 
 A scene lives in its own file, `parties/<id>/scenes/<sceneId>.json`; the scene index fields `sceneOrder`, `scenesRev` and `activeSceneId` live in `party.json` ([data-storage.md](../data-storage.md)). Each scene carries `v`, `id` (`sc_…`), `rev`, `createdAt` and `updatedAt`.
 
-`SCENE_SCHEMA_VERSION = 2` lives in [`scene-types.ts`](../../src/lib/parties/scene-types.ts); the reader accepts v1 and writes back v2. A file with a newer schema version is left untouched — neither rewritten nor quarantined — while an unparsable file is copied to quarantine and skipped in the list.
+`SCENE_SCHEMA_VERSION = 2` lives in [`model/index.ts`](../../src/lib/scene/model/index.ts); the reader accepts v1 and writes back v2. A file with a newer schema version is left untouched — neither rewritten nor quarantined — while an unparsable file is copied to quarantine and skipped in the list.
 
-`SCENE_LIMITS` ([`scene-limits.ts`](../../src/lib/parties/scene-limits.ts)) bounds the document: 50 scenes per table, 300 primitives, 64 tokens, 64 points per contour and 600 points across the scene, a 4..24 column and row grid (default 24×16 with 1 m cells), 80-character names and labels, opacity 0.05..1, a cell size of 1..100 in the chosen unit and a 1 MiB scene file.
+`SCENE_LIMITS` ([`limits.ts`](../../src/lib/scene/limits.ts)) bounds the document: 50 scenes per table, 300 primitives, 64 tokens, 64 points per contour and 600 points across the scene, a 4..24 column and row grid (default 24×16 with 1 m cells), 80-character names and labels, opacity 0.05..1, a cell size of 1..100 in the chosen unit and a 1 MiB scene file.
 
 ## Current files
 
@@ -48,7 +48,23 @@ that parses the body and the `If-Match` header. The SVG view adapter
 [`scene-view.ts`](../../src/lib/parties/scene-view.ts) also lives in parties, next
 to the `DisplaySceneView` it builds from a record.
 
-Persistence writes atomically with a `.bak` copy under the `party:<id>` lock and bumps `scenesRev`. UI orchestration lives in `src/components/parties/`: [`scene-svg.tsx`](../../src/components/parties/scene-svg.tsx) is the only SVG renderer, [`scene-canvas.tsx`](../../src/components/parties/scene-canvas.tsx) the interactive wrapper, [`scene-editor.tsx`](../../src/components/parties/scene-editor.tsx) (1 275) and [`scene-inspector.tsx`](../../src/components/parties/scene-inspector.tsx) (1 283) the editor and its properties panel. Around them sit `scene-toolbar.tsx`, `scene-initiative-panel.tsx`, `scene-create-dialog.tsx`, `scene-conflict-dialog.tsx`, `scene-draft-storage.ts`, `use-scene-save.ts`, `scene-editor-types.ts` and the `scenes-gallery.tsx` / `scene-card.tsx` / `scene-viewer.tsx` / `player-scene-view.tsx` set; palette constants are in [`scene-palette.ts`](../../src/components/parties/scene-palette.ts).
+The renderer, the editor panels and the editor controller are the `scene`
+system's UI in `src/components/scene/`: `scene-svg`, `scene-canvas`,
+`scene-viewer`, `scene-toolbar`, `scene-editor-types`, `scene-draft-storage`,
+`use-scene-save`, `use-scene-data` (list, folders, roster), `use-scene-shortcuts`
+(hotkeys) and `properties/` (`fields`, `properties-panel`, `token-panel`,
+`scene-panel`, `turns-panel`). The table keeps only thin adapters: the
+[`scene-editor.tsx`](../../src/components/parties/scene-editor.tsx) view (481
+lines — gallery, overlay and dialogs over `use-scene-editor`), the gallery
+([`scenes-gallery.tsx`](../../src/components/parties/scenes-gallery.tsx),
+`scene-card`), `DisplayLinkBox` and the
+[`scene-inspector.tsx`](../../src/components/parties/scene-inspector.tsx)
+panel switcher (102 lines). The former 1 275/1 283-line monoliths are gone: the
+controller is
+[`use-scene-editor.ts`](../../src/components/scene/use-scene-editor.ts) (686)
+and every panel is below the 800-line default budget.
+
+Persistence writes atomically with a `.bak` copy under the `party:<id>` lock and bumps `scenesRev`. The renderer lives in `src/components/scene/`: [`scene-svg.tsx`](../../src/components/scene/scene-svg.tsx) is the only SVG renderer, [`scene-canvas.tsx`](../../src/components/scene/scene-canvas.tsx) the interactive wrapper, palette constants are in [`src/lib/scene/palette.ts`](../../src/lib/scene/palette.ts). The table keeps the panel switcher, the gallery (`scenes-gallery.tsx` / `scene-card.tsx`), the dialogs and `player-scene-view.tsx`.
 
 ## Public entry
 
@@ -71,7 +87,7 @@ The render boundary is `toRenderModel(doc, presentation)` in
 presentation is an adapter error, not a silent guess. The engine must not learn about
 parties, grants or display tokens: authorized data and presentation arrive
 through parties/display adapters, persistence stays in `parties/scenes.ts` and UI
-orchestration stays in `parties/scene-editor.tsx` ([systems.md](../systems.md)).
+orchestration stays in the thin `parties/scene-editor.tsx` view and its controller in `src/components/scene/use-scene-editor.ts` ([systems.md](../systems.md)).
 
 ## Render flow
 
@@ -103,19 +119,20 @@ The renderer consumes `SceneRenderModel` from [`render-model.ts`](../../src/lib/
 - 13 unit files / 2 073 lines: nine `tests/unit/scene-*` files (booleans, draft storage, edit and transforms, initiative, lines and tokens, save body, selection, view) and four `tests/unit/parties-scenes*` files (schema v2, migration, lifecycle and locks, order and active scene).
 - `tests/unit/scene/render-model.test.ts` proves the render boundary: geometry and presentation are copied, a missing presentation throws, and the two adapters produce the colour/initials/HP the renderer draws.
 - Three visual specs — `tests/visual/scene-editor.spec.ts`, `scene-editor.tablet.spec.ts`, `player-scenes.spec.ts` — with PNG baselines in `tests/visual/__screenshots__` and axe checks on the editor and viewer.
-- `npm run systems:check` marks `src/lib/scene/` as the `scene` system: it may depend on the kernel only, and its public entry is `src/lib/scene/index.ts`. There are no legacy scene violations in the allowlist; the two large files (`ops/edit.ts` 1 176, `validation/index.ts` 835) keep a size ceiling that may only shrink.
+- `npm run systems:check` marks `src/lib/scene/` and `src/components/scene/` as the `scene` system: the engine may depend on the kernel only, the UI may also use the UI kit, and the public entries are `src/lib/scene/index.ts` plus the component folder. There are no legacy scene violations in the allowlist, and the editor view, inspector wrapper and all panels are inside the default 800-line budget; only the engine's `ops/edit.ts` (1 176), `validation/index.ts` (835) and `scene-canvas.tsx` (915) keep a ratchet ceiling.
 - `tests/unit/openapi.test.ts` compares the documented paths and methods with every `src/app/api/**/route.ts`, so a new scene endpoint without a spec fails the unit suite.
 - The page is registered in the docs map: `npm run docs:check` gates the map and meta sync, and `tests/unit/docs-integrity.test.ts` gates frontmatter, title parity and internal links.
 
 ## Known debt
 
-- Two monoliths carry most of the UI: `scene-editor.tsx` (1 275) and `scene-inspector.tsx` (1 283).
+- The scene data and save path still call the table endpoints directly (`use-scene-data`, `use-scene-save`); a shared client module (`scene-client`) is the next step for parties and the gallery.
 - The render adapter for the public view still computes the HP ring through the shared `display-view.ts` helpers, so the display and scene presentation helpers leak into each other until the display system owns them.
-- Client scene data is spread across the editor: nine direct `fetch` calls in `scene-editor.tsx` rather than one resource hook.
-- The two large engine files (`ops/edit.ts`, `validation/index.ts`) are above the 800-line default budget; they keep a ratchet ceiling and may only shrink.
+- The canvas (`scene-canvas.tsx`, 915) and the two engine modules are above the 800-line default budget and keep a ratchet ceiling.
+- The two large engine files (`ops/edit.ts`, `validation/index.ts`) and the canvas are above the 800-line default budget; they keep a ratchet ceiling and may only shrink.
+- `scene-editor.tsx` (1 275) is still the orchestrator monolith: the overlay, panel and client layer move out next, and the file keeps a ceiling until then.
 
 ## Related
 
 - [architecture.md](../architecture.md), [data-storage.md](../data-storage.md), [security.md](../security.md), [parties.md](../parties.md), [api.md](../api.md), [testing.md](../testing.md), [decisions.md](../decisions.md), [systems.md](../systems.md)
-- [`scenes.ts`](../../src/lib/parties/scenes.ts), [`scene-types.ts`](../../src/lib/parties/scene-types.ts), [`scene-validation.ts`](../../src/lib/parties/scene-validation.ts), [`scene-edit.ts`](../../src/lib/parties/scene-edit.ts)
-- [`scene-svg.tsx`](../../src/components/parties/scene-svg.tsx), [`scene-editor.tsx`](../../src/components/parties/scene-editor.tsx), [`scene-palette.ts`](../../src/components/parties/scene-palette.ts)
+- [`scenes.ts`](../../src/lib/parties/scenes.ts), [`model/index.ts`](../../src/lib/scene/model/index.ts), [`scene-validation.ts`](../../src/lib/parties/scene-validation.ts), [`scene-edit.ts`](../../src/lib/parties/scene-edit.ts)
+- [`scene-svg.tsx`](../../src/components/scene/scene-svg.tsx), [`scene-editor.tsx`](../../src/components/parties/scene-editor.tsx), [`palette.ts`](../../src/lib/scene/palette.ts)

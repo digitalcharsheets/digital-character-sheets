@@ -5,10 +5,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 
 import {
-  SCENE_CELL_PX,
-  SCENE_PALETTE,
-} from '@/components/parties/scene-palette';
-import { SceneSvg } from '@/components/parties/scene-svg';
+  SCENE_ROLES,
+  SCENE_ZOOM_MAX,
+  SCENE_ZOOM_MIN,
+  type SceneSelection,
+  type SceneTool,
+  type SceneView,
+} from '@/components/scene/scene-editor-types';
+import { SceneSvg } from '@/components/scene/scene-svg';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -36,6 +40,8 @@ import {
   primitiveBounds,
   primitiveIdsOf,
   resizePrimitiveInGrid,
+  SCENE_CELL_PX,
+  SCENE_PALETTE,
   selectionBounds,
   selectionCount,
   snapCell,
@@ -43,6 +49,7 @@ import {
   toggleTokenInSelection,
   tokenAtPoint,
   tokenIdsOf,
+  toRenderModelFromRecord,
   translateSelectionInGrid,
   updateLabelText,
   updateShapeGeometry,
@@ -54,16 +61,6 @@ import {
   type SceneRecord,
 } from '@/lib/scene';
 import { cn } from '@/lib/utils';
-
-import {
-  SCENE_ROLES,
-  SCENE_ZOOM_MAX,
-  SCENE_ZOOM_MIN,
-  type SceneSelection,
-  type SceneTool,
-  type SceneView,
-} from './scene-editor-types';
-import { renderModelFromRecord } from './scene-render';
 
 /**
  * ─── LANDMARK: SCENE CANVAS ───────────────────────────────────────────────
@@ -697,7 +694,7 @@ export function SceneCanvas({
     ? { ...rendered, primitives: [...rendered.primitives, previewPolygon] }
     : rendered;
   const renderScene = useMemo(
-    () => renderModelFromRecord(shown, memberColors),
+    () => toRenderModelFromRecord(shown, memberColors),
     [shown, memberColors],
   );
 

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Folder, MonitorPlay, Pencil, Trash2 } from 'lucide-react';
 
+import { SceneSvg } from '@/components/scene/scene-svg';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,12 +22,14 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslation } from '@/context/language-context';
 import { toDisplaySceneView } from '@/lib/parties/scene-view';
 import type { DisplaySceneView } from '@/lib/parties/types';
-import type { SceneRecord, SceneSummaryView } from '@/lib/scene';
+import {
+  SCENE_PALETTE,
+  type SceneRecord,
+  type SceneSummaryView,
+} from '@/lib/scene';
 import { cn } from '@/lib/utils';
 
-import { SCENE_PALETTE } from './scene-palette';
 import { renderModelFromDisplayView } from './scene-render';
-import { SceneSvg } from './scene-svg';
 
 /**
  * Что нужно карточке от сводки сцены. Мастер присылает `SceneSummaryView`,

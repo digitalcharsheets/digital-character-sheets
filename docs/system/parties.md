@@ -128,9 +128,10 @@ storage, query and policy; handlers stay thin adapters. On the client, hooks
 - Scene persistence and the SVG view adapter live in `src/lib/parties` by design
   (the data owner keeps files, locks and `requireGm`), while the engine itself is
   the `src/lib/scene` system. The boundary is enforced by `systems:check`.
-- Two monoliths: [`scene-editor.tsx`](../../src/components/parties/scene-editor.tsx)
-  (1,275 lines) and [`scene-inspector.tsx`](../../src/components/parties/scene-inspector.tsx)
-  (1,283 lines).
+- Scene UI moved out: the table keeps only the thin
+  [`scene-editor.tsx`](../../src/components/parties/scene-editor.tsx) view (481)
+  and [`scene-inspector.tsx`](../../src/components/parties/scene-inspector.tsx)
+  panel switcher (102); panels and controller live in `src/components/scene/`.
 - Client data is scattered: nine direct `fetch` calls in `scene-editor.tsx`,
   lazy per-card preview fetches in the gallery, `usePartyResource` per panel and
   polling on the TV screen.

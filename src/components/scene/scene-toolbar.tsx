@@ -18,12 +18,14 @@ import {
   ZoomOut,
 } from 'lucide-react';
 
+import {
+  SCENE_ROLES,
+  type SceneTool,
+} from '@/components/scene/scene-editor-types';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/context/language-context';
 import type { ScenePrimitiveRole } from '@/lib/scene';
 import { cn } from '@/lib/utils';
-
-import { SCENE_ROLES, type SceneTool } from './scene-editor-types';
 
 /**
  * Инструменты канваса: выбор, геометрия (прямоугольник, эллипс, полигон,

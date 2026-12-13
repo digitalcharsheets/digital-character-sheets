@@ -14,6 +14,7 @@
  */
 export * from './model';
 export * from './limits';
+export * from './palette';
 export * from './errors';
 export * from './save-body';
 export * from './render-model';

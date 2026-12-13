@@ -1,0 +1,331 @@
+'use client';
+
+import { useState } from 'react';
+
+import { Eraser, Trash2 } from 'lucide-react';
+
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
+import { useTranslation } from '@/context/language-context';
+import {
+  clampSceneToGrid,
+  clearScenePrimitives,
+  SCENE_LIMITS,
+  type SceneBackground,
+  type SceneGridUnit,
+  type SceneRecord,
+} from '@/lib/scene';
+
+/**
+ * ─── LANDMARK: SCENE INSPECTOR ────────────────────────────────────────────
+ * Правая панель редактора: свойства сцены и выбранного объекта. Сетка
+ * проверяется клэмпом (`clampSceneToGrid`), чтобы уменьшение не оставило
+ * токены и фигуры за краем; сервер повторит проверку и ответит 400, если
+ * клиент всё же пришлёт невалидную сцену.
+ *
+ * Для фигур роль поверхности и геометрия редактируются раздельно: у
+ * прямоугольника/эллипса — числовые поля, у полигона/линии — вершины (пока
+ * только счётчик; drag вершин — этап инструментов). Слои — порядком в массиве.
+ */
+
+/**
+ * ─── LANDMARK: SCENE SETTINGS PANEL ──────────────────────────────────────
+ * Вкладка «Scene»: имя, папка, сетка, фон, видимость для игроков и действия
+ * над сценой (показать на экране, удалить). Сетка проверяется клэмпом, чтобы
+ * уменьшение не оставило токены за краем.
+ */
+export function SceneSettingsPanel({
+  scene,
+  readOnly,
+  active,
+  onSceneChange,
+  onShowActive,
+  onDeleteScene,
+}: {
+  scene: SceneRecord;
+  readOnly: boolean;
+  active: boolean;
+  onSceneChange: (scene: SceneRecord) => void;
+  onShowActive: () => void;
+  onDeleteScene: () => void;
+}) {
+  const { t } = useTranslation();
+  const [deleteSceneOpen, setDeleteSceneOpen] = useState(false);
+  const [clearMapOpen, setClearMapOpen] = useState(false);
+
+  const setGrid = (patch: {
+    cols?: number;
+    rows?: number;
+    unit?: SceneGridUnit;
+    size?: number;
+  }) => {
+    const cols = Math.min(
+      SCENE_LIMITS.gridMaxCols,
+      Math.max(SCENE_LIMITS.gridMinCols, patch.cols ?? scene.grid.cols),
+    );
+    const rows = Math.min(
+      SCENE_LIMITS.gridMaxRows,
+      Math.max(SCENE_LIMITS.gridMinRows, patch.rows ?? scene.grid.rows),
+    );
+    onSceneChange(
+      clampSceneToGrid({
+        ...scene,
+        grid: {
+          cols,
+          rows,
+          unit: patch.unit ?? scene.grid.unit,
+          size: Math.min(
+            SCENE_LIMITS.cellSizeMax,
+            Math.max(SCENE_LIMITS.cellSizeMin, patch.size ?? scene.grid.size),
+          ),
+        },
+      }),
+    );
+  };
+
+  return (
+    <>
+      <section className="border-border bg-background rounded-lg border p-3">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold">{t('scenes.sceneSection')}</h3>
+          {active ? (
+            <Badge variant="success">{t('scenes.onScreen')}</Badge>
+          ) : null}
+        </div>
+        <div className="mt-2 space-y-2">
+          <div className="space-y-1">
+            <Label htmlFor="scene-folder">{t('scenes.folder')}</Label>
+            <Input
+              id="scene-folder"
+              value={scene.folder ?? ''}
+              maxLength={40}
+              disabled={readOnly}
+              placeholder={t('scenes.folderPlaceholder')}
+              onChange={(event) =>
+                onSceneChange({
+                  ...scene,
+                  folder:
+                    event.target.value.trim() === ''
+                      ? undefined
+                      : event.target.value,
+                })
+              }
+            />
+          </div>
+
+          <div className="space-y-1">
+            <Label htmlFor="scene-name">{t('scenes.sceneName')}</Label>
+            <Input
+              id="scene-name"
+              value={scene.name}
+              maxLength={SCENE_LIMITS.nameChars}
+              disabled={readOnly}
+              onChange={(event) =>
+                onSceneChange({ ...scene, name: event.target.value })
+              }
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-1">
+              <Label htmlFor="scene-cols">{t('scenes.gridCols')}</Label>
+              <Input
+                id="scene-cols"
+                type="number"
+                min={SCENE_LIMITS.gridMinCols}
+                max={SCENE_LIMITS.gridMaxCols}
+                value={scene.grid.cols}
+                disabled={readOnly}
+                onChange={(event) =>
+                  setGrid({ cols: Number(event.target.value) })
+                }
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="scene-rows">{t('scenes.gridRows')}</Label>
+              <Input
+                id="scene-rows"
+                type="number"
+                min={SCENE_LIMITS.gridMinRows}
+                max={SCENE_LIMITS.gridMaxRows}
+                value={scene.grid.rows}
+                disabled={readOnly}
+                onChange={(event) =>
+                  setGrid({ rows: Number(event.target.value) })
+                }
+              />
+            </div>
+            <div className="space-y-1">
+              <Label>{t('scenes.gridUnit')}</Label>
+              <Select
+                value={scene.grid.unit}
+                disabled={readOnly}
+                onValueChange={(value) =>
+                  setGrid({ unit: value as SceneGridUnit })
+                }
+              >
+                <SelectTrigger aria-label={t('scenes.gridUnit')}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ft">{t('scenes.unitFt')}</SelectItem>
+                  <SelectItem value="m">{t('scenes.unitM')}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="scene-cell">{t('scenes.gridSize')}</Label>
+              <Input
+                id="scene-cell"
+                type="number"
+                min={SCENE_LIMITS.cellSizeMin}
+                max={SCENE_LIMITS.cellSizeMax}
+                value={scene.grid.size}
+                disabled={readOnly}
+                onChange={(event) =>
+                  setGrid({ size: Number(event.target.value) })
+                }
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <Label>{t('scenes.background')}</Label>
+            <Select
+              value={scene.background}
+              disabled={readOnly}
+              onValueChange={(value) =>
+                onSceneChange({
+                  ...scene,
+                  background: value as SceneBackground,
+                })
+              }
+            >
+              <SelectTrigger aria-label={t('scenes.background')}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="stone-dark">
+                  {t('scenes.backgroundStone')}
+                </SelectItem>
+                <SelectItem value="paper">
+                  {t('scenes.backgroundPaper')}
+                </SelectItem>
+                <SelectItem value="none">
+                  {t('scenes.backgroundNone')}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <Label htmlFor="scene-visible-players">
+                {t('scenes.visibleToPlayers')}
+              </Label>
+              <p className="text-muted-foreground text-xs">
+                {t('scenes.visibleToPlayersHint')}
+              </p>
+            </div>
+            <Switch
+              id="scene-visible-players"
+              checked={scene.visibleToPlayers}
+              disabled={readOnly}
+              onCheckedChange={(checked) =>
+                onSceneChange({ ...scene, visibleToPlayers: checked })
+              }
+            />
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            <Button
+              type="button"
+              size="sm"
+              variant="default"
+              disabled={readOnly || active}
+              onClick={onShowActive}
+            >
+              {t('scenes.showOnScreen')}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={readOnly}
+              onClick={() => setClearMapOpen(true)}
+            >
+              <Eraser className="h-3.5 w-3.5" aria-hidden />
+              {t('scenes.clearMap')}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={readOnly}
+              onClick={() => setDeleteSceneOpen(true)}
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden />
+              {t('common.delete')}
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      <AlertDialog open={clearMapOpen} onOpenChange={setClearMapOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('scenes.clearMapTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('scenes.clearMapDesc')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => onSceneChange(clearScenePrimitives(scene))}
+            >
+              {t('scenes.clearMap')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={deleteSceneOpen} onOpenChange={setDeleteSceneOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('scenes.deleteTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('scenes.deleteDesc')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+            <AlertDialogAction onClick={onDeleteScene}>
+              {t('common.delete')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}

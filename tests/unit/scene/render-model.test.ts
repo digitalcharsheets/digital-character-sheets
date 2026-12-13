@@ -1,12 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { SCENE_PALETTE } from '@/components/parties/scene-palette';
+import { renderModelFromDisplayView } from '@/components/parties/scene-render';
 import {
-  renderModelFromDisplayView,
-  renderModelFromRecord,
-} from '@/components/parties/scene-render';
-import {
+  SCENE_PALETTE,
   toRenderModel,
+  toRenderModelFromRecord,
   type SceneToken,
   type SceneTokenPresentation,
 } from '@/lib/scene';
@@ -108,7 +106,7 @@ describe('scene: адаптеры presentation', () => {
         token({ id: 'tk_CCCCCCCCCC', kind: 'enemy', label: 'Гоблин' }),
       ],
     });
-    const model = renderModelFromRecord(scene, { m_AAAAAAAAAA: '#abcdef' });
+    const model = toRenderModelFromRecord(scene, { m_AAAAAAAAAA: '#abcdef' });
 
     expect(model.tokens[0].presentation).toEqual({
       color: '#abcdef',
@@ -123,8 +121,8 @@ describe('scene: адаптеры presentation', () => {
 
   it('редактор: PC без карты цветов получает детерминированный цвет личности', () => {
     const scene = makeTestScene({ tokens: [token({ label: 'Анна' })] });
-    const first = renderModelFromRecord(scene);
-    const second = renderModelFromRecord(scene);
+    const first = toRenderModelFromRecord(scene);
+    const second = toRenderModelFromRecord(scene);
     expect(first.tokens[0].presentation.color).toMatch(/^#[0-9a-f]{6}$/iu);
     expect(first.tokens[0].presentation.color).toBe(
       second.tokens[0].presentation.color,

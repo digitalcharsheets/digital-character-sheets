@@ -5,17 +5,16 @@ import { createPortal } from 'react-dom';
 
 import { Maximize2, Minus, Pencil, Plus, X } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
-import { useTranslation } from '@/context/language-context';
-import type { ScenePrimitiveRole, SceneRecord } from '@/lib/scene';
-
-import { SceneCanvas } from './scene-canvas';
+import { SceneCanvas } from '@/components/scene/scene-canvas';
 import {
   SCENE_VIEW_DEFAULT,
   SCENE_ZOOM_MAX,
   SCENE_ZOOM_MIN,
   type SceneView,
-} from './scene-editor-types';
+} from '@/components/scene/scene-editor-types';
+import { Button } from '@/components/ui/button';
+import { useTranslation } from '@/context/language-context';
+import type { ScenePrimitiveRole, SceneRecord } from '@/lib/scene';
 
 const VIEW_ROLE: ScenePrimitiveRole = 'floor';
 const VIEWER_SHELL = '#15171d'; // ui-kit: allow — фон read-only просмотра, вне палитры темы

@@ -34,9 +34,9 @@
       "id": "scene",
       "title": "Scene",
       "status": "enforced",
-      "paths": ["src/lib/scene/"],
-      "mayDependOn": ["kernel"],
-      "publicEntries": ["src/lib/scene/index.ts"]
+      "paths": ["src/lib/scene/", "src/components/scene/"],
+      "mayDependOn": ["kernel", "ui-kit"],
+      "publicEntries": ["src/lib/scene/index.ts", "src/components/scene/"]
     },
     {
       "id": "display",

@@ -249,7 +249,7 @@ one-off class: [theme-palette.html](/ui/theme-palette.html).
 ## Scene map content palette
 
 The scene map (the public TV screen and the editor canvas) is content, not
-interface: it is drawn from `src/components/parties/scene-palette.ts` with
+interface: it is drawn from `src/lib/scene/palette.ts` with
 fixed colours, so the light and warm themes change the panels around the map
 but not the drawn "stone", matching the agreed mockup. This is the same kind of
 exception as the avatar identity palette: every literal carries an explicit

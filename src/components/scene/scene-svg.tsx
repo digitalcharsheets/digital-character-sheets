@@ -1,13 +1,13 @@
 import {
   primitiveBounds,
+  SCENE_CELL_PX,
+  SCENE_PALETTE,
   type ScenePoint,
   type ScenePrimitive,
   type SceneRenderModel,
   type SceneRenderToken,
 } from '@/lib/scene';
 import { cn } from '@/lib/utils';
-
-import { SCENE_CELL_PX, SCENE_PALETTE } from './scene-palette';
 
 /**
  * ─── LANDMARK: SCENE SVG ──────────────────────────────────────────────────

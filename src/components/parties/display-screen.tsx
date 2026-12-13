@@ -14,15 +14,15 @@ import {
   DisplayStagePanel,
 } from '@/components/parties/display-panels';
 import { DisplayUnavailable } from '@/components/parties/display-unavailable';
-import { SCENE_PALETTE } from '@/components/parties/scene-palette';
 import { renderModelFromDisplayView } from '@/components/parties/scene-render';
-import { SceneSvg } from '@/components/parties/scene-svg';
+import { SceneSvg } from '@/components/scene/scene-svg';
 import { useTranslation } from '@/context/language-context';
 import { getGameMark } from '@/games/favicons';
 import { pluginEditionLabel } from '@/games/plugin-api';
 import { getPluginManifest } from '@/games/plugin-manifests';
 import { retryAfterMs } from '@/lib/display-view';
 import type { DisplayPayload } from '@/lib/parties/types';
+import { SCENE_PALETTE } from '@/lib/scene';
 import { wakeLockController } from '@/lib/screen-wake-lock';
 import { cn } from '@/lib/utils';
 

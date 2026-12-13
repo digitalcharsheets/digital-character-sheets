@@ -1,6 +1,5 @@
 'use client';
 
-import { SCENE_PALETTE } from '@/components/parties/scene-palette';
 import { SummarySubtitle } from '@/components/parties/summary-subtitle';
 import { Badge } from '@/components/ui/badge';
 import { useTranslation } from '@/context/language-context';
@@ -18,6 +17,7 @@ import type {
   DisplayTokenView,
   DisplayVitalView,
 } from '@/lib/parties/types';
+import { SCENE_PALETTE } from '@/lib/scene';
 import { cn } from '@/lib/utils';
 
 /**

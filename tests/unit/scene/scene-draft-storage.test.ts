@@ -4,7 +4,7 @@ import {
   clearSceneDraft,
   saveSceneDraft,
   takeSceneDraft,
-} from '@/components/parties/scene-draft-storage';
+} from '@/components/scene/scene-draft-storage';
 
 import { makeTestScene } from '@tests/support/scene-fixtures';
 

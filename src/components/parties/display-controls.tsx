@@ -5,9 +5,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { Coffee, Maximize, Minimize, Moon, Sun } from 'lucide-react';
 import { useTheme } from 'next-themes';
 
-import { SCENE_PALETTE } from '@/components/parties/scene-palette';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/context/language-context';
+import { SCENE_PALETTE } from '@/lib/scene';
 import { cn } from '@/lib/utils';
 
 const THEMES = [

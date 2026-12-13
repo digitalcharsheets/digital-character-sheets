@@ -7,13 +7,11 @@ import {
 } from '@/lib/display-view';
 import type { DisplaySceneView } from '@/lib/parties/types';
 import {
+  SCENE_PALETTE,
   toRenderModel,
-  type SceneRecord,
   type SceneRenderModel,
   type SceneTokenPresentation,
 } from '@/lib/scene';
-
-import { SCENE_PALETTE } from './scene-palette';
 
 /**
  * ─── LANDMARK: SCENE RENDER ADAPTERS ──────────────────────────────────────
@@ -35,39 +33,6 @@ function identityColor(
   if (color) return color;
   if (kind !== 'pc') return kindColor(kind);
   return avatarColor(seed);
-}
-
-/** Модель рендера из записи сцены: GM-редактор, просмотр и превью галереи. */
-export function renderModelFromRecord(
-  scene: SceneRecord,
-  memberColors?: Record<string, string>,
-): SceneRenderModel {
-  const presentation: Record<
-    string,
-    ReturnType<typeof recordPresentation>
-  > = {};
-  for (const token of scene.tokens) {
-    presentation[token.id] = recordPresentation(token, memberColors);
-  }
-  return toRenderModel(scene, presentation);
-}
-
-function recordPresentation(
-  token: SceneRecord['tokens'][number],
-  memberColors?: Record<string, string>,
-): { color: string; initials: string } {
-  const artistColor =
-    token.kind === 'pc' && token.memberId
-      ? memberColors?.[token.memberId]
-      : undefined;
-  return {
-    color: identityColor(
-      token.kind,
-      token.memberId ?? token.label,
-      artistColor,
-    ),
-    initials: tokenInitials(token.label),
-  };
 }
 
 /** Модель рендера из публичного allowlist-вида: `/display` и вкладка игрока. */

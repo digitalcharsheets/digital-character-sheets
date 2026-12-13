@@ -35,7 +35,7 @@ import {
  * можно добавить вручную. На ТВ уходят только строки видимых токенов — фильтр
  * делает payload, а не клиент.
  */
-export function SceneInitiativePanel({
+export function SceneTurnsPanel({
   scene,
   readOnly,
   active,

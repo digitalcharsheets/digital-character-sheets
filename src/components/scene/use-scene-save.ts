@@ -3,13 +3,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
+  clearSceneDraft,
+  saveSceneDraft,
+} from '@/components/scene/scene-draft-storage';
+import {
   applySavedRevision,
   sceneIfMatch,
   sceneSaveBody,
   type SceneRecord,
 } from '@/lib/scene';
-
-import { clearSceneDraft, saveSceneDraft } from './scene-draft-storage';
 
 /**
  * ─── LANDMARK: SCENE SAVE PIPELINE ────────────────────────────────────────

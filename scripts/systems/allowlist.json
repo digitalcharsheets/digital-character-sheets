@@ -46,7 +46,7 @@
       "rule": "deep",
       "from": "display",
       "to": "parties",
-      "max": 20,
+      "max": 15,
       "reason": "У parties нет index.ts: экран читает стол и UI сцены напрямую (publicEntries пуст)",
       "removeBy": "этап 6 — parties index.ts"
     },

@@ -1,10 +1,15 @@
+import { avatarColor } from '@/lib/avatar';
+import { tokenInitials } from '@/lib/vitals';
+
 import type {
   SceneBackground,
   SceneGrid,
   ScenePrimitive,
+  SceneRecord,
   SceneTokenKind,
   SceneTokenSize,
 } from './model';
+import { SCENE_PALETTE } from './palette';
 
 /**
  * ─── LANDMARK: SCENE RENDER MODEL ─────────────────────────────────────────
@@ -121,4 +126,30 @@ export function toRenderModel(
     rev: doc.rev,
     tokens,
   };
+}
+
+/**
+ * Presentation записи сцены для редактора и галереи: цвет PC — из карты
+ * участников или детерминированный цвет личности, NPC/враг — по виду.
+ * Ручные виталии токена рендер, как и раньше, кольцом не рисует.
+ */
+export function toRenderModelFromRecord(
+  scene: SceneRecord,
+  memberColors?: Readonly<Record<string, string>>,
+): SceneRenderModel {
+  const presentation: Record<string, SceneTokenPresentation> = {};
+  for (const token of scene.tokens) {
+    const presentationColor =
+      token.kind === 'pc'
+        ? ((token.memberId ? memberColors?.[token.memberId] : undefined) ??
+          avatarColor(token.memberId ?? token.label))
+        : token.kind === 'enemy'
+          ? SCENE_PALETTE.enemy
+          : SCENE_PALETTE.npc;
+    presentation[token.id] = {
+      color: presentationColor,
+      initials: tokenInitials(token.label),
+    };
+  }
+  return toRenderModel(scene, presentation);
 }
