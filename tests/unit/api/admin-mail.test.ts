@@ -6,8 +6,8 @@ import { POST as pauseRoute } from '@/app/api/admin/mail/pause/route';
 import { GET as statusRoute } from '@/app/api/admin/mail/status/route';
 import { POST as testRoute } from '@/app/api/admin/mail/test/route';
 import { POST as resetBounceRoute } from '@/app/api/admin/users/[uid]/email/reset-bounce/route';
+import { getStoredUser } from '@/lib/identity';
 import { claimNextMail, markFailed, markSent } from '@/lib/mail/outbox';
-import { getStoredUser } from '@/lib/server-auth';
 import { writeStoredUser } from '@/lib/user-schema';
 
 import { sessionHeaders, sudoHeaders } from '@tests/support';

@@ -5,14 +5,6 @@
     {
       "rule": "edge",
       "from": "kernel",
-      "to": "identity",
-      "max": 1,
-      "reason": "api/profile-delete.ts удаляет аккаунт через server-auth: identity ещё не выделена из ядра",
-      "removeBy": "волна 3 — identity"
-    },
-    {
-      "rule": "edge",
-      "from": "kernel",
       "to": "mail",
       "max": 3,
       "reason": "api/mail.ts и security/second-factors.ts читают mail/config.ts, чтобы узнать, включён ли канал",

@@ -76,7 +76,7 @@ change, notices) and reads the runtime configuration to decide whether the
 channel is available; `admin` reads the queue status and can pause, test and
 send a campaign. The allowed dependency is the kernel only. Today
 `notify-user.ts`, `reset.ts` and `worker.ts` import `getStoredUser` from
-`server-auth`, which is a `mail → identity` edge to be replaced by an injected
+`@/lib/identity`, which is a `mail → identity` edge to be replaced by an injected
 lookup during wave 3, and the kernel keeps three `kernel → mail` imports
 (`api/mail.ts`, `security/second-factors.ts`, `user-schema.ts`).
 

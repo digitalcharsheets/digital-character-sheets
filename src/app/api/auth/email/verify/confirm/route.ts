@@ -4,6 +4,7 @@ import { tooManyRequests } from '@/lib/api/rate-limit';
 import { jsonError } from '@/lib/api/respond';
 import { getInstanceConfig } from '@/lib/config';
 import { withDataLock } from '@/lib/data-lock';
+import { getStoredUser } from '@/lib/identity';
 import { hashEmail, normalizeEmail } from '@/lib/mail/address';
 import { getMailRuntimeConfig } from '@/lib/mail/config';
 import {
@@ -22,7 +23,6 @@ import {
   rateLimitKey,
 } from '@/lib/security/rate-limit';
 import { revokeAllSessionsForUser } from '@/lib/security/sessions';
-import { getStoredUser } from '@/lib/server-auth';
 import { readSession } from '@/lib/session';
 import { writeStoredUser } from '@/lib/user-schema';
 

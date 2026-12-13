@@ -30,31 +30,30 @@ belongs to the kernel; identity composes them into flows.
 
 | Area | Files | Responsibility |
 | --- | --- | --- |
-| Account flows | [`src/lib/server-auth.ts`](../../src/lib/server-auth.ts) (1 735 lines) | Register, login and the sign-in gates, profile read/update, phrase, preferences, session snapshot, contact-email flags, password reset, account deletion (password + TOTP, no sudo), trash move and cascade. |
-| Sign-in gates | [`src/lib/auth/login-gates.ts`](../../src/lib/auth/login-gates.ts) (132), [`src/lib/auth/second-factor-guard.ts`](../../src/lib/auth/second-factor-guard.ts) (74) | Maintenance, registration and staff-only modes before a session exists; the second-factor requirement and its challenge. |
-| Second factors | [`src/lib/totp-service.ts`](../../src/lib/totp-service.ts) (286), [`src/lib/security/totp.ts`](../../src/lib/security/totp.ts), [`src/lib/security/two-factor-challenge.ts`](../../src/lib/security/two-factor-challenge.ts), [`src/lib/email-otp-service.ts`](../../src/lib/email-otp-service.ts) (146) | TOTP enrolment, verification, backup codes; the five-minute challenge; the six-digit email code. |
-| Sessions and sudo | [`src/lib/security/sessions.ts`](../../src/lib/security/sessions.ts), [`src/lib/security/sudo.ts`](../../src/lib/security/sudo.ts), [`src/lib/security/require-sudo.ts`](../../src/lib/security/require-sudo.ts), [`src/lib/session.ts`](../../src/lib/session.ts) | Session registry keyed by `jti`, cookie helpers, the 10-minute sudo window bound to the session, the server guard. |
-| Credentials | [`src/lib/security/password.ts`](../../src/lib/security/password.ts), `phrase.ts`, `scrypt.ts`, `password-policy.ts`, `phrase-policy.ts`, `tokens.ts`, `generate-secrets.ts` | scrypt hashing and rehashing (ADR 0005), password and phrase policy, one-time tokens and secret generation. |
-| Guards | [`src/lib/security/csrf.ts`](../../src/lib/security/csrf.ts), `rate-limit.ts`, `payload.ts`, `paths.ts`, `timing.ts`, `csp.ts` | Origin check for mutations, per-account and per-IP limits, payload validation, constant-time comparison, CSP. |
-| Account continuity | [`src/lib/account-reservations.ts`](../../src/lib/account-reservations.ts) (319), [`src/lib/user-role.ts`](../../src/lib/user-role.ts) (25) | Login/contact reservation after deletion (no silent re-registration), role normalisation. |
-| Routes | `src/app/api/auth/**` (28 handlers), `src/app/login`, `src/app/reset-password`, `src/app/verify-email` | Sign-in, register, session, 2FA, recovery, email contact, sudo re-auth, profile delete; the login and recovery screens. |
+| Entry | [`src/lib/identity/index.ts`](../../src/lib/identity/index.ts) (87) | One server entry: the 18 actions and 15 types that used to be exported by `server-auth.ts`, including the own-account deletion handler. |
+| Shared internals | [`src/lib/identity/internal.ts`](../../src/lib/identity/internal.ts) (190) | `AuthResult`, `touchLastLogin`, `persistNewAccount` — what several flows use; not re-exported. |
+| Login and registration | [`src/lib/identity/login/sign-in.ts`](../../src/lib/identity/login/sign-in.ts) (272), [`src/lib/identity/login/register.ts`](../../src/lib/identity/login/register.ts) (96) | `authenticateUser` (password + gates + optional inline TOTP), `rehashPassword`, `accountExists`, `registerUser`. |
+| Second factor | [`src/lib/identity/second-factor/totp.ts`](../../src/lib/identity/second-factor/totp.ts) (129), [`src/lib/identity/second-factor/verify.ts`](../../src/lib/identity/second-factor/verify.ts) (140) | `verifyTotpForLogin` (shared by the one-step and two-step paths), `verifySecondFactor` for the challenge, backup codes and the email-code path. |
+| Account | [`src/lib/identity/account/profile.ts`](../../src/lib/identity/account/profile.ts) (249), `preferences.ts` (78), `deletion.ts` (174), `service-admin.ts` (85), `delete-route.ts` (98) | Profile read/update, character order and language, account deletion (password + TOTP, no sudo), the first-service-admin constructor and the HTTP handler for `/api/auth/profile/delete`. |
+| Recovery | [`src/lib/identity/recovery/phrase.ts`](../../src/lib/identity/recovery/phrase.ts) (139), `verify.ts` (124), `reset.ts` (130), `migrate.ts` (58) | Recovery phrase set/change, phrase verification, token-based credential reset and the legacy phrase rehash. |
+| Session snapshot | [`src/lib/identity/sessions/snapshot.ts`](../../src/lib/identity/sessions/snapshot.ts) (41) | `toLocalUser`: the profile snapshot `GET /api/auth/session` returns. |
+| Sign-in gates | [`src/lib/auth/login-gates.ts`](../../src/lib/auth/login-gates.ts) (132), [`src/lib/auth/second-factor-guard.ts`](../../src/lib/auth/second-factor-guard.ts) (74) | Maintenance, registration and staff-only modes before a session exists; the second-factor requirement. |
+| Second-factor services | [`src/lib/totp-service.ts`](../../src/lib/totp-service.ts) (286), [`src/lib/email-otp-service.ts`](../../src/lib/email-otp-service.ts) (146) | TOTP enrolment, backup codes and the six-digit email code; the failure vocabulary lives in [`security/totp.ts`](../../src/lib/security/totp.ts) (kernel). |
+| Account continuity | [`src/lib/account-reservations.ts`](../../src/lib/account-reservations.ts) (319) | Login/contact reservation after deletion (no silent re-registration). |
+| Routes | `src/app/api/auth/**` (28 handlers) | Sign-in, register, session, 2FA, recovery, email contact, sudo re-auth, profile delete. |
 
 ## Public entry
 
-There is no identity entry yet: the routes and the pages import
-`@/lib/server-auth` and the security modules directly, and other systems do the
-same (`admin` reads the profile, `parties` resolves the uid from the session).
-The kernel also reaches back into the domain: `src/lib/api/profile-delete.ts`
-imports `server-auth` to delete an account — the one `kernel → identity` edge in
-the allowlist. `src/lib/api/totp.ts` imports the TOTP failure type from
-`totp-service.ts`, which is not yet mapped to identity: filing it under identity
-before the entry exists would make that a second edge.
+[`src/lib/identity/index.ts`](../../src/lib/identity/index.ts) is the only
+import path for consumers: routes, `admin`, `mail`, `transfer` and the
+`startup` bootstrap take the account actions and their types from it, and
+`npm run systems:check` fails a deep import into `src/lib/identity/`.
 
-The target is `src/lib/identity/index.ts` with `login/`, `recovery/`,
-`sessions/`, `second-factor/`, `account/` and `totp/` behind it;
-`server-auth.ts` becomes a thin re-export while callers move. The
-`kernel → identity` edge disappears when the profile-delete handler takes the
-deletion from an app adapter or from the identity entry.
+The kernel no longer imports the domain: the own-account deletion handler moved
+from `src/lib/api/profile-delete.ts` into
+`src/lib/identity/account/delete-route.ts`, and the TOTP failure vocabulary
+moved from the service into `src/lib/security/totp.ts` (kernel), so
+`kernel → identity` is zero and the allowlist entry is gone.
 
 ## Invariants
 
@@ -89,18 +88,23 @@ deletion from an app adapter or from the identity entry.
 
 ## Consumers and dependencies
 
-The allowed dependencies are `kernel` and `mail`. In practice `server-auth.ts`
-also imports `characters` (storage, sheet order, share revocation) and
-`parties` (account-deletion cascade) and records consents through
-`compliance`; wave 3 either moves that orchestration into the HTTP adapter or
-adds the dependency consciously. `mail` sends the letters the flows need, and
-`admin` builds on identity's profile and role.
+The allowed dependencies are `kernel`, `mail`, `characters`, `parties` and
+`compliance`: account deletion revokes the account's share links (characters)
+and cascades the owner's tables (parties), and the flows record the consent
+version in the compliance journal. `mail` sends the letters the flows need;
+`admin` builds on identity's profile and role, and `transfer` reads the profile
+for the import envelope.
+
+The dependency on `characters` and `parties` is not cosmetic: both cascades run
+inside the deletion under the data lock, so splitting them into the HTTP
+adapter would change the order of side effects. The alternative — moving the
+deletion orchestration out of identity — remains a candidate for a later wave,
+not a silent change here.
 
 ## Gates and tests
 
-- `npm run systems:check` lists identity in `scripts/systems/systems.json`
-  (`documented` today, `enforced` after wave 3); new files stay within the
-  800-line budget.
+- `npm run systems:check` lists identity as `enforced`: no import outside the
+  allowed list, no deep import into its folder, new files at most 800 lines.
 - Sign-in, registration, recovery, session, sudo, 2FA and account deletion are
   covered by `tests/unit/auth/` (7 files), `tests/unit/api/auth-*.test.ts`,
   `tests/unit/api/re-auth.test.ts`, `tests/unit/api/two-factor-login.test.ts`,
@@ -110,25 +114,19 @@ adds the dependency consciously. `mail` sends the letters the flows need, and
   `tests/unit/security/email-otp-store.test.ts`,
   `tests/unit/security/generate-secrets.test.ts`.
 - The smoke suite signs in, changes the phrase, recovers access, deletes an
-  account, checks the login rate limit and the TOTP setup/enable/sign-in path
-  over HTTP.
+  account, checks the login rate limit and the TOTP path over HTTP.
 - `tests/unit/legal-data-map.test.ts` pins the consent and privacy version
   rules that identity writes.
 
 ## Known debt
 
-- `server-auth.ts` (1 735) mixes registration, login, recovery, sessions,
-  second factor and account deletion; `login/page.tsx` (1 394) still holds the
-  whole login screen state.
-- No public entry, and the kernel imports the domain through
-  `src/lib/api/profile-delete.ts`.
-- `shares.ts` is owned by characters; identity imports it through the
-  characters entry during account deletion.
-- `totp-service.ts` and `email-otp-service.ts` live in the `src/lib` root and
-  are not mapped to identity yet; the `api/totp.ts` type import is why mapping
-  them has to wait for the entry.
+- `totp-service.ts` and `email-otp-service.ts` still live in the `src/lib`
+  root (their path entries are in the identity map, but the files are not in
+  the folder yet).
 - Part of `security/` (`email-otp-store.ts`, `second-factors.ts`) is identity
   or mail policy living in the kernel layer.
+- `src/lib/auth/` contains the sign-in gates; they are mapped to identity but
+  the folder name predates the system.
 
 ## Related
 

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { getEmailIndexFile } from '@/lib/data-dir';
-import { getStoredUser } from '@/lib/server-auth';
+import { getStoredUser } from '@/lib/identity';
 import { writeStoredUser, type StoredUser } from '@/lib/user-schema';
 
 import { loginAs } from './api-auth';

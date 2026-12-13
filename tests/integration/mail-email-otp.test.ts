@@ -7,10 +7,10 @@ import { POST as requestRoute } from '@/app/api/auth/2fa/request/route';
 import { POST as verifyRoute } from '@/app/api/auth/2fa/verify/route';
 import { POST as loginRoute } from '@/app/api/auth/route';
 import { getMailEventsFile } from '@/lib/data-dir';
+import { getStoredUser } from '@/lib/identity';
 import { getMailRuntimeConfig } from '@/lib/mail/config';
 import { processMailQueue } from '@/lib/mail/worker';
 import { resetAuthRateLimits } from '@/lib/security/rate-limit';
-import { getStoredUser } from '@/lib/server-auth';
 import { writeStoredUser } from '@/lib/user-schema';
 
 import { hasOpenssl } from '@tests/helpers/smtp-sink';

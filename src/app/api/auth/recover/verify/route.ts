@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { jsonError } from '@/lib/api/respond';
+import { verifyRecovery } from '@/lib/identity';
 import { readAuthJson } from '@/lib/security/payload';
 import {
   accountRateLimitKey,
@@ -10,7 +11,6 @@ import {
 } from '@/lib/security/rate-limit';
 import { delay } from '@/lib/security/timing';
 import { issueRecoveryToken } from '@/lib/security/tokens';
-import { verifyRecovery } from '@/lib/server-auth';
 
 /**
  * ─── LANDMARK: RECOVER VERIFY ───────────────────────────────────────────────

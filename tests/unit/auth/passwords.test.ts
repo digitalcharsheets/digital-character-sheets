@@ -6,16 +6,16 @@ import fs from 'node:fs';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { newUid } from '@/lib/ids';
-import { verifyPassword } from '@/lib/security/password';
-import { isScryptHash } from '@/lib/security/scrypt';
-import { issueRecoveryToken } from '@/lib/security/tokens';
 import {
   authenticateUser,
   registerUser,
   resetCredentialsWithToken,
   updateUserProfile,
-} from '@/lib/server-auth';
+} from '@/lib/identity';
+import { newUid } from '@/lib/ids';
+import { verifyPassword } from '@/lib/security/password';
+import { isScryptHash } from '@/lib/security/scrypt';
+import { issueRecoveryToken } from '@/lib/security/tokens';
 import { resetLoginIndexRebuildCooldown, resolveLogin } from '@/lib/user-index';
 
 import { readJson, removeDir, userPaths, useTempDataDir } from '@tests/support';

@@ -11,6 +11,7 @@ import {
   hashBackupCode,
   totpOtpauthUri,
   verifyTotpCode,
+  type TotpFailureReason,
 } from './security/totp';
 import {
   readStoredUser,
@@ -25,15 +26,7 @@ import {
  * ровно один раз (setup), backup-коды — ровно один раз (enable/regenerate).
  */
 
-export type TotpFailureReason =
-  | 'not_found'
-  | 'invalid_password'
-  | 'totp_unavailable'
-  | 'totp_already_enabled'
-  | 'totp_not_enabled'
-  | 'totp_pending_missing'
-  | 'totp_invalid'
-  | 'failed';
+export type { TotpFailureReason } from './security/totp';
 
 export interface TotpFailure {
   success: false;

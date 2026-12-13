@@ -1,5 +1,5 @@
 import { getInstanceConfig } from '../config';
-import { getStoredUser } from '../server-auth';
+import { getStoredUser } from '../identity';
 import type { StoredUser } from '../user-schema';
 import { normalizeEmail } from './address';
 import { getMailRuntimeConfig } from './config';

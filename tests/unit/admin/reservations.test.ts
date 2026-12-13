@@ -22,16 +22,12 @@ import {
 import { resetWriteSeqGuard } from '@/lib/characters';
 import { getAccountReservationsFile, getAccountTrashDir } from '@/lib/data-dir';
 import { withDataLock } from '@/lib/data-lock';
+import { accountExists, authenticateUser, registerUser } from '@/lib/identity';
 import {
   claimEmailInIndex,
   readEmailIndexForUpdate,
   writeEmailIndex,
 } from '@/lib/mail/email-index';
-import {
-  accountExists,
-  authenticateUser,
-  registerUser,
-} from '@/lib/server-auth';
 import { cleanupExpiredTrash } from '@/lib/trash';
 import { resolveLogin } from '@/lib/user-index';
 import { readStoredUser, writeStoredUser } from '@/lib/user-schema';

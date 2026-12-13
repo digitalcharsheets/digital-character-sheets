@@ -18,7 +18,7 @@ import { GET as charactersGet } from '@/app/api/characters/route';
 import { deleteUserByAdmin, updateUserByAdmin } from '@/lib/admin-users';
 import { resetWriteSeqGuard, saveCharacterToServer } from '@/lib/characters';
 import { getAccountTrashDir } from '@/lib/data-dir';
-import { authenticateUser } from '@/lib/server-auth';
+import { authenticateUser } from '@/lib/identity';
 import { resolveLogin } from '@/lib/user-index';
 import { readStoredUser } from '@/lib/user-schema';
 

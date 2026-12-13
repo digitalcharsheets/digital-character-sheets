@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { unauthorized } from '@/lib/api/respond';
-import { getStoredUser, toLocalUser } from '@/lib/server-auth';
+import { getStoredUser, toLocalUser } from '@/lib/identity';
 import { getSessionUid } from '@/lib/session';
 
 /**

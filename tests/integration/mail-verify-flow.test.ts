@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { POST as confirmRoute } from '@/app/api/auth/email/verify/confirm/route';
 import { POST as requestRoute } from '@/app/api/auth/email/verify/request/route';
+import { getStoredUser } from '@/lib/identity';
 import { getMailRuntimeConfig } from '@/lib/mail/config';
 import { processMailQueue } from '@/lib/mail/worker';
-import { getStoredUser } from '@/lib/server-auth';
 
 import { hasOpenssl } from '@tests/helpers/smtp-sink';
 import { sessionHeaders, useTempDataDir } from '@tests/support';

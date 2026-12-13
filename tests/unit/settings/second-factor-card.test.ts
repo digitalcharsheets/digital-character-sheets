@@ -49,10 +49,17 @@ describe('карточка способов подтверждения', () => {
 });
 
 describe('страница входа: вторая ступень', () => {
-  const PAGE = fs.readFileSync(
-    path.join(process.cwd(), 'src/app/login/page.tsx'),
-    'utf8',
-  );
+  /*
+    Вторая ступень вынесена из маршрута: запросы к challenge-ручкам живут в
+    хуке, разметка кода — в секции. Читаем оба файла вместе, как раньше читали
+    страницу, чтобы проверки не привязывались к расположению кода.
+  */
+  const PAGE = [
+    'src/components/identity/login/use-login-page.ts',
+    'src/components/identity/login/two-factor-step.tsx',
+  ]
+    .map((file) => fs.readFileSync(path.join(process.cwd(), file), 'utf8'))
+    .join('\n');
 
   it('зовёт challenge-ручки, а не шлёт код вместе с паролем', () => {
     expect(PAGE).toContain("'/api/auth/2fa/request'");

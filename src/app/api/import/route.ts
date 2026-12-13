@@ -8,6 +8,7 @@ import {
   exportJsonBytes,
 } from '@/lib/export-limits';
 import { parseExportPayload } from '@/lib/export-parse';
+import { getStoredUser } from '@/lib/identity';
 import { importExportData } from '@/lib/import-service';
 import { readJsonObject } from '@/lib/security/payload';
 import {
@@ -15,7 +16,6 @@ import {
   IMPORT_RATE_LIMIT,
   rateLimitKey,
 } from '@/lib/security/rate-limit';
-import { getStoredUser } from '@/lib/server-auth';
 import { getSessionUid } from '@/lib/session';
 import { normalizeUserRole } from '@/lib/user-role';
 

@@ -259,7 +259,7 @@ describe('легаси /api/import удалён (SEC-8)', () => {
   });
 
   it('сервер не экспортирует createImportedUser', async () => {
-    const serverAuth = await import('@/lib/server-auth');
+    const serverAuth = await import('@/lib/identity');
     expect('createImportedUser' in serverAuth).toBe(false);
   });
 });

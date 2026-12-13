@@ -7,6 +7,7 @@ import {
   sudoFailureResponse,
 } from '@/lib/api/sudo';
 import { getInstanceConfig } from '@/lib/config';
+import { getStoredUser, updateUserProfile } from '@/lib/identity';
 import { normalizeLogin } from '@/lib/ids';
 import { normalizeEmail } from '@/lib/mail/address';
 import { mailLocale } from '@/lib/mail/locale';
@@ -21,7 +22,6 @@ import {
 import { requireSudo } from '@/lib/security/require-sudo';
 import { revokeAllSessionsForUser } from '@/lib/security/sessions';
 import { clearSudo, type IssuedSudo } from '@/lib/security/sudo';
-import { getStoredUser, updateUserProfile } from '@/lib/server-auth';
 import { getActiveSession } from '@/lib/session';
 
 /**

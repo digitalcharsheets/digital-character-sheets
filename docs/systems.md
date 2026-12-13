@@ -26,7 +26,7 @@ is in [architecture.md](architecture.md); this page says what the folders mean.
 | **parties** | Tables: membership and grants, invites, documents, journal, archive/trash, scene persistence | `@/lib/parties` (`index.ts`, client-safe `shared.ts`), `/api/parties/**`, `src/components/parties/*` | kernel, scene, characters, games (contract), ui-kit | enforced |
 | **scene** | Vector scenes: document model, limits, validation, edit operations, renderer and editor panels | `@/lib/scene` (`src/lib/scene/index.ts`), `src/components/scene/`, persistence `src/lib/parties/scenes.ts` | kernel, ui-kit | enforced |
 | **display** | The public TV screen: link policy, payload allowlist, rate limits, screen UI | `@/lib/display` (`src/lib/display/index.ts`), `src/components/display/`, `/display/<token>`, `/api/display/<token>` | kernel, scene, parties (read-only), games (contract) | enforced |
-| **identity/auth** | Accounts, sessions, two-step sign-in, TOTP, recovery, sudo window, reservations | `src/lib/server-auth.ts`, `src/lib/auth/`, `src/lib/{totp-service,account-reservations,email-otp-service}.ts`, `/api/auth/**` | kernel, mail | documented |
+| **identity/auth** | Accounts, sessions, two-step sign-in, TOTP, recovery, sudo window, reservations | `@/lib/identity` (`src/lib/identity/index.ts`), `src/lib/auth/`, `src/lib/{totp-service,account-reservations,email-otp-service}.ts`, `/api/auth/**` | kernel, mail, characters, parties, compliance | enforced |
 | **admin/ops** | Admin panel and API: users, roles, site settings, games catalog, mail status | `src/lib/admin-*.ts`, `src/components/admin/`, `/admin`, `/api/admin/**` | kernel, identity, mail, games (contract) | documented |
 | **mail** | Optional email channel: queue, campaigns, letters, bounce/consent rules | `src/lib/mail/`, `/api/auth/email*`, `/api/admin/mail/**` | kernel | documented |
 | **compliance** | Privacy/terms texts, consent gate, privacy versions, legal scan tooling | `src/lib/legal/`, `scripts/legal/`, [security.md](security.md), [go-live.md](go-live.md) | kernel | documented |
@@ -59,9 +59,11 @@ transfer), and the rest stay documented.
 - `api-contract` may import domain types (`import type`) or keep its own
   schemas; it has no runtime imports from `app/` or `components/`.
 - `characters` depends on `kernel`, `ui-kit` and the plugin contract; it owns
-  shares (guest sheets) and history. `identity` depends on `kernel` and `mail`,
-  `mail` on `kernel` only, `admin` on `kernel`, `identity`, `mail` and the games
-  catalog, and `transfer` on `kernel`, `characters`, `parties` and `scene`.
+  shares (guest sheets) and history. `identity` depends on `kernel`, `mail`,
+  `characters` and `parties` (account deletion revokes share links and cascades
+  the owner's tables) and on `compliance` (the consent journal); `mail` on
+  `kernel` only, `admin` on `kernel`, `identity`, `mail` and the games catalog,
+  and `transfer` on `kernel`, `characters`, `parties` and `scene`.
 - `games` talks to the host only through the plugin API (the existing plugin
   gates enforce the list in `scripts/plugins/boundaries.json`); the core never
   imports a plugin folder.
@@ -166,18 +168,18 @@ name is filled in as the team grows.
 
 ## Enforcement snapshot (2026-12-13)
 
-Six systems are `enforced` today: `kernel`, `scene`, `display`, `parties`,
-`characters` and `api-contract`. Eight are `documented` and join the gate in
-wave 3 — `identity`, `mail`, `admin` and `transfer` with a new public entry,
-while `ui-kit`, `games`, `compliance` and `engineering-meta` keep their current
+Seven systems are `enforced` today: `kernel`, `scene`, `display`, `parties`,
+`characters`, `identity` and `api-contract`. Seven are `documented` and join the
+gate in wave 3 — `mail`, `admin` and `transfer` with a new public entry, while
+`ui-kit`, `games`, `compliance` and `engineering-meta` keep their current
 status.
 
-The project-wide allowlist holds exactly two legacy edges — kernel → identity
-(1) and kernel → mail (3) — both planned for wave 3 when those systems get
-their public entries. Every other violation is fixed: `parties`, `display` and
-`characters` have no entries, the display/parties cycle is gone, the scene
-adapter lives in the scene engine, and the table export moved to the transfer
-system. Budget exceptions are 10, all ratchet ceilings that may only shrink.
+The project-wide allowlist holds exactly one legacy edge — kernel → mail (3) —
+planned for wave 3 when mail gets its public entry. Every other violation is
+fixed: `parties`, `display`, `characters` and `identity` have no entries, the
+display/parties cycle is gone, the scene adapter lives in the scene engine, and
+the table export moved to the transfer system. Budget exceptions are 8, all
+ratchet ceilings that may only shrink.
 
 ## Related
 

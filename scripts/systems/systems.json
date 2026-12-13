@@ -25,7 +25,8 @@
         "src/lib/session.ts",
         "src/lib/user-schema.ts",
         "src/lib/entity-ids.ts",
-        "src/lib/crockford.ts"
+        "src/lib/crockford.ts",
+        "src/lib/user-role.ts"
       ],
       "mayDependOn": ["games"],
       "publicEntries": ["*"]
@@ -104,14 +105,16 @@
     {
       "id": "identity",
       "title": "Identity and auth",
-      "status": "documented",
+      "status": "enforced",
       "paths": [
-        "src/lib/server-auth.ts",
+        "src/lib/identity/",
         "src/lib/auth/",
-        "src/lib/account-reservations.ts"
+        "src/lib/account-reservations.ts",
+        "src/lib/totp-service.ts",
+        "src/lib/email-otp-service.ts"
       ],
-      "mayDependOn": ["kernel", "mail"],
-      "publicEntries": ["*"]
+      "mayDependOn": ["kernel", "mail", "characters", "parties", "compliance"],
+      "publicEntries": ["src/lib/identity/index.ts"]
     },
     {
       "id": "admin",

@@ -8,7 +8,7 @@ import {
   resolveSheetReadOnly,
 } from '@/games/character-system';
 import { saveCharacterToServer } from '@/lib/characters';
-import { registerUser } from '@/lib/server-auth';
+import { registerUser } from '@/lib/identity';
 
 import {
   makeCharacter,

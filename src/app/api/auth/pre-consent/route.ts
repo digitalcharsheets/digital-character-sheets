@@ -8,6 +8,7 @@ import {
   toPortableCharacter,
 } from '@/lib/characters';
 import { buildBackupEnvelope } from '@/lib/export-shared';
+import { authenticateUser, deleteUserAccount } from '@/lib/identity';
 import { isConsentCurrent } from '@/lib/legal/consent-gate';
 import { latestConsent } from '@/lib/legal/consents';
 import { readAuthJson } from '@/lib/security/payload';
@@ -16,7 +17,6 @@ import {
   LOGIN_RATE_LIMIT,
   rateLimitKey,
 } from '@/lib/security/rate-limit';
-import { authenticateUser, deleteUserAccount } from '@/lib/server-auth';
 import { sessionCookieName } from '@/lib/session';
 import { listOwnerPortableTables } from '@/lib/transfer/party-export';
 

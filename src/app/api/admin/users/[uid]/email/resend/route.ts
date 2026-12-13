@@ -4,13 +4,13 @@ import { requireAdminSudo } from '@/lib/admin-auth';
 import { mailChannelError } from '@/lib/api/mail';
 import { jsonError } from '@/lib/api/respond';
 import { getInstanceConfig } from '@/lib/config';
+import { getStoredUser } from '@/lib/identity';
 import { getMailRuntimeConfig } from '@/lib/mail/config';
 import { mailLocale } from '@/lib/mail/locale';
 import {
   enqueueVerifyEmail,
   resolveVerifyTarget,
 } from '@/lib/mail/verify-flow';
-import { getStoredUser } from '@/lib/server-auth';
 
 /**
  * ─── LANDMARK: ADMIN EMAIL RESEND ───────────────────────────────────────────

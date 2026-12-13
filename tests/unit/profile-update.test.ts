@@ -4,6 +4,11 @@ import fs from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { saveCharacterToServer } from '@/lib/characters';
+import {
+  authenticateUser,
+  getStoredUser,
+  updateUserProfile,
+} from '@/lib/identity';
 import { newUid } from '@/lib/ids';
 import { verifyPassword } from '@/lib/security/password';
 import {
@@ -11,11 +16,6 @@ import {
   recoveryPhraseMatches,
 } from '@/lib/security/phrase';
 import { isScryptHash } from '@/lib/security/scrypt';
-import {
-  authenticateUser,
-  getStoredUser,
-  updateUserProfile,
-} from '@/lib/server-auth';
 import { resolveLogin } from '@/lib/user-index';
 
 import {
@@ -27,7 +27,7 @@ import {
 } from '@tests/support';
 
 /**
- * Обновление профиля (src/lib/server-auth.ts::updateUserProfile).
+ * Обновление профиля (src/lib/identity/account/profile.ts::updateUserProfile).
  *
  * Главное отличие схемы v2: смена логина НЕ переносит каталог. uid и каталог
  * с листами остаются прежними, меняются только `username` в user.json и

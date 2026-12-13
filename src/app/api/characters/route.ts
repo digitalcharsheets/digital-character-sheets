@@ -17,13 +17,13 @@ import {
   sanitizeCharacterPayload,
   saveCharacterToServer,
 } from '@/lib/characters';
+import { getStoredUser } from '@/lib/identity';
 import {
   requireModuleAccess,
   resolveRequestedSystemId,
 } from '@/lib/module-access';
 import { QuotaExceededError } from '@/lib/quotas';
 import { readJsonObject } from '@/lib/security/payload';
-import { getStoredUser } from '@/lib/server-auth';
 import { getSessionUid } from '@/lib/session';
 import { Character } from '@/lib/types';
 

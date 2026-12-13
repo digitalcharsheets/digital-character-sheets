@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { jsonError } from '@/lib/api/respond';
+import { resetCredentialsWithToken } from '@/lib/identity';
 import { notifyUserSecurityEvent } from '@/lib/mail/notify-user';
 import { passwordPolicyError } from '@/lib/security/password';
 import { readAuthJson } from '@/lib/security/payload';
@@ -10,7 +11,6 @@ import {
   rateLimitKey,
   RECOVERY_RATE_LIMIT,
 } from '@/lib/security/rate-limit';
-import { resetCredentialsWithToken } from '@/lib/server-auth';
 
 /**
  * ─── LANDMARK: RECOVER UPDATE ───────────────────────────────────────────────

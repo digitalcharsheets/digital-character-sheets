@@ -18,9 +18,9 @@ import {
   POST as charactersPost,
 } from '@/app/api/characters/route';
 import { resetWriteSeqGuard } from '@/lib/characters';
+import { authenticateUser } from '@/lib/identity';
 import { isUid } from '@/lib/ids';
 import { resetAuthRateLimits } from '@/lib/security/rate-limit';
-import { authenticateUser } from '@/lib/server-auth';
 
 import {
   loginIndexPath,

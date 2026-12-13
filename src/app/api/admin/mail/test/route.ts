@@ -6,12 +6,12 @@ import { requireAdminSudo } from '@/lib/admin-auth';
 import { mailChannelError } from '@/lib/api/mail';
 import { jsonError } from '@/lib/api/respond';
 import { getInstanceConfig } from '@/lib/config';
+import { getStoredUser } from '@/lib/identity';
 import { normalizeEmail } from '@/lib/mail/address';
 import { getMailRuntimeConfig } from '@/lib/mail/config';
 import { mailLocale } from '@/lib/mail/locale';
 import { enqueueMail } from '@/lib/mail/outbox';
 import { renderServiceMail } from '@/lib/mail/templates/service';
-import { getStoredUser } from '@/lib/server-auth';
 
 /**
  * Тест только себе: письмо уходит на подтверждённый адрес администратора.

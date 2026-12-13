@@ -15,8 +15,8 @@ import {
   updateShareForCharacter,
 } from '@/lib/characters';
 import { getSharesFile, getUserDir } from '@/lib/data-dir';
+import { deleteUserAccount, registerUser } from '@/lib/identity';
 import { newUid } from '@/lib/ids';
-import { deleteUserAccount, registerUser } from '@/lib/server-auth';
 import { DEFAULT_SHARE_PERMISSIONS } from '@/lib/share-permissions';
 
 import {

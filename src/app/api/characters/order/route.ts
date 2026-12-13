@@ -2,13 +2,13 @@ import { NextResponse } from 'next/server';
 
 import { jsonError, unauthorized } from '@/lib/api/respond';
 import { CHARACTER_ORDER_MAX, normalizeCharacterOrder } from '@/lib/characters';
+import { updateUserCharacterOrder } from '@/lib/identity';
 import { readAuthJson } from '@/lib/security/payload';
 import {
   AUTH_MUTATION_RATE_LIMIT,
   getAuthRateLimiter,
   rateLimitKey,
 } from '@/lib/security/rate-limit';
-import { updateUserCharacterOrder } from '@/lib/server-auth';
 import { getSessionUid } from '@/lib/session';
 
 /**

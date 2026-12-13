@@ -4,6 +4,7 @@ import { mailChannelError } from '@/lib/api/mail';
 import { tooManyRequests } from '@/lib/api/rate-limit';
 import { jsonError, unauthorized } from '@/lib/api/respond';
 import { getInstanceConfig } from '@/lib/config';
+import { getStoredUser } from '@/lib/identity';
 import { getMailRuntimeConfig } from '@/lib/mail/config';
 import { mailLocale } from '@/lib/mail/locale';
 import {
@@ -19,7 +20,6 @@ import {
   getAuthRateLimiter,
   rateLimitKey,
 } from '@/lib/security/rate-limit';
-import { getStoredUser } from '@/lib/server-auth';
 import { getSessionUid } from '@/lib/session';
 
 /**

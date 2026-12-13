@@ -1,6 +1,6 @@
 import { withDataLock } from '../data-lock';
+import { getStoredUser } from '../identity';
 import { EMAIL_OTP_TTL_MS } from '../security/email-otp-store';
-import { getStoredUser } from '../server-auth';
 import { readSiteSettingsCached } from '../site-settings';
 import { writeStoredUser, type StoredUser } from '../user-schema';
 import { normalizeEmail } from './address';

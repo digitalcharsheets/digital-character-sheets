@@ -6,6 +6,7 @@ import {
   appendSudoCookie,
   sudoFailureResponse,
 } from '@/lib/api/sudo';
+import { changeRecoveryPhrase } from '@/lib/identity';
 import { readAuthJson } from '@/lib/security/payload';
 import {
   AUTH_MUTATION_RATE_LIMIT,
@@ -15,7 +16,6 @@ import {
 import { requireSudo } from '@/lib/security/require-sudo';
 import { revokeAllSessionsForUser } from '@/lib/security/sessions';
 import { clearSudo } from '@/lib/security/sudo';
-import { changeRecoveryPhrase } from '@/lib/server-auth';
 import { getActiveSession } from '@/lib/session';
 
 /**

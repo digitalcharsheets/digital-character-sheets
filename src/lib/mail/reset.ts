@@ -1,9 +1,9 @@
 import { withDataLock } from '../data-lock';
+import { getStoredUser } from '../identity';
 import { normalizeLogin } from '../ids';
 import { hashPasswordAsync, passwordPolicyError } from '../security/password';
 import { revokeAllSessionsForUser } from '../security/sessions';
 import { revokeRecoveryTokensForUser } from '../security/tokens';
-import { getStoredUser } from '../server-auth';
 import { resolveLogin } from '../user-index';
 import { writeStoredUser } from '../user-schema';
 import { hashEmail, normalizeEmail } from './address';

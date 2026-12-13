@@ -19,7 +19,7 @@ import {
   saveCharacterToServer,
   trashCharacterFromServer,
 } from '@/lib/characters';
-import { registerUser } from '@/lib/server-auth';
+import { registerUser } from '@/lib/identity';
 
 import {
   makeCharacter,

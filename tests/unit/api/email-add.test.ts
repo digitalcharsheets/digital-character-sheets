@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { POST as addRoute } from '@/app/api/auth/email/add/route';
 import { POST as confirmRoute } from '@/app/api/auth/email/verify/confirm/route';
 import { getEmailIndexFile } from '@/lib/data-dir';
-import { getStoredUser } from '@/lib/server-auth';
+import { getStoredUser } from '@/lib/identity';
 import { writeStoredUser } from '@/lib/user-schema';
 
 import { sessionHeaders } from '@tests/support';

@@ -4,7 +4,7 @@ import { POST as confirmRoute } from '@/app/api/auth/email/verify/confirm/route'
 import { PUT as profileRoute } from '@/app/api/auth/profile/route';
 import { GET as sessionRoute } from '@/app/api/auth/session/route';
 import { getEmailIndexFile } from '@/lib/data-dir';
-import { getStoredUser } from '@/lib/server-auth';
+import { getStoredUser } from '@/lib/identity';
 
 import { readJson, sessionHeaders } from '@tests/support';
 import { TEST_PASSWORD } from '@tests/support/api-auth';

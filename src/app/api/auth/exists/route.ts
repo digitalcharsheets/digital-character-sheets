@@ -1,13 +1,13 @@
 import { NextResponse } from 'next/server';
 
 import { jsonError } from '@/lib/api/respond';
+import { accountExists } from '@/lib/identity';
 import { readAuthJson } from '@/lib/security/payload';
 import {
   EXISTS_RATE_LIMIT,
   getAuthRateLimiter,
   rateLimitKey,
 } from '@/lib/security/rate-limit';
-import { accountExists } from '@/lib/server-auth';
 
 /**
  * ─── LANDMARK: ACCOUNT EXISTS ───────────────────────────────────────────────

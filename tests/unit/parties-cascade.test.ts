@@ -14,9 +14,9 @@ import {
   unarchiveCharacterFromServer,
 } from '@/lib/characters';
 import { getPartyDir, getPartyTrashDir } from '@/lib/data-dir';
+import { deleteUserAccount, registerUser } from '@/lib/identity';
 import { newUid } from '@/lib/ids';
 import { readPartyRecord, replaceMemberGrants } from '@/lib/parties';
-import { deleteUserAccount, registerUser } from '@/lib/server-auth';
 
 import {
   makeCharacter,

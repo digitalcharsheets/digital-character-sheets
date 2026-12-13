@@ -35,7 +35,7 @@ export function isRecoveryPhraseHash(value: unknown): value is string {
  *
  * Старый формат (фраза открытым текстом) поддерживается только для чтения:
  * вызывающий код, убедившись в совпадении, обязан перезаписать значение
- * хэшем — это делает `verifyRecovery` в `server-auth.ts`.
+ * хэшем — это делает `verifyRecovery` в `identity/recovery`.
  */
 export function recoveryPhraseMatches(stored: unknown, input: string): boolean {
   const normalized = normalizePhrase(input);

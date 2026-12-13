@@ -4,13 +4,13 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { issueRecoveryToken } from '@/lib/security/tokens';
-import { totpCodeForStep } from '@/lib/security/totp';
 import {
   authenticateUser,
   resetCredentialsWithToken,
   verifySecondFactor,
-} from '@/lib/server-auth';
+} from '@/lib/identity';
+import { issueRecoveryToken } from '@/lib/security/tokens';
+import { totpCodeForStep } from '@/lib/security/totp';
 import {
   disableTotp,
   enableTotp,

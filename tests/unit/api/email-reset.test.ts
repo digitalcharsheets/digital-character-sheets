@@ -4,8 +4,8 @@ import { POST as confirmRoute } from '@/app/api/auth/recover/email/confirm/route
 import { POST as requestRoute } from '@/app/api/auth/recover/email/request/route';
 import { POST as loginRoute } from '@/app/api/auth/route';
 import { GET as sessionRoute } from '@/app/api/auth/session/route';
+import { getStoredUser } from '@/lib/identity';
 import { issueEmailToken } from '@/lib/mail/tokens';
-import { getStoredUser } from '@/lib/server-auth';
 import { writeStoredUser } from '@/lib/user-schema';
 
 import { sessionHeaders } from '@tests/support';

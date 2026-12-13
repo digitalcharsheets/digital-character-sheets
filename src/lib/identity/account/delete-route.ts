@@ -8,8 +8,9 @@ import {
   rateLimitKey,
 } from '@/lib/security/rate-limit';
 import { clearSudoCookieHeaders } from '@/lib/security/sudo';
-import { deleteUserAccount } from '@/lib/server-auth';
 import { clearSessionCookieHeaders, getActiveSession } from '@/lib/session';
+
+import { deleteUserAccount } from './deletion';
 
 /**
  * ─── LANDMARK: DELETE OWN ACCOUNT ──────────────────────────────────────────

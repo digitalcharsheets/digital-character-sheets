@@ -4,8 +4,8 @@ import { POST as requestRoute } from '@/app/api/auth/2fa/request/route';
 import { POST as verifyRoute } from '@/app/api/auth/2fa/verify/route';
 import { POST as loginRoute } from '@/app/api/auth/route';
 import { GET as sessionRoute } from '@/app/api/auth/session/route';
+import { getStoredUser } from '@/lib/identity';
 import { totpCodeForStep } from '@/lib/security/totp';
-import { getStoredUser } from '@/lib/server-auth';
 import { writeStoredUser } from '@/lib/user-schema';
 
 import { useTempDataDir } from '@tests/support';

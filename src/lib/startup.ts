@@ -9,14 +9,14 @@ import {
 } from './account-reservations';
 import { ensureServiceAdmin, type ServiceAdminReport } from './admin-bootstrap';
 import { getDataDir } from './data-dir';
+import {
+  hashLegacyRecoveryPhrases,
+  type HashLegacyPhrasesReport,
+} from './identity';
 import { rebuildEmailIndex } from './mail/email-index';
 import { cleanupMailStorage } from './mail/outbox';
 import { pruneEmailTokens } from './mail/tokens';
 import { sweepPartyRecords, type PartySweepReport } from './parties/sweep';
-import {
-  hashLegacyRecoveryPhrases,
-  type HashLegacyPhrasesReport,
-} from './server-auth';
 import { cleanupExpiredTrash, type TrashCleanupReport } from './trash';
 import { rebuildLoginIndex } from './user-index';
 import {

@@ -28,10 +28,21 @@ function read(relativePath: string): string {
   return fs.readFileSync(path.join(ROOT, relativePath), 'utf8');
 }
 
+/**
+ * Три формы страницы входа живут отдельными секциями: вход, регистрация и
+ * второй шаг восстановления. Пути держим списком, чтобы счётчик ниже проверял
+ * именно их и не находил поле в другом файле.
+ */
+const LOGIN_PASSWORD_FILES = [
+  'src/components/identity/login/login-form.tsx',
+  'src/components/identity/login/register-form.tsx',
+  'src/components/identity/login/recovery-update-form.tsx',
+];
+
 /** Все места с полем пароля: вход, регистрация, восстановление, настройки,
  *  админ-редактирование и удаление аккаунта. */
 const PASSWORD_FILES = [
-  'src/app/login/page.tsx',
+  ...LOGIN_PASSWORD_FILES,
   'src/app/settings/page.tsx',
   'src/components/admin/admin-credentials-fields.tsx',
   'src/components/settings/delete-account-card.tsx',
@@ -53,7 +64,9 @@ describe('поле пароля с глазком', () => {
     }
     // Три формы на странице входа: вход, регистрация, восстановление.
     expect(
-      read('src/app/login/page.tsx').match(/<PasswordInput/g),
+      LOGIN_PASSWORD_FILES.map((file) => read(file))
+        .join('\n')
+        .match(/<PasswordInput/g),
     ).toHaveLength(3);
   });
 

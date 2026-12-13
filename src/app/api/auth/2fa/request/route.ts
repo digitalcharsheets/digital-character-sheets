@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { jsonError, NO_STORE, rateLimited } from '@/lib/api/respond';
 import { readSecondFactorRequest } from '@/lib/auth/second-factor-guard';
 import { getInstanceConfig } from '@/lib/config';
+import { getStoredUser } from '@/lib/identity';
 import { maskEmail } from '@/lib/mail/address';
 import { mailLocale } from '@/lib/mail/locale';
 import { enqueueMail } from '@/lib/mail/outbox';
@@ -25,7 +26,6 @@ import {
   emailOtpBinding,
   isEmailOtpUsable,
 } from '@/lib/security/second-factors';
-import { getStoredUser } from '@/lib/server-auth';
 
 /**
  * ─── LANDMARK: EMAIL OTP REQUEST ────────────────────────────────────────────

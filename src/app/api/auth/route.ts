@@ -6,6 +6,7 @@ import {
   consentGate,
   loginRestriction,
 } from '@/lib/auth/login-gates';
+import { authenticateUser } from '@/lib/identity';
 import { readAuthJson } from '@/lib/security/payload';
 import {
   accountRateLimitKey,
@@ -14,7 +15,6 @@ import {
   rateLimitKey,
 } from '@/lib/security/rate-limit';
 import { createTwoFactorChallenge } from '@/lib/security/two-factor-challenge';
-import { authenticateUser } from '@/lib/server-auth';
 
 /**
  * ─── LANDMARK: LOGIN (только существующие аккаунты) ─────────────────────────

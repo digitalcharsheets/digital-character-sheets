@@ -4,8 +4,8 @@ import path from 'path';
 
 import { isLoginReserved } from './account-reservations';
 import { getDataDir } from './data-dir';
+import { createServiceAdmin } from './identity';
 import { normalizeLogin } from './ids';
-import { createServiceAdmin } from './server-auth';
 import { resolveLogin } from './user-index';
 import { listStoredUsers } from './user-schema';
 

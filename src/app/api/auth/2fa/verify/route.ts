@@ -8,6 +8,7 @@ import {
   challengeRequired,
   readSecondFactorRequest,
 } from '@/lib/auth/second-factor-guard';
+import { verifySecondFactor } from '@/lib/identity';
 import {
   accountRateLimitKey,
   clientIpFromRequest,
@@ -20,7 +21,6 @@ import {
   clearTwoFactorCookieHeaders,
   consumeTwoFactorChallenge,
 } from '@/lib/security/two-factor-challenge';
-import { verifySecondFactor } from '@/lib/server-auth';
 
 /**
  * ─── LANDMARK: 2FA VERIFY ───────────────────────────────────────────────────

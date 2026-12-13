@@ -24,6 +24,7 @@ import {
 import { resetWriteSeqGuard } from './characters';
 import { getAccountTrashDir, getCharactersDir, getUserDir } from './data-dir';
 import { withDataLock } from './data-lock';
+import { registerUser, type StoredUser } from './identity';
 import { isUid, normalizeLogin } from './ids';
 import { normalizeEmail } from './mail/address';
 import { getMailRuntimeConfig } from './mail/config';
@@ -40,7 +41,6 @@ import { clearReadCache } from './read-cache';
 import { revokeEmailOtpCode } from './security/email-otp-store';
 import { hashPasswordAsync, passwordPolicyError } from './security/password';
 import { revokeAllSessionsForUser } from './security/sessions';
-import { registerUser, type StoredUser } from './server-auth';
 import {
   isTrashExpired,
   moveAccountToTrash,

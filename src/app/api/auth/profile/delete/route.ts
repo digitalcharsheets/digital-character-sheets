@@ -1,9 +1,9 @@
-import { deleteOwnAccount } from '@/lib/api/profile-delete';
+import { deleteOwnAccount } from '@/lib/identity';
 
 /**
  * Удаление аккаунта через `POST`: тело `DELETE` теряется на части прокси,
  * поэтому старый `DELETE /api/auth/profile` удалён. Логика —
- * `src/lib/api/profile-delete.ts`.
+ * `src/lib/identity/account/delete-route.ts`.
  */
 export async function POST(request: Request) {
   return deleteOwnAccount(request);

@@ -66,6 +66,21 @@ function base32Decode(secret: string): Buffer {
   return Buffer.from(bytes);
 }
 
+/**
+ * Причины отказа TOTP-сервиса. Живут в ядре, потому что это словарь ошибок
+ * HTTP-маппера, а не знание о flow входа: identity и админка переводят его в
+ * ответ, не импортируя доменный модуль.
+ */
+export type TotpFailureReason =
+  | 'not_found'
+  | 'invalid_password'
+  | 'totp_unavailable'
+  | 'totp_already_enabled'
+  | 'totp_not_enabled'
+  | 'totp_pending_missing'
+  | 'totp_invalid'
+  | 'failed';
+
 export function generateTotpSecret(bytes = 20): string {
   return base32Encode(crypto.randomBytes(bytes));
 }

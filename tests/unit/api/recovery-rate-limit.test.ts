@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { POST as recoverVerifyRoute } from '@/app/api/auth/recover/verify/route';
 import { resetWriteSeqGuard } from '@/lib/characters';
+import { authenticateUser, setRecoveryPhrase } from '@/lib/identity';
 import { resetAuthRateLimits } from '@/lib/security/rate-limit';
-import { authenticateUser, setRecoveryPhrase } from '@/lib/server-auth';
 
 import { removeDir, useTempDataDir } from '@tests/support';
 import { json } from '@tests/support/http';

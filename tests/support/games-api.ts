@@ -9,7 +9,7 @@ import { expect } from 'vitest';
 import { GET as gamesGet } from '@/app/api/games/route';
 import { listGameModules, type AnyGameModule } from '@/games/registry';
 import { setModuleStatus } from '@/lib/game-catalog';
-import { authenticateUser } from '@/lib/server-auth';
+import { authenticateUser } from '@/lib/identity';
 import type { UserRole } from '@/lib/user-role';
 import { readStoredUser, writeStoredUser } from '@/lib/user-schema';
 

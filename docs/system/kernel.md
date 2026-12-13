@@ -115,7 +115,7 @@ components share `routes.ts`, `utils.ts`, `deep-equal.ts` and `i18n`.
 - `npm run systems:check` marks the kernel as an enforced system in
   `scripts/systems/systems.json`: it may import the plugin contract modules of
   `src/games` but no other system, and its files follow the size budgets. Its
-  remaining legacy edges (`kernel → identity`, `kernel → mail`) are recorded in
+  remaining legacy edge (`kernel → mail`) is recorded in
   `scripts/systems/allowlist.json` with a ceiling and a removal deadline.
 
 ## Known debt

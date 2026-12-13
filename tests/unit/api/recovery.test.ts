@@ -9,12 +9,12 @@ import { POST as recoverRoute } from '@/app/api/auth/recover/route';
 import { POST as recoverUpdateRoute } from '@/app/api/auth/recover/update/route';
 import { POST as recoverVerifyRoute } from '@/app/api/auth/recover/verify/route';
 import { resetWriteSeqGuard } from '@/lib/characters';
+import { authenticateUser, setRecoveryPhrase } from '@/lib/identity';
 import {
   isRecoveryPhraseHash,
   recoveryPhraseMatches,
 } from '@/lib/security/phrase';
 import { resetAuthRateLimits } from '@/lib/security/rate-limit';
-import { authenticateUser, setRecoveryPhrase } from '@/lib/server-auth';
 
 import {
   readJson,

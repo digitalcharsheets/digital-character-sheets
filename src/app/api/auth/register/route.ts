@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { jsonError } from '@/lib/api/respond';
 import { getInstanceConfig } from '@/lib/config';
+import { registerUser } from '@/lib/identity';
 import { requiredDocuments } from '@/lib/legal/consent-gate';
 import { appendConsent } from '@/lib/legal/consents';
 import { PRIVACY_VERSION } from '@/lib/legal/privacy';
@@ -13,7 +14,6 @@ import {
   rateLimitKey,
   REGISTER_RATE_LIMIT,
 } from '@/lib/security/rate-limit';
-import { registerUser } from '@/lib/server-auth';
 import { sessionCookieHeader } from '@/lib/session';
 import { readSiteSettingsCached } from '@/lib/site-settings';
 

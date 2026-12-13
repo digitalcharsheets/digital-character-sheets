@@ -229,7 +229,7 @@ export function analyze(root = DEFAULT_ROOT) {
       // import('…') — ленивая загрузка: цель живёт ради неё. Только из
       // прод-кода: тесты тоже импортируют модули динамически (изоляция,
       // vi.mock), но это не делает модуль «точкой входа» — иначе из анализа
-      // выпадают server-auth, shared/defaults и другие живые файлы.
+      // выпадают identity/index, shared/defaults и другие живые файлы.
       if (
         ts.isCallExpression(node) &&
         node.expression.kind === ts.SyntaxKind.ImportKeyword &&

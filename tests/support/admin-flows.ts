@@ -5,7 +5,7 @@
 
 import { expect } from 'vitest';
 
-import { createServiceAdmin, registerUser } from '@/lib/server-auth';
+import { createServiceAdmin, registerUser } from '@/lib/identity';
 
 /** PATCH с JSON-телом по заглушке URL: роут читает только метод и тело. */
 export const patch = (body: unknown, headers: Record<string, string> = {}) =>

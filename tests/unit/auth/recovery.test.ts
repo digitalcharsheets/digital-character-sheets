@@ -7,6 +7,14 @@ import fs from 'node:fs';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import {
+  authenticateUser,
+  hashLegacyRecoveryPhrases,
+  resetCredentialsWithToken,
+  setRecoveryPhrase,
+  userExists,
+  verifyRecovery,
+} from '@/lib/identity';
 import { newUid } from '@/lib/ids';
 import { verifyPassword } from '@/lib/security/password';
 import {
@@ -15,14 +23,6 @@ import {
 } from '@/lib/security/phrase';
 import { isScryptHash } from '@/lib/security/scrypt';
 import { issueRecoveryToken } from '@/lib/security/tokens';
-import {
-  authenticateUser,
-  hashLegacyRecoveryPhrases,
-  resetCredentialsWithToken,
-  setRecoveryPhrase,
-  userExists,
-  verifyRecovery,
-} from '@/lib/server-auth';
 
 import { readJson, removeDir, userPaths, useTempDataDir } from '@tests/support';
 import { sha256 } from '@tests/support/hash';

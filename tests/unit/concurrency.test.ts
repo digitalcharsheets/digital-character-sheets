@@ -12,8 +12,8 @@ import {
   saveCharacterToServer,
   updateCharacterOnServer,
 } from '@/lib/characters';
+import { registerUser } from '@/lib/identity';
 import { newUid } from '@/lib/ids';
-import { registerUser } from '@/lib/server-auth';
 
 import {
   makeCharacter,

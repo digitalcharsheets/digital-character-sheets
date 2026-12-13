@@ -4,8 +4,8 @@ import {
   DELETE as disableRoute,
   POST as enableRoute,
 } from '@/app/api/auth/email-otp/route';
+import { getStoredUser } from '@/lib/identity';
 import { totpCodeForStep } from '@/lib/security/totp';
-import { getStoredUser } from '@/lib/server-auth';
 import { writeStoredUser } from '@/lib/user-schema';
 
 import { sessionCookie, useTempDataDir } from '@tests/support';

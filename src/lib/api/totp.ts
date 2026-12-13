@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-import type { TotpFailureReason } from '@/lib/totp-service';
+import type { TotpFailureReason } from '@/lib/security/totp';
 
 import { jsonError } from './respond';
 

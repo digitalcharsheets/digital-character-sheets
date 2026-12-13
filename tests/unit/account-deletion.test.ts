@@ -8,13 +8,13 @@ import {
   saveCharacterToServer,
 } from '@/lib/characters';
 import { getAccountTrashDir } from '@/lib/data-dir';
-import { newUid } from '@/lib/ids';
 import {
   authenticateUser,
   deleteUserAccount,
   getStoredUser,
   registerUser,
-} from '@/lib/server-auth';
+} from '@/lib/identity';
+import { newUid } from '@/lib/ids';
 import { resolveLogin } from '@/lib/user-index';
 
 import {
@@ -27,7 +27,7 @@ import {
 } from '@tests/support';
 
 /**
- * Удаление своего аккаунта (src/lib/server-auth.ts::deleteUserAccount).
+ * Удаление своего аккаунта (src/lib/identity/account/deletion.ts::deleteUserAccount).
  *
  * Главное, что проверяем:
  *   • каталог `users/<uid>` удаляется целиком (профиль + все листы);

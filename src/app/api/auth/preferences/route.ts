@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { jsonError, unauthorized } from '@/lib/api/respond';
+import { updateUserLanguage } from '@/lib/identity';
 import {
   isLanguage,
   languageCookieHeader,
@@ -12,7 +13,6 @@ import {
   getAuthRateLimiter,
   rateLimitKey,
 } from '@/lib/security/rate-limit';
-import { updateUserLanguage } from '@/lib/server-auth';
 import { getSessionUid } from '@/lib/session';
 
 /**

@@ -8,6 +8,12 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import {
+  accountExists,
+  authenticateUser,
+  getStoredUser,
+  registerUser,
+} from '@/lib/identity';
 import { isUid, newUid, normalizeLogin } from '@/lib/ids';
 import { verifyPassword } from '@/lib/security/password';
 import {
@@ -15,12 +21,6 @@ import {
   recoveryPhraseMatches,
 } from '@/lib/security/phrase';
 import { isScryptHash } from '@/lib/security/scrypt';
-import {
-  accountExists,
-  authenticateUser,
-  getStoredUser,
-  registerUser,
-} from '@/lib/server-auth';
 import { resolveLogin } from '@/lib/user-index';
 import { USER_SCHEMA_VERSION } from '@/lib/user-schema';
 

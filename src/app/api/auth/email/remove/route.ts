@@ -9,6 +9,7 @@ import {
 } from '@/lib/api/sudo';
 import { getInstanceConfig } from '@/lib/config';
 import { withDataLock } from '@/lib/data-lock';
+import { getStoredUser } from '@/lib/identity';
 import { normalizeEmail } from '@/lib/mail/address';
 import { getMailRuntimeConfig } from '@/lib/mail/config';
 import {
@@ -28,7 +29,6 @@ import {
 } from '@/lib/security/rate-limit';
 import { requireSudo } from '@/lib/security/require-sudo';
 import { clearSudo } from '@/lib/security/sudo';
-import { getStoredUser } from '@/lib/server-auth';
 import { getActiveSession } from '@/lib/session';
 import { writeStoredUser } from '@/lib/user-schema';
 

@@ -18,12 +18,6 @@
   ],
   "exceptions": [
     {
-      "path": "src/lib/server-auth.ts",
-      "max": 1735,
-      "reason": "identity собирается в систему в волне 3; файл только уменьшается",
-      "removeBy": "волна 3 — identity"
-    },
-    {
       "path": "src/lib/admin-users.ts",
       "max": 1189,
       "reason": "admin собирается в систему в волне 3; файл только уменьшается",
@@ -64,12 +58,6 @@
       "max": 1055,
       "reason": "существующий размер; файл только уменьшается",
       "removeBy": "волна 3 — при касании"
-    },
-    {
-      "path": "src/app/login/page.tsx",
-      "max": 1394,
-      "reason": "существующий размер; файл только уменьшается",
-      "removeBy": "волна 3 — identity"
     },
     {
       "path": "src/app/tables/[id]/page.tsx",
