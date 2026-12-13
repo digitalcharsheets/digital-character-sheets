@@ -1,6 +1,5 @@
 import { getInstanceConfig } from '../config';
-import { getStoredUser } from '../identity';
-import type { StoredUser } from '../user-schema';
+import { readStoredUser, type StoredUser } from '../user-schema';
 import { normalizeEmail } from './address';
 import { getMailRuntimeConfig } from './config';
 import { mailLocale } from './locale';
@@ -24,7 +23,7 @@ export async function notifyUserSecurityEvent(
 ): Promise<boolean> {
   const mail = getMailRuntimeConfig();
   if (!mail.enabled || !mail.available) return false;
-  const user = await getStoredUser(uid);
+  const user = await readStoredUser(uid);
   if (!user) return false;
   try {
     return await notifySecurityEvent({

@@ -1,4 +1,5 @@
 import type { LocalUser } from '../../local-storage';
+import { getMailRuntimeConfig } from '../../mail';
 import { verifyEmailOtpCode } from '../../security/email-otp-store';
 import {
   emailOtpBinding,
@@ -92,7 +93,7 @@ export async function verifySecondFactor(
   }
 
   if (method === 'email') {
-    if (!isEmailOtpUsable(stored)) {
+    if (!isEmailOtpUsable(stored, getMailRuntimeConfig())) {
       return {
         success: false,
         reason: 'method_unavailable',

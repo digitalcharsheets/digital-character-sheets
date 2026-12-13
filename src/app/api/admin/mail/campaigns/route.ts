@@ -1,10 +1,12 @@
 import { NextResponse } from 'next/server';
 
 import { requireAdminSudo } from '@/lib/admin-auth';
-import { mailChannelError } from '@/lib/api/mail';
 import { jsonError } from '@/lib/api/respond';
-import { sendServiceCampaign } from '@/lib/mail/campaign';
-import { getMailRuntimeConfig } from '@/lib/mail/config';
+import {
+  getMailRuntimeConfig,
+  mailChannelError,
+  sendServiceCampaign,
+} from '@/lib/mail';
 import { readAuthJson } from '@/lib/security/payload';
 
 /** Отправить сервисную рассылку подтверждённым адресам (сейчас, без расписания). */

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { jsonError } from '@/lib/api/respond';
 import { resetCredentialsWithToken } from '@/lib/identity';
-import { notifyUserSecurityEvent } from '@/lib/mail/notify-user';
+import { notifyUserSecurityEvent } from '@/lib/mail';
 import { passwordPolicyError } from '@/lib/security/password';
 import { readAuthJson } from '@/lib/security/payload';
 import { phrasePolicyError } from '@/lib/security/phrase-policy';

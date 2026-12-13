@@ -5,17 +5,18 @@ import { jsonError } from '@/lib/api/respond';
 import { getInstanceConfig } from '@/lib/config';
 import { withDataLock } from '@/lib/data-lock';
 import { getStoredUser } from '@/lib/identity';
-import { hashEmail, normalizeEmail } from '@/lib/mail/address';
-import { getMailRuntimeConfig } from '@/lib/mail/config';
 import {
   claimEmailInIndex,
+  consumeEmailToken,
+  getMailRuntimeConfig,
+  hashEmail,
+  mailLocale,
+  normalizeEmail,
+  notifySecurityEvent,
   readEmailIndexForUpdate,
   releaseEmailInIndex,
   writeEmailIndex,
-} from '@/lib/mail/email-index';
-import { mailLocale } from '@/lib/mail/locale';
-import { notifySecurityEvent } from '@/lib/mail/security-notify';
-import { consumeEmailToken } from '@/lib/mail/tokens';
+} from '@/lib/mail';
 import { readAuthJson } from '@/lib/security/payload';
 import {
   EMAIL_VERIFY_CONFIRM_RATE_LIMIT,

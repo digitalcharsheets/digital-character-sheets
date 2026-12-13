@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { domainToASCII } from 'node:url';
 
 /**
  * Идентификаторы пользователя.
@@ -40,4 +41,73 @@ export function normalizeLogin(login: string): string {
 /** Человекочитаемое имя по умолчанию: часть логина до `@`. */
 export function defaultDisplayName(login: string): string {
   return normalizeLogin(login).split('@')[0];
+}
+
+/* ─── Почтовый адрес ──────────────────────────────────────────────────────
+ * Нормализация `contactEmail` живёт в ядре: одно правило для регистрации,
+ * смены логина, индекса и лимитов, и профиль-схема не импортирует доменный
+ * модуль. IDN-домен переводится в ASCII, CR/LF запрещены (инъекция в
+ * заголовок письма).
+ */
+
+/** Локальная часть: печатные ASCII-символы без пробела и спец-разделителей. */
+const LOCAL_PART_RE = /^[a-z0-9!#$%&'*+/=?^_`{|}~.-]+$/i;
+const DOMAIN_LABEL_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
+
+const MAX_LOCAL = 64;
+const MAX_DOMAIN = 253;
+const MAX_TOTAL = 254;
+
+/**
+ * Нормализовать адрес или вернуть `null`, если это не пригодный для писем
+ * email. Функция не бросает: её вызывают на пользовательском вводе и на
+ * данных из старых профилей.
+ */
+export function normalizeEmail(input: unknown): string | null {
+  if (typeof input !== 'string') return null;
+
+  // Перевод строки в заголовке письма — инъекция; проверяем до trim, иначе
+  // хвостовой CRLF «исчезнет» и адрес молча станет валидным.
+  if (/[\u0000-\u001f\u007f]/.test(input)) return null;
+
+  const value = input.trim();
+  if (!value) return null;
+
+  // Пробелы внутри адреса не бывают частью валидного ящика.
+  if (/\s/.test(value)) return null;
+
+  const at = value.lastIndexOf('@');
+  if (at <= 0 || value.indexOf('@') !== at) return null;
+
+  const local = value.slice(0, at);
+  let domain = value.slice(at + 1);
+  if (!local || !domain) return null;
+  if (local.length > MAX_LOCAL || domain.length > MAX_DOMAIN) return null;
+  if (!LOCAL_PART_RE.test(local)) return null;
+  if (local.startsWith('.') || local.endsWith('.') || local.includes('..')) {
+    return null;
+  }
+
+  if (!/^[\x00-\x7f]+$/.test(domain)) {
+    const ascii = domainToASCII(domain);
+    if (!ascii) return null;
+    domain = ascii;
+  }
+  domain = domain.toLowerCase();
+  if (domain.length > MAX_DOMAIN) return null;
+  if (domain.startsWith('.') || domain.endsWith('.') || domain.includes('..')) {
+    return null;
+  }
+
+  const labels = domain.split('.');
+  // Домен без точки (`user@localhost`) не годится для почтового канала.
+  if (labels.length < 2) return null;
+  for (const label of labels) {
+    if (!DOMAIN_LABEL_RE.test(label)) return null;
+  }
+  const tld = labels[labels.length - 1];
+  if (tld.length < 2 || /^\d+$/.test(tld)) return null;
+
+  const normalized = `${local.toLowerCase()}@${domain}`;
+  return normalized.length <= MAX_TOTAL ? normalized : null;
 }

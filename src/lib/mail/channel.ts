@@ -1,6 +1,6 @@
-import type { MailRuntimeConfig } from '@/lib/mail/config';
+import { jsonError } from '@/lib/api/respond';
 
-import { jsonError } from './respond';
+import type { MailRuntimeConfig } from './config';
 
 /**
  * Единый 503-ответ для почтовых endpoint'ов: выключенный канал и неполная

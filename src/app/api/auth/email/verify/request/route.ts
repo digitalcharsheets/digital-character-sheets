@@ -1,16 +1,16 @@
 import { NextResponse } from 'next/server';
 
-import { mailChannelError } from '@/lib/api/mail';
 import { tooManyRequests } from '@/lib/api/rate-limit';
 import { jsonError, unauthorized } from '@/lib/api/respond';
 import { getInstanceConfig } from '@/lib/config';
 import { getStoredUser } from '@/lib/identity';
-import { getMailRuntimeConfig } from '@/lib/mail/config';
-import { mailLocale } from '@/lib/mail/locale';
 import {
   enqueueVerifyEmail,
+  getMailRuntimeConfig,
+  mailChannelError,
+  mailLocale,
   resolveVerifyTarget,
-} from '@/lib/mail/verify-flow';
+} from '@/lib/mail';
 import {
   accountRateLimitKey,
   EMAIL_VERIFY_COOLDOWN_RATE_LIMIT,

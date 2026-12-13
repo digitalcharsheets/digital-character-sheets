@@ -4,9 +4,13 @@ import type { Dirent } from 'node:fs';
 import { getUserDir, getUserFile, getUsersDir } from './data-dir';
 import { withDataLock } from './data-lock';
 import { writeJsonAtomic } from './fs-atomic';
-import { defaultDisplayName, isUid, normalizeLogin } from './ids';
+import {
+  defaultDisplayName,
+  isUid,
+  normalizeEmail,
+  normalizeLogin,
+} from './ids';
 import { parseLanguage, type Language } from './language';
-import { normalizeEmail } from './mail/address';
 import { readThroughCache } from './read-cache';
 import { isSafeId } from './security/paths';
 import { isUserRole, type UserRole } from './user-role';

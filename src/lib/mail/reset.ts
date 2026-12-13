@@ -1,11 +1,10 @@
 import { withDataLock } from '../data-lock';
-import { getStoredUser } from '../identity';
 import { normalizeLogin } from '../ids';
 import { hashPasswordAsync, passwordPolicyError } from '../security/password';
 import { revokeAllSessionsForUser } from '../security/sessions';
 import { revokeRecoveryTokensForUser } from '../security/tokens';
 import { resolveLogin } from '../user-index';
-import { writeStoredUser } from '../user-schema';
+import { readStoredUser, writeStoredUser } from '../user-schema';
 import { hashEmail, normalizeEmail } from './address';
 import { lookupEmailOwner } from './email-index';
 import { enqueueMail } from './outbox';
@@ -49,7 +48,7 @@ async function findResetTarget(
   if (!uid) uid = await lookupEmailOwner(identifier);
   if (!uid) return null;
 
-  const user = await getStoredUser(uid);
+  const user = await readStoredUser(uid);
   if (!user) return null;
   if (user.isBlocked) return null;
   if (!user.contactEmailVerifiedAt) return null;
@@ -138,7 +137,7 @@ export async function resetPasswordWithEmailToken(
   }
 
   const updated = await withDataLock(async () => {
-    const user = await getStoredUser(consumed.uid);
+    const user = await readStoredUser(consumed.uid);
     if (!user) return null;
     const contact = normalizeEmail(user.contactEmail);
     if (

@@ -1,9 +1,9 @@
+import { normalizeEmail, readEmailIndexForUpdate } from '@/lib/mail';
+
 import { isEmailReserved, isLoginReserved } from '../account-reservations';
 import { withDataLock } from '../data-lock';
 import { defaultDisplayName, newUid } from '../ids';
 import type { LocalUser } from '../local-storage';
-import { normalizeEmail } from '../mail/address';
-import { readEmailIndexForUpdate } from '../mail/email-index';
 import { hashRecoveryPhraseAsync } from '../security/phrase';
 import type { SecondFactorMethod } from '../security/second-factors';
 import { readLoginIndexForUpdate, writeLoginIndex } from '../user-index';

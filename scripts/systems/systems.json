@@ -132,10 +132,10 @@
     {
       "id": "mail",
       "title": "Mail",
-      "status": "documented",
+      "status": "enforced",
       "paths": ["src/lib/mail/"],
       "mayDependOn": ["kernel"],
-      "publicEntries": ["*"]
+      "publicEntries": ["src/lib/mail/index.ts"]
     },
     {
       "id": "compliance",

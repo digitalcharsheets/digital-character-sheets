@@ -2,6 +2,11 @@ import {
   normalizeAllCharacters,
   type NormalizeCharactersReport,
 } from '@/lib/characters';
+import {
+  cleanupMailStorage,
+  pruneEmailTokens,
+  rebuildEmailIndex,
+} from '@/lib/mail';
 
 import {
   pruneAccountReservations,
@@ -13,9 +18,6 @@ import {
   hashLegacyRecoveryPhrases,
   type HashLegacyPhrasesReport,
 } from './identity';
-import { rebuildEmailIndex } from './mail/email-index';
-import { cleanupMailStorage } from './mail/outbox';
-import { pruneEmailTokens } from './mail/tokens';
 import { sweepPartyRecords, type PartySweepReport } from './parties/sweep';
 import { cleanupExpiredTrash, type TrashCleanupReport } from './trash';
 import { rebuildLoginIndex } from './user-index';

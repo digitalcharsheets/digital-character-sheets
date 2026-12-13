@@ -10,10 +10,12 @@ import { jsonError } from '@/lib/api/respond';
 import { getInstanceConfig } from '@/lib/config';
 import { getStoredUser } from '@/lib/identity';
 import { normalizeLogin } from '@/lib/ids';
-import { getMailRuntimeConfig } from '@/lib/mail/config';
-import { mailLocale } from '@/lib/mail/locale';
-import { notifyLoginChange } from '@/lib/mail/notify-user';
-import { notifySecurityEvent } from '@/lib/mail/security-notify';
+import {
+  getMailRuntimeConfig,
+  mailLocale,
+  notifyLoginChange,
+  notifySecurityEvent,
+} from '@/lib/mail';
 
 /**
  * ─── LANDMARK: PATCH/DELETE /api/admin/users/[uid] ──────────────────────────

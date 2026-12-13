@@ -2,13 +2,15 @@ import crypto from 'node:crypto';
 
 import { NextResponse } from 'next/server';
 
-import { mailChannelError } from '@/lib/api/mail';
 import { tooManyRequests } from '@/lib/api/rate-limit';
 import { jsonError } from '@/lib/api/respond';
 import { getInstanceConfig } from '@/lib/config';
-import { getMailRuntimeConfig } from '@/lib/mail/config';
-import { mailRequestLocale } from '@/lib/mail/locale';
-import { requestEmailPasswordReset } from '@/lib/mail/reset';
+import {
+  getMailRuntimeConfig,
+  mailChannelError,
+  mailRequestLocale,
+  requestEmailPasswordReset,
+} from '@/lib/mail';
 import { readAuthJson } from '@/lib/security/payload';
 import {
   accountRateLimitKey,

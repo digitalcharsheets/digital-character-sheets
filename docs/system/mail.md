@@ -25,27 +25,34 @@ the channel is on and what the SMTP settings are), **composition**
 `security-notify.ts`, `notify-user.ts`, `campaign.ts`), **transport**
 (`transport.ts`: SMTP) and **queue** (`outbox.ts` + `worker.ts`: durable queue,
 pause, retry and status). The admin mail tab reads and controls only that
-queue.
+queue. The channel's HTTP error (`503 mail_disabled` / `mail_unavailable`)
+lives in `channel.ts`, not in the kernel API helpers.
 
 ## Current files
 
 | Area | Files | Responsibility |
 | --- | --- | --- |
+| Entry | [`src/lib/mail/index.ts`](../../src/lib/mail/index.ts) | The only import path for consumers: configuration, address, index, queue, transport, flows, templates and channel errors. The boot sequence loads `worker.ts` by its path, because the worker starts before anything imports the entry. |
 | Configuration | [`src/lib/mail/config.ts`](../../src/lib/mail/config.ts) (161) | `mail.enabled` and SMTP settings from the instance config, read once per process. |
+| Channel errors | [`src/lib/mail/channel.ts`](../../src/lib/mail/channel.ts) | `mailChannelError`: one 503 answer with a machine `reason` for the mail endpoints. |
 | Queue and transport | [`src/lib/mail/outbox.ts`](../../src/lib/mail/outbox.ts) (720), [`src/lib/mail/worker.ts`](../../src/lib/mail/worker.ts) (248), [`src/lib/mail/transport.ts`](../../src/lib/mail/transport.ts) (147) | Durable outbox, pause/retry/status, the background worker and the SMTP client. |
-| Address and tokens | [`src/lib/mail/address.ts`](../../src/lib/mail/address.ts) (106), [`src/lib/mail/email-index.ts`](../../src/lib/mail/email-index.ts) (167), [`src/lib/mail/tokens.ts`](../../src/lib/mail/tokens.ts) (287) | Address normalisation, the verified-address → uid index (written under the data lock), hashed single-use tokens and their pruning. |
+| Address and tokens | [`src/lib/mail/address.ts`](../../src/lib/mail/address.ts) (106), [`src/lib/mail/email-index.ts`](../../src/lib/mail/email-index.ts) (167), [`src/lib/mail/tokens.ts`](../../src/lib/mail/tokens.ts) (287) | Address normalisation (the canonical `normalizeEmail` lives in the kernel `ids.ts`), the verified-address → uid index (written under the data lock), hashed single-use tokens and their pruning. |
 | Flows | [`src/lib/mail/verify-flow.ts`](../../src/lib/mail/verify-flow.ts) (91), [`src/lib/mail/reset.ts`](../../src/lib/mail/reset.ts) (178), [`src/lib/mail/login-change.ts`](../../src/lib/mail/login-change.ts) (105), [`src/lib/mail/security-notify.ts`](../../src/lib/mail/security-notify.ts) (69), [`src/lib/mail/notify-user.ts`](../../src/lib/mail/notify-user.ts) (106), [`src/lib/mail/campaign.ts`](../../src/lib/mail/campaign.ts) (103) | Verification, password reset, login/contact change, security notices, user notifications and the service campaign. |
 | Text | [`src/lib/mail/messages.ts`](../../src/lib/mail/messages.ts) (120), `messages.en.ts` (110), [`src/lib/mail/locale.ts`](../../src/lib/mail/locale.ts) (23), `templates/` (6 files, 332) | Bilingual letter bodies and the plain-text/HTML template layout. |
 | Routes | `src/app/api/auth/email/**`, `src/app/api/auth/email-otp`, `src/app/api/auth/recover/email/**`, `src/app/api/admin/mail/**`, `src/app/api/admin/users/[uid]/email/**` | Address verification and removal, sign-in code, reset request/confirm, admin queue status, pause, test letter, campaign, bounce reset and resend. |
 
 ## Public entry
 
-`src/lib/mail` has no `index.ts`: routes import `config`, `outbox`,
-`transport` and the flows by path, and the kernel imports `mail/config` and
-`mail/address` directly. Wave 3 adds `src/lib/mail/index.ts` as the single
-entry and moves the two kernel call sites behind it: `api/mail.ts` (the error
-mapping) and `security/second-factors.ts` (which already accepts the mail
-sender as a parameter and only keeps the default configuration lookup).
+[`src/lib/mail/index.ts`](../../src/lib/mail/index.ts) re-exports the whole
+system, and every consumer — identity flows, admin routes, the pages that
+render a letter — imports `@/lib/mail`. A deep import into `src/lib/mail/**`
+fails `npm run systems:check`.
+
+The kernel no longer knows the channel: the mail error helper moved out of
+`src/lib/api/mail.ts` into `mail/channel.ts`, `security/second-factors.ts`
+takes the runtime configuration as an argument instead of looking it up, and
+the canonical address normaliser moved into the kernel `ids.ts` (both identity
+and mail use it). `kernel → mail` is zero.
 
 ## Invariants
 
@@ -68,27 +75,28 @@ sender as a parameter and only keeps the default configuration lookup).
   full address or an SMTP password.
 - The queue is durable: a letter is stored before it is sent, retried on
   failure, and pausing the worker stops delivery without losing the queue.
+- The system reads the profile through the kernel reader (`readStoredUser`);
+  the flows get the user record from their caller, so mail never imports
+  identity.
 
 ## Consumers and dependencies
 
 `identity` drives every flow (verification, reset, sign-in code, contact
-change, notices) and reads the runtime configuration to decide whether the
-channel is available; `admin` reads the queue status and can pause, test and
-send a campaign. The allowed dependency is the kernel only. Today
-`notify-user.ts`, `reset.ts` and `worker.ts` import `getStoredUser` from
-`@/lib/identity`, which is a `mail → identity` edge to be replaced by an injected
-lookup during wave 3, and the kernel keeps three `kernel → mail` imports
-(`api/mail.ts`, `security/second-factors.ts`, `user-schema.ts`).
+change, notices) and passes the runtime configuration and the profile to the
+mail functions; `admin` reads the queue status and can pause, test and send a
+campaign. The allowed dependency is the kernel only, and the system has no
+outgoing cross-system import today. The background worker is started by the
+boot sequence after the profile normalisation, so the first letter never sees
+a pre-migration profile.
 
 ## Gates and tests
 
-- `npm run systems:check` lists mail in `scripts/systems/systems.json`
-  (`documented` today, `enforced` after wave 3); new files stay within the
-  800-line budget.
+- `npm run systems:check` lists mail as `enforced`: no import outside the
+  kernel, no deep import into its folder, new files at most 800 lines.
 - Unit tests: `tests/unit/mail/` (10 files: config, outbox, worker, transport,
   tokens, email index, address, login change, security notices, contact
   migration), `tests/unit/mail-address.test.ts`,
-  `tests/unit/email-otp-store.test.ts`.
+  `tests/unit/policy-mail.test.ts`, `tests/unit/email-otp-store.test.ts`.
 - Integration tests with a local SMTP server: `tests/integration/mail-smtp.test.ts`,
   `tests/integration/mail-verify-flow.test.ts`,
   `tests/integration/mail-email-otp.test.ts`.
@@ -97,14 +105,15 @@ lookup during wave 3, and the kernel keeps three `kernel → mail` imports
 
 ## Known debt
 
-- No public entry; `mail/config` is imported from the kernel, from the
-  identity and admin flows and from the routes.
-- The runtime configuration is read as a default parameter in
-  `security/second-factors.ts`, so the kernel knows the channel.
-- `mail → identity` imports for the stored-user lookup break the intended
-  direction.
 - `outbox.ts` (720) is close to the budget and carries queue, retry, pause and
   status in one module.
+- The letter templates are re-exported from the entry because three routes
+  compose one-off letters (`admin/mail/test`, `2fa/request`,
+  `email/remove`); a later change can give each flow a mail function and drop
+  the template exports.
+- The worker still resolves the profile by uid at send time; the address is
+  re-read from the profile, not frozen into the queue entry, so a letter
+  follows a contact change that happened while it was queued.
 
 ## Related
 

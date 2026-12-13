@@ -1,8 +1,11 @@
 import { withDataLock } from '../data-lock';
-import { getStoredUser } from '../identity';
 import { EMAIL_OTP_TTL_MS } from '../security/email-otp-store';
 import { readSiteSettingsCached } from '../site-settings';
-import { writeStoredUser, type StoredUser } from '../user-schema';
+import {
+  readStoredUser,
+  writeStoredUser,
+  type StoredUser,
+} from '../user-schema';
 import { normalizeEmail } from './address';
 import { getMailRuntimeConfig, type MailRuntimeConfig } from './config';
 import {
@@ -104,7 +107,7 @@ function recipientProblem(
 
 async function markContactBounced(uid: string, email: string): Promise<void> {
   await withDataLock(async () => {
-    const user = await getStoredUser(uid);
+    const user = await readStoredUser(uid);
     if (!user) return;
     if (normalizeEmail(user.contactEmail) !== email) return;
     await writeStoredUser(uid, {
@@ -152,7 +155,7 @@ export async function processMailQueue(
     if (!job) break;
     result.processed += 1;
 
-    const user = await getStoredUser(job.uid);
+    const user = await readStoredUser(job.uid);
     if (!user) {
       await dropMail(job, 'user_missing', nowMs);
       result.skipped += 1;

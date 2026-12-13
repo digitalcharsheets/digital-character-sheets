@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-import { getMailRuntimeConfig } from '@/lib/mail/config';
+import { getMailRuntimeConfig } from '@/lib/mail';
 
 /**
  * Публичный статус канала: нужен странице входа, чтобы не показывать

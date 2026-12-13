@@ -4,10 +4,13 @@ import { jsonError, NO_STORE, rateLimited } from '@/lib/api/respond';
 import { readSecondFactorRequest } from '@/lib/auth/second-factor-guard';
 import { getInstanceConfig } from '@/lib/config';
 import { getStoredUser } from '@/lib/identity';
-import { maskEmail } from '@/lib/mail/address';
-import { mailLocale } from '@/lib/mail/locale';
-import { enqueueMail } from '@/lib/mail/outbox';
-import { renderLoginCodeMail } from '@/lib/mail/templates/login-code';
+import {
+  enqueueMail,
+  getMailRuntimeConfig,
+  mailLocale,
+  maskEmail,
+  renderLoginCodeMail,
+} from '@/lib/mail';
 import {
   EMAIL_OTP_CODE_LENGTH,
   EMAIL_OTP_TTL_MS,
@@ -124,7 +127,7 @@ export async function POST(request: Request) {
       'method_unavailable',
     );
   }
-  if (!isEmailOtpUsable(user)) {
+  if (!isEmailOtpUsable(user, getMailRuntimeConfig())) {
     return jsonError(
       503,
       'Sign-in by email is temporarily unavailable. Use the app code or your recovery phrase.',

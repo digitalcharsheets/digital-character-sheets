@@ -1,6 +1,7 @@
 import { isLoginReserved } from '../../account-reservations';
 import { withDataLock } from '../../data-lock';
 import { normalizeLogin } from '../../ids';
+import { getMailRuntimeConfig } from '../../mail';
 import {
   hashPasswordAsync,
   verifyPasswordAsync,
@@ -129,7 +130,7 @@ async function authenticateExisting(
     старый клиент, который присылает TOTP-код сразу с паролем: он проходит
     в один шаг, пока TOTP доступен.
   */
-  const methods = availableSecondFactors(stored);
+  const methods = availableSecondFactors(stored, getMailRuntimeConfig());
   /*
     Второй фактор настроен, но ни один способ сейчас не работает (ключ TOTP
     пропал, почта выключена, адрес не подтверждён). Пароль в одиночку вход не

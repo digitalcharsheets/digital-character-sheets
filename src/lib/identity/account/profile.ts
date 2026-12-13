@@ -1,15 +1,16 @@
 import fs from 'fs/promises';
 
+import {
+  applyLoginChangeToContact,
+  getMailRuntimeConfig,
+  readEmailIndexForUpdate,
+  writeEmailIndex,
+} from '@/lib/mail';
+
 import { getUserFile } from '../../data-dir';
 import { withDataLock } from '../../data-lock';
 import { normalizeLogin } from '../../ids';
 import type { LocalUser } from '../../local-storage';
-import { getMailRuntimeConfig } from '../../mail/config';
-import {
-  readEmailIndexForUpdate,
-  writeEmailIndex,
-} from '../../mail/email-index';
-import { applyLoginChangeToContact } from '../../mail/login-change';
 import {
   hashPasswordAsync,
   passwordPolicyError,

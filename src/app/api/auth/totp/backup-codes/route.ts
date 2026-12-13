@@ -6,7 +6,7 @@ import {
   beginSudoRequest,
 } from '@/lib/api/sudo';
 import { totpFailureResponse } from '@/lib/api/totp';
-import { notifyUserSecurityEvent } from '@/lib/mail/notify-user';
+import { notifyUserSecurityEvent } from '@/lib/mail';
 import { clearSudo } from '@/lib/security/sudo';
 import { regenerateBackupCodes } from '@/lib/totp-service';
 

@@ -10,17 +10,18 @@ import {
 import { getInstanceConfig } from '@/lib/config';
 import { withDataLock } from '@/lib/data-lock';
 import { getStoredUser } from '@/lib/identity';
-import { normalizeEmail } from '@/lib/mail/address';
-import { getMailRuntimeConfig } from '@/lib/mail/config';
 import {
+  enqueueMail,
+  getMailRuntimeConfig,
+  mailLocale,
+  normalizeEmail,
   readEmailIndexForUpdate,
   releaseEmailInIndex,
+  removeQueuedMailForUser,
+  renderSecurityMail,
+  revokeEmailTokensForUser,
   writeEmailIndex,
-} from '@/lib/mail/email-index';
-import { mailLocale } from '@/lib/mail/locale';
-import { enqueueMail, removeQueuedMailForUser } from '@/lib/mail/outbox';
-import { renderSecurityMail } from '@/lib/mail/templates/security';
-import { revokeEmailTokensForUser } from '@/lib/mail/tokens';
+} from '@/lib/mail';
 import { readAuthJson } from '@/lib/security/payload';
 import {
   accountRateLimitKey,

@@ -1,11 +1,13 @@
 import { NextResponse } from 'next/server';
 
-import { mailChannelError } from '@/lib/api/mail';
 import { tooManyRequests } from '@/lib/api/rate-limit';
 import { jsonError } from '@/lib/api/respond';
-import { getMailRuntimeConfig } from '@/lib/mail/config';
-import { notifyUserSecurityEvent } from '@/lib/mail/notify-user';
-import { resetPasswordWithEmailToken } from '@/lib/mail/reset';
+import {
+  getMailRuntimeConfig,
+  mailChannelError,
+  notifyUserSecurityEvent,
+  resetPasswordWithEmailToken,
+} from '@/lib/mail';
 import { readAuthJson } from '@/lib/security/payload';
 import {
   EMAIL_RESET_CONFIRM_RATE_LIMIT,

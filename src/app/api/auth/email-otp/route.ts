@@ -7,7 +7,7 @@ import {
   beginSudoRequest,
 } from '@/lib/api/sudo';
 import { disableEmailOtp, enableEmailOtp } from '@/lib/email-otp-service';
-import { notifyUserSecurityEvent } from '@/lib/mail/notify-user';
+import { notifyUserSecurityEvent } from '@/lib/mail';
 import { revokeAllSessionsForUser } from '@/lib/security/sessions';
 import { clearSudo } from '@/lib/security/sudo';
 

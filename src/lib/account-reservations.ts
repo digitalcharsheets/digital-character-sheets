@@ -2,10 +2,11 @@ import fs from 'fs/promises';
 import type { Dirent } from 'node:fs';
 import path from 'path';
 
+import { normalizeEmail } from '@/lib/mail';
+
 import { getAccountReservationsFile, getAccountTrashDir } from './data-dir';
 import { writeJsonAtomic } from './fs-atomic';
 import { isUid, normalizeLogin } from './ids';
-import { normalizeEmail } from './mail/address';
 import { readJsonThroughCache } from './read-cache';
 import type { AccountTrashMeta } from './trash';
 import type { StoredUser } from './user-schema';

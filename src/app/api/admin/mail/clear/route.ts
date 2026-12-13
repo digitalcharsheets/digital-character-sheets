@@ -6,7 +6,7 @@ import {
   clearFailedMail,
   clearMailQueue,
   resetMailStatistics,
-} from '@/lib/mail/outbox';
+} from '@/lib/mail';
 import { readAuthJson } from '@/lib/security/payload';
 
 /**

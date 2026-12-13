@@ -1,9 +1,12 @@
 import { NextResponse } from 'next/server';
 
 import { requireAdmin } from '@/lib/admin-auth';
-import { countMailAudience } from '@/lib/mail/campaign';
-import { getMailRuntimeConfig } from '@/lib/mail/config';
-import { countMailQueue, readMailState } from '@/lib/mail/outbox';
+import {
+  countMailAudience,
+  countMailQueue,
+  getMailRuntimeConfig,
+  readMailState,
+} from '@/lib/mail';
 import { readSiteSettings } from '@/lib/site-settings';
 
 /**

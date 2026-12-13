@@ -114,9 +114,10 @@ components share `routes.ts`, `utils.ts`, `deep-equal.ts` and `i18n`.
   `npm run verify`, cover the kernel like any other source.
 - `npm run systems:check` marks the kernel as an enforced system in
   `scripts/systems/systems.json`: it may import the plugin contract modules of
-  `src/games` but no other system, and its files follow the size budgets. Its
-  remaining legacy edge (`kernel → mail`) is recorded in
-  `scripts/systems/allowlist.json` with a ceiling and a removal deadline.
+  `src/games` but no other system, and its files follow the size budgets. The
+  project-wide allowlist is empty: the last legacy `kernel → mail` edge is
+  gone (the mail error mapping moved to mail, the TOTP failure type and the
+  address normaliser live in the kernel).
 
 ## Known debt
 

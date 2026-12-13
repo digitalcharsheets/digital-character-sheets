@@ -28,7 +28,7 @@ is in [architecture.md](architecture.md); this page says what the folders mean.
 | **display** | The public TV screen: link policy, payload allowlist, rate limits, screen UI | `@/lib/display` (`src/lib/display/index.ts`), `src/components/display/`, `/display/<token>`, `/api/display/<token>` | kernel, scene, parties (read-only), games (contract) | enforced |
 | **identity/auth** | Accounts, sessions, two-step sign-in, TOTP, recovery, sudo window, reservations | `@/lib/identity` (`src/lib/identity/index.ts`), `src/lib/auth/`, `src/lib/{totp-service,account-reservations,email-otp-service}.ts`, `/api/auth/**` | kernel, mail, characters, parties, compliance | enforced |
 | **admin/ops** | Admin panel and API: users, roles, site settings, games catalog, mail status | `src/lib/admin-*.ts`, `src/components/admin/`, `/admin`, `/api/admin/**` | kernel, identity, mail, games (contract) | documented |
-| **mail** | Optional email channel: queue, campaigns, letters, bounce/consent rules | `src/lib/mail/`, `/api/auth/email*`, `/api/admin/mail/**` | kernel | documented |
+| **mail** | Optional email channel: queue, campaigns, letters, bounce/consent rules | `@/lib/mail` (`src/lib/mail/index.ts`), `/api/auth/email*`, `/api/admin/mail/**` | kernel | enforced |
 | **compliance** | Privacy/terms texts, consent gate, privacy versions, legal scan tooling | `src/lib/legal/`, `scripts/legal/`, [security.md](security.md), [go-live.md](go-live.md) | kernel | documented |
 | **transfer** | Portable JSON/Excel export and import, limits and error reasons, export manifest, owner-table export | `src/lib/portable-table.ts`, `src/lib/import-service.ts`, `src/lib/export-*.ts`, `src/lib/transfer/` (`party-export.ts`, `export-manifest.ts`), `src/components/transfer/`, `/api/export*`, `/api/import` | kernel, characters, parties, scene | documented |
 | **api-contract** | OpenAPI document, API pages, Scalar docs, docs map generator | `src/lib/openapi/` (`index.ts` + домены `auth`, `characters`, `tables`, `scene`, `display`, `admin`, `transfer`, `common`), [api.md](api.md), `scripts/docs/` | kernel, games (contract) | enforced |
@@ -62,8 +62,9 @@ transfer), and the rest stay documented.
   shares (guest sheets) and history. `identity` depends on `kernel`, `mail`,
   `characters` and `parties` (account deletion revokes share links and cascades
   the owner's tables) and on `compliance` (the consent journal); `mail` on
-  `kernel` only, `admin` on `kernel`, `identity`, `mail` and the games catalog,
-  and `transfer` on `kernel`, `characters`, `parties` and `scene`.
+  `kernel` only (the profile reader and the address normaliser are kernel
+  modules), `admin` on `kernel`, `identity`, `mail` and the games catalog, and
+  `transfer` on `kernel`, `characters`, `parties` and `scene`.
 - `games` talks to the host only through the plugin API (the existing plugin
   gates enforce the list in `scripts/plugins/boundaries.json`); the core never
   imports a plugin folder.
@@ -168,15 +169,14 @@ name is filled in as the team grows.
 
 ## Enforcement snapshot (2026-12-13)
 
-Seven systems are `enforced` today: `kernel`, `scene`, `display`, `parties`,
-`characters`, `identity` and `api-contract`. Seven are `documented` and join the
-gate in wave 3 — `mail`, `admin` and `transfer` with a new public entry, while
+Eight systems are `enforced` today: `kernel`, `scene`, `display`, `parties`,
+`characters`, `identity`, `mail` and `api-contract`. Six are `documented` and
+join the gate in wave 3 — `admin` and `transfer` with a new public entry, while
 `ui-kit`, `games`, `compliance` and `engineering-meta` keep their current
 status.
 
-The project-wide allowlist holds exactly one legacy edge — kernel → mail (3) —
-planned for wave 3 when mail gets its public entry. Every other violation is
-fixed: `parties`, `display`, `characters` and `identity` have no entries, the
+The project-wide allowlist is **empty**. Every violation found so far is fixed:
+`parties`, `display`, `characters`, `identity` and `mail` have no entries, the
 display/parties cycle is gone, the scene adapter lives in the scene engine, and
 the table export moved to the transfer system. Budget exceptions are 8, all
 ratchet ceilings that may only shrink.

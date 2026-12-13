@@ -1,5 +1,6 @@
+import { getMailRuntimeConfig } from '@/lib/mail';
+
 import { withDataLock } from './data-lock';
-import { getMailRuntimeConfig } from './mail/config';
 import { revokeEmailOtpCode } from './security/email-otp-store';
 import { verifyPasswordAndSecondFactor } from './security/re-auth';
 import {

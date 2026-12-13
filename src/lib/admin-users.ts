@@ -4,6 +4,16 @@ import path from 'path';
 
 import { resolveCharacterSystemId } from '@/games/character-system';
 import { revokeSharesForUser } from '@/lib/characters';
+import {
+  applyLoginChangeToContact,
+  claimEmailInIndex,
+  getMailRuntimeConfig,
+  lookupEmailOwner,
+  normalizeEmail,
+  readEmailIndexForUpdate,
+  releaseEmailInIndex,
+  writeEmailIndex,
+} from '@/lib/mail';
 
 import {
   addAccountReservation,
@@ -26,16 +36,6 @@ import { getAccountTrashDir, getCharactersDir, getUserDir } from './data-dir';
 import { withDataLock } from './data-lock';
 import { registerUser, type StoredUser } from './identity';
 import { isUid, normalizeLogin } from './ids';
-import { normalizeEmail } from './mail/address';
-import { getMailRuntimeConfig } from './mail/config';
-import {
-  claimEmailInIndex,
-  lookupEmailOwner,
-  readEmailIndexForUpdate,
-  releaseEmailInIndex,
-  writeEmailIndex,
-} from './mail/email-index';
-import { applyLoginChangeToContact } from './mail/login-change';
 import { cascadeDeletedAccountParties } from './parties/cascade';
 import { clearReadCache } from './read-cache';
 import { revokeEmailOtpCode } from './security/email-otp-store';

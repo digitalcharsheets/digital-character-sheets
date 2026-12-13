@@ -9,10 +9,12 @@ import {
 import { getInstanceConfig } from '@/lib/config';
 import { getStoredUser, updateUserProfile } from '@/lib/identity';
 import { normalizeLogin } from '@/lib/ids';
-import { normalizeEmail } from '@/lib/mail/address';
-import { mailLocale } from '@/lib/mail/locale';
-import { notifyLoginChange } from '@/lib/mail/notify-user';
-import { notifySecurityEvent } from '@/lib/mail/security-notify';
+import {
+  mailLocale,
+  normalizeEmail,
+  notifyLoginChange,
+  notifySecurityEvent,
+} from '@/lib/mail';
 import { readAuthJson } from '@/lib/security/payload';
 import {
   AUTH_MUTATION_RATE_LIMIT,

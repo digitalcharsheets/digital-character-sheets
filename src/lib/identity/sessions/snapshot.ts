@@ -1,5 +1,6 @@
+import { getMailRuntimeConfig } from '@/lib/mail';
+
 import type { LocalUser } from '../../local-storage';
-import { getMailRuntimeConfig } from '../../mail/config';
 import { normalizeUserRole } from '../../user-role';
 import type { StoredUser } from '../../user-schema';
 

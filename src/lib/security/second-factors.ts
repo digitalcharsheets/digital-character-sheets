@@ -1,6 +1,5 @@
 import crypto from 'crypto';
 
-import { getMailRuntimeConfig } from '../mail/config';
 import type { StoredUser } from '../user-schema';
 import { getTotpKey } from './totp';
 
@@ -37,7 +36,7 @@ export function emailOtpBinding(user: StoredUser): string {
 /** Второй фактор по почте доступен: канал, адрес и отсутствие смены адреса. */
 export function isEmailOtpUsable(
   user: StoredUser,
-  mail: { enabled: boolean; available: boolean } = getMailRuntimeConfig(),
+  mail: { enabled: boolean; available: boolean },
 ): boolean {
   if (!user.emailOtpEnabled) return false;
   if (!user.contactEmail || !user.contactEmailVerifiedAt) return false;
@@ -64,7 +63,7 @@ function totpKeyAvailable(): boolean {
 /** Доступные способы в порядке показа: TOTP, затем почта. */
 export function availableSecondFactors(
   user: StoredUser,
-  mail: { enabled: boolean; available: boolean } = getMailRuntimeConfig(),
+  mail: { enabled: boolean; available: boolean },
 ): SecondFactorMethod[] {
   const methods: SecondFactorMethod[] = [];
   if (user.totp?.enabledAt && totpKeyAvailable()) methods.push('totp');

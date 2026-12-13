@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
 
-import { mailChannelError } from '@/lib/api/mail';
 import { tooManyRequests } from '@/lib/api/rate-limit';
 import { jsonError, unauthorized } from '@/lib/api/respond';
 import {
@@ -11,15 +10,16 @@ import {
 import { getInstanceConfig } from '@/lib/config';
 import { withDataLock } from '@/lib/data-lock';
 import { getStoredUser } from '@/lib/identity';
-import { normalizeEmail } from '@/lib/mail/address';
-import { getMailRuntimeConfig } from '@/lib/mail/config';
 import {
+  enqueueVerifyEmail,
+  getMailRuntimeConfig,
   lookupEmailOwner,
+  mailChannelError,
+  mailLocale,
+  normalizeEmail,
   readEmailIndexForUpdate,
-} from '@/lib/mail/email-index';
-import { mailLocale } from '@/lib/mail/locale';
-import { revokeEmailTokensForUser } from '@/lib/mail/tokens';
-import { enqueueVerifyEmail } from '@/lib/mail/verify-flow';
+  revokeEmailTokensForUser,
+} from '@/lib/mail';
 import { readAuthJson } from '@/lib/security/payload';
 import {
   accountRateLimitKey,
