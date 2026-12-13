@@ -360,6 +360,13 @@ the index back to LF.
 - Lockfile is the source of truth; use `npm ci` for clean installs.
 - The Scalar docs dependency lives in `dependencies` because `/api/docs` needs
   it at runtime.
+- `xlsx` is a build/test dependency. Production code never imports the npm
+  package: the classic export worker loads the generated
+  `public/vendor/xlsx/xlsx.mini.min.js`, and `scripts/vendor-xlsx.mjs` rebuilds
+  it from `devDependencies` during `prebuild`. A release archive carries the
+  generated bundle plus its license text (`licenses/vendor/xlsx.txt`), not the
+  npm package. Dependency licences of a release are bundled by
+  `scripts/release/licenses.mjs`; see `docs/testing.md`.
 
 ## Versions and changelog
 

@@ -232,12 +232,16 @@ function attributionNotes() {
   }
 
   lines.push(
-    '- **xlsx 0.20.3** — Apache-2.0, вендоренный tarball `vendor/xlsx-0.20.3.tgz`;',
-    '  причина и SHA-256 — `vendor/README.md`, текст лицензии лежит внутри архива.',
+    '- **SheetJS (xlsx) 0.20.3** — Apache-2.0. В репозитории это dev-зависимость',
+    '  (тесты и сборка вендоренного бандла, `vendor/xlsx-0.20.3.tgz`); в поставку',
+    '  попадает только сгенерированный `public/vendor/xlsx/xlsx.mini.min.js`,',
+    '  текст лицензии — `public/vendor/xlsx/LICENSE`, в архиве —',
+    '  `licenses/vendor/xlsx.txt`.',
   );
   lines.push(
-    '- **Cormorant Garamond и Forum** — SIL OFL 1.1; текст лицензии рядом',
-    '  с файлами шрифтов (`src/games/*/assets/OFL.txt`).',
+    '- **Inter, Manrope, Cormorant Garamond, Cormorant SC, Forum** — SIL OFL 1.1;',
+    '  тексты лежат рядом со шрифтами (`src/app/fonts/OFL-*.txt`,',
+    '  `src/games/*/assets/OFL.txt`), в архиве — `licenses/fonts/`.',
   );
 
   return lines;

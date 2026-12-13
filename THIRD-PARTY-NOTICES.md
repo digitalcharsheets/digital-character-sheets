@@ -917,7 +917,7 @@ Digital Character Sheets распространяется по лицензии 
 | with | 7.0.2 | MIT | development |
 | word-wrap | 1.2.5 | MIT | development |
 | wrappy | 1.0.2 | ISC | development |
-| xlsx | 0.20.3 | Apache-2.0 | production |
+| xlsx | 0.20.3 | Apache-2.0 | development |
 | yallist | 3.1.1 | ISC | development |
 | yaml | 2.9.1 | ISC | production |
 | yocto-queue | 0.1.0 | MIT | development |
@@ -931,7 +931,11 @@ Digital Character Sheets распространяется по лицензии 
 - **MPL-2.0** — @axe-core/playwright, axe-core, lightningcss, lightningcss-android-arm64, lightningcss-darwin-arm64, lightningcss-darwin-x64 и ещё 8: файловый copyleft: файлы пакета не изменялись, исходники доступны в самом пакете.
 - **CC-BY-4.0** — caniuse-lite: данные распространяются с указанием авторства; attribution — в этом файле.
 - **LGPL-3.0-or-later** — @img/sharp-libvips-darwin-arm64, @img/sharp-libvips-darwin-x64, @img/sharp-libvips-linux-arm, @img/sharp-libvips-linux-arm64, @img/sharp-libvips-linux-ppc64, @img/sharp-libvips-linux-riscv64 и ещё 8: нативные бинарники libvips для sharp: в репозитории и dev-сборке допустимы (линкуются динамически, не изменялись), но в релизный архив попадать не должны — это проверяет scripts/release/licenses.mjs и исключение sharp из standalone.
-- **xlsx 0.20.3** — Apache-2.0, вендоренный tarball `vendor/xlsx-0.20.3.tgz`;
-  причина и SHA-256 — `vendor/README.md`, текст лицензии лежит внутри архива.
-- **Cormorant Garamond и Forum** — SIL OFL 1.1; текст лицензии рядом
-  с файлами шрифтов (`src/games/*/assets/OFL.txt`).
+- **SheetJS (xlsx) 0.20.3** — Apache-2.0. В репозитории это dev-зависимость
+  (тесты и сборка вендоренного бандла, `vendor/xlsx-0.20.3.tgz`); в поставку
+  попадает только сгенерированный `public/vendor/xlsx/xlsx.mini.min.js`,
+  текст лицензии — `public/vendor/xlsx/LICENSE`, в архиве —
+  `licenses/vendor/xlsx.txt`.
+- **Inter, Manrope, Cormorant Garamond, Cormorant SC, Forum** — SIL OFL 1.1;
+  тексты лежат рядом со шрифтами (`src/app/fonts/OFL-*.txt`,
+  `src/games/*/assets/OFL.txt`), в архиве — `licenses/fonts/`.
