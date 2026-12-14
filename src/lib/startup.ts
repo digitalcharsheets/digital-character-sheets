@@ -11,9 +11,15 @@ import {
   pruneEmailTokens,
   rebuildEmailIndex,
 } from '@/lib/mail';
-import { getDataDir, holdInstanceLock, InstanceLockError } from '@/lib/storage';
+import {
+  getDataDir,
+  holdInstanceLock,
+  InstanceLockError,
+  type InstanceLockHandle,
+} from '@/lib/storage';
 
 import { ensureServiceAdmin, type ServiceAdminReport } from './admin-bootstrap';
+import { assertDataBaseline, DataBaselineError } from './data-baseline';
 import {
   hashLegacyRecoveryPhrases,
   type HashLegacyPhrasesReport,
@@ -33,6 +39,10 @@ import {
  * раз на процесс, до обслуживания запросов.
  *
  * Шаги:
+ *   0. preflight версий данных (data-baseline): профили, листы, сцены и столы
+ *      в рабочих и `.trash`-каталогах должны быть на текущей версии схемы;
+ *      иначе старт прерывается до любых чтений/записи — см.
+ *      `data-baseline/preflight.ts`;
  *   1. проверить шаблон всех `users/<uid>/user.json` текущей версии и
  *      дописать недостающие поля (роль, блокировка, даты) — см. user-schema.ts;
  *      профили другой версии не нормализуются и не переписываются;
@@ -45,8 +55,11 @@ import {
  *      выдавать фразу восстановления (см. security/phrase.ts);
  *   6. удалить просроченные записи корзины и тени аккаунтов (trash.ts).
  *
- * Ошибки не пробрасываются: сервер должен подняться даже с частично битым
- * data-dir. Все проблемы уходят в лог и в отчёт (его используют тесты).
+ * Ошибки шагов нормализации не пробрасываются: сервер должен подняться даже
+ * с частично битым data-dir. Все проблемы уходят в лог и в отчёт (его
+ * используют тесты). Исключение — preflight baseline: несовместимые данные
+ * останавливают старт, потому что maintenance читает старые сцены/столы и
+ * отправляет их в карантин, а профили/листы — в нормализацию.
  */
 
 export interface StartupReport {
@@ -132,8 +145,9 @@ export async function runStartupMaintenance(
   // Один процесс на data-dir: локи и кэш чтения координаты внутри процесса,
   // второй экземпляр на одном каталоге писал бы по устаревшим снимкам.
   // Занятый каталог — отказ стартовать, а не тихая работа поверх соседа.
+  let lock: InstanceLockHandle;
   try {
-    await holdInstanceLock();
+    lock = await holdInstanceLock();
   } catch (error) {
     if (error instanceof InstanceLockError) {
       console.error(`[dcs] ${error.message}`);
@@ -145,6 +159,28 @@ export async function runStartupMaintenance(
   const dataDir = getDataDir();
   if (!options.force && cachedReport && cachedDataDir === dataDir) {
     return cachedReport;
+  }
+
+  // Preflight — до maintenance: старые сцены/столы иначе ушли бы в карантин
+  // при первом чтении, а профили/листы — в нормализацию. Ошибку не глотаем:
+  // без baseline сервер не стартует (instrumentation завершает процесс).
+  try {
+    await assertDataBaseline({ dataDir });
+  } catch (error) {
+    // Старт не состоится — не держим каталог залоченным до выхода процесса:
+    // иначе оператор не сможет сразу запустить `data:upgrade --apply` или
+    // повторный старт из теста/обёртки, перехватившей ошибку.
+    try {
+      await lock.release();
+    } catch {
+      /* лок уже снят или чужой — важнее исходная ошибка preflight */
+    }
+    if (error instanceof DataBaselineError) {
+      console.error(error.message);
+    } else {
+      console.error('[dcs] startup: data baseline preflight failed:', error);
+    }
+    throw error;
   }
 
   const report: StartupReport = {

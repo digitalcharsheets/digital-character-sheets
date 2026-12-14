@@ -2,7 +2,9 @@
  * ─── LANDMARK: NEXT.JS INSTRUMENTATION ──────────────────────────────────────
  * Next.js вызывает `register()` один раз при старте серверного процесса
  * (dev и production). Здесь выполняется стартовая проверка данных:
- *   • недостающие поля в `users/<uid>/user.json` (шаблон v3);
+ *   • preflight версий данных (data-baseline): старые/неизвестные файлы
+ *     останавливают старт до maintenance, нормализации и карантина;
+ *   • недостающие поля в `users/<uid>/user.json` (текущий шаблон);
  *   • пересборка индекса логинов;
  *   • создание служебного администратора, если активных админов нет.
  *
@@ -28,7 +30,20 @@ export async function register(): Promise<void> {
   validateTotpKeyConfig();
 
   const { runStartupMaintenance } = await import('./lib/startup');
-  await runStartupMaintenance();
+  try {
+    await runStartupMaintenance();
+  } catch (error) {
+    // Preflight уже напечатал список файлов и команду обновления; сервер на
+    // неподготовленных данных не должен перейти к обслуживанию запросов.
+    // Имя проверяем и отдельно: в сборке instrumentation и startup могут
+    // оказаться в разных чанках, и `instanceof` между ними не сработает.
+    const { DataBaselineError } = await import('./lib/data-baseline');
+    const baselineFailure =
+      error instanceof DataBaselineError ||
+      (error instanceof Error && error.name === 'DataBaselineError');
+    if (baselineFailure) process.exit(1);
+    throw error;
+  }
 
   // Worker — после нормализации профилей и индексов: первое письмо не должно
   // увидеть v6-профиль или пустой индекс адресов. При выключенной почте он

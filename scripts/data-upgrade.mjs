@@ -1,0 +1,3318 @@
+#!/usr/bin/env node
+/**
+ * ============================================================================
+ *  scripts/data-upgrade.mjs — офлайн-перевод data-dir 0.48 на baseline
+ * ============================================================================
+ *
+ *  Операторский инструмент перехода на baseline: приводит профили, листы,
+ *  сцены и столы, записанные 0.48, к целевым версиям 0.49:
+ *
+ *    user.json      8 → 9   (email → username, удаление legacy-полей,
+ *                            plaintext recovery-фраза → scrypt)
+ *    листы          3/10/8/4 → 4/11/9/5 (legacy-поля, DH1 rankChoices,
+ *                            .bak, rev+1, маркер migration в history)
+ *    сцены          1/2 → 3 (v1 — замороженный migratePrimitiveV1;
+ *                            только v, rev+1, updatedAt)
+ *    party.json     1 → 2   (удалить initiative; очистить не-производные
+ *                            invite/display по re-деривации; rev+1)
+ *    docs/invites/shares v1 — только проверка, не переписываются.
+ *
+ *  Скрипт автономный: только `node:*`, без зависимостей проекта. По
+ *  умолчанию работает как dry-run; запись — только с `--apply`, и перед
+ *  ней обязателен полный tar-бэкап data-dir вне data-dir.
+ *
+ *  Коды возврата:
+ *    0 — успех / изменений нет;
+ *    2 — dry-run нашёл изменения (запись не выполнялась);
+ *    1 — ошибка или отказ (живой .instance.lock, старые/неизвестные
+ *        версии, сбой бэкапа/записи, неклассифицируемые invite/display
+ *        без ключа, ошибки чтения).
+ *
+ *  Секреты (.session-secret, .initial-admin.txt, пароли/фразы, содержимое
+ *  файлов) не печатаются и не попадают в отчёт. `.session-secret` читается
+ *  только для re-деривации invite/display и никогда не изменяется.
+ *
+ *  Связано: docs/data-storage.md, docs/decisions.md, scripts/dcs-backup.sh.
+ * ============================================================================
+ */
+import { spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+
+// ── контракт версий ─────────────────────────────────────────────────────────
+
+const PROFILE_INPUT_VERSION = 8;
+const PROFILE_TARGET_VERSION = 9;
+const SCENE_TARGET_VERSION = 3;
+const PARTY_INPUT_VERSION = 1;
+const PARTY_TARGET_VERSION = 2;
+const DOCS_FILE_VERSION = 1;
+const INVITES_FILE_VERSION = 1;
+const SHARES_FILE_VERSION = 1;
+const HISTORY_FORMAT_VERSION = 1;
+
+/** Целевые версии листов baseline и входные версии 0.48 (целевая − 1). */
+const SHEET_VERSIONS = {
+  dnd5e: { input: 3, target: 4 },
+  dh1: { input: 10, target: 11 },
+  dh2: { input: 8, target: 9 },
+  sandbox: { input: 4, target: 5 },
+};
+
+/** Legacy-поля листа верхнего уровня, удаляемые при переводе на baseline. */
+const SHEET_LEGACY_FIELDS = [
+  'gameSystem',
+  'edition',
+  'migratedFrom',
+  'migratedAt',
+  'migratedFromUid',
+  'originalFirebaseId',
+  'Document ID',
+  '_key',
+];
+
+/** DH1-поля путей: переносятся в rankChoices и удаляются. */
+const DH1_LEGACY_PATH_FIELDS = ['advancedPath', 'alternatePath'];
+
+/** Legacy-поля профиля: провенанс и старый email-логин. */
+const PROFILE_LEGACY_FIELDS = [
+  'email',
+  'originalFirebaseId',
+  'migratedFromUid',
+  'migratedFromAt',
+  'migratedFromEmail',
+];
+
+const INSTANCE_LOCK_FILE = '.instance.lock';
+const SESSION_SECRET_FILE = '.session-secret';
+
+/** Служебные имена, которые не читаются и не изменяются нигде в дереве. */
+const SKIP_FILE_NAMES = new Set([
+  'sessions.json',
+  'email-tokens.json',
+  'tokens.json',
+  'consents.jsonl',
+  '.initial-admin.txt',
+  '.session-secret',
+  '.totp-key',
+  '.instance.lock',
+  'meta.json',
+]);
+const SKIP_DIR_NAMES = new Set([
+  '.quarantine',
+  'mail',
+  'security',
+  'index',
+  'settings',
+  '.state',
+  '.lock',
+]);
+
+const SCRYPT_N = 32768;
+const SCRYPT_R = 8;
+const SCRYPT_P = 1;
+const SCRYPT_MAXMEM = 64 * 1024 * 1024;
+const CROCKFORD_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+
+const NO_KEY_MESSAGE =
+  'неклассифицируемые invite/display: нет ключа — укажите --invite-key <base64 32 байта> ' +
+  'или DCS_INVITE_KEY, либо положите .session-secret в data-dir (read-only)';
+
+// ── замороженная таблица DH1: legacy-путь → выбор развилки ──────────────────
+//
+// Снята с графа рангов 0.48 (rank-graph.generated.ts) по правилам
+// rankChoicesFromLegacy: entry — самый ранний узел ветки данного вида с таким
+// pathName; fork — первый узел графа, у которого entry в `next`. В скрипте
+// таблица заморожена: после baseline граф в рантайме живёт без legacy-полей.
+// Формат: career → { advanced: { name: [forkId, nodeId] }, alternate: {...} }.
+
+const DH1_LEGACY_RANK_CHOICES = {
+  Adept: {
+    advanced: {
+      Comptroller: [
+        'dh1/core/rank/adept-scholar',
+        'dh1/core/rank/adept-comptroller',
+      ],
+      Lexographer: [
+        'dh1/core/rank/adept-scholar',
+        'dh1/core/rank/adept-lexographer',
+      ],
+    },
+    alternate: {
+      Chirurgeon: [
+        'dh1/core/rank/adept-scribe',
+        'dh1/core/rank/adept-chirurgeon',
+      ],
+      'Bonded Emissary': [
+        'dh1/core/rank/adept-scribe',
+        'dh1/ih/rank/alt-bonded-emissary/adept-scribe',
+      ],
+      'Calixian Xeno-Arcanist': [
+        'dh1/core/rank/adept-scribe',
+        'dh1/ih/rank/alt-calixian-xeno-arcanist/adept-scribe',
+      ],
+      'Legate Investigator': [
+        'dh1/core/rank/adept-scribe',
+        'dh1/ih/rank/alt-legate-investigator/adept-scribe',
+      ],
+      'Tyrantine Shadow Agent': [
+        'dh1/core/rank/adept-inditor',
+        'dh1/ih/rank/alt-tyrantine-shadow-agent/adept-inditor',
+      ],
+    },
+  },
+  'Adepta Sororitas': {
+    advanced: {
+      Diologous: [
+        'dh1/core/rank/sororitas-constantia',
+        'dh1/core/rank/sororitas-diologous',
+      ],
+      Hospitaller: [
+        'dh1/core/rank/sororitas-constantia',
+        'dh1/core/rank/sororitas-hospitaller',
+      ],
+      Militant: [
+        'dh1/core/rank/sororitas-constantia',
+        'dh1/core/rank/sororitas-militant',
+      ],
+    },
+    alternate: {
+      'Sister Oblatia': [
+        'dh1/core/rank/sororitas-diologous',
+        'dh1/ih/rank/alt-sister-oblatia/sororitas-diologous',
+      ],
+    },
+  },
+  Arbitrator: {
+    advanced: {
+      Intelligencer: [
+        'dh1/core/rank/arbitrator-arbitrator',
+        'dh1/core/rank/arbitrator-intelligencer',
+      ],
+      Proctor: [
+        'dh1/core/rank/arbitrator-arbitrator',
+        'dh1/core/rank/arbitrator-proctor',
+      ],
+    },
+    alternate: {
+      'Warden/Divisio Immoralis': [
+        'dh1/core/rank/arbitrator-trooper',
+        'dh1/ih/rank/alt-warden-divisio-immoralis/arbitrator-trooper',
+      ],
+      'Legate Investigator': [
+        'dh1/core/rank/arbitrator-regulator',
+        'dh1/ih/rank/alt-legate-investigator/arbitrator-regulator',
+      ],
+      'Malfian Bloodsworn': [
+        'dh1/core/rank/arbitrator-investigator',
+        'dh1/ih/rank/alt-malfian-bloodsworn/arbitrator-investigator',
+      ],
+      'Tyrantine Shadow Agent': [
+        'dh1/core/rank/arbitrator-investigator',
+        'dh1/ih/rank/alt-tyrantine-shadow-agent/arbitrator-investigator',
+      ],
+    },
+  },
+  Assassin: {
+    advanced: {
+      'Death Adept': [
+        'dh1/core/rank/assassin-assassin',
+        'dh1/core/rank/assassin-death-adept',
+      ],
+      Freeblade: [
+        'dh1/core/rank/assassin-assassin',
+        'dh1/core/rank/assassin-freeblade',
+      ],
+    },
+    alternate: {
+      'Metallican Gunslinger': [
+        'dh1/core/rank/assassin-sell-steel',
+        'dh1/ih/rank/alt-metallican-gunslinger/assassin-sell-steel',
+      ],
+      'Malfian Bloodsworn': [
+        'dh1/core/rank/assassin-secluse',
+        'dh1/ih/rank/alt-malfian-bloodsworn/assassin-secluse',
+      ],
+      'Tyrantine Shadow Agent': [
+        'dh1/core/rank/assassin-secluse',
+        'dh1/ih/rank/alt-tyrantine-shadow-agent/assassin-secluse',
+      ],
+      'Moritat Reaper': [
+        'dh1/core/rank/assassin-assassin',
+        'dh1/ih/rank/alt-moritat-reaper/assassin-assassin',
+      ],
+    },
+  },
+  Cleric: {
+    advanced: {
+      Confessor: [
+        'dh1/core/rank/cleric-cleric',
+        'dh1/core/rank/cleric-confessor',
+      ],
+      Exorcist: [
+        'dh1/core/rank/cleric-cleric',
+        'dh1/core/rank/cleric-exorcist',
+      ],
+    },
+    alternate: {
+      'Black Priest of Maccabeus': [
+        'dh1/core/rank/cleric-priest',
+        'dh1/ih/rank/alt-black-priest-of-maccabeus/cleric-priest',
+      ],
+      'Legate Investigator': [
+        'dh1/core/rank/cleric-priest',
+        'dh1/ih/rank/alt-legate-investigator/cleric-priest',
+      ],
+      'Tyrantine Shadow Agent': [
+        'dh1/core/rank/cleric-preacher',
+        'dh1/ih/rank/alt-tyrantine-shadow-agent/cleric-preacher',
+      ],
+    },
+  },
+  Guardsman: {
+    advanced: {
+      'Assault Veteran': [
+        'dh1/core/rank/guardsman-veteran',
+        'dh1/core/rank/guardsman-assault-veteran',
+      ],
+      Lieutenant: [
+        'dh1/core/rank/guardsman-veteran',
+        'dh1/core/rank/guardsman-lieutenant',
+      ],
+      Scout: [
+        'dh1/core/rank/guardsman-veteran',
+        'dh1/core/rank/guardsman-scout',
+      ],
+    },
+    alternate: {
+      'Chaliced Commissariat': [
+        'dh1/core/rank/guardsman-guard',
+        'dh1/ih/rank/alt-chaliced-commissariat/guardsman-guard',
+      ],
+      'Feral Warrior': [
+        'dh1/core/rank/guardsman-guard',
+        'dh1/ih/rank/alt-feral-warrior/guardsman-guard',
+      ],
+      'Legate Investigator': [
+        'dh1/core/rank/guardsman-armsman',
+        'dh1/ih/rank/alt-legate-investigator/guardsman-armsman',
+      ],
+      'Malfian Bloodsworn': [
+        'dh1/core/rank/guardsman-sergeant',
+        'dh1/ih/rank/alt-malfian-bloodsworn/guardsman-sergeant',
+      ],
+      'Tyrantine Shadow Agent': [
+        'dh1/core/rank/guardsman-sergeant',
+        'dh1/ih/rank/alt-tyrantine-shadow-agent/guardsman-sergeant',
+      ],
+    },
+  },
+  'Imperial Psyker': {
+    advanced: {
+      'Savant Militant': [
+        'dh1/core/rank/imperial-psyker-aspirant',
+        'dh1/core/rank/imperial-psyker-savant-militant',
+      ],
+      'Scholar Materium': [
+        'dh1/core/rank/imperial-psyker-aspirant',
+        'dh1/core/rank/imperial-psyker-scholar-materium',
+      ],
+    },
+    alternate: {
+      'Legate Investigator': [
+        'dh1/core/rank/imperial-psyker-aspirant',
+        'dh1/ih/rank/alt-legate-investigator/imperial-psyker-aspirant',
+      ],
+      'Templar Calix': [
+        'dh1/core/rank/imperial-psyker-aspirant',
+        'dh1/ih/rank/alt-templar-calix/imperial-psyker-aspirant',
+      ],
+      'Tyrantine Shadow Agent': [
+        'dh1/core/rank/imperial-psyker-savant-militant',
+        'dh1/ih/rank/alt-tyrantine-shadow-agent/imperial-psyker-savant-militant',
+      ],
+    },
+  },
+  Scum: {
+    advanced: {
+      Cutter: ['dh1/core/rank/scum-rogue', 'dh1/core/rank/scum-cutter'],
+      Fixer: ['dh1/core/rank/scum-rogue', 'dh1/core/rank/scum-fixer'],
+    },
+    alternate: {
+      'Metallican Gunslinger': [
+        'dh1/core/rank/scum-dreg',
+        'dh1/ih/rank/alt-metallican-gunslinger/scum-dreg',
+      ],
+      Reclaimator: [
+        'dh1/core/rank/scum-dreg',
+        'dh1/ih/rank/alt-reclaimator/scum-dreg',
+      ],
+      'Malfian Bloodsworn': [
+        'dh1/core/rank/scum-renegade',
+        'dh1/ih/rank/alt-malfian-bloodsworn/scum-renegade',
+      ],
+      'Tyrantine Shadow Agent': [
+        'dh1/core/rank/scum-renegade',
+        'dh1/ih/rank/alt-tyrantine-shadow-agent/scum-renegade',
+      ],
+    },
+  },
+  'Tech-Priest': {
+    advanced: {
+      Heretek: [
+        'dh1/core/rank/tech-priest-tech-priest',
+        'dh1/core/rank/tech-priest-mech-deacon',
+      ],
+      'Tech-Priest': [
+        'dh1/core/rank/tech-priest-tech-priest',
+        'dh1/core/rank/tech-priest-technomancer',
+      ],
+    },
+    alternate: {
+      'Bonded Emissary': [
+        'dh1/core/rank/tech-priest-electro-priest',
+        'dh1/ih/rank/alt-bonded-emissary/tech-priest-electro-priest',
+      ],
+      'Mechanicus Sectutor': [
+        'dh1/core/rank/tech-priest-electro-priest',
+        'dh1/ih/rank/alt-mechanicus-sectutor/tech-priest-electro-priest',
+      ],
+    },
+  },
+};
+
+// ── ошибки и CLI ────────────────────────────────────────────────────────────
+
+class CliError extends Error {}
+class UpgradeError extends Error {}
+
+function usage() {
+  return `data:upgrade — офлайн-перевод данных Digital Character Sheets (0.48 → baseline 0.49)
+
+Использование:
+  node scripts/data-upgrade.mjs [флаги]
+
+По умолчанию — DRY-RUN: только чтение, проверка и отчёт. Запись выполняется
+только с --apply; перед ней создаётся полный tar-бэкап data-dir вне data-dir.
+
+Флаги:
+  --dry-run            только проверить и показать отчёт (по умолчанию)
+  --apply              выполнить преобразования (бэкап → атомарная запись)
+  --data-dir DIR       каталог данных (по умолчанию DCS_DATA_DIR или ./data)
+  --invite-key VALUE   ключ invite/display: base64 32 байта (иначе
+                       DCS_INVITE_KEY, DCS_SESSION_SECRET или <data-dir>/.session-secret)
+  --backup-dir DIR     каталог для tar-бэкапа (по умолчанию рядом с data-dir)
+  --json               машинный отчёт в JSON (stdout)
+  -h, --help           эта справка
+
+Переменные окружения: DCS_DATA_DIR, DCS_INVITE_KEY, DCS_SESSION_SECRET.
+
+Что делается:
+  • профиль 8 → 9: email → username (если логина нет), удаление email/
+    originalFirebaseId/migratedFrom*, plaintext recovery-фраза → scrypt;
+    passwordHash и scrypt-фразы не трогаются; updatedAt;
+  • листы 3/10/8/4 → 4/11/9/5: удаление legacy-полей, DH1 advancedPath/
+    alternatePath → rankChoices, rev+1, .bak, маркер migration в history;
+  • сцены 1/2 → 3: v1 — замороженный migratePrimitiveV1, v2 — только версия;
+    rev+1, updatedAt;
+  • столы 1 → 2: удаление initiative, очистка не-производных invite/display;
+    rev+1, updatedAt;
+  • .trash-тени — те же правила; meta.json не трогается;
+  • docs/named invites/shares.json v1 — только проверка, файлы не меняются.
+
+Не трогаются (строки отчёта): *.bak, history/ (кроме маркера), .quarantine/,
+mail/, sessions.json, email-tokens.json, tokens.json, security/, index/,
+consents.jsonl, settings/, .state/, .initial-admin.txt, .session-secret,
+.instance.lock, .lock/, *.meta.json, *.tmp.
+
+Коды возврата:
+  0 — успех или изменений нет;
+  2 — dry-run нашёл изменения;
+  1 — ошибка/отказ (живой .instance.lock, старые/неизвестные версии, сбой
+      бэкапа/записи, invite/display без ключа, ошибки чтения).
+
+Порядок: остановите сервер на data-dir → node scripts/data-upgrade.mjs --dry-run →
+проверьте отчёт → node scripts/data-upgrade.mjs --apply → перезапустите сервер.
+`;
+}
+
+function requireArgValue(argv, index, flag) {
+  const value = argv[index + 1];
+  if (value === undefined || value.startsWith('--')) {
+    throw new CliError(`Флаг ${flag} требует значение (см. --help).`);
+  }
+  return value;
+}
+
+function parseArgs(argv) {
+  const options = {
+    mode: 'dry-run',
+    dataDir: null,
+    inviteKey: null,
+    backupDir: null,
+    json: false,
+    help: false,
+  };
+  let dryRun = false;
+  let apply = false;
+
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index];
+    if (arg === '--help' || arg === '-h') {
+      options.help = true;
+    } else if (arg === '--dry-run') {
+      dryRun = true;
+    } else if (arg === '--apply') {
+      apply = true;
+    } else if (arg === '--json') {
+      options.json = true;
+    } else if (arg === '--data-dir' || arg.startsWith('--data-dir=')) {
+      options.dataDir =
+        arg === '--data-dir'
+          ? requireArgValue(argv, index++, arg)
+          : arg.slice('--data-dir='.length);
+      if (options.dataDir.trim() === '') {
+        throw new CliError('--data-dir не может быть пустым.');
+      }
+    } else if (arg === '--invite-key' || arg.startsWith('--invite-key=')) {
+      options.inviteKey =
+        arg === '--invite-key'
+          ? requireArgValue(argv, index++, arg)
+          : arg.slice('--invite-key='.length);
+    } else if (arg === '--backup-dir' || arg.startsWith('--backup-dir=')) {
+      options.backupDir =
+        arg === '--backup-dir'
+          ? requireArgValue(argv, index++, arg)
+          : arg.slice('--backup-dir='.length);
+      if (options.backupDir.trim() === '') {
+        throw new CliError('--backup-dir не может быть пустым.');
+      }
+    } else {
+      throw new CliError(`Неизвестный аргумент: ${arg} (см. --help).`);
+    }
+  }
+
+  if (apply && dryRun) {
+    throw new CliError('Флаги --apply и --dry-run взаимоисключающие.');
+  }
+  options.mode = apply ? 'apply' : 'dry-run';
+  return options;
+}
+
+function defaultDataDir() {
+  const fromEnv = process.env.DCS_DATA_DIR;
+  if (fromEnv && fromEnv.trim() !== '') return path.resolve(fromEnv.trim());
+  return path.join(process.cwd(), 'data');
+}
+
+// ── базовые проверки значений ───────────────────────────────────────────────
+
+function isRecord(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isNonNegativeInt(value) {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0;
+}
+
+function isValidDate(value) {
+  return (
+    typeof value === 'string' &&
+    value.trim() !== '' &&
+    Number.isFinite(Date.parse(value))
+  );
+}
+
+function isUid(value) {
+  return (
+    typeof value === 'string' &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value)
+  );
+}
+
+function isSafeId(value) {
+  return (
+    typeof value === 'string' &&
+    /^[A-Za-z0-9_-]{1,64}$/.test(value) &&
+    !value.includes('/') &&
+    !value.includes('\\')
+  );
+}
+
+const CROCKFORD_BODY = '[0-9A-HJKMNP-TV-Z]{10}';
+const PARTY_ID_RE = new RegExp(`^p_${CROCKFORD_BODY}$`);
+const MEMBER_ID_RE = new RegExp(`^m_${CROCKFORD_BODY}$`);
+const GRANT_ID_RE = new RegExp(`^g_${CROCKFORD_BODY}$`);
+const SCENE_ID_RE = new RegExp(`^sc_${CROCKFORD_BODY}$`);
+const SCENE_PRIMITIVE_ID_RE = new RegExp(`^sp_${CROCKFORD_BODY}$`);
+const SCENE_TOKEN_ID_RE = new RegExp(`^tk_${CROCKFORD_BODY}$`);
+const HEX64_RE = /^[0-9a-f]{64}$/;
+
+function isPartyId(value) {
+  return typeof value === 'string' && PARTY_ID_RE.test(value);
+}
+function isMemberId(value) {
+  return typeof value === 'string' && MEMBER_ID_RE.test(value);
+}
+function isGrantId(value) {
+  return typeof value === 'string' && GRANT_ID_RE.test(value);
+}
+function isSceneId(value) {
+  return typeof value === 'string' && SCENE_ID_RE.test(value);
+}
+function isScenePrimitiveId(value) {
+  return typeof value === 'string' && SCENE_PRIMITIVE_ID_RE.test(value);
+}
+function isSceneTokenId(value) {
+  return typeof value === 'string' && SCENE_TOKEN_ID_RE.test(value);
+}
+function readRevisionField(record) {
+  if (!isRecord(record)) return 0;
+  const value = record.rev;
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 0;
+  const integer = Math.trunc(value);
+  return integer > 0 ? integer : 0;
+}
+
+function normalizeLogin(value) {
+  return String(value ?? '')
+    .toLowerCase()
+    .trim();
+}
+
+function defaultDisplayName(login) {
+  return normalizeLogin(login).split('@')[0];
+}
+
+function safeText(value, max = 40) {
+  if (typeof value !== 'string') return '';
+  const cleaned = value.replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
+  return cleaned.length > max ? `${cleaned.slice(0, max)}…` : cleaned;
+}
+
+// ── ключ invite/display и производные (сверено с invite-crypto/display) ──────
+
+function parseInviteKey(raw, label) {
+  const value = String(raw).trim();
+  if (value === '') {
+    throw new CliError(`${label} пуст: нужен base64 от 32 байт.`);
+  }
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(value)) {
+    throw new CliError(
+      `${label} должен быть base64 (32 байта); значение не печатается.`,
+    );
+  }
+  const key = Buffer.from(value, 'base64');
+  if (key.length !== 32) {
+    throw new CliError(`${label} должен быть base64 ровно от 32 байт.`);
+  }
+  return key;
+}
+
+function hmacSha256(key, text) {
+  return crypto.createHmac('sha256', key).update(text).digest();
+}
+
+function sha256Hex(text) {
+  return crypto.createHash('sha256').update(text, 'utf8').digest('hex');
+}
+
+/** `crockfordFromDigest` из storage/entity-ids.ts: байт digest → символ. */
+function crockfordFromDigest(digest, length) {
+  let body = '';
+  for (let index = 0; index < length; index += 1) {
+    body += CROCKFORD_ALPHABET[digest[index] % CROCKFORD_ALPHABET.length];
+  }
+  return body;
+}
+
+/** `crockfordFromDigest(...).match(/.{4}/g).join('-')` из display/link.ts. */
+function groupDisplayToken(body) {
+  return body.match(/.{4}/g).join('-');
+}
+
+/** Хэш производного common-кода приглашения (invite-crypto.ts). */
+function derivedInviteHash(inviteKey, partyId, createdAt) {
+  const digest = hmacSha256(
+    inviteKey,
+    `party-invite:code:${partyId}:${createdAt}`,
+  );
+  const code = crockfordFromDigest(digest, 8);
+  return hmacSha256(inviteKey, `party-invite:${code}`).toString('hex');
+}
+
+/** Хэш производного display-токена (display/link.ts). */
+function derivedDisplayHash(displayKey, partyId, createdAt) {
+  const digest = hmacSha256(
+    displayKey,
+    `display:token:${partyId}:${createdAt}`,
+  );
+  const token = groupDisplayToken(crockfordFromDigest(digest, 16));
+  return sha256Hex(token);
+}
+
+async function resolveInviteKeys(options) {
+  const result = {
+    source: 'none',
+    inviteKey: null,
+    displayKey: null,
+  };
+
+  let base = null;
+  if (options.inviteKey !== null) {
+    base = parseInviteKey(options.inviteKey, '--invite-key');
+    result.source = 'cli';
+  } else if (process.env.DCS_INVITE_KEY?.trim()) {
+    base = parseInviteKey(process.env.DCS_INVITE_KEY, 'DCS_INVITE_KEY');
+    result.source = 'env';
+  }
+
+  if (base) {
+    result.inviteKey = base;
+    result.displayKey = hmacSha256(base, 'display:key');
+    return result;
+  }
+
+  // Секрет сессии: как runtime (DCS_SESSION_SECRET важнее файла), но только
+  // чтение — файл не создаётся и не изменяется.
+  let sessionSecret = process.env.DCS_SESSION_SECRET?.trim() || '';
+  if (sessionSecret) {
+    result.source = 'env-session-secret';
+  } else {
+    try {
+      sessionSecret = (
+        await fs.readFile(options.sessionSecretPath, 'utf8')
+      ).trim();
+      if (sessionSecret) result.source = 'session-secret-file';
+    } catch (error) {
+      if (error?.code !== 'ENOENT') {
+        // Недоступный секрет не роняем сразу: ошибка понадобится только если
+        // в данных есть invite/display, требующие классификации.
+        result.readError = error?.code ?? 'read-error';
+      }
+    }
+  }
+
+  if (!sessionSecret) return result;
+
+  result.inviteKey = hmacSha256(
+    Buffer.from(sessionSecret, 'utf8'),
+    'party-invite:key',
+  );
+  result.displayKey = hmacSha256(
+    Buffer.from(sessionSecret, 'utf8'),
+    'display:key',
+  );
+  return result;
+}
+
+// ── scrypt для plaintext recovery-фразы (формат security/scrypt.ts) ──────────
+
+function normalizePhrase(value) {
+  if (typeof value !== 'string') return '';
+  return value
+    .toLowerCase()
+    .normalize('NFC')
+    .trim()
+    .split(/\s+/)
+    .filter((word) => word.length > 0)
+    .join(' ');
+}
+
+/**
+ * Тот же формат, что `hashSecret(normalizePhrase(phrase))`:
+ * `scrypt$32768$8$1$<salt16 base64url>$<key32 base64url>`.
+ */
+function hashRecoveryPhrase(phrase) {
+  const normalized = normalizePhrase(phrase);
+  const salt = crypto.randomBytes(16);
+  const derived = crypto.scryptSync(normalized, salt, 32, {
+    N: SCRYPT_N,
+    r: SCRYPT_R,
+    p: SCRYPT_P,
+    maxmem: SCRYPT_MAXMEM,
+  });
+  return [
+    'scrypt',
+    SCRYPT_N,
+    SCRYPT_R,
+    SCRYPT_P,
+    salt.toString('base64url'),
+    derived.toString('base64url'),
+  ].join('$');
+}
+
+// ── замороженный конвертер сцены v1 и проверка v3 ────────────────────────────
+//
+// Взято из 0.48 (src/lib/scene/validation/index.ts) и заморожено: после
+// baseline рантайм читает только v3, а v1 умеет переводить только скрипт.
+
+const SCENE_LIMITS = {
+  primitivesPerScene: 300,
+  tokensPerScene: 64,
+  pointsPerPrimitive: 64,
+  minPointsPerPrimitive: 2,
+  totalPointsPerScene: 600,
+  nameChars: 80,
+  labelChars: 80,
+  gridMinCols: 4,
+  gridMaxCols: 24,
+  gridMinRows: 4,
+  gridMaxRows: 24,
+  cellSizeMin: 1,
+  cellSizeMax: 100,
+  opacityMin: 0.05,
+  opacityMax: 1,
+  labelSizeMin: 0.5,
+  labelSizeMax: 3,
+  dashSpacingMin: 1,
+  dashSpacingMax: 10,
+  strokeWidthMin: 0.1,
+  strokeWidthMax: 2,
+  manualVitalsMax: 9999,
+};
+
+const SCENE_SHAPE_ROLES = new Set([
+  'floor',
+  'wall',
+  'door',
+  'water',
+  'hazard',
+  'decor',
+]);
+const SCENE_GEOMETRY_KINDS = new Set([
+  'rect',
+  'ellipse',
+  'polygon',
+  'polyline',
+]);
+const SCENE_TOKEN_KINDS = new Set(['pc', 'npc', 'enemy']);
+const SCENE_UNITS = new Set(['ft', 'm']);
+const SCENE_BACKGROUNDS = new Set(['stone-dark', 'paper', 'none']);
+
+function isSnappedCoordinate(value, max) {
+  return (
+    typeof value === 'number' &&
+    Number.isFinite(value) &&
+    value >= 0 &&
+    value <= max &&
+    Number.isInteger(Math.round(value * 2))
+  );
+}
+
+function isExtent(value, max) {
+  return (
+    typeof value === 'number' &&
+    Number.isFinite(value) &&
+    value >= 0.5 &&
+    value <= max &&
+    Number.isInteger(Math.round(value * 2))
+  );
+}
+
+/**
+ * Замороженная `migratePrimitiveV1`: floor/water/hazard (и decor) → polygon,
+ * wall/door → polyline, label → label. Неизвестный тип v1 не угадывается —
+ * ошибка, чтобы не потерять примитив молча.
+ */
+function migratePrimitiveV1(value) {
+  if (!isRecord(value)) {
+    throw new UpgradeError('примитив v1 не объект');
+  }
+  if (value.type === 'label') {
+    return {
+      id: value.id,
+      kind: 'label',
+      x: value.x,
+      y: value.y,
+      text: value.text,
+      opacity: 1,
+    };
+  }
+  const role = value.type;
+  if (typeof role !== 'string') {
+    throw new UpgradeError('примитив v1 без типа');
+  }
+  if (role === 'wall' || role === 'door') {
+    return {
+      id: value.id,
+      role,
+      kind: 'polyline',
+      points: value.points,
+      opacity: 1,
+      ...(value.label === undefined ? {} : { label: value.label }),
+    };
+  }
+  if (
+    role === 'floor' ||
+    role === 'water' ||
+    role === 'hazard' ||
+    role === 'decor'
+  ) {
+    return {
+      id: value.id,
+      role,
+      kind: 'polygon',
+      points: value.points,
+      opacity: 1,
+      ...(value.label === undefined ? {} : { label: value.label }),
+    };
+  }
+  throw new UpgradeError('неизвестный тип примитива v1');
+}
+
+/** Проверить, что объект проходит замороженную проверку сцены v3. */
+function validateSceneV3(value) {
+  try {
+    if (!isRecord(value)) return 'сцена не объект';
+    if (value.v !== SCENE_TARGET_VERSION) return 'v != 3';
+    if (!isSceneId(value.id)) return 'id сцены невалиден';
+    if (typeof value.name !== 'string' || value.name.trim() === '') {
+      return 'name обязателен';
+    }
+    if (value.name.trim().length > SCENE_LIMITS.nameChars) {
+      return 'name длиннее лимита';
+    }
+    const grid = value.grid;
+    if (!isRecord(grid)) return 'grid не объект';
+    if (
+      !Number.isInteger(grid.cols) ||
+      grid.cols < SCENE_LIMITS.gridMinCols ||
+      grid.cols > SCENE_LIMITS.gridMaxCols ||
+      !Number.isInteger(grid.rows) ||
+      grid.rows < SCENE_LIMITS.gridMinRows ||
+      grid.rows > SCENE_LIMITS.gridMaxRows
+    ) {
+      return 'grid.cols/rows вне диапазона';
+    }
+    if (!SCENE_UNITS.has(grid.unit)) return 'grid.unit не поддерживается';
+    if (
+      !Number.isInteger(grid.size) ||
+      grid.size < SCENE_LIMITS.cellSizeMin ||
+      grid.size > SCENE_LIMITS.cellSizeMax
+    ) {
+      return 'grid.size вне диапазона';
+    }
+    if (!SCENE_BACKGROUNDS.has(value.background)) {
+      return 'background не поддерживается';
+    }
+    if (!Array.isArray(value.primitives)) return 'primitives не массив';
+    if (value.primitives.length > SCENE_LIMITS.primitivesPerScene) {
+      return 'primitives длиннее лимита';
+    }
+
+    const primitiveIds = new Set();
+    let totalPoints = 0;
+    for (const [index, raw] of value.primitives.entries()) {
+      const where = `primitive #${index + 1}`;
+      if (!isRecord(raw)) return `${where}: не объект`;
+      if (!isScenePrimitiveId(raw.id)) return `${where}: id невалиден`;
+      if (primitiveIds.has(raw.id)) return `${where}: дублирующийся id`;
+      primitiveIds.add(raw.id);
+
+      const opacity = raw.opacity === undefined ? 1 : raw.opacity;
+      if (
+        typeof opacity !== 'number' ||
+        !Number.isFinite(opacity) ||
+        opacity < SCENE_LIMITS.opacityMin ||
+        opacity > SCENE_LIMITS.opacityMax
+      ) {
+        return `${where}: opacity вне диапазона`;
+      }
+
+      if (raw.kind === 'label') {
+        if (!isSnappedCoordinate(raw.x, grid.cols)) {
+          return `${where}: label.x вне сетки`;
+        }
+        if (!isSnappedCoordinate(raw.y, grid.rows)) {
+          return `${where}: label.y вне сетки`;
+        }
+        if (typeof raw.text !== 'string' || raw.text.trim() === '') {
+          return `${where}: label.text обязателен`;
+        }
+        if (raw.text.trim().length > SCENE_LIMITS.labelChars) {
+          return `${where}: label.text длиннее лимита`;
+        }
+        if (raw.size !== undefined) {
+          if (
+            typeof raw.size !== 'number' ||
+            !Number.isFinite(raw.size) ||
+            raw.size < SCENE_LIMITS.labelSizeMin ||
+            raw.size > SCENE_LIMITS.labelSizeMax
+          ) {
+            return `${where}: label.size вне диапазона`;
+          }
+        }
+        continue;
+      }
+
+      if (!SCENE_GEOMETRY_KINDS.has(raw.kind)) {
+        return `${where}: kind геометрии не поддерживается`;
+      }
+      if (!SCENE_SHAPE_ROLES.has(raw.role)) {
+        return `${where}: role не поддерживается`;
+      }
+      if (raw.dash !== undefined && typeof raw.dash !== 'boolean') {
+        return `${where}: dash не булев`;
+      }
+      if (raw.dashSpacing !== undefined) {
+        if (
+          typeof raw.dashSpacing !== 'number' ||
+          !Number.isFinite(raw.dashSpacing) ||
+          raw.dashSpacing < SCENE_LIMITS.dashSpacingMin ||
+          raw.dashSpacing > SCENE_LIMITS.dashSpacingMax
+        ) {
+          return `${where}: dashSpacing вне диапазона`;
+        }
+      }
+      if (raw.label !== undefined) {
+        if (
+          typeof raw.label !== 'string' ||
+          raw.label.trim().length > SCENE_LIMITS.labelChars
+        ) {
+          return `${where}: label невалиден`;
+        }
+      }
+
+      if (raw.kind === 'rect') {
+        if (
+          !isSnappedCoordinate(raw.x, grid.cols - 0.5) ||
+          !isSnappedCoordinate(raw.y, grid.rows - 0.5)
+        ) {
+          return `${where}: rect.x/y вне сетки`;
+        }
+        if (
+          !isExtent(raw.w, grid.cols - raw.x) ||
+          !isExtent(raw.h, grid.rows - raw.y)
+        ) {
+          return `${where}: rect.w/h вне допустимого диапазона`;
+        }
+        totalPoints += 4;
+        continue;
+      }
+      if (raw.kind === 'ellipse') {
+        if (
+          !isSnappedCoordinate(raw.cx, grid.cols) ||
+          !isSnappedCoordinate(raw.cy, grid.rows)
+        ) {
+          return `${where}: ellipse.cx/cy вне сетки`;
+        }
+        const maxRx = Math.min(raw.cx, grid.cols - raw.cx) || grid.cols;
+        const maxRy = Math.min(raw.cy, grid.rows - raw.cy) || grid.rows;
+        if (!isExtent(raw.rx, maxRx) || !isExtent(raw.ry, maxRy)) {
+          return `${where}: ellipse.rx/ry вне допустимого диапазона`;
+        }
+        if (
+          raw.cx - raw.rx < 0 ||
+          raw.cx + raw.rx > grid.cols ||
+          raw.cy - raw.ry < 0 ||
+          raw.cy + raw.ry > grid.rows
+        ) {
+          return `${where}: ellipse выходит за сетку`;
+        }
+        totalPoints += 4;
+        continue;
+      }
+
+      // polygon / polyline
+      if (!Array.isArray(raw.points)) return `${where}: points не массив`;
+      const minPoints =
+        raw.kind === 'polygon' ? 3 : SCENE_LIMITS.minPointsPerPrimitive;
+      if (
+        raw.points.length < minPoints ||
+        raw.points.length > SCENE_LIMITS.pointsPerPrimitive
+      ) {
+        return `${where}: points вне диапазона`;
+      }
+      for (const point of raw.points) {
+        if (
+          !isRecord(point) ||
+          !isSnappedCoordinate(point.x, grid.cols) ||
+          !isSnappedCoordinate(point.y, grid.rows)
+        ) {
+          return `${where}: точка вне сетки`;
+        }
+      }
+      totalPoints += raw.points.length;
+      if (raw.kind === 'polygon' && raw.holes !== undefined) {
+        if (!Array.isArray(raw.holes)) return `${where}: holes не массив`;
+        if (raw.holes.length > SCENE_LIMITS.pointsPerPrimitive) {
+          return `${where}: holes длиннее лимита`;
+        }
+        for (const ring of raw.holes) {
+          if (!Array.isArray(ring)) return `${where}: holes кольцо не массив`;
+          if (
+            ring.length < 3 ||
+            ring.length > SCENE_LIMITS.pointsPerPrimitive
+          ) {
+            return `${where}: holes кольцо вне диапазона`;
+          }
+          for (const point of ring) {
+            if (
+              !isRecord(point) ||
+              !isSnappedCoordinate(point.x, grid.cols) ||
+              !isSnappedCoordinate(point.y, grid.rows)
+            ) {
+              return `${where}: точка holes вне сетки`;
+            }
+          }
+          totalPoints += ring.length;
+        }
+      } else if (raw.kind !== 'polygon' && raw.holes !== undefined) {
+        return `${where}: holes допустимы только у polygon`;
+      }
+      if (raw.kind === 'polyline' && raw.width !== undefined) {
+        if (
+          typeof raw.width !== 'number' ||
+          !Number.isFinite(raw.width) ||
+          raw.width < SCENE_LIMITS.strokeWidthMin ||
+          raw.width > SCENE_LIMITS.strokeWidthMax
+        ) {
+          return `${where}: polyline.width вне диапазона`;
+        }
+      } else if (raw.kind !== 'polyline' && raw.width !== undefined) {
+        return `${where}: width допустим только у polyline`;
+      }
+    }
+    if (totalPoints > SCENE_LIMITS.totalPointsPerScene) {
+      return 'суммарное число точек сцены больше лимита';
+    }
+
+    if (!Array.isArray(value.tokens)) return 'tokens не массив';
+    if (value.tokens.length > SCENE_LIMITS.tokensPerScene) {
+      return 'tokens длиннее лимита';
+    }
+    const tokenIds = new Set();
+    for (const [index, raw] of value.tokens.entries()) {
+      const where = `token #${index + 1}`;
+      if (!isRecord(raw)) return `${where}: не объект`;
+      if (!isSceneTokenId(raw.id)) return `${where}: id невалиден`;
+      if (tokenIds.has(raw.id)) return `${where}: дублирующийся id`;
+      tokenIds.add(raw.id);
+      if (!SCENE_TOKEN_KINDS.has(raw.kind)) {
+        return `${where}: kind не поддерживается`;
+      }
+      if (raw.size !== 1 && raw.size !== 2 && raw.size !== 3) {
+        return `${where}: size должен быть 1, 2 или 3`;
+      }
+      if (
+        !isSnappedCoordinate(raw.x, grid.cols - raw.size) ||
+        !isSnappedCoordinate(raw.y, grid.rows - raw.size)
+      ) {
+        return `${where}: x/y вне сетки`;
+      }
+      if (raw.memberId !== undefined) {
+        if (raw.kind !== 'pc') return `${where}: memberId только у pc`;
+        if (!isMemberId(raw.memberId)) return `${where}: memberId невалиден`;
+      }
+      if (raw.characterId !== undefined && !isSafeId(raw.characterId)) {
+        return `${where}: characterId невалиден`;
+      }
+      if (raw.visible !== undefined && typeof raw.visible !== 'boolean') {
+        return `${where}: visible не булев`;
+      }
+      if (raw.showHp !== undefined && typeof raw.showHp !== 'boolean') {
+        return `${where}: showHp не булев`;
+      }
+      if (raw.opacity !== undefined) {
+        if (
+          typeof raw.opacity !== 'number' ||
+          !Number.isFinite(raw.opacity) ||
+          raw.opacity < SCENE_LIMITS.opacityMin ||
+          raw.opacity > SCENE_LIMITS.opacityMax
+        ) {
+          return `${where}: opacity вне диапазона`;
+        }
+      }
+      if (raw.manualVitals !== undefined) {
+        const vitals = raw.manualVitals;
+        if (!isRecord(vitals)) return `${where}: manualVitals не объект`;
+        if (
+          !Number.isInteger(vitals.current) ||
+          vitals.current < 0 ||
+          vitals.current > SCENE_LIMITS.manualVitalsMax ||
+          !Number.isInteger(vitals.max) ||
+          vitals.max < 1 ||
+          vitals.max > SCENE_LIMITS.manualVitalsMax ||
+          vitals.current > vitals.max
+        ) {
+          return `${where}: manualVitals вне диапазона`;
+        }
+      }
+      if (typeof raw.label !== 'string' || raw.label.trim() === '') {
+        return `${where}: label обязателен`;
+      }
+      if (raw.label.trim().length > SCENE_LIMITS.labelChars) {
+        return `${where}: label длиннее лимита`;
+      }
+    }
+
+    if (!Number.isInteger(value.rev) || value.rev < 1) {
+      return 'rev сцены невалиден';
+    }
+    if (!isValidDate(value.createdAt) || !isValidDate(value.updatedAt)) {
+      return 'даты сцены невалидны';
+    }
+    if (
+      value.visibleToPlayers !== undefined &&
+      typeof value.visibleToPlayers !== 'boolean'
+    ) {
+      return 'visibleToPlayers не булев';
+    }
+    if (value.folder !== undefined && value.folder !== null) {
+      if (typeof value.folder !== 'string') return 'folder не строка';
+      if ([...value.folder.trim()].length > 40) {
+        return 'folder длиннее лимита';
+      }
+    }
+    if (value.initiative !== undefined) {
+      const initiative = value.initiative;
+      if (!isRecord(initiative)) return 'initiative не объект';
+      if (typeof initiative.enabled !== 'boolean') {
+        return 'initiative.enabled не булев';
+      }
+      if (
+        !Number.isInteger(initiative.round) ||
+        initiative.round < 1 ||
+        initiative.round > 999
+      ) {
+        return 'initiative.round вне диапазона';
+      }
+      if (!Array.isArray(initiative.entries)) {
+        return 'initiative.entries не массив';
+      }
+      if (initiative.entries.length > SCENE_LIMITS.tokensPerScene) {
+        return 'initiative.entries длиннее лимита';
+      }
+      const seen = new Set();
+      for (const entry of initiative.entries) {
+        if (!isRecord(entry)) return 'элемент initiative не объект';
+        if (!isSceneTokenId(entry.tokenId))
+          return 'initiative tokenId невалиден';
+        if (!tokenIds.has(entry.tokenId)) {
+          return 'initiative ссылается на неизвестный токен';
+        }
+        if (seen.has(entry.tokenId)) return 'дублирующийся токен в initiative';
+        seen.add(entry.tokenId);
+        if (
+          !Number.isInteger(entry.value) ||
+          entry.value < -999 ||
+          entry.value > 999
+        ) {
+          return 'initiative.value вне диапазона';
+        }
+      }
+      const turn = initiative.turnTokenId ?? null;
+      if (turn !== null) {
+        if (!isSceneTokenId(turn)) return 'initiative.turnTokenId невалиден';
+        if (!seen.has(turn)) return 'initiative.turnTokenId не в entries';
+      }
+    }
+    return null;
+  } catch (error) {
+    return `внутренняя ошибка проверки сцены (${error?.name ?? 'Error'})`;
+  }
+}
+
+// ── профиль: 8 → 9 ──────────────────────────────────────────────────────────
+
+function convertProfile(raw, context) {
+  if (!isRecord(raw)) throw new UpgradeError('профиль не объект');
+  const version = raw.schemaVersion;
+  if (version === PROFILE_TARGET_VERSION) {
+    return { type: 'noop', version };
+  }
+  if (typeof version !== 'number' || !Number.isInteger(version)) {
+    throw new UpgradeError('schemaVersion профиля отсутствует или нечисловая');
+  }
+  if (version < PROFILE_INPUT_VERSION) {
+    throw new UpgradeError(
+      `версия профиля ${version} ниже входной 0.48 (${PROFILE_INPUT_VERSION}); сначала обновите до 0.48`,
+    );
+  }
+  if (version > PROFILE_TARGET_VERSION) {
+    throw new UpgradeError(
+      `версия профиля ${version} новее поддерживаемой ${PROFILE_TARGET_VERSION}`,
+    );
+  }
+  if (version !== PROFILE_INPUT_VERSION) {
+    throw new UpgradeError(
+      `версия профиля ${version} не является входной 0.48 (${PROFILE_INPUT_VERSION})`,
+    );
+  }
+
+  if (typeof raw.uid !== 'string' || !isUid(raw.uid)) {
+    throw new UpgradeError('uid профиля отсутствует или не UUID');
+  }
+  if (!context.shadow && raw.uid !== context.dirUid) {
+    throw new UpgradeError('uid в user.json не совпадает с именем каталога');
+  }
+
+  const next = { ...raw };
+  const removedFields = [];
+
+  // 1. Логин: username, а при его отсутствии — email (нормализация normalizeLogin).
+  const rawUsername = typeof next.username === 'string' ? next.username : '';
+  let login = normalizeLogin(rawUsername);
+  let emailToUsername = false;
+  let usernameNormalized = false;
+  if (!login && typeof next.email === 'string' && next.email.trim() !== '') {
+    const fromEmail = normalizeLogin(next.email);
+    if (fromEmail) {
+      login = fromEmail;
+      next.username = fromEmail;
+      emailToUsername = true;
+    }
+  }
+  if (!login) {
+    throw new UpgradeError('нет логина: ни username, ни email');
+  }
+  if (!emailToUsername) {
+    if (next.username !== login) {
+      usernameNormalized = true;
+      next.username = login;
+    }
+  }
+
+  // 2. Legacy-поля провенанса и старый email.
+  for (const field of PROFILE_LEGACY_FIELDS) {
+    if (Object.prototype.hasOwnProperty.call(next, field)) {
+      delete next[field];
+      removedFields.push(field);
+    }
+  }
+
+  // 3. Креды: passwordHash не трогаем (sha256/scrypt как есть).
+  if (typeof next.passwordHash !== 'string' || next.passwordHash === '') {
+    context.addWarning(
+      context.relPath,
+      'нет passwordHash — вход по паролю не настроен',
+    );
+  }
+
+  // 4. recoveryPhrase: plaintext → scrypt; scrypt не трогаем.
+  let hashedRecoveryPhrase = false;
+  let recoverySkipped = false;
+  if (next.recoveryPhrase !== undefined && next.recoveryPhrase !== null) {
+    if (typeof next.recoveryPhrase !== 'string') {
+      throw new UpgradeError('recoveryPhrase не строка');
+    }
+    if (next.recoveryPhrase !== '') {
+      if (next.recoveryPhrase.startsWith('scrypt$')) {
+        recoverySkipped = true;
+      } else {
+        next.recoveryPhrase = hashRecoveryPhrase(next.recoveryPhrase);
+        hashedRecoveryPhrase = true;
+      }
+    }
+  }
+
+  // 5. Дозаполнить обязательные поля шаблона v9 (как normalizeStoredUser) и
+  //    обновить служебные даты. Значения существующих полей не перетираем.
+  const defaultsFilled = [];
+  if (typeof next.displayName !== 'string' || !next.displayName.trim()) {
+    next.displayName = defaultDisplayName(login || raw.uid);
+    defaultsFilled.push('displayName');
+  }
+  if (next.role !== 'admin' && next.role !== 'user') {
+    next.role = 'user';
+    defaultsFilled.push('role');
+  }
+  if (typeof next.isBlocked !== 'boolean') {
+    next.isBlocked = false;
+    defaultsFilled.push('isBlocked');
+  }
+  if (!next.createdAt) {
+    next.createdAt = context.mtimeIso;
+    defaultsFilled.push('createdAt');
+  }
+  if (typeof next.emailOtpEnabled !== 'boolean') {
+    next.emailOtpEnabled = false;
+    defaultsFilled.push('emailOtpEnabled');
+  }
+  next.schemaVersion = PROFILE_TARGET_VERSION;
+  next.updatedAt = context.nowIso;
+
+  return {
+    type: 'change',
+    data: next,
+    fromVersion: PROFILE_INPUT_VERSION,
+    toVersion: PROFILE_TARGET_VERSION,
+    details: {
+      removedFields,
+      emailToUsername,
+      usernameNormalized,
+      hashedRecoveryPhrase,
+      recoveryPreserved: recoverySkipped,
+      defaultsFilled,
+      backup: `${context.relPath}.bak`,
+    },
+  };
+}
+
+// ── листы: 3/10/8/4 → 4/11/9/5 ──────────────────────────────────────────────
+
+/** Legacy-выборы DH1: advancedPath/alternatePath → { forkId: nodeId }. */
+function legacyRankChoices(careerPath, advancedPath, alternatePath) {
+  const table =
+    typeof careerPath === 'string'
+      ? DH1_LEGACY_RANK_CHOICES[careerPath]
+      : undefined;
+  const choices = {};
+  if (!table) return choices;
+  if (typeof advancedPath === 'string' && table.advanced[advancedPath]) {
+    const [forkId, nodeId] = table.advanced[advancedPath];
+    choices[forkId] = nodeId;
+  }
+  if (typeof alternatePath === 'string' && table.alternate[alternatePath]) {
+    const [forkId, nodeId] = table.alternate[alternatePath];
+    choices[forkId] = nodeId;
+  }
+  return choices;
+}
+
+function convertSheet(raw, context) {
+  if (!isRecord(raw)) throw new UpgradeError('лист не объект');
+
+  const declared = raw.systemId;
+  if (typeof declared !== 'string' || declared.trim() === '') {
+    throw new UpgradeError('нет systemId — лист не классифицируется');
+  }
+  const systemId = declared;
+  const spec = SHEET_VERSIONS[systemId];
+  if (!spec) {
+    throw new UpgradeError(
+      `неизвестный systemId «${safeText(systemId)}» — вход только 0.48`,
+    );
+  }
+
+  const version = raw.schemaVersion;
+  if (version === spec.target) {
+    return { type: 'noop', version, systemId };
+  }
+  if (version === spec.input) {
+    // ниже — преобразование
+  } else if (typeof version !== 'number' || !Number.isInteger(version)) {
+    throw new UpgradeError('schemaVersion листа отсутствует или нечисловая');
+  } else if (version < spec.input) {
+    throw new UpgradeError(
+      `schemaVersion ${version} ниже входной 0.48 (${spec.input}); сначала обновите до 0.48`,
+    );
+  } else if (version > spec.target) {
+    throw new UpgradeError(
+      `schemaVersion ${version} новее поддерживаемой ${spec.target}`,
+    );
+  } else {
+    throw new UpgradeError(
+      `schemaVersion ${version} не является входной 0.48 (${spec.input})`,
+    );
+  }
+
+  const next = { ...raw };
+  const removedFields = [];
+  for (const field of SHEET_LEGACY_FIELDS) {
+    if (Object.prototype.hasOwnProperty.call(next, field)) {
+      delete next[field];
+      removedFields.push(field);
+    }
+  }
+
+  let rankChoicesDetails = null;
+  if (systemId === 'dh1') {
+    const careerPath = next.careerPath;
+    const advancedPath = next.advancedPath;
+    const alternatePath = next.alternatePath;
+    const legacy = legacyRankChoices(careerPath, advancedPath, alternatePath);
+    let droppedNonString = 0;
+    const existing = {};
+    if (isRecord(next.rankChoices)) {
+      for (const [forkId, nodeId] of Object.entries(next.rankChoices)) {
+        if (typeof nodeId === 'string') existing[forkId] = nodeId;
+        else droppedNonString += 1;
+      }
+    } else if (next.rankChoices !== undefined) {
+      context.addWarning(
+        context.relPath,
+        'rankChoices не объект — заменён картой из legacy-путей',
+      );
+    }
+    // Как migrateDh1V8toV9: сначала legacy, затем существующая карта
+    // перекрывает (осознанный выбор не перетирается).
+    const merged = { ...legacy };
+    for (const [forkId, nodeId] of Object.entries(existing)) {
+      merged[forkId] = nodeId;
+    }
+    const transferred = Object.keys(legacy).filter(
+      (forkId) => merged[forkId] === legacy[forkId],
+    ).length;
+    if (droppedNonString > 0) {
+      context.addWarning(
+        context.relPath,
+        `rankChoices: отброшено нестроковых значений — ${droppedNonString}`,
+      );
+    }
+    next.rankChoices = merged;
+    rankChoicesDetails = {
+      transferred,
+      keptExisting: Object.keys(existing).length,
+      total: Object.keys(merged).length,
+    };
+    for (const field of DH1_LEGACY_PATH_FIELDS) {
+      if (Object.prototype.hasOwnProperty.call(next, field)) {
+        delete next[field];
+        removedFields.push(field);
+      }
+    }
+  }
+
+  const revFrom = readRevisionField(raw);
+  const revTo = revFrom + 1;
+  next.schemaVersion = spec.target;
+  next.rev = revTo;
+
+  // Контроль результата: legacy-полей нет, версия/редакция на месте.
+  for (const field of SHEET_LEGACY_FIELDS) {
+    if (Object.prototype.hasOwnProperty.call(next, field)) {
+      throw new UpgradeError(`результат всё ещё содержит legacy-поле ${field}`);
+    }
+  }
+  if (systemId === 'dh1') {
+    if (!isRecord(next.rankChoices)) {
+      throw new UpgradeError('результат DH1 без карты rankChoices');
+    }
+    for (const [forkId, nodeId] of Object.entries(next.rankChoices)) {
+      if (typeof nodeId !== 'string') {
+        throw new UpgradeError(`rankChoices[${safeText(forkId)}] не строка`);
+      }
+    }
+  }
+  if (next.schemaVersion !== spec.target || next.systemId !== systemId) {
+    throw new UpgradeError('результат не прошёл проверку версии/редакции');
+  }
+
+  return {
+    type: 'change',
+    data: next,
+    fromVersion: spec.input,
+    toVersion: spec.target,
+    details: {
+      removedFields,
+      rankChoices: rankChoicesDetails,
+      revFrom,
+      revTo,
+      backup: `${context.relPath}.bak`,
+    },
+  };
+}
+
+// ── столы: 1 → 2, очистка invite/display ────────────────────────────────────
+
+function isValidInviteRecord(value) {
+  return (
+    isRecord(value) &&
+    typeof value.hash === 'string' &&
+    HEX64_RE.test(value.hash) &&
+    isValidDate(value.createdAt) &&
+    isValidDate(value.expiresAt) &&
+    isNonNegativeInt(value.uses) &&
+    Number.isInteger(value.maxUses) &&
+    value.maxUses >= 1 &&
+    value.maxUses <= 50
+  );
+}
+
+function isValidDisplayRecord(value) {
+  if (!isRecord(value)) return false;
+  if (typeof value.hash !== 'string' || !HEX64_RE.test(value.hash))
+    return false;
+  if (!isValidDate(value.createdAt)) return false;
+  if (
+    value.expiresAt !== null &&
+    value.expiresAt !== undefined &&
+    !isValidDate(value.expiresAt)
+  ) {
+    return false;
+  }
+  return true;
+}
+
+/** Общие проверки полей party.json (v1 и v2), без invite/display/initiative. */
+function validatePartyBase(raw) {
+  if (!isRecord(raw)) return 'не объект';
+  if (!isPartyId(raw.id)) return 'id не p_…';
+  if (!isUid(raw.ownerUid)) return 'ownerUid не uid';
+  if (typeof raw.name !== 'string' || !raw.name.trim())
+    return 'name обязателен';
+  if (raw.name.trim().length > 80) return 'name длиннее лимита';
+  if (raw.description !== undefined) {
+    if (typeof raw.description !== 'string') return 'description не строка';
+    if (raw.description.length > 500) return 'description длиннее лимита';
+  }
+  if (typeof raw.systemId !== 'string' || !raw.systemId.trim()) {
+    return 'systemId обязателен';
+  }
+  if (raw.systemId.trim().length > 64) return 'systemId длиннее лимита';
+  if (!isValidDate(raw.createdAt) || !isValidDate(raw.updatedAt)) {
+    return 'даты стола невалидны';
+  }
+  if (!isNonNegativeInt(raw.rev)) return 'rev невалиден';
+  if (!isNonNegativeInt(raw.grantsRev)) return 'grantsRev невалиден';
+  if (raw.scenesRev !== undefined && !isNonNegativeInt(raw.scenesRev)) {
+    return 'scenesRev невалиден';
+  }
+  if (!Array.isArray(raw.members) || raw.members.length === 0) {
+    return 'members пуст или не массив';
+  }
+  const memberIds = new Set();
+  const memberUids = new Set();
+  let ownerIsGm = false;
+  for (const [index, member] of raw.members.entries()) {
+    const where = `участник #${index + 1}`;
+    if (!isRecord(member)) return `${where}: не объект`;
+    if (!isMemberId(member.id)) return `${where}: id невалиден`;
+    if (!isUid(member.uid)) return `${where}: uid невалиден`;
+    if (member.role !== 'gm' && member.role !== 'player') {
+      return `${where}: role невалиден`;
+    }
+    if (typeof member.displayName !== 'string' || !member.displayName.trim()) {
+      return `${where}: displayName обязателен`;
+    }
+    if (member.displayName.trim().length > 80) {
+      return `${where}: displayName длиннее лимита`;
+    }
+    if (!isValidDate(member.joinedAt)) return `${where}: joinedAt невалиден`;
+    if (memberIds.has(member.id) || memberUids.has(member.uid)) {
+      return `${where}: дубль id/uid`;
+    }
+    memberIds.add(member.id);
+    memberUids.add(member.uid);
+    if (member.uid === raw.ownerUid && member.role === 'gm') ownerIsGm = true;
+  }
+  if (!ownerIsGm) return 'владелец не является gm';
+  if (raw.grants !== undefined && !Array.isArray(raw.grants)) {
+    return 'grants не массив';
+  }
+  if (Array.isArray(raw.grants)) {
+    for (const [index, grant] of raw.grants.entries()) {
+      const where = `грант #${index + 1}`;
+      if (!isRecord(grant)) return `${where}: не объект`;
+      if (!isGrantId(grant.id)) return `${where}: id невалиден`;
+      if (!memberIds.has(grant.memberId)) {
+        return `${where}: memberId не из состава`;
+      }
+      if (!isSafeId(grant.characterId)) {
+        return `${where}: characterId невалиден`;
+      }
+      if (grant.mode !== 'sheet' && grant.mode !== 'summary') {
+        return `${where}: mode невалиден`;
+      }
+      if (grant.kind !== 'pc' && grant.kind !== 'npc') {
+        return `${where}: kind невалиден`;
+      }
+      if (!isValidDate(grant.updatedAt)) return `${where}: updatedAt невалиден`;
+    }
+  }
+  return null;
+}
+
+function convertParty(raw, context) {
+  if (!isRecord(raw)) throw new UpgradeError('party.json не объект');
+  const version = raw.v;
+  if (version === PARTY_TARGET_VERSION) return { type: 'noop', version };
+  if (typeof version !== 'number' || !Number.isInteger(version)) {
+    throw new UpgradeError('версия стола отсутствует или нечисловая');
+  }
+  if (version < PARTY_INPUT_VERSION) {
+    throw new UpgradeError(
+      `версия стола ${version} ниже входной 0.48 (${PARTY_INPUT_VERSION})`,
+    );
+  }
+  if (version > PARTY_TARGET_VERSION) {
+    throw new UpgradeError(
+      `версия стола ${version} новее поддерживаемой ${PARTY_TARGET_VERSION}`,
+    );
+  }
+  if (version !== PARTY_INPUT_VERSION) {
+    throw new UpgradeError(
+      `версия стола ${version} не является входной 0.48 (${PARTY_INPUT_VERSION})`,
+    );
+  }
+
+  const baseProblem = validatePartyBase(raw);
+  if (baseProblem) {
+    throw new UpgradeError(`party.json v1 невалиден: ${baseProblem}`);
+  }
+
+  // Классификация invite/display: производные от ключа инстанса сохраняются,
+  // остальные (старые случайные/битые) очищаются. Без ключа не угадываем.
+  const needsKey = [];
+  const rawInvite = raw.invite;
+  if (isValidInviteRecord(rawInvite)) needsKey.push('invite');
+  const rawDisplay = raw.display;
+  if (isValidDisplayRecord(rawDisplay)) needsKey.push('display');
+  if (
+    needsKey.length > 0 &&
+    (!context.keys.inviteKey || !context.keys.displayKey)
+  ) {
+    throw new UpgradeError(
+      `${NO_KEY_MESSAGE}${context.keys.readError ? ` (чтение .session-secret: ${context.keys.readError})` : ''}`,
+    );
+  }
+
+  let inviteStatus = 'none';
+  if (rawInvite !== undefined && rawInvite !== null) {
+    if (isValidInviteRecord(rawInvite)) {
+      const expected = derivedInviteHash(
+        context.keys.inviteKey,
+        raw.id,
+        rawInvite.createdAt,
+      );
+      inviteStatus = expected === rawInvite.hash ? 'kept' : 'cleared';
+    } else {
+      inviteStatus = 'cleared';
+    }
+  }
+
+  let displayStatus = 'none';
+  if (rawDisplay !== undefined && rawDisplay !== null) {
+    if (isValidDisplayRecord(rawDisplay)) {
+      const expected = derivedDisplayHash(
+        context.keys.displayKey,
+        raw.id,
+        rawDisplay.createdAt,
+      );
+      displayStatus = expected === rawDisplay.hash ? 'kept' : 'cleared';
+    } else {
+      displayStatus = 'cleared';
+    }
+  }
+
+  if (
+    needsKey.length > 0 &&
+    inviteStatus !== 'kept' &&
+    displayStatus !== 'kept'
+  ) {
+    // Ключ мог не совпасть (смена секрета) или все записи старые: отличить
+    // одно от другого по хэшу нельзя, поэтому честно предупреждаем оператора.
+    context.addWarning(
+      context.relPath,
+      'ключ не подтверждён: ни одна invite/display-запись не совпала с производной; ' +
+        'не-производные записи очищены — проверьте --invite-key/DCS_INVITE_KEY/.session-secret',
+    );
+  }
+
+  const next = { ...raw };
+  const removedFields = [];
+  if (Object.prototype.hasOwnProperty.call(next, 'initiative')) {
+    delete next.initiative;
+    removedFields.push('initiative');
+  }
+  next.v = PARTY_TARGET_VERSION;
+  next.invite = inviteStatus === 'kept' ? rawInvite : null;
+  if (displayStatus === 'kept') {
+    next.display = rawDisplay;
+  } else {
+    delete next.display;
+  }
+  const revFrom = readRevisionField(raw);
+  const revTo = revFrom + 1;
+  next.rev = revTo;
+  next.updatedAt = context.nowIso;
+
+  const resultProblem = validatePartyBase(next);
+  if (resultProblem) {
+    throw new UpgradeError(`результат party v2 невалиден: ${resultProblem}`);
+  }
+  if (next.invite !== null && !isValidInviteRecord(next.invite)) {
+    throw new UpgradeError('результат party v2: invite невалиден');
+  }
+  if (next.display !== undefined && !isValidDisplayRecord(next.display)) {
+    throw new UpgradeError('результат party v2: display невалиден');
+  }
+
+  return {
+    type: 'change',
+    data: next,
+    fromVersion: PARTY_INPUT_VERSION,
+    toVersion: PARTY_TARGET_VERSION,
+    details: {
+      removedFields,
+      invite: inviteStatus,
+      display: displayStatus,
+      revFrom,
+      revTo,
+      backup: `${context.relPath}.bak`,
+    },
+  };
+}
+
+// ── контекст отчёта ─────────────────────────────────────────────────────────
+
+function createContext(options) {
+  return {
+    mode: options.mode,
+    dataDir: options.dataDir,
+    nowIso: new Date().toISOString(),
+    keys: null,
+    lock: { state: 'absent' },
+    counts: {
+      profiles: { scanned: 0, changed: 0, unchanged: 0 },
+      characters: { scanned: 0, changed: 0, unchanged: 0 },
+      scenes: { scanned: 0, changed: 0, unchanged: 0 },
+      parties: { scanned: 0, changed: 0, unchanged: 0 },
+      docs: { checked: 0, unchanged: 0 },
+      invites: { checked: 0, unchanged: 0 },
+      shares: { checked: 0, unchanged: 0 },
+      historyMarkers: 0,
+      bakFiles: 0,
+      changes: 0,
+      applied: 0,
+      skipped: 0,
+      warnings: 0,
+      errors: 0,
+    },
+    changes: [],
+    noops: [],
+    skipped: [],
+    warnings: [],
+    errors: [],
+    backup: null,
+  };
+}
+
+function addError(context, relPath, message) {
+  context.errors.push({ path: relPath, message });
+}
+
+function addWarning(context, relPath, message) {
+  context.warnings.push({ path: relPath, message });
+}
+
+function addSkip(context, relPath, reason) {
+  context.skipped.push({ path: relPath, reason });
+}
+
+function addNoop(context, kind, relPath, version) {
+  context.noops.push({ kind, path: relPath, version });
+  if (kind === 'profile') context.counts.profiles.unchanged += 1;
+  else if (kind === 'character') context.counts.characters.unchanged += 1;
+  else if (kind === 'scene') context.counts.scenes.unchanged += 1;
+  else if (kind === 'party') context.counts.parties.unchanged += 1;
+}
+
+function addChange(context, entry) {
+  context.changes.push(entry);
+  if (entry.kind === 'profile') context.counts.profiles.changed += 1;
+  else if (entry.kind === 'character') context.counts.characters.changed += 1;
+  else if (entry.kind === 'scene') context.counts.scenes.changed += 1;
+  else if (entry.kind === 'party') context.counts.parties.changed += 1;
+}
+
+function countScanned(context, kind) {
+  context.counts[kind].scanned += 1;
+}
+
+// ── обход data-dir (только чтение) ──────────────────────────────────────────
+
+function relPathOf(context, absPath) {
+  return path.relative(context.dataDir, absPath).split(path.sep).join('/');
+}
+
+function skipReasonFor(name, isDirectory) {
+  if (name.endsWith('.bak')) return '*.bak — резервная копия';
+  if (name.endsWith('.tmp')) return '*.tmp — временный файл';
+  if (name === 'meta.json' || name.endsWith('.meta.json')) {
+    return 'метаданные корзины — не изменяются';
+  }
+  if (SKIP_DIR_NAMES.has(name) && isDirectory) {
+    return 'служебный каталог — не изменяется';
+  }
+  if (SKIP_FILE_NAMES.has(name)) {
+    return 'секрет/служебный файл — не изменяется';
+  }
+  return 'вне схемы данных — пропущено';
+}
+
+function isSkippedName(name) {
+  return (
+    name.endsWith('.bak') ||
+    name.endsWith('.tmp') ||
+    name === 'meta.json' ||
+    name.endsWith('.meta.json') ||
+    SKIP_FILE_NAMES.has(name) ||
+    SKIP_DIR_NAMES.has(name)
+  );
+}
+
+async function readdirSorted(dir) {
+  const entries = await fs.readdir(dir, { withFileTypes: true });
+  return [...entries].sort((left, right) =>
+    left.name.localeCompare(right.name),
+  );
+}
+
+/** Прочитать JSON; ошибки чтения/разбора — в отчёт, без содержимого файла. */
+async function loadJson(context, absPath) {
+  const relPath = relPathOf(context, absPath);
+  let raw;
+  let stat;
+  try {
+    raw = await fs.readFile(absPath, 'utf8');
+    stat = await fs.stat(absPath);
+  } catch (error) {
+    addError(
+      context,
+      relPath,
+      `не удалось прочитать файл${error?.code ? ` (${error.code})` : ''}`,
+    );
+    return null;
+  }
+  let value;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    addError(context, relPath, 'файл не является валидным JSON');
+    return null;
+  }
+  return { value, stat, relPath };
+}
+
+function historyMarkerLine(nowIso) {
+  const nowMs = Date.parse(nowIso);
+  return JSON.stringify({
+    v: HISTORY_FORMAT_VERSION,
+    id: `${nowMs.toString(36)}-${crypto.randomBytes(3).toString('hex')}`,
+    at: nowIso,
+    source: 'migration',
+    changes: [],
+    summary: { changed: 0, added: 0, removed: 0, bulk: 0 },
+  });
+}
+
+async function planProfile(context, absPath, meta) {
+  countScanned(context, 'profiles');
+  const loaded = await loadJson(context, absPath);
+  if (!loaded) return;
+  const { value, stat, relPath } = loaded;
+  if (!isRecord(value)) {
+    addError(context, relPath, 'user.json не объект');
+    return;
+  }
+  try {
+    const result = convertProfile(value, {
+      relPath,
+      dirUid: meta.dirUid,
+      shadow: meta.shadow,
+      mtimeIso: stat.mtime.toISOString(),
+      nowIso: context.nowIso,
+      addWarning: (rel, message) => addWarning(context, rel, message),
+    });
+    if (result.type === 'noop') {
+      addNoop(context, 'profile', relPath, result.version);
+      return;
+    }
+    addChange(context, {
+      kind: 'profile',
+      path: relPath,
+      absPath,
+      data: result.data,
+      fromVersion: result.fromVersion,
+      toVersion: result.toVersion,
+      details: result.details,
+      applied: false,
+    });
+  } catch (error) {
+    addError(context, relPath, error?.message ?? 'профиль не преобразован');
+  }
+}
+
+async function planCharacter(context, absPath, meta) {
+  countScanned(context, 'characters');
+  const loaded = await loadJson(context, absPath);
+  if (!loaded) return;
+  const { value, relPath } = loaded;
+  if (!isRecord(value)) {
+    addError(context, relPath, 'лист не объект');
+    return;
+  }
+  try {
+    const result = convertSheet(value, {
+      relPath,
+      addWarning: (rel, message) => addWarning(context, rel, message),
+    });
+    if (result.type === 'noop') {
+      addNoop(context, 'character', relPath, result.version);
+      return;
+    }
+
+    // Маркер migration: в активном аккаунте дописывается всегда (каталог
+    // history создаётся при необходимости), в тени `.trash/users` — только
+    // если каталог history/ тени уже существует; иначе строка отчёта.
+    let historyPlan = null;
+    let historySkippedReason = null;
+    if (!isSafeId(meta.characterId)) {
+      historySkippedReason = 'id листа вне безопасного алфавита';
+    } else if (meta.shadow && !meta.hasHistoryDir) {
+      historySkippedReason = 'каталог history/ тени отсутствует';
+    } else {
+      historyPlan = {
+        absPath: path.join(
+          meta.userDir,
+          'history',
+          `${meta.characterId}.jsonl`,
+        ),
+        createDir: !meta.shadow,
+        markerLine: historyMarkerLine(context.nowIso),
+      };
+    }
+    if (historySkippedReason) {
+      result.details.historyMarker = 'skipped';
+      addWarning(
+        context,
+        relPath,
+        `маркер migration в history не добавлен: ${historySkippedReason}`,
+      );
+    } else {
+      result.details.historyMarker = meta.shadow ? 'shadow' : 'active';
+    }
+
+    addChange(context, {
+      kind: 'character',
+      path: relPath,
+      absPath,
+      data: result.data,
+      fromVersion: result.fromVersion,
+      toVersion: result.toVersion,
+      details: result.details,
+      history: historyPlan,
+      applied: false,
+    });
+  } catch (error) {
+    addError(context, relPath, error?.message ?? 'лист не преобразован');
+  }
+}
+
+async function planScene(context, absPath) {
+  countScanned(context, 'scenes');
+  const loaded = await loadJson(context, absPath);
+  if (!loaded) return;
+  const { value, relPath } = loaded;
+  if (!isRecord(value)) {
+    addError(context, relPath, 'сцена не объект');
+    return;
+  }
+  const version = value.v;
+  if (version === SCENE_TARGET_VERSION) {
+    addNoop(context, 'scene', relPath, version);
+    return;
+  }
+  try {
+    if (typeof version !== 'number' || !Number.isInteger(version)) {
+      throw new UpgradeError('версия сцены отсутствует или нечисловая');
+    }
+    if (version > SCENE_TARGET_VERSION) {
+      throw new UpgradeError(
+        `версия сцены ${version} новее поддерживаемой ${SCENE_TARGET_VERSION}`,
+      );
+    }
+    if (version < 1) {
+      throw new UpgradeError(
+        `версия сцены ${version} ниже входной (поддерживаются v1/v2 как вход 0.48 и v3)`,
+      );
+    }
+    if (version !== 1 && version !== 2) {
+      throw new UpgradeError(`версия сцены ${version} не поддерживается`);
+    }
+    if (!isValidDate(value.createdAt) || !isValidDate(value.updatedAt)) {
+      throw new UpgradeError('даты сцены отсутствуют или невалидны');
+    }
+    if (!Number.isInteger(value.rev) || value.rev < 1) {
+      throw new UpgradeError('rev сцены отсутствует или невалиден');
+    }
+    const revFrom = value.rev;
+    const revTo = revFrom + 1;
+    let next;
+    let primitivesConverted = 0;
+    if (version === 1) {
+      if (!Array.isArray(value.primitives)) {
+        throw new UpgradeError('primitives не массив');
+      }
+      const primitives = value.primitives.map((primitive, index) => {
+        try {
+          return migratePrimitiveV1(primitive);
+        } catch (error) {
+          throw new UpgradeError(
+            `примитив #${index + 1}: ${error?.message ?? 'неизвестный тип v1'}`,
+          );
+        }
+      });
+      primitivesConverted = primitives.length;
+      next = {
+        ...value,
+        primitives,
+        v: SCENE_TARGET_VERSION,
+        rev: revTo,
+        updatedAt: context.nowIso,
+      };
+    } else {
+      next = {
+        ...value,
+        v: SCENE_TARGET_VERSION,
+        rev: revTo,
+        updatedAt: context.nowIso,
+      };
+    }
+    const problem = validateSceneV3(next);
+    if (problem) {
+      throw new UpgradeError(`сцена не проходит проверку v3: ${problem}`);
+    }
+    addChange(context, {
+      kind: 'scene',
+      path: relPath,
+      absPath,
+      data: next,
+      fromVersion: version,
+      toVersion: SCENE_TARGET_VERSION,
+      details: {
+        fromVersion: version,
+        primitivesConverted,
+        revFrom,
+        revTo,
+        backup: `${relPath}.bak`,
+      },
+      applied: false,
+    });
+  } catch (error) {
+    addError(context, relPath, error?.message ?? 'сцена не преобразована');
+  }
+}
+
+async function planParty(context, absPath) {
+  countScanned(context, 'parties');
+  const loaded = await loadJson(context, absPath);
+  if (!loaded) return;
+  const { value, relPath } = loaded;
+  if (!isRecord(value)) {
+    addError(context, relPath, 'party.json не объект');
+    return;
+  }
+  try {
+    const result = convertParty(value, {
+      relPath,
+      keys: context.keys,
+      nowIso: context.nowIso,
+      addWarning: (rel, message) => addWarning(context, rel, message),
+    });
+    if (result.type === 'noop') {
+      addNoop(context, 'party', relPath, result.version);
+      return;
+    }
+    addChange(context, {
+      kind: 'party',
+      path: relPath,
+      absPath,
+      data: result.data,
+      fromVersion: result.fromVersion,
+      toVersion: result.toVersion,
+      details: result.details,
+      applied: false,
+    });
+  } catch (error) {
+    addError(context, relPath, error?.message ?? 'стол не преобразован');
+  }
+}
+
+async function checkDocsFile(context, absPath, fileName) {
+  const loaded = await loadJson(context, absPath);
+  if (!loaded) return;
+  const { value, relPath } = loaded;
+  context.counts.docs.checked += 1;
+  if (!isRecord(value)) {
+    addError(context, relPath, `${fileName} не объект`);
+    return;
+  }
+  const version = value.v;
+  if (version !== DOCS_FILE_VERSION) {
+    if (typeof version === 'number' && version > DOCS_FILE_VERSION) {
+      addError(
+        context,
+        relPath,
+        `версия ${fileName} ${version} новее поддерживаемой ${DOCS_FILE_VERSION}; файл не изменяется`,
+      );
+    } else {
+      addError(
+        context,
+        relPath,
+        `${fileName}: версия ${String(version)} не поддерживается (ожидается ${DOCS_FILE_VERSION})`,
+      );
+    }
+    return;
+  }
+  if (
+    !isNonNegativeInt(value.rev) ||
+    !isValidDate(value.updatedAt) ||
+    !Array.isArray(value.docs)
+  ) {
+    addError(context, relPath, `${fileName} v1 имеет невалидную структуру`);
+    return;
+  }
+  context.counts.docs.unchanged += 1;
+}
+
+async function checkInvitesFile(context, absPath) {
+  const loaded = await loadJson(context, absPath);
+  if (!loaded) return;
+  const { value, relPath } = loaded;
+  context.counts.invites.checked += 1;
+  if (!isRecord(value)) {
+    addError(context, relPath, 'invites.json не объект');
+    return;
+  }
+  const version = value.v;
+  if (version !== INVITES_FILE_VERSION) {
+    if (typeof version === 'number' && version > INVITES_FILE_VERSION) {
+      addError(
+        context,
+        relPath,
+        `версия invites.json ${version} новее поддерживаемой ${INVITES_FILE_VERSION}; файл не изменяется`,
+      );
+    } else {
+      addError(
+        context,
+        relPath,
+        `invites.json: версия ${String(version)} не поддерживается (ожидается ${INVITES_FILE_VERSION})`,
+      );
+    }
+    return;
+  }
+  if (!Array.isArray(value.invites)) {
+    addError(context, relPath, 'invites.json v1: invites не массив');
+    return;
+  }
+  context.counts.invites.unchanged += 1;
+}
+
+async function checkSharesFile(context, absPath) {
+  const loaded = await loadJson(context, absPath);
+  if (!loaded) return;
+  const { value, relPath } = loaded;
+  context.counts.shares.checked += 1;
+  if (!isRecord(value)) {
+    addError(context, relPath, 'shares.json не объект');
+    return;
+  }
+  const version = value.version;
+  if (version !== SHARES_FILE_VERSION) {
+    if (typeof version === 'number' && version > SHARES_FILE_VERSION) {
+      addError(
+        context,
+        relPath,
+        `версия shares.json ${version} новее поддерживаемой ${SHARES_FILE_VERSION}; файл не изменяется`,
+      );
+    } else {
+      addError(
+        context,
+        relPath,
+        `shares.json: версия ${String(version)} не поддерживается (ожидается ${SHARES_FILE_VERSION})`,
+      );
+    }
+    return;
+  }
+  if (!isRecord(value.shares)) {
+    addError(context, relPath, 'shares.json v1: shares не объект');
+    return;
+  }
+  let invalid = 0;
+  for (const [hash, record] of Object.entries(value.shares)) {
+    if (
+      !HEX64_RE.test(hash) ||
+      !isRecord(record) ||
+      !isUid(record.uid) ||
+      !isSafeId(record.characterId) ||
+      !isValidDate(record.createdAt) ||
+      !(record.expiresAt === null || isValidDate(record.expiresAt))
+    ) {
+      invalid += 1;
+    }
+  }
+  if (invalid > 0) {
+    addError(
+      context,
+      relPath,
+      `shares.json v1: невалидных записей — ${invalid}; файл не изменяется`,
+    );
+    return;
+  }
+  context.counts.shares.unchanged += 1;
+}
+
+async function scanCharactersDir(context, dir, meta) {
+  let entries;
+  try {
+    entries = await readdirSorted(dir);
+  } catch (error) {
+    addError(
+      context,
+      relPathOf(context, dir),
+      `не удалось прочитать каталог${error?.code ? ` (${error.code})` : ''}`,
+    );
+    return;
+  }
+  for (const entry of entries) {
+    const absPath = path.join(dir, entry.name);
+    const relPath = relPathOf(context, absPath);
+    if (isSkippedName(entry.name)) {
+      addSkip(context, relPath, skipReasonFor(entry.name, entry.isDirectory()));
+      continue;
+    }
+    if (!entry.isFile()) {
+      addSkip(context, relPath, 'элемент вне схемы листов — пропущено');
+      continue;
+    }
+    if (!entry.name.endsWith('.json')) {
+      addSkip(context, relPath, 'не JSON — пропущено');
+      continue;
+    }
+    const characterId = entry.name.slice(0, -'.json'.length);
+    await planCharacter(context, absPath, {
+      ...meta,
+      characterId,
+    });
+  }
+}
+
+async function scanUserDir(context, userDir, meta) {
+  let entries;
+  try {
+    entries = await readdirSorted(userDir);
+  } catch (error) {
+    addError(
+      context,
+      relPathOf(context, userDir),
+      `не удалось прочитать каталог${error?.code ? ` (${error.code})` : ''}`,
+    );
+    return;
+  }
+  const hasHistoryDir = entries.some(
+    (entry) => entry.name === 'history' && entry.isDirectory(),
+  );
+  let sawProfile = false;
+  for (const entry of entries) {
+    const absPath = path.join(userDir, entry.name);
+    const relPath = relPathOf(context, absPath);
+    if (isSkippedName(entry.name)) {
+      addSkip(context, relPath, skipReasonFor(entry.name, entry.isDirectory()));
+      continue;
+    }
+    if (entry.name === 'user.json') {
+      if (!entry.isFile()) {
+        addError(context, relPath, 'user.json не файл');
+        continue;
+      }
+      sawProfile = true;
+      await planProfile(context, absPath, {
+        dirUid: meta.dirUid,
+        shadow: meta.shadow,
+      });
+      continue;
+    }
+    if (
+      entry.isDirectory() &&
+      (entry.name === 'characters' ||
+        entry.name === 'archive' ||
+        entry.name === 'trash')
+    ) {
+      await scanCharactersDir(context, absPath, {
+        userDir,
+        shadow: meta.shadow,
+        hasHistoryDir,
+      });
+      continue;
+    }
+    if (entry.name === 'history') {
+      if (!entry.isDirectory()) {
+        addError(context, relPath, 'history не каталог');
+      } else {
+        addSkip(
+          context,
+          `${relPath}/`,
+          'history/ — не изменяется (кроме маркера migration)',
+        );
+      }
+      continue;
+    }
+    addSkip(
+      context,
+      relPath,
+      entry.isDirectory()
+        ? 'каталог вне схемы аккаунта — пропущено'
+        : 'файл вне схемы аккаунта — пропущено',
+    );
+  }
+  if (!sawProfile) {
+    addWarning(
+      context,
+      relPathOf(context, userDir),
+      'нет user.json — профиль не проверен',
+    );
+  }
+}
+
+async function scanUsersRoot(context, usersDir, meta) {
+  let entries;
+  try {
+    entries = await readdirSorted(usersDir);
+  } catch (error) {
+    addError(
+      context,
+      relPathOf(context, usersDir),
+      `не удалось прочитать каталог${error?.code ? ` (${error.code})` : ''}`,
+    );
+    return;
+  }
+  for (const entry of entries) {
+    const absPath = path.join(usersDir, entry.name);
+    const relPath = relPathOf(context, absPath);
+    if (isSkippedName(entry.name)) {
+      addSkip(context, relPath, skipReasonFor(entry.name, entry.isDirectory()));
+      continue;
+    }
+    if (!entry.isDirectory()) {
+      addSkip(context, relPath, 'файл вне схемы users/ — пропущено');
+      continue;
+    }
+    if (!meta.shadow && !isUid(entry.name)) {
+      addSkip(context, relPath, 'каталог не является uid — пропущено');
+      continue;
+    }
+    await scanUserDir(context, absPath, {
+      dirUid: meta.shadow ? null : entry.name,
+      shadow: meta.shadow,
+    });
+  }
+}
+
+async function scanScenesDir(context, scenesDir) {
+  let entries;
+  try {
+    entries = await readdirSorted(scenesDir);
+  } catch (error) {
+    addError(
+      context,
+      relPathOf(context, scenesDir),
+      `не удалось прочитать каталог${error?.code ? ` (${error.code})` : ''}`,
+    );
+    return;
+  }
+  for (const entry of entries) {
+    const absPath = path.join(scenesDir, entry.name);
+    const relPath = relPathOf(context, absPath);
+    if (isSkippedName(entry.name)) {
+      addSkip(context, relPath, skipReasonFor(entry.name, entry.isDirectory()));
+      continue;
+    }
+    if (!entry.isFile()) {
+      addSkip(context, relPath, 'элемент вне схемы сцен — пропущено');
+      continue;
+    }
+    if (!entry.name.endsWith('.json')) {
+      addSkip(context, relPath, 'не JSON — пропущено');
+      continue;
+    }
+    await planScene(context, absPath);
+  }
+}
+
+async function scanPartyDir(context, partyDir) {
+  let entries;
+  try {
+    entries = await readdirSorted(partyDir);
+  } catch (error) {
+    addError(
+      context,
+      relPathOf(context, partyDir),
+      `не удалось прочитать каталог${error?.code ? ` (${error.code})` : ''}`,
+    );
+    return;
+  }
+  let sawParty = false;
+  for (const entry of entries) {
+    const absPath = path.join(partyDir, entry.name);
+    const relPath = relPathOf(context, absPath);
+    if (isSkippedName(entry.name)) {
+      addSkip(context, relPath, skipReasonFor(entry.name, entry.isDirectory()));
+      continue;
+    }
+    if (entry.name === 'party.json') {
+      if (!entry.isFile()) {
+        addError(context, relPath, 'party.json не файл');
+        continue;
+      }
+      sawParty = true;
+      await planParty(context, absPath);
+      continue;
+    }
+    if (entry.isDirectory() && entry.name === 'scenes') {
+      await scanScenesDir(context, absPath);
+      continue;
+    }
+    if (
+      entry.isFile() &&
+      (entry.name === 'notes.json' ||
+        entry.name === 'shared.json' ||
+        entry.name === 'journal.json')
+    ) {
+      await checkDocsFile(context, absPath, entry.name);
+      continue;
+    }
+    if (entry.isFile() && entry.name === 'invites.json') {
+      await checkInvitesFile(context, absPath);
+      continue;
+    }
+    addSkip(
+      context,
+      relPath,
+      entry.isDirectory()
+        ? 'каталог вне схемы стола — пропущено'
+        : 'файл вне схемы стола — пропущено',
+    );
+  }
+  if (!sawParty) {
+    addWarning(
+      context,
+      relPathOf(context, partyDir),
+      'нет party.json — стол не проверен',
+    );
+  }
+}
+
+async function scanPartiesRoot(context, partiesDir, meta) {
+  let entries;
+  try {
+    entries = await readdirSorted(partiesDir);
+  } catch (error) {
+    addError(
+      context,
+      relPathOf(context, partiesDir),
+      `не удалось прочитать каталог${error?.code ? ` (${error.code})` : ''}`,
+    );
+    return;
+  }
+  for (const entry of entries) {
+    const absPath = path.join(partiesDir, entry.name);
+    const relPath = relPathOf(context, absPath);
+    if (isSkippedName(entry.name)) {
+      addSkip(context, relPath, skipReasonFor(entry.name, entry.isDirectory()));
+      continue;
+    }
+    if (!entry.isDirectory()) {
+      addSkip(context, relPath, 'файл вне схемы parties/ — пропущено');
+      continue;
+    }
+    if (!meta.shadow && !isPartyId(entry.name)) {
+      addSkip(context, relPath, 'каталог не является id стола — пропущено');
+      continue;
+    }
+    await scanPartyDir(context, absPath);
+  }
+}
+
+async function scanTrashRoot(context, trashDir) {
+  let entries;
+  try {
+    entries = await readdirSorted(trashDir);
+  } catch (error) {
+    addError(
+      context,
+      relPathOf(context, trashDir),
+      `не удалось прочитать каталог${error?.code ? ` (${error.code})` : ''}`,
+    );
+    return;
+  }
+  for (const entry of entries) {
+    const absPath = path.join(trashDir, entry.name);
+    const relPath = relPathOf(context, absPath);
+    if (entry.name === 'users' && entry.isDirectory()) {
+      await scanUsersRoot(context, absPath, { shadow: true });
+      continue;
+    }
+    if (entry.name === 'parties' && entry.isDirectory()) {
+      await scanPartiesRoot(context, absPath, { shadow: true });
+      continue;
+    }
+    addSkip(
+      context,
+      relPath,
+      entry.isDirectory()
+        ? 'каталог вне схемы .trash — пропущено'
+        : 'файл вне схемы .trash — пропущено',
+    );
+  }
+}
+
+async function scanAll(context) {
+  let rootEntries;
+  try {
+    rootEntries = await readdirSorted(context.dataDir);
+  } catch (error) {
+    addError(
+      context,
+      '.',
+      `не удалось прочитать data-dir${error?.code ? ` (${error.code})` : ''}`,
+    );
+    return;
+  }
+  const byName = new Map(rootEntries.map((entry) => [entry.name, entry]));
+  const handled = new Set();
+
+  for (const name of ['users', 'parties', '.trash']) {
+    const entry = byName.get(name);
+    if (!entry) continue;
+    handled.add(name);
+    if (!entry.isDirectory()) {
+      addError(context, name, `ожидается каталог ${name}/, найден файл`);
+      continue;
+    }
+    if (name === 'users') {
+      await scanUsersRoot(context, path.join(context.dataDir, 'users'), {
+        shadow: false,
+      });
+    } else if (name === 'parties') {
+      await scanPartiesRoot(context, path.join(context.dataDir, 'parties'), {
+        shadow: false,
+      });
+    } else {
+      await scanTrashRoot(context, path.join(context.dataDir, '.trash'));
+    }
+  }
+
+  for (const entry of rootEntries) {
+    if (handled.has(entry.name)) continue;
+    const absPath = path.join(context.dataDir, entry.name);
+    if (entry.name === 'shares.json') {
+      if (!entry.isFile()) {
+        addError(context, 'shares.json', 'shares.json не файл');
+        continue;
+      }
+      await checkSharesFile(context, absPath);
+      continue;
+    }
+    if (isSkippedName(entry.name)) {
+      addSkip(
+        context,
+        entry.name,
+        skipReasonFor(entry.name, entry.isDirectory()),
+      );
+      continue;
+    }
+    addSkip(
+      context,
+      entry.name,
+      entry.isDirectory()
+        ? 'каталог вне схемы данных — пропущено'
+        : 'файл вне схемы данных — пропущено',
+    );
+  }
+}
+
+// ── запись: атомарно, с .bak и маркером истории ─────────────────────────────
+
+async function writeJsonAtomicWithBackup(absPath, data) {
+  let stat;
+  try {
+    stat = await fs.stat(absPath);
+  } catch {
+    stat = null;
+  }
+  const mode = stat ? stat.mode & 0o777 : 0o644;
+  const dir = path.dirname(absPath);
+  const tmpPath = `${absPath}.${process.pid.toString(36)}.${crypto
+    .randomBytes(4)
+    .toString('hex')}.tmp`;
+  let handle = null;
+  try {
+    handle = await fs.open(tmpPath, 'w', mode);
+    await handle.writeFile(JSON.stringify(data), 'utf8');
+    try {
+      await handle.sync();
+    } catch {
+      /* ФС может не поддерживать fsync файла */
+    }
+    await handle.close();
+    handle = null;
+    await fs.chmod(tmpPath, mode);
+    // .bak — строго до подмены; его сбой отменяет запись (файл ещё цел).
+    await fs.copyFile(absPath, `${absPath}.bak`);
+    await fs.rename(tmpPath, absPath);
+    try {
+      const dirHandle = await fs.open(dir, 'r');
+      try {
+        await dirHandle.sync();
+      } finally {
+        await dirHandle.close();
+      }
+    } catch {
+      /* fsync каталога best effort, как в storage/fs-atomic */
+    }
+  } catch (error) {
+    if (handle !== null) {
+      try {
+        await handle.close();
+      } catch {
+        /* уже закрыт */
+      }
+    }
+    try {
+      await fs.unlink(tmpPath);
+    } catch {
+      /* temp уже убран */
+    }
+    throw error;
+  }
+}
+
+/** Дописать маркер migration в history/<id>.jsonl (формат appendMigrationMarker). */
+async function appendHistoryMarker(plan) {
+  const { absPath, createDir, markerLine } = plan;
+  const dir = path.dirname(absPath);
+  if (createDir) {
+    await fs.mkdir(dir, { recursive: true });
+  } else {
+    const stat = await fs.stat(dir);
+    if (!stat.isDirectory()) throw new Error('history не каталог');
+  }
+  let currentSize = 0;
+  let needsNewline = false;
+  try {
+    const stat = await fs.stat(absPath);
+    if (!stat.isFile()) throw new Error('файл истории не файл');
+    currentSize = stat.size;
+    if (currentSize > 0) {
+      const handle = await fs.open(absPath, 'r');
+      try {
+        const buffer = Buffer.alloc(1);
+        await handle.read(buffer, 0, 1, currentSize - 1);
+        needsNewline = buffer[0] !== 0x0a;
+      } finally {
+        await handle.close();
+      }
+    }
+  } catch (error) {
+    if (error?.code !== 'ENOENT') throw error;
+  }
+  const handle = await fs.open(absPath, 'a');
+  try {
+    await handle.write(`${needsNewline ? '\n' : ''}${markerLine}\n`);
+    try {
+      await handle.sync();
+    } catch {
+      /* fsync best effort */
+    }
+  } finally {
+    await handle.close();
+  }
+}
+
+function isInside(parent, child) {
+  const relative = path.relative(parent, child);
+  return (
+    relative === '' ||
+    (!relative.startsWith(`..${path.sep}`) &&
+      relative !== '..' &&
+      !path.isAbsolute(relative))
+  );
+}
+
+function stampForFile(date) {
+  return date.toISOString().replace(/[:.]/g, '-');
+}
+
+/**
+ * Полный tar-бэкап data-dir (включая hidden) вне data-dir, mode 600,
+ * каталог бэкапа при создании — 700. Целостность проверяется листингом
+ * `tar -tzf`; при любом сбое бросает ошибку, apply не начинается.
+ */
+async function createBackup(context, options) {
+  const dataDir = context.dataDir;
+  const targetDir = options.backupDir
+    ? path.resolve(options.backupDir)
+    : path.dirname(dataDir);
+  if (isInside(dataDir, targetDir)) {
+    throw new UpgradeError(
+      'каталог бэкапа не должен лежать внутри data-dir; укажите --backup-dir вне него',
+    );
+  }
+
+  let createdDir = false;
+  try {
+    const stat = await fs.stat(targetDir);
+    if (!stat.isDirectory()) {
+      throw new UpgradeError(
+        'каталог бэкапа (--backup-dir) указывает на файл, а не на каталог',
+      );
+    }
+  } catch (error) {
+    if (error instanceof UpgradeError) throw error;
+    if (error?.code !== 'ENOENT') {
+      throw new UpgradeError(
+        `не удалось открыть каталог бэкапа (${error?.code ?? 'ошибка'})`,
+      );
+    }
+    try {
+      await fs.mkdir(targetDir, { recursive: true, mode: 0o700 });
+      await fs.chmod(targetDir, 0o700);
+      createdDir = true;
+    } catch (mkdirError) {
+      throw new UpgradeError(
+        `не удалось создать каталог бэкапа (${mkdirError?.code ?? 'ошибка'})`,
+      );
+    }
+  }
+
+  const baseName = path.basename(dataDir) || 'data';
+  const stamp = stampForFile(new Date());
+  let archivePath = path.join(
+    targetDir,
+    `${baseName}.upgrade-backup-${stamp}.tar.gz`,
+  );
+  for (let attempt = 1; attempt < 100; attempt += 1) {
+    try {
+      await fs.access(archivePath);
+      archivePath = path.join(
+        targetDir,
+        `${baseName}.upgrade-backup-${stamp}-${attempt}.tar.gz`,
+      );
+    } catch {
+      break;
+    }
+  }
+  const partialPath = `${archivePath}.partial`;
+  try {
+    // Файл создаём сразу с 0600: в каталоге с широкими правами архив с
+    // секретами не должен ни секунды быть доступен другим.
+    await fs.writeFile(partialPath, '', { mode: 0o600 });
+  } catch (error) {
+    throw new UpgradeError(
+      `не удалось создать файл бэкапа (${error?.code ?? 'ошибка'})`,
+    );
+  }
+
+  const run = spawnSync('tar', ['-czf', partialPath, '-C', dataDir, '.'], {
+    encoding: 'utf8',
+    maxBuffer: 8 * 1024 * 1024,
+  });
+  if (run.error || run.status !== 0) {
+    try {
+      await fs.unlink(partialPath);
+    } catch {
+      /* partial мог не появиться */
+    }
+    throw new UpgradeError(
+      `не удалось создать tar-бэкап (${run.error?.code ?? `tar exit ${run.status}`})`,
+    );
+  }
+  try {
+    await fs.chmod(partialPath, 0o600);
+  } catch {
+    /* chmod мог не сработать на экзотической ФС */
+  }
+
+  const listing = spawnSync('tar', ['-tzf', partialPath], {
+    encoding: 'utf8',
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  if (listing.error || listing.status !== 0) {
+    try {
+      await fs.unlink(partialPath);
+    } catch {
+      /* ignore */
+    }
+    throw new UpgradeError('бэкап не прошёл проверку целостности (tar -tzf)');
+  }
+  const entries = listing.stdout
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean).length;
+  if (entries === 0) {
+    try {
+      await fs.unlink(partialPath);
+    } catch {
+      /* ignore */
+    }
+    throw new UpgradeError('бэкап пуст — проверка целостности не пройдена');
+  }
+
+  let bytes = 0;
+  try {
+    bytes = (await fs.stat(partialPath)).size;
+    await fs.rename(partialPath, archivePath);
+    await fs.chmod(archivePath, 0o600);
+  } catch (error) {
+    try {
+      await fs.unlink(partialPath);
+    } catch {
+      /* ignore */
+    }
+    throw new UpgradeError(
+      `не удалось сохранить бэкап (${error?.code ?? 'ошибка'})`,
+    );
+  }
+
+  return {
+    path: archivePath,
+    bytes,
+    entries,
+    dirMode: createdDir ? 0o700 : null,
+  };
+}
+
+async function applyChanges(context) {
+  let aborted = false;
+  for (const change of context.changes) {
+    if (aborted) {
+      change.status = 'pending';
+      continue;
+    }
+    try {
+      await writeJsonAtomicWithBackup(change.absPath, change.data);
+      change.applied = true;
+      change.status = 'applied';
+      context.counts.applied += 1;
+      context.counts.bakFiles += 1;
+      if (change.kind === 'character' && change.history) {
+        try {
+          await appendHistoryMarker(change.history);
+          change.historyWritten = true;
+          context.counts.historyMarkers += 1;
+        } catch (error) {
+          change.historyWritten = false;
+          addError(
+            context,
+            relPathOf(context, change.history.absPath),
+            `не удалось дописать маркер migration в history (${error?.code ?? 'ошибка'})`,
+          );
+          aborted = true;
+        }
+      }
+    } catch (error) {
+      change.applied = false;
+      change.status = 'failed';
+      addError(
+        context,
+        change.path,
+        `не удалось записать файл (${error?.code ?? error?.message ?? 'ошибка'})`,
+      );
+      aborted = true;
+    }
+  }
+}
+
+// ── отчёт ───────────────────────────────────────────────────────────────────
+
+function historyStatusFor(change, mode) {
+  if (!change.history) return 'skipped';
+  if (mode === 'dry-run') return 'would-append';
+  if (change.historyWritten === true) return 'appended';
+  if (change.applied) return 'failed';
+  return 'pending';
+}
+
+function presentChange(change, mode) {
+  const details = { ...change.details };
+  if (change.kind === 'character') {
+    details.historyMarker = historyStatusFor(change, mode);
+  }
+  const result = {
+    kind: change.kind,
+    path: change.path,
+    fromVersion: change.fromVersion,
+    toVersion: change.toVersion,
+    applied: change.applied === true,
+    trash: change.path.startsWith('.trash/'),
+    details,
+  };
+  if (mode === 'apply' && change.status) result.status = change.status;
+  return result;
+}
+
+function buildReport(context, mode) {
+  const backup = context.backup
+    ? {
+        path: context.backup.path,
+        bytes: context.backup.bytes,
+        entries: context.backup.entries,
+        dirMode: context.backup.dirMode
+          ? `0${context.backup.dirMode.toString(8)}`
+          : null,
+      }
+    : null;
+  // Сводка по преобразованиям: сколько legacy-полей удалено, выборов развилок
+  // перенесено и записей invite/display очищено (в отчёт — только числа).
+  const totals = {
+    legacyFieldsRemoved: 0,
+    rankChoicesTransferred: 0,
+    invitesCleared: 0,
+    displaysCleared: 0,
+    invitesKept: 0,
+    displaysKept: 0,
+  };
+  for (const change of context.changes) {
+    const details = change.details ?? {};
+    if (Array.isArray(details.removedFields)) {
+      totals.legacyFieldsRemoved += details.removedFields.length;
+    }
+    if (details.rankChoices) {
+      totals.rankChoicesTransferred += details.rankChoices.transferred;
+    }
+    if (details.invite === 'cleared') totals.invitesCleared += 1;
+    else if (details.invite === 'kept') totals.invitesKept += 1;
+    if (details.display === 'cleared') totals.displaysCleared += 1;
+    else if (details.display === 'kept') totals.displaysKept += 1;
+  }
+  const report = {
+    tool: 'data:upgrade',
+    mode,
+    ok: context.errors.length === 0,
+    dataDir: context.dataDir,
+    inviteKey: { source: context.keys.source },
+    lock: context.lock,
+    backup,
+    counts: {
+      ...context.counts,
+      ...totals,
+      changes: context.changes.length,
+      skipped: context.skipped.length,
+      warnings: context.warnings.length,
+      errors: context.errors.length,
+    },
+    changes: context.changes.map((change) => presentChange(change, mode)),
+    noops: context.noops,
+    skipped: context.skipped,
+    warnings: context.warnings,
+    errors: context.errors,
+  };
+  return report;
+}
+
+function statusSummary(report) {
+  const { counts } = report;
+  return (
+    `профили: ${counts.profiles.scanned} (изменить ${counts.profiles.changed}, без изменений ${counts.profiles.unchanged}); ` +
+    `листы: ${counts.characters.scanned} (${counts.characters.changed}/${counts.characters.unchanged}); ` +
+    `сцены: ${counts.scenes.scanned} (${counts.scenes.changed}/${counts.scenes.unchanged}); ` +
+    `столы: ${counts.parties.scanned} (${counts.parties.changed}/${counts.parties.unchanged}); ` +
+    `docs: ${counts.docs.checked}, invites: ${counts.invites.checked}, shares: ${counts.shares.checked}`
+  );
+}
+
+function describeChange(change) {
+  const d = change.details;
+  const parts = [`${change.fromVersion} → ${change.toVersion}`];
+  if (change.kind === 'profile') {
+    if (d.removedFields.length > 0) {
+      parts.push(`удалить поля: ${d.removedFields.join(', ')}`);
+    }
+    if (d.emailToUsername) parts.push('email → username');
+    if (d.hashedRecoveryPhrase) parts.push('recovery-фраза → scrypt');
+    if (d.defaultsFilled.length > 0) {
+      parts.push(`дозаполнить: ${d.defaultsFilled.join(', ')}`);
+    }
+  } else if (change.kind === 'character') {
+    if (d.removedFields.length > 0) {
+      parts.push(`удалить поля: ${d.removedFields.join(', ')}`);
+    }
+    if (d.rankChoices) {
+      parts.push(
+        `rankChoices: перенесено ${d.rankChoices.transferred}, сохранено ${d.rankChoices.keptExisting}, всего ${d.rankChoices.total}`,
+      );
+    }
+    parts.push(`rev ${d.revFrom} → ${d.revTo}`);
+    parts.push(`history: ${d.historyMarker}`);
+  } else if (change.kind === 'scene') {
+    if (d.primitivesConverted > 0) {
+      parts.push(`v1: примитивов преобразовано ${d.primitivesConverted}`);
+    }
+    parts.push(`rev ${d.revFrom} → ${d.revTo}`);
+  } else if (change.kind === 'party') {
+    if (d.removedFields.length > 0) {
+      parts.push(`удалить поля: ${d.removedFields.join(', ')}`);
+    }
+    parts.push(`invite: ${d.invite}`, `display: ${d.display}`);
+    parts.push(`rev ${d.revFrom} → ${d.revTo}`);
+  }
+  if (d.backup) parts.push(`.bak: ${d.backup}`);
+  return parts.join('; ');
+}
+
+function renderHuman(context, mode) {
+  const report = buildReport(context, mode);
+  const lines = [];
+  lines.push(
+    `data:upgrade — ${mode === 'apply' ? 'APPLY (запись)' : 'DRY-RUN (запись не выполняется)'}`,
+  );
+  lines.push(`data-dir: ${context.dataDir}`);
+  lines.push(
+    `ключ invite/display: ${
+      context.keys.source === 'none' ? 'нет' : context.keys.source
+    }`,
+  );
+  const lock = context.lock;
+  if (lock.state === 'live') {
+    lines.push(`лок экземпляра: ЖИВ (PID ${lock.pid}) — запись запрещена`);
+  } else if (lock.state === 'dead') {
+    lines.push(
+      `лок экземпляра: брошен (PID ${lock.pid} не жив) — не блокирует`,
+    );
+  } else if (lock.state === 'broken' || lock.state === 'unreadable') {
+    lines.push('лок экземпляра: битый/нечитаемый — не блокирует, не удаляется');
+  } else {
+    lines.push('лок экземпляра: нет');
+  }
+  if (context.backup) {
+    lines.push(
+      `бэкап: ${context.backup.path} (${context.backup.bytes} байт, записей ${context.backup.entries})`,
+    );
+  } else if (mode === 'apply') {
+    lines.push('бэкап: не требовался (изменений нет)');
+  }
+  lines.push(`итоги: ${statusSummary(report)}`);
+  if (context.changes.length > 0) {
+    const { counts } = report;
+    lines.push(
+      `преобразования: legacy-полей удалено ${counts.legacyFieldsRemoved}; ` +
+        `rankChoices перенесено ${counts.rankChoicesTransferred}; ` +
+        `invite очищено ${counts.invitesCleared} (сохранено ${counts.invitesKept}); ` +
+        `display очищено ${counts.displaysCleared} (сохранено ${counts.displaysKept})`,
+    );
+  }
+  lines.push('');
+
+  if (context.changes.length === 0) {
+    lines.push('Изменений нет: данные уже на целевой точке.');
+  } else {
+    lines.push(
+      `${mode === 'apply' ? 'Изменения' : 'Планируемые изменения'}: ${context.changes.length}`,
+    );
+    for (const change of context.changes) {
+      const applied =
+        mode === 'apply'
+          ? change.applied
+            ? '✓'
+            : change.status === 'failed'
+              ? '✗'
+              : '·'
+          : '·';
+      lines.push(
+        `  ${applied} [${change.kind}] ${change.path}: ${describeChange(change)}`,
+      );
+    }
+  }
+
+  if (context.noops.length > 0) {
+    lines.push('');
+    lines.push(`Без изменений (уже целевая версия): ${context.noops.length}`);
+    for (const noop of context.noops) {
+      lines.push(`  = [${noop.kind}] ${noop.path} (v${noop.version})`);
+    }
+  }
+  if (context.skipped.length > 0) {
+    lines.push('');
+    lines.push(`Пропущено: ${context.skipped.length}`);
+    for (const skip of context.skipped) {
+      lines.push(`  - ${skip.path} — ${skip.reason}`);
+    }
+  }
+  if (context.warnings.length > 0) {
+    lines.push('');
+    lines.push(`Предупреждения: ${context.warnings.length}`);
+    for (const warning of context.warnings) {
+      lines.push(
+        `  ! ${warning.path ? `${warning.path}: ` : ''}${warning.message}`,
+      );
+    }
+  }
+  if (context.errors.length > 0) {
+    lines.push('');
+    lines.push(`Ошибки: ${context.errors.length}`);
+    for (const error of context.errors) {
+      lines.push(`  ✗ ${error.path ? `${error.path}: ` : ''}${error.message}`);
+    }
+  } else if (mode === 'dry-run' && context.changes.length > 0) {
+    lines.push('');
+    lines.push(
+      'Dry-run: ничего не записано. Проверьте отчёт и запустите с --apply (создастся полный tar-бэкап).',
+    );
+  }
+  return `${lines.join('\n')}\n`;
+}
+
+// ── проверка лока и main ────────────────────────────────────────────────────
+
+function isPidAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error?.code === 'EPERM';
+  }
+}
+
+async function inspectInstanceLock(dataDir) {
+  const file = path.join(dataDir, INSTANCE_LOCK_FILE);
+  let raw;
+  try {
+    raw = await fs.readFile(file, 'utf8');
+  } catch (error) {
+    if (error?.code === 'ENOENT') return { state: 'absent' };
+    return { state: 'unreadable', code: error?.code ?? 'read-error' };
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return { state: 'broken' };
+  }
+  if (!isRecord(parsed) || !Number.isInteger(parsed.pid)) {
+    return { state: 'broken' };
+  }
+  if (isPidAlive(parsed.pid)) {
+    return { state: 'live', pid: parsed.pid };
+  }
+  return { state: 'dead', pid: parsed.pid };
+}
+
+function outputFatal(mode, dataDir, message, json) {
+  if (json) {
+    process.stdout.write(
+      `${JSON.stringify(
+        {
+          tool: 'data:upgrade',
+          mode,
+          ok: false,
+          dataDir,
+          errors: [{ path: null, message }],
+        },
+        null,
+        2,
+      )}\n`,
+    );
+  } else {
+    process.stderr.write(`data:upgrade: ${message}\n`);
+  }
+}
+
+async function main() {
+  const argv = process.argv.slice(2);
+  if (argv.includes('--help') || argv.includes('-h')) {
+    process.stdout.write(usage());
+    return 0;
+  }
+
+  let options;
+  try {
+    options = parseArgs(argv);
+  } catch (error) {
+    process.stderr.write(`data:upgrade: ${error.message}\n`);
+    return 1;
+  }
+  options.dataDir = options.dataDir
+    ? path.resolve(options.dataDir)
+    : defaultDataDir();
+
+  let dataStat;
+  try {
+    dataStat = await fs.stat(options.dataDir);
+  } catch {
+    outputFatal(
+      options.mode,
+      options.dataDir,
+      `нет каталога данных: ${options.dataDir}`,
+      options.json,
+    );
+    return 1;
+  }
+  if (!dataStat.isDirectory()) {
+    outputFatal(
+      options.mode,
+      options.dataDir,
+      `data-dir не является каталогом: ${options.dataDir}`,
+      options.json,
+    );
+    return 1;
+  }
+
+  const context = createContext(options);
+  context.lock = await inspectInstanceLock(options.dataDir);
+
+  if (context.lock.state === 'live' && options.mode === 'apply') {
+    outputFatal(
+      options.mode,
+      options.dataDir,
+      `data-dir занят живым процессом (PID ${context.lock.pid}, .instance.lock); --apply отменён, лок не изменён`,
+      options.json,
+    );
+    return 1;
+  }
+  if (context.lock.state === 'live') {
+    addWarning(
+      context,
+      INSTANCE_LOCK_FILE,
+      `data-dir занят живым процессом (PID ${context.lock.pid}); dry-run продолжает только чтение`,
+    );
+  }
+
+  try {
+    context.keys = await resolveInviteKeys({
+      inviteKey: options.inviteKey,
+      sessionSecretPath: path.join(options.dataDir, SESSION_SECRET_FILE),
+    });
+  } catch (error) {
+    outputFatal(
+      options.mode,
+      options.dataDir,
+      error?.message ?? 'не удалось разобрать ключ invite/display',
+      options.json,
+    );
+    return 1;
+  }
+
+  await scanAll(context);
+
+  const hasErrors = context.errors.length > 0;
+  if (options.mode === 'apply' && !hasErrors && context.changes.length > 0) {
+    try {
+      context.backup = await createBackup(context, {
+        backupDir: options.backupDir,
+      });
+    } catch (error) {
+      addError(context, null, error?.message ?? 'не удалось создать бэкап');
+    }
+    if (context.errors.length === 0) {
+      await applyChanges(context);
+    }
+  }
+
+  const report = buildReport(context, options.mode);
+  if (options.json) {
+    process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+  } else {
+    process.stdout.write(renderHuman(context, options.mode));
+  }
+
+  if (context.errors.length > 0) return 1;
+  if (options.mode === 'dry-run' && context.changes.length > 0) return 2;
+  return 0;
+}
+
+main()
+  .then((code) => {
+    process.exitCode = code;
+  })
+  .catch((error) => {
+    process.stderr.write(
+      `data:upgrade: внутренняя ошибка (${error?.name ?? 'Error'})\n`,
+    );
+    process.exitCode = 1;
+  });
