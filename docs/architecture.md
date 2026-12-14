@@ -348,7 +348,10 @@ See [admin.md](admin.md) for the admin invariants and
 ## Startup
 
 `src/instrumentation.ts` runs once per Node server process (dev and production)
-and calls `src/lib/startup.ts`:
+and calls `src/lib/startup.ts`. The first step of the startup maintenance is
+the instance lock: `<data-dir>/.instance.lock` records the PID, and a second
+process on the same directory logs a fatal error and exits before serving or
+writing (see [storage.md](storage.md)). Then:
 
 1. **Profile check** — every `users/<uid>/user.json` is normalized to schema v4:
    missing `schemaVersion`, `role`, `isBlocked`, `createdAt`/`updatedAt` are
@@ -370,8 +373,13 @@ does not prevent the server from starting.
   rendering, then refreshes it from `GET /api/auth/session`. A 401 clears the
   snapshot (account deleted or blocked).
 - `CharacterProvider` loads the user's sheets from `/api/characters`, applies
-  pending drafts/edits and saves through a queue. The server additionally drops
-  late writes using `__page`/`__seq` tokens.
+  pending drafts/edits and saves through the queue policy of the client save
+  engine in `@/lib/storage/client` (`createSaveQueue`: one PUT per sheet in
+  flight, coalesced batches, retries). The server additionally drops late writes
+  using `__page`/`__seq` tokens. The scene editor uses the `autosave` policy of
+  the same engine (manual save, 60-second safety save, save on hide, `409`
+  dialog) and table documents/journal sessions use the `manual` policy (see
+  [storage.md](storage.md)).
 - The only sheet data kept in the browser is a patch that could not be sent:
   `localStorage` key `dcs:unsaved:v1:<uid>` holds the changed fields, the base
   `rev` and the time for at most 24 hours. It is removed once the save reaches
@@ -444,6 +452,7 @@ place the shell was flushed first and the same `notFound()` answered `200`.
 ## Related
 
 - [game-modules.md](game-modules.md) — how a game/edition is added
+- [storage.md](storage.md) — write protocol, locks, instance guard, client save engine
 - [data-storage.md](data-storage.md) — concrete files and schemas
 - [api.md](api.md) — endpoints and OpenAPI docs
 - [testing.md](testing.md) — how the behaviour is verified

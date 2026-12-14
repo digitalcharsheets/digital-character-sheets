@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import { ifMatchHeaders } from '@/lib/character-freshness';
-import { parseIfMatchHeader } from '@/lib/characters';
 import { sceneIfMatch } from '@/lib/scene/save-body';
 import {
   formatIfMatch,
@@ -82,9 +81,5 @@ describe('readRevisionField и stampRevision', () => {
     expect(stamped).toEqual({ id: 'p_1', rev: 5 });
     expect(source.rev).toBe(4);
     expect(stampRevision({ id: 'x', rev: 0 }, 'rev').rev).toBe(1);
-  });
-
-  it('старые имена из characters — тот же парсер', () => {
-    expect(parseIfMatchHeader).toBe(parseIfMatch);
   });
 });

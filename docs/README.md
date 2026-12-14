@@ -49,6 +49,7 @@ deploying lives here, one topic per page.
 | [adr/0008-systems-boundaries.md](adr/0008-systems-boundaries.md) | ADR: systems with public entries, a dependency gate and file budgets in verify; structural contracts pinned by equivalence tests |
 | [adr/0009-scene-system.md](adr/0009-scene-system.md) | ADR: the scene engine with pure layers, one renderer and two adapters; persistence stays with the table |
 | [adr/0010-wave-3-boundaries.md](adr/0010-wave-3-boundaries.md) | ADR: five public entries, the kernel edges removed and one table data layer in wave 3 |
+| [adr/0011-storage.md](adr/0011-storage.md) | ADR: storage as the bottom system, one client save engine and the additive section SDK |
 | [adr/0006-mail-channel.md](adr/0006-mail-channel.md) | ADR: an optional mail channel keyed by contactEmail copied from the login, with a config switch and no separate email input |
 | [admin.md](admin.md) | `/admin`, roles, first administrator, profile checks, block/delete rules |
 | [mail.md](mail.md) | Optional email channel: contactEmail, verification, reset, security/service letters, queue and operations |

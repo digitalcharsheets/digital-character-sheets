@@ -1,10 +1,6 @@
 import fs from 'fs/promises';
 
-import {
-  matchesIfMatch,
-  RevisionMismatchError,
-  type IfMatch,
-} from '@/lib/character-conflict';
+import { RevisionMismatchError } from '@/lib/character-conflict';
 import { applyCharacterDerive } from '@/lib/character-derive';
 import {
   appendCreateMarker,
@@ -29,6 +25,7 @@ import {
   withSheetLock,
   writeJsonAtomic,
 } from '@/lib/storage';
+import { matchesIfMatch, type IfMatch } from '@/lib/storage/shared';
 import { Character } from '@/lib/types';
 
 import type { WriteToken } from '../shared';

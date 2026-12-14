@@ -6,7 +6,6 @@ import { entityTag, respondWithEntityTag } from '@/lib/api/etag';
 import { characterNotFound, jsonError, unauthorized } from '@/lib/api/respond';
 import {
   getCharacterFromServer,
-  parseIfMatchHeader,
   RevisionMismatchError,
   trashArchivedCharacterFromServer,
   trashCharacterFromServer,
@@ -19,6 +18,7 @@ import { QuotaExceededError } from '@/lib/quotas';
 import { readJsonObject } from '@/lib/security/payload';
 import { getSessionUid } from '@/lib/session';
 import { isSafeId } from '@/lib/storage';
+import { parseIfMatch } from '@/lib/storage/shared';
 import type { Character } from '@/lib/types';
 
 /**
@@ -114,7 +114,7 @@ export async function PUT(
       'if_match_required',
     );
   }
-  const ifMatch = parseIfMatchHeader(ifMatchHeader);
+  const ifMatch = parseIfMatch(ifMatchHeader);
   if (!ifMatch) {
     return jsonError(
       400,

@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server';
 
 import { entityTag, respondWithEntityTag } from '@/lib/api/etag';
 import { jsonError, NO_STORE } from '@/lib/api/respond';
-import { parseIfMatchHeader } from '@/lib/characters';
 import {
   buildPartyDetail,
   deleteParty,
@@ -11,6 +10,7 @@ import {
   withPartyContext,
 } from '@/lib/parties';
 import { readJsonObject } from '@/lib/security/payload';
+import { parseIfMatch } from '@/lib/storage/shared';
 
 /**
  * ─── LANDMARK: /api/parties/[id] ──────────────────────────────────────────
@@ -57,7 +57,7 @@ export async function PATCH(
     const ifMatch = request.headers.get('if-match');
     let expectedRev: number | undefined;
     if (ifMatch !== null) {
-      const parsedRev = parseIfMatchHeader(ifMatch);
+      const parsedRev = parseIfMatch(ifMatch);
       if (!parsedRev) {
         return jsonError(400, 'Invalid If-Match header.', 'invalid_if_match');
       }

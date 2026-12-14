@@ -9,15 +9,8 @@ import type { Character } from './types';
  *
  * Формат заголовка и разбор живут в storage/shared (`parseIfMatch`,
  * `formatIfMatch`, `matchesIfMatch`): тем же форматом пользуются стол,
- * документ, гранты и сцена. Здесь остаётся только ошибка конфликта листа;
- * прежние имена экспортов — реэкспорты до конца волны.
+ * документ, гранты и сцена. Здесь остаётся только ошибка конфликта листа.
  */
-
-export {
-  matchesIfMatch,
-  parseIfMatch as parseIfMatchHeader,
-  type IfMatch,
-} from '@/lib/storage/shared';
 
 /** Запись отклонена: версия на диске не совпала с `If-Match`. */
 export class RevisionMismatchError extends Error {

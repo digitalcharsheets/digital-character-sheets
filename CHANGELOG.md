@@ -28,7 +28,43 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+### Added
+
+- **One storage system for the data directory.** Paths, atomic JSON and text
+  writes, locks, the read cache, path safety, entity ids, the one-process guard
+  and the `.bak` manifest now live in one bottom layer with three public
+  entries (`@/lib/storage`, `@/lib/storage/shared`, `@/lib/storage/client`).
+  The old module paths are gone; `systems:check` enforces the direction and
+  rejects deep imports.
+
+- **The whole client saves through one engine.** Sheets keep their queue
+  (coalesced batches, retries, `__page`/`__seq`, keepalive), scenes keep the
+  manual save plus 60-second safety save and the `409` dialog, table documents
+  and journal sessions keep an explicit `If-Match` save. Status, revision and
+  the `If-Match` header now come from one `SaveController`; behaviour and
+  layout did not change.
+
+- **Plugin SDK 1.10 (additive): section helpers.** `useSectionDraft`,
+  `useSheetSave`, `useSheetSaveRegistry` and `EditSaveBar` are exported from
+  `@/games/plugin-host`. A sheet's `saveAll` walks the registry; existing
+  `SheetHandle.saveAll()` and older plugin sheets keep working.
+
+- **A second server on the same data directory refuses to start.** Startup
+  takes `<data-dir>/.instance.lock`; a live foreign PID logs a fatal error and
+  exits, a stale lock is taken over, and the lock is released on exit and on
+  `SIGINT`/`SIGTERM`. Multi-process access remains unsupported.
+
 ### Changed
+
+- **Text files are written through `writeTextAtomic`.** History compaction and
+  the erased-account consent cleanup now get the same fsync, rename, cache
+  invalidation and optional `.bak` as JSON; append-only JSONL logs stay
+  append-only. The rate-limit snapshot uses `writeJsonAtomic`.
+
+- **The `.bak` policy is a manifest.** `backup-policy.ts` lists every writer,
+  whether it gets a `.bak`, the owner and the reason, and a test compares the
+  manifest with the real call sites. `.bak` is still one copy per file; the
+  operator backup scripts and the restore test are unchanged.
 
 - **Release archives carry third-party licenses and no native modules.** The
   archive now ships `THIRD-PARTY-NOTICES.md` and `licenses/`: full texts for the
