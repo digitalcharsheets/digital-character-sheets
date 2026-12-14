@@ -296,27 +296,27 @@ export function DndInventorySection({
                 )}
               </li>
             ))}
-            {!readOnly && (
-              <div className="flex gap-2 border-t pt-2">
-                {editMode && (
-                  <Input
-                    placeholder={t('dnd.newItemPlaceholder')}
-                    value={newEquipmentItem}
-                    onChange={(e) => setNewEquipmentItem(e.target.value)}
-                    className="h-8 text-xs"
-                  />
-                )}
-                <Button
-                  size="sm"
-                  aria-label={t('common.add')}
-                  title={t('common.add')}
-                  onClick={handleAddItem}
-                >
-                  <Plus className="h-4 w-4" />
-                </Button>
-              </div>
-            )}
           </ul>
+          {!readOnly && (
+            <div className="flex gap-2 border-t pt-2">
+              {editMode && (
+                <Input
+                  placeholder={t('dnd.newItemPlaceholder')}
+                  value={newEquipmentItem}
+                  onChange={(e) => setNewEquipmentItem(e.target.value)}
+                  className="h-8 text-xs"
+                />
+              )}
+              <Button
+                size="sm"
+                aria-label={t('common.add')}
+                title={t('common.add')}
+                onClick={handleAddItem}
+              >
+                <Plus className="h-4 w-4" />
+              </Button>
+            </div>
+          )}
         </div>
       </CardContent>
     </Card>
