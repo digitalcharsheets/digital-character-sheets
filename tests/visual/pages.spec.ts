@@ -14,6 +14,7 @@ import {
   dismissWelcome,
   expectNoRawI18nKeys,
   expectThemeFont,
+  expectViewMode,
   getState,
   openApp,
   openRegisterForm,
@@ -24,6 +25,7 @@ import {
   screenshotPage,
   sheetPath,
   signInViaUI,
+  startEditing,
 } from './helpers';
 import { readSandboxAdminState } from './state';
 
@@ -530,7 +532,7 @@ test.describe('общие страницы', () => {
           'pending_character',
           JSON.stringify({
             name: draftName,
-            gameSystem: 'Dungeons & Dragons',
+            systemId: 'dnd5e',
             characterClass: 'Rogue',
             race: 'Halfling',
             background: 'Criminal',
@@ -663,9 +665,9 @@ test.describe('общие страницы', () => {
 
       const envelope = {
         metadata: {
-          appName: 'DigitalCharsheets-qwen',
+          appName: 'Digital Character Sheets',
           format: 'dcs-export',
-          version: '3.0',
+          version: '5.0',
           kind: 'character',
           exportDate: '2026-01-01T00:00:00.000Z',
           characterCount: 1,
@@ -696,7 +698,15 @@ test.describe('общие страницы', () => {
       await expect(confirm).toBeDisabled();
 
       const info = page.locator('#info-section:visible').first();
-      await info.locator('[data-testid="edit-button"]:visible').first().click();
+      // Единый режим правки: один тумблер открывает поля всего листа.
+      await startEditing(page);
+      await expect(
+        info.getByRole('combobox', { name: 'Home World' }),
+      ).toBeVisible();
+      await expect(
+        info.getByRole('combobox', { name: 'Background' }),
+      ).toBeVisible();
+      await expect(info.getByRole('combobox', { name: 'Role' })).toBeVisible();
 
       // Пол был заполнен при создании: в проверке он не заперт, а показан
       // выбранным в Select.
@@ -721,16 +731,23 @@ test.describe('общие страницы', () => {
       await confirm.click();
       await expect(banner).toHaveCount(0);
 
-      // Замки вернулись: мир, бэкграунд, роль и пол снова read-only.
+      // Замки вернулись: мир, бэкграунд, роль и пол снова read-only, полей
+      // выбора в правке больше нет.
       await expect(info.getByTestId('creation-lock')).toHaveCount(4);
+      await expect(
+        info.getByRole('combobox', { name: 'Home World' }),
+      ).toHaveCount(0);
 
       await page.reload();
       await expect(page.getByTestId('creation-review-banner')).toHaveCount(0);
+      await expectViewMode(page);
       const reloaded = page.locator('#info-section:visible').first();
-      await reloaded
-        .locator('[data-testid="edit-button"]:visible')
-        .first()
-        .click();
+      // Замки видны и в просмотре, и после повторного входа в правку.
+      await expect(reloaded.getByTestId('creation-lock')).toHaveCount(4);
+      await expect(
+        reloaded.getByRole('combobox', { name: 'Home World' }),
+      ).toHaveCount(0);
+      await startEditing(page);
       await expect(reloaded.getByTestId('creation-lock')).toHaveCount(4);
       await expect(
         reloaded.getByRole('combobox', { name: 'Home World' }),
@@ -739,11 +756,9 @@ test.describe('общие страницы', () => {
       // Обычный лист не попал в режим проверки.
       await openApp(page, `/character/${ordinary.id}`);
       await expect(page.getByTestId('creation-review-banner')).toHaveCount(0);
+      await expectViewMode(page);
       const ordinaryInfo = page.locator('#info-section:visible').first();
-      await ordinaryInfo
-        .locator('[data-testid="edit-button"]:visible')
-        .first()
-        .click();
+      await startEditing(page);
       await expect(ordinaryInfo.getByTestId('creation-lock')).toHaveCount(1);
       await expect(
         ordinaryInfo.getByRole('combobox', { name: 'Home World' }),
@@ -783,9 +798,9 @@ test.describe('общие страницы', () => {
 
       const envelope = {
         metadata: {
-          appName: 'DigitalCharsheets-qwen',
+          appName: 'Digital Character Sheets',
           format: 'dcs-export',
-          version: '3.0',
+          version: '5.0',
           kind: 'backup',
           exportDate: '2026-01-01T00:00:00.000Z',
           characterCount: created.length,
@@ -866,9 +881,9 @@ test.describe('общие страницы', () => {
       };
       const envelope = {
         metadata: {
-          appName: 'DigitalCharsheets-qwen',
+          appName: 'Digital Character Sheets',
           format: 'dcs-export',
-          version: '3.0',
+          version: '5.0',
           kind: 'character',
           exportDate: '2026-01-01T00:00:00.000Z',
           characterCount: 1,

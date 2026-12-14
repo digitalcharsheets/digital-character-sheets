@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 
 import {
+  editModeToggle,
+  expectViewMode,
   gameCharacterId,
   openApp,
   prepare,
@@ -112,11 +114,13 @@ test.describe('свежесть листа Dark Heresy', { tag: '@plugin:dh1' },
         }
       });
 
-      await startEditing(info);
-      await info.getByRole('textbox', { name: 'Name' }).fill('Локальное имя');
-      await info.getByTestId('save-button').first().click();
-
-      // Первый PUT получает 409, второй — уже с новой версией — 200.
+      await expectViewMode(page);
+      await startEditing(page);
+      const nameInput = info.getByRole('textbox', { name: 'Name' });
+      await nameInput.fill('Локальное имя');
+      // blur досылает черновик; первый PUT получает 409, второй — уже с новой
+      // версией — 200.
+      await nameInput.blur();
       await expect.poll(() => putStatuses, { timeout: 20_000 }).toContain(409);
       await expect.poll(() => putStatuses, { timeout: 20_000 }).toContain(200);
 
@@ -132,7 +136,8 @@ test.describe('свежесть листа Dark Heresy', { tag: '@plugin:dh1' },
       expect(serverName).toBe('Локальное имя');
 
       // Грязная форма: возврат в приложение не перечитывает лист, пока
-      // правка не сохранена; отложенное применение происходит после save.
+      // черновик не отправлен; отложенное применение происходит после
+      // автосохранения.
       const rev = await page.evaluate(
         async (id) =>
           (
@@ -142,7 +147,7 @@ test.describe('свежесть листа Dark Heresy', { tag: '@plugin:dh1' },
           ).rev ?? 0,
         id,
       );
-      await page.evaluate(
+      const externalEditStatus = await page.evaluate(
         async ({ id, rev }) =>
           (
             await fetch(`/api/characters/${id}`, {
@@ -156,8 +161,15 @@ test.describe('свежесть листа Dark Heresy', { tag: '@plugin:dh1' },
           ).status,
         { id, rev },
       );
+      expect(externalEditStatus, 'внешняя правка листа').toBe(200);
 
-      await startEditing(info);
+      // Управляемое поле делает черновик грязным; фокус не снимаем — до
+      // паузы автосохранения PUT ещё не ушёл.
+      const spent = page
+        .locator('#progression-section:visible')
+        .first()
+        .locator('#total-exp-edit');
+      await spent.fill('2300');
       await page.waitForTimeout(150);
       const beforeDirty = getStatuses.length;
       await page.evaluate(() =>
@@ -165,19 +177,23 @@ test.describe('свежесть листа Dark Heresy', { tag: '@plugin:dh1' },
           new PageTransitionEvent('pageshow', { persisted: true }),
         ),
       );
-      await page.waitForTimeout(500);
-      // Гейт сработал: пока форма грязная, GET не уходил.
-      expect(getStatuses.length).toBe(beforeDirty);
+      await page.waitForTimeout(300);
+      // Гейт сработал: пока черновик dirty, GET не уходил.
+      expect(
+        getStatuses.length,
+        'пока черновик не отправлен, GET листа не идёт',
+      ).toBe(beforeDirty);
 
-      await info
-        .getByRole('textbox', { name: 'Name' })
-        .fill('После сохранения');
-      await info.getByTestId('save-button').first().click();
-      // Отложенное обновление применилось после сохранения.
+      // Пауза автосохранения отправляет PUT, после чего отложенное
+      // обновление применяется само.
       await expect
         .poll(() => getStatuses.length, { timeout: 20_000 })
         .toBeGreaterThan(beforeDirty);
       expect(getStatuses[getStatuses.length - 1]).toBe(200);
+      await expect(editModeToggle(page)).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
     },
   );
 
@@ -197,12 +213,14 @@ test.describe('свежесть листа Dark Heresy', { tag: '@plugin:dh1' },
       const watchedInfo = watcher.locator('#info-section:visible').first();
 
       const info = sheet.locator('#info-section:visible').first();
-      await startEditing(info);
+      await startEditing(sheet);
       const freshName = `Окна ${Date.now().toString(36)}`;
-      await info.getByRole('textbox', { name: 'Name' }).fill(freshName);
+      const nameInput = info.getByRole('textbox', { name: 'Name' });
+      await nameInput.fill(freshName);
 
+      // blur досылает черновик и запускает запись, как прежняя кнопка Save.
       const started = Date.now();
-      await info.getByTestId('save-button').first().click();
+      await nameInput.blur();
 
       // Остальные окна получают сообщение канала и перечитывают данные без
       // возврата фокуса и без перезагрузки.

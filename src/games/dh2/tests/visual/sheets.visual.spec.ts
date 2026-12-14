@@ -4,6 +4,7 @@ import {
   expectInputValue,
   expectNoRawI18nKeys,
   expectThemeFont,
+  expectViewMode,
   gameCharacterId,
   openApp,
   openDialog,
@@ -11,6 +12,7 @@ import {
   prepare,
   screenshotElement,
   screenshotPage,
+  servedUrl,
   sheetPath,
   startEditing,
   waitForScrollSettled,
@@ -161,15 +163,16 @@ test.describe(
         await prepare(context);
         await openApp(page, sheetPath(gameCharacterId('dh2')));
 
+        await expectViewMode(page);
+        // Один тумблер в шапке открывает правку всех секций сразу.
+        await startEditing(page);
         const info = page.locator('#info-section:visible').first();
-        await startEditing(info);
         await expectInputValue(info, 'Interrogator Vane');
         await screenshotElement(info, 'sheet-dh2-edit-info-en.png');
 
         const progression = page
           .locator('#progression-section:visible')
           .first();
-        await startEditing(progression);
         await screenshotElement(
           progression,
           'sheet-dh2-edit-progression-en.png',
@@ -178,7 +181,6 @@ test.describe(
         const characteristics = page
           .locator('#characteristics-card:visible')
           .first();
-        await startEditing(characteristics);
         await expect(
           characteristics.locator('input[type="number"]'),
         ).toHaveCount(10);
@@ -194,7 +196,6 @@ test.describe(
         await expect(influence.getByTestId('influence-increase')).toBeVisible();
 
         const skills = page.locator('#skills-talents-panel:visible').first();
-        await startEditing(skills);
         await screenshotElement(skills, 'sheet-dh2-edit-skills-en.png');
       },
     );
@@ -207,17 +208,17 @@ test.describe(
         await prepare(context, { language: 'ru' });
         await openApp(page, sheetPath(gameCharacterId('dh2')));
 
+        await expectViewMode(page);
+        await startEditing(page);
         const characteristics = page
           .locator('#characteristics-card:visible')
           .first();
-        await startEditing(characteristics);
         await screenshotElement(
           characteristics,
           'sheet-dh2-edit-characteristics-ru.png',
         );
 
         const skills = page.locator('#skills-talents-panel:visible').first();
-        await startEditing(skills);
         await screenshotElement(skills, 'sheet-dh2-edit-skills-ru.png');
       },
     );
@@ -229,8 +230,8 @@ test.describe(
         await prepare(context);
         await openApp(page, sheetPath(gameCharacterId('dh2')));
 
-        const characteristics = page.getByTestId('characteristics-compact');
-        await startEditing(characteristics);
+        await expectViewMode(page);
+        await startEditing(page);
         await screenshotPage(
           page,
           'sheet-dh2-mobile-edit-characteristics-en.png',
@@ -239,12 +240,68 @@ test.describe(
         await openMobileSection(page, 'Skills', 'skills-section');
         // На мобильном навыки и таланты — один блок `#skills-talents-content`.
         const skills = page.locator('#skills-talents-content:visible').first();
-        await startEditing(skills);
+        await expect(skills.locator('input').first()).toBeVisible();
         await screenshotPage(page, 'sheet-dh2-mobile-edit-skills-en.png');
       },
     );
   },
 );
+
+/**
+ * Гость по ссылке: контекст отдаёт `readOnly`, поэтому тумблера правки и
+ * Add-кнопок нет, а поля секций не редактируются. Ссылка выдаётся через API
+ * владельцем временно, чтобы не зависеть от посеянных токенов.
+ */
+test.describe('лист Dark Heresy 2e — гость', { tag: '@plugin:dh2' }, () => {
+  test(
+    'desktop: гостевая ссылка только для чтения, без тумблера и Add',
+    { tag: '@desktop' },
+    async ({ page, context, browser }) => {
+      await prepare(context);
+      const id = gameCharacterId('dh2');
+      const issued = await page.request.post(`/api/characters/${id}/share`, {
+        data: { expiresInDays: 7 },
+      });
+      expect([200, 201], 'выдача гостевой ссылки').toContain(issued.status());
+      const { token } = (await issued.json()) as { token: string };
+      expect(token, 'токен гостевой ссылки').toBeTruthy();
+
+      const guestContext = await browser.newContext({
+        baseURL: new URL(servedUrl('/')).origin,
+      });
+      const guestPage = await guestContext.newPage();
+      try {
+        await guestPage.goto(`/share/${token}`);
+        await expect(
+          guestPage.getByTestId('shared-read-only-banner'),
+        ).toBeVisible();
+        const sheet = guestPage.getByTestId('shared-sheet');
+        await expect(sheet).toBeVisible();
+
+        await expect(guestPage.getByTestId('edit-mode-toggle')).toHaveCount(0);
+        await expect(
+          guestPage.locator('[data-testid="edit-button"]'),
+        ).toHaveCount(0);
+        await expect(
+          guestPage.locator('[data-testid="save-button"]'),
+        ).toHaveCount(0);
+        await expect(guestPage.getByTestId('add-melee-weapon')).toHaveCount(0);
+        await expect(guestPage.getByTestId('add-ranged-weapon')).toHaveCount(0);
+        await expect(
+          guestPage.getByRole('button', { name: 'Add condition' }),
+        ).toHaveCount(0);
+        await expect(
+          guestPage.locator('#equipment-section input:visible'),
+        ).toHaveCount(0);
+        await expect(
+          guestPage.locator('#info-section input:visible'),
+        ).toHaveCount(0);
+      } finally {
+        await guestContext.close();
+      }
+    },
+  );
+});
 
 /**
  * ─── LANDMARK: DH2 TABLET ─────────────────────────────────────────────────

@@ -1,10 +1,18 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
 import {
+  createCharacterViaApi,
+  editModeToggle,
+  expectInputValue,
+  expectViewMode,
+  fetchCharacters,
   gameCharacterId,
+  leaveEditMode,
   openApp,
   openMobileSection,
   prepare,
+  registerAccount,
+  seededCharacterPayload,
   sheetPath,
   signInViaUI,
   startEditing,
@@ -18,6 +26,32 @@ import { TERMS_VERSION } from '../../../../lib/legal/terms';
  * Эталонов у сценариев нет — проверки ассертами на временном аккаунте,
  * чтобы не раздувать матрицу PNG.
  */
+
+/** Лист по id из API (владелец — сессия страницы). */
+async function readCharacter(page: Page, id: string) {
+  return (await fetchCharacters(page)).find((character) => character.id === id);
+}
+
+/**
+ * Временный лист на отдельном аккаунте: копия богатой фикстуры, чтобы
+ * сценарии с реальной записью не меняли общий лист воркера и его эталоны.
+ */
+async function openFreshDh2Sheet(
+  page: Page,
+  context: BrowserContext,
+  prefix: string,
+): Promise<string> {
+  const payload = await seededCharacterPayload('dh2');
+  await prepare(context, { authenticated: false, theme: 'light' });
+  const account = await registerAccount(page, prefix, 'DH2 QA');
+  const id = await createCharacterViaApi(page, {
+    ...payload,
+    name: `QA ${prefix}`,
+  });
+  await signInViaUI(page, account);
+  await openApp(page, sheetPath(id));
+  return id;
+}
 
 /**
  * ─── LANDMARK: CREATION EDIT POLICY ────────────────────────────────────────
@@ -64,8 +98,9 @@ test.describe(
         await signInViaUI(page, { username, password });
         await openApp(page, sheetPath(id));
 
+        await expectViewMode(page);
+        await startEditing(page);
         const info = page.locator('#info-section:visible').first();
-        await startEditing(info);
 
         // Пустое поле открывает выбор; заполняем мир.
         const homeWorld = info.getByRole('combobox', { name: 'Home World' });
@@ -85,11 +120,12 @@ test.describe(
         // Gender — описательное поле: input доступен в правке.
         await expect(info.getByLabel('Gender')).toBeVisible();
 
-        await info.getByTestId('save-button').first().click();
+        await leaveEditMode(page, 'save');
         await openApp(page, sheetPath(id));
 
         const reloaded = page.locator('#info-section:visible').first();
-        await startEditing(reloaded);
+        await expectViewMode(page);
+        await startEditing(page);
         // Мир задан: выбор исчез, появился замок «выбрано при создании».
         await expect(
           reloaded.getByRole('combobox', { name: 'Home World' }),
@@ -158,7 +194,8 @@ test.describe('блок опыта', { tag: '@plugin:dh2' }, () => {
       await expect(available).toHaveText('-150');
       await expect(available).toHaveClass(/text-destructive-soft-foreground/);
 
-      await startEditing(progression);
+      await expectViewMode(page);
+      await startEditing(page);
       const spent = progression.locator('input[type="number"]').nth(1);
       await expect(spent).toHaveValue('250');
 
@@ -173,7 +210,7 @@ test.describe('блок опыта', { tag: '@plugin:dh2' }, () => {
       await expect(available).toHaveText('60');
       await expect(available).toHaveClass(/text-primary/);
 
-      await progression.getByTestId('save-button').first().click();
+      await leaveEditMode(page, 'save');
       await expect(progression.getByTestId('total-exp-spent-value')).toHaveText(
         '40',
       );
@@ -379,7 +416,7 @@ test.describe(
         await readArea.evaluate((el) => (el as HTMLTextAreaElement).blur());
         await expect(readNotes).toHaveClass(/text-primary/);
 
-        await talents.getByTestId('edit-button').first().click();
+        await startEditing(page);
         const editCard = talents
           .locator(`[data-sortable-id="${talentId}"]`)
           .first();
@@ -396,9 +433,162 @@ test.describe(
         await editArea.fill('');
         await editArea.evaluate((el) => (el as HTMLTextAreaElement).blur());
         await page.keyboard.press('Escape');
-        await talents.getByTestId('save-button').first().click();
-        await expect(talents.getByTestId('edit-button').first()).toBeVisible();
+        await leaveEditMode(page, 'save');
+        await expectViewMode(page);
       },
     );
   },
 );
+
+/**
+ * ─── LANDMARK: UNIFIED EDIT MODE ───────────────────────────────────────────
+ * Единый режим правки DH2: просмотр без карандашей и полей ввода, один
+ * тумблер, вход открывает все секции; автосохранение идёт по паузе, а выход
+ * с неотправленным черновиком спрашивает «Сохранить / Не сохранять /
+ * Остаться». Эталонов у сценариев нет — проверки ассертами.
+ */
+test.describe('единый режим правки DH2', { tag: '@plugin:dh2' }, () => {
+  test(
+    'просмотр по умолчанию, один тумблер и правка всех секций (en)',
+    { tag: '@desktop' },
+    async ({ page, context }) => {
+      await prepare(context);
+      await openApp(page, sheetPath(gameCharacterId('dh2')));
+
+      await expectViewMode(page);
+      const toggle = editModeToggle(page);
+      await expect(toggle).toHaveCount(1);
+      await expect(toggle).toHaveAttribute('aria-label', 'Edit');
+      await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+
+      const info = page.locator('#info-section:visible').first();
+      const progression = page.locator('#progression-section:visible').first();
+      const characteristics = page
+        .locator('#characteristics-card:visible')
+        .first();
+      const skills = page.locator('#skills-talents-panel:visible').first();
+      const equipment = page.locator('#equipment-section:visible').first();
+      const inventory = page.locator('#inventory-section:visible').first();
+      const talents = page.locator('#talents-section:visible').first();
+
+      // В просмотре нет полей ввода существующих данных, Add-кнопки видны.
+      for (const selector of [
+        '#info-section',
+        '#progression-section',
+        '#characteristics-card',
+        '#skills-talents-panel',
+        '#equipment-section',
+        '#inventory-section',
+      ]) {
+        await expect(
+          page.locator(`${selector}:visible input`),
+          `${selector}: в просмотре нет полей ввода`,
+        ).toHaveCount(0);
+      }
+      await expect(equipment.getByTestId('add-melee-weapon')).toBeVisible();
+      await expect(equipment.getByTestId('add-ranged-weapon')).toBeVisible();
+      await expect(
+        info.getByRole('button', { name: 'Add condition' }),
+      ).toBeVisible();
+
+      await startEditing(page);
+      await expect(toggle).toHaveCount(1);
+      await expect(toggle).toHaveAttribute('aria-label', 'Done');
+      await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+
+      await expectInputValue(info, 'Interrogator Vane');
+      await expect(
+        progression.locator('input[type="number"]').nth(0),
+      ).toHaveValue('7901');
+      await expect(
+        progression.locator('input[type="number"]').nth(1),
+      ).toHaveValue('7100');
+      await expect(characteristics.locator('input[type="number"]')).toHaveCount(
+        10,
+      );
+      await expectInputValue(skills, 'Awareness');
+      await expectInputValue(equipment, 'Chainsword');
+      await expectInputValue(inventory, 'Flak vest');
+      await expectInputValue(talents, 'Iron Jaw');
+      await expect(
+        info.getByRole('button', { name: 'Add condition' }),
+      ).toBeVisible();
+
+      await leaveEditMode(page, 'save');
+      await expectViewMode(page);
+      await expect(toggle).toHaveAttribute('aria-label', 'Edit');
+    },
+  );
+
+  test(
+    'автосохранение по паузе и диалог «Сохранить / Не сохранять / Остаться» (en)',
+    { tag: '@desktop' },
+    async ({ page, context }) => {
+      const id = await openFreshDh2Sheet(page, context, 'dh2-dialog');
+      await expectViewMode(page);
+      await startEditing(page);
+
+      const progression = page.locator('#progression-section:visible').first();
+      const spent = progression.locator('input[type="number"]').nth(1);
+      await expect(spent).toHaveValue('7100');
+      const toggle = editModeToggle(page);
+
+      // Пауза автосохранения отправляет PUT без blur.
+      const savedByPause = page.waitForResponse(
+        (response) =>
+          response.url().includes(`/api/characters/${id}`) &&
+          response.request().method() === 'PUT' &&
+          response.status() === 200,
+      );
+      await spent.fill('7200');
+      await savedByPause;
+      await expect
+        .poll(async () => (await readCharacter(page, id))?.totalExpSpent)
+        .toBe(7200);
+
+      // «Остаться»: заполнить поле и сразу нажать «Готово».
+      await spent.fill('7300');
+      await toggle.click();
+      const dialog = page.getByRole('alertdialog');
+      await expect(dialog).toBeVisible();
+      await expect(dialog).toContainText('Unsaved Changes');
+      await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+      await expect(spent).toHaveValue('7300');
+
+      // «Не сохранять»: значение не уходит на сервер и откатывается.
+      await spent.fill('7400');
+      await leaveEditMode(page, 'discard');
+      await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+      await openApp(page, sheetPath(id));
+      await expect(
+        page
+          .locator('#progression-section:visible')
+          .first()
+          .getByTestId('total-exp-spent-value'),
+      ).toHaveText('7200');
+      expect((await readCharacter(page, id))?.totalExpSpent).toBe(7200);
+
+      // «Сохранить»: значение уходит PUT и переживает reload.
+      await startEditing(page);
+      const spentAgain = page
+        .locator('#progression-section:visible')
+        .first()
+        .locator('input[type="number"]')
+        .nth(1);
+      await spentAgain.fill('7500');
+      await leaveEditMode(page, 'save');
+      await expect
+        .poll(async () => (await readCharacter(page, id))?.totalExpSpent)
+        .toBe(7500);
+      await openApp(page, sheetPath(id));
+      await expect(
+        page
+          .locator('#progression-section:visible')
+          .first()
+          .getByTestId('total-exp-spent-value'),
+      ).toHaveText('7500');
+    },
+  );
+});

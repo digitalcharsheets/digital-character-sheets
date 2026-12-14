@@ -1,7 +1,10 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import {
+  editModeToggle,
+  expectViewMode,
   fetchCharacters,
+  leaveEditMode,
   openApp,
   openCreationForm,
   prepare,
@@ -10,6 +13,7 @@ import {
   sheetIdFromUrl,
   sheetPath,
   signInViaUI,
+  startEditing,
   waitForSheetRedirect,
 } from '../../../../../tests/visual/helpers';
 
@@ -132,7 +136,8 @@ test.describe(
 
       // Аптитюды на листе: источники и выбор замены дубля пересобирают профиль.
       const info = page.locator('#info-section');
-      await info.getByTestId('edit-button').click();
+      await expectViewMode(page);
+      await startEditing(page);
       // Замена дубля выбрана при создании — в Info она заперта: селекта
       // нет, значение показано read-only, выбор не переписывается.
       await expect(
@@ -150,7 +155,7 @@ test.describe(
           .locator('xpath=../..')
           .getByText('Strength', { exact: true }),
       ).toBeVisible();
-      await info.getByTestId('save-button').click();
+      await leaveEditMode(page, 'save');
       expect((await fetchCharacters(page))[0].aptitudes.chosen).toMatchObject({
         'duplicate.perception': 'strength',
       });
@@ -214,12 +219,14 @@ test.describe(
         .poll(async () => (await fetchCharacters(page))[0].experienceLog[1])
         .toMatchObject({ kind: 'psy-rating', cost: 400, ref: 'Psy rating 2' });
 
-      await progression.getByTestId('edit-button').click();
+      // Поля пси-списков пишут в черновик на blur; «Готово» досылает
+      // оставшееся и закрывает правку.
+      await startEditing(page);
       await progression.getByLabel('Disciplines').fill('Telepathy, Divination');
       await progression
         .getByLabel('Psychic powers')
         .fill('Mind Link, Astral Tether');
-      await progression.getByTestId('save-button').click();
+      await progression.getByLabel('Psychic powers').blur();
       await expect
         .poll(async () => (await fetchCharacters(page))[0].psy)
         .toEqual({
@@ -227,6 +234,7 @@ test.describe(
           disciplines: ['Telepathy', 'Divination'],
           powers: ['Mind Link', 'Astral Tether'],
         });
+      await leaveEditMode(page, 'save');
 
       await progression.getByRole('button', { name: 'XP log' }).click();
       const journal = page.getByRole('dialog');
@@ -475,7 +483,8 @@ test.describe(
 
       const info = page.locator('#info-section');
       await expect(info.getByText('Female', { exact: true })).toBeVisible();
-      await info.getByTestId('edit-button').first().click();
+      await expectViewMode(page);
+      await startEditing(page);
       await expect(info.getByText('Female', { exact: true })).toBeVisible();
       await expect(info.getByLabel('Gender', { exact: true })).toHaveCount(0);
     });
@@ -644,11 +653,10 @@ test.describe(
 
 /**
  * ─── LANDMARK: WEAPON ADD REGRESSION ───────────────────────────────────────
- * Кнопку добавления вынесли из аккордеона «Not equipped» (b1b797a), а новый
- * элемент рендерится только в раскрытом контенте: при свёрнутом списке клик
- * выглядел как «ничего не произошло». Проверяем именно ВИДИМОСТЬ поля —
- * проверка через evaluateAll по value прошла бы и для контрола, которого нет
- * в DOM.
+ * Добавление оружия из просмотра: кнопка Add видна без входа в правку, клик
+ * включает единый режим и кладёт в черновик пустую строку с placeholder
+ * вместо имени. Пустой Add не уходит в лист и исчезает после выхода,
+ * заполненный сохраняется автосохранением/blur.
  */
 test.describe('добавление оружия на листе DH', { tag: '@plugin:dh2' }, () => {
   async function openEmptyEquipment(
@@ -656,7 +664,7 @@ test.describe('добавление оружия на листе DH', { tag: '@p
     account: { username: string; password: string },
     systemId: 'dh1' | 'dh2',
     name: string,
-  ) {
+  ): Promise<{ equipment: Locator; id: string }> {
     const created = await page.request.post('/api/characters', {
       data: { systemId, name },
     });
@@ -674,7 +682,7 @@ test.describe('добавление оружия на листе DH', { tag: '@p
         .click();
     }
     await expect(equipment).toBeVisible();
-    return equipment;
+    return { equipment, id };
   }
 
   async function expectSavedWeapon(
@@ -692,33 +700,69 @@ test.describe('добавление оружия на листе DH', { tag: '@p
       })
       .toBe(true);
   }
-  test('DH2: новое оружие ближнего боя сразу видно', async ({
+  test('DH2: новое оружие из просмотра: пустое не сохраняется, заполненное сохраняется', async ({
     page,
     context,
   }) => {
     await prepare(context, { authenticated: false, theme: 'light' });
     const account = await registerAccount(page, 'dh2-weapons', 'DH2 Weapons');
-    const equipment = await openEmptyEquipment(
+    const { equipment, id } = await openEmptyEquipment(
       page,
       account,
       'dh2',
       'DH2 Weapons',
     );
 
+    await expectViewMode(page);
     const melee = equipment.getByTestId('melee-weapons');
-    await melee.getByTestId('edit-button').click();
-    await melee.getByTestId('add-melee-weapon').click();
+    const ranged = equipment.getByTestId('ranged-weapons');
+    await expect(
+      ranged.getByTestId('add-ranged-weapon'),
+      'Add стрелкового виден в просмотре',
+    ).toBeVisible();
+    const addMelee = melee.getByTestId('add-melee-weapon');
+    await expect(addMelee, 'Add виден в просмотре').toBeVisible();
+    await addMelee.click();
 
+    // Клик по Add в просмотре включает правку и раскрывает «Не экипировано».
+    await expect(editModeToggle(page)).toHaveAttribute('aria-pressed', 'true');
     await expect(melee.getByTestId('unequipped-melee-trigger')).toHaveAttribute(
       'aria-expanded',
       'true',
     );
-    const newMelee = melee.locator('input').first();
-    await expect(newMelee).toBeVisible();
-    await expect(newMelee).toHaveValue('New melee weapon');
+    const emptyMelee = melee.getByPlaceholder('New melee weapon');
+    await expect(emptyMelee).toBeVisible();
+    await expect(emptyMelee).toHaveValue('');
 
-    await melee.getByTestId('save-button').click();
-    await expectSavedWeapon(page, 'melee', 'New melee weapon');
+    // Пустой Add: выходим из правки — строка исчезает, в лист ничего не ушло.
+    await leaveEditMode(page, 'save');
+    await expect(editModeToggle(page)).toHaveAttribute('aria-pressed', 'false');
+    await expect(emptyMelee).toHaveCount(0);
+    const afterEmpty = await fetchCharacters(page);
+    expect(
+      afterEmpty[0]?.equipment?.weapons?.melee ?? [],
+      'пустое оружие не сохранилось',
+    ).toHaveLength(0);
+
+    // Заполненное имя уходит автосохранением при blur.
+    await addMelee.click();
+    const newMelee = melee.getByPlaceholder('New melee weapon');
+    await expect(newMelee).toHaveValue('');
+    const saved = page.waitForResponse(
+      (response) =>
+        response.url().includes(`/api/characters/${id}`) &&
+        response.request().method() === 'PUT' &&
+        response.status() === 200,
+    );
+    await newMelee.fill('Power sword');
+    await newMelee.blur();
+    await saved;
+    await expectSavedWeapon(page, 'melee', 'Power sword');
+
+    // После выхода лист содержит ровно один ствол и ни одного пустого имени.
+    await leaveEditMode(page, 'save');
+    const [character] = await fetchCharacters(page);
+    expect(character?.equipment?.weapons?.melee ?? []).toHaveLength(1);
   });
 });
 

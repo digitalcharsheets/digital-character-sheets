@@ -336,15 +336,15 @@ test('@perf /character: ввод в инвентаре — INP и коммиты
   await page.goto(`/character/${characterId}`, { waitUntil: 'networkidle' });
   const inventory = page.locator('#inventory-box:visible').first();
   await inventory.waitFor({ state: 'visible' });
-  for (let index = 0; index < 2; index += 1) {
-    await inventory
-      .locator('[data-testid="edit-button"]:visible')
-      .first()
-      .click();
-    await page.waitForTimeout(150);
-  }
+  // Единый режим правки: один тумблер в шапке открывает поля всего листа,
+  // в том числе инвентарь с 60 строками.
+  const editToggle = page.getByTestId('edit-mode-toggle');
+  await expect(editToggle).toHaveAttribute('aria-pressed', 'false');
+  await editToggle.click();
+  await expect(editToggle).toHaveAttribute('aria-pressed', 'true');
   const itemInput = page.locator('input[value="Perf Item 0"]').first();
   await itemInput.scrollIntoViewIfNeeded();
+  await expect(itemInput).toBeVisible();
   await page.evaluate(() => {
     window.__resetCommits?.();
     if (window.__perf) window.__perf.events = [];

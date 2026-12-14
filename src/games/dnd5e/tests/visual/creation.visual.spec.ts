@@ -43,7 +43,7 @@ test.describe('создание персонажа — D&D 5e', { tag: '@plugin:
     expect(created).toMatchObject({
       id,
       name,
-      gameSystem: 'Dungeons & Dragons',
+      systemId: 'dnd5e',
       characterClass: 'Wizard',
       // Дефолты формы для 1 уровня.
       level: 1,

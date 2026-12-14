@@ -6,6 +6,7 @@ import {
   registerAccount,
   screenshotPage,
   signInViaUI,
+  startEditing,
 } from '../../../../../tests/visual/helpers';
 
 /**
@@ -221,8 +222,8 @@ test.describe('DH1: валидация формы', { tag: '@plugin:dh1' }, () =
       const id = new URL(page.url()).pathname.split('/').pop()!;
       // Пустой мир не запирает creation-поле: его можно выбрать после создания.
       await openApp(page, `/character/${id}`);
+      await startEditing(page);
       const info = page.locator('#info-section:visible').first();
-      await info.locator('[data-testid="edit-button"]:visible').first().click();
       const world = info.getByRole('combobox', {
         name: 'Home World',
         exact: true,

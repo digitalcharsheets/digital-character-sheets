@@ -1,26 +1,58 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
 import {
-  discardUnsavedChanges,
+  createCharacterViaApi,
+  editModeToggle,
   expectInputValue,
+  expectViewMode,
+  fetchCharacters,
   gameCharacterId,
+  leaveEditMode,
   openApp,
   openMobileSection,
   prepare,
+  registerAccount,
   screenshotElement,
   screenshotPage,
+  seededCharacterPayload,
   sheetPath,
+  signInViaUI,
   startEditing,
-  startEditingAll,
 } from '../../../../../tests/visual/helpers';
 
 /**
  * Режим редактирования D&D 5e: проверяем не только то, что кнопка Edit
  * существует, но и то, что поля открываются ЗАПОЛНЕННЫМИ данными персонажа.
  *
- * Клик по Edit меняет только локальный state — в API ничего не уходит,
- * поэтому тесты не портят фикстуру.
+ * Вход в правку один — тумблер в шапке/рее; поля всех секций открываются
+ * сразу, поэтому клик по тумблеру сам по себе в API ничего не отправляет.
  */
+
+/** Лист по id из API (владелец — сессия страницы). */
+async function readCharacter(page: Page, id: string) {
+  return (await fetchCharacters(page)).find((character) => character.id === id);
+}
+
+/**
+ * Временный лист на отдельном аккаунте: копия богатой фикстуры, чтобы
+ * сценарии с реальной записью не меняли общий лист воркера и его эталоны.
+ */
+async function openFreshDndSheet(
+  page: Page,
+  context: BrowserContext,
+  prefix: string,
+): Promise<string> {
+  const payload = await seededCharacterPayload('dnd');
+  await prepare(context, { authenticated: false, theme: 'light' });
+  const account = await registerAccount(page, prefix, 'DND QA');
+  const id = await createCharacterViaApi(page, {
+    ...payload,
+    name: `QA ${prefix}`,
+  });
+  await signInViaUI(page, account);
+  await openApp(page, sheetPath(id));
+  return id;
+}
 
 test.describe('редактирование D&D', { tag: '@plugin:dnd5e' }, () => {
   test(
@@ -33,19 +65,20 @@ test.describe('редактирование D&D', { tag: '@plugin:dnd5e' }, () =
       await prepare(context);
       await openApp(page, sheetPath(gameCharacterId('dnd')));
 
+      await expectViewMode(page);
+      // Один вход в правку открывает поля всех секций сразу.
+      await startEditing(page);
+
       const progression = page.locator('#progression-section:visible').first();
-      await startEditing(progression);
       await screenshotElement(progression, 'sheet-dnd-edit-progression-en.png');
 
       const info = page.locator('#character-info-card:visible').first();
-      await startEditing(info);
       // Имя персонажа редактируется в той же карточке (регрессия: поля не было).
       await expectInputValue(info, 'Seraphina Vael');
       await screenshotElement(info, 'sheet-dnd-edit-info-en.png');
 
       // Характеристики: 6 числовых полей с примерными значениями.
       const stats = page.locator('#stats-card:visible').first();
-      await startEditing(stats);
       const statInputs = stats.locator('input[type="number"]');
       await expect(statInputs).toHaveCount(6);
       await expect(statInputs.nth(0)).toHaveValue('8');
@@ -53,7 +86,6 @@ test.describe('редактирование D&D', { tag: '@plugin:dnd5e' }, () =
       await screenshotElement(stats, 'sheet-dnd-edit-stats-en.png');
 
       const saves = page.locator('#saving-throws-card:visible').first();
-      await startEditing(saves);
       await expect(saves.locator('input[type="number"]')).toHaveCount(6);
       await expect(saves.locator('input[type="number"]').first()).toHaveValue(
         '',
@@ -62,7 +94,6 @@ test.describe('редактирование D&D', { tag: '@plugin:dnd5e' }, () =
 
       // Навыки: поля ручных модификаторов (у Arcana +2, у History +1).
       const skills = page.locator('#skills-card:visible').first();
-      await startEditing(skills);
       await expect(skills.locator('input[type="number"]').nth(2)).toHaveValue(
         '2',
       );
@@ -81,8 +112,10 @@ test.describe('редактирование D&D', { tag: '@plugin:dnd5e' }, () =
       await prepare(context);
       await openApp(page, sheetPath(gameCharacterId('dnd')));
 
+      await expectViewMode(page);
+      await startEditing(page);
+
       const combat = page.locator('#hit-points-card:visible').first();
-      await startEditing(combat);
       await expect(combat.locator('input[type="number"]').first()).toHaveValue(
         '45',
       );
@@ -90,7 +123,6 @@ test.describe('редактирование D&D', { tag: '@plugin:dnd5e' }, () =
 
       // Боевые характеристики: AC, бонус инициативы (Alert +3), скорость.
       const combatStats = page.locator('#combat-stats-card:visible').first();
-      await startEditing(combatStats);
       await expect(
         combatStats.locator('input[type="number"]').nth(1),
       ).toHaveValue('3');
@@ -98,22 +130,13 @@ test.describe('редактирование D&D', { tag: '@plugin:dnd5e' }, () =
       const attacks = page
         .locator('#attacks-and-spellcasting-box:visible')
         .first();
-      await startEditing(attacks);
       await expectInputValue(attacks, 'Fire Bolt');
       await expect(attacks.getByText('Damage Type').first()).toBeVisible();
       await screenshotElement(attacks, 'sheet-dnd-edit-attacks-en.png');
 
-      // Инвентарь: деньги и предметы (Spellbook и т.д.).
+      // Инвентарь: деньги и предметы (Spellbook и т.д.) редактируются сразу.
       const inventory = page.locator('#inventory-box:visible').first();
-      await inventory
-        .locator('[data-testid="edit-button"]:visible')
-        .first()
-        .click(); // деньги
       await expect(inventory.locator('input[type="number"]')).toHaveCount(5);
-      await inventory
-        .locator('[data-testid="edit-button"]:visible')
-        .first()
-        .click(); // предметы
       await expectInputValue(inventory, 'Spellbook');
       await expect(
         inventory.locator('input[type="number"]').nth(3),
@@ -121,7 +144,6 @@ test.describe('редактирование D&D', { tag: '@plugin:dnd5e' }, () =
       await screenshotElement(inventory, 'sheet-dnd-edit-inventory-en.png');
 
       const attunement = page.locator('#attunement-card:visible').first();
-      await startEditing(attunement);
       await expectInputValue(attunement, 'Cloak of Protection');
       await screenshotElement(attunement, 'sheet-dnd-edit-attunement-en.png');
     },
@@ -135,8 +157,10 @@ test.describe('редактирование D&D', { tag: '@plugin:dnd5e' }, () =
       await prepare(context);
       await openApp(page, sheetPath(gameCharacterId('dnd')));
 
+      await expectViewMode(page);
+      await startEditing(page);
+
       const spells = page.locator('#spells-section:visible').first();
-      await startEditingAll(spells);
       await expectInputValue(spells, 'Shield');
       await expect(
         spells.getByRole('checkbox', { name: 'Prepared' }).first(),
@@ -144,19 +168,17 @@ test.describe('редактирование D&D', { tag: '@plugin:dnd5e' }, () =
       await screenshotElement(spells, 'sheet-dnd-edit-spells-en.png');
 
       const companions = page.locator('#companions-section:visible').first();
-      await startEditing(companions);
       await expectInputValue(companions, 'Ember');
       await screenshotElement(companions, 'sheet-dnd-edit-companions-en.png');
 
       const narrative = page.locator('#narrative-section:visible').first();
-      await startEditing(narrative);
       await expectInputValue(
         narrative,
         'I quote obscure texts at every opportunity.',
       );
-      // Сокровища/символ/союзники — отдельная карточка со своим Edit.
+      // Сокровища/символ/союзники — отдельная карточка, редактируемая в том же
+      // режиме.
       const treasure = page.locator('#narrative-treasure-card:visible').first();
-      await startEditing(treasure);
       await expect(treasure.locator('textarea').first()).toHaveValue(
         'Scepter of the Nameless Star (not sold)',
       );
@@ -171,16 +193,17 @@ test.describe('редактирование D&D', { tag: '@plugin:dnd5e' }, () =
       await prepare(context);
       await openApp(page, sheetPath(gameCharacterId('dnd')));
 
-      // Компактная плашка статов: карандаш в правом верхнем углу.
+      await expectViewMode(page);
+      // Один тумблер в рейле открывает правку; плашка статов сразу с полями.
+      await startEditing(page);
       const statsBar = page.getByTestId('compact-stats-bar');
-      await statsBar.getByTestId('compact-stats-edit-button').click();
       await expect(statsBar.locator('input[type="number"]')).toHaveCount(6);
       await screenshotPage(page, 'sheet-dnd-mobile-edit-stats-en.png');
 
       await openMobileSection(page, 'Ability Scores', 'stats-section');
-      await discardUnsavedChanges(page);
+      // Черновик чистый: смена секции не поднимает диалог.
+      await expect(page.getByRole('alertdialog')).toHaveCount(0);
       const skills = page.locator('#skills-card:visible').first();
-      await startEditing(skills);
       await expect(skills.locator('input[type="number"]').nth(2)).toHaveValue(
         '2',
       );
@@ -191,18 +214,158 @@ test.describe('редактирование D&D', { tag: '@plugin:dnd5e' }, () =
         'Inventory & Attunement',
         'inventory-section',
       );
-      await discardUnsavedChanges(page);
       const inventory = page.locator('#inventory-box:visible').first();
-      await inventory
-        .locator('[data-testid="edit-button"]:visible')
-        .first()
-        .click();
-      await inventory
-        .locator('[data-testid="edit-button"]:visible')
-        .first()
-        .click();
+      await expect(inventory.locator('input[type="number"]')).toHaveCount(5);
       await expectInputValue(inventory, 'Spellbook');
       await screenshotPage(page, 'sheet-dnd-mobile-edit-inventory-en.png');
     },
   );
 });
+
+/**
+ * ─── LANDMARK: AUTOSAVE AND EXIT DIALOG ───────────────────────────────────
+ * Ввод в управляемом поле уходит PUT по паузе автосохранения; выход с
+ * неотправленным черновиком спрашивает «Сохранить / Не сохранять / Остаться».
+ * Эталонов у сценариев нет — проверки ассертами на временном листе.
+ */
+test.describe(
+  'единый режим правки D&D: сохранение и диалог',
+  { tag: '@plugin:dnd5e' },
+  () => {
+    test(
+      'desktop: автосохранение по паузе и диалог выхода (en)',
+      { tag: '@desktop' },
+      async ({ page, context }) => {
+        const id = await openFreshDndSheet(page, context, 'dnd-dialog');
+        await expectViewMode(page);
+        await startEditing(page);
+
+        const progression = page
+          .locator('#progression-section:visible')
+          .first();
+        const xp = progression.getByRole('textbox');
+        await expect(xp).toHaveValue('23000');
+        const toggle = editModeToggle(page);
+
+        // Пауза автосохранения отправляет PUT без blur.
+        const savedByPause = page.waitForResponse(
+          (response) =>
+            response.url().includes(`/api/characters/${id}`) &&
+            response.request().method() === 'PUT' &&
+            response.status() === 200,
+        );
+        await xp.fill('23100');
+        await savedByPause;
+        await expect
+          .poll(async () => (await readCharacter(page, id))?.experiencePoints)
+          .toBe(23100);
+
+        // «Остаться»: заполнить поле и сразу нажать «Готово».
+        await xp.fill('23200');
+        await toggle.click();
+        const dialog = page.getByRole('alertdialog');
+        await expect(dialog).toBeVisible();
+        await expect(dialog).toContainText('Unsaved Changes');
+        await dialog
+          .getByRole('button', { name: 'Cancel', exact: true })
+          .click();
+        await expect(dialog).toHaveCount(0);
+        await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+        await expect(xp).toHaveValue('23200');
+
+        // «Не сохранять»: значение не уходит на сервер и откатывается.
+        await xp.fill('23300');
+        await leaveEditMode(page, 'discard');
+        await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+        await openApp(page, sheetPath(id));
+        await expect(
+          page.locator('#progression-section:visible').first(),
+        ).toContainText('23100');
+        expect((await readCharacter(page, id))?.experiencePoints).toBe(23100);
+
+        // «Сохранить»: значение уходит PUT и переживает reload.
+        await startEditing(page);
+        const xpAgain = page
+          .locator('#progression-section:visible')
+          .first()
+          .getByRole('textbox');
+        await xpAgain.fill('23400');
+        await leaveEditMode(page, 'save');
+        await expect
+          .poll(async () => (await readCharacter(page, id))?.experiencePoints)
+          .toBe(23400);
+        await openApp(page, sheetPath(id));
+        await expect(
+          page.locator('#progression-section:visible').first(),
+        ).toContainText('23400');
+      },
+    );
+
+    test(
+      'mobile: диалог при смене секции — «Остаться» и «Не сохранять» (en)',
+      { tag: '@mobile' },
+      async ({ page, context }) => {
+        await prepare(context);
+        const id = gameCharacterId('dnd');
+        await openApp(page, sheetPath(id));
+        await expectViewMode(page);
+        await startEditing(page);
+        const toggle = editModeToggle(page);
+
+        const statsBar = page.getByTestId('compact-stats-bar');
+        const strength = statsBar.locator('input[type="number"]').first();
+        await expect(strength).toHaveValue('8');
+
+        const puts: string[] = [];
+        page.on('request', (request) => {
+          if (
+            request.method() === 'PUT' &&
+            request.url().includes(`/api/characters/${id}`)
+          ) {
+            puts.push(request.postData() ?? '');
+          }
+        });
+
+        // Тап по рейлу без размытия поля проверяет именно гейт dirty, а не
+        // focusout-досыл черновика.
+        const railStats = page.locator(
+          'nav button[data-section-id="stats-section"]',
+        );
+        const tapRail = async () => {
+          await railStats.evaluate((element) =>
+            (element as HTMLElement).click(),
+          );
+        };
+
+        await strength.fill('9');
+        await tapRail();
+        const dialog = page.getByRole('alertdialog');
+        await expect(dialog).toBeVisible();
+        await expect(dialog).toContainText('Unsaved Changes');
+        await dialog
+          .getByRole('button', { name: 'Cancel', exact: true })
+          .click();
+        await expect(dialog).toHaveCount(0);
+        await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+
+        // «Не сохранять»: навигация продолжается, правка остаётся открытой,
+        // значение откатывается к серверному.
+        await strength.fill('10');
+        await tapRail();
+        await expect(dialog).toBeVisible();
+        await dialog
+          .getByRole('button', { name: 'Discard Changes', exact: true })
+          .click();
+        await expect(dialog).toHaveCount(0);
+        await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+        await expect(strength).toHaveValue('8');
+        expect(puts, '«Не сохранять» не отправляет PUT').toHaveLength(0);
+        const [character] = await fetchCharacters(page);
+        expect(character?.stats?.strength).toBe(8);
+
+        await leaveEditMode(page, 'save');
+        await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+      },
+    );
+  },
+);

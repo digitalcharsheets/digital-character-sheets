@@ -1,7 +1,9 @@
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 import {
-  discardUnsavedChanges,
+  editModeToggle,
+  expectInputValue,
+  expectViewMode,
   gameCharacterId,
   openApp,
   openMobileSection,
@@ -9,6 +11,7 @@ import {
   screenshotElement,
   screenshotPage,
   sheetPath,
+  startEditing,
 } from '../../../../../tests/visual/helpers';
 
 /**
@@ -20,36 +23,6 @@ import {
  * остаются под функциональными проверками и EN-эталонами.
  */
 
-async function startEditing(scope: Locator): Promise<void> {
-  await scope.locator('[data-testid="edit-button"]:visible').first().click();
-  await expect(scope.getByTestId('save-button').first()).toBeVisible();
-}
-
-async function startEditingAll(scope: Locator): Promise<void> {
-  const buttons = scope.locator('[data-testid="edit-button"]:visible');
-  for (let guard = 0; guard < 24; guard += 1) {
-    if ((await buttons.count()) === 0) break;
-    await buttons.first().click();
-  }
-  await expect(scope.getByTestId('save-button').first()).toBeVisible();
-}
-
-async function expectInputValue(scope: Locator, value: string): Promise<void> {
-  await expect
-    .poll(() =>
-      scope
-        .locator('input')
-        .evaluateAll(
-          (inputs, expected) =>
-            inputs.some(
-              (input) => (input as HTMLInputElement).value === expected,
-            ),
-          value,
-        ),
-    )
-    .toBe(true);
-}
-
 test.describe('D&D — русская локаль', { tag: '@plugin:dnd5e' }, () => {
   test(
     'desktop: чтение ключевых секций',
@@ -57,6 +30,12 @@ test.describe('D&D — русская локаль', { tag: '@plugin:dnd5e' }, (
     async ({ page, context }) => {
       await prepare(context, { language: 'ru' });
       await openApp(page, sheetPath(gameCharacterId('dnd')));
+
+      await expectViewMode(page);
+      await expect(editModeToggle(page)).toHaveAttribute(
+        'aria-label',
+        'Редактировать',
+      );
 
       await expect(
         page.getByText('Характеристики', { exact: true }).first(),
@@ -92,31 +71,29 @@ test.describe('D&D — русская локаль', { tag: '@plugin:dnd5e' }, (
       await prepare(context, { language: 'ru' });
       await openApp(page, sheetPath(gameCharacterId('dnd')));
 
+      await expectViewMode(page);
+      // Один тумблер в шапке открывает правку всех секций.
+      await startEditing(page);
+      await expect(editModeToggle(page)).toHaveAttribute(
+        'aria-label',
+        'Готово',
+      );
+
       const stats = page.locator('#stats-card:visible').first();
-      await startEditing(stats);
       await expect(stats.locator('input[type="number"]').nth(3)).toHaveValue(
         '18',
       );
       await screenshotElement(stats, 'sheet-dnd-edit-stats-ru.png');
 
       const skills = page.locator('#skills-card:visible').first();
-      await startEditing(skills);
       await screenshotElement(skills, 'sheet-dnd-edit-skills-ru.png');
 
       const inventory = page.locator('#inventory-box:visible').first();
-      await inventory
-        .locator('[data-testid="edit-button"]:visible')
-        .first()
-        .click();
-      await inventory
-        .locator('[data-testid="edit-button"]:visible')
-        .first()
-        .click();
       await expectInputValue(inventory, 'Spellbook');
       await screenshotElement(inventory, 'sheet-dnd-edit-inventory-ru.png');
 
       const spells = page.locator('#spells-section:visible').first();
-      await startEditingAll(spells);
+      await expectInputValue(spells, 'Fireball');
       await screenshotElement(spells, 'sheet-dnd-edit-spells-ru.png');
     },
   );
@@ -128,6 +105,7 @@ test.describe('D&D — русская локаль', { tag: '@plugin:dnd5e' }, (
       await prepare(context, { language: 'ru' });
       await openApp(page, sheetPath(gameCharacterId('dnd')));
 
+      await expectViewMode(page);
       await expect(
         page
           .getByRole('navigation')
@@ -160,14 +138,23 @@ test.describe('D&D — русская локаль', { tag: '@plugin:dnd5e' }, (
       await prepare(context, { language: 'ru' });
       await openApp(page, sheetPath(gameCharacterId('dnd')));
 
+      await expectViewMode(page);
+      await startEditing(page);
+      await expect(editModeToggle(page)).toHaveAttribute(
+        'aria-label',
+        'Готово',
+      );
       const statsBar = page.getByTestId('compact-stats-bar');
-      await statsBar.getByTestId('compact-stats-edit-button').click();
+      await expect(statsBar.locator('input[type="number"]')).toHaveCount(6);
       await screenshotPage(page, 'sheet-dnd-mobile-edit-stats-ru.png');
 
       await openMobileSection(page, 'Характеристики', 'stats-section');
-      await discardUnsavedChanges(page);
+      // Черновик чистый: смена секции не поднимает диалог.
+      await expect(page.getByRole('alertdialog')).toHaveCount(0);
       const skills = page.locator('#skills-card:visible').first();
-      await startEditing(skills);
+      await expect(skills.locator('input[type="number"]').nth(2)).toHaveValue(
+        '2',
+      );
       await screenshotPage(page, 'sheet-dnd-mobile-edit-skills-ru.png');
 
       await openMobileSection(
@@ -175,16 +162,8 @@ test.describe('D&D — русская локаль', { tag: '@plugin:dnd5e' }, (
         'Инвентарь и настройка',
         'inventory-section',
       );
-      await discardUnsavedChanges(page);
       const inventory = page.locator('#inventory-box:visible').first();
-      await inventory
-        .locator('[data-testid="edit-button"]:visible')
-        .first()
-        .click();
-      await inventory
-        .locator('[data-testid="edit-button"]:visible')
-        .first()
-        .click();
+      await expectInputValue(inventory, 'Spellbook');
       await screenshotPage(page, 'sheet-dnd-mobile-edit-inventory-ru.png');
     },
   );

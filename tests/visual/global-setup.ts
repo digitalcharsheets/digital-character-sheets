@@ -9,25 +9,13 @@ import type { FullConfig } from '@playwright/test';
 import { PRIVACY_VERSION } from '../../src/lib/legal/privacy';
 import { TERMS_VERSION } from '../../src/lib/legal/terms';
 import { VISUAL_RECOVERY_PHRASE } from './fixtures';
+import { FIXTURE_INVITE_CREATED_AT, fixtureInvite } from './invite-fixture';
 import {
   STATE_FILE,
   type VisualAccount,
   type VisualStateFile,
   type VisualUser,
 } from './state';
-
-// Живой общий код для визуального сценария `/join`: превью стола требует
-// разрешимый код. Ключ задаёт `scripts/visual.sh`; без него инвайт не сеем.
-const FIXTURE_INVITE_CODE = 'ABCD2345';
-const FIXTURE_INVITE_HASH = process.env.DCS_INVITE_KEY?.trim()
-  ? crypto
-      .createHmac(
-        'sha256',
-        Buffer.from(process.env.DCS_INVITE_KEY.trim(), 'base64'),
-      )
-      .update(`party-invite:${FIXTURE_INVITE_CODE}`)
-      .digest('hex')
-  : null;
 
 /**
  * Один раз на прогон:
@@ -131,11 +119,7 @@ async function importFixtureModule(
 function isCharacterLike(value: unknown): value is object {
   if (!value || typeof value !== 'object') return false;
   const record = value as Record<string, unknown>;
-  return (
-    typeof record.name === 'string' &&
-    (typeof record.gameSystem === 'string' ||
-      typeof record.systemId === 'string')
-  );
+  return typeof record.name === 'string' && typeof record.systemId === 'string';
 }
 
 /**
@@ -731,7 +715,7 @@ async function ensureAdminDemoUser(
   >;
   const next: Record<string, unknown> = {
     ...profile,
-    schemaVersion: 4,
+    schemaVersion: 9,
     uid,
     username: spec.username,
     displayName: spec.displayName,
@@ -1243,7 +1227,7 @@ function seedSyntheticUser(
     path.join(dir, 'user.json'),
     JSON.stringify(
       {
-        schemaVersion: 4,
+        schemaVersion: 9,
         uid,
         username,
         displayName,
@@ -1407,6 +1391,7 @@ function seedPartyFixtures(
     return false;
   }
 
+  const inviteKey = process.env.DCS_INVITE_KEY?.trim();
   let seeded = 0;
   workers.forEach((worker, absoluteIndex) => {
     const projectName = projects[Math.floor(absoluteIndex / workerCount)];
@@ -1438,6 +1423,9 @@ function seedPartyFixtures(
     const partnerMemberId = seedId('m', base + 2);
     const gmPartyId = seedId('p', base + 3);
     const playerPartyId = seedId('p', base + 4);
+    // Производный код приглашения считается от id стола и момента выпуска:
+    // фиксированный createdAt делает код стола детерминированным.
+    const invite = inviteKey ? fixtureInvite(gmPartyId, inviteKey) : null;
     const gmOwnerMemberId = seedId('m', base + 5);
     const workerPlayerMemberId = seedId('m', base + 6);
     // Архивные столы: роль спрашивающего разная, чтобы на одной вкладке
@@ -1512,7 +1500,7 @@ function seedPartyFixtures(
     partyFiles(
       dataDir,
       {
-        v: 1,
+        v: 2,
         id: gmPartyId,
         name: 'The Glass Canyon',
         description: '',
@@ -1549,10 +1537,10 @@ function seedPartyFixtures(
         ],
         // Живой общий код для визуального сценария `/join`: превью стола
         // требует разрешимый код, иначе страница честно показала бы «истёк».
-        invite: FIXTURE_INVITE_HASH
+        invite: invite
           ? {
-              hash: FIXTURE_INVITE_HASH,
-              createdAt: daysAgoIso(1),
+              hash: invite.hash,
+              createdAt: FIXTURE_INVITE_CREATED_AT,
               expiresAt: daysAgoIso(-6),
               uses: 0,
               maxUses: 50,
@@ -1623,7 +1611,7 @@ function seedPartyFixtures(
     partyFiles(
       dataDir,
       {
-        v: 1,
+        v: 2,
         id: playerPartyId,
         name: 'The Sunken Cathedral',
         description: '',
@@ -1688,7 +1676,7 @@ function seedPartyFixtures(
     partyFiles(
       dataDir,
       {
-        v: 1,
+        v: 2,
         id: archivedGmPartyId,
         name: 'The Hollow Crown',
         description: '',
@@ -1733,7 +1721,7 @@ function seedPartyFixtures(
     partyFiles(
       dataDir,
       {
-        v: 1,
+        v: 2,
         id: archivedPlayerPartyId,
         name: 'Tomb of Annihilation',
         description: '',
@@ -1894,7 +1882,7 @@ async function seedDisplayFixtures(
   partyFiles(
     dataDir,
     {
-      v: 1,
+      v: 2,
       id: DISPLAY_PARTY_ID,
       name: 'The Glass Canyon',
       description: '',
@@ -1964,7 +1952,7 @@ async function seedDisplayFixtures(
   );
 
   const scene = {
-    v: 2,
+    v: 3,
     id: DISPLAY_SCENE_ID,
     name: 'Bridge over the canyon',
     grid: { cols: 24, rows: 16, unit: 'ft', size: 5 },
@@ -2121,7 +2109,7 @@ async function seedDisplayFixtures(
   // Вторая сцена в папке и скрытая от игроков: даёт витрине группу и
   // проверку перетаскивания между папками, не меняя счётчики игрока.
   const secondScene = {
-    v: 2,
+    v: 3,
     id: DISPLAY_SCENE_TWO_ID,
     name: 'Camp by the river',
     grid: { cols: 20, rows: 12, unit: 'ft', size: 5 },

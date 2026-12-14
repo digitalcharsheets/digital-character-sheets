@@ -1,10 +1,12 @@
 import { expect, test } from '@playwright/test';
 
 import {
+  expectViewMode,
   gameCharacterId,
   openApp,
   prepare,
   sheetPath,
+  startEditing,
 } from '../../../../../tests/visual/helpers';
 
 /**
@@ -29,23 +31,42 @@ test.describe('оружие dh1', { tag: '@plugin:dh1' }, () => {
         id: string;
         equipment?: {
           weapons?: {
-            melee?: Array<{ id: string; equipped?: boolean }>;
-            ranged?: Array<{ id: string; equipped?: boolean }>;
+            melee?: Array<{ id: string; name?: string; equipped?: boolean }>;
+            ranged?: Array<{ id: string; name?: string; equipped?: boolean }>;
           };
         };
       }>;
       const original = all.find((entry) => entry.id === id)?.equipment;
       const originalRanged = original?.weapons?.ranged ?? [];
+      const rifle = originalRanged.find(
+        (weapon) => weapon.name === 'Hunting rifle',
+      );
+      expect(rifle, 'в фикстуре есть Hunting rifle').toBeTruthy();
 
       await openApp(page, sheetPath(id));
+      await expectViewMode(page);
 
       const ranged = page.locator('[data-testid="ranged-weapons"]');
       await page.getByTestId('unequipped-ranged-trigger').click();
 
       const cards = ranged.locator('[data-sortable-id]');
       await expect(cards).toHaveCount(originalRanged.length);
-      const rifleCard = cards.filter({ hasText: 'Hunting rifle' });
 
+      // Кнопка добавления видна уже в просмотре и стоит над списком.
+      const add = ranged.getByTestId('add-ranged-weapon');
+      await expect(add, 'кнопка добавления видна в просмотре').toBeVisible();
+      const addBox = await add.boundingBox();
+      const firstCardBox = await cards.first().boundingBox();
+      expect(addBox, 'кнопка добавления видна').not.toBeNull();
+      expect(firstCardBox, 'первая карточка видна').not.toBeNull();
+      expect(addBox!.y, 'кнопка «Добавить» выше первой карточки').toBeLessThan(
+        firstCardBox!.y,
+      );
+
+      // Перестановка — через единую правку: после drop черновик уходит
+      // автосохранением по паузе.
+      await startEditing(page);
+      const rifleCard = ranged.locator(`[data-sortable-id="${rifle!.id}"]`);
       await rifleCard.getByTestId('reorder-handle').focus();
       await page.keyboard.press('Space');
       await page.waitForTimeout(150);
@@ -68,31 +89,16 @@ test.describe('оружие dh1', { tag: '@plugin:dh1' }, () => {
           weapons?: { ranged?: Array<{ name: string; equipped?: boolean }> };
         };
       }>;
-      const rifle = updated
+      const moved = updated
         .find((entry) => entry.id === id)
         ?.equipment?.weapons?.ranged?.find(
           (weapon) => weapon.name === 'Hunting rifle',
         );
-      expect(rifle?.equipped, 'перенос через границу групп').toBe(true);
+      expect(moved?.equipped, 'перенос через границу групп').toBe(true);
       await expect(
         rifleCard.getByRole('checkbox'),
         'чекбокс «Снаряжено» отражает флаг',
       ).toBeChecked();
-
-      // Кнопка добавления в правке — над списком, а не в конце.
-      const add = ranged.getByTestId('add-ranged-weapon');
-      await ranged.locator('[data-testid="edit-button"]').first().click();
-      await expect(add).toBeVisible();
-      const addBox = await add.boundingBox();
-      const firstCardBox = await ranged
-        .locator('[data-sortable-id]')
-        .first()
-        .boundingBox();
-      expect(addBox, 'кнопка добавления видна').not.toBeNull();
-      expect(firstCardBox, 'первая карточка видна').not.toBeNull();
-      expect(addBox!.y, 'кнопка «Добавить» выше первой карточки').toBeLessThan(
-        firstCardBox!.y,
-      );
 
       // Возвращаем оружие и флаги как было.
       const restored = await page.request.put(`/api/characters/${id}`, {

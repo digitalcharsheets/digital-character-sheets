@@ -1,16 +1,24 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
 import {
+  createCharacterViaApi,
+  editModeToggle,
   expectNoHorizontalOverflow,
   expectNoRawI18nKeys,
   expectThemeFont,
+  expectViewMode,
+  fetchCharacters,
   gameCharacterId,
+  leaveEditMode,
   openApp,
   openMobileSection,
   prepare,
+  registerAccount,
   screenshotElement,
   screenshotPage,
+  seededCharacterPayload,
   sheetPath,
+  signInViaUI,
   waitForScrollSettled,
 } from '../../../../../tests/visual/helpers';
 
@@ -24,6 +32,32 @@ import {
  * Desktop снимает элементы целиком, mobile — секции компактного сайдбара.
  */
 
+/** Лист по id из API (владелец — сессия страницы). */
+async function readCharacter(page: Page, id: string) {
+  return (await fetchCharacters(page)).find((character) => character.id === id);
+}
+
+/**
+ * Временный лист на отдельном аккаунте: копия богатой фикстуры, чтобы
+ * сценарии с реальной записью не меняли общий лист воркера и его эталоны.
+ */
+async function openFreshDndSheet(
+  page: Page,
+  context: BrowserContext,
+  prefix: string,
+): Promise<string> {
+  const payload = await seededCharacterPayload('dnd');
+  await prepare(context, { authenticated: false, theme: 'light' });
+  const account = await registerAccount(page, prefix, 'DND QA');
+  const id = await createCharacterViaApi(page, {
+    ...payload,
+    name: `QA ${prefix}`,
+  });
+  await signInViaUI(page, account);
+  await openApp(page, sheetPath(id));
+  return id;
+}
+
 test.describe('лист D&D — чтение', { tag: '@plugin:dnd5e' }, () => {
   test(
     'desktop: верх, характеристики и бой (en)',
@@ -32,11 +66,22 @@ test.describe('лист D&D — чтение', { tag: '@plugin:dnd5e' }, () => {
       await prepare(context);
       await openApp(page, sheetPath(gameCharacterId('dnd')));
 
+      await expectViewMode(page);
       await expect(
         page.getByRole('heading', { name: 'Seraphina Vael' }),
       ).toBeVisible();
       await expectNoRawI18nKeys(page, 'лист D&D (en)');
       await screenshotPage(page, 'sheet-dnd-top-en.png');
+
+      // Add-кнопки видны в просмотре; по-блочных карандашей/дискет нет.
+      await expect(
+        page.getByRole('button', { name: 'Add Companion', exact: true }),
+        'Add Companion видна в просмотре',
+      ).toBeVisible();
+      await expect(
+        page.getByRole('button', { name: 'Add Attack', exact: true }),
+        'Add Attack видна в просмотре',
+      ).toBeVisible();
 
       await screenshotElement(
         page.locator('#character-info-card:visible').first(),
@@ -135,6 +180,7 @@ test.describe('лист D&D — чтение', { tag: '@plugin:dnd5e' }, () => {
       await prepare(context);
       await openApp(page, sheetPath(gameCharacterId('dnd')));
 
+      await expectViewMode(page);
       await screenshotPage(page, 'sheet-dnd-mobile-info-en.png');
 
       await openMobileSection(page, 'Ability Scores', 'stats-section');
@@ -329,3 +375,335 @@ test.describe('лист D&D — шрифт темы', { tag: '@plugin:dnd5e' }, 
     },
   );
 });
+
+/**
+ * ─── LANDMARK: VIEW QUICK ACTIONS AND ADD ──────────────────────────────────
+ * Просмотр остаётся рабочим: HP± и ресурсы пишут сразу, Add-кнопки видны и
+ * включают единую правку, а пустой Add не уходит в лист. Сценарии
+ * функциональные, без новых эталонов, и работают на временном листе.
+ */
+test.describe(
+  'лист D&D — действия в просмотре',
+  { tag: '@plugin:dnd5e' },
+  () => {
+    test(
+      'Add Companion в просмотре: пустой отбрасывается, заполненный сохраняется',
+      { tag: '@desktop' },
+      async ({ page, context }) => {
+        const id = await openFreshDndSheet(page, context, 'dnd-companion');
+        await expectViewMode(page);
+
+        const companions = page.locator('#companions-section:visible').first();
+        const add = companions.getByRole('button', {
+          name: 'Add Companion',
+          exact: true,
+        });
+        await expect(add, 'Add Companion видна в просмотре').toBeVisible();
+
+        const puts: string[] = [];
+        page.on('request', (request) => {
+          if (
+            request.method() === 'PUT' &&
+            request.url().includes(`/api/characters/${id}`)
+          ) {
+            puts.push(request.postData() ?? '');
+          }
+        });
+
+        // Пустой Add: клик включает правку и добавляет пустого компаньона в
+        // черновик, но в лист он не уходит.
+        await add.click();
+        await expect(editModeToggle(page)).toHaveAttribute(
+          'aria-pressed',
+          'true',
+        );
+        await expect(companions.getByPlaceholder('Companion name')).toHaveCount(
+          2,
+        );
+        const newName = companions.getByPlaceholder('Companion name').last();
+        await expect(newName).toHaveValue('');
+        await page.waitForTimeout(300);
+        expect(puts, 'пустой компаньон не отправляет PUT').toHaveLength(0);
+        expect((await readCharacter(page, id))?.companions ?? []).toHaveLength(
+          1,
+        );
+
+        // «Готово» без правки: диалога нет, пустой компаньон исчезает.
+        await leaveEditMode(page, 'save');
+        await expect(editModeToggle(page)).toHaveAttribute(
+          'aria-pressed',
+          'false',
+        );
+        await expect(companions.getByPlaceholder('Companion name')).toHaveCount(
+          0,
+        );
+        expect((await readCharacter(page, id))?.companions ?? []).toHaveLength(
+          1,
+        );
+
+        // Add + имя + «Готово» → диалог → «Сохранить».
+        await add.click();
+        const filledName = companions.getByPlaceholder('Companion name').last();
+        await filledName.fill('Misty');
+        await leaveEditMode(page, 'save');
+        await expect
+          .poll(async () =>
+            ((await readCharacter(page, id))?.companions ?? []).map(
+              (companion: { name: string }) => companion.name,
+            ),
+          )
+          .toContain('Misty');
+        await expect(companions.getByText('Misty')).toBeVisible();
+
+        // Отмена при выходе: заполненный, но не сохранённый компаньон исчезает.
+        await add.click();
+        const tempName = companions.getByPlaceholder('Companion name').last();
+        await tempName.fill('Temp Familiar');
+        await leaveEditMode(page, 'discard');
+        await expect(companions.getByText('Temp Familiar')).toHaveCount(0);
+        expect(
+          ((await readCharacter(page, id))?.companions ?? []).map(
+            (companion: { name: string }) => companion.name,
+          ),
+        ).toEqual(['Ember', 'Misty']);
+      },
+    );
+
+    test(
+      'HP±, ресурсы и Add attack/spell/ally в просмотре (en)',
+      { tag: '@desktop' },
+      async ({ page, context }) => {
+        const id = await openFreshDndSheet(page, context, 'dnd-actions');
+        await expectViewMode(page);
+
+        const puts: string[] = [];
+        page.on('request', (request) => {
+          if (
+            request.method() === 'PUT' &&
+            request.url().includes(`/api/characters/${id}`)
+          ) {
+            puts.push(request.postData() ?? '');
+          }
+        });
+
+        // HP± в просмотре пишет сразу.
+        const hpCard = page.locator('#hit-points-card:visible').first();
+        const delta = hpCard.getByPlaceholder('+/-');
+        const beforeHp = (await readCharacter(page, id))?.hitPoints?.current;
+        expect(beforeHp, 'в фикстуре есть текущее здоровье').toBe(38);
+
+        await delta.fill('3');
+        const damaged = page.waitForResponse(
+          (response) =>
+            response.url().includes(`/api/characters/${id}`) &&
+            response.request().method() === 'PUT' &&
+            response.status() === 200,
+        );
+        await hpCard
+          .getByRole('button', { name: 'Damage', exact: true })
+          .click();
+        await damaged;
+        await expect
+          .poll(async () => (await readCharacter(page, id))?.hitPoints?.current)
+          .toBe(35);
+
+        await delta.fill('3');
+        const healed = page.waitForResponse(
+          (response) =>
+            response.url().includes(`/api/characters/${id}`) &&
+            response.request().method() === 'PUT' &&
+            response.status() === 200,
+        );
+        await hpCard.getByRole('button', { name: 'Heal', exact: true }).click();
+        await healed;
+        await expect
+          .poll(async () => (await readCharacter(page, id))?.hitPoints?.current)
+          .toBe(38);
+
+        // Ресурс «Portent» (2 / 2): «−» и «+» пишут сразу.
+        const portentRow = page
+          .locator('#combat-resources-card')
+          .getByText('Portent', { exact: true })
+          .locator('xpath=ancestor::div[contains(@class,"rounded")][1]');
+        await expect(portentRow).toContainText('2 / 2');
+        const resButtons = portentRow.getByRole('button');
+        await expect(resButtons).toHaveCount(3);
+
+        const spent = page.waitForResponse(
+          (response) =>
+            response.url().includes(`/api/characters/${id}`) &&
+            response.request().method() === 'PUT' &&
+            response.status() === 200,
+        );
+        await resButtons.nth(1).click();
+        await spent;
+        await expect(portentRow).toContainText('1 / 2');
+        await expect
+          .poll(async () =>
+            ((await readCharacter(page, id))?.combatResources ?? []).find(
+              (resource: { description: string }) =>
+                resource.description === 'Portent',
+            ),
+          )
+          .toMatchObject({ current: 1, max: 2 });
+
+        const restored = page.waitForResponse(
+          (response) =>
+            response.url().includes(`/api/characters/${id}`) &&
+            response.request().method() === 'PUT' &&
+            response.status() === 200,
+        );
+        await resButtons.nth(2).click();
+        await restored;
+        await expect(portentRow).toContainText('2 / 2');
+
+        // Add Attack в просмотре: пустая строка не сохраняется.
+        const attacks = page
+          .locator('#attacks-and-spellcasting-box:visible')
+          .first();
+        const addAttack = attacks.getByRole('button', {
+          name: 'Add Attack',
+          exact: true,
+        });
+        await expect(addAttack, 'Add Attack видна в просмотре').toBeVisible();
+        const putsBeforeAttack = puts.length;
+        await addAttack.click();
+        await expect(editModeToggle(page)).toHaveAttribute(
+          'aria-pressed',
+          'true',
+        );
+        await expect(attacks.getByPlaceholder('New Attack')).toHaveCount(3);
+        await expect(attacks.getByPlaceholder('New Attack').last()).toHaveValue(
+          '',
+        );
+        await page.waitForTimeout(300);
+        expect(puts.length, 'пустой Add Attack не отправляет PUT').toBe(
+          putsBeforeAttack,
+        );
+        expect((await readCharacter(page, id))?.attacks ?? []).toHaveLength(2);
+
+        await leaveEditMode(page, 'save');
+        await expect(attacks.getByPlaceholder('New Attack')).toHaveCount(0);
+
+        // Заполненный Add Attack сохраняется при blur.
+        await addAttack.click();
+        const newAttack = attacks.getByPlaceholder('New Attack').last();
+        const attackSaved = page.waitForResponse(
+          (response) =>
+            response.url().includes(`/api/characters/${id}`) &&
+            response.request().method() === 'PUT' &&
+            response.status() === 200,
+        );
+        await newAttack.fill('Spectral Bolt');
+        await newAttack.blur();
+        await attackSaved;
+        await expect
+          .poll(async () =>
+            ((await readCharacter(page, id))?.attacks ?? []).map(
+              (attack: { name: string }) => attack.name,
+            ),
+          )
+          .toContain('Spectral Bolt');
+        await leaveEditMode(page, 'save');
+        await expect(attacks.getByText('Spectral Bolt')).toBeVisible();
+
+        // Add заклинания в просмотре: пустая строка не сохраняется.
+        const spells = page.locator('#spells-section:visible').first();
+        const cantrips = spells
+          .locator('div.rounded-lg.border-2')
+          .filter({ hasText: 'Cantrips' });
+        await expect(cantrips).toHaveCount(1);
+        const addSpell = cantrips.getByRole('button', {
+          name: 'Add',
+          exact: true,
+        });
+        await expect(
+          addSpell,
+          'Add заклинания видна в просмотре',
+        ).toBeVisible();
+        const putsBeforeSpell = puts.length;
+        await addSpell.click();
+        await expect(cantrips.locator('li input')).toHaveCount(1);
+        await expect(cantrips.locator('li input').first()).toHaveValue('');
+        await page.waitForTimeout(300);
+        expect(puts.length, 'пустое заклинание не отправляет PUT').toBe(
+          putsBeforeSpell,
+        );
+        expect((await readCharacter(page, id))?.spells ?? []).toHaveLength(6);
+
+        await leaveEditMode(page, 'save');
+        await expect(cantrips.locator('li input')).toHaveCount(0);
+
+        // Заполненное заклинание сохраняется при blur.
+        await addSpell.click();
+        const newSpell = cantrips.locator('li input').first();
+        const spellSaved = page.waitForResponse(
+          (response) =>
+            response.url().includes(`/api/characters/${id}`) &&
+            response.request().method() === 'PUT' &&
+            response.status() === 200,
+        );
+        await newSpell.fill('Light');
+        await newSpell.blur();
+        await spellSaved;
+        await expect
+          .poll(async () =>
+            ((await readCharacter(page, id))?.spells ?? []).map(
+              (spell: { name: string }) => spell.name,
+            ),
+          )
+          .toContain('Light');
+        await leaveEditMode(page, 'save');
+        await expect(cantrips.getByText('Light')).toBeVisible();
+
+        // Add союзника в просмотре: пустая строка не сохраняется.
+        const narrative = page.locator('#narrative-section:visible').first();
+        const treasure = page
+          .locator('#narrative-treasure-card:visible')
+          .first();
+        const addAlly = treasure.getByRole('button', {
+          name: 'Add',
+          exact: true,
+        });
+        await expect(addAlly, 'Add союзника видна в просмотре').toBeVisible();
+        const putsBeforeAlly = puts.length;
+        await addAlly.click();
+        await expect(treasure.getByLabel('Name')).toHaveCount(2);
+        await expect(treasure.getByLabel('Name').last()).toHaveValue('');
+        await page.waitForTimeout(300);
+        expect(puts.length, 'пустой союзник не отправляет PUT').toBe(
+          putsBeforeAlly,
+        );
+        expect(
+          ((await readCharacter(page, id))?.allies ?? []).length,
+          'союзники не изменились',
+        ).toBe(1);
+
+        await leaveEditMode(page, 'save');
+        await expect(treasure.getByLabel('Name')).toHaveCount(0);
+
+        // Заполненный союзник сохраняется при blur.
+        await addAlly.click();
+        const newAlly = treasure.getByLabel('Name').last();
+        const allySaved = page.waitForResponse(
+          (response) =>
+            response.url().includes(`/api/characters/${id}`) &&
+            response.request().method() === 'PUT' &&
+            response.status() === 200,
+        );
+        await newAlly.fill('Test Ally');
+        await newAlly.blur();
+        await allySaved;
+        await expect
+          .poll(async () =>
+            ((await readCharacter(page, id))?.allies ?? []).map(
+              (ally: { name: string }) => ally.name,
+            ),
+          )
+          .toContain('Test Ally');
+        await leaveEditMode(page, 'save');
+        await expect(narrative.getByText('Test Ally')).toBeVisible();
+      },
+    );
+  },
+);

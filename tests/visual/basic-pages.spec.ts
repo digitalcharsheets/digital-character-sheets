@@ -4,8 +4,11 @@ import { PRIVACY_VERSION } from '../../src/lib/legal/privacy';
 import { TERMS_VERSION } from '../../src/lib/legal/terms';
 import {
   collectPageErrors,
+  editModeToggle,
   expectNoHorizontalOverflow,
+  expectViewMode,
   getState,
+  leaveEditMode,
   openApp,
   openDialog,
   openMobileSection,
@@ -13,6 +16,7 @@ import {
   seededCharacterPayload,
   sheetPath,
   signInViaUI,
+  startEditing,
   waitForScrollSettled,
 } from './helpers';
 import { readGuestShare } from './state';
@@ -1134,7 +1138,7 @@ test.describe('адаптивность', () => {
 
   test(
     'инструменты листа: иконки с подсказками и состоянием',
-    { tag: '@desktop' },
+    { tag: ['@fast', '@desktop'] },
     async ({ page, context }) => {
       await prepare(context);
       await openApp(page, sheetPath(getState().dhId));
@@ -1149,10 +1153,12 @@ test.describe('адаптивность', () => {
         name: 'Hide Notes',
         exact: true,
       });
-      const editToggle = header.getByRole('button', {
-        name: 'Edit Buttons',
-        exact: true,
-      });
+      const editToggle = header.getByTestId('edit-mode-toggle');
+
+      // Тумблер единого режима правки один на лист: в шапке desktop/tablet,
+      // дубля в рейле нет.
+      await expect(page.getByTestId('edit-mode-toggle')).toHaveCount(1);
+      await expect(page.getByRole('navigation')).toHaveCount(0);
 
       // Кнопки остались доступными по имени, хотя видимого текста больше нет:
       // на него опираются и openDialog(), и скриншот-тесты диалогов.
@@ -1165,7 +1171,7 @@ test.describe('адаптивность', () => {
       await notes.hover();
       await expect(page.getByRole('tooltip')).toHaveText('Notes');
 
-      // Состояние тумблера живёт в aria-pressed, а не в видимом тексте.
+      // Состояние переключателя заметок живёт в aria-pressed.
       await expect(notesToggle).toHaveAttribute('aria-pressed', 'true');
       await notesToggle.click();
       const showNotes = header.getByRole('button', {
@@ -1178,6 +1184,25 @@ test.describe('адаптивность', () => {
         header.getByRole('button', { name: 'Hide Notes', exact: true }),
       ).toHaveAttribute('aria-pressed', 'true');
 
+      // Единый тумблер правки: «Edit» → «Done», состояние — в aria-pressed,
+      // подпись продублирована в подсказке.
+      await expect(editToggle).toHaveAttribute('aria-pressed', 'false');
+      await expect(editToggle).toHaveAttribute('aria-label', 'Edit');
+      await page.mouse.move(5, 5);
+      await editToggle.hover();
+      await expect(
+        page.getByRole('tooltip').filter({ hasText: 'Edit' }),
+      ).toHaveText('Edit');
+      await editToggle.click();
+      await expect(editToggle).toHaveAttribute('aria-pressed', 'true');
+      await expect(editToggle).toHaveAttribute('aria-label', 'Done');
+      await expect(
+        header.getByRole('button', { name: 'Done', exact: true }),
+      ).toBeVisible();
+      await editToggle.click();
+      await expect(editToggle).toHaveAttribute('aria-pressed', 'false');
+      await expect(editToggle).toHaveAttribute('aria-label', 'Edit');
+
       // Иконочные кнопки не должны стать мельче тач-цели на планшете.
       for (const button of [notes, journal, notesToggle, editToggle]) {
         const box = await button.boundingBox();
@@ -1185,6 +1210,65 @@ test.describe('адаптивность', () => {
         expect(box!.width, 'ширина тач-цели').toBeGreaterThanOrEqual(32);
         expect(box!.height, 'высота тач-цели').toBeGreaterThanOrEqual(32);
       }
+    },
+  );
+
+  test(
+    'мобильный рейл: единый тумблер правки и hideNotes',
+    { tag: ['@fast', '@mobile'] },
+    async ({ page, context }) => {
+      await prepare(context);
+      await openApp(page, sheetPath(getState().dhId));
+
+      const nav = page.getByRole('navigation');
+      const toggle = editModeToggle(page);
+      await expect(toggle).toHaveCount(1);
+      await expect(nav.getByTestId('edit-mode-toggle')).toBeVisible();
+      // В шапке на телефоне инструментов листа нет: тумблер только в рейле.
+      await expect(
+        page.getByRole('banner').getByTestId('edit-mode-toggle'),
+      ).toHaveCount(0);
+      await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+      await expect(toggle).toHaveAttribute('aria-label', 'Edit');
+
+      // Переключатель заметок остаётся рядом с тумблером правки.
+      const hideNotes = nav.getByRole('button', {
+        name: 'Hide Notes',
+        exact: true,
+      });
+      await expect(hideNotes).toBeVisible();
+      await hideNotes.click();
+      const showNotes = nav.getByRole('button', {
+        name: 'Show Notes',
+        exact: true,
+      });
+      await expect(showNotes).toBeVisible();
+      await showNotes.click();
+      await expect(
+        nav.getByRole('button', { name: 'Hide Notes', exact: true }),
+      ).toBeVisible();
+
+      // Тач-цель тумблера — не меньше 32 px, как у остальных кнопок рейла.
+      const box = await toggle.boundingBox();
+      expect(box, 'тумблер рейла имеет размер').not.toBeNull();
+      expect(box!.width, 'ширина тумблера').toBeGreaterThanOrEqual(32);
+      expect(box!.height, 'высота тумблера').toBeGreaterThanOrEqual(32);
+
+      await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+      await expect(toggle).toHaveAttribute('aria-label', 'Done');
+      await expect(
+        nav.getByRole('button', { name: 'Done', exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.locator('[data-testid="edit-button"]:visible'),
+      ).toHaveCount(0);
+      await expect(
+        page.locator('[data-testid="save-button"]:visible'),
+      ).toHaveCount(0);
+      await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+      await expect(toggle).toHaveAttribute('aria-label', 'Edit');
     },
   );
 
@@ -1412,6 +1496,116 @@ test.describe('адаптивность', () => {
       }
     },
   );
+});
+
+test.describe('единый режим правки листа', { tag: '@fast' }, () => {
+  test('лист открывается в просмотре: полей ввода и по-блочных кнопок нет', async ({
+    page,
+    context,
+  }) => {
+    await prepare(context);
+    const mobile = isMobile();
+    for (const id of [getState().dndId, getState().dhId]) {
+      await openApp(page, sheetPath(id));
+      await expectViewMode(page);
+      await expect(page.getByTestId('edit-mode-toggle')).toHaveCount(1);
+      // Быстрые действия (чекбоксы/радио) в просмотре видимы по замыслу —
+      // проверяем отсутствие именно полей ввода данных.
+      await expect(
+        page.locator(
+          'main input:not([type="checkbox"]):not([type="radio"]):visible, main textarea:visible, main select:visible',
+        ),
+      ).toHaveCount(0);
+      for (const testId of [
+        'edit-button',
+        'save-button',
+        'compact-stats-edit-button',
+      ]) {
+        await expect(page.getByTestId(testId)).toHaveCount(0);
+      }
+      if (mobile) {
+        await expect(
+          page.getByRole('navigation').getByTestId('edit-mode-toggle'),
+        ).toBeVisible();
+        await expect(
+          page.getByRole('banner').getByTestId('edit-mode-toggle'),
+        ).toHaveCount(0);
+      } else {
+        await expect(
+          page.getByRole('banner').getByTestId('edit-mode-toggle'),
+        ).toBeVisible();
+        await expect(page.getByRole('navigation')).toHaveCount(0);
+      }
+    }
+  });
+
+  test(
+    'глобальная правка: один тумблер открывает все секции (en)',
+    { tag: '@desktop' },
+    async ({ page, context }) => {
+      await prepare(context);
+      await openApp(page, sheetPath(getState().dhId));
+
+      const toggle = editModeToggle(page);
+      await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+      await startEditing(page);
+      await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+      await expect(toggle).toHaveAttribute('aria-label', 'Done');
+      await expect(page.getByTestId('edit-mode-toggle')).toHaveCount(1);
+
+      // Один вход в правку открывает поля во всех секциях одновременно.
+      for (const sectionId of [
+        'info-section',
+        'progression-section',
+        'skills-section',
+        'equipment-section',
+        'inventory-section',
+      ]) {
+        const section = page.locator(`#${sectionId}:visible`).first();
+        await expect(section, `${sectionId}: секция видна`).toBeVisible();
+        await expect(
+          section
+            .locator('input:visible, textarea:visible, select:visible')
+            .first(),
+          `${sectionId}: поля открыты в правке`,
+        ).toBeVisible();
+      }
+      await expect(
+        page.locator('[data-testid="edit-button"]:visible'),
+      ).toHaveCount(0);
+      await expect(
+        page.locator('[data-testid="save-button"]:visible'),
+      ).toHaveCount(0);
+
+      // «Готово» возвращает просмотр: полей и по-блочных кнопок снова нет.
+      await leaveEditMode(page, 'save');
+      await expectViewMode(page);
+      await expect(
+        page.locator(
+          'main input:not([type="checkbox"]):not([type="radio"]):visible, main textarea:visible, main select:visible',
+        ),
+      ).toHaveCount(0);
+    },
+  );
+
+  test('подписи тумблера по-русски: Редактировать и Готово', async ({
+    page,
+    context,
+  }) => {
+    await prepare(context, { language: 'ru' });
+    await openApp(page, sheetPath(getState().dhId));
+
+    const toggle = editModeToggle(page);
+    await expect(toggle).toBeVisible();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(toggle).toHaveAttribute('aria-label', 'Редактировать');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(toggle).toHaveAttribute('aria-label', 'Готово');
+    await leaveEditMode(page, 'save');
+    await expectViewMode(page);
+    await expect(toggle).toHaveAttribute('aria-label', 'Редактировать');
+  });
 });
 
 test(

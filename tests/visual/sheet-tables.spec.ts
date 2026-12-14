@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import {
+  expectViewMode,
   getState,
   openApp,
   prepare,
@@ -24,6 +25,8 @@ test.describe('лист ↔ столы', { tag: '@desktop' }, () => {
 
       await prepare(context);
       await openApp(page, sheetPath(getState().dndId));
+      // Лист владельца под попапом — в просмотре: эталон фиксирует новый вид.
+      await expectViewMode(page);
 
       const button = page.getByTestId('tables-button');
       await expect(button).toBeVisible();

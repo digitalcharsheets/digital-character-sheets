@@ -1,7 +1,10 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import {
+  editModeToggle,
+  expectViewMode,
   fetchCharacters,
+  leaveEditMode,
   openApp,
   openCreationForm,
   prepare,
@@ -69,7 +72,6 @@ test.describe(
         id,
         name,
         systemId: 'dh1',
-        gameSystem: 'Dark Heresy',
         characterClass: 'Adept',
         careerPath: 'Adept',
         homeWorld: 'Hive World',
@@ -110,11 +112,10 @@ test.describe(
 
 /**
  * ─── LANDMARK: WEAPON ADD REGRESSION ───────────────────────────────────────
- * Кнопку добавления вынесли из аккордеона «Not equipped» (b1b797a), а новый
- * элемент рендерится только в раскрытом контенте: при свёрнутом списке клик
- * выглядел как «ничего не произошло». Проверяем именно ВИДИМОСТЬ поля —
- * проверка через evaluateAll по value прошла бы и для контрола, которого нет
- * в DOM.
+ * Добавление оружия из просмотра: кнопка Add видна без входа в правку, клик
+ * включает единый режим и кладёт в черновик пустую строку с placeholder
+ * вместо имени. Пустой Add не уходит в лист и исчезает после выхода,
+ * заполненный сохраняется автосохранением при blur и через «Готово».
  */
 test.describe('добавление оружия на листе DH', { tag: '@plugin:dh1' }, () => {
   async function openEmptyEquipment(
@@ -122,7 +123,7 @@ test.describe('добавление оружия на листе DH', { tag: '@p
     account: { username: string; password: string },
     systemId: 'dh1' | 'dh2',
     name: string,
-  ) {
+  ): Promise<{ equipment: Locator; id: string }> {
     const created = await page.request.post('/api/characters', {
       data: { systemId, name },
     });
@@ -140,7 +141,7 @@ test.describe('добавление оружия на листе DH', { tag: '@p
         .click();
     }
     await expect(equipment).toBeVisible();
-    return equipment;
+    return { equipment, id };
   }
 
   async function expectSavedWeapon(
@@ -158,48 +159,88 @@ test.describe('добавление оружия на листе DH', { tag: '@p
       })
       .toBe(true);
   }
-  test('DH1: новое оружие сразу видно после добавления', async ({
+  test('DH1: новое оружие из просмотра: пустое не сохраняется, заполненное сохраняется', async ({
     page,
     context,
   }) => {
     await prepare(context, { authenticated: false, theme: 'light' });
     const account = await registerAccount(page, 'dh1-weapons', 'DH1 Weapons');
-    const equipment = await openEmptyEquipment(
+    const { equipment, id } = await openEmptyEquipment(
       page,
       account,
       'dh1',
       'DH1 Weapons',
     );
 
+    await expectViewMode(page);
     const melee = equipment.getByTestId('melee-weapons');
-    await melee.getByTestId('edit-button').click();
-    await melee.getByTestId('add-melee-weapon').click();
+    const addMelee = melee.getByTestId('add-melee-weapon');
+    await expect(addMelee, 'Add виден в просмотре').toBeVisible();
+    await addMelee.click();
 
-    // Аккордеон раскрылся, поле нового оружия доступно и видимо.
+    // Клик по Add в просмотре включает правку и раскрывает «Не экипировано».
+    await expect(editModeToggle(page)).toHaveAttribute('aria-pressed', 'true');
     await expect(melee.getByTestId('unequipped-melee-trigger')).toHaveAttribute(
       'aria-expanded',
       'true',
     );
-    const newMelee = melee.locator('input').first();
-    await expect(newMelee).toBeVisible();
-    await expect(newMelee).toHaveValue('New melee weapon');
+    const emptyMelee = melee.getByPlaceholder('New melee weapon');
+    await expect(emptyMelee).toBeVisible();
+    await expect(emptyMelee).toHaveValue('');
 
-    await melee.getByTestId('save-button').click();
-    await expectSavedWeapon(page, 'melee', 'New melee weapon');
+    // Пустой Add: выходим из правки — строка исчезает, в лист ничего не ушло.
+    await leaveEditMode(page, 'save');
+    await expect(editModeToggle(page)).toHaveAttribute('aria-pressed', 'false');
+    await expect(emptyMelee).toHaveCount(0);
+    const afterEmpty = await fetchCharacters(page);
+    expect(
+      afterEmpty[0]?.equipment?.weapons?.melee ?? [],
+      'пустое оружие не сохранилось',
+    ).toHaveLength(0);
 
+    // Заполненное имя уходит автосохранением при blur.
+    await addMelee.click();
+    const newMelee = melee.getByPlaceholder('New melee weapon');
+    await expect(newMelee).toHaveValue('');
+    const savedMelee = page.waitForResponse(
+      (response) =>
+        response.url().includes(`/api/characters/${id}`) &&
+        response.request().method() === 'PUT' &&
+        response.status() === 200,
+    );
+    await newMelee.fill('Chainsword');
+    await newMelee.blur();
+    await savedMelee;
+    await expectSavedWeapon(page, 'melee', 'Chainsword');
+
+    // Второе оружие: Add в просмотре, имя и выход через «Готово» → «Сохранить».
     const ranged = equipment.getByTestId('ranged-weapons');
-    await ranged.getByTestId('edit-button').click();
-    await ranged.getByTestId('add-ranged-weapon').click();
-
+    const addRanged = ranged.getByTestId('add-ranged-weapon');
+    await expect(addRanged, 'Add стрелкового виден').toBeVisible();
+    await addRanged.click();
     await expect(
       ranged.getByTestId('unequipped-ranged-trigger'),
     ).toHaveAttribute('aria-expanded', 'true');
-    const newRanged = ranged.locator('input').first();
+    const newRanged = ranged.getByPlaceholder('New ranged weapon');
     await expect(newRanged).toBeVisible();
-    await expect(newRanged).toHaveValue('New ranged weapon');
+    await expect(newRanged).toHaveValue('');
+    await newRanged.fill('Lasgun');
+    await leaveEditMode(page, 'save');
+    await expectSavedWeapon(page, 'ranged', 'Lasgun');
 
-    await ranged.getByTestId('save-button').click();
-    await expectSavedWeapon(page, 'ranged', 'New ranged weapon');
+    // В листе оба ствола и ни одного пустого имени.
+    await expect
+      .poll(async () => {
+        const [character] = await fetchCharacters(page);
+        const weapons = character?.equipment?.weapons ?? {};
+        return [...(weapons.melee ?? []), ...(weapons.ranged ?? [])].filter(
+          (weapon: { name: string }) => weapon.name.trim() === '',
+        ).length;
+      })
+      .toBe(0);
+    const [character] = await fetchCharacters(page);
+    expect(character?.equipment?.weapons?.melee ?? []).toHaveLength(1);
+    expect(character?.equipment?.weapons?.ranged ?? []).toHaveLength(1);
   });
 });
 

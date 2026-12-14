@@ -98,7 +98,7 @@ const GUEST_PHRASE = 'amber cobalt lantern silver ember frost';
 function existingDndCharacter(name: string) {
   return {
     name,
-    gameSystem: 'Dungeons & Dragons' as const,
+    systemId: 'dnd5e' as const,
     characterClass: 'Fighter',
     race: 'Human',
     background: 'Soldier',
@@ -295,7 +295,7 @@ test.describe('черновик гостя и вход в аккаунт', () =>
     expect(characters[0]).toMatchObject({
       id: createdId,
       name: 'Fresh Account Hero',
-      gameSystem: 'Dungeons & Dragons',
+      systemId: 'dnd5e',
     });
     expect(
       await page.evaluate(() => sessionStorage.getItem('pending_character')),

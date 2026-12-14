@@ -1,13 +1,26 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import {
+  expect,
+  test,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 
 import {
+  createCharacterViaApi,
+  editModeToggle,
   expectInputValue,
+  expectViewMode,
+  fetchCharacters,
   gameCharacterId,
+  leaveEditMode,
   openApp,
   openMobileSection,
   prepare,
+  registerAccount,
   screenshotElement,
   screenshotPage,
+  seededCharacterPayload,
   sheetPath,
   signInViaUI,
   startEditing,
@@ -21,6 +34,32 @@ import { TERMS_VERSION } from '../../../../lib/legal/terms';
  * состояния Безумия/Порчи добавляются и удаляются, свободный опыт считается.
  */
 
+/** Лист по id из API (владелец — сессия страницы). */
+async function readCharacter(page: Page, id: string) {
+  return (await fetchCharacters(page)).find((character) => character.id === id);
+}
+
+/**
+ * Временный лист на отдельном аккаунте: копия богатой фикстуры, чтобы
+ * сценарии с реальной записью не меняли общий лист воркера и его эталоны.
+ */
+async function openFreshDhSheet(
+  page: Page,
+  context: BrowserContext,
+  prefix: string,
+): Promise<string> {
+  const payload = await seededCharacterPayload('dh');
+  await prepare(context, { authenticated: false, theme: 'light' });
+  const account = await registerAccount(page, prefix, 'DH1 QA');
+  const id = await createCharacterViaApi(page, {
+    ...payload,
+    name: `QA ${prefix}`,
+  });
+  await signInViaUI(page, account);
+  await openApp(page, sheetPath(id));
+  return id;
+}
+
 test.describe('редактирование Dark Heresy', { tag: '@plugin:dh1' }, () => {
   test(
     'desktop: инфо, прогрессия, характеристики (en)',
@@ -30,13 +69,15 @@ test.describe('редактирование Dark Heresy', { tag: '@plugin:dh1' }
       await prepare(context);
       await openApp(page, sheetPath(gameCharacterId('dh')));
 
+      // Лист открывается в просмотре; один тумблер включает правку всех секций.
+      await expectViewMode(page);
+      await startEditing(page);
+
       const info = page.locator('#info-section:visible').first();
-      await startEditing(info);
       await expectInputValue(info, 'Lucius Varn');
       await screenshotElement(info, 'sheet-dh-edit-info-en.png');
 
       const progression = page.locator('#progression-section:visible').first();
-      await startEditing(progression);
       await screenshotElement(progression, 'sheet-dh-edit-progression-en.png');
 
       // Фикстура — dh1: девять характеристик, Influence отсутствует.
@@ -44,7 +85,6 @@ test.describe('редактирование Dark Heresy', { tag: '@plugin:dh1' }
       const characteristics = page
         .locator('#characteristics-card:visible')
         .first();
-      await startEditing(characteristics);
       const statInputs = characteristics.locator('input[type="number"]');
       await expect(statInputs).toHaveCount(9);
       await expect(statInputs.nth(0)).toHaveValue('34');
@@ -64,9 +104,12 @@ test.describe('редактирование Dark Heresy', { tag: '@plugin:dh1' }
       await prepare(context);
       await openApp(page, sheetPath(gameCharacterId('dh')));
 
+      await expectViewMode(page);
+      // Один вход в правку открывает поля всех секций сразу.
+      await startEditing(page);
+
       // Навыки: имена и тренировки открываются в виде полей ввода.
       const skills = page.locator('#skills-talents-panel:visible').first();
-      await startEditing(skills);
       // Правка переносит характеристику из суффикса названия в отдельное поле.
       await expectInputValue(skills, 'Awareness');
       await expectInputValue(skills, 'Scholastic Lore');
@@ -77,18 +120,10 @@ test.describe('редактирование Dark Heresy', { tag: '@plugin:dh1' }
 
       // Снаряжение: броня и оружие с заполненными полями.
       const equipment = page.locator('#equipment-section:visible').first();
-      await equipment
-        .locator('[data-testid="edit-button"]:visible')
-        .first()
-        .click(); // броня
       await expect(
         equipment.locator('input[type="number"]').first(),
       ).toHaveValue('4');
       await screenshotElement(equipment, 'sheet-dh-edit-equipment-en.png');
-      await equipment
-        .locator('[data-testid="edit-button"]:visible')
-        .first()
-        .click(); // ближний бой (броня уже Save)
       await expectInputValue(equipment, 'Mono-sword');
       await screenshotElement(
         equipment,
@@ -97,18 +132,10 @@ test.describe('редактирование Dark Heresy', { tag: '@plugin:dh1' }
 
       // Инвентарь: богатство и предметы.
       const inventory = page.locator('#inventory-section:visible').first();
-      await inventory
-        .locator('[data-testid="edit-button"]:visible')
-        .first()
-        .click(); // богатство
       await expect(
         inventory.locator('input[type="number"]').first(),
       ).toHaveValue('240');
       await screenshotElement(inventory, 'sheet-dh-edit-inventory-en.png');
-      await inventory
-        .locator('[data-testid="edit-button"]:visible')
-        .first()
-        .click(); // предметы
       await expectInputValue(inventory, 'Data-slate');
       await screenshotElement(
         inventory,
@@ -124,8 +151,9 @@ test.describe('редактирование Dark Heresy', { tag: '@plugin:dh1' }
       await prepare(context);
       await openApp(page, sheetPath(gameCharacterId('dh')));
 
+      await expectViewMode(page);
+      await startEditing(page);
       const characteristics = page.getByTestId('characteristics-compact');
-      await startEditing(characteristics);
       const statInput = characteristics.locator('input[type="number"]').nth(0);
       await expect(statInput).toHaveValue('34');
 
@@ -143,7 +171,6 @@ test.describe('редактирование Dark Heresy', { tag: '@plugin:dh1' }
 
       await openMobileSection(page, 'Skills', 'skills-section');
       const skills = page.locator('#skills-talents-content:visible').first();
-      await startEditing(skills);
       await expectInputValue(skills, 'Awareness');
       await screenshotPage(page, 'sheet-dh-mobile-edit-skills-en.png');
     },
@@ -173,8 +200,9 @@ test.describe(
         await prepare(context);
         await openApp(page, sheetPath(gameCharacterId('dh')));
 
+        await expectViewMode(page);
+        await startEditing(page);
         const info = page.locator('#info-section:visible').first();
-        await startEditing(info);
 
         // Фикстура задаёт homeWorld, worldVariant, careerPath и пол: эти
         // четыре поля после создания только читаются. Пророчество — текст,
@@ -218,13 +246,18 @@ test.describe('состояния Безумия/Порчи', { tag: '@plugin:dh
       const id = gameCharacterId('dh');
       await openApp(page, sheetPath(id));
 
+      await expectViewMode(page);
       const info = page.locator('#info-section:visible').first();
-      // У списка состояний своя кнопка правки, отдельно от всей «Информации».
-      await info.getByTestId('conditions-edit').click();
-
-      const before = await info.getByTestId('condition-entry').count();
+      // Add виден в просмотре и включает единую правку листа.
+      await expect(
+        info.getByRole('button', { name: 'Add condition' }),
+      ).toBeVisible();
       await info.getByRole('button', { name: 'Add condition' }).click();
-      await expect(info.getByTestId('condition-entry')).toHaveCount(before + 1);
+      await expect(editModeToggle(page)).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await expect(info.getByTestId('condition-entry')).toHaveCount(1);
 
       const entry = info.getByTestId('condition-entry').last();
       // Поля подписаны aria-label — их же проверяем как доступные имена.
@@ -242,34 +275,37 @@ test.describe('состояния Безумия/Порчи', { tag: '@plugin:dh
       await entry.getByLabel('Severity').fill('2');
       await entry.getByLabel('Notes').fill('Заметка');
 
-      // Ждём PUT, в котором уже есть и название, и заметка: очередь
-      // склеивает патчи, поэтому ориентируемся на тело запроса.
-      await page.waitForResponse((response) => {
+      // blur последнего поля досылает черновик; ждём PUT, в котором уже есть
+      // и название, и заметка.
+      const saved = page.waitForResponse((response) => {
         if (!response.url().includes(`/api/characters/${id}`)) return false;
         if (response.request().method() !== 'PUT') return false;
         const body = response.request().postData() ?? '';
         return body.includes('Проверка состояния') && body.includes('Заметка');
       });
+      await entry.getByLabel('Notes').blur();
+      await saved;
 
-      await info.getByTestId('conditions-save').click();
+      await leaveEditMode(page, 'save');
       await openApp(page, sheetPath(id));
 
       const reloaded = page.locator('#info-section:visible').first();
       await expect(reloaded.getByText('Проверка состояния')).toBeVisible();
       await expect(reloaded.getByText('Disorder')).toBeVisible();
 
-      await reloaded.getByTestId('conditions-edit').click();
+      await startEditing(page);
       const stored = reloaded.getByTestId('condition-entry').last();
-      await stored.getByRole('button', { name: 'Remove condition' }).click();
-      await page.waitForResponse((response) => {
+      const removed = page.waitForResponse((response) => {
         if (!response.url().includes(`/api/characters/${id}`)) return false;
         if (response.request().method() !== 'PUT') return false;
         return !(response.request().postData() ?? '').includes(
           'Проверка состояния',
         );
       });
+      await stored.getByRole('button', { name: 'Remove condition' }).click();
+      await leaveEditMode(page, 'save');
+      await removed;
 
-      await reloaded.getByTestId('conditions-save').click();
       await openApp(page, sheetPath(id));
       await expect(
         page
@@ -346,7 +382,8 @@ test.describe('блок опыта', { tag: '@plugin:dh1' }, () => {
       await expect(progression.locator('#current-exp-edit')).toHaveCount(0);
       await expect(progression.locator('#total-exp-edit')).toHaveCount(0);
 
-      await startEditing(progression);
+      await expectViewMode(page);
+      await startEditing(page);
       const current = progression.locator('#current-exp-edit');
       const spent = progression.locator('#total-exp-edit');
       await expect(current).toHaveValue('100');
@@ -364,7 +401,7 @@ test.describe('блок опыта', { tag: '@plugin:dh1' }, () => {
       await expect(available).toHaveText('60');
       await expect(available).toHaveClass(/text-primary/);
 
-      await progression.getByTestId('save-button').first().click();
+      await leaveEditMode(page, 'save');
       await page.reload();
       const reloaded = page.locator('#progression-section:visible').first();
       await expect(reloaded.getByTestId('available-exp')).toHaveText('60');
@@ -521,7 +558,7 @@ test.describe(
         ).toBeChecked();
 
         // Вход в правку не должен показать устаревший снимок.
-        await equipment.getByTestId('edit-button').nth(1).click();
+        await startEditing(page);
         await expect(
           editCard(page, 'Blade B').getByRole('checkbox'),
         ).toBeChecked();
@@ -531,7 +568,7 @@ test.describe(
         await expect(
           editCard(page, 'Blade B').getByRole('checkbox'),
         ).toBeChecked();
-        await page.getByTestId('save-button').first().click();
+        await leaveEditMode(page, 'save');
         await expect
           .poll(async () => (await savedWeapons(page, id))?.melee, {
             message: 'флаги экипировки после сохранения',
@@ -606,22 +643,32 @@ test.describe(
           'Penetration: 1',
         );
 
-        // В правке поле тоже на месте и не теряется при сохранении.
-        await equipment.getByTestId('edit-button').nth(2).click();
+        // В правке поле тоже на месте; сохранение экипировки B не теряет
+        // бронепробитие ни у одного из стволов.
+        await startEditing(page);
         await expect(
           editCard(page, 'Gun A')
             .locator('div.space-y-1')
             .filter({ hasText: 'Penetration' })
             .locator('input'),
         ).toHaveValue('1');
-        await page.getByTestId('save-button').first().click();
+        await editCard(page, 'Gun B').getByRole('checkbox').click();
+        await leaveEditMode(page, 'save');
         await expect
           .poll(async () => (await savedWeapons(page, id))?.ranged, {
             message: 'бронепробитие после сохранения',
           })
           .toEqual([
-            expect.objectContaining({ name: 'Gun A', penetration: '1' }),
-            expect.objectContaining({ name: 'Gun B', penetration: '3' }),
+            expect.objectContaining({
+              name: 'Gun A',
+              equipped: false,
+              penetration: '1',
+            }),
+            expect.objectContaining({
+              name: 'Gun B',
+              equipped: true,
+              penetration: '3',
+            }),
           ]);
       },
     );
@@ -675,7 +722,9 @@ test.describe('Безумие и Порча: плюс и минус', { tag: '@p
 
       await expect(increase).toHaveCount(1);
       await expect(box.locator('input')).toHaveCount(0);
-      await expect(box.getByTestId('edit-button')).toHaveCount(1);
+      // Просмотр: по-блочного карандаша нет, быстрые действия работают сразу.
+      await expectViewMode(page);
+      await expect(box.getByTestId('edit-button')).toHaveCount(0);
 
       await increase.click();
       await increase.click();
@@ -763,7 +812,7 @@ test.describe(
         await readArea.evaluate((el) => (el as HTMLTextAreaElement).blur());
         await expect(readNotes).toHaveClass(/text-primary/);
 
-        await talents.getByTestId('edit-button').first().click();
+        await startEditing(page);
         const editCard = talents
           .locator(`[data-sortable-id="${talentId}"]`)
           .first();
@@ -780,9 +829,328 @@ test.describe(
         await editArea.fill('');
         await editArea.evaluate((el) => (el as HTMLTextAreaElement).blur());
         await page.keyboard.press('Escape');
-        await talents.getByTestId('save-button').first().click();
-        await expect(talents.getByTestId('edit-button').first()).toBeVisible();
+        await leaveEditMode(page, 'save');
+        await expectViewMode(page);
       },
     );
   },
 );
+
+/**
+ * ─── LANDMARK: UNIFIED EDIT MODE ───────────────────────────────────────────
+ * Единый режим правки: лист открывается в просмотре (карандашей и полей нет),
+ * тумблер один, вход открывает все секции сразу; Add из просмотра включает
+ * правку, пустой Add отбрасывается; автосохранение идёт по паузе/blur, а
+ * выход с неотправленным черновиком спрашивает «Сохранить / Не сохранять /
+ * Остаться». Эталонов у сценариев нет — проверки ассертами.
+ */
+test.describe('единый режим правки DH1', { tag: '@plugin:dh1' }, () => {
+  test(
+    'просмотр по умолчанию, один тумблер и правка всех секций (en)',
+    { tag: '@desktop' },
+    async ({ page, context }) => {
+      await prepare(context);
+      await openApp(page, sheetPath(gameCharacterId('dh')));
+
+      await expectViewMode(page);
+      const toggle = editModeToggle(page);
+      await expect(toggle).toHaveCount(1);
+      await expect(toggle).toHaveAttribute('aria-label', 'Edit');
+      await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+
+      const info = page.locator('#info-section:visible').first();
+      const progression = page.locator('#progression-section:visible').first();
+      const characteristics = page
+        .locator('#characteristics-card:visible')
+        .first();
+      const skills = page.locator('#skills-talents-panel:visible').first();
+      const equipment = page.locator('#equipment-section:visible').first();
+      const inventory = page.locator('#inventory-section:visible').first();
+      const talents = page.locator('#talents-section:visible').first();
+
+      // В просмотре нет полей ввода существующих данных, а Add-кнопки видны.
+      for (const selector of [
+        '#info-section',
+        '#progression-section',
+        '#characteristics-card',
+        '#skills-talents-panel',
+        '#equipment-section',
+        '#inventory-section',
+      ]) {
+        await expect(
+          page.locator(`${selector}:visible input`),
+          `${selector}: в просмотре нет полей ввода`,
+        ).toHaveCount(0);
+      }
+      await expect(equipment.getByTestId('add-melee-weapon')).toBeVisible();
+      await expect(equipment.getByTestId('add-ranged-weapon')).toBeVisible();
+      await expect(
+        talents.getByRole('button', { name: 'Add', exact: true }),
+      ).toBeVisible();
+      await expect(
+        info.getByRole('button', { name: 'Add condition' }),
+      ).toBeVisible();
+
+      // Один вход открывает поля всех секций.
+      await startEditing(page);
+      await expect(toggle).toHaveCount(1);
+      await expect(toggle).toHaveAttribute('aria-label', 'Done');
+      await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+
+      await expectInputValue(info, 'Lucius Varn');
+      await expect(progression.locator('#current-exp-edit')).toHaveValue(
+        '2500',
+      );
+      await expect(progression.locator('#total-exp-edit')).toHaveValue('2200');
+      await expect(characteristics.locator('input[type="number"]')).toHaveCount(
+        9,
+      );
+      await expectInputValue(skills, 'Awareness');
+      await expect(
+        skills.getByLabel('Characteristic', { exact: true }).first(),
+      ).toHaveValue('perception');
+      await expectInputValue(equipment, 'Mono-sword');
+      await expect(
+        equipment.locator('input[type="number"]').first(),
+      ).toHaveValue('4');
+      await expectInputValue(inventory, 'Data-slate');
+      await expect(
+        inventory.locator('input[type="number"]').first(),
+      ).toHaveValue('240');
+      await expectInputValue(talents, 'Total Recall');
+      await expect(
+        info.getByRole('button', { name: 'Add condition' }),
+      ).toBeVisible();
+
+      // Выход без правок: диалога нет, снова просмотр.
+      await leaveEditMode(page, 'save');
+      await expectViewMode(page);
+      await expect(toggle).toHaveAttribute('aria-label', 'Edit');
+    },
+  );
+
+  test(
+    'Add в просмотре: пустые умение и талант не сохраняются (en)',
+    { tag: '@desktop' },
+    async ({ page, context }) => {
+      await prepare(context);
+      const id = gameCharacterId('dh');
+      await openApp(page, sheetPath(id));
+      await expectViewMode(page);
+
+      const puts: string[] = [];
+      page.on('request', (request) => {
+        if (
+          request.method() === 'PUT' &&
+          request.url().includes(`/api/characters/${id}`)
+        ) {
+          puts.push(request.postData() ?? '');
+        }
+      });
+
+      const skillsPanel = page.locator('#skills-talents-panel:visible').first();
+      const skillRows = skillsPanel.locator(
+        '#skills-section [data-sortable-id]',
+      );
+      const skillRowsBefore = await skillRows.count();
+      const skillsBefore = ((await readCharacter(page, id))?.skills ?? [])
+        .length;
+
+      // Add умения в просмотре включает правку и добавляет пустую строку.
+      await skillsPanel
+        .getByRole('button', { name: 'Add Basic', exact: true })
+        .click();
+      await expect(editModeToggle(page)).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await expect(skillRows).toHaveCount(skillRowsBefore + 1);
+      await expect
+        .poll(() =>
+          skillRows
+            .locator('input[aria-label="Name"]')
+            .evaluateAll((inputs) =>
+              inputs.map((input) => (input as HTMLInputElement).value),
+            ),
+        )
+        .toContain('');
+      // Пустая строка не уходит в лист: PUT не было, данные листа прежние.
+      await page.waitForTimeout(300);
+      expect(puts, 'пустой Add не отправляет PUT').toHaveLength(0);
+      expect(
+        ((await readCharacter(page, id))?.skills ?? []).length,
+        'лист не изменился',
+      ).toBe(skillsBefore);
+
+      // «Готово» без правки: диалога нет, пустая строка исчезает.
+      await leaveEditMode(page, 'save');
+      await expect(editModeToggle(page)).toHaveAttribute(
+        'aria-pressed',
+        'false',
+      );
+      await expect(skillRows).toHaveCount(skillRowsBefore);
+
+      // Add таланта: та же логика для второй коллекции.
+      const talents = page.locator('#talents-section:visible').first();
+      const talentRows = talents.locator('[data-sortable-id]');
+      const talentRowsBefore = await talentRows.count();
+      const talentsBefore = ((await readCharacter(page, id))?.talents ?? [])
+        .length;
+
+      await talents.getByRole('button', { name: 'Add', exact: true }).click();
+      await expect(editModeToggle(page)).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await expect(talentRows).toHaveCount(talentRowsBefore + 1);
+      await expect
+        .poll(() =>
+          talentRows
+            .locator('input')
+            .evaluateAll((inputs) =>
+              inputs.map((input) => (input as HTMLInputElement).value),
+            ),
+        )
+        .toContain('');
+      await page.waitForTimeout(300);
+      expect(puts, 'пустой Add таланта не отправляет PUT').toHaveLength(0);
+      expect(
+        ((await readCharacter(page, id))?.talents ?? []).length,
+        'лист не изменился',
+      ).toBe(talentsBefore);
+
+      await leaveEditMode(page, 'save');
+      await expect(editModeToggle(page)).toHaveAttribute(
+        'aria-pressed',
+        'false',
+      );
+      await expect(talentRows).toHaveCount(talentRowsBefore);
+    },
+  );
+
+  test(
+    'автосохранение: пауза, склейка ввода и blur (en)',
+    { tag: '@desktop' },
+    async ({ page, context }) => {
+      const id = await openFreshDhSheet(page, context, 'dh1-autosave');
+      await expectViewMode(page);
+      await startEditing(page);
+
+      const progression = page.locator('#progression-section:visible').first();
+      const spent = progression.locator('#total-exp-edit');
+      await expect(spent).toHaveValue('2200');
+
+      const puts: string[] = [];
+      page.on('request', (request) => {
+        if (
+          request.method() === 'PUT' &&
+          request.url().includes(`/api/characters/${id}`)
+        ) {
+          puts.push(request.postData() ?? '');
+        }
+      });
+
+      // Серия быстрых правок склеивается в один PUT по паузе автосохранения.
+      const savedByPause = page.waitForResponse(
+        (response) =>
+          response.url().includes(`/api/characters/${id}`) &&
+          response.request().method() === 'PUT' &&
+          response.status() === 200,
+      );
+      await spent.fill('');
+      await spent.pressSequentially('2215', { delay: 80 });
+      await savedByPause;
+      await page.waitForTimeout(300);
+      expect(puts, 'одна запись на серию быстрых правок').toHaveLength(1);
+      await expect
+        .poll(async () => (await readCharacter(page, id))?.totalExpSpent)
+        .toBe(2215);
+
+      // blur (focusout) досылает черновик, не дожидаясь паузы.
+      const info = page.locator('#info-section:visible').first();
+      const nameInput = info.getByRole('textbox', { name: 'Name' });
+      const savedByBlur = page.waitForResponse(
+        (response) =>
+          response.url().includes(`/api/characters/${id}`) &&
+          response.request().method() === 'PUT' &&
+          response.status() === 200,
+      );
+      await nameInput.fill('Auto Save QA');
+      await nameInput.blur();
+      await savedByBlur;
+      await expect
+        .poll(async () => (await readCharacter(page, id))?.name)
+        .toBe('Auto Save QA');
+
+      // Выход из правки: черновиков нет, диалога нет.
+      await leaveEditMode(page, 'save');
+      await expectViewMode(page);
+      await expect(
+        page.locator('#info-section:visible').first().getByText('Auto Save QA'),
+      ).toBeVisible();
+    },
+  );
+
+  test(
+    'диалог выхода: «Сохранить / Не сохранять / Остаться» (en)',
+    { tag: '@desktop' },
+    async ({ page, context }) => {
+      const id = await openFreshDhSheet(page, context, 'dh1-dialog');
+      await expectViewMode(page);
+      await startEditing(page);
+
+      const progression = page.locator('#progression-section:visible').first();
+      const spent = progression.locator('#total-exp-edit');
+      await expect(spent).toHaveValue('2200');
+      const toggle = editModeToggle(page);
+
+      // «Остаться»: заполнить поле и сразу нажать «Готово» — решение за
+      // диалогом, а не за blur (тумблер не размывает поле).
+      await spent.fill('2300');
+      await toggle.click();
+      const dialog = page.getByRole('alertdialog');
+      await expect(dialog).toBeVisible();
+      await expect(dialog).toContainText('Unsaved Changes');
+      await expect(
+        dialog.getByRole('button', { name: 'Save & Continue', exact: true }),
+      ).toBeVisible();
+      await expect(
+        dialog.getByRole('button', { name: 'Discard Changes', exact: true }),
+      ).toBeVisible();
+      await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+      await expect(spent).toHaveValue('2300');
+
+      // «Не сохранять»: значение не уходит на сервер, после reload — прежнее.
+      await spent.fill('2400');
+      await leaveEditMode(page, 'discard');
+      await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+      await openApp(page, sheetPath(id));
+      const reloaded = page.locator('#progression-section:visible').first();
+      await expect(reloaded.getByTestId('total-exp-spent-value')).toHaveText(
+        '2200',
+      );
+      expect((await readCharacter(page, id))?.totalExpSpent).toBe(2200);
+
+      // «Сохранить»: значение уходит PUT и переживает reload.
+      await startEditing(page);
+      const spentAgain = page
+        .locator('#progression-section:visible')
+        .first()
+        .locator('#total-exp-edit');
+      await spentAgain.fill('2500');
+      await leaveEditMode(page, 'save');
+      await expect
+        .poll(async () => (await readCharacter(page, id))?.totalExpSpent)
+        .toBe(2500);
+      await openApp(page, sheetPath(id));
+      await expect(
+        page
+          .locator('#progression-section:visible')
+          .first()
+          .getByTestId('total-exp-spent-value'),
+      ).toHaveText('2500');
+    },
+  );
+});

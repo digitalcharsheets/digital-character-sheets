@@ -23,15 +23,18 @@ test.describe('несохранённые правки DH1', { tag: '@plugin:dh1
       await openApp(page, sheetPath(id));
 
       const info = page.locator('#info-section:visible').first();
-      await startEditing(info);
+      await startEditing(page);
       const name = `Оффлайн ${Date.now().toString(36)}`;
-      await info.getByRole('textbox', { name: 'Name' }).fill(name);
+      const nameInput = info.getByRole('textbox', { name: 'Name' });
+      await nameInput.fill(name);
 
       // Рвём сеть только для PUT: GET списка/листа после перезагрузки нужен.
       await page.route(`**/api/characters/${id}`, (route) =>
         route.request().method() === 'PUT' ? route.abort() : route.continue(),
       );
-      await info.getByTestId('save-button').first().click();
+      // blur досылает черновик; упавший PUT уходит в ретраи и оседает на
+      // устройстве.
+      await nameInput.blur();
 
       await expect(page.getByTestId('unsaved-indicator')).toBeVisible({
         timeout: 20_000,

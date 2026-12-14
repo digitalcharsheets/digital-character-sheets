@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import {
+  expectViewMode,
   getState,
   openApp,
   openDialog,
@@ -71,6 +72,8 @@ test.describe('вкладки заметок', () => {
       await prepare(context, { authenticated: false });
       const id = await seedTempAccountSheet(page, 'dnd5e');
       await openApp(page, sheetPath(id));
+      // Лист под открытым редактором заметок — в просмотре.
+      await expectViewMode(page);
 
       const dialog = await openDialog(page, 'Notes', false);
       await dialog.getByTestId('notes-tab-add').click();

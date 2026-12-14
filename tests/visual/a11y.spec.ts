@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 
 import { blockingViolations, seriousViolations } from './axe';
 import { getState, openApp, prepare, sheetPath } from './helpers';
+import { fixtureInvite } from './invite-fixture';
 
 /**
  * ─── LANDMARK: A11Y GATE (axe) ─────────────────────────────────────────────
@@ -47,17 +48,39 @@ const PAGES: {
   { name: 'docs', path: '/docs', account: 'guest' },
   { name: 'tables', path: '/tables', account: 'worker' },
   { name: 'tables-new', path: '/tables/new', account: 'worker' },
-  { name: 'join', path: '/join/ABCD2345', account: 'worker' },
+  // Код приглашения производный от id стола и момента выпуска, поэтому
+  // конкретный путь собирается в тесте из посеянных данных.
+  { name: 'join', path: '/join', account: 'worker' },
 ];
+
+/** Путь `/join/<code>` для посеянного стола мастера или `null` без фикстуры. */
+function joinPreviewPath(): string | null {
+  const parties = getState().parties;
+  const inviteKey = process.env.DCS_INVITE_KEY?.trim();
+  if (!parties || !inviteKey) return null;
+  return `/join/${fixtureInvite(parties.gmId, inviteKey).code}`;
+}
 
 test.describe('axe: ключевые экраны', { tag: '@fast' }, () => {
   for (const entry of PAGES) {
     test(`${entry.name}: нет serious/critical`, async ({ page, context }) => {
+      const path = entry.name === 'join' ? joinPreviewPath() : entry.path;
+      test.skip(
+        path === null,
+        'нет столов или DCS_INVITE_KEY: join-превью не проверить',
+      );
+      if (path === null) return;
+
       await prepare(context, {
         authenticated: entry.account !== 'guest',
         account: entry.account === 'admin' ? 'admin' : 'worker',
       });
-      await openApp(page, entry.path);
+      await openApp(page, path);
+      if (entry.name === 'join') {
+        // Код фикстуры обязан разрешаться в стол: иначе страница покажет
+        // «приглашение недействительно» и проверяем не тот экран.
+        await expect(page.getByTestId('join-preview')).toBeVisible();
+      }
 
       const results = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa'])
@@ -66,8 +89,7 @@ test.describe('axe: ключевые экраны', { tag: '@fast' }, () => {
       const allowed = (rule: string) =>
         ALLOWLIST.some(
           (item) =>
-            item.rule === rule &&
-            (item.page === '*' || item.page === entry.path),
+            item.rule === rule && (item.page === '*' || item.page === path),
         );
 
       const blocking = results.violations
@@ -85,7 +107,7 @@ test.describe('axe: ключевые экраны', { tag: '@fast' }, () => {
             .slice(0, 5),
         }));
 
-      expect(blocking, `${entry.path}: axe serious/critical`).toEqual([]);
+      expect(blocking, `${path}: axe serious/critical`).toEqual([]);
     });
   }
 

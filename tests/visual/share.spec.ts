@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import {
   expectNoHorizontalOverflow,
   expectNoRawI18nKeys,
+  expectViewMode,
   getState,
   openApp,
   prepare,
@@ -37,6 +38,17 @@ test.describe('гостевая ссылка', () => {
       await expect(page.getByTestId('share-button')).toHaveCount(0);
       await expect(page.getByTestId('shared-tab-history')).toHaveCount(0);
 
+      // Гость не получает единого тумблера правки и по-блочных Add/Edit/Save.
+      await expect(page.getByTestId('edit-mode-toggle')).toHaveCount(0);
+      await expect(
+        sheet.locator(
+          '[data-testid="edit-button"], [data-testid="save-button"], [data-testid="compact-stats-edit-button"]',
+        ),
+      ).toHaveCount(0);
+      await expect(
+        sheet.getByRole('button', { name: /^(Add|Добавить)\b/ }),
+      ).toHaveCount(0);
+
       // Ввод закрыт, но интерфейс живой: все видимые textarea read-only,
       // чекбоксы/переключатели disabled.
       const editableTextareas = await sheet
@@ -55,20 +67,31 @@ test.describe('гостевая ссылка', () => {
         .count();
       expect(enabledToggles, 'переключатели данных выключены').toBe(0);
 
-      // Кнопки действий («Damage», «Heal», шаг очков DH) тоже обязаны быть
-      // disabled: раньше они оставались кликабельными и меняли локальное
-      // состояние гостевого листа. Рабочими остаются только чтение-контролы
-      // с ARIA-маркером раскрытия.
-      await expect(
-        sheet.locator('[data-readonly-disabled]').first(),
-        'кнопка действия disabled',
-      ).toBeDisabled();
+      // Кнопки действий («Damage», «Heal», шаг очков DH) в просмотре гостя
+      // скрыты или disabled; рабочими остаются только чтение-контролы с
+      // ARIA-маркером раскрытия. На конкретный атрибут read-only не завязываемся.
       const enabledActions = await sheet
         .locator(
           'button:not([disabled]):not([aria-expanded]):not([aria-haspopup]):not([role="tab"])',
         )
         .count();
       expect(enabledActions, 'кнопки действий только для чтения').toBe(0);
+      const editableFields = await sheet
+        .locator(
+          'input:not([type="checkbox"]):not([type="radio"]):not([disabled]):not([readonly]):visible, textarea:not([readonly]):visible, select:not([disabled]):visible',
+        )
+        .count();
+      expect(editableFields, 'видимые поля ввода только для чтения').toBe(0);
+      const markedReadonly = sheet.locator('[data-readonly-disabled]');
+      if ((await markedReadonly.count()) > 0) {
+        expect(
+          await markedReadonly.evaluateAll(
+            (nodes) =>
+              nodes.filter((node) => !node.hasAttribute('disabled')).length,
+          ),
+          'помеченные read-only контролы disabled',
+        ).toBe(0);
+      }
 
       await expectNoRawI18nKeys(page, 'гостевая ссылка (en)');
       await screenshotPage(page, 'share-sheet-en.png');
@@ -121,6 +144,15 @@ test.describe('гостевая ссылка', () => {
       await openApp(page, `/share/${share!.token}`);
 
       await expect(page.getByTestId('shared-read-only-banner')).toBeVisible();
+      await expect(page.getByTestId('edit-mode-toggle')).toHaveCount(0);
+      await expect(
+        page.locator(
+          '[data-testid="edit-button"], [data-testid="save-button"], [data-testid="compact-stats-edit-button"]',
+        ),
+      ).toHaveCount(0);
+      await expect(
+        page.getByRole('button', { name: /^(Add|Добавить)\b/ }),
+      ).toHaveCount(0);
       await expectNoRawI18nKeys(page, 'гостевая ссылка mobile (en)');
       await expectNoHorizontalOverflow(page);
       await screenshotPage(page, 'share-sheet-mobile-en.png');
@@ -138,6 +170,10 @@ test.describe('гостевая ссылка', () => {
       await openApp(page, `/share/${share!.dhToken}`);
 
       await expect(page.getByTestId('shared-read-only-banner')).toBeVisible();
+      await expect(page.getByTestId('edit-mode-toggle')).toHaveCount(0);
+      await expect(
+        page.getByRole('button', { name: /^(Add|Добавить)\b/ }),
+      ).toHaveCount(0);
       await expectNoRawI18nKeys(page, 'гостевая ссылка DH mobile (en)');
       await expectNoHorizontalOverflow(page);
 
@@ -210,6 +246,8 @@ test.describe('гостевая ссылка', () => {
 
       await prepare(context);
       await openApp(page, sheetPath(getState().dndId));
+      // Лист владельца под диалогом — в просмотре: эталон фиксирует новый вид.
+      await expectViewMode(page);
       await page.getByTestId('share-button').click();
 
       await expect(page.getByTestId('share-dialog')).toBeVisible();

@@ -102,6 +102,12 @@ test.describe('архивный стол: read-only', () => {
       // Владелец архивного стола не получает действий: приглашение и правки
       // появятся только после восстановления.
       await expect(page.getByTestId('table-invite')).toHaveCount(0);
+      await expect(page.getByTestId('edit-mode-toggle')).toHaveCount(0);
+      await expect(
+        page.locator(
+          '[data-testid="edit-button"], [data-testid="save-button"]',
+        ),
+      ).toHaveCount(0);
       await expectNoRawI18nKeys(page, 'архивный стол (en)');
       await screenshotPage(page, 'table-archived-readonly-desktop-en.png');
     },
@@ -118,6 +124,7 @@ test.describe('архивный стол: read-only', () => {
       await openApp(page, `/tables/${parties!.archivedGmId}`);
 
       await expect(page.getByTestId('table-archived-banner')).toBeVisible();
+      await expect(page.getByTestId('edit-mode-toggle')).toHaveCount(0);
       await expectNoRawI18nKeys(page, 'архивный стол mobile (en)');
       await screenshotPage(page, 'table-archived-readonly-mobile-en.png');
     },

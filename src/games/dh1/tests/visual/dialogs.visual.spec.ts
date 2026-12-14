@@ -589,11 +589,13 @@ test.describe('DH1: выборы карьерного пути', { tag: '@plugin
     // Отдельного GET одного листа нет; портируемый JSON отдаёт /api/export.
     const fetched = await page.request.get(`/api/export?characterId=${id}`);
     const character = (await fetched.json()) as Record<string, unknown>;
+    // Текущий конверт 5.0: прежние версии и старое имя приложения импорт
+    // отклоняет просьбой переэкспортировать данные.
     const envelope = {
       metadata: {
-        appName: 'DigitalCharsheets-qwen',
+        appName: 'Digital Character Sheets',
         format: 'dcs-export',
-        version: '3.0',
+        version: '5.0',
         kind: 'character',
         exportDate: '2026-01-01T00:00:00.000Z',
         characterCount: 1,

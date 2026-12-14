@@ -5,6 +5,7 @@ import { expect, test } from '@playwright/test';
 import { blockingViolations } from './axe';
 import {
   expectNoRawI18nKeys,
+  firstSystemId,
   getState,
   openApp,
   openSeededPlayerTable,
@@ -15,6 +16,7 @@ import {
   servedUrl,
   signInViaUI,
 } from './helpers';
+import { fixtureInvite } from './invite-fixture';
 
 /**
  * ─── LANDMARK: TABLES SPEC ─────────────────────────────────────────────────
@@ -26,8 +28,6 @@ import {
  * воркерские аккаунты с уже посеянными столами.
  */
 const INVITE_CODE = /^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/;
-const FIXTURE_CODE = 'ABCD2345';
-const FIXTURE_CODE_FORMATTED = 'ABCD-2345';
 
 test.describe('столы: список', () => {
   test('/tables — en', { tag: '@fast' }, async ({ page, context }) => {
@@ -76,7 +76,7 @@ test.describe('столы: список', () => {
   });
 
   test(
-    'экспорт стола — конверт 4.0 без секретов',
+    'экспорт стола — конверт 5.0 без секретов',
     { tag: '@fast' },
     async ({ page, context }) => {
       await prepare(context);
@@ -97,23 +97,30 @@ test.describe('столы: список', () => {
       const filePath = await download.path();
       expect(filePath).toBeTruthy();
       const payload = JSON.parse(await readFile(filePath!, 'utf8')) as {
-        metadata: { kind: string; version: string; tableCount: number };
+        metadata: {
+          appName: string;
+          kind: string;
+          version: string;
+          tableCount: number;
+        };
         table: { name: string };
       };
       expect(payload.metadata).toMatchObject({
+        appName: 'Digital Character Sheets',
         kind: 'table',
-        version: '4.1',
+        version: '5.0',
         tableCount: 1,
       });
       expect(payload.table.name).toBeTruthy();
 
       const raw = JSON.stringify(payload);
       // В файле только личные данные владельца: ни участников, ни uid,
-      // ни инвайта.
+      // ни инвайта, ни legacy-полей прежних версий.
       expect(raw).not.toMatch(/"m_[0-9A-Z]{10}"/);
       expect(raw).not.toMatch(/"g_[0-9A-Z]{10}"/);
       expect(raw).not.toContain('ownerUid');
       expect(raw).not.toContain('invite');
+      expect(raw).not.toContain('gameSystem');
     },
   );
 
@@ -137,13 +144,19 @@ test.describe('столы: список', () => {
       const filePath = await download.path();
       expect(filePath).toBeTruthy();
       const payload = JSON.parse(await readFile(filePath!, 'utf8')) as {
-        metadata: { kind: string; version: string; tableCount: number };
+        metadata: {
+          appName: string;
+          kind: string;
+          version: string;
+          tableCount: number;
+        };
         characters: unknown[];
         tables: Array<{ name: string }>;
       };
       expect(payload.metadata).toMatchObject({
+        appName: 'Digital Character Sheets',
         kind: 'backup',
-        version: '4.1',
+        version: '5.0',
       });
       // Посеянный аккаунт владеет одним столом; игрок в чужом в бэкап не идёт.
       expect(payload.metadata.tableCount).toBeGreaterThan(0);
@@ -154,6 +167,7 @@ test.describe('столы: список', () => {
       expect(raw).not.toMatch(/"m_[0-9A-Z]{10}"/);
       expect(raw).not.toContain('ownerUid');
       expect(raw).not.toContain('invite');
+      expect(raw).not.toContain('gameSystem');
     },
   );
 });
@@ -163,16 +177,33 @@ test.describe('вход по коду', () => {
     '/join — подтверждение (en)',
     { tag: '@fast' },
     async ({ page, context }) => {
+      const parties = getState().parties;
+      const inviteKey = process.env.DCS_INVITE_KEY?.trim();
+      test.skip(!parties, 'столы не посеяны: нет data-dir');
+      test.skip(
+        !inviteKey,
+        'нет DCS_INVITE_KEY: производный код приглашения не вывести',
+      );
+      const invite = fixtureInvite(parties!.gmId, inviteKey);
       await prepare(context, { account: 'canonical' });
-      await openApp(page, `/join/${FIXTURE_CODE}`);
+      await openApp(page, `/join/${invite.code}`);
 
       await expect(page.getByTestId('join-confirm')).toBeVisible();
       await expect(page.getByTestId('join-code-value')).toHaveValue(
-        FIXTURE_CODE_FORMATTED,
+        invite.formatted,
+      );
+      // Код разрешился в посеянный стол: превью пришло, а не 404.
+      await expect(page.getByTestId('join-preview')).toBeVisible();
+      await expect(page.getByTestId('join-preview')).toContainText(
+        'The Glass Canyon',
       );
       await expect(page.getByTestId('join-submit')).toBeEnabled();
       await expectNoRawI18nKeys(page, 'join (en)');
-      await screenshotPage(page, 'join-confirm-en.png');
+      // Код производный от id стола, а id у воркеров разные: в кадре маскируем
+      // его, иначе эталон зависел бы от того, какой воркер взял файл.
+      await screenshotPage(page, 'join-confirm-en.png', {
+        mask: [page.getByTestId('join-code-value')],
+      });
     },
   );
 
@@ -485,23 +516,28 @@ test.describe('стол мастера', { tag: '@desktop' }, () => {
     'приглашение: код виден после перезагрузки, отзыв и перевыпуск',
     { tag: ['@fast'] },
     async ({ page, context }) => {
-      const parties = getState().parties;
-      test.skip(!parties, 'столы не посеяны: нет data-dir');
-
-      await prepare(context);
-      await openApp(page, `/tables/${parties!.gmId}`);
+      // Свой стол под сервисным аккаунтом: отзыв и перевыпуск не должны
+      // ломать посеянный код фикстуры, которым пользуются `/join` и a11y.
+      await prepare(context, { account: 'tables' });
+      const created = await page.request.post('/api/parties', {
+        data: {
+          name: 'Invite Lifecycle Campaign',
+          systemId: await firstSystemId(page),
+        },
+      });
+      expect(created.status(), 'создание временного стола').toBe(201);
+      const { party } = (await created.json()) as { party: { id: string } };
+      await openApp(page, `/tables/${party.id}`);
       await page.getByTestId('table-invite').click();
       await expect(page.getByTestId('invite-dialog')).toBeVisible();
 
-      // В фикстуре активного кода нет: предлагается выпуск.
-      await expect(page.getByTestId('invite-issue')).toBeVisible();
-      await expect(page.getByTestId('invite-code')).toHaveCount(0);
-      await page.getByTestId('invite-issue').click();
+      // Код выпущен при создании стола и восстанавливается из производной:
+      // «выпустить новый» не предлагается.
+      await expect(page.getByTestId('invite-issue')).toHaveCount(0);
       await expect(page.getByTestId('invite-code')).toHaveValue(INVITE_CODE);
       const firstCode = await page.getByTestId('invite-code').inputValue();
 
-      // Код восстанавливается из записи: закрыли и открыли — он на месте,
-      // «выпустить новый» больше не предлагается.
+      // Код восстанавливается из записи: закрыли и открыли — он на месте.
       await page.getByRole('button', { name: 'Close' }).click();
       await page.getByTestId('table-invite').click();
       await expect(page.getByTestId('invite-code')).toHaveValue(firstCode);
@@ -535,7 +571,6 @@ test.describe('стол мастера', { tag: '@desktop' }, () => {
       });
       expect(revokedJoin.status()).toBe(404);
 
-      // Возвращаем столу исходное состояние (в фикстуре кода нет).
       await page.getByRole('button', { name: 'Close' }).click();
     },
   );
@@ -749,14 +784,46 @@ test.describe('стол мастера', { tag: '@desktop' }, () => {
         page.getByRole('link', { name: 'Back', exact: true }),
       ).toHaveAttribute('href', `/tables/${parties!.gmId}`);
       await expect(page.getByTestId('party-read-only-banner')).toBeVisible();
-      await expect(page.getByTestId('shared-sheet')).toBeVisible();
-      // Действия read-only листа не должны выглядеть как доступные.
+      const sheet = page.getByTestId('shared-sheet');
+      await expect(sheet).toBeVisible();
+      // Read-only лист не получает единого тумблера правки и Add/Edit/Save.
+      await expect(page.getByTestId('edit-mode-toggle')).toHaveCount(0);
       await expect(
-        page
-          .getByTestId('shared-sheet')
-          .locator('[data-readonly-disabled]')
-          .first(),
-      ).toBeDisabled();
+        sheet.locator(
+          '[data-testid="edit-button"], [data-testid="save-button"], [data-testid="compact-stats-edit-button"]',
+        ),
+      ).toHaveCount(0);
+      await expect(
+        sheet.getByRole('button', { name: /^(Add|Добавить)\b/ }),
+      ).toHaveCount(0);
+      // Ввод и действия read-only листа скрыты или disabled; на конкретный
+      // атрибут не завязываемся, проверяем отсутствие активных контролов.
+      const enabledActions = await sheet
+        .locator(
+          'button:not([disabled]):not([aria-expanded]):not([aria-haspopup]):not([role="tab"])',
+        )
+        .count();
+      expect(enabledActions, 'кнопки действий только для чтения').toBe(0);
+      const enabledToggles = await sheet
+        .locator('button[role="checkbox"]:not([disabled])')
+        .count();
+      expect(enabledToggles, 'переключатели данных выключены').toBe(0);
+      const editableFields = await sheet
+        .locator(
+          'input:not([type="checkbox"]):not([type="radio"]):not([disabled]):not([readonly]):visible, textarea:not([readonly]):visible, select:not([disabled]):visible',
+        )
+        .count();
+      expect(editableFields, 'видимые поля ввода только для чтения').toBe(0);
+      const markedReadonly = sheet.locator('[data-readonly-disabled]');
+      if ((await markedReadonly.count()) > 0) {
+        expect(
+          await markedReadonly.evaluateAll(
+            (nodes) =>
+              nodes.filter((node) => !node.hasAttribute('disabled')).length,
+          ),
+          'помеченные read-only контролы disabled',
+        ).toBe(0);
+      }
       await screenshotPage(page, 'table-sheet-en.png');
     },
   );
@@ -1113,18 +1180,18 @@ test.describe('создание стола и приглашение', { tag: '@
     { tag: ['@fast'] },
     async ({ page, context, browser }) => {
       const parties = getState().parties;
+      const inviteKey = process.env.DCS_INVITE_KEY?.trim();
       test.skip(!parties, 'столы не посеяны: нет data-dir');
+      test.skip(
+        !inviteKey,
+        'нет DCS_INVITE_KEY: производный код приглашения не вывести',
+      );
 
       await prepare(context);
       const partyUrl = `/api/parties/${parties!.gmId}`;
-      const issue = await page.request.post(
-        `/api/parties/${parties!.gmId}/invite`,
-        {
-          data: {},
-        },
-      );
-      expect(issue.status()).toBe(200);
-      const { code } = (await issue.json()) as { code: string };
+      // Вступающий идёт по посеянному коду фикстуры: перевыпуск здесь
+      // инвалидировал бы код, которым пользуются `/join` и a11y.
+      const { code } = fixtureInvite(parties!.gmId, inviteKey);
 
       const joinerContext = await browser.newContext({
         baseURL: new URL(servedUrl('/')).origin,
@@ -1226,11 +1293,12 @@ test.describe('создание стола и приглашение', { tag: '@
         );
         expect(deniedJournal.status()).toBe(403);
       } finally {
-        // Возвращаем настройки и общий код в исходное состояние. Через
-        // страницу, а не request-контекст: браузерный fetch несёт Origin,
-        // который проверяет CSRF-гейт мутаций.
+        // Возвращаем настройки и состав участников; посеянный общий код
+        // фикстуры не трогаем — им пользуются `/join` и a11y. Через страницу,
+        // а не request-контекст: браузерный fetch несёт Origin, который
+        // проверяет CSRF-гейт мутаций.
         await page.evaluate(
-          async ({ partyUrl: url, inviteUrl, memberId }) => {
+          async ({ partyUrl: url, memberId }) => {
             await fetch(url, {
               method: 'PATCH',
               headers: { 'content-type': 'application/json' },
@@ -1252,14 +1320,12 @@ test.describe('создание стола и приглашение', { tag: '@
                 },
               }),
             });
-            await fetch(inviteUrl, { method: 'DELETE' });
             if (memberId) {
               await fetch(`${url}/members/${memberId}`, { method: 'DELETE' });
             }
           },
           {
             partyUrl,
-            inviteUrl: `${partyUrl}/invite`,
             memberId: joinerMemberId,
           },
         );

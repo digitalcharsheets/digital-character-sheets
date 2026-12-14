@@ -1,14 +1,23 @@
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
 import {
-  discardUnsavedChanges,
+  createCharacterViaApi,
+  editModeToggle,
+  expectInputValue,
+  expectViewMode,
+  fetchCharacters,
   gameCharacterId,
+  leaveEditMode,
   openApp,
   openMobileSection,
   prepare,
+  registerAccount,
   screenshotElement,
   screenshotPage,
+  seededCharacterPayload,
   sheetPath,
+  signInViaUI,
+  startEditing,
 } from '../../../../../tests/visual/helpers';
 
 /**
@@ -20,34 +29,28 @@ import {
  * остаются под функциональными проверками и EN-эталонами.
  */
 
-async function startEditing(scope: Locator): Promise<void> {
-  await scope.locator('[data-testid="edit-button"]:visible').first().click();
-  await expect(scope.getByTestId('save-button').first()).toBeVisible();
-}
-
-async function startEditingAll(scope: Locator): Promise<void> {
-  const buttons = scope.locator('[data-testid="edit-button"]:visible');
-  for (let guard = 0; guard < 24; guard += 1) {
-    if ((await buttons.count()) === 0) break;
-    await buttons.first().click();
-  }
-  await expect(scope.getByTestId('save-button').first()).toBeVisible();
-}
-
-async function expectInputValue(scope: Locator, value: string): Promise<void> {
-  await expect
-    .poll(() =>
-      scope
-        .locator('input')
-        .evaluateAll(
-          (inputs, expected) =>
-            inputs.some(
-              (input) => (input as HTMLInputElement).value === expected,
-            ),
-          value,
-        ),
-    )
-    .toBe(true);
+/**
+ * Временный лист на отдельном аккаунте в русской локали: копия фикстуры,
+ * язык переключается кнопкой в шапке/рее, чтобы не трогать seeded-аккаунт.
+ */
+async function openFreshRuSheet(
+  page: Page,
+  context: BrowserContext,
+): Promise<string> {
+  const payload = await seededCharacterPayload('dh');
+  await prepare(context, { authenticated: false, theme: 'light' });
+  const account = await registerAccount(page, 'dh1-ru-dialog', 'DH1 RU');
+  const id = await createCharacterViaApi(page, {
+    ...payload,
+    name: 'RU Dialog QA',
+  });
+  await signInViaUI(page, account);
+  await openApp(page, sheetPath(id));
+  await page.getByRole('button', { name: 'EN', exact: true }).click();
+  await expect(
+    page.getByText('Характеристики', { exact: true }).first(),
+  ).toBeVisible();
+  return id;
 }
 
 test.describe('Dark Heresy — русская локаль', { tag: '@plugin:dh1' }, () => {
@@ -57,6 +60,12 @@ test.describe('Dark Heresy — русская локаль', { tag: '@plugin:dh1
     async ({ page, context }) => {
       await prepare(context, { language: 'ru' });
       await openApp(page, sheetPath(gameCharacterId('dh')));
+
+      await expectViewMode(page);
+      await expect(editModeToggle(page)).toHaveAttribute(
+        'aria-label',
+        'Редактировать',
+      );
 
       await expect(
         page.getByText('Снаряжение', { exact: true }).first(),
@@ -89,10 +98,17 @@ test.describe('Dark Heresy — русская локаль', { tag: '@plugin:dh1
       await prepare(context, { language: 'ru' });
       await openApp(page, sheetPath(gameCharacterId('dh')));
 
+      await expectViewMode(page);
+      // Один тумблер в шапке открывает правку всех секций.
+      await startEditing(page);
+      await expect(editModeToggle(page)).toHaveAttribute(
+        'aria-label',
+        'Готово',
+      );
+
       const characteristics = page
         .locator('#characteristics-card:visible')
         .first();
-      await startEditing(characteristics);
       await expect(
         characteristics.locator('input[type="number"]').nth(5),
       ).toHaveValue('46');
@@ -102,15 +118,10 @@ test.describe('Dark Heresy — русская локаль', { tag: '@plugin:dh1
       );
 
       const skills = page.locator('#skills-talents-panel:visible').first();
-      await startEditing(skills);
       await expectInputValue(skills, 'Awareness');
       await screenshotElement(skills, 'sheet-dh-edit-skills-ru.png');
 
       const equipment = page.locator('#equipment-section:visible').first();
-      await equipment
-        .locator('[data-testid="edit-button"]:visible')
-        .first()
-        .click();
       await expect(
         equipment.locator('input[type="number"]').first(),
       ).toHaveValue('4');
@@ -125,6 +136,11 @@ test.describe('Dark Heresy — русская локаль', { tag: '@plugin:dh1
       await prepare(context, { language: 'ru' });
       await openApp(page, sheetPath(gameCharacterId('dh')));
 
+      await expectViewMode(page);
+      await expect(editModeToggle(page)).toHaveAttribute(
+        'aria-label',
+        'Редактировать',
+      );
       await expect(
         page.getByText('Характеристики', { exact: true }).first(),
       ).toBeVisible();
@@ -134,11 +150,9 @@ test.describe('Dark Heresy — русская локаль', { tag: '@plugin:dh1
       await screenshotPage(page, 'sheet-dh-mobile-skills-ru.png');
 
       await openMobileSection(page, 'Снаряжение', 'equipment-section');
-      await discardUnsavedChanges(page);
       await screenshotPage(page, 'sheet-dh-mobile-equipment-ru.png');
 
       await openMobileSection(page, 'Инвентарь', 'inventory-section');
-      await discardUnsavedChanges(page);
       await screenshotPage(page, 'sheet-dh-mobile-inventory-ru.png');
     },
   );
@@ -150,8 +164,14 @@ test.describe('Dark Heresy — русская локаль', { tag: '@plugin:dh1
       await prepare(context, { language: 'ru' });
       await openApp(page, sheetPath(gameCharacterId('dh')));
 
+      await expectViewMode(page);
+      await startEditing(page);
+      await expect(editModeToggle(page)).toHaveAttribute(
+        'aria-label',
+        'Готово',
+      );
+
       const characteristics = page.getByTestId('characteristics-compact');
-      await startEditing(characteristics);
       await expect(
         characteristics.locator('input[type="number"]').nth(0),
       ).toHaveValue('34');
@@ -159,8 +179,101 @@ test.describe('Dark Heresy — русская локаль', { tag: '@plugin:dh1
 
       await openMobileSection(page, 'Навыки', 'skills-section');
       const skills = page.locator('#skills-talents-content:visible').first();
-      await startEditing(skills);
+      await expectInputValue(skills, 'Awareness');
       await screenshotPage(page, 'sheet-dh-mobile-edit-skills-ru.png');
+    },
+  );
+
+  test(
+    'mobile: диалог выхода «Сохранить / Не сохранять / Остаться» (ru)',
+    { tag: '@mobile' },
+    async ({ page, context }) => {
+      const id = await openFreshRuSheet(page, context);
+      await expectViewMode(page);
+      const toggle = editModeToggle(page);
+      await expect(toggle).toHaveAttribute('aria-label', 'Редактировать');
+
+      await startEditing(page);
+      await expect(toggle).toHaveAttribute('aria-label', 'Готово');
+      await openMobileSection(page, 'Опыт', 'progression-section');
+      const progression = page.locator('#progression-section:visible').first();
+      const spent = progression.locator('#total-exp-edit');
+      await expect(spent).toHaveValue('2200');
+
+      const puts: string[] = [];
+      page.on('request', (request) => {
+        if (
+          request.method() === 'PUT' &&
+          request.url().includes(`/api/characters/${id}`)
+        ) {
+          puts.push(request.postData() ?? '');
+        }
+      });
+
+      // «Остаться»: заполнить поле и сразу нажать «Готово» — решение за
+      // диалогом, а не за blur (тумблер в рее не размывает поле).
+      await spent.fill('2300');
+      await toggle.click();
+      const dialog = page.getByRole('alertdialog');
+      await expect(dialog).toBeVisible();
+      await expect(dialog).toContainText('Несохраненные изменения');
+      await expect(
+        dialog.getByRole('button', { name: 'Отмена', exact: true }),
+      ).toBeVisible();
+      await expect(
+        dialog.getByRole('button', { name: 'Отменить изменения', exact: true }),
+      ).toBeVisible();
+      await expect(
+        dialog.getByRole('button', {
+          name: 'Сохранить и продолжить',
+          exact: true,
+        }),
+      ).toBeVisible();
+      await dialog.getByRole('button', { name: 'Отмена', exact: true }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+      await expect(spent).toHaveValue('2300');
+
+      // «Не сохранять»: значение не уходит на сервер и откатывается.
+      await spent.fill('2400');
+      await leaveEditMode(page, 'discard');
+      await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+      expect(puts, '«Не сохранять» не отправляет PUT').toHaveLength(0);
+
+      await openApp(page, sheetPath(id));
+      await openMobileSection(page, 'Опыт', 'progression-section');
+      await expect(
+        page
+          .locator('#progression-section:visible')
+          .first()
+          .getByTestId('total-exp-spent-value'),
+      ).toHaveText('2200');
+
+      // «Сохранить»: значение уходит PUT и переживает reload.
+      await startEditing(page);
+      const spentAgain = page
+        .locator('#progression-section:visible')
+        .first()
+        .locator('#total-exp-edit');
+      await spentAgain.fill('2500');
+      await leaveEditMode(page, 'save');
+      await expect
+        .poll(
+          async () =>
+            (await fetchCharacters(page)).find(
+              (character) => character.id === id,
+            )?.totalExpSpent,
+        )
+        .toBe(2500);
+
+      await openApp(page, sheetPath(id));
+      await openMobileSection(page, 'Опыт', 'progression-section');
+      await expect(
+        page
+          .locator('#progression-section:visible')
+          .first()
+          .getByTestId('total-exp-spent-value'),
+      ).toHaveText('2500');
     },
   );
 });
