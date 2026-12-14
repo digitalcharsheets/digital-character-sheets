@@ -9,6 +9,12 @@ reference plugin. The format follows
 when the stored character format changes, and the migration is listed with the
 release that introduced it.
 
+## [1.15.0] - 2026-12-14
+
+### Changed
+
+- The section save pattern now demonstrates the host section SDK (Plugin SDK 1.10): `useSectionDraft` for drafts, `useSheetSaveRegistry` for `saveAll`, `EditSaveBar` for the edit/save button. `SectionHandle` and the local `EditSaveButton` are gone from the kit.
+
 ## [1.14.0] - 2026-12-06
 
 ### Added

@@ -26,7 +26,7 @@ the scene fixes it announced were not actually applied; they are corrected in
 0.42.3.
 
 
-## [Unreleased]
+## [0.48.0] - 2026-12-14
 
 ### Added
 
@@ -55,6 +55,11 @@ the scene fixes it announced were not actually applied; they are corrected in
   `SIGINT`/`SIGTERM`. Multi-process access remains unsupported.
 
 ### Changed
+
+- **The four game editions moved to the shared section SDK** (Plugin API 1.10,
+  additive): their sections no longer expose their own save refs and the
+  duplicate edit/save buttons are one host component. Behaviour and visuals are
+  unchanged; details are in each edition's changelog.
 
 - **Text files are written through `writeTextAtomic`.** History compaction and
   the erased-account consent cleanup now get the same fsync, rename, cache

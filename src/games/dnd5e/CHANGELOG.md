@@ -9,6 +9,12 @@ plugin. The format follows
 when the stored character format changes, and the migration is listed with the
 release that introduced it.
 
+## [1.26.0] - 2026-12-14
+
+### Changed
+
+- The nine local edit/save buttons and the ref-based save list were replaced by the host section SDK (Plugin SDK 1.10): the button is the shared `EditSaveBar` (same ghost variant and icon size), drafts use `useSectionDraft` or `useSheetSave`, and `SheetHandle.saveAll` walks one registry. Behaviour and layout are unchanged.
+
 ## [1.25.2] - 2026-12-13
 
 ### Fixed

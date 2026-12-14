@@ -9,6 +9,12 @@ plugin. The format follows
 when the stored character format changes, and the migration is listed with the
 release that introduced it.
 
+## [1.35.0] - 2026-12-14
+
+### Changed
+
+- Section edit/save and `saveAll` now use the host section SDK (Plugin SDK 1.10): sections register their saves in one registry instead of exposing `saveAll` refs, and the edit/save button is the shared `EditSaveBar` (the edition helper stays as a thin wrapper). Markup, `data-testid` names and behaviour are unchanged.
+
 ## [1.34.0] - 2026-12-13
 
 ### Changed
