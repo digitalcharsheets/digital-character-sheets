@@ -30,11 +30,7 @@ import {
 import { cn } from '@/lib/utils';
 
 import { FIELD_LIMITS } from '../../shared/limits';
-import {
-  SectionCard,
-  type SandboxSectionProps,
-  type SectionHandle,
-} from '../kit';
+import { SectionCard, type SandboxSectionProps } from '../kit';
 import { purchaseKindKey } from '../labels';
 import { buyPurchase, purchaseIssues, removePurchase } from '../progression';
 import { freeExperience } from '../rules';
@@ -54,10 +50,10 @@ import { SANDBOX_PURCHASE_KINDS, type SandboxPurchaseKind } from '../types';
  * журнал — операции, а не черновик. Поэтому `saveAll` секции ничего не
  * делает, но контракт листа соблюдает.
  */
-export const ProgressionSection = React.forwardRef<
-  SectionHandle,
-  SandboxSectionProps
->(function ProgressionSection({ character, showEditButtons }, ref) {
+export function ProgressionSection({
+  character,
+  showEditButtons,
+}: SandboxSectionProps) {
   const { updateCharacter } = useCharacterContext();
   const { t, language } = useTranslation();
 
@@ -66,8 +62,6 @@ export const ProgressionSection = React.forwardRef<
   const [label, setLabel] = React.useState('');
   const [cost, setCost] = React.useState(0);
   const [kind, setKind] = React.useState<SandboxPurchaseKind>('advance');
-
-  React.useImperativeHandle(ref, () => ({ saveAll: () => {} }));
 
   const issues = purchaseIssues(label, cost, character.xp);
   const blocked = issues.includes('empty-label');
@@ -304,7 +298,7 @@ export const ProgressionSection = React.forwardRef<
       </Dialog>
     </SectionCard>
   );
-});
+}
 
 function clampInt(value: string, min: number, max: number): number {
   const parsed = Number(value);

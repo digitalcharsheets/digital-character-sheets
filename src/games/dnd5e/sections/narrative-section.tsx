@@ -2,49 +2,21 @@
 
 import * as React from 'react';
 
-import { Edit, Plus, Save, Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { useCharacterContext, useTranslation } from '@/games/plugin-host';
+import {
+  EditSaveBar,
+  useCharacterContext,
+  useSectionDraft,
+  useTranslation,
+} from '@/games/plugin-host';
 
 import type { DnDAlly } from '../types';
-
-const EditSaveButton = ({
-  editing,
-  onEdit,
-  onSave,
-}: {
-  editing: boolean;
-  onEdit: () => void;
-  onSave: () => void;
-}) => {
-  const { t } = useTranslation();
-  return editing ? (
-    <Button
-      data-testid="save-button"
-      aria-label={t('common.save')}
-      size="icon-sm"
-      variant="ghost"
-      onClick={onSave}
-    >
-      <Save className="h-4 w-4" />
-    </Button>
-  ) : (
-    <Button
-      data-testid="edit-button"
-      aria-label={t('common.edit')}
-      size="icon-sm"
-      variant="outline"
-      onClick={onEdit}
-    >
-      <Edit className="h-4 w-4" />
-    </Button>
-  );
-};
 
 export interface NarrativeData {
   personalityTraits: string[];
@@ -88,7 +60,13 @@ const NarrativeListCard = ({
           {t(titleKey)}
         </CardTitle>
         {(showEditButtons || isEditing) && (
-          <EditSaveButton editing={isEditing} onEdit={onEdit} onSave={onSave} />
+          <EditSaveBar
+            saveVariant="ghost"
+            iconClassName="h-4 w-4"
+            editing={isEditing}
+            onEdit={onEdit}
+            onSave={onSave}
+          />
         )}
       </CardHeader>
       <CardContent className="space-y-2 p-4 pt-0">
@@ -162,15 +140,14 @@ interface NarrativeSectionProps {
   initialData: NarrativeData;
 }
 
-export const DndNarrativeSection = React.forwardRef<
-  { saveAll: () => void },
-  NarrativeSectionProps
->(({ characterId, initialData, idPrefix }, ref) => {
+export function DndNarrativeSection({
+  characterId,
+  initialData,
+  idPrefix,
+}: NarrativeSectionProps) {
   const idp = idPrefix ? `${idPrefix}-` : '';
   const { updateCharacter, showEditButtons } = useCharacterContext();
   const { t } = useTranslation();
-  const [narrativeData, setNarrativeData] =
-    React.useState<NarrativeData>(initialData);
   const [isTraitEditing, setIsTraitEditing] = React.useState(false);
   const [isIdealEditing, setIsIdealEditing] = React.useState(false);
   const [isBondEditing, setIsBondEditing] = React.useState(false);
@@ -183,9 +160,20 @@ export const DndNarrativeSection = React.forwardRef<
   const [newFlawItem, setNewFlawItem] = React.useState('');
   const [newFeatureItem, setNewFeatureItem] = React.useState('');
 
-  React.useEffect(() => {
-    setNarrativeData(initialData);
-  }, [characterId]);
+  const saveRef = React.useRef<() => void>(() => {});
+  const { draft: narrativeData, setDraft: setNarrativeData } = useSectionDraft({
+    source: initialData,
+    syncKey: characterId,
+    syncOnSource: false,
+    autoRegister:
+      isTraitEditing ||
+      isIdealEditing ||
+      isBondEditing ||
+      isFlawEditing ||
+      isFeaturesEditing ||
+      isTreasureEditing,
+    save: () => saveRef.current(),
+  });
 
   const handleSaveTraits = React.useCallback(() => {
     updateCharacter(characterId, {
@@ -227,33 +215,16 @@ export const DndNarrativeSection = React.forwardRef<
     updateCharacter,
   ]);
 
-  React.useImperativeHandle(
-    ref,
-    () => ({
-      saveAll: () => {
-        if (isTraitEditing) handleSaveTraits();
-        if (isIdealEditing) handleSaveIdeals();
-        if (isBondEditing) handleSaveBonds();
-        if (isFlawEditing) handleSaveFlaws();
-        if (isFeaturesEditing) handleSaveFeatures();
-        if (isTreasureEditing) handleSaveTreasure();
-      },
-    }),
-    [
-      isTraitEditing,
-      isIdealEditing,
-      isBondEditing,
-      isFlawEditing,
-      isFeaturesEditing,
-      isTreasureEditing,
-      handleSaveTraits,
-      handleSaveIdeals,
-      handleSaveBonds,
-      handleSaveFlaws,
-      handleSaveFeatures,
-      handleSaveTreasure,
-    ],
-  );
+  React.useEffect(() => {
+    saveRef.current = () => {
+      if (isTraitEditing) handleSaveTraits();
+      if (isIdealEditing) handleSaveIdeals();
+      if (isBondEditing) handleSaveBonds();
+      if (isFlawEditing) handleSaveFlaws();
+      if (isFeaturesEditing) handleSaveFeatures();
+      if (isTreasureEditing) handleSaveTreasure();
+    };
+  });
 
   return (
     <div id={`${idp}narrative-section`} className="space-y-6">
@@ -324,7 +295,9 @@ export const DndNarrativeSection = React.forwardRef<
             {t('dnd.treasureAndAllies')}
           </CardTitle>
           {(showEditButtons || isTreasureEditing) && (
-            <EditSaveButton
+            <EditSaveBar
+              saveVariant="ghost"
+              iconClassName="h-4 w-4"
               editing={isTreasureEditing}
               onEdit={() => setIsTreasureEditing(true)}
               onSave={handleSaveTreasure}
@@ -477,6 +450,4 @@ export const DndNarrativeSection = React.forwardRef<
       </Card>
     </div>
   );
-});
-
-DndNarrativeSection.displayName = 'DndNarrativeSection';
+}

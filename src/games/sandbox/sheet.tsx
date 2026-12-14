@@ -2,12 +2,11 @@
 
 import * as React from 'react';
 
-import { useCharacterContext } from '@/games/plugin-host';
+import { useCharacterContext, useSheetSaveRegistry } from '@/games/plugin-host';
 import type { GameSheetProps, SheetHandle } from '@/games/types';
 import { cn } from '@/lib/utils';
 
 import { CreationReviewBanner } from './creation-review-banner';
-import type { SectionHandle } from './kit';
 import { CollectionSection } from './sections/collection-section';
 import { CompanionSection } from './sections/companion-section';
 import { ConditionsSection } from './sections/conditions-section';
@@ -43,14 +42,7 @@ export const SandboxSheet = React.forwardRef<
 ) {
   const { showEditButtons, setHasUnsavedChanges, shareAccess } =
     useCharacterContext();
-
-  const infoRef = React.useRef<SectionHandle>(null);
-  const derivedRef = React.useRef<SectionHandle>(null);
-  const collectionRef = React.useRef<SectionHandle>(null);
-  const progressionRef = React.useRef<SectionHandle>(null);
-  const conditionsRef = React.useRef<SectionHandle>(null);
-  const companionRef = React.useRef<SectionHandle>(null);
-  const narrativeRef = React.useRef<SectionHandle>(null);
+  const saveRegistry = useSheetSaveRegistry();
 
   const [editing, setEditing] = React.useState<Record<string, boolean>>({});
   // Статус проверки импорта живёт вне React; счётчик заставляет лист
@@ -72,13 +64,7 @@ export const SandboxSheet = React.forwardRef<
 
   React.useImperativeHandle(ref, () => ({
     saveAll: () => {
-      infoRef.current?.saveAll();
-      derivedRef.current?.saveAll();
-      collectionRef.current?.saveAll();
-      progressionRef.current?.saveAll();
-      conditionsRef.current?.saveAll();
-      companionRef.current?.saveAll();
-      narrativeRef.current?.saveAll();
+      saveRegistry.saveAll();
     },
   }));
 
@@ -112,7 +98,6 @@ export const SandboxSheet = React.forwardRef<
       {section(
         SANDBOX_SECTION_IDS.info,
         <InfoSection
-          ref={infoRef}
           character={character}
           showEditButtons={showEditButtons}
           onEditingChange={markEditing('info')}
@@ -122,7 +107,6 @@ export const SandboxSheet = React.forwardRef<
       {section(
         SANDBOX_SECTION_IDS.derived,
         <DerivedSection
-          ref={derivedRef}
           character={character}
           showEditButtons={showEditButtons}
           onEditingChange={markEditing('derived')}
@@ -132,7 +116,6 @@ export const SandboxSheet = React.forwardRef<
       {section(
         SANDBOX_SECTION_IDS.collection,
         <CollectionSection
-          ref={collectionRef}
           character={character}
           showEditButtons={showEditButtons}
           onEditingChange={markEditing('collection')}
@@ -142,7 +125,6 @@ export const SandboxSheet = React.forwardRef<
       {section(
         SANDBOX_SECTION_IDS.progression,
         <ProgressionSection
-          ref={progressionRef}
           character={character}
           showEditButtons={showEditButtons}
           onEditingChange={markEditing('progression')}
@@ -152,7 +134,6 @@ export const SandboxSheet = React.forwardRef<
       {section(
         SANDBOX_SECTION_IDS.conditions,
         <ConditionsSection
-          ref={conditionsRef}
           character={character}
           showEditButtons={showEditButtons}
           onEditingChange={markEditing('conditions')}
@@ -162,7 +143,6 @@ export const SandboxSheet = React.forwardRef<
       {section(
         SANDBOX_SECTION_IDS.companion,
         <CompanionSection
-          ref={companionRef}
           character={character}
           showEditButtons={showEditButtons}
           onEditingChange={markEditing('companion')}
@@ -173,7 +153,6 @@ export const SandboxSheet = React.forwardRef<
         section(
           SANDBOX_SECTION_IDS.notes,
           <NarrativeSection
-            ref={narrativeRef}
             character={character}
             showEditButtons={showEditButtons}
             onEditingChange={markEditing('narrative')}

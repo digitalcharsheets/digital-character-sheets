@@ -9,7 +9,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useCharacterContext, useTranslation } from '@/games/plugin-host';
+import {
+  useCharacterContext,
+  useSheetSave,
+  useTranslation,
+} from '@/games/plugin-host';
 
 import { savingThrowValue, skillValue } from '../derive';
 import { longRestPatch } from '../rest';
@@ -184,22 +188,15 @@ interface CompanionSheetProps {
   onToggleEdit: () => void;
 }
 
-export const CompanionSheet = React.forwardRef<
-  { saveAll: () => void },
-  CompanionSheetProps
->(function CompanionSheet(
-  { companion, onUpdate, onDelete, isEditing, onToggleEdit },
-  ref,
-) {
+export function CompanionSheet({
+  companion,
+  onUpdate,
+  onDelete,
+  isEditing,
+  onToggleEdit,
+}: CompanionSheetProps) {
   const { t } = useTranslation();
   const { showEditButtons } = useCharacterContext();
-  const narrativeRef = React.useRef<{ saveAll: () => void }>(null);
-  const attunementRef = React.useRef<{ saveAll: () => void }>(null);
-  const inventoryRef = React.useRef<{ saveAll: () => void }>(null);
-  const characterInfoRef = React.useRef<{ saveAll: () => void }>(null);
-  const combatRef = React.useRef<{ saveAll: () => void }>(null);
-  const boonsRef = React.useRef<{ saveAll: () => void }>(null);
-  const spellsRef = React.useRef<{ saveAll: () => void }>(null);
 
   const [isProgressionEditing, setIsProgressionEditing] = React.useState(false);
   const [isStatsEditing, setIsStatsEditing] = React.useState(false);
@@ -336,38 +333,21 @@ export const CompanionSheet = React.forwardRef<
   };
 
   // Хостовый «сохранить всё» (история, гостевая ссылка, уход со страницы)
-  // должен забрать и открытые редакторы спутника: до этого ссылки на секции
-  // создавались, но не вызывались, и правка терялась при навигации.
-  React.useImperativeHandle(
-    ref,
-    () => ({
-      saveAll: () => {
-        if (isProgressionEditing) handleSaveProgression();
-        if (isStatsEditing) handleSaveStats();
-        if (isSavesEditing) handleSaveSaves();
-        if (isSkillsEditing) handleSaveSkills();
-        if (isOtherProficienciesEditing) handleSaveOtherProf();
-        characterInfoRef.current?.saveAll();
-        combatRef.current?.saveAll();
-        narrativeRef.current?.saveAll();
-        attunementRef.current?.saveAll();
-        inventoryRef.current?.saveAll();
-        boonsRef.current?.saveAll();
-        spellsRef.current?.saveAll();
-      },
-    }),
-    [
-      isProgressionEditing,
-      isStatsEditing,
-      isSavesEditing,
-      isSkillsEditing,
+  // должен забрать и открытые редакторы спутника; дочерние секции
+  // регистрируются в том же реестре сами.
+  useSheetSave(
+    isProgressionEditing ||
+      isStatsEditing ||
+      isSavesEditing ||
+      isSkillsEditing ||
       isOtherProficienciesEditing,
-      handleSaveProgression,
-      handleSaveStats,
-      handleSaveSaves,
-      handleSaveSkills,
-      handleSaveOtherProf,
-    ],
+    () => {
+      if (isProgressionEditing) handleSaveProgression();
+      if (isStatsEditing) handleSaveStats();
+      if (isSavesEditing) handleSaveSaves();
+      if (isSkillsEditing) handleSaveSkills();
+      if (isOtherProficienciesEditing) handleSaveOtherProf();
+    },
   );
 
   return (
@@ -488,7 +468,6 @@ export const CompanionSheet = React.forwardRef<
             {show.divineBoons && (
               <DndDivineBoonsSection
                 idPrefix={`companion-${companion.id}`}
-                ref={boonsRef}
                 characterId={`companion-${companion.id}`}
                 initialBoons={companion.divineBoons || []}
                 isCompactView={false}
@@ -499,7 +478,6 @@ export const CompanionSheet = React.forwardRef<
             {show.info && (
               <DndCharacterInfoSection
                 idPrefix={`companion-${companion.id}`}
-                ref={characterInfoRef}
                 characterId={`companion-${companion.id}`}
                 initialName={companion.name}
                 initialHeaderData={{
@@ -574,7 +552,6 @@ export const CompanionSheet = React.forwardRef<
               <DndCombatSection
                 idPrefix={`companion-${companion.id}`}
                 key={`combat-${companion.id}`}
-                ref={combatRef}
                 characterId={`companion-${companion.id}`}
                 initialCombatStats={{
                   ...combatStats,
@@ -607,7 +584,6 @@ export const CompanionSheet = React.forwardRef<
               {show.narrative && (
                 <DndNarrativeSection
                   idPrefix={`companion-${companion.id}`}
-                  ref={narrativeRef}
                   characterId={`companion-${companion.id}`}
                   initialData={{
                     personalityTraits: companion.personalityTraits || [],
@@ -624,13 +600,11 @@ export const CompanionSheet = React.forwardRef<
                 <>
                   <DndAttunementSection
                     idPrefix={`companion-${companion.id}`}
-                    ref={attunementRef}
                     characterId={`companion-${companion.id}`}
                     initialItems={companion.attunementItems || []}
                   />
                   <DndInventorySection
                     idPrefix={`companion-${companion.id}`}
-                    ref={inventoryRef}
                     characterId={`companion-${companion.id}`}
                     initialCurrency={
                       companion.currency || {
@@ -650,7 +624,6 @@ export const CompanionSheet = React.forwardRef<
 
           {show.spells && (
             <DndSpellsSection
-              ref={spellsRef}
               idPrefix={`companion-${companion.id}`}
               characterId={`companion-${companion.id}`}
               initialSpells={companion.spells || []}
@@ -664,4 +637,4 @@ export const CompanionSheet = React.forwardRef<
       </CardContent>
     </Card>
   );
-});
+}

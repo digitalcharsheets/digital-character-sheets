@@ -16,7 +16,11 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { Textarea } from '@/components/ui/textarea';
-import { useCharacterContext, useTranslation } from '@/games/plugin-host';
+import {
+  useCharacterContext,
+  useSheetSave,
+  useTranslation,
+} from '@/games/plugin-host';
 import { cn } from '@/lib/utils';
 
 import { upgradeBonus } from '../dh-stats';
@@ -147,248 +151,232 @@ interface CharacteristicsSectionProps {
   onEditingChange?: (val: boolean) => void;
 }
 
-export const CharacteristicsSection = React.forwardRef<
-  { saveAll: () => void },
-  CharacteristicsSectionProps
->(
-  (
-    {
+export function CharacteristicsSection({
+  character,
+  isCompactView,
+  isPhoneView,
+  isSkillsPanelCollapsed,
+  isEquipmentPanelCollapsed,
+  onEditingChange,
+}: CharacteristicsSectionProps) {
+  const { updateCharacter, hideNotes, showEditButtons } = useCharacterContext();
+  const { t } = useTranslation();
+  const [isCharacteristicsEditing, setIsCharacteristicsEditing] =
+    React.useState(false);
+  // ─── LANDMARK: DH1 CHARACTERISTICS ───
+  // У 1-й редакции девять характеристик: `influence` — поле 2e.
+  const [editableStats, setEditableStats] = React.useState(() =>
+    statRecord<number>(character, 'stats', 0),
+  );
+  const [editableStatUpgrades, setEditableStatUpgrades] = React.useState(() =>
+    statRecord<DarkHeresyStatUpgrade>(
       character,
-      isCompactView,
-      isPhoneView,
-      isSkillsPanelCollapsed,
-      isEquipmentPanelCollapsed,
-      onEditingChange,
-    },
-    ref,
-  ) => {
-    const { updateCharacter, hideNotes, showEditButtons } =
-      useCharacterContext();
-    const { t } = useTranslation();
-    const [isCharacteristicsEditing, setIsCharacteristicsEditing] =
-      React.useState(false);
-    // ─── LANDMARK: DH1 CHARACTERISTICS ───
-    // У 1-й редакции девять характеристик: `influence` — поле 2e.
-    const [editableStats, setEditableStats] = React.useState(() =>
-      statRecord<number>(character, 'stats', 0),
-    );
-    const [editableStatUpgrades, setEditableStatUpgrades] = React.useState(() =>
+      'statUpgrades',
+      EMPTY_STAT_UPGRADE,
+    ),
+  );
+
+  // ─── LANDMARK: SYNC EDITABLE STATE WITH CHARACTER DATA ───
+  React.useEffect(() => {
+    setEditableStats(statRecord<number>(character, 'stats', 0));
+    setEditableStatUpgrades(
       statRecord<DarkHeresyStatUpgrade>(
         character,
         'statUpgrades',
         EMPTY_STAT_UPGRADE,
       ),
     );
+  }, [character]);
+  // ─── END SYNC EDITABLE STATE ───
 
-    // ─── LANDMARK: SYNC EDITABLE STATE WITH CHARACTER DATA ───
-    React.useEffect(() => {
-      setEditableStats(statRecord<number>(character, 'stats', 0));
-      setEditableStatUpgrades(
-        statRecord<DarkHeresyStatUpgrade>(
-          character,
-          'statUpgrades',
-          EMPTY_STAT_UPGRADE,
-        ),
-      );
-    }, [character]);
-    // ─── END SYNC EDITABLE STATE ───
+  // ─── LANDMARK: DH1 CHARACTERISTIC LIST ───
+  const characteristics = [
+    { key: 'weaponSkill' },
+    { key: 'ballisticSkill' },
+    { key: 'strength' },
+    { key: 'toughness' },
+    { key: 'agility' },
+    { key: 'intelligence' },
+    { key: 'perception' },
+    { key: 'willpower' },
+    { key: 'fellowship' },
+  ] as const;
+  // ─── END DH1 CHARACTERISTIC LIST ───
 
-    // ─── LANDMARK: DH1 CHARACTERISTIC LIST ───
-    const characteristics = [
-      { key: 'weaponSkill' },
-      { key: 'ballisticSkill' },
-      { key: 'strength' },
-      { key: 'toughness' },
-      { key: 'agility' },
-      { key: 'intelligence' },
-      { key: 'perception' },
-      { key: 'willpower' },
-      { key: 'fellowship' },
-    ] as const;
-    // ─── END DH1 CHARACTERISTIC LIST ───
+  const handleSaveCharacteristics = React.useCallback(() => {
+    // Сохраняем только ключи редакции: старый файл с influence не должен
+    // вернуть поле в данные dh1.
+    updateCharacter(character.id, {
+      stats: pickAllowedStats(editableStats),
+      statUpgrades: pickAllowedStats(editableStatUpgrades),
+    } as Partial<Character>);
+    setIsCharacteristicsEditing(false);
+  }, [character.id, editableStats, editableStatUpgrades, updateCharacter]);
 
-    const handleSaveCharacteristics = React.useCallback(() => {
-      // Сохраняем только ключи редакции: старый файл с influence не должен
-      // вернуть поле в данные dh1.
-      updateCharacter(character.id, {
-        stats: pickAllowedStats(editableStats),
-        statUpgrades: pickAllowedStats(editableStatUpgrades),
-      } as Partial<Character>);
-      setIsCharacteristicsEditing(false);
-    }, [character.id, editableStats, editableStatUpgrades, updateCharacter]);
+  const isAnyEditing = isCharacteristicsEditing;
+  React.useEffect(() => {
+    onEditingChange?.(isAnyEditing);
+  }, [isAnyEditing, onEditingChange]);
 
-    const isAnyEditing = isCharacteristicsEditing;
-    React.useEffect(() => {
-      onEditingChange?.(isAnyEditing);
-    }, [isAnyEditing, onEditingChange]);
+  useSheetSave(isCharacteristicsEditing, () => {
+    if (isCharacteristicsEditing) handleSaveCharacteristics();
+  });
 
-    React.useImperativeHandle(
-      ref,
-      () => ({
-        saveAll: () => {
-          if (isCharacteristicsEditing) handleSaveCharacteristics();
-        },
-      }),
-      [isCharacteristicsEditing, handleSaveCharacteristics],
-    );
-
-    const handleUpgradeChange = (
-      statKey: DarkHeresyStatKey,
-      index: number,
-      isChecked: boolean,
+  const handleUpgradeChange = (
+    statKey: DarkHeresyStatKey,
+    index: number,
+    isChecked: boolean,
+  ) => {
+    const apply = (
+      upgrades: Record<DarkHeresyStatKey, DarkHeresyStatUpgrade>,
     ) => {
-      const apply = (
-        upgrades: Record<DarkHeresyStatKey, DarkHeresyStatUpgrade>,
-      ) => {
-        const next = { ...upgrades };
-        const specific = [...(next[statKey] || [false, false, false, false])];
-        specific[index] = isChecked;
-        if (!isChecked)
-          for (let i = index + 1; i < specific.length; i++) specific[i] = false;
-        next[statKey] = specific as DarkHeresyStatUpgrade;
-        return next;
-      };
-
-      if (isCharacteristicsEditing) {
-        setEditableStatUpgrades((prev) => apply(prev));
-      } else {
-        updateCharacter(character.id, {
-          statUpgrades: pickAllowedStats(
-            apply(
-              statRecord<DarkHeresyStatUpgrade>(
-                character,
-                'statUpgrades',
-                EMPTY_STAT_UPGRADE,
-              ),
-            ),
-          ),
-        } as Partial<Character>);
-      }
+      const next = { ...upgrades };
+      const specific = [...(next[statKey] || [false, false, false, false])];
+      specific[index] = isChecked;
+      if (!isChecked)
+        for (let i = index + 1; i < specific.length; i++) specific[i] = false;
+      next[statKey] = specific as DarkHeresyStatUpgrade;
+      return next;
     };
 
-    const currentStats = statRecord<number>(character, 'stats', 0);
-    const currentUpgrades = statRecord<DarkHeresyStatUpgrade>(
-      character,
-      'statUpgrades',
-      EMPTY_STAT_UPGRADE,
-    );
-    const currentNotes = statRecord<string>(character, 'statNotes', '');
+    if (isCharacteristicsEditing) {
+      setEditableStatUpgrades((prev) => apply(prev));
+    } else {
+      updateCharacter(character.id, {
+        statUpgrades: pickAllowedStats(
+          apply(
+            statRecord<DarkHeresyStatUpgrade>(
+              character,
+              'statUpgrades',
+              EMPTY_STAT_UPGRADE,
+            ),
+          ),
+        ),
+      } as Partial<Character>);
+    }
+  };
 
-    return (
-      <Card id="characteristics-card">
-        <CardHeader className="flex flex-row items-center justify-between px-6 pt-3 pb-6">
-          <CardTitle className="font-headline">
-            {t('common.characteristics')}
-          </CardTitle>
-          {(showEditButtons || isCharacteristicsEditing) && (
-            <EditSaveButton
-              editing={isCharacteristicsEditing}
-              onEdit={() => setIsCharacteristicsEditing(true)}
-              onSave={handleSaveCharacteristics}
-            />
-          )}
-        </CardHeader>
-        <CardContent
-          className={cn(
-            'space-y-2',
-            isSkillsPanelCollapsed && isEquipmentPanelCollapsed
-              ? 'grid grid-cols-2 gap-2 !space-y-0 sm:grid-cols-3 md:grid-cols-5'
-              : 'grid grid-cols-1 gap-2',
-          )}
-        >
-          {characteristics.map((char) => (
-            <CharacteristicStat
-              key={char.key}
-              label={t(`dh1.${char.key}Abbr`)}
-              // Полное имя — по ключу характеристики, а не по label: label может быть сокращён.
-              fullName={t(`dh1.${char.key}`)}
-              value={
-                isCharacteristicsEditing
-                  ? editableStats[char.key]
-                  : currentStats[char.key]
-              }
-              upgrades={
-                isCharacteristicsEditing
-                  ? editableStatUpgrades[char.key]
-                  : currentUpgrades[char.key]
-              }
-              editing={isCharacteristicsEditing}
-              onValueChange={(e) =>
-                setEditableStats((prev) => ({
-                  ...prev,
-                  [char.key]: parseInt(e.target.value, 10) || 0,
-                }))
-              }
-              onUpgradeChange={(index, checked) =>
-                handleUpgradeChange(char.key, index, checked)
-              }
-              notes={currentNotes[char.key] || undefined}
-              onNoteChange={(note) => {
-                updateCharacter(character.id, {
-                  statNotes: pickAllowedStats({
-                    ...currentNotes,
-                    [char.key]: note,
-                  }),
-                } as Partial<Character>);
-              }}
-              isCompactView={isCompactView}
-              hideNotes={hideNotes}
-              // Поповер заметок не знает про i18n: готовые строки передаёт родитель.
-              notesForText={t('common.notesFor')}
-              addNotesText={t('common.addNotes')}
-            />
-          ))}
-        </CardContent>
-        {/* Desktop Movement Display */}
-        {!isPhoneView && (
-          <CardContent className="pt-0">
-            {/* 2x2 на всех языках: в 4 колонки английские подписи
-                переносились в две строки и ячейки выглядели тесно. */}
-            <div className="grid grid-cols-2 gap-2">
-              {(() => {
-                const movement = movementFromCharacter(character);
-                return (
-                  <>
-                    <div className="bg-background rounded-lg border p-2 text-center">
-                      <Label className="text-muted-foreground text-10px font-bold uppercase">
-                        {t('dh1.halfMove')}
-                      </Label>
-                      <div className="text-primary text-lg font-bold">
-                        {formatMovementValue(movement.walkHalf)}
-                      </div>
-                    </div>
-                    <div className="bg-background rounded-lg border p-2 text-center">
-                      <Label className="text-muted-foreground text-10px font-bold uppercase">
-                        {t('dh1.moveFull')}
-                      </Label>
-                      <div className="text-primary text-lg font-bold">
-                        {formatMovementValue(movement.walkFull)}
-                      </div>
-                    </div>
-                    <div className="bg-background rounded-lg border p-2 text-center">
-                      <Label className="text-muted-foreground text-10px font-bold uppercase">
-                        {t('dh1.charge')}
-                      </Label>
-                      <div className="text-primary text-lg font-bold">
-                        {formatMovementValue(movement.charge)}
-                      </div>
-                    </div>
-                    <div className="bg-background rounded-lg border p-2 text-center">
-                      <Label className="text-muted-foreground text-10px font-bold uppercase">
-                        {t('dh1.run')}
-                      </Label>
-                      <div className="text-primary text-lg font-bold">
-                        {formatMovementValue(movement.run)}
-                      </div>
-                    </div>
-                  </>
-                );
-              })()}
-            </div>
-          </CardContent>
+  const currentStats = statRecord<number>(character, 'stats', 0);
+  const currentUpgrades = statRecord<DarkHeresyStatUpgrade>(
+    character,
+    'statUpgrades',
+    EMPTY_STAT_UPGRADE,
+  );
+  const currentNotes = statRecord<string>(character, 'statNotes', '');
+
+  return (
+    <Card id="characteristics-card">
+      <CardHeader className="flex flex-row items-center justify-between px-6 pt-3 pb-6">
+        <CardTitle className="font-headline">
+          {t('common.characteristics')}
+        </CardTitle>
+        {(showEditButtons || isCharacteristicsEditing) && (
+          <EditSaveButton
+            editing={isCharacteristicsEditing}
+            onEdit={() => setIsCharacteristicsEditing(true)}
+            onSave={handleSaveCharacteristics}
+          />
         )}
-      </Card>
-    );
-  },
-);
-CharacteristicsSection.displayName = 'CharacteristicsSection';
+      </CardHeader>
+      <CardContent
+        className={cn(
+          'space-y-2',
+          isSkillsPanelCollapsed && isEquipmentPanelCollapsed
+            ? 'grid grid-cols-2 gap-2 !space-y-0 sm:grid-cols-3 md:grid-cols-5'
+            : 'grid grid-cols-1 gap-2',
+        )}
+      >
+        {characteristics.map((char) => (
+          <CharacteristicStat
+            key={char.key}
+            label={t(`dh1.${char.key}Abbr`)}
+            // Полное имя — по ключу характеристики, а не по label: label может быть сокращён.
+            fullName={t(`dh1.${char.key}`)}
+            value={
+              isCharacteristicsEditing
+                ? editableStats[char.key]
+                : currentStats[char.key]
+            }
+            upgrades={
+              isCharacteristicsEditing
+                ? editableStatUpgrades[char.key]
+                : currentUpgrades[char.key]
+            }
+            editing={isCharacteristicsEditing}
+            onValueChange={(e) =>
+              setEditableStats((prev) => ({
+                ...prev,
+                [char.key]: parseInt(e.target.value, 10) || 0,
+              }))
+            }
+            onUpgradeChange={(index, checked) =>
+              handleUpgradeChange(char.key, index, checked)
+            }
+            notes={currentNotes[char.key] || undefined}
+            onNoteChange={(note) => {
+              updateCharacter(character.id, {
+                statNotes: pickAllowedStats({
+                  ...currentNotes,
+                  [char.key]: note,
+                }),
+              } as Partial<Character>);
+            }}
+            isCompactView={isCompactView}
+            hideNotes={hideNotes}
+            // Поповер заметок не знает про i18n: готовые строки передаёт родитель.
+            notesForText={t('common.notesFor')}
+            addNotesText={t('common.addNotes')}
+          />
+        ))}
+      </CardContent>
+      {/* Desktop Movement Display */}
+      {!isPhoneView && (
+        <CardContent className="pt-0">
+          {/* 2x2 на всех языках: в 4 колонки английские подписи
+                переносились в две строки и ячейки выглядели тесно. */}
+          <div className="grid grid-cols-2 gap-2">
+            {(() => {
+              const movement = movementFromCharacter(character);
+              return (
+                <>
+                  <div className="bg-background rounded-lg border p-2 text-center">
+                    <Label className="text-muted-foreground text-10px font-bold uppercase">
+                      {t('dh1.halfMove')}
+                    </Label>
+                    <div className="text-primary text-lg font-bold">
+                      {formatMovementValue(movement.walkHalf)}
+                    </div>
+                  </div>
+                  <div className="bg-background rounded-lg border p-2 text-center">
+                    <Label className="text-muted-foreground text-10px font-bold uppercase">
+                      {t('dh1.moveFull')}
+                    </Label>
+                    <div className="text-primary text-lg font-bold">
+                      {formatMovementValue(movement.walkFull)}
+                    </div>
+                  </div>
+                  <div className="bg-background rounded-lg border p-2 text-center">
+                    <Label className="text-muted-foreground text-10px font-bold uppercase">
+                      {t('dh1.charge')}
+                    </Label>
+                    <div className="text-primary text-lg font-bold">
+                      {formatMovementValue(movement.charge)}
+                    </div>
+                  </div>
+                  <div className="bg-background rounded-lg border p-2 text-center">
+                    <Label className="text-muted-foreground text-10px font-bold uppercase">
+                      {t('dh1.run')}
+                    </Label>
+                    <div className="text-primary text-lg font-bold">
+                      {formatMovementValue(movement.run)}
+                    </div>
+                  </div>
+                </>
+              );
+            })()}
+          </div>
+        </CardContent>
+      )}
+    </Card>
+  );
+}

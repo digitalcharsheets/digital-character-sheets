@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 
-import { Edit, Info, Plus, Save, Trash2 } from 'lucide-react';
+import { Info, Plus, Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -15,45 +15,17 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { Textarea } from '@/components/ui/textarea';
-import { useCharacterContext, useTranslation } from '@/games/plugin-host';
+import {
+  EditSaveBar,
+  useCharacterContext,
+  useSectionDraft,
+  useTranslation,
+} from '@/games/plugin-host';
 import { FIELD_LIMITS } from '@/games/shared/limits';
 import { cn } from '@/lib/utils';
 
 import { clampInt } from '../form-values';
 import type { InventoryItem } from '../types';
-
-const EditSaveButton = ({
-  editing,
-  onEdit,
-  onSave,
-}: {
-  editing: boolean;
-  onEdit: () => void;
-  onSave: () => void;
-}) => {
-  const { t } = useTranslation();
-  return editing ? (
-    <Button
-      data-testid="save-button"
-      aria-label={t('common.save')}
-      size="icon-sm"
-      variant="ghost"
-      onClick={onSave}
-    >
-      <Save className="h-4 w-4" />
-    </Button>
-  ) : (
-    <Button
-      data-testid="edit-button"
-      aria-label={t('common.edit')}
-      size="icon-sm"
-      variant="outline"
-      onClick={onEdit}
-    >
-      <Edit className="h-4 w-4" />
-    </Button>
-  );
-};
 
 interface InventorySectionProps {
   /**
@@ -73,46 +45,41 @@ interface InventorySectionProps {
   initialEquipment: InventoryItem[];
 }
 
-export const DndInventorySection = React.forwardRef<
-  { saveAll: () => void },
-  InventorySectionProps
->(({ characterId, initialCurrency, initialEquipment, idPrefix }, ref) => {
+export function DndInventorySection({
+  characterId,
+  initialCurrency,
+  initialEquipment,
+  idPrefix,
+}: InventorySectionProps) {
   const idp = idPrefix ? `${idPrefix}-` : '';
   const { updateCharacter, showEditButtons, hideNotes } = useCharacterContext();
   const { t } = useTranslation();
 
-  const [currency, setCurrency] = React.useState(initialCurrency);
-  const [equipment, setEquipment] =
-    React.useState<InventoryItem[]>(initialEquipment);
   const [isMoneyEditing, setIsMoneyEditing] = React.useState(false);
   const [isItemsEditing, setIsItemsEditing] = React.useState(false);
   const [newEquipmentItem, setNewEquipmentItem] = React.useState('');
-
-  React.useEffect(() => {
-    setCurrency(initialCurrency);
-    setEquipment(initialEquipment);
-  }, [characterId]);
-
-  const handleSaveMoney = React.useCallback(() => {
-    updateCharacter(characterId, { currency });
-    setIsMoneyEditing(false);
-  }, [characterId, currency, updateCharacter]);
-
-  const handleSaveItems = React.useCallback(() => {
-    updateCharacter(characterId, { equipment });
-    setIsItemsEditing(false);
-  }, [characterId, equipment, updateCharacter]);
-
-  React.useImperativeHandle(
-    ref,
-    () => ({
-      saveAll: () => {
-        if (isMoneyEditing) handleSaveMoney();
-        if (isItemsEditing) handleSaveItems();
-      },
-    }),
-    [isMoneyEditing, isItemsEditing, handleSaveMoney, handleSaveItems],
-  );
+  const money = useSectionDraft({
+    source: initialCurrency,
+    syncKey: characterId,
+    autoRegister: isMoneyEditing,
+    save: (value) => {
+      updateCharacter(characterId, { currency: value });
+      setIsMoneyEditing(false);
+    },
+  });
+  const items = useSectionDraft({
+    source: initialEquipment,
+    syncKey: characterId,
+    autoRegister: isItemsEditing,
+    save: (value) => {
+      updateCharacter(characterId, { equipment: value });
+      setIsItemsEditing(false);
+    },
+  });
+  const currency = money.draft;
+  const setCurrency = money.setDraft;
+  const equipment = items.draft;
+  const setEquipment = items.setDraft;
 
   return (
     <Card id={`${idp}inventory-box`}>
@@ -128,10 +95,12 @@ export const DndInventorySection = React.forwardRef<
               {t('dnd.money')}
             </Label>
             {(showEditButtons || isMoneyEditing) && (
-              <EditSaveButton
+              <EditSaveBar
+                saveVariant="ghost"
+                iconClassName="h-4 w-4"
                 editing={isMoneyEditing}
                 onEdit={() => setIsMoneyEditing(true)}
-                onSave={handleSaveMoney}
+                onSave={() => money.save()}
               />
             )}
           </div>
@@ -167,10 +136,12 @@ export const DndInventorySection = React.forwardRef<
               {t('common.items')}
             </Label>
             {(showEditButtons || isItemsEditing) && (
-              <EditSaveButton
+              <EditSaveBar
+                saveVariant="ghost"
+                iconClassName="h-4 w-4"
                 editing={isItemsEditing}
                 onEdit={() => setIsItemsEditing(true)}
-                onSave={handleSaveItems}
+                onSave={() => items.save()}
               />
             )}
           </div>
@@ -331,6 +302,4 @@ export const DndInventorySection = React.forwardRef<
       </CardContent>
     </Card>
   );
-});
-
-DndInventorySection.displayName = 'DndInventorySection';
+}

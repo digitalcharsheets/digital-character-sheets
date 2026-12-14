@@ -6,9 +6,4 @@
  * сохранения заново. Кит — композиция ядра (`@/components/ui/*`) и токенов
  * темы игры: своих копий Button/Input и своих цветов здесь быть не должно.
  */
-export {
-  EditSaveButton,
-  SectionCard,
-  type SectionHandle,
-  type SandboxSectionProps,
-} from './ui-helpers';
+export { SectionCard, type SandboxSectionProps } from './ui-helpers';

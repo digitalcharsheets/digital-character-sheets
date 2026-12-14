@@ -8,13 +8,13 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { useCharacterContext, useTranslation } from '@/games/plugin-host';
-
 import {
-  SectionCard,
-  type SandboxSectionProps,
-  type SectionHandle,
-} from '../kit';
+  useCharacterContext,
+  useSectionDraft,
+  useTranslation,
+} from '@/games/plugin-host';
+
+import { SectionCard, type SandboxSectionProps } from '../kit';
 import type { SandboxCompanion } from '../types';
 
 /**
@@ -27,54 +27,59 @@ import type { SandboxCompanion } from '../types';
  * Заметки спутника уважают `shareAccess`: гостю, которому скрыли заметки,
  * они не показываются и не редактируются.
  */
-export const CompanionSection = React.forwardRef<
-  SectionHandle,
-  SandboxSectionProps
->(function CompanionSection(
-  { character, showEditButtons, onEditingChange },
-  ref,
-) {
+export function CompanionSection({
+  character,
+  showEditButtons,
+  onEditingChange,
+}: SandboxSectionProps) {
   const { updateCharacter, shareAccess } = useCharacterContext();
   const { t } = useTranslation();
   const companion = character.companion;
   const notesVisible = shareAccess?.sheetNotes !== false;
-
   const [editing, setEditing] = React.useState(false);
-  const [draft, setDraft] = React.useState<SandboxCompanion>(() =>
-    companion
-      ? { ...companion }
-      : { id: 'companion-1', name: '', kind: '', notes: '' },
-  );
-
-  const startEditing = () => {
-    if (companion) setDraft({ ...companion });
-    setEditing(true);
-    onEditingChange?.(true);
-  };
-
   const stopEditing = () => {
     setEditing(false);
     onEditingChange?.(false);
   };
-
-  const save = () => {
-    if (!companion) {
+  // Снимок спутника стабилен между рендерами одного листа: без useMemo
+  // новый объект-заглушка каждый рендер сбрасывал бы черновик.
+  const companionSource = React.useMemo<SandboxCompanion>(
+    () =>
+      companion
+        ? { ...companion }
+        : { id: 'companion-1', name: '', kind: '', notes: '' },
+    [companion],
+  );
+  const {
+    draft,
+    setDraft,
+    save: saveDraft,
+  } = useSectionDraft({
+    source: companionSource,
+    syncKey: character.id,
+    autoRegister: editing,
+    save: (value) => {
+      if (!companion) {
+        stopEditing();
+        return;
+      }
+      updateCharacter(`companion-${value.id}`, {
+        name: value.name.trim(),
+        kind: value.kind.trim(),
+        ...(notesVisible ? { notes: value.notes } : {}),
+      });
       stopEditing();
-      return;
-    }
-    updateCharacter(`companion-${companion.id}`, {
-      name: draft.name.trim(),
-      kind: draft.kind.trim(),
-      ...(notesVisible ? { notes: draft.notes } : {}),
-    });
-    stopEditing();
+    },
+  });
+
+  const startEditing = () => {
+    setEditing(true);
+    onEditingChange?.(true);
   };
 
-  React.useImperativeHandle(ref, () => ({
-    saveAll: () => {
-      if (editing) save();
-    },
-  }));
+  const save = () => {
+    saveDraft();
+  };
 
   const addCompanion = () => {
     updateCharacter(character.id, {
@@ -178,4 +183,4 @@ export const CompanionSection = React.forwardRef<
       )}
     </SectionCard>
   );
-});
+}

@@ -25,6 +25,7 @@ import { Textarea } from '@/components/ui/textarea';
 import {
   useCharacterContext,
   useSheetCollapse,
+  useSheetSaveRegistry,
   useTranslation,
 } from '@/games/plugin-host';
 import {
@@ -142,6 +143,7 @@ export const Dh2Sheet = React.forwardRef<
     showEditButtons,
     isTabletScreen,
   } = useCharacterContext();
+  const saveRegistry = useSheetSaveRegistry();
   const { t } = useTranslation();
   const capabilities = getDarkHeresyCapabilities(character);
   // LANDMARK: CREATION REVIEW STATE
@@ -212,9 +214,6 @@ export const Dh2Sheet = React.forwardRef<
     capabilities.influence,
   ]);
 
-  const characteristicsRef = React.useRef<{ saveAll: () => void }>(null);
-  const skillsTalentsRef = React.useRef<{ saveAll: () => void }>(null);
-  const equipmentInventoryRef = React.useRef<{ saveAll: () => void }>(null);
   const [sectionEditing, setSectionEditing] = React.useState<
     Record<string, boolean>
   >({});
@@ -371,9 +370,7 @@ export const Dh2Sheet = React.forwardRef<
 
   const handleSaveAll = () => {
     saveAllPoints();
-    characteristicsRef.current?.saveAll();
-    skillsTalentsRef.current?.saveAll();
-    equipmentInventoryRef.current?.saveAll();
+    saveRegistry.saveAll();
   };
 
   React.useImperativeHandle(ref, () => ({ saveAll: handleSaveAll }));
@@ -1291,7 +1288,6 @@ export const Dh2Sheet = React.forwardRef<
           {isPhoneView ? (
             <div className="w-full min-w-0">
               <SkillsTalentsSection
-                ref={skillsTalentsRef}
                 onEditingChange={(v) => reportSectionEditing('skills', v)}
                 character={character}
                 isCompactView={isPhoneView}
@@ -1332,7 +1328,6 @@ export const Dh2Sheet = React.forwardRef<
               </CardHeader>
               <CardContent className="space-y-8 pt-0">
                 <SkillsTalentsSection
-                  ref={skillsTalentsRef}
                   onEditingChange={(v) => reportSectionEditing('skills', v)}
                   character={character}
                   isCompactView={isPhoneView}
@@ -1966,7 +1961,6 @@ export const Dh2Sheet = React.forwardRef<
               </Card>
             ) : (
               <CharacteristicsSection
-                ref={characteristicsRef}
                 onEditingChange={(v: boolean) =>
                   reportSectionEditing('characteristics', v)
                 }
@@ -1998,7 +1992,6 @@ export const Dh2Sheet = React.forwardRef<
           {isPhoneView ? (
             <div className="w-full min-w-0">
               <EquipmentInventorySection
-                ref={equipmentInventoryRef}
                 onEditingChange={(v) => reportSectionEditing('equipment', v)}
                 character={character}
                 isCompactView={isPhoneView}
@@ -2039,7 +2032,6 @@ export const Dh2Sheet = React.forwardRef<
               </CardHeader>
               <CardContent className="space-y-8 pt-0">
                 <EquipmentInventorySection
-                  ref={equipmentInventoryRef}
                   onEditingChange={(v) => reportSectionEditing('equipment', v)}
                   character={character}
                   isCompactView={isPhoneView}

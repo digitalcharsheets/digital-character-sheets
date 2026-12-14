@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 
-import { Edit, Info, Plus, Save, Trash2 } from 'lucide-react';
+import { Info, Plus, Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -16,46 +16,15 @@ import {
 } from '@/components/ui/popover';
 import { Textarea } from '@/components/ui/textarea';
 import {
+  EditSaveBar,
   useCharacterContext,
+  useSectionDraft,
   useToast,
   useTranslation,
 } from '@/games/plugin-host';
 import { cn } from '@/lib/utils';
 
 import type { AttunementItem } from '../types';
-
-const EditSaveButton = ({
-  editing,
-  onEdit,
-  onSave,
-}: {
-  editing: boolean;
-  onEdit: () => void;
-  onSave: () => void;
-}) => {
-  const { t } = useTranslation();
-  return editing ? (
-    <Button
-      data-testid="save-button"
-      aria-label={t('common.save')}
-      size="icon-sm"
-      variant="ghost"
-      onClick={onSave}
-    >
-      <Save className="h-4 w-4" />
-    </Button>
-  ) : (
-    <Button
-      data-testid="edit-button"
-      aria-label={t('common.edit')}
-      size="icon-sm"
-      variant="outline"
-      onClick={onEdit}
-    >
-      <Edit className="h-4 w-4" />
-    </Button>
-  );
-};
 
 interface AttunementSectionProps {
   /**
@@ -68,38 +37,31 @@ interface AttunementSectionProps {
   initialItems: AttunementItem[];
 }
 
-export const DndAttunementSection = React.forwardRef<
-  { saveAll: () => void },
-  AttunementSectionProps
->(({ characterId, initialItems, idPrefix }, ref) => {
+export function DndAttunementSection({
+  characterId,
+  initialItems,
+  idPrefix,
+}: AttunementSectionProps) {
   const idp = idPrefix ? `${idPrefix}-` : '';
   const { updateCharacter, showEditButtons, hideNotes } = useCharacterContext();
   const { t } = useTranslation();
   const { toast } = useToast();
 
-  const [attunementItems, setAttunementItems] =
-    React.useState<AttunementItem[]>(initialItems);
   const [isAttunementEditing, setIsAttunementEditing] = React.useState(false);
   const [newAttunementItem, setNewAttunementItem] = React.useState('');
-
-  React.useEffect(() => {
-    setAttunementItems(initialItems);
-  }, [characterId]);
-
-  const handleSaveAttunement = React.useCallback(() => {
-    updateCharacter(characterId, { attunementItems });
-    setIsAttunementEditing(false);
-  }, [characterId, attunementItems, updateCharacter]);
-
-  React.useImperativeHandle(
-    ref,
-    () => ({
-      saveAll: () => {
-        if (isAttunementEditing) handleSaveAttunement();
-      },
-    }),
-    [isAttunementEditing, handleSaveAttunement],
-  );
+  const {
+    draft: attunementItems,
+    setDraft: setAttunementItems,
+    save: saveAttunement,
+  } = useSectionDraft({
+    source: initialItems,
+    syncKey: characterId,
+    autoRegister: isAttunementEditing,
+    save: (value) => {
+      updateCharacter(characterId, { attunementItems: value });
+      setIsAttunementEditing(false);
+    },
+  });
 
   const handleAttunedChange = (id: string, attuned: boolean) => {
     if (attuned) {
@@ -128,10 +90,12 @@ export const DndAttunementSection = React.forwardRef<
           {t('dnd.attunement')}
         </CardTitle>
         {(showEditButtons || isAttunementEditing) && (
-          <EditSaveButton
+          <EditSaveBar
+            saveVariant="ghost"
+            iconClassName="h-4 w-4"
             editing={isAttunementEditing}
             onEdit={() => setIsAttunementEditing(true)}
-            onSave={handleSaveAttunement}
+            onSave={() => saveAttunement()}
           />
         )}
       </CardHeader>
@@ -260,6 +224,4 @@ export const DndAttunementSection = React.forwardRef<
       </CardContent>
     </Card>
   );
-});
-
-DndAttunementSection.displayName = 'DndAttunementSection';
+}

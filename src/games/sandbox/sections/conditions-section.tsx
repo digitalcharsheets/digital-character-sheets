@@ -5,14 +5,11 @@ import * as React from 'react';
 import {
   ConditionsList,
   useCharacterContext,
+  useSectionDraft,
   useTranslation,
 } from '@/games/plugin-host';
 
-import {
-  SectionCard,
-  type SandboxSectionProps,
-  type SectionHandle,
-} from '../kit';
+import { SectionCard, type SandboxSectionProps } from '../kit';
 import { conditionKindKey } from '../labels';
 import {
   SANDBOX_CONDITION_KINDS,
@@ -32,41 +29,40 @@ import {
  */
 const CONDITION_SOURCES = ['manual', 'session', 'import'] as const;
 
-export const ConditionsSection = React.forwardRef<
-  SectionHandle,
-  SandboxSectionProps
->(function ConditionsSection(
-  { character, showEditButtons, onEditingChange },
-  ref,
-) {
+export function ConditionsSection({
+  character,
+  showEditButtons,
+  onEditingChange,
+}: SandboxSectionProps) {
   const { updateCharacter } = useCharacterContext();
   const { t } = useTranslation();
   const [editing, setEditing] = React.useState(false);
-  const [draft, setDraft] = React.useState<SandboxCondition[]>(() => [
-    ...character.conditions,
-  ]);
-
-  const startEditing = () => {
-    setDraft([...character.conditions]);
-    setEditing(true);
-    onEditingChange?.(true);
-  };
-
   const stopEditing = () => {
     setEditing(false);
     onEditingChange?.(false);
   };
+  const {
+    draft,
+    setDraft,
+    save: saveDraft,
+  } = useSectionDraft({
+    source: character.conditions,
+    syncKey: character.id,
+    autoRegister: editing,
+    save: (value) => {
+      updateCharacter(character.id, { conditions: [...value] });
+      stopEditing();
+    },
+  });
 
-  const save = () => {
-    updateCharacter(character.id, { conditions: [...draft] });
-    stopEditing();
+  const startEditing = () => {
+    setEditing(true);
+    onEditingChange?.(true);
   };
 
-  React.useImperativeHandle(ref, () => ({
-    saveAll: () => {
-      if (editing) save();
-    },
-  }));
+  const save = () => {
+    saveDraft();
+  };
 
   const kindLabels: Record<string, string> = {
     injury: t(conditionKindKey('injury')),
@@ -112,4 +108,4 @@ export const ConditionsSection = React.forwardRef<
       />
     </SectionCard>
   );
-});
+}

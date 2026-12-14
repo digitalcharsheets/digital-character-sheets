@@ -37,6 +37,7 @@ import {
   SortableRows,
   useCharacterContext,
   useSheetCollapse,
+  useSheetSave,
   useTranslation,
 } from '@/games/plugin-host';
 import { moveItem } from '@/games/shared/collection';
@@ -426,718 +427,690 @@ interface SkillsTalentsSectionProps {
   onEditingChange?: (val: boolean) => void;
 }
 
-export const SkillsTalentsSection = React.forwardRef<
-  { saveAll: () => void },
-  SkillsTalentsSectionProps
->(
-  (
-    {
-      character,
-      isCompactView,
-      isPhoneView,
-      activeCompactSection,
-      onEditingChange,
-    },
-    ref,
-  ) => {
-    const { updateCharacter, hideNotes, showEditButtons } =
-      useCharacterContext();
-    const { t } = useTranslation();
+export function SkillsTalentsSection({
+  character,
+  isCompactView,
+  isPhoneView,
+  activeCompactSection,
+  onEditingChange,
+}: SkillsTalentsSectionProps) {
+  const { updateCharacter, hideNotes, showEditButtons } = useCharacterContext();
+  const { t } = useTranslation();
 
-    const [isSkillsOpen, setIsSkillsOpen] = useSheetCollapse('skills-section');
-    const [isTalentsOpen, setIsTalentsOpen] =
-      useSheetCollapse('talents-section');
+  const [isSkillsOpen, setIsSkillsOpen] = useSheetCollapse('skills-section');
+  const [isTalentsOpen, setIsTalentsOpen] = useSheetCollapse('talents-section');
 
-    const [isSkillsEditing, setIsSkillsEditing] = React.useState(false);
-    const [isTalentsEditing, setIsTalentsEditing] = React.useState(false);
+  const [isSkillsEditing, setIsSkillsEditing] = React.useState(false);
+  const [isTalentsEditing, setIsTalentsEditing] = React.useState(false);
 
-    const [editableSkills, setEditableSkills] = React.useState(
-      character.skills ?? [],
+  const [editableSkills, setEditableSkills] = React.useState(
+    character.skills ?? [],
+  );
+  const [newBasicSkillName, setNewBasicSkillName] = React.useState('');
+  const [newBasicSkillChar, setNewBasicSkillChar] =
+    React.useState<string>('agility');
+  const [newAdvancedSkillName, setNewAdvancedSkillName] = React.useState('');
+  const [newAdvancedSkillChar, setNewAdvancedSkillChar] =
+    React.useState<string>('intelligence');
+  const [editableTalents, setEditableTalents] = React.useState(
+    character.talents ?? [],
+  );
+  const [newTalentName, setNewTalentName] = React.useState('');
+  const [newTalentDescription, setNewTalentDescription] = React.useState('');
+
+  // ─── LANDMARK: CAPABILITY_PLUS30_COLUMN ───
+  // Колонка +30 существует только во 2-й редакции; редакция приходит из
+  // модуля (systemId), переключателя в UI больше нет.
+  const showPlus30 = getDarkHeresyCapabilities().plus30;
+
+  const handleSaveSkills = React.useCallback(() => {
+    updateCharacter(character.id, { skills: editableSkills });
+    setIsSkillsEditing(false);
+  }, [character.id, editableSkills, updateCharacter]);
+
+  const handleSaveTalents = React.useCallback(() => {
+    updateCharacter(character.id, { talents: editableTalents });
+    setIsTalentsEditing(false);
+  }, [character.id, editableTalents, updateCharacter]);
+
+  /**
+   * Вход в правку умений: характеристика из суффикса названия переезжает в
+   * поле, чтобы «Сохранить» записало чистое имя. На чтении листа данные не
+   * меняются — переписывает только этот явный шаг игрока.
+   */
+  const startSkillsEditing = React.useCallback(() => {
+    setEditableSkills(materializeSkills(character.skills ?? []));
+    setIsSkillsOpen(true);
+    setIsSkillsEditing(true);
+  }, [character.skills, setIsSkillsOpen]);
+
+  /**
+   * Вход в правку талантов: черновик пересобирается из листа. Заметка,
+   * сохранённая из поповера в чтении, живёт в `character`, а
+   * `editableTalents` оставался снимком монтирования — «Сохранить» вернуло
+   * бы старую версию и заметка пропадала. Заодно подхватывается порядок
+   * после перетаскивания в чтении.
+   */
+  const startTalentsEditing = React.useCallback(() => {
+    setEditableTalents(character.talents ?? []);
+    setIsTalentsOpen(true);
+    setIsTalentsEditing(true);
+  }, [character.talents, setIsTalentsOpen]);
+
+  const setSkillName = React.useCallback((id: string, name: string) => {
+    setEditableSkills((prev) =>
+      prev.map((skill) => (skill.id === id ? { ...skill, name } : skill)),
     );
-    const [newBasicSkillName, setNewBasicSkillName] = React.useState('');
-    const [newBasicSkillChar, setNewBasicSkillChar] =
-      React.useState<string>('agility');
-    const [newAdvancedSkillName, setNewAdvancedSkillName] = React.useState('');
-    const [newAdvancedSkillChar, setNewAdvancedSkillChar] =
-      React.useState<string>('intelligence');
-    const [editableTalents, setEditableTalents] = React.useState(
-      character.talents ?? [],
-    );
-    const [newTalentName, setNewTalentName] = React.useState('');
-    const [newTalentDescription, setNewTalentDescription] = React.useState('');
+  }, []);
 
-    // ─── LANDMARK: CAPABILITY_PLUS30_COLUMN ───
-    // Колонка +30 существует только во 2-й редакции; редакция приходит из
-    // модуля (systemId), переключателя в UI больше нет.
-    const showPlus30 = getDarkHeresyCapabilities().plus30;
-
-    const handleSaveSkills = React.useCallback(() => {
-      updateCharacter(character.id, { skills: editableSkills });
-      setIsSkillsEditing(false);
-    }, [character.id, editableSkills, updateCharacter]);
-
-    const handleSaveTalents = React.useCallback(() => {
-      updateCharacter(character.id, { talents: editableTalents });
-      setIsTalentsEditing(false);
-    }, [character.id, editableTalents, updateCharacter]);
-
-    /**
-     * Вход в правку умений: характеристика из суффикса названия переезжает в
-     * поле, чтобы «Сохранить» записало чистое имя. На чтении листа данные не
-     * меняются — переписывает только этот явный шаг игрока.
-     */
-    const startSkillsEditing = React.useCallback(() => {
-      setEditableSkills(materializeSkills(character.skills ?? []));
-      setIsSkillsOpen(true);
-      setIsSkillsEditing(true);
-    }, [character.skills, setIsSkillsOpen]);
-
-    /**
-     * Вход в правку талантов: черновик пересобирается из листа. Заметка,
-     * сохранённая из поповера в чтении, живёт в `character`, а
-     * `editableTalents` оставался снимком монтирования — «Сохранить» вернуло
-     * бы старую версию и заметка пропадала. Заодно подхватывается порядок
-     * после перетаскивания в чтении.
-     */
-    const startTalentsEditing = React.useCallback(() => {
-      setEditableTalents(character.talents ?? []);
-      setIsTalentsOpen(true);
-      setIsTalentsEditing(true);
-    }, [character.talents, setIsTalentsOpen]);
-
-    const setSkillName = React.useCallback((id: string, name: string) => {
+  const setSkillCharacteristic = React.useCallback(
+    (id: string, code: CharacteristicCode | '') => {
       setEditableSkills((prev) =>
-        prev.map((skill) => (skill.id === id ? { ...skill, name } : skill)),
+        prev.map((skill) =>
+          skill.id === id
+            ? {
+                ...skill,
+                characteristic: code === '' ? undefined : code,
+              }
+            : skill,
+        ),
       );
-    }, []);
+    },
+    [],
+  );
 
-    const setSkillCharacteristic = React.useCallback(
-      (id: string, code: CharacteristicCode | '') => {
+  const setSkillNotes = React.useCallback(
+    (id: string, notes: string) => {
+      if (isSkillsEditing) {
         setEditableSkills((prev) =>
-          prev.map((skill) =>
-            skill.id === id
-              ? {
-                  ...skill,
-                  characteristic: code === '' ? undefined : code,
-                }
-              : skill,
-          ),
+          prev.map((skill) => (skill.id === id ? { ...skill, notes } : skill)),
         );
-      },
-      [],
-    );
-
-    const setSkillNotes = React.useCallback(
-      (id: string, notes: string) => {
-        if (isSkillsEditing) {
-          setEditableSkills((prev) =>
-            prev.map((skill) =>
-              skill.id === id ? { ...skill, notes } : skill,
-            ),
-          );
-          return;
-        }
-        updateCharacter(character.id, {
-          skills: (character.skills ?? []).map((skill) =>
-            skill.id === id ? { ...skill, notes } : skill,
-          ),
-        });
-      },
-      [character.id, character.skills, isSkillsEditing, updateCharacter],
-    );
-
-    const removeSkill = React.useCallback((id: string) => {
-      setEditableSkills((prev) => prev.filter((skill) => skill.id !== id));
-    }, []);
-
-    /**
-     * Порядок — часть листа (D7): в режиме правки перестановка копится в
-     * `editableSkills` и сохраняется кнопкой, в просмотре сразу уходит в
-     * очередь сохранений, как любая другая правка.
-     */
-    const reorderSkills =
-      (type: Skill['type']) => (from: number, to: number) => {
-        if (isSkillsEditing) {
-          setEditableSkills((prev) => moveSkillSubset(prev, type, from, to));
-          return;
-        }
-        updateCharacter(character.id, {
-          skills: moveSkillSubset(character.skills ?? [], type, from, to),
-        });
-      };
-
-    const reorderTalents = (from: number, to: number) => {
-      if (isTalentsEditing) {
-        setEditableTalents((prev) => moveItem(prev, from, to));
         return;
       }
       updateCharacter(character.id, {
-        talents: moveItem(character.talents ?? [], from, to),
+        skills: (character.skills ?? []).map((skill) =>
+          skill.id === id ? { ...skill, notes } : skill,
+        ),
       });
-    };
+    },
+    [character.id, character.skills, isSkillsEditing, updateCharacter],
+  );
 
-    const currentTalents = isTalentsEditing
-      ? editableTalents
-      : (character.talents ?? []);
-    const talentIds = currentTalents.map((talent) => talent.id);
-    const talentLabels = Object.fromEntries(
-      currentTalents.map((talent) => [talent.id, talent.name]),
-    );
+  const removeSkill = React.useCallback((id: string) => {
+    setEditableSkills((prev) => prev.filter((skill) => skill.id !== id));
+  }, []);
 
-    const handleSkillTrainingUpdate = (
-      skillId: string,
-      trainingKey: keyof Skill['training'],
-      isChecked: boolean,
-    ) => {
-      const skillsToUpdate = isSkillsEditing
-        ? editableSkills
-        : (character.skills ?? []);
-      const nextSkills = skillsToUpdate.map((s) => {
-        if (s.id === skillId) {
-          // Кумулятивность уровней — правило системы, а не UI: та же функция
-          // зовётся из `derive` при записи листа.
-          return {
-            ...s,
-            training: toggleTraining(s.training, trainingKey, isChecked),
-          };
-        }
-        return s;
-      });
-      if (isSkillsEditing) {
-        setEditableSkills(nextSkills);
-      } else {
-        updateCharacter(character.id, { skills: nextSkills });
-      }
-    };
+  /**
+   * Порядок — часть листа (D7): в режиме правки перестановка копится в
+   * `editableSkills` и сохраняется кнопкой, в просмотре сразу уходит в
+   * очередь сохранений, как любая другая правка.
+   */
+  const reorderSkills = (type: Skill['type']) => (from: number, to: number) => {
+    if (isSkillsEditing) {
+      setEditableSkills((prev) => moveSkillSubset(prev, type, from, to));
+      return;
+    }
+    updateCharacter(character.id, {
+      skills: moveSkillSubset(character.skills ?? [], type, from, to),
+    });
+  };
 
-    const addBasicSkill = () => {
-      if (newBasicSkillName.trim() !== '') {
-        setEditableSkills([
-          ...editableSkills,
-          {
-            id: `new-skill-${Date.now()}`,
-            name: newBasicSkillName.trim(),
-            characteristic: newBasicSkillChar as CharacteristicCode,
-            notes: '',
-            type: 'basic',
-            training: {
-              skilled: false,
-              plus10: false,
-              plus20: false,
-              plus30: false,
-            },
-          },
-        ]);
-        setNewBasicSkillName('');
-        setNewBasicSkillChar('agility');
-      }
-    };
+  const reorderTalents = (from: number, to: number) => {
+    if (isTalentsEditing) {
+      setEditableTalents((prev) => moveItem(prev, from, to));
+      return;
+    }
+    updateCharacter(character.id, {
+      talents: moveItem(character.talents ?? [], from, to),
+    });
+  };
 
-    const addAdvancedSkill = () => {
-      if (newAdvancedSkillName.trim() !== '') {
-        setEditableSkills([
-          ...editableSkills,
-          {
-            id: `new-skill-${Date.now()}`,
-            name: newAdvancedSkillName.trim(),
-            characteristic: newAdvancedSkillChar as CharacteristicCode,
-            notes: '',
-            type: 'advanced',
-            training: {
-              skilled: false,
-              plus10: false,
-              plus20: false,
-              plus30: false,
-            },
-          },
-        ]);
-        setNewAdvancedSkillName('');
-        setNewAdvancedSkillChar('intelligence');
-      }
-    };
+  const currentTalents = isTalentsEditing
+    ? editableTalents
+    : (character.talents ?? []);
+  const talentIds = currentTalents.map((talent) => talent.id);
+  const talentLabels = Object.fromEntries(
+    currentTalents.map((talent) => [talent.id, talent.name]),
+  );
 
-    const addTalent = () => {
-      if (newTalentName.trim() !== '') {
-        setEditableTalents([
-          ...editableTalents,
-          {
-            id: `new-talent-${Date.now()}`,
-            name: newTalentName,
-            notes: '',
-            description: newTalentDescription.trim() || undefined,
-          },
-        ]);
-        setNewTalentName('');
-        setNewTalentDescription('');
-      }
-    };
-
-    const currentSkills = isSkillsEditing
+  const handleSkillTrainingUpdate = (
+    skillId: string,
+    trainingKey: keyof Skill['training'],
+    isChecked: boolean,
+  ) => {
+    const skillsToUpdate = isSkillsEditing
       ? editableSkills
       : (character.skills ?? []);
-    const basicSkills = currentSkills.filter((s) => s.type === 'basic');
-    const advancedSkills = currentSkills.filter((s) => s.type === 'advanced');
-    // Пустая категория не должна оставлять пустую колонку: одна таблица
-    // занимает всю ширину, две — только когда обе непустые. В правке форма
-    // добавления нужна и у пустой категории, поэтому блок не скрываем.
-    const showBasic =
-      basicSkills.length > 0 || advancedSkills.length === 0 || isSkillsEditing;
-    const showAdvanced = advancedSkills.length > 0 || isSkillsEditing;
-    const singleSkillColumn =
-      basicSkills.length === 0 || advancedSkills.length === 0;
+    const nextSkills = skillsToUpdate.map((s) => {
+      if (s.id === skillId) {
+        // Кумулятивность уровней — правило системы, а не UI: та же функция
+        // зовётся из `derive` при записи листа.
+        return {
+          ...s,
+          training: toggleTraining(s.training, trainingKey, isChecked),
+        };
+      }
+      return s;
+    });
+    if (isSkillsEditing) {
+      setEditableSkills(nextSkills);
+    } else {
+      updateCharacter(character.id, { skills: nextSkills });
+    }
+  };
 
-    const isAnyEditing = isSkillsEditing || isTalentsEditing;
-    React.useEffect(() => {
-      onEditingChange?.(isAnyEditing);
-    }, [isAnyEditing, onEditingChange]);
-
-    React.useImperativeHandle(
-      ref,
-      () => ({
-        saveAll: () => {
-          if (isSkillsEditing) handleSaveSkills();
-          if (isTalentsEditing) handleSaveTalents();
+  const addBasicSkill = () => {
+    if (newBasicSkillName.trim() !== '') {
+      setEditableSkills([
+        ...editableSkills,
+        {
+          id: `new-skill-${Date.now()}`,
+          name: newBasicSkillName.trim(),
+          characteristic: newBasicSkillChar as CharacteristicCode,
+          notes: '',
+          type: 'basic',
+          training: {
+            skilled: false,
+            plus10: false,
+            plus20: false,
+            plus30: false,
+          },
         },
-      }),
-      [isSkillsEditing, isTalentsEditing, handleSaveSkills, handleSaveTalents],
-    );
+      ]);
+      setNewBasicSkillName('');
+      setNewBasicSkillChar('agility');
+    }
+  };
 
-    const showSkills =
-      !isPhoneView || activeCompactSection === 'skills-section';
-    const showTalents =
-      !isPhoneView || activeCompactSection === 'talents-section';
+  const addAdvancedSkill = () => {
+    if (newAdvancedSkillName.trim() !== '') {
+      setEditableSkills([
+        ...editableSkills,
+        {
+          id: `new-skill-${Date.now()}`,
+          name: newAdvancedSkillName.trim(),
+          characteristic: newAdvancedSkillChar as CharacteristicCode,
+          notes: '',
+          type: 'advanced',
+          training: {
+            skilled: false,
+            plus10: false,
+            plus20: false,
+            plus30: false,
+          },
+        },
+      ]);
+      setNewAdvancedSkillName('');
+      setNewAdvancedSkillChar('intelligence');
+    }
+  };
 
-    return (
+  const addTalent = () => {
+    if (newTalentName.trim() !== '') {
+      setEditableTalents([
+        ...editableTalents,
+        {
+          id: `new-talent-${Date.now()}`,
+          name: newTalentName,
+          notes: '',
+          description: newTalentDescription.trim() || undefined,
+        },
+      ]);
+      setNewTalentName('');
+      setNewTalentDescription('');
+    }
+  };
+
+  const currentSkills = isSkillsEditing
+    ? editableSkills
+    : (character.skills ?? []);
+  const basicSkills = currentSkills.filter((s) => s.type === 'basic');
+  const advancedSkills = currentSkills.filter((s) => s.type === 'advanced');
+  // Пустая категория не должна оставлять пустую колонку: одна таблица
+  // занимает всю ширину, две — только когда обе непустые. В правке форма
+  // добавления нужна и у пустой категории, поэтому блок не скрываем.
+  const showBasic =
+    basicSkills.length > 0 || advancedSkills.length === 0 || isSkillsEditing;
+  const showAdvanced = advancedSkills.length > 0 || isSkillsEditing;
+  const singleSkillColumn =
+    basicSkills.length === 0 || advancedSkills.length === 0;
+
+  const isAnyEditing = isSkillsEditing || isTalentsEditing;
+  React.useEffect(() => {
+    onEditingChange?.(isAnyEditing);
+  }, [isAnyEditing, onEditingChange]);
+
+  useSheetSave(isSkillsEditing || isTalentsEditing, () => {
+    if (isSkillsEditing) handleSaveSkills();
+    if (isTalentsEditing) handleSaveTalents();
+  });
+
+  const showSkills = !isPhoneView || activeCompactSection === 'skills-section';
+  const showTalents =
+    !isPhoneView || activeCompactSection === 'talents-section';
+
+  return (
+    <div
+      id="skills-talents-content"
+      className={cn('w-full space-y-6', styles.section)}
+    >
       <div
-        id="skills-talents-content"
-        className={cn('w-full space-y-6', styles.section)}
+        className={cn(
+          'bg-card space-y-6 rounded-lg border',
+          isCompactView ? 'p-3' : 'p-4 md:p-6',
+        )}
       >
-        <div
-          className={cn(
-            'bg-card space-y-6 rounded-lg border',
-            isCompactView ? 'p-3' : 'p-4 md:p-6',
-          )}
-        >
-          {/* ==================== SKILLS SECTION ==================== */}
-          {showSkills && (
-            <Collapsible
-              id="skills-section"
-              open={isSkillsOpen}
-              onOpenChange={setIsSkillsOpen}
-              className="w-full"
-            >
-              <div className="mb-2 flex flex-row items-center justify-between">
-                <SectionTrigger open={isSkillsOpen}>
-                  <h3 className="font-headline text-lg font-semibold">
-                    {t('common.skills')}
-                  </h3>
-                </SectionTrigger>
-                {(showEditButtons || isSkillsEditing) && (
-                  <EditSaveButton
-                    editing={isSkillsEditing}
-                    onEdit={startSkillsEditing}
-                    onSave={handleSaveSkills}
-                  />
+        {/* ==================== SKILLS SECTION ==================== */}
+        {showSkills && (
+          <Collapsible
+            id="skills-section"
+            open={isSkillsOpen}
+            onOpenChange={setIsSkillsOpen}
+            className="w-full"
+          >
+            <div className="mb-2 flex flex-row items-center justify-between">
+              <SectionTrigger open={isSkillsOpen}>
+                <h3 className="font-headline text-lg font-semibold">
+                  {t('common.skills')}
+                </h3>
+              </SectionTrigger>
+              {(showEditButtons || isSkillsEditing) && (
+                <EditSaveButton
+                  editing={isSkillsEditing}
+                  onEdit={startSkillsEditing}
+                  onSave={handleSaveSkills}
+                />
+              )}
+            </div>
+
+            <CollapsibleContent className="w-full">
+              <div
+                className={cn(
+                  styles.skills,
+                  singleSkillColumn && styles.skillsSingle,
                 )}
-              </div>
-
-              <CollapsibleContent className="w-full">
-                <div
-                  className={cn(
-                    styles.skills,
-                    singleSkillColumn && styles.skillsSingle,
-                  )}
-                >
-                  {/* BASIC SKILLS */}
-                  {showBasic && (
-                    <div>
-                      <h4 className="text-muted-foreground mb-2 font-semibold">
-                        {t('dh1.basic')} ({basicSkills.length})
-                      </h4>
-                      <SkillTable
-                        skills={basicSkills}
-                        editing={isSkillsEditing}
-                        compact={isCompactView}
-                        hideNotes={hideNotes}
-                        showPlus30={showPlus30}
-                        onNameChange={setSkillName}
-                        onCharacteristicChange={setSkillCharacteristic}
-                        onTrainingChange={handleSkillTrainingUpdate}
-                        onNotesChange={setSkillNotes}
-                        onRemove={removeSkill}
-                        onReorder={reorderSkills('basic')}
-                      />
-                      {isSkillsEditing && (
-                        <div className="bg-background mt-4 flex flex-col gap-2 rounded-md border p-3">
-                          <div className="flex gap-2">
-                            <Input
-                              placeholder={t('dh1.basic')}
-                              value={newBasicSkillName}
-                              onChange={(e) =>
-                                setNewBasicSkillName(e.target.value)
-                              }
-                              className="flex-grow"
-                            />
-                            <select
-                              value={newBasicSkillChar}
-                              onChange={(e) =>
-                                setNewBasicSkillChar(e.target.value)
-                              }
-                              aria-label={t('dh1.characteristic')}
-                              className="border-input bg-background focus-visible:ring-ring flex h-9 w-20 rounded-md border px-2 py-1 text-sm shadow-sm transition-colors focus-visible:ring-1 focus-visible:outline-none"
-                            >
-                              {CHARACTERISTICS.map((code) => (
-                                <option
-                                  key={code}
-                                  value={code}
-                                  title={t(`dh1.${code}`)}
-                                >
-                                  {characteristicLabel(code, t)}
-                                </option>
-                              ))}
-                            </select>
-                            <Button onClick={addBasicSkill} size="sm">
-                              <Plus className="mr-2 h-4 w-4" />{' '}
-                              {t('common.add')}
-                            </Button>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* ADVANCED SKILLS */}
-                  {showAdvanced && (
-                    <div>
-                      <h4 className="text-muted-foreground mb-2 font-semibold">
-                        {t('dh1.advanced')} ({advancedSkills.length})
-                      </h4>
-                      <SkillTable
-                        skills={advancedSkills}
-                        editing={isSkillsEditing}
-                        compact={isCompactView}
-                        hideNotes={hideNotes}
-                        showPlus30={showPlus30}
-                        onNameChange={setSkillName}
-                        onCharacteristicChange={setSkillCharacteristic}
-                        onTrainingChange={handleSkillTrainingUpdate}
-                        onNotesChange={setSkillNotes}
-                        onRemove={removeSkill}
-                        onReorder={reorderSkills('advanced')}
-                      />
-                      {isSkillsEditing && (
-                        <div className="bg-background mt-4 flex flex-col gap-2 rounded-md border p-3">
-                          <div className="flex gap-2">
-                            <Input
-                              placeholder={t('dh1.advanced')}
-                              value={newAdvancedSkillName}
-                              onChange={(e) =>
-                                setNewAdvancedSkillName(e.target.value)
-                              }
-                              className="flex-grow"
-                            />
-                            <select
-                              value={newAdvancedSkillChar}
-                              onChange={(e) =>
-                                setNewAdvancedSkillChar(e.target.value)
-                              }
-                              aria-label={t('dh1.characteristic')}
-                              className="border-input bg-background focus-visible:ring-ring flex h-9 w-20 rounded-md border px-2 py-1 text-sm shadow-sm transition-colors focus-visible:ring-1 focus-visible:outline-none"
-                            >
-                              {CHARACTERISTICS.map((code) => (
-                                <option
-                                  key={code}
-                                  value={code}
-                                  title={t(`dh1.${code}`)}
-                                >
-                                  {characteristicLabel(code, t)}
-                                </option>
-                              ))}
-                            </select>
-                            <Button onClick={addAdvancedSkill} size="sm">
-                              <Plus className="mr-2 h-4 w-4" />{' '}
-                              {t('common.add')}
-                            </Button>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </CollapsibleContent>
-            </Collapsible>
-          )}
-
-          {showSkills && showTalents && (
-            <Separator className={cn(isPhoneView && 'hidden')} />
-          )}
-
-          {/* ==================== TALENTS & TRAITS SECTION ==================== */}
-          {showTalents && (
-            <Collapsible
-              id="talents-section"
-              open={isTalentsOpen}
-              onOpenChange={setIsTalentsOpen}
-              className="w-full"
-            >
-              <div className="mb-2 flex flex-row items-center justify-between">
-                <SectionTrigger open={isTalentsOpen}>
-                  <h3 className="font-headline text-lg font-semibold">
-                    {t('dh1.talentsAndTraits')}
-                  </h3>
-                </SectionTrigger>
-                {(showEditButtons || isTalentsEditing) && (
-                  <EditSaveButton
-                    editing={isTalentsEditing}
-                    onEdit={startTalentsEditing}
-                    onSave={handleSaveTalents}
-                  />
-                )}
-              </div>
-
-              <CollapsibleContent className="w-full">
-                {isTalentsEditing ? (
-                  <div className="space-y-4">
-                    <SortableRows
-                      ids={talentIds}
-                      labelById={talentLabels}
-                      onReorder={reorderTalents}
-                    >
-                      <ul className="space-y-3">
-                        {(editableTalents ?? []).map((talent) => (
-                          <SortableItem
-                            as="li"
-                            key={talent.id}
-                            id={talent.id}
-                            label={talent.name}
-                            className="space-y-2 rounded-md border bg-transparent p-2"
+              >
+                {/* BASIC SKILLS */}
+                {showBasic && (
+                  <div>
+                    <h4 className="text-muted-foreground mb-2 font-semibold">
+                      {t('dh1.basic')} ({basicSkills.length})
+                    </h4>
+                    <SkillTable
+                      skills={basicSkills}
+                      editing={isSkillsEditing}
+                      compact={isCompactView}
+                      hideNotes={hideNotes}
+                      showPlus30={showPlus30}
+                      onNameChange={setSkillName}
+                      onCharacteristicChange={setSkillCharacteristic}
+                      onTrainingChange={handleSkillTrainingUpdate}
+                      onNotesChange={setSkillNotes}
+                      onRemove={removeSkill}
+                      onReorder={reorderSkills('basic')}
+                    />
+                    {isSkillsEditing && (
+                      <div className="bg-background mt-4 flex flex-col gap-2 rounded-md border p-3">
+                        <div className="flex gap-2">
+                          <Input
+                            placeholder={t('dh1.basic')}
+                            value={newBasicSkillName}
+                            onChange={(e) =>
+                              setNewBasicSkillName(e.target.value)
+                            }
+                            className="flex-grow"
+                          />
+                          <select
+                            value={newBasicSkillChar}
+                            onChange={(e) =>
+                              setNewBasicSkillChar(e.target.value)
+                            }
+                            aria-label={t('dh1.characteristic')}
+                            className="border-input bg-background focus-visible:ring-ring flex h-9 w-20 rounded-md border px-2 py-1 text-sm shadow-sm transition-colors focus-visible:ring-1 focus-visible:outline-none"
                           >
-                            {(handle) => (
-                              <>
-                                <div className="flex items-center gap-1">
-                                  {handle}
-                                  {!hideNotes && (
-                                    <Popover>
-                                      <PopoverTrigger asChild>
-                                        <Button
-                                          variant="ghost"
-                                          size="icon-md"
-                                          className={cn(
-                                            'shrink-0',
-                                            talent.notes && 'text-primary',
-                                          )}
-                                        >
-                                          <InfoIcon className="h-4 w-4" />
-                                        </Button>
-                                      </PopoverTrigger>
-                                      <PopoverContent className="w-64">
-                                        <Label className="mb-2 block text-xs">
-                                          {t('common.notesFor')} {talent.name}
-                                        </Label>
-                                        <Textarea
-                                          defaultValue={talent.notes || ''}
-                                          onBlur={(e) =>
-                                            setEditableTalents(
-                                              editableTalents.map((t) =>
-                                                t.id === talent.id
-                                                  ? {
-                                                      ...t,
-                                                      notes: e.target.value,
-                                                    }
-                                                  : t,
-                                              ),
-                                            )
-                                          }
-                                          placeholder={`${t('common.addNotes')}...`}
-                                          className="mt-2 min-h-[100px] text-sm"
-                                        />
-                                      </PopoverContent>
-                                    </Popover>
-                                  )}
-                                  <Input
-                                    defaultValue={talent.name}
-                                    onChange={(e) =>
-                                      setEditableTalents(
-                                        editableTalents.map((t) =>
-                                          t.id === talent.id
-                                            ? { ...t, name: e.target.value }
-                                            : t,
-                                        ),
-                                      )
-                                    }
-                                    className="h-9 flex-grow"
-                                  />
-                                  <Button
-                                    variant="ghost"
-                                    size="icon-sm"
-                                    className="shrink-0"
-                                    onClick={() =>
-                                      setEditableTalents(
-                                        editableTalents.filter(
-                                          (t) => t.id !== talent.id,
-                                        ),
-                                      )
-                                    }
-                                  >
-                                    <Trash2 className="text-destructive-soft-foreground h-4 w-4" />
-                                  </Button>
-                                </div>
-                                <Textarea
-                                  defaultValue={talent.description || ''}
+                            {CHARACTERISTICS.map((code) => (
+                              <option
+                                key={code}
+                                value={code}
+                                title={t(`dh1.${code}`)}
+                              >
+                                {characteristicLabel(code, t)}
+                              </option>
+                            ))}
+                          </select>
+                          <Button onClick={addBasicSkill} size="sm">
+                            <Plus className="mr-2 h-4 w-4" /> {t('common.add')}
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* ADVANCED SKILLS */}
+                {showAdvanced && (
+                  <div>
+                    <h4 className="text-muted-foreground mb-2 font-semibold">
+                      {t('dh1.advanced')} ({advancedSkills.length})
+                    </h4>
+                    <SkillTable
+                      skills={advancedSkills}
+                      editing={isSkillsEditing}
+                      compact={isCompactView}
+                      hideNotes={hideNotes}
+                      showPlus30={showPlus30}
+                      onNameChange={setSkillName}
+                      onCharacteristicChange={setSkillCharacteristic}
+                      onTrainingChange={handleSkillTrainingUpdate}
+                      onNotesChange={setSkillNotes}
+                      onRemove={removeSkill}
+                      onReorder={reorderSkills('advanced')}
+                    />
+                    {isSkillsEditing && (
+                      <div className="bg-background mt-4 flex flex-col gap-2 rounded-md border p-3">
+                        <div className="flex gap-2">
+                          <Input
+                            placeholder={t('dh1.advanced')}
+                            value={newAdvancedSkillName}
+                            onChange={(e) =>
+                              setNewAdvancedSkillName(e.target.value)
+                            }
+                            className="flex-grow"
+                          />
+                          <select
+                            value={newAdvancedSkillChar}
+                            onChange={(e) =>
+                              setNewAdvancedSkillChar(e.target.value)
+                            }
+                            aria-label={t('dh1.characteristic')}
+                            className="border-input bg-background focus-visible:ring-ring flex h-9 w-20 rounded-md border px-2 py-1 text-sm shadow-sm transition-colors focus-visible:ring-1 focus-visible:outline-none"
+                          >
+                            {CHARACTERISTICS.map((code) => (
+                              <option
+                                key={code}
+                                value={code}
+                                title={t(`dh1.${code}`)}
+                              >
+                                {characteristicLabel(code, t)}
+                              </option>
+                            ))}
+                          </select>
+                          <Button onClick={addAdvancedSkill} size="sm">
+                            <Plus className="mr-2 h-4 w-4" /> {t('common.add')}
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </CollapsibleContent>
+          </Collapsible>
+        )}
+
+        {showSkills && showTalents && (
+          <Separator className={cn(isPhoneView && 'hidden')} />
+        )}
+
+        {/* ==================== TALENTS & TRAITS SECTION ==================== */}
+        {showTalents && (
+          <Collapsible
+            id="talents-section"
+            open={isTalentsOpen}
+            onOpenChange={setIsTalentsOpen}
+            className="w-full"
+          >
+            <div className="mb-2 flex flex-row items-center justify-between">
+              <SectionTrigger open={isTalentsOpen}>
+                <h3 className="font-headline text-lg font-semibold">
+                  {t('dh1.talentsAndTraits')}
+                </h3>
+              </SectionTrigger>
+              {(showEditButtons || isTalentsEditing) && (
+                <EditSaveButton
+                  editing={isTalentsEditing}
+                  onEdit={startTalentsEditing}
+                  onSave={handleSaveTalents}
+                />
+              )}
+            </div>
+
+            <CollapsibleContent className="w-full">
+              {isTalentsEditing ? (
+                <div className="space-y-4">
+                  <SortableRows
+                    ids={talentIds}
+                    labelById={talentLabels}
+                    onReorder={reorderTalents}
+                  >
+                    <ul className="space-y-3">
+                      {(editableTalents ?? []).map((talent) => (
+                        <SortableItem
+                          as="li"
+                          key={talent.id}
+                          id={talent.id}
+                          label={talent.name}
+                          className="space-y-2 rounded-md border bg-transparent p-2"
+                        >
+                          {(handle) => (
+                            <>
+                              <div className="flex items-center gap-1">
+                                {handle}
+                                {!hideNotes && (
+                                  <Popover>
+                                    <PopoverTrigger asChild>
+                                      <Button
+                                        variant="ghost"
+                                        size="icon-md"
+                                        className={cn(
+                                          'shrink-0',
+                                          talent.notes && 'text-primary',
+                                        )}
+                                      >
+                                        <InfoIcon className="h-4 w-4" />
+                                      </Button>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-64">
+                                      <Label className="mb-2 block text-xs">
+                                        {t('common.notesFor')} {talent.name}
+                                      </Label>
+                                      <Textarea
+                                        defaultValue={talent.notes || ''}
+                                        onBlur={(e) =>
+                                          setEditableTalents(
+                                            editableTalents.map((t) =>
+                                              t.id === talent.id
+                                                ? {
+                                                    ...t,
+                                                    notes: e.target.value,
+                                                  }
+                                                : t,
+                                            ),
+                                          )
+                                        }
+                                        placeholder={`${t('common.addNotes')}...`}
+                                        className="mt-2 min-h-[100px] text-sm"
+                                      />
+                                    </PopoverContent>
+                                  </Popover>
+                                )}
+                                <Input
+                                  defaultValue={talent.name}
                                   onChange={(e) =>
                                     setEditableTalents(
                                       editableTalents.map((t) =>
                                         t.id === talent.id
-                                          ? {
-                                              ...t,
-                                              description: e.target.value,
-                                            }
+                                          ? { ...t, name: e.target.value }
                                           : t,
                                       ),
                                     )
                                   }
-                                  placeholder={`${t('common.description')}...`}
-                                  className="min-h-[60px] text-sm"
+                                  className="h-9 flex-grow"
                                 />
-                              </>
-                            )}
-                          </SortableItem>
-                        ))}
-                      </ul>
-                    </SortableRows>
-                    <div className="space-y-2 rounded-md border bg-transparent p-2">
-                      <Input
-                        placeholder={t('dh1.newTalentPlaceholder')}
-                        value={newTalentName}
-                        onChange={(e) => setNewTalentName(e.target.value)}
-                      />
-                      <Textarea
-                        placeholder={t('dh1.descriptionOptional')}
-                        value={newTalentDescription}
-                        onChange={(e) =>
-                          setNewTalentDescription(e.target.value)
-                        }
-                        className="min-h-[60px] text-sm"
-                      />
-                      <Button onClick={addTalent} className="w-full">
-                        <Plus className="mr-2 h-4 w-4" /> {t('common.add')}
-                      </Button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className={styles.talents}>
-                    {(character.talents ?? []).length > 0 ? (
-                      <SortableRows
-                        ids={talentIds}
-                        labelById={talentLabels}
-                        onReorder={reorderTalents}
-                        layout="grid"
-                      >
-                        {character.talents.map((talent) => (
-                          <SortableItem
-                            key={talent.id}
-                            id={talent.id}
-                            label={talent.name}
-                            className="overflow-hidden rounded-md border bg-transparent"
-                          >
-                            {(handle) => (
-                              <Collapsible>
-                                <div
-                                  className={cn(
-                                    'flex items-start gap-1 p-2',
-                                    isCompactView ? 'text-xs' : 'text-sm',
-                                  )}
+                                <Button
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  className="shrink-0"
+                                  onClick={() =>
+                                    setEditableTalents(
+                                      editableTalents.filter(
+                                        (t) => t.id !== talent.id,
+                                      ),
+                                    )
+                                  }
                                 >
-                                  {handle}
-                                  {!hideNotes && (
-                                    <Popover>
-                                      <PopoverTrigger asChild>
-                                        <Button
-                                          variant="ghost"
-                                          size="icon-xs"
-                                          className={cn(
-                                            'mt-0.5 shrink-0',
-                                            talent.notes && 'text-primary',
-                                          )}
-                                        >
-                                          <InfoIcon className="h-4 w-4" />
-                                        </Button>
-                                      </PopoverTrigger>
-                                      <PopoverContent className="w-64">
-                                        <Label className="mb-2 block text-xs">
-                                          {t('common.notesFor')} {talent.name}
-                                        </Label>
-                                        <Textarea
-                                          defaultValue={talent.notes || ''}
-                                          onBlur={(e) =>
-                                            updateCharacter(character.id, {
-                                              talents: (
-                                                character.talents || []
-                                              ).map((t) =>
-                                                t.id === talent.id
-                                                  ? {
-                                                      ...t,
-                                                      notes: e.target.value,
-                                                    }
-                                                  : t,
-                                              ),
-                                            })
+                                  <Trash2 className="text-destructive-soft-foreground h-4 w-4" />
+                                </Button>
+                              </div>
+                              <Textarea
+                                defaultValue={talent.description || ''}
+                                onChange={(e) =>
+                                  setEditableTalents(
+                                    editableTalents.map((t) =>
+                                      t.id === talent.id
+                                        ? {
+                                            ...t,
+                                            description: e.target.value,
                                           }
-                                          placeholder={`${t('common.addNotes')}...`}
-                                          className="mt-2 min-h-[100px] text-sm"
-                                        />
-                                      </PopoverContent>
-                                    </Popover>
-                                  )}
-                                  <div className="flex-grow">
-                                    <RowTrigger>
-                                      <p className="text-foreground flex-grow font-medium break-words">
-                                        {talent.name}
-                                      </p>
-                                      {talent.description && (
-                                        <ChevronDown className="ml-2 h-4 w-4 shrink-0 transition-transform duration-200" />
-                                      )}
-                                    </RowTrigger>
-                                    {talent.description && (
-                                      <CollapsibleContent className="pt-2">
-                                        <p
-                                          className={cn(
-                                            'text-muted-foreground whitespace-pre-wrap',
-                                            isCompactView
-                                              ? 'text-xs'
-                                              : 'text-sm',
-                                          )}
-                                        >
-                                          {talent.description}
-                                        </p>
-                                      </CollapsibleContent>
-                                    )}
-                                  </div>
-                                </div>
-                              </Collapsible>
-                            )}
-                          </SortableItem>
-                        ))}
-                      </SortableRows>
-                    ) : (
-                      <p
-                        className={cn(
-                          'text-muted-foreground',
-                          isCompactView ? 'text-xs' : 'text-sm',
-                        )}
-                      >
-                        {t('dh1.noTalentsOrTraits')}
-                      </p>
-                    )}
+                                        : t,
+                                    ),
+                                  )
+                                }
+                                placeholder={`${t('common.description')}...`}
+                                className="min-h-[60px] text-sm"
+                              />
+                            </>
+                          )}
+                        </SortableItem>
+                      ))}
+                    </ul>
+                  </SortableRows>
+                  <div className="space-y-2 rounded-md border bg-transparent p-2">
+                    <Input
+                      placeholder={t('dh1.newTalentPlaceholder')}
+                      value={newTalentName}
+                      onChange={(e) => setNewTalentName(e.target.value)}
+                    />
+                    <Textarea
+                      placeholder={t('dh1.descriptionOptional')}
+                      value={newTalentDescription}
+                      onChange={(e) => setNewTalentDescription(e.target.value)}
+                      className="min-h-[60px] text-sm"
+                    />
+                    <Button onClick={addTalent} className="w-full">
+                      <Plus className="mr-2 h-4 w-4" /> {t('common.add')}
+                    </Button>
                   </div>
-                )}
-              </CollapsibleContent>
-            </Collapsible>
-          )}
-        </div>
+                </div>
+              ) : (
+                <div className={styles.talents}>
+                  {(character.talents ?? []).length > 0 ? (
+                    <SortableRows
+                      ids={talentIds}
+                      labelById={talentLabels}
+                      onReorder={reorderTalents}
+                      layout="grid"
+                    >
+                      {character.talents.map((talent) => (
+                        <SortableItem
+                          key={talent.id}
+                          id={talent.id}
+                          label={talent.name}
+                          className="overflow-hidden rounded-md border bg-transparent"
+                        >
+                          {(handle) => (
+                            <Collapsible>
+                              <div
+                                className={cn(
+                                  'flex items-start gap-1 p-2',
+                                  isCompactView ? 'text-xs' : 'text-sm',
+                                )}
+                              >
+                                {handle}
+                                {!hideNotes && (
+                                  <Popover>
+                                    <PopoverTrigger asChild>
+                                      <Button
+                                        variant="ghost"
+                                        size="icon-xs"
+                                        className={cn(
+                                          'mt-0.5 shrink-0',
+                                          talent.notes && 'text-primary',
+                                        )}
+                                      >
+                                        <InfoIcon className="h-4 w-4" />
+                                      </Button>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-64">
+                                      <Label className="mb-2 block text-xs">
+                                        {t('common.notesFor')} {talent.name}
+                                      </Label>
+                                      <Textarea
+                                        defaultValue={talent.notes || ''}
+                                        onBlur={(e) =>
+                                          updateCharacter(character.id, {
+                                            talents: (
+                                              character.talents || []
+                                            ).map((t) =>
+                                              t.id === talent.id
+                                                ? {
+                                                    ...t,
+                                                    notes: e.target.value,
+                                                  }
+                                                : t,
+                                            ),
+                                          })
+                                        }
+                                        placeholder={`${t('common.addNotes')}...`}
+                                        className="mt-2 min-h-[100px] text-sm"
+                                      />
+                                    </PopoverContent>
+                                  </Popover>
+                                )}
+                                <div className="flex-grow">
+                                  <RowTrigger>
+                                    <p className="text-foreground flex-grow font-medium break-words">
+                                      {talent.name}
+                                    </p>
+                                    {talent.description && (
+                                      <ChevronDown className="ml-2 h-4 w-4 shrink-0 transition-transform duration-200" />
+                                    )}
+                                  </RowTrigger>
+                                  {talent.description && (
+                                    <CollapsibleContent className="pt-2">
+                                      <p
+                                        className={cn(
+                                          'text-muted-foreground whitespace-pre-wrap',
+                                          isCompactView ? 'text-xs' : 'text-sm',
+                                        )}
+                                      >
+                                        {talent.description}
+                                      </p>
+                                    </CollapsibleContent>
+                                  )}
+                                </div>
+                              </div>
+                            </Collapsible>
+                          )}
+                        </SortableItem>
+                      ))}
+                    </SortableRows>
+                  ) : (
+                    <p
+                      className={cn(
+                        'text-muted-foreground',
+                        isCompactView ? 'text-xs' : 'text-sm',
+                      )}
+                    >
+                      {t('dh1.noTalentsOrTraits')}
+                    </p>
+                  )}
+                </div>
+              )}
+            </CollapsibleContent>
+          </Collapsible>
+        )}
       </div>
-    );
-  },
-);
-
-SkillsTalentsSection.displayName = 'SkillsTalentsSection';
+    </div>
+  );
+}

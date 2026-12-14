@@ -7,6 +7,8 @@
  * статус, версию, таймеры, коалесинг и повторы.
  */
 
+export { createSaveRegistry, type SheetSaveRegistry } from './registry';
+
 export {
   createSaveQueue,
   type PendingSave,

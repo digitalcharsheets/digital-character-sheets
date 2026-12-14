@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 
-import { Edit, Info, Plus, Save, Trash2 } from 'lucide-react';
+import { Info, Plus, Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -14,7 +14,11 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { Textarea } from '@/components/ui/textarea';
-import { useCharacterContext, useTranslation } from '@/games/plugin-host';
+import {
+  EditSaveBar,
+  useCharacterContext,
+  useTranslation,
+} from '@/games/plugin-host';
 import { cn } from '@/lib/utils';
 
 import { abilityModifier } from '../derive';
@@ -141,39 +145,6 @@ const StatBox = ({
   );
 };
 
-const EditSaveButton = ({
-  editing,
-  onEdit,
-  onSave,
-}: {
-  editing: boolean;
-  onEdit: () => void;
-  onSave: () => void;
-}) => {
-  const { t } = useTranslation();
-  return editing ? (
-    <Button
-      data-testid="save-button"
-      aria-label={t('common.save')}
-      size="icon-sm"
-      variant="ghost"
-      onClick={onSave}
-    >
-      <Save className="h-4 w-4" />
-    </Button>
-  ) : (
-    <Button
-      data-testid="edit-button"
-      aria-label={t('common.edit')}
-      size="icon-sm"
-      variant="outline"
-      onClick={onEdit}
-    >
-      <Edit className="h-4 w-4" />
-    </Button>
-  );
-};
-
 interface StatsSectionProps {
   /**
    * Префикс для `id` карточек. Нужен, когда секция рендерится дважды —
@@ -248,7 +219,9 @@ export function DndStatsSection({
               {t('common.characteristics')}
             </CardTitle>
             {(showEditButtons || isStatsEditing) && (
-              <EditSaveButton
+              <EditSaveBar
+                saveVariant="ghost"
+                iconClassName="h-4 w-4"
                 editing={isStatsEditing}
                 onEdit={() => setIsStatsEditing(true)}
                 onSave={handleSaveStats}
@@ -315,7 +288,9 @@ export function DndStatsSection({
               {t('dnd.otherProficienciesAndLanguages')}
             </CardTitle>
             {(showEditButtons || isOtherProficienciesEditing) && (
-              <EditSaveButton
+              <EditSaveBar
+                saveVariant="ghost"
+                iconClassName="h-4 w-4"
                 editing={isOtherProficienciesEditing}
                 onEdit={() => setIsOtherProficienciesEditing(true)}
                 onSave={handleSaveOtherProf}

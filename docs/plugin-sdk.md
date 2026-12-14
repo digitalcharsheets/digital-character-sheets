@@ -156,6 +156,10 @@ state from a plugin component:
 | Hook | Purpose |
 | --- | --- |
 | `useCharacterContext()` | read/update sheets (`getCharacter`, `updateCharacter`, `addCharacter`, `deleteCharacter`, `showEditButtons`, `hideNotes`, `shareAccess`, `isCompactView`, `isPhoneView`, `toast`, …) |
+| `useSectionDraft({ source, syncKey, save, autoRegister? })` | section local draft: syncs from `source` when the sheet changes (`syncKey`) or while clean, returns `{ draft, setDraft, setPatch, dirty, saving, save, reset }`; `save(value)` runs through the host save path and registers the draft in the sheet's `saveAll` while `autoRegister` is true (SDK 1.10) |
+| `useSheetSaveRegistry()` | the sheet's `saveAll` registry: `register(key, save)` returns an unsubscribe; the sheet calls `saveAll()` from `SheetHandle.saveAll` (SDK 1.10) |
+| `useSheetSave(active, save)` | registers a section's own save callback in `saveAll` while `active` is true (for a section that keeps a complex multi-field draft instead of `useSectionDraft`) (SDK 1.10) |
+| `EditSaveBar` | shared edit/save button for a section: `editing`, `onEdit`, `onSave`, `testId?`, `saveVariant?` (`ghost` for D&D 5e), `iconClassName?` (`h-4 w-4` for D&D 5e, `h-3.5 w-3.5` otherwise); identical markup in every edition (SDK 1.10) |
 | `useTranslation()` | `t(key)` for the current language (always full `ns.key`) |
 | `useToast()` | host toasts |
 | `NarrativeSheet` | right-hand Sheet for `notes`/`backstory`: markdown view, smart mode (empty opens in edit), Edit/Save/Cancel inside the Sheet |
@@ -175,6 +179,27 @@ The module re-exports the host hooks and the shared sheet components (`Narrative
 `@/context/*` / `@/hooks/*` and the boundary test keeps zero legacy entries.
 Types come from `@/games/types` / `@/games/plugin-api`; only the plugin's own
 `types.ts` describes the sheet shape.
+
+### Section SDK (1.10)
+
+SDK 1.10 is additive: a sheet still exposes `SheetHandle.saveAll()` and any
+existing section with its own `useImperativeHandle` keeps working. New and
+migrated sections use three host pieces instead of copies:
+
+- `useSectionDraft` keeps the editable snapshot of a section, resets it when
+  `syncKey` (the sheet id) changes, takes a fresh `source` only while the draft
+  is clean, and registers the save callback in the sheet's `saveAll` while
+  `autoRegister` is true (usually the section's editing flag). `setPatch` is for
+  object drafts, `setDraft` replaces the whole value (arrays, nested records).
+- `useSheetSaveRegistry` is provided by the host around every sheet. The sheet
+  registers nothing per section: `saveAll()` walks the registered callbacks in
+  registration order and stops when one returns `false` (conflict/error).
+- `EditSaveBar` replaces the per-section edit/save buttons; the two visual
+  variants of the shipped editions are kept as props, not as copies.
+
+A conformance check for an edition lives in `src/games/<id>/tests/unit/`: it
+asserts that every editable section uses `EditSaveBar`/`useSectionDraft` and
+that the sheet's `saveAll` is backed by the registry.
 
 ## Manifest
 

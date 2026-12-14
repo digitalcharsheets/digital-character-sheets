@@ -7,7 +7,11 @@ import { Edit, Plus, Save, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { useCharacterContext, useTranslation } from '@/games/plugin-host';
+import {
+  useCharacterContext,
+  useSheetSaveRegistry,
+  useTranslation,
+} from '@/games/plugin-host';
 import { cn } from '@/lib/utils';
 
 import { abilityModifier, deriveDnd5e } from './derive';
@@ -168,15 +172,7 @@ export const DndSheet = React.forwardRef<any, DndSheetProps>(
     const { updateCharacter, showEditButtons, setHasUnsavedChanges } =
       useCharacterContext();
     const { t } = useTranslation();
-
-    const narrativeRef = React.useRef<{ saveAll: () => void }>(null);
-    const attunementRef = React.useRef<{ saveAll: () => void }>(null);
-    const inventoryRef = React.useRef<{ saveAll: () => void }>(null);
-    const characterInfoRef = React.useRef<{ saveAll: () => void }>(null);
-    const combatRef = React.useRef<{ saveAll: () => void }>(null);
-    const boonsRef = React.useRef<{ saveAll: () => void }>(null);
-    const spellsRef = React.useRef<{ saveAll: () => void }>(null);
-    const companionsRef = React.useRef<{ saveAll: () => void }>(null);
+    const saveRegistry = useSheetSaveRegistry();
 
     const [isProgressionEditing, setIsProgressionEditing] =
       React.useState(false);
@@ -374,14 +370,7 @@ export const DndSheet = React.forwardRef<any, DndSheetProps>(
       if (isSavesEditing) handleSaveSaves();
       if (isSkillsEditing) handleSaveSkills();
       if (isOtherProficienciesEditing) handleSaveOtherProf();
-      characterInfoRef.current?.saveAll();
-      combatRef.current?.saveAll();
-      narrativeRef.current?.saveAll();
-      attunementRef.current?.saveAll();
-      inventoryRef.current?.saveAll();
-      boonsRef.current?.saveAll();
-      spellsRef.current?.saveAll();
-      companionsRef.current?.saveAll();
+      saveRegistry.saveAll();
     }, [
       isProgressionEditing,
       isStatsEditing,
@@ -549,7 +538,6 @@ export const DndSheet = React.forwardRef<any, DndSheetProps>(
             {(progressionData.level >= 20 ||
               character.allowDivineBoonsBeforeLevel20) && (
               <DndDivineBoonsSection
-                ref={boonsRef}
                 characterId={character.id}
                 initialBoons={character.divineBoons || []}
                 isCompactView={isPhoneView}
@@ -557,7 +545,6 @@ export const DndSheet = React.forwardRef<any, DndSheetProps>(
               />
             )}
             <DndCharacterInfoSection
-              ref={characterInfoRef}
               characterId={character.id}
               initialName={character.name}
               initialHeaderData={{
@@ -576,7 +563,6 @@ export const DndSheet = React.forwardRef<any, DndSheetProps>(
             />
             {isPhoneView && (
               <DndNarrativeSection
-                ref={narrativeRef}
                 characterId={character.id}
                 initialData={{
                   personalityTraits: character.personalityTraits || [],
@@ -736,7 +722,6 @@ export const DndSheet = React.forwardRef<any, DndSheetProps>(
             </Card>
           )}
           <DndCombatSection
-            ref={combatRef}
             characterId={character.id}
             initialCombatStats={{
               armorClass: character.armorClass,
@@ -778,7 +763,6 @@ export const DndSheet = React.forwardRef<any, DndSheetProps>(
             {!isPhoneView && (
               <>
                 <DndNarrativeSection
-                  ref={narrativeRef}
                   characterId={character.id}
                   initialData={{
                     personalityTraits: character.personalityTraits || [],
@@ -793,12 +777,10 @@ export const DndSheet = React.forwardRef<any, DndSheetProps>(
                   }}
                 />
                 <DndAttunementSection
-                  ref={attunementRef}
                   characterId={character.id}
                   initialItems={character.attunementItems || []}
                 />
                 <DndInventorySection
-                  ref={inventoryRef}
                   characterId={character.id}
                   initialCurrency={
                     character.currency || {
@@ -816,12 +798,10 @@ export const DndSheet = React.forwardRef<any, DndSheetProps>(
             {isPhoneView && (
               <>
                 <DndAttunementSection
-                  ref={attunementRef}
                   characterId={character.id}
                   initialItems={character.attunementItems || []}
                 />
                 <DndInventorySection
-                  ref={inventoryRef}
                   characterId={character.id}
                   initialCurrency={
                     character.currency || {
@@ -840,7 +820,6 @@ export const DndSheet = React.forwardRef<any, DndSheetProps>(
         </div>
         <div className="flex flex-col gap-8">
           <DndSpellsSection
-            ref={spellsRef}
             characterId={character.id}
             initialSpells={character.spells || []}
             initialSpellSlots={character.spellSlots}
@@ -850,7 +829,6 @@ export const DndSheet = React.forwardRef<any, DndSheetProps>(
           />
 
           <DndCompanionsSection
-            ref={companionsRef}
             characterId={character.id}
             companions={companions}
             setCompanions={setCompanions}

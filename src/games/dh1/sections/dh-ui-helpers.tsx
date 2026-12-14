@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 
-import { Edit, Info, Save } from 'lucide-react';
+import { Info } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -13,46 +13,12 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { Textarea } from '@/components/ui/textarea';
-import { useTranslation } from '@/games/plugin-host';
+import { EditSaveBar, useTranslation } from '@/games/plugin-host';
 import { cn } from '@/lib/utils';
 
-export const EditSaveButton = ({
-  editing,
-  onEdit,
-  onSave,
-  testId,
-}: {
-  editing: boolean;
-  onEdit: () => void;
-  onSave: () => void;
-  /**
-   * Свой префикс для `data-testid`: в одной секции бывает несколько кнопок
-   * правки (например, «Информация» и отдельный список состояний).
-   */
-  testId?: string;
-}) => {
-  const { t } = useTranslation();
-  return editing ? (
-    <Button
-      data-testid={testId ? `${testId}-save` : 'save-button'}
-      aria-label={t('common.save')}
-      size="icon-sm"
-      onClick={onSave}
-    >
-      <Save className="h-3.5 w-3.5" />
-    </Button>
-  ) : (
-    <Button
-      data-testid={testId ? `${testId}-edit` : 'edit-button'}
-      aria-label={t('common.edit')}
-      size="icon-sm"
-      variant="outline"
-      onClick={onEdit}
-    >
-      <Edit className="h-3.5 w-3.5" />
-    </Button>
-  );
-};
+// Кнопка «править/сохранить» — общая из SDK секций; имя сохранено для
+// существующих вызовов внутри редакций.
+export { EditSaveBar as EditSaveButton } from '@/games/plugin-host';
 
 export const MetricBox = ({
   title,
@@ -115,7 +81,7 @@ export const MetricBox = ({
         </div>
         <div className="ml-1 shrink-0">
           {(showEditButtons || editing) && (
-            <EditSaveButton editing={editing} onEdit={onEdit} onSave={onSave} />
+            <EditSaveBar editing={editing} onEdit={onEdit} onSave={onSave} />
           )}
         </div>
       </div>

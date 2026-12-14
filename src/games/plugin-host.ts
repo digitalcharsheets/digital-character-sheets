@@ -8,6 +8,9 @@
  * устройство контекстов, не задевая плагины (SDK v1, этап 5).
  *
  *   • `useCharacterContext` — чтение/запись листа и общие настройки листа;
+ *   • `useSectionDraft`     — локальный черновик секции (dirty/save/reset);
+ *   • `useSheetSaveRegistry` — регистрация save-колбэков секций в `saveAll`;
+ *   • `EditSaveBar`         — общая кнопка «править/сохранить» секции;
  *   • `useTranslation`      — `t()` текущего языка (полные ключи `ns.key`,
  *                             в том числе собранные из данных плагина);
  *   • `useToast`            — тосты хоста;
@@ -22,6 +25,19 @@ import { useTranslation as useHostTranslation } from '@/context/language-context
 import type { TranslationVars } from '@/lib/i18n';
 
 export { useCharacterContext } from '@/context/character-context';
+export {
+  useSectionDraft,
+  type SectionDraft,
+  type SectionDraftOptions,
+} from '@/hooks/use-section-draft';
+export {
+  useSheetSave,
+  useSheetSaveRegistry,
+} from '@/components/sheets/sheet-save-registry';
+export {
+  EditSaveBar,
+  type EditSaveBarProps,
+} from '@/components/sheets/edit-save-bar';
 export { useToast } from '@/hooks/use-toast';
 export { useSheetCollapse } from '@/hooks/use-sheet-collapse';
 export { NarrativeSheet } from '@/components/sheets/narrative-sheet';

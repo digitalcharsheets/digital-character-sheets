@@ -11,11 +11,7 @@ import {
   useTranslation,
 } from '@/games/plugin-host';
 
-import {
-  SectionCard,
-  type SandboxSectionProps,
-  type SectionHandle,
-} from '../kit';
+import { SectionCard, type SandboxSectionProps } from '../kit';
 import { addNoteTab, updateNoteTab } from '../narrative';
 
 /**
@@ -29,15 +25,13 @@ import { addNoteTab, updateNoteTab } from '../narrative';
  * сохраняет сам Sheet по «Сохранить». `saveAll` секции пуст: открытый Sheet
  * — это отдельный диалог, а не черновик секции.
  */
-export const NarrativeSection = React.forwardRef<
-  SectionHandle,
-  SandboxSectionProps
->(function NarrativeSection({ character, showEditButtons }, ref) {
+export function NarrativeSection({
+  character,
+  showEditButtons,
+}: SandboxSectionProps) {
   const { updateCharacter } = useCharacterContext();
   const { t } = useTranslation();
   const [activeTab, setActiveTab] = React.useState<string | null>(null);
-
-  React.useImperativeHandle(ref, () => ({ saveAll: () => {} }));
 
   const tabs = [
     { id: 'notes', title: t('sandbox.notes'), body: character.notes },
@@ -129,4 +123,4 @@ export const NarrativeSection = React.forwardRef<
       )}
     </SectionCard>
   );
-});
+}

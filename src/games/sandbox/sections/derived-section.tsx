@@ -7,13 +7,13 @@ import { RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useCharacterContext, useTranslation } from '@/games/plugin-host';
-
 import {
-  SectionCard,
-  type SandboxSectionProps,
-  type SectionHandle,
-} from '../kit';
+  useCharacterContext,
+  useSectionDraft,
+  useTranslation,
+} from '@/games/plugin-host';
+
+import { SectionCard, type SandboxSectionProps } from '../kit';
 import { totalScore } from '../rules';
 import {
   SANDBOX_STATS,
@@ -32,45 +32,45 @@ import {
  * коллекции и журнала, а не из характеристик. Один блок показывает, что
  * `derive` считает разные срезы листа.
  */
-export const DerivedSection = React.forwardRef<
-  SectionHandle,
-  SandboxSectionProps
->(function DerivedSection(
-  { character, showEditButtons, onEditingChange },
-  ref,
-) {
+export function DerivedSection({
+  character,
+  showEditButtons,
+  onEditingChange,
+}: SandboxSectionProps) {
   const { updateCharacter } = useCharacterContext();
   const { t } = useTranslation();
   const [editing, setEditing] = React.useState(false);
-  const [draft, setDraft] = React.useState(() => numbersOf(character));
-
-  // Просмотр читает лист, правка — черновик, снятый в момент входа. Эффект
-  // синхронизации здесь не нужен и дал бы лишний рендер на каждое сохранение.
-  const startEditing = () => {
-    setDraft(numbersOf(character));
-    setEditing(true);
-    onEditingChange?.(true);
-  };
-
   const stopEditing = () => {
     setEditing(false);
     onEditingChange?.(false);
   };
+  const source = React.useMemo(() => numbersOf(character), [character]);
+  const {
+    draft,
+    setDraft,
+    save: saveDraft,
+  } = useSectionDraft({
+    source,
+    syncKey: character.id,
+    autoRegister: editing,
+    save: (value) => {
+      updateCharacter(character.id, {
+        stats: { might: value.might, wits: value.wits },
+        manualTotal: value.manualTotal,
+        total: totalScore(value.might, value.wits, value.manualTotal),
+      });
+      stopEditing();
+    },
+  });
 
-  const save = () => {
-    updateCharacter(character.id, {
-      stats: { might: draft.might, wits: draft.wits },
-      manualTotal: draft.manualTotal,
-      total: totalScore(draft.might, draft.wits, draft.manualTotal),
-    });
-    stopEditing();
+  const startEditing = () => {
+    setEditing(true);
+    onEditingChange?.(true);
   };
 
-  React.useImperativeHandle(ref, () => ({
-    saveAll: () => {
-      if (editing) save();
-    },
-  }));
+  const save = () => {
+    saveDraft();
+  };
 
   const preview = totalScore(draft.might, draft.wits, draft.manualTotal);
 
@@ -167,7 +167,7 @@ export const DerivedSection = React.forwardRef<
       </div>
     </SectionCard>
   );
-});
+}
 
 function numbersOf(character: SandboxCharacter) {
   return {

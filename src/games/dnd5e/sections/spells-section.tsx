@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 
-import { Edit, Info, Minus, Plus, Save, Trash2 } from 'lucide-react';
+import { Info, Minus, Plus, Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -23,45 +23,17 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { useCharacterContext, useTranslation } from '@/games/plugin-host';
+import {
+  EditSaveBar,
+  useCharacterContext,
+  useSectionDraft,
+  useTranslation,
+} from '@/games/plugin-host';
 import { cn } from '@/lib/utils';
 
 import { clampInt } from '../form-values';
 import { SectionHeader } from '../kit';
 import type { Spell } from '../types';
-
-const EditSaveButton = ({
-  editing,
-  onEdit,
-  onSave,
-}: {
-  editing: boolean;
-  onEdit: () => void;
-  onSave: () => void;
-}) => {
-  const { t } = useTranslation();
-  return editing ? (
-    <Button
-      data-testid="save-button"
-      aria-label={t('common.save')}
-      size="icon-sm"
-      variant="ghost"
-      onClick={onSave}
-    >
-      <Save className="h-4 w-4" />
-    </Button>
-  ) : (
-    <Button
-      data-testid="edit-button"
-      aria-label={t('common.edit')}
-      size="icon-sm"
-      variant="outline"
-      onClick={onEdit}
-    >
-      <Edit className="h-4 w-4" />
-    </Button>
-  );
-};
 
 const DEFAULT_SLOTS = {
   1: { max: 0, current: 0 },
@@ -91,58 +63,69 @@ interface SpellsSectionProps {
   activeCompactSection: string;
 }
 
-export const DndSpellsSection = React.forwardRef<
-  { saveAll: () => void },
-  SpellsSectionProps
->(function DndSpellsSection(
-  {
-    characterId,
-    initialSpells,
-    initialSpellSlots,
-    isCompactView,
-    isPhoneView,
-    activeCompactSection,
-    idPrefix,
-  },
-  ref,
-) {
+export function DndSpellsSection({
+  characterId,
+  initialSpells,
+  initialSpellSlots,
+  isCompactView,
+  isPhoneView,
+  activeCompactSection,
+  idPrefix,
+}: SpellsSectionProps) {
   const idp = idPrefix ? `${idPrefix}-` : '';
   const { updateCharacter, showEditButtons, hideNotes } = useCharacterContext();
   const { t } = useTranslation();
   const [isSpellsOpen, setIsSpellsOpen] = React.useState(true);
-  const [spells, setSpells] = React.useState<Spell[]>(initialSpells);
-  const [spellSlots, setSpellSlots] = React.useState<
-    Record<number, { max: number; current: number }>
-  >(initialSpellSlots || DEFAULT_SLOTS);
   const [editingLevel, setEditingLevel] = React.useState<number | null>(null);
   const [newSpellName, setNewSpellName] = React.useState('');
-
-  // Синхронизация с сервером только вне редактирования. Пропсы приходят
-  // новыми массивами после любого сохранения, а кнопки ячеек и автосохранение
-  // заклинательских записей пишут в контекст прямо из этого режима — эффект
-  // без проверки возвращал введённое имя/флаг «подготовлено» к сохранённому.
   const isAnySpellEditing = editingLevel !== null;
-
-  React.useEffect(() => {
-    if (isAnySpellEditing) return;
-    setSpells(initialSpells);
-    setSpellSlots(initialSpellSlots || DEFAULT_SLOTS);
-  }, [characterId, initialSpells, initialSpellSlots, isAnySpellEditing]);
-
-  // Хостовый «сохранить всё» (уход со страницы, история, гостевая ссылка)
-  // обязан забрать и открытый редактор заклинаний: без этого введённые имена,
-  // флаги и ячейки терялись при навигации.
-  React.useImperativeHandle(
-    ref,
+  const source = React.useMemo<{
+    spells: Spell[];
+    spellSlots: Record<number, { max: number; current: number }>;
+  }>(
     () => ({
-      saveAll: () => {
-        if (editingLevel === null) return;
-        updateCharacter(characterId, { spells, spellSlots });
-        setEditingLevel(null);
-      },
+      spells: initialSpells,
+      spellSlots: initialSpellSlots || DEFAULT_SLOTS,
     }),
-    [characterId, editingLevel, spells, spellSlots, updateCharacter],
+    [initialSpells, initialSpellSlots],
   );
+  const {
+    draft,
+    setPatch,
+    save: saveSpells,
+  } = useSectionDraft({
+    source,
+    syncKey: characterId,
+    autoRegister: isAnySpellEditing,
+    save: (value) => {
+      if (editingLevel === null) return;
+      updateCharacter(characterId, {
+        spells: value.spells,
+        spellSlots: value.spellSlots,
+      });
+      setEditingLevel(null);
+    },
+  });
+  const spells = draft.spells;
+  const spellSlots = draft.spellSlots;
+  const setSpells = (
+    next: Spell[] | ((previous: Spell[]) => Spell[]),
+  ): void => {
+    setPatch({
+      spells: typeof next === 'function' ? next(draft.spells) : next,
+    });
+  };
+  const setSpellSlots = (
+    next:
+      | Record<number, { max: number; current: number }>
+      | ((
+          previous: Record<number, { max: number; current: number }>,
+        ) => Record<number, { max: number; current: number }>),
+  ): void => {
+    setPatch({
+      spellSlots: typeof next === 'function' ? next(draft.spellSlots) : next,
+    });
+  };
 
   const renderSpellBox = (level: number, title: string) => {
     const levelSpells = spells.filter((s) => s.level === level);
@@ -212,13 +195,12 @@ export const DndSpellsSection = React.forwardRef<
               </div>
             )}
             {(showEditButtons || isEditing) && (
-              <EditSaveButton
+              <EditSaveBar
+                saveVariant="ghost"
+                iconClassName="h-4 w-4"
                 editing={isEditing}
                 onEdit={() => setEditingLevel(level)}
-                onSave={() => {
-                  updateCharacter(characterId, { spells, spellSlots });
-                  setEditingLevel(null);
-                }}
+                onSave={() => saveSpells()}
               />
             )}
           </div>
@@ -432,4 +414,4 @@ export const DndSpellsSection = React.forwardRef<
       </CollapsibleContent>
     </Collapsible>
   );
-});
+}

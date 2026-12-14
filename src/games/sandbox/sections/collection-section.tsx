@@ -22,6 +22,7 @@ import {
   SortableItem,
   SortableRows,
   useCharacterContext,
+  useSectionDraft,
   useTranslation,
 } from '@/games/plugin-host';
 
@@ -32,11 +33,7 @@ import {
   reorderItems,
   updateItem,
 } from '../items';
-import {
-  SectionCard,
-  type SandboxSectionProps,
-  type SectionHandle,
-} from '../kit';
+import { SectionCard, type SandboxSectionProps } from '../kit';
 import { carryWeightOf } from '../rules';
 import type { SandboxItem } from '../types';
 
@@ -55,42 +52,41 @@ import type { SandboxItem } from '../types';
  * только схемой: пустое поле `<input type="number">` приходит как `''` и
  * иначе превратилось бы в `NaN` до сохранения.
  */
-export const CollectionSection = React.forwardRef<
-  SectionHandle,
-  SandboxSectionProps
->(function CollectionSection(
-  { character, showEditButtons, onEditingChange },
-  ref,
-) {
+export function CollectionSection({
+  character,
+  showEditButtons,
+  onEditingChange,
+}: SandboxSectionProps) {
   const { updateCharacter } = useCharacterContext();
   const { t } = useTranslation();
   const [editing, setEditing] = React.useState(false);
-  const [draft, setDraft] = React.useState<SandboxItem[]>(() => [
-    ...character.items,
-  ]);
   const [removeId, setRemoveId] = React.useState<string | null>(null);
-
-  const startEditing = () => {
-    setDraft([...character.items]);
-    setEditing(true);
-    onEditingChange?.(true);
-  };
-
   const stopEditing = () => {
     setEditing(false);
     onEditingChange?.(false);
   };
+  const {
+    draft,
+    setDraft,
+    save: saveDraft,
+  } = useSectionDraft({
+    source: character.items,
+    syncKey: character.id,
+    autoRegister: editing,
+    save: (value) => {
+      updateCharacter(character.id, itemsPatch(value));
+      stopEditing();
+    },
+  });
 
-  const save = () => {
-    updateCharacter(character.id, itemsPatch(draft));
-    stopEditing();
+  const startEditing = () => {
+    setEditing(true);
+    onEditingChange?.(true);
   };
 
-  React.useImperativeHandle(ref, () => ({
-    saveAll: () => {
-      if (editing) save();
-    },
-  }));
+  const save = () => {
+    saveDraft();
+  };
 
   const labels = Object.fromEntries(
     draft.map((item) => [item.id, item.name || t('sandbox.item')]),
@@ -281,7 +277,7 @@ export const CollectionSection = React.forwardRef<
       </AlertDialog>
     </SectionCard>
   );
-});
+}
 
 function numberFrom(value: string, min: number, max: number): number {
   const parsed = Number(value);

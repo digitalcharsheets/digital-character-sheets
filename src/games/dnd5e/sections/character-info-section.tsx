@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 
-import { Edit, Save } from 'lucide-react';
+import { Save } from 'lucide-react';
 
 import {
   Accordion,
@@ -22,7 +22,12 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { useCharacterContext, useTranslation } from '@/games/plugin-host';
+import {
+  EditSaveBar,
+  useCharacterContext,
+  useSectionDraft,
+  useTranslation,
+} from '@/games/plugin-host';
 import { cn } from '@/lib/utils';
 
 const RACE_TRANSLATION_KEYS: Record<string, string> = {
@@ -164,39 +169,6 @@ const ALIGNMENT_TRANSLATION_KEYS: Record<string, string> = {
   'Chaotic Evil': 'dnd.alignmentChaoticEvil',
 };
 
-const EditSaveButton = ({
-  editing,
-  onEdit,
-  onSave,
-}: {
-  editing: boolean;
-  onEdit: () => void;
-  onSave: () => void;
-}) => {
-  const { t } = useTranslation();
-  return editing ? (
-    <Button
-      data-testid="save-button"
-      aria-label={t('common.save')}
-      size="icon-sm"
-      variant="ghost"
-      onClick={onSave}
-    >
-      <Save className="h-4 w-4" />
-    </Button>
-  ) : (
-    <Button
-      data-testid="edit-button"
-      aria-label={t('common.edit')}
-      size="icon-sm"
-      variant="outline"
-      onClick={onEdit}
-    >
-      <Edit className="h-4 w-4" />
-    </Button>
-  );
-};
-
 const DetailField = ({
   label,
   value,
@@ -293,19 +265,18 @@ interface CharacterInfoSectionProps {
   initialHeaderData: HeaderData;
 }
 
-export const DndCharacterInfoSection = React.forwardRef<
-  { saveAll: () => void },
-  CharacterInfoSectionProps
->(({ characterId, initialName, initialHeaderData, idPrefix }, ref) => {
+export function DndCharacterInfoSection({
+  characterId,
+  initialName,
+  initialHeaderData,
+  idPrefix,
+}: CharacterInfoSectionProps) {
   const idp = idPrefix ? `${idPrefix}-` : '';
   const { updateCharacter, showEditButtons, shareAccess } =
     useCharacterContext();
   const { t } = useTranslation();
 
   const [isOpen, setIsOpen] = React.useState(true);
-  const [name, setName] = React.useState(initialName);
-  const [headerData, setHeaderData] =
-    React.useState<HeaderData>(initialHeaderData);
   const [isHeaderEditing, setIsHeaderEditing] = React.useState(false);
   /**
    * Снимок полей на момент входа в редактирование. Сохраняем только
@@ -317,44 +288,47 @@ export const DndCharacterInfoSection = React.forwardRef<
     name: initialName,
     header: initialHeaderData,
   });
-
-  // Обновляем черновик из свежего листа, пока пользователь не редактирует:
-  // после сохранения другой панели поля должны отражать актуальные данные.
-  React.useEffect(() => {
-    if (isHeaderEditing) return;
-    setName(initialName);
-    setHeaderData(initialHeaderData);
-  }, [characterId, initialName, initialHeaderData, isHeaderEditing]);
+  const source = React.useMemo(
+    () => ({ name: initialName, header: initialHeaderData }),
+    [initialName, initialHeaderData],
+  );
+  const {
+    draft,
+    setPatch,
+    save: saveHeader,
+  } = useSectionDraft({
+    source,
+    syncKey: characterId,
+    autoRegister: isHeaderEditing,
+    save: (value) => {
+      const baseline = baselineRef.current;
+      const patch: Partial<HeaderData> & { name?: string } = {};
+      if (value.name !== baseline.name) patch.name = value.name;
+      for (const key of Object.keys(value.header) as (keyof HeaderData)[]) {
+        if (value.header[key] !== baseline.header[key]) {
+          patch[key] = value.header[key];
+        }
+      }
+      if (Object.keys(patch).length > 0) {
+        updateCharacter(characterId, patch);
+      }
+      setIsHeaderEditing(false);
+    },
+  });
+  const name = draft.name;
+  const headerData = draft.header;
+  const setName = (next: string) => setPatch({ name: next });
+  const setHeaderData = (
+    next: HeaderData | ((prev: HeaderData) => HeaderData),
+  ) =>
+    setPatch({
+      header: typeof next === 'function' ? next(headerData) : next,
+    });
 
   const handleStartEditing = React.useCallback(() => {
     baselineRef.current = { name, header: { ...headerData } };
     setIsHeaderEditing(true);
   }, [name, headerData]);
-
-  const handleSaveHeader = React.useCallback(() => {
-    const baseline = baselineRef.current;
-    const patch: Partial<HeaderData> & { name?: string } = {};
-    if (name !== baseline.name) patch.name = name;
-    for (const key of Object.keys(headerData) as (keyof HeaderData)[]) {
-      if (headerData[key] !== baseline.header[key]) {
-        patch[key] = headerData[key];
-      }
-    }
-    if (Object.keys(patch).length > 0) {
-      updateCharacter(characterId, patch);
-    }
-    setIsHeaderEditing(false);
-  }, [characterId, name, headerData, updateCharacter]);
-
-  React.useImperativeHandle(
-    ref,
-    () => ({
-      saveAll: () => {
-        if (isHeaderEditing) handleSaveHeader();
-      },
-    }),
-    [isHeaderEditing, handleSaveHeader],
-  );
 
   return (
     <Accordion
@@ -376,10 +350,12 @@ export const DndCharacterInfoSection = React.forwardRef<
               </Label>
             </AccordionTrigger>
             {(showEditButtons || isHeaderEditing) && (
-              <EditSaveButton
+              <EditSaveBar
+                saveVariant="ghost"
+                iconClassName="h-4 w-4"
                 editing={isHeaderEditing}
                 onEdit={handleStartEditing}
-                onSave={handleSaveHeader}
+                onSave={() => saveHeader()}
               />
             )}
           </CardHeader>
@@ -521,6 +497,4 @@ export const DndCharacterInfoSection = React.forwardRef<
       </AccordionItem>
     </Accordion>
   );
-});
-
-DndCharacterInfoSection.displayName = 'DndCharacterInfoSection';
+}

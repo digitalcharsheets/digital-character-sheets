@@ -6,15 +6,14 @@ import { Lock } from 'lucide-react';
 
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useCharacterContext, useTranslation } from '@/games/plugin-host';
+import {
+  useCharacterContext,
+  useSectionDraft,
+  useTranslation,
+} from '@/games/plugin-host';
 
 import { isCreationFieldLocked } from '../field-policy';
-import {
-  SectionCard,
-  type SandboxSectionProps,
-  type SectionHandle,
-} from '../kit';
-import type { SandboxCharacter } from '../types';
+import { SectionCard, type SandboxSectionProps } from '../kit';
 
 /**
  * ─── PATTERN: SECTION SAVE (P02) ──────────────────────────────────────────
@@ -26,91 +25,83 @@ import type { SandboxCharacter } from '../types';
  * `readOnly`, а не `disabled`: поле остаётся фокусируемым и читаемым
  * скринридером, но менять его в просмотре нельзя.
  */
-export const InfoSection = React.forwardRef<SectionHandle, SandboxSectionProps>(
-  function InfoSection({ character, showEditButtons, onEditingChange }, ref) {
-    const { updateCharacter } = useCharacterContext();
-    const { t } = useTranslation();
-    const [editing, setEditing] = React.useState(false);
-    const [draft, setDraft] = React.useState(() => fieldsOf(character));
-    const lockedOrigin = isCreationFieldLocked(character, 'origin');
-    const lockedRole = isCreationFieldLocked(character, 'role');
-
-    // Черновик снимается с листа в момент входа в правку, а просмотр читает
-    // сам лист. Так внешнее обновление (сервер, импорт) не требует эффекта,
-    // который переписывал бы состояние и вызывал лишний рендер.
-    const startEditing = () => {
-      setDraft(fieldsOf(character));
-      setEditing(true);
-      onEditingChange?.(true);
-    };
-
-    const stopEditing = () => {
-      setEditing(false);
-      onEditingChange?.(false);
-    };
-
-    const save = () => {
+export function InfoSection({
+  character,
+  showEditButtons,
+  onEditingChange,
+}: SandboxSectionProps) {
+  const { updateCharacter } = useCharacterContext();
+  const { t } = useTranslation();
+  const [editing, setEditing] = React.useState(false);
+  const lockedOrigin = isCreationFieldLocked(character, 'origin');
+  const lockedRole = isCreationFieldLocked(character, 'role');
+  const stopEditing = () => {
+    setEditing(false);
+    onEditingChange?.(false);
+  };
+  const {
+    draft,
+    setPatch,
+    save: saveDraft,
+  } = useSectionDraft({
+    source: character,
+    syncKey: character.id,
+    autoRegister: editing,
+    save: (value) => {
       updateCharacter(character.id, {
-        rank: draft.rank.trim(),
-        origin: draft.origin.trim(),
-        role: draft.role.trim(),
+        rank: value.rank.trim(),
+        origin: value.origin.trim(),
+        role: value.role.trim(),
       });
       stopEditing();
-    };
+    },
+  });
 
-    React.useImperativeHandle(ref, () => ({
-      saveAll: () => {
-        if (editing) save();
-      },
-    }));
-
-    return (
-      <SectionCard
-        title={t('sandbox.infoSection')}
-        editing={editing}
-        onEdit={startEditing}
-        onSave={save}
-        showEditButtons={showEditButtons}
-        testId="sandbox-info"
-      >
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Field
-            id="sandbox-rank"
-            label={t('sandbox.rank')}
-            value={editing ? draft.rank : character.rank}
-            readOnly={!editing}
-            onChange={(rank) => setDraft((current) => ({ ...current, rank }))}
-          />
-          <Field
-            id="sandbox-origin"
-            label={t('sandbox.origin')}
-            value={editing ? draft.origin : character.origin}
-            readOnly={!editing || lockedOrigin}
-            locked={lockedOrigin}
-            onChange={(origin) =>
-              setDraft((current) => ({ ...current, origin }))
-            }
-          />
-          <Field
-            id="sandbox-role"
-            label={t('sandbox.role')}
-            value={editing ? draft.role : character.role}
-            readOnly={!editing || lockedRole}
-            locked={lockedRole}
-            onChange={(role) => setDraft((current) => ({ ...current, role }))}
-          />
-        </div>
-      </SectionCard>
-    );
-  },
-);
-
-function fieldsOf(character: SandboxCharacter) {
-  return {
-    rank: character.rank,
-    origin: character.origin,
-    role: character.role,
+  const startEditing = () => {
+    setEditing(true);
+    onEditingChange?.(true);
   };
+
+  const save = () => {
+    saveDraft();
+  };
+
+  return (
+    <SectionCard
+      title={t('sandbox.infoSection')}
+      editing={editing}
+      onEdit={startEditing}
+      onSave={save}
+      showEditButtons={showEditButtons}
+      testId="sandbox-info"
+    >
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Field
+          id="sandbox-rank"
+          label={t('sandbox.rank')}
+          value={editing ? draft.rank : character.rank}
+          readOnly={!editing}
+          onChange={(rank) => setPatch({ rank })}
+        />
+        <Field
+          id="sandbox-origin"
+          label={t('sandbox.origin')}
+          value={editing ? draft.origin : character.origin}
+          readOnly={!editing || lockedOrigin}
+          locked={lockedOrigin}
+          onChange={(origin) => setPatch({ origin })}
+        />
+        <Field
+          id="sandbox-role"
+          label={t('sandbox.role')}
+          value={editing ? draft.role : character.role}
+          readOnly={!editing || lockedRole}
+          locked={lockedRole}
+          onChange={(role) => setPatch({ role })}
+        />
+      </div>
+    </SectionCard>
+  );
 }
 
 function Field({

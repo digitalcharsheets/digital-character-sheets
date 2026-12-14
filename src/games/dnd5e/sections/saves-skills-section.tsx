@@ -2,13 +2,17 @@
 
 import * as React from 'react';
 
-import { Edit, RefreshCw, Save } from 'lucide-react';
+import { RefreshCw, Save } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
-import { useCharacterContext, useTranslation } from '@/games/plugin-host';
+import {
+  EditSaveBar,
+  useCharacterContext,
+  useTranslation,
+} from '@/games/plugin-host';
 import { cn } from '@/lib/utils';
 
 import { clampInt } from '../form-values';
@@ -51,39 +55,6 @@ const getSaveTranslationKey = (name: string): string => {
     charisma: 'dnd.saveCharisma',
   };
   return map[name.toLowerCase()] || name;
-};
-
-const EditSaveButton = ({
-  editing,
-  onEdit,
-  onSave,
-}: {
-  editing: boolean;
-  onEdit: () => void;
-  onSave: () => void;
-}) => {
-  const { t } = useTranslation();
-  return editing ? (
-    <Button
-      data-testid="save-button"
-      aria-label={t('common.save')}
-      size="icon-sm"
-      variant="ghost"
-      onClick={onSave}
-    >
-      <Save className="h-4 w-4" />
-    </Button>
-  ) : (
-    <Button
-      data-testid="edit-button"
-      aria-label={t('common.edit')}
-      size="icon-sm"
-      variant="outline"
-      onClick={onEdit}
-    >
-      <Edit className="h-4 w-4" />
-    </Button>
-  );
 };
 
 interface SavesSkillsSectionProps {
@@ -169,7 +140,9 @@ export function DndSavesSkillsSection({
             {t('dnd.savingThrows')}
           </CardTitle>
           {(showEditButtons || isSavesEditing) && (
-            <EditSaveButton
+            <EditSaveBar
+              saveVariant="ghost"
+              iconClassName="h-4 w-4"
               editing={isSavesEditing}
               onEdit={() => setIsSavesEditing(true)}
               onSave={handleSaveSaves}
@@ -274,7 +247,9 @@ export function DndSavesSkillsSection({
             {t('common.skills')}
           </CardTitle>
           {(showEditButtons || isSkillsEditing) && (
-            <EditSaveButton
+            <EditSaveBar
+              saveVariant="ghost"
+              iconClassName="h-4 w-4"
               editing={isSkillsEditing}
               onEdit={() => setIsSkillsEditing(true)}
               onSave={handleSaveSkills}
