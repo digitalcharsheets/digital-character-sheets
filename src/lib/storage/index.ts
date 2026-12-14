@@ -66,7 +66,13 @@ export {
   getUsersDir,
 } from './data-dir';
 
-export { writeJsonAtomic, type WriteJsonAtomicOptions } from './fs-atomic';
+export {
+  writeJsonAtomic,
+  type AtomicWriteOptions,
+  type WriteJsonAtomicOptions,
+} from './fs-atomic';
+
+export { writeTextAtomic, type WriteTextAtomicOptions } from './text-atomic';
 
 export { withDataLock, withSheetLock } from './data-lock';
 
@@ -84,6 +90,8 @@ export {
   type InstanceLockHandle,
   type InstanceLockInfo,
 } from './instance-lock';
+
+export { BACKUP_POLICY, type BackupPolicyEntry } from './backup-policy';
 
 export {
   MAX_SAFE_ID_LENGTH,

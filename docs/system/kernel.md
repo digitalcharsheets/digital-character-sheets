@@ -54,7 +54,7 @@ consumers stop depending on internal file placement.
 
 - `DCS_DATA_DIR` is read on every call; empty or missing means `<cwd>/data`.
   Nothing writes outside the resolved data directory.
-- Every JSON write goes through `writeJsonAtomic`. The temporary file lives in
+- Every JSON write goes through `writeJsonAtomic` (`@/lib/storage`). The temporary file lives in
   the target directory, the rename is atomic on one filesystem, and an `EXDEV`
   answer degrades to a direct write: atomicity is lost, the data is kept.
 - Profile and login-index mutations, account and party deletion and session

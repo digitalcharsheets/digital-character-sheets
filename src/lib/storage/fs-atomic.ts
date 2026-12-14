@@ -23,14 +23,18 @@ import { invalidateCachedFile } from './read-cache';
  * и индекс логинов: и то, и другое нельзя оставлять обрезанным.
  */
 
-export interface WriteJsonAtomicOptions {
+export interface AtomicWriteOptions {
   /**
    * Сохранить предыдущую версию файла в `<file>.bak` перед подменой.
    * Копия — одна: каждая следующая запись заменяет её (см.
    * docs/data-storage.md). Новый файл бэкапа не получает.
    */
   backup?: boolean;
+  /** Права создаваемого файла (секреты — 0600). По умолчанию — как у umask. */
+  mode?: number;
 }
+
+export type WriteJsonAtomicOptions = AtomicWriteOptions;
 
 /**
  * `rename` обновляет запись каталога, но не гарантирует её на диске. `fsync`
@@ -69,18 +73,23 @@ async function backupPreviousVersion(filePath: string): Promise<void> {
   }
 }
 
-export async function writeJsonAtomic(
+/**
+ * Внутренний атомарный писатель для строки: JSON и текст идут одним путём,
+ * поэтому у них одинаковые гарантии (temp рядом, fsync, rename, каталог,
+ * `.bak`, сброс кэша). Наружу через `@/lib/storage` он не отдаётся: системы
+ * вызывают `writeJsonAtomic` или `writeTextAtomic`.
+ */
+export async function writeFileAtomic(
   filePath: string,
-  data: unknown,
-  options: WriteJsonAtomicOptions = {},
+  content: string,
+  options: AtomicWriteOptions = {},
 ): Promise<void> {
   const tmpPath = `${filePath}.${process.pid.toString(36)}.${Date.now().toString(36)}.${Math.random().toString(36).slice(2, 8)}.tmp`;
-  const json = JSON.stringify(data);
   const dirPath = path.dirname(filePath);
   let handle: Awaited<ReturnType<typeof fs.open>> | null = null;
   try {
-    handle = await fs.open(tmpPath, 'w');
-    await handle.writeFile(json, 'utf8');
+    handle = await fs.open(tmpPath, 'w', options.mode ?? 0o666);
+    await handle.writeFile(content, 'utf8');
     // fsync, чтобы запись пережила внезапное выключение питания/контейнера.
     try {
       await handle.sync();
@@ -116,7 +125,10 @@ export async function writeJsonAtomic(
     // Покрыто тестами tests/unit/exdev-storage.test.ts.
     if ((error as NodeJS.ErrnoException)?.code === 'EXDEV') {
       if (options.backup) await backupPreviousVersion(filePath);
-      await fs.writeFile(filePath, json, 'utf8');
+      await fs.writeFile(filePath, content, {
+        encoding: 'utf8',
+        mode: options.mode ?? 0o666,
+      });
       invalidateCachedFile(filePath);
       await syncDirectory(dirPath);
       try {
@@ -128,4 +140,12 @@ export async function writeJsonAtomic(
     }
     throw error;
   }
+}
+
+export async function writeJsonAtomic(
+  filePath: string,
+  data: unknown,
+  options: WriteJsonAtomicOptions = {},
+): Promise<void> {
+  await writeFileAtomic(filePath, JSON.stringify(data), options);
 }

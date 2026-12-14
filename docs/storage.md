@@ -31,7 +31,8 @@ or bypass the cache invalidation.
   fsyncs the directory (best effort), drops the read-cache entry and copies the
   previous version to `<file>.bak` when asked.
 - **Append-only logs are appended.** A JSONL log is not rewritten line by line;
-  the ones that are compacted go through an atomic whole-file write.
+  the ones that are compacted (`character-history`, `consents`,
+  `mail/events.jsonl`) are rewritten whole through `writeTextAtomic`.
 - **Domain code owns the record.** `characters` owns the sheet files and the
   change history, `parties` owns tables, documents and scenes, `identity` owns
   profiles and sessions, `mail` owns its outbox. Storage owns only *how* the
@@ -44,20 +45,22 @@ src/lib/storage/
   index.ts          server entry: paths, write, locks, cache, path safety
   shared.ts         client-safe entry: entity ids and the Crockford alphabet
   data-dir.ts       <data-dir> layout: one helper per path
-  fs-atomic.ts      writeJsonAtomic (+ WriteJsonAtomicOptions)
+  fs-atomic.ts      writeJsonAtomic and the shared atomic writer
+  text-atomic.ts    writeTextAtomic: the same contract for text files
   data-lock.ts      withDataLock (directory mutex), withSheetLock (per key)
   read-cache.ts     parsed-JSON cache with signature validation
   path-safety.ts    request-id validation and containment check
   entity-ids.ts     Crockford entity/party/scene ids
   crockford.ts      alphabet and random body
   instance-lock.ts  one-process guard: <data-dir>/.instance.lock
+  backup-policy.ts  manifest: which writer gets a .bak and why
 ```
 
 ## Public entries
 
 | Entry | For | Contains |
 | --- | --- | --- |
-| `@/lib/storage` | server code | `data-dir`, atomic writes, locks, read cache, path safety, instance lock |
+| `@/lib/storage` | server code | `data-dir`, atomic writes (JSON and text), locks, read cache, path safety, instance lock, backup manifest |
 | `@/lib/storage/shared` | server and client code | entity ids, Crockford alphabet |
 
 Deep imports from another system fail `npm run systems:check`. A module of
@@ -102,8 +105,25 @@ rather than going through the atomic writer:
 - `.quarantine/report.jsonl` — one line per quarantined file.
 
 A compaction pass may still rewrite a whole JSONL file (the history compaction
-and the erased-account consent cleanup do); that rewrite is an atomic write,
-not an append.
+and the erased-account consent cleanup do); that rewrite goes through
+`writeTextAtomic`, not an append.
+
+### Raw writes
+
+Everything else that is not a whole-file rewrite or an append is a raw call
+(`writeFile`, `appendFile`, `rename`, `copyFile`) outside storage, and the gate
+`scripts/quality/check-raw-writes.mjs` (`npm run raw-writes:check`, a step of
+`npm run verify`) fails on a new one. The allowlist
+`scripts/quality/raw-write-allowlist.json` keeps the remaining calls with a
+per-file ceiling, a reason and a `removeBy`. Today they are:
+
+| Call | Why it stays |
+| --- | --- |
+| `appendFile` in `character-quarantine`, `legal/consents`, `mail/outbox` | append-only logs and the quarantine report |
+| `writeFile` in `mail/transport` | the dev `file` transport writes a preview `.eml` outside production |
+| `writeFile`/`writeFileSync` in `session`, `security/totp`, `admin-bootstrap` | one-time secret files created with the exclusive `wx` flag and mode 0600; `rename` cannot express "do not overwrite" |
+| `rename`/`copyFile` in `trash`, `parties/manage`, `mail/outbox` | moving a file or directory between queues and into the trash, not rewriting JSON |
+| `copyFile` in `character-quarantine` | byte copy of an unreadable file kept as evidence |
 
 ## Locks
 
@@ -143,6 +163,11 @@ only stops a second instance from corrupting one directory by accident.
 
 - **`<file>.bak`** — one copy per file, written by a backed-up write. The next
   backed-up write replaces it; a brand-new file gets none. Which files are
+  backed up is a decision, not a default: `backup-policy.ts` lists every writer
+  with `backup: true|false`, the target, the owner and the reason, and
+  `tests/unit/backup-policy.test.ts` compares the manifest with the real
+  `{ backup: true }` call sites. A new writer without an entry fails the test.
+  Which files are
 - **Operator backup** — `scripts/dcs-backup.sh` tars the whole data directory
   with a SHA-256 and rotation; `scripts/dcs-restore-test.sh` proves a restore.
   The `.bak` copy is not a backup: it is one version, for a mistaken or

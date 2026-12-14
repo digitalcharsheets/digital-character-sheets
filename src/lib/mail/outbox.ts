@@ -13,6 +13,7 @@ import {
   getMailSentDir,
   getMailStateFile,
   writeJsonAtomic,
+  writeTextAtomic,
 } from '@/lib/storage';
 
 import { isUid } from '../ids';
@@ -705,13 +706,10 @@ export async function cleanupMailStorage(
     });
     events = lines.length - kept.length;
     if (events > 0) {
-      const tmp = `${getMailEventsFile()}.tmp`;
-      await fs.writeFile(
-        tmp,
+      await writeTextAtomic(
+        getMailEventsFile(),
         kept.length ? `${kept.join('\n')}\n` : '',
-        'utf8',
       );
-      await fs.rename(tmp, getMailEventsFile());
     }
   } catch {
     // файла нет

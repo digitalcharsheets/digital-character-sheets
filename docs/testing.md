@@ -43,6 +43,7 @@ npm run systems:check       # system boundaries (imports, cycles) and file budge
 npm run plugins:layout      # plugin folder skeleton and test naming
 npm run plugins:conformance # manifest ↔ module contract for every plugin
 npm run deadcode:check      # dead exports / files without importers
+npm run raw-writes:check    # raw fs writes outside the storage system
 npm run deps:check          # unused/undeclared packages and binaries (knip)
 npm run assets:check        # dead public assets and CSS classes
 npm run verify              # full pre-deploy gate
@@ -869,8 +870,9 @@ These run by hand against a built server and are not part of `npm run verify`:
 5. TypeScript;
 6. dead code: dead exports and files without importers
    (`npm run deadcode:check`), duplicated code (`npm run dedupe:check`),
-   unused/undeclared dependencies (`npm run deps:check`) and dead public
-   assets/CSS classes (`npm run assets:check`);
+   unused/undeclared dependencies (`npm run deps:check`), dead public
+   assets/CSS classes (`npm run assets:check`) and raw fs writes outside the
+   storage system (`npm run raw-writes:check`);
 7. unit and integration tests, including documentation integrity
    (`docs-integrity`), the meta generator (`docs-meta`) and the link rewriter
    (`docs-links`);

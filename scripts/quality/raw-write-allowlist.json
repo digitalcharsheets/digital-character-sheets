@@ -1,0 +1,59 @@
+{
+  "//": "Сырые записи JSON/текста вне src/lib/storage. Храповик: calls — потолок на файл; больше нельзя, ноль — запись удаляется. Каждая запись обязана иметь reason и removeBy. Проверка — npm run raw-writes:check (шаг npm run verify).",
+  "entries": [
+    {
+      "file": "src/lib/admin-bootstrap.ts",
+      "calls": 1,
+      "reason": "одноразовый bootstrap-файл с первым паролем администратора: создаётся один раз с правами 0600, .bak рядом хранил бы старый пароль",
+      "removeBy": "при появлении writeSecretFile в storage — перенести на него"
+    },
+    {
+      "file": "src/lib/character-quarantine.ts",
+      "calls": 2,
+      "reason": "append-only report.jsonl и побайтовая копия битого файла в карантин: это доказательство и сохранение исходника, а не перезапись JSON",
+      "removeBy": "карантин остаётся вне storage; пересмотр при смене формата report.jsonl"
+    },
+    {
+      "file": "src/lib/legal/consents.ts",
+      "calls": 1,
+      "reason": "append-only журнал согласий: строки только дописываются; компакция уже идёт через writeTextAtomic",
+      "removeBy": "append-only по решению; пересмотр при смене формата журнала"
+    },
+    {
+      "file": "src/lib/mail/outbox.ts",
+      "calls": 3,
+      "reason": "перемещение письма между очередями (rename/copyFile с EXDEV-фолбэком) и append-only events.jsonl; содержимое письма не переписывается",
+      "removeBy": "пересмотр при переходе полей письма или очереди на общую запись"
+    },
+    {
+      "file": "src/lib/mail/transport.ts",
+      "calls": 1,
+      "reason": "dev-транспорт file пишет .eml в mail/preview только вне production",
+      "removeBy": "dev-only; пересмотр при удалении файлового транспорта"
+    },
+    {
+      "file": "src/lib/parties/manage.ts",
+      "calls": 1,
+      "reason": "перемещение каталога стола в корзину (rename), содержимое файлов не переписывается",
+      "removeBy": "trash остаётся вне storage; пересмотр при переносе корзины"
+    },
+    {
+      "file": "src/lib/security/totp.ts",
+      "calls": 1,
+      "reason": "одноразовый ключ TOTP: создаётся с flag wx и правами 0600; атомарный rename не выражает «не перезаписывать существующий»",
+      "removeBy": "при появлении writeSecretFile в storage — перенести на него"
+    },
+    {
+      "file": "src/lib/session.ts",
+      "calls": 1,
+      "reason": "одноразовый секрет подписи сессий: создаётся с flag wx и правами 0600; потеря существующего файла недопустима",
+      "removeBy": "при появлении writeSecretFile в storage — перенести на него"
+    },
+    {
+      "file": "src/lib/trash.ts",
+      "calls": 2,
+      "reason": "перенос файла или каталога в корзину (rename, EXDEV-фолбэк copyFile+unlink), не перезапись JSON",
+      "removeBy": "trash остаётся вне storage; пересмотр при переносе корзины"
+    }
+  ]
+}

@@ -26,7 +26,8 @@ public entries and one gate, which makes the dependency direction explicit:
 | Server entry | [`src/lib/storage/index.ts`](../../src/lib/storage/index.ts) | One named export per server primitive; the only server entry consumers may import. |
 | Client-safe entry | [`src/lib/storage/shared.ts`](../../src/lib/storage/shared.ts) | Entity ids and the Crockford alphabet; imports no `node:*` (it is bundled for the scene editor). |
 | Data directory | [`src/lib/storage/data-dir.ts`](../../src/lib/storage/data-dir.ts) (408 lines) | One helper per path: users, sheets, history, archive, trash, indexes, sessions, mail, settings, parties, scenes, quarantine. `DCS_DATA_DIR` or `<cwd>/data`. |
-| Atomic writes | [`src/lib/storage/fs-atomic.ts`](../../src/lib/storage/fs-atomic.ts) (131 lines) | `writeJsonAtomic`: temp file in the target directory, `fsync`, `rename`, optional single `.bak`, read-cache invalidation, best-effort directory sync, `EXDEV` fallback. |
+| Atomic writes | [`src/lib/storage/fs-atomic.ts`](../../src/lib/storage/fs-atomic.ts), [`src/lib/storage/text-atomic.ts`](../../src/lib/storage/text-atomic.ts) | One shared writer: temp file in the target directory, `fsync`, `rename`, optional single `.bak`, read-cache invalidation, best-effort directory sync, `EXDEV` fallback, optional file mode. `writeJsonAtomic` wraps it for JSON, `writeTextAtomic` for text. |
+| Backup manifest | [`src/lib/storage/backup-policy.ts`](../../src/lib/storage/backup-policy.ts) | One entry per writer: target, whether it gets a `.bak`, the owner and the reason; `tests/unit/backup-policy.test.ts` compares it with the real `{ backup: true }` call sites. |
 | Locks | [`src/lib/storage/data-lock.ts`](../../src/lib/storage/data-lock.ts) (217 lines) | `withDataLock` — global `mkdir` mutex on `<data-dir>/.lock`; `withSheetLock` — in-process queue per key. |
 | Read cache | [`src/lib/storage/read-cache.ts`](../../src/lib/storage/read-cache.ts) (145 lines) | Parsed-JSON cache: 512 entries, 5-minute TTL, file signature `inode:mtime:size`, write-through invalidation. |
 | Path safety | [`src/lib/storage/path-safety.ts`](../../src/lib/storage/path-safety.ts) (61 lines) | `isSafeId`, `resolveInside`, `resolveCharacterFile`: a request id cannot leave its directory. |
@@ -80,6 +81,9 @@ the host API (`docs/plugin-sdk.md`).
 
 ## Gates
 
+- `npm run raw-writes:check` — a raw `writeFile`/`appendFile`/`rename`/
+  `copyFile` outside `src/lib/storage`, beyond the allowlist with a reason and
+  a `removeBy`, fails the step (also a step of `npm run verify`).
 - `npm run systems:check` — `storage` is an `enforced` system with
   `mayDependOn: []`; a system that imports it without naming it in
   `mayDependOn`, a deep import inside storage, a cycle or an over-budget file
@@ -92,11 +96,11 @@ the host API (`docs/plugin-sdk.md`).
 
 ## Known debt
 
-- `writeTextAtomic` does not exist yet: the change history and the consent
-  compaction still carry their own temp-file writes. They move to a shared
-  text writer in the next step of the storage wave.
-- The backup manifest is a decision list in code, not yet a checked table: the
-  `.bak` flag is still passed by each caller.
+- `writeTextAtomic` has a `mode` option, but the one-time secret files
+  (`session`, `.totp-key`, the bootstrap admin file) still create themselves
+  with an exclusive `wx` flag: atomic rename cannot express "never overwrite an
+  existing secret". They stay in the raw-write allowlist until a dedicated
+  secret writer exists.
 - Multi-process access remains unsupported; the instance lock only prevents a
   second instance from starting, it is not a distributed lock.
 

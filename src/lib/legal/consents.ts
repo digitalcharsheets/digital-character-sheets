@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { getDataDir } from '@/lib/storage';
+import { getDataDir, writeTextAtomic } from '@/lib/storage';
 
 /**
  * ─── LANDMARK: CONSENT LOG ─────────────────────────────────────────────────
@@ -166,9 +166,10 @@ export async function pruneErasedConsents(now = Date.now()): Promise<number> {
   // строки после надгробия всё равно не оставляем: срок истёк для всех.
   const kept = records.filter((record) => !erasedBefore.has(record.uid));
   const removed = records.length - kept.length;
-  await fs.writeFile(
+  await writeTextAtomic(
     consentsFile(),
     kept.map((record) => record.line).join('\n') + (kept.length ? '\n' : ''),
+    // Журнал был создан с 0600; компакция обязана права не расширить.
     { mode: 0o600 },
   );
   return removed;

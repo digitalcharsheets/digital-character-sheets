@@ -823,8 +823,8 @@ lock, at most about once per second.
 
 ## Write safety
 
-- **Atomic writes** — `writeJsonAtomic()` writes a temp file in the same
-  directory, fsyncs it and renames it over the target; after the rename it
+- **Atomic writes** — `writeJsonAtomic()` (and `writeTextAtomic()` for text)
+  writes a temp file in the same directory, fsyncs it and renames it over the target; after the rename it
   fsyncs the directory, so the replacement itself survives a power loss. The
   directory fsync is best effort: file systems that cannot open or sync a
   directory (Windows, some FUSE mounts) skip it instead of failing a write that
@@ -833,11 +833,14 @@ lock, at most about once per second.
   (documented in `src/lib/storage/fs-atomic.ts`). The file is written as compact JSON
   (no indentation): the schema and fields are unchanged, old pretty-printed
   files are still read, and the user-facing export stays pretty.
-- **Backups** — sheets, `user.json` and `index/logins.json` are written with
-  `{ backup: true }`: the previous version is copied to `<file>.bak` before the
-  rename. There is one copy per file, replaced by the next backed-up write; a
-  brand-new file gets none. Sessions, tokens, mail, site settings and the
-  rate-limit snapshot are not backed up. A `.bak` that belongs to a sheet is
+- **Backups** — sheets, `user.json`, `index/logins.json` and table files are
+  written with `{ backup: true }`: the previous version is copied to
+  `<file>.bak` before the rename. There is one copy per file, replaced by the
+  next backed-up write; a brand-new file gets none. Sessions, tokens, mail, site settings and the
+  rate-limit snapshot are not backed up. Which writer is backed up, and why, is
+  the manifest [`src/lib/storage/backup-policy.ts`](../src/lib/storage/backup-policy.ts):
+  a test compares it with the real call sites, so a new writer cannot skip the
+  decision. A `.bak` that belongs to a sheet is
   removed when the sheet is archived, trashed or deleted — it never outlives the
   file it describes.
 - **Data lock** — `withDataLock()` creates `<data-dir>/.lock` with `mkdir`

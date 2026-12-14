@@ -7,6 +7,7 @@ import {
   invalidateCachedFile,
   readThroughCache,
   withDataLock,
+  writeTextAtomic,
 } from '@/lib/storage';
 
 import {
@@ -140,22 +141,6 @@ async function endsWithNewline(file: string): Promise<boolean> {
     return buffer[0] === 0x0a;
   } finally {
     await handle.close();
-  }
-}
-
-async function writeTextAtomic(file: string, content: string): Promise<void> {
-  const tmp = `${file}.${process.pid.toString(36)}.${Date.now().toString(36)}.tmp`;
-  try {
-    await fs.writeFile(tmp, content, 'utf8');
-    await fs.rename(tmp, file);
-    invalidateCachedFile(file);
-  } catch (error) {
-    try {
-      await fs.unlink(tmp);
-    } catch {
-      /* best effort */
-    }
-    throw error;
   }
 }
 

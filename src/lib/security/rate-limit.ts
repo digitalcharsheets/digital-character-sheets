@@ -3,7 +3,11 @@ import fsp from 'node:fs/promises';
 import { isIP } from 'node:net';
 import path from 'node:path';
 
-import { getDataDir, getRateLimitStateFile } from '@/lib/storage';
+import {
+  getDataDir,
+  getRateLimitStateFile,
+  writeJsonAtomic,
+} from '@/lib/storage';
 
 /**
  * ─── LANDMARK: RATE LIMIT ───────────────────────────────────────────────────
@@ -367,9 +371,7 @@ export function createSnapshotRateLimitStore(
     flushing = (async () => {
       try {
         await fsp.mkdir(path.dirname(filePath), { recursive: true });
-        const tmp = `${filePath}.${process.pid}.tmp`;
-        await fsp.writeFile(tmp, JSON.stringify(payload), 'utf8');
-        await fsp.rename(tmp, filePath);
+        await writeJsonAtomic(filePath, payload);
       } catch {
         // Служебное состояние: следующий flush попробует снова.
         dirty = true;
