@@ -23,6 +23,7 @@ import {
   captureInto,
   createRegistryHandle,
   RegistryCapture,
+  withChildren,
 } from '@tests/support/sdk-dom';
 
 /**
@@ -94,12 +95,14 @@ describe('SheetSaveRegistryProvider', () => {
     render(
       createElement(
         SheetSaveRegistryProvider,
-        { onDirtyChange },
-        createElement(DraftChild, {
-          name: 'a',
-          source: sources.a,
-          save,
-        }),
+        withChildren(
+          { onDirtyChange },
+          createElement(DraftChild, {
+            name: 'a',
+            source: sources.a,
+            save,
+          }),
+        ),
       ),
     );
 

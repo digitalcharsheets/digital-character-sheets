@@ -30,6 +30,7 @@ import {
   createRegistryHandle,
   RegistryCapture,
   sectionCharacterContext,
+  withChildren,
   type RegistryHandle,
 } from '@tests/support/sdk-dom';
 
@@ -122,8 +123,10 @@ function SdkHost({
         : null,
       createElement(
         LanguageProvider,
-        { initialMessages: messages },
-        createElement(Fragment, null, children),
+        withChildren(
+          { initialMessages: messages },
+          createElement(Fragment, null, children),
+        ),
       ),
     ),
   );

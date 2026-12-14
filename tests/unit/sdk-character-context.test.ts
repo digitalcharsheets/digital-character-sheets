@@ -24,6 +24,7 @@ import {
   captureInto,
   createRegistryHandle,
   RegistryCapture,
+  withChildren,
 } from '@tests/support/sdk-dom';
 
 /**
@@ -163,8 +164,10 @@ describe('SharedCharacterProvider (гостевая ссылка)', () => {
     render(
       createElement(
         SharedCharacterProvider,
-        { character, permissions: DEFAULT_SHARE_PERMISSIONS },
-        createElement(Probe),
+        withChildren(
+          { character, permissions: DEFAULT_SHARE_PERMISSIONS },
+          createElement(Probe),
+        ),
       ),
     );
 
@@ -181,12 +184,14 @@ describe('SharedCharacterProvider (гостевая ссылка)', () => {
     const { rerender } = render(
       createElement(
         SharedCharacterProvider,
-        { character, permissions: DEFAULT_SHARE_PERMISSIONS },
-        createElement(
-          Fragment,
-          null,
-          createElement(RegistryCapture, { onStore: captureInto(registry) }),
-          createElement(Probe),
+        withChildren(
+          { character, permissions: DEFAULT_SHARE_PERMISSIONS },
+          createElement(
+            Fragment,
+            null,
+            createElement(RegistryCapture, { onStore: captureInto(registry) }),
+            createElement(Probe),
+          ),
         ),
       ),
     );
@@ -198,15 +203,17 @@ describe('SharedCharacterProvider (гостевая ссылка)', () => {
     rerender(
       createElement(
         SharedCharacterProvider,
-        {
-          character,
-          permissions: { ...DEFAULT_SHARE_PERMISSIONS, sheetNotes: false },
-        },
-        createElement(
-          Fragment,
-          null,
-          createElement(RegistryCapture, { onStore: captureInto(registry) }),
-          createElement(Probe),
+        withChildren(
+          {
+            character,
+            permissions: { ...DEFAULT_SHARE_PERMISSIONS, sheetNotes: false },
+          },
+          createElement(
+            Fragment,
+            null,
+            createElement(RegistryCapture, { onStore: captureInto(registry) }),
+            createElement(Probe),
+          ),
         ),
       ),
     );

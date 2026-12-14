@@ -16,6 +16,18 @@ import {
 } from '@/components/sheets/sheet-save-registry';
 import type { CharacterContextType } from '@/context/characters/context';
 
+/**
+ * Дети как проп для `createElement`: типы React требуют `children` в пропсах
+ * компонента, а ESLint запрещает передавать его пропом. Хелпер возвращает
+ * пропсы с детьми, не нарушая ни то, ни другое.
+ */
+export function withChildren<P extends object>(
+  props: P,
+  children: ReactNode,
+): P & { children: ReactNode } {
+  return { ...props, children };
+}
+
 /** Тип store реестра: его возвращает внутренний хук провайдера. */
 export type RegistryStore = ReturnType<typeof useSheetSaveRegistryStore>;
 
