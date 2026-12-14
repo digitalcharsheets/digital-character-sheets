@@ -262,11 +262,11 @@ export function ConditionsList<TEntry extends ConditionEntry = ConditionEntry>({
           <Button
             type="button"
             variant="outline"
-            size="xs"
+            size="sm"
             className="gap-1.5"
             onClick={add}
           >
-            <Plus className="h-3.5 w-3.5" />
+            <Plus className="h-4 w-4" />
             {labels.add}
           </Button>
         )}

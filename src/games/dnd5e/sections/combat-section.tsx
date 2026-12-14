@@ -1650,8 +1650,8 @@ export function DndCombatSection({
           {!readOnly && (
             <Button
               variant="outline"
-              size="sm"
-              className="text-10px mt-2 h-8 w-full"
+              size="dense"
+              className="text-10px mt-2 w-full"
               onClick={addSpellcastingEntry}
               disabled={usedAbilities.size >= 6}
             >
@@ -1943,8 +1943,8 @@ export function DndCombatSection({
             {!readOnly && (
               <Button
                 variant="outline"
-                size="sm"
-                className="text-10px mt-2 h-8 w-full"
+                size="dense"
+                className="text-10px mt-2 w-full"
                 onClick={addAttack}
               >
                 <Plus className="mr-1 h-3 w-3" /> {t('dnd.addAttack')}
@@ -2125,8 +2125,7 @@ export function DndCombatSection({
                 </>
               )}
               <Button
-                size="sm"
-                className="h-8"
+                size="icon-md"
                 aria-label={t('common.add')}
                 title={t('common.add')}
                 onClick={addResource}

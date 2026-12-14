@@ -199,13 +199,12 @@ const NarrativeListCard = ({
               />
             )}
             <Button
-              size="sm"
-              className="h-7"
+              size="icon-sm"
               aria-label={t('common.add')}
               title={t('common.add')}
               onClick={handleAdd}
             >
-              <Plus className="h-3 w-3" />
+              <Plus className="h-4 w-4" />
             </Button>
           </div>
         )}
@@ -480,8 +479,8 @@ export function DndNarrativeSection({
             {!readOnly && (
               <Button
                 variant="outline"
-                size="sm"
-                className="text-10px h-7 w-full"
+                size="dense"
+                className="text-10px w-full"
                 onClick={handleAddAlly}
               >
                 <Plus className="mr-1 h-3 w-3" /> {t('common.add')}

@@ -308,7 +308,7 @@ export function DndInventorySection({
                 />
               )}
               <Button
-                size="sm"
+                size="icon-md"
                 aria-label={t('common.add')}
                 title={t('common.add')}
                 onClick={handleAddItem}

@@ -426,8 +426,8 @@ export function DndProgressionSection({
                     {!readOnly && (
                       <Button
                         variant="outline"
-                        size="sm"
-                        className="text-10px mt-2 h-7 w-full"
+                        size="dense"
+                        className="text-10px mt-2 w-full"
                         disabled={
                           data.level >= 20 || data.multiclasses.length >= 12
                         }
@@ -474,11 +474,7 @@ export function DndProgressionSection({
                       />
                     )}
                     {!readOnly && (
-                      <Button
-                        size="sm"
-                        onClick={handleAddExperience}
-                        className="h-8 px-3 text-xs"
-                      >
+                      <Button size="dense" onClick={handleAddExperience}>
                         {t('common.add')}
                       </Button>
                     )}

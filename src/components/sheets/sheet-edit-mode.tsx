@@ -55,7 +55,7 @@ export function SheetUnsavedDialog({
           </AlertDialogCancel>
           <AlertDialogAction
             onClick={onDiscard}
-            className="border-destructive text-destructive-soft-foreground hover:bg-destructive hover:text-destructive-foreground"
+            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
           >
             {t('common.discardAndContinue')}
           </AlertDialogAction>

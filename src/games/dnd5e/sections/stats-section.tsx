@@ -342,13 +342,12 @@ export function DndStatsSection({
                   />
                 )}
                 <Button
-                  size="sm"
-                  className="h-7"
+                  size="icon-sm"
                   aria-label={t('common.add')}
                   title={t('common.add')}
                   onClick={handleOtherProfAdd}
                 >
-                  <Plus className="h-3 w-3" />
+                  <Plus className="h-4 w-4" />
                 </Button>
               </div>
             )}

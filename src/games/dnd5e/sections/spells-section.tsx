@@ -466,8 +466,8 @@ export function DndSpellsSection({
                 />
               )}
               <Button
-                size="sm"
-                className="text-10px h-7 w-full"
+                size="dense"
+                className="text-10px w-full"
                 onClick={() => handleAddSpell(level)}
               >
                 <Plus className="mr-1 h-3 w-3" /> {t('common.add')}

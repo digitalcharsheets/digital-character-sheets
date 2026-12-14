@@ -988,7 +988,7 @@ export const Dh2Sheet = React.forwardRef<
                               e.target.value,
                             )
                           }
-                          className="h-8 flex-1 text-sm"
+                          className="flex-1"
                         />
                       ) : (
                         <span className="flex-1 text-sm break-words">
@@ -1485,7 +1485,7 @@ export const Dh2Sheet = React.forwardRef<
                                       e.target.value,
                                     )
                                   }
-                                  className="h-8 flex-1 text-sm"
+                                  className="flex-1"
                                 />
                               ) : (
                                 <span className="flex-1 text-sm break-words">

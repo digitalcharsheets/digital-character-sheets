@@ -345,8 +345,7 @@ export function CustomResourceCounter({
                 min={1}
               />
               <Button
-                size="sm"
-                className="h-8"
+                size="icon-md"
                 onClick={addResource}
                 aria-label={t('dh2.addResource')}
               >
@@ -359,7 +358,7 @@ export function CustomResourceCounter({
                 <Button
                   variant="outline"
                   size="sm"
-                  className="h-8 w-full"
+                  className="w-full"
                   onClick={addEmptyResource}
                   aria-label={t('dh2.addResource')}
                 >
@@ -557,12 +556,11 @@ export function CustomResourceCounter({
                 min={1}
               />
               <Button
-                size="sm"
-                className="h-7 px-2"
+                size="icon-sm"
                 onClick={addResource}
                 aria-label={t('dh2.addResource')}
               >
-                <Plus className="h-3 w-3" />
+                <Plus className="h-4 w-4" />
               </Button>
             </div>
           ) : (
@@ -571,11 +569,11 @@ export function CustomResourceCounter({
                 <Button
                   variant="outline"
                   size="sm"
-                  className="h-7 w-full"
+                  className="w-full"
                   onClick={addEmptyResource}
                   aria-label={t('dh2.addResource')}
                 >
-                  <Plus className="mr-1 h-3 w-3" /> {t('common.add')}
+                  <Plus className="mr-2 h-4 w-4" /> {t('common.add')}
                 </Button>
               </div>
             )
