@@ -19,11 +19,7 @@ let write: (relativePath: string, content: unknown) => string;
 type DataBaselineReport = Awaited<ReturnType<typeof assertDataBaseline>>;
 type DataBaselineViolation = DataBaselineReport['violations'][number];
 
-/**
- * Отчёт preflight без исключения: `assertDataBaseline` — публичная точка
- * старта, тесты читают её отчёт и через ошибку, чтобы не заводить второй
- * тест-символ в публичном модуле.
- */
+/** Отчёт preflight без исключения (см. `assertDataBaseline`). */
 async function preflight(
   options: Parameters<typeof assertDataBaseline>[0] = {},
 ): Promise<DataBaselineReport> {
