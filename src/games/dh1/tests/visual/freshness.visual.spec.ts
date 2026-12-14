@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 import {
   editModeToggle,
@@ -15,6 +15,41 @@ import {
  * при сохранении не теряет патч — клиент берёт текущую версию и повторяет
  * запись поверх неё. Скриншотов нет: проверка сетевая и функциональная.
  */
+
+/** Имя листа до внешней правки: тесты опроса возвращают его в конце. */
+async function readCharacterName(page: Page, id: string): Promise<string> {
+  return page.evaluate(async (characterId) => {
+    const response = await fetch(`/api/characters/${characterId}`, {
+      cache: 'no-store',
+    });
+    const body = (await response.json()) as { name?: string };
+    return body.name ?? '';
+  }, id);
+}
+
+/** Вернуть имя листа, изменённое «внешней правкой» в тестах опроса. */
+async function restoreCharacterName(
+  page: Page,
+  id: string,
+  name: string,
+): Promise<void> {
+  await page.evaluate(
+    async ({ characterId, nextName }) => {
+      const current = (await (
+        await fetch(`/api/characters/${characterId}`, { cache: 'no-store' })
+      ).json()) as { rev?: number };
+      await fetch(`/api/characters/${characterId}`, {
+        method: 'PUT',
+        headers: {
+          'content-type': 'application/json',
+          'if-match': `"${current.rev ?? 0}"`,
+        },
+        body: JSON.stringify({ name: nextName }),
+      });
+    },
+    { characterId: id, nextName: name },
+  );
+}
 test.describe('свежесть листа Dark Heresy', { tag: '@plugin:dh1' }, () => {
   test(
     'pageshow перечитывает лист, 409 уходит в авто-повтор',
@@ -244,6 +279,7 @@ test.describe('свежесть листа Dark Heresy', { tag: '@plugin:dh1' },
       const id = gameCharacterId('dh');
       await openApp(page, sheetPath(id));
 
+      const originalName = await readCharacterName(page, id);
       const freshName = `Опрос-тик ${Date.now().toString(36)}`;
       const status = await page.evaluate(
         async ({ id, name }) => {
@@ -273,6 +309,7 @@ test.describe('свежесть листа Dark Heresy', { tag: '@plugin:dh1' },
         Date.now() - started,
         'один опрос укладывается в 25 с',
       ).toBeLessThan(25_000);
+      await restoreCharacterName(page, id, originalName);
     },
   );
 
@@ -311,6 +348,7 @@ test.describe('свежесть листа Dark Heresy', { tag: '@plugin:dh1' },
       ).toBe(beforeHidden);
 
       // Внешняя правка «с другого устройства»: без канала и без фокуса.
+      const originalName = await readCharacterName(page, id);
       const freshName = `Опрос ${Date.now().toString(36)}`;
       const status = await page.evaluate(
         async ({ id, name }) => {
@@ -344,6 +382,7 @@ test.describe('свежесть листа Dark Heresy', { tag: '@plugin:dh1' },
         { timeout: 30_000 },
       );
       expect(getStatuses.length).toBeGreaterThan(beforeHidden);
+      await restoreCharacterName(page, id, originalName);
     },
   );
 });
