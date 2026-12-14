@@ -117,10 +117,11 @@ function SdkHost({
       handle
         ? createElement(RegistryCapture, { onStore: captureInto(handle) })
         : null,
-      createElement(LanguageProvider, {
-        initialMessages: messages,
-        children: createElement(Fragment, null, children),
-      }),
+      createElement(
+        LanguageProvider,
+        { initialMessages: messages },
+        createElement(Fragment, null, children),
+      ),
     ),
   );
 }

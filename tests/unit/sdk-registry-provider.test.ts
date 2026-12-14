@@ -92,14 +92,15 @@ describe('SheetSaveRegistryProvider', () => {
     const onDirtyChange = vi.fn<(dirty: boolean) => void>();
     const save = vi.fn<(draft: Draft) => void>();
     render(
-      createElement(SheetSaveRegistryProvider, {
-        onDirtyChange,
-        children: createElement(DraftChild, {
+      createElement(
+        SheetSaveRegistryProvider,
+        { onDirtyChange },
+        createElement(DraftChild, {
           name: 'a',
           source: sources.a,
           save,
         }),
-      }),
+      ),
     );
 
     expect(screen.getByLabelText('a')).toBeInTheDocument();

@@ -161,11 +161,11 @@ describe('useCharacterContext без провайдера', () => {
 describe('SharedCharacterProvider (гостевая ссылка)', () => {
   it('отдаёт readOnly: true и editMode: false, setEditMode ничего не меняет', () => {
     render(
-      createElement(SharedCharacterProvider, {
-        character,
-        permissions: DEFAULT_SHARE_PERMISSIONS,
-        children: createElement(Probe),
-      }),
+      createElement(
+        SharedCharacterProvider,
+        { character, permissions: DEFAULT_SHARE_PERMISSIONS },
+        createElement(Probe),
+      ),
     );
 
     expect(screen.getByTestId('edit-mode')).toHaveTextContent('false');
@@ -179,16 +179,16 @@ describe('SharedCharacterProvider (гостевая ссылка)', () => {
   it('прячет заметки в элементах, если право sheetNotes закрыто, и даёт реестр', () => {
     const registry = createRegistryHandle();
     const { rerender } = render(
-      createElement(SharedCharacterProvider, {
-        character,
-        permissions: DEFAULT_SHARE_PERMISSIONS,
-        children: createElement(
+      createElement(
+        SharedCharacterProvider,
+        { character, permissions: DEFAULT_SHARE_PERMISSIONS },
+        createElement(
           Fragment,
           null,
           createElement(RegistryCapture, { onStore: captureInto(registry) }),
           createElement(Probe),
         ),
-      }),
+      ),
     );
 
     expect(registry.current?.saveAll).toBeTypeOf('function');
@@ -196,16 +196,19 @@ describe('SharedCharacterProvider (гостевая ссылка)', () => {
     expect(screen.getByTestId('hide-notes')).toHaveTextContent('false');
 
     rerender(
-      createElement(SharedCharacterProvider, {
-        character,
-        permissions: { ...DEFAULT_SHARE_PERMISSIONS, sheetNotes: false },
-        children: createElement(
+      createElement(
+        SharedCharacterProvider,
+        {
+          character,
+          permissions: { ...DEFAULT_SHARE_PERMISSIONS, sheetNotes: false },
+        },
+        createElement(
           Fragment,
           null,
           createElement(RegistryCapture, { onStore: captureInto(registry) }),
           createElement(Probe),
         ),
-      }),
+      ),
     );
     // Право sheetNotes управляет только заметками элементов; контекст жив.
     expect(screen.getByTestId('hide-notes')).toHaveTextContent('true');
