@@ -10,9 +10,8 @@
  *
  *  Токены разделены на два набора:
  *
- *    • `names` — всё, что ядро не должно знать: id, gameId, shortCode,
- *      отображаемые имена игры/плагина и legacy-алиасы. Используется
- *      `check-core-purity`;
+ *    • `names` — всё, что ядро не должно знать: id, gameId, shortCode и
+ *      отображаемые имена игры/плагина. Используется `check-core-purity`;
  *    • `mentions` — что считается «игровым упоминанием» в host-тестах:
  *      id, shortCode и отображаемые имена опубликованных плагинов. `gameId`
  *      сюда не входит: `dnd`/`darkHeresy` встречаются в путях и именах
@@ -97,9 +96,6 @@ export function gameTokens(gamesDir) {
     if (manifest.gameId) names.push(manifest.gameId);
     names.push(...localizedValues(manifest.game?.name));
     names.push(...localizedValues(manifest.name));
-    for (const alias of manifest.aliases ?? []) {
-      if (alias?.gameSystem) names.push(alias.gameSystem);
-    }
 
     // Ratchet host-тестов считает только поставляемые игры: тестовый плагин
     // (`sandbox`) и эталонная фикстура живут в тестовой инфраструктуре.
@@ -107,9 +103,6 @@ export function gameTokens(gamesDir) {
     mentions.push(manifest.id);
     if (manifest.shortCode) mentions.push(manifest.shortCode);
     mentions.push(...localizedValues(manifest.game?.name));
-    for (const alias of manifest.aliases ?? []) {
-      if (alias?.gameSystem) mentions.push(alias.gameSystem);
-    }
   }
 
   return {

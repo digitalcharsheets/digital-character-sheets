@@ -1,6 +1,6 @@
 /**
- * sanitizeData и фильтрация секций: служебные поля вычищаются на любой
- * глубине, поля D&D и Dark Heresy попадают в экспорт по своим флагам.
+ * sanitizeData и фильтрация секций: служебные и legacy-поля вычищаются на
+ * любой глубине, поля D&D и Dark Heresy попадают в экспорт по своим флагам.
  */
 
 import fs from 'node:fs';
@@ -40,22 +40,27 @@ describe('sanitizeData', () => {
     });
   });
 
-  it('выкидывает служебные поля (userId, провенанс миграции, Firestore) на любой глубине', () => {
+  it('выкидывает служебные и legacy-поля на любой глубине', () => {
     const input = {
       userId: 'user-x',
       'Document ID': 'users/x/characterSheets/y',
+      gameSystem: 'Dungeons & Dragons',
+      advancedPath: 'A',
+      alternatePath: 'B',
       migratedFrom: 'firestore',
       migratedAt: '2026-11-08T19:42:47Z',
       migratedFromUid: '0bopfOtu5uV3zeC1I3rzLygaU5f1',
       originalFirebaseId: 'fb-1',
+      email: 'legacy@example.test',
       _key: 'old',
       __page: 'p',
       __seq: 3,
       rev: 5,
       character: {
         userId: 'user-y',
+        gameSystem: 'Old System',
         name: 'A',
-        items: [{ userId: 'user-z', name: 'B' }],
+        items: [{ userId: 'user-z', email: 'nested@example.test', name: 'B' }],
       },
     };
 
@@ -72,16 +77,15 @@ describe('sanitizeData', () => {
 });
 
 describe('filterCharacterForExport', () => {
-  it('при всех выключенных флагах оставляет только id и gameSystem', () => {
+  it('при всех выключенных флагах оставляет только id, systemId и schemaVersion', () => {
     const filtered = filterCharacterForExport(
       makeCharacter('dnd5e', { id: 'dnd-1', rev: 4 }) as any,
       allOff,
     );
     expect(filtered).toEqual({
       id: 'dnd-1',
-      gameSystem: 'Dungeons & Dragons',
       systemId: 'dnd5e',
-      schemaVersion: 3,
+      schemaVersion: 4,
     });
   });
 
@@ -130,40 +134,74 @@ describe('filterCharacterForExport', () => {
       notes: '',
     });
     expect((filtered as any).race).toBeUndefined();
+    // Поля данных прежних версий не уходят в файл даже из непереэкспортированного листа.
+    const exported = filtered as Record<string, unknown>;
+    expect(exported.gameSystem).toBeUndefined();
+    expect(exported.advancedPath).toBeUndefined();
+    expect(exported.alternatePath).toBeUndefined();
   });
 
   // Сценарий 2-й редакции: без неё в сборке проверять нечего.
   it.runIf(hasPlugin('dh2'))(
     'не теряет поля DH v2: fatigue2nd, criticalConditions, customResources',
     () => {
-      const dh = makeCharacter('dh1', {
-        systemId: 'dh2',
-        edition: '2nd',
-        schemaVersion: 3,
-        fatigue1st: { current: 2, notes: 'beaten' },
+      const dh = makeCharacter('dh2', {
+        name: 'Acolyte Vex',
         fatigue2nd: { current: 1, notes: '' },
         criticalConditions: [{ id: 'c1', name: 'Broken arm', notes: 'right' }],
         customResources: [
           { id: 'r1', description: 'Ammo', current: 3, max: 10 },
         ],
       });
+      type ExportedDh2 = {
+        systemId?: string;
+        gameSystem?: string;
+        fatigue2nd?: { current: number; notes: string };
+        criticalConditions?: Array<{ name: string }>;
+        customResources?: Array<{ description: string }>;
+      };
       const filtered = filterCharacterForExport(
-        dh as any,
+        dh,
         DEFAULT_EXPORT_CONFIG,
-      ) as any;
+      ) as ExportedDh2;
 
       expect(filtered.systemId).toBe('dh2');
-      expect(filtered.edition).toBeUndefined();
-      expect(filtered.fatigue1st).toBeUndefined();
+      expect(filtered.gameSystem).toBeUndefined();
       expect(filtered.fatigue2nd).toEqual({ current: 1, notes: '' });
-      // Значимая fatigue1st не потеряна — ушла в notes миграции.
-      expect(String(filtered.notes)).toContain('[migration v2]');
       expect(filtered.criticalConditions).toHaveLength(1);
-      expect(filtered.criticalConditions[0].name).toBe('Broken arm');
+      expect(filtered.criticalConditions?.[0].name).toBe('Broken arm');
       expect(filtered.customResources).toHaveLength(1);
-      expect(filtered.customResources[0].description).toBe('Ammo');
+      expect(filtered.customResources?.[0].description).toBe('Ammo');
     },
   );
+
+  it('для удалённого плагина отдаёт переносимые поля без legacy-ключей', () => {
+    const filtered = filterCharacterForExport(
+      {
+        systemId: 'removed-game',
+        name: 'Осиротевший лист',
+        notes: 'данные',
+        rev: 3,
+        userId: 'user-x',
+        gameSystem: 'Old System',
+        advancedPath: 'A',
+        alternatePath: 'B',
+        migratedFrom: 'firestore',
+        migratedFromUid: 'fb-user',
+        originalFirebaseId: 'fb-1',
+        'Document ID': 'doc',
+        _key: 'old',
+        email: 'legacy@example.test',
+      } as never,
+      DEFAULT_EXPORT_CONFIG,
+    );
+
+    expect(filtered).toEqual({
+      systemId: 'removed-game',
+      name: 'Осиротевший лист',
+      notes: 'данные',
+    });
+  });
 
   it('выключенные секции не попадают в результат', () => {
     const config = {

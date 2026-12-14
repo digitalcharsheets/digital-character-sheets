@@ -86,7 +86,7 @@ a UI rule, not a server check.
 
 ## Legacy fields and notes
 
-DH1 keeps its v6 legacy in the «Наследие» notes tab: `traits`,
+The «Наследие» notes tab carries the DH1 legacy fields: `traits`,
 `eliteAdvances`, insanity degree/trauma modifier and corruption degree/test are
 not shown by the sheet, JSON or Excel, and the workspace field inventory marks
 them `missing`. `psy.testedAgainst` deliberately stays one free-text line
@@ -111,9 +111,7 @@ topic, not by plugin id:
   `carry.test.ts`, `movement.test.ts`, `conditions.test.ts`,
   `experience-log.test.ts`, `bulk-editor.test.ts`;
 - history and dictionary labels — `history-labels.test.ts`, `i18n-labels.test.ts`,
-  `ru-labels.test.ts`;
-- legacy and migrations — `legacy.test.ts`, `migration-v6.test.ts`,
-  `migration-v7.test.ts`, `migration-v10.test.ts`.
+  `ru-labels.test.ts`.
 
 Visual specs live in [`tests/visual/`](tests/visual) and run with
 `npm run test:visual:plugin -- dh1`: `create-form`, `creation`, `demo`,

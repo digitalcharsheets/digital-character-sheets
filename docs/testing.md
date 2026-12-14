@@ -106,7 +106,7 @@ src/games/<id>/tests/
   visual/*.visual.spec.ts    # plugin screens (tag @plugin:<id>)
   visual/__screenshots__/    # Playwright baselines, next to their spec
   fixtures/visual.ts         # seeded characters (default export)
-  fixtures/*.json            # legacy/unit data owned by the edition
+  fixtures/*.json            # unit data owned by the edition
 ```
 
 A plugin that generates files from an external catalog keeps a freshness test
@@ -114,7 +114,7 @@ next to its other unit tests (`data-pack-freshness.test.ts` in dh2,
 `rank-graph-freshness.test.ts` in dh1); without the catalog it is skipped with
 a reason, so `npm run verify` stays green in CI.
 
-The edition's legacy fixtures live next to its tests, not in the host:
+The edition's fixtures live next to its tests, not in the host:
 removing the plugin removes its data too, and the test reads the file by a path
 relative to itself, not to the process working directory.
 
@@ -178,7 +178,7 @@ discovers plugins by `src/games/*/plugin.json` — there is no file list in
   through the same generator, so a folder + manifest is still enough.
 
 The rest of the contract lives in sibling host suites, not in this file:
-entry points, `order`/`defaultStatus` and the migration chain —
+entry points, `order`/`defaultStatus` and the baseline migration chain —
 `plugins-registry.test.ts`; the exact slot set — `plugin-slots.test.ts`;
 `BulkEditor` — `bulk-editor.test.ts`; a renamed copy of the fixture under
 another id — `plugin-template.test.ts`; byte-for-byte drift of the generated
@@ -204,10 +204,11 @@ Plugin-specific checks (bulk-editor table columns, custom slots) belong in
 - API route handlers are imported and called as ordinary functions with a
   `Request`; no HTTP server is started.
 - Covered areas: auth and profile updates, account deletion, recovery, file
-  storage/locks/atomic writes, character schema v2 migration and the DH1
-  `5 → 6` legacy-to-notes step, skill characteristics (field + old-name
-  suffix), condition kinds including `implant`/`blessing`, export/import 4.0
-  (the 3.0 envelope is still accepted)
+  storage/locks/atomic writes, the character schema baseline (current versions
+  are accepted, older sheets are refused), skill characteristics (field +
+  old-name suffix), condition kinds including `implant`/`blessing`,
+  export/import 5.0 (old 2.0–4.1 envelopes and the old application name are
+  rejected with a re-export message)
   (JSON and Excel), the game registry/module contract, game catalog visibility
   and module-access matrix, translations parity and hardcoded-UI checks, unused
   dictionary keys per edition,
@@ -319,8 +320,8 @@ fixtures take the first installed plugin, `PARTY_TEST_SYSTEM`):
 | `tests/unit/api/party-archive.test.ts` | owner-only archive/restore, `?archived=1` list split, `409 party_already_archived`/`party_not_archived`, `archivedBy` absent from every response, delete still moves to `.trash/parties` |
 | `tests/unit/api/party-archive-readonly.test.ts` | archived read-only matrix: `PATCH`, invite, grants, notes/handouts and journal writes answer `403 party_archived`; card, archive list, roster and the sheet through a grant stay readable for both roles; the owner still deletes to trash |
 | `tests/unit/api/party-archive-invite.test.ts` | an archived party cannot issue or revoke an invite (`403 party_archived`); the status read stays allowed and never returns the code |
-| `tests/unit/parties-scenes.test.ts`, `parties-scenes-lifecycle.test.ts`, `parties-scenes-order.test.ts` | scene schema v2, v1 migration, ids/paths, create/update/delete under the party lock, reorder, active scene, quarantined files, limits |
-| `tests/unit/parties-scenes-migration.test.ts` | v1 geometry flattened into v2 primitives on read through `getPartyScene` |
+| `tests/unit/parties-scenes.test.ts`, `parties-scenes-lifecycle.test.ts`, `parties-scenes-order.test.ts` | scene schema v3, ids/paths, create/update/delete under the party lock, reorder, active scene, quarantined files, limits |
+| `tests/unit/parties-scenes-migration.test.ts` | runtime scene versions: v1/v2 files are quarantined and not opened through `getPartyScene`, v3 is read, a newer schema is left untouched |
 | `tests/unit/scene-edit*.test.ts`, `scene-boolean.test.ts` | editor operations: move/resize/rotate, labels, tokens, initiative, line widths/dashes, one-shot polygon booleans |
 | `tests/unit/scene-save-body.test.ts`, `scene-draft-storage.test.ts` | `If-Match` helpers, saved revision reconciliation, sessionStorage draft restore/clear |
 | `tests/unit/scene-view.test.ts` | gallery/viewer model: scene → SVG view keeps hidden tokens for the GM and drops scene metadata |
@@ -331,14 +332,14 @@ fixtures take the first installed plugin, `PARTY_TEST_SYSTEM`):
 | `tests/unit/api/party-display.test.ts` | display link lifecycle: issue/rotate/revoke, only the hash is stored, expiry, archived status `active:false` |
 | `tests/unit/api/display-visible.test.ts` | member-visible link path and `active:false` after revoke |
 | `tests/unit/display-view.test.ts` | helpers for the TV screen: token initials, HP parsing/ratio/tone from plugin vitals |
-| `tests/unit/export/portable-table-scenes.test.ts` | export 4.1 scenes (`characterId`, tokens, active scene), GM-note and unknown-field warnings |
+| `tests/unit/export/portable-table-scenes.test.ts` | export 5.0 scenes (`characterId`, tokens, active scene), GM-note and unknown-field warnings |
 | `tests/unit/api/import-archived.test.ts` | archived sheets in the backup restore as active with the `archived_restored` warning |
 | `tests/unit/legal-tables.test.ts` | policy and terms name tables, recipients and retention in both locales; old false claim is gone |
 | `tests/unit/parties-trash.test.ts` | `PartyTrashMeta` (version/kind/`partyId`/retention), delete → `.trash/parties` + `.bak`, expired entry removed by cleanup, archive never auto-deleted, operator-restore fixture |
 | `tests/unit/parties-cascade.test.ts` | account deletion cascade (owned party trashed, membership and grants removed from other owners' parties, failures logged), character archive keeping grants and restoring access, no deadlock under `{locked:true}` |
 | `tests/unit/export/portable-table.test.ts` | owner-only portable table: no uid/member ids/invite hash, restricted visibility and owner attendance, grant limits, parser rejects bad modes/dates/member-id visibility, scenes/unknown fields only warn |
 | `tests/unit/api/export-table.test.ts` | `GET /api/export?tableId=`: owner-only table JSON, member `403 gm_required`, non-member `404`, bad id `400`, archived table with `archivedAt`, `?tables=1` owner list, no secrets |
-| `tests/unit/api/import.test.ts` | `POST /api/import`: full 4.0 round-trip with new ids and mapped grants, documents/journal restored, repeat import = copy, per-table import warns about unresolved grants, 3.0 still imports, oversized table `413` |
+| `tests/unit/api/import.test.ts` | `POST /api/import`: full 5.0 round-trip with new ids and mapped grants, documents/journal restored, repeat import = copy, per-table import warns about unresolved grants, old versions rejected, oversized table `413` |
 | `tests/support/party-fixtures.ts`, `tests/support/table-fixtures.ts` | shared party/player/sheet and portable-table fixtures |
 
 ## Integration tests
@@ -367,8 +368,8 @@ The HTTP server is not started: route handlers are called as ordinary
 functions and the transport is replaced by a loopback socket. Real HTTP
 coverage belongs to the smoke and visual layers. Process-level host suites that
 also spawn real processes live under `tests/unit/` (`scripts-lib`,
-`scripts-launchers`, `fs-rename-fallback`, `test-plugin-script`,
-`legal-backfill`), and the plugin freshness tests execute their generators.
+`scripts-launchers`, `fs-rename-fallback`, `test-plugin-script`), and the
+plugin freshness tests execute their generators.
 
 ## Mail transport tests
 
@@ -772,7 +773,7 @@ OS or missing fonts.
 | Spec | Covers |
 | --- | --- |
 | `pages.spec.ts` | Login (sign-in, registration, recovery), dashboard, `/demo`, settings, creation wizard, import dialog and the post-import creation review |
-| `tables.spec.ts` | `/tables` list (en/ru/empty), the creation wizard, invite code/QR, `/join` confirmation and a real join; the GM table (overview, roster search, notes, journal, read-only sheet) and the player table; the owner table-export dialog and the **Backup All** download (4.0 envelope with owner tables); axe on the table screen |
+| `tables.spec.ts` | `/tables` list (en/ru/empty), the creation wizard, invite code/QR, `/join` confirmation and a real join; the GM table (overview, roster search, notes, journal, read-only sheet) and the player table; the owner table-export dialog and the **Backup All** download (5.0 envelope with owner tables); axe on the table screen |
 | `sheet-tables.spec.ts` | "Tables (N)" in the sheet header: owner-only table list, multi-table warning and links back to the tables |
 | `reset-password.spec.ts` | `/reset-password`: the unavailable-email state and the request form (mail status mocked) that follows the sign-in layout |
 | `import-i18n.spec.ts` | Import errors come from parser reason codes in both languages; Russian diagnostics never leak into the English UI |

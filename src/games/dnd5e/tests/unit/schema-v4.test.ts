@@ -4,16 +4,19 @@ import { dnd5eModule } from '@/games/dnd5e';
 import { createDnd5eDefaults } from '@/games/dnd5e/defaults';
 import { buildDnd5eExcelSections } from '@/games/dnd5e/excel';
 import { buildDnd5ePortableJson } from '@/games/dnd5e/export';
-import { migrateDnd5eV2toV3 } from '@/games/dnd5e/migrations';
 import { dnd5eCharacterSchema } from '@/games/dnd5e/schema';
 import { DND5E_SCHEMA_VERSION } from '@/games/dnd5e/schema-version';
 import type { GameExportConfig } from '@/games/types';
+import { normalizeCharacterRecord } from '@/lib/characters';
+
+import rawManifest from '../../plugin.json';
 
 /**
- * ─── LANDMARK: DND5E SCHEMA V3 ────────────────────────────────────────────
- * Необязательные поля официального листа 2014: инициатива, `prepared`, бонус
- * атаки и тип урона, сокровища/символ, союзники, класс заклинателя. Схема
- * принимает их и отвергает мусор; старый v2-лист остаётся валидным.
+ * ─── LANDMARK: DND5E SCHEMA V4 ────────────────────────────────────────────
+ * Baseline D&D 5e: версия формата 4, пустая цепочка миграций. Схема принимает
+ * необязательные поля официального листа (инициатива, `prepared`, бонус
+ * атаки и тип урона, сокровища/символ, союзники, класс заклинателя) и
+ * отвергает мусор; `gameSystem` в листе нет — дискриминант `systemId`.
  */
 
 const FULL_CONFIG: GameExportConfig = {
@@ -32,18 +35,50 @@ const FULL_CONFIG: GameExportConfig = {
 
 function base(overrides: Record<string, unknown> = {}) {
   return {
-    ...createDnd5eDefaults({ name: 'Лист v3' }),
-    id: 'schema-v3',
+    ...createDnd5eDefaults({ name: 'Лист v4' }),
+    id: 'schema-v4',
     ...overrides,
   };
 }
 
-describe('dnd5e: схема v3', () => {
-  it('версия схемы поднята до 3, манифест согласован', () => {
-    expect(DND5E_SCHEMA_VERSION).toBe(3);
-    expect(dnd5eModule.schemaVersion).toBe(3);
+describe('dnd5e: baseline версии схемы', () => {
+  it('версия 4 согласована между модулем, манифестом и константой', () => {
+    expect(DND5E_SCHEMA_VERSION).toBe(4);
+    expect(dnd5eModule.schemaVersion).toBe(4);
+    expect(rawManifest.schemaVersion).toBe(4);
+    expect(rawManifest.migrations).toEqual([]);
   });
 
+  it('лист v4 нормализуется идемпотентно, без gameSystem', () => {
+    const raw = { ...createDnd5eDefaults({ name: 'Текущий' }), id: 'dnd-4' };
+    const first = normalizeCharacterRecord(raw);
+    expect(first.supported).toBe(true);
+    expect(first.character.schemaVersion).toBe(DND5E_SCHEMA_VERSION);
+    expect(first.character).not.toHaveProperty('gameSystem');
+
+    const second = normalizeCharacterRecord(
+      first.character as unknown as Record<string, unknown>,
+    );
+    expect(second.changed).toBe(false);
+  });
+
+  it('лист v3 не нормализуется и не переписывается', () => {
+    const old = {
+      ...createDnd5eDefaults({ name: 'Старый' }),
+      id: 'dnd-3',
+      schemaVersion: 3,
+    };
+    const result = normalizeCharacterRecord(old);
+    expect(result.supported).toBe(false);
+    expect(result.changed).toBe(false);
+    expect(result.issues.join(' ')).toContain('ниже минимальной 4');
+    expect(
+      (result.character as unknown as Record<string, unknown>).schemaVersion,
+    ).toBe(3);
+  });
+});
+
+describe('dnd5e: схема v4', () => {
   it('принимает новые необязательные поля', () => {
     const parsed = dnd5eCharacterSchema.safeParse(
       base({
@@ -80,7 +115,7 @@ describe('dnd5e: схема v3', () => {
     expect(parsed.success, JSON.stringify(parsed.error?.issues)).toBe(true);
   });
 
-  it('старый лист без новых полей остаётся валидным', () => {
+  it('лист без новых полей остаётся валидным', () => {
     const parsed = dnd5eCharacterSchema.safeParse(base());
     expect(parsed.success).toBe(true);
     expect(parsed.success && parsed.data).not.toHaveProperty('allies');
@@ -100,23 +135,7 @@ describe('dnd5e: схема v3', () => {
   });
 });
 
-describe('dnd5e: миграция 2 → 3', () => {
-  it('канонизирует True Neutral и идемпотентна', () => {
-    const v2 = { ...base(), alignment: 'True Neutral' };
-    const once = migrateDnd5eV2toV3(v2);
-    expect(once.alignment).toBe('Neutral');
-    expect(migrateDnd5eV2toV3(once)).toEqual(once);
-  });
-
-  it('не трогает другие значения и остальные поля', () => {
-    const v2 = { ...base(), alignment: 'Lawful Good', level: 5 };
-    const migrated = migrateDnd5eV2toV3(v2);
-    expect(migrated.alignment).toBe('Lawful Good');
-    expect(migrated.level).toBe(5);
-  });
-});
-
-describe('dnd5e: экспорт полей v3', () => {
+describe('dnd5e: экспорт полей v4', () => {
   const character = {
     ...base({
       initiative: 5,

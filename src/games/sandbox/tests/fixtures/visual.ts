@@ -11,8 +11,7 @@ import type { SandboxCharacter } from '../../types';
  */
 const sandboxCharacter: Omit<SandboxCharacter, 'id'> = {
   systemId: 'sandbox',
-  gameSystem: 'Sandbox — Test Game',
-  schemaVersion: 4,
+  schemaVersion: 5,
   name: 'Mira Vale',
   rank: 'Veteran',
   origin: 'Frontier world',

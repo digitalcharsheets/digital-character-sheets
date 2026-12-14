@@ -7,6 +7,7 @@ import {
   listArchivedCharacters,
   toPortableCharacter,
 } from '@/lib/characters';
+import { stripLegacyExportFields } from '@/lib/export-legacy';
 import { authenticateUser, deleteUserAccount } from '@/lib/identity';
 import { isConsentCurrent } from '@/lib/legal/consent-gate';
 import { latestConsent } from '@/lib/legal/consents';
@@ -35,6 +36,12 @@ import { buildBackupEnvelope } from '@/lib/transfer/shared';
  * нет аккаунта (неразличимо); 403 — аккаунт заблокирован; 409 — согласие уже
  * принято (используйте обычный вход); 429 — лимит попыток.
  */
+function portableExportCharacter(
+  character: Record<string, unknown>,
+): Record<string, unknown> {
+  return stripLegacyExportFields(toPortableCharacter(character));
+}
+
 export async function POST(request: Request) {
   try {
     const parsedBody = await readAuthJson(request);
@@ -134,7 +141,7 @@ export async function POST(request: Request) {
     // Конверт собирается серверно-безопасным модулем: `export-utils` помечен
     // `'use client'`, и вызов оттуда падал на «клиентская функция на сервере».
     // Право на доступ отдаёт всё личное: листы и owner-столы тем же конвертом
-    // 4.0, что и обычный «Backup All», без принятия политики.
+    // 5.0, что и обычный «Backup All», без принятия политики.
     const uid = auth.user.uid;
     const [characters, archivedSummaries, tables] = await Promise.all([
       getCharactersFromServer(uid),
@@ -142,7 +149,7 @@ export async function POST(request: Request) {
       listOwnerPortableTables(uid),
     ]);
     const portable = characters.map((character) =>
-      toPortableCharacter(character as unknown as Record<string, unknown>),
+      portableExportCharacter(character as unknown as Record<string, unknown>),
     );
     // Архивные листы — часть права на доступ (D16): отдаём и их, активными
     // при импорте (текст предупреждения это называет).
@@ -157,7 +164,9 @@ export async function POST(request: Request) {
         Boolean(character),
       )
       .map((character) =>
-        toPortableCharacter(character as unknown as Record<string, unknown>),
+        portableExportCharacter(
+          character as unknown as Record<string, unknown>,
+        ),
       );
     const payload = buildBackupEnvelope({
       characters: portable as unknown as Array<

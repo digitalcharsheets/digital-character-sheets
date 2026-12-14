@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  createDefaults,
-  createDemo,
-  exampleModule,
-  migrateV1toV2,
-} from '../../index';
+import { createDefaults, createDemo, exampleModule } from '../../index';
 import manifest from '../../plugin.json';
 import { exampleCharacterSchema } from '../../schema';
 import { uiSlots } from '../../ui';
@@ -63,9 +58,9 @@ describe('фикстура-плагин: манифест и модуль', () =
     expect(Object.keys(uiSlots).sort()).toEqual([...manifest.ui.slots].sort());
   });
 
-  it('миграция 1 → 2 убирает дискриминант редакции', () => {
-    const migrated = migrateV1toV2({ edition: 'example', name: 'Old' });
-    expect(migrated).not.toHaveProperty('edition');
-    expect(migrated.name).toBe('Old');
+  it('манифест на baseline: версия формата 3, пустая цепочка миграций', () => {
+    expect(manifest.manifestVersion).toBe(3);
+    expect(manifest.migrations).toEqual([]);
+    expect(manifest.schemaVersion).toBe(2);
   });
 });

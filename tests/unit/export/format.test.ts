@@ -1,6 +1,6 @@
 /**
- * Формат dcs-export 4.0: имена файлов, конверты character/table/backup,
- * round-trip build → parse и чтение старого 3.0.
+ * Формат dcs-export 5.0: имена файлов, конверты character/table/backup,
+ * round-trip build → parse, отказ старых версий и старого имени приложения.
  */
 
 import fs from 'node:fs';
@@ -60,7 +60,7 @@ describe('export format', () => {
     );
   });
 
-  it('buildCharacterExport: конверт 4.0 с metadata и без служебных полей', () => {
+  it('buildCharacterExport: конверт 5.0 с metadata и без служебных полей', () => {
     const payload = buildCharacterExport(
       makeCharacter('dnd5e', { name: 'Ragnar Testborn' }) as any,
       DEFAULT_EXPORT_CONFIG,
@@ -75,10 +75,13 @@ describe('export format', () => {
       exportDate: date.toISOString(),
       characterCount: 1,
     });
-    expect(payload.metadata.version).toBe('4.1');
+    expect(payload.metadata.version).toBe('5.0');
     expect(payload.metadata.tableCount).toBeUndefined();
     expect(payload.metadata.config).toEqual(DEFAULT_EXPORT_CONFIG);
-    expect((payload.character as any).userId).toBeUndefined();
+    const character = payload.character as Record<string, unknown>;
+    expect(character.userId).toBeUndefined();
+    expect(character.gameSystem).toBeUndefined();
+    expect(character.systemId).toBe('dnd5e');
     expect(payload.character.name).toBe('Ragnar Testborn');
   });
 
@@ -156,33 +159,26 @@ describe('export format', () => {
     expect(parsed.tables).toHaveLength(1);
   });
 
-  it('3.0 читается нативно: конверт, листы, без tables', () => {
-    // Файл прошлой версии: имя приложения могло быть старым, столов в
-    // формате 3.0 нет.
-    const legacy = {
-      metadata: {
-        appName: 'DigitalCharsheets-qwen',
-        format: EXPORT_FORMAT,
-        version: '3.0',
-        kind: 'backup',
-        exportDate: date.toISOString(),
-        characterCount: 1,
-        account: 'petya',
-      },
-      characters: [makeCharacter(generatedPlugins[0].manifest.id, { id: 'a' })],
-    };
+  it.each(['4.1', '4.0', '3.0', '2.1', '2.0'])(
+    'старый формат %s отклоняется с просьбой переэкспортировать',
+    (version) => {
+      const payload = buildBackupExport(
+        [makeCharacter(generatedPlugins[0].manifest.id, { id: 'a' })],
+        { account: 'petya', now: date },
+      );
+      const legacy = JSON.parse(JSON.stringify(payload));
+      legacy.metadata.version = version;
 
-    const parsed = parseExportPayload(legacy, date);
-    expect(parsed.ok).toBe(true);
-    if (!parsed.ok) return;
-    expect(parsed.kind).toBe('backup');
-    expect(parsed.metadata.version).toBe('3.0');
-    expect(parsed.characters).toHaveLength(1);
-    expect(parsed.tables).toEqual([]);
-    expect(parsed.warnings).toEqual([]);
-  });
+      const parsed = parseExportPayload(legacy, date);
+      expect(parsed.ok).toBe(false);
+      if (parsed.ok) return;
+      expect(parsed.reason).toBe('unsupported_version');
+      expect(parsed.error).toMatch(/5\.x/);
+      expect(parsed.error).toMatch(/[Пп]ереэкспортируйте/);
+    },
+  );
 
-  it('в 3.0 не бывает kind table: отказ, а не пустой файл', () => {
+  it('старый 3.0-стол отклоняется по версии, а не разбирается', () => {
     const parsed = parseExportPayload(
       {
         metadata: {
@@ -202,43 +198,75 @@ describe('export format', () => {
     expect(parsed.reason).toBe('unsupported_version');
   });
 
-  it('3.0 бэкап без characters отклоняется как пустой', () => {
-    const parsed = parseExportPayload(
-      {
-        metadata: {
-          appName: EXPORT_APP_NAME,
-          format: EXPORT_FORMAT,
-          version: '3.0',
-          kind: 'backup',
-          exportDate: date.toISOString(),
-          characterCount: 0,
-        },
-        characters: [],
-      },
-      date,
+  it('будущий мажор 6.0 отклоняется, а минор 5.1 принимается', () => {
+    const payload = buildBackupExport(
+      [makeCharacter(generatedPlugins[0].manifest.id, { id: 'a' })],
+      { account: 'petya', now: date },
     );
-    expect(parsed.ok).toBe(false);
-    if (parsed.ok) return;
-    expect(parsed.reason).toBe('empty');
+    const newer = JSON.parse(JSON.stringify(payload));
+    newer.metadata.version = '6.0';
+    const newerParsed = parseExportPayload(newer, date);
+    expect(newerParsed.ok).toBe(false);
+    if (newerParsed.ok) return;
+    expect(newerParsed.reason).toBe('unsupported_version');
+
+    const minor = JSON.parse(JSON.stringify(payload));
+    minor.metadata.version = '5.1';
+    const minorParsed = parseExportPayload(minor, date);
+    expect(minorParsed.ok).toBe(true);
+    if (!minorParsed.ok) return;
+    expect(minorParsed.metadata.version).toBe('5.1');
   });
 
   it('build отказывается экспортировать лист без имени', () => {
     expect(() =>
       buildCharacterExport(
-        makeCharacter('dnd5e', { name: '' }) as any,
+        makeCharacter(generatedPlugins[0].manifest.id, { name: '' }),
         DEFAULT_EXPORT_CONFIG,
       ),
     ).toThrow(/Экспорт отменён/);
   });
 
-  it('экспортирует лист удалённого плагина как есть', () => {
-    // Плагин не установлен: JSON-экспорт должен работать, а не падать.
+  it('экспортирует лист удалённого плагина без legacy-полей', () => {
+    // Плагин не установлен: JSON-экспорт должен работать, а не падать, но
+    // поля данных прежних версий в файл 5.0 не попадают.
     const payload = buildCharacterExport(
-      { systemId: 'gone', gameSystem: 'Unknown', name: 'X', notes: 'n' } as any,
+      {
+        systemId: 'gone',
+        gameSystem: 'Unknown',
+        advancedPath: 'A',
+        alternatePath: 'B',
+        migratedFrom: 'firestore',
+        migratedFromUid: 'fb-user',
+        originalFirebaseId: 'fb-1',
+        'Document ID': 'doc',
+        _key: 'old',
+        email: 'legacy@example.test',
+        name: 'X',
+        notes: 'n',
+      } as never,
       DEFAULT_EXPORT_CONFIG,
     );
-    expect((payload.character as any).name).toBe('X');
-    expect((payload.character as any).systemId).toBe('gone');
+    const character = payload.character as Record<string, unknown>;
+    expect(character.name).toBe('X');
+    expect(character.systemId).toBe('gone');
+    expect(character.notes).toBe('n');
+    for (const field of [
+      'gameSystem',
+      'advancedPath',
+      'alternatePath',
+      'migratedFrom',
+      'migratedFromUid',
+      'originalFirebaseId',
+      'Document ID',
+      '_key',
+      'email',
+    ]) {
+      expect(
+        Object.prototype.hasOwnProperty.call(payload.character, field),
+        field,
+      ).toBe(false);
+    }
 
     // Импорт такого файла по-прежнему требует установленный плагин.
     const parsed = parseExportPayload(
@@ -248,11 +276,9 @@ describe('export format', () => {
     expect(parsed.ok).toBe(false);
   });
 
-  it('бэкап со старым именем приложения импортируется', () => {
-    // Имя приложения менялось, и бэкапы прошлых версий не должны из-за этого
-    // перестать открываться: appName не входит в версию формата.
-    // Редакция не важна: проверяется только конверт, поэтому берём первый
-    // зарегистрированный плагин вместо литерала игры.
+  it('старое имя приложения отклоняется с просьбой переэкспортировать', () => {
+    // Имя приложения в файлах прежних версий распознаётся только чтобы
+    // объяснить отказ, а не принять файл как чужой или импортировать его.
     const payload = buildBackupExport(
       [makeCharacter(generatedPlugins[0].manifest.id, { id: 'a' })],
       { account: 'petya', now: date },
@@ -261,7 +287,10 @@ describe('export format', () => {
     legacy.metadata.appName = 'DigitalCharsheets-qwen';
 
     const parsed = parseExportPayload(legacy, date);
-    expect(parsed.ok).toBe(true);
+    expect(parsed.ok).toBe(false);
+    if (parsed.ok) return;
+    expect(parsed.reason).toBe('legacy_app');
+    expect(parsed.error).toMatch(/[Пп]ереэкспортируйте/);
   });
 
   it('файл чужого приложения отклоняется', () => {

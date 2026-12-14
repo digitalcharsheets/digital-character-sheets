@@ -28,7 +28,7 @@ const permissions: SharePermissions = { ...DEFAULT_SHARE_PERMISSIONS };
 
 function source(overrides: Partial<PartyRecordV1> = {}): PortableTableSource {
   const party: PartyRecordV1 = {
-    v: 1,
+    v: 2,
     id: 'p_0123456789',
     name: 'Стол мастера',
     description: 'Кампания',
@@ -346,7 +346,7 @@ describe('parsePortableTable', () => {
   });
 });
 
-describe('настройки стола в файле 4.1', () => {
+describe('настройки стола в файле 5.0', () => {
   it('переносит все четыре флага и не расширяет видимость при импорте', () => {
     const table = toPortableTable(
       source({
@@ -372,7 +372,7 @@ describe('настройки стола в файле 4.1', () => {
     });
   });
 
-  it('для 4.0 без флагов берёт серверные дефолты', () => {
+  it('без флагов берёт серверные дефолты', () => {
     const parsed = parsePortableTable({
       name: 'Стол',
       description: '',

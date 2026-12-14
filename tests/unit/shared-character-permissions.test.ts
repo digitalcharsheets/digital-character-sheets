@@ -36,7 +36,6 @@ function rawCharacter(overrides: Record<string, unknown>): Character {
     id: 'char-1',
     name: 'Test Character',
     characterClass: '',
-    gameSystem: '',
     backstory: '',
     notes: '',
     questLog: [],

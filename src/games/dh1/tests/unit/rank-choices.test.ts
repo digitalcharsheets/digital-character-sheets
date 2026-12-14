@@ -7,19 +7,21 @@ import {
 import { createDh1Defaults } from '@/games/dh1/defaults';
 import { buildDh1PortableJson } from '@/games/dh1/export';
 import { dh1History } from '@/games/dh1/history';
-import { migrateDh1V8toV9 } from '@/games/dh1/migrations';
 import { normalizeDh1 } from '@/games/dh1/normalize';
 import { dh1CharacterSchema } from '@/games/dh1/schema';
+import { DH1_SCHEMA_VERSION } from '@/games/dh1/schema-version';
 import { getGameModule } from '@/games/registry';
 import type { GameExportConfig } from '@/games/types';
 import { normalizeCharacterRecord } from '@/lib/characters';
 import { translations } from '@/lib/i18n/translations';
 
+import rawManifest from '../../plugin.json';
+
 /**
  * ─── LANDMARK: DH1 RANK CHOICES ──────────────────────────────────────────
  * Выбор развилки — одна запись `rankChoices`: id узла-развилки → id
- * выбранного узла. Старые `advancedPath`/`alternatePath` остаются в документе
- * для прежнего экспорта, но читаются только через миграцию v9.
+ * выбранного узла. Это единственный источник истины для графа: прежних
+ * `advancedPath`/`alternatePath` в листе больше нет.
  *
  * Здесь же проверяется поведение выбора: стандарт по умолчанию, запирание,
  * сохранение выбора при падении опыта и отказ от устаревшей альтернативы.
@@ -53,85 +55,35 @@ function sheet(overrides: Record<string, unknown> = {}) {
     ...createDh1Defaults({ careerPath: 'Adept' }),
     id: 'dh1-choices',
     userId: 'user-test',
-    schemaVersion: 8,
     ...overrides,
   } as unknown as Record<string, unknown>;
 }
 
-describe('DH1 v8 → v9: выборы развилок', () => {
-  it('advancedPath переносится в rankChoices, legacy-поле остаётся', () => {
-    const next = migrateDh1V8toV9(sheet({ advancedPath: 'Comptroller' }), []);
-
-    expect(next.rankChoices).toEqual({ [SCHOLAR]: COMPTROLLER });
-    expect(next.advancedPath).toBe('Comptroller');
+describe('DH1: baseline версии и карта выборов', () => {
+  it('манифест на baseline: версия 11 и пустая цепочка миграций', () => {
+    expect(DH1_SCHEMA_VERSION).toBe(11);
+    expect(rawManifest.schemaVersion).toBe(11);
+    expect(rawManifest.migrations).toEqual([]);
+    expect(getGameModule('dh1')?.schemaVersion).toBe(11);
+    expect('migrations' in (getGameModule('dh1') ?? {})).toBe(false);
   });
 
-  it('alternatePath переносится в rankChoices', () => {
-    const next = migrateDh1V8toV9(sheet({ alternatePath: 'Chirurgeon' }), []);
-
-    expect(next.rankChoices).toEqual({ [SCRIBE]: CHIRURGEON });
-    expect(next.alternatePath).toBe('Chirurgeon');
-  });
-
-  it('оба выбора живут в одной карте', () => {
-    const next = migrateDh1V8toV9(
-      sheet({ advancedPath: 'Comptroller', alternatePath: 'Chirurgeon' }),
-      [],
-    );
-
-    expect(next.rankChoices).toEqual({
-      [SCRIBE]: CHIRURGEON,
-      [SCHOLAR]: COMPTROLLER,
-    });
-  });
-
-  it('без выбранных путей карта пустая', () => {
-    expect(migrateDh1V8toV9(sheet(), []).rankChoices).toEqual({});
-  });
-
-  it('неизвестное имя ветки игнорируется', () => {
-    expect(
-      migrateDh1V8toV9(
-        sheet({ advancedPath: 'Нет такого пути', alternatePath: 'Нет' }),
-        [],
-      ).rankChoices,
-    ).toEqual({});
-  });
-
-  it('идемпотентна и не перетирает уже записанный выбор', () => {
-    const once = migrateDh1V8toV9(sheet({ advancedPath: 'Comptroller' }), []);
-    const existing = {
-      ...once,
-      rankChoices: { [SCHOLAR]: LEXOGRAPHER },
-    };
-    const twice = migrateDh1V8toV9(existing, []);
-
-    expect(twice.rankChoices).toEqual({ [SCHOLAR]: LEXOGRAPHER });
-    expect(migrateDh1V8toV9(twice, [])).toEqual(twice);
-  });
-
-  it('normalize добавляет пустую карту и не трогает legacy-поля', () => {
-    const { character } = normalizeDh1(
-      sheet({ advancedPath: 'Comptroller' }) as never,
-    );
+  it('normalize добавляет пустую карту, не угадывая пути', () => {
+    const withoutChoices = sheet();
+    delete withoutChoices.rankChoices;
+    const { character } = normalizeDh1(withoutChoices as never);
 
     expect(character.rankChoices).toEqual({});
-    expect(character.advancedPath).toBe('Comptroller');
+    expect(character).not.toHaveProperty('advancedPath');
+    expect(character).not.toHaveProperty('alternatePath');
   });
 
-  it('чтение старого листа проходит миграцию и сохраняет данные', () => {
-    const { character } = normalizeCharacterRecord(
-      sheet({ advancedPath: 'Comptroller', alternatePath: 'Chirurgeon' }),
+  it('normalize не трогает уже записанную карту', () => {
+    const existing = { [SCHOLAR]: LEXOGRAPHER };
+    const { character } = normalizeDh1(
+      sheet({ rankChoices: existing }) as never,
     );
-    const cast = character as unknown as Record<string, unknown>;
-
-    expect(cast.schemaVersion).toBe(10);
-    expect(cast.rankChoices).toEqual({
-      [SCRIBE]: CHIRURGEON,
-      [SCHOLAR]: COMPTROLLER,
-    });
-    expect(cast.advancedPath).toBe('Comptroller');
-    expect(cast.alternatePath).toBe('Chirurgeon');
+    expect(character.rankChoices).toEqual(existing);
   });
 
   it('схема принимает карту и отвергает нечисловые значения', () => {
@@ -142,12 +94,29 @@ describe('DH1 v8 → v9: выборы развилок', () => {
     ).toThrow();
   });
 
-  it('модуль объявляет версию 9 и шаг 8 → 9', () => {
-    const gameModule = getGameModule('dh1');
-    expect(gameModule?.schemaVersion).toBe(10);
-    expect(
-      gameModule?.migrations?.some((step) => step.from === 8 && step.to === 9),
-    ).toBe(true);
+  it('чтение текущего листа сохраняет rankChoices', () => {
+    const { character } = normalizeCharacterRecord(
+      sheet({ rankChoices: { [SCHOLAR]: COMPTROLLER } }),
+    );
+    const cast = character as unknown as Record<string, unknown>;
+
+    expect(cast.schemaVersion).toBe(DH1_SCHEMA_VERSION);
+    expect(cast.rankChoices).toEqual({ [SCHOLAR]: COMPTROLLER });
+  });
+
+  it('лист старой версии не переносится и остаётся как есть', () => {
+    const old = sheet({
+      schemaVersion: 10,
+      rankChoices: { [SCHOLAR]: COMPTROLLER },
+    });
+    const result = normalizeCharacterRecord(old);
+    const cast = result.character as unknown as Record<string, unknown>;
+
+    expect(result.supported).toBe(false);
+    expect(result.changed).toBe(false);
+    expect(result.issues.join(' ')).toContain('ниже минимальной');
+    expect(cast.schemaVersion).toBe(10);
+    expect(cast.rankChoices).toEqual({ [SCHOLAR]: COMPTROLLER });
   });
 });
 
@@ -262,7 +231,7 @@ describe('DH1: выбор развилки в rankChoices', () => {
 });
 
 describe('DH1: экспорт и история выборов', () => {
-  it('JSON-экспорт включает rankChoices и legacy-поля', () => {
+  it('JSON-экспорт включает rankChoices', () => {
     const json = buildDh1PortableJson(
       {
         ...createDh1Defaults({ careerPath: 'Adept' }),

@@ -84,7 +84,6 @@ export interface SandboxXp {
 
 export interface SandboxCharacter extends CharacterRecord {
   systemId?: string;
-  gameSystem?: string;
   rank: string;
   origin: string;
   role: string;

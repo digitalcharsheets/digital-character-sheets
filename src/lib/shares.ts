@@ -32,6 +32,9 @@ import { readStoredUser } from './user-schema';
  * Запись одна на пару `uid + characterId`: новая ссылка заменяет старую, а
  * отзыв не требует перебирать историю токенов. Просроченные записи вычищаются
  * при записи; чтение ничего не меняет.
+ *
+ * Файл имеет фиксированную версию формата; запись другой версии не
+ * читается, чтобы будущий формат не был понят как текущий.
  */
 
 export const SHARE_TOKEN_BYTES = 32;
@@ -137,8 +140,8 @@ function isValidDate(value: unknown): value is string {
 }
 
 /**
- * Прочитать реестр. Битый/чужой файл считается пустым: ссылки просто не
- * работают (fail closed), листы не страдают.
+ * Прочитать реестр. Битый/чужой файл или файл другой версии считается пустым:
+ * ссылки просто не работают (fail closed), листы не страдают.
  */
 async function readSharesFile(): Promise<SharesFile> {
   let raw: string;
@@ -155,6 +158,11 @@ async function readSharesFile(): Promise<SharesFile> {
     return emptySharesFile();
   }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return emptySharesFile();
+  }
+  // Номер версии обязателен: без него или с чужим номером формат не
+  // угадываем, иначе будущая схема записи будет прочитана как текущая.
+  if ((parsed as { version?: unknown }).version !== SHARES_FILE_VERSION) {
     return emptySharesFile();
   }
 

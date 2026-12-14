@@ -81,7 +81,7 @@ src/lib (session, storage, auth)    ← path and format validation
 | Guessed or leaked share link replayed after revoke, expiry, block or account deletion | The link is a 256-bit token stored only as SHA-256; every open re-checks expiry, the owner profile and the block state; deleting a sheet/account revokes the record ([`src/lib/shares.ts`](../src/lib/shares.ts)) |
 | Share page leaking the owner, a denied section or becoming editable | The public page derives the owner from the token, strips denied content, `userId`/`__*`, has no public write API, and renders through a no-op read-only context |
 | Cross-site scripting and framing | CSP, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, no third-party image optimizer |
-| Import route abused to create accounts or take over another account's data | The Firestore import is not part of the runtime (`GET` answers `405`); the JSON import is authenticated, takes the owner from the session, creates only the caller's data with new ids, and never writes an id or path from the file (invariant 18) |
+| Import route abused to create accounts or take over another account's data | The old Firestore importer is removed (`GET /api/import` answers `405`); the JSON import is authenticated, takes the owner from the session, accepts only 5.x exports, creates only the caller's data with new ids, and never writes an id or path from the file (invariant 18) |
 | An oversized import exhausting memory | The request body is capped at 20 MiB and a table file at 8 MiB before parsing; larger files get `413 payload_too_large`, no truncation |
 | Oversized or malformed JSON breaking a sheet | Module schema validation on write, request body limit |
 | Read or modify a party/sheet by guessing `partyId`/`memberId` | Every party route starts with the session, then membership (`404`, not `403`), then role/grant; responses carry member ids, never uid |
@@ -462,7 +462,8 @@ plus `GET /api/display/<token>`. The link is a bearer credential, so:
   and the issue time (`display:token:<id>:<createdAt>`), rendered as 16
   Crockford base32 characters in four groups (`ABCD-EFGH-JKMN-PQRS`, 80 bits)
   so the code can be typed on a TV remote; old 43-character base64url links
-  keep resolving by their stored hash until reissued. `party.json` keeps only the token's SHA-256, so a copy
+  are rejected and their records are cleared by the offline upgrade, so only
+  this format resolves. `party.json` keeps only the token's SHA-256, so a copy
   of the data directory without the secret cannot open the screen, and the
   owner-GM can show the link again at any time by re-deriving it. The trust
   boundary is the secret: `DCS_INVITE_KEY` (recommended, keep it outside the
@@ -530,8 +531,9 @@ If an account may be compromised:
    rotate both kinds of credentials; the hashes are salted `scrypt`, so they
    cannot be used directly, but user e-mails are exposed.
 
-Startup logs report profile/password-hash migrations and recovery-phrase
-re-hashing; anything unexpected there is worth reading after an upgrade.
+Startup logs report password-hash and recovery-phrase re-hashing and any
+repair of a current-version sheet; anything unexpected there is worth reading
+after an upgrade.
 
 ## Data directory privacy
 

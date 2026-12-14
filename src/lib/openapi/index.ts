@@ -48,7 +48,7 @@ export const openApiDocument = {
     {
       name: 'Import/Export',
       description:
-        'Portable JSON export. The legacy Firestore import is an offline migration and is not part of the runtime API.',
+        'Portable JSON export in the current format and import of current-format exports. Legacy Firestore data and old export formats are not accepted by the runtime API.',
     },
     {
       name: 'Admin',

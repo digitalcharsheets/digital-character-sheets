@@ -221,7 +221,7 @@ export const tablesPaths = {
       operationId: 'getPartyInvite',
       summary: 'Invite status and the active code',
       description:
-        'GM only. Returns `active: false` when there is no code or it expired/was exhausted. The common code is derived from the party id and the issue moment, so an active code comes back as `{displayable: true, code}`; a legacy code stays valid but answers `displayable: false` without `code`, and rotating is the only way to see it again.',
+        'GM only. Returns `active: false` when there is no code or it expired/was exhausted. The common code is derived from the party id and the issue moment, so an active code comes back as `{displayable: true, code}` only while the stored hash matches that derivation. If it does not match (for example after an instance secret change, or for an old non-derived code), the answer is `displayable: false` without `code`; such a code is not accepted at join and rotating is the only way to get a working one.',
       parameters: [paramRef('PartyId')],
       responses: {
         200: jsonResponse('Invite status.', ref('PartyInviteStatus')),

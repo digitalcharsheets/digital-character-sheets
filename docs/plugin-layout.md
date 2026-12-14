@@ -27,7 +27,7 @@ src/games/<id>/
   schema-version.ts        SANDBOX_SCHEMA_VERSION etc., one literal
   defaults.ts              createDefaults() (no id)
   demo.ts                  createDemo() (no id, used by /demo and tests)
-  normalize.ts             legacy/imported sheet → own type (required)
+  normalize.ts             normalize/validate the current sheet → own type (required)
   merge.ts                 import merge over an existing sheet (required)
   export.ts                portable JSON field selection
   excel.ts                 Excel sections
@@ -49,7 +49,7 @@ src/games/<id>/
                            Playwright baselines, live next to the spec
   tests/visual.json        visual coverage requirements (with visual specs)
   tests/fixtures/visual.ts seeded characters for the visual specs
-  tests/fixtures/*.json    legacy/unit data owned by the edition (optional)
+  tests/fixtures/*.json    unit data owned by the edition (optional)
 ```
 
 Every path in the tree above is required by the gate except `sections/`,
@@ -140,7 +140,7 @@ different files and are expected:
 | Area | dh1 | dh2 | dnd5e | sandbox |
 | --- | --- | --- | --- | --- |
 | Data pack | `dark-heresy-data.ts`, `dark-heresy-ranks.ts`, `divination-i18n.ts` (hand-written) | `dh2e-*.ts` (generated from an external catalog) | `epic-boons.ts` (feature data) | inline demo data |
-| Edition helpers | `capabilities.ts`, `stats.ts`, `dh-stats.ts`, `field-policy.ts`, `experience.ts`, `gender.ts`, `inventory.ts` | same concept names, own copies | `embedded.ts` (companions), `derive.ts` | `capabilities.ts`, `derive.ts`, `embedded.ts`, `history.ts`, `legacy-import.ts` |
+| Edition helpers | `capabilities.ts`, `stats.ts`, `dh-stats.ts`, `field-policy.ts`, `experience.ts`, `gender.ts`, `inventory.ts` | same concept names, own copies | `embedded.ts` (companions), `derive.ts` | `capabilities.ts`, `derive.ts`, `embedded.ts`, `history.ts` |
 | UI sections | eight DH sections | eight DH sections plus `requisition-block.tsx` | 14 5e sections | one small sheet |
 | Tests | 36 files | 34 files | 6 files | 16 files |
 
@@ -156,8 +156,8 @@ layout gate compares shape.
 `src/games/sandbox` is the reference plugin that exercises every optional SDK
 branch in one place and doubles as a starter catalog. Its
 [`PATTERNS.md`](../src/games/sandbox/PATTERNS.md) indexes the transferable
-patterns (collection with drag reordering, section save and `saveAll`, nested
-entity, derived values with a manual override, progression journal, structured
+patterns (collection with drag reordering, one edit mode and section autosave
+with `saveAll`, nested entity, derived values with a manual override, progression journal, structured
 conditions, note tabs, create form, creation locks, history labels, export,
 mobile sheet), one file each, guarded by `tests/unit/patterns.test.ts` and the
 screenshot matrix in `tests/visual.json`.
@@ -167,14 +167,13 @@ It covers:
 - `derive`/`derived` (`derive.ts` and the computed `total` field);
 - `import.normalize` / `import.merge` entry points;
 - `history` labels and tokens;
-- `matchesLegacyImport` / `legacyImportName` / `convertLegacyImport`;
 - `findEmbedded` / `updateEmbedded` for a nested companion;
 - all six UI slots (`HeaderActions`, `HeaderSubtitle`, `CompactNav`,
   `BulkEditor`, `CardSummary`, `HouseRulesDialog`) and its own icon master;
 - a scoped theme with the full token set, `fonts.ts` and `@font-face` in the
   plugin CSS module;
-- the sheet format v4 (items, purchases, conditions, experience) with the
-  `3 → 4` migration and derived `total`/`carryWeight`/`xpFree`.
+- the sheet format baseline v5 (`migrations: []`; items, purchases,
+  conditions, experience) with derived `total`/`carryWeight`/`xpFree`.
 
 Copy it when you need a working example of a capability or a section pattern;
 use

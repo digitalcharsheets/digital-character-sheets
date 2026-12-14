@@ -61,7 +61,6 @@
     "CURRENT_SCHEMA_VERSION",
     "CardSummary",
     "CharacterDerive",
-    "CharacterMigration",
     "CharacterRecord",
     "CreateFormCompletion",
     "CreateFormComponent",
@@ -75,7 +74,6 @@
     "GameUiSlots",
     "GeneratedPluginEngine",
     "GeneratedPluginRegistration",
-    "LegacyImportContext",
     "LocalizedMessages",
     "LocalizedText",
     "ModuleCapabilities",
@@ -87,7 +85,6 @@
     "PLUGIN_MANIFEST_VERSION",
     "PLUGIN_UI_SLOTS",
     "ParsedEntryPoint",
-    "PluginAlias",
     "PluginDependencies",
     "PluginEngine",
     "PluginFont",
@@ -120,7 +117,6 @@
     "CardBadgeVariant",
     "CardSummary",
     "CharacterInvariantIssue",
-    "CharacterMigration",
     "CharacterRecord",
     "CreateFormCompletion",
     "CreateFormComponent",
@@ -145,7 +141,6 @@
     "HistoryTokens",
     "HistoryTranslate",
     "HistoryValueFormatter",
-    "LegacyImportContext",
     "LocalizedMessages",
     "MODULE_STATUSES",
     "ModuleCapabilities",
@@ -224,6 +219,6 @@
     "syncOnSource"
   ],
   "registryMethods": ["discardAll", "hasDirty", "register", "saveAll"],
-  "schemaSha256": "3eddb81a830cc401285e6d80ad8417e5f6c13419dcb9af2449ff2f11efa04b7d",
+  "schemaSha256": "229cb42a804240f777832a715ed2a3d08c86cda4a3b25f8052607893383c1520",
   "boundariesSha256": "8e6e741ee51149807980ec77b273ad7591e8e35da8f879e39d2810f08a5ddf76"
 }

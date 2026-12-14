@@ -34,7 +34,7 @@ const host = PLUGIN_API_VERSION.split('.').map(Number) as [
 
 describe('Plugin API: версии', () => {
   it('манифесты объявляют ту версию формата, которую понимает хост', () => {
-    expect(PLUGIN_MANIFEST_VERSION).toBe(2);
+    expect(PLUGIN_MANIFEST_VERSION).toBe(3);
     expect(PLUGIN_API_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
     for (const plugin of gamePlugins) {
       expect(plugin.manifest.manifestVersion, plugin.manifest.id).toBe(

@@ -14,14 +14,12 @@ import { z } from 'zod';
 
 import type { GeneratedPluginRegistration } from '@/games/plugin-api';
 import { listGameModules, listGamePlugins } from '@/games/registry';
-import { API_VERSION } from '@/lib/api-version';
 
 /**
  * ─── LANDMARK: SHEET SCHEMAS FROM PLUGINS ──────────────────────────────────
  * Поля листа описывает плагин (`GameModule.schema`, zod), поэтому спека
- * собирается из тех же схем, а не из ручного списка: раньше `Character`
- * требовал `gameSystem`/`characterClass`/`backstory`/`notes`/`questLog`, хотя
- * `POST {systemId, name}` возвращал `201`.
+ * собирается из тех же схем, а не из ручного списка: `Character` не требует
+ * полей, которых не требует `POST {systemId, name}`.
  *
  * `io: 'output'` — документ на диске (сервер заполнил всё), `io: 'input'` —
  * форма запроса (только то, что клиент обязан прислать).
@@ -86,20 +84,10 @@ export const jsonBody = (schema: unknown, required = true) => ({
 });
 
 /**
- * Значения для схем берутся из реестра и манифестов (этап 2): новая игра
- * появляется в OpenAPI без правок этого файла, а legacy-имена `gameSystem` —
- * из `plugin.json#aliases`.
+ * Значения для схем берутся из реестра и манифестов: новая игра появляется в
+ * OpenAPI без правок этого файла. Дискриминант листа — только `systemId`.
  */
 export const SYSTEM_IDS = listGameModules().map((gameModule) => gameModule.id);
-export const GAME_SYSTEM_NAMES = [
-  ...new Set(
-    listGamePlugins().flatMap((plugin) =>
-      (plugin.manifest.aliases ?? [])
-        .map((alias) => alias.gameSystem)
-        .filter((value): value is string => Boolean(value)),
-    ),
-  ),
-];
 export const GAME_TITLES = [
   ...new Map(
     listGamePlugins().map((plugin) => [

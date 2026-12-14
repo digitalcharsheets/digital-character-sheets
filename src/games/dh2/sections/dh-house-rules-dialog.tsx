@@ -38,7 +38,7 @@ export function DhHouseRulesDialog({
   const { t } = useTranslation();
 
   const character = getCharacter(characterId) as DH2Character | undefined;
-  const isDarkHeresy = character?.gameSystem === 'Dark Heresy';
+  const isDarkHeresy = character?.systemId === 'dh2';
 
   const [newRuleName, setNewRuleName] = React.useState('');
   const [newRuleDesc, setNewRuleDesc] = React.useState('');
@@ -77,7 +77,7 @@ export function DhHouseRulesDialog({
     onOpenChange(false);
   };
 
-  // Hard guard: this dialog must NEVER render for a DnD character
+  // Диалог домашних правил рендерится только для листа dh2.
   if (!character || !isDarkHeresy) {
     return null;
   }

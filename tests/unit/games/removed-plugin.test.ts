@@ -35,7 +35,6 @@ describe('игра удалена, листы остались', () => {
     ...makeCharacter('dnd5e', { id: 'ghost-1', userId: 'ghost-user' }),
     name: 'Ghost of a Removed Game',
     systemId: 'removed-game',
-    gameSystem: 'Removed Game',
   };
 
   beforeEach(async () => {
@@ -55,7 +54,7 @@ describe('игра удалена, листы остались', () => {
     removeDir(dataDir);
   });
 
-  it('не угадывает редакцию по legacy-полям, если плагина нет', () => {
+  it('не угадывает редакцию, если плагина нет', () => {
     expect(resolveCharacterSystemId(character)).toBeUndefined();
     expect(getCharacterModule(character)).toBeUndefined();
   });
@@ -90,7 +89,6 @@ describe('игра удалена, листы остались', () => {
     expect(body.name).toBe('Ghost of a Removed Game');
     expect(body.systemId).toBe('removed-game');
     expect(body.userId).toBeUndefined();
-    expect(body.migratedFrom).toBeUndefined();
   });
 
   it('бэкап всех листов тоже не падает', async () => {

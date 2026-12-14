@@ -21,12 +21,13 @@ import {
 import { sha256 } from '@tests/support/hash';
 
 /**
- * Шаблон профиля v4 (src/lib/user-schema.ts).
+ * Шаблон профиля текущей версии (src/lib/user-schema.ts).
  *
- * Покрыто: нормализация старого user.json в памяти и на диске (роль,
- * блокировка, даты, schemaVersion, email→username), роль tester и
- * неизвестные роли, идемпотентность startup-проверки, пропуск битых
- * каталогов и отсутствующий passwordHash.
+ * Покрыто: нормализация профиля текущей версии в памяти и на диске (роль,
+ * блокировка, даты, язык, порядок карточек), сохранение текущих необязательных
+ * полей, отказ нормализовать профили старой и более новой версии,
+ * идемпотентность startup-проверки, пропуск битых каталогов и отсутствующий
+ * passwordHash.
  */
 
 let dataDir: string;
@@ -39,18 +40,40 @@ afterEach(() => {
   removeDir(dataDir);
 });
 
+const CREATED_AT = '2025-01-01T00:00:00.000Z';
+
+/** Полный профиль текущей версии: нормализация такого файла — no-op. */
+function currentProfile(
+  uid: string,
+  username: string,
+  extra: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    schemaVersion: USER_SCHEMA_VERSION,
+    uid,
+    username,
+    displayName: 'Hero',
+    passwordHash: sha256('pass-one-1234'),
+    role: 'user',
+    isBlocked: false,
+    emailOtpEnabled: false,
+    createdAt: CREATED_AT,
+    updatedAt: CREATED_AT,
+    ...extra,
+  };
+}
+
 describe('normalizeUserProfiles', () => {
-  it('дополняет профиль v2 ролями, блокировкой и версией схемы', async () => {
+  it('дополняет профиль текущей версии ролью, блокировкой и почтовым OTP', async () => {
     const uid = newUid();
-    const createdAt = '2025-01-02T03:04:05.000Z';
     const paths = writeUserProfile(dataDir, uid, {
-      schemaVersion: 2,
+      schemaVersion: USER_SCHEMA_VERSION,
       uid,
-      username: 'Legacy@Example.com',
-      displayName: 'Legacy Hero',
+      username: 'Hero@Example.COM',
+      displayName: 'Hero',
       passwordHash: sha256('pass-one-1234'),
-      createdAt,
-      updatedAt: createdAt,
+      createdAt: CREATED_AT,
+      updatedAt: CREATED_AT,
     });
 
     const report = await normalizeUserProfiles();
@@ -63,29 +86,27 @@ describe('normalizeUserProfiles', () => {
       schemaVersion: USER_SCHEMA_VERSION,
       uid,
       // Логин — ключ индекса, поэтому нормализуется в нижний регистр.
-      username: 'legacy@example.com',
-      displayName: 'Legacy Hero',
+      username: 'hero@example.com',
+      displayName: 'Hero',
       passwordHash: sha256('pass-one-1234'),
       role: 'user',
       isBlocked: false,
-      createdAt,
-      updatedAt: createdAt,
+      emailOtpEnabled: false,
+      createdAt: CREATED_AT,
+      updatedAt: CREATED_AT,
     });
   });
 
-  it('сохраняет роль tester при миграции v3 → v4', async () => {
+  it('сохраняет роль tester при нормализации текущей версии', async () => {
     const uid = newUid();
-    const paths = writeUserProfile(dataDir, uid, {
-      schemaVersion: 3,
+    const paths = writeUserProfile(
+      dataDir,
       uid,
-      username: 'tester',
-      displayName: 'Tester',
-      passwordHash: sha256('pass-one-1234'),
-      role: 'tester',
-      isBlocked: false,
-      createdAt: '2025-01-01T00:00:00.000Z',
-      updatedAt: '2025-01-01T00:00:00.000Z',
-    });
+      currentProfile(uid, 'tester', { role: 'tester' }),
+    );
+    const raw = readJson(paths.userFile);
+    delete raw.isBlocked;
+    fs.writeFileSync(paths.userFile, JSON.stringify(raw));
 
     const report = await normalizeUserProfiles();
     expect(report.updated).toBe(1);
@@ -93,56 +114,42 @@ describe('normalizeUserProfiles', () => {
 
     const stored = readJson(paths.userFile);
     expect(stored.role).toBe('tester');
+    expect(stored.isBlocked).toBe(false);
     expect(stored.schemaVersion).toBe(USER_SCHEMA_VERSION);
     expect((await readStoredUser(uid))?.role).toBe('tester');
   });
 
   it('неизвестную роль нормализует в user', async () => {
     const uid = newUid();
-    const paths = writeUserProfile(dataDir, uid, {
-      schemaVersion: 3,
+    const paths = writeUserProfile(
+      dataDir,
       uid,
-      username: 'strange',
-      displayName: 'Strange',
-      passwordHash: sha256('pass-one-1234'),
-      role: 'superuser',
-    });
+      currentProfile(uid, 'strange', { role: 'superuser' }),
+    );
 
     await normalizeUserProfiles();
     expect(readJson(paths.userFile).role).toBe('user');
   });
 
-  it('читает legacy-поле email как логин и подставляет displayName', async () => {
+  it('подставляет displayName из логина, если имя пустое', async () => {
     const uid = newUid();
-    const paths = writeUserProfile(dataDir, uid, {
-      schemaVersion: 1,
-      email: 'Old@Example.com',
-      passwordHash: sha256('pass-one-1234'),
-    });
+    const paths = writeUserProfile(
+      dataDir,
+      uid,
+      currentProfile(uid, 'player@table.ru', { displayName: '   ' }),
+    );
 
     const report = await normalizeUserProfiles();
     expect(report.updated).toBe(1);
-
-    const stored = readJson(paths.userFile);
-    expect(stored.username).toBe('old@example.com');
-    expect(stored.displayName).toBe('old');
-    expect(stored.role).toBe('user');
-    expect(stored.isBlocked).toBe(false);
-    expect(stored.schemaVersion).toBe(USER_SCHEMA_VERSION);
-    expect(stored.createdAt).toBeTruthy();
-    expect(stored.updatedAt).toBe(stored.createdAt);
-    // Старое поле не удаляем: это чужие данные, которые мы не теряем.
-    expect(stored.email).toBe('Old@Example.com');
+    expect(readJson(paths.userFile).displayName).toBe('player');
   });
 
   it('сохраняет дату создания из mtime, а не «сегодня»', async () => {
     const uid = newUid();
-    const paths = writeUserProfile(dataDir, uid, {
-      uid,
-      username: 'dated',
-      displayName: 'Dated',
-      passwordHash: sha256('pass-one-1234'),
-    });
+    const profile = currentProfile(uid, 'dated');
+    delete profile.createdAt;
+    delete profile.updatedAt;
+    const paths = writeUserProfile(dataDir, uid, profile);
     const past = new Date('2024-03-04T05:06:07.000Z');
     fs.utimesSync(paths.userFile, past, past);
 
@@ -155,52 +162,20 @@ describe('normalizeUserProfiles', () => {
 
   it('идемпотентна: второй запуск ничего не переписывает', async () => {
     const uid = newUid();
-    writeUserProfile(dataDir, uid, {
-      uid,
-      username: 'stable',
-      displayName: 'Stable',
-      passwordHash: sha256('pass-one-1234'),
-    });
+    const profile = currentProfile(uid, 'stable');
+    delete profile.isBlocked;
+    writeUserProfile(dataDir, uid, profile);
 
     expect((await normalizeUserProfiles()).updated).toBe(1);
     const second = await normalizeUserProfiles();
     expect(second.updated).toBe(0);
   });
 
-  it('не понижает schemaVersion более нового профиля', async () => {
-    const uid = newUid();
-    const futureVersion = USER_SCHEMA_VERSION + 1;
-    const paths = writeUserProfile(dataDir, uid, {
-      schemaVersion: futureVersion,
-      uid,
-      username: 'future',
-      displayName: 'Future',
-      passwordHash: sha256('pass-one-1234'),
-      role: 'user',
-      isBlocked: false,
-      createdAt: '2025-01-01T00:00:00.000Z',
-      updatedAt: '2025-01-01T00:00:00.000Z',
-    });
-
-    // Более свежий инстанс мог дописать поля: понижать версию нельзя.
-    const report = await normalizeUserProfiles();
-    expect(report.updated).toBe(0);
-    expect(readJson(paths.userFile).schemaVersion).toBe(futureVersion);
-  });
-
   it('не выдумывает passwordHash, но сообщает о нём', async () => {
     const uid = newUid();
-    const paths = writeUserProfile(dataDir, uid, {
-      schemaVersion: USER_SCHEMA_VERSION,
-      uid,
-      username: 'nopass',
-      displayName: 'No Pass',
-      role: 'user',
-      isBlocked: false,
-      emailOtpEnabled: false,
-      createdAt: '2025-01-01T00:00:00.000Z',
-      updatedAt: '2025-01-01T00:00:00.000Z',
-    });
+    const profile = currentProfile(uid, 'nopass');
+    delete profile.passwordHash;
+    const paths = writeUserProfile(dataDir, uid, profile);
 
     const report = await normalizeUserProfiles();
     expect(report.updated).toBe(0);
@@ -211,14 +186,53 @@ describe('normalizeUserProfiles', () => {
     expect(readJson(paths.userFile).passwordHash).toBeUndefined();
   });
 
+  it('сохраняет текущие необязательные поля и неизвестные ключи', async () => {
+    const uid = newUid();
+    const paths = writeUserProfile(
+      dataDir,
+      uid,
+      currentProfile(uid, 'keeper', {
+        language: 'ru',
+        characterOrder: ['char-1', 'char-2'],
+        contactEmail: 'keeper@example.com',
+        contactEmailVerifiedAt: '2025-02-01T00:00:00.000Z',
+        contactEmailStatus: 'ok',
+        contactEmailSource: 'login-registration',
+        mustChangePassword: true,
+        lastLoginAt: '2025-03-01T00:00:00.000Z',
+        email: 'legacy@example.com',
+        originalFirebaseId: 'firebase-1',
+        migratedFromUid: 'old-uid',
+        migratedAt: '2025-01-01T00:00:00.000Z',
+      }),
+    );
+
+    const report = await normalizeUserProfiles();
+    expect(report.updated).toBe(0);
+    expect(report.issues).toEqual([]);
+
+    const stored = readJson(paths.userFile);
+    expect(stored).toMatchObject({
+      language: 'ru',
+      characterOrder: ['char-1', 'char-2'],
+      contactEmail: 'keeper@example.com',
+      contactEmailVerifiedAt: '2025-02-01T00:00:00.000Z',
+      contactEmailStatus: 'ok',
+      contactEmailSource: 'login-registration',
+      mustChangePassword: true,
+      lastLoginAt: '2025-03-01T00:00:00.000Z',
+    });
+    // Удалённые из схемы ключи не вычищаются нормализацией: их убирает
+    // скрипт обновления данных.
+    expect(stored.email).toBe('legacy@example.com');
+    expect(stored.originalFirebaseId).toBe('firebase-1');
+    expect(stored.migratedFromUid).toBe('old-uid');
+    expect(stored.migratedAt).toBe('2025-01-01T00:00:00.000Z');
+  });
+
   it('пропускает битый user.json и каталоги не-UUID', async () => {
     const goodUid = newUid();
-    writeUserProfile(dataDir, goodUid, {
-      uid: goodUid,
-      username: 'good',
-      displayName: 'Good',
-      passwordHash: sha256('pass-one-1234'),
-    });
+    writeUserProfile(dataDir, goodUid, currentProfile(goodUid, 'good'));
 
     const brokenUid = newUid();
     const brokenPaths = userPaths(dataDir, brokenUid);
@@ -234,7 +248,7 @@ describe('normalizeUserProfiles', () => {
 
     const report = await normalizeUserProfiles();
     expect(report.total).toBe(1);
-    expect(report.updated).toBe(1);
+    expect(report.updated).toBe(0);
     expect(report.issues.some((issue) => issue.includes(brokenUid))).toBe(true);
     expect(report.issues.some((issue) => issue.includes('not-a-uid'))).toBe(
       true,
@@ -247,12 +261,11 @@ describe('normalizeUserProfiles', () => {
 
   it('readStoredUser нормализует в памяти, не трогая файл', async () => {
     const uid = newUid();
-    const paths = writeUserProfile(dataDir, uid, {
+    const paths = writeUserProfile(
+      dataDir,
       uid,
-      username: 'ReadOnly',
-      displayName: 'Read Only',
-      passwordHash: sha256('pass-one-1234'),
-    });
+      currentProfile(uid, 'ReadOnly'),
+    );
     const before = fs.readFileSync(paths.userFile, 'utf8');
 
     const user = await readStoredUser(uid);
@@ -266,50 +279,28 @@ describe('normalizeUserProfiles', () => {
   });
 });
 
-describe('язык профиля (v6)', () => {
-  it('переносит выбранный язык через миграцию v5 → v6', async () => {
+describe('язык и порядок карточек профиля', () => {
+  it('нормализует регион и регистр языка', async () => {
     const uid = newUid();
-    const paths = writeUserProfile(dataDir, uid, {
-      schemaVersion: 5,
+    const paths = writeUserProfile(
+      dataDir,
       uid,
-      username: 'russian-user',
-      displayName: 'Russian User',
-      passwordHash: sha256('pass-one-1234'),
-      language: 'ru',
-    });
+      currentProfile(uid, 'region-user', { language: 'RU-ru' }),
+    );
 
     const report = await normalizeUserProfiles();
     expect(report.updated).toBe(1);
-
-    const stored = readJson(paths.userFile);
-    expect(stored.schemaVersion).toBe(USER_SCHEMA_VERSION);
-    expect(stored.language).toBe('ru');
-    expect((await readStoredUser(uid))?.language).toBe('ru');
-  });
-
-  it('нормализует регион и регистр значения', async () => {
-    const uid = newUid();
-    const paths = writeUserProfile(dataDir, uid, {
-      uid,
-      username: 'region-user',
-      displayName: 'Region User',
-      passwordHash: sha256('pass-one-1234'),
-      language: 'RU-ru',
-    });
-
-    await normalizeUserProfiles();
     expect(readJson(paths.userFile).language).toBe('ru');
+    expect((await readStoredUser(uid))?.language).toBe('ru');
   });
 
   it('снимает неизвестный язык, не навязывая умолчание', async () => {
     const uid = newUid();
-    const paths = writeUserProfile(dataDir, uid, {
+    const paths = writeUserProfile(
+      dataDir,
       uid,
-      username: 'german-user',
-      displayName: 'German User',
-      passwordHash: sha256('pass-one-1234'),
-      language: 'de',
-    });
+      currentProfile(uid, 'german-user', { language: 'de' }),
+    );
 
     await normalizeUserProfiles();
 
@@ -318,17 +309,34 @@ describe('язык профиля (v6)', () => {
     expect((await readStoredUser(uid))?.language).toBeUndefined();
   });
 
-  it('не добавляет язык старому профилю: выбор остаётся за cookie', async () => {
+  it('не добавляет язык профилю без выбора: он остаётся за cookie', async () => {
     const uid = newUid();
-    const paths = writeUserProfile(dataDir, uid, {
-      schemaVersion: 2,
+    const paths = writeUserProfile(
+      dataDir,
       uid,
-      username: 'old-user',
-      displayName: 'Old User',
-      passwordHash: sha256('pass-one-1234'),
-    });
+      currentProfile(uid, 'no-lang'),
+    );
 
-    await normalizeUserProfiles();
+    const report = await normalizeUserProfiles();
+    expect(report.updated).toBe(0);
     expect(readJson(paths.userFile)).not.toHaveProperty('language');
+  });
+
+  it('очищает порядок карточек от невалидных id и дублей', async () => {
+    const uid = newUid();
+    const paths = writeUserProfile(
+      dataDir,
+      uid,
+      currentProfile(uid, 'ordered', {
+        characterOrder: ['char-1', 42, 'char-1', '../bad', 'char-2'],
+      }),
+    );
+
+    const report = await normalizeUserProfiles();
+    expect(report.updated).toBe(1);
+    expect(readJson(paths.userFile).characterOrder).toEqual([
+      'char-1',
+      'char-2',
+    ]);
   });
 });

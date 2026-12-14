@@ -23,7 +23,7 @@
 export const PLUGIN_API_VERSION = '2.0.0';
 
 /** Версия формата манифеста, которую понимает и хост, и генератор. */
-export const PLUGIN_MANIFEST_VERSION = 2;
+export const PLUGIN_MANIFEST_VERSION = 3;
 
 /**
  * Формы диапазона `pluginApi`, которые хост понимает осознанно.

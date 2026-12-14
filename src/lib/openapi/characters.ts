@@ -1,6 +1,5 @@
 import {
   errorResponse,
-  GAME_SYSTEM_NAMES,
   jsonBody,
   jsonResponse,
   paramRef,
@@ -17,7 +16,7 @@ export const charactersPaths = {
       operationId: 'listCharacters',
       summary: 'List own character sheets',
       description:
-        'With `view=summary` returns only card fields (`id`, `name`, `systemId`, `updatedAt`); without it the full sheets are returned, including the server-owned `rev` (`0` for a legacy file). The list follows the order saved by `PUT /api/characters/order`; with no saved order, the most recently modified sheet comes first. The response carries an `ETag` and `Cache-Control: private, no-cache`: a repeated GET with a matching `If-None-Match` answers `304` without a body.',
+        'With `view=summary` returns only card fields (`id`, `name`, `systemId`, `updatedAt`); without it the full sheets are returned, including the server-owned `rev` (`0` for a file without the field). The list follows the order saved by `PUT /api/characters/order`; with no saved order, the most recently modified sheet comes first. The response carries an `ETag` and `Cache-Control: private, no-cache`: a repeated GET with a matching `If-None-Match` answers `304` without a body.',
       parameters: [
         {
           name: 'view',
@@ -99,7 +98,7 @@ export const charactersPaths = {
       operationId: 'getCharacter',
       summary: 'Read one character sheet',
       description:
-        'Returns the stored sheet, including the server-owned `rev` (`0` for a legacy file without the field). The `ETag` hashes the body **without** `rev`, so a manual file edit or a restore from a backup changes the validator even when the counter did not move. `Cache-Control: private, no-cache`; a matching `If-None-Match` answers `304` without a body. Sub-paths (`/history`, `/share`, `/archive`) stay `no-store`.',
+        'Returns the stored sheet, including the server-owned `rev` (`0` for a file without the field). The `ETag` hashes the body **without** `rev`, so a manual file edit or a restore from a backup changes the validator even when the counter did not move. `Cache-Control: private, no-cache`; a matching `If-None-Match` answers `304` without a body. Sub-paths (`/history`, `/share`, `/archive`) stay `no-store`.',
       parameters: [paramRef('CharacterId')],
       responses: {
         200: jsonResponse('The stored sheet.', ref('Character')),
@@ -658,7 +657,8 @@ export const charactersSchemas = {
         type: 'string',
         enum: SYSTEM_IDS,
         nullable: true,
-        description: 'Machine edition id, or null for a legacy sheet.',
+        description:
+          'Machine edition id, or null when the plugin is not installed or `systemId` is missing.',
       },
       updatedAt: {
         type: 'string',
@@ -760,8 +760,8 @@ export const charactersSchemas = {
       '`Sheet_<systemId>` (zod schema of the plugin, converted to JSON Schema), ' +
       'and `schemaVersion` belongs to that plugin. Server-owned `id`/`userId`/' +
       '`rev` are allowed in addition because plugin schemas are loose objects. ' +
-      '`rev` is the content counter: 0 for a legacy file, +1 for every accepted ' +
-      'write; clients never send it.',
+      '`rev` is the content counter: 0 for a file without it, +1 for every ' +
+      'accepted write; clients never send it.',
     properties: {
       rev: {
         type: 'integer',
@@ -775,17 +775,12 @@ export const charactersSchemas = {
   CharacterInput: {
     type: 'object',
     description:
-      'Validated against the edition schema (`module.schema`). Server-owned fields (`id`, `userId`, `systemId`) and fields outside the schema are ignored, missing fields are filled from the edition defaults, so only `systemId` (or a legacy alias) and `name` are effectively required; a payload that does not match the schema is rejected with `400` and a list of `issues`. Per-edition field sets: `SheetInput_<systemId>`. Maximum body size: 1 MiB (`413`).',
+      'Validated against the edition schema (`module.schema`). Server-owned fields (`id`, `userId`, `systemId`) and fields outside the schema are ignored, missing fields are filled from the edition defaults, so only `systemId` and `name` are effectively required; a payload that does not match the schema is rejected with `400` and a list of `issues`. Per-edition field sets: `SheetInput_<systemId>`. Maximum body size: 1 MiB (`413`).',
     properties: {
       systemId: {
         type: 'string',
         enum: SYSTEM_IDS,
         description: 'Machine game/edition id; discriminant of the sheet.',
-      },
-      gameSystem: {
-        type: 'string',
-        enum: GAME_SYSTEM_NAMES,
-        description: 'Legacy mirror of systemId; `systemId` is preferred.',
       },
       name: { type: 'string', minLength: 1 },
     },

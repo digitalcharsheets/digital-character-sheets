@@ -16,7 +16,8 @@ sections the guest may see.
 - One active link per sheet. Creating a new link revokes the previous one.
 - The token is a bearer credential: anyone with the URL can view the sheet.
 - The token is 32 random bytes (43 base64url characters). Only its SHA-256 is
-  stored in `<data-dir>/shares.json`.
+  stored in `<data-dir>/shares.json` (schema v1; the reader requires
+  `version: 1`).
 - The token is returned **once** by `POST /api/characters/{id}/share`. It cannot
   be recovered later; if it is lost, issue a new link (the old one stops
   working).

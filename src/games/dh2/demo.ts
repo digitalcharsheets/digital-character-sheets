@@ -1,6 +1,7 @@
 import type { DH2CharacterDraft } from './defaults';
 import { deriveAptitudes } from './dh2e-aptitudes';
 import { movementFromAgility } from './movement';
+import { DH2_SCHEMA_VERSION } from './schema-version';
 import type { DarkHeresyStatUpgrade } from './types';
 
 /**
@@ -13,7 +14,7 @@ export function createDh2Demo(): DH2CharacterDraft {
     name: 'Interrogator Vane',
     characterClass: 'warrior',
     systemId: 'dh2',
-    gameSystem: 'Dark Heresy',
+    schemaVersion: DH2_SCHEMA_VERSION,
     backstory:
       'A dedicated servant of the Inquisition, rooting out heresy in the underhive.',
     notes: 'Demo character for preview purposes.',

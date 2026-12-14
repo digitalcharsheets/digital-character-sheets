@@ -7,18 +7,15 @@ import dh1En from '@/games/dh1/i18n/en.json';
 import dh1Ru from '@/games/dh1/i18n/ru.json';
 import { normalizeDh1 } from '@/games/dh1/normalize';
 import { dh1CharacterSchema } from '@/games/dh1/schema';
-import { DH1_SCHEMA_VERSION } from '@/games/dh1/schema-version';
 import type { GameExportConfig } from '@/games/types';
 
 /**
  * ─── LANDMARK: DH1 CONDITIONS TESTS ──────────────────────────────────────
- * Состояния Безумия/Порчи 1e: миграция переносит текстовые
- * mutations/disorders/defilements в структурированные `conditions` без
- * потерь, повторная нормализация не дублирует элементы, а JSON/Excel-экспорт
- * показывают подписи, а не коды.
+ * Состояния Безумия/Порчи 1e хранятся структурными записями `conditions`.
+ * Нормализация сохраняет и валидирует их форму, не дублирует элементы, а
+ * JSON/Excel-экспорт показывают подписи, а не коды.
  *
- * Проверки 1e живут рядом с редакцией: состояния DH1 переносит своя
- * миграция, dh2 к этой проверке не причастен.
+ * Проверки 1e живут рядом с редакцией: dh2 к этой проверке не причастен.
  */
 
 const EXPORT_ALL: GameExportConfig = {
@@ -35,10 +32,6 @@ const EXPORT_ALL: GameExportConfig = {
   includeCustomHouseRules: true,
 };
 
-/**
- * Полный лист 1e собирает фабрика редакции; тест добавляет только поля,
- * которые проверяет.
- */
 function baseDh1(overrides: Record<string, unknown> = {}) {
   return {
     id: 'dh1-fixture',
@@ -59,40 +52,42 @@ function baseDh1(overrides: Record<string, unknown> = {}) {
     skinColor: '',
     hairColor: '',
     eyeColor: '',
-    alternatePath: null,
-    advancedPath: null,
     criticalConditions: [],
     fatigue1st: { current: 0 },
     ...overrides,
   };
 }
 
-/** Legacy-лист DH1 с текстовыми состояниями, которые переносит миграция. */
-function legacyDh1(): Record<string, unknown> {
+/** Лист с готовыми структурными состояниями (как их пишет лист 1e). */
+function sheetWithConditions(): Record<string, unknown> {
   return baseDh1({
     systemId: 'dh1',
-    name: 'Legacy',
-    mutations: [
-      { id: 'm1', name: 'Третья рука', notes: 'Скрывает' },
-      { id: 'm2', name: 'Жабры' },
+    name: 'Acolyte Vex',
+    conditions: [
+      {
+        id: 'm1',
+        kind: 'mutation',
+        name: 'Третья рука',
+        notes: 'Скрывает',
+        source: 'legacy',
+      },
+      { id: 'm2', kind: 'mutation', name: 'Жабры', source: 'manual' },
+      {
+        id: 'd1',
+        kind: 'disorder',
+        name: 'Фобия',
+        effect: 'Фобия',
+        source: 'legacy',
+      },
     ],
-    insanityDetails: {
-      degree: '2',
-      traumaModifier: '1',
-      disorders: 'Фобия\nПаранойя',
-      severity: '3',
-    },
-    corruptionDetails: {
-      degree: '1',
-      test: 'Провален',
-      defilements: 'Шёпот; Печать',
-    },
   });
 }
 
 describe('состояния Безумия/Порчи', () => {
-  it('DH1: миграция переносит mutations/disorders/defilements без потерь', () => {
-    const { character } = normalizeDh1(legacyDh1(), { applyDefaults: true });
+  it('DH1: структурные conditions сохраняются без изменений', () => {
+    const { character } = normalizeDh1(sheetWithConditions(), {
+      applyDefaults: true,
+    });
     const conditions = character.conditions ?? [];
 
     expect(
@@ -101,31 +96,21 @@ describe('состояния Безумия/Порчи', () => {
       ['mutation', 'Третья рука'],
       ['mutation', 'Жабры'],
       ['disorder', 'Фобия'],
-      ['disorder', 'Паранойя'],
-      ['corruption', 'Шёпот'],
-      ['corruption', 'Печать'],
     ]);
-    expect(conditions.every((entry) => entry.source === 'legacy')).toBe(true);
     expect(conditions[0].notes).toBe('Скрывает');
+    expect(conditions[0].source).toBe('legacy');
     expect(conditions[2].effect).toBe('Фобия');
-
-    // Исходные поля не удаляются: degree/trauma/test и старые тексты на месте.
-    expect(character.mutations).toHaveLength(2);
-    expect(character.insanityDetails?.disorders).toBe('Фобия\nПаранойя');
-    expect(character.insanityDetails?.degree).toBe('2');
-    expect(character.corruptionDetails?.test).toBe('Провален');
-    expect(character.corruptionDetails?.defilements).toBe('Шёпот; Печать');
   });
 
   it('DH1: повторная нормализация не дублирует состояния', () => {
-    const first = normalizeDh1(legacyDh1(), { applyDefaults: true });
+    const first = normalizeDh1(sheetWithConditions(), { applyDefaults: true });
     const second = normalizeDh1(
       first.character as unknown as Record<string, unknown>,
       { applyDefaults: true },
     );
 
     expect(second.character.conditions).toEqual(first.character.conditions);
-    expect(second.character.conditions).toHaveLength(6);
+    expect(second.character.conditions).toHaveLength(3);
   });
 
   it('DH1: лист без conditions проходит схему и получает пустой массив', () => {
@@ -136,8 +121,25 @@ describe('состояния Безумия/Порчи', () => {
 
     expect(character.conditions).toEqual([]);
     expect(dh1CharacterSchema.parse(character).conditions).toEqual([]);
-    // `conditions` появились в версии 4: тест про аддитивность, не про текущую.
-    expect(DH1_SCHEMA_VERSION).toBeGreaterThanOrEqual(4);
+  });
+
+  it('DH1: посторонние значения в conditions отбрасываются', () => {
+    const { character } = normalizeDh1(
+      baseDh1({
+        systemId: 'dh1',
+        name: 'Мусор',
+        conditions: [
+          'не состояние',
+          { id: 'm1', kind: 'mutation', name: 'Жабры', source: 'manual' },
+        ],
+      }),
+      { applyDefaults: true },
+    );
+
+    expect(character.conditions).toEqual([
+      { id: 'm1', kind: 'mutation', name: 'Жабры', source: 'manual' },
+    ]);
+    expect(() => dh1CharacterSchema.parse(character)).not.toThrow();
   });
 
   it('DH1: имплант и благословение проходят схему и экспорт', () => {
@@ -201,7 +203,9 @@ describe('состояния Безумия/Порчи', () => {
   });
 
   it('DH1: conditions попадают в JSON- и Excel-экспорт', () => {
-    const { character } = normalizeDh1(legacyDh1(), { applyDefaults: true });
+    const { character } = normalizeDh1(sheetWithConditions(), {
+      applyDefaults: true,
+    });
     const translate = (key: string) => key;
 
     const portable = buildDh1PortableJson(character, EXPORT_ALL);

@@ -4,7 +4,13 @@ import {
   GET as joinPreview,
   POST as joinRoute,
 } from '@/app/api/parties/join/route';
-import { createParty, issueInvite, readPartyRecord } from '@/lib/parties';
+import {
+  createParty,
+  hashInviteCode,
+  issueInvite,
+  readPartyRecord,
+  updateParty,
+} from '@/lib/parties';
 import { resetAuthRateLimits } from '@/lib/security/rate-limit';
 
 import { removeDir, useTempDataDir } from '@tests/support';
@@ -150,6 +156,48 @@ describe('POST /api/parties/join', () => {
     const own = await postJoin({ code: issued.code }, cookieFor(gm.uid).cookie);
     expect(own.status).toBe(200);
     expect(await own.json()).toMatchObject({ alreadyMember: true });
+  });
+
+  it('не принимает прежний случайный общий код', async () => {
+    const gm = await register('join-old-gm');
+    const player = await register('join-old-player');
+    const party = await makeParty(gm.uid, gm.displayName);
+    const oldCode = 'ABCD2345';
+    const oldHash = await hashInviteCode(oldCode);
+    await updateParty(party.id, (current) => ({
+      ...current,
+      invite: {
+        hash: oldHash,
+        createdAt: new Date(NOW).toISOString(),
+        expiresAt: new Date(NOW + 7 * 86_400_000).toISOString(),
+        uses: 0,
+        maxUses: 50,
+      },
+    }));
+
+    // Хэш записи совпадает с хэшем кода, но запись не производная от стола:
+    // превью и вступление отвечают так же, как на несуществующий код.
+    const preview = await joinPreview(
+      new Request(
+        `http://localhost/api/parties/join?code=${encodeURIComponent(oldCode)}`,
+        { headers: { cookie: cookieFor(player.uid).cookie } },
+      ),
+    );
+    expect(preview.status).toBe(404);
+
+    const joined = await postJoin(
+      { code: oldCode },
+      cookieFor(player.uid).cookie,
+    );
+    expect(joined.status).toBe(404);
+    expect(await joined.json()).toMatchObject({
+      success: false,
+      reason: 'not_found',
+    });
+
+    const after = (await readPartyRecord(party.id))!;
+    expect(after.invite?.uses).toBe(0);
+    expect(after.members).toHaveLength(party.members.length);
   });
 
   it('после 10 попыток отвечает 429 с Retry-After', async () => {

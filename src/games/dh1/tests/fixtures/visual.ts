@@ -14,7 +14,7 @@ import type { DH1Character } from '../../types';
 
 export const dhCharacter: Omit<DH1Character, 'id' | 'userId'> = {
   systemId: 'dh1',
-  gameSystem: 'Dark Heresy',
+  schemaVersion: 11,
   name: 'Lucius Varn',
   characterClass: 'Adept',
   homeWorld: 'Imperial World',
@@ -35,8 +35,7 @@ export const dhCharacter: Omit<DH1Character, 'id' | 'userId'> = {
   experience: 2500,
   totalExpSpent: 2200,
   experienceLog: [],
-  alternatePath: null,
-  advancedPath: null,
+  rankChoices: {},
   backstory:
     'A junior savant of the Ordo Calixis, Lucius catalogues heresy for a living ' +
     'and has learned to distrust anything that catalogues too easily.',

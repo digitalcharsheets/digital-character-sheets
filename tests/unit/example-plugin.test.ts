@@ -7,6 +7,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { CURRENT_SCHEMA_VERSION, PLUGIN_API_VERSION } from '@/games/plugin-api';
 import { gamePlugins } from '@/games/registry';
 
+import {
+  cleanupTempDirs,
+  loadPluginGenerator,
+} from '@tests/support/plugin-generator';
+
 import * as example from '../fixtures/example-plugin';
 import exampleEn from '../fixtures/example-plugin/i18n/en.json';
 import exampleRu from '../fixtures/example-plugin/i18n/ru.json';
@@ -41,19 +46,11 @@ type Generator = {
   }): string[];
 };
 
-let cached: Promise<Generator> | undefined;
-function generator(): Promise<Generator> {
-  cached ??= import('../../scripts/plugins/generate.mjs').then(
-    (module) => module as unknown as Generator,
-  );
-  return cached;
-}
+const generator = () => loadPluginGenerator<Generator>();
 
 const tempDirs: string[] = [];
 afterEach(() => {
-  for (const dir of tempDirs.splice(0)) {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
+  cleanupTempDirs(tempDirs);
 });
 
 /** Копирует фикстуру как настоящую папку плагина во временный src/games. */

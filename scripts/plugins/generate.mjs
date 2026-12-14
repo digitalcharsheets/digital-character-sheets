@@ -13,7 +13,7 @@
  *    3. проверяет уникальность `id`/`order`, совпадение `game`-блока у
  *       редакций одного семейства и совместимость `pluginApi`;
  *    4. проверяет, что все точки входа (`index.ts#export`, sheet/i18n-файлы,
- *       миграции) существуют и лежат внутри папки плагина;
+ *       шаги миграций) существуют и лежат внутри папки плагина;
  *    5. пишет `registry.generated.ts` (плагины), `i18n.generated.ts` (словари и
  *       метаданные семейств игр) и `games.generated.ts` (список игр).
  *
@@ -81,7 +81,9 @@ export function collectManifests(gamesDir = GAMES_DIR) {
 
 /**
  * Проверка одного плагина: id = имя папки, файлы точек входа существуют,
- * миграции упорядочены и (если заданы) покрывают 1…schemaVersion.
+ * цепочка миграций (если объявлена) начинается от baseline = schemaVersion −
+ * число шагов, идёт подряд по +1 и заканчивается schemaVersion. Пустая
+ * цепочка означает baseline: schemaVersion и есть минимальная читаемая версия.
  *
  * @param {{gamesDir: string, dirName: string, manifest: any}} input
  * @returns {string[]} ошибки (пустой массив — всё хорошо)
@@ -202,35 +204,37 @@ export function validatePluginFolder({ gamesDir, dirName, manifest }) {
       );
     }
   }
-  // Гейт: версионированная схема обязана объявлять путь из v1. Пока цепочка
-  // была необязательной, все три плагина жили с `migrations: []` и
-  // `schemaVersion` 2/5/5 — то есть без объявленного пути вообще.
-  if (migrations.length === 0) {
-    if (manifest.schemaVersion > 1) {
+  // Baseline-семантика: пустая цепочка — норма, schemaVersion и есть минимум.
+  // Непустая цепочка описывает будущие шаги от baseline = schemaVersion −
+  // число шагов; первый from обязан быть >= 1, иначе шаги не помещаются в
+  // объявленную версию схемы.
+  if (migrations.length > 0) {
+    const baseline = manifest.schemaVersion - migrations.length;
+    if (baseline < 1) {
       errors.push(
-        `migrations: schemaVersion ${manifest.schemaVersion}, но цепочка пуста — ` +
-          `нужны шаги 1 → ${manifest.schemaVersion}`,
+        `migrations: ${migrations.length} шагов не помещаются в schemaVersion ${manifest.schemaVersion} — ` +
+          'первый шаг должен начинаться с версии >= 1',
       );
-    }
-  } else {
-    let expected = 1;
-    for (const migration of migrations) {
-      if (migration.from !== expected) {
+    } else {
+      let expected = baseline;
+      for (const migration of migrations) {
+        if (migration.from !== expected) {
+          errors.push(
+            `migrations: ожидался шаг с ${expected}, найден с ${migration.from}`,
+          );
+        }
+        if (migration.to !== migration.from + 1) {
+          errors.push(
+            `migrations: шаг ${migration.from} должен вести в ${migration.from + 1}, а не в ${migration.to}`,
+          );
+        }
+        expected = migration.to;
+      }
+      if (expected !== manifest.schemaVersion) {
         errors.push(
-          `migrations: ожидался шаг с ${expected}, найден с ${migration.from}`,
+          `migrations: цепочка заканчивается на ${expected}, а schemaVersion = ${manifest.schemaVersion}`,
         );
       }
-      if (migration.to !== migration.from + 1) {
-        errors.push(
-          `migrations: шаг ${migration.from} должен вести в ${migration.from + 1}, а не в ${migration.to}`,
-        );
-      }
-      expected = migration.to;
-    }
-    if (expected !== manifest.schemaVersion) {
-      errors.push(
-        `migrations: цепочка заканчивается на ${expected}, а schemaVersion = ${manifest.schemaVersion}`,
-      );
     }
   }
 
@@ -1007,25 +1011,15 @@ ${union};
 /**
  * Предупреждения набора: манифест валиден, но описывает контракт не полностью.
  *
- * Сейчас это пустая цепочка миграций при `schemaVersion > 1`: гейт на неё
- * вводится отдельно (этап 4), а до тех пор молчать нельзя — иначе «проверено»
- * означает «проверка не запускалась».
+ * Пустая цепочка миграций — нормальная baseline-конфигурация (schemaVersion и
+ * есть минимальная читаемая версия), поэтому сейчас предупреждений нет.
+ * Функция оставлена точкой расширения для будущих необязательных блоков.
  *
  * @param {{dirName: string, manifest: any}[]} plugins
  * @returns {string[]}
  */
-export function collectWarnings(plugins) {
-  const warnings = [];
-  for (const { dirName, manifest } of plugins) {
-    const steps = (manifest.migrations ?? []).length;
-    if (manifest.schemaVersion > 1 && steps === 0) {
-      warnings.push(
-        `${dirName}: schemaVersion ${manifest.schemaVersion}, но migrations пуст — ` +
-          `цепочки 1 → ${manifest.schemaVersion} нет`,
-      );
-    }
-  }
-  return warnings;
+export function collectWarnings(_plugins) {
+  return [];
 }
 
 /**

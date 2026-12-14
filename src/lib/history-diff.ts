@@ -37,15 +37,14 @@ export interface DiffOptions {
 
 /**
  * Поля, которые не являются содержанием листа: служебные идентификаторы,
- * версия схемы, legacy-зеркало игры и даты квестов. Без этого каждая правка
- * квеста давала бы шум «createdAt/updatedAt изменились».
+ * версия схемы и даты квестов. Без этого каждая правка квеста давала бы шум
+ * «createdAt/updatedAt изменились».
  */
 const IGNORED_KEYS = new Set([
   'id',
   'userId',
   'systemId',
   'schemaVersion',
-  'gameSystem',
   'createdAt',
   'updatedAt',
 ]);

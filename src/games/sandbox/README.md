@@ -11,10 +11,10 @@ contract and SDK are in [plugin-sdk.md](../../../docs/plugin-sdk.md).
 
 ## What it demonstrates
 
-- its own schema, defaults, demo, export/Excel, migrations and i18n
-  (`sandbox.*` keys in its own dictionaries);
+- its own schema, defaults, demo, export/Excel and i18n (`sandbox.*` keys in
+  its own dictionaries);
 - all optional SDK branches: `derive`/`derived`, `import.normalize`/`merge`,
-  `history`, a legacy-import converter and a nested companion
+  `history` and a nested companion
   ([`findEmbedded`/`updateEmbedded`](embedded.ts));
 - a custom React sheet ([`sheet.tsx`](sheet.tsx)) and creation form
   ([`create-form.tsx`](create-form.tsx)), all six UI slots ([`ui.ts`](ui.ts)) and
@@ -56,7 +56,7 @@ with `npm run test:plugin -- sandbox` (or the whole `npm test`):
 - creation and locks — `creation.test.ts`, `field-policy.test.ts`;
 - mechanics — `derive.test.ts`, `export.test.ts`, `history.test.ts`,
   `narrative.test.ts`, `progression.test.ts`, `conditions.test.ts`,
-  `collections.test.ts`, `legacy.test.ts`, `migration-v4.test.ts`;
+  `collections.test.ts`, `embedded.test.ts`;
 - dictionary labels — `i18n-labels.test.ts`.
 
 The plugin has one visual spec,

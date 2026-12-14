@@ -12,7 +12,6 @@ export function createExampleDefaults(
   return {
     name,
     systemId: EXAMPLE_SYSTEM_ID,
-    gameSystem: 'Example Game',
     schemaVersion: PLUGIN_SCHEMA_VERSION,
     rank,
     stats: { might: 10, wits: 10 },

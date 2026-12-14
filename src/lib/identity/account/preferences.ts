@@ -4,7 +4,6 @@ import { normalizeCharacterOrder } from '../../characters';
 import type { Language } from '../../language';
 import {
   readStoredUser,
-  USER_SCHEMA_VERSION,
   writeStoredUser,
   type StoredUser,
 } from '../../user-schema';
@@ -41,7 +40,6 @@ export async function updateUserCharacterOrder(
 
     const updated: StoredUser = {
       ...fresh,
-      schemaVersion: USER_SCHEMA_VERSION,
       characterOrder: normalized,
       updatedAt: new Date().toISOString(),
     };
@@ -69,7 +67,6 @@ export async function updateUserLanguage(
 
     const updated: StoredUser = {
       ...fresh,
-      schemaVersion: USER_SCHEMA_VERSION,
       language,
       updatedAt: new Date().toISOString(),
     };

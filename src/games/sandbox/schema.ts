@@ -63,7 +63,6 @@ export const sandboxCharacterSchema = z.looseObject({
   id: z.string().min(1).max(FIELD_LIMITS.id),
   name: z.string().max(FIELD_LIMITS.name),
   systemId: z.string().optional(),
-  gameSystem: z.string().optional(),
   schemaVersion: z.number().optional(),
   rank: z.string().max(FIELD_LIMITS.short),
   origin: shortString(),

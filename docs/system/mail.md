@@ -59,8 +59,9 @@ and mail use it). `kernel → mail` is zero.
 - The channel is off by default: `mail.enabled` in the instance config switches
   it on, is read once per process and needs a restart to change. Sign-in,
   registration and sheets never depend on it.
-- `contactEmail` is derived from the login or added manually in the profile;
-  the legacy v1/v2 `email` field is a login alias and never a trusted contact.
+- `contactEmail` is copied from an email-looking login at registration or
+  added manually in the profile; the profile has no separate `email` field and
+  the address never authenticates on its own.
 - A verified address is unique: `<data-dir>/index/emails.json` maps it to one
   uid and is updated under the data lock.
 - Verification and reset tokens are single-use, stored hashed, delivered in
@@ -86,8 +87,8 @@ change, notices) and passes the runtime configuration and the profile to the
 mail functions; `admin` reads the queue status and can pause, test and send a
 campaign. The allowed dependency is the kernel only, and the system has no
 outgoing cross-system import today. The background worker is started by the
-boot sequence after the profile normalisation, so the first letter never sees
-a pre-migration profile.
+boot sequence after the data baseline check and profile normalisation, so the
+first letter never sees an old-version profile.
 
 ## Gates and tests
 

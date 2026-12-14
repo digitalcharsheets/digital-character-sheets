@@ -35,7 +35,7 @@ src/games/
     README.md               plugin documentation: sheet, sections, tests
     index.ts                module object + named entry points
     types.ts, schema.ts, schema-version.ts, defaults.ts, demo.ts
-    normalize.ts, merge.ts  legacy normalization + import merge
+    normalize.ts, merge.ts  sheet normalization + import merge
     export.ts, excel.ts, epic-boons.ts, embedded.ts
     i18n/{en,ru}.json       dictionary (keys dnd.* and dnd5e.*)
     create-form.tsx, sheet.tsx, sheet.module.css, fonts.ts
@@ -50,10 +50,10 @@ src/games/
     README.md               plugin documentation: rank graph, editions, tests
     index.ts                module object + named entry points
     types.ts, schemas.ts, schema.ts, schema-version.ts, defaults.ts, demo.ts
-    normalize.ts, merge.ts  legacy normalization + import merge (own copies)
+    normalize.ts, merge.ts  sheet normalization + import merge (own copies)
     capabilities.ts, stats.ts, dh-stats.ts, field-policy.ts
     skill-training.ts, skill-characteristic.ts
-    export.ts, excel.ts, history.ts, legacy-import.ts
+    export.ts, excel.ts, history.ts
     dark-heresy-data.ts, dark-heresy-ranks.ts, divination-i18n.ts
                             hand-written 1e reference data (own copy, D10)
     create-form.tsx, sheet.tsx, sheet.module.css, fonts.ts
@@ -144,8 +144,8 @@ Every module folder has a `plugin.json` (`src/games/plugin.schema.json`):
 
 ```json
 {
-  "manifestVersion": 2,
-  "pluginApi": "^1.0.0",
+  "manifestVersion": 3,
+  "pluginApi": "^2.0.0",
   "id": "dh1",
   "gameId": "darkHeresy",
   "shortCode": "dh1e",
@@ -157,26 +157,20 @@ Every module folder has a `plugin.json` (`src/games/plugin.schema.json`):
   "tags": ["warhammer40k", "d100"],
   "author": "Digital Character Sheets",
   "license": "MIT",
-  "schemaVersion": 6,
+  "schemaVersion": 11,
   "game": {
     "id": "darkHeresy",
     "order": 20,
     "name": { "en": "…", "ru": "…" },
     "description": { "en": "…", "ru": "…" }
   },
-  "dependencies": { "host": "^1.0.0", "plugins": {} },
+  "dependencies": { "host": "^2.0.0", "plugins": {} },
   "entry": { "module": "index.ts#dh1Module" },
   "sheet": { "mode": "custom", "client": "sheet.tsx", "createForm": "create-form.tsx" },
   "i18n": { "en": "i18n/en.json", "ru": "i18n/ru.json" },
   "demo": { "entry": "index.ts#createDemo" },
   "export": { "json": "index.ts#toPortableJson", "excel": "index.ts#buildExcelSections" },
-  "migrations": [
-    { "from": 1, "to": 2, "entry": "index.ts#migrateV1toV2" },
-    { "from": 2, "to": 3, "entry": "index.ts#migrateV2toV3" },
-    { "from": 3, "to": 4, "entry": "index.ts#migrateV3toV4" },
-    { "from": 4, "to": 5, "entry": "index.ts#migrateV4toV5" },
-    { "from": 5, "to": 6, "entry": "index.ts#migrateV5toV6" }
-  ],
+  "migrations": [],
   "tests": { "conformance": ">=1" }
 }
 ```
@@ -191,22 +185,25 @@ Rules:
   differ. `name` and `description` are required on both `en` and `ru`.
 - `order` is unique across all plugins (a duplicate is a generator error), not
   just a sort key; `game.order` is unique per family.
-- `entry.module` is `<file>#<export>`; `demo`/`export`/`migrations` are entry
-  points too. The manifest member must be a real named export — the
-  `plugins-registry` test checks every reference against the module namespace.
+- `entry.module` is `<file>#<export>`; `demo`/`export`/`derive` and migration
+  steps are entry points too. The manifest member must be a real named export —
+  the `plugins-registry` test checks every reference against the module
+  namespace.
 - `dependencies.plugins` is reserved (D14); `pluginApi` (mirrored by `dependencies.host`) is the Plugin
   API range checked by the generator.
 - `pluginApi` is checked against the host version (`^`, `~`, `>=`, exact, `*`).
-- `aliases` maps legacy `gameSystem`/`edition` values to the plugin; the most
-  specific alias wins (`{gameSystem, edition:'2nd'}` beats `{gameSystem}`).
-- `migrations` order is the apply order; the chain must cover
-  `1 → … → schemaVersion` without gaps, and **`schemaVersion > 1` with an empty
-  chain is a manifest error**. Steps point at the module's own functions
-  (`index.ts#migrateV1toV2`); the runner writes a `.bak` before the first
-  migrated rewrite and never overwrites a newer version.
-- `normalize` and `merge` are **required module fields** (SDK v1): the import
-  and legacy-normalization path is the plugin's, not the core's. `ui.slots` and
-  `aliases` are optional; `dependencies.plugins` is reserved (D14).
+- `systemId` is the only sheet discriminant: `aliases` and the
+  `gameSystem`/`edition` resolver are removed, and a sheet without `systemId` or
+  with an unknown id opens read-only (`plugin_missing`) instead of being
+  guessed (ADR 0013, D52).
+- `migrations` is the apply order of future steps. An empty chain
+  (`migrations: []`) is the baseline: `schemaVersion` is the minimum the runtime
+  reads. A non-empty chain starts at `schemaVersion` minus its step count, runs
+  consecutively by one and ends at `schemaVersion`; the generator enforces this.
+  The baseline itself was reached by the offline `data:upgrade` (ADR 0013).
+- `normalize` and `merge` are **required module fields**: the import and
+  normalization path is the plugin's, not the core's. `ui.slots` is optional;
+  `dependencies.plugins` is reserved (D14).
 
 `registry.generated.ts`, `i18n.generated.ts` and `games.generated.ts` are
 produced by `npm run plugins:generate` from the manifests. They are **not
@@ -268,7 +265,7 @@ per-game save handlers out of the page.
 | `defaultStatus` | `published` / `test` / `hidden`; runtime override in the game catalog. |
 | `nameKey`, `descriptionKey` | i18n keys; names are never stored in sheets. |
 | `shortCode` | Locale-independent edition code for the admin character list (`dnd5e`, `dh1e`, `dh2e`); declared in `plugin.json#shortCode` and duplicated in the module, not translated, the full game + edition goes to the tooltip (D29). |
-| `schemaVersion` | Sheet format written by the module: `3` for `dnd5e`, `10` for `dh1`, `8` for `dh2`; manifests declare it and the migration chain ends here. |
+| `schemaVersion` | Sheet format written and read by the module, its baseline minimum: `4` for `dnd5e`, `11` for `dh1`, `9` for `dh2`, `5` for `sandbox`; the manifest declares it and a future migration chain ends here. |
 | `schema` | Zod schema; `ZodType<TCharacter>` makes `tsc` check it against the type. |
 | `i18n` | Declared locales (`en`/`ru` plus optional extras), merged by the core with an en↔ru fallback. |
 | `capabilities` | Fixed feature flags of the module (edition, +30, fatigue field). |
@@ -276,12 +273,11 @@ per-game save handlers out of the page.
 | `createDemo()` | Demo character for `/demo` (no `id`). |
 | `components.loadCreateForm` / `loadSheet` | Lazy UI entry points; the host wraps the sheet in `Suspense` + `ErrorBoundary` and passes a typed `ref: SheetHandle` (`saveAll()`). |
 | `ui` | Optional UI slots (stage 3): `HeaderActions`, `HeaderSubtitle`, `CompactNav`, `BulkEditor`, `CardSummary`, `HouseRulesDialog`. The host renders a neutral fallback when a slot is missing. The tab icon is not a slot: it is generated from `assets/favicon.svg` (see [plugin-layout.md](plugin-layout.md#icons)). |
-| `export.toPortableJson` | JSON field selection for export 3.0. |
+| `export.toPortableJson` | JSON field selection for export 5.0. |
 | `export.buildExcelSections` | Localized Excel sections. |
-| `normalize(raw, options?)` | **Required.** Legacy normalization: remaps fields per edition and (with `applyDefaults`) fills missing structures. The core has no per-game branches. |
+| `normalize(raw, options?)` | **Required.** Normalization of the current sheet: coerces types and (with `applyDefaults`) fills missing structures. The core has no per-game branches. |
 | `merge(target, source, config)` | **Required.** Import merge; the host checks only that both sides are the same edition. |
-| `validate(character)` | **Optional (SDK 1.5).** Cross-field game invariants that the zod schema cannot express; the server calls it after schema/derive and answers `400 invalid_invariant` with `path`/`message`. Pre-existing violations do not block an unrelated save. |
-| `migrations` | Per-module chain; `schemaVersion > 1` requires a non-empty chain `1 → … → schemaVersion`. |
+| `validate(character)` | **Optional.** Cross-field game invariants that the zod schema cannot express; the server calls it after schema/derive and answers `400 invalid_invariant` with `path`/`message`. Pre-existing violations do not block an unrelated save. |
 
 ## Adding a new edition (example: `dh3`)
 
@@ -321,8 +317,8 @@ per-game save handlers out of the page.
 4. **Translations** — the merge in `src/lib/i18n/index.ts` picks the module
    dictionaries up automatically. Add the same keys to `en` and `ru`.
 5. **Data** — the edition owns its normalization: `normalize.ts` (defaults,
-   field remapping) and `merge.ts` (import merge); both are required module
-   fields. Legacy identifiers are declared in `plugin.json#aliases`; the core
+   type coercion) and `merge.ts` (import merge); both are required module
+   fields. The sheet is identified by `systemId` only; the core
    [`src/lib/character-version.ts`](../src/lib/character-version.ts) only
    orchestrates. Never drop fields silently: move values into `notes` and
    return them as warnings.
@@ -340,7 +336,7 @@ per-game save handlers out of the page.
      enough — use it as the template (`docs/plugin-sdk.md`);
    - i18n parity (`tests/unit/translations.test.ts`) runs per module;
    - export tests — JSON round-trip and Excel sections for the new module;
-   - migration test if legacy data exists;
+   - a baseline/migration-chain test when the edition declares future migration steps;
    - a dummy module test in `game-registry.test.ts` proves that a new edition
      needs no core changes.
 8. **Docs** — add the edition to `docs/data-storage.md` (if its fields differ),
@@ -350,7 +346,7 @@ per-game save handlers out of the page.
 ## Rules
 
 - The core (`src/app`, `src/components`, `src/lib/export-utils.ts`,
-  `src/lib/game-catalog.ts`) must not branch by `gameSystem`.
+  `src/lib/game-catalog.ts`) must not branch by game name or edition.
   UI resolves a module through `src/games/character-system.ts`; server checks go
   through `src/lib/module-access.ts` and `src/lib/game-catalog.ts`.
 - Sheet types are discriminated by `systemId`; a sheet never stores a
@@ -486,7 +482,7 @@ guarded with `it.runIf(hasPlugin(id))` or it moves into the plugin.
 
 - [architecture.md](architecture.md) — overall layout and startup
 - [data-storage.md](data-storage.md) — sheet/profile schemas and the game catalog
-- [export-format.md](export-format.md) — envelope 3.0 and module adapters
+- [export-format.md](export-format.md) — envelope 5.0 and module adapters
 - [i18n.md](i18n.md) — dictionary layers and rules
 - [`src/games/types.ts`](../src/games/types.ts),
   [`src/games/registry.ts`](../src/games/registry.ts)

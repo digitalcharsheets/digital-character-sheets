@@ -1,73 +1,59 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
 import { describe, expect, it } from 'vitest';
 
 import { createDh2Defaults } from '@/games/dh2/defaults';
 import { DH2_SCHEMA_VERSION } from '@/games/dh2/schema-version';
+import { getGameModule } from '@/games/registry';
 import { normalizeCharacterRecord } from '@/lib/characters';
+
+import rawManifest from '../../plugin.json';
 
 /**
  * ─── LANDMARK: DH2 SCHEMA VERSION TESTS ──────────────────────────────────
- * Старые листы 2e (schemaVersion 2) обязаны открываться без потери данных:
- * поля DH1 уходят в `notes`, строки 2-9 дополняются, а версия формата у
- * модуля своя — глобальная `CURRENT_SCHEMA_VERSION` для этого не меняется.
- *
- * Легаси-фикстура живёт в папке редакции (`tests/fixtures`), а не в хосте:
- * удаление игры уносит и её данные, а путь считается от файла теста, а не от
- * текущего каталога запуска.
+ * Baseline DH2: версия формата 9 — минимальная читаемая рантаймом. Лист
+ * текущей версии нормализуется идемпотентно; лист старой версии не
+ * нормализуется и не переписывается.
  */
 
-const FIXTURES = path.join(
-  path.dirname(fileURLToPath(import.meta.url)),
-  '..',
-  'fixtures',
-);
-
-function fixture(name: string): Record<string, unknown> {
-  return JSON.parse(fs.readFileSync(path.join(FIXTURES, name), 'utf8'));
-}
-
-describe('DH2: миграция листа v2', () => {
-  it('переводит поля DH1 в notes и строки 2-9, версия модульная', () => {
-    const raw = fixture('dh2-legacy-v2.json');
-    const { character, changed } = normalizeCharacterRecord(raw);
-    const dh = character as unknown as Record<string, unknown>;
-
-    expect(changed).toBe(true);
-    expect(dh.systemId).toBe('dh2');
-    expect(dh.schemaVersion).toBe(DH2_SCHEMA_VERSION);
-    expect(DH2_SCHEMA_VERSION).toBeGreaterThan(2);
-    expect(dh.careerPath).toBeUndefined();
-    expect(dh.rank).toBeUndefined();
-    expect(dh.quirk).toBeUndefined();
-    expect(dh.worldVariant).toBeUndefined();
-    expect(dh.divinationEffect).toBeUndefined();
-    expect(dh.homeWorld).toBe('hive-world');
-    expect(dh.divination).toBe('d100-01');
-    const notes = String(dh.notes);
-    expect(notes).toContain('[migration v2]');
-    expect(notes).toContain('карьера DH1: Adept');
-    expect(notes).toContain('ранг DH1: Rank 2');
-    expect(dh.statUpgrades).toBeTruthy();
-    const upgrades = dh.statUpgrades as Record<string, boolean[]>;
-    expect(upgrades.intelligence).toHaveLength(5);
-    expect(dh.background).toBe('');
-    expect(dh.role).toBe('');
-    expect(dh.gender).toBe('');
-    expect(dh.psy).toEqual({ rating: 0, disciplines: [], powers: [] });
+describe('DH2: baseline версии схемы', () => {
+  it('версия 9 согласована между модулем, манифестом и константой', () => {
+    expect(DH2_SCHEMA_VERSION).toBe(9);
+    expect(getGameModule('dh2')?.schemaVersion).toBe(9);
+    expect(rawManifest.schemaVersion).toBe(9);
+    expect(rawManifest.migrations).toEqual([]);
   });
 
-  it('повторный прогон идемпотентен', () => {
-    const first = normalizeCharacterRecord(fixture('dh2-legacy-v2.json'));
+  it('лист текущей версии нормализуется идемпотентно', () => {
+    const raw = {
+      ...createDh2Defaults({ name: 'Текущий' }),
+      id: 'dh2-current-fixture',
+      userId: 'user-test',
+    };
+    const first = normalizeCharacterRecord(raw);
+    expect(first.supported).toBe(true);
+    expect(first.issues).toEqual([]);
+    expect(first.character.schemaVersion).toBe(DH2_SCHEMA_VERSION);
+    expect(first.character.systemId).toBe('dh2');
+
     const second = normalizeCharacterRecord(
       first.character as unknown as Record<string, unknown>,
     );
     expect(second.changed).toBe(false);
+  });
+
+  it('лист старой версии оставляется без изменений с issue', () => {
+    const old = {
+      ...createDh2Defaults({ name: 'Старый' }),
+      id: 'dh2-old-fixture',
+      userId: 'user-test',
+      schemaVersion: 8,
+    };
+    const result = normalizeCharacterRecord(old);
+    expect(result.supported).toBe(false);
+    expect(result.changed).toBe(false);
+    expect(result.issues.join(' ')).toContain('ниже минимальной 9');
     expect(
-      (second.character as unknown as Record<string, unknown>).schemaVersion,
-    ).toBe(first.character.schemaVersion);
+      (result.character as unknown as Record<string, unknown>).schemaVersion,
+    ).toBe(8);
   });
 });
 

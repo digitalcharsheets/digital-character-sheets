@@ -7,8 +7,8 @@ import type { DnD5eCharacter } from './types';
  * `src/lib/export-utils.ts` с ветками по `gameSystem`; теперь ядро только
  * собирает конверт, а состав полей задаёт модуль.
  *
- * Идентичность (`id`, `systemId`, `schemaVersion`, legacy `gameSystem`)
- * добавляет ядро — адаптер её не трогает.
+ * Идентичность (`id`, `systemId`, `schemaVersion`) добавляет ядро — адаптер
+ * её не трогает.
  */
 export function buildDnd5ePortableJson(
   character: DnD5eCharacter,

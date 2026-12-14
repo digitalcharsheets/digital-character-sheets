@@ -43,12 +43,14 @@ files / 12,503 lines, and `src/app/api/parties` 30 route files / 48 handlers.
 
 ## Storage
 
-- `data/parties/<id>/party.json` — server record: `id`, `name`, `description`,
-  fixed `systemId`, `ownerUid`, `rev`, `grantsRev`, `scenesRev`, optional
-  `activeSceneId`/`sceneOrder`/`display`/`archivedAt`, members/grants/invite.
-  Settings and uids stay server-side.
+- `data/parties/<id>/party.json` — server record (schema 2): `id`, `name`,
+  `description`, fixed `systemId`, `ownerUid`, `rev`, `grantsRev`, `scenesRev`,
+  optional `activeSceneId`/`sceneOrder`/`display`/`archivedAt`,
+  members/grants/invite; there is no `initiative` field. Settings and uids stay
+  server-side.
 - `notes.json` (GM only), `shared.json` (handouts), `journal.json` (sessions),
-  `invites.json` (named invites, v1), `scenes/<sceneId>.json` (one per scene).
+  `invites.json` (named invites, v1), `scenes/<sceneId>.json` (one per scene,
+  schema 3).
 - Separate files keep one document autosave from rewriting members and grants;
   every file and document has its own revision. Deleted tables live in
   `data/.trash/parties/<id>-<timestamp>/` with a `meta.json`.
@@ -91,13 +93,17 @@ gallery contain no direct `fetch`.
   `scenesRev`, `activeSceneId` and `sceneOrder` live in `party.json`. Scene
   writes use `withSheetLock('party:<id>')` and a per-scene `If-Match` (D40).
 - An invite is 8 Crockford characters (no I, L, O, U), stored only as
-  HMAC-SHA256; wrong, expired and exhausted codes return one `404`;
-  `GET /join/<code>` previews, only the POST creates membership (D38).
+  HMAC-SHA256; the common code is derived from the party id, issue time and
+  invite key, and only a code whose re-derivation matches the stored hash is
+  accepted (old random codes are rejected and cleared by the offline upgrade,
+  D52); wrong, expired and exhausted codes return one `404`; `GET /join/<code>`
+  previews, only the POST creates membership (D38).
 - Documents and the journal are separate files, not fields of `party.json`;
   player payloads are allowlists and GM notes never leave the server.
-- The display link is stored as a SHA-256 hash, one per table; issue, rotate and
-  revoke are GM-only, members read the active link through `/display/visible`;
-  screen policy belongs to the display system (D39, D44).
+- The display link is a 16-character HMAC-derived token stored as a SHA-256
+  hash, one per table; old 43-character links are not accepted. Issue, rotate
+  and revoke are GM-only, members read the active link through
+  `/display/visible`; screen policy belongs to the display system (D39, D44).
 - An archived table is read-only for content (`403 party_archived`), membership
   changes still pass; a deleted table is listed and restored by its owner
   through `/api/parties/trash`.

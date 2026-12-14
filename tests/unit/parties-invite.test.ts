@@ -145,16 +145,16 @@ describe('issueInvite и доступ', () => {
   });
 });
 
-describe('legacy-код', () => {
-  it('не показывается, но продолжает работать', async () => {
+describe('непроизводный общий код', () => {
+  it('не показывается и не принимается при вступлении', async () => {
     const party = await makeParty();
-    const legacyCode = 'ABCD2345';
+    const oldCode = 'ABCD2345';
     const nowIso = new Date(NOW).toISOString();
-    const legacyHash = await hashInviteCode(legacyCode);
+    const oldHash = await hashInviteCode(oldCode);
     await updateParty(party.id, (current) => ({
       ...current,
       invite: {
-        hash: legacyHash,
+        hash: oldHash,
         createdAt: nowIso,
         expiresAt: new Date(NOW + 7 * 86_400_000).toISOString(),
         uses: 0,
@@ -166,10 +166,18 @@ describe('legacy-код', () => {
     expect(status).toMatchObject({ active: true, displayable: false });
     expect(status?.code).toBeUndefined();
 
-    // Сам код по-прежнему принимается: меняется только возможность показа.
-    expect((await findPartyByInviteCode(legacyCode, { nowMs: NOW }))?.id).toBe(
-      party.id,
-    );
+    // Хэш записи совпадает с хэшем введённого кода, но не с производной от
+    // стола: такой код не открывает стол и не тратит попытки вступления.
+    expect(await findPartyByInviteCode(oldCode, { nowMs: NOW })).toBeNull();
+    expect(
+      await joinPartyByCode({
+        code: oldCode,
+        uid: newUid(),
+        displayName: 'Old',
+        nowMs: NOW,
+      }),
+    ).toMatchObject({ ok: false, status: 404, reason: 'not_found' });
+    expect((await readPartyRecord(party.id))!.invite?.uses).toBe(0);
   });
 });
 

@@ -45,7 +45,7 @@ export function scenePath(partyId: string, sceneId: string): string {
   return file;
 }
 
-/** Валидная фигура схемы v2: роль поверхности отделена от геометрии. */
+/** Валидная фигура текущей схемы: роль поверхности отделена от геометрии. */
 export function makeShape(id: string, role = 'floor') {
   return {
     id,

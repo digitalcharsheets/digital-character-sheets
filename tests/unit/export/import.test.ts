@@ -1,7 +1,8 @@
 /**
- * parseExportPayload: принимает конверт 4.0 (лист, стол, бэкап) и старый 3.0,
- * чистит служебные поля, отклоняет старые и чужие форматы. Сам импорт
- * (создание данных) — POST /api/import, см. api/import.test.ts.
+ * parseExportPayload: принимает конверт 5.x (лист, стол, бэкап), чистит
+ * служебные и legacy-поля, отклоняет старые версии, старое имя приложения и
+ * чужие форматы. Сам импорт (создание данных) — POST /api/import, см.
+ * api/import.test.ts.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -18,15 +19,26 @@ import { meta } from '@tests/support/export-fixtures';
 import { makePortableTable } from '@tests/support/table-fixtures';
 
 const parse = (content: unknown) => parseExportPayload(content);
+const SYSTEM_ID = generatedPluginManifests[0].id;
 
-describe('parseExportPayload (dcs-export 4.0)', () => {
-  it('принимает одиночный конверт и вычищает служебные поля', () => {
+describe('parseExportPayload (dcs-export 5.x)', () => {
+  it('принимает одиночный конверт и вычищает служебные и legacy-поля', () => {
     const parsed = parse({
       metadata: meta('character', { config: DEFAULT_EXPORT_CONFIG }),
       character: {
         ...makeCharacter('dnd5e', { name: 'Ragnar Testborn' }),
         userId: 'user-x',
+        rev: 4,
+        gameSystem: 'Old System',
+        advancedPath: 'A',
+        alternatePath: 'B',
+        migratedFrom: 'firestore',
+        migratedAt: '2026-11-08T19:42:47Z',
         migratedFromUid: 'fb-1',
+        originalFirebaseId: 'fb-2',
+        'Document ID': 'users/fb/characterSheets/x',
+        _key: 'old',
+        email: 'legacy@example.test',
       },
     });
 
@@ -34,8 +46,26 @@ describe('parseExportPayload (dcs-export 4.0)', () => {
     if (!parsed.ok) return;
     expect(parsed.kind).toBe('character');
     expect(parsed.characters[0].name).toBe('Ragnar Testborn');
-    expect((parsed.characters[0] as any).userId).toBeUndefined();
-    expect((parsed.characters[0] as any).migratedFromUid).toBeUndefined();
+    const character = parsed.characters[0] as Record<string, unknown>;
+    expect(character.userId).toBeUndefined();
+    expect(character.rev).toBeUndefined();
+    for (const field of [
+      'gameSystem',
+      'advancedPath',
+      'alternatePath',
+      'migratedFrom',
+      'migratedAt',
+      'migratedFromUid',
+      'originalFirebaseId',
+      'Document ID',
+      '_key',
+      'email',
+    ]) {
+      expect(
+        Object.prototype.hasOwnProperty.call(character, field),
+        field,
+      ).toBe(false);
+    }
   });
 
   it('принимает бэкап нескольких персонажей', () => {
@@ -54,7 +84,7 @@ describe('parseExportPayload (dcs-export 4.0)', () => {
     expect(parsed.tables).toEqual([]);
   });
 
-  it('принимает одиночный стол 4.0', () => {
+  it('принимает одиночный стол 5.0', () => {
     const table = makePortableTable();
     const parsed = parse({ metadata: meta('table'), table });
 
@@ -66,7 +96,7 @@ describe('parseExportPayload (dcs-export 4.0)', () => {
     expect(parsed.warnings).toEqual([]);
   });
 
-  it('принимает бэкап 4.0 с листами и столами', () => {
+  it('принимает бэкап 5.0 с листами и столами', () => {
     const parsed = parse({
       metadata: meta('backup', { account: 'petya', tableCount: 1 }),
       characters: [makeCharacter(generatedPluginManifests[0].id, { id: 'a' })],
@@ -79,7 +109,7 @@ describe('parseExportPayload (dcs-export 4.0)', () => {
     expect(parsed.tables[0].name).toBe('Стол мастера');
   });
 
-  it('принимает бэкап 4.0 из одних столов', () => {
+  it('принимает бэкап 5.0 из одних столов', () => {
     const parsed = parse({
       metadata: meta('backup', { characterCount: 0, tableCount: 1 }),
       characters: [],
@@ -145,7 +175,7 @@ describe('parseExportPayload (dcs-export 4.0)', () => {
     expect(bare.ok).toBe(false);
   });
 
-  it('отклоняет чужое приложение и чужую версию формата', () => {
+  it('отклоняет чужое приложение и будущий мажор формата', () => {
     const foreign = parse({
       metadata: { ...meta('character'), appName: 'OtherApp' },
       character: makeCharacter('dnd5e'),
@@ -155,12 +185,55 @@ describe('parseExportPayload (dcs-export 4.0)', () => {
     expect(foreign.reason).toBe('foreign_app');
 
     const newer = parse({
-      metadata: { ...meta('character'), version: '5.0' },
+      metadata: { ...meta('character'), version: '6.0' },
       character: makeCharacter('dnd5e'),
     });
     expect(newer.ok).toBe(false);
     if (newer.ok) return;
-    expect(newer.error).toMatch(/версия формата/i);
+    expect(newer.reason).toBe('unsupported_version');
+    expect(newer.error).toMatch(/5\.x/);
+    expect(newer.error).toMatch(/[Пп]ереэкспортируйте/);
+  });
+
+  it.each(['4.1', '4.0', '3.0', '2.1', '2.0'])(
+    'отклоняет старую версию %s с просьбой переэкспортировать',
+    (version) => {
+      const parsed = parse({
+        metadata: { ...meta('character'), version },
+        character: makeCharacter(SYSTEM_ID),
+      });
+      expect(parsed.ok).toBe(false);
+      if (parsed.ok) return;
+      expect(parsed.reason).toBe('unsupported_version');
+      expect(parsed.error).toMatch(/5\.x/);
+      expect(parsed.error).toMatch(/[Пп]ереэкспортируйте/);
+    },
+  );
+
+  it('отклоняет конверт 5.0 со старой версией схемы листа', () => {
+    const parsed = parse({
+      metadata: meta('character'),
+      character: makeCharacter(SYSTEM_ID, { schemaVersion: 3 }),
+    });
+    expect(parsed.ok).toBe(false);
+    if (parsed.ok) return;
+    expect(parsed.reason).toBe('invalid_character');
+    expect(parsed.error).toMatch(/версии схемы/);
+    expect(parsed.error).toMatch(/[Пп]ереэкспортируйте/);
+  });
+
+  it('отклоняет старое имя приложения с просьбой переэкспортировать', () => {
+    const legacy = parse({
+      metadata: {
+        ...meta('character'),
+        appName: 'DigitalCharsheets-qwen',
+      },
+      character: makeCharacter(SYSTEM_ID),
+    });
+    expect(legacy.ok).toBe(false);
+    if (legacy.ok) return;
+    expect(legacy.reason).toBe('legacy_app');
+    expect(legacy.error).toMatch(/[Пп]ереэкспортируйте/);
   });
 
   it('отклоняет пустой бэкап и лист без имени', () => {
@@ -174,20 +247,10 @@ describe('parseExportPayload (dcs-export 4.0)', () => {
 
     const nameless = parse({
       metadata: meta('character'),
-      character: { gameSystem: 'Dungeons & Dragons', name: '  ' },
+      character: { systemId: generatedPluginManifests[0].id, name: '  ' },
     });
     expect(nameless.ok).toBe(false);
     if (nameless.ok) return;
     expect(nameless.error).toMatch(/имя/i);
-  });
-
-  it('в 3.0 не бывает kind table: отказ', () => {
-    const parsed = parse({
-      metadata: { ...meta('table'), version: '3.0' },
-      table: makePortableTable(),
-    });
-    expect(parsed.ok).toBe(false);
-    if (parsed.ok) return;
-    expect(parsed.reason).toBe('unsupported_version');
   });
 });

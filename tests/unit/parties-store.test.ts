@@ -89,6 +89,7 @@ describe('createParty', () => {
 
     expect(party.id).toMatch(/^p_/);
     expect(party.name).toBe('Каликс');
+    expect(party.v).toBe(2);
     expect(party.rev).toBe(1);
     expect(party.grantsRev).toBe(1);
     expect(party.settings.playersSeeRoster).toBe(true);
@@ -104,6 +105,7 @@ describe('createParty', () => {
 
     const file = getPartyFile(party.id)!;
     expect(readJson<PartyRecordV1>(file)).toMatchObject({
+      v: 2,
       id: party.id,
       ownerUid,
       rev: 1,
@@ -238,7 +240,7 @@ describe('битые файлы', () => {
     const healthy = rawRecord(ownerUid, 'Целый');
     writeRecord(broken);
     writeRecord(healthy);
-    fs.writeFileSync(getPartyFile(broken.id)!, '{"v":1,');
+    fs.writeFileSync(getPartyFile(broken.id)!, '{"v":2,');
 
     expect(await readPartyRecord(broken.id)).toBeNull();
     expect((await listPartyRecords()).map((party) => party.id)).toEqual([
@@ -279,11 +281,33 @@ describe('битые файлы', () => {
     });
     fs.writeFileSync(
       getPartyFile(created.id)!,
-      JSON.stringify({ ...created, v: 2 }),
+      JSON.stringify({ ...created, v: 3 }),
     );
 
     expect(await readPartyRecord(created.id)).toBeNull();
     expect(fs.existsSync(path.join(getDataDir(), '.quarantine'))).toBe(false);
+  });
+
+  it('отправляет в карантин запись прежней версии', async () => {
+    const created = await createParty({
+      name: 'Стол',
+      systemId: SYSTEM_ID,
+      ownerUid,
+      ownerDisplayName: 'Master',
+      nowMs: NOW,
+    });
+    fs.writeFileSync(
+      getPartyFile(created.id)!,
+      JSON.stringify({ ...created, v: 1 }),
+    );
+
+    expect(await readPartyRecord(created.id)).toBeNull();
+    const quarantineDir = path.join(getDataDir(), '.quarantine', 'parties');
+    expect(
+      fs
+        .readdirSync(quarantineDir)
+        .some((name) => name.startsWith(`${created.id}-`)),
+    ).toBe(true);
   });
 });
 

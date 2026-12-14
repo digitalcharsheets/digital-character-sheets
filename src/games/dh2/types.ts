@@ -222,7 +222,6 @@ export interface DarkHeresyEquipment {
  * усталость добавляются редакциями — у них разный состав.
  */
 export interface DarkHeresyBase extends CharacterBase {
-  gameSystem: 'Dark Heresy';
   /** Мир 2e: смысловой id (`feral-world`). */
   homeWorld: string;
   /** Бэкграунд 2e: смысловой id (`adeptus-arbites`). */
@@ -303,7 +302,7 @@ export interface DH2Fatigue {
 export type ConditionKind =
   'disorder' | 'corruption' | 'mutation' | 'rudiment' | 'implant' | 'blessing';
 
-/** Источник состояния: игрок, пророчество или миграция старых данных. */
+/** Источник состояния: игрок, пророчество или перенос из старых данных. */
 export type ConditionSource = 'manual' | 'divination' | 'legacy';
 
 /** Структурированное состояние листа; форма повторяется в каждом модуле. */

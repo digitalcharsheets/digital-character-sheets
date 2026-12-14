@@ -124,12 +124,6 @@ test-results/
 .playwright-browsers/
 .chromium-deps/
 
-# ==========================================
-# Python (scripts/legacy-migration)
-# ==========================================
-__pycache__/
-*.py[cod]
-
 # сгенерированные из манифестов: npm run plugins:generate (postinstall, prebuild, predev)
 src/games/*.generated.ts
 src/app/*.generated.json

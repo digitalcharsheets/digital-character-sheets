@@ -27,11 +27,7 @@ import {
   writeLoginIndex,
 } from '../../user-index';
 import { isUserRole } from '../../user-role';
-import {
-  readStoredUser,
-  USER_SCHEMA_VERSION,
-  writeStoredUser,
-} from '../../user-schema';
+import { readStoredUser, writeStoredUser } from '../../user-schema';
 import { countCharacterFiles, invalid } from '../internal';
 import { hasOtherActiveAdmin } from '../roles';
 import { toSummary } from './summary';
@@ -217,7 +213,8 @@ export async function updateUserByAdmin(
 
         if (!hasChanges) return invalid('Nothing to update.');
 
-        updated.schemaVersion = USER_SCHEMA_VERSION;
+        // schemaVersion не переписываем: профиль другой версии не должен
+        // молча повышаться при правке, а текущая версия остаётся из stored.
         updated.updatedAt = new Date().toISOString();
 
         if (renamedFrom !== null) {

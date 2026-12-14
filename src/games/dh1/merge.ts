@@ -46,12 +46,7 @@ const COMBAT_FIELDS = [
   'talents',
 ] as const;
 
-const PROGRESSION_FIELDS = [
-  'experience',
-  'totalExpSpent',
-  'alternatePath',
-  'advancedPath',
-] as const;
+const PROGRESSION_FIELDS = ['experience', 'totalExpSpent'] as const;
 
 export function mergeDh1Data(
   target: DH1Character,

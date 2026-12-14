@@ -31,7 +31,7 @@ characters provides the portable character shape they call.
 | Area | Files | Responsibility |
 | --- | --- | --- |
 | Storage | [`src/lib/characters/store/`](../../src/lib/characters/store) — `read.ts` (265), `write.ts` (372), `archive.ts` (160), `trash.ts` (249), `internal.ts` (66) | Read, write, create, delete, list active/archived/trashed sheets, revision guard, per-request payload shaping, quarantine of unreadable files. |
-| Shape and rules | `src/lib/character-*.ts` — `schema`, `version`, `derive`, `revision`, `conflict`, `payload`, `order`, `portable`, `freshness`, `save-events`, `delete-error`, `quarantine`, `id` | Schema version and migrations, server-side derived values (ADR 0003), revision bookkeeping, section ordering, portable shape, freshness channel, delete error codes. |
+| Shape and rules | `src/lib/character-*.ts` — `schema`, `version`, `derive`, `revision`, `conflict`, `payload`, `order`, `portable`, `freshness`, `save-events`, `delete-error`, `quarantine`, `id` | Schema version and baseline, server-side derived values (ADR 0003), revision bookkeeping, section ordering, portable shape, freshness channel, delete error codes. |
 | History | [`src/lib/character-history.ts`](../../src/lib/character-history.ts) (402), `history-diff.ts` (544), `history-labels.ts` (268), `history-session.ts` (270), `history-types.ts` (165) | Diff model, keyed-array matching, truncation, session grouping, owner API and screen data. |
 | Shares | [`src/lib/shares.ts`](../../src/lib/shares.ts) (472), [`src/lib/shared-character.ts`](../../src/lib/shared-character.ts) | Guest links: token issue/revoke, permissions, 7/30/90-day lifetime, server-side filtering of hidden sections. |
 | Transfer boundary | [`src/lib/transfer/import-service.ts`](../../src/lib/transfer/import-service.ts) (555), [`src/lib/character-portable.ts`](../../src/lib/character-portable.ts) (55) | Import orchestration (owned by `transfer`, which calls the characters entry) and the portable character shape that export/import call. |
@@ -68,15 +68,17 @@ Both `kernel → characters` imports are gone from the allowlist.
 - Derived values are recomputed on the server (ADR 0003); the plugin returns
   the same values for the sheet and for export, so a stale client cannot
   persist a different total.
-- Schema migrations are idempotent, write only when they changed something and
-  never downgrade a newer `schemaVersion`.
+- Current-version normalization is idempotent, writes only when it changed
+  something and never rewrites a sheet of an older or newer `schemaVersion`;
+  old sheets are converted offline by `data:upgrade` (ADR 0013).
 - History is best-effort: a failed append never fails the save. The log is
   capped at 2 MiB per sheet (default, `DCS_HISTORY_MAX_BYTES`), drops the
   oldest revisions and records a `truncated` marker. Deleting a sheet or an
   account removes the log.
 - A share token is 32 random bytes; only its SHA-256 is stored in
-  `<data-dir>/shares.json`, one active link per sheet, and a denied section is
-  removed from the server payload before rendering.
+  `<data-dir>/shares.json` (schema v1, and the reader requires `version: 1`),
+  one active link per sheet, and a denied section is removed from the server
+  payload before rendering.
 - Trash retention is 14 days; restore brings the sheet back as active, and the
   trash metadata lives in a side file so the trashed object keeps its schema.
 - An unreadable or invalid sheet file is quarantined instead of being silently
@@ -104,7 +106,7 @@ behaviour.
 - `npm run systems:check` lists characters in `scripts/systems/systems.json` as
   `enforced`: no outgoing import outside `kernel`, `ui-kit` and the plugin
   contract, no deep import into its files, new files at most 800 lines.
-- Unit tests cover storage, revisions, migrations, archive, trash, shares and
+- Unit tests cover storage, revisions, baseline versions, archive, trash, shares and
   history: `tests/unit/character-*.test.ts`, `tests/unit/server-storage.test.ts`,
   `tests/unit/local-storage.test.ts`, `tests/unit/exdev-storage.test.ts`,
   `tests/unit/history-*.test.ts`, `tests/unit/share-*.test.ts`,

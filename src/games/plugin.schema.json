@@ -1,8 +1,8 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://digitalcharsheets.local/plugin.schema.json",
-  "title": "Digital Character Sheets plugin manifest (v1)",
-  "description": "Манифест плагина игры: src/games/<id>/plugin.json. Валидируется scripts/plugins/generate.mjs (Ajv) при генерации реестра. Поля, которые ещё не реализованы (import, aliases, ui.slots), объявлены как опциональные и включаются по мере этапов плана.",
+  "title": "Digital Character Sheets plugin manifest (v3)",
+  "description": "Манифест плагина игры: src/games/<id>/plugin.json. Валидируется scripts/plugins/generate.mjs (Ajv) при генерации реестра. Необязательные блоки (import, derive, ui, tests) объявлены как опциональные.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -31,11 +31,11 @@
   ],
   "properties": {
     "manifestVersion": {
-      "description": "Версия формата манифеста; хост понимает 2.",
-      "const": 2
+      "description": "Версия формата манифеста; хост понимает 3.",
+      "const": 3
     },
     "pluginApi": {
-      "description": "Совместимый диапазон Plugin API (^1.2.3, ~1.2.3, >=1.0.0, точная версия или *).",
+      "description": "Совместимый диапазон Plugin API (^2.0.0, ~2.0.0, >=2.0.0, точная версия или *).",
       "type": "string",
       "pattern": "^(\\^|~|>=)?[0-9]+\\.[0-9]+\\.[0-9]+$|^\\*$"
     },
@@ -92,7 +92,7 @@
       "minLength": 1
     },
     "schemaVersion": {
-      "description": "Версия схемы листа, которую пишет плагин.",
+      "description": "Версия схемы листа, которую пишет плагин; она же минимальная версия, которую читает рантайм.",
       "type": "integer",
       "minimum": 1
     },
@@ -253,7 +253,7 @@
       }
     },
     "migrations": {
-      "description": "Упорядоченная цепочка миграций; реализация — в модуле.",
+      "description": "Упорядоченная цепочка будущих миграций; пустой массив — baseline: schemaVersion и есть минимальная читаемая версия. Непустая цепочка начинается со schemaVersion минус число шагов и заканчивается schemaVersion.",
       "type": "array",
       "items": {
         "type": "object",
@@ -334,25 +334,6 @@
         "theme": {
           "$ref": "#/definitions/gameTheme"
         }
-      }
-    },
-    "aliases": {
-      "description": "Legacy-имена листа (gameSystem/edition) для разрешения systemId (этап 2). Самое специфичное правило выигрывает.",
-      "type": "array",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "gameSystem": {
-            "type": "string",
-            "minLength": 1
-          },
-          "edition": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "minProperties": 1
       }
     }
   },

@@ -9,7 +9,6 @@ function makeBase(): Record<string, unknown> {
     userId: 'user-1',
     systemId: 'dnd5e',
     schemaVersion: 2,
-    gameSystem: 'Dungeons & Dragons',
     name: 'Seraphina',
     notes: 'hello',
     stats: { strength: 10, dexterity: 12 },
@@ -48,7 +47,6 @@ describe('diffCharacterRecords', () => {
     const after = clone(before);
     after.userId = 'other-user';
     after.schemaVersion = 99;
-    after.gameSystem = 'Other';
     after.systemId = 'other';
     const quest = (after.questLog as Record<string, unknown>[])[0];
     quest.createdAt = '2026-01-01T00:00:00.000Z';

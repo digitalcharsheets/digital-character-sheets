@@ -2,8 +2,6 @@
  * Пароли: миграция legacy sha256 → scrypt и политика длины (SEC-7).
  */
 
-import fs from 'node:fs';
-
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
@@ -17,8 +15,15 @@ import { verifyPassword } from '@/lib/security/password';
 import { isScryptHash } from '@/lib/security/scrypt';
 import { issueRecoveryToken } from '@/lib/security/tokens';
 import { resetLoginIndexRebuildCooldown, resolveLogin } from '@/lib/user-index';
+import { USER_SCHEMA_VERSION } from '@/lib/user-schema';
 
-import { readJson, removeDir, userPaths, useTempDataDir } from '@tests/support';
+import {
+  readJson,
+  removeDir,
+  userPaths,
+  useTempDataDir,
+  writeUserProfile,
+} from '@tests/support';
 import { sha256 } from '@tests/support/hash';
 
 let dataDir: string;
@@ -31,20 +36,28 @@ afterEach(() => {
   removeDir(dataDir);
 });
 
+const CREATED_AT = '2025-01-01T00:00:00.000Z';
+
+/** Профиль текущей версии с sha256-хэшем: такие пары перехэшируются при входе. */
+function writeSha256Profile(uid: string, username: string, password: string) {
+  return writeUserProfile(dataDir, uid, {
+    schemaVersion: USER_SCHEMA_VERSION,
+    uid,
+    username,
+    displayName: 'Legacy',
+    passwordHash: sha256(password),
+    role: 'user',
+    isBlocked: false,
+    emailOtpEnabled: false,
+    createdAt: CREATED_AT,
+    updatedAt: CREATED_AT,
+  });
+}
+
 describe('пароли: миграция хэшей и политика (SEC-7)', () => {
   it('старый sha256-аккаунт входит и получает scrypt-хэш', async () => {
     const uid = newUid();
-    const paths = userPaths(dataDir, uid);
-    fs.mkdirSync(paths.userDir, { recursive: true });
-    fs.writeFileSync(
-      paths.userFile,
-      JSON.stringify({
-        uid,
-        username: 'legacy-hash',
-        displayName: 'Legacy',
-        passwordHash: sha256('legacy-pass-1234'),
-      }),
-    );
+    const paths = writeSha256Profile(uid, 'legacy-hash', 'legacy-pass-1234');
 
     const result = await authenticateUser('legacy-hash', 'legacy-pass-1234');
     expect(result.success).toBe(true);
@@ -57,6 +70,10 @@ describe('пароли: миграция хэшей и политика (SEC-7)'
     expect(verifyPassword(stored.passwordHash, 'legacy-pass-1234').valid).toBe(
       true,
     );
+    // Перехэширование не меняет версию и остальные поля профиля.
+    expect(stored.schemaVersion).toBe(USER_SCHEMA_VERSION);
+    expect(stored.role).toBe('user');
+    expect(stored.isBlocked).toBe(false);
 
     // Повторный вход работает уже по новому хэшу.
     expect(
@@ -69,18 +86,19 @@ describe('пароли: миграция хэшей и политика (SEC-7)'
 
   it('неверный пароль не переписывает устаревший хэш', async () => {
     const uid = newUid();
-    const paths = userPaths(dataDir, uid);
-    fs.mkdirSync(paths.userDir, { recursive: true });
     const legacyHash = sha256('legacy-pass-1234');
-    fs.writeFileSync(
-      paths.userFile,
-      JSON.stringify({
-        uid,
-        username: 'legacy-stays',
-        displayName: 'Legacy',
-        passwordHash: legacyHash,
-      }),
-    );
+    const paths = writeUserProfile(dataDir, uid, {
+      schemaVersion: USER_SCHEMA_VERSION,
+      uid,
+      username: 'legacy-stays',
+      displayName: 'Legacy',
+      passwordHash: legacyHash,
+      role: 'user',
+      isBlocked: false,
+      emailOtpEnabled: false,
+      createdAt: CREATED_AT,
+      updatedAt: CREATED_AT,
+    });
 
     expect(
       (await authenticateUser('legacy-stays', 'other-pass-1234')).success,
@@ -148,17 +166,7 @@ describe('пароли: миграция хэшей и политика (SEC-7)'
 
     // Новый профиль, о котором индекс ещё не знает.
     const lateUid = newUid();
-    const latePaths = userPaths(dataDir, lateUid);
-    fs.mkdirSync(latePaths.userDir, { recursive: true });
-    fs.writeFileSync(
-      latePaths.userFile,
-      JSON.stringify({
-        uid: lateUid,
-        username: 'late-user',
-        displayName: 'Late',
-        passwordHash: sha256('valid-pass-1234'),
-      }),
-    );
+    writeSha256Profile(lateUid, 'late-user', 'valid-pass-1234');
 
     // В пределах cooldown пересборки нет, поэтому промах остаётся промахом.
     expect(await resolveLogin('late-user')).toBeNull();

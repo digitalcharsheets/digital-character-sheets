@@ -40,7 +40,6 @@ const IGNORED_FIELDS = new Set([
   'userId',
   'systemId',
   'schemaVersion',
-  'gameSystem',
   'createdAt',
   'updatedAt',
 ]);

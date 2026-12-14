@@ -99,7 +99,7 @@ export function HouseRulesDialog({
     setCustomRules(customRules.filter((_, i) => i !== index));
   };
 
-  if (!character || character.gameSystem !== 'Dungeons & Dragons') {
+  if (!character || character.systemId !== 'dnd5e') {
     return null;
   }
 

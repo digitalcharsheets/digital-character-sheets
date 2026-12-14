@@ -404,9 +404,9 @@ Versions are independent:
 |---|---|---|---|
 | App | `package.json#version` | root `CHANGELOG.md` | By the MAJOR/MINOR/PATCH rules above; MAJOR and MINOR only with the owner. |
 | Game edition (plugin) | `plugin.json#version` | `src/games/<id>/CHANGELOG.md` | Any change inside `src/games/<id>/`; one minor per release, even if several books are added. |
-| Sheet format | `plugin.json#schemaVersion` and `schema-version.ts` | that plugin's `CHANGELOG.md` | Only when the stored character format changes; migrations must follow. Describe the migration in the same section. |
-| Plugin API | `PLUGIN_API_VERSION` in `scripts/plugins/generate.mjs` | root `CHANGELOG.md` | Additive SDK change → minor (1.2.0); breaking runtime contract → major. |
-| Manifest format | `PLUGIN_MANIFEST_VERSION` + `plugin.schema.json` | root `CHANGELOG.md` | Breaking manifest schema (e.g. a new required field) → next integer (2). |
+| Sheet format | `plugin.json#schemaVersion` and `schema-version.ts` | that plugin's `CHANGELOG.md` | Only when the stored character format changes; bump it from the baseline with a future migration step (`migrations: []` is the baseline, D52). Describe the migration in the same section. |
+| Plugin API | `PLUGIN_API_VERSION` in `src/games/plugin-api.constants.mjs` | root `CHANGELOG.md` | Additive SDK change → minor (2.1.0); deprecation warns for at least one minor; removal → major (D56). Plugin API 2.0.0 is its own axis, separate from the app version. |
+| Manifest format | `PLUGIN_MANIFEST_VERSION` + `plugin.schema.json` | root `CHANGELOG.md` | Breaking manifest schema (e.g. a new required field) → next integer (3). |
 
 What belongs where:
 

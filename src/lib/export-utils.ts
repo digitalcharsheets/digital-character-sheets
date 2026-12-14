@@ -13,6 +13,7 @@ import {
   toPortableCharacter,
 } from '@/lib/characters/shared';
 
+import { stripLegacyExportFields } from './export-legacy';
 import { validateCharacterPayload } from './export-parse';
 import {
   buildBackupEnvelope,
@@ -48,7 +49,7 @@ export type { ExportParseErrorReason, ParseExportResult } from './export-parse';
  *     "metadata": {
  *       "appName": "Digital Character Sheets",
  *       "format": "dcs-export",
- *       "version": "4.0",              // версия ФОРМАТА, не приложения
+ *       "version": "5.0",              // версия ФОРМАТА, не приложения
  *       "kind": "character" | "table" | "backup",
  *       "exportDate": "2026-11-08T…Z",
  *       "characterCount": 1,
@@ -59,20 +60,20 @@ export type { ExportParseErrorReason, ParseExportResult } from './export-parse';
  *     "character": { … }               // kind=character
  *     "table": { … }                   // kind=table
  *     "characters": [ … ]              // kind=backup
- *     "tables": [ … ]                  // kind=backup (в 3.0 поля нет)
+ *     "tables": [ … ]                  // kind=backup
  *   }
  *
- * Экспорт пишет 4.0: в персонаже `systemId` (id плагина) и `schemaVersion: 2`.
- * Импорт принимает 4.0 и 3.0 нативно, а 2.0/2.1 — с миграцией листа по
- * правилам v2. Старые файлы (просто массив листов, голый лист, конверт v1
- * без format/kind) импорт намеренно не принимает — при попытке будет понятная
- * ошибка «переэкспортируйте файл».
+ * Экспорт пишет 5.0: в персонаже `systemId` (id плагина) и текущий
+ * `schemaVersion`; поля прежних версий (`gameSystem`, `advancedPath`/
+ * `alternatePath`, `migratedFrom*`, `originalFirebaseId`, `Document ID`,
+ * `_key`, `email`) в файл не попадают. Импорт принимает только major 5:
+ * файлы 2.0–4.1 и старое имя приложения отклоняются понятной ошибкой
+ * «переэкспортируйте данные»; конвертера старых форматов нет.
  */
 export {
   EXPORT_APP_NAME,
   EXPORT_FORMAT,
   EXPORT_FORMAT_VERSION,
-  LEGACY_EXPORT_APP_NAMES,
 } from './export-shared';
 export type {
   BackupExport,
@@ -146,8 +147,8 @@ export function buildCharacterExport(
   const normalized = normalizeCharacterRecord(
     character as unknown as Record<string, unknown>,
   ).character;
-  const portable = toPortableCharacter(
-    normalized as unknown as Record<string, unknown>,
+  const portable = stripLegacyExportFields(
+    toPortableCharacter(normalized as unknown as Record<string, unknown>),
   ) as unknown as Character;
   // Плагин может быть удалён из сборки: JSON-экспорт его листа не пропадает.
   assertExportable([portable], { allowUnknownSystem: true });
@@ -198,19 +199,23 @@ export function buildBackupExport(
 ): BackupExport {
   const portable = characters.map(
     (character) =>
-      toPortableCharacter(
-        normalizeCharacterRecord(
-          character as unknown as Record<string, unknown>,
-        ).character as unknown as Record<string, unknown>,
+      stripLegacyExportFields(
+        toPortableCharacter(
+          normalizeCharacterRecord(
+            character as unknown as Record<string, unknown>,
+          ).character as unknown as Record<string, unknown>,
+        ),
       ) as unknown as Character,
   );
   assertExportable(portable, { allowUnknownSystem: true });
   const archived = (options.archivedCharacters ?? []).map(
     (character) =>
-      toPortableCharacter(
-        normalizeCharacterRecord(
-          character as unknown as Record<string, unknown>,
-        ).character as unknown as Record<string, unknown>,
+      stripLegacyExportFields(
+        toPortableCharacter(
+          normalizeCharacterRecord(
+            character as unknown as Record<string, unknown>,
+          ).character as unknown as Record<string, unknown>,
+        ),
       ) as unknown as Partial<Character>,
   );
   return buildBackupEnvelope({
@@ -225,7 +230,9 @@ export function buildBackupExport(
 /**
  * ─── LANDMARK: EXPORT FIELD SELECTION ─────────────────────────────────────
  * Состав JSON-полей задаёт адаптер модуля; ядро добавляет только идентичность
- * конверта (`id`, `systemId`, `schemaVersion`, legacy `gameSystem`).
+ * конверта (`id`, `systemId`, `schemaVersion`). Поля данных прежних версий
+ * вырезаются и у адаптера, и у fallback удалённого плагина: файл 5.0 не
+ * должен нести legacy даже из непереэкспортированного листа.
  */
 export const filterCharacterForExport = (
   character: Character,
@@ -237,17 +244,18 @@ export const filterCharacterForExport = (
   const gameModule = getCharacterModule(normalized);
   if (!gameModule) {
     // Плагин не установлен (удалён из сборки): отдаём переносимые поля
-    // как есть, чтобы JSON-экспорт работал. Служебные поля (включая `rev`)
-    // отсекает тот же список, что и для установленной редакции.
-    return toPortableCharacter(
-      normalized as unknown as Record<string, unknown>,
+    // как есть, чтобы JSON-экспорт работал. Служебные и legacy-поля
+    // отсекаются на выходе, как и для установленной редакции.
+    return stripLegacyExportFields(
+      toPortableCharacter(normalized as unknown as Record<string, unknown>),
     ) as unknown as Partial<Character>;
   }
 
-  const fields = gameModule.export.toPortableJson(normalized, config);
+  const fields = stripLegacyExportFields(
+    gameModule.export.toPortableJson(normalized, config),
+  );
   return {
     id: normalized.id,
-    gameSystem: normalized.gameSystem,
     systemId: normalized.systemId ?? gameModule.id,
     ...(normalized.schemaVersion !== undefined
       ? { schemaVersion: normalized.schemaVersion }
@@ -353,7 +361,7 @@ function buildCharacterSheetRows(
   const gameModule = getCharacterModule(character);
   if (!gameModule) {
     throw new Error(
-      `Неизвестная редакция персонажа: ${character.systemId ?? character.gameSystem}`,
+      `Неизвестная редакция персонажа: ${character.systemId ?? 'unknown'}`,
     );
   }
   const gameDefinition = getGameDefinition(gameModule.gameId);
@@ -368,9 +376,11 @@ function buildCharacterSheetRows(
     [translate('io.excel.character'), character.name],
     [
       translate('io.excel.gameSystem'),
+      // Название берём из реестра; если определения игры нет, в файле остаётся
+      // id редакции, а не поле листа: ядро не угадывает игру по данным.
       gameDefinition
         ? `${translate(gameDefinition.nameKey)} · ${translate(gameModule.nameKey)}`
-        : character.gameSystem,
+        : (character.systemId ?? gameModule.id),
     ],
     [],
   ];
@@ -476,12 +486,17 @@ export const exportCharacterToExcel = async (
     const normalized = normalizeCharacterRecord(
       character as unknown as Record<string, unknown>,
     ).character;
-    const errors = validateCharacterPayload(normalized, 0);
+    // Адаптер получает лист без legacy-полей: даже если он ещё умеет их
+    // печатать, в xlsx они не попадут.
+    const clean = stripLegacyExportFields(
+      normalized as unknown as Record<string, unknown>,
+    ) as unknown as Character;
+    const errors = validateCharacterPayload(clean, 0);
     if (errors.length > 0) {
       return { success: false, error: `Экспорт отменён: ${errors.join(' ')}` };
     }
 
-    const rows = buildCharacterSheetRows(normalized, translate, now);
+    const rows = buildCharacterSheetRows(clean, translate, now);
     const sheetName = excelSheetName(character);
     const filename = exportFileName('character', {
       name: character.name,

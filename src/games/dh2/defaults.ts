@@ -127,7 +127,6 @@ export function createDh2BaseDefaults(
   return {
     name: readString(input, 'name', ''),
     characterClass: role || background,
-    gameSystem: 'Dark Heresy',
     schemaVersion: DH2_SCHEMA_VERSION,
     backstory: readString(input, 'backstory', ''),
     homeWorld,

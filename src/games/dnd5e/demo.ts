@@ -1,4 +1,5 @@
 import type { DnD5eCharacterDraft } from './defaults';
+import { DND5E_SCHEMA_VERSION } from './schema-version';
 
 /**
  * Демо-персонаж D&D 5e для гостевого лендинга `/demo`. Данные живут в модуле,
@@ -9,7 +10,7 @@ export function createDnd5eDemo(): DnD5eCharacterDraft {
     name: 'Thorin Ironforge',
     characterClass: 'Fighter',
     systemId: 'dnd5e',
-    gameSystem: 'Dungeons & Dragons',
+    schemaVersion: DND5E_SCHEMA_VERSION,
     backstory:
       'A seasoned warrior from the northern mountains, seeking glory and gold.',
     notes: 'Demo character for preview purposes.',

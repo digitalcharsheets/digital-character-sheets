@@ -1,6 +1,6 @@
 /**
  * ─── LANDMARK: SCENE VALIDATION ───────────────────────────────────────────
- * Разбор и нормализация сцены: схема v2, миграция v1, лимиты и патч.
+ * Разбор и нормализация сцены: схема v3, лимиты и патч.
  * Вынесено из `scenes.ts`, чтобы сервис (файлы, версии, активная сцена)
  * и валидатор читались и правились раздельно.
  */
@@ -399,41 +399,6 @@ function normalizePrimitive(value: unknown, grid: SceneGrid): ScenePrimitive {
 }
 
 /**
- * Миграция примитива схемы v1: старые «типы» были одновременно геометрией и
- * ролью. Контуры floor/water/hazard становятся полигонами, wall/door —
- * ломаными (как их и рисовал рендерер v1), label остаётся меткой.
- */
-function migratePrimitiveV1(value: unknown): unknown {
-  if (!isRecord(value)) return value;
-  if (value.type === 'label') {
-    return {
-      id: value.id,
-      kind: 'label',
-      x: value.x,
-      y: value.y,
-      text: value.text,
-      opacity: 1,
-    };
-  }
-  const role = value.type;
-  if (typeof role !== 'string') return value;
-  // Плоский примитив v2: `kind` лежит рядом с `role`, а не во вложенном
-  // `geometry` — иначе `normalizeGeometry` не находит `kind` и сцена уходит
-  // в карантин.
-  const geometry =
-    role === 'wall' || role === 'door'
-      ? { kind: 'polyline' as const, points: value.points }
-      : { kind: 'polygon' as const, points: value.points };
-  return {
-    id: value.id,
-    role,
-    ...geometry,
-    opacity: 1,
-    ...(value.label === undefined ? {} : { label: value.label }),
-  };
-}
-
-/**
  * `memberIds: null` — этап патча, когда состав стола ещё не подставлен:
  * проверяется только формат `m_…`. Финальный разбор сверяет участника с
  * составом, поэтому чужой `memberId` на диск не попадёт.
@@ -636,10 +601,9 @@ export function parseSceneValue(
   strictMembership: boolean,
 ): SceneRecord {
   if (!isRecord(value)) invalid('scene must be an object');
-  if (value.v !== 1 && value.v !== SCENE_SCHEMA_VERSION) {
+  if (value.v !== SCENE_SCHEMA_VERSION) {
     invalid('scene version is not supported');
   }
-  const legacy = value.v === 1;
   if (!isSceneId(value.id)) invalid('scene id is invalid');
 
   const name = text(value.name, {
@@ -662,10 +626,7 @@ export function parseSceneValue(
   const primitives: ScenePrimitive[] = [];
   let totalPoints = 0;
   for (const raw of value.primitives) {
-    const primitive = normalizePrimitive(
-      legacy ? migratePrimitiveV1(raw) : raw,
-      grid,
-    );
+    const primitive = normalizePrimitive(raw, grid);
     if (primitiveIds.has(primitive.id)) invalid('duplicate primitive id');
     primitiveIds.add(primitive.id);
     if (primitive.kind !== 'label') {

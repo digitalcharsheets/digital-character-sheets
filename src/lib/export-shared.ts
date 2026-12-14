@@ -11,23 +11,17 @@ import type { Character } from './types';
  * принятия политики (`/api/auth/pre-consent`). Next не даёт вызывать
  * клиентскую функцию из route handler: именно на этом падал экспорт.
  *
- * Формат — 4.1 (additive к 4.0 и 3.0): у стола появились сцены,
- * `activeSceneIndex` и все четыре флага видимости; 4.0 без них читается с
- * серверными дефолтами. `kind` вырос до `character | table | backup` ещё в
- * 4.0, конверт 3.0 читается без миграции. Сборку стола см.
+ * Формат — 5.0: конверт `character | table | backup`; у стола сцены,
+ * `activeSceneIndex` и все четыре флага видимости, отсутствующие поля
+ * настроек получают серверные дефолты. Импорт читает только major 5: файлы
+ * прежних версий и старое имя приложения отклоняются с просьбой
+ * переэкспортировать данные (`export-parse.ts`). Сборку стола см.
  * `portable-table.ts`: он же отвечает за отсутствие uid, участников,
  * `memberId` и invite hash в файле.
  */
 export const EXPORT_APP_NAME = 'Digital Character Sheets';
 export const EXPORT_FORMAT = 'dcs-export';
-export const EXPORT_FORMAT_VERSION = '4.1';
-
-/**
- * Имена, которые писали прошлые версии приложения. Импорт обязан их
- * принимать: иначе свежий билд отказался бы открывать бэкапы, сделанные до
- * переименования, — а имя приложения не является частью версии формата.
- */
-export const LEGACY_EXPORT_APP_NAMES = ['DigitalCharsheets-qwen'];
+export const EXPORT_FORMAT_VERSION = '5.0';
 
 /** Конфиг секций экспорта; тип живёт в контракте модулей. */
 export type ExportConfig = GameExportConfig;

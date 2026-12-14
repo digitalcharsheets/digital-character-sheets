@@ -193,7 +193,6 @@ export interface DarkHeresyEquipment {
  * усталость добавляются редакциями — у них разный состав.
  */
 export interface DarkHeresyBase extends CharacterBase {
-  gameSystem: 'Dark Heresy';
   homeWorld: DarkHeresyHomeWorld | '';
   worldVariant: string;
   careerPath: DarkHeresyCareerPath | '';
@@ -215,12 +214,9 @@ export interface DarkHeresyBase extends CharacterBase {
   eyeColor: string;
   experience: number;
   totalExpSpent: number;
-  alternatePath: string | null;
-  advancedPath: string | null;
   /**
-   * Выборы развилок: id узла-развилки → id выбранного узла. Источник истины
-   * для графа; `advancedPath`/`alternatePath` — legacy, переносятся миграцией.
-   * Поле аддитивное: старый лист без него читается через legacy-пути.
+   * Выборы развилок: id узла-развилки → id выбранного узла. Единственный
+   * источник истины для графа; `normalize` гарантирует наличие карты.
    */
   rankChoices?: Record<string, string>;
   wounds: { current: number; max: number; notes?: string };
@@ -324,8 +320,7 @@ export interface DH1CorruptionDetails {
  *   • `+30` в навыках не используется в UI;
  *   • `edition` отсутствует: редакция задаётся модулем/`systemId`.
  *
- * Поля ниже добавлены аддитивно: старые листы читаются без
- * миграции, отсутствие любого блока означает «не заполнено».
+ * Поля ниже аддитивны: отсутствие любого блока означает «не заполнено».
  */
 /**
  * Вид состояния. Первые четыре — «плохие» (Безумие/Порча); `implant` и
@@ -335,7 +330,7 @@ export interface DH1CorruptionDetails {
 export type ConditionKind =
   'disorder' | 'corruption' | 'mutation' | 'rudiment' | 'implant' | 'blessing';
 
-/** Источник состояния: игрок, пророчество или миграция старых данных. */
+/** Источник состояния: игрок, пророчество или перенос из старых данных. */
 export type ConditionSource = 'manual' | 'divination' | 'legacy';
 
 /** Структурированное состояние листа; форма повторяется в каждом модуле. */

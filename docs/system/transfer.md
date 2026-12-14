@@ -1,6 +1,6 @@
 ---
 title: "Transfer"
-description: "Portable export and import as a system: the 4.1 envelope, the parity manifest, tables, Excel and limits"
+description: "Portable export and import as a system: the 5.0 envelope, the parity manifest, tables, Excel and limits"
 ---
 
 # Transfer
@@ -18,12 +18,13 @@ Every JSON export shares one envelope: `metadata` (`appName`, `format`
 `dcs-export`, `version`, `kind`, `exportDate`, counts and the exported section
 config) plus the payload — `character`, `table`, or `characters` /
 `archivedCharacters` / `tables` and an optional `account` for a backup. The
-current version is **4.1**, additive over 4.0 and 3.0: a table gained `scenes`
-and `activeSceneIndex`, `settings` gained the four visibility flags, and a
-backup gained `archivedCharacters`.
+current version is **5.0**: it writes the baseline sheet, scene and party
+versions and none of the removed legacy fields; a table carries `scenes` and
+`activeSceneIndex`, `settings` carries the four visibility flags, and a backup
+carries `archivedCharacters`.
 
-On the way out, the owner is the exporter: a sheet loses its owner id,
-migration provenance and the server `rev`; a table loses member ids, other
+On the way out, the owner is the exporter: a sheet loses its owner id, legacy
+provenance and the server `rev`; a table loses member ids, other
 members' grants, the invite hash and display tokens, and member-scoped values
 keep only their meaning. On the way in, the importer validates the app name,
 format, version, kind, payload and counts, reports unknown fields as warnings
@@ -39,7 +40,7 @@ assigns fresh revisions.
 | Envelope assembly | [`src/lib/export-utils.ts`](../../src/lib/export-utils.ts) (519) | Client export assembly, import parsing and validation, file names and the Excel workbook writer. |
 | Import | [`src/lib/transfer/import-service.ts`](../../src/lib/transfer/import-service.ts) (555), [`src/lib/export-parse.ts`](../../src/lib/export-parse.ts) (449) | Import orchestration (create characters/tables, warnings) and the strict envelope parser. |
 | Portable table | [`src/lib/portable-table.ts`](../../src/lib/portable-table.ts) (880), [`src/lib/transfer/party-export.ts`](../../src/lib/transfer/party-export.ts) (105) | The portable table shape, the owner-only sanitizer, import validation and the owner-table export. |
-| Manifest | [`src/lib/transfer/export-manifest.ts`](../../src/lib/transfer/export-manifest.ts) (233) | Parity manifest of 4.1: entities and fields that must be present (`backup`, `table`, `settings`, `grant`, `doc`, `session`, `scene`, `sceneToken`, `character`) and the explicit exclusions with reasons and policy references. |
+| Manifest | [`src/lib/transfer/export-manifest.ts`](../../src/lib/transfer/export-manifest.ts) (233) | Parity manifest of 5.0: entities and fields that must be present (`backup`, `table`, `settings`, `grant`, `doc`, `session`, `scene`, `sceneToken`, `character`) and the explicit exclusions (private ids, invites, display token, credentials, removed legacy fields) with reasons and policy references. |
 | UI | [`src/components/transfer/table-export-dialog.tsx`](../../src/components/transfer/table-export-dialog.tsx) (110), [`src/components/import-character-dialog.tsx`](../../src/components/import-character-dialog.tsx) (391) | Table export dialog and the import dialog. |
 | Routes | `src/app/api/export/route.ts`, `src/app/api/import/route.ts`, `src/app/api/auth/pre-consent/route.ts` | Export (sheets, archived sheets, owner tables), import, and the right-of-access backup. |
 
@@ -54,9 +55,10 @@ now lives inside `src/lib/transfer/`.
 
 ## Invariants
 
-- One envelope for every JSON export. Exports always write format **4.1**;
-  import accepts 4.1, 4.0, 3.0 and 2.x (with the v2 sheet migration) and
-  rejects an older, foreign or newer-major file with a machine `reason`.
+- One envelope for every JSON export. Exports always write format **5.0**;
+  import accepts only 5.x and rejects 2.0–4.1, the old application name, a
+  foreign envelope or a newer-major file with a machine `reason`. Old exports
+  are re-exported before the baseline; there is no converter.
 - The portable shape never carries an account uid (`uid`, `ownerUid`,
   `archivedBy`), party member ids (`m_…`), other members' grants, the invite
   hash, display tokens or credentials. Member-scoped values keep their meaning:
@@ -77,7 +79,8 @@ now lives inside `src/lib/transfer/`.
   manifest entry fails, and a forbidden key anywhere in an export fails.
   The format itself does not change in that test.
 - Excel is built in the browser through the lazy SheetJS worker, from the same
-  section definitions the JSON export uses; it is not an HTTP format.
+  section definitions the JSON export uses; it is not an HTTP format. It
+  carries no removed legacy fields either.
 
 ## Consumers and dependencies
 
@@ -104,8 +107,6 @@ party types through the client-safe `@/lib/parties/shared` entry.
 
 ## Known debt
 
-- No public entry; the export/import modules are spread over `src/lib` and
-  `src/lib/transfer`.
 - `portable-table.ts` (880) keeps a budget exception that may only shrink: the
   portable table, the owner-only sanitizer and the import validation are one
   document shape and are not split yet.

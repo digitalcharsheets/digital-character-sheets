@@ -34,7 +34,7 @@ describe('sandbox: модуль плагина', () => {
     expect(manifest.order).toBe(sandboxModule.order);
     expect(manifest.defaultStatus).toBe(sandboxModule.defaultStatus);
     expect(manifest.schemaVersion).toBe(sandboxModule.schemaVersion);
-    expect(manifest.schemaVersion).toBe(4);
+    expect(manifest.schemaVersion).toBe(5);
   });
 
   it('все точки входа манифеста — реальные экспорты index.ts', () => {
@@ -53,9 +53,6 @@ describe('sandbox: модуль плагина', () => {
       'function',
     );
     expect(namespace[memberOf(manifest.import!.merge)]).toBeTypeOf('function');
-    for (const migration of manifest.migrations) {
-      expect(typeof namespace[memberOf(migration.entry)]).toBe('function');
-    }
   });
 
   it('дефолты и демо проходят схему', () => {
@@ -120,8 +117,5 @@ describe('sandbox: модуль плагина', () => {
     expect(sandboxModule.merge).toBeTypeOf('function');
     expect(sandboxModule.findEmbedded).toBeTypeOf('function');
     expect(sandboxModule.updateEmbedded).toBeTypeOf('function');
-    expect(sandboxModule.matchesLegacyImport).toBeTypeOf('function');
-    expect(sandboxModule.convertLegacyImport).toBeTypeOf('function');
-    expect(sandboxModule.migrations).toHaveLength(3);
   });
 });

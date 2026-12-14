@@ -8,8 +8,8 @@ import { describe, expect, it } from 'vitest';
  * Примеры манифестов в `docs/` — не иллюстрация, а копипаста: читатель
  * переносит их в `src/games/<id>/plugin.json`. Поэтому каждый пример обязан
  * проходить ту же схему и то же правило цепочки миграций, что и живой
- * манифест. Иначе доки снова начнут учить невалидному (так уже было:
- * `schemaVersion: 5` с `"migrations": []`).
+ * манифест. Пустая цепочка — baseline: `schemaVersion` и есть минимальная
+ * читаемая версия; непустая начинается со `schemaVersion` минус число шагов.
  */
 
 type Manifest = Record<string, any>;
@@ -42,17 +42,25 @@ function manifestExamples(): { file: string; manifest: Manifest }[] {
   return found;
 }
 
-/** Ошибки цепочки миграций: покрытие `1 … schemaVersion` без разрывов. */
+/**
+ * Ошибки цепочки миграций. Пустая цепочка — baseline (`schemaVersion` и есть
+ * минимум). Непустая начинается с `schemaVersion` минус число шагов, идёт
+ * подряд по +1 и заканчивается `schemaVersion`.
+ */
 function migrationErrors(manifest: Manifest): string[] {
   const errors: string[] = [];
   const steps = [...(manifest.migrations ?? [])].sort(
     (a: Manifest, b: Manifest) => a.from - b.from,
   );
-  if (manifest.schemaVersion > 1 && steps.length === 0) {
-    errors.push(`schemaVersion ${manifest.schemaVersion} без цепочки`);
+  if (steps.length === 0) return errors;
+  const baseline = manifest.schemaVersion - steps.length;
+  if (baseline < 1) {
+    errors.push(
+      `${steps.length} шагов не помещаются в schemaVersion ${manifest.schemaVersion}`,
+    );
     return errors;
   }
-  let expected = 1;
+  let expected = baseline;
   for (const step of steps) {
     if (step.from !== expected) {
       errors.push(`ожидался шаг с ${expected}, найден с ${step.from}`);
@@ -62,7 +70,7 @@ function migrationErrors(manifest: Manifest): string[] {
     }
     expected = step.to;
   }
-  if (steps.length > 0 && expected !== manifest.schemaVersion) {
+  if (expected !== manifest.schemaVersion) {
     errors.push(
       `цепочка кончается на ${expected}, schemaVersion ${manifest.schemaVersion}`,
     );
@@ -87,7 +95,7 @@ describe('примеры манифестов в docs/ валидны', () => {
   );
 
   it.each(examples.map((example) => [example.file, example] as const))(
-    '%s: цепочка миграций покрывает 1 → schemaVersion',
+    '%s: цепочка миграций согласована с baseline',
     (_file, example) => {
       expect(migrationErrors(example.manifest)).toEqual([]);
     },
@@ -101,4 +109,46 @@ describe('примеры манифестов в docs/ валидны', () => {
       }
     },
   );
+});
+
+describe('правило baseline-цепочки миграций', () => {
+  it('пустая цепочка — baseline: schemaVersion и есть минимум', () => {
+    expect(migrationErrors({ schemaVersion: 11, migrations: [] })).toEqual([]);
+  });
+
+  it('непустая цепочка начинается со schemaVersion минус число шагов', () => {
+    expect(
+      migrationErrors({
+        schemaVersion: 13,
+        migrations: [
+          { from: 11, to: 12 },
+          { from: 12, to: 13 },
+        ],
+      }),
+    ).toEqual([]);
+  });
+
+  it('шаг не с baseline и разрыв цепочки ловятся', () => {
+    expect(
+      migrationErrors({
+        schemaVersion: 13,
+        migrations: [{ from: 10, to: 11 }],
+      }),
+    ).not.toEqual([]);
+    expect(
+      migrationErrors({
+        schemaVersion: 14,
+        migrations: [
+          { from: 11, to: 12 },
+          { from: 13, to: 14 },
+        ],
+      }),
+    ).not.toEqual([]);
+    expect(
+      migrationErrors({
+        schemaVersion: 1,
+        migrations: [{ from: 1, to: 2 }],
+      }),
+    ).not.toEqual([]);
+  });
 });

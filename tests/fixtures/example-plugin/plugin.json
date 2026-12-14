@@ -1,5 +1,5 @@
 {
-  "manifestVersion": 2,
+  "manifestVersion": 3,
   "pluginApi": "^2.0.0",
   "id": "example",
   "gameId": "exampleGame",
@@ -54,15 +54,7 @@
     "json": "index.ts#toPortableJson",
     "excel": "index.ts#buildExcelSections"
   },
-  "migrations": [
-    {
-      "from": 1,
-      "to": 2,
-      "entry": "index.ts#migrateV1toV2",
-      "description": "дискриминант редакции: systemId ставит хост",
-      "removes": ["edition"]
-    }
-  ],
+  "migrations": [],
   "tests": {
     "conformance": ">=1"
   },
@@ -81,10 +73,5 @@
       },
       "font": "fonts.ts#examplePluginFont"
     }
-  },
-  "aliases": [
-    {
-      "gameSystem": "Example Game"
-    }
-  ]
+  }
 }

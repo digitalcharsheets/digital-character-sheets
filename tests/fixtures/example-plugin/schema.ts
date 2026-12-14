@@ -16,7 +16,6 @@ export const exampleCharacterSchema = z.looseObject({
   id: z.string(),
   name: z.string(),
   systemId: z.string().optional(),
-  gameSystem: z.string().optional(),
   schemaVersion: z.number().optional(),
   rank: z.string(),
   stats: z.object({

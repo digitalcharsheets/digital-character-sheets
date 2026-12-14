@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import {
   getCharacterModule,
   resolveCharacterSystemId,
-  resolveLegacySystemId,
   resolveSheetReadOnly,
   type CharacterSystemSource,
 } from '@/games/character-system';
@@ -11,57 +10,43 @@ import { listGameModules, listGamePlugins } from '@/games/registry';
 
 /**
  * ─── LANDMARK: CHARACTER SYSTEM RESOLUTION TESTS ──────────────────────────
- * Ядро не хардкодит имена игр: legacy `gameSystem`/`edition` разрешаются по
- * `plugin.json#aliases` обнаруженных плагинов, самое специфичное правило
- * выигрывает.
+ * `systemId` — единственный дискриминант листа: ядро не хардкодит имена игр и
+ * не угадывает редакцию по старым полям. Неизвестный или отсутствующий
+ * `systemId` означает `plugin_missing`: лист открывается только на чтение.
  *
  * Общие инварианты проверяются для каждого обнаруженного модуля; точные
- * legacy-значения редакции — в её собственном тесте
- * (`src/games/<id>/tests/unit/legacy.test.ts`), чтобы добавление или удаление
- * плагина не ломало хост.
+ * значения редакции — в её собственном тесте.
  */
 
 describe('разрешение systemId', () => {
-  it('явный systemId выигрывает у legacy-полей', () => {
+  it('явный systemId разрешается только для установленного плагина', () => {
     for (const gameModule of listGameModules()) {
-      expect(
-        resolveCharacterSystemId({
-          systemId: gameModule.id,
-          gameSystem: 'Unknown',
-        }),
-      ).toBe(gameModule.id);
-      expect(
-        resolveCharacterSystemId({
-          systemId: gameModule.id,
-          edition: 'Unknown',
-        }),
-      ).toBe(gameModule.id);
+      expect(resolveCharacterSystemId({ systemId: gameModule.id })).toBe(
+        gameModule.id,
+      );
+      expect(getCharacterModule({ systemId: gameModule.id })).toBe(gameModule);
     }
   });
 
-  it('неизвестный systemId не подменяется legacy-именами', () => {
-    // Плагина `missing-plugin` нет: явный id авторитетен, угадывать по
-    // legacy-полям нельзя.
+  it('неизвестный systemId не подменяется ничем', () => {
     expect(
-      resolveCharacterSystemId({
-        systemId: 'missing-plugin',
-        gameSystem: 'Unknown',
-      }),
+      resolveCharacterSystemId({ systemId: 'missing-plugin' }),
     ).toBeUndefined();
-    for (const plugin of listGamePlugins()) {
-      for (const alias of plugin.manifest.aliases ?? []) {
-        expect(
-          resolveCharacterSystemId({ systemId: 'missing-plugin', ...alias }),
-          `${plugin.manifest.id}: ${JSON.stringify(alias)}`,
-        ).toBeUndefined();
-      }
-    }
+    expect(getCharacterModule({ systemId: 'missing-plugin' })).toBeUndefined();
   });
 
-  it('неизвестная игра не разрешается', () => {
-    expect(resolveCharacterSystemId({ gameSystem: 'Unknown' })).toBeUndefined();
+  it('старые поля gameSystem/edition не участвуют в разрешении', () => {
+    const legacy = {
+      gameSystem: 'Unknown',
+      edition: '1st',
+    } as unknown as CharacterSystemSource;
+    expect(resolveCharacterSystemId(legacy)).toBeUndefined();
+    expect(getCharacterModule(legacy)).toBeUndefined();
+  });
+
+  it('пустой источник не разрешается', () => {
     expect(resolveCharacterSystemId({})).toBeUndefined();
-    // Лист без systemId/gameSystem (сырые данные) — тоже не разрешается.
+    expect(getCharacterModule({})).toBeUndefined();
     expect(
       resolveCharacterSystemId({
         id: 'x',
@@ -70,31 +55,13 @@ describe('разрешение systemId', () => {
     ).toBeUndefined();
   });
 
-  it('алиасы берутся из манифестов, а не из кода ядра', () => {
-    // Каждое legacy-правило, объявленное в plugin.json, ведёт в
-    // зарегистрированный модуль; точное значение проверяет тест редакции.
-    const registered = new Set(listGameModules().map((m) => m.id));
+  it('манифесты не объявляют legacy-алиасов', () => {
     for (const plugin of listGamePlugins()) {
-      for (const alias of plugin.manifest.aliases ?? []) {
-        const resolved = resolveLegacySystemId(alias);
-        expect(
-          resolved,
-          `${plugin.manifest.id}: ${JSON.stringify(alias)}`,
-        ).toBeDefined();
-        expect(
-          registered.has(resolved!),
-          `${plugin.manifest.id}: ${String(resolved)}`,
-        ).toBe(true);
-      }
+      expect(
+        (plugin.manifest as unknown as Record<string, unknown>).aliases,
+        plugin.manifest.id,
+      ).toBeUndefined();
     }
-  });
-
-  it('getCharacterModule отдаёт модуль разрешённой редакции', () => {
-    for (const gameModule of listGameModules()) {
-      expect(getCharacterModule({ systemId: gameModule.id })).toBe(gameModule);
-    }
-    expect(getCharacterModule({ gameSystem: 'Unknown' })).toBeUndefined();
-    expect(getCharacterModule({})).toBeUndefined();
   });
 });
 

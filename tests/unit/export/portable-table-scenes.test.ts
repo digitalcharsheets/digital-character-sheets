@@ -10,7 +10,7 @@ import { makeTestScene } from '@tests/support/scene-fixtures';
 
 /**
  * Сцены в переносимом столе: без `memberId`, с порядком активной сцены и
- * полным round-trip через парсер 4.1.
+ * полным round-trip через парсер 5.0.
  */
 
 let dataDir: string;

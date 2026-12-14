@@ -44,11 +44,13 @@ async function seed(): Promise<void> {
 }
 
 function readShares(): {
+  version: number;
   shares: Record<string, Record<string, unknown>>;
 } {
-  return readJson<{ shares: Record<string, Record<string, unknown>> }>(
-    getSharesFile(),
-  );
+  return readJson<{
+    version: number;
+    shares: Record<string, Record<string, unknown>>;
+  }>(getSharesFile());
 }
 
 beforeEach(async () => {
@@ -69,6 +71,7 @@ describe('issueShareToken', () => {
 
     const file = readShares();
     const hash = hashShareToken(first.token);
+    expect(file.version).toBe(1);
     expect(Object.keys(file.shares)).toEqual([hash]);
     expect(JSON.stringify(file)).not.toContain(first.token);
     expect(file.shares[hash]).toMatchObject({

@@ -152,8 +152,10 @@ A code is eight Crockford base32 characters. Only its HMAC is stored in
 `party.json`; the code itself is derived deterministically from the party id,
 the issuance moment and the invite key, so the GM can see the active code, link
 and QR again after a reload without the data directory containing the secret.
-A code issued before this derivation (legacy) still joins but cannot be shown:
-the dialog says so and offers a new code. **Reissue** kills the previous code
+A code whose stored hash does not match the re-derivation (for example after
+the invite key changed) is not accepted on join and cannot be shown: the dialog
+says so and offers a new code. Old random codes are cleared by the offline
+upgrade (D52). **Reissue** kills the previous code
 immediately (including links already shared), **Revoke** removes it; both ask
 for confirmation, and the dialog does not close after either action. The dialog
 also lists who already joined.
@@ -363,9 +365,9 @@ Only the owner restores or deletes an archived table; both actions live on the
 mark and returns the screen to editing; deleting is a separate action that moves
 the directory to `.trash/parties` for 14 days; the owner restores it from the
 Trash tab while the entry is live — an archive is not trash. The
-table display endpoint (`/api/parties/<id>/display`) does not exist yet: the TV
-display is a later phase, so an archived table has no second screen by absence,
-not by a separate flag.
+table display endpoint (`/api/parties/<id>/display`) keeps the stored link
+record while a table is archived, but the public screen answers `404` until the
+table is restored; restoring brings the same link back (D39/D44).
 
 ## Multi-table warning
 

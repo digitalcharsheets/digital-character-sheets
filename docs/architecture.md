@@ -71,9 +71,10 @@ a "thing" below names the code that owns a mechanic, not a system.
 | Theme rendering, gates, registry | the core | `src/lib/game-theme.ts`, `scripts/plugins/*` |
 
 The original prototype was scaffolded in Firebase Studio; the current version is
-a Next.js App Router rewrite finished with Qwen assistance. The legacy schema the
-importer still accepts is summarised in
-[data-storage.md](data-storage.md#legacy-data).
+a Next.js App Router rewrite finished with Qwen assistance. The old Firebase
+migration tooling and legacy-import converters were removed, and the data
+formats have a new baseline ([data-storage.md](data-storage.md#data-baseline),
+[ADR 0013](adr/0013-data-baseline.md)).
 
 ## Stack
 
@@ -348,24 +349,32 @@ See [admin.md](admin.md) for the admin invariants and
 ## Startup
 
 `src/instrumentation.ts` runs once per Node server process (dev and production)
-and calls `src/lib/startup.ts`. The first step of the startup maintenance is
-the instance lock: `<data-dir>/.instance.lock` records the PID, and a second
-process on the same directory logs a fatal error and exits before serving or
-writing (see [storage.md](storage.md)). Then:
+and calls `src/lib/startup.ts`. The first step is the instance lock:
+`<data-dir>/.instance.lock` records the PID, and a second process on the same
+directory logs a fatal error and exits before serving or writing (see
+[storage.md](storage.md)). Then:
 
-1. **Profile check** — every `users/<uid>/user.json` is normalized to schema v4:
-   missing `schemaVersion`, `role`, `isBlocked`, `createdAt`/`updatedAt` are
-   filled in; existing values (including `tester`) are preserved.
-2. **Character sheets** — every `users/*/characters/*.json` is normalized to
-   sheet schema v2 (`systemId`, dh1/dh2 split, divination IDs, hybrid values to
-   `notes`). Files newer than v2 are left untouched.
-3. **Login index rebuild** — `index/logins.json` is derived and can be
+1. **Data baseline preflight** — profiles, sheets, scenes and parties must be
+   on the current versions (profile 9; sheets 4/11/9/5; scene 3; party 2). A
+   file below the minimum, or above/unknown to it, stops the start and prints
+   the files and the `npm run data:upgrade -- --dry-run` command; the data is
+   converted offline before the server starts ([ADR 0013](adr/0013-data-baseline.md)).
+   `.bak`, history, quarantine, mail, index, settings, secrets and state are
+   not part of the check.
+2. **Profile check** — every `users/<uid>/user.json` on schema 9 is normalized:
+   missing fields (`role`, `isBlocked`, `createdAt`/`updatedAt`, …) are filled
+   in; existing values (including `tester`) are preserved. Older profiles are
+   never rewritten here.
+3. **Character sheets** — every `users/*/characters/*.json` on the current
+   plugin schema is validated, repaired and has its derived values recomputed
+   (`normalizeAllCharacters`). An older sheet is not migrated silently.
+4. **Login index rebuild** — `index/logins.json` is derived and can be
    regenerated from the profiles.
-4. **Administrator bootstrap** — if no active administrator exists, a service
+5. **Administrator bootstrap** — if no active administrator exists, a service
    account is created with a generated password (console + data-dir file).
 
-The startup work is best-effort: a read-only or partially broken data directory
-does not prevent the server from starting.
+After the preflight, the startup work is best-effort: a read-only or partially
+broken data directory does not prevent the server from starting.
 
 ## Client state
 

@@ -14,7 +14,7 @@ export const scenePaths = {
       operationId: 'listPartyScenes',
       summary: 'Scenes of a table',
       description:
-        'GM only. Returns summaries (no primitives/tokens) ordered by `sceneOrder` (creation time for the rest) plus `activeSceneId` and `scenesRev`. A broken scene file is quarantined and skipped; a newer version is left untouched. Archived parties stay readable.',
+        'GM only. Returns summaries (no primitives/tokens) ordered by `sceneOrder` (creation time for the rest) plus `activeSceneId` and `scenesRev`. A broken scene file or a file of another schema version is quarantined and skipped; a newer version is left untouched. Archived parties stay readable.',
       parameters: [paramRef('PartyId')],
       responses: {
         200: jsonResponse('Scenes.', ref('SceneListResponse')),
@@ -191,10 +191,10 @@ export const sceneSchemas = {
     type: 'object',
     required: ['cols', 'rows', 'unit', 'size'],
     description:
-      'Abstract grid. `size` is the cell size in `unit` (5 ft, 2 m); v1 caps the grid at 24×16 cells.',
+      'Abstract grid. `size` is the cell size in `unit` (5 ft, 2 m); `cols` is 4–24 and `rows` is 4–24 (the default scene is 24×16).',
     properties: {
       cols: { type: 'integer', minimum: 4, maximum: 24 },
-      rows: { type: 'integer', minimum: 4, maximum: 16 },
+      rows: { type: 'integer', minimum: 4, maximum: 24 },
       unit: { type: 'string', enum: ['ft', 'm'] },
       size: { type: 'integer', minimum: 1, maximum: 100 },
     },
@@ -213,7 +213,7 @@ export const sceneSchemas = {
   },
   ScenePrimitive: {
     description:
-      'A vector primitive (schema v2). Geometry is `rect | ellipse | polygon | polyline`; `role` is the surface meaning (`floor|wall|door|water|hazard|decor`). `opacity` is 0.05–1. Labels are a separate geometry `kind: "label"` with text. Arrays are rendered bottom-up, so their order is the z-order.',
+      'A vector primitive. Geometry is `rect | ellipse | polygon | polyline`; `role` is the surface meaning (`floor|wall|door|water|hazard|decor`). `opacity` is 0.05–1. Labels are a separate geometry `kind: "label"` with text. Arrays are rendered bottom-up, so their order is the z-order.',
     oneOf: [
       {
         type: 'object',
@@ -429,7 +429,7 @@ export const sceneSchemas = {
       'updatedAt',
     ],
     properties: {
-      v: { type: 'integer', enum: [2] },
+      v: { type: 'integer', enum: [3] },
       id: { type: 'string', pattern: '^sc_[0-9A-HJKMNP-TV-Z]{10}$' },
       name: { type: 'string', minLength: 1, maxLength: 80 },
       grid: ref('SceneGrid'),

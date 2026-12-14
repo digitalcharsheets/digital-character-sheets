@@ -299,9 +299,33 @@ describe('/api/parties/[id]/display', () => {
 
 describe('resolvePartyDisplay', () => {
   it('не принимает токен неправильной формы', async () => {
-    for (const bad of ['', 'short', '../../etc/passwd', 'a'.repeat(44)]) {
+    for (const bad of [
+      '',
+      'short',
+      '../../etc/passwd',
+      'a'.repeat(43),
+      'a'.repeat(44),
+    ]) {
       expect(await resolvePartyDisplay(bad)).toBeNull();
     }
+  });
+
+  it('не резолвит прежний 43-символьный токен, даже если его хэш есть в записи', async () => {
+    const oldToken = 'A'.repeat(43);
+    const oldHash = crypto
+      .createHash('sha256')
+      .update(oldToken, 'utf8')
+      .digest('hex');
+    await updateParty(party.id, (current) => ({
+      ...current,
+      display: {
+        hash: oldHash,
+        createdAt: new Date().toISOString(),
+        expiresAt: null,
+      },
+    }));
+
+    expect(await resolvePartyDisplay(oldToken)).toBeNull();
   });
 
   it('не резолвит токен после удаления ссылки из party.json', async () => {
@@ -325,8 +349,8 @@ describe('нормализация короткого токена', () => {
     expect(normalizeDisplayToken('ABCD-EFGH-JKMN-PQRI')).toBeNull();
   });
 
-  it('не ломает старые 43-символьные ссылки', () => {
-    const legacy = 'A'.repeat(43);
-    expect(normalizeDisplayToken(legacy)).toBe(legacy);
+  it('отвергает прежние 43-символьные ссылки', () => {
+    expect(normalizeDisplayToken('A'.repeat(43))).toBeNull();
+    expect(normalizeDisplayToken('abcdEFGH_-'.padEnd(43, 'x'))).toBeNull();
   });
 });

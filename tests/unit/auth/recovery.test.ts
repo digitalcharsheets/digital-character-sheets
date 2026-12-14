@@ -9,23 +9,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   authenticateUser,
-  hashLegacyRecoveryPhrases,
   resetCredentialsWithToken,
   setRecoveryPhrase,
-  userExists,
   verifyRecovery,
 } from '@/lib/identity';
 import { newUid } from '@/lib/ids';
-import { verifyPassword } from '@/lib/security/password';
 import {
   isRecoveryPhraseHash,
   recoveryPhraseMatches,
 } from '@/lib/security/phrase';
-import { isScryptHash } from '@/lib/security/scrypt';
 import { issueRecoveryToken } from '@/lib/security/tokens';
 
 import { readJson, removeDir, userPaths, useTempDataDir } from '@tests/support';
-import { sha256 } from '@tests/support/hash';
+import {
+  setupRecoveryAccount,
+  storedRecoveryPhrase,
+} from '@tests/support/recovery-helpers';
 
 let dataDir: string;
 
@@ -47,19 +46,13 @@ afterEach(() => {
  *   • фраза работает для аккаунта без листов и на кириллице.
  */
 describe('recovery: проверка фразы и сброс по токену', () => {
-  async function setupAccount(
+  const setupAccount = (
     username = 'recoverer',
     password = 'pass-one-1234',
     phrase = 'alpha beta gamma',
-  ) {
-    const result = await authenticateUser(username, password);
-    const uid = result.user!.uid;
-    expect(await setRecoveryPhrase(uid, phrase)).toBe(true);
-    return uid;
-  }
+  ) => setupRecoveryAccount(dataDir, username, password, phrase);
 
-  const storedPhrase = (uid: string) =>
-    readJson(userPaths(dataDir, uid).userFile).recoveryPhrase;
+  const storedPhrase = (uid: string) => storedRecoveryPhrase(dataDir, uid);
 
   it('setRecoveryPhrase хранит хэш, а не открытый текст', async () => {
     const uid = await setupAccount();
@@ -142,36 +135,6 @@ describe('recovery: проверка фразы и сброс по токену'
     await authenticateUser('nophrase-level', 'pass-one-1234');
     expect((await verifyRecovery('nophrase-level', 'alpha')).reason).toBe(
       'no_phrase',
-    );
-  });
-
-  it('verifyRecovery переводит старую открытую фразу в хэш', async () => {
-    const uid = newUid();
-    const paths = userPaths(dataDir, uid);
-    fs.mkdirSync(paths.userDir, { recursive: true });
-    fs.writeFileSync(
-      paths.userFile,
-      JSON.stringify({
-        uid,
-        username: 'legacy-phrase',
-        displayName: 'Legacy',
-        passwordHash: sha256('old'),
-        recoveryPhrase: 'old amber cobalt',
-      }),
-    );
-
-    expect(
-      (await verifyRecovery('legacy-phrase', 'old amber cobalt')).success,
-    ).toBe(true);
-    const stored = readJson(paths.userFile).recoveryPhrase;
-    expect(isRecoveryPhraseHash(stored)).toBe(true);
-    expect(stored).not.toContain('amber');
-    // Хэш сохранённой фразы по-прежнему принимает ту же фразу.
-    expect(
-      (await verifyRecovery('legacy-phrase', 'old amber cobalt')).success,
-    ).toBe(true);
-    expect((await verifyRecovery('legacy-phrase', 'amber')).success).toBe(
-      false,
     );
   });
 
@@ -315,69 +278,5 @@ describe('recovery: проверка фразы и сброс по токену'
       (await resetCredentialsWithToken(second.token, 'new-pass-two-1234'))
         .success,
     ).toBe(false);
-  });
-
-  it('сброс убирает legacy email и флаг mustChangePassword', async () => {
-    const uid = newUid();
-    const paths = userPaths(dataDir, uid);
-    fs.mkdirSync(paths.userDir, { recursive: true });
-    fs.writeFileSync(
-      paths.userFile,
-      JSON.stringify({
-        uid,
-        username: 'legacy-mail',
-        displayName: 'Legacy',
-        passwordHash: sha256('old'),
-        recoveryPhrase: 'amber cobalt',
-        mustChangePassword: true,
-        email: 'legacy-mail@example.com',
-      }),
-    );
-
-    // Фраза ещё открытым текстом: verify мигрирует её в хэш.
-    expect((await verifyRecovery('legacy-mail', 'amber cobalt')).success).toBe(
-      true,
-    );
-    const { token } = await issueRecoveryToken(uid);
-    expect(
-      (await resetCredentialsWithToken(token, 'fresh-pass-1234')).success,
-    ).toBe(true);
-
-    const stored = readJson(paths.userFile);
-    expect(stored.email).toBeUndefined();
-    expect(stored.mustChangePassword).toBeUndefined();
-    expect(stored.username).toBe('legacy-mail');
-    expect(isScryptHash(stored.passwordHash)).toBe(true);
-    expect(verifyPassword(stored.passwordHash, 'fresh-pass-1234').valid).toBe(
-      true,
-    );
-    expect(await userExists(uid)).toBe(true);
-  });
-
-  it('hashLegacyRecoveryPhrases переводит открытые фразы в хэши идемпотентно', async () => {
-    const plainUid = await setupAccount('migrate-me', 'pass-one-1234');
-    // Имитируем старые данные: записываем фразу открытым текстом.
-    const paths = userPaths(dataDir, plainUid);
-    const raw = readJson(paths.userFile);
-    raw.recoveryPhrase = 'plain amber cobalt';
-    fs.writeFileSync(paths.userFile, JSON.stringify(raw, null, 2));
-
-    const hashedUid = await setupAccount(
-      'already-hashed',
-      'pass-one-1234',
-      'kept phrase',
-    );
-    const hashedBefore = storedPhrase(hashedUid);
-
-    const report = await hashLegacyRecoveryPhrases();
-    expect(report.updated).toBeGreaterThanOrEqual(1);
-    expect(isRecoveryPhraseHash(storedPhrase(plainUid))).toBe(true);
-    expect(
-      recoveryPhraseMatches(storedPhrase(plainUid), 'plain amber cobalt'),
-    ).toBe(true);
-    // Уже захешированная фраза не переписывается.
-    expect(storedPhrase(hashedUid)).toBe(hashedBefore);
-
-    expect((await hashLegacyRecoveryPhrases()).updated).toBe(0);
   });
 });

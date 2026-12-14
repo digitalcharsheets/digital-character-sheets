@@ -82,11 +82,11 @@ describe('sandbox: контракт плагина', () => {
     expect(merged.total).toBe(35);
     expect(merged.carryWeight).toBe(0);
 
-    const legacy = normalizeSandbox({ name: 'Old', stats: { might: 7 } });
-    expect(legacy.character.stats).toEqual({ might: 7, wits: 10 });
-    expect(legacy.character.total).toBe(17);
-    expect(legacy.character.items).toEqual([]);
-    expect(legacy.character.xpFree).toBe(0);
+    const partial = normalizeSandbox({ name: 'Old', stats: { might: 7 } });
+    expect(partial.character.stats).toEqual({ might: 7, wits: 10 });
+    expect(partial.character.total).toBe(17);
+    expect(partial.character.items).toEqual([]);
+    expect(partial.character.xpFree).toBe(0);
   });
 
   it('подписи истории есть в обоих словарях', () => {

@@ -15,9 +15,9 @@ import { formatHistoryValue } from '@/lib/characters/shared';
 
 /**
  * ─── LANDMARK: DH1 GENDER TESTS ───────────────────────────────────────────
- * Пол хранится каноническим кодом: старые подписи обеих локалей
- * переводятся, неизвестный текст не теряется, повторная нормализация лист не
- * меняет. Подпись для игрока — только через i18n, сырой код наружу не идёт.
+ * Пол хранится каноническим кодом: форма создания переводит подписи в код,
+ * а нормализация текущего листа значение не переписывает. Подпись для
+ * игрока — только через i18n, сырой код наружу не идёт.
  *
  * Проверки dh1 живут рядом с редакцией: паритет с dh2 в тестах редакции
  * не проверяется, свой лист редакция проверяет сама.
@@ -45,8 +45,8 @@ function dh1Raw(gender: unknown) {
   return { identity: { gender } };
 }
 
-describe('DH1: миграция пола в канонический код', () => {
-  it('переводит подписи RU/EN и сокращения', () => {
+describe('DH1: пол при создании и в нормализации текущего листа', () => {
+  it('фабрика создания переводит подписи RU/EN и сокращения в код', () => {
     const cases: [string, string][] = [
       ['Мужской', 'male'],
       ['Мужчина', 'male'],
@@ -64,12 +64,14 @@ describe('DH1: миграция пола в канонический код', ()
       ['Unspecified', 'unspecified'],
     ];
     for (const [source, expected] of cases) {
-      const { character } = normalizeDh1(dh1Raw(source));
-      expect(character.identity?.gender, source).toBe(expected);
+      expect(
+        createDh1Defaults({ gender: source }).identity?.gender,
+        source,
+      ).toBe(expected);
     }
   });
 
-  it('оставляет код как есть и пустое значение пустым', () => {
+  it('нормализация оставляет код как есть и пустое значение пустым', () => {
     expect(normalizeDh1(dh1Raw('female')).character.identity?.gender).toBe(
       'female',
     );
@@ -77,21 +79,11 @@ describe('DH1: миграция пола в канонический код', ()
     expect(normalizeDh1({}).character.identity).toBeUndefined();
   });
 
-  it('неизвестный текст становится unspecified и сохраняется в notes', () => {
+  it('неизвестный текст нормализация не переписывает и notes не трогает', () => {
     const { character, warnings } = normalizeDh1(dh1Raw('  небинарный  '));
-    expect(character.identity?.gender).toBe('unspecified');
-    expect(character.notes).toContain('[gender migration] пол: небинарный');
-    expect((warnings ?? []).join(' ')).toContain('не распознан');
-  });
-
-  it('повторный прогон не дублирует notes и не меняет лист', () => {
-    const first = normalizeDh1(dh1Raw('небинарный'));
-    const second = normalizeDh1({
-      ...(first.character as unknown as Record<string, unknown>),
-    });
-    expect(second.character.identity?.gender).toBe('unspecified');
-    const notes = String(second.character.notes);
-    expect(notes.match(/\[gender migration\]/g)).toHaveLength(1);
+    expect(character.identity?.gender).toBe('  небинарный  ');
+    expect(character.notes).toBeUndefined();
+    expect(warnings ?? []).toEqual([]);
   });
 });
 
@@ -112,9 +104,9 @@ describe('схемы: в данных только код', () => {
 });
 
 describe('версия схемы и отображение', () => {
-  it('DH1 — 9, D&D 5e стало 3', () => {
-    expect(DH1_SCHEMA_VERSION).toBe(10);
-    expect(getGameModule('dnd5e')?.schemaVersion).toBe(3);
+  it('DH1 — 11, D&D 5e — 4', () => {
+    expect(DH1_SCHEMA_VERSION).toBe(11);
+    expect(getGameModule('dnd5e')?.schemaVersion).toBe(4);
   });
 
   it('подпись берётся из i18n, Excel не показывает код', () => {

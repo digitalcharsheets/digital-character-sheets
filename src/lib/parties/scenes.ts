@@ -126,8 +126,8 @@ export async function listPartyScenes(
  * считаются только по видимым объектам, поэтому скрытые токены не утекают
  * даже числом, а `activeSceneId` отдаётся лишь для открытой сцены: `id`
  * скрытой активной сцены подтвердил бы её существование. Чтение каждой сцены
- * — как для мастера (миграция v1→v2 на лету), но фильтр `visibleToPlayers`
- * применяется здесь, а не в UI.
+ * — как для мастера, но фильтр `visibleToPlayers` применяется здесь, а не в
+ * UI.
  */
 export async function listPlayerVisibleScenes(
   party: PartyRecordV1,

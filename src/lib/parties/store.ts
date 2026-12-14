@@ -17,6 +17,7 @@ import { jsonByteLength, PARTY_LIMITS } from './limits';
 import {
   createPartyRecord,
   normalizePartyRecord,
+  PARTY_SCHEMA_VERSION,
   type CreatePartyRecordInput,
   type PartyRecordV1,
 } from './record';
@@ -117,7 +118,7 @@ export async function readPartyRecord(
 
   if (!(await fileExists(filePath))) return null;
   const version = await readPartyFileVersion(filePath);
-  if (version !== null && version > 1) return null;
+  if (version !== null && version > PARTY_SCHEMA_VERSION) return null;
 
   await quarantineFile(filePath, {
     group: 'parties',
@@ -278,7 +279,7 @@ export async function updateParty(
     const next = updater(current);
     if (!next) return null;
     if (
-      next.v !== 1 ||
+      next.v !== PARTY_SCHEMA_VERSION ||
       next.id !== current.id ||
       next.ownerUid !== current.ownerUid ||
       next.createdAt !== current.createdAt

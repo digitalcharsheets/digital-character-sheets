@@ -127,8 +127,6 @@ export const dh1History: GameHistoryConfig = {
     experience: 'dh1.experience',
     experienceLog: 'dh1.experienceLog',
     totalExpSpent: 'dh1.totalExpSpent',
-    alternatePath: 'dh1.alternatePath',
-    advancedPath: 'dh1.advancedPath',
     rankChoices: 'dh1.rankChoices',
     wounds: 'dh1.wounds',
     fatePoints: 'dh1.fatePoints',
@@ -319,8 +317,6 @@ export const dh1History: GameHistoryConfig = {
         case 'characterClass':
           return mappedLabel(CAREER_KEYS, value, t);
         case 'rank':
-        case 'advancedPath':
-        case 'alternatePath':
           return mappedLabel(RANK_KEYS, value, t);
         case 'quirk':
           return mappedLabel(QUIRK_KEYS, value, t);

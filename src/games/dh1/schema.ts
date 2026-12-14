@@ -21,10 +21,10 @@ import type { DH1Character } from './types';
  * ─── LANDMARK: DH1 CHARACTER SCHEMA ────────────────────────────────────────
  * Схема листа DH 1-й редакции: общая база + девять характеристик +
  * `fatigue1st`. Полей `influence`, `fatigue2nd` и `edition` нет — их не
- * должно быть и в данных после миграции v2.
+ * должно быть и в данных.
  *
- * Блоки ниже опциональны: лист 1e разрешает ручной ввод, а legacy-файлы не
- * должны требовать миграции.
+ * Блоки ниже опциональны: лист 1e разрешает ручной ввод, поэтому отсутствие
+ * необязательного блока валидно.
  */
 export const dh1CharacterSchema: z.ZodType<DH1Character> = z.looseObject({
   ...darkHeresyBaseFields,

@@ -9,13 +9,7 @@ import { dnd5eHistory } from './history';
 import dnd5eEn from './i18n/en.json';
 import dnd5eRu from './i18n/ru.json';
 import { validateDnd5e } from './invariants';
-import {
-  dnd5eConvertLegacyImport,
-  dnd5eLegacyImportName,
-  dnd5eMatchesLegacyImport,
-} from './legacy-import';
 import { mergeDnd5eData } from './merge';
-import { migrateDnd5eV1toV2, migrateDnd5eV2toV3 } from './migrations';
 import { normalizeDnd5e } from './normalize';
 import { dnd5ePartySummary } from './party-summary';
 import { dnd5eCharacterSchema } from './schema';
@@ -39,8 +33,6 @@ export const createDemo = createDnd5eDemo;
  * рантайм-реестр.
  */
 export const deriveCharacter = deriveDnd5e;
-
-export { migrateDnd5eV1toV2, migrateDnd5eV2toV3 } from './migrations';
 
 export function toPortableJson(
   character: DnD5eCharacter,
@@ -96,12 +88,5 @@ export const dnd5eModule: GameModule<DnD5eCharacter> = {
     toPortableJson,
     buildExcelSections,
   },
-  migrations: [
-    { from: 1, to: 2, migrate: migrateDnd5eV1toV2 },
-    { from: 2, to: 3, migrate: migrateDnd5eV2toV3 },
-  ],
   history: dnd5eHistory,
-  matchesLegacyImport: dnd5eMatchesLegacyImport,
-  legacyImportName: dnd5eLegacyImportName,
-  convertLegacyImport: dnd5eConvertLegacyImport,
 };

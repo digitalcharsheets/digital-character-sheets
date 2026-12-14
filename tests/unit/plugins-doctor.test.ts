@@ -1,25 +1,16 @@
-import fs from 'node:fs';
-import path from 'node:path';
-
 import { describe, expect, it } from 'vitest';
 
 import type { GeneratedPluginRegistration } from '@/games/plugin-api';
 import { gamePlugins } from '@/games/registry';
-import { normalizeCharacterRecord } from '@/lib/characters';
 
 /**
  * ─── LANDMARK: DERIVED VALUES DOCTOR ──────────────────────────────────────
  * Read-only отчёт о расхождении производных значений (`npm run plugins:doctor`).
  *
- * Корпус: демо-листы всех обнаруженных плагинов (эталон того, что редакция
- * считает согласованным) плюс обезличенные legacy-документы из
- * `scripts/legacy-migration/examples` — реальная форма старых листов, без
- * данных пользователей.
- *
- * Для каждого листа считается, сколько полей `derive` переписал бы. Демо-листы
- * обязаны быть согласованными (иначе редакция противоречит своим же правилам),
- * legacy-листы — нет: их догоняет startup-обход. После «лечения» расхождений
- * ноль у всех.
+ * Корпус — демо-листы всех обнаруженных плагинов (эталон того, что редакция
+ * считает согласованным). Демо-листы обязаны быть согласованными: иначе
+ * редакция противоречит своим же правилам. Повторный `derive` идемпотентен,
+ * а меняются ровно объявленные манифестом поля.
  */
 
 type Plugin = GeneratedPluginRegistration;
@@ -84,20 +75,6 @@ function demoDocument(plugin: Plugin): Record<string, unknown> {
   return { id: `${plugin.manifest.id}-doctor`, ...plugin.module.createDemo() };
 }
 
-function legacyDocuments(): Record<string, unknown>[] {
-  const file = path.join(
-    process.cwd(),
-    'scripts/legacy-migration/examples/import-source.example.json',
-  );
-  const raw = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<
-    string,
-    unknown
-  >[];
-  return raw.map(
-    (doc) => normalizeCharacterRecord(doc).character as Record<string, unknown>,
-  );
-}
-
 function deriveFor(
   document: Record<string, unknown>,
 ): Record<string, unknown> | undefined {
@@ -122,31 +99,14 @@ describe('plugins:doctor — расхождение производных', () 
     expect(divergent).toEqual([]);
   });
 
-  it('legacy-корпус: расхождения считаются и лечатся derive', () => {
-    const documents = legacyDocuments();
-    expect(documents.length).toBeGreaterThan(0);
-
-    const divergent: { gameSystem: string; paths: string[] }[] = [];
-    for (const document of documents) {
-      const derived = deriveFor(document);
-      if (!derived) continue;
-      const paths = differingPaths(document, derived);
-      if (paths.length > 0) {
-        divergent.push({
-          gameSystem: String(document.systemId),
-          paths: paths.slice(0, 5),
-        });
-      }
-      // После лечения повторный пересчёт ничего не меняет.
-      expect(canonical(deriveFor(derived) ?? derived)).toBe(canonical(derived));
+  it('derive идемпотентен на демо-листах', () => {
+    for (const plugin of plugins) {
+      if (!plugin.derive) continue;
+      const document = demoDocument(plugin);
+      const once = deriveFor(document) ?? document;
+      const twice = deriveFor(once) ?? once;
+      expect(canonical(twice), plugin.manifest.id).toBe(canonical(once));
     }
-
-    // Отчёт печатается всегда: цифры нужны в журнале трекера.
-    console.log(
-      `plugins:doctor — legacy-листов: ${documents.length}, ` +
-        `с расходящимися производными: ${divergent.length}`,
-    );
-    expect(divergent.length).toBeGreaterThanOrEqual(0);
   });
 
   it('производные попадают ровно в объявленные манифестом поля', () => {

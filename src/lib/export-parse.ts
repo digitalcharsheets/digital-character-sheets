@@ -4,11 +4,11 @@ import {
   normalizeCharacterRecord,
 } from '@/lib/characters/shared';
 
+import { isLegacyExportField } from './export-legacy';
 import {
   DEFAULT_EXPORT_CONFIG,
   EXPORT_APP_NAME,
   EXPORT_FORMAT,
-  LEGACY_EXPORT_APP_NAMES,
   type ExportConfig,
   type ExportKind,
   type ExportMetadata,
@@ -31,12 +31,13 @@ import type { Character } from './types';
  * новыми, решает вызывающий (серверный импорт, см. `app/api/import`).
  */
 
-const EXPORT_FORMAT_MAJOR = 4;
+const EXPORT_FORMAT_MAJOR = 5;
 /**
- * Версии, которые импорт читает без изменений (3.0) или с миграцией листа
- * (2.0/2.1). Столы появились в 4.0.
+ * Имя приложения в файлах прежних версий. Импорт такие файлы не принимает;
+ * имя распознаётся только чтобы объяснить отказ и попросить переэкспортировать
+ * данные, а не отклонять их как чужие.
  */
-const LEGACY_EXPORT_MAJORS = [2, 3];
+const OLD_EXPORT_APP_NAME = 'DigitalCharsheets-qwen';
 
 const UNSAFE_OBJECT_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
@@ -51,9 +52,11 @@ export const sanitizeData = (data: any): any => {
       // `__proto__`/`constructor`/`prototype` не должны менять прототип
       // разобранного узла: это hardening импорта недоверенного JSON.
       if (UNSAFE_OBJECT_KEYS.has(cleanKey)) continue;
-      // userId, провенанс миграции, старые Firestore-поля и служебные
-      // маркеры записи не переносятся (см. character-portable.ts).
-      if (isNonPortableField(cleanKey)) continue;
+      // userId и маркеры записи не переносятся (см. character-portable.ts);
+      // поля данных прежних версий отсекаются отдельно (export-legacy.ts).
+      if (isNonPortableField(cleanKey) || isLegacyExportField(cleanKey)) {
+        continue;
+      }
       sanitizedObj[cleanKey] = sanitizeData(value);
     }
     return sanitizedObj;
@@ -67,7 +70,7 @@ export const sanitizeData = (data: any): any => {
 export function validateCharacterPayload(
   character: any,
   index: number,
-  options: { allowUnknownSystem?: boolean } = {},
+  options: { allowUnknownSystem?: boolean; unsupportedSchema?: boolean } = {},
 ): string[] {
   const label = `Персонаж #${index + 1}`;
   if (!character || typeof character !== 'object' || Array.isArray(character)) {
@@ -77,8 +80,15 @@ export function validateCharacterPayload(
   if (!options.allowUnknownSystem && !resolveCharacterSystemId(character)) {
     errors.push(
       `${label}: неизвестная игровая система ${JSON.stringify(
-        character.systemId ?? character.gameSystem,
+        character.systemId ?? null,
       )}.`,
+    );
+  }
+  if (options.unsupportedSchema) {
+    errors.push(
+      `${label}: лист не на текущей версии схемы (schemaVersion ${JSON.stringify(
+        character.schemaVersion ?? null,
+      )}). Переэкспортируйте данные текущей версией приложения.`,
     );
   }
   if (typeof character.name !== 'string' || !character.name.trim()) {
@@ -106,6 +116,7 @@ export type ExportParseErrorReason =
   | 'no_metadata'
   | 'foreign_format'
   | 'foreign_app'
+  | 'legacy_app'
   | 'no_version'
   | 'unsupported_version'
   | 'no_kind'
@@ -123,6 +134,7 @@ export const IMPORT_ERROR_I18N_KEYS: Record<ExportParseErrorReason, string> = {
   no_metadata: 'io.importErrorNoMetadata',
   foreign_format: 'io.importErrorForeignFormat',
   foreign_app: 'io.importErrorForeignApp',
+  legacy_app: 'io.importErrorLegacyApp',
   no_version: 'io.importErrorNoVersion',
   unsupported_version: 'io.importErrorUnsupportedVersion',
   no_kind: 'io.importErrorNoKind',
@@ -177,10 +189,11 @@ function withTableNumber(
 }
 
 /**
- * Разобрать и проверить файл экспорта. Принимает 4.0 (character/table/backup),
- * 3.0 (character/backup) и 2.x (с миграцией листа): metadata (format/appName/
- * version/kind) + character | table | characters + tables.
- * Всё остальное — ошибка с подсказкой, без «угадывания» старого формата.
+ * Разобрать и проверить файл экспорта. Принимает только major 5
+ * (character/table/backup): metadata (format/appName/version/kind) +
+ * character | table | characters + tables. Файлы прежних версий и старое имя
+ * приложения отклоняются с просьбой переэкспортировать данные: конвертера
+ * старых форматов нет, а «угадывание» по полям дало бы тихо неполный лист.
  */
 export function parseExportPayload(
   raw: unknown,
@@ -210,13 +223,17 @@ export function parseExportPayload(
     return {
       ok: false,
       reason: 'foreign_format',
-      error: `Неизвестный формат${metadata.format ? ` «${metadata.format}»` : ''}: поддерживается только ${EXPORT_FORMAT} v${EXPORT_FORMAT_MAJOR}.`,
+      error: `Неизвестный формат${metadata.format ? ` «${metadata.format}»` : ''}: поддерживается только ${EXPORT_FORMAT} v${EXPORT_FORMAT_MAJOR}.x.`,
     };
   }
-  if (
-    metadata.appName !== EXPORT_APP_NAME &&
-    !LEGACY_EXPORT_APP_NAMES.includes(String(metadata.appName))
-  ) {
+  if (metadata.appName !== EXPORT_APP_NAME) {
+    if (String(metadata.appName) === OLD_EXPORT_APP_NAME) {
+      return {
+        ok: false,
+        reason: 'legacy_app',
+        error: `Файл создан прежней версией приложения (${OLD_EXPORT_APP_NAME}). Переэкспортируйте данные текущей версией приложения.`,
+      };
+    }
     return {
       ok: false,
       reason: 'foreign_app',
@@ -233,13 +250,11 @@ export function parseExportPayload(
       error: 'В metadata не указана версия формата.',
     };
   }
-  const supported =
-    major === EXPORT_FORMAT_MAJOR || LEGACY_EXPORT_MAJORS.includes(major);
-  if (!supported) {
+  if (major !== EXPORT_FORMAT_MAJOR) {
     return {
       ok: false,
       reason: 'unsupported_version',
-      error: `Неподдерживаемая версия формата ${version}: поддерживаются 2.0/2.1 (с миграцией листа), 3.0 и ${EXPORT_FORMAT_MAJOR}.x.`,
+      error: `Неподдерживаемая версия формата ${version}: импортируются только файлы ${EXPORT_FORMAT_MAJOR}.x. Переэкспортируйте данные текущей версией приложения.`,
     };
   }
 
@@ -252,18 +267,10 @@ export function parseExportPayload(
         'В metadata не указан тип экспорта (kind: character | table | backup).',
     };
   }
-  if (kind === 'table' && major < EXPORT_FORMAT_MAJOR) {
-    return {
-      ok: false,
-      reason: 'unsupported_version',
-      error: `Тип table появился в формате ${EXPORT_FORMAT_MAJOR}.0, файл ${version} его не содержит.`,
-    };
-  }
 
   const warnings: ParseWarning[] = [];
 
-  // Столы: одиночный (`table`) или массив у бэкапа 4.0. Конверт 3.0 поля
-  // `tables` не знает, поэтому у него оно просто игнорируется.
+  // Столы: одиночный (`table`) или массив у бэкапа.
   const tables: PortableTable[] = [];
   if (kind === 'table') {
     if (
@@ -287,7 +294,7 @@ export function parseExportPayload(
       };
     }
     tables.push(parsed.table);
-  } else if (kind === 'backup' && major >= EXPORT_FORMAT_MAJOR) {
+  } else if (kind === 'backup') {
     if (obj.tables !== undefined) {
       if (!Array.isArray(obj.tables)) {
         return {
@@ -379,11 +386,17 @@ export function parseExportPayload(
 
   const characters: Partial<Character>[] = [];
   for (let index = 0; index < rawCharacters.length; index += 1) {
-    const normalized = normalizeCharacterRecord(
+    const record = normalizeCharacterRecord(
       rawCharacters[index] as Record<string, unknown>,
       { applyDefaults: true },
-    ).character;
-    const errors = validateCharacterPayload(normalized, index);
+    );
+    const normalized = record.character;
+    const errors = validateCharacterPayload(normalized, index, {
+      // Неизвестный плагин уже даёт ошибку выше; здесь — известная редакция,
+      // но лист не на текущей версии схемы: baseline такие не нормализует.
+      unsupportedSchema:
+        !record.supported && Boolean(resolveCharacterSystemId(normalized)),
+    });
     if (errors.length > 0) {
       return {
         ok: false,
@@ -396,13 +409,18 @@ export function parseExportPayload(
 
   const archivedCharacters: Partial<Character>[] = [];
   for (let index = 0; index < rawArchivedCharacters.length; index += 1) {
-    const normalized = normalizeCharacterRecord(
+    const record = normalizeCharacterRecord(
       rawArchivedCharacters[index] as Record<string, unknown>,
       { applyDefaults: true },
-    ).character;
+    );
+    const normalized = record.character;
     const errors = validateCharacterPayload(
       normalized,
       characters.length + index,
+      {
+        unsupportedSchema:
+          !record.supported && Boolean(resolveCharacterSystemId(normalized)),
+      },
     );
     if (errors.length > 0) {
       return {

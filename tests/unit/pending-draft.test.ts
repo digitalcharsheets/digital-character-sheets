@@ -19,7 +19,7 @@ import {
 
 const draft = {
   name: 'Guest Hero',
-  gameSystem: 'Dungeons & Dragons',
+  systemId: 'dnd5e',
   level: 1,
 };
 

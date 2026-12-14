@@ -92,8 +92,9 @@ export async function rebuildLoginIndex(): Promise<LoginIndex> {
         path.join(usersDir, entry.name, 'user.json'),
         'utf8',
       );
-      const data = JSON.parse(raw) as { username?: unknown; email?: unknown };
-      const login = normalizeLogin(String(data.username ?? data.email ?? ''));
+      const data = JSON.parse(raw) as { username?: unknown };
+      // Логин — только `username`: legacy-поле `email` алиасом не считается.
+      const login = normalizeLogin(String(data.username ?? ''));
       if (!login) continue;
       index.logins[login] = entry.name;
     } catch {

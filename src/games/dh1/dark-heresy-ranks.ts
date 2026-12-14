@@ -4,7 +4,6 @@ import { CAREER_RESTRICTIONS } from './rank-graph.generated';
 export { CAREER_RESTRICTIONS, RANK_GRAPHS } from './rank-graph.generated';
 export {
   careerRankGraph,
-  rankChoicesFromLegacy,
   rankNode,
   rankStateForCharacter,
   type CareerRankGraph,
@@ -31,8 +30,8 @@ export function requiredGenderForCareer(
  * (`rank-graph.generated.ts`), обход — `rank-graph.ts`, а здесь только
  * хелперы для листа и экспорта.
  *
- * Таблица «standard + alternates + advancedPaths» удалена: её заменили узлы и
- * переходы, которые умеют развилки, сходимости и многотировые ветки.
+ * Узлы и переходы графа описывают развилки, сходимости и многотировые ветки,
+ * которых не умеет плоская таблица «standard + alternates + advancedPaths».
  */
 
 /**
@@ -40,8 +39,8 @@ export function requiredGenderForCareer(
  *
  * Сохранённый `rank` — снимок момента создания листа: без пересчёта шапка,
  * карточка, экспорт и Excel отстают от потраченного опыта. Лист без известной
- * карьеры сохраняет своё значение: угадывать её нельзя, а legacy-ранг
- * («Acolyte») — единственное, что у него есть.
+ * карьеры сохраняет своё значение: угадывать её нельзя, а сохранённый ранг —
+ * единственное, что у него есть.
  */
 export function rankForCharacter(
   character: RankInput | null | undefined,
@@ -51,8 +50,8 @@ export function rankForCharacter(
 }
 
 /**
- * Класс персонажа — это карьера. Старый `characterClass` остаётся у листов без
- * карьеры (legacy/импорт), где он и есть единственный источник подписи.
+ * Класс персонажа — это карьера. `characterClass` остаётся у листов без
+ * карьеры, где он и есть единственный источник подписи.
  */
 export function resolveCharacterClass(
   character: RankInput | null | undefined,

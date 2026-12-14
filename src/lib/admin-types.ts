@@ -63,7 +63,6 @@ export interface AdminCharacterSummary {
   status: AdminCharacterStatus;
   /** Машинный id редакции (null — плагин не установлен). */
   systemId: string | null;
-  gameSystem: string;
   /**
    * Лист как есть. Ядро не читает его поля: подпись строки собирает плагин
    * слотом `CardSummary`, поэтому админка не знает ни `level`, ни `rank`.

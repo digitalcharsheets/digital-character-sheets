@@ -12,6 +12,10 @@ import { getPartyForMember, requireGm } from './access';
  * с доменом `party-invite:key`. Менять ключ = инвалидировать выданные коды,
  * это ожидаемо и документируется в deployment.md.
  *
+ * Общий код производный: при вступлении хэш записи сверяется с HMAC кода,
+ * пересчитанного из id стола и момента выпуска. Запись, чей хэш не совпал с
+ * производной (случайный код или смена ключа), стол не открывает.
+ *
  * Вступление — только POST: GET-страница `/join/<code>` (P2) ничего не пишет и
  * лишь показывает подтверждение. `joinPartyByCode` вызывается один раз после
  * осознанного действия, поэтому клик по ссылке не создаёт членство.
@@ -162,12 +166,26 @@ export interface InviteStatus {
   uses?: number;
   maxUses?: number;
   /**
-   * Код можно показать: он восстановлен из детерминированной производной и
-   * совпал с HMAC. Для legacy-кода (выпущен случайным) — `false`.
+   * Код можно показать: он восстановлен из производной и совпал с HMAC.
+   * Если хэш записи с производной не сошёлся (например, ключ сменился), —
+   * `false`, и код придётся выпустить заново.
    */
   displayable?: boolean;
   /** Сам код; только для мастера и только при `displayable`. */
   code?: string;
+}
+
+/**
+ * Пересчитать общий код из id стола и момента выпуска и сверить его хэш с
+ * записью. Возвращает и сам код, чтобы статус мог показать его мастеру.
+ */
+async function derivedInvite(
+  partyId: string,
+  invite: PartyInviteRecord,
+): Promise<{ code: string; matches: boolean }> {
+  const code = await deriveInviteCode(partyId, invite.createdAt);
+  const matches = hashesEqual(invite.hash, await hashInviteCode(code));
+  return { code, matches };
 }
 
 /** Статус кода без самого кода; `active: false` — кода нет/истёк/исчерпан. */
@@ -184,9 +202,10 @@ export async function readInviteStatus(
     return { active: false };
   }
 
-  const derived = await deriveInviteCode(partyId, invite.createdAt);
-  const derivedHash = await hashInviteCode(derived);
-  const displayable = hashesEqual(derivedHash, invite.hash);
+  const { code: derived, matches: displayable } = await derivedInvite(
+    partyId,
+    invite,
+  );
 
   return {
     active: true,
@@ -275,6 +294,10 @@ export async function findPartyByInviteCode(
   for (const party of await listPartyRecords()) {
     const invite = party.invite;
     if (!invite || !hashesEqual(invite.hash, hash)) continue;
+    // Хэш совпал с введённым кодом, но запись обязана быть производной от
+    // этого стола: случайно выпущенный код не должен открывать стол.
+    const { matches } = await derivedInvite(party.id, invite);
+    if (!matches) continue;
     if (party.archivedAt || !inviteIsAlive(invite, nowMs)) return null;
     return party;
   }

@@ -132,9 +132,7 @@ topic, not by plugin id:
   `inventory.test.ts`, `carry.test.ts`, `movement.test.ts`, `conditions.test.ts`,
   `experience-log.test.ts`, `bulk-editor.test.ts`;
 - history and dictionary labels — `history-labels.test.ts`,
-  `i18n-labels.test.ts`, `ru-labels.test.ts`;
-- legacy and migrations — `legacy.test.ts`, `migration-v6.test.ts`,
-  `migration-v7.test.ts`, `migration-v8.test.ts`.
+  `i18n-labels.test.ts`, `ru-labels.test.ts`.
 
 Visual specs live in [`tests/visual/`](tests/visual) and run with
 `npm run test:visual:plugin -- dh2`: `create-form`, `creation`, `demo`,

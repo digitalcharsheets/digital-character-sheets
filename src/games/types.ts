@@ -9,10 +9,9 @@ import type { Language } from '@/lib/language';
  * Контракт модуля игры/редакции: единственный способ, которым ядро
  * (создание персонажа, лист, дашборд, экспорт, админка) узнаёт о конкретной
  * системе. Всё специфичное для игры живёт в `src/games/<systemId>/`:
- * схема листа, дефолты, форма создания, лист, словари, адаптер экспорта и
- * цепочка миграций.
+ * схема листа, дефолты, форма создания, лист, словари и адаптер экспорта.
  *
- * Ядро не должно содержать `if (gameSystem === ...)`; список модулей —
+ * Ядро не должно содержать `if (systemId === ...)`; список модулей —
  * `src/games/registry.ts`.
  *
  * Файл намеренно чистый (без fs/DOM/Next): его импортируют и серверные
@@ -96,12 +95,12 @@ export interface CharacterRecord {
   id: string;
   name: string;
   systemId?: SystemId;
-  /** Версия формата файла листа; у legacy-файлов отсутствует. */
+  /** Версия формата файла листа; файл без версии считается неподдерживаемым. */
   schemaVersion?: number;
   /**
    * Серверный счётчик содержимого: растёт на 1 при каждой принятой записи,
-   * у legacy-файлов читается как 0. Клиент его не присылает, в экспорт и
-   * историю он не попадает.
+   * без поля читается как 0. Клиент его не присылает, в экспорт и историю он
+   * не попадает.
    */
   rev?: number;
 }
@@ -148,32 +147,23 @@ export interface ExcelSection {
 /**
  * Режим нормализации листа.
  *
- *   • `applyDefaults: false` (по умолчанию) — старт/запись: только перенос
- *     legacy-полей и приведение типов, без добавления структур;
+ *   • `applyDefaults: false` (по умолчанию) — запись/чтение: приведение типов
+ *     и текущие нормализации, без добавления структур;
  *   • `applyDefaults: true` — импорт/создание: отсутствующие структуры
  *     заполняются дефолтами редакции.
  */
 export interface NormalizeOptions {
   readonly applyDefaults?: boolean;
-  /** Стартовая нормализация data-dir: плагин может добавить диагностику. */
-  readonly startup?: boolean;
 }
 
 /**
- * Результат нормализации импортированного/legacy-листа.
- * `warnings` — что не удалось перенести; их показывают пользователю.
+ * Результат нормализации импортированного/сырого листа.
+ * `warnings` — что не удалось привести к каноническому виду; их показывают
+ * пользователю.
  */
 export interface NormalizeResult<TCharacter extends CharacterRecord> {
   readonly character: TCharacter;
   readonly warnings?: readonly string[];
-}
-
-/** Контекст разового legacy-импорта (Firestore/2.x экспорт). */
-export interface LegacyImportContext {
-  readonly userId: string;
-  readonly name: string;
-  /** Генератор id листа (ядро не даёт плагину доступ к fs/crypto). */
-  readonly createId: () => string;
 }
 
 /**
@@ -197,24 +187,6 @@ export interface GameExportAdapter<TCharacter extends CharacterRecord> {
     config: GameExportConfig,
     translate: ExportTranslate,
   ): readonly ExcelSection[];
-}
-
-/** Один шаг цепочки версий схемы листа; должен быть идемпотентным. */
-export interface CharacterMigration {
-  readonly from: number;
-  readonly to: number;
-  /**
-   * Привести лист версии `from` к версии `to`. Возвращается документ целиком:
-   * шаг вправе удалить поле, а не только добавить.
-   *
-   * `warnings` — канал отчёта: шаг сообщает, что именно он перенёс или не
-   * распознал. Они попадают в `issues` нормализации, чтобы оператор и тесты
-   * видели миграцию, а не молчаливое изменение.
-   */
-  migrate(
-    raw: Readonly<Record<string, unknown>>,
-    warnings: string[],
-  ): Record<string, unknown>;
 }
 
 /**
@@ -341,7 +313,7 @@ export interface BulkEditorTab {
  * Таблица массового редактора, которую отдаёт плагин (слот `BulkEditor`).
  * Хост рисует разметку и хранит состояние, плагин — колонки, значения по
  * умолчанию и сборку патча для сохранения. Так в `/stats-editor` не остаётся
- * `if (gameSystem === …)`.
+ * `if (systemId === …)`.
  */
 export interface BulkEditorTable<TCharacter extends CharacterRecord> {
   readonly id: string;
@@ -377,7 +349,7 @@ export interface GameHouseRulesDialogProps {
  * ─── LANDMARK: GAME_UI_SLOTS ───────────────────────────────────────────────
  * Необязательные UI-слоты плагина (этап 3). Хост рисует слот, если он
  * задан, и нейтральный вариант, если нет, — поэтому в ядре нет
- * `if (gameSystem === …)`.
+ * `if (systemId === …)`.
  *
  *   • `HeaderActions`      — правая/левая часть шапки листа (вдохновение,
  *                            кнопка домашних правил);
@@ -661,9 +633,6 @@ export interface GameModule<
   /** Адаптер экспорта (JSON-поля + секции Excel). */
   readonly export: GameExportAdapter<TCharacter>;
 
-  /** Цепочка миграций схемы листа (в порядке применения). */
-  readonly migrations: readonly CharacterMigration[];
-
   /** Необязательные UI-слоты плагина (этап 3). */
   readonly ui?: GameUiSlots<TCharacter>;
 
@@ -674,9 +643,9 @@ export interface GameModule<
   readonly history?: GameHistoryConfig;
 
   /**
-   * Привести legacy/импортированный лист к типу редакции: дефолты
-   * отсутствующих структур, канонизация значений, перенос полей между
-   * редакциями. Идемпотентна — вызывается и при старте, и при импорте.
+   * Привести импортированный/сырой лист к типу редакции: дефолты
+   * отсутствующих структур и канонизация значений. Идемпотентна —
+   * вызывается при чтении, записи и импорте.
    *
    * Обязательна у каждого плагина (SDK v1): импорт и нормализация не
    * должны ветвиться по игре в ядре. Гейт — `plugins-registry.test.ts`.
@@ -687,12 +656,6 @@ export interface GameModule<
   ): NormalizeResult<TCharacter>;
 
   /**
-   * Диагностика листа при стартовой нормализации: плагин возвращает
-   * предупреждения, ядро пишет их в лог. Ничего не меняет.
-   */
-  auditCharacter?(character: TCharacter): readonly string[];
-
-  /**
    * Игровые инварианты, которые нельзя выразить zod-схемой (перекрёстные
    * правила). Сервер вызывает после `schema`/`normalize`/`derive` при создании
    * и сохранении: нарушение — `400 invalid_invariant` с путём. Старый лист,
@@ -700,24 +663,6 @@ export interface GameModule<
    * новые нарушения.
    */
   validate?(character: TCharacter): readonly CharacterInvariantIssue[];
-
-  /** Узнаёт ли плагин legacy-запись (по её `gameSystem`/полям). */
-  matchesLegacyImport?(raw: Readonly<Record<string, unknown>>): boolean;
-
-  /** Имя для legacy-записи без имени (у каждой игры своя эвристика). */
-  legacyImportName?(
-    raw: Readonly<Record<string, unknown>>,
-    index: number,
-  ): string;
-
-  /**
-   * Конвертер legacy-записи в лист: ядро только пишет файл и нормализует
-   * результат, поэтому конвертеры D&D/DH живут в плагинах, а не в ядре.
-   */
-  convertLegacyImport?(
-    raw: Readonly<Record<string, unknown>>,
-    context: LegacyImportContext,
-  ): Record<string, unknown> | undefined;
 
   /**
    * Найти вложенное в лист существо по его виртуальному id (например,

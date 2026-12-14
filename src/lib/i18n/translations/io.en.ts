@@ -93,9 +93,11 @@ export const enIo = {
     'Unrecognized file format. Only dcs-export files are supported.',
   'io.importErrorForeignApp':
     'The file was created by another application; import cancelled.',
+  'io.importErrorLegacyApp':
+    'This file was created by an older version of Digital Character Sheets; importing such files is not supported. Re-export your data with the current app version.',
   'io.importErrorNoVersion': 'The file does not specify a format version.',
   'io.importErrorUnsupportedVersion':
-    'Unsupported format version. Re-export the file with the current app version.',
+    'Unsupported format version: only 5.x files can be imported. Re-export your data with the current app version.',
   'io.importErrorNoKind':
     'The file does not specify the export kind (character, table or backup).',
   'io.importErrorMissingCharacter':

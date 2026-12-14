@@ -13,7 +13,8 @@ import type { DnD5eCharacter } from '../../types';
  */
 
 export const dndCharacter: Omit<DnD5eCharacter, 'id' | 'userId'> = {
-  gameSystem: 'Dungeons & Dragons',
+  systemId: 'dnd5e',
+  schemaVersion: 4,
   name: 'Seraphina Vael',
   characterClass: 'Wizard',
   race: 'High Elf',

@@ -210,9 +210,9 @@ const equipmentSchema = z.looseObject({
 });
 
 /**
- * Блоки DH1, добавленные аддитивно: все опциональные, поэтому
- * legacy-листы проходят без миграции. Поля — свободные строки/числа, потому
- * что лист официально допускает ручной ввод.
+ * Блоки DH1, добавленные аддитивно: все опциональные, поэтому лист без них
+ * валиден. Поля — свободные строки/числа, потому что лист официально
+ * допускает ручной ввод.
  */
 const listEntrySchema = z.looseObject({
   id: idString(),
@@ -281,7 +281,6 @@ export const darkHeresyBaseFields = {
   id: idString(),
   name: z.string().max(FIELD_LIMITS.name),
   characterClass: shortString(),
-  gameSystem: z.literal('Dark Heresy'),
   backstory: z.string().max(FIELD_LIMITS.long),
   notes: z.string().max(FIELD_LIMITS.long),
   noteTabs: noteTabsSchema.optional(),
@@ -302,10 +301,8 @@ export const darkHeresyBaseFields = {
   eyeColor: shortString(),
   experience: z.number().int().min(0).max(FIELD_LIMITS.experience),
   totalExpSpent: z.number().int().min(0).max(FIELD_LIMITS.experience),
-  alternatePath: shortString().nullable(),
-  advancedPath: shortString().nullable(),
-  // Карта выборов развилок; старые листы без неё валидны и получают поле
-  // миграцией/normalize.
+  // Карта выборов развилок; лист без неё валиден и получает пустую карту
+  // нормализацией.
   rankChoices: z.record(shortString(), shortString()).optional(),
   wounds: z
     .looseObject({

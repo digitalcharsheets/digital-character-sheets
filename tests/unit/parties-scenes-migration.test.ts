@@ -8,18 +8,18 @@ import {
   PartySceneError,
   type PartyRecordV1,
 } from '@/lib/parties';
+import { getQuarantineDir } from '@/lib/storage';
 
 import { removeDir, useTempDataDir } from '@tests/support';
 import { newSceneParty, scenePath } from '@tests/support/party-scenes';
 
 /**
- * Миграция сцены схемы v1 (0.40.0) в v2 (0.41.0). Старый `type` был и
- * геометрией, и ролью; мигрированный примитив обязан быть плоским, как его
- * ждёт нормализатор, иначе существующие сцены уходят в карантин.
+ * Версии файла сцены в рантайме: читается и пишется только текущая схема.
+ * Файлы других версий получают карантин и не открываются; конвертация сцен
+ * прежних версий — задача скрипта обновления данных, а не сервера.
  *
- * Проверяем через публичный `getPartyScene` с файлом на диске: `normalizeSceneRecord`
- * остаётся внутренней деталью и не должен появляться в тестах (гейт
- * dead-code считал бы это новым test-only символом).
+ * Проверяем через публичный `getPartyScene` с файлом на диске:
+ * `normalizeSceneRecord` остаётся внутренней деталью.
  */
 
 const NOW = '2026-12-10T00:00:00.000Z';
@@ -32,24 +32,33 @@ const SQUARE = [
   { x: 0, y: 3 },
 ];
 
-function v1Scene(
-  primitives: unknown[],
+function sceneFile(
+  version: number,
+  primitives: unknown[] = [],
   overrides: Record<string, unknown> = {},
 ) {
   return {
-    v: 1,
+    v: version,
     id: SCENE_ID,
-    name: 'Старая сцена',
-    rev: 3,
+    name: 'Сцена',
+    rev: 1,
     createdAt: NOW,
     updatedAt: NOW,
-    grid: { cols: 24, rows: 16, unit: 'm', size: 1 },
+    grid: { cols: 24, rows: 16, unit: 'ft', size: 5 },
     background: 'stone-dark',
     primitives,
     tokens: [],
     ...overrides,
   };
 }
+
+const FLAT_FLOOR = {
+  id: 'sp_0123456789',
+  kind: 'polygon',
+  role: 'floor',
+  opacity: 1,
+  points: SQUARE,
+};
 
 let dataDir: string;
 let gmUid: string;
@@ -64,7 +73,6 @@ afterEach(() => {
   removeDir(dataDir);
 });
 
-/** Положить сырой файл сцены так, как его оставила версия 0.40.0. */
 function writeSceneFile(value: unknown): void {
   const file = scenePath(party.id, SCENE_ID);
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -81,16 +89,46 @@ async function readScene(): Promise<unknown> {
   }
 }
 
-describe('миграция сцены v1 → v2', () => {
-  it('читает v1-фигуру как плоский примитив схемы v2', async () => {
-    writeSceneFile(
-      v1Scene([{ id: 'sp_0123456789', type: 'floor', points: SQUARE }]),
-    );
-    const scene = (await readScene()) as Record<string, unknown>;
+function quarantinedSceneIds(): string[] {
+  const dir = getQuarantineDir('parties');
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir);
+}
 
-    expect(scene).toMatchObject({ v: 2, id: SCENE_ID });
+/** Сцена этой партии лежит в карантине: копия сделана, оригинал на месте. */
+function expectSceneQuarantined(): void {
+  expect(
+    quarantinedSceneIds().some((name) =>
+      name.startsWith(`${party.id}-${SCENE_ID}`),
+    ),
+  ).toBe(true);
+}
+
+describe('версии сцены в рантайме', () => {
+  it('сцену v1 с прежними типами примитивов не читает и отправляет в карантин', async () => {
+    writeSceneFile(
+      sceneFile(1, [{ id: 'sp_0123456789', type: 'floor', points: SQUARE }]),
+    );
+
+    expect(await readScene()).toEqual({ status: 404 });
+    expectSceneQuarantined();
+    // Карантин — копия: сам файл остаётся на месте для разбора оператором.
+    expect(fs.existsSync(scenePath(party.id, SCENE_ID))).toBe(true);
+  });
+
+  it('сцену v2 с плоской геометрией не читает и отправляет в карантин', async () => {
+    writeSceneFile(sceneFile(2, [FLAT_FLOOR]));
+
+    expect(await readScene()).toEqual({ status: 404 });
+    expectSceneQuarantined();
+  });
+
+  it('сцену v3 с плоской геометрией читает как есть', async () => {
+    writeSceneFile(sceneFile(3, [FLAT_FLOOR]));
+    const scene = (await readScene()) as Record<string, unknown>;
     const primitives = scene.primitives as Array<Record<string, unknown>>;
-    expect(primitives).toHaveLength(1);
+
+    expect(scene.v).toBe(3);
     expect(primitives[0]).toMatchObject({
       id: 'sp_0123456789',
       kind: 'polygon',
@@ -99,93 +137,23 @@ describe('миграция сцены v1 → v2', () => {
     expect(primitives[0]).toHaveProperty('points', SQUARE);
   });
 
-  it('wall и door становятся ломаными — как их рисовал рендерер v1', async () => {
+  it('прежний тип примитива не принимается даже в файле v3', async () => {
     writeSceneFile(
-      v1Scene([
-        { id: 'sp_AAAAAAAAAA', type: 'wall', points: SQUARE },
-        { id: 'sp_BBBBBBBBBB', type: 'door', points: SQUARE },
-      ]),
+      sceneFile(3, [{ id: 'sp_0123456789', type: 'floor', points: SQUARE }]),
     );
-    const scene = (await readScene()) as Record<string, unknown>;
-    const primitives = scene.primitives as Array<Record<string, unknown>>;
 
-    expect(primitives.map((primitive) => primitive.kind)).toEqual([
-      'polyline',
-      'polyline',
-    ]);
-    expect(primitives.map((primitive) => primitive.role)).toEqual([
-      'wall',
-      'door',
-    ]);
-  });
-
-  it('метка v1 остаётся меткой', async () => {
-    writeSceneFile(
-      v1Scene([
-        {
-          id: 'sp_0123456789',
-          type: 'label',
-          x: 2,
-          y: 2,
-          text: 'Мост',
-          opacity: 1,
-        },
-      ]),
-    );
-    const scene = (await readScene()) as Record<string, unknown>;
-    const primitives = scene.primitives as Array<Record<string, unknown>>;
-
-    expect(primitives[0]).toMatchObject({
-      kind: 'label',
-      x: 2,
-      y: 2,
-      text: 'Мост',
-    });
-  });
-
-  it('неизвестный v1-тип не теряется молча — сцена уходит в карантин', async () => {
-    writeSceneFile(
-      v1Scene([{ id: 'sp_0123456789', type: 'stair', points: SQUARE }]),
-    );
     expect(await readScene()).toEqual({ status: 404 });
+    expectSceneQuarantined();
   });
 
-  it('более новая схема не переписывается и не карантинится', async () => {
-    writeSceneFile(
-      v1Scene([{ id: 'sp_0123456789', type: 'floor', points: SQUARE }], {
-        v: 3,
-      }),
-    );
+  it('более новую схему не переписывает и не карантинит', async () => {
+    const value = sceneFile(4, []);
+    const raw = JSON.stringify(value);
+    writeSceneFile(value);
+
     expect(await readScene()).toEqual({ status: 404 });
-    // Файл остался на месте: чужую версию не трогаем.
-    expect(fs.existsSync(scenePath(party.id, SCENE_ID))).toBe(true);
-  });
-
-  it('v2-сцена с плоской геометрией читается без изменений', async () => {
-    writeSceneFile({
-      v: 2,
-      id: SCENE_ID,
-      name: 'Новая',
-      rev: 1,
-      createdAt: NOW,
-      updatedAt: NOW,
-      grid: { cols: 24, rows: 16, unit: 'ft', size: 5 },
-      background: 'paper',
-      primitives: [
-        {
-          id: 'sp_0123456789',
-          kind: 'polygon',
-          role: 'water',
-          opacity: 1,
-          points: SQUARE,
-        },
-      ],
-      tokens: [],
-    });
-    const scene = (await readScene()) as Record<string, unknown>;
-    const primitives = scene.primitives as Array<Record<string, unknown>>;
-
-    expect(scene.v).toBe(2);
-    expect(primitives[0]).toMatchObject({ kind: 'polygon', role: 'water' });
+    // Файл остался на месте и не тронут: чужую версию не перезаписываем.
+    expect(fs.readFileSync(scenePath(party.id, SCENE_ID), 'utf8')).toBe(raw);
+    expect(quarantinedSceneIds()).toEqual([]);
   });
 });

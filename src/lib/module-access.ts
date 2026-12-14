@@ -25,7 +25,7 @@ export async function getRequestActor(request: Request): Promise<RequestActor> {
   return { uid, role: normalizeUserRole(stored.role) };
 }
 
-/** `systemId` из тела запроса; legacy-клиенты — по gameSystem/edition. */
+/** `systemId` из тела запроса: единственный дискриминант редакции. */
 export function resolveRequestedSystemId(input: unknown): SystemId | undefined {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     return undefined;

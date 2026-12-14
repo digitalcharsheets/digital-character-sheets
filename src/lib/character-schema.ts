@@ -9,8 +9,7 @@ import {
   writeJsonAtomic,
 } from '@/lib/storage';
 
-import { healCharacterDerive } from './character-derive';
-import { appendMigrationMarker } from './character-history';
+import { applyCharacterDerive } from './character-derive';
 import {
   readCharacterRevision,
   stampCharacterRevision,
@@ -23,16 +22,17 @@ import { isUid } from './ids';
 
 /**
  * ─── LANDMARK: CHARACTER SCAN ──────────────────────────────────────────────
- * Startup-обход `users/<uid>/characters/*.json`: нормализует файлы до
- * character schema v1 и пишет только реально изменившиеся. Чистая логика
- * версии/пророчеств — в `character-version.ts` (её использует и клиентский
- * импорт).
+ * Startup-обход `users/<uid>/characters/*.json`: валидирует и чинит листы
+ * текущей версии, пересчитывает отставшие производные и пишет только реально
+ * изменившиеся файлы. Чистая логика версий — в `character-version.ts`.
+ *
+ * Старые версии схемы здесь не нормализуются и не переписываются: файл
+ * остаётся как есть с issue в отчёте (preflight не даст серверу
+ * подняться со старыми файлами).
  */
 export interface NormalizeCharactersReport {
   total: number;
   updated: number;
-  /** Сколько шагов цепочек миграций применено ко всем листам. */
-  migrations: number;
   /** Сколько листов получило пересчитанные производные. */
   derived: number;
   issues: string[];
@@ -47,7 +47,6 @@ export async function normalizeAllCharacters(): Promise<NormalizeCharactersRepor
   const report: NormalizeCharactersReport = {
     total: 0,
     updated: 0,
-    migrations: 0,
     derived: 0,
     issues: [],
   };
@@ -90,66 +89,47 @@ export async function normalizeAllCharacters(): Promise<NormalizeCharactersRepor
 
       const normalized: ParsedCharacterRecord = normalizeCharacterRecord(
         parsed as Record<string, unknown>,
-        { startup: true },
       );
       for (const issue of normalized.issues) {
         report.issues.push(
           `users/${userEntry.name}/characters/${file}: ${issue}`,
         );
       }
+      // Неподдерживаемый лист (старая/новая версия, неизвестный плагин) не
+      // трогаем: ни нормализации, ни пересчёта, ни записи.
+      if (!normalized.supported) continue;
 
-      // Производные «догоняют» лист, сохранённый по старой версии схемы:
-      // значения меняются, поэтому перезапись идёт по тем же правилам, что у
-      // миграции — с .bak и маркером в истории.
-      const beforeVersion =
-        typeof (parsed as Record<string, unknown>).schemaVersion === 'number'
-          ? Number((parsed as Record<string, unknown>).schemaVersion)
-          : 0;
-      const healed = healCharacterDerive(
+      // Лист текущей версии обязан быть согласован сам с собой: производные
+      // пересчитываются, даже если версия схемы не менялась (правила `derive`
+      // могли измениться между сохранениями). Пересчёт идёт по тем же
+      // правилам, что и ремонт нормализацией: изменённый лист уходит в `.bak`
+      // и получает новый `rev`.
+      const derived = applyCharacterDerive(
         normalized.character as unknown as Record<string, unknown>,
-        beforeVersion,
       ) as unknown as ParsedCharacterRecord['character'];
       const derivedChanged =
-        JSON.stringify(healed) !==
+        JSON.stringify(derived) !==
         JSON.stringify(
           normalized.character as unknown as Record<string, unknown>,
         );
 
       if (!normalized.changed && !derivedChanged) continue;
 
-      const rewritten = derivedChanged ? healed : normalized.character;
-      const rewroteValues = normalized.migrationsApplied > 0 || derivedChanged;
-      // Перезапись файла — это запись содержимого, поэтому `rev` растёт и в
-      // миграции: для событий и проверки конфликта лист изменился, даже если
-      // команду сохранения никто не посылал.
+      const rewritten = derivedChanged ? derived : normalized.character;
+      // Перезапись файла — это запись содержимого, поэтому `rev` растёт и при
+      // стартовом ремонте: для событий и проверки конфликта лист изменился,
+      // даже если команду сохранения никто не посылал.
       const stamped = stampCharacterRevision(
         rewritten as unknown as Record<string, unknown>,
         readCharacterRevision(parsed),
       );
 
       try {
-        // Миграция и пересчёт необратимы, а данные пользователя — нет:
-        // предыдущая версия уходит в `.bak` той же записью.
-        if (rewroteValues) {
-          report.migrations += normalized.migrationsApplied;
-          if (derivedChanged) report.derived += 1;
-        }
+        if (derivedChanged) report.derived += 1;
         await withDataLock(() =>
           writeJsonAtomic(full, stamped, { backup: true }),
         );
         report.updated += 1;
-        // Маркер пишется после лока: appendHistory при компакции берёт тот же
-        // data-lock, вложенный лок — взаимоблокировка.
-        if (rewroteValues) {
-          try {
-            await appendMigrationMarker(userEntry.name, file.slice(0, -5));
-          } catch (historyError) {
-            console.warn(
-              `Failed to append migration marker for ${file}:`,
-              historyError,
-            );
-          }
-        }
       } catch (error) {
         report.issues.push(
           `users/${userEntry.name}/characters/${file}: не удалось записать (${error instanceof Error ? error.message : 'unknown'})`,

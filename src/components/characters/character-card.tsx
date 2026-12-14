@@ -143,7 +143,7 @@ export function CharacterCard({
           <EditionBadge
             game={gameLabel}
             edition={editionLabel}
-            fallback={character.gameSystem ?? ''}
+            fallback={character.systemId ?? ''}
             accent={accent}
             variant={badgeVariant}
             className="system-badge mt-2 w-fit text-xs"
@@ -238,7 +238,7 @@ export function CharacterCard({
         <EditionBadge
           game={gameLabel}
           edition={editionLabel}
-          fallback={character.gameSystem ?? ''}
+          fallback={character.systemId ?? ''}
           accent={accent}
           variant={badgeVariant}
           className="mb-2"

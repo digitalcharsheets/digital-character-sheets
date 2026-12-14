@@ -12,9 +12,9 @@ import { formatHistoryValue } from '@/lib/characters/shared';
 
 /**
  * ─── LANDMARK: DH2 GENDER TESTS ───────────────────────────────────────────
- * Пол хранится каноническим кодом: старые подписи обеих локалей
- * переводятся, неизвестный текст не теряется, повторная нормализация лист не
- * меняет. Подпись для игрока — только через i18n, сырой код наружу не идёт.
+ * Пол хранится каноническим кодом: форма создания переводит подписи в код,
+ * а нормализация текущего листа значение не переписывает. Подпись для
+ * игрока — только через i18n, сырой код наружу не идёт.
  *
  * Проверка живёт рядом с редакцией: свой лист редакция проверяет сама.
  */
@@ -27,30 +27,30 @@ function dh2Raw(gender: unknown) {
   return { gender };
 }
 
-describe('DH2: миграция пола в канонический код', () => {
-  it('переводит подписи и оставляет код как есть', () => {
-    expect(normalizeDh2(dh2Raw('Женский')).character.gender).toBe('female');
-    expect(normalizeDh2(dh2Raw('Male')).character.gender).toBe('male');
-    expect(normalizeDh2(dh2Raw('female')).character.gender).toBe('female');
-    expect(normalizeDh2(dh2Raw('')).character.gender).toBe('');
-    expect(normalizeDh2({}).character.gender).toBe('');
+describe('DH2: пол при создании и в нормализации текущего листа', () => {
+  it('фабрика создания переводит подписи в код и оставляет код как есть', () => {
+    expect(createDh2Defaults({ gender: 'Женский' }).gender).toBe('female');
+    expect(createDh2Defaults({ gender: 'Male' }).gender).toBe('male');
+    expect(createDh2Defaults({ gender: 'female' }).gender).toBe('female');
+    expect(createDh2Defaults({ gender: '' }).gender).toBe('');
   });
 
-  it('неизвестный текст становится unspecified и сохраняется в notes', () => {
-    const { character, warnings } = normalizeDh2(dh2Raw('male-ish'));
-    expect(character.gender).toBe('unspecified');
-    expect(character.notes).toContain('[gender migration] пол: male-ish');
-    expect((warnings ?? []).join(' ')).toContain('не распознан');
-  });
+  it('нормализация не переписывает пол и notes не трогает', () => {
+    const female = normalizeDh2({ ...dh2Raw('female'), schemaVersion: 9 });
+    expect(female.character.gender).toBe('female');
+    expect(female.character.notes).toBeUndefined();
 
-  it('повторный прогон идемпотентен', () => {
-    const first = normalizeDh2(dh2Raw('небинарный'));
-    const second = normalizeDh2({
-      ...(first.character as unknown as Record<string, unknown>),
+    const unknown = normalizeDh2({
+      ...dh2Raw('male-ish'),
+      schemaVersion: 9,
     });
-    expect(
-      String(second.character.notes).match(/\[gender migration\]/g),
-    ).toHaveLength(1);
+    expect(unknown.character.gender).toBe('male-ish');
+    expect(unknown.character.notes).toBeUndefined();
+    expect(unknown.warnings ?? []).toEqual([]);
+  });
+
+  it('лист без поля получает канонический код при создании', () => {
+    expect(createDh2Defaults({}).gender).toBe('');
   });
 });
 
@@ -84,9 +84,9 @@ describe('пол в создании 2e: замок бэкграунда', () =>
 });
 
 describe('версия схемы и отображение', () => {
-  it('DH2 — 8, D&D 5e стало 3', () => {
-    expect(DH2_SCHEMA_VERSION).toBe(8);
-    expect(getGameModule('dnd5e')?.schemaVersion).toBe(3);
+  it('DH2 — 9, D&D 5e — 4', () => {
+    expect(DH2_SCHEMA_VERSION).toBe(9);
+    expect(getGameModule('dnd5e')?.schemaVersion).toBe(4);
   });
 
   it('подпись берётся из i18n, Excel не показывает код', () => {

@@ -4,12 +4,17 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { POST as preConsent } from '@/app/api/auth/pre-consent/route';
-import { resetWriteSeqGuard } from '@/lib/characters';
+import { resetWriteSeqGuard, saveCharacterToServer } from '@/lib/characters';
 import { PRIVACY_VERSION } from '@/lib/legal/privacy';
 import { createNote, createParty } from '@/lib/parties';
 import { resetAuthRateLimits } from '@/lib/security/rate-limit';
 
-import { removeDir, useTempDataDir } from '@tests/support';
+import {
+  makeCharacter,
+  removeDir,
+  userPaths,
+  useTempDataDir,
+} from '@tests/support';
 import { registerAs, TEST_PASSWORD } from '@tests/support/api-auth';
 import { json } from '@tests/support/http';
 import { PARTY_TEST_SYSTEM } from '@tests/support/party-fixtures';
@@ -58,8 +63,66 @@ describe('POST /api/auth/pre-consent', () => {
 
     const payload = await res.json();
     expect(payload.metadata.kind).toBe('backup');
+    expect(payload.metadata.version).toBe('5.0');
     expect(Array.isArray(payload.characters)).toBe(true);
     expect(payload.tables).toEqual([]);
+  });
+
+  it('экспорт 5.0 не переносит legacy-поля листа', async () => {
+    await saveCharacterToServer(
+      legacyUid,
+      makeCharacter(PARTY_TEST_SYSTEM, {
+        id: 'char-pre-consent',
+        name: 'Лист до согласия',
+      }),
+    );
+    // Имитируем файл с полями прежних версий: дописываем их прямо в лист.
+    const file = path.join(
+      userPaths(dataDir, legacyUid).charactersDir,
+      'char-pre-consent.json',
+    );
+    const raw = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<
+      string,
+      unknown
+    >;
+    Object.assign(raw, {
+      gameSystem: 'Old System',
+      advancedPath: 'A',
+      alternatePath: 'B',
+      migratedFrom: 'firestore',
+      migratedFromUid: 'fb-user',
+      originalFirebaseId: 'fb-1',
+      'Document ID': 'doc',
+      _key: 'old',
+      email: 'legacy@example.test',
+    });
+    fs.writeFileSync(file, JSON.stringify(raw), 'utf8');
+
+    const res = await call({
+      action: 'export',
+      username: 'legacy-rights',
+      password: TEST_PASSWORD,
+    });
+    expect(res.status).toBe(200);
+    const payload = await res.json();
+    expect(payload.metadata.version).toBe('5.0');
+    expect(payload.characters).toHaveLength(1);
+
+    const item = payload.characters[0] as Record<string, unknown>;
+    expect(item.name).toBe('Лист до согласия');
+    for (const field of [
+      'gameSystem',
+      'advancedPath',
+      'alternatePath',
+      'migratedFrom',
+      'migratedFromUid',
+      'originalFirebaseId',
+      'Document ID',
+      '_key',
+      'email',
+    ]) {
+      expect(item[field], field).toBeUndefined();
+    }
   });
 
   it('экспорт включает owner-столы без uid и участников', async () => {

@@ -91,6 +91,7 @@ describe('createPartyRecord', () => {
 
   it('начинает версии с единицы и создаёт владельца-gm', () => {
     const party = rawRecord();
+    expect(party.v).toBe(2);
     expect(party.rev).toBe(1);
     expect(party.grantsRev).toBe(1);
     expect(party.members).toHaveLength(1);
@@ -168,10 +169,40 @@ describe('normalizePartyRecord', () => {
     const normalized = normalizePartyRecord(valid)!;
     expect(normalized.description).toBe('');
   });
+
+  it('принимает только текущую версию записи', () => {
+    const created = rawRecord();
+    expect(normalizePartyRecord(JSON.parse(JSON.stringify(created)))).not.toBe(
+      null,
+    );
+
+    const previous = JSON.parse(JSON.stringify(created));
+    previous.v = 1;
+    expect(normalizePartyRecord(previous)).toBeNull();
+
+    const future = JSON.parse(JSON.stringify(created));
+    future.v = 3;
+    expect(normalizePartyRecord(future)).toBeNull();
+  });
+
+  it('не сохраняет удалённые поля и читает необязательные с дефолтами', () => {
+    const created = rawRecord();
+    const raw = JSON.parse(JSON.stringify(created));
+    raw.initiative = {
+      round: 2,
+      turnTokenId: null,
+      entries: [{ tokenId: 'tk_0123456789', value: 15 }],
+    };
+    delete raw.scenesRev;
+
+    const normalized = normalizePartyRecord(raw)!;
+    expect(normalized).not.toHaveProperty('initiative');
+    expect(normalized.scenesRev).toBe(0);
+  });
 });
 
 describe('настройки видимости', () => {
-  it('новые поля имеют дефолты и читаются из старых записей', () => {
+  it('новые поля имеют дефолты и читаются из записей без части полей', () => {
     const created = rawRecord();
     expect(created.settings).toMatchObject({
       playersSeeRoster: true,
@@ -180,7 +211,7 @@ describe('настройки видимости', () => {
       playersSeeJournal: true,
     });
 
-    // Старый party.json без новых полей: чтение не падает и подставляет
+    // Запись без части полей настроек: чтение не падает и подставляет
     // безопасные значения — чужие персонажи скрыты, раздатки и журнал видны.
     const old = JSON.parse(JSON.stringify(created));
     delete old.settings.playersSeeOtherCharacters;

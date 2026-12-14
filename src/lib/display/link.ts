@@ -20,7 +20,6 @@ import {
   DISPLAY_MAX_EXPIRY_DAYS,
   DISPLAY_TOKEN_CHARS,
   DISPLAY_TOKEN_GROUP,
-  LEGACY_TOKEN_RE,
   TOKEN_CHAR_RE,
   type DisplayExpiryDays,
 } from './policy';
@@ -35,10 +34,11 @@ import {
  * Так мастер может показать ссылку повторно после перезагрузки панели, не
  * отказываясь от хэша на диске. Ротация — новый `createdAt` (и новый токен),
  * отзыв — удаление записи. Смена секрета инстанса (`DCS_INVITE_KEY` или
- * session secret) меняет производную: старые ссылки продолжают работать по
- * сохранённому хэшу, но панель честно покажет «перевыпустите», потому что
- * восстановить прежний токен уже нельзя. Это документируется в security.md:
- * защищённость ссылки равна защищённости секрета, а не только `party.json`.
+ * session secret) меняет производную: восстановить прежний токен уже нельзя,
+ * но пока запись на диске цела, выпущенная ранее ссылка продолжает открывать
+ * экран по сохранённому хэшу, а панель честно покажет «перевыпустите». Это
+ * документируется в security.md: защищённость ссылки равна защищённости
+ * секрета, а не только `party.json`.
  *
  * Одна ссылка на стол (D2): перевыпуск заменяет запись, и прежний адрес
  * перестаёт работать сразу.
@@ -96,14 +96,13 @@ function groupBody(body: string): string {
 }
 
 /**
- * Каноническая форма токена до любых обращений к диску: новые коды
- * принимаются с дефисами или без (и в любом регистре), старые 43-символьные —
- * только как есть, потому что base64url различает регистр.
+ * Каноническая форма токена до любых обращений к диску: 16 символов Crockford
+ * base32 принимаются с дефисами или без и в любом регистре; всё остальное —
+ * невалидная ссылка.
  */
 export function normalizeDisplayToken(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const raw = value.trim();
-  if (LEGACY_TOKEN_RE.test(raw)) return raw;
   const compact = raw.replace(/[\s-]/g, '').toUpperCase();
   if (compact.length !== DISPLAY_TOKEN_CHARS) return null;
   for (const char of compact) {
@@ -119,8 +118,8 @@ function hashDisplayToken(token: string): string {
 
 /**
  * Ключ HMAC дисплейных ссылок: явный `DCS_INVITE_KEY` (как у приглашений)
- * или доменная производная session secret. При смене ключа старые ссылки
- * продолжают пускать по хэшу, но восстановить их для показа нельзя.
+ * или доменная производная session secret. При смене ключа выпущенные ранее
+ * ссылки продолжают пускать по хэшу, но восстановить их для показа нельзя.
  */
 async function getDisplayKey(): Promise<Buffer> {
   const configured = process.env.DCS_INVITE_KEY?.trim();

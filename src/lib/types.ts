@@ -13,7 +13,6 @@ import type { CharacterRecord } from '@/games/types';
 export type {
   CharacterBase,
   CombatResource,
-  GameSystem,
   Quest,
   QuestObjective,
 } from '@/games/shared/types';
@@ -24,8 +23,6 @@ export type {
  */
 export type Character = CharacterRecord & {
   userId?: string;
-  /** Legacy-метка системы; дискриминант — `systemId`. */
-  gameSystem?: string;
   /** Поля редакции ядро не перечисляет — их знает плагин. */
   [key: string]: unknown;
 };

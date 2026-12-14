@@ -33,8 +33,7 @@ export function dh2HeaderSubtitle(
 ): string {
   const background = backgroundLabel(character.background, t);
   const role = roleLabel(character.role, t);
-  const translatedSystem =
-    translateOr(t, 'dh2.systemName', character.gameSystem) || 'Dark Heresy';
+  const translatedSystem = translateOr(t, 'dh2.systemName', 'Dark Heresy');
   const parts = [background, role].filter(Boolean);
 
   return `${parts.length ? `${parts.join(' / ')} | ` : ''}${translatedSystem}`;

@@ -39,9 +39,11 @@ describe('dh2: модуль плагина', () => {
     expect(namespace[memberOf(manifest.export.excel)]).toBe(
       dh2Module.export.buildExcelSections,
     );
-    for (const migration of manifest.migrations) {
-      expect(typeof namespace[memberOf(migration.entry)]).toBe('function');
-    }
+  });
+
+  it('манифест на baseline: пустая цепочка миграций', () => {
+    expect(manifest.migrations).toEqual([]);
+    expect(manifest.schemaVersion).toBe(dh2Module.schemaVersion);
   });
 
   it('дефолты 2-й редакции: fatigue2nd и influence, 1e-полей нет', () => {

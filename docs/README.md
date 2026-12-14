@@ -25,14 +25,14 @@ deploying lives here, one topic per page.
 | [system/identity.md](system/identity.md) | Accounts and sessions as a system: registration, sign-in, two-factor, recovery, sudo and account deletion |
 | [system/mail.md](system/mail.md) | The optional email channel as a system: contact address, verification, reset, queue, transport and letters |
 | [system/admin.md](system/admin.md) | The admin panel as a system: users and roles, site settings, the games catalog, stats and mail status |
-| [system/transfer.md](system/transfer.md) | Portable export and import as a system: the 4.1 envelope, the parity manifest, tables, Excel and limits |
+| [system/transfer.md](system/transfer.md) | Portable export and import as a system: the 5.0 envelope, the parity manifest, tables, Excel and limits |
 | [ui-contract.md](ui-contract.md) | Core UI palette: light/dark/warm tokens, surfaces, fields, borders and status families |
 | [ui-kit.md](ui-kit.md) | UI kit inventory generated from `kit.registry.ts`: components, size pairs and open allowances |
-| [plugin-sdk.md](plugin-sdk.md) | **SDK v1**: manifest, entry points, sheet/form, UI slots, i18n, migrations, conformance |
+| [plugin-sdk.md](plugin-sdk.md) | **SDK 2.0**: manifest, entry points, sheet/form, UI slots, i18n, edit mode and autosave, versioning, conformance |
 | [game-modules.md](game-modules.md) | How a game/edition module is added, the registry contract and module layout |
 | [plugin-layout.md](plugin-layout.md) | Canonical folder/file skeleton for a game plugin, naming rules for code and tests, and the automated layout gate |
 | [brand.md](brand.md) | The product mark, the game mark family, how every icon size is built, and the rules for using the logo |
-| [data-storage.md](data-storage.md) | On-disk data layout, user schema, locks, atomic writes, backups, legacy Firebase schema |
+| [data-storage.md](data-storage.md) | On-disk data layout, current schema versions, locks, atomic writes, backups |
 | [storage.md](storage.md) | The storage system: data ownership, write protocol, locks, one process per data dir, backup policy and who saves what |
 | [api.md](api.md) | HTTP API, OpenAPI/Scalar docs, auth, endpoint map |
 | [security.md](security.md) | Threat model, trust boundaries, session/recovery/path invariants, limits, runbook |
@@ -41,19 +41,19 @@ deploying lives here, one topic per page.
 | [character-history.md](character-history.md) | Change log: diff model, JSONL storage, history API and screen |
 | [decisions.md](decisions.md) | Legend for the `D<n>` references in docs: the architectural decisions and where each is enforced |
 | [adr/0001-credentials-and-sessions.md](adr/0001-credentials-and-sessions.md) | ADR: password/phrase hashing, sessions with `jti`, recovery tokens, password policy |
-| [adr/0002-legacy-migration-tooling.md](adr/0002-legacy-migration-tooling.md) | ADR: legacy migration tooling in the repo, no data dumps in git |
 | [adr/0003-derived-values-authority.md](adr/0003-derived-values-authority.md) | ADR: the server recomputes derived values (`derive`), the client never diverges |
-| [adr/0004-legacy-aliases.md](adr/0004-legacy-aliases.md) | ADR: legacy game names never guess the edition; unknown sheets open read-only |
 | [adr/0005-scrypt-parameters.md](adr/0005-scrypt-parameters.md) | ADR: scrypt `N=2^15` and transparent rehashing of old hashes |
 | [adr/0007-two-step-sign-in.md](adr/0007-two-step-sign-in.md) | ADR: a five-minute signed challenge between the password and the session, plus a hashed six-digit code by mail that can stand alone as the second factor |
 | [adr/0008-systems-boundaries.md](adr/0008-systems-boundaries.md) | ADR: systems with public entries, a dependency gate and file budgets in verify; structural contracts pinned by equivalence tests |
 | [adr/0009-scene-system.md](adr/0009-scene-system.md) | ADR: the scene engine with pure layers, one renderer and two adapters; persistence stays with the table |
 | [adr/0010-wave-3-boundaries.md](adr/0010-wave-3-boundaries.md) | ADR: five public entries, the kernel edges removed and one table data layer in wave 3 |
 | [adr/0011-storage.md](adr/0011-storage.md) | ADR: storage as the bottom system, one client save engine and the additive section SDK |
+| [adr/0012-plugin-sdk-2.md](adr/0012-plugin-sdk-2.md) | ADR: Plugin SDK 2.0 with one edit mode and autosave, the frozen public surface and the 2.x versioning policy |
+| [adr/0013-data-baseline.md](adr/0013-data-baseline.md) | ADR: the data baseline versions, export 5.0, the offline data:upgrade and preflight, and the removal of legacy tooling |
 | [adr/0006-mail-channel.md](adr/0006-mail-channel.md) | ADR: an optional mail channel keyed by contactEmail copied from the login, with a config switch and no separate email input |
 | [admin.md](admin.md) | `/admin`, roles, first administrator, profile checks, block/delete rules |
 | [mail.md](mail.md) | Optional email channel: contactEmail, verification, reset, security/service letters, queue and operations |
-| [export-format.md](export-format.md) | Portable JSON/Excel export envelope, tables and import rules |
+| [export-format.md](export-format.md) | Portable JSON/Excel export envelope (format 5.0), tables and import rules |
 | [development.md](development.md) | Local setup, npm scripts, code style, formatting, lint, typecheck |
 | [i18n.md](i18n.md) | Translation keys, naming conventions, RU/EN rules and i18n tests |
 | [testing.md](testing.md) | Unit, smoke, visual regression, authoring rules and the pre-deploy gate |
@@ -84,9 +84,10 @@ deploying lives here, one topic per page.
   pasting large code blocks; keep only small, illustrative snippets.
 - **Keep it in sync.** If a change alters behaviour, update the relevant page in
   the same change. If a page becomes obsolete, remove it or mark it historical.
-- **Don't keep standalone historical dumps.** If old data still matters (legacy
-  formats, removed schemas), describe the part the code still handles in the page
-  that owns the current behaviour — for example `data-storage.md` § Legacy data.
+- **Don't keep standalone historical dumps.** If old data still matters (removed
+  formats, pre-baseline schemas), describe the part the code still handles in the
+  page that owns the current behaviour — for example the data baseline section of
+  `data-storage.md` and [ADR 0013](adr/0013-data-baseline.md).
 
 ## Page template
 

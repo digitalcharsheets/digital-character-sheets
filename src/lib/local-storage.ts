@@ -48,12 +48,7 @@ export function getLocalUser(): LocalUser | null {
   const userStr = localStorage.getItem(STORAGE_KEYS.USER);
   if (!userStr) return null;
   try {
-    const user = JSON.parse(userStr);
-    // Backward compatibility: map old 'email' field to 'username'
-    if (user.email && !user.username) {
-      user.username = user.email;
-    }
-    return user;
+    return JSON.parse(userStr);
   } catch {
     // Битый localStorage (обрыв записи, ручная правка, смена формата) не
     // должен ронять старт: считаем, что снимка нет, и ждём ответ сессии.

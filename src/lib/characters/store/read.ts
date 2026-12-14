@@ -55,14 +55,20 @@ export async function readCharacterFile(
     try {
       const parsed = JSON.parse(raw) as Record<string, unknown>;
       const normalized = normalizeCharacterRecord(parsed);
-      const healed = healCharacterDerive(
-        normalized.character as unknown as Record<string, unknown>,
-        typeof parsed.schemaVersion === 'number' ? parsed.schemaVersion : 0,
-      );
+      // Неподдерживаемый лист (старая/новая версия схемы, неизвестный плагин)
+      // не нормализуется и не «лечится»: файл отдаётся как есть, а preflight
+      // не пустит такой лист в работу. Отставшие производные у листа текущей
+      // версии чинит startup-обход и запись, а не чтение.
+      const character = normalized.supported
+        ? healCharacterDerive(
+            normalized.character as unknown as Record<string, unknown>,
+            typeof parsed.schemaVersion === 'number' ? parsed.schemaVersion : 0,
+          )
+        : parsed;
       // Файл без `rev` читается как версия 0: клиент и серверная проверка
-      // конфликта получают число даже у legacy-листа, а миграция не нужна.
+      // конфликта получают число даже у неподдерживаемого листа.
       return setCharacterRevision(
-        healed,
+        character,
         readCharacterRevision(parsed),
       ) as unknown as Character;
     } catch (error) {

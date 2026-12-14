@@ -152,12 +152,7 @@ describe('POST /api/characters: проверка доступа к редакц�
 
     const user = await createUser('unknown-sys');
     const unknown = await charactersPost(
-      await jsonRequest(
-        '/api/characters',
-        'POST',
-        { name: 'X', gameSystem: 'Unknown' },
-        user,
-      ),
+      await jsonRequest('/api/characters', 'POST', { name: 'X' }, user),
     );
     expect(unknown.status).toBe(400);
     expect((await unknown.json()).reason).toBe('unknown_system');

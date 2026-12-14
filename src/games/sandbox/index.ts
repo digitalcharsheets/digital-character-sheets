@@ -14,13 +14,7 @@ import { buildSandboxPortableJson } from './export';
 import { sandboxHistory } from './history';
 import sandboxEn from './i18n/en.json';
 import sandboxRu from './i18n/ru.json';
-import {
-  sandboxConvertLegacyImport,
-  sandboxLegacyImportName,
-  sandboxMatchesLegacyImport,
-} from './legacy-import';
 import { mergeSandboxData } from './merge';
-import { migrateV1toV2, migrateV2toV3, migrateV3toV4 } from './migrations';
 import { normalizeSandbox } from './normalize';
 import { sandboxPartySummary } from './party-summary';
 import { sandboxCharacterSchema } from './schema';
@@ -32,9 +26,8 @@ import { SANDBOX_SYSTEM_ID, type SandboxCharacter } from './types';
  * Живой эталон контракта плагина: собственная схема, дефолты, демо, экспорт,
  * React-лист и форма, i18n, все UI-слоты, CSS-модуль раскладки, скоупленная
  * тема и шрифт. Дополнительно он проходит все необязательные ветки SDK:
- * `derive`/`derived`, `import` (normalize/merge), `history`, legacy-импорт,
- * вложенную сущность (`findEmbedded`/`updateEmbedded`) и полный набор
- * capability-флагов.
+ * `derive`/`derived`, `import` (normalize/merge), `history`, вложенную
+ * сущность (`findEmbedded`/`updateEmbedded`) и полный набор capability-флагов.
  *
  * `defaultStatus: 'test'` — игру видят только тестировщики и админ, поэтому
  * она не появляется у обычных пользователей, но остаётся в сборке как
@@ -49,8 +42,6 @@ export const deriveCharacter = deriveSandbox;
 
 /** Точки входа `plugin.json#import`: тот же код, что в модуле. */
 export { mergeSandboxData, normalizeSandbox };
-
-export { migrateV1toV2, migrateV2toV3, migrateV3toV4 } from './migrations';
 
 export function toPortableJson(
   character: SandboxCharacter,
@@ -93,15 +84,7 @@ export const sandboxModule: GameModule<SandboxCharacter> = {
   export: { toPortableJson, buildExcelSections },
   normalize: normalizeSandbox,
   merge: mergeSandboxData,
-  migrations: [
-    { from: 1, to: 2, migrate: migrateV1toV2 },
-    { from: 2, to: 3, migrate: migrateV2toV3 },
-    { from: 3, to: 4, migrate: migrateV3toV4 },
-  ],
   history: sandboxHistory,
-  matchesLegacyImport: sandboxMatchesLegacyImport,
-  legacyImportName: sandboxLegacyImportName,
-  convertLegacyImport: sandboxConvertLegacyImport,
   findEmbedded: sandboxFindEmbedded,
   updateEmbedded: sandboxUpdateEmbedded,
 };

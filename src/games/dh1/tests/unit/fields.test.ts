@@ -32,8 +32,6 @@ function baseDh1(overrides: Record<string, unknown> = {}) {
     skinColor: '',
     hairColor: '',
     eyeColor: '',
-    alternatePath: null,
-    advancedPath: null,
     criticalConditions: [],
     fatigue1st: { current: 0 },
     ...overrides,
@@ -43,13 +41,13 @@ function baseDh1(overrides: Record<string, unknown> = {}) {
 /**
  * ─── LANDMARK: DH1 OPTIONAL FIELDS ────────────────────────────────────────
  * Поля DH1APP (идентичность, груз, черты, мутации, безумие/порча, пси,
- * Pen у стрелкового) добавлены аддитивно. Legacy-лист без них обязан
- * проходить схему без миграции, а заполненные блоки — сохраняться как есть.
+ * Pen у стрелкового) добавлены аддитивно: лист без них проходит схему, а
+ * заполненные блоки сохраняются как есть.
  */
 describe('DH1: аддитивные поля листа', () => {
-  it('legacy-лист без новых блоков проходит схему', () => {
+  it('лист без необязательных блоков проходит схему', () => {
     const raw = baseDh1();
-    // Legacy-лист ещё не знал структурного identity — проверяем именно его.
+    // Необязательные блоки отсутствуют — проверяем именно такой лист.
     delete (raw as Record<string, unknown>).identity;
     const parsed = dh1CharacterSchema.parse(raw);
     expect(parsed.identity).toBeUndefined();
@@ -155,7 +153,7 @@ describe('DH1: аддитивные поля листа', () => {
     expect(parsed.equipment.armor.Body?.weight).toBe('6 кг');
   });
 
-  it('принимает legacy-оружие без Pen и веса', () => {
+  it('принимает оружие без необязательных Pen и веса', () => {
     const legacy = {
       id: 'r1',
       name: 'Лазган',
@@ -253,8 +251,8 @@ describe('DH1: новые блоки в JSON-экспорте', () => {
     expect((exported.identity as { gender?: string }).gender).toBe('female');
     expect(exported.identity).not.toHaveProperty('playerName');
     expect((exported.psy as { rating?: number }).rating).toBe(2);
-    // Legacy-поля (черты, степень/тест Безумия и Порчи) миграция v6 уносит
-    // во вкладку заметок, поэтому в экспорт они не попадают.
+    // Черты, элитные улучшения и степень/тест Безумия и Порчи живут во
+    // вкладке заметок «Наследие», поэтому в экспорт они не попадают.
     expect(exported).not.toHaveProperty('traits');
     expect(exported).not.toHaveProperty('eliteAdvances');
     expect(exported).not.toHaveProperty('insanityDetails');

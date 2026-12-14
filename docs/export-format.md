@@ -1,27 +1,28 @@
 ---
 title: "Export format"
-description: "Portable JSON/Excel export envelope, tables and import rules"
+description: "Portable JSON/Excel export envelope (format 5.0), tables and import rules"
 ---
 
 # Export format
 
 Digital Character Sheets uses one portable envelope for single-character,
 single-table and full-backup JSON exports. The user-facing import accepts only
-this format. The legacy Firestore migration lives offline — the former
-`GET /api/import` endpoint is gone (see [api.md](api.md)).
+this format; the current version is **5.0** (see
+[api.md](api.md) and [deployment.md](deployment.md#upgrades)).
 
 ## JSON envelope
 
-All JSON exports share the same envelope. Version **4.1** is additive to 4.0
-and 3.0: a table gained `scenes` and `activeSceneIndex`, `settings` gained all
-four visibility flags, and a backup gained `archivedCharacters`.
+All JSON exports share the same envelope. Version **5.0** writes the baseline
+sheet, scene and party versions and none of the removed fields; a table carries
+`scenes` and `activeSceneIndex`, `settings` carries the four visibility flags,
+and a backup carries `archivedCharacters`.
 
 ```json
 {
   "metadata": {
     "appName": "Digital Character Sheets",
     "format": "dcs-export",
-    "version": "4.1",
+    "version": "5.0",
     "kind": "character",
     "exportDate": "2026-11-08T21:32:41.717Z",
     "characterCount": 1,
@@ -30,8 +31,7 @@ four visibility flags, and a backup gained `archivedCharacters`.
   "character": {
     "id": "…",
     "systemId": "dnd5e",
-    "schemaVersion": 2,
-    "gameSystem": "Dungeons & Dragons",
+    "schemaVersion": 4,
     "name": "…"
   }
 }
@@ -46,9 +46,9 @@ four visibility flags, and a backup gained `archivedCharacters`.
   `backup` exports; `archivedCharacterCount` is present when a backup carries
   archived sheets.
 
-The app name is not part of the format version: import accepts older values
-(`DigitalCharsheets-qwen`), so backups made before the rename keep opening.
-New exports always write `Digital Character Sheets`.
+Exports always write the `Digital Character Sheets` application name. The old
+pre-rename name (`DigitalCharsheets-qwen`) and older format versions are not
+accepted on import.
 
 ## Tables
 
@@ -93,7 +93,7 @@ Excel remains character-only; tables are JSON only. The sheet follows the same
 base name and starts with the same technical block before the human-readable
 sections:
 
-`App`, `Format`, `Format version` (`4.1`), `Kind`, `Export date`,
+`App`, `Format`, `Format version` (`5.0`), `Kind`, `Export date`,
 `Character ID`, `Character`, `Game system`.
 
 The human-readable section titles and row labels live in the module adapter
@@ -109,16 +109,14 @@ The sheet is named after the character.
 The user-facing import accepts only the `dcs-export` format and validates
 `appName`, `format`, version, `kind`, the payload fields and the counts.
 
-- **4.1** natively: character, table and backup, including scenes and archived
-  sheets.
-- **4.0** natively: character, table and backup; a table has no scenes and a
-  backup has no archived sheets.
-- **3.0** natively: character and backup; the format has no tables, so a 3.0
-  file claiming `kind: table` is rejected.
-- **2.0 / 2.1** with migration to the v2 sheet (edition split, `systemId`,
-  sentence divinations).
-- older or foreign envelopes are rejected with a "re-export" message (bare
-  arrays, bare characters, v1 envelopes, other apps).
+- **5.x** natively: character, table and backup, including scenes and archived
+  sheets. The baseline data versions are `schemaVersion` 4 for `dnd5e`, 11 for
+  `dh1` and 9 for `dh2`; a file with an older sheet version is rejected.
+- **2.0–4.1** and the old application name are rejected with a clear
+  "re-export" message and a machine `reason`; there is no converter for old
+  exports. Their owners re-export from the older build before the baseline.
+- bare arrays, bare characters, v1 envelopes and other apps are rejected with
+  the same re-export message.
 
 Unknown `kind` or a newer major version is rejected with a machine `reason`
 code; the UI translates it through `io.importError*`.
@@ -141,33 +139,32 @@ The server-owned `rev` counter of a sheet is not exported and is ignored on
 import: the revision belongs to one file on one server, and a sheet written
 into another account starts its own count.
 
-Exports always use format **4.1**. Each character has a machine `systemId`
-(`dnd5e`, `dh1`, `dh2`), the module `schemaVersion` (`3` for `dnd5e`, `10` for
-`dh1`, `8` for `dh2`), and the legacy `gameSystem` mirror that is kept for
-consumers still being migrated. Dark Heresy divination fields are stable IDs
-(`"divination": "mutationWithout"`, `"divinationEffect": "minorMutation"`), and
-the gender is the canonical code (`male`, `female`, `unspecified` or `""`), not
-the displayed label. DH1 `rank` and `characterClass` are computed from the
-career and spent XP at export time, so the JSON cannot carry a stale rank
-snapshot; the chosen career paths travel in the additive `rankChoices` map next
-to the legacy `advancedPath`/`alternatePath` fields. DH1 and DH2 `movement` is
-recomputed from the sheet's characteristics at export time for the same reason,
-so a creation snapshot cannot survive characteristic advances. The `carry`
-limits and total weight are recomputed the same way, from the sheet's SB+TB and
-inventory.
+Exports always use format **5.0**. Each character has a machine `systemId`
+(`dnd5e`, `dh1`, `dh2`), the module `schemaVersion` (`4` for `dnd5e`, `11` for
+`dh1`, `9` for `dh2`) and no legacy `gameSystem` mirror. Dark Heresy divination
+fields are stable IDs (`"divination": "mutationWithout"`,
+`"divinationEffect": "minorMutation"`), and the gender is the canonical code
+(`male`, `female`, `unspecified` or `""`), not the displayed label. DH1 `rank`
+and `characterClass` are computed from the career and spent XP at export time,
+so the JSON cannot carry a stale rank snapshot; the chosen career paths travel
+in `rankChoices` only (`advancedPath`/`alternatePath` are removed). DH1 and DH2
+`movement` is recomputed from the sheet's characteristics at export time for
+the same reason, so a creation snapshot cannot survive characteristic advances.
+The `carry` limits and total weight are recomputed the same way, from the
+sheet's SB+TB and inventory.
 
 Dark Heresy exports also carry `conditions` (the structured disorder/
 defilement/mutation/rudiment list) in JSON; the Excel section shows them as a
 small `name`/`kind`/`effect`/`source` table. Older exports without the field
 import fine and get an empty list.
 
-The portable shape drops migration provenance and the owner id; the owner is
-taken from the current session on import (the legacy Firestore import creates
-local accounts separately and runs the same character normalizer).
+The portable shape drops the owner id, legacy provenance and service fields;
+the owner is taken from the current session on import, and `rev`/`userId` are
+not portable.
 
 ## Right of access
 
-`POST /api/auth/pre-consent` returns a 4.1 backup envelope with the account's
+`POST /api/auth/pre-consent` returns a 5.0 backup envelope with the account's
 sheets, archived sheets and owner tables before the privacy policy is
 accepted. The right of
 access does not depend on consent, so the export is available without it. The
@@ -208,13 +205,13 @@ own origin, so the CSP (`script-src 'self'`) needs no exception. Measured on
   shape, owner-only sanitizer and import validation; imported through
   `@/lib/transfer/shared`.
 - [`src/lib/transfer/export-manifest.ts`](../src/lib/transfer/export-manifest.ts)
-  — parity manifest of the 4.1 format: entities and fields that must be in the
+  — parity manifest of the 5.0 format: entities and fields that must be in the
   file (`backup`, `table`, `settings`, `grant`, `doc`, `session`, `scene`,
   `sceneToken`, `character`) and the explicit exclusions (account uid, member
-  ids, invites, display token, credentials) with reasons and policy references.
-  `tests/unit/export-completeness.test.ts` enforces it as a ratchet: a new
-  envelope/table/scene key without a manifest entry fails, and a forbidden key
-  anywhere in the export fails. The format itself does not change here.
+  ids, invites, display token, credentials, legacy fields) with reasons and
+  policy references. `tests/unit/export-completeness.test.ts` enforces it as a
+  ratchet: a new envelope/table/scene key without a manifest entry fails, and a
+  forbidden (legacy or private) key anywhere in the export fails.
 - [`src/games/dnd5e/export.ts`](../src/games/dnd5e/export.ts),
   [`src/games/dh1/export.ts`](../src/games/dh1/export.ts),
   [`src/games/dh2/export.ts`](../src/games/dh2/export.ts) — JSON field
@@ -224,8 +221,9 @@ own origin, so the CSP (`script-src 'self'`) needs no exception. Measured on
   [`src/games/dh2/excel.ts`](../src/games/dh2/excel.ts) — Excel sections per
   module; generic section writer in
   [`src/games/shared/excel.ts`](../src/games/shared/excel.ts).
-- [`src/lib/character-portable.ts`](../src/lib/character-portable.ts) — removes
-  migration/Firestore/`userId` fields for the portable shape.
+- [`src/lib/character-portable.ts`](../src/lib/character-portable.ts) — drops
+  service fields from the portable shape and keeps `rev`/`userId`/`__page`/`__seq`
+  as the host knows them.
 - [`src/app/api/export/route.ts`](../src/app/api/export/route.ts) — HTTP export.
 - [`src/app/api/auth/pre-consent/route.ts`](../src/app/api/auth/pre-consent/route.ts)
   — right-of-access backup.
@@ -235,6 +233,6 @@ own origin, so the CSP (`script-src 'self'`) needs no exception. Measured on
 
 ## Related
 
-- [api.md](api.md) — `GET /api/export` and the legacy import endpoint
+- [api.md](api.md) — `GET /api/export` and `POST /api/import`
 - [data-storage.md](data-storage.md) — on-disk character format
 - [parties.md](parties.md) — tables, grants and documents

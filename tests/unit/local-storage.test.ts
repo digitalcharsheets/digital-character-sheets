@@ -10,9 +10,9 @@ import {
 /**
  * Клиентская сессия в localStorage (src/lib/local-storage.ts).
  *
- * Покрыто: SSR-заглушки без window и логин в digital_charsheets_user (с legacy
- * email). Листы в браузере больше не хранятся — серверное хранилище заменило
- * локальный режим. Вместо браузера — MemoryStorage, объявленный ниже.
+ * Покрыто: SSR-заглушки без window и логин в digital_charsheets_user. Листы в
+ * браузере больше не хранятся — серверное хранилище заменило локальный режим.
+ * Вместо браузера — MemoryStorage, объявленный ниже.
  */
 
 /** Минимальная замена localStorage: node-окружение его не предоставляет. */
@@ -94,7 +94,7 @@ describe('local-storage: пользователь', () => {
     expect(getLocalUser()).toBeNull();
   });
 
-  it('поддерживает legacy-поле email', () => {
+  it('не подставляет username из старого поля email', () => {
     (globalThis as any).localStorage.setItem(
       'digital_charsheets_user',
       JSON.stringify({
@@ -105,10 +105,9 @@ describe('local-storage: пользователь', () => {
       }),
     );
 
-    expect(getLocalUser()).toMatchObject({
-      uid: 'user-old',
-      username: 'old@mail',
-    });
+    const user = getLocalUser();
+    expect(user).toMatchObject({ uid: 'user-old', displayName: 'Old' });
+    expect(user).not.toHaveProperty('username');
   });
 
   it('не падает на пустом хранилище', () => {

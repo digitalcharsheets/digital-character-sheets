@@ -21,23 +21,21 @@ import { parseLanguage, type Language } from './language';
 import { isUserRole, type UserRole } from './user-role';
 
 /**
- * ─── LANDMARK: USER PROFILE SCHEMA v8 ──────────────────────────────────────
- * `users/<uid>/user.json` — источник истины по аккаунту. v4 добавила роль
- * `tester` (видит test-редакции, но не админку); v5 — опциональный TOTP
- * (`totp` и `totpBackupCodes`); v6 — выбранный язык интерфейса (`language`),
- * который переживает очистку cookie и переезд на другое устройство; v7 —
- * почтовый контакт (`contactEmail*`) и подтверждение смены адреса
- * (`pendingContactEmail*`); v8 — второй фактор по почте (`emailOtpEnabled`,
- * `emailOtpEnabledAt`).
+ * ─── LANDMARK: USER PROFILE SCHEMA v9 ──────────────────────────────────────
+ * `users/<uid>/user.json` — источник истины по аккаунту. Текущая версия — 9;
+ * профили другой версии не нормализуются и не переписываются: старые данные
+ * преобразует скрипт обновления данных, а на неподготовленном data-dir сервер
+ * не стартует (preflight). Это же защищает профиль, который записал более
+ * новый инстанс.
  *
  * `contactEmail` не участвует в аутентификации: логин остаётся `username`.
- * Миграция только копирует email-логин в контакт и никогда не выдумывает
- * подтверждение; legacy-поле `email` (алиас логина v1/v2) контактом не
- * становится.
+ * Адрес почты — отдельный контакт (`contactEmail*`, `pendingContactEmail*`),
+ * подтверждение и второй фактор по почте — `contactEmailVerifiedAt`,
+ * `emailOtpEnabled*`.
  *
  * Неизвестная роль нормализуется в `user` (fail-closed). На старте приложения
- * шаблон проверяется: недостающие поля дописываются значениями по умолчанию,
- * существующие не перезаписываются.
+ * шаблон текущей версии проверяется: недостающие поля дописываются
+ * значениями по умолчанию, существующие не перезаписываются.
  *
  * Проверка идемпотентна: файл пишется только если после нормализации его
  * содержимое реально изменилось (сравнение JSON до/после). Это важно, потому
@@ -77,20 +75,16 @@ export function normalizeCharacterOrder(value: unknown): string[] | undefined {
   return result;
 }
 
-export const USER_SCHEMA_VERSION = 8;
-
-/**
- * Версия, в которой появился почтовый контакт. Копия адреса из логина делается
- * только при переходе с более старой версии: сравнение с текущей
- * `USER_SCHEMA_VERSION` повторяло бы копирование на каждом будущем шаге и
- * возвращало адрес тем, кто его осознанно удалил.
- */
-const CONTACT_EMAIL_SCHEMA_VERSION = 7;
+export const USER_SCHEMA_VERSION = 9;
 
 /** Состояние доставляемости адреса: `bounced` запрещает письма до сброса. */
 export type ContactEmailStatus = 'ok' | 'bounced';
 
-/** Откуда взялся `contactEmail`: для текста «адрес найден в логине». */
+/**
+ * Откуда взялся `contactEmail`: регистрация, смена логина или ручное
+ * добавление. `login-migration` остаётся допустимым значением для данных,
+ * где адрес скопирован из email-логина; нормализация его не создаёт.
+ */
 export type ContactEmailSource =
   'login-registration' | 'login-migration' | 'login-change' | 'manual-add';
 
@@ -163,7 +157,7 @@ export interface StoredUser {
   contactEmailVerifiedAt?: string;
   /** `bounced` — жёсткий отказ RCPT, письма прекращаются до сброса. */
   contactEmailStatus?: ContactEmailStatus;
-  /** Источник адреса: регистрация, миграция старого логина или смена. */
+  /** Источник адреса: регистрация, смена логина или ручное добавление. */
   contactEmailSource?: ContactEmailSource;
   /** Новый email при смене логина; до подтверждения контакт — старый. */
   pendingContactEmail?: string;
@@ -177,9 +171,11 @@ export interface StoredUser {
   emailOtpEnabledAt?: string;
   createdAt?: string;
   updatedAt?: string;
-  originalFirebaseId?: string;
   [key: string]: unknown;
 }
+
+/** Версия профиля относительно поддерживаемой. */
+export type ProfileVersionState = 'current' | 'older' | 'newer';
 
 export interface ParsedUserRecord {
   user: StoredUser;
@@ -187,14 +183,20 @@ export interface ParsedUserRecord {
   missing: string[];
   /** Изменилось ли содержимое после нормализации (нужно ли писать файл). */
   changed: boolean;
+  /** `older`/`newer` — профиль не текущей версии и оставлен без изменений. */
+  versionState: ProfileVersionState;
 }
 
 /**
- * Привести запись к шаблону v3. Не бросает на мусоре: всё, что можно
- * восстановить, восстанавливается, остальное попадает в `missing`.
+ * Привести запись текущей версии к шаблону. Не бросает на мусоре: всё, что
+ * можно восстановить, восстанавливается, остальное попадает в `missing`.
+ *
+ * Профиль другой версии возвращается как есть: старые данные не дотягиваются
+ * до шаблона молча (их преобразует скрипт обновления), а более новый профиль
+ * мог записать другой инстанс.
  *
  * `fallbackIso` — дата файла (mtime) для отсутствующих `createdAt`/
- * `updatedAt`: так старые аккаунты сохраняют «возраст» и порядок сортировки
+ * `updatedAt`: так профили без дат сохраняют «возраст» и порядок сортировки
  * в админке, а не выглядят созданными в день обновления.
  */
 export function normalizeStoredUser(
@@ -202,19 +204,34 @@ export function normalizeStoredUser(
   raw: Record<string, unknown>,
   fallbackIso: string,
 ): ParsedUserRecord {
-  const missing: string[] = [];
   const user = { ...raw } as StoredUser;
-  const before = JSON.stringify(user);
   const rawVersion =
     typeof user.schemaVersion === 'number' ? user.schemaVersion : 0;
+
+  /*
+    Нормализуем только текущую версию. Старый профиль не переписываем и не
+    дотягиваем до шаблона: это работа скрипта обновления. Более новый профиль
+    тоже не трогаем — его поля могут быть неизвестны этому инстансу.
+  */
+  if (rawVersion !== USER_SCHEMA_VERSION) {
+    return {
+      user,
+      missing: [],
+      changed: false,
+      versionState: rawVersion > USER_SCHEMA_VERSION ? 'newer' : 'older',
+    };
+  }
+
+  const missing: string[] = [];
+  const before = JSON.stringify(user);
 
   if (user.uid !== uid) {
     missing.push('uid');
     user.uid = uid;
   }
 
-  // Логин: старое поле `email` считается логином (совместимость с v1/v2).
-  const login = normalizeLogin(String(user.username ?? user.email ?? ''));
+  // Логин — только `username`; legacy-поле `email` логином не считается.
+  const login = normalizeLogin(String(user.username ?? ''));
   if (!login) {
     missing.push('username');
   } else if (user.username !== login) {
@@ -276,125 +293,92 @@ export function normalizeStoredUser(
     }
   }
 
-  /*
-    Контакт для писем (v7). Более новый профиль не трогаем. Копия из логина
-    делается только при переходе со старой версии: иначе удаление адреса
-    пользователем снова «находило» бы его в email-логине.
-  */
-  if (rawVersion <= USER_SCHEMA_VERSION) {
-    if (user.contactEmail !== undefined) {
-      const normalized = normalizeEmail(user.contactEmail);
-      if (normalized) {
-        if (normalized !== user.contactEmail) {
-          missing.push('contactEmail');
-          user.contactEmail = normalized;
-        }
-      } else {
+  // Контакт для писем: адрес хранится отдельно от логина и из него не
+  // выводится — удалённый пользователем контакт не должен «находиться» снова.
+  if (user.contactEmail !== undefined) {
+    const normalized = normalizeEmail(user.contactEmail);
+    if (normalized) {
+      if (normalized !== user.contactEmail) {
         missing.push('contactEmail');
-        delete user.contactEmail;
+        user.contactEmail = normalized;
       }
+    } else {
+      missing.push('contactEmail');
+      delete user.contactEmail;
     }
+  }
 
-    if (
-      rawVersion < CONTACT_EMAIL_SCHEMA_VERSION &&
-      user.contactEmail === undefined
-    ) {
-      // `raw.username`, не `user.username`: нормализация уже могла подставить
-      // сюда legacy `email`, а он контактом не становится.
-      const fromLogin = normalizeEmail(
-        typeof raw.username === 'string' ? raw.username : '',
-      );
-      if (fromLogin) {
-        user.contactEmail = fromLogin;
-        user.contactEmailSource = 'login-migration';
-        missing.push('contactEmail');
-      }
+  if (user.contactEmailSource !== undefined) {
+    if (!isContactEmailSource(user.contactEmailSource) || !user.contactEmail) {
+      missing.push('contactEmailSource');
+      delete user.contactEmailSource;
     }
+  }
 
-    if (user.contactEmailSource !== undefined) {
-      if (
-        !isContactEmailSource(user.contactEmailSource) ||
-        !user.contactEmail
-      ) {
-        missing.push('contactEmailSource');
-        delete user.contactEmailSource;
-      }
+  if (user.contactEmailStatus !== undefined) {
+    if (!isContactEmailStatus(user.contactEmailStatus) || !user.contactEmail) {
+      missing.push('contactEmailStatus');
+      delete user.contactEmailStatus;
     }
+  }
 
-    if (user.contactEmailStatus !== undefined) {
-      if (
-        !isContactEmailStatus(user.contactEmailStatus) ||
-        !user.contactEmail
-      ) {
-        missing.push('contactEmailStatus');
-        delete user.contactEmailStatus;
-      }
+  if (user.contactEmailVerifiedAt !== undefined) {
+    if (!user.contactEmail || !isTimestamp(user.contactEmailVerifiedAt)) {
+      missing.push('contactEmailVerifiedAt');
+      delete user.contactEmailVerifiedAt;
     }
+  }
 
-    if (user.contactEmailVerifiedAt !== undefined) {
-      if (!user.contactEmail || !isTimestamp(user.contactEmailVerifiedAt)) {
-        missing.push('contactEmailVerifiedAt');
-        delete user.contactEmailVerifiedAt;
-      }
-    }
-
-    if (user.pendingContactEmail !== undefined) {
-      const normalized = normalizeEmail(user.pendingContactEmail);
-      if (normalized) {
-        if (normalized !== user.pendingContactEmail) {
-          missing.push('pendingContactEmail');
-          user.pendingContactEmail = normalized;
-        }
-      } else {
+  if (user.pendingContactEmail !== undefined) {
+    const normalized = normalizeEmail(user.pendingContactEmail);
+    if (normalized) {
+      if (normalized !== user.pendingContactEmail) {
         missing.push('pendingContactEmail');
-        delete user.pendingContactEmail;
+        user.pendingContactEmail = normalized;
       }
+    } else {
+      missing.push('pendingContactEmail');
+      delete user.pendingContactEmail;
     }
+  }
 
-    if (user.pendingContactEmailRequestedAt !== undefined) {
-      if (
-        !user.pendingContactEmail ||
-        !isTimestamp(user.pendingContactEmailRequestedAt)
-      ) {
-        missing.push('pendingContactEmailRequestedAt');
-        delete user.pendingContactEmailRequestedAt;
-      }
+  if (user.pendingContactEmailRequestedAt !== undefined) {
+    if (
+      !user.pendingContactEmail ||
+      !isTimestamp(user.pendingContactEmailRequestedAt)
+    ) {
+      missing.push('pendingContactEmailRequestedAt');
+      delete user.pendingContactEmailRequestedAt;
     }
+  }
 
-    /*
-      Второй фактор по почте (v8). Отсутствие флага означает «выключено»: это
-      не выбор пользователя, а состояние до появления поля, и придумывать
-      включённый второй фактор нельзя. Флаг не снимаем, даже если контакт
-      позже пропал: вход в таком состоянии закрывается на проверке условий, а
-      тихое выключение второго фактора было бы ослаблением защиты без ведома
-      владельца.
-    */
-    if (typeof user.emailOtpEnabled !== 'boolean') {
-      missing.push('emailOtpEnabled');
-      user.emailOtpEnabled = false;
-    }
-    if (user.emailOtpEnabled) {
-      if (!isTimestamp(user.emailOtpEnabledAt)) {
-        missing.push('emailOtpEnabledAt');
-        delete user.emailOtpEnabledAt;
-      }
-    } else if (user.emailOtpEnabledAt !== undefined) {
+  /*
+    Второй фактор по почте. Отсутствие флага означает «выключено»: это не
+    выбор пользователя, а состояние без поля, и придумывать включённый второй
+    фактор нельзя. Флаг не снимаем, даже если контакт позже пропал: вход в
+    таком состоянии закрывается на проверке условий, а тихое выключение
+    второго фактора было бы ослаблением защиты без ведома владельца.
+  */
+  if (typeof user.emailOtpEnabled !== 'boolean') {
+    missing.push('emailOtpEnabled');
+    user.emailOtpEnabled = false;
+  }
+  if (user.emailOtpEnabled) {
+    if (!isTimestamp(user.emailOtpEnabledAt)) {
       missing.push('emailOtpEnabledAt');
       delete user.emailOtpEnabledAt;
     }
+  } else if (user.emailOtpEnabledAt !== undefined) {
+    missing.push('emailOtpEnabledAt');
+    delete user.emailOtpEnabledAt;
   }
 
-  // Более новый профиль (schemaVersion больше текущего) не трогаем: его мог
-  // записать более свежий инстанс, и понижение версии потеряло бы поля.
-  if (typeof user.schemaVersion !== 'number') {
-    missing.push('schemaVersion');
-    user.schemaVersion = USER_SCHEMA_VERSION;
-  } else if (user.schemaVersion < USER_SCHEMA_VERSION) {
-    missing.push('schemaVersion');
-    user.schemaVersion = USER_SCHEMA_VERSION;
-  }
-
-  return { user, missing, changed: JSON.stringify(user) !== before };
+  return {
+    user,
+    missing,
+    changed: JSON.stringify(user) !== before,
+    versionState: 'current',
+  };
 }
 
 /**
@@ -499,16 +483,34 @@ export interface NormalizeProfilesReport {
   issues: string[];
 }
 
+function unsupportedProfileIssue(
+  record: ParsedUserRecord & { uid: string },
+): string {
+  const version = record.user.schemaVersion;
+  const actual =
+    typeof version === 'number' ? `версии ${version}` : 'без версии схемы';
+  if (record.versionState === 'newer') {
+    return `users/${record.uid}: профиль ${actual} новее поддерживаемой ${USER_SCHEMA_VERSION} — файл не изменён`;
+  }
+  return `users/${record.uid}: профиль ${actual} не поддерживается (нужна ${USER_SCHEMA_VERSION}) — файл не изменён`;
+}
+
 /**
- * Startup-проверка шаблона профилей: после обновления приложения все
- * `user.json` дополняются недостающими полями. Вызывается из
- * `src/instrumentation.ts` при каждом старте/перезапуске сервера.
+ * Startup-проверка шаблона профилей: недостающие поля профилей текущей
+ * версии дописываются значениями по умолчанию. Профили другой версии не
+ * нормализуются и не переписываются — о них сообщается в `issues`.
+ * Вызывается из `src/instrumentation.ts` при каждом старте/перезапуске
+ * сервера.
  */
 export async function normalizeUserProfiles(): Promise<NormalizeProfilesReport> {
   const { records, issues } = await scanUserRecords();
   let updated = 0;
 
   for (const record of records) {
+    if (record.versionState !== 'current') {
+      issues.push(unsupportedProfileIssue(record));
+      continue;
+    }
     if (record.missing.includes('passwordHash')) {
       issues.push(
         `users/${record.uid}: отсутствует passwordHash — вход по паролю невозможен`,

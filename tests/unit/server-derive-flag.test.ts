@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { getGamePlugin } from '@/games/registry';
 import {
   applyCharacterDerive,
   healCharacterDerive,
@@ -10,17 +11,29 @@ import {
 /**
  * ─── LANDMARK: SERVER DERIVE FLAG ─────────────────────────────────────────
  * Пересчёт производных на сервере — за флагом: включение меняет сохранённые
- * данные пользователей, поэтому дефолт выключен, а «непонятное значение»
- * трактуется как выключено.
+ * данные пользователей, поэтому он управляется явно; по умолчанию включён,
+ * выключается только `0`/`false` (аварийный тормоз).
  */
+
+/** Редакция для проверок: одна на файл, чтобы не плодить игровые упоминания. */
+const SYSTEM_ID = 'dnd5e';
+
+/** Текущая версия схемы редакции из манифеста: тест не знает её номера. */
+function currentSchemaVersion(): number {
+  const version = getGamePlugin(SYSTEM_ID)?.manifest.schemaVersion;
+  if (typeof version !== 'number') {
+    throw new Error(`Плагин ${SYSTEM_ID} не зарегистрирован`);
+  }
+  return version;
+}
 
 function dndSheet(
   overrides: Record<string, unknown> = {},
 ): Record<string, unknown> {
   return {
     id: 'char-1',
-    systemId: 'dnd5e',
-    schemaVersion: 2,
+    systemId: SYSTEM_ID,
+    schemaVersion: currentSchemaVersion(),
     level: 5,
     proficiencyBonus: 99,
     stats: {
@@ -95,7 +108,11 @@ describe('applyCharacterDerive', () => {
   });
 
   it('неполный документ не ломает сохранение', () => {
-    const partial = { id: 'char-2', systemId: 'dnd5e', name: 'Черновик' };
+    const partial = {
+      id: 'char-2',
+      systemId: SYSTEM_ID,
+      name: 'Черновик',
+    };
     expect(() => applyCharacterDerive(partial, { env: {} })).not.toThrow();
     expect(applyCharacterDerive(partial, { env: {} })).toEqual(partial);
   });
@@ -103,22 +120,26 @@ describe('applyCharacterDerive', () => {
 
 describe('healCharacterDerive', () => {
   it('догоняет только отставшие версии схемы', () => {
-    const stale = healCharacterDerive(dndSheet({ schemaVersion: 2 }), 2, {
-      env: {},
-    });
+    const version = currentSchemaVersion();
+    const stale = healCharacterDerive(
+      dndSheet({ schemaVersion: version - 1 }),
+      version - 1,
+      { env: {} },
+    );
     expect(stale.proficiencyBonus).toBe(3);
 
     // Текущую версию схемы редакции не пересчитываем.
-    const current = healCharacterDerive(dndSheet({ schemaVersion: 3 }), 3, {
-      env: {},
-    });
+    const current = healCharacterDerive(dndSheet(), version, { env: {} });
     expect(current.proficiencyBonus).toBe(99);
   });
 
   it('уважает выключенный флаг', () => {
-    const stale = healCharacterDerive(dndSheet({ schemaVersion: 1 }), 1, {
-      env: { [SERVER_DERIVE_FLAG]: '0' },
-    });
+    const staleVersion = currentSchemaVersion() - 1;
+    const stale = healCharacterDerive(
+      dndSheet({ schemaVersion: staleVersion }),
+      staleVersion,
+      { env: { [SERVER_DERIVE_FLAG]: '0' } },
+    );
     expect(stale.proficiencyBonus).toBe(99);
   });
 });

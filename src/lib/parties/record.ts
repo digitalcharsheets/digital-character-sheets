@@ -11,7 +11,6 @@ import {
   isMemberId,
   isPartyId,
   isSceneId,
-  isSceneTokenId,
   newMemberId,
   newPartyId,
 } from '@/lib/storage/shared';
@@ -100,23 +99,6 @@ export interface PartyInviteRecord {
 }
 
 /**
- * Порядок ходов на экране стола. Значения вводит мастер вручную (кубиков в
- * фазе 2 нет); запись ссылается на токены активной сцены, поэтому скрытый
- * токен не попадает на экран вместе со всей строкой инициативы.
- */
-export interface PartyInitiativeEntry {
-  tokenId: string;
-  value: number;
-}
-
-export interface PartyInitiativeRecord {
-  round: number;
-  /** Чей ход; `null` — раунд начался, но ход не отмечен. */
-  turnTokenId: string | null;
-  entries: PartyInitiativeEntry[];
-}
-
-/**
  * Дисплейная ссылка стола. Сам токен не хранится: иначе копия `party.json`
  * открывала бы экран игроков без ведома мастера.
  */
@@ -128,8 +110,11 @@ export interface PartyDisplayRecord {
   expiresAt: string | null;
 }
 
+/** Текущая схема записи стола; другие версии рантайм не принимает. */
+export const PARTY_SCHEMA_VERSION = 2;
+
 export interface PartyRecordV1 {
-  v: 1;
+  v: 2;
   id: string;
   name: string;
   description: string;
@@ -157,8 +142,6 @@ export interface PartyRecordV1 {
    * `undefined` — ссылка не выпущена или отозвана.
    */
   display?: PartyDisplayRecord;
-  /** Порядок ходов; `undefined` — инициатива не ведётся. */
-  initiative?: PartyInitiativeRecord;
   archivedAt?: string;
   /** uid владельца, который архивировал; только сервер. */
   archivedBy?: string;
@@ -350,43 +333,6 @@ function normalizeInvite(value: unknown): PartyInviteRecord | null {
 const DISPLAY_HASH_RE = /^[0-9a-f]{64}$/;
 
 /**
- * Инициатива из файла: битая запись не делает партию нечитаемой — экран
- * просто не показывает порядок ходов (fail closed).
- */
-function normalizeInitiative(value: unknown): PartyInitiativeRecord | null {
-  if (!isRecord(value)) return null;
-  if (
-    typeof value.round !== 'number' ||
-    !Number.isInteger(value.round) ||
-    value.round < 1 ||
-    value.round > 9999
-  ) {
-    return null;
-  }
-  const rawTurn = value.turnTokenId ?? null;
-  if (rawTurn !== null && !isSceneTokenId(rawTurn)) return null;
-  if (!Array.isArray(value.entries)) return null;
-  const entries: PartyInitiativeEntry[] = [];
-  const tokenIds = new Set<string>();
-  for (const raw of value.entries) {
-    if (!isRecord(raw)) continue;
-    if (!isSceneTokenId(raw.tokenId)) continue;
-    if (tokenIds.has(raw.tokenId)) continue;
-    if (
-      typeof raw.value !== 'number' ||
-      !Number.isInteger(raw.value) ||
-      raw.value < -999 ||
-      raw.value > 999
-    ) {
-      continue;
-    }
-    tokenIds.add(raw.tokenId);
-    entries.push({ tokenId: raw.tokenId, value: raw.value });
-  }
-  return { round: value.round, turnTokenId: rawTurn, entries };
-}
-
-/**
  * Дисплейная ссылка из файла: битая запись не делает партию нечитаемой —
  * экран игроков просто закрыт (fail closed).
  */
@@ -407,12 +353,12 @@ function normalizeDisplay(value: unknown): PartyDisplayRecord | null {
 
 /**
  * Собрать запись из прочитанного JSON. `null` — файл не является партией
- * версии 1; вызывающий (store) решает, карантинить его или это более новая
- * версия, которую нельзя перезаписывать.
+ * текущей схемы; вызывающий (store) решает, карантинить его или это более
+ * новая версия, которую нельзя перезаписывать.
  */
 export function normalizePartyRecord(value: unknown): PartyRecordV1 | null {
   if (!isRecord(value)) return null;
-  if (value.v !== 1) return null;
+  if (value.v !== PARTY_SCHEMA_VERSION) return null;
   if (!isPartyId(value.id)) return null;
   if (!isUid(value.ownerUid)) return null;
 
@@ -440,7 +386,7 @@ export function normalizePartyRecord(value: unknown): PartyRecordV1 | null {
   ) {
     return null;
   }
-  // `scenesRev` появился после 0.39: у старых файлов его нет, и это не порча.
+  // `scenesRev` необязателен: запись без него читается с нулём, это не порча.
   if (
     value.scenesRev !== undefined &&
     (typeof value.scenesRev !== 'number' ||
@@ -489,7 +435,7 @@ export function normalizePartyRecord(value: unknown): PartyRecordV1 | null {
   }
 
   const record: PartyRecordV1 = {
-    v: 1,
+    v: PARTY_SCHEMA_VERSION,
     id: value.id,
     name,
     description,
@@ -514,8 +460,6 @@ export function normalizePartyRecord(value: unknown): PartyRecordV1 | null {
   }
   const display = normalizeDisplay(value.display);
   if (display) record.display = display;
-  const initiative = normalizeInitiative(value.initiative);
-  if (initiative) record.initiative = initiative;
   if (isValidDate(value.archivedAt))
     record.archivedAt = toIso(value.archivedAt);
   if (typeof value.archivedBy === 'string' && isUid(value.archivedBy)) {
@@ -571,7 +515,7 @@ export function createPartyRecord(
   const now = new Date(input.nowMs ?? Date.now()).toISOString();
 
   return {
-    v: 1,
+    v: PARTY_SCHEMA_VERSION,
     id: newPartyId(),
     name,
     description,

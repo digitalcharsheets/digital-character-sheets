@@ -50,25 +50,17 @@ function readCareerPath(input: DefaultsInput): DarkHeresyCareerPath | '' {
     : '';
 }
 
-function readNullableString(input: DefaultsInput, key: string): string | null {
-  const value = input[key];
-  return typeof value === 'string' ? value : null;
-}
-
 export function createDarkHeresyBaseDefaults(
   input: DefaultsInput = {},
 ): DarkHeresyBaseDraft {
   const careerPath = readCareerPath(input);
   const totalExpSpent = readNumber(input, 'totalExpSpent', 0);
-  const alternatePath = readNullableString(input, 'alternatePath');
-  const advancedPath = readNullableString(input, 'advancedPath');
+  const rankChoices =
+    input.rankChoices && typeof input.rankChoices === 'object'
+      ? (input.rankChoices as Record<string, string>)
+      : {};
   const rank = careerPath
-    ? rankForCharacter({
-        careerPath,
-        totalExpSpent,
-        advancedPath,
-        alternatePath,
-      })
+    ? rankForCharacter({ careerPath, totalExpSpent, rankChoices })
     : readString(input, 'rank', '');
   const divination = readString(input, 'divination', '');
   const agility = readNumber(input, 'agility', 30);
@@ -93,7 +85,6 @@ export function createDarkHeresyBaseDefaults(
   return {
     name: readString(input, 'name', ''),
     characterClass: careerPath,
-    gameSystem: 'Dark Heresy',
     schemaVersion: DH1_SCHEMA_VERSION,
     backstory: readString(input, 'backstory', ''),
     homeWorld,
@@ -113,9 +104,7 @@ export function createDarkHeresyBaseDefaults(
     eyeColor: readString(input, 'eyeColor', ''),
     experience: readNumber(input, 'experience', 0),
     totalExpSpent,
-    alternatePath,
-    advancedPath,
-    rankChoices: {},
+    rankChoices,
     notes: readString(input, 'notes', ''),
     questLog: [],
     wounds: { current: wounds, max: wounds },

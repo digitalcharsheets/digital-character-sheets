@@ -153,41 +153,47 @@ describe('DH1: обход графа и развилки', () => {
   });
 
   it('выбранная ветка ведёт по своим рангам', () => {
+    const scoutChoice = {
+      'dh1/core/rank/guardsman-veteran': 'dh1/core/rank/guardsman-scout',
+    };
     const scout = rankForCharacter({
       careerPath: 'Guardsman',
       totalExpSpent: 7000,
-      advancedPath: 'Scout',
+      rankChoices: scoutChoice,
     });
     expect(scout).toBe('Scout');
     expect(
       rankForCharacter({
         careerPath: 'Guardsman',
         totalExpSpent: 9000,
-        advancedPath: 'Scout',
+        rankChoices: scoutChoice,
       }),
     ).toBe('Marksman');
     expect(
       rankForCharacter({
         careerPath: 'Guardsman',
         totalExpSpent: 10000,
-        advancedPath: 'Scout',
+        rankChoices: scoutChoice,
       }),
     ).toBe('Sniper');
   });
 
   it('альтернатива Chirurgeon активна только до 3000', () => {
+    const chirurgeonChoice = {
+      'dh1/core/rank/adept-scribe': 'dh1/core/rank/adept-chirurgeon',
+    };
     expect(
       rankForCharacter({
         careerPath: 'Adept',
         totalExpSpent: 2500,
-        alternatePath: 'Chirurgeon',
+        rankChoices: chirurgeonChoice,
       }),
     ).toBe('Chirurgeon');
     expect(
       rankForCharacter({
         careerPath: 'Adept',
         totalExpSpent: 3200,
-        alternatePath: 'Chirurgeon',
+        rankChoices: chirurgeonChoice,
       }),
     ).toBe('Scholar');
     // Без выбора действует стандартный путь.
@@ -197,18 +203,22 @@ describe('DH1: обход графа и развилки', () => {
   });
 
   it('Psyker: ветка выбирается на 2000 и ведёт дальше', () => {
+    const materiumChoice = {
+      'dh1/core/rank/imperial-psyker-aspirant':
+        'dh1/core/rank/imperial-psyker-scholar-materium',
+    };
     expect(
       rankForCharacter({
         careerPath: 'Imperial Psyker',
         totalExpSpent: 2500,
-        advancedPath: 'Scholar Materium',
+        rankChoices: materiumChoice,
       }),
     ).toBe('Scholar Materium');
     expect(
       rankForCharacter({
         careerPath: 'Imperial Psyker',
         totalExpSpent: 6500,
-        advancedPath: 'Scholar Materium',
+        rankChoices: materiumChoice,
       }),
     ).toBe('Scholar Arcanum');
     expect(
@@ -224,7 +234,9 @@ describe('DH1: обход графа и развилки', () => {
       rankForCharacter({
         careerPath: 'Adept',
         totalExpSpent: 1999,
-        advancedPath: 'Comptroller',
+        rankChoices: {
+          'dh1/core/rank/adept-scholar': 'dh1/core/rank/adept-comptroller',
+        },
       }),
     ).toBe('Scribe');
   });

@@ -31,8 +31,6 @@ async function readCharacterSummary(
       name: typeof raw.name === 'string' && raw.name.trim() ? raw.name : '—',
       status,
       systemId: resolveCharacterSystemId(raw as Record<string, string>) ?? null,
-      gameSystem:
-        typeof raw.gameSystem === 'string' ? raw.gameSystem : 'Unknown',
       sheet: raw,
       updatedAt: stat.mtime.toISOString(),
       deletedAt,

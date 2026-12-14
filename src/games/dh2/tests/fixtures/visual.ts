@@ -20,7 +20,7 @@ export const dh2Character: Omit<DH2Character, 'id' | 'userId'> = {
   name: 'Interrogator Vane',
   characterClass: 'warrior',
   systemId: 'dh2',
-  gameSystem: 'Dark Heresy',
+  schemaVersion: 9,
   backstory:
     'A dedicate of the Ordo Hereticus, Vane spent a decade in the underhive of Hive Sibellus before the Inquisition pulled him out. He speaks for the Emperor quietly, and carries a chainsword for the conversations that end badly.',
   notes: 'Wears a respirator under the collar. Owes 200 Gelt to the cell.',

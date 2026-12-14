@@ -7,50 +7,33 @@ import { createDh1Defaults } from '@/games/dh1/defaults';
 import { dh1CharacterSchema } from '@/games/dh1/schema';
 import { DH1_SCHEMA_VERSION } from '@/games/dh1/schema-version';
 import type { DH1Character } from '@/games/dh1/types';
-import { getGameModule } from '@/games/registry';
 import {
   normalizeAllCharacters,
   normalizeCharacterRecord,
   type NormalizeCharactersReport,
 } from '@/lib/characters';
-import { parseExportPayload } from '@/lib/transfer/shared';
 
 import { removeDir, useTempDataDir } from '@tests/support';
 
 /**
- * Legacy-лист 1e: фабрика редакции плюс поля 2e (`influence`), из-за которых
- * и запускается миграция. Поля — предмет проверки, поэтому живут в тесте.
- */
-function legacyDh1(overrides: Record<string, unknown> = {}) {
-  const base = createDh1Defaults(overrides);
-  return {
-    id: 'dh1-legacy-fixture',
-    userId: 'user-test',
-    ...base,
-    name: 'Acolyte Vex',
-    stats: {
-      ...(base.stats as Record<string, unknown>),
-      influence: 5,
-    },
-    statUpgrades: {
-      ...(base.statUpgrades as Record<string, unknown>),
-      influence: [false, false, false, false],
-    },
-    ...overrides,
-  };
-}
-
-/**
  * ─── LANDMARK: DH1 CHARACTER SCHEMA TESTS ────────────────────────────────
- * Character schema v1: legacy DH-пророчества были английскими фразами, теперь
- * в файле stable ID + schemaVersion. Проверяем чистую нормализацию и
- * startup-обход файлов для 1e-листа.
+ * Baseline: нормализация принимает только лист текущей версии. Старые листы
+ * не переписываются (их переводит офлайн-скрипт), будущие — тоже. Startup-
+ * обход чинит неполный лист текущей версии и пишет `.bak`.
  *
  * Проверки 1e живут рядом с редакцией: паритет с dh2 здесь не
- * проверяется, свой лист редакция проверяет сама. Нормализация чужого
- * D&D-листа — поведение хоста, которым пользуются обе редакции, поэтому
- * проверка дублируется в dh2/dh1.
+ * проверяется, свой лист редакция проверяет сама.
  */
+function currentDh1(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'dh1-current-fixture',
+    userId: 'user-test',
+    ...createDh1Defaults(overrides),
+    name: 'Acolyte Vex',
+    ...overrides,
+  } as unknown as Record<string, unknown>;
+}
+
 let dataDir: string;
 
 beforeEach(() => {
@@ -62,9 +45,9 @@ afterEach(() => {
   removeDir(dataDir);
 });
 
-describe('character schema v1', () => {
+describe('character schema: текущая версия', () => {
   it('experienceLog принимает штраф (отрицательный cost)', () => {
-    const draft = legacyDh1({
+    const draft = currentDh1({
       experienceLog: [
         {
           id: 'xp-penalty',
@@ -78,134 +61,128 @@ describe('character schema v1', () => {
     expect(() => dh1CharacterSchema.parse(draft)).not.toThrow();
   });
 
-  it('переводит legacy DH sentence → stable ID и ставит версию', () => {
-    const legacy = legacyDh1({
-      divination: 'Flesh is a draft; someone is already editing.',
-      divinationEffect: 'Minor Mutation.',
+  it('пророчество и пол хранятся как есть: нормализация их не переписывает', () => {
+    const raw = currentDh1({
+      divination: 'mutationWithout',
+      divinationEffect: 'minorMutation',
+      identity: { gender: 'male' },
+      notes: 'Заметка игрока',
     });
-
-    const { character, changed, issues } = normalizeCharacterRecord(legacy);
+    const { character, issues } = normalizeCharacterRecord(raw);
     const dh = character as unknown as DH1Character;
-    expect(changed).toBe(true);
-    // В legacy-листе было influence=5 — это поле 2e, оно уходит в notes.
-    expect(issues.join(' ')).toContain('поля 2e перенесены');
-    expect(dh.notes).toContain('[migration v2]');
-    expect(character.schemaVersion).toBe(DH1_SCHEMA_VERSION);
+
+    expect(issues).toEqual([]);
     expect(dh.divination).toBe('mutationWithout');
     expect(dh.divinationEffect).toBe('minorMutation');
+    expect(dh.identity?.gender).toBe('male');
+    expect(dh.notes).toBe('Заметка игрока');
+    expect(character.schemaVersion).toBe(DH1_SCHEMA_VERSION);
+  });
+
+  it('неизвестное кастомное пророчество сохраняется без предупреждений', () => {
+    const raw = currentDh1({
+      divination: 'Knowledge is power, guard it well.',
+      divinationEffect: '+3 Intelligence.',
+    });
+    const { character, issues } = normalizeCharacterRecord(raw);
+    const dh = character as unknown as DH1Character;
+
+    expect(dh.divination).toBe('Knowledge is power, guard it well.');
+    expect(dh.divinationEffect).toBe('+3 Intelligence.');
+    expect(issues).toEqual([]);
   });
 
   it('идемпотентна: второй проход ничего не меняет', () => {
     const first = normalizeCharacterRecord(
-      legacyDh1({
-        divination: 'Sleep is a door that does not lock.',
-        divinationEffect: '+2 Insanity Points.',
-      }),
+      currentDh1({ divination: 'darkDreams', divinationEffect: 'insanity2' }),
     );
     const second = normalizeCharacterRecord(
       first.character as unknown as Record<string, unknown>,
     );
     expect(second.changed).toBe(false);
-    const dh = second.character as unknown as DH1Character;
-    expect(dh.divination).toBe('darkDreams');
-    expect(dh.divinationEffect).toBe('insanity2');
-  });
-
-  it('сохраняет неизвестное кастомное пророчество и сообщает о нём', () => {
-    const { character, issues } = normalizeCharacterRecord(
-      legacyDh1({
-        divination: 'Knowledge is power, guard it well.',
-        divinationEffect: '+3 Intelligence.',
-      }),
+    expect(second.issues).toEqual([]);
+    expect((second.character as unknown as DH1Character).divination).toBe(
+      'darkDreams',
     );
-    const dh = character as unknown as DH1Character;
-    expect(dh.divination).toBe('Knowledge is power, guard it well.');
-    expect(character.schemaVersion).toBe(DH1_SCHEMA_VERSION);
-    expect(issues.join(' ')).toContain('неизвестное пророчество');
   });
 
-  it('импорт экспорта 2.0 мигрирует sentence → stable ID', () => {
-    const payload = {
-      metadata: {
-        appName: 'DigitalCharsheets-qwen',
-        format: 'dcs-export',
-        version: '2.0',
-        kind: 'character',
-        exportDate: '2026-11-11T00:00:00.000Z',
-        characterCount: 1,
-      },
-      character: legacyDh1({
-        divination: 'Unease is cheap insurance.',
-        divinationEffect: '+2 Agility, +1 Fate Point.',
-      }),
-    };
-    const parsed = parseExportPayload(payload);
-    expect(parsed.ok).toBe(true);
-    if (!parsed.ok) return;
-    const imported = parsed.characters[0] as unknown as DH1Character;
-    expect(imported.schemaVersion).toBe(DH1_SCHEMA_VERSION);
-    expect(imported.divination).toBe('trustYourFear');
-    expect(imported.divinationEffect).toBe('agility2Fate1');
+  it('лист без systemId не нормализуется и не помечается редакцией', () => {
+    const raw = currentDh1();
+    delete raw.systemId;
+    const result = normalizeCharacterRecord(raw);
+    expect(result.supported).toBe(false);
+    expect(result.changed).toBe(false);
+    expect(result.issues.join(' ')).toContain('нет systemId');
+    expect(
+      (result.character as unknown as Record<string, unknown>).systemId,
+    ).toBeUndefined();
   });
 
-  it('ставит версию D&D-листу без изменения полей', () => {
-    const original = {
-      id: 'dnd-1',
-      userId: 'user-test',
-      gameSystem: 'Dungeons & Dragons',
-      name: 'D&D legacy fixture',
-    };
-    const { character, changed } = normalizeCharacterRecord(original);
-    expect(changed).toBe(true);
-    expect(character.schemaVersion).toBe(getGameModule('dnd5e')?.schemaVersion);
-    expect(character.name).toBe(original.name);
-    expect(character.gameSystem).toBe('Dungeons & Dragons');
+  it('лист чужого плагина не нормализуется', () => {
+    const raw = currentDh1({ systemId: 'missing-plugin' });
+    const result = normalizeCharacterRecord(raw);
+    expect(result.supported).toBe(false);
+    expect(result.changed).toBe(false);
+    expect(result.issues.join(' ')).toContain('не установлен');
   });
+});
 
-  it('startup-обход переписывает legacy-файлы и второй проход идемпотентен', async () => {
+describe('startup-обход: только текущая версия', () => {
+  it('чинит неполный лист текущей версии и пишет .bak', async () => {
     const uid = '11111111-1111-4111-8111-111111111111';
     const charsDir = path.join(dataDir, 'users', uid, 'characters');
     fs.mkdirSync(charsDir, { recursive: true });
     const file = path.join(charsDir, 'dh-1.json');
-    fs.writeFileSync(
-      file,
-      JSON.stringify(
-        legacyDh1({
-          divination: 'What is hidden rots faster than what shows.',
-          divinationEffect: '+3 Corruption Points.',
-        }),
-        null,
-        2,
-      ),
-      'utf8',
-    );
+    const raw = currentDh1({
+      divination: 'sinsHidden',
+      divinationEffect: 'corruption3',
+    });
+    delete raw.experienceLog;
+    delete raw.rankChoices;
+    delete raw.conditions;
+    fs.writeFileSync(file, JSON.stringify(raw, null, 2), 'utf8');
 
     const first: NormalizeCharactersReport = await normalizeAllCharacters();
-    expect(first).toMatchObject({ total: 1, updated: 1 });
-    // В файле был influence из старой формы — миграция сообщает об этом.
-    expect(first.issues.join(' ')).toContain('поля 2e перенесены');
+    expect(first).toMatchObject({ total: 1, updated: 1, issues: [] });
     const stored = JSON.parse(fs.readFileSync(file, 'utf8'));
     expect(stored.schemaVersion).toBe(DH1_SCHEMA_VERSION);
-    expect(stored.divination).toBe('sinsHidden');
-    expect((stored as unknown as DH1Character).divinationEffect).toBe(
-      'corruption3',
-    );
+    expect(stored.experienceLog).toEqual([]);
+    expect(stored.rankChoices).toEqual({});
+    expect(stored.conditions).toEqual([]);
+    expect(fs.existsSync(`${file}.bak`)).toBe(true);
 
     const second = await normalizeAllCharacters();
     expect(second).toMatchObject({ total: 1, updated: 0, issues: [] });
   });
 
-  it('не перезаписывает файл с более новой версией схемы', async () => {
+  it('лист старой версии не переписывается и попадает в issues', async () => {
     const uid = '22222222-2222-4222-8222-222222222222';
     const charsDir = path.join(dataDir, 'users', uid, 'characters');
     fs.mkdirSync(charsDir, { recursive: true });
+    const file = path.join(charsDir, 'dh-old.json');
+    const raw = JSON.stringify(
+      currentDh1({ schemaVersion: DH1_SCHEMA_VERSION - 1 }),
+      null,
+      2,
+    );
+    fs.writeFileSync(file, raw, 'utf8');
+
+    const report = await normalizeAllCharacters();
+    expect(report.updated).toBe(0);
+    expect(report.issues.join(' ')).toContain('ниже минимальной');
+    expect(fs.readFileSync(file, 'utf8')).toBe(raw);
+  });
+
+  it('не перезаписывает файл с более новой версией схемы', async () => {
+    const uid = '33333333-3333-4333-8333-333333333333';
+    const charsDir = path.join(dataDir, 'users', uid, 'characters');
+    fs.mkdirSync(charsDir, { recursive: true });
     const file = path.join(charsDir, 'future.json');
-    const future = legacyDh1({
-      schemaVersion: DH1_SCHEMA_VERSION + 1,
-      divination: 'mutationWithout',
-      divinationEffect: 'minorMutation',
-    });
-    const raw = JSON.stringify(future, null, 2);
+    const raw = JSON.stringify(
+      currentDh1({ schemaVersion: DH1_SCHEMA_VERSION + 1 }),
+      null,
+      2,
+    );
     fs.writeFileSync(file, raw, 'utf8');
 
     const report = await normalizeAllCharacters();

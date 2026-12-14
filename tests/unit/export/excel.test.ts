@@ -116,38 +116,37 @@ describe('exportCharacterToExcel (xlsx)', () => {
     async () => {
       process.chdir(tmp);
       try {
-        const character = makeCharacter('dh1', {
-          systemId: 'dh2',
-          edition: '2nd',
-          schemaVersion: 2,
-          fatigue1st: { current: 2, notes: 'beaten' },
+        // legacy-поля в данных не нужны и не должны попасть в xlsx.
+        const character = makeCharacter('dh2', {
+          name: 'Acolyte',
           fatigue2nd: { current: 1, notes: '' },
           criticalConditions: [{ id: 'c1', name: 'Broken arm', notes: '' }],
           customResources: [
             { id: 'r1', description: 'Ammo', current: 3, max: 10 },
           ],
+          gameSystem: 'Old System',
+          advancedPath: 'A',
+          alternatePath: 'B',
+          migratedFrom: 'firestore',
         });
         const result = await exportCharacterToExcel(character as any, date);
         expect(result.success).toBe(true);
 
         const rows = readRows(result.filename!);
-        // edition больше нет; fatigue1st ушла в notes миграции.
         expect(row(rows, 'Edition')).toBeUndefined();
         expect(row(rows, 'Fatigue (1st)')).toBeUndefined();
         expect(row(rows, 'Fatigue')?.[1]).toBe(1);
-        // Несколько строк с подписью Notes: миграционная — та, где текст.
-        const migrationNote = rows.find(
-          (r) =>
-            String(r[0] ?? '').trim() === 'Notes' &&
-            String(r[1] ?? '').includes('[migration v2]'),
-        );
-        expect(migrationNote).toBeDefined();
         expect(String(row(rows, 'Critical Conditions')?.[1] ?? '')).toContain(
           'Broken arm',
         );
         expect(String(row(rows, 'Custom Resources')?.[1] ?? '')).toContain(
           'Ammo: 3/10',
         );
+        // Название системы в техническом блоке берётся из реестра, а не из
+        // поля листа: legacy-значение не должно попасть в xlsx.
+        const raw = JSON.stringify(rows);
+        expect(raw).not.toContain('Old System');
+        expect(raw).not.toContain('firestore');
       } finally {
         process.chdir(originalCwd);
       }

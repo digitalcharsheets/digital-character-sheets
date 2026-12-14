@@ -24,23 +24,16 @@ describe('бейдж игры в списке чарлистов', () => {
   it('показывает короткий код и полное имя игры с редакцией', () => {
     // Код — из модуля редакции, а не из литерала в тесте.
     if (hasPlugin('dh2')) {
-      expect(
-        adminGameBadge(
-          { systemId: 'dh2', gameSystem: 'Dark Heresy' },
-          translate,
-        ),
-      ).toEqual({
+      expect(adminGameBadge({ systemId: 'dh2' }, translate)).toEqual({
         code: getGameModule('dh2')?.shortCode,
         title: 'Dark Heresy · 2nd Edition',
       });
     }
 
-    expect(
-      adminGameBadge(
-        { systemId: 'dnd5e', gameSystem: 'Dungeons & Dragons' },
-        translate,
-      ),
-    ).toEqual({ code: 'dnd5e', title: 'Dungeons & Dragons · 5th Edition' });
+    expect(adminGameBadge({ systemId: 'dnd5e' }, translate)).toEqual({
+      code: 'dnd5e',
+      title: 'Dungeons & Dragons · 5th Edition',
+    });
   });
 
   it('не переводит короткий код: локаль меняет только tooltip', () => {
@@ -50,23 +43,23 @@ describe('бейдж игры в списке чарлистов', () => {
         'games.dh1.name': '1-я редакция',
       })[key] ?? key;
 
-    expect(
-      adminGameBadge(
-        { systemId: 'dh1', gameSystem: 'Dark Heresy' },
-        ruTranslate,
-      ),
-    ).toEqual({ code: 'dh1e', title: 'Dark Heresy · 1-я редакция' });
+    expect(adminGameBadge({ systemId: 'dh1' }, ruTranslate)).toEqual({
+      code: 'dh1e',
+      title: 'Dark Heresy · 1-я редакция',
+    });
   });
 
   it('неустановленный плагин показывает сырой systemId без tooltip', () => {
-    expect(
-      adminGameBadge({ systemId: 'dh9', gameSystem: 'Dark Heresy' }, translate),
-    ).toEqual({ code: 'dh9', title: null });
+    expect(adminGameBadge({ systemId: 'dh9' }, translate)).toEqual({
+      code: 'dh9',
+      title: null,
+    });
   });
 
-  it('legacy-лист без systemId показывает gameSystem', () => {
-    expect(
-      adminGameBadge({ systemId: null, gameSystem: 'Dark Heresy' }, translate),
-    ).toEqual({ code: 'Dark Heresy', title: null });
+  it('лист без systemId не угадывает игру: пустой код без tooltip', () => {
+    expect(adminGameBadge({ systemId: null }, translate)).toEqual({
+      code: '',
+      title: null,
+    });
   });
 });

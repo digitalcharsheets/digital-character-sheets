@@ -1,7 +1,8 @@
 /**
- * POST /api/import: полный round-trip 4.0 — новые id, карта старых id для
+ * POST /api/import: полный round-trip 5.0 — новые id, карта старых id для
  * грантов, восстановление документов/журнала, повторный импорт = копия,
- * per-table без листов даёт warning, старый 3.0 продолжает работать.
+ * per-table без листов даёт warning. Отказ старым версиям и legacy-полям —
+ * в `import-legacy.test.ts`.
  */
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -199,27 +200,6 @@ describe('POST /api/import', () => {
       code: 'grants_unresolved',
       params: { name: 'Стол мастера', count: 1 },
     });
-  });
-
-  it('старый 3.0-конверт с листом продолжает импортироваться', async () => {
-    const second = await registerAs('imp-legacy');
-    const payload = {
-      metadata: {
-        appName: 'Digital Character Sheets',
-        format: 'dcs-export',
-        version: '3.0',
-        kind: 'character',
-        exportDate: date.toISOString(),
-        characterCount: 1,
-      },
-      character: makeCharacter(PARTY_TEST_SYSTEM, { name: 'Старый лист' }),
-    };
-
-    const res = await importAs(second.cookie, payload);
-    const body = await res.json();
-    expect(res.status).toBe(200);
-    expect(body.characters).toHaveLength(1);
-    expect(body.tables).toEqual([]);
   });
 
   it('слишком большой стол — 413, а не усечение', async () => {

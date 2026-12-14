@@ -1,6 +1,6 @@
 ---
 title: "Data storage"
-description: "On-disk data layout, user schema, locks, atomic writes, backups, legacy Firebase schema"
+description: "On-disk data layout, current schema versions, locks, atomic writes, backups"
 ---
 
 # Data storage
@@ -24,7 +24,7 @@ files are served from a process-local cache (see
 <data-dir>/
   users/
     <uid>/
-      user.json                 profile (schema v8, source of truth)
+      user.json                 profile (schema v9, source of truth)
       user.json.bak             previous profile version (one copy)
       characters/
         <character-id>.json     one file per character sheet (per-module schema)
@@ -38,13 +38,13 @@ files are served from a process-local cache (see
         <character-id>.jsonl    append-only change log (one revision per line)
   parties/
     <party-id>/
-      party.json                party (schema v1): members, grants, invite, settings
+      party.json                party (schema v2): members, grants, invite, settings
       party.json.bak            previous version (one copy)
       notes.json                GM-only documents, `rev` per document
       shared.json               notes/handouts with `visibility`
       journal.json              sessions; `gmNotes` is GM-only
       scenes/
-        <scene-id>.json         vector scene: grid, primitives, tokens
+        <scene-id>.json         vector scene (schema v3): grid, primitives, tokens
         <scene-id>.json.bak     previous scene version (one copy)
   settings/
     game-catalog.json           runtime visibility/statuses + site title
@@ -58,7 +58,7 @@ files are served from a process-local cache (see
   security/
     email-otp.json              active sign-in codes by uid (HMAC hash only)
     two-factor-challenges.json  live sign-in challenges by `jti` (5 minutes)
-  shares.json                   read-only share links (hashed tokens)
+  shares.json                   read-only share links (schema v1, hashed tokens)
   mail/
     outbox/<id>.json            queued letter (address + rendered body)
     sending/<id>.json           claimed by the worker
@@ -129,11 +129,11 @@ data-directory backup: it contains no passwords, no e-mail and no content.
 renaming an account only rewrites `user.json` and the index entry — the
 directory and sheets stay where they are.
 
-## `user.json` (schema v8)
+## `user.json` (schema v9)
 
 ```json
 {
-  "schemaVersion": 8,
+  "schemaVersion": 9,
   "uid": "9d1f0d4e-2c0f-4b5e-9f8a-4a1b2c3d4e5f",
   "username": "hero@example.com",
   "displayName": "Hero",
@@ -169,14 +169,13 @@ directory and sheets stay where they are.
 | `totpBackupCodes` | Keyed hashes of up to ten one-time backup codes; the codes themselves are shown once and never stored. |
 | `language` | Optional chosen UI language (`en` or `ru`). Missing means "never picked": the first document then follows the `dcs_language` cookie or `Accept-Language`. Login copies it into the cookie; `PUT /api/auth/preferences` rewrites it. |
 | `characterOrder` | Optional dashboard order: sheet ids in display order. Missing or empty means "most recently modified first". Unknown ids are ignored (a sheet may be deleted elsewhere), new sheets go last; `PUT /api/characters/order` rewrites it, capped at 500 ids. Sheet files and exports are not touched. |
-| `contactEmail` | Optional normalized mail contact. It may be unverified or absent and never authenticates. v7 copies it once from an email-looking login (`login-migration`); a removed address is not recreated on the next read. |
+| `contactEmail` | Optional normalized mail contact. It may be unverified or absent and never authenticates. Registration copies it from an email-looking login; a removed address is not recreated on the next read. |
 | `contactEmailVerifiedAt` | Set only by a successful confirmation (or a trusted import). Without it, password reset and security/service mail are refused. |
 | `contactEmailStatus` | `ok` or `bounced`. Missing means `ok`; a hard bounce stops mail until an administrator resets the status or the address changes. |
-| `contactEmailSource` | `login-registration`, `login-migration`, `login-change` or `manual-add`; the UI uses it to explain where the address came from. |
+| `contactEmailSource` | `login-registration`, `login-migration`, `login-change` or `manual-add`; the UI uses it to explain where the address came from. `login-migration` is no longer produced but stays in the union for profiles that already carry it. |
 | `pendingContactEmail` / `pendingContactEmailRequestedAt` | Candidate address during an email-login change; the current `contactEmail` stays the contact until confirmation. |
-| `emailOtpEnabled` / `emailOtpEnabledAt` | Second factor by email is on, and when it was switched on (v8). Missing means off. The flag is not cleared automatically when the address changes or bounces: sign-in then refuses the method instead of silently falling back to the password, and the recovery phrase is the way back in. |
+| `emailOtpEnabled` / `emailOtpEnabledAt` | Second factor by email is on, and when it was switched on. Missing means off. The flag is not cleared automatically when the address changes or bounces: sign-in then refuses the method instead of silently falling back to the password, and the recovery phrase is the way back in. |
 | `createdAt`/`updatedAt` | ISO timestamps; missing values are filled from file mtime. |
-| `originalFirebaseId` | Present only on accounts imported from the old Firebase export. |
 
 `sessions.json` maps each live session `jti` to `{ uid, createdAt, expiresAt }`.
 A record exists only while the session is valid: logout, password/phrase change,
@@ -193,8 +192,11 @@ cannot be used to reset a password.
 
 `shares.json` is the read-only share registry: `{ "version": 1, "shares":
 { "<sha256>": { "uid", "characterId", "createdAt", "expiresAt",
-"includeHistory", "permissions" } } }`. The token itself is never stored, only
-its SHA-256; one active record exists per `uid + characterId`, and issuing a new
+"includeHistory", "permissions" } } }`. The reader requires `version: 1`: a
+missing or other version is treated as an empty registry (fail closed), so a
+future format is never read as the current one. The token itself is never
+stored, only its SHA-256; one active record exists per `uid + characterId`, and
+issuing a new
 link replaces the old one. `includeHistory` is `false` unless the owner opted
 in. `permissions` is `{ "notes", "sheetNotes", "backstory", "quests" }`; a
 missing object on an older record means all four are allowed, so upgrading does
@@ -244,16 +246,29 @@ hashes for 30 days; `events.jsonl` records status changes without address or
 body. With `mail.enabled=false` the worker does not run and the queue freezes —
 the files stay untouched.
 
-Startup normalization (`src/lib/user-schema.ts`) fills missing fields up to v8
-without overwriting existing values (including an existing `tester` role). The
-v6→v7 step copies an email-looking `username` into `contactEmail` once and
-leaves `contactEmailVerifiedAt` absent; the legacy `email` field is not treated
-as a contact. A v7 profile without `contactEmail` stays without one, so deleting
-the address is not undone by normalization. A profile without `passwordHash` is
-reported but cannot be logged into; an administrator can set a password from
-`/admin`.
+Startup normalization (`src/lib/user-schema.ts`) fills missing current fields
+in a schema 9 profile without overwriting existing values (including an existing
+`tester` role). Older profiles are not normalized: the offline `data:upgrade`
+converts profile 8 to 9, removes the legacy fields (`email`,
+`originalFirebaseId`, `migratedFrom*`) and keeps `contactEmail` as it is. A
+profile without `contactEmail` stays without one, so deleting the address is not
+undone by normalization. A profile without `passwordHash` is reported but cannot
+be logged into; an administrator can set a password from `/admin`.
 
-## Character sheets (schema v2/v10)
+## Data baseline
+
+The runtime reads and writes only the current versions: `user.json` schema 9,
+sheets `4` for `dnd5e`, `11` for `dh1`, `9` for `dh2` and `5` for `sandbox`,
+scene 3 and `party.json` 2; party documents, named invites and `shares.json`
+stay at version 1. A file below the minimum is not migrated on read or at
+startup: it is rejected or quarantined, and the startup preflight stops the
+server until the data directory is converted by the offline `data:upgrade`
+script ([ADR 0013](adr/0013-data-baseline.md),
+[deployment.md](deployment.md#upgrades)). An empty migration chain in a
+manifest is the baseline of its `schemaVersion`; a future chain starts from
+there (D52 in [decisions.md](decisions.md)).
+
+## Character sheets (schema 4/11/9/5)
 
 One file per sheet: `users/<uid>/characters/<character-id>.json`. The content is
 the `Character` object from `src/lib/types.ts` (D&D 5e, Dark Heresy 1e or Dark
@@ -261,71 +276,40 @@ Heresy 2e). The file name is the sheet `id`. `GET /api/characters` reads and
 parses every `*.json` in the user's `characters/` directory; a broken file is
 skipped rather than failing the whole list.
 
-`CharacterBase.schemaVersion` is per module: `dnd5e` writes `3`, `dh1`
-writes `10` and `dh2` writes `8` (`src/games/dh1/schema-version.ts`,
-`src/games/dh2/schema-version.ts`) after the DH1APP, 2e-generation,
-structured-conditions, canonical-gender, legacy-notes, derived-rank and
-armour-weight field sets. Each plugin declares the chain in `plugin.json` and implements the steps
-in `migrations.ts`, so the versions mean the same thing for the code, the
-migration and the docs:
+`CharacterBase.schemaVersion` is per module: `dnd5e` writes `4`, `dh1` writes
+`11`, `dh2` writes `9` (`src/games/<id>/schema-version.ts`) and the sandbox
+writes `5`. Each plugin declares `schemaVersion` in `plugin.json` with a
+baseline `migrations: []`; the generator accepts a non-empty chain only when it
+starts at `schemaVersion` minus its step count, steps consecutively by one and
+ends at `schemaVersion`.
 
-| Version | Change | Step |
-| --- | --- | --- |
-| 1 | DH divination phrases became stable ids; `schemaVersion` appeared | — |
-| 2 | Edition discriminator: `systemId` instead of `gameSystem`/`edition` | `migrateV1toV2` |
-| 3 | Edition field sets separated: DH1 drops `influence`/`fatigue2nd` (→ `notes`), DH2 gains `influence` and `fatigue2nd` | `migrateV2toV3` |
-| 4 | Conditions are structured records (`conditions[]`) instead of free text | `migrateV3toV4` |
-| 5 | Gender is a canonical code (`male`/`female`/`unspecified`), old text → `notes` | `migrateV4toV5` |
-| 6 | DH1 legacy fields (`traits`, `eliteAdvances`, insanity degree/trauma modifier, corruption degree/test) move to the «Наследие» notes tab | `migrateDh1V5toV6` |
-| 7 | DH1 freezes the divination name/effect text in both locales (`divinationText`, `divinationEffectText`); the step itself adds nothing | `migrateDh1V6toV7` |
-| 8 | DH1 `rank` and `characterClass` become derived from career, spent XP and chosen paths; the step touches no data, `derive` recomputes on startup and save | `migrateDh1V7toV8` |
-| 9 | DH1 path choices move to `rankChoices` (fork node id → chosen node id); `advancedPath`/`alternatePath` stay as legacy for old exports | `migrateDh1V8toV9` |
-| 10 | DH1 `equipment.armorWeight` is removed: the old total is not migrated and the step warns | `migrateDh1V9toV10` |
-
-DH2 has three more steps after the shared five: `6` freezes the divination
-text (the step itself changes no data), `7` folds the old Influence
-advance flags into `stats.influence` — 2e Influence has no advancement steps,
-it changes through play, so the sheet edits it with a `−/+` stepper — and `8`
-removes `skills[].type`: the second edition has no basic/advanced split, so
-the step deletes the field and the value is not migrated.
-
-`dnd5e` has two steps: `1 → 2` is the edition discriminator, and `2 → 3` is
-additive — the optional official-sheet fields (`initiative`, `spells[].prepared`,
-`attacks[].attackBonus`/`damageType`, `treasure`, `symbol`, `allies`,
-`spellcastingEntries[].class`) plus the alignment canonicalisation
-`True Neutral` → `Neutral` (the PHB term). The step is idempotent and leaves
-every other value untouched. The steps call the same phase functions as
-`normalize`, so the chain and the read-time normalization cannot drift apart.
-Legacy files without the field or with `2` are migrated on startup by
-`src/lib/character-schema.ts` and lazily on read/save by
-`normalizeCharacterRecord` (`src/lib/character-version.ts`); the file is
-rewritten once with the module version. The orchestrator
-resolves the edition and calls the plugin's `normalize`
-(`src/games/<id>/normalize.ts`); at startup/save it only remaps legacy fields
-and coerces types, while missing structures are filled with defaults only on
-import (`applyDefaults`). The migration is idempotent and writes a file only
-when it changes. A rewrite caused by a migration or by a derived-value
-recalculation always leaves a `.bak` next to the sheet and appends a
-`migration` marker to its history, so a user can see why the numbers changed.
-There is exactly one `.bak` per file: it holds the version immediately before
-the last write that created it, and the next backed-up write replaces it.
+The startup normalization (`normalizeAllCharacters` in
+`src/lib/character-version.ts`) validates and repairs only the current version
+and recomputes derived values; it never rewrites an older file. A rewrite
+caused by a repair or a derived-value recalculation leaves a `.bak` next to the
+sheet and appends a `migration` marker to its history, so a user can see why
+the numbers changed. There is exactly one `.bak` per file: it holds the
+version immediately before the last write that created it, and the next
+backed-up write replaces it.
 
 ### Notes tabs
 
 `notes` is always the first notes tab. Additional tabs live in the optional
 `noteTabs: [{ id, title, body }]` array (at most 10, `body` up to
 `FIELD_LIMITS.long`). The field is additive: sheets without it are valid and
-open without a migration, and `schemaVersion` does not change. The JSON/Excel
+open unchanged, and `schemaVersion` does not change. The JSON/Excel
 export writes `notes` first and then each extra tab under its title; the
 read-only share page receives `noteTabs` through the normal character
 sanitizer.
 
 ### Sheets without an edition
 
-A sheet that has neither `systemId` nor a recognised legacy edition marker is
-left untouched and opens read-only (`plugin_missing`), with JSON export still
-available — see [ADR 0004](adr/0004-legacy-aliases.md). Nothing is guessed from
-the game name alone, and the import wizard asks for the edition explicitly.
+A sheet without `systemId`, or with a `systemId` that is not an installed
+plugin, is left untouched and opens read-only (`plugin_missing`), with JSON
+export still available. The runtime does not resolve an edition from legacy
+`gameSystem`/`edition` values or aliases — that resolver and those fields are
+removed ([ADR 0013](adr/0013-data-baseline.md)). Nothing is guessed from the
+game name, and the import wizard asks for the edition explicitly.
 
 ### Derived values
 
@@ -335,7 +319,7 @@ client: on every save the server runs the plugin's `derive`
 (`src/lib/character-derive.ts`) before `writeJsonAtomic`, so a sheet written by
 any client is self-consistent. In DH1 `rank` follows career, spent XP and
 the chosen paths from `rankChoices`, and `characterClass` is the career; a
-sheet without a known career keeps its stored `rank` (legacy or custom). In both
+sheet without a known career keeps its stored `rank` (custom). In both
 Dark Heresy editions `movement` follows the effective Agility (base + 5 per
 advance): `walkHalf` is the Agility Bonus, and its zero row is ½, so the field
 can be fractional. JSON and Excel recompute it from the sheet's characteristics,
@@ -343,9 +327,8 @@ so an export cannot carry a creation-time snapshot. Carrying capacity is derived
 (DH1 Table 7-31, DH2 Table 7-26) and `totalCarriedWeight` is the sum of the
 inventory, worn armour and equipped weapons; `carry.notes` is the only
 free-text part. The same recomputation runs on save
-and at export. Sheets saved under an older
-`schemaVersion` are recomputed on read and persist through the startup scan
-(again with `.bak` and a history marker). For D&D 5e the same step derives the
+and at export. A stale derived value is recomputed on read and persisted by the
+startup scan (with `.bak` and a history marker). For D&D 5e the same step derives the
 level from `experiencePoints` (PHB advancement table) and the `hitDice` string
 from `characterClass` and `level`, so a saved sheet cannot keep a mismatched
 pair such as `experiencePoints: 355000` with `level: 5`. Recalculation only
@@ -378,12 +361,12 @@ while typing and gets a field message before the request. The inline wealth
 inputs in DH1 clamp to whole non-negative thrones.
 
 Limits are deliberately generous (long text up to 50 000 characters, arrays up
-to 500 items). A legacy sheet that already exceeds a limit remains readable:
+to 500 items). A sheet that already exceeds a limit remains readable:
 `PUT` compares the patched document with the unpatched baseline and rejects only
 issues introduced by the patch, so editing an unrelated field still works. A
 direct edit of the over-limit field is rejected until it is shortened.
 
-### Gender (schema 5)
+### Gender
 
 Dark Heresy stores the character's gender as a canonical code, not as a
 displayed label: `male`, `female`, `unspecified` or `''` (not chosen). DH2 keeps
@@ -397,24 +380,21 @@ A background may pin the gender with `genderLock` in the content catalog
 the select, and changing the background before saving releases it. After the
 sheet exists the field is read-only for every filled value.
 
-Normalization maps the labels written by earlier versions (`Мужчина`,
-`Мужской`, `Женщина`, `Женский`, `Не указан`, `Не указано`, `Не определено`,
-`Male`, `Female`, `Unspecified`, … and the `м`/`ж`/`m`/`f` shorthands) to codes
-and is idempotent. An unrecognized non-empty value becomes `unspecified` and the
-original text is appended to `notes` as a `[gender migration] пол: …` line, so
-no player data is lost.
+The baseline stores the canonical code and `normalize` accepts only the codes
+(an empty value is `''`). The old label mapping and the `[gender migration]`
+notes block belonged to versions below the baseline and are gone with the old
+normalization; 0.48 sheets are already on the canonical codes.
 
 
 ### Discriminant and editions
 
 `systemId` is the machine identifier of the sheet, taken from the plugin
-folders (`dnd5e`, `dh1`, `dh2`). Legacy sheets without it are resolved by the
-aliases each plugin declares in `plugin.json#aliases`
-(`gameSystem`/`edition`), most specific match first. The human-readable game
-name is resolved from the registry/manifests and i18n and is not stored in the
-sheet. For compatibility with consumers that are still being migrated,
-`gameSystem` remains in v2 data as a legacy mirror; it will be removed once
-everything reads the registry.
+folders (`dnd5e`, `dh1`, `dh2`). It is the only discriminant: a sheet without
+it, or with an unknown id, opens read-only (`plugin_missing`) and nothing is
+guessed from a game name ([ADR 0013](adr/0013-data-baseline.md)). The
+human-readable game name is resolved from the registry/manifests and i18n and
+is not stored in the sheet; `gameSystem` and the `aliases` resolver are
+removed.
 
 Dark Heresy editions are separate shapes, with no `edition` field and no fields
 of the other edition:
@@ -422,12 +402,12 @@ of the other edition:
 - `dh1`: nine characteristics (no `influence`), `fatigue1st`;
 - `dh2`: ten characteristics including `influence`, `fatigue2nd`.
 
-2e-only structures (additive in schema 3, rebuilt by `src/games/dh2/normalize.ts`):
+2e-only structures (rebuilt by `src/games/dh2/normalize.ts`, schema 9):
 
 - `aptitudes: { profile, chosen, extra }` — profile is derived from home
   world/background/role; `chosen` resolves background/role choices and
   duplicate replacements (book p. 79). The sheet rebuilds the profile with
-  `deriveAptitudes`; legacy sheets without `chosen` keep the deterministic
+  `deriveAptitudes`; a sheet without `chosen` keeps the deterministic
   fallback.
 - `startingChoices: { roleTalent?, skills: string[], talents: string[] }` —
   the player's choices from the starting package ("one of two"); the package
@@ -452,8 +432,8 @@ of the other edition:
 
 `skills: [{ id, name, notes, characteristic?, training }]` keeps
 `skilled`/`+10`/`+20`/`+30` and the stat code the skill rolls against. DH1
-also keeps `type` (`basic`/`advanced`); DH2 removed it in schema 8 because the
-second edition has no such split, and its sheet shows one list. The
+also keeps `type` (`basic`/`advanced`); DH2 has no such split and its sheet shows
+one list. The
 `characteristic` field is additive: absent on older sheets, where the
 characteristic lives in the name (`Логика (Инт)`) and is resolved for display
 only; a name with any other short parenthesis stays intact. The array order is
@@ -464,66 +444,48 @@ integer thrones. These are separate from inventory rows: `totalCarriedWeight`
 counts the inventory plus worn armour and equipped weapons, while the DH1 price
 total adds every weapon and armour card to the inventory price.
 
-Both editions also carry `conditions: ConditionEntry[]` (added in schema 4): the
-structured list of disorders, defilements, mutations, rudiments, implants and
-blessings (`kind`, `name`, optional `severity`/`effect`/`notes`, `source` =
-`manual` | `divination` | `legacy`). `implant` and `blessing` were added without
-a schema bump: the field is a string, so older sheets open unchanged, and an
+Both editions also carry `conditions: ConditionEntry[]`: the structured list of
+disorders, defilements, mutations, rudiments, implants and blessings (`kind`,
+`name`, optional `severity`/`effect`/`notes`, `source` = `manual` |
+`divination` | `legacy`). `implant` and `blessing` were added without a schema
+bump: the field is a string, so an existing sheet opens unchanged, and an
 unknown kind is kept as-is instead of being dropped. The list is additive and
-has no automatic rules. `normalize` keeps it idempotent: DH1 migrates
-`mutations[]`, `insanityDetails.disorders` and
-`corruptionDetails.defilements` (newline/`;` separated lines) into entries
-with `source: "legacy"`, deduplicated by `kind`+`name`; those text fields stay
-in the file, while `degree`/`traumaModifier`/`test` are moved to notes by the
-v6 migration below. DH2 has no text migration — it gets an empty array. The
-states go to both JSON and Excel exports.
+has no automatic rules. `normalize` keeps it idempotent. The old conversion of
+`mutations[]`, `insanityDetails.disorders` and `corruptionDetails.defilements`
+text fields into entries ran before the baseline and is not part of the runtime
+anymore; DH1 sheets from 0.48 already carry the structured list. The states go
+to both JSON and Excel exports.
 
-Schema 6 (DH1 only) moves the six legacy fields to a notes tab:
-
-- `traits` and `eliteAdvances` (name lists), `insanityDetails.degree`,
-  `insanityDetails.traumaModifier`, `corruptionDetails.degree`,
-  `corruptionDetails.test`;
-- the values are written line by line (`Черты: …`, `Степень безумия: …`) into a
-  `noteTabs` entry with the stable id `dh1-legacy` and the title «Наследие»;
-- the fields are then removed from the sheet, so the UI, the JSON export and
-  the Excel export no longer show them, while the import still accepts old
-  files. A second run is a no-op; if the sheet already has ten note tabs, the
-  text goes to `notes` so nothing is lost. The workspace inventory
-  (`content/dh1/fields.json`) marks these six fields as `missing` with the same
-  «Наследие» note, and `psy.testedAgainst` as `partial`: one free-text line
-  instead of the paper sheet's nine characteristic cells.
-
-Migration rules (`v0/v1 → v2`):
-
-- `gameSystem: "Dungeons & Dragons"` → `dnd5e`;
-- `gameSystem: "Dark Heresy"` + `edition: "2nd"` → `dh2`;
-- `"1st"`, `"hybrid"` or no edition → `dh1` (legacy default);
-- `edition` is removed;
-- a meaningful value of the other edition is not dropped silently: it is
-  appended to `notes` as a `[migration v2] …` block and reported by the
-  startup scan. Default `influence: 30` and empty `fatigue` values are ignored
-  to avoid noise on every legacy sheet.
+The six old DH1 fields (`traits`, `eliteAdvances`, `insanityDetails.degree`,
+`insanityDetails.traumaModifier`, `corruptionDetails.degree`,
+`corruptionDetails.test`) live in a `noteTabs` entry with the stable id
+`dh1-legacy` and the title «Наследие», written line by line (`Черты: …`,
+`Степень безумия: …`). They are not part of the baseline sheet, so the UI, the
+JSON export and the Excel export do not show them. The workspace inventory
+(`content/dh1/fields.json`) marks these six fields as `missing` with the same
+«Наследие» note, and `psy.testedAgainst` as `partial`: one free-text line
+instead of the paper sheet's nine characteristic cells.
 
 For Dark Heresy, `divination` and `divinationEffect` store stable IDs, not
 sentences:
 
 ```json
 {
-  "schemaVersion": 2,
+  "schemaVersion": 11,
   "systemId": "dh1",
-  "gameSystem": "Dark Heresy",
   "divination": "mutationWithout",
   "divinationEffect": "minorMutation",
   "fatigue1st": { "current": 0 }
 }
 ```
 
-Old files and 2.0 exports contain sentences (`"Mutation without..."`); each
-edition maps them to IDs in its own copy (`src/games/dh1/divination-i18n.ts`,
-`src/games/dh2/divination-i18n.ts`), which its `normalize.ts`, form and sections
-use, so the editions stay independent (D10). Unknown custom values are preserved
-and shown as-is. Files with a newer `schemaVersion` are
-reported but not rewritten.
+The IDs are mapped to names and effects in each edition's own copy
+(`src/games/dh1/divination-i18n.ts`, `src/games/dh2/divination-i18n.ts`), which
+its form and sections use, so the editions stay independent (D10). Unknown
+custom values are preserved and shown as-is. The old sentence-to-ID conversion
+and the legacy `gameSystem` resolution are not part of the runtime anymore;
+pre-baseline files are converted offline by `data:upgrade`. A file with a newer
+`schemaVersion` is not rewritten.
 
 ### Backups
 
@@ -532,8 +494,9 @@ the regular services; ids, `partyId` and paths are generated by the server, neve
 taken from the file.
 
 A backup is a copy of the whole data directory (or of the JSON export envelope,
-`docs/export-format.md`). Because migrations rewrite files in place, take a copy
-before upgrading a production data directory.
+`docs/export-format.md`). The offline `data:upgrade` takes a copy before it
+writes; take an operator backup as well before upgrading a production data
+directory ([deployment.md](deployment.md#upgrades)).
 
 ## Archive and trash
 
@@ -588,7 +551,7 @@ The id is `p_` plus 10 Crockford base32 characters; member ids are `m_…`,
 grant ids `g_…`, note ids `n_…`, shared documents and journal sessions `s_…`.
 Every id is checked before it is turned into a path.
 
-`party.json` (schema v1) holds:
+`party.json` (schema v2) holds:
 
 | Field | Meaning |
 | --- | --- |
@@ -598,13 +561,12 @@ Every id is checked before it is turned into a path.
 | `grantsRev` | Separate revision of grants and NPCs, so autosaving notes never moves it. |
 | `scenesRev` | Revision of scenes and the active scene. Scene writes bump this counter, not `rev`/`updatedAt`: dragging a token must not reorder the table list or break an `If-Match` on renaming the table. Missing in older records and read as `0`. |
 | `activeSceneId` | The scene shown on the party display (one per table, `sc_…`). Absent when the display is empty; a dangling id is treated as empty by the display layer. |
-| `display` | `{ hash, createdAt, expiresAt }` for the read-only screen link, or absent when the link is not issued. Only the SHA-256 of the 32-byte token is stored, so a copy of `party.json` cannot open the screen; `expiresAt: null` means "until revoked". A broken record is ignored (fail closed). |
-| `initiative` | Legacy 0.40 location for the turn tracker; new initiative lives in each scene (`scenes/<id>.json`, D43) and the public payload no longer reads this party field. Kept so old records stay readable; the editor writes the scene copy. |
+| `display` | `{ hash, createdAt, expiresAt }` for the read-only screen link, or absent when the link is not issued. Only the SHA-256 of the derived token is stored, so a copy of `party.json` cannot open the screen; `expiresAt: null` means "until revoked". A broken record is ignored (fail closed). |
 
 | `archivedAt`, `archivedBy` | Archive marker: the archive time and the server-only uid of the owner who archived the table (`POST /api/parties/{id}/archive`, cleared by `/restore`). An archived table keeps its directory and is read-only for everyone; `archivedBy` never leaves the server. |
 | `members[]` | `{ id, uid, role: gm\|player, displayName, joinedAt }`. `uid` never leaves the server; `displayName` is a snapshot refreshed from the live profile for API responses. |
 | `grants[]` | `{ id, memberId, characterId, mode: sheet\|summary, permissions, kind: pc\|npc, active, visibleToPlayers, updatedAt }`. A grant is created by the sheet owner only; a GM cannot grant access to someone else's sheet. At most one `active` grant per member, at most 10 active grants per sheet across all parties. |
-| `invite` | `{ hash, createdAt, expiresAt, uses, maxUses }` or `null`. `hash` is `HMAC-SHA256(secret, 'party-invite:' + code)`; the code itself is never written. |
+| `invite` | `{ hash, createdAt, expiresAt, uses, maxUses }` or `null`. `hash` is `HMAC-SHA256(secret, 'party-invite:' + code)`; the code itself is never written. The common code is derived from the party id, the issue time and the invite key, and only a code whose re-derivation matches the stored hash joins; old random codes are rejected and cleared by the offline upgrade (D52). |
 | `settings` | `{ playersSeeRoster, playersSeeOtherCharacters, playersSeeHandouts, playersSeeJournal, defaultGrant: { mode, permissions } }`. Missing fields are read with defaults (`roster: true`, `other characters: false`, `handouts: true`, `journal: true`), so records from older versions stay valid. |
 
 `notes.json` is GM-only and is never read by a player route. `shared.json`
@@ -613,7 +575,7 @@ filters before sending. `journal.json` holds sessions; `gmNotes` is removed
 from the player payload. Each document carries its own `rev` for `If-Match`,
 and each file carries a `rev`/`updatedAt`.
 
-`scenes/<scene-id>.json` is a vector scene (schema v2), not an image: the grid
+`scenes/<scene-id>.json` is a vector scene (schema v3), not an image: the grid
 (`cols`, `rows`, `unit: ft|m`, `size`), a `background`, up to 300 primitives
 (geometry `rect|ellipse|polygon|polyline` + surface `role`
 `floor|wall|door|water|hazard|decor` + `opacity`, or a `label` point) and up to
@@ -623,9 +585,10 @@ subtracted shapes. Array order is the z-order. Coordinates snap
 to half a cell; `visibleToPlayers` (default `false`) gates the read-only
 players’ Scenes tab, and the optional `initiative` block (`enabled`, `round`,
 `turnTokenId`, `entries`) is this scene’s turn tracker with a 600-point budget
-that also covers `holes`. Schema v1 files are migrated on read (floor/water/hazard
-contours become polygons, wall/door become polylines) and written back as v2;
-a newer schema is left untouched. The file carries its own `rev` for
+that also covers `holes`. The runtime reads and writes v3 only: scene v1 and v2
+files are not migrated on read; the offline `data:upgrade` converts them (v1
+through a frozen converter in the script), and a newer schema is left
+untouched. The file carries its own `rev` for
 `If-Match`, `createdAt`/`updatedAt`, never a uid. A scene write is one file
 plus the `scenesRev`/`activeSceneId` fields of `party.json`, performed under
 `withSheetLock('party:<id>')` with `keepRevision`, so it does not move the
@@ -645,8 +608,9 @@ recommended and kept outside the data directory, or the session secret).
 Issue/rotate replaces the hash and `createdAt` (the previous address dies
 immediately), revoke removes the record; resolution scans readable parties by
 hash, and revocation, expiry, an archived table or a blocked owner all make the
-public endpoint answer `404`. If the secret changes, stored hashes still
-resolve old links but the token cannot be re-derived; the panel asks for a
+public endpoint answer `404`. Old 43-character links are not accepted. If the
+secret changes, stored hashes still resolve existing links, but the token
+cannot be re-derived; the panel reports the link as `stale` and asks for a
 reissue.
 
 Limits are checked on the server before a write, count and bytes together:
@@ -937,38 +901,33 @@ stops if the backup fails.
 Per-user JSON/Excel exports are a separate feature; see
 [export-format.md](export-format.md).
 
-## Legacy data
+## Pre-baseline data and the offline upgrade
 
-The project started as a Firebase Studio app. Firebase itself is gone — no SDK,
-no `firebase/` directory. Migrating a Firestore export is an **offline**
-operation: the former unauthenticated `GET /api/import` endpoint was removed
-because it created accounts with a shared default password. Plugins still carry
-the converters (`matchesLegacyImport` / `convertLegacyImport`), so the
-migration can be re-run as a script — the published one lives in
-[`scripts/legacy-migration/`](../scripts/legacy-migration/README.md)
-(`dcs-migrate.py` converts a dump, `dcs-migrate-check.py` verifies the result
-against `src/lib/types.ts`). It is operator tooling, not part of the running
-application; dumps and credentials are never committed
-([ADR 0002](adr/0002-legacy-migration-tooling.md)). The original entity schema
-is reproduced here for reference.
+The project started as a Firebase Studio prototype, but the runtime has no
+Firebase SDK and no Firebase migration path. The old offline migration tooling
+(`scripts/legacy-migration/`) and the legacy-import converters were removed
+together with ADR 0002 and ADR 0004; the old data schema is not described here
+anymore ([ADR 0013](adr/0013-data-baseline.md), D52–D55 in
+[decisions.md](decisions.md)).
 
-Firestore paths:
+A data directory written by 0.48 is converted **offline**, before the new
+build starts:
 
-```text
-/users/{userId}
-/users/{userId}/characterSheets/{characterSheetId}
+```bash
+npm run data:upgrade -- --dry-run   # print the plan, write nothing
+npm run data:upgrade -- --apply     # back up the data directory, then convert
 ```
 
-| Entity | Fields |
-| --- | --- |
-| `UserProfile` | `id`, `username`, `createdAt`, `updatedAt` |
-| `CharacterSheet` | `id`, `userId`, `name`, `gameSystem`, `concept`, `notes`, `questLog`, `data` (JSON string with the system-specific sheet), `createdAt`, `updatedAt` |
-
-The prototype used the `google.com` and `password` auth providers and keyed
-everything by the Firebase UID. The importer groups rows by the `Document ID`
-(`/users/<uid>/characterSheets/<sheetId>`), creates local accounts and converts
-each sheet through the owning plugin. It is a legacy path, not part of the
-regular user flow; see [api.md](api.md) for its current status.
+The script walks profiles, sheets in active/archive/trash and their `.trash`
+shadows, tables (record, documents, scenes, invites) and `shares.json`; it
+skips `.bak`, history, quarantine, mail, tokens, sessions and secrets. A file
+that is not on a supported version stops the run with a report instead of being
+guessed. Every change keeps a `.bak`, bumps `rev` and `updatedAt` and appends a
+`migration` marker to a sheet's history; a repeated run is a no-op. Invite and
+display records are classified by re-derivation with the invite key; an old
+random invite or a 43-character display link is removed and the owner reissues
+it. The startup preflight then refuses to start while any profile, sheet, scene
+or party is below the minimum version and prints the same command.
 
 ## Related
 

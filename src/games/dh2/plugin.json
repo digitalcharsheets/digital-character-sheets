@@ -1,5 +1,5 @@
 {
-  "manifestVersion": 2,
+  "manifestVersion": 3,
   "pluginApi": "^2.0.0",
   "id": "dh2",
   "gameId": "darkHeresy",
@@ -18,7 +18,7 @@
   "tags": ["d100", "grimdark"],
   "author": "Digital Character Sheets",
   "license": "MIT",
-  "schemaVersion": 8,
+  "schemaVersion": 9,
   "game": {
     "id": "darkHeresy",
     "order": 20,
@@ -63,75 +63,10 @@
     "skills[].training.plus20",
     "skills[].training.plus30"
   ],
-  "migrations": [
-    {
-      "from": 1,
-      "to": 2,
-      "entry": "index.ts#migrateDh2V1toV2",
-      "description": "дискриминант редакции: systemId, legacy edition убран",
-      "removes": ["edition"]
-    },
-    {
-      "from": 2,
-      "to": 3,
-      "entry": "index.ts#migrateDh2V2toV3",
-      "description": "2e-generation: поля DH1 в notes, появились influence и fatigue2nd",
-      "removes": [
-        "careerPath",
-        "rank",
-        "worldVariant",
-        "quirk",
-        "alternatePath",
-        "advancedPath",
-        "divinationEffect",
-        "fatigue1st"
-      ]
-    },
-    {
-      "from": 3,
-      "to": 4,
-      "entry": "index.ts#migrateDh2V3toV4",
-      "description": "состояния стали структурными записями conditions",
-      "removes": []
-    },
-    {
-      "from": 4,
-      "to": 5,
-      "entry": "index.ts#migrateDh2V4toV5",
-      "description": "пол хранится каноническим кодом",
-      "removes": []
-    },
-    {
-      "from": 5,
-      "to": 6,
-      "entry": "index.ts#migrateDh2V5toV6",
-      "description": "замороженный текст пророчества и эффекта (бэкфилл 0.22.0)",
-      "removes": []
-    },
-    {
-      "from": 6,
-      "to": 7,
-      "entry": "index.ts#migrateDh2V6toV7",
-      "description": "ступени Влияния перенесены в базовое значение, флаги очищены",
-      "removes": []
-    },
-    {
-      "from": 7,
-      "to": 8,
-      "entry": "index.ts#migrateDh2V7toV8",
-      "description": "у умений удалено поле type: в правилах 2e нет basic/advanced",
-      "removes": ["skills[].type"]
-    }
-  ],
+  "migrations": [],
   "tests": {
     "conformance": ">=1"
   },
-  "aliases": [
-    {
-      "gameSystem": "Dark Heresy",
-      "edition": "2nd"
-    }
-  ],
   "ui": {
     "slots": [
       "HeaderActions",

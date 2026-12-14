@@ -1,6 +1,7 @@
 /**
  * GET /api/export: только свои листы, 404 на неизвестный id и отсутствие
- * служебных полей (migrated*, userId, Firestore) в выгрузке.
+ * служебных и legacy-полей (userId, gameSystem, migrated*, Firestore) в
+ * выгрузке.
  */
 
 import fs from 'node:fs';
@@ -79,7 +80,7 @@ describe('/api/export', () => {
     expect(missing.status).toBe(404);
   });
 
-  it('не отдаёт служебные поля (migrated*, userId, Document ID), но сохраняет данные', async () => {
+  it('не отдаёт служебные и legacy-поля, но сохраняет данные', async () => {
     const { uid } = await loginAs('user-exp');
     const created = await (
       await charactersPost(
@@ -87,7 +88,8 @@ describe('/api/export', () => {
       )
     ).json();
 
-    // Имитируем лист, пришедший из миграции: дописываем провенанс прямо в файл.
+    // Имитируем файл с провенансом и полями прежних версий: дописываем их
+    // прямо в лист на диске.
     const file = path.join(
       userPaths(dataDir, uid).charactersDir,
       `${created.id}.json`,
@@ -96,7 +98,13 @@ describe('/api/export', () => {
     raw.migratedFrom = 'firestore';
     raw.migratedAt = '2026-11-08T19:42:47Z';
     raw.migratedFromUid = '0bopfOtu5uV3zeC1I3rzLygaU5f1';
+    raw.originalFirebaseId = 'fb-1';
     raw['Document ID'] = 'users/fb/characterSheets/x';
+    raw.gameSystem = 'Old System';
+    raw.advancedPath = 'A';
+    raw.alternatePath = 'B';
+    raw._key = 'old';
+    raw.email = 'legacy@example.test';
     fs.writeFileSync(file, JSON.stringify(raw), 'utf8');
 
     const res = await exportGet(
@@ -109,13 +117,40 @@ describe('/api/export', () => {
     expect(item).toBeDefined();
     expect(item.name).toBe(created.name);
     expect(item.userId).toBeUndefined();
-    expect(item.migratedFrom).toBeUndefined();
-    expect(item.migratedAt).toBeUndefined();
-    expect(item.migratedFromUid).toBeUndefined();
-    expect(item['Document ID']).toBeUndefined();
+    expect(item.rev).toBeUndefined();
+    for (const field of [
+      'gameSystem',
+      'advancedPath',
+      'alternatePath',
+      'migratedFrom',
+      'migratedAt',
+      'migratedFromUid',
+      'originalFirebaseId',
+      'Document ID',
+      '_key',
+      'email',
+    ]) {
+      expect(item[field], field).toBeUndefined();
+    }
 
-    // На диске провенанс остаётся — чистим только на выходе.
-    expect(readJson(file).migratedFromUid).toBe('0bopfOtu5uV3zeC1I3rzLygaU5f1');
+    // На диске поля остаются — чистим только на выходе.
+    const onDisk = readJson(file);
+    expect(onDisk.migratedFromUid).toBe('0bopfOtu5uV3zeC1I3rzLygaU5f1');
+    expect(onDisk.gameSystem).toBe('Old System');
+
+    // Одиночная выгрузка чистит те же поля.
+    const single = await exportGet(
+      req(
+        `http://localhost/api/export?characterId=${created.id}`,
+        'GET',
+        await sessionHeaders(uid),
+      ),
+    );
+    expect(single.status).toBe(200);
+    const one = await single.json();
+    expect(one.migratedFromUid).toBeUndefined();
+    expect(one.gameSystem).toBeUndefined();
+    expect(one['Document ID']).toBeUndefined();
   });
 });
 

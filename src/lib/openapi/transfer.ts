@@ -1,11 +1,4 @@
-import {
-  GAME_SYSTEM_NAMES,
-  jsonBody,
-  jsonResponse,
-  paramRef,
-  ref,
-  SYSTEM_IDS,
-} from './helpers';
+import { jsonBody, jsonResponse, paramRef, ref, SYSTEM_IDS } from './helpers';
 
 /** Фрагмент OpenAPI-документа: transfer. Собран из монолита без изменения контракта. */
 export const transferPaths = {
@@ -14,6 +7,8 @@ export const transferPaths = {
       tags: ['Import/Export'],
       operationId: 'exportCharacters',
       summary: 'Export sheets or tables in the portable format',
+      description:
+        'Writes the current portable format (`5.0`) without legacy fields: sheets, one portable table or the owner tables.',
       parameters: [
         paramRef('CharacterIdQuery'),
         paramRef('TableIdQuery'),
@@ -39,7 +34,7 @@ export const transferPaths = {
       operationId: 'importExport',
       summary: 'Import a portable character, table or backup',
       description:
-        'Creates new copies in the caller account: characters first, then owner tables with grants mapped to the new sheet ids. 3.0 files are still accepted; invites, display tokens and other members are not restored. A table file is limited to 8 MiB and a backup to 20 MiB.',
+        'Creates new copies in the caller account: characters first, then owner tables with grants mapped to the new sheet ids. Only current-format exports (`5.x`) are accepted; files from older versions are rejected with a message to re-export. Invites, display tokens and other members are not restored. A table file is limited to 8 MiB and a backup to 20 MiB.',
       requestBody: jsonBody({
         type: 'object',
         additionalProperties: true,
@@ -85,16 +80,11 @@ export const transferSchemas = {
           'Schema version of the sheet; the value is the plugin’s ' +
           '`schemaVersion` (see `Sheet_<systemId>`).',
       },
-      gameSystem: {
-        type: 'string',
-        enum: GAME_SYSTEM_NAMES,
-        description: 'Legacy mirror of systemId.',
-      },
       name: { type: 'string' },
     },
     additionalProperties: true,
     description:
-      'Export shape: no `userId`, no migration provenance, no Firestore leftovers. Edition fields come from the plugin export adapter.',
+      'Export shape: no `userId`, no legacy fields, no migration provenance. Edition fields come from the plugin export adapter.',
   },
   PortableTable: {
     type: 'object',

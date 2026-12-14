@@ -1,5 +1,3 @@
-import type { ComponentType } from 'react';
-
 import type { ZodType } from 'zod';
 
 import type {
@@ -8,7 +6,6 @@ import type {
   BulkEditorTable,
   BulkEditorValue,
   CardSummary,
-  CharacterMigration,
   CharacterRecord,
   CreateFormCompletion,
   CreateFormComponent,
@@ -20,7 +17,6 @@ import type {
   GameModuleComponents,
   GameTheme,
   GameUiSlots,
-  LegacyImportContext,
   LocalizedMessages,
   ModuleCapabilities,
   ModuleStatus,
@@ -35,23 +31,20 @@ import type {
 } from './types';
 
 /**
- * ─── LANDMARK: PLUGIN API (v1) ─────────────────────────────────────────────
+ * ─── LANDMARK: PLUGIN API (2.0) ────────────────────────────────────────────
  * Публичный контракт плагина игры: манифест `plugin.json`, точки входа и
  * слоты UI. Плагин импортирует из ядра только этот файл (плюс `./types`,
  * UI-кит и i18n) — см. `scripts/plugins/boundaries.json`.
  *
- * Что уже работает (этап 1):
+ * Состав контракта:
  *   • типы манифеста и его валидация по `src/games/plugin.schema.json`;
  *   • `PluginRegistration` — пара «манифест + модуль», из которой
  *     генерируется `src/games/registry.generated.ts`;
- *   • `parseEntryPoint` и проверка версии plugin API.
- *
- * Что появится позже и описано здесь «наперёд» (чтобы форматы не менялись):
- *   • `GamePlugin` — модуль, у которого метаданные берутся из манифеста
- *     (этап 2: `GameModule` схлопывается в него);
- *   • `GameUiSlots` — слоты `HeaderActions`/`CompactNav`/`BulkEditor`/
- *     `CardSummary` (этап 3);
- *   • `normalize`/`merge` — импорт и слияние в плагине (этап 2).
+ *   • `parseEntryPoint` и проверка версии plugin API;
+ *   • `GamePlugin` — целевая форма плагина: метаданные из манифеста,
+ *     схема, фабрики, экспорт, normalize/merge, derive и UI-слоты;
+ *   • `GameUiSlots` — слоты `HeaderActions`/`HeaderSubtitle`/`CompactNav`/
+ *     `BulkEditor`/`CardSummary`/`HouseRulesDialog`.
  *
  * Файл чистый (без fs/DOM/Next): его импортируют и клиент, и сервер.
  */
@@ -115,8 +108,10 @@ export interface PluginDependencies {
 }
 
 /**
- * Шаг цепочки миграций в манифесте. Исполнение — в модуле по `entry`
- * (`index.ts#migrateV1toV2`); манифест — источник порядка и описания.
+ * Шаг цепочки миграций в манифесте. Пустой массив `migrations` — baseline:
+ * `schemaVersion` и есть минимальная читаемая версия. Непустая цепочка
+ * описывает будущие шаги от baseline = `schemaVersion` − число шагов; шаг
+ * ссылается на реализацию по `entry` (`index.ts#migrateV1toV2`).
  */
 export interface PluginMigrationManifest {
   readonly from: number;
@@ -125,8 +120,7 @@ export interface PluginMigrationManifest {
   readonly description?: string;
   /**
    * Поля верхнего уровня, которые шаг удаляет сознательно. Проверка lossless
-   * (`tests/unit/plugin-conformance.test.ts`) разрешает потерять только их:
-   * остальные ключи обязаны пережить цепочку.
+   * разрешает потерять только их: остальные ключи обязаны пережить цепочку.
    */
   readonly removes?: readonly string[];
 }
@@ -154,7 +148,7 @@ export type PluginUiSlot = (typeof PLUGIN_UI_SLOTS)[number];
 
 /**
  * `plugin.json` — манифест плагина. Единый источник названий, порядка и
- * цепочек миграций; рантайм-код и UI описываются точками входа
+ * объявленных миграций; рантайм-код и UI описываются точками входа
  * (`<файл>#<экспорт>`).
  */
 export interface PluginManifest {
@@ -185,8 +179,8 @@ export interface PluginManifest {
     readonly excel: string;
   };
   /**
-   * Импорт и слияние legacy-данных силами плагина (этап 2). Пока поле
-   * отсутствует: слияние делает `src/lib/export-utils.ts`.
+   * Импорт и слияние данных силами плагина: нормализация и слияние в точках
+   * входа плагина.
    */
   readonly import?: {
     readonly normalize: string;
@@ -215,19 +209,12 @@ export interface PluginManifest {
     /** Скоупленная тема: токены light/dark и опциональный шрифт. */
     readonly theme?: GameTheme;
   };
-  /**
-   * Legacy-имена листа (`gameSystem`/`edition`), по которым разрешается
-   * `systemId` (этап 2). Чем больше полей совпало, тем специфичнее правило:
-   * `{gameSystem:'Dark Heresy', edition:'2nd'}` выигрывает у
-   * `{gameSystem:'Dark Heresy'}`.
-   */
-  readonly aliases?: readonly PluginAlias[];
 }
 
 /**
- * Чистая функция производных значений листа (этап 2): по первичным полям
- * (уровень, характеристики, владения) пересчитывает зависимые (бонус
- * мастерства, значения спасбросков и навыков, DC заклинаний).
+ * Чистая функция производных значений листа: по первичным полям (уровень,
+ * характеристики, владения) пересчитывает зависимые (бонус мастерства,
+ * значения спасбросков и навыков, DC заклинаний).
  *
  * Контракт проверяется TCK (`tests/unit/plugins-derive.test.ts`): функция не
  * мутирует вход, идемпотентна, не меняет `schemaVersion`, не создаёт и не
@@ -237,12 +224,6 @@ export type CharacterDerive<
   TCharacter extends CharacterRecord = CharacterRecord,
 > = (doc: TCharacter) => TCharacter;
 
-/** Правило сопоставления legacy-полей листа с плагином. */
-export interface PluginAlias {
-  readonly gameSystem?: string;
-  readonly edition?: string;
-}
-
 /** Разобранная точка входа `"index.ts#createDemo"`. */
 export interface ParsedEntryPoint {
   readonly file: string;
@@ -250,11 +231,11 @@ export interface ParsedEntryPoint {
 }
 
 /**
- * Целевой контракт плагина (этап 2–3): метаданные из манифеста, схема,
- * фабрики, экспорт, миграции и UI-слоты в одном объекте.
+ * Целевой контракт плагина: метаданные из манифеста, схема, фабрики, экспорт
+ * и UI-слоты в одном объекте.
  *
- * На этапе 1 рантайм ещё работает через `GameModule`; `GamePlugin` описывает
- * форму, к которой модули сходятся по мере этапов.
+ * Рантайм пока работает через `GameModule`; `GamePlugin` описывает форму, к
+ * которой модули сходятся по мере этапов.
  */
 export interface GamePlugin<
   TCharacter extends CharacterRecord = CharacterRecord,
@@ -284,16 +265,6 @@ export interface GamePlugin<
     source: Readonly<Record<string, unknown>>,
     config: GameExportConfig,
   ): TCharacter;
-  readonly migrations: readonly CharacterMigration[];
-  matchesLegacyImport?(raw: Readonly<Record<string, unknown>>): boolean;
-  legacyImportName?(
-    raw: Readonly<Record<string, unknown>>,
-    index: number,
-  ): string;
-  convertLegacyImport?(
-    raw: Readonly<Record<string, unknown>>,
-    context: LegacyImportContext,
-  ): Record<string, unknown> | undefined;
   findEmbedded?(
     character: TCharacter,
     id: string,
@@ -310,10 +281,9 @@ export interface GamePlugin<
 }
 
 /**
- * Регистрация плагина на переходный период (этап 1 — 2): пара «манифест +
- * модуль». Именно её перечисляет сгенерированный реестр; когда `GameModule`
- * сольётся с `GamePlugin`, поле `module` заменится на сам плагин, а
- * `manifest` останется.
+ * Регистрация плагина: пара «манифест + модуль». Именно её перечисляет
+ * сгенерированный реестр; когда `GameModule` сольётся с `GamePlugin`, поле
+ * `module` заменится на сам плагин, а `manifest` останется.
  */
 export interface PluginRegistration<
   TCharacter extends CharacterRecord = CharacterRecord,
@@ -385,7 +355,7 @@ export function pluginDescription(
   return (locale === 'ru' ? text.ru : text.en) ?? text.en ?? text.ru ?? '';
 }
 
-/** Заполнен ли слот UI (используется хостом в этапе 3). */
+/** Заполнен ли слот UI (используется хостом). */
 export function hasUiSlot(
   manifest: PluginManifest,
   slot: PluginUiSlot,
@@ -399,7 +369,6 @@ export type {
   BulkEditorTable,
   BulkEditorValue,
   CardSummary,
-  CharacterMigration,
   CharacterRecord,
   CreateFormCompletion,
   CreateFormComponent,
@@ -410,7 +379,6 @@ export type {
   GameModule,
   GameModuleComponents,
   GameUiSlots,
-  LegacyImportContext,
   LocalizedMessages,
   ModuleCapabilities,
   ModuleStatus,

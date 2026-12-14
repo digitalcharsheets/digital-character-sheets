@@ -13,13 +13,13 @@ A scene is a vector JSON document, not an image: there is no media pipeline, bac
 
 A scene contains a `grid` (columns, rows, `ft` or `m` unit, cell size), primitives, tokens, a `visibleToPlayers` flag, an optional folder and an optional initiative tracker. A primitive is either a shape — `rect`, `ellipse`, `polygon` or `polyline` — with a surface `role` (`floor`, `wall`, `door`, `water`, `hazard`, `decor`) and `opacity`, or a `label` with text. A token is `pc`, `npc` or `enemy`, occupies 1×1, 2×2 or 3×3 cells and carries `visible`, `showHp`, optional manual vitals and an optional link to a character sheet. The scene-level initiative block holds `enabled`, `round`, `turnTokenId` and `entries` of `{ tokenId, value }`.
 
-Schema v2 separates geometry (`kind`) from surface meaning (`role`), so a boolean operation can change a contour without losing what it depicts and a new drawing tool does not require a new role. Schema v1 files are migrated on read.
+Schema v3 separates geometry (`kind`) from surface meaning (`role`), so a boolean operation can change a contour without losing what it depicts and a new drawing tool does not require a new role. It is the baseline the runtime reads and writes; files of older versions are not migrated on read (the offline `data:upgrade` converts them, with a frozen v1 converter in the script, D52/D53 in [decisions.md](../decisions.md)).
 
 ## Document model
 
 A scene lives in its own file, `parties/<id>/scenes/<sceneId>.json`; the scene index fields `sceneOrder`, `scenesRev` and `activeSceneId` live in `party.json` ([data-storage.md](../data-storage.md)). Each scene carries `v`, `id` (`sc_…`), `rev`, `createdAt` and `updatedAt`.
 
-`SCENE_SCHEMA_VERSION = 2` lives in [`model/index.ts`](../../src/lib/scene/model/index.ts); the reader accepts v1 and writes back v2. A file with a newer schema version is left untouched — neither rewritten nor quarantined — while an unparsable file is copied to quarantine and skipped in the list.
+`SCENE_SCHEMA_VERSION = 3` lives in [`model/index.ts`](../../src/lib/scene/model/index.ts); the reader accepts only v3. A file with an older version, or a file that cannot be parsed, is copied to quarantine and skipped in the list; a file with a newer schema version is left untouched — neither rewritten nor quarantined.
 
 `SCENE_LIMITS` ([`limits.ts`](../../src/lib/scene/limits.ts)) bounds the document: 50 scenes per table, 300 primitives, 64 tokens, 64 points per contour and 600 points across the scene, a 4..24 column and row grid (default 24×16 with 1 m cells), 80-character names and labels, opacity 0.05..1, a cell size of 1..100 in the chosen unit and a 1 MiB scene file.
 
@@ -31,7 +31,7 @@ The scene engine is a system under `src/lib/scene/` (3 233 lines) with a single 
 | --- | --- | --- |
 | [`model/index.ts`](../../src/lib/scene/model/index.ts) | 236 | Document types, tokens, initiative and `SCENE_SCHEMA_VERSION` |
 | [`limits.ts`](../../src/lib/scene/limits.ts) | 46 | `SCENE_LIMITS` shared by the server and the editor |
-| [`validation/index.ts`](../../src/lib/scene/validation/index.ts) | 835 | Parse/normalize, v1 migration, patch, membership and limits |
+| [`validation/index.ts`](../../src/lib/scene/validation/index.ts) | 835 | Parse/normalize of the current schema, patch, membership and limits |
 | [`ops/edit.ts`](../../src/lib/scene/ops/edit.ts) | 1 176 | Pure editor operations on the document |
 | [`ops/boolean.ts`](../../src/lib/scene/ops/boolean.ts) | 273 | One-shot merge/subtract through `polygon-clipping` |
 | [`ops/selection.ts`](../../src/lib/scene/ops/selection.ts) | 208 | Editor selection model and group move |
@@ -71,7 +71,7 @@ Persistence writes atomically with a `.bak` copy under the `party:<id>` lock and
 `src/lib/scene/index.ts` is the only public entry: it re-exports the document
 types, `SCENE_LIMITS`, validation, the pure `ops` and the error class. Inside
 `src/lib/scene/` the layout is `model/` (document and schema), `ops/` (edit,
-boolean, selection, groups), `validation/` (parse, migrate, limits), plus
+boolean, selection, groups), `validation/` (parse and limits), plus
 `limits.ts`, `save-body.ts`, `errors.ts`. Importers (`scenes.ts`, the route
 wrapper, components, fixtures) use `@/lib/scene`, not the internal files.
 
@@ -104,7 +104,7 @@ The renderer consumes `SceneRenderModel` from [`render-model.ts`](../../src/lib/
 - Limits are enforced by the same parser on the server and by the editor on the client; the server remains the authority because the editor is not a trust boundary.
 - Exactly one scene per table is active. The first scene becomes active, deleting the active scene switches to the first remaining scene, and a dangling `activeSceneId` resolves to an empty display.
 - `visibleToPlayers` defaults to `false`. Hidden tokens and vitals behind `showHp: false` are removed by the server for players and the TV, never by CSS.
-- A broken scene file is quarantined and skipped; a file with a newer schema version is never overwritten.
+- A scene file with an older version or a broken one is quarantined and skipped; a file with a newer schema version is never overwritten.
 
 ## Consumers
 
@@ -116,7 +116,7 @@ The renderer consumes `SceneRenderModel` from [`render-model.ts`](../../src/lib/
 
 ## Gates
 
-- 13 unit files / 2 073 lines: nine `tests/unit/scene-*` files (booleans, draft storage, edit and transforms, initiative, lines and tokens, save body, selection, view) and four `tests/unit/parties-scenes*` files (schema v2, migration, lifecycle and locks, order and active scene).
+- 13 unit files / 2 073 lines: nine `tests/unit/scene-*` files (booleans, draft storage, edit and transforms, initiative, lines and tokens, save body, selection, view) and four `tests/unit/parties-scenes*` files (schema, runtime version refusal, lifecycle and locks, order and active scene).
 - `tests/unit/scene/render-model.test.ts` proves the render boundary: geometry and presentation are copied, a missing presentation throws, and the two adapters (record and display view) produce the colour/initials/HP the renderer draws.
 - Three visual specs — `tests/visual/scene-editor.spec.ts`, `scene-editor.tablet.spec.ts`, `player-scenes.spec.ts` — with PNG baselines in `tests/visual/__screenshots__` and axe checks on the editor and viewer.
 - `npm run systems:check` marks `src/lib/scene/` and `src/components/scene/` as the `scene` system: the engine may depend on the kernel only, the UI may also use the UI kit, and the public entries are `src/lib/scene/index.ts` plus the component folder. There are no legacy scene violations in the allowlist, the editor view, inspector wrapper, all panels and the client layer are inside the default 800-line budget, and the scene service is split into `scenes.ts` (546), `scenes-store.ts` (176) and `scenes-policy.ts` (32); only the engine's `ops/edit.ts` (1 176), `validation/index.ts` (835) and `scene-canvas.tsx` (915) keep a ratchet ceiling.

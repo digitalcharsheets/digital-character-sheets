@@ -90,8 +90,6 @@ export async function resetCredentialsWithToken(
           updated.recoveryPhrase =
             await hashRecoveryPhraseAsync(newRecoveryPhrase);
         }
-        // `email` — legacy-поле логина: логин живёт в `username`.
-        delete updated.email;
         // Временный пароль, выданный администратором, больше не действует.
         delete updated.mustChangePassword;
         // Восстановление доступа отключает оба способа второго фактора: иначе

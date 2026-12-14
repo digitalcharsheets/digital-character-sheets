@@ -2,12 +2,11 @@ import type { CharacterBase, CombatResource } from '../shared/types';
 
 /**
  * ─── LANDMARK: DND5E TYPES ─────────────────────────────────────────────────
- * Типы листа D&D 5e. Перенесены из `src/lib/types.ts` без изменения формы:
- * на время перехода (`schemaVersion` 1) `gameSystem` остаётся обязательным,
- * а `systemId` добавляется миграцией v2.
+ * Типы листа D&D 5e. Дискриминант редакции — `systemId`; отдельных
+ * legacy-полей с именем системы в листе нет.
  *
- * Модуль D&D отвечает за схему, дефолты, форму, лист, словари, экспорт и
- * миграции; ядро работает через `src/games/registry.ts`.
+ * Модуль D&D отвечает за схему, дефолты, форму, лист, словари и экспорт;
+ * ядро работает через `src/games/registry.ts`.
  */
 
 /** Предмет инвентаря/снаряжения D&D: форма не меняется. */
@@ -231,7 +230,6 @@ export type DnDAbility =
 
 export interface DnD5eCharacter extends CharacterBase {
   systemId?: 'dnd5e';
-  gameSystem: 'Dungeons & Dragons';
   level: number;
   race: string;
   background: string;

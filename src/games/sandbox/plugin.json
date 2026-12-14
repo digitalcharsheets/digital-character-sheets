@@ -1,5 +1,5 @@
 {
-  "manifestVersion": 2,
+  "manifestVersion": 3,
   "pluginApi": "^2.0.0",
   "id": "sandbox",
   "gameId": "sandbox",
@@ -12,13 +12,13 @@
     "ru": "Песочница — тестовая игра"
   },
   "description": {
-    "en": "Live reference plugin: a small custom sheet, form, every UI slot, own CSS module, a scoped theme and all optional SDK entry points (derive, import, history, legacy import, embedded entity). Visible to testers and admins only (defaultStatus \"test\") — it exists to prove that a game needs nothing from the core.",
-    "ru": "Живой эталон контракта: маленький собственный лист, форма, все UI-слоты, свой CSS-модуль, скоупленная тема и все необязательные точки SDK (derive, import, history, legacy-импорт, вложенная сущность). Видна только тестировщикам и админу (defaultStatus «test») — существует, чтобы доказывать: игре не нужно ничего от ядра."
+    "en": "Live reference plugin: a small custom sheet, form, every UI slot, own CSS module, a scoped theme and all optional SDK entry points (derive, import, history, embedded entity). Visible to testers and admins only (defaultStatus \"test\") — it exists to prove that a game needs nothing from the core.",
+    "ru": "Живой эталон контракта: маленький собственный лист, форма, все UI-слоты, свой CSS-модуль, скоупленная тема и все необязательные точки SDK (derive, import, history, вложенная сущность). Видна только тестировщикам и админу (defaultStatus «test») — существует, чтобы доказывать: игре не нужно ничего от ядра."
   },
   "tags": ["sandbox", "test", "reference"],
   "author": "tests",
   "license": "MIT",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "game": {
     "id": "sandbox",
     "order": 900,
@@ -62,28 +62,7 @@
     "entry": "index.ts#deriveCharacter"
   },
   "derived": ["total", "carryWeight", "xpFree"],
-  "migrations": [
-    {
-      "from": 1,
-      "to": 2,
-      "entry": "index.ts#migrateV1toV2",
-      "description": "дискриминант редакции: systemId ставит хост",
-      "removes": ["edition"]
-    },
-    {
-      "from": 2,
-      "to": 3,
-      "entry": "index.ts#migrateV2toV3",
-      "description": "производное total: сумма характеристик"
-    },
-    {
-      "from": 3,
-      "to": 4,
-      "entry": "index.ts#migrateV3toV4",
-      "description": "коллекции, покупки, состояния, опыт и ручная поправка к итогу",
-      "removes": []
-    }
-  ],
+  "migrations": [],
   "tests": {
     "conformance": ">=1"
   },
@@ -144,10 +123,5 @@
       },
       "font": "fonts.ts#pluginFont"
     }
-  },
-  "aliases": [
-    {
-      "gameSystem": "Sandbox — Test Game"
-    }
-  ]
+  }
 }

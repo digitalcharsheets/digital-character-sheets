@@ -18,8 +18,7 @@ import type { DH1Character } from '../types';
 /**
  * ─── LANDMARK: DH1 HEADER SLOTS ────────────────────────────────────────────
  * Подпись «ранг/карьера | Dark Heresy» и кнопка домашних правил с диалогом.
- * Раньше это жило в `src/components/header.tsx` с проверками `gameSystem`
- * и `resolveCharacterSystemId`; теперь — слот плагина (этап 3).
+ * Слот плагина: хост не знает названия редакции и не ветвится по ней.
  */
 
 function translateOr(
@@ -48,7 +47,7 @@ export function dh1HeaderSubtitle(
 
   // Подпись узла карьерно-зависима (`Novice` у Cleric и Сороритас — разные
   // слова), поэтому для известного графа ключ берётся у узла, а старая карта
-  // по EN-имени остаётся только для legacy-листов без карьеры.
+  // по EN-имени остаётся только для листов без известной карьеры.
   const translatedRank = node
     ? t(node.labelKey)
     : translateOr(t, `dh1.rank${stripNonLetters(rank)}`, rank);
@@ -57,8 +56,7 @@ export function dh1HeaderSubtitle(
     `dh1.career${stripNonLetters(characterClass)}`,
     characterClass,
   );
-  const translatedSystem =
-    translateOr(t, 'dh1.systemName', character.gameSystem) || 'Dark Heresy';
+  const translatedSystem = translateOr(t, 'dh1.systemName', 'Dark Heresy');
 
   return `${translatedRank} ${translatedClass} | ${translatedSystem}`;
 }

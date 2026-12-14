@@ -1,12 +1,14 @@
 /**
  * ─── LANDMARK: EXPORT MANIFEST ────────────────────────────────────────────
- * Parity-манифест экспорта 4.1: какие сущности и поля обязаны попадать в файл
+ * Parity-манифест экспорта 5.0: какие сущности и поля обязаны попадать в файл
  * (`dcs-export`), что явно исключено и почему. Это единственный источник для
  * `tests/unit/export-completeness.test.ts`: новый ключ в конверте/столе/сцене
  * без записи здесь роняет тест, а исключения проверяются выборочным обходом
- * ключей — чтобы uid, участники, инвайты и токены не вернулись молча.
+ * ключей — чтобы uid, участники, инвайты, токены и поля прежних версий не
+ * вернулись молча.
  *
- * Формат 4.1 не меняется: манифест описывает то, что уже экспортируется.
+ * Манифест описывает то, что экспортируется сейчас; импорт принимает только
+ * major 5, поэтому legacy-ключи перечислены в исключениях как запрещённые.
  * Причина исключения всегда ссылается на политику/решение, а не на «так
  * исторически вышло».
  */
@@ -37,7 +39,7 @@ export interface ExportExclusion {
   policyRef: string;
 }
 
-export const EXPORT_FORMAT_VERSION = '4.1';
+export const EXPORT_FORMAT_VERSION = '5.0';
 
 export const EXPORT_MANIFEST: readonly ExportManifestEntry[] = [
   {
@@ -213,13 +215,31 @@ export const EXPORT_EXCLUSIONS: readonly ExportExclusion[] = [
       'totpSecret',
       'backupCodes',
       'sessionSecret',
-      'email',
       'contactEmail',
     ],
     reason:
       'Пароли/фразы/2FA/сессии и почтовые контакты не входят в экспорт листов и столов.',
     policyRef:
       'docs/security.md § Authentication, Sessions; docs/deployment.md',
+  },
+  {
+    id: 'legacy-fields',
+    title: 'Поля данных прежних версий',
+    forbiddenKeys: [
+      'gameSystem',
+      'advancedPath',
+      'alternatePath',
+      'migratedFrom',
+      'migratedAt',
+      'migratedFromUid',
+      'originalFirebaseId',
+      'Document ID',
+      '_key',
+      'email',
+    ],
+    reason:
+      'Формат 5.0 хранит только актуальные поля; прежние версии не импортируются, а их поля не должны возвращаться в файл через непереэкспортированный лист, удалённый плагин или почтовый контакт.',
+    policyRef: 'docs/export-format.md; src/lib/export-legacy.ts',
   },
 ];
 

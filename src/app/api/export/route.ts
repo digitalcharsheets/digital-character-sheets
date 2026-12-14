@@ -8,6 +8,7 @@ import {
   listArchivedCharacters,
   toPortableCharacter,
 } from '@/lib/characters';
+import { stripLegacyExportFields } from '@/lib/export-legacy';
 import { gmRequired } from '@/lib/parties';
 import { getSessionUid } from '@/lib/session';
 import {
@@ -18,16 +19,17 @@ import {
 /**
  * ─── LANDMARK: PORTABLE EXPORT ──────────────────────────────────────────────
  * «Backup All» и одиночная выгрузка отдают лист или стол в переносимом виде:
- * без провенанса миграции (`migratedFrom/At/FromUid`), старых Firestore-полей
- * и `userId` (владелец при импорте назначается заново). На диске эти поля
- * остаются — чистим только на выходе.
+ * без служебных полей (`rev`, `userId`, `__page`/`__seq`) и полей данных
+ * прежних версий (`gameSystem`, `advancedPath`/`alternatePath`,
+ * `migratedFrom*`, `originalFirebaseId`, `Document ID`, `_key`, `email`).
+ * На диске эти поля остаются — чистим только на выходе.
  *
  * `?tableId=` — только владелец-мастер: участник видит стол, но это чужая
  * кампания, а не его личные данные. Ответ на чужой/несуществующий стол —
  * `404`, на членство без владения — `403 gm_required`: участник и так знает
  * о существовании стола, не-участник не должен.
  *
- * Конверт 4.0 здесь не собирается: маршрут отдаёт `PortableTable`, как
+ * Конверт 5.0 здесь не собирается: маршрут отдаёт `PortableTable`, как
  * `?characterId` отдаёт лист, а обёртку `kind: table` добавляет клиент
  * (`buildTableExport`) — форма ответа одинакова для обоих видов.
  *
@@ -36,6 +38,11 @@ import {
  * листов и этого массива. Список тоже owner-only; у игрока он пустой, а не
  * `403`: чужих столов там нет по определению.
  */
+function portableExportCharacter(
+  character: Record<string, unknown>,
+): Record<string, unknown> {
+  return stripLegacyExportFields(toPortableCharacter(character));
+}
 export async function GET(request: Request) {
   const uid = await getSessionUid(request);
   if (!uid) {
@@ -77,7 +84,9 @@ export async function GET(request: Request) {
           Boolean(character),
         )
         .map((character) =>
-          toPortableCharacter(character as unknown as Record<string, unknown>),
+          portableExportCharacter(
+            character as unknown as Record<string, unknown>,
+          ),
         ),
       { headers: NO_STORE },
     );
@@ -96,7 +105,7 @@ export async function GET(request: Request) {
       );
     }
     return NextResponse.json(
-      toPortableCharacter(character as unknown as Record<string, unknown>),
+      portableExportCharacter(character as unknown as Record<string, unknown>),
     );
   }
 
@@ -104,7 +113,7 @@ export async function GET(request: Request) {
   const characters = await getCharactersFromServer(uid);
   return NextResponse.json(
     characters.map((character) =>
-      toPortableCharacter(character as unknown as Record<string, unknown>),
+      portableExportCharacter(character as unknown as Record<string, unknown>),
     ),
   );
 }

@@ -1,5 +1,5 @@
 {
-  "manifestVersion": 2,
+  "manifestVersion": 3,
   "pluginApi": "^2.0.0",
   "id": "dh1",
   "gameId": "darkHeresy",
@@ -18,7 +18,7 @@
   "tags": ["d100", "grimdark"],
   "author": "Digital Character Sheets",
   "license": "MIT",
-  "schemaVersion": 10,
+  "schemaVersion": 11,
   "game": {
     "id": "darkHeresy",
     "order": 20,
@@ -65,87 +65,10 @@
     "skills[].training.plus20",
     "skills[].training.plus30"
   ],
-  "migrations": [
-    {
-      "from": 1,
-      "to": 2,
-      "entry": "index.ts#migrateDh1V1toV2",
-      "description": "дискриминант редакции: systemId, legacy edition убран",
-      "removes": ["edition"]
-    },
-    {
-      "from": 2,
-      "to": 3,
-      "entry": "index.ts#migrateDh1V2toV3",
-      "description": "поля 2-й редакции убраны, значения перенесены в notes",
-      "removes": ["fatigue2nd"]
-    },
-    {
-      "from": 3,
-      "to": 4,
-      "entry": "index.ts#migrateDh1V3toV4",
-      "description": "состояния стали структурными записями conditions",
-      "removes": []
-    },
-    {
-      "from": 4,
-      "to": 5,
-      "entry": "index.ts#migrateDh1V4toV5",
-      "description": "пол хранится каноническим кодом, старый текст в notes",
-      "removes": []
-    },
-    {
-      "from": 5,
-      "to": 6,
-      "entry": "index.ts#migrateDh1V5toV6",
-      "description": "legacy-поля 1e (черты, элитные улучшения, степень/модификатор Безумия, степень/тест Порчи) перенесены во вкладку заметок «Наследие»",
-      "removes": [
-        "traits",
-        "eliteAdvances",
-        "insanityDetails.degree",
-        "insanityDetails.traumaModifier",
-        "corruptionDetails.degree",
-        "corruptionDetails.test"
-      ]
-    },
-    {
-      "from": 6,
-      "to": 7,
-      "entry": "index.ts#migrateDh1V6toV7",
-      "description": "замороженный текст пророчества и эффекта (бэкфилл 0.22.0)",
-      "removes": []
-    },
-    {
-      "from": 7,
-      "to": 8,
-      "entry": "index.ts#migrateDh1V7toV8",
-      "description": "ранг и класс стали производными: данных шаг не трогает, значения пересчитывает derive",
-      "removes": []
-    },
-    {
-      "from": 8,
-      "to": 9,
-      "entry": "index.ts#migrateDh1V8toV9",
-      "description": "выборы развилок advancedPath/alternatePath перенесены в rankChoices; legacy-поля остаются",
-      "removes": []
-    },
-    {
-      "from": 9,
-      "to": 10,
-      "entry": "index.ts#migrateDh1V9toV10",
-      "description": "вес брони удалён из листа: общий вес считается по инвентарю, старое значение не переносится",
-      "removes": ["equipment.armorWeight"]
-    }
-  ],
+  "migrations": [],
   "tests": {
     "conformance": ">=1"
   },
-  "aliases": [
-    {
-      "gameSystem": "Dark Heresy",
-      "edition": "1st"
-    }
-  ],
   "ui": {
     "slots": [
       "HeaderActions",

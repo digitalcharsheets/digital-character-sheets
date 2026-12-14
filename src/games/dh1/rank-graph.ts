@@ -7,10 +7,9 @@ import { RANK_GRAPHS } from './rank-graph.generated';
  * `rankChoices` (id узла-развилки → id выбранного узла), а граф объясняет,
  * куда этот выбор ведёт.
  *
- * Отличие от старых таблиц: сходимости и многотировые ветки. У Адепта
- * Chirurgeon возвращается в Scholar, у Сороритас три ветки сойдутся на
- * Superior — таблица «standard + alternates + advancedPaths» этого не
- * описывает.
+ * Граф умеет сходимости и многотировые ветки: у Адепта Chirurgeon
+ * возвращается в Scholar, у Сороритас три ветки сходятся на Superior — плоская
+ * таблица «standard + alternates + advancedPaths» этого не описывает.
  *
  * Данные графа генерируются из каталога (`rank-graph.generated.ts`), здесь
  * только обход. Модуль чистый: без React, без fs.
@@ -31,7 +30,7 @@ export interface RankNode {
   readonly expTo: number;
   readonly next: readonly string[];
   readonly kind: RankNodeKind;
-  /** Имя ветки для `advancedPath`/`alternatePath` (`Comptroller`, `Chirurgeon`). */
+  /** Имя ветки для подписей (`Comptroller`, `Chirurgeon`). */
   readonly pathName?: string;
   /** Альтернативный ранг требует разрешения Мастера. */
   readonly gmApproval?: boolean;
@@ -53,8 +52,6 @@ export interface RankInput {
   readonly characterClass?: string | null;
   readonly rank?: string | null;
   readonly totalExpSpent?: number | null;
-  readonly advancedPath?: string | null;
-  readonly alternatePath?: string | null;
   readonly rankChoices?: Readonly<Record<string, string>> | null;
 }
 
@@ -93,58 +90,6 @@ export function rankNode(
   return graph.nodes[nodeId] ?? null;
 }
 
-/** Входной узел ветки по её имени: самый ранний из узлов этой ветки. */
-function branchEntry(
-  graph: CareerRankGraph,
-  pathName: string,
-  kind: RankNodeKind,
-): RankNode | null {
-  return (
-    Object.values(graph.nodes)
-      .filter((node) => node.kind === kind && node.pathName === pathName)
-      .sort((a, b) => a.expFrom - b.expFrom)[0] ?? null
-  );
-}
-
-/**
- * Перенос legacy-выборов в `rankChoices`: `advancedPath`/`alternatePath`
- * хранят имя ветки, а карта — id узла-развилки и выбранного узла.
- * Невалидное имя просто игнорируется: угадывать ветку нельзя.
- */
-export function rankChoicesFromLegacy(character: {
-  readonly careerPath?: string | null;
-  readonly advancedPath?: string | null;
-  readonly alternatePath?: string | null;
-}): Record<string, string> {
-  const graph = careerRankGraph(character.careerPath);
-  if (!graph) return {};
-
-  const choices: Record<string, string> = {};
-  const attach = (pathName: string | null | undefined, kind: RankNodeKind) => {
-    if (!pathName) return;
-    const node = branchEntry(graph, pathName, kind);
-    if (!node) return;
-    const fork = Object.values(graph.nodes).find((candidate) =>
-      candidate.next.includes(node.id),
-    );
-    if (!fork) return;
-    choices[fork.id] = node.id;
-  };
-
-  attach(character.advancedPath, 'branch');
-  attach(character.alternatePath, 'alternate');
-  return choices;
-}
-
-/**
- * Выборы листа: `rankChoices` — источник истины; лист без поля (старый или
- * ещё не мигрированный документ) читается через legacy-пути.
- */
-function choicesOf(character: RankInput): Readonly<Record<string, string>> {
-  if (character.rankChoices) return character.rankChoices;
-  return rankChoicesFromLegacy(character);
-}
-
 /**
  * Пройти граф по опыту и выбранным путям.
  *
@@ -170,7 +115,7 @@ export function rankStateForCharacter(
   if (!graph) return noRank;
 
   const spent = character.totalExpSpent ?? 0;
-  const choices = choicesOf(character);
+  const choices = character.rankChoices ?? {};
   const start = rankNode(graph, graph.start);
   if (!start) return noRank;
   let current: RankNode = start;

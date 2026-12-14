@@ -46,17 +46,20 @@ describe('dnd5e: модуль плагина', () => {
     expect(namespace[memberOf(manifest.export.excel)]).toBe(
       dnd5eModule.export.buildExcelSections,
     );
-    for (const migration of manifest.migrations) {
-      expect(typeof namespace[memberOf(migration.entry)]).toBe('function');
-    }
   });
 
-  it('дефолты dnd5e не содержат полей Dark Heresy', () => {
+  it('манифест на baseline: пустая цепочка миграций', () => {
+    expect(manifest.migrations).toEqual([]);
+    expect(manifest.schemaVersion).toBe(dnd5eModule.schemaVersion);
+  });
+
+  it('дефолты dnd5e не содержат полей Dark Heresy и gameSystem', () => {
     const draft = dnd5eModule.createDefaults() as unknown as Record<
       string,
       unknown
     >;
-    expect(draft.gameSystem).toBe('Dungeons & Dragons');
+    expect(draft.systemId).toBe('dnd5e');
+    expect('gameSystem' in draft).toBe(false);
     expect('fatigue1st' in draft).toBe(false);
     expect('homeWorld' in draft).toBe(false);
   });
@@ -81,7 +84,6 @@ describe('dnd5e: модуль плагина', () => {
         name: 'Export Test',
         id: 'c1',
         userId: 'u1',
-        migratedFrom: 'firebase',
         __seq: 3,
       } as never,
       {
@@ -98,9 +100,9 @@ describe('dnd5e: модуль плагина', () => {
         includeCustomHouseRules: true,
       },
     );
-    // Идентичность добавляет ядро; адаптер отдаёт только поля модуля.
+    // Идентичность и служебные поля добавляет ядро; адаптер отдаёт только
+    // поля модуля.
     expect(portable.userId).toBeUndefined();
-    expect(portable.migratedFrom).toBeUndefined();
     expect(portable.__seq).toBeUndefined();
     expect(portable.id).toBeUndefined();
     expect(portable.name).toBe('Export Test');

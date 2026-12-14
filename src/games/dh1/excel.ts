@@ -66,8 +66,6 @@ export function buildDh1ExcelSections(
     w.row('dh1.handedness', character.identity?.handedness ?? '');
     w.row('dh1.experience', character.experience);
     w.row('dh1.totalExpSpent', character.totalExpSpent);
-    w.row('dh1.alternatePath', character.alternatePath);
-    w.row('dh1.advancedPath', character.advancedPath);
   }
 
   if (config.includeStats) {

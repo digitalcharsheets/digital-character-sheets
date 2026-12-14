@@ -78,9 +78,10 @@ consumers stop depending on internal file placement.
   revoke. Sudo is a signed cookie plus a server-side window of 600 seconds,
   checked against the session record. Mutations reject a foreign `Origin` /
   `Sec-Fetch-Site` pair; requests without browser headers are not blocked.
-- Migrations are idempotent, write only when normalisation actually changed
-  something, and never touch a record whose `schemaVersion` is newer than the
-  running code.
+- Normalisation of a current-version record is idempotent, writes only when it
+  actually changed something, and never rewrites a record whose `schemaVersion`
+  is older than the baseline (the offline `data:upgrade` converts those) or
+  newer than the running code.
 - Trash retention is 14 days for characters, accounts and parties; record
   metadata lives in a separate file so the trashed object keeps its own schema.
 

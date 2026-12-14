@@ -1,6 +1,7 @@
 import { rankForCharacter } from './dark-heresy-ranks';
 import type { DH1CharacterDraft } from './defaults';
 import { movementFromAgility } from './movement';
+import { DH1_SCHEMA_VERSION } from './schema-version';
 
 /**
  * Демо-персонаж Dark Heresy 1-й редакции: nine characteristics, `fatigue1st`,
@@ -13,7 +14,7 @@ export function createDh1Demo(): DH1CharacterDraft {
     name: 'Inquisitor Vane',
     characterClass: careerPath,
     systemId: 'dh1',
-    gameSystem: 'Dark Heresy',
+    schemaVersion: DH1_SCHEMA_VERSION,
     backstory:
       'A dedicated servant of the Inquisition, rooting out heresy in the underhive.',
     notes: 'Demo character for preview purposes.',
@@ -34,8 +35,6 @@ export function createDh1Demo(): DH1CharacterDraft {
     experience: totalExpSpent,
     experienceLog: [],
     totalExpSpent,
-    alternatePath: null,
-    advancedPath: null,
     rankChoices: {},
     // Hive World: база 20/20/20/15/20/20/20/20/25 + 2d10, не выше базы +20.
     stats: {

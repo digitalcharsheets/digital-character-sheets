@@ -11,7 +11,7 @@ import type { SceneRecord } from '@/lib/scene';
  */
 
 const scene = {
-  v: 2,
+  v: 3,
   id: 'sc_TESTSCENE01',
   name: 'Bridge',
   grid: { cols: 24, rows: 16, unit: 'ft', cellSize: 5 },

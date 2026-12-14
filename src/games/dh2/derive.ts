@@ -22,7 +22,7 @@ export function deriveDh2(character: DH2Character): DH2Character {
     ...(carried ? { carry: carried } : {}),
   };
 
-  // Неполный документ (черновик, legacy) не должен ломать сохранение: правим
+  // Неполный документ (черновик) не должен ломать сохранение: правим
   // только те структуры, которые в нём есть.
   if (!Array.isArray(character.skills)) return withDerived;
   return {

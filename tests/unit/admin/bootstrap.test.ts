@@ -123,14 +123,14 @@ describe('ensureServiceAdmin', () => {
     expect((await readStoredUser(existing.uid))?.isBlocked).toBe(true);
   });
 
-  it('runStartupMaintenance нормализует профили и создаёт админа', async () => {
+  it('runStartupMaintenance дополняет профиль текущей версии и создаёт админа', async () => {
     const user = await seedUser('old-user', 'user-pass-1234');
     const paths = userPaths(dataDir, user.uid);
-    const legacy = readJson(paths.userFile);
-    legacy.schemaVersion = 2;
-    delete legacy.role;
-    delete legacy.isBlocked;
-    fs.writeFileSync(paths.userFile, JSON.stringify(legacy));
+    const profile = readJson(paths.userFile);
+    profile.schemaVersion = USER_SCHEMA_VERSION;
+    delete profile.role;
+    delete profile.isBlocked;
+    fs.writeFileSync(paths.userFile, JSON.stringify(profile));
 
     const report = await runStartupMaintenance({ force: true });
     expect(report.profiles).toMatchObject({ total: 1, updated: 1 });
@@ -178,7 +178,7 @@ describe('GET /api/admin/users/[uid]/characters', () => {
     );
     // Ядро отдаёт только общие поля и сырой лист: подпись строки собирает
     // плагин слотом `CardSummary`, поэтому `level`/`rank` здесь нет.
-    expect(dnd).toMatchObject({ gameSystem: 'Dungeons & Dragons' });
+    expect(dnd.systemId).toBe('dnd5e');
     expect(dnd.sheet).toMatchObject({ level: 3, name: 'Ragnar Testborn' });
     expect(dnd).not.toHaveProperty('level');
     expect(dnd).not.toHaveProperty('rank');
@@ -188,7 +188,7 @@ describe('GET /api/admin/users/[uid]/characters', () => {
     const dh = body.characters.find(
       (character: { id: string }) => character.id === 'dh-1',
     );
-    expect(dh.gameSystem).toBe('Dark Heresy');
+    expect(dh.systemId).toBe('dh1');
     // Ранг есть в листе, но ядро о нём не знает.
     expect(dh.sheet).toHaveProperty('rank');
     expect(dh).not.toHaveProperty('rank');

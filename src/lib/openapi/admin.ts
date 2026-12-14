@@ -575,7 +575,6 @@ export const adminSchemas = {
       'id',
       'name',
       'status',
-      'gameSystem',
       'sheet',
       'updatedAt',
       'deletedAt',
@@ -589,7 +588,6 @@ export const adminSchemas = {
         enum: ['active', 'archived', 'trashed'],
       },
       systemId: { type: ['string', 'null'] },
-      gameSystem: { type: 'string' },
       sheet: {
         type: 'object',
         additionalProperties: true,

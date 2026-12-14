@@ -4,6 +4,7 @@
  * сборка файла. Без `node:*` и без DOM-зависимостей — эти модули собирают
  * JSON в браузере (диалоги выгрузки/импорта) и на сервере.
  */
+export * from '../export-legacy';
 export * from '../export-limits';
 export * from '../export-parse';
 export * from '../export-request';

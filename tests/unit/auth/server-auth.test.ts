@@ -125,29 +125,32 @@ describe('authenticateUser', () => {
     expect(result.user?.displayName).toBe('player');
   });
 
-  it('читает legacy-поле email вместо username', async () => {
+  it('не использует legacy-поле email как логин', async () => {
     const uid = newUid();
     const paths = userPaths(dataDir, uid);
     fs.mkdirSync(paths.userDir, { recursive: true });
     fs.writeFileSync(
       paths.userFile,
       JSON.stringify({
-        email: 'legacy',
+        schemaVersion: USER_SCHEMA_VERSION,
+        uid,
+        email: 'legacy@example.com',
         displayName: 'Old',
         passwordHash: sha256('pass-one-1234'),
+        role: 'user',
+        isBlocked: false,
       }),
     );
 
-    // uid берётся из каталога, логин — из email.
-    expect((await getStoredUser(uid))?.username).toBe('legacy');
-    expect((await getStoredUser(uid))?.uid).toBe(uid);
+    const user = await getStoredUser(uid);
+    // uid берётся из каталога, но логин из email не выводится.
+    expect(user?.uid).toBe(uid);
+    expect(user?.username).toBeUndefined();
+    expect(user && 'contactEmail' in user).toBe(false);
 
-    // Индекс пересобирается сканом и видит такой профиль.
-    expect(await resolveLogin('legacy')).toBe(uid);
-
-    const result = await authenticateUser('legacy', 'pass-one-1234');
-    expect(result.success).toBe(true);
-    expect(result.user?.uid).toBe(uid);
+    // Ни email целиком, ни его локальная часть не становятся ключом входа.
+    expect(await resolveLogin('legacy@example.com')).toBeNull();
+    expect(await resolveLogin('legacy')).toBeNull();
   });
 
   it('allowRegistration: false не создаёт аккаунт для свободного логина', async () => {

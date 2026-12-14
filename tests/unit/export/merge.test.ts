@@ -1,6 +1,6 @@
 /**
  * mergeImportedData: перезаписывает только включённые секции, мержит
- * вложенные объекты и восстанавливает поля DH v2 при импорте.
+ * вложенные объекты и переносит поля своей редакции без чужих полей.
  */
 
 import fs from 'node:fs';
@@ -11,6 +11,7 @@ import * as XLSX from 'xlsx';
 import { DEFAULT_EXPORT_CONFIG, mergeImportedData } from '@/lib/export-utils';
 
 import { hasPlugin, makeCharacter } from '@tests/support';
+import { meta } from '@tests/support/export-fixtures';
 
 // xlsx 0.20 в Node подхватывает fs только при CJS-загрузке; под vitest (ESM)
 // детект не срабатывает, и writeFile/readFile уходят в браузерную ветку.
@@ -24,12 +25,7 @@ describe('mergeImportedData', () => {
       level: 1,
     }) as any;
     const imported = {
-      metadata: {
-        appName: 'DigitalCharsheets-qwen',
-        version: '1.0',
-        exportDate: '',
-        config: DEFAULT_EXPORT_CONFIG,
-      },
+      metadata: meta('character', { config: DEFAULT_EXPORT_CONFIG }),
       character: {
         name: 'New Name',
         level: 5,
@@ -55,12 +51,7 @@ describe('mergeImportedData', () => {
       backstory: 'original',
     }) as any;
     const imported = {
-      metadata: {
-        appName: 'DigitalCharsheets-qwen',
-        version: '1.0',
-        exportDate: '',
-        config: DEFAULT_EXPORT_CONFIG,
-      },
+      metadata: meta('character', { config: DEFAULT_EXPORT_CONFIG }),
       character: { name: 'Imported', level: 9, backstory: 'imported story' },
     };
     const config = {
@@ -80,55 +71,44 @@ describe('mergeImportedData', () => {
   it.runIf(hasPlugin('dh2'))(
     'восстанавливает при импорте поля DH v2: fatigue2nd, критические, ресурсы',
     () => {
-      const target = makeCharacter('dh1', {
-        systemId: 'dh2',
-        edition: '2nd',
-        schemaVersion: 2,
-      }) as any;
+      const target = makeCharacter('dh2', { name: 'Цель' });
       const imported = {
-        metadata: {
-          appName: 'DigitalCharsheets-qwen',
-          version: '3.0',
-          exportDate: '',
-          kind: 'character',
-          config: DEFAULT_EXPORT_CONFIG,
-        },
+        metadata: meta('character', { config: DEFAULT_EXPORT_CONFIG }),
         character: {
           systemId: 'dh2',
-          gameSystem: 'Dark Heresy',
-          schemaVersion: 2,
-          fatigue1st: { current: 4 },
-          fatigue2nd: { current: 2 },
-          criticalConditions: [{ id: 'c9', name: 'Concussion' }],
+          name: 'Импорт',
+          fatigue2nd: { current: 2, notes: '' },
+          criticalConditions: [{ id: 'c9', name: 'Concussion', notes: '' }],
           customResources: [
             { id: 'r9', description: 'Grenades', current: 1, max: 3 },
           ],
         },
       };
-
+      type MergedDh2 = {
+        systemId?: string;
+        fatigue2nd?: { current: number };
+        criticalConditions?: Array<{ name: string }>;
+        customResources?: Array<{ description: string }>;
+      };
       const merged = mergeImportedData(
         target,
-        imported as any,
+        imported as never,
         DEFAULT_EXPORT_CONFIG,
-      ) as any;
+      ) as MergedDh2;
 
       expect(merged.systemId).toBe('dh2');
-      expect(merged.edition).toBeUndefined();
-      expect(merged.fatigue2nd.current).toBe(2);
-      expect(merged.fatigue1st).toBeUndefined();
-      expect(merged.criticalConditions[0].name).toBe('Concussion');
-      expect(merged.customResources[0].description).toBe('Grenades');
+      expect(merged.fatigue2nd?.current).toBe(2);
+      expect(merged.criticalConditions?.[0].name).toBe('Concussion');
+      expect(merged.customResources?.[0].description).toBe('Grenades');
     },
   );
 
   it('не подмешивает fatigue2nd в dh1', () => {
     const target = makeCharacter('dh1') as any;
     const imported = {
-      metadata: { appName: 'DigitalCharsheets-qwen', version: '3.0' },
+      metadata: meta('character'),
       character: {
         systemId: 'dh1',
-        gameSystem: 'Dark Heresy',
-        schemaVersion: 2,
         fatigue2nd: { current: 9 },
       },
     };
@@ -148,12 +128,7 @@ describe('mergeImportedData', () => {
       hitPoints: { current: 10, max: 20 },
     }) as any;
     const imported = {
-      metadata: {
-        appName: 'DigitalCharsheets-qwen',
-        version: '1.0',
-        exportDate: '',
-        config: DEFAULT_EXPORT_CONFIG,
-      },
+      metadata: meta('character', { config: DEFAULT_EXPORT_CONFIG }),
       character: { hitPoints: { current: 5 } },
     };
 

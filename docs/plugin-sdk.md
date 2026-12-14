@@ -1,31 +1,30 @@
 ---
-title: "Plugin SDK (v1.6)"
-description: "SDK v1: manifest, entry points, sheet/form, UI slots, i18n, migrations, conformance"
+title: "Plugin SDK 2.0"
+description: "SDK 2.0: manifest, entry points, sheet/form, UI slots, i18n, edit mode and autosave, versioning, conformance"
 ---
 
-# Plugin SDK (v1.6)
+# Plugin SDK 2.0
 
 How to add a game or an edition to Digital Character Sheets. Everything
 game-specific lives in one folder under `src/games/<id>/`; the core only talks
 to the generated registry and the plugin contracts. A plugin is a folder plus a
 manifest plus a rebuild — no runtime code loading (D1), no ZIP/upload (D5).
 
-Status: **v1.6**, manifest `manifestVersion: 2`, `pluginApi: ^1.0.0`
-(1.1 added optional history labels; 1.2 adds `CreateFormCompletion` and
-generated game metadata; 1.3 allows a plugin to declare only one of the site
-languages and additional locale dictionaries; 1.4 adds the scoped
-`ui.theme` block; 1.5 adds the optional `validate` hook for cross-field game
-invariants; 1.6 adds the `useSheetCollapse` host hook and the
-`ExperienceLogRow.direction` field. `manifestVersion 2` makes
-`game.description` required — manifests without it must be updated).
+Status: **SDK 2.0**, manifest `manifestVersion: 3`, `pluginApi: ^2.0.0`.
+A sheet declares its baseline `schemaVersion` with `migrations: []`; the runtime
+reads only that version. The 2.0 contract (one edit mode, autosaving sections,
+the frozen public surface and the 2.x versioning policy) is recorded in
+[ADR 0012](adr/0012-plugin-sdk-2.md); the data baseline versions are in
+[ADR 0013](adr/0013-data-baseline.md).
 
 ## Quick start (new plugin in an evening)
 
 A complete working example ships with the app: `src/games/sandbox` (visible to
 testers and admins only, `defaultStatus: "test"`) — own CSS module, scoped
 theme with the full token set, all six slots, demo, export, `derive`, `import`,
-history, legacy import and an embedded companion. Use it next to the scaffold
-when you want to see a finished plugin instead of a template.
+history, the unified edit mode with autosave and an embedded companion. Use it
+next to the scaffold when you want to see a finished plugin instead of a
+template.
 
 1. **Copy a template.** The smallest complete plugin is the conformance fixture
    [`tests/fixtures/example-plugin/`](../tests/fixtures/example-plugin): types,
@@ -37,7 +36,7 @@ when you want to see a finished plugin instead of a template.
 3. **Write `plugin.json`** (see [Manifest](#manifest)): `id`, `gameId`,
    `shortCode`, `version`, `order`, `name`/`description` (at least one of
    `en`/`ru`), `schemaVersion`, the family block `game`, entry points, `sheet`,
-   `i18n`, `demo`, `export`, `migrations`.
+   `i18n`, `demo`, `export`, `migrations` (empty at the baseline).
 4. **Implement the module** in `index.ts` and export it from the `entry.module`
    point: `index.ts#<id>Module`. Export the other entry points the manifest
    references (`createDemo`, `toPortableJson`, `buildExcelSections`, …).
@@ -85,8 +84,8 @@ npm run plugins:scaffold -- mygame --game myFamily --order 60 --title "My Game"
 | `nameKey`, `descriptionKey` | `example.name` | `<id>.name` |
 | Dictionary keys and every `t('…')` | `example.*` | `<id>.*` (full namespace, no bare keys) |
 | `shortCode` | `example` | `<id>` (unique, lowercase) |
-| `author`, `tags`, `aliases` | `tests`, `example` | yours |
-| `schemaVersion` + `schema-version.ts` + `migrations` | `2`, one step | your version with steps `1 → … → schemaVersion` |
+| `author`, `tags` | `tests`, `example` | yours |
+| `schemaVersion` + `schema-version.ts` + `migrations` | `2`, `[]` | your baseline version with an empty chain; a future chain starts at `schemaVersion` minus its step count |
 
 After renaming run `npm run plugins:generate`, `npm run plugins:check` and
 `npm run verify`; the fixture gate (`tests/unit/plugin-template.test.ts`) does
@@ -119,9 +118,9 @@ src/games/<id>/
   schema-version.ts    one version literal shared by module and defaults
   defaults.ts          createDefaults() (no id)
   demo.ts              createDemo() (no id)
-  export.ts            toPortableJson() fields for export 3.0
+  export.ts            toPortableJson() fields for export 5.0
   excel.ts             buildExcelSections()
-  normalize.ts         legacy/imported sheet → your type (+ warnings), required
+  normalize.ts         normalize/validate the current sheet → your type, required
   merge.ts             import merge (partial patch over an existing sheet), required
   create-form.tsx      custom creation form
   sheet.tsx            custom sheet, forwardRef<SheetHandle>
@@ -133,7 +132,6 @@ src/games/<id>/
   bulk-editor.ts       tables for /stats-editor (ui.BulkEditor)
   fonts.ts             PluginFont for ui.theme.font
   i18n/en.json, ru.json
-  legacy-import.ts     optional Firestore/2.x importer for your game
   tests/unit/*.test.ts plugin contract and mechanics tests
   tests/visual/*       optional Playwright specs and fixtures
 ```
@@ -155,11 +153,10 @@ state from a plugin component:
 
 | Hook | Purpose |
 | --- | --- |
-| `useCharacterContext()` | read/update sheets (`getCharacter`, `updateCharacter`, `addCharacter`, `deleteCharacter`, `showEditButtons`, `hideNotes`, `shareAccess`, `isCompactView`, `isPhoneView`, `toast`, …) |
-| `useSectionDraft({ source, syncKey, save, autoRegister? })` | section local draft: syncs from `source` when the sheet changes (`syncKey`) or while clean, returns `{ draft, setDraft, setPatch, dirty, saving, save, reset }`; `save(value)` runs through the host save path and registers the draft in the sheet's `saveAll` while `autoRegister` is true (SDK 1.10) |
-| `useSheetSaveRegistry()` | the sheet's `saveAll` registry: `register(key, save)` returns an unsubscribe; the sheet calls `saveAll()` from `SheetHandle.saveAll` (SDK 1.10) |
-| `useSheetSave(active, save)` | registers a section's own save callback in `saveAll` while `active` is true (for a section that keeps a complex multi-field draft instead of `useSectionDraft`) (SDK 1.10) |
-| `EditSaveBar` | shared edit/save button for a section: `editing`, `onEdit`, `onSave`, `testId?`, `saveVariant?` (`ghost` for D&D 5e), `iconClassName?` (`h-4 w-4` for D&D 5e, `h-3.5 w-3.5` otherwise); identical markup in every edition (SDK 1.10) |
+| `useCharacterContext()` | read/update sheets (`getCharacter`, `updateCharacter`, `addCharacter`, `deleteCharacter`, `editMode`, `setEditMode`, `hideNotes`, `shareAccess`, `isCompactView`, `isPhoneView`, `toast`, …); `editMode` defaults to `false` and is always `false` for a guest share |
+| `useSectionDraft({ source, syncKey, save, syncOnSource?, autoSaveMs? })` | section draft with autosave: syncs from a stable `source` while clean or when `syncKey` (the sheet id) changes, saves after `autoSaveMs` (default 700 ms; `0` leaves only flush and focusout), returns `{ draft, setDraft, setPatch, dirty, flush, reset }`; `flush()` runs `save` now and returns `false` when the save was refused, `reset()` returns to the last `source` |
+| `useSectionSave(active, save)` | registers an aggregate or special-case save callback in the sheet's `saveAll` while `active` is true |
+| `useSheetSaveRegistry()` | the sheet's registry `{ register, saveAll, discardAll, hasDirty }`; `register(key, { save, discard?, isDirty? })` keeps mount order; `SheetHandle.saveAll()` calls `saveAll()`; requires `SheetSaveRegistryProvider` around the sheet (the host mounts it) |
 | `useTranslation()` | `t(key)` for the current language (always full `ns.key`) |
 | `useToast()` | host toasts |
 | `NarrativeSheet` | right-hand Sheet for `notes`/`backstory`: markdown view, smart mode (empty opens in edit), Edit/Save/Cancel inside the Sheet |
@@ -180,26 +177,28 @@ The module re-exports the host hooks and the shared sheet components (`Narrative
 Types come from `@/games/types` / `@/games/plugin-api`; only the plugin's own
 `types.ts` describes the sheet shape.
 
-### Section SDK (1.10)
+### Section SDK (2.0)
 
-SDK 1.10 is additive: a sheet still exposes `SheetHandle.saveAll()` and any
-existing section with its own `useImperativeHandle` keeps working. New and
-migrated sections use three host pieces instead of copies:
+The sheet has one edit mode (`editMode` in `CharacterContext`) and sections
+autosave their drafts; there is no `EditSaveBar` and no `showEditButtons`. A
+section:
 
-- `useSectionDraft` keeps the editable snapshot of a section, resets it when
-  `syncKey` (the sheet id) changes, takes a fresh `source` only while the draft
-  is clean, and registers the save callback in the sheet's `saveAll` while
-  `autoRegister` is true (usually the section's editing flag). `setPatch` is for
-  object drafts, `setDraft` replaces the whole value (arrays, nested records).
-- `useSheetSaveRegistry` is provided by the host around every sheet. The sheet
-  registers nothing per section: `saveAll()` walks the registered callbacks in
-  registration order and stops when one returns `false` (conflict/error).
-- `EditSaveBar` replaces the per-section edit/save buttons; the two visual
-  variants of the shipped editions are kept as props, not as copies.
+- reads `editMode`/`setEditMode` from `useCharacterContext()` and renders its
+  editable fields only in edit mode; view mode shows the values;
+- keeps its editable snapshot in `useSectionDraft`, which registers the flush
+  callback in the sheet's registry on mount;
+- lets the host handle the rest: `SheetHandle.saveAll()` and the exit dialog
+  call `saveAll()`, "Discard" calls `discardAll()`, and `hasDirty()` decides
+  whether leaving edit mode needs the Save/Discard/Stay dialog.
+
+`useSectionSave(active, save)` stays for aggregates and special cases (sheet
+level D&D/DH drafts, the companion) that need one callback for several
+fields. `SheetSaveRegistryProvider` is mounted by the host around every sheet;
+calling `useSheetSaveRegistry` without it fails fast.
 
 A conformance check for an edition lives in `src/games/<id>/tests/unit/`: it
-asserts that every editable section uses `EditSaveBar`/`useSectionDraft` and
-that the sheet's `saveAll` is backed by the registry.
+asserts that editable sections use the autosaving hooks and the sheet's
+`saveAll` is backed by the registry.
 
 ## Manifest
 
@@ -208,8 +207,8 @@ Validated by `scripts/plugins/generate.mjs` (Ajv) on every generation/verify.
 
 ```json
 {
-  "manifestVersion": 2,
-  "pluginApi": "^1.0.0",
+  "manifestVersion": 3,
+  "pluginApi": "^2.0.0",
   "id": "dh1",
   "gameId": "darkHeresy",
   "shortCode": "dh1e",
@@ -221,30 +220,23 @@ Validated by `scripts/plugins/generate.mjs` (Ajv) on every generation/verify.
   "tags": ["warhammer40k", "d100"],
   "author": "Digital Character Sheets",
   "license": "MIT",
-  "schemaVersion": 6,
+  "schemaVersion": 11,
   "game": {
     "id": "darkHeresy",
     "order": 20,
     "name": { "en": "…", "ru": "…" },
     "description": { "en": "…", "ru": "…" }
   },
-  "dependencies": { "host": "^1.0.0", "plugins": {} },
+  "dependencies": { "host": "^2.0.0", "plugins": {} },
   "entry": { "module": "index.ts#dh1Module" },
   "sheet": { "mode": "custom", "client": "sheet.tsx", "createForm": "create-form.tsx" },
   "i18n": { "en": "i18n/en.json", "ru": "i18n/ru.json" },
   "demo": { "entry": "index.ts#createDemo" },
   "export": { "json": "index.ts#toPortableJson", "excel": "index.ts#buildExcelSections" },
   "ui": { "slots": ["HeaderActions", "HeaderSubtitle", "CompactNav", "BulkEditor", "CardSummary", "HouseRulesDialog"], "entry": "ui.ts" },
-  "aliases": [{ "gameSystem": "Dark Heresy", "edition": "1st" }],
   "derive": { "entry": "index.ts#deriveCharacter" },
   "derived": ["skills[].training.skilled", "skills[].training.plus10"],
-  "migrations": [
-    { "from": 1, "to": 2, "entry": "index.ts#migrateV1toV2" },
-    { "from": 2, "to": 3, "entry": "index.ts#migrateV2toV3" },
-    { "from": 3, "to": 4, "entry": "index.ts#migrateV3toV4" },
-    { "from": 4, "to": 5, "entry": "index.ts#migrateV4toV5" },
-    { "from": 5, "to": 6, "entry": "index.ts#migrateV5toV6" }
-  ],
+  "migrations": [],
   "tests": { "conformance": ">=1" }
 }
 ```
@@ -262,9 +254,9 @@ Rules:
   same `id`/`order`/`name`/`description`; the generator fails on mismatch.
   These fields are the only source of the game list and of its UI labels.
 - Entry points are `<file>#<export>`. `entry.module` points at the module
-  object; `demo`/`export`/`derive`/`migrations` at functions. The generator
-  checks the files, the conformance test checks the exports against the module
-  namespace.
+  object; `demo`/`export`/`derive` and migration steps at functions. The
+  generator checks the files, the conformance test checks the exports against
+  the module namespace.
 - Exports are checked by `npm run deadcode:check`: an export that nothing
   references (and that `plugin.json` does not name) fails the gate. The public
   surface of a plugin is its manifest entry points plus what host code imports;
@@ -288,24 +280,21 @@ Rules:
   key set.
 - `ui.entry` is a module exporting `uiSlots: GameUiSlots`; it is loaded lazily
   (dynamic import) so React components never enter the shared bundle.
-- `aliases` resolve legacy `gameSystem`/`edition` values to your `systemId`; the
-  most specific alias wins. A sheet whose legacy fields match no alias (and that
-  has no `systemId`) is **not** guessed: it opens read-only with the
-  `plugin_missing` banner (ADR 0004). Declare a bare `gameSystem` alias only if
-  that name really is unambiguous for your game.
+- `systemId` is the only sheet discriminant. `aliases` and the
+  `gameSystem`/`edition` resolver are removed: a sheet without `systemId`, or
+  with an unknown id, opens read-only with the `plugin_missing` banner and is
+  never guessed from a game name (ADR 0013, D52).
 - `pluginApi` is the Plugin API range checked by the generator;
   `dependencies.host` mirrors it for older manifests/UI and is kept in sync.
   `dependencies.plugins` is reserved (D14).
-- `migrations` order is the apply order; the chain must cover
-  `1 → … → schemaVersion` without gaps. **`schemaVersion > 1` with an empty
-  chain is a manifest error**, so `npm run plugins:check` fails the build instead
-  of silently accepting a versioned sheet format without a path from v1. The
-  runner applies steps in order, only to sheets older than the step, and writes
-  a `.bak` before the first migrated rewrite. Unknown future versions are never
-  overwritten. A step may declare `removes: ["edition"]` — the top-level fields
-  it deletes on purpose (values must be carried over, usually into `notes`);
-  the lossless check in `tests/unit/plugins-migration-chain.test.ts` allows only
-  those keys to disappear.
+- `migrations` is the apply order of **future** steps. An empty chain
+  (`migrations: []`) is the baseline: `schemaVersion` is the minimum the runtime
+  reads, and no sheet is migrated on read or at startup. A non-empty chain
+  starts at `schemaVersion` minus its step count, runs consecutively by one and
+  ends at `schemaVersion`; the generator enforces it. A step points at a
+  function in the module and may declare `removes: [...]` — the top-level fields
+  it deletes on purpose. The baseline itself was reached by the offline
+  `data:upgrade` ([ADR 0013](adr/0013-data-baseline.md)).
 - `tests.conformance` is metadata for CI/admin, never executed at runtime (D7).
 
 ## Game families and the generated list
@@ -334,20 +323,18 @@ Rules:
 [game-modules.md](game-modules.md#contract) for the field table. Key points:
 
 - `createDefaults()` / `createDemo()` return drafts without `id`.
-- `normalize(raw, options)` — **required.** Idempotent legacy normalization;
-  with `options.applyDefaults` it also fills missing structures (import path).
-  Every registered plugin must expose it as a function
-  (`plugins-registry.test.ts`).
+- `normalize(raw, options)` — **required.** Idempotent normalization of the
+  current sheet (coerces types, keeps values); with `options.applyDefaults` it
+  also fills missing structures (import path). Every registered plugin must
+  expose it as a function (`plugins-registry.test.ts`).
 - `merge(target, source, config)` — **required.** Import merge; the host only
   checks that both sides are the same edition. Same gate as `normalize`.
 - `validate(character, issues)` — **optional.** Cross-field game invariants that
   the zod schema cannot express (for example, one skill must not occupy two
   rows). The host calls it after `schema`/`normalize`/`derive` on creation and
   save; a violation answers `400 invalid_invariant` with `{ path, message }`
-  entries. Only new violations are rejected: a legacy sheet that already breaks
-  the rule still saves as long as the patch does not worsen it. Adding the hook
-  is a minor Plugin API change (`PLUGIN_API_VERSION` 1.5.0).
-- `migrations` — ordered chain (see above).
+  entries. Only new violations are rejected: a sheet that already breaks the
+  rule still saves as long as the patch does not worsen it.
 - `derive` — optional pure function that recomputes derivative fields from the
   primary ones (`index.ts#deriveCharacter`). It is declared in the manifest as
   an entry point plus an explicit `derived` list of field paths, and the host
@@ -360,9 +347,6 @@ Rules:
   discovered plugin.
 - `findEmbedded` / `updateEmbedded` — optional nested entities (D&D companions)
   addressed by a virtual id (`companion-*`); the core only knows the id format.
-- `matchesLegacyImport` / `legacyImportName` / `convertLegacyImport` — optional
-  Firestore/2.x converter for your game, used by the offline migration (the old
-  `/api/import` endpoint was removed).
 - `partySummary(character)` (SDK 1.7, extended in 1.8 and 1.9, optional) — the
   table showcase: up to three vitals (`{ id, labelKey, value }`) and up to five
   conditions (`{ id, labelKey, value?, tone?, title? }`). `healthVitalId` (SDK
@@ -390,7 +374,7 @@ Rules:
 ## UI slots
 
 The host renders a slot when it is present and a neutral fallback otherwise, so
-no `if (gameSystem === …)` is needed in the core (D11).
+no branching on a game name is needed in the core (D11).
 
 | Slot | Shape | Host place |
 | --- | --- | --- |
@@ -400,7 +384,6 @@ no `if (gameSystem === …)` is needed in the core (D11).
 | `BulkEditor` | `BulkEditorTable[]` (data, see below) | `/stats-editor` |
 | `CardSummary` | `(character, t) => { text, badgeVariant? }` | dashboard card |
 | `HouseRulesDialog` | component `{ characterId, open, onOpenChange }` | rules dialog |
-| `favicon` | `string` (URL of an asset imported from `assets/`) | tab icon |
 
 The sheet itself is loaded lazily (`components.loadSheet` = dynamic import) and
 wrapped in `Suspense` + `ErrorBoundary`: a render error shows the *sheet
@@ -504,10 +487,10 @@ before.
 
 The shipped reference plugin is also a starter catalog:
 [`src/games/sandbox/PATTERNS.md`](../src/games/sandbox/PATTERNS.md) lists twelve
-runnable patterns — sortable collection, section save and `saveAll`, nested
-entity, derived values with a manual override, progression journal, structured
-conditions, note tabs, create form, creation locks and import review, history
-labels, JSON/Excel export, mobile sheet. Each row names the file, the SDK
+runnable patterns — sortable collection, one edit mode and section autosave
+with `saveAll`, nested entity, derived values with a manual override,
+progression journal, structured conditions, note tabs, create form, creation
+locks and import review, history labels, JSON/Excel export, mobile sheet. Each row names the file, the SDK
 capability it demonstrates, the test that guards it and how to remove it.
 
 A pattern is one section file (or one small module) behind a flag in
@@ -553,7 +536,7 @@ host suites, and each line below names the file that actually checks it:
 | --- | --- |
 | Generated `registry.generated.ts`, `i18n.generated.ts`, `games.generated.ts` match the manifests byte-for-byte | `npm run plugins:check` (`generate.mjs --check`) after generation; the unit suite re-renders `registry.generated.ts` |
 | Generator output is prettier-clean for any plugin id | `tests/unit/plugins-generator.test.ts` |
-| Manifest ↔ module: id/gameId/shortCode/order/defaultStatus/schemaVersion, entry points as real named exports, migration chain matches the module | `tests/unit/plugins-registry.test.ts`, `tests/unit/plugin-conformance.test.ts` |
+| Manifest ↔ module: id/gameId/shortCode/order/defaultStatus/schemaVersion, entry points as real named exports, baseline chain semantics | `tests/unit/plugins-registry.test.ts`, `tests/unit/plugin-conformance.test.ts` |
 | Defaults and demo pass the module's zod schema; en/ru dictionaries have the same keys; declared UI slots are implemented and non-empty; out-of-range data is rejected (negative TCK); portable JSON round-trip | `tests/unit/plugin-conformance.test.ts` |
 | UI slots are exactly the declared set (no extras), load lazily, `CompactNav` items carry `icon` and full i18n keys | `tests/unit/plugin-slots.test.ts` |
 | Every plugin declares `BulkEditor`; the `stats` tab comes first; table ids are unique and prefixed with the plugin id; every label key exists in both languages; the save patch does not mutate the sheet | `tests/unit/bulk-editor.test.ts` |
@@ -561,9 +544,9 @@ host suites, and each line below names the file that actually checks it:
 | The reference fixture itself implements the module contract | `tests/unit/example-plugin.test.ts` |
 
 Host-side behaviour is covered by `tests/unit/game-catalog.test.ts`
-(visibility/enabled, v1→v2 migration), `games-api.test.ts` (role matrix,
-disabled plugin, admin metadata), `character-system.test.ts` (aliases,
-read-only state) and the Playwright visual suite.
+(visibility/enabled), `games-api.test.ts` (role matrix, disabled plugin,
+admin metadata), `character-system.test.ts` (`systemId`, read-only state) and
+the Playwright visual suite.
 
 ## Runtime states (catalog)
 
@@ -599,9 +582,9 @@ ones:
 | --- | --- | --- |
 | `id "x" не совпадает с именем папки "y"` | The folder name and `plugin.json#id` differ | Rename the folder or the manifest `id`; they are one `systemId` |
 | `i18n: нужна хотя бы одна из локалей en или ru (SDK 1.3)` | The `i18n` map declares only extra locales | Declare `en` and/or `ru`; extra locales are allowed on top |
-| `migrations: schemaVersion N, но цепочка пуста` | Versioned sheet format without a path from v1 | Add steps `1 → … → N`, or keep `schemaVersion: 1` |
-| `migrations: ожидался шаг с N, найден с M` | A gap in the chain | Start at `from: 1` and increment by one |
-| `migrations: шаг N должен вести в N+1` | A jump (`1 → 3`) | Split the step; each one moves exactly one version |
+| `migrations: N шагов не помещаются в schemaVersion M` | More steps than the declared version allows | Use fewer steps or raise `schemaVersion` so the chain starts at a version >= 1 |
+| `migrations: ожидался шаг с N, найден с M` | A gap in the chain | Start at `schemaVersion` minus the step count and increment by one |
+| `migrations: шаг N должен вести в N+1` | A jump (`4 → 6`) | Split the step; each one moves exactly one version |
 | `migrations: цепочка заканчивается на N, а schemaVersion = M` | The chain and the manifest disagree | The last `to` must equal `schemaVersion` |
 | `дублирующийся id` / `дублирующийся order` | Two plugins share an id or the display order | Make `order` unique across plugins |
 | `блок game отличается` | Editions of one `gameId` declare different `game` blocks | Copy the same `id/order/name/description` into every edition |
@@ -716,19 +699,19 @@ and that the schema token list matches the types.
 
 ## Versioning
 
-- `manifestVersion` — the manifest format understood by the host (2).
+- `manifestVersion` — the manifest format understood by the host (3).
 - `pluginApi` — compatible Plugin API range, and only in these forms: `*`,
-  exact `1.2.3`, `^1.2.3`, `~1.2.3`, `>=1.2.3`. Anything else (`>1.0.0`,
-  `<1.0.0`, `<=2.0.0`, `=1.2.3`, `1.x`, `>=1.0 <2`, `^0.x.y`) fails the
+  exact `2.0.0`, `^2.0.0`, `~2.0.0`, `>=2.0.0`. Anything else (`>2.0.0`,
+  `<2.0.0`, `<=3.0.0`, `=2.0.0`, `2.x`, `>=2.0 <3`, `^0.x.y`) fails the
   generation step with an explicit error instead of being reinterpreted; `^`
   is defined for major >= 1 only, because npm's `0.x` caret means something
   else. The check runs at generation time (`npm run plugins:check`), so an
-  unsupported range cannot reach a build. Host **1.5** remains compatible with
-  a `^1.0.0` manifest; partial locales (1.3), `history` labels (1.1),
-  `CreateFormCompletion` (1.2), `ui.theme` (1.4) and `validate` (1.5) are
-  additive and do not change the manifest format.
-- `schemaVersion` — the sheet format written by the plugin; bump it together
-  with a migration step when the sheet shape changes.
+  unsupported range cannot reach a build. The Plugin API version is its own
+  axis: a 2.x minor is additive, a deprecation warns for at least one minor,
+  and removal happens only in a major (D56, [ADR 0012](adr/0012-plugin-sdk-2.md)).
+- `schemaVersion` — the sheet format written and read by the plugin, and its
+  baseline minimum. Bump it with a migration step when the sheet shape changes;
+  an empty `migrations` chain means the new version is the new baseline.
 - `version` — the plugin's own semver, shown in admin. It is a plugin axis:
   any change inside the plugin folder bumps it by one minor per release, even
   when `schemaVersion` does not change (and vice versa: a sheet-format bump

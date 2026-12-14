@@ -273,7 +273,6 @@ describe('схемы листов собираются из схем плаги�
         'id',
         'name',
         'status',
-        'gameSystem',
         'updatedAt',
         'deletedAt',
         'expiresAt',
@@ -282,7 +281,6 @@ describe('схемы листов собираются из схем плаги�
     expect(Object.keys(summary.properties).sort()).toEqual([
       'deletedAt',
       'expiresAt',
-      'gameSystem',
       'id',
       'name',
       'sheet',

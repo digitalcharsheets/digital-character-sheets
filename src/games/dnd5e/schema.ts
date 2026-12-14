@@ -237,7 +237,6 @@ export const dnd5eCharacterSchema: z.ZodType<DnD5eCharacter> = z.looseObject({
   id: idString(),
   name: z.string().max(FIELD_LIMITS.name),
   characterClass: shortString(),
-  gameSystem: z.literal('Dungeons & Dragons'),
   systemId: z.literal('dnd5e').optional(),
   backstory: z.string().max(FIELD_LIMITS.long),
   notes: z.string().max(FIELD_LIMITS.long),

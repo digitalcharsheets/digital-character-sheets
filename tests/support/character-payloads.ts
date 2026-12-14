@@ -29,7 +29,7 @@ export function dndPayload(overrides: AnyCharacter = {}): AnyCharacter {
     inspiration: '',
     proficiencyBonus: Math.floor((level - 1) / 4) + 2,
     level,
-    gameSystem: 'Dungeons & Dragons',
+    systemId: 'dnd5e',
     backstory: 'Archivist of the Emerald Spire.',
     notes: '',
     questLog: [],

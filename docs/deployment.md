@@ -146,9 +146,9 @@ The release archive is self-contained: Node.js and `node start.js`, no
    they do not change.
 5. Start `node start.js` from the new directory. Check `/api/version` (new
    version/commit/buildId) and `/api/health`.
-6. Keep the previous directory for rollback. If the new version migrated the
-   data schema, an older binary may not read it; restore the data backup
-   instead of downgrading blindly.
+6. Keep the previous directory for rollback. If the new version upgraded the
+   data to the baseline, an older binary cannot read it; restore the data
+   backup instead of downgrading blindly.
 
 The generated `RUNNING.md` in every archive repeats these steps.
 
@@ -586,7 +586,7 @@ Rules that make the move boring:
   they opened (`?next=`).
 
  A stale proxy config can look exactly
-like an application crash — check it before suspecting data migrations.
+like an application crash — check it before suspecting data versions.
 
 The reference configs live outside this repository (an operator directory)
 (`dcs.conf` for production, `dcs-dev.conf` for the dev bench); update both when
@@ -612,35 +612,34 @@ put HTML into a reverse-proxy `proxy_cache`; caching `/_next/static` is fine.
 
 ## Upgrades
 
-Startup maintenance runs once per process:
+The runtime reads only the current data baseline versions: profile 9, sheets
+4/11/9/5, scene 3 and party 2. Older files are not migrated on read or at
+startup: the preflight refuses to start and points to the offline upgrade
+([ADR 0013](adr/0013-data-baseline.md)).
 
-1. normalizes every `user.json` to the current schema (fills missing fields,
-   keeps existing values);
+Upgrading a 0.48 installation:
+
+1. stop the old server;
+2. back up the data directory (the upgrade also takes its own full backup
+   before `--apply`);
+3. run `npm run data:upgrade -- --dry-run`, review the report, then
+   `npm run data:upgrade -- --apply`;
+4. start the new build and check `/api/health`; the preflight stops with the
+   list of old files and the same command if anything was missed.
+
+The archive does not contain `scripts/`, so `data:upgrade` is run from the
+checkout or copied next to the data directory; the command accepts
+`--data-dir` or `DCS_DATA_DIR` when the data directory lives elsewhere.
+
+Startup maintenance runs once per process after the preflight:
+
+1. normalizes current-version profiles and sheets (fills missing fields,
+   recomputes derived values and keeps existing values);
 2. rebuilds the login index;
 3. creates a bootstrap admin if there is no active one.
 
-Take a data-directory backup before a major upgrade. Startup work is best-effort
-and does not block the server if a single profile is broken; check the startup
-log for warnings.
-
-### Freezing divination text (0.22.0)
-
-0.22.0 adds optional `divinationText`/`divinationEffectText` to Dark Heresy
-sheets. Run the backfill **before** upgrading to 0.23.0: it copies the phrase and
-effect a player currently sees into the sheet, in both site languages, so the
-0.23.0 release can drop the book text without changing what players see.
-
-```bash
-npm run legal:backfill -- --dry-run   # counts only, no writes
-npm run legal:backfill -- --backup    # writes, keeps a copy under data/.legal-backup-*
-npm run legal:backfill -- --dry-run   # expected: filled 0
-```
-
-The command reads dictionaries from the running checkout (`--i18n`, default
-`./src/games`) and walks `users/*/{characters,archive,trash}`. Demo sheets are
-skipped. Exit code `2` means some sheets still have an id with no frozen text
-(unknown id or missing `systemId`); check the log. Repeat the run after fixing
-the cause — it is idempotent and never overwrites text that is already frozen.
+Startup work is best-effort for a broken file once the versions check passed;
+check the startup log for warnings.
 
 ## Scaling notes
 

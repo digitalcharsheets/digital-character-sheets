@@ -212,7 +212,6 @@ describe('гейт чистоты ядра', () => {
         defaultStatus: 'published',
         name: { en: 'Probe — Minimal', ru: 'Проба — минимальная' },
         game: { name: { en: 'Probe Game', ru: 'Игра Проба' } },
-        aliases: [{ gameSystem: 'Probe Legacy' }],
       }),
       'utf8',
     );
@@ -224,8 +223,9 @@ describe('гейт чистоты ядра', () => {
       expect.arrayContaining(['probe', 'probeGame', 'Probe Game']),
     );
     expect(tokens.mentions).toEqual(
-      expect.arrayContaining(['probe', 'Probe Game', 'Probe Legacy']),
+      expect.arrayContaining(['probe', 'Probe Game']),
     );
+    expect(tokens.mentions).not.toContain('Probe Legacy');
 
     rmSync(join(gamesDir, 'probe'), { recursive: true, force: true });
     expect(gameTokens(gamesDir).ids).not.toContain('probe');

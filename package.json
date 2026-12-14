@@ -39,7 +39,6 @@
     "eol:fix": "node scripts/check-eol.mjs --fix",
     "format": "npm run eol:fix && prettier --write .",
     "format:check": "npm run eol:check && prettier --check .",
-    "legal:backfill": "node scripts/legal/backfill-divinations.mjs",
     "legal:scan": "node scripts/legal/scan.mjs",
     "legal:shingles": "node scripts/legal/shingles.mjs check",
     "legal:shingles:index": "node scripts/legal/shingles.mjs index",

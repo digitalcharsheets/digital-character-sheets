@@ -10,15 +10,12 @@ import {
 import { createDh1Defaults } from '@/games/dh1/defaults';
 import { deriveDh1 } from '@/games/dh1/derive';
 import { buildDh1PortableJson } from '@/games/dh1/export';
-import { migrateDh1V7toV8 } from '@/games/dh1/migrations';
+import { DH1_SCHEMA_VERSION } from '@/games/dh1/schema-version';
 import { dh1CardSummary } from '@/games/dh1/slots/card-summary';
 import type { DH1Character } from '@/games/dh1/types';
 import { getGameModule } from '@/games/registry';
 import type { GameExportConfig } from '@/games/types';
-import {
-  normalizeAllCharacters,
-  type NormalizeCharactersReport,
-} from '@/lib/characters';
+import { normalizeAllCharacters } from '@/lib/characters';
 import { translations } from '@/lib/i18n/translations';
 
 import { removeDir, useTempDataDir } from '@tests/support';
@@ -47,6 +44,11 @@ const EXPORT_ALL: GameExportConfig = {
   includeCustomHouseRules: true,
 };
 
+const SCRIBE = 'dh1/core/rank/adept-scribe';
+const SCHOLAR = 'dh1/core/rank/adept-scholar';
+const CHIRURGEON = 'dh1/core/rank/adept-chirurgeon';
+const COMPTROLLER = 'dh1/core/rank/adept-comptroller';
+
 function sheet(overrides: Record<string, unknown> = {}): DH1Character {
   return {
     ...createDh1Defaults({ careerPath: 'Adept' }),
@@ -74,65 +76,69 @@ describe('DH1: актуальный ранг по опыту', () => {
     ).toBe('Veteran');
   });
 
-  it('продвинутый путь важнее стандартной ветки, а невалидный игнорируется', () => {
+  it('выбор развилки ведёт по выбранной ветке, а невалидный игнорируется', () => {
     expect(
       rankForCharacter({
         careerPath: 'Adept',
         totalExpSpent: 6500,
-        advancedPath: 'Comptroller',
+        rankChoices: { [SCHOLAR]: COMPTROLLER },
       }),
     ).toBe('Comptroller');
     expect(
       rankForCharacter({
         careerPath: 'Adept',
         totalExpSpent: 2200,
-        advancedPath: 'Нет такого пути',
+        rankChoices: { [SCRIBE]: 'нет-такого-узла' },
       }),
     ).toBe('Inditor');
   });
 
   it('альтернативный Chirurgeon заменяет Inditor только до 3000', () => {
+    const chirurgeon = { [SCRIBE]: CHIRURGEON };
     expect(
       rankForCharacter({
         careerPath: 'Adept',
         totalExpSpent: 2500,
-        alternatePath: 'Chirurgeon',
+        rankChoices: chirurgeon,
       }),
     ).toBe('Chirurgeon');
     expect(
       rankForCharacter({
         careerPath: 'Adept',
         totalExpSpent: 3200,
-        alternatePath: 'Chirurgeon',
+        rankChoices: chirurgeon,
       }),
     ).toBe('Scholar');
   });
 
-  it('продвинутый путь ищется по имени ветки, а не по ключу', () => {
+  it('выбор из чужой карьеры игнорируется', () => {
     expect(
       rankForCharacter({
         careerPath: 'Imperial Psyker',
         totalExpSpent: 2500,
-        advancedPath: 'Savant Militant',
+        rankChoices: {
+          'dh1/core/rank/imperial-psyker-aspirant':
+            'dh1/core/rank/imperial-psyker-savant-militant',
+        },
       }),
     ).toBe('Savant Militant');
     expect(
       rankForCharacter({
         careerPath: 'Imperial Psyker',
         totalExpSpent: 2500,
-        advancedPath: 'pathA',
+        rankChoices: { [SCHOLAR]: COMPTROLLER },
       }),
     ).toBe('Aspirant');
     expect(
       rankForCharacter({
         careerPath: 'Scum',
         totalExpSpent: 6500,
-        advancedPath: 'Comptroller',
+        rankChoices: { [SCHOLAR]: COMPTROLLER },
       }),
     ).toBe('Rogue');
   });
 
-  it('лист без известной карьеры сохраняет legacy-ранг', () => {
+  it('лист без известной карьеры сохраняет сохранённый ранг', () => {
     expect(rankForCharacter({ rank: 'Acolyte' })).toBe('Acolyte');
     expect(
       rankForCharacter({ careerPath: 'Неизвестная карьера', rank: 'Custom' }),
@@ -171,7 +177,7 @@ describe('DH1: derive пересчитывает ранг и класс', () => 
     expect('characterClass' in next).toBe(false);
   });
 
-  it('legacy-ранг без карьеры сохраняется', () => {
+  it('ранг без карьеры сохраняется', () => {
     const draft = {
       ...createDh1Defaults(),
       rank: 'Acolyte',
@@ -198,7 +204,7 @@ describe('DH1: ранг в карточке и экспорте', () => {
   });
 });
 
-describe('DH1 v7 → v8: ранг стал производным', () => {
+describe('DH1: baseline и startup-обход', () => {
   let dataDir: string;
 
   beforeEach(() => {
@@ -210,89 +216,83 @@ describe('DH1 v7 → v8: ранг стал производным', () => {
     removeDir(dataDir);
   });
 
-  it('шаг ничего не переписывает и идемпотентен', () => {
-    const before = { ...sheet(), schemaVersion: 7 };
-    const next = migrateDh1V7toV8(before, []);
-    expect(next).toEqual(before);
-    expect(next.schemaVersion).toBe(7);
-    expect(migrateDh1V7toV8(next, [])).toEqual(next);
-  });
-
-  it('модуль объявляет версию 9 и шаги 7 → 8, 8 → 9', () => {
+  it('модуль объявляет baseline-версию 11 без цепочки миграций', () => {
     const gameModule = getGameModule('dh1');
-    expect(gameModule?.schemaVersion).toBe(10);
-    expect(
-      gameModule?.migrations?.some((step) => step.from === 7 && step.to === 8),
-    ).toBe(true);
-    expect(
-      gameModule?.migrations?.some((step) => step.from === 8 && step.to === 9),
-    ).toBe(true);
+    expect(gameModule?.schemaVersion).toBe(11);
+    expect(DH1_SCHEMA_VERSION).toBe(11);
+    expect('migrations' in (gameModule ?? {})).toBe(false);
   });
 
-  it('startup-обход пересчитывает ранг и пишет .bak с маркером', async () => {
+  it('стартовая нормализация не переписывает лист старой версии', async () => {
     const uid = '33333333-3333-4333-8333-333333333333';
     const charsDir = path.join(dataDir, 'users', uid, 'characters');
     fs.mkdirSync(charsDir, { recursive: true });
     const file = path.join(charsDir, 'dh-rank.json');
-    fs.writeFileSync(
-      file,
-      JSON.stringify(
-        {
-          ...createDh1Defaults({
-            careerPath: 'Adept',
-            totalExpSpent: 2200,
-          }),
-          id: 'dh-rank',
-          userId: uid,
-          name: 'Adept Vex',
-          schemaVersion: 7,
-          rank: 'Scholar',
-        },
-        null,
-        2,
-      ),
-      'utf8',
+    const raw = JSON.stringify(
+      {
+        ...createDh1Defaults({
+          careerPath: 'Adept',
+          totalExpSpent: 2200,
+        }),
+        id: 'dh-rank',
+        userId: uid,
+        name: 'Adept Vex',
+        schemaVersion: 7,
+        rank: 'Scholar',
+      },
+      null,
+      2,
     );
+    fs.writeFileSync(file, raw, 'utf8');
 
-    const report: NormalizeCharactersReport = await normalizeAllCharacters();
+    const report = await normalizeAllCharacters();
+    expect(report.updated).toBe(0);
+    expect(report.issues.join(' ')).toContain('ниже минимальной');
+    expect(fs.readFileSync(file, 'utf8')).toBe(raw);
+    expect(fs.existsSync(`${file}.bak`)).toBe(false);
+  });
+
+  it('стартовая нормализация чинит неполный лист текущей версии', async () => {
+    const uid = '44444444-4444-4444-8444-444444444444';
+    const charsDir = path.join(dataDir, 'users', uid, 'characters');
+    fs.mkdirSync(charsDir, { recursive: true });
+    const file = path.join(charsDir, 'dh-current.json');
+    const raw = {
+      ...createDh1Defaults({ careerPath: 'Adept', totalExpSpent: 2200 }),
+      id: 'dh-current',
+      userId: uid,
+      name: 'Adept Vex',
+    } as Record<string, unknown>;
+    delete raw.experienceLog;
+    delete raw.rankChoices;
+    fs.writeFileSync(file, JSON.stringify(raw, null, 2), 'utf8');
+
+    const report = await normalizeAllCharacters();
     expect(report.updated).toBe(1);
-    expect(report.derived).toBeGreaterThanOrEqual(1);
 
     const stored = JSON.parse(fs.readFileSync(file, 'utf8'));
-    expect(stored.schemaVersion).toBe(10);
+    expect(stored.schemaVersion).toBe(DH1_SCHEMA_VERSION);
     expect(stored.rankChoices).toEqual({});
-    expect(stored.rank).toBe('Inditor');
-    expect(stored.characterClass).toBe('Adept');
+    expect(stored.experienceLog).toEqual([]);
     expect(fs.existsSync(`${file}.bak`)).toBe(true);
-
-    const history = path.join(
-      dataDir,
-      'users',
-      uid,
-      'history',
-      'dh-rank.jsonl',
-    );
-    expect(fs.existsSync(history)).toBe(true);
-    expect(fs.readFileSync(history, 'utf8')).toContain('"migration"');
 
     const second = await normalizeAllCharacters();
     expect(second).toMatchObject({ total: 1, updated: 0 });
   });
 
-  it('лист без карьеры сохраняет legacy-ранг после startup', async () => {
-    const uid = '44444444-4444-4444-8444-444444444444';
+  it('лист без карьеры сохраняет сохранённый ранг после startup', async () => {
+    const uid = '55555555-5555-4555-8555-555555555555';
     const charsDir = path.join(dataDir, 'users', uid, 'characters');
     fs.mkdirSync(charsDir, { recursive: true });
-    const file = path.join(charsDir, 'dh-legacy.json');
+    const file = path.join(charsDir, 'dh-nocareer.json');
     fs.writeFileSync(
       file,
       JSON.stringify(
         {
           ...createDh1Defaults(),
-          id: 'dh-legacy',
+          id: 'dh-nocareer',
           userId: uid,
-          name: 'Legacy Acolyte',
-          schemaVersion: 7,
+          name: 'Acolyte',
           rank: 'Acolyte',
           characterClass: 'Acolyte',
         },

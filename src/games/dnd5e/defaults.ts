@@ -97,7 +97,6 @@ export function createDnd5eDefaults(
     alignment: readString(input, 'alignment', '') || 'Neutral',
     schemaVersion: DND5E_SCHEMA_VERSION,
     systemId: 'dnd5e',
-    gameSystem: 'Dungeons & Dragons',
     experiencePoints,
     age: readString(input, 'age', ''),
     eyes: readString(input, 'eyes', ''),

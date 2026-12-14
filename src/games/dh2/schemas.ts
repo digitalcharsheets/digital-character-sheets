@@ -195,7 +195,6 @@ export const darkHeresyBaseFields = {
   id: idString(),
   name: z.string().max(FIELD_LIMITS.name),
   characterClass: shortString(),
-  gameSystem: z.literal('Dark Heresy'),
   backstory: z.string().max(FIELD_LIMITS.long),
   notes: z.string().max(FIELD_LIMITS.long),
   noteTabs: noteTabsSchema.optional(),

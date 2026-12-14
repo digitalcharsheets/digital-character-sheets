@@ -41,9 +41,17 @@ export type CharacterPayloadResult =
 /**
  * Поля, которыми владеет сервер: из тела они не принимаются.
  * `rev` — счётчик содержимого: его штампует запись листа, а клиент, приславший
- * свою версию, мог бы подделать проверку конфликта.
+ * свою версию, мог бы подделать проверку конфликта. `schemaVersion` задаёт
+ * точка отсчёта схемы: присланная клиентом старая версия прошла бы схему как
+ * необязательное поле и записала бы лист, который рантайм уже не читает.
  */
-const SERVER_OWNED_KEYS = new Set(['id', 'userId', 'systemId', 'rev']);
+const SERVER_OWNED_KEYS = new Set([
+  'id',
+  'userId',
+  'systemId',
+  'rev',
+  'schemaVersion',
+]);
 
 function isServerManaged(key: string): boolean {
   return key.startsWith('__') || SERVER_OWNED_KEYS.has(key);

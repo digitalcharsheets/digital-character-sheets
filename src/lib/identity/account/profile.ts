@@ -25,7 +25,6 @@ import {
 import { normalizeUserRole } from '../../user-role';
 import {
   readStoredUser,
-  USER_SCHEMA_VERSION,
   writeStoredUser,
   type StoredUser,
 } from '../../user-schema';
@@ -49,9 +48,9 @@ export async function userExists(uid: string): Promise<boolean> {
 }
 
 /**
- * Прочитать профиль по uid. Терпимо к старым/ручным файлам: `uid` берётся из
- * каталога, если в JSON его нет, а `email` считается логином. Сама
- * нормализация живёт в `user-schema.ts` (её же использует startup-проверка).
+ * Прочитать профиль по uid. Нормализация текущей версии живёт в
+ * `user-schema.ts` (её же использует startup-проверка); профиль другой версии
+ * возвращается как есть, без догадок о его полях.
  */
 export async function getStoredUser(uid: string): Promise<StoredUser | null> {
   return readStoredUser(uid);
@@ -172,9 +171,10 @@ export async function updateUserProfile(
         }
       }
 
+      // schemaVersion не переписываем: профиль другой версии не должен молча
+      // повышаться при правке, а текущая версия остаётся из `current`.
       const updated: StoredUser = {
         ...current,
-        schemaVersion: USER_SCHEMA_VERSION,
         uid: currentUserId,
         username: newLogin,
         displayName,

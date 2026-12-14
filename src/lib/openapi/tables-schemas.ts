@@ -350,6 +350,16 @@ export const tablesSchemas = {
       expiresAt: { type: 'string', format: 'date-time' },
       uses: { type: 'integer' },
       maxUses: { type: 'integer' },
+      displayable: {
+        type: 'boolean',
+        description:
+          'The stored hash matches the code derived from the party id and issue moment; `false` means the code cannot be shown and must be reissued.',
+      },
+      code: {
+        type: 'string',
+        description:
+          'The derived common invite code; present only when `displayable` is true.',
+      },
     },
     additionalProperties: false,
   },

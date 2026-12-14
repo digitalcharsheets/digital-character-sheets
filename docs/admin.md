@@ -79,7 +79,7 @@ other roles through the admin API beyond the existing `totpEnabled` summary.
 ## Character rows in the admin dialog
 
 The per-user "sheets" dialog lists generic fields only: id, name, `systemId`,
-legacy `gameSystem`, the raw sheet, the file mtime and a status (`active`,
+the raw sheet, the file mtime and a status (`active`,
 `archived`, `trashed`). Trashed rows carry `deletedAt`/`expiresAt` from the
 sheet's `meta.json`; if the whole account is in the trash, its rows are shown
 as trashed with the account deadline. The label in the details column is built
@@ -138,11 +138,12 @@ empty to return to the built-in brand.
 [`src/lib/startup.ts`](../src/lib/startup.ts) once per server start (dev and
 production):
 
-1. checks every `users/<uid>/user.json` against schema v3 and fills in missing
-   fields (`schemaVersion`, `role`, `isBlocked`, timestamps) without overwriting
-   existing values;
-2. rebuilds the derived `index/logins.json`;
-3. creates a service administrator if there is **no active one**.
+1. checks the data baseline versions (preflight) and refuses to start on an
+   old profile, sheet, scene or party (ADR 0013);
+2. normalizes current-version profiles (schema 9) and fills in missing fields
+   (`role`, `isBlocked`, timestamps, …) without overwriting existing values;
+3. rebuilds the derived `index/logins.json`;
+4. creates a service administrator if there is **no active one**.
 
 The generated account:
 

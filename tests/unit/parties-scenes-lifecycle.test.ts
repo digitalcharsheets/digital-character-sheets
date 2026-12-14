@@ -150,7 +150,7 @@ describe('сцена: доступ, архив и карантин', () => {
     const badId = 'sc_0123456789';
     const badPath = scenePath(party.id, badId);
     fs.mkdirSync(getPartyScenesDir(party.id)!, { recursive: true });
-    fs.writeFileSync(badPath, '{"v":1,"id":"sc_0123456789"}');
+    fs.writeFileSync(badPath, '{"v":3,"id":"sc_0123456789"');
 
     const list = await listPartyScenes(party, gmUid);
     expect(list.scenes.map((item) => item.id)).toEqual([good.id]);
@@ -165,7 +165,7 @@ describe('сцена: доступ, архив и карантин', () => {
     const futureId = 'sc_0123456789';
     const futurePath = scenePath(party.id, futureId);
     fs.mkdirSync(getPartyScenesDir(party.id)!, { recursive: true });
-    const raw = JSON.stringify({ v: 3, id: futureId, name: 'Будущее' });
+    const raw = JSON.stringify({ v: 4, id: futureId, name: 'Будущее' });
     fs.writeFileSync(futurePath, raw);
 
     expect((await listPartyScenes(party, gmUid)).scenes).toEqual([]);

@@ -261,10 +261,11 @@ describe('копия фикстуры под чужим id', () => {
       }).success,
     ).toBe(false);
 
-    expect(fixtureManifest.migrations.length).toBe(
-      exampleModule.migrations.length,
-    );
-    expect(fixtureManifest.migrations.length).toBeGreaterThan(0);
+    expect(fixtureManifest.migrations).toEqual([]);
+    expect(
+      (exampleModule as unknown as Record<string, unknown>).migrations,
+    ).toBeUndefined();
+    expect(fixtureManifest.schemaVersion).toBe(exampleModule.schemaVersion);
 
     // Служебные поля хоста схема обязана сохранять: `z.object` их вырезает,
     // и созданный лист остаётся без `userId` (падение creation.test.ts).

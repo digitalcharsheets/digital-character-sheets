@@ -227,7 +227,7 @@ const password = 'smoke-pass-1234';
 const recoveryPhrase = 'alpha bravo charlie delta echo foxtrot';
 
 const dndCharacter = {
-  gameSystem: 'Dungeons & Dragons',
+  systemId: 'dnd5e',
   name: 'Smoke Tester',
   characterClass: 'Fighter',
   race: 'Human',
@@ -857,6 +857,18 @@ await check(
       `pre-consent export: kind = ${payload?.metadata?.kind}`,
     );
     assert(
+      payload?.metadata?.appName === 'Digital Character Sheets',
+      `pre-consent export: appName = ${payload?.metadata?.appName}`,
+    );
+    assert(
+      payload?.metadata?.format === 'dcs-export',
+      `pre-consent export: format = ${payload?.metadata?.format}`,
+    );
+    assert(
+      payload?.metadata?.version === '5.0',
+      `pre-consent export: version = ${payload?.metadata?.version}`,
+    );
+    assert(
       Array.isArray(payload?.characters),
       'pre-consent export: нет массива characters',
     );
@@ -1113,9 +1125,28 @@ await check('GET /api/export?characterId → JSON персонажа', async () 
   const body = assertJson(res, 'GET /api/export (один)');
   assert(body.id === characterId, 'GET /api/export: вернулся другой персонаж');
   assert(
-    body.gameSystem === dndCharacter.gameSystem,
-    'GET /api/export: gameSystem потерялся',
+    body.systemId === dndCharacter.systemId,
+    `GET /api/export: systemId = ${body.systemId}`,
   );
+  for (const legacyField of [
+    'gameSystem',
+    'advancedPath',
+    'alternatePath',
+    'migratedFrom',
+    'migratedAt',
+    'migratedFromUid',
+    'originalFirebaseId',
+    'Document ID',
+    '_key',
+    'email',
+    'userId',
+    'rev',
+  ]) {
+    assert(
+      !Object.prototype.hasOwnProperty.call(body, legacyField),
+      `GET /api/export: legacy-поле ${legacyField} попало в выгрузку`,
+    );
+  }
 });
 
 await check('GET /api/export?characterId=<нет такого> → 404', async () => {
@@ -1128,6 +1159,65 @@ await check('GET /api/import → 405 (импорт только POST)', async ()
   const res = await api('/import', { auth: false });
   assertStatus(res, 405, 'GET /api/import');
 });
+
+const oldImportEnvelope = (extra = {}) => ({
+  metadata: {
+    appName: 'Digital Character Sheets',
+    format: 'dcs-export',
+    version: '4.1',
+    kind: 'backup',
+    exportDate: new Date().toISOString(),
+    characterCount: 0,
+    ...extra,
+  },
+  characters: [],
+  tables: [],
+});
+
+await check(
+  'POST /api/import со старым конвертом 4.1 → 400 unsupported_version',
+  async () => {
+    const res = await api('/import', {
+      method: 'POST',
+      body: oldImportEnvelope(),
+    });
+    assertStatus(res, 400, 'POST /api/import (4.1)');
+    const body = assertJson(res, 'POST /api/import (4.1)');
+    assert(
+      body.reason === 'unsupported_version',
+      `POST /api/import (4.1): reason = ${body.reason}`,
+    );
+    assert(
+      /переэкспорт/i.test(body.error || ''),
+      `POST /api/import (4.1): error = ${body.error}`,
+    );
+    return `reason ${body.reason}`;
+  },
+);
+
+await check(
+  'POST /api/import со старым именем приложения → 400 legacy_app',
+  async () => {
+    const res = await api('/import', {
+      method: 'POST',
+      body: oldImportEnvelope({
+        appName: 'DigitalCharsheets-qwen',
+        version: '5.0',
+      }),
+    });
+    assertStatus(res, 400, 'POST /api/import (legacy app)');
+    const body = assertJson(res, 'POST /api/import (legacy app)');
+    assert(
+      body.reason === 'legacy_app',
+      `POST /api/import (legacy app): reason = ${body.reason}`,
+    );
+    assert(
+      /переэкспорт/i.test(body.error || ''),
+      `POST /api/import (legacy app): error = ${body.error}`,
+    );
+    return `reason ${body.reason}`;
+  },
+);
 
 // Гостевая ссылка: владелец выдаёт её под cookie, а страница открывается
 // полностью без сессии. Токен на диске не хранится в открытом виде.
@@ -1367,9 +1457,9 @@ if (opts.dataDir) {
       const raw = fs.readFileSync(userFile, 'utf8');
       const parsed = JSON.parse(raw);
       assert(parsed.uid === userId, `user.json: uid = ${parsed.uid}`);
-      // Версия схемы профиля: растёт вместе с полями (v8 — emailOtpEnabled).
+      // Версия схемы профиля: растёт вместе с полями.
       assert(
-        parsed.schemaVersion === 8,
+        parsed.schemaVersion === 9,
         `user.json: schemaVersion = ${parsed.schemaVersion}`,
       );
       assert(
@@ -1454,6 +1544,31 @@ if (opts.dataDir) {
         parsed.name === 'Smoke Tester Renamed',
         'character.json: правка не попала на диск',
       );
+      assert(
+        parsed.systemId === dndCharacter.systemId,
+        `character.json: systemId = ${parsed.systemId}`,
+      );
+      assert(
+        parsed.schemaVersion === 4,
+        `character.json: schemaVersion = ${parsed.schemaVersion}`,
+      );
+      for (const legacyField of [
+        'gameSystem',
+        'advancedPath',
+        'alternatePath',
+        'migratedFrom',
+        'migratedAt',
+        'migratedFromUid',
+        'originalFirebaseId',
+        'Document ID',
+        '_key',
+        'email',
+      ]) {
+        assert(
+          !Object.prototype.hasOwnProperty.call(parsed, legacyField),
+          `character.json: legacy-поле ${legacyField} сохранено на диск`,
+        );
+      }
     },
   );
 

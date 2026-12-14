@@ -120,9 +120,6 @@ export function buildDh1PortableJson(
       experience: character.experience,
       totalExpSpent: character.totalExpSpent,
       experienceLog: character.experienceLog,
-      alternatePath: character.alternatePath,
-      advancedPath: character.advancedPath,
-      // Аддитивное поле: старый экспорт без него читается, новый включает.
       rankChoices: character.rankChoices ?? {},
     });
   }

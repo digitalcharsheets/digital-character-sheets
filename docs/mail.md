@@ -19,13 +19,13 @@ email address, it is copied to `contactEmail`:
 
 - at registration, without a verification mark (`contactEmailSource:
   "login-registration"`);
-- during the v6 → v7 profile migration (`login-migration`);
 - when the login is changed to an email (`login-change`);
 - when the user adds an address in the profile (`manual-add`).
 
-The legacy `email` field of v1/v2 profiles is a login alias and is never treated
-as a trusted contact. `contactEmail` survives a change to a non-email login and
-is shown (but not operable) when mail is disabled.
+`login-migration` is a historical `contactEmailSource` value that is no longer
+produced; it stays in the type union for profiles that already carry it. The
+profile has no separate `email` field. `contactEmail` survives a change to a
+non-email login and is shown (but not operable) when mail is disabled.
 
 A verified address is unique: `index/emails.json` maps it to one uid, updated
 under the data lock. A bounced address keeps the owner but stops receiving

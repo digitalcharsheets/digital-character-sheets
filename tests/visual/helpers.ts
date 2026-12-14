@@ -1022,24 +1022,89 @@ export async function waitForSheetRedirect(page: Page): Promise<string> {
   return id;
 }
 
-/** Включает редактирование первой карточки секции. */
-export async function startEditing(scope: Locator): Promise<void> {
-  await scope.locator('[data-testid="edit-button"]:visible').first().click();
-  await expect(scope.getByTestId('save-button').first()).toBeVisible();
+/** Страница по `Page` или `Locator` (хелперы правки принимают и scope). */
+function pageOf(target: Page | Locator): Page {
+  return typeof (target as Page).goto === 'function'
+    ? (target as Page)
+    : (target as Locator).page();
 }
 
 /**
- * Включает редактирование сразу во всех карточках секции (например, у
- * заклинаний Edit есть у каждого уровня). Иначе поля Fireball/Shield
- * остались бы в режиме чтения.
+ * Тумблер единого режима правки: в шапке (desktop/tablet) или в мобильном
+ * рейле. Тест-ид один, поэтому локатор не зависит от ширины.
  */
-export async function startEditingAll(scope: Locator): Promise<void> {
-  const buttons = scope.locator('[data-testid="edit-button"]:visible');
-  for (let guard = 0; guard < 24; guard += 1) {
-    if ((await buttons.count()) === 0) break;
-    await buttons.first().click();
+export function editModeToggle(page: Page): Locator {
+  return page.getByTestId('edit-mode-toggle');
+}
+
+/**
+ * Включает единый режим правки всего листа. Принимает `Page` или `Locator`
+ * (scope) ради совместимости с прежними вызовами: вход теперь один и общий,
+ * а не кнопка-карандаш у конкретного блока.
+ */
+export async function startEditing(target: Page | Locator): Promise<void> {
+  const page = pageOf(target);
+  const toggle = editModeToggle(page);
+  await expect(toggle).toBeVisible();
+  if ((await toggle.getAttribute('aria-pressed')) !== 'true') {
+    await toggle.click();
   }
-  await expect(scope.getByTestId('save-button').first()).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+}
+
+/** Совместимость с прежними сценариями: вход в правку теперь один на лист. */
+export async function startEditingAll(target: Page | Locator): Promise<void> {
+  await startEditing(target);
+}
+
+/** Проверяет исходный просмотр: тумблер выключен, карандашей/дискет нет. */
+export async function expectViewMode(page: Page): Promise<void> {
+  const toggle = editModeToggle(page);
+  await expect(toggle).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('[data-testid="edit-button"]:visible')).toHaveCount(
+    0,
+  );
+  await expect(page.locator('[data-testid="save-button"]:visible')).toHaveCount(
+    0,
+  );
+  await expect(page.getByTestId('compact-stats-edit-button')).toHaveCount(0);
+}
+
+export type LeaveEditChoice = 'save' | 'discard' | 'stay';
+
+/**
+ * Выходит из правки через тумблер «Готово». Если всплыл диалог
+ * «Сохранить / Не сохранять / Остаться», выбирает вариант:
+ * `save` — «Сохранить и продолжить», `discard` — «Отменить изменения»,
+ * `stay` — «Отмена» (остаёмся в правке). Без черновика диалога нет.
+ */
+export async function leaveEditMode(
+  page: Page,
+  choice: LeaveEditChoice = 'save',
+): Promise<void> {
+  const toggle = editModeToggle(page);
+  await toggle.click();
+  const dialog = page.getByRole('alertdialog');
+  const opened = await dialog
+    .waitFor({ state: 'visible', timeout: 600 })
+    .then(() => true)
+    .catch(() => false);
+  if (opened) {
+    const label =
+      choice === 'save'
+        ? /Save & Continue|Сохранить и продолжить/
+        : choice === 'discard'
+          ? /Discard Changes|Отменить изменения|Сбросить изменения/
+          : /^(Cancel|Отмена)$/;
+    await dialog.getByRole('button', { name: label }).click();
+    await expect(dialog).not.toBeVisible();
+  }
+  if (choice === 'stay') {
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    return;
+  }
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
 }
 
 /** Проверяет, что среди input-полей секции есть поле с указанным значением. */

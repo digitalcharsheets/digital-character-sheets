@@ -50,18 +50,17 @@ export function formatAdminDate(
  * Ярлык игры в «Списке чарлистов»: короткий код редакции (`dh2e`) и полное
  * имя игры с редакцией для tooltip. `nameKey` модуля — только редакция
  * («2nd Edition»), поэтому игра добавляется по `gameId`. Неизвестный или
- * неустановленный плагин показываем сырым `systemId`/`gameSystem`, без
- * выдуманного имени.
+ * неустановленный плагин показываем сырым `systemId`, без выдуманного имени.
  */
 export function adminGameBadge(
-  character: { systemId: string | null; gameSystem: string },
+  character: { systemId: string | null },
   t: Translate,
 ): { code: string; title: string | null } {
   const gameModule = character.systemId
     ? getGameModule(character.systemId)
     : undefined;
   if (!gameModule) {
-    return { code: character.systemId ?? character.gameSystem, title: null };
+    return { code: character.systemId ?? '', title: null };
   }
 
   const gameDefinition = getGameDefinition(gameModule.gameId);

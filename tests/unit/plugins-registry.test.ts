@@ -14,6 +14,11 @@ import {
 } from '@/games/plugin-api';
 import { gamePlugins, gameRegistry } from '@/games/registry';
 
+import {
+  cleanupTempDirs,
+  loadPluginGenerator,
+} from '@tests/support/plugin-generator';
+
 /**
  * ─── LANDMARK: PLUGIN REGISTRY TESTS ──────────────────────────────────────
  * Conformance «манифест ↔ модуль» (`docs/plugin-sdk.md` § Tests):
@@ -61,19 +66,11 @@ type Generator = {
   SCHEMA_PATH: string;
 };
 
-let cached: Promise<Generator> | undefined;
-function generator(): Promise<Generator> {
-  cached ??= import('../../scripts/plugins/generate.mjs').then(
-    (module) => module as unknown as Generator,
-  );
-  return cached;
-}
+const generator = () => loadPluginGenerator<Generator>();
 
 const tempDirs: string[] = [];
 afterEach(() => {
-  for (const dir of tempDirs.splice(0)) {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
+  cleanupTempDirs(tempDirs);
 });
 
 /** Обнаруженные плагины: список id берётся из манифестов, не из литералов. */
@@ -84,7 +81,7 @@ function exampleManifest(
   overrides: Record<string, unknown> = {},
 ): PluginManifest {
   return {
-    manifestVersion: 2,
+    manifestVersion: 3,
     pluginApi: '^2.0.0',
     id: 'example',
     gameId: 'exampleGame',
@@ -117,15 +114,7 @@ function exampleManifest(
       json: 'index.ts#toPortableJson',
       excel: 'index.ts#buildExcelSections',
     },
-    migrations: [
-      {
-        from: 1,
-        to: 2,
-        entry: 'index.ts#migrateV1toV2',
-        description: 'дискриминант редакции',
-        removes: ['edition'],
-      },
-    ],
+    migrations: [],
     tests: { conformance: '>=1' },
     ...overrides,
   } as PluginManifest;
@@ -232,10 +221,6 @@ describe('сгенерированный реестр', () => {
           `${id}: ${entry}`,
         ).toBe('function');
       }
-
-      for (const migration of manifest.migrations) {
-        expect(parseEntryPoint(migration.entry).member).toBeDefined();
-      }
     });
 
     it('демо-персонаж проходит схему модуля', () => {
@@ -289,19 +274,14 @@ describe('сгенерированный реестр', () => {
     }
   });
 
-  it('манифесты и модули объявляют одну и ту же цепочку миграций', () => {
+  it('манифесты на baseline: цепочка миграций пустая', () => {
     for (const plugin of gamePlugins) {
       const { manifest, module } = plugin;
-      expect(manifest.migrations).toHaveLength(module.migrations.length);
-      manifest.migrations.forEach((migration, index) => {
-        expect(migration.from).toBe(module.migrations[index].from);
-        expect(migration.to).toBe(module.migrations[index].to);
-        // Имя экспорта миграции сверяет тест редакции: у хоста нет её
-        // namespace, а сам формат точки входа проверяется здесь.
-        expect(parseEntryPoint(migration.entry).member).toBeDefined();
-      });
-      // Цепочка непустая: `schemaVersion > 1` без шагов — ошибка манифеста.
-      expect(manifest.migrations.length).toBeGreaterThan(0);
+      expect(manifest.migrations, manifest.id).toEqual([]);
+      expect(
+        (module as unknown as Record<string, unknown>).migrations,
+        manifest.id,
+      ).toBeUndefined();
     }
   });
 
@@ -336,7 +316,7 @@ describe('сгенерированный реестр', () => {
 
   it('plugin API и версии манифеста свежие', () => {
     for (const plugin of gamePlugins) {
-      expect(plugin.manifest.manifestVersion).toBe(2);
+      expect(plugin.manifest.manifestVersion).toBe(3);
       expect(isHostApiCompatible(plugin.manifest.pluginApi)).toBe(true);
       expect(PLUGIN_API_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
     }

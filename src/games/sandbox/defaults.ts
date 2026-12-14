@@ -30,7 +30,6 @@ export function createSandboxDefaults(
   return {
     name,
     systemId: SANDBOX_SYSTEM_ID,
-    gameSystem: 'Sandbox — Test Game',
     schemaVersion: SANDBOX_SCHEMA_VERSION,
     rank,
     origin,

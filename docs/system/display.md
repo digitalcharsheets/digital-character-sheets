@@ -23,7 +23,7 @@ The system is `src/lib/display/` with a single public entry:
 | --- | --- | --- |
 | [`link.ts`](../../src/lib/display/link.ts) | ~400 | Token derivation, hash lookup, resolve, issue/reissue/revoke, GM and member status |
 | [`payload.ts`](../../src/lib/display/payload.ts) | ~210 | Allowlist payload and `buildPublicSceneView()` |
-| [`policy.ts`](../../src/lib/display/policy.ts) | ~35 | Token format, legacy format, expiry bounds |
+| [`policy.ts`](../../src/lib/display/policy.ts) | ~35 | Token format and expiry bounds |
 | [`view.ts`](../../src/lib/display/view.ts) | ~35 | Shared helpers: `Retry-After`; HP/initials re-exported from the kernel `vitals` |
 | [`index.ts`](../../src/lib/display/index.ts) | ~12 | The only public entry of the system |
 
@@ -41,7 +41,7 @@ The API is `GET` only. The bearer token is checked on each request, so revoke, e
 
 ## Link policy
 
-A new token is 16 Crockford base32 characters in four groups (`ABCD-EFGH-JKMN-PQRS`, 80 bits), an HMAC-SHA256 over `display:token:<partyId>:<createdAt>`, keyed by the instance secret through a domain-separated derivation (see below). `party.json` stores only the token's SHA-256, so a data-directory copy without the secret cannot open the screen, and the owner-GM can show the same address again after a reload by re-deriving it. Legacy 43-character base64url links keep resolving by their stored hash until they are reissued.
+The token is 16 Crockford base32 characters in four groups (`ABCD-EFGH-JKMN-PQRS`, 80 bits), an HMAC-SHA256 over `display:token:<partyId>:<createdAt>`, keyed by the instance secret through a domain-separated derivation (see below). `party.json` stores only the token's SHA-256, so a data-directory copy without the secret cannot open the screen, and the owner-GM can show the same address again after a reload by re-deriving it. Only this format is accepted: old 43-character base64url links are rejected, and the offline upgrade clears their records (D52).
 
 There is one link per table. Reissuing replaces the stored hash, so the previous address stops working in the same moment; revoking deletes the record. Both operations are owner-GM only, and an archived table is read-only for them. The link expiry is either absent (valid until revoked) or a whole number of days from 1 to 365.
 

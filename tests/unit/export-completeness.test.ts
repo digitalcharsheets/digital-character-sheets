@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { toPortableCharacter } from '@/lib/characters';
+import { generatedPlugins } from '@/games/registry.sync.generated';
+import { LEGACY_EXPORT_FIELDS } from '@/lib/export-legacy';
 import { buildBackupEnvelope } from '@/lib/export-shared';
+import {
+  buildCharacterExport,
+  DEFAULT_EXPORT_CONFIG,
+  filterCharacterForExport,
+} from '@/lib/export-utils';
 import {
   EXPORT_EXCLUSIONS,
   EXPORT_FORMAT_VERSION,
@@ -15,24 +21,28 @@ import { makePortableTable } from '@tests/support/table-fixtures';
 
 /**
  * ─── LANDMARK: EXPORT COMPLETENESS ────────────────────────────────────────
- * Parity-гейт экспорта 4.1: манифест (`src/lib/transfer/export-manifest.ts`)
+ * Parity-гейт экспорта 5.0: манифест (`src/lib/transfer/export-manifest.ts`)
  * перечисляет сущности/поля, которые обязаны быть в файле, и явные исключения
- * (uid, участники, инвайты, токены, секреты). Тест собирает реалистичный
- * бэкап из фикстур и проверяет:
+ * (uid, участники, инвайты, токены, секреты, поля прежних версий). Тест
+ * собирает реалистичный бэкап и проверяет:
  *
  *   • обязательные ключи конверта/стола/сцены на месте;
  *   • новых ключей нет — иначе сущность попала в экспорт без записи в манифест
  *     (храповик полноты);
  *   • запрещённые ключи не встречаются нигде, даже рекурсивно;
- *   • формат остаётся 4.1.
+ *   • формат остаётся 5.0, а legacy-поля вырезаются из любого экспорта,
+ *     включая fallback удалённого плагина.
  *
  * Отдельно проверяются импорт/архив/сцены: существующие тесты
  * `tests/unit/export/*` и `portable-table-scenes` не заменяются этим файлом.
  */
 
-const CHARACTER = toPortableCharacter(
-  makeCharacter('dnd5e') as Record<string, unknown>,
-);
+// Лист берём через реальный экспорт 5.0: манифест проверяет то, что уходит
+// в файл, вместе со служебными и legacy-ключами.
+const CHARACTER = buildCharacterExport(
+  makeCharacter('dnd5e') as never,
+  DEFAULT_EXPORT_CONFIG,
+).character;
 
 const SCENE = {
   name: 'Мост',
@@ -116,9 +126,9 @@ function collectKeys(
   return out;
 }
 
-describe('export 4.1: манифест и конверт', () => {
-  it('формат не изменился', () => {
-    expect(EXPORT_FORMAT_VERSION).toBe('4.1');
+describe('export 5.0: манифест и конверт', () => {
+  it('формат 5.0', () => {
+    expect(EXPORT_FORMAT_VERSION).toBe('5.0');
     expect(BACKUP.metadata.version).toBe(EXPORT_FORMAT_VERSION);
   });
 
@@ -153,7 +163,7 @@ describe('export 4.1: манифест и конверт', () => {
   });
 });
 
-describe('export 4.1: стол, заметки, журнал и сцены', () => {
+describe('export 5.0: стол, заметки, журнал и сцены', () => {
   it('переносимый стол покрыт манифестом', () => {
     const table = BACKUP.tables[0]!;
     assertKeysCovered(keysOf(table), shapeFor('table'), 'table');
@@ -192,7 +202,7 @@ describe('export 4.1: стол, заметки, журнал и сцены', () 
   });
 });
 
-describe('export 4.1: исключения и храповик', () => {
+describe('export 5.0: исключения и храповик', () => {
   it('запрещённые ключи не встречаются нигде в экспорте', () => {
     const keys = collectKeys(BACKUP);
     for (const exclusion of EXPORT_EXCLUSIONS) {
@@ -204,6 +214,74 @@ describe('export 4.1: исключения и храповик', () => {
       }
       expect(exclusion.reason.trim(), exclusion.id).toBeTruthy();
       expect(exclusion.policyRef.trim(), exclusion.id).toBeTruthy();
+    }
+  });
+
+  it('манифест запрещает все legacy-поля экспорта', () => {
+    const forbidden = new Set(
+      EXPORT_EXCLUSIONS.flatMap((exclusion) => exclusion.forbiddenKeys),
+    );
+    for (const field of LEGACY_EXPORT_FIELDS) {
+      expect(forbidden.has(field), `legacy-поле ${field}`).toBe(true);
+    }
+  });
+
+  it('legacy-поля вырезаются из листа установленной редакции', () => {
+    const legacy = {
+      ...makeCharacter(generatedPlugins[0].manifest.id, {
+        name: 'Наследие',
+      }),
+      gameSystem: 'Old System',
+      advancedPath: 'A',
+      alternatePath: 'B',
+      migratedFrom: 'firestore',
+      migratedAt: '2026-11-08T19:42:47Z',
+      migratedFromUid: 'fb-user',
+      originalFirebaseId: 'fb-1',
+      'Document ID': 'users/x/characterSheets/y',
+      _key: 'old',
+      email: 'legacy@example.test',
+    };
+    const filtered = filterCharacterForExport(
+      legacy as never,
+      DEFAULT_EXPORT_CONFIG,
+    );
+    const keys = collectKeys(filtered);
+    for (const field of LEGACY_EXPORT_FIELDS) {
+      expect(keys.has(field), `legacy-поле ${field}`).toBe(false);
+    }
+    expect(filtered.name).toBe('Наследие');
+    expect(filtered.systemId).toBe(generatedPlugins[0].manifest.id);
+  });
+
+  it('legacy-поля вырезаются и в fallback удалённого плагина', () => {
+    const legacy = {
+      systemId: 'removed-game',
+      name: 'Осиротевший лист',
+      notes: 'данные',
+      gameSystem: 'Old System',
+      advancedPath: 'A',
+      alternatePath: 'B',
+      migratedFrom: 'firestore',
+      migratedFromUid: 'fb-user',
+      originalFirebaseId: 'fb-1',
+      'Document ID': 'doc',
+      _key: 'old',
+      email: 'legacy@example.test',
+    };
+    const filtered = filterCharacterForExport(legacy as never, {
+      ...DEFAULT_EXPORT_CONFIG,
+    });
+    expect(filtered).toMatchObject({
+      systemId: 'removed-game',
+      name: 'Осиротевший лист',
+      notes: 'данные',
+    });
+    for (const field of LEGACY_EXPORT_FIELDS) {
+      expect(
+        Object.prototype.hasOwnProperty.call(filtered, field),
+        `legacy-поле ${field}`,
+      ).toBe(false);
     }
   });
 

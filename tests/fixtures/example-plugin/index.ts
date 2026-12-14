@@ -27,18 +27,6 @@ import { EXAMPLE_SYSTEM_ID, type ExampleCharacter } from './types';
 export const createDefaults = createExampleDefaults;
 export const createDemo = createExampleDemo;
 
-/**
- * Шаг цепочки миграций фикстуры: `1 → 2` — дискриминант редакции. Он нужен,
- * чтобы фикстура проходила тот же гейт, что и боевые плагины.
- */
-export function migrateV1toV2(
-  character: Readonly<Record<string, unknown>>,
-): Record<string, unknown> {
-  const next = { ...character };
-  delete next.edition;
-  return next;
-}
-
 export function toPortableJson(
   character: ExampleCharacter,
   config: GameExportConfig,
@@ -79,5 +67,4 @@ export const exampleModule: GameModule<ExampleCharacter> = {
   export: { toPortableJson, buildExcelSections },
   normalize: normalizeExample,
   merge: mergeExampleData,
-  migrations: [{ from: 1, to: 2, migrate: migrateV1toV2 }],
 };
