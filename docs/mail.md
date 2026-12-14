@@ -24,8 +24,10 @@ email address, it is copied to `contactEmail`:
 
 `login-migration` is a historical `contactEmailSource` value that is no longer
 produced; it stays in the type union for profiles that already carry it. The
-profile has no separate `email` field. `contactEmail` survives a change to a
-non-email login and is shown (but not operable) when mail is disabled.
+profile has no separate `email` field: profile 8's `email` login alias was
+removed by `data:upgrade` when the profile was moved to schema 9. `contactEmail`
+survives a change to a non-email login and is shown (but not operable) when
+mail is disabled.
 
 A verified address is unique: `index/emails.json` maps it to one uid, updated
 under the data lock. A bounced address keeps the owner but stops receiving
@@ -133,6 +135,14 @@ unsent queue, the failed list and the counters/last error; sent history and
 idempotency keys are kept. Retention: `sent` 30 days,
 `failed` 7 days, `keys`/`events` 30 days, preview files 1 day; expired letters
 are not sent after a long pause.
+
+Storage rules for the queue: `mail/events.jsonl` is appended through
+`appendText`, moves between `outbox/`/`sending/`/`sent/`/`failed/` go through
+`movePath`, and the dev `file` transport writes `mail/preview/<id>.eml` through
+`writeTextAtomic` (the preview is UUID-named and never rewritten). Mail files
+never get a `.bak`: the backup manifest marks the outbox, its state/keys and
+the preview as `backup: false`, so a copy of a letter or an idempotency key is
+not left next to it; retention removes them on schedule.
 
 ## Configuration
 

@@ -35,7 +35,7 @@ belongs to the kernel; identity composes them into flows.
 | Login and registration | [`src/lib/identity/login/sign-in.ts`](../../src/lib/identity/login/sign-in.ts) (272), [`src/lib/identity/login/register.ts`](../../src/lib/identity/login/register.ts) (96) | `authenticateUser` (password + gates + optional inline TOTP), `rehashPassword`, `accountExists`, `registerUser`. |
 | Second factor | [`src/lib/identity/second-factor/totp.ts`](../../src/lib/identity/second-factor/totp.ts) (129), [`src/lib/identity/second-factor/verify.ts`](../../src/lib/identity/second-factor/verify.ts) (140) | `verifyTotpForLogin` (shared by the one-step and two-step paths), `verifySecondFactor` for the challenge, backup codes and the email-code path. |
 | Account | [`src/lib/identity/account/profile.ts`](../../src/lib/identity/account/profile.ts) (249), `preferences.ts` (78), `deletion.ts` (174), `service-admin.ts` (85), `delete-route.ts` (98) | Profile read/update, character order and language, account deletion (password + TOTP, no sudo), the first-service-admin constructor and the HTTP handler for `/api/auth/profile/delete`. |
-| Recovery | [`src/lib/identity/recovery/phrase.ts`](../../src/lib/identity/recovery/phrase.ts) (139), `verify.ts` (124), `reset.ts` (130), `migrate.ts` (58) | Recovery phrase set/change, phrase verification, token-based credential reset and the legacy phrase rehash. |
+| Recovery | [`src/lib/identity/recovery/phrase.ts`](../../src/lib/identity/recovery/phrase.ts) (139), `verify.ts` (124), `reset.ts` (130), `migrate.ts` (58) | Recovery phrase set/change, phrase verification, token-based credential reset and the plaintext-phrase rehash kept for compatibility. |
 | Session snapshot | [`src/lib/identity/sessions/snapshot.ts`](../../src/lib/identity/sessions/snapshot.ts) (41) | `toLocalUser`: the profile snapshot `GET /api/auth/session` returns. |
 | Sign-in gates | [`src/lib/auth/login-gates.ts`](../../src/lib/auth/login-gates.ts) (132), [`src/lib/auth/second-factor-guard.ts`](../../src/lib/auth/second-factor-guard.ts) (74) | Maintenance, registration and staff-only modes before a session exists; the second-factor requirement. |
 | Second-factor services | [`src/lib/totp-service.ts`](../../src/lib/totp-service.ts) (286), [`src/lib/email-otp-service.ts`](../../src/lib/email-otp-service.ts) (146) | TOTP enrolment, backup codes and the six-digit email code; the failure vocabulary lives in [`security/totp.ts`](../../src/lib/security/totp.ts) (kernel). |
@@ -70,7 +70,19 @@ moved from the service into `src/lib/security/totp.ts` (kernel), so
   the current password and a TOTP or backup code.
 - Passwords and the recovery phrase are scrypt hashes (ADR 0005); an old hash
   is transparently rehashed on successful sign-in. Comparisons are
-  constant-time.
+  constant-time. A plaintext recovery phrase is still accepted: it is hashed on
+  successful verification and by the startup pass (`hashLegacyRecoveryPhrases`),
+  so a copied `user.json` never contains the phrase. The legacy rehash module
+  [`recovery/migrate.ts`](../../src/lib/identity/recovery/migrate.ts) stays for
+  that compatibility.
+- `user.json` is read and written at schema 9 only. Profile 8 is converted
+  offline by `data:upgrade` (`email` → `username` when no login exists, removal
+  of `email`, `originalFirebaseId` and `migratedFrom*`, hashing a plaintext
+  recovery phrase); the runtime does not normalize or rewrite an older or newer
+  profile, and the startup preflight stops the server before maintenance when
+  one is present ([data-storage.md](../data-storage.md#data-baseline-and-the-offline-upgrade),
+  ADR 0013). Current-version profiles still get missing optional fields filled
+  at startup; credentials are never invented.
 - The second-factor challenge is a five-minute signed value; a code is verified
   server-side and consumed. Enrolment, disabling and backup codes are
   owner-only — no administrator can read or change another account's second
@@ -88,8 +100,8 @@ moved from the service into `src/lib/security/totp.ts` (kernel), so
 
 ## Consumers and dependencies
 
-The allowed dependencies are `kernel`, `mail`, `characters`, `parties` and
-`compliance`: account deletion revokes the account's share links (characters)
+The allowed dependencies are `storage`, `kernel`, `mail`, `characters`,
+`parties` and `compliance`: account deletion revokes the account's share links (characters)
 and cascades the owner's tables (parties), and the flows record the consent
 version in the compliance journal. `mail` sends the letters the flows need;
 `admin` builds on identity's profile and role, and `transfer` reads the profile
@@ -106,7 +118,7 @@ not a silent change here.
 - `npm run systems:check` lists identity as `enforced`: no import outside the
   allowed list, no deep import into its folder, new files at most 800 lines.
 - Sign-in, registration, recovery, session, sudo, 2FA and account deletion are
-  covered by `tests/unit/auth/` (7 files), `tests/unit/api/auth-*.test.ts`,
+  covered by `tests/unit/auth/` (8 files), `tests/unit/api/auth-*.test.ts`,
   `tests/unit/api/re-auth.test.ts`, `tests/unit/api/two-factor-login.test.ts`,
   `tests/unit/account-deletion.test.ts`, `tests/unit/session.test.ts`,
   `tests/unit/totp.test.ts`, `tests/unit/security/sudo.test.ts`,

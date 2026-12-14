@@ -1,7 +1,8 @@
 # Dark Heresy — 2nd Edition (`dh2`)
 
 The 2e edition as an independent game plugin: `systemId` `dh2`, `shortCode`
-`dh2e`, sheet schema v8. The folder owns its types, schema, defaults, demo,
+`dh2e`, sheet schema v9 (baseline: `manifestVersion: 3`, `pluginApi: ^2.0.0`,
+`migrations: []`). The folder owns its types, schema, defaults, demo,
 normalization, export/Excel, sheet, creation form and dictionaries; the core
 knows it only through [`plugin.json`](plugin.json) and the module in
 [`index.ts`](index.ts). The manifest, module contract and import boundaries are
@@ -55,16 +56,16 @@ The 2e module owns the rules that only exist in that edition:
   with sources and duplicates is editable
   ([`aptitudes-sheet.ts`](aptitudes-sheet.ts)).
 - **Psychic** — the block appears for characters with the Psyker elite advance
-  (or with psy data already on the sheet, so legacy sheets keep it);
-  [`psy.ts`](psy.ts) computes the rating price (200 × new rating, steps 1→10)
-  and writes a `psy-rating` journal entry. Buying «Псайкер» sets the rating to
-  1, and the Mystic role takes that advance for free. Disciplines and powers
-  are free text; the Focus Power hint shows Willpower with purchases.
+  (or with psy data already on the sheet, so a sheet that carries it keeps the
+  block); [`psy.ts`](psy.ts) computes the rating price (200 × new rating, steps
+  1→10) and writes a `psy-rating` journal entry. Buying «Псайкер» sets the
+  rating to 1, and the Mystic role takes that advance for free. Disciplines and
+  powers are free text; the Focus Power hint shows Willpower with purchases.
 - **Elite advances** — [`elite.ts`](elite.ts) lists available advances, their
   prerequisites and cost; purchase writes `elite-advance` to the journal.
   Removing the advance from the block or deleting its journal row is symmetric:
-  both drop the id and the row and return the cost to `totalExpSpent` (a legacy
-  sheet without a row loses only the id). Instant changes are a memo only; the
+  both drop the id and the row and return the cost to `totalExpSpent` (a sheet
+  without a row loses only the id). Instant changes are a memo only; the
   psy rating 1 of «Псайкер» is the exception because the Psychic block reads
   it. The memo bullets are hand-written in `elite.ts` (`eliteMemoKeys`) and
   live in the plugin's i18n, not in the generated `dh2.catalog.*` (the catalog
@@ -80,7 +81,8 @@ The 2e module owns the rules that only exist in that edition:
   Requisition target from the availability/craftsmanship tables (book p. 141).
   Influence has no advancement steps: it changes through play and GM decisions,
   so the sheet edits it with a `−/+` stepper (the edit mode also accepts a typed
-  value). Migration v7 folds old advance flags into the base value.
+  value). The baseline v9 stores the value directly; there is no runtime
+  migration.
 - **Wounds/Fate** — [`dh2e-starting-profile.ts`](dh2e-starting-profile.ts)
   shows the world range and prefills the minimum; the player enters the roll.
 
@@ -131,8 +133,16 @@ topic, not by plugin id:
 - sheet mechanics — `skill-training.test.ts`, `skill-characteristic.test.ts`,
   `inventory.test.ts`, `carry.test.ts`, `movement.test.ts`, `conditions.test.ts`,
   `experience-log.test.ts`, `bulk-editor.test.ts`;
+- party showcase and display — `party-summary.test.ts`,
+  `display-conditions.test.ts`;
 - history and dictionary labels — `history-labels.test.ts`,
-  `i18n-labels.test.ts`, `ru-labels.test.ts`.
+  `i18n-labels.test.ts`, `ru-labels.test.ts`;
+- SDK 2.0 edit mode — `section-sdk.test.ts` (static section conformance) and
+  `sdk-render.test.ts` (jsdom + RTL behaviour of a section).
+
+The plugin has no `legacy-import` and no runtime migration tests: the baseline
+format is v9 with `migrations: []`, and old files are converted by
+`npm run data:upgrade`.
 
 Visual specs live in [`tests/visual/`](tests/visual) and run with
 `npm run test:visual:plugin -- dh2`: `create-form`, `creation`, `demo`,

@@ -1,7 +1,8 @@
 # Dark Heresy — 1st Edition (`dh1`)
 
 The 1e edition as an independent game plugin: `systemId` `dh1`, `shortCode`
-`dh1e`, sheet schema v10. The folder owns its types, schema, defaults, demo,
+`dh1e`, sheet schema v11 (baseline: `manifestVersion: 3`, `pluginApi: ^2.0.0`,
+`migrations: []`). The folder owns its types, schema, defaults, demo,
 normalization, export/Excel, sheet, creation form and dictionaries; the core
 knows it only through [`plugin.json`](plugin.json) and the module in
 [`index.ts`](index.ts). The manifest, module contract and import boundaries are
@@ -22,7 +23,7 @@ sharing a switch:
 | Wealth | throne gelt and monthly income on the sheet; the "Collect salary" button adds the monthly income to the current capital | wealth hidden; Influence is the resource |
 | Requisition | not a rule | Influence + availability/craftsmanship target (`influence.ts`) |
 | Psychic | one discipline plus a power list (`psy.discipline`) | psyker-only psy rating (1→10, 200 × new rating), free-text disciplines/powers, elite advances |
-| Identity | `identity.gender`/`build`/`handedness`; legacy `identity.playerName` is not a sheet field and is dropped from export | `gender` is shown; no player name |
+| Identity | `identity.gender`/`build`/`handedness`; an old `identity.playerName` is not a sheet field and is dropped from export | `gender` is shown; no player name |
 | Creation hints | world starting profile and starting packages | aptitude choices, wound/fate ranges, Influence acquisition limit |
 
 The 2e side of each row, and the behaviour the two editions share, are
@@ -84,13 +85,17 @@ after creation — only the import review unlocks it
 ([`../shared/creation-review.ts`](../shared/creation-review.ts)), and the lock is
 a UI rule, not a server check.
 
-## Legacy fields and notes
+## Note fields carried in «Наследие»
 
-The «Наследие» notes tab carries the DH1 legacy fields: `traits`,
-`eliteAdvances`, insanity degree/trauma modifier and corruption degree/test are
-not shown by the sheet, JSON or Excel, and the workspace field inventory marks
-them `missing`. `psy.testedAgainst` deliberately stays one free-text line
-instead of the paper sheet's nine characteristic cells.
+The «Наследие» notes tab is where earlier versions moved the DH1 fields that
+the paper sheet had but the digital one does not show: `traits`,
+`eliteAdvances`, insanity degree/trauma modifier and corruption degree/test.
+They are not shown by the sheet, JSON or Excel, and the workspace field
+inventory marks them `missing`. The baseline v11 stores them only as notes;
+there is no runtime migration (`migrations: []`) and old sheet files are
+converted offline by `npm run data:upgrade`. `psy.testedAgainst` deliberately
+stays one free-text line instead of the paper sheet's nine characteristic
+cells.
 
 ## Tests
 
@@ -111,7 +116,14 @@ topic, not by plugin id:
   `carry.test.ts`, `movement.test.ts`, `conditions.test.ts`,
   `experience-log.test.ts`, `bulk-editor.test.ts`;
 - history and dictionary labels — `history-labels.test.ts`, `i18n-labels.test.ts`,
-  `ru-labels.test.ts`.
+  `ru-labels.test.ts`;
+- party showcase — `party-summary.test.ts`;
+- SDK 2.0 edit mode — `section-sdk.test.ts` (static section conformance) and
+  `sdk-render.test.ts` (jsdom + RTL behaviour of a section).
+
+The plugin has no `legacy-import` and no runtime migration tests: the baseline
+format is v11 with `migrations: []`, and old files are converted by
+`npm run data:upgrade`.
 
 Visual specs live in [`tests/visual/`](tests/visual) and run with
 `npm run test:visual:plugin -- dh1`: `create-form`, `creation`, `demo`,

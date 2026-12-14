@@ -51,6 +51,7 @@ template.
    npm run plugins:check        # manifests ↔ registry
    npm run plugins:boundaries   # import rules
    npm run plugins:conformance  # plugin contract (unit set)
+   npm run test:plugin -- mygame # edition unit tests, section-sdk and sdk-render
    npm run verify               # everything together
    ```
    The plugin appears in `/new`, `/demo`, `/admin` (per catalog/F) and its
@@ -123,16 +124,17 @@ src/games/<id>/
   normalize.ts         normalize/validate the current sheet → your type, required
   merge.ts             import merge (partial patch over an existing sheet), required
   create-form.tsx      custom creation form
-  sheet.tsx            custom sheet, forwardRef<SheetHandle>
+  sheet.tsx            custom sheet, forwardRef<SheetHandle>; saveAll = registry flush
   sheet.module.css     layout, responsive rules and @font-face
   ui.ts                optional UI slots (manifest `ui.entry`)
   slots/*.tsx          slot components/functions imported by ui.ts
-  sections/*.tsx       sheet sections and dialogs
-  assets/*             icons and images imported by the plugin (favicon)
+  sections/*.tsx       sheet sections and dialogs (editMode + useSectionDraft)
+  kit/index.ts         local sheet primitives (for example `SectionCard`); the only entry sections import
+  assets/*             icon master (`favicon.svg`), fonts and images imported by the plugin
   bulk-editor.ts       tables for /stats-editor (ui.BulkEditor)
   fonts.ts             PluginFont for ui.theme.font
   i18n/en.json, ru.json
-  tests/unit/*.test.ts plugin contract and mechanics tests
+  tests/unit/*.test.ts plugin contract, section conformance and mechanics tests
   tests/visual/*       optional Playwright specs and fixtures
 ```
 
@@ -151,18 +153,20 @@ enforces this and the `legacy` allowlist is now **empty** (see
 `@/games/plugin-host` (`'use client'`) is the only allowed way to reach host
 state from a plugin component:
 
-| Hook | Purpose |
+| Export | Purpose |
 | --- | --- |
-| `useCharacterContext()` | read/update sheets (`getCharacter`, `updateCharacter`, `addCharacter`, `deleteCharacter`, `editMode`, `setEditMode`, `hideNotes`, `shareAccess`, `isCompactView`, `isPhoneView`, `toast`, …); `editMode` defaults to `false` and is always `false` for a guest share |
-| `useSectionDraft({ source, syncKey, save, syncOnSource?, autoSaveMs? })` | section draft with autosave: syncs from a stable `source` while clean or when `syncKey` (the sheet id) changes, saves after `autoSaveMs` (default 700 ms; `0` leaves only flush and focusout), returns `{ draft, setDraft, setPatch, dirty, flush, reset }`; `flush()` runs `save` now and returns `false` when the save was refused, `reset()` returns to the last `source` |
-| `useSectionSave(active, save)` | registers an aggregate or special-case save callback in the sheet's `saveAll` while `active` is true |
-| `useSheetSaveRegistry()` | the sheet's registry `{ register, saveAll, discardAll, hasDirty }`; `register(key, { save, discard?, isDirty? })` keeps mount order; `SheetHandle.saveAll()` calls `saveAll()`; requires `SheetSaveRegistryProvider` around the sheet (the host mounts it) |
+| `useCharacterContext()` | read/update sheets (`getCharacter`, `updateCharacter`, `addCharacter`, `deleteCharacter`, `hideNotes`, `shareAccess`, `isCompactView`, `isPhoneView`, `toast`, …). `editMode`/`setEditMode` are the sheet-wide edit switch: `editMode` defaults to `false` (view), is always `false` for a guest share (`readOnly: true`, no-op setter), and the toggle is hidden when the header is read-only (guest or a disabled plugin); the mode is not remembered between visits, and `hasUnsavedChanges` is driven by the save registry, not by sections |
+| `useSectionDraft({ source, syncKey, save, syncOnSource?, autoSaveMs? })` | section draft with autosave and registration in the sheet registry: syncs from a stable `source` while clean, resets when `syncKey` (the sheet id) changes, saves after a pause (`autoSaveMs`, default `700` ms; `0` leaves only `flush` and focusout), returns `{ draft, setDraft, setPatch, dirty, flush, reset }`; `save` returning `false` keeps the draft dirty, `flush()` sends it now and returns that result, `reset()` returns to the last `source` |
+| `useSectionSave(active, save)` | registers an aggregate or special-case save callback in the sheet's `saveAll` while `active` is true (for example several drafts combined into one patch); the callback always sees the latest closure |
+| `useSheetSaveRegistry()` | the sheet's registry `{ register, saveAll, discardAll, hasDirty }`; `register(key, { save, discard?, isDirty? })` keeps mount order; `saveAll()` runs registered saves in mount order and stops on `false`; `discardAll()` resets every draft; `hasDirty()` is true when at least one draft is unsent; requires `SheetSaveRegistryProvider` and throws without it |
+| `SheetSaveRegistryProvider` | the host provider around a sheet (`CharacterProvider` for the owner, `SharedCharacterProvider` for a guest; also passed `onDirtyChange` for `hasUnsavedChanges`); listens to document `focusout` and flushes dirty drafts, and suspends autosave while the exit dialog is open |
 | `useTranslation()` | `t(key)` for the current language (always full `ns.key`) |
 | `useToast()` | host toasts |
-| `NarrativeSheet` | right-hand Sheet for `notes`/`backstory`: markdown view, smart mode (empty opens in edit), Edit/Save/Cancel inside the Sheet |
+| `NarrativeSheet` | right-hand Sheet for `notes`/`backstory`: markdown view, smart mode (empty opens in edit), Edit/Save/Cancel inside the Sheet (a modal editor, outside the sheet edit mode) |
 | `useSheetCollapse(blockId, defaultOpen?)` | open/closed preference of a sheet block, remembered in `localStorage` (`sheet-collapse:v1:<blockId>`); the first frame is expanded, the stored value is applied after mount |
-| `ConditionsList` | structured conditions list (kind/name/severity/effect/notes/source) with add/remove; the owner can also reorder rows without entering edit mode, and guest shares get no drag handles; labels come from the plugin dictionary, the shapes live in the edition types |
+| `ConditionsList` | structured conditions list (kind/name/severity/effect/notes/source) with add/remove; **Add** works in view (the click enters edit mode and creates a draft row) as well as in edit mode; the owner can reorder rows without entering edit mode; guest shares get no drag handles or Add; labels come from the plugin dictionary, the shapes live in the edition types |
 | `ExperienceLogSheet` | right-hand XP journal Sheet: rows are prepared by the plugin adapter (`label/cost/createdAt`, optional `kind` and `direction`), deletion is delegated to the plugin callback; `direction` (`award`/`spend`) adds the soft status tint and the signed amount, rows without it stay neutral |
+| `SortableRows`, `SortableRow`, `SortableItem`, `SortableDropZone` | host drag-and-drop wrappers for sheet rows (sensors, keyboard, announcements, grip handle); the plugin owns the row markup and the array it reorders |
 
 `shareAccess` is `undefined` on the owner's sheet. On `/share/<token>` it is a
 `{ notes, sheetNotes, backstory, quests }` object; the server has already
@@ -180,25 +184,230 @@ Types come from `@/games/types` / `@/games/plugin-api`; only the plugin's own
 ### Section SDK (2.0)
 
 The sheet has one edit mode (`editMode` in `CharacterContext`) and sections
-autosave their drafts; there is no `EditSaveBar` and no `showEditButtons`. A
-section:
+autosave their drafts; there is no `EditSaveBar`, no `EditSaveButton` and no
+`showEditButtons`. The sheet opens in view mode, the single toggle in the header
+(desktop/tablet) or the compact rail (phone) switches every section and the
+companion at once, and the mode is not remembered between visits.
 
-- reads `editMode`/`setEditMode` from `useCharacterContext()` and renders its
-  editable fields only in edit mode; view mode shows the values;
-- keeps its editable snapshot in `useSectionDraft`, which registers the flush
-  callback in the sheet's registry on mount;
+A section:
+
+- reads `editMode`/`setEditMode`/`readOnly` from `useCharacterContext()` and
+  renders its editable fields only in edit mode; view mode shows the values.
+  Add buttons stay visible in view (unless `readOnly`): a click in view turns
+  edit mode on and adds a draft row instead of writing to the sheet. Quick
+  actions in view (HP ±, attunement, resource ±) still write to the sheet
+  directly; in edit mode the same handlers update the draft;
+- keeps its editable snapshot in `useSectionDraft`, which registers its `flush`
+  in the sheet's registry on mount (registration does not depend on `draft`, so
+  `saveAll` keeps the mount order);
+- filters untouched new rows in `save` (an empty Add never reaches the sheet)
+  and calls `flush()` after an Add when the row would otherwise stay dirty;
+  leaving edit mode with "Discard" or with no dirty drafts calls `discardAll()`,
+  which resets drafts to `source` and removes the empty rows;
 - lets the host handle the rest: `SheetHandle.saveAll()` and the exit dialog
   call `saveAll()`, "Discard" calls `discardAll()`, and `hasDirty()` decides
   whether leaving edit mode needs the Save/Discard/Stay dialog.
 
-`useSectionSave(active, save)` stays for aggregates and special cases (sheet
-level D&D/DH drafts, the companion) that need one callback for several
-fields. `SheetSaveRegistryProvider` is mounted by the host around every sheet;
-calling `useSheetSaveRegistry` without it fails fast.
+Saving rules:
 
-A conformance check for an edition lives in `src/games/<id>/tests/unit/`: it
-asserts that editable sections use the autosaving hooks and the sheet's
-`saveAll` is backed by the registry.
+- Changing a draft schedules `save` after `autoSaveMs` (default 700 ms); a
+  series of edits coalesces into one save. `autoSaveMs: 0` disables the timer
+  and leaves only `flush()` and `focusout`.
+- The provider listens to `focusout` on the document and flushes dirty drafts
+  (including fields in portals such as popovers and sheets). It does **not**
+  run aggregate `useSectionSave` callbacks — those run on `saveAll()`.
+- `dirty` means "a local draft has not been handed to `save` yet". `save`
+  returning `false` (validation refused, conflict) keeps the draft dirty and
+  `flush()` returns `false`; retries and the queue are the job of
+  `hasPendingSaves`/`UnsavedIndicator`, not of drafts.
+- `syncKey` (the sheet id) resetting a draft clears its timer and dirty flag;
+  `source` updates are adopted only while the draft is clean (`syncOnSource`,
+  default `true`), and `reset()` always returns to the latest `source`.
+- While the exit dialog is open the registry suspends autosave
+  (`suspendAutoSave`/`resumeAutoSave`), so a timer or a blur cannot write the
+  draft before "Discard" is chosen; "Stay" resumes the pause for dirty drafts.
+  The registry also exposes `flushDirty()` (focusout) for the provider; these
+  three methods are host-internal, the public plugin facade is
+  `{ register, saveAll, discardAll, hasDirty }`.
+- `saveAll()` walks registered entries in mount order and stops at the first
+  `save` that returns `false`; `discardAll()` calls every `discard` and resets
+  `dirty`. `useSectionSave(active, save)` stays for aggregates and special
+  cases (sheet-level D&D/DH drafts, the companion) that need one callback for
+  several fields. The registry calls that callback only on `saveAll()`, not on
+  `focusout`, so the owner also commits its pending aggregate on autosave/blur
+  (the D&D sheet queues one aggregate patch and flushes it on a microtask).
+- `SheetSaveRegistryProvider` is mounted by the host in `CharacterProvider`
+  (owner) and `SharedCharacterProvider` (guest, with `readOnly: true` and
+  `editMode: false`); calling `useSheetSaveRegistry`/`useSectionSave` without it
+  fails fast.
+- The exit dialog is the host `SheetUnsavedDialog` (Save / Discard / Stay,
+  Escape = Stay). It is raised when the toggle leaves edit mode, when the
+  compact rail switches sections on a phone, and on a guarded leave (Notes,
+  Journal, Share, History); after `saveAll()`, a still-dirty registry keeps edit
+  mode open so no input is lost. Leave guards in the page and context also call
+  `SheetHandle.saveAll()` before opening modal editors or `flushSaves()` before
+  navigation. The toggle logic lives in the host-internal
+  `useEditModeControl()` (`sheet-edit-mode.tsx`), used by both the header and
+  the compact rail; it is not part of the plugin surface. Modal editors
+  (`NotesSheet`, `QuestJournalSheet`, `HouseRulesDialog`, `NarrativeSheet`) and
+  scene/table/creation screens keep their own Save/Cancel controls and are
+  outside the sheet edit mode.
+
+#### Example section
+
+```tsx
+'use client';
+
+import * as React from 'react';
+
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import {
+  useCharacterContext,
+  useSectionDraft,
+  useTranslation,
+} from '@/games/plugin-host';
+
+import { SectionCard } from '../kit';
+import type { MyItem, MySheetCharacter } from '../types';
+
+export function ItemsSection({
+  character,
+}: {
+  character: MySheetCharacter;
+}) {
+  const { updateCharacter, editMode, setEditMode, readOnly } =
+    useCharacterContext();
+  const { t } = useTranslation();
+  const { draft, setDraft, flush } = useSectionDraft({
+    source: character.items,
+    syncKey: character.id,
+    save: (items) => {
+      // An untouched Add row is not a sheet item.
+      const meaningful = items.filter((item) => item.name.trim() !== '');
+      if (sameItems(meaningful, character.items)) return;
+      updateCharacter(character.id, { items: meaningful });
+    },
+  });
+
+  const addRow = () => {
+    if (!editMode) setEditMode(true);
+    setDraft((current) => [
+      ...current,
+      { id: newId(), name: '', qty: 1 } satisfies MyItem,
+    ]);
+    // The row is empty: flush filters it and clears dirty instead of
+    // leaving an unsaved draft behind.
+    flush();
+  };
+
+  const rows = editMode ? draft : character.items;
+  return (
+    <SectionCard title={t('mygame.items')} testId="mygame-items">
+      {rows.map((item) => (
+        <div key={item.id} className="grid gap-2 sm:grid-cols-3">
+          <Input
+            aria-label={t('common.name')}
+            value={item.name}
+            readOnly={!editMode}
+            onChange={(event) =>
+              setDraft((current) =>
+                current.map((row) =>
+                  row.id === item.id
+                    ? { ...row, name: event.target.value }
+                    : row,
+                ),
+              )
+            }
+          />
+        </div>
+      ))}
+      {!readOnly && (
+        <Button variant="outline" onClick={addRow}>
+          {t('mygame.addItem')}
+        </Button>
+      )}
+    </SectionCard>
+  );
+}
+```
+
+`SectionCard` here is the plugin's local kit (`kit/ui-helpers.tsx` in the
+sandbox): a card wrapper with a title and `data-testid`, **without** edit or
+save buttons — edit mode is global, so per-block pencils and floppies are gone.
+A new game copies the sandbox `kit/` and `sections/` shape rather than the
+3,000-line sheet of an older edition.
+
+#### Conformance template
+
+An edition keeps two guards next to its other tests (the sandbox is the
+reference implementation):
+
+- `tests/unit/section-sdk.test.ts` — a static scan of `sections/*.tsx`,
+  `sheet.tsx` and `kit/*`:
+
+  ```ts
+  const allFiles = [...sectionFiles().map(read), read('sheet.tsx')];
+  it('does not contain the removed per-block API', () => {
+    for (const text of allFiles) {
+      expect(text).not.toMatch(/\bEditSaveBar\b/);
+      expect(text).not.toMatch(/\buseSheetSave\b/); // 2.0 uses useSheetSaveRegistry
+      expect(text).not.toContain('showEditButtons');
+      expect(text).not.toContain('onEditingChange');
+      expect(text).not.toContain('setHasUnsavedChanges');
+      expect(text).not.toMatch(/\bis[A-Z]\w*Editing\b/);
+      expect(text).not.toContain('edit-button');
+      expect(text).not.toContain('save-button');
+    }
+  });
+  it('editable sections read editMode and the sheet saves through the registry', () => {
+    for (const name of editableSections) {
+      expect(read(`sections/${name}`), name).toContain('editMode');
+    }
+    expect(read('sheet.tsx')).toContain('useSheetSaveRegistry');
+    expect(read('sheet.tsx')).toContain('saveAll()');
+  });
+  ```
+
+  It also asserts that Add buttons are hidden only by `readOnly` (not by
+  `editMode`) and that modal editors stay outside the rule.
+- `tests/unit/sdk-render.test.ts` — a behavioural test on jsdom + RTL
+  (`// @vitest-environment jsdom`): mount the section under the real
+  `CharacterContext`, `SheetSaveRegistryProvider` and `LanguageProvider`, then
+  check view mode has no editable fields, a quick action writes immediately in
+  view, Add in view turns edit mode on and creates a row, the autosave pause
+  writes once, `saveAll()`/`discardAll()` send or reset, and `readOnly` hides
+  Add. The shared harness is `@tests/support/sdk-dom`:
+
+  ```ts
+  // @vitest-environment jsdom
+  import { act, cleanup, renderHook } from '@testing-library/react';
+  import { afterEach, describe, expect, it, vi } from 'vitest';
+  import { useSectionDraft } from '@/hooks/use-section-draft';
+  import { registryWrapper } from '@tests/support/sdk-dom';
+
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  it('saves after the pause and clears dirty', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const save = vi.fn();
+    const { result } = renderHook(
+      () => useSectionDraft({ source: 'a', syncKey: 's1', save }),
+      { wrapper: registryWrapper() },
+    );
+    act(() => result.current.setDraft('b'));
+    expect(result.current.dirty).toBe(true);
+    act(() => vi.advanceTimersByTime(700));
+    expect(save).toHaveBeenCalledWith('b');
+    expect(result.current.dirty).toBe(false);
+  });
+  ```
+
+Host tests for the same contract live in `tests/unit/sdk-*.test.ts` and
+`tests/unit/plugin-sdk-surface.test.ts`; see [testing.md](testing.md).
 
 ## Manifest
 
@@ -243,6 +452,9 @@ Validated by `scripts/plugins/generate.mjs` (Ajv) on every generation/verify.
 
 Rules:
 
+- `manifestVersion` is the manifest format understood by the host (`3`,
+  `PLUGIN_MANIFEST_VERSION`); any other value fails generation with
+  `manifestVersion N: хост понимает 3`.
 - `id` equals the folder and the sheet `systemId`; `version` is semver.
 - `order` is the display position of an edition and must be **unique across all
   plugins**; a duplicate fails the generator (`validateCollection`), not just
@@ -326,7 +538,10 @@ Rules:
 - `normalize(raw, options)` — **required.** Idempotent normalization of the
   current sheet (coerces types, keeps values); with `options.applyDefaults` it
   also fills missing structures (import path). Every registered plugin must
-  expose it as a function (`plugins-registry.test.ts`).
+  expose it as a function (`plugins-registry.test.ts`). It does not migrate
+  older schema versions: the runtime reads the baseline only, and old files are
+  converted offline by `npm run data:upgrade`
+  ([data-storage.md](data-storage.md#data-baseline)).
 - `merge(target, source, config)` — **required.** Import merge; the host only
   checks that both sides are the same edition. Same gate as `normalize`.
 - `validate(character, issues)` — **optional.** Cross-field game invariants that
@@ -388,7 +603,10 @@ no branching on a game name is needed in the core (D11).
 The sheet itself is loaded lazily (`components.loadSheet` = dynamic import) and
 wrapped in `Suspense` + `ErrorBoundary`: a render error shows the *sheet
 unavailable* card, while the header, dialogs and JSON export keep working. The
-sheet receives `ref: SheetHandle` and must implement `saveAll()`.
+sheet receives `ref: SheetHandle` and must implement `saveAll()` as a flush of
+its save registry: `saveAll: () => registry.saveAll()`. The host calls it before
+modal editors (Notes, Journal), before guarded navigation (History, Share), and
+on a save from the exit dialog.
 
 ### Bulk editor (`/stats-editor`)
 
@@ -420,16 +638,22 @@ across columns for the save patch — the host never inspects game mechanics.
 ```tsx
 export const MySheet = React.forwardRef<SheetHandle, GameSheetProps<MyCharacter>>(
   ({ character, isCompactView, isPhoneView, activeCompactSection }, ref) => {
-    React.useImperativeHandle(ref, () => ({ saveAll }));
-    // `isCompactView` — одна колонка по кнопке в шапке: панели друг под
-    // другом, шрифт и отступы обычные. `isPhoneView` — телефонная подача:
-    // рейл, одна секция, закреплённые полосы. Скрывать соседние секции можно
-    // только по `isPhoneView`, иначе кнопка «компактный вид» на планшете и
-    // десктопе спрячет пол-листа.
+    // The sheet's saveAll is a flush of the registry: sections register their
+    // drafts and aggregates there; the host calls it on exits and modal opens.
+    const registry = useSheetSaveRegistry();
+    React.useImperativeHandle(ref, () => ({
+      saveAll: () => registry.saveAll(),
+    }));
+
+    // `isCompactView` — one column toggled from the header: panels stack,
+    // type and spacing stay normal. `isPhoneView` — the phone presentation:
+    // rail, one section per screen, pinned bands. Hide sibling sections only
+    // by `isPhoneView`; hiding by `isCompactView` would hide half the sheet in
+    // the tablet/desktop compact view.
     return (
       <div className={isCompactView ? 'is-compact' : undefined}>
         <div hidden={isPhoneView && activeCompactSection !== 'info-section'}>
-          …
+          <InfoSection character={character} />
         </div>
       </div>
     );
@@ -438,7 +662,9 @@ export const MySheet = React.forwardRef<SheetHandle, GameSheetProps<MyCharacter>
 ```
 
 Sections (`sections/*.tsx`) and accordions are ordinary React; use the host UI
-kit (`@/components/ui/*`) and `useTranslation()`.
+kit (`@/components/ui/*`), `useTranslation()`, `editMode` from the context and
+the autosaving hooks above. A section never keeps its own `saveAll` or
+imperative handle: the registry is the single list of dirty drafts.
 
 ### Local kit
 
@@ -488,10 +714,11 @@ before.
 The shipped reference plugin is also a starter catalog:
 [`src/games/sandbox/PATTERNS.md`](../src/games/sandbox/PATTERNS.md) lists twelve
 runnable patterns — sortable collection, one edit mode and section autosave
-with `saveAll`, nested entity, derived values with a manual override,
-progression journal, structured conditions, note tabs, create form, creation
-locks and import review, history labels, JSON/Excel export, mobile sheet. Each row names the file, the SDK
-capability it demonstrates, the test that guards it and how to remove it.
+with `saveAll`/`discardAll` (including empty Add rows), nested entity, derived
+values with a manual override, progression journal, structured conditions, note
+tabs, create form, creation locks and import review, history labels, JSON/Excel
+export, mobile sheet. Each row names the file, the SDK capability it
+demonstrates, the test that guards it and how to remove it.
 
 A pattern is one section file (or one small module) behind a flag in
 `capabilities.ts`, so a new game copies the folder and deletes what it does not
@@ -499,7 +726,9 @@ need instead of cutting code out of a three-thousand-line section. The index is
 code: `tests/unit/patterns.test.ts` fails when a row points at a missing file or
 a section is absent from the table. `tests/visual.json` declares the sections
 the screenshot suite must cover, so the catalog cannot silently lose a pattern's
-picture either.
+picture either. `SectionCard` in the sandbox kit is deliberately button-free:
+the edit toggle lives in the header, and the card has no per-block pencils or
+save floppies.
 
 ## i18n
 
@@ -542,6 +771,36 @@ host suites, and each line below names the file that actually checks it:
 | Every plugin declares `BulkEditor`; the `stats` tab comes first; table ids are unique and prefixed with the plugin id; every label key exists in both languages; the save patch does not mutate the sheet | `tests/unit/bulk-editor.test.ts` |
 | A copy of the reference fixture under another id passes the folder, collection, registry and module contract (the "folder + manifest is enough" promise) | `tests/unit/plugin-template.test.ts` |
 | The reference fixture itself implements the module contract | `tests/unit/example-plugin.test.ts` |
+| Manifest examples in `docs/plugin-sdk.md` and `docs/game-modules.md` are schema-valid and follow the baseline chain rule | `tests/unit/docs-manifest-examples.test.ts` |
+| The public surface is frozen: runtime/type exports of `plugin-host`/`plugin-api`/`types`, key interface members (`CharacterContextType`, `SectionDraft`, `SectionDraftOptions`, `SheetSaveRegistry`), `PLUGIN_API_VERSION`, schema and boundaries hashes | `tests/unit/plugin-sdk-surface.test.ts` + `tests/unit/fixtures/plugin-sdk-surface.json` |
+| Section SDK conformance per edition: no removed per-block API, sections read `editMode`, Add is gated only by `readOnly`, the sheet saves through the registry, modal editors are exempt | `src/games/<id>/tests/unit/section-sdk.test.ts` |
+| Behaviour of the SDK hooks/components: autosave pause, `flush`/`reset`, `save → false`, focusout, `saveAll` order and stop-on-false, `discardAll`, `hasDirty`, provider throw, `editMode` defaults/readOnly, exit dialog Save/Discard/Stay | `tests/unit/sdk-use-section-draft.test.ts`, `sdk-use-section-save.test.ts`, `sdk-registry-provider.test.ts`, `sdk-section-draft-focusout.test.ts`, `sdk-edit-mode.test.ts`, `sdk-character-context.test.ts`; render checks per edition in `src/games/<id>/tests/unit/sdk-render.test.ts` |
+
+### Public surface snapshot
+
+`tests/unit/plugin-sdk-surface.test.ts` compares the live contract with the
+committed snapshot [`tests/unit/fixtures/plugin-sdk-surface.json`](../tests/unit/fixtures/plugin-sdk-surface.json):
+
+| Frozen item | Snapshot key | Count / value |
+| --- | --- | --- |
+| Runtime exports of `@/games/plugin-host` | `hostRuntime` | 15 |
+| Runtime exports of `@/games/plugin-api` | `apiRuntime` | 12 |
+| Export names of `plugin-host.ts` (values + types) | `hostExports` | 20 |
+| Export names of `plugin-api.ts` (values + types) | `apiExports` | 54 |
+| Export names of `types.ts` | `typesExports` | 48 |
+| Export names of `plugin-api.constants.mjs` | `constantsExports` | 5 |
+| `CharacterContextType` fields | `contextFields` | 35 |
+| `SectionDraft` / `SectionDraftOptions` / `SheetSaveRegistry` members | `sectionDraftFields` / `sectionDraftOptions` / `registryMethods` | 6 / 5 / 4 |
+| `PLUGIN_API_VERSION` | assertion | `2.0.0` |
+| SHA-256 of `src/games/plugin.schema.json` | `schemaSha256` | `229cb42a804240f777832a715ed2a3d08c86cda4a3b25f8052607893383c1520` |
+| SHA-256 of `scripts/plugins/boundaries.json` | `boundariesSha256` | `8e6e741ee51149807980ec77b273ad7591e8e35da8f879e39d2810f08a5ddf76` |
+
+The test also asserts that removed 2.0 names (`EditSaveBar`, `useSheetSave`,
+`showEditButtons`, `setShowEditButtons`, `setHasUnsavedChanges`) did not come
+back. A failure is a signal to check whether the public contract really changed:
+an addition is an intentional snapshot update in the same commit, a removal or
+rename is a major change that needs the owner's decision (see
+[Versioning](#versioning)).
 
 Host-side behaviour is covered by `tests/unit/game-catalog.test.ts`
 (visibility/enabled), `games-api.test.ts` (role matrix, disabled plugin,
@@ -582,13 +841,16 @@ ones:
 | --- | --- | --- |
 | `id "x" не совпадает с именем папки "y"` | The folder name and `plugin.json#id` differ | Rename the folder or the manifest `id`; they are one `systemId` |
 | `i18n: нужна хотя бы одна из локалей en или ru (SDK 1.3)` | The `i18n` map declares only extra locales | Declare `en` and/or `ru`; extra locales are allowed on top |
-| `migrations: N шагов не помещаются в schemaVersion M` | More steps than the declared version allows | Use fewer steps or raise `schemaVersion` so the chain starts at a version >= 1 |
-| `migrations: ожидался шаг с N, найден с M` | A gap in the chain | Start at `schemaVersion` minus the step count and increment by one |
-| `migrations: шаг N должен вести в N+1` | A jump (`4 → 6`) | Split the step; each one moves exactly one version |
+| `manifestVersion 2: хост понимает 3` | The manifest still declares the 1.x format | Set `manifestVersion: 3`; see [Migration from 1.x to 2.0](#migration-from-1x-to-20) |
+| `pluginApi ^1.0.0: хост предоставляет 2.0.0` | The declared range does not include the host's Plugin API | Use `^2.0.0` (or another supported 2.x form); update `dependencies.host` as well |
+| `Неподдерживаемый диапазон pluginApi: "…"` | An unsupported range form | Use `*`, `2.0.0`, `^2.0.0`, `~2.0.0` or `>=2.0.0`; `^0.x` is rejected |
+| `migrations: N шагов не помещаются в schemaVersion M — первый шаг должен начинаться с версии >= 1` | A non-empty chain is longer than the declared version | A baseline has `migrations: []`; a future chain starts at a version >= 1, so either drop the steps or raise `schemaVersion` |
+| `migrations: ожидался шаг с N, найден с M` | A gap in a non-empty chain | The chain starts at `schemaVersion` minus the step count; the first `from` is that baseline |
+| `migrations: шаг N должен вести в N+1, а не в M` | A jump (`4 → 6`) | Split the step; each one moves exactly one version |
 | `migrations: цепочка заканчивается на N, а schemaVersion = M` | The chain and the manifest disagree | The last `to` must equal `schemaVersion` |
+| `migrations: ...` on a plugin with `migrations: []` | — | An empty chain is the normal 2.0 baseline and never triggers these errors; only a non-empty chain is validated |
 | `дублирующийся id` / `дублирующийся order` | Two plugins share an id or the display order | Make `order` unique across plugins |
 | `блок game отличается` | Editions of one `gameId` declare different `game` blocks | Copy the same `id/order/name/description` into every edition |
-| `Неподдерживаемый диапазон pluginApi: "…"` | An unsupported range form | Use `*`, `1.2.3`, `^1.2.3`, `~1.2.3` or `>=1.2.3` |
 | `<field>: файл не найден (path#export)` | An entry point points at a missing file | Fix the path; it must stay inside the plugin folder |
 | `entry.module должен содержать имя экспорта` | `entry.module` is a bare file | Write `index.ts#<id>Module` |
 | `✗ src/games/registry.generated.ts устарел` | A manifest changed without regeneration | Run `npm run plugins:generate`; the files are generated on `npm ci`, `predev`, `prebuild`, `pretest` and are not tracked in git |
@@ -699,22 +961,90 @@ and that the schema token list matches the types.
 
 ## Versioning
 
-- `manifestVersion` — the manifest format understood by the host (3).
-- `pluginApi` — compatible Plugin API range, and only in these forms: `*`,
-  exact `2.0.0`, `^2.0.0`, `~2.0.0`, `>=2.0.0`. Anything else (`>2.0.0`,
-  `<2.0.0`, `<=3.0.0`, `=2.0.0`, `2.x`, `>=2.0 <3`, `^0.x.y`) fails the
-  generation step with an explicit error instead of being reinterpreted; `^`
-  is defined for major >= 1 only, because npm's `0.x` caret means something
-  else. The check runs at generation time (`npm run plugins:check`), so an
-  unsupported range cannot reach a build. The Plugin API version is its own
-  axis: a 2.x minor is additive, a deprecation warns for at least one minor,
-  and removal happens only in a major (D56, [ADR 0012](adr/0012-plugin-sdk-2.md)).
-- `schemaVersion` — the sheet format written and read by the plugin, and its
-  baseline minimum. Bump it with a migration step when the sheet shape changes;
-  an empty `migrations` chain means the new version is the new baseline.
-- `version` — the plugin's own semver, shown in admin. It is a plugin axis:
-  any change inside the plugin folder bumps it by one minor per release, even
-  when `schemaVersion` does not change (and vice versa: a sheet-format bump
-  alone is still a plugin change). Keep the plugin's own `CHANGELOG.md` next
-  to `plugin.json`; the root changelog is for the app and the Plugin SDK. See
-  [development.md](development.md#versions-and-changelog).
+There are five separate axes; a bump on one does not move the others.
+
+| Axis | Where it lives | Current value | When it changes |
+| --- | --- | --- | --- |
+| App | `package.json#version` | `0.49.0` in the SDK 2.0 release | Owner's release rules in [development.md](development.md#versions-and-changelog) |
+| Plugin API | `PLUGIN_API_VERSION` in `src/games/plugin-api.constants.mjs`; `plugin.json#pluginApi` declares a range | `2.0.0` / `^2.0.0` | Additive export → minor; deprecation warns ≥ 1 minor; removal/rename → major (D56) |
+| Manifest format | `PLUGIN_MANIFEST_VERSION` + `plugin.schema.json` | `3` | A breaking manifest schema change increments the integer |
+| Sheet format | `plugin.json#schemaVersion` + `schema-version.ts` | baseline `4` (dnd5e), `11` (dh1), `9` (dh2), `5` (sandbox) | Only when the stored shape changes; `migrations: []` means the new version is the new baseline |
+| Plugin | `plugin.json#version` | each plugin's own semver | Any change inside `src/games/<id>/`; one minor per release |
+
+- `pluginApi` accepts only these range forms: `*`, exact `2.0.0`, `^2.0.0`,
+  `~2.0.0`, `>=2.0.0`. Anything else (`>2.0.0`, `<2.0.0`, `<=3.0.0`, `=2.0.0`,
+  `2.x`, `>=2.0 <3`, `^0.x.y`) fails generation with an explicit error instead
+  of being silently reinterpreted; `^` is defined for major >= 1 only, because
+  npm's `0.x` caret means something else. The check runs at generation time
+  (`npm run plugins:check`), so an unsupported range cannot reach a build.
+  `dependencies.host` mirrors `pluginApi`; the generator compares both.
+- `schemaVersion` is the baseline minimum the runtime reads. The baseline was
+  reached by the offline `npm run data:upgrade` ([ADR 0013](adr/0013-data-baseline.md));
+  the runtime does not migrate sheets on read or at startup. Future steps,
+  if a plugin declares them, start at `schemaVersion` minus the step count, run
+  consecutively by one and end at `schemaVersion`; an empty `migrations` chain
+  is the normal baseline and is not an error.
+- `version` is the plugin's own semver, shown in admin. Keep the plugin's own
+  `CHANGELOG.md` next to `plugin.json`; the root changelog is for the app and
+  the Plugin SDK. See [development.md](development.md#versions-and-changelog).
+
+### Version and deprecation policy (2.x)
+
+- **2.x is additive only.** Adding an export, an optional manifest field or an
+  optional hook is a minor (`2.1.0`); a new required field or changed semantics
+  is a major.
+- **Deprecate before removing.** A deprecated export or field keeps working,
+  carries a warning in the docs and `@deprecated` in its JSDoc, and stays for at
+  least one minor release before it is removed in the next major. The root
+  `CHANGELOG.md` records the deprecation and the removal.
+- **Removing, renaming or changing the semantics of a public export** requires
+  a major version and the owner's explicit decision — this is the same 2.0
+  freeze that created the snapshot. External games did not exist at 2.0, so
+  the four shipped editions and the fixture migrated in the same wave.
+- **The snapshot moves in the same commit as the contract.** Adding to the
+  public surface updates `tests/unit/fixtures/plugin-sdk-surface.json`
+  deliberately; a failing `plugin-sdk-surface.test.ts` is a stop signal, never
+  something to "fix" by weakening the assertion.
+- **The Plugin API is not the app version.** `PLUGIN_API_VERSION` is `2.0.0`
+  while the application is on `0.49.0`; a 2.1 SDK release may ship in any app
+  release. Plugin versions are a third, independent axis.
+
+### Migration from 1.x to 2.0
+
+The 2.0 wave replaced per-block editing and the 1.x legacy data surface. Only
+the current contract is accepted; nothing below keeps a compatibility shim.
+
+| 1.x | 2.0 | What to do |
+| --- | --- | --- |
+| `manifestVersion: 2`, `pluginApi: ^1.0.0` | `manifestVersion: 3`, `pluginApi: ^2.0.0` | Update both the manifest and `dependencies.host` |
+| `plugin.json#aliases`, `gameSystem`/`edition` resolver | `systemId` is the only discriminant | Drop `aliases` and the legacy fields; old sheets are converted by `data:upgrade` |
+| `migrations: [{from: 1, to: 2, …}, …]` to the old schema | `migrations: []` at the baseline; `schemaVersion` is the baseline minimum | Delete the old chain and set `schemaVersion` to the new baseline; the offline script converts old files |
+| `matchesLegacyImport` / `legacyImportName` / `convertLegacyImport`, `LegacyImportContext` | removed | Remove the legacy-import entry and context; `normalize` handles the current sheet and import shape only |
+| `showEditButtons` / `setShowEditButtons` | `editMode` / `setEditMode` | Read `editMode` from `useCharacterContext()`; the default is `false`; a guest share is always `readOnly: true` with `editMode: false` |
+| `EditSaveBar` / `EditSaveBarProps` | removed; one host toggle + `SheetUnsavedDialog` | Delete per-block edit/save bars; sections read `editMode` and save through the draft hooks |
+| `useSheetSave` | `useSectionSave(active, save)` for aggregates; `useSectionDraft` for a single draft | Move each draft to `useSectionDraft`; keep an aggregate callback only where one patch combines several drafts |
+| `useSectionDraft`: `saving`, `autoRegister` options/fields | `{source, syncKey, save, syncOnSource?, autoSaveMs?}` → `{draft, setDraft, setPatch, dirty, flush, reset}` | Registration is automatic; `autoSaveMs` defaults to `700`; `save` returning `false` keeps dirty |
+| `useSheetSaveRegistry`: old `{register, saveAll}` | `{register, saveAll, discardAll, hasDirty}` | `SheetHandle.saveAll()` calls `saveAll()`; `discardAll()` resets drafts and empty Add rows; `hasDirty()` drives the exit dialog |
+| `onEditingChange`, `setHasUnsavedChanges`, local `is*Editing` | `editMode` + registry `hasDirty` | Delete the local edit flags and callbacks; `hasUnsavedChanges` is derived from the registry |
+| section-local `SectionHandle` / `EditSaveButton` | removed (section 1.15 already dropped them) | The sheet holds the only `SheetHandle`; sections hold no ref |
+| `ConditionsList` add only in block edit | Add works in view and edit (hidden for `readOnly`) | Keep the plugin dictionary labels; the host component owns Add/Remove |
+| legacy sheet fields (`gameSystem`, DH1 `advancedPath`/`alternatePath`, `migratedFrom*`, `originalFirebaseId`, `email`, …) | removed from types, schemas, export and portable JSON | Move data into the baseline shape (`rankChoices` for DH1); export is `5.0` only |
+
+Steps for a plugin author:
+
+1. Update the manifest (`manifestVersion: 3`, `pluginApi: ^2.0.0`,
+   `migrations: []`, baseline `schemaVersion`; delete `aliases`).
+2. Remove legacy-import exports/context, legacy fields and old normalization
+   branches; keep `normalize`/`merge` for the current shape.
+3. Replace `showEditButtons`/`EditSaveBar`/`useSheetSave`/local `is*Editing` in
+   sections and the sheet with `editMode` + `useSectionDraft`; register
+   aggregates with `useSectionSave`.
+4. Make `SheetHandle.saveAll()` call `registry.saveAll()`; move Add buttons out
+   of the edit gate (hide only for `readOnly`) and filter empty rows in `save`.
+5. Update the section conformance test (`section-sdk.test.ts`), the behavioural
+   test (`sdk-render.test.ts`) and the SDK snapshot if a public export changed.
+6. Bump the plugin's own version and add a dated entry to its `CHANGELOG.md`.
+
+The four shipped editions (`dh1`, `dh2`, `dnd5e`, `sandbox`) and
+`tests/fixtures/example-plugin` are the worked examples: see their
+`section-sdk.test.ts` / `sdk-render.test.ts` and the fixture's `sheet.tsx`.

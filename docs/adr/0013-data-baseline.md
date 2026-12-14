@@ -95,39 +95,63 @@ old fields, personal data and guessing rules alive.
    upgrade removes non-derived invite and display records from `party.json`, so
    the owner reissues them; named invites and share links are untouched.
 6. **Old data is converted offline by `data:upgrade`.** A standalone Node ESM
-   script (`npm run data:upgrade -- [--dry-run|--apply]`, `--data-dir` or
-   `DCS_DATA_DIR`) converts a 0.48 data directory: dry-run is the default and
-   prints the plan, `--apply` writes after taking a full backup of the data
-   directory and refuses while `.instance.lock` is live. It walks profiles,
-   sheets in active/archive/trash and `.trash` shadows, tables (record,
-   documents, scenes, invites) and `shares.json`; it skips `.bak`, history,
-   quarantine, mail, tokens, sessions and secrets. Input is limited to the 0.48
-   versions; a sheet without `systemId` or a file below or above the supported
-   version stops the run instead of being guessed or overwritten. The only
-   exception is the frozen scene v1 converter that lives in the script. A
-   changed profile updates `updatedAt`; a changed sheet keeps a `.bak`, bumps
-   `rev` and appends a history `migration` marker; a changed scene or party
-   keeps a `.bak`, bumps `rev` and `updatedAt`. Invite and display records are
-   classified by re-deriving them (key from `DCS_INVITE_KEY`/`--invite-key` or
-   read-only from `<data-dir>/.session-secret`); without a key `--apply`
-   refuses and dry-run reports the classification problem. The run is
-   idempotent; exit codes are 0 (success or nothing to do), 2 (dry-run found
-   changes) and 1 (error or refusal).
+   script (`npm run data:upgrade -- [flags]`, `scripts/data-upgrade.mjs`, only
+   `node:*` imports) converts a 0.48 data directory. Flags: `--dry-run`
+   (default, mutually exclusive with `--apply`), `--apply`, `--data-dir DIR`
+   (default `DCS_DATA_DIR` or `./data`), `--invite-key VALUE`, `--backup-dir
+   DIR` and `--json` (machine report); `--help` lists them. Dry-run prints the
+   plan and writes nothing; `--apply` takes a full tar backup of the data
+   directory **outside** it first (parent directory by default, `--backup-dir`
+   otherwise; directory `0700`, archive `<data-dir-name>.upgrade-backup-<UTC>.tar.gz`
+   mode `0600`, `.partial` while written, `tar -tzf` integrity and non-empty
+   check; any failure stops before writing). A **live** `.instance.lock` makes
+   `--apply` refuse and is left untouched; dry-run warns and continues read-only;
+   a dead or broken lock does not block. It walks profiles, sheets in
+   active/archive/trash and `.trash` shadows, tables (record, documents,
+   scenes, invites) and `shares.json`; it skips `.bak`, history, quarantine,
+   mail, tokens, sessions, secrets, indexes, settings, state, `*.meta.json`,
+   `*.tmp` and docs/named invites/shares (checked only). Input is limited to the
+   0.48 versions; a sheet without `systemId`, a file below or above the
+   supported version, an unreadable file or a malformed record stops the run
+   instead of being guessed or overwritten. The only exception is the frozen
+   scene v1 converter that lives in the script. A changed profile updates
+   `updatedAt`; a changed sheet keeps a `.bak`, bumps `rev` and appends a
+   history `migration` marker; a changed scene or party keeps a `.bak`, bumps
+   `rev` and `updatedAt`; a file already on the baseline is a no-op. Invite and
+   display records are classified by re-deriving them: the key is `--invite-key`,
+   `DCS_INVITE_KEY`, `DCS_SESSION_SECRET` or the read-only
+   `<data-dir>/.session-secret`; a derived record is kept, an old random invite
+   or 43-character display link is cleared (with a warning when none of the
+   records matches the key). Without a key and with invite/display records
+   present, the run fails with exit 1 in both modes, before any write. The run
+   is idempotent (a second run reports no changes, takes no backup, exits 0);
+   exit codes are 0 (success or nothing to do), 2 (dry-run found changes) and 1
+   (error or refusal).
 7. **Startup preflight stops on old data.** After taking the instance lock and
-   before maintenance or reads, the server checks the minimum versions of
-   profiles, sheets, scenes and parties. Any old, newer or unknown file stops
-   the start and prints the affected files and the command
-   `npm run data:upgrade -- --dry-run`. `.bak`, history, quarantine, mail,
-   index, settings, secrets and state directories are not checked. There is no
-   root marker file; `data:upgrade --dry-run` itself is the read-only check.
+   before any maintenance, quarantine or read, the server checks the minimum
+   versions of profiles, sheets, scenes and parties in the live tree and in
+   `.trash/users`/`.trash/parties`. Any file below or above the baseline, a
+   missing or invalid version, a sheet without `systemId` or with an unknown
+   one, or an unreadable JSON file is a violation: the start is refused with a
+   message that lists the affected files, kinds, versions and expected versions
+   and prints both commands (`npm run data:upgrade -- --dry-run` and `--apply`).
+   The instance lock is released before the failure is reported and
+   `src/instrumentation.ts` exits with status 1, so old scenes/parties never
+   reach the quarantine. `.bak`, history, quarantine, mail, `shares.json`,
+   indexes, settings, secrets, state, `*.meta.json`, `*.tmp`, documents and
+   named invites are not checked. An empty/new data directory passes. There is
+   no root marker file; `data:upgrade --dry-run` itself is the read-only check
+   and the preflight only detects and reports.
 8. **Export format 5.0 is the only exchange format.** Exports write 5.0 with
    the current schema versions and without legacy fields, legacy provenance or
    the old application name. Import and the right-of-access backup work only
-   with 5.x; 2.0–4.1 files and files with the old application name are rejected
-   with a clear "re-export" message and a machine reason. There is no converter
-   for old exports: they must be re-exported before the baseline is applied.
-   The export parity manifest and the Excel workbook follow 5.0 and forbid the
-   removed fields. Right-of-access and pre-consent exports write 5.0.
+   with 5.x; 2.0–4.1 files are rejected with a clear "re-export" message and
+   `reason: unsupported_version`, the old application name with `legacy_app`,
+   another application with `foreign_app`, and a 5.x envelope carrying a
+   non-baseline sheet with `invalid_character`. There is no converter for old
+   exports: they must be re-exported before the baseline is applied. The export
+   parity manifest and the Excel workbook follow 5.0 and forbid the removed
+   fields. Right-of-access and pre-consent exports write 5.0.
 9. **Old offline tooling and its ADRs are removed.** `scripts/legacy-migration/`
    (scripts, fixtures, README), `scripts/legal/backfill-divinations.mjs` with
    `scripts/legal/lib/divination-texts.mjs` and the `legal:backfill` npm

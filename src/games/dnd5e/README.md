@@ -1,7 +1,7 @@
 # Dungeons & Dragons — 5th Edition (`dnd5e`)
 
 The D&D 5e game plugin: `systemId` `dnd5e`, `shortCode` `dnd5e`, sheet schema
-v3, `defaultStatus` `published`. The folder owns its types, schema, defaults,
+v4, `defaultStatus` `published`. The folder owns its types, schema, defaults,
 demo, normalization, export/Excel, sheet, creation form and dictionaries; the
 core knows it only through [`plugin.json`](plugin.json) and the module in
 [`index.ts`](index.ts). The manifest, module contract and import boundaries are
@@ -42,14 +42,15 @@ boons and narrative.
 - **UI slots** — all six slots (header actions and subtitle, compact nav, card
   summary, house rules dialog, bulk editor) are assembled in [`ui.ts`](ui.ts);
   the edition theme tokens and the plugin font are declared in the manifest.
-- **Schema v3** — the optional fields of the official 2014 sheet: `initiative`
-  (bonus on top of the Dexterity modifier), `spells[].prepared`,
-  `attacks[].attackBonus` and `damageType`, `treasure`, `symbol`, `allies`
-  (name + note, separate from stat-block companions) and
-  `spellcastingEntries[].class`. All are optional, so a v2 sheet stays valid.
-- **Migrations** — `1 → 2` drops the legacy `edition` field; `2 → 3` adds the
-  optional fields and canonicalises `True Neutral` → `Neutral`. Both steps are
-  idempotent.
+- **Baseline schema v4** — the optional fields of the official 2014 sheet are
+  part of the baseline format: `initiative` (bonus on top of the Dexterity
+  modifier), `spells[].prepared`, `attacks[].attackBonus` and `damageType`,
+  `treasure`, `symbol`, `allies` (name + note, separate from stat-block
+  companions) and `spellcastingEntries[].class`. The manifest declares
+  `schemaVersion: 4` and `migrations: []`; older sheet files are converted
+  offline by `npm run data:upgrade` and the runtime never migrates on read.
+  The sheet is identified by `systemId` only — there is no `edition` or
+  `gameSystem` field.
 - **House rules and free text** — conditions (the 14 appendix conditions),
   concentration and temporary effects stay free text (`hpTracking`, notes); the
   sheet does not impose a structured condition list. A long rest applies the
@@ -73,16 +74,22 @@ with `npm run test:plugin -- dnd5e` (or the whole `npm test`):
   the bulk-editor tabs;
 - `creation.test.ts` — edition-specific sheet fields in the creation defaults
   (spells, saves, spellcasting entries, divine boons);
-- `legacy.test.ts` — legacy `gameSystem` aliases resolved through
-  `plugin.json#aliases`;
+- `form-values.test.ts` — form string-to-number helpers behind the creation and
+  sheet inputs;
 - `bulk-editor.test.ts` — the ability-score and vitals tables behind
   `/stats-editor`;
 - `derive.test.ts` — PHB formulas: modifiers, proficiency bonus, experience,
   expertise, saves, spell DC/attack, hit dice;
+- `progression-rules.test.ts` — multiclass toggle and level rules;
 - `rest.test.ts` — long-rest effects and the half Hit Dice allowance;
 - `invariants.test.ts` — the `validate` hook (multiclass, expertise);
 - `normalize.test.ts` — start/save normalization does not invent new fields;
-- `schema-v3.test.ts` — the optional v3 fields, migration and export;
+- `schema-v4.test.ts` — the baseline v4 fields, schema and export;
+- `section-sdk.test.ts` — section conformance for the unified edit mode (no
+  per-block edit/save API, Add gated only by `readOnly`, save through the
+  registry, modal dialogs exempt);
+- `sdk-render.test.ts` — jsdom + RTL behaviour of a section: view without
+  inputs, Add in view, autosave/`saveAll`/`discardAll`, `readOnly`;
 - `i18n-labels.test.ts` — the dictionary-usage guard: unused keys, every
   literal key in both locales, boon pairs and no English spell names in RU.
 

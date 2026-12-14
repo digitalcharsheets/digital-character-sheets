@@ -46,9 +46,10 @@ and a backup carries `archivedCharacters`.
   `backup` exports; `archivedCharacterCount` is present when a backup carries
   archived sheets.
 
-Exports always write the `Digital Character Sheets` application name. The old
-pre-rename name (`DigitalCharsheets-qwen`) and older format versions are not
-accepted on import.
+Exports always write the `Digital Character Sheets` application name and
+format version `5.0`. The old pre-rename name (`DigitalCharsheets-qwen`) and
+older format versions are rejected on import with a machine `reason` (see
+[Import rules](#import-rules)).
 
 ## Tables
 
@@ -84,8 +85,7 @@ loot are data and travel with the file.
 - Full backup: `dcs_backup_<login>_<YYYY-MM-DD>.json`
 - Excel: `dcs_character_<name>_<YYYY-MM-DD>.xlsx`
 
-Backups made before 4.0 used `dcs_characters_all_<login>_<date>.json`. The
-file name is not part of the format: import validates the content only.
+The file name is not part of the format: import validates the content only.
 
 ## Excel export
 
@@ -106,20 +106,34 @@ The sheet is named after the character.
 
 ## Import rules
 
-The user-facing import accepts only the `dcs-export` format and validates
-`appName`, `format`, version, `kind`, the payload fields and the counts.
+The user-facing import (`POST /api/import`, and the dialog client-side)
+accepts only the `dcs-export` format of major version 5 and validates
+`appName`, `format`, version, `kind`, the payload fields and the counts. Every
+refusal returns a machine `reason`; the UI translates it through
+`io.importError*`. There is no converter for old exports.
+
+| File | `reason` | Result |
+| --- | --- | --- |
+| `dcs-export` **5.x** with baseline sheets, a table or a backup | — | Imported: characters first, then owner tables with grants mapped to the new sheet ids. |
+| `dcs-export` **2.0–4.1** with the current app name | `unsupported_version` | Rejected with a "re-export" message: the owner re-exports from the older build before the baseline. |
+| Any version with the old app name `DigitalCharsheets-qwen` | `legacy_app` | Rejected with a "re-export" message. |
+| Another `appName` | `foreign_app` | Rejected as another application's file. |
+| Another `format` value | `foreign_format` | Rejected as an unknown format. |
+| Bare arrays, bare characters, v1 envelopes or non-object JSON | `bad_format` / `no_metadata` | Rejected with a "re-export" message. |
+| No `version` / another major / unknown `kind` | `no_version` / `unsupported_version` / `no_kind` | Rejected with a machine `reason`. |
+| A **5.0** envelope whose sheet is not on the current `schemaVersion` (or has an unknown `systemId`) | `invalid_character` | Rejected: a baseline envelope must carry baseline sheets; re-export from the current build. |
+| Empty payload or missing/wrong `character`/`characters`/`table` | `missing_character` / `missing_characters` / `missing_table` / `invalid_table` / `empty` | Rejected. |
 
 - **5.x** natively: character, table and backup, including scenes and archived
   sheets. The baseline data versions are `schemaVersion` 4 for `dnd5e`, 11 for
-  `dh1` and 9 for `dh2`; a file with an older sheet version is rejected.
-- **2.0–4.1** and the old application name are rejected with a clear
-  "re-export" message and a machine `reason`; there is no converter for old
-  exports. Their owners re-export from the older build before the baseline.
-- bare arrays, bare characters, v1 envelopes and other apps are rejected with
-  the same re-export message.
-
-Unknown `kind` or a newer major version is rejected with a machine `reason`
-code; the UI translates it through `io.importError*`.
+  `dh1`, 9 for `dh2` and 5 for `sandbox`; the import runs the same current
+  version rules as the runtime and rejects an older sheet version.
+- Older exports keep their removed fields (`gameSystem`, `advancedPath`,
+  `alternatePath`, migration provenance, the old `email`), which the baseline
+  no longer accepts; re-exporting is the only path. A `5.0` file cannot smuggle
+  those fields back: the legacy-field filter removes them on every boundary
+  (JSON, backup, Excel, right of access, import and the fallback of a removed
+  plugin), and the export manifest treats them as forbidden keys.
 
 A table file is validated by the same parser the import uses. Unknown fields
 are reported as warnings instead of being dropped silently; scenes are
@@ -155,12 +169,15 @@ sheet's SB+TB and inventory.
 
 Dark Heresy exports also carry `conditions` (the structured disorder/
 defilement/mutation/rudiment list) in JSON; the Excel section shows them as a
-small `name`/`kind`/`effect`/`source` table. Older exports without the field
-import fine and get an empty list.
+small `name`/`kind`/`effect`/`source` table. The field is optional, so a 5.x
+sheet without it imports with an empty list.
 
-The portable shape drops the owner id, legacy provenance and service fields;
-the owner is taken from the current session on import, and `rev`/`userId` are
-not portable.
+The portable shape drops the owner id, legacy provenance (`migratedFrom*`,
+`originalFirebaseId`) and service fields; the owner is taken from the current
+session on import, and `rev`/`userId` are not portable. `gameSystem` and the
+DH1 `advancedPath`/`alternatePath` fields are not exported either:
+`systemId` is the only edition discriminant and `rankChoices` is the only
+stored DH1 path choice.
 
 ## Right of access
 
@@ -196,11 +213,18 @@ own origin, so the CSP (`script-src 'self'`) needs no exception. Measured on
 - [`src/lib/export-shared.ts`](../src/lib/export-shared.ts) — envelope
   constants and builders without browser APIs (also used by the server).
 - [`src/lib/export-utils.ts`](../src/lib/export-utils.ts) — envelope assembly
-  for the client, import parsing and validation, file names and the Excel
-  workbook writer.
+  for the client, file names and the Excel workbook writer.
+- [`src/lib/export-parse.ts`](../src/lib/export-parse.ts) — the strict envelope
+  parser and the machine `reason` codes; used by the client dialog and by the
+  import route.
+- [`src/lib/export-legacy.ts`](../src/lib/export-legacy.ts) — the legacy-field
+  filter applied at every export/import boundary.
 - [`src/lib/transfer/index.ts`](../src/lib/transfer/index.ts) — the system entry
   (server); [`src/lib/transfer/shared.ts`](../src/lib/transfer/shared.ts) — the
   client-safe part.
+- [`src/lib/transfer/import-service.ts`](../src/lib/transfer/import-service.ts)
+  — the server import: creates characters, then owner tables with mapped
+  grants, and reports warnings.
 - [`src/lib/portable-table.ts`](../src/lib/portable-table.ts) — portable table
   shape, owner-only sanitizer and import validation; imported through
   `@/lib/transfer/shared`.
@@ -208,10 +232,12 @@ own origin, so the CSP (`script-src 'self'`) needs no exception. Measured on
   — parity manifest of the 5.0 format: entities and fields that must be in the
   file (`backup`, `table`, `settings`, `grant`, `doc`, `session`, `scene`,
   `sceneToken`, `character`) and the explicit exclusions (account uid, member
-  ids, invites, display token, credentials, legacy fields) with reasons and
-  policy references. `tests/unit/export-completeness.test.ts` enforces it as a
-  ratchet: a new envelope/table/scene key without a manifest entry fails, and a
-  forbidden (legacy or private) key anywhere in the export fails.
+  ids, invites, display token, credentials, and the `legacy-fields` exclusion
+  for `gameSystem`, `advancedPath`, `alternatePath`, migration provenance and
+  the old `email`) with reasons and policy references.
+  `tests/unit/export-completeness.test.ts` enforces it as a ratchet: a new
+  envelope/table/scene key without a manifest entry fails, and a forbidden
+  (legacy or private) key anywhere in the export fails.
 - [`src/games/dnd5e/export.ts`](../src/games/dnd5e/export.ts),
   [`src/games/dh1/export.ts`](../src/games/dh1/export.ts),
   [`src/games/dh2/export.ts`](../src/games/dh2/export.ts) — JSON field
@@ -234,5 +260,10 @@ own origin, so the CSP (`script-src 'self'`) needs no exception. Measured on
 ## Related
 
 - [api.md](api.md) — `GET /api/export` and `POST /api/import`
-- [data-storage.md](data-storage.md) — on-disk character format
+- [data-storage.md](data-storage.md) — on-disk character format and the data
+  baseline
+- [deployment.md](deployment.md#upgrades) — converting a 0.48 data directory
+  before the upgrade
+- [ADR 0013](adr/0013-data-baseline.md) — export 5.0 and the rejected legacy
+  formats
 - [parties.md](parties.md) — tables, grants and documents

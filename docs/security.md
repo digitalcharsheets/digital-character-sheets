@@ -81,7 +81,7 @@ src/lib (session, storage, auth)    ← path and format validation
 | Guessed or leaked share link replayed after revoke, expiry, block or account deletion | The link is a 256-bit token stored only as SHA-256; every open re-checks expiry, the owner profile and the block state; deleting a sheet/account revokes the record ([`src/lib/shares.ts`](../src/lib/shares.ts)) |
 | Share page leaking the owner, a denied section or becoming editable | The public page derives the owner from the token, strips denied content, `userId`/`__*`, has no public write API, and renders through a no-op read-only context |
 | Cross-site scripting and framing | CSP, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, no third-party image optimizer |
-| Import route abused to create accounts or take over another account's data | The old Firestore importer is removed (`GET /api/import` answers `405`); the JSON import is authenticated, takes the owner from the session, accepts only 5.x exports, creates only the caller's data with new ids, and never writes an id or path from the file (invariant 18) |
+| Import route abused to create accounts or take over another account's data | The import is authenticated (`GET /api/import` answers `405`), takes the owner from the session, accepts only 5.x exports (older formats and the old application name are refused with a machine `reason`; the old offline importer and `scripts/legacy-migration` are removed), creates only the caller's data with new ids, and never writes an id or path from the file (invariant 18) |
 | An oversized import exhausting memory | The request body is capped at 20 MiB and a table file at 8 MiB before parsing; larger files get `413 payload_too_large`, no truncation |
 | Oversized or malformed JSON breaking a sheet | Module schema validation on write, request body limit |
 | Read or modify a party/sheet by guessing `partyId`/`memberId` | Every party route starts with the session, then membership (`404`, not `403`), then role/grant; responses carry member ids, never uid |
@@ -199,8 +199,9 @@ src/lib (session, storage, auth)    ← path and format validation
 
 18. **An import creates only the importer's own data, with new ids.** The
     authenticated `POST /api/import` takes the owner from the session, never
-    from the file; sheet ids, `partyId`, document ids and `rev` counters are
-    regenerated, so a file cannot address another account's sheet or party.
+    from the file; it accepts only 5.x exports whose sheets are on the baseline
+    version, and it regenerates sheet ids, `partyId`, document ids and `rev`
+    counters, so a file cannot address another account's sheet or party.
     Grants are restored only through the old→new character map built by the same
     import; unresolved refs become warnings, and invite hashes, display tokens
     and other members are not imported at all
@@ -531,9 +532,11 @@ If an account may be compromised:
    rotate both kinds of credentials; the hashes are salted `scrypt`, so they
    cannot be used directly, but user e-mails are exposed.
 
-Startup logs report password-hash and recovery-phrase re-hashing and any
-repair of a current-version sheet; anything unexpected there is worth reading
-after an upgrade.
+Startup logs report the data baseline preflight, recovery-phrase hashing and
+any repair of a current-version sheet; password hashes are re-hashed on
+successful sign-in, not at startup, and the offline `data:upgrade` prints its
+own report. Anything unexpected in those logs is worth reading after an
+upgrade.
 
 ## Data directory privacy
 

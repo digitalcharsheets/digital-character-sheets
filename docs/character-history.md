@@ -13,9 +13,10 @@ not a backup and not a rollback mechanism.
 
 - A successful `PUT /api/characters/{id}` produces a revision with structured
   changes: field path, before, after, added/removed values.
-- Creating a sheet writes a `create` marker; a startup repair or the offline
-  `data:upgrade` writes a `migration` marker when it rewrites a sheet. Markers
-  have no field diff.
+- Creating a sheet writes a `create` marker; the offline `data:upgrade` writes
+  a `migration` marker when it rewrites a sheet (the 0.48 → 0.49 baseline
+  conversion). A startup repair or derived-value recalculation bumps `rev` and
+  keeps a `.bak` without adding a history entry. Markers have no field diff.
 - Empty saves and writes rejected by the stale `__page`/`__seq` guard produce
   nothing.
 - Arrays of objects (inventory, spells, quests, companions) are compared by a

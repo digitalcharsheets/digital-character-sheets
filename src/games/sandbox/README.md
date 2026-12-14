@@ -11,8 +11,13 @@ contract and SDK are in [plugin-sdk.md](../../../docs/plugin-sdk.md).
 
 ## What it demonstrates
 
-- its own schema, defaults, demo, export/Excel and i18n (`sandbox.*` keys in
-  its own dictionaries);
+- the SDK 2.0 edit mode: the sheet opens in view, a single host toggle switches
+  all sections and the companion, and sections autosave through
+  `useSectionDraft` + the sheet registry (`useSheetSaveRegistry`); the sandbox
+  `SectionCard` has no per-block pencils or save buttons, Add works in view, and
+  empty Add rows are filtered before they reach the sheet;
+- its own schema (baseline v5, `migrations: []`), defaults, demo, export/Excel
+  and i18n (`sandbox.*` keys in its own dictionaries);
 - all optional SDK branches: `derive`/`derived`, `import.normalize`/`merge`,
   `history` and a nested companion
   ([`findEmbedded`/`updateEmbedded`](embedded.ts));
@@ -30,10 +35,11 @@ contract and SDK are in [plugin-sdk.md](../../../docs/plugin-sdk.md).
 ## Patterns
 
 [`PATTERNS.md`](PATTERNS.md) indexes the transferable patterns (collection with
-drag reordering, section save and `saveAll`, nested entity, derived values with
-a manual override, progression journal, structured conditions, note tabs, create
-form, creation locks, history labels, export, mobile sheet), one file each. The
-catalog is kept in sync with the code by
+drag reordering, one edit mode and section autosave with
+`saveAll`/`discardAll`, nested entity, derived values with a manual override,
+progression journal, structured conditions, note tabs, create form, creation
+locks, history labels, export, mobile sheet), one file each. The catalog is
+kept in sync with the code by
 [`tests/unit/patterns.test.ts`](tests/unit/patterns.test.ts), and the screenshot
 matrix in [`tests/visual.json`](tests/visual.json) states the coverage the
 naming gate requires.
@@ -48,16 +54,23 @@ starting point (`npm run plugins:scaffold` copies it).
 
 ## Tests
 
-Unit tests live in [`tests/unit/`](tests/unit) and run from the repository root
-with `npm run test:plugin -- sandbox` (or the whole `npm test`):
+Unit tests live in [`tests/unit/`](tests/unit) (17 files) and run from the
+repository root with `npm run test:plugin -- sandbox` (or the whole `npm test`):
 
 - contract and layout — `module.test.ts`, `contract.test.ts`,
   `section-contract.test.ts`, `patterns.test.ts`;
+- SDK 2.0 edit mode — `section-sdk.test.ts` (static section conformance) and
+  `sdk-render.test.ts` (jsdom + RTL: view without inputs, Add in view, empty Add
+  filtered, autosave/`saveAll`/`discardAll`, `readOnly`);
 - creation and locks — `creation.test.ts`, `field-policy.test.ts`;
 - mechanics — `derive.test.ts`, `export.test.ts`, `history.test.ts`,
   `narrative.test.ts`, `progression.test.ts`, `conditions.test.ts`,
   `collections.test.ts`, `embedded.test.ts`;
 - dictionary labels — `i18n-labels.test.ts`.
+
+The package has no `legacy-import` and no runtime migration tests: the sheet
+format is the baseline v5 (`migrations: []`); older sandbox sheets are converted
+offline by `npm run data:upgrade`.
 
 The plugin has one visual spec,
 [`tests/visual/sheet.visual.spec.ts`](tests/visual/sheet.visual.spec.ts), run

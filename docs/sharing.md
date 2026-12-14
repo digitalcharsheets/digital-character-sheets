@@ -17,7 +17,10 @@ sections the guest may see.
 - The token is a bearer credential: anyone with the URL can view the sheet.
 - The token is 32 random bytes (43 base64url characters). Only its SHA-256 is
   stored in `<data-dir>/shares.json` (schema v1; the reader requires
-  `version: 1`).
+  `version: 1`). The registry is written with `{ backup: true }`, so one
+  `shares.json.bak` copy of the previous registry (hashes only) is kept; the
+  app never reads it, and restoring it manually can revive a just-revoked hash
+  until it expires or is revoked again.
 - The token is returned **once** by `POST /api/characters/{id}/share`. It cannot
   be recovered later; if it is lost, issue a new link (the old one stops
   working).
@@ -152,7 +155,9 @@ sheet removes access; the owner still controls the log from
 ## Related
 
 - [api.md](api.md) — endpoint table and status codes
-- [data-storage.md](data-storage.md) — `shares.json` and cleanup rules
+- [data-storage.md](data-storage.md) — `shares.json`, its `.bak` and cleanup
+  rules
+- [storage.md](storage.md#backups) — backup policy and the `.bak` manifest
 - [security.md](security.md) — threat model and invariants
 - [`src/lib/shares.ts`](../src/lib/shares.ts) — token store
 - [`src/lib/share-permissions.ts`](../src/lib/share-permissions.ts) — permission keys and defaults

@@ -14,11 +14,12 @@ of them touch your real `./data` directory.
 
 | Type | Runner | Location | In `npm run verify` | Time¹ |
 | --- | --- | --- | --- | --- |
-| Unit (host) | Vitest, Node | `tests/unit/**/*.test.ts` | yes | ~3 min |
-| Unit (plugin) | Vitest, same run | `src/games/<id>/tests/unit/*.test.ts` | yes | ~1 min |
-| Integration (mail) | Vitest + loopback SMTP | `tests/integration/*.test.ts` | yes | ~15 s |
+| Unit + component (host) | Vitest, Node; jsdom for files with the pragma | `tests/unit/**/*.test.ts` (319 files / 2473 tests; + the fixture test) | yes | ~5 min |
+| Unit + component (plugin) | Vitest, same run | `src/games/<id>/tests/unit/*.test.ts` (100 files / 603 tests: 601 passed + 2 skipped) | yes | ~2–4 min |
+| Data upgrade and preflight | Vitest, Node, temporary data dirs | `tests/unit/data-upgrade-*.test.ts`, `data-baseline.test.ts`, `preflight.test.ts` | yes | part of the host unit run |
+| Integration (mail) | Vitest + loopback SMTP | `tests/integration/*.test.ts` (3 files / 6 tests) | yes | ~15 s |
 | HTTP smoke | `scripts/smoke.mjs` | against a built server | yes | ~10 s |
-| Visual regression | Playwright, 6 projects | `tests/visual/*.spec.ts`, `src/games/<id>/tests/visual/*.visual.spec.ts` | no | ~16 min full, ~3.5 min `@fast` |
+| Visual regression | Playwright, 6 projects | `tests/visual/*.spec.ts`, `src/games/<id>/tests/visual/*.visual.spec.ts` (31 specs, 389 PNG baselines) | no | ~15–20 min full, ~3.5–6 min `@fast` |
 | Performance (`@perf`) | Playwright | `tests/perf/*.spec.ts` | no | — |
 | Load / race | autocannon / HTTP runner | `scripts/load.mjs`, `scripts/race.mjs` | no | — |
 | Benchmarks | Vitest bench | `tests/bench/*.bench.ts` | no | — |
@@ -28,6 +29,12 @@ of them touch your real `./data` directory.
 see [development.md](development.md#how-long-checks-take) for the command table
 and for the subsets (`test:host`, `test:games`, `test:integration`,
 `test:visual:host`, `test:visual:games`).
+
+Component tests are part of the unit layer, not a separate run: a file opts into
+`jsdom` with the pragma `// @vitest-environment jsdom` and uses
+`@testing-library/react`; every other file stays in the Node environment. They
+live in `tests/unit/sdk-*.test.ts` and `src/games/<id>/tests/unit/sdk-render.test.ts`
+(see [Test kit](#test-kit)).
 
 ## Commands
 
@@ -43,9 +50,13 @@ npm run systems:check       # system boundaries (imports, cycles) and file budge
 npm run plugins:layout      # plugin folder skeleton and test naming
 npm run plugins:conformance # manifest ↔ module contract for every plugin
 npm run deadcode:check      # dead exports / files without importers
-npm run raw-writes:check    # raw fs writes outside the storage system
+npm run raw-writes:check    # raw fs writes outside the storage system (allowlist is empty)
 npm run deps:check          # unused/undeclared packages and binaries (knip)
 npm run assets:check        # dead public assets and CSS classes
+npm run data:upgrade -- --dry-run  # offline data check (0.48 → baseline); writes only with --apply
+npm run data:upgrade -- --help     # flags, conversions, skipped files and exit codes
+npm run docs:check          # docs meta matches the map in docs/README.md (a verify step)
+npm run docs:generate       # regenerate docs/meta.json and docs/adr/meta.json from the map
 npm run verify              # full pre-deploy gate
 npm run test:visual         # Playwright screenshot regression (full)
 npm run test:visual:full    # explicit alias for the full visual run
@@ -71,8 +82,13 @@ The full visual run (~19 min with the build) and the full `npm run verify`
 
 - unit tests of the touched area — `npm run test:changed`, or one plugin with
   `npm run test:plugin -- dh1`;
-- backend/docs only — `npm test` plus `npm run docs:check`; `npm run verify --
-  --skip-build --skip-smoke` for the whole static gate without build/smoke;
+- backend/docs only — `npm test` plus `npm run docs:check` and
+  `npx vitest run tests/unit/docs-*.test.ts`; `npm run verify -- --skip-build
+  --skip-smoke` for the whole static gate without build/smoke;
+- data baseline — `npm run data:upgrade -- --dry-run` against the data dir
+  (read-only report), or `npx vitest run tests/unit/data-upgrade-*.test.ts
+  tests/unit/data-baseline.test.ts tests/unit/preflight.test.ts`; tests always
+  use temporary data dirs;
 - UI — `npm run test:visual:fast -- --skip-build`, or one plugin with
   `npm run test:visual:plugin -- dh1 --skip-build`, or one project with
   `--project=desktop` / `--project=mobile`;
@@ -82,8 +98,8 @@ The full visual run (~19 min with the build) and the full `npm run verify`
 
 ## Test kit
 
-Shared helpers live in `tests/support/` (21 modules; the package index
-re-exports only the four below, the rest are imported by subpath such as
+Shared helpers live in `tests/support/` (35 files; the package index re-exports
+only the four below, the rest are imported by subpath such as
 `@tests/support/mail-smtp`). The alias `@tests/*` is declared in
 `tsconfig.json` and `vitest.config.ts`:
 
@@ -97,6 +113,26 @@ re-exports only the four below, the rest are imported by subpath such as
 - `server-storage.ts` — `createUserFolder()`, `userFolderExists()`,
   `saveCharactersToServer()`: file-level fixtures for storage tests (production
   code writes sheets through the API routes, not through these helpers).
+
+The component and data-baseline layers add their own harnesses:
+
+- `setup.ts` — Vitest `setupFiles`: imports `@testing-library/jest-dom/vitest`
+  (the DOM matchers; safe in Node because tests without the jsdom pragma never
+  call them) and installs the `FileReader` polyfill used by import tests.
+- `sdk-dom.ts` — the jsdom + RTL harness for SDK tests: `registryWrapper(handle?)`
+  wraps a hook under the real `SheetSaveRegistryProvider`, `createRegistryHandle`
+  + `RegistryCapture`/`captureInto` expose the store for direct `saveAll`/
+  `discardAll` calls, and `sectionCharacterContext(overrides)` builds the minimal
+  `CharacterContext` slice a section reads (`editMode`, `setEditMode`, `readOnly`,
+  `hideNotes`, `updateCharacter`). The full `CharacterProvider` pulls auth, the
+  network and the router, so section tests use that slice.
+- `data-upgrade-fixtures.ts` — temporary workspaces for `data:upgrade`: 0.48
+  profiles/sheets/scenes/parties/docs/invites/shares, deterministic
+  invite/display keys, `runUpgradeJson` (child process + JSON report) and
+  `snapshotTree`; `preflight-fixtures.ts` — minimal data-dir files and a tree
+  snapshot for the startup preflight.
+- `plugin-generator.ts` — loads `scripts/plugins/generate.mjs` once for tests
+  that validate manifests/examples; `cleanupTempDirs` removes temporary dirs.
 
 Game plugins carry their own tests next to the code:
 
@@ -140,7 +176,7 @@ the remaining id/name literals in `tests/unit`, `tests/visual` and
 ## Test layout
 
 Host unit tests are split by domain: `tests/unit/api/`, `auth/`,
-`characters/`, `admin/`, `export/`, `games/`, `mail/`, `security/`,
+`characters/`, `admin/`, `export/`, `games/`, `mail/`, `scene/`, `security/`,
 `settings/`; the rest live in the root of `tests/unit/`. `tests/integration/`
 is a separate layer (see below) and follows its own rules. A file must stay
 within **400 lines**: a 1,500-line `api-routes.test.ts` hides which route broke
@@ -178,12 +214,31 @@ discovers plugins by `src/games/*/plugin.json` — there is no file list in
   through the same generator, so a folder + manifest is still enough.
 
 The rest of the contract lives in sibling host suites, not in this file:
-entry points, `order`/`defaultStatus` and the baseline migration chain —
-`plugins-registry.test.ts`; the exact slot set — `plugin-slots.test.ts`;
-`BulkEditor` — `bulk-editor.test.ts`; a renamed copy of the fixture under
-another id — `plugin-template.test.ts`; byte-for-byte drift of the generated
-files — `npm run plugins:check`. The full mapping is in
+entry points, `order`/`defaultStatus` and the baseline chain semantics
+(`migrations: []` is valid; a non-empty chain starts at `schemaVersion` minus
+its step count) — `plugins-registry.test.ts`; the exact slot set —
+`plugin-slots.test.ts`; `BulkEditor` — `bulk-editor.test.ts`; a renamed copy of
+the fixture under another id — `plugin-template.test.ts`; byte-for-byte drift of
+the generated files — `npm run plugins:check`; manifest examples in the docs —
+`docs-manifest-examples.test.ts`. The full mapping is in
 [`plugin-sdk.md`](plugin-sdk.md#tests-conformance).
+
+The SDK 2.0 surface has its own frozen snapshot:
+`tests/unit/plugin-sdk-surface.test.ts` compares the live exports and key
+interface members of `plugin-host`, `plugin-api`, `types` and
+`plugin-api.constants.mjs`, `PLUGIN_API_VERSION`, and the SHA-256 of
+`plugin.schema.json` and `scripts/plugins/boundaries.json` with
+`tests/unit/fixtures/plugin-sdk-surface.json`. An intentional public addition
+updates the snapshot in the same commit; a removal or rename fails the test
+until it is treated as a major change. The counts and hashes are listed in
+[`plugin-sdk.md`](plugin-sdk.md#public-surface-snapshot).
+
+Each edition also carries `section-sdk.test.ts` (static section conformance:
+no `EditSaveBar`/`useSheetSave`/`showEditButtons`/`onEditingChange`, sections
+read `editMode`, Add is gated only by `readOnly`, the sheet saves through the
+registry, modal editors are exempt) and `sdk-render.test.ts` (behaviour on
+jsdom + RTL). Host-side behaviour of the hooks, provider and exit dialog is
+covered by `tests/unit/sdk-*.test.ts`.
 
 Plugin-specific checks (bulk-editor table columns, custom slots) belong in
 `src/games/<id>/tests/`; the dedicated host suites for them remain part of
@@ -191,11 +246,17 @@ Plugin-specific checks (bulk-editor table columns, custom slots) belong in
 
 ## Unit tests
 
-- Runner: Vitest, Node environment. It picks up `tests/**/*.test.ts` (host) and
+- Runner: Vitest. The default environment is Node; a file opts into `jsdom`
+  with `// @vitest-environment jsdom` at the top (component tests only), and
+  every other file stays in Node. It picks up `tests/**/*.test.ts` (host) and
   `src/games/*/tests/**/*.test.ts` (plugins); Playwright specs are not part of
-  this run.
+  this run. `.test.tsx` is not used: component tests use `createElement` or
+  plain JSX in `.test.ts` so the layout/config gates do not change.
 - They create a temporary data directory (`DCS_DATA_DIR`) per test and remove it
-  afterwards; they never read or write the real data directory.
+  afterwards; they never read or write the real data directory. `data:upgrade`
+  and preflight tests build a 0.48 or baseline workspace through
+  `@tests/support/data-upgrade-fixtures` / `preflight-fixtures` and compare a
+  tree snapshot before and after; `data/` is never touched.
 - `tests/unit/ui-kit.test.ts` is the palette gate: production `src/`
   must not contain Tailwind palette classes, literal `hex`/`rgb()`/`hsl()`
   colours or the strong `text-destructive`. Standalone files (error page,
@@ -205,24 +266,42 @@ Plugin-specific checks (bulk-editor table columns, custom slots) belong in
   `Request`; no HTTP server is started.
 - Covered areas: auth and profile updates, account deletion, recovery, file
   storage/locks/atomic writes, the character schema baseline (current versions
-  are accepted, older sheets are refused), skill characteristics (field +
+  are accepted, older sheets are refused), **offline `data:upgrade`**
+  (dry-run/apply, backup, instance lock, version gates, `.trash`, skips,
+  conversions, idempotency) and the **startup preflight** (older/newer/unknown
+  files, clean data dir, no side effects), skill characteristics (field +
   old-name suffix), condition kinds including `implant`/`blessing`,
   export/import 5.0 (old 2.0–4.1 envelopes and the old application name are
-  rejected with a re-export message)
-  (JSON and Excel), the game registry/module contract, game catalog visibility
-  and module-access matrix, translations parity and hardcoded-UI checks, unused
-  dictionary keys per edition,
-  OpenAPI document and route coverage, admin API and bootstrap, health/version,
-  the read-only share registry/API (`shares.json`, rotation, expiry,
-  revocation, cleanup), the character history (diff engine, JSONL store,
-  compaction, recording, owner-only API, labels), and the dashboard order
-  (`characterOrder` normalization, `PUT /api/characters/order`, "most recently
-  modified first" as the default).
+  rejected with a re-export message) (JSON and Excel), the game registry/module
+  contract, game catalog visibility and module-access matrix, translations
+  parity and hardcoded-UI checks, unused dictionary keys per edition, OpenAPI
+  document and route coverage, admin API and bootstrap, health/version, the
+  read-only share registry/API (`shares.json` v1 with its `.bak`, rotation,
+  expiry, revocation, cleanup), the character history (diff engine, JSONL store,
+  compaction, recording, owner-only API, labels), raw-write detector and empty
+  allowlist (`raw-writes-check.test.ts`, `append-text`, `path-ops`,
+  `secret-file`, `session-secret`, `shares-backup`, `backup-policy`), and the
+  dashboard order (`characterOrder` normalization,
+  `PUT /api/characters/order`, "most recently modified first" as the default).
+- SDK component and behaviour tests: `sdk-use-section-draft.test.ts`
+  (source/syncKey, dirty, flush/reset, `save → false`, debounce/`autoSaveMs`,
+  empty Add), `sdk-section-draft-focusout.test.ts` (focusout/blur, suspend/
+  resume), `sdk-registry-provider.test.ts` (`saveAll` mount order and
+  stop-on-false, `discardAll`, `hasDirty`, throw without a provider),
+  `sdk-use-section-save.test.ts` (active, latest callback), `sdk-edit-mode.test.ts`
+  (default view, toggle, exit dialog Save/Discard/Stay, `save → false` keeps
+  edit open, Escape), `sdk-character-context.test.ts` (default `editMode`,
+  guest `readOnly`, dirty → `hasUnsavedChanges`); per-edition render checks in
+  `sdk-render.test.ts`.
 - `tests/unit/openapi.test.ts` compares the OpenAPI spec with every
   `src/app/api/**/route.ts`; a new endpoint without documentation fails it.
 - `tests/unit/docs-api.test.ts` compares the endpoint map in `docs/api.md`
   with the OpenAPI document (methods and paths); a new operation must appear
-  in both.
+  in both. The other docs gates are `docs-integrity` (frontmatter/title/description
+  match the map, no broken structure), `docs-decisions` (D range and every
+  `D<n>` reference resolves), `docs-meta` (meta generator), `docs-links`
+  (link rewriting) and `docs-manifest-examples` (manifest examples in
+  `plugin-sdk.md`/`game-modules.md` pass the schema and baseline rule).
 - Tests of one edition live in `src/games/<id>/tests/unit/` (for example
   `fields`, `psy`, `rules`) and are found by the same `npm test`. Tests that
   import two editions at once (DH parity, shared labels, schema versions) stay
@@ -273,14 +352,38 @@ Node-only checks still run.
 - `describe`/`it` names are Russian imperatives with the expected result
   ("отбрасывает запоздавшую запись"). Usernames are unique per file
   (`api-user`, `gm-dnd`), never real data.
-- There is no component layer yet: no `jsdom`, no Testing Library, so UI
-  behaviour belongs to the visual specs.
 
-A full run takes roughly 30–60 s. `testTimeout` is 40 s and `hookTimeout` is
-20 s: `plugin-slots.test.ts` dynamically imports every game sheet, and on a
-loaded machine those imports alone exceed 20 s (observed at ~10 s standalone
-and >20 s in the full suite). Do not run heavy jobs (another full suite, a build)
-in parallel with `npm test`.
+Component tests (jsdom + Testing Library):
+
+- Put `// @vitest-environment jsdom` on the first line of the file; do not
+  change the default environment. The dev dependencies are `jsdom`,
+  `@testing-library/react`, `@testing-library/dom` and
+  `@testing-library/jest-dom`; they are test-only and never enter the runtime
+  bundle.
+- Matchers such as `toBeInTheDocument` come from
+  `@testing-library/jest-dom/vitest`, imported once in `tests/support/setup.ts`.
+  Cleanup is explicit: `afterEach(() => { cleanup(); vi.useRealTimers(); })`.
+- Use fake timers only for the autosave pause:
+  `vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })` — Radix and
+  dnd-kit need real RAF/Date; advance the pause with
+  `act(() => vi.advanceTimersByTime(700))`.
+- Mount hooks under the real registry with `registryWrapper()` from
+  `@tests/support/sdk-dom`; mount a section under `CharacterContext.Provider`,
+  `SheetSaveRegistryProvider` and `LanguageProvider` with
+  `sectionCharacterContext()`, as `src/games/<id>/tests/unit/sdk-render.test.ts`
+  does. Do not mount the full `CharacterProvider` just for a section: it pulls
+  auth, the network and the router.
+- `createElement` (or plain JSX in `.test.ts`) keeps the file a `.test.ts`; the
+  layout/config gates do not need a `.test.tsx` exception.
+- UI that only a browser can judge (layout, widths, screenshots, overflow)
+  stays in the visual specs below; jsdom checks state and event behaviour.
+
+`testTimeout` is 40 s and `hookTimeout` is 20 s: `plugin-slots.test.ts`
+dynamically imports every game sheet, and on a loaded machine those imports
+alone exceed 20 s (observed at ~10 s standalone and >20 s in the full suite).
+Do not run heavy jobs (another full suite, a build) in parallel with
+`npm test`. Measured run times are in
+[development.md](development.md#how-long-checks-take).
 
 ### Common failures
 
@@ -288,8 +391,13 @@ in parallel with `npm test`.
 | --- | --- |
 | `DCS_DATA_DIR` leaks between tests; a sheet is visible to another account | Missing `useTempDataDir()` in `beforeEach` / `removeDir(dataDir)` in `afterEach` |
 | `FileReader is not defined` | The file is outside the Vitest include, or `setupFiles` lost `tests/support/setup.ts` |
+| `document is not defined` / `window is not defined` | The component test lacks `// @vitest-environment jsdom` on its first line |
+| `toBeInTheDocument` is not a function / unknown matcher in types | `tests/support/setup.ts` lost `@testing-library/jest-dom/vitest`; do not import it twice in a test |
+| A jsdom test sees the previous test's DOM or a stale timer | Add explicit `cleanup()` in `afterEach` and restore real timers; fake only `setTimeout`/`clearTimeout` |
+| `data:upgrade`/preflight test reads the real `data/` or sees a live lock | Build the workspace with `data-upgrade-fixtures`/`preflight-fixtures`; never point `--data-dir` at `./data` |
 | `console.error` noise from expected errors | Stub it with `vi.spyOn(console, 'error')` and restore it |
 | `visual-naming` reports a missing section or baseline | Add the screenshot with the right name (see Visual regression) or extend `src/games/<id>/tests/visual.json` (`requiredLangs`/`requiredSections`) |
+| `docs:check` reports drift | `docs/meta.json`/`docs/adr/meta.json` disagree with the map in `docs/README.md`; edit the map, then `npm run docs:generate`. Frontmatter `title`/`description` must match the map entry |
 | Passes locally, times out elsewhere | Raise `testTimeout`/`hookTimeout` in `vitest.config.ts`, or lighten the test |
 | A coverage report is wanted | `@vitest/coverage-v8` is not installed: `npm i -D @vitest/coverage-v8`, then `npx vitest run --coverage` |
 
@@ -454,6 +562,21 @@ These suites cover the sheet revision, conflict and freshness behaviour:
   `unsaved.visual.spec.ts` (a failed save survives a reload and is resent;
   a `baseRev` conflict offers Apply/Discard).
 
+The unified edit mode and autosave have their own layer:
+
+- unit/component — `tests/unit/sdk-*.test.ts` (draft autosave pause, focusout,
+  `flush`/`reset`, registry `saveAll`/`discardAll`/`hasDirty`, exit dialog
+  Save/Discard/Stay and its autosave pause, `editMode` defaults/readOnly) and
+  `src/games/<id>/tests/unit/sdk-render.test.ts` (view without inputs, Add in
+  view, empty Add filtered, `saveAll`/`discardAll`, `readOnly`);
+- Playwright — `tests/visual/basic-pages.spec.ts` (the sheet opens in view with
+  no inputs or per-block buttons; the toggle labels are «Редактировать»/«Готово»;
+  the mobile rail has the same toggle), `tests/visual/sandbox.spec.ts` and the
+  plugins' `editing.visual.spec.ts` / `unsaved.visual.spec.ts` (one toggle edits
+  the whole sheet, Add in view and an empty Add discarded on exit, debounce/blur
+  autosave, the Save/Discard/Stay dialog, the companion follows the same mode,
+  and a guest/readOnly sheet has no toggle and no Add).
+
 ## Visual regression
 
 The public display screen and the scene editor are covered by
@@ -526,10 +649,12 @@ The core shell is part of the screenshots, not just of the CSS:
   `/settings`, `/stats-editor`, `/admin`, `/admin/users`, `/admin/manage`, `/admin/mail`,
   `/reset-password`, `/verify-email`, errors and 404. The legal pages keep
   their text/version SHA: adding the ToC changed anchors, not the article.
-- The full suite is 617 project runs (4 skipped included) and 389 PNG
-  baselines: 194 host (desktop 102, mobile 67, tablet 25) and 195 plugin
-  (desktop-games 126, mobile-games 61, tablet-games 8). `npm run test:visual:update` rewrites baselines; update
-  them deliberately after a shell/width/theme change, never to hide a diff.
+- The suite ships **389 PNG baselines**: 194 host (desktop 102, mobile 67,
+  tablet 25) and 195 plugin (desktop-games 126, mobile-games 61, tablet-games
+  8). Project runs are one per scenario × project, not per PNG; `npm run
+  test:visual -- --list` prints the current list. `npm run test:visual:update`
+  rewrites baselines; update them deliberately after a shell/width/theme change,
+  never to hide a diff.
 - `scripts/visual.sh` builds the app (unless `--skip-build`), starts a temporary
   production server with a temporary data directory, and runs Playwright.
 - The script also checks for JS errors, horizontal overflow and mobile
@@ -738,7 +863,7 @@ game-agnostic screens — that test, not this page, is the source of truth for
 what has to exist.
 
 The set is a few hundred PNGs (~16 MB): most screens have a desktop and a mobile
-baseline, and the host `tablet` project owns 18 tablet PNGs (landscape and
+baseline, and the host `tablet` project owns 25 tablet PNGs (landscape and
 portrait). Plugin baselines live in their own folder inside the plugin. There is deliberately
 no hand-written list of names or counts here — `npm run test:visual -- --list`
 prints the specs and tests, and the HTML report shows current coverage, so the
@@ -768,6 +893,29 @@ environment (Linux, ideally the official Playwright Docker image matching
 `npx playwright --version`). A diff "out of nowhere" usually means a different
 OS or missing fonts.
 
+### Docs baselines
+
+`tests/visual/docs.spec.ts` captures two public `/docs` screens in the desktop
+and mobile projects: the documentation root (the map from `docs/README.md`) and
+one long article, `/docs/architecture` (sidebar, table of contents, code blocks
+and the scroll container). That is four PNGs under
+`tests/visual/__screenshots__/{desktop,mobile}/docs.spec.ts/`:
+`docs-en.png` and `docs-architecture-en.png`.
+
+The pages are rendered from `docs/*.md`, so a documentation edit can change the
+article baseline even when no component code changed:
+
+- `scripts/visual-changed.mjs` maps a `docs/` diff to the `docs` spec (and
+  documentation code under `src/app/docs/`, `src/lib/docs/` to the same spec);
+- after a docs change, run `npm run test:visual:update -- --grep docs` (or the
+  whole update on the stand), review the four PNGs, and commit them as a
+  separate `test(visual): обновить эталоны docs …` commit — never mixed with
+  sheet baselines;
+- `docs:check` and the docs unit tests (`docs-integrity`, `docs-meta`,
+  `docs-links`, `docs-decisions`, `docs-api`, `docs-manifest-examples`) do not
+  look at pixels; a green docs gate does not mean the docs screenshot is
+  current.
+
 ### Spec map
 
 | Spec | Covers |
@@ -778,7 +926,7 @@ OS or missing fonts.
 | `reset-password.spec.ts` | `/reset-password`: the unavailable-email state and the request form (mail status mocked) that follows the sign-in layout |
 | `import-i18n.spec.ts` | Import errors come from parser reason codes in both languages; Russian diagnostics never leak into the English UI |
 | `import-drop.spec.ts` | JSON import by drag-and-drop: on the dashboard import tile and in the dialog's drop area |
-| `basic-pages.spec.ts` | Guest header, adaptivity, compact vs normal sheet view, cross-tab sync, functional checks without PNGs |
+| `basic-pages.spec.ts` | Guest header, adaptivity, compact vs normal sheet view, the default view (no inputs or per-block buttons), the «Редактировать»/«Готово» toggle labels, cross-tab sync, functional checks without PNGs |
 | `smart-back.spec.ts` | Header back arrow from the navigation trail: hidden on the dashboard and after arriving from it, shown on sheet history and after admin tab switches, preserved by reload, parent fallback on a cold entry |
 | `creation.spec.ts` | UI sign-in and the guest draft → account flow, including a sign-in on the same `/login` page that must not send the guest back to the creation wizard |
 | `session-return.spec.ts` | `?next=` after sign-in: a sheet link returns to the sheet, while stale `/new` and `/demo` targets fall back to the dashboard |
@@ -786,7 +934,7 @@ OS or missing fonts.
 | `themes.spec.ts` | Light / dark / warm themes; game-theme opt-in and the default core palette |
 | `user-menu.spec.ts` | Profile menu (user, admin, RU), display settings, 80% UI scale, 140% text + 150% UI at 390 |
 | `admin.spec.ts` | `/admin/users`: list, create/edit/block/delete dialogs, sheet statuses, access panel; `/admin/manage`: games & editions |
-| `share.spec.ts` | Guest read-only share link, optional history tab, invalid link, owner dialog |
+| `share.spec.ts` | Guest read-only share link (no edit toggle, no Add, read-only notes/tools), optional history tab, invalid link, owner dialog |
 | `history.spec.ts` | Character history timeline, empty state, and DH1/DH2 label/code checks |
 | `robustness.spec.ts` | Load failures: not-found and retry screens |
 | `i18n-raw.spec.ts` | No raw translation keys in the rendered UI |
@@ -799,12 +947,12 @@ OS or missing fonts.
 | `admin-mail.spec.ts` | `/admin/mail`: settings, queue and delivery states |
 | `archive.spec.ts` | `/archive`: archived sheets, restore and delete; the **Tables** tab (owner and player cards, tab counts, restore, move to trash, `?tab=` deep links) and the read-only `/tables?archived=1` view |
 | `table-archive.spec.ts` | owner archives an active table from `/tables` through the confirmation and restores it from `/archive` (end-to-end); the archived table screen is read-only with the banner and no invite action, desktop and mobile |
-| `docs.spec.ts` | Public `/docs` pages, navigation and search |
+| `docs.spec.ts` | Public `/docs`: the root map, one long article (`/docs/architecture`) with sidebar, table of contents, code blocks and its own scroll container, and the `docs-back-to-top` button. The four PNG baselines (`docs-en.png`, `docs-architecture-en.png` in desktop and mobile) are rendered from `docs/*.md`, so a documentation edit can change them — update them in a separate `test(visual)` commit (see *Docs baselines* below) |
 | `email.spec.ts` | Email sign-in, verification and the second-factor screen |
 | `freshness.spec.ts` | Dashboard reload, ETag revalidation and cross-tab updates |
 | `maintenance.spec.ts` | Maintenance probe, the maintenance screen and the return to the app |
 | `narrative-preview.spec.ts` | Note tabs: narrative preview and switching |
-| `sandbox.spec.ts` | The shipped sandbox plugin's sheet through the host |
+| `sandbox.spec.ts` | The shipped sandbox plugin's sheet through the host: default view, Add in view (an empty Add sends no PUT), edit mode, autosave and the mobile sheet |
 | `second-factor.spec.ts` | Two-factor sign-in: challenge, recovery code and expiry |
 | `sheets-swipe.spec.ts` | Swipe-to-close for the right-hand sheets on mobile |
 | `tools-menu.spec.ts` | Header tools menu: export, backup and the guest/full menu |
@@ -816,7 +964,8 @@ coverage lives in the plugin's own docs (`src/games/<id>/README.md`, section
 
 Tests that only make sense in one project are tagged `@desktop`/`@mobile` and
 filtered with `grepInvert`, so the report has no skipped duplicates.
-`npm run test:visual:fast` (`@fast`, ~70 unique tests) is the iteration subset.
+`npm run test:visual:fast` (`@fast`) is the iteration subset; `--list` prints
+the current cases.
 
 ### Other suites (outside the gate)
 
@@ -856,9 +1005,11 @@ These run by hand against a built server and are not part of `npm run verify`:
 2. line endings: LF in the index and the working tree (`npm run eol:check`);
 3. Prettier check;
 4. ESLint, plugin boundaries, core purity and reverse imports; the systems gate
-   (`npm run systems:check` — imports between all fourteen systems, cycles
-   and file budgets; ten systems are enforced today: kernel, scene, display,
-   parties, characters, identity, mail, admin, transfer, api-contract); regenerate the plugin
+   (`npm run systems:check` — imports between all fifteen systems, cycles
+   and file budgets; eleven systems are enforced today: storage, kernel, scene,
+   display, parties, characters, identity, admin, mail, transfer, api-contract;
+   ui-kit, games, compliance and engineering-meta are documented and covered by
+   their own gates); regenerate the plugin
    registry/dictionaries from the manifests (the files are not tracked); build
    icons (`npm run icons:build`) and check the UI kit docs
    (`scripts/ui/kit-doc.mjs --check`); check that `docs/meta.json` matches the
@@ -867,16 +1018,23 @@ These run by hand against a built server and are not part of `npm run verify`:
    skipped unless `DCS_LEGAL_MARKERS` points to a private list of phrases;
    similarity scan against a private index (`scripts/legal/shingles.mjs`) —
    skipped unless `DCS_LEGAL_SHINGLES` points to it; dependency licences
-   (`npm run licenses:check`);
+   (`npm run licenses:check`, including the dev-only jsdom/Testing Library
+   packages);
 5. TypeScript;
 6. dead code: dead exports and files without importers
    (`npm run deadcode:check`), duplicated code (`npm run dedupe:check`),
    unused/undeclared dependencies (`npm run deps:check`), dead public
    assets/CSS classes (`npm run assets:check`) and raw fs writes outside the
-   storage system (`npm run raw-writes:check`);
-7. unit and integration tests, including documentation integrity
-   (`docs-integrity`), the meta generator (`docs-meta`) and the link rewriter
-   (`docs-links`);
+   storage system (`npm run raw-writes:check`: the allowlist is empty, and the
+   detector covers `cp`/`cpSync`, `fs.promises.*`, `open`/`openSync` with a
+   write flag and `handle.write*`);
+7. unit and integration tests, including documentation gates: integrity
+   (`docs-integrity`), decisions (`docs-decisions`), the meta generator
+   (`docs-meta`), the link rewriter (`docs-links`), manifest examples
+   (`docs-manifest-examples`), the API map (`docs-api`) and the SDK surface
+   snapshot (`plugin-sdk-surface`), plus the plugin conformance, `section-sdk`
+   and `sdk-render` suites; the data-baseline tests (`data-baseline`,
+   `preflight`, `data-upgrade-*`) run here too;
 8. production build and the presence of the `404`/`500` artifacts;
 9. HTTP smoke test against a temporary server, including `/docs` (200),
    `/docs/no-such-page` (404) and `/api/search` (JSON results).
@@ -885,10 +1043,11 @@ These run by hand against a built server and are not part of `npm run verify`:
 
 `npm run systems:check` (`scripts/systems/check.mjs`) makes the boundaries in
 [systems.md](systems.md) visible to the gate: which files belong to each of the
-fourteen systems, what each system may import and which files are its public
-entries. Enforced today: `kernel`, `scene`, `display`, `parties`, `characters`,
-`identity`, `mail`, `admin`, `transfer`, `api-contract`; the rest are
-documented and join the gate in wave 3. The project-wide allowlist is empty: no legacy cross-system edge
+fifteen systems, what each system may import and which files are its public
+entries. Enforced today: `storage`, `kernel`, `scene`, `display`, `parties`,
+`characters`, `identity`, `admin`, `mail`, `transfer`, `api-contract`; `ui-kit`,
+`games`, `compliance` and `engineering-meta` are documented and covered by their
+own gates. The project-wide allowlist is empty: no legacy cross-system edge
 remains. It fails on four things:
 
 1. an import from one system into a system that is not in its `mayDependOn`;
@@ -968,6 +1127,10 @@ permissive licences pass, GPL/AGPL fail, LGPL passes only for the native
 `npm run licenses:check` also verifies that
 [`THIRD-PARTY-NOTICES.md`](../THIRD-PARTY-NOTICES.md) matches
 `package-lock.json`; after a dependency change run `npm run licenses:write`.
+The component-test stack (`jsdom`, `@testing-library/react`,
+`@testing-library/dom`, `@testing-library/jest-dom`) is `devDependencies` only,
+with no runtime dependency added; the notices list them after
+`licenses:write` and `licenses:check` covers them like any other package.
 The release archive has its own gate: `scripts/release.mjs` writes
 `licenses/` (texts for the packages actually shipped, vendored assets and
 `OFL` fonts) plus `THIRD-PARTY-NOTICES.md`, then fails before packing if any

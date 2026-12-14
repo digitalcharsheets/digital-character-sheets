@@ -26,10 +26,18 @@ game families) via `postinstall`; the files are derived from
 `src/games/*/plugin.json` and are not tracked in git. If you removed them by
 hand, run `npm run plugins:generate`.
 
-Open <http://localhost:3000>. The first server start creates the data directory,
-checks/normalizes profiles and, if there is no active administrator, creates the
-bootstrap admin — watch the server console or
-`data/.initial-admin.txt` (see [admin.md](admin.md)).
+Open <http://localhost:3000>. The first server start creates the data directory
+and runs the startup **preflight**: profiles, sheets, scenes and parties must be
+on the current baseline versions (profile 9; sheets 4/11/9/5; scene 3; party 2).
+A data directory with older files does not start — the server prints the files
+and the `npm run data:upgrade -- --dry-run` command; convert the data offline
+first. On a clean or baseline data directory the startup fills missing profile
+fields, rebuilds the login index and, if there is no active administrator,
+creates the bootstrap admin — watch the server console or
+`data/.initial-admin.txt` (see [admin.md](admin.md)). Upgrading an existing
+0.48 data directory: stop the server, back it up, run
+`npm run data:upgrade -- --dry-run`, then `npm run data:upgrade -- --apply`, then
+start 0.49.0 (see [deployment.md](deployment.md)).
 
 To keep development data out of the repository, point the app at another
 directory:
@@ -45,8 +53,10 @@ npm run build
 npm start
 ```
 
-Deployment details, reverse proxy and environment variables:
-[deployment.md](deployment.md).
+`npm start` runs `prestart` (`plugins:check`) and then the server startup with
+the data-baseline preflight; before starting 0.49.0 on 0.48 data, run
+`data:upgrade` with the server stopped. Deployment details, reverse proxy and
+environment variables: [deployment.md](deployment.md).
 
 ## Scripts
 
@@ -63,10 +73,12 @@ Deployment details, reverse proxy and environment variables:
 | `npm run eol:fix` | Rewrite CRLF → LF in the working tree; nothing else changes (`format` runs it first). |
 | `npm run typecheck` | `tsc --noEmit`. |
 | `npm run deadcode:check` | Dead exports and files without importers; allowlist with reasons and a `test-only` cap (also a step of `npm run verify`). |
-| `npm run raw-writes:check` | Raw `writeFile`/`rename`/`appendFile` outside `src/lib/storage`; allowlist with a per-file ceiling, reason and `removeBy` in `scripts/quality/raw-write-allowlist.json` (also a step of `npm run verify`). |
+| `npm run raw-writes:check` | Raw `writeFile`/`rename`/`appendFile`/`cp`/`fs.promises.*`/`open` with a write flag outside `src/lib/storage`; the allowlist (`scripts/quality/raw-write-allowlist.json`) is **empty**, and the detector's own cases are covered by `tests/unit/raw-writes-check.test.ts` (also a step of `npm run verify`). |
 | `npm run systems:check` | System boundaries (imports, cycles) and file-size budgets; rules in `scripts/systems/`, allowlist with `max`/`reason`/`removeBy` (also a step of `npm run verify`). |
 | `npm run deps:check` | `knip`: unused/undeclared dependencies and binaries; exceptions with reasons live in `knip.jsonc` (also a step of `npm run verify`). |
 | `npm run assets:check` | Assets in `public/` without a reference and CSS classes without a consumer; allowlist with reasons in `scripts/quality/asset-allowlist.json` (also a step of `npm run verify`). |
+| `npm run data:upgrade -- [flags]` | Offline data conversion 0.48 → baseline: dry-run by default (read-only report, exit 2 when changes exist), writes only with `--apply` after a full tar backup outside the data dir; refuses `--apply` with a live `.instance.lock`; flags `--data-dir`/`DCS_DATA_DIR`, `--invite-key`, `--backup-dir`, `--json`, `--help`; exit codes 0 (success/no-op), 2 (dry-run found changes), 1 (error/refusal). |
+| `npm run licenses:check` | Dependency licences and `THIRD-PARTY-NOTICES.md` against the lockfile (also a step of `npm run verify`); `npm run licenses:write` regenerates the notices after a dependency change. |
 | `npm run plugins:generate` | Regenerate `src/games/*.generated.ts` from the manifests (also `postinstall`, `predev`, `prebuild`, `pretest`). |
 | `npm run plugins:check` | Compare the generated files on disk with the manifests (drift check after manual edits). |
 | `npm run icons:build` | Render tab icons from the SVG masters (`assets/brand/icon.svg`, `src/games/*/assets/favicon.svg`) and regenerate `src/games/favicons.generated.ts` (also `predev`, `prebuild`, `pretest`, `pretypecheck`). |
@@ -77,6 +89,7 @@ Deployment details, reverse proxy and environment variables:
 | `npm test` | Unit and integration tests (Vitest). |
 | `npm run test:host` | Host unit tests only (`tests/unit`, plugins excluded). |
 | `npm run test:games` | Plugin unit tests only (`src/games/*/tests/unit`). |
+| `npm run test:plugin -- <id>` | Unit tests of one plugin (id, fixture name or path); includes `section-sdk` and `sdk-render` tests. |
 | `npm run test:integration` | Mail integration tests only (`tests/integration`). |
 | `npm run test:changed` | Vitest for files affected by the current git diff (`--changed`). |
 | `npm run test:watch` | Vitest in watch mode. |
@@ -84,14 +97,19 @@ Deployment details, reverse proxy and environment variables:
 | `npm run test:dev` | Dev-proxy smoke: hydration through known dev hosts + `/api/health`/`/api/version`. |
 | `npm run test:visual` | Playwright visual regression (full). |
 | `npm run test:visual:full` | Explicit alias for the full visual run. |
-| `npm run test:visual:fast` | Visual subset tagged `@fast` (~70 tests). |
+| `npm run test:visual:fast` | Visual subset tagged `@fast`; `--list` prints the current cases. |
 | `npm run test:visual:host` | Host screens only (`desktop`, `mobile`, `tablet` projects). |
 | `npm run test:visual:games` | Plugin screens only (`*-games` projects). |
+| `npm run test:visual:plugin -- <id>` | One plugin's visual specs (`@plugin:<id>`). |
 | `npm run test:visual:changed` | Only visual specs affected by the current diff. |
 | `npm run test:visual:prune` | List obsolete PNG baselines (`--write` to delete). |
 | `npm run test:visual:update` | Rewrite visual baselines. |
 | `npm run test:visual:report` | Open the Playwright HTML report. |
-| `npm run verify` | Full pre-deploy gate: lockfile + line endings + format + lint + typecheck + dead code + unit + build + smoke. |
+| `npm run test:perf` | Playwright `@perf`: web vitals, chunk budgets and the Excel worker (opt-in, not in `verify`). |
+| `npm run test:load` / `test:race` | autocannon load scenarios and HTTP race checks (opt-in; `--assert` for exit 1). |
+| `npm run bench` | Vitest microbenchmarks of normalize/derive/Excel/storage (report only). |
+| `npm run test:stand` | Opt-in browser smoke against a running stand (`DCS_STAND_*` env). |
+| `npm run verify` | Full pre-deploy gate: lockfile + line endings + format + lint + plugin/system/layout gates + docs meta + typecheck + licences + dead code + unit/integration + build + smoke. |
 | `npm run release` | Build the standalone release archive in `dist/`: `.tar.gz`, `.zip`, `SHA256SUMS`; with `DCS_RELEASE_SIGNING_KEY` also `SHA256SUMS.sig` (see [deployment.md](deployment.md#release-archive)). |
 | `npm run backup` | Archive the data directory with rotation and a SHA-256 sidecar (`scripts/dcs-backup.sh`). |
 | `npm run restore:test -- --backup FILE` | Unpack a backup into a temporary data directory and check `/api/health` (`scripts/dcs-restore-test.sh`). |
@@ -140,6 +158,11 @@ names a machine, not the project. A missing or empty file means a normal local
 run, and `DCS_REMOTE_CMD` wins over the file. Without either both scripts behave
 exactly as before, so CI and local runs are unaffected.
 
+The adapter covers only the two gates above (`verify` and `test:visual`). The
+offline `npm run data:upgrade`, unit tests and `data/` edits are not routed
+through it: the data script reads and writes the data directory on the machine
+where it runs, so run it there (with the server on that directory stopped).
+
 ### Local runs and false greens
 
 - **`npm ci` before a local run.** Dependencies are generated by the lock file:
@@ -162,22 +185,27 @@ exactly as before, so CI and local runs are unaffected.
 ### How long checks take
 
 Measured on a 6-core Linux machine with a warm `.next` (sources built), no other
-heavy job; wall-clock, 2026-12-08. Visual runs use the default 4 workers.
+heavy job, default 4 visual workers; visual and gate times are from 2026-12-08.
+Unit counts are current as of 2026-12-14. The checkout is a 9p mount, where
+temp-file-heavy suites can be several times slower than on ext4: the plugin run
+took 4.5 min on a busy 9p checkout while other test jobs were running, so treat
+wall-clock as an upper bound and `--list` as the source of the current visual
+case count.
 
 | Command | Scope | Time |
 | --- | --- | --- |
-| `npm run test:games` | 92 files / 545 plugin tests | ~1 min |
+| `npm run test:games` | 100 files / 603 plugin tests (601 passed + 2 skipped) | ~1–2 min quiet; 4.5 min measured on the busy 9p checkout |
 | `npm run test:integration` | 3 files / 6 mail tests | ~15 s |
-| `npm run test:host` | 209 files / 1711 host tests | ~3 min |
-| `npm test` | 304 files / 2262 unit + integration tests | 4–7 min |
+| `npm run test:host` | 320 files / 2479 host tests (including the fixture test) | ~3 min |
+| `npm test` | 423 files / 3088 unit + integration tests (3086 passed + 2 skipped) | 4–7 min |
 | `npm run test:changed` | only tests affected by the diff | seconds – 2 min |
-| `npm run test:visual:fast -- --skip-build` | 110 project runs, 74 unique `@fast` cases | ~3.5 min |
+| `npm run test:visual:fast -- --skip-build` | the `@fast` subset (`--list` prints the current cases) | ~3.5 min |
 | `npm run test:visual:fast` | the same plus `next build` (~2.7 min) | ~6 min |
-| `npm run test:visual:games -- --skip-build` | 179 plugin-screen runs | ~6.5 min |
-| `npm run test:visual:host -- --skip-build` | 354 host-screen runs | ≈9–10 min (estimated from the full-run share) |
-| `npm run test:visual -- --skip-build` | 617 runs, 389 PNG baselines | ~16 min |
-| `npm run test:visual` | the same plus `next build` | ~19 min |
-| `npm run test:smoke` | 98 HTTP checks against a running server | ~10 s |
+| `npm run test:visual:games -- --skip-build` | plugin screens (195 PNG baselines) | ~6.5 min |
+| `npm run test:visual:host -- --skip-build` | host screens (194 PNG baselines) | ≈9–10 min (estimated from the full-run share) |
+| `npm run test:visual -- --skip-build` | full suite, 389 PNG baselines (`--list` prints the scenario count) | ~15–20 min |
+| `npm run test:visual` | the same plus `next build` | ~19–22 min |
+| `npm run test:smoke` | 100 HTTP checks against a running server | ~10 s |
 | `npm run verify` | the full gate without visual | ~11–15 min |
 
 `--skip-build` reuses the existing `.next` and is valid only while the sources
@@ -369,6 +397,14 @@ the index back to LF.
   generated bundle plus its license text (`licenses/vendor/xlsx.txt`), not the
   npm package. Dependency licences of a release are bundled by
   `scripts/release/licenses.mjs`; see `docs/testing.md`.
+- The component-test stack is `devDependencies` only: `jsdom`,
+  `@testing-library/react`, `@testing-library/dom` and
+  `@testing-library/jest-dom` (MIT). It is used by tests that opt into jsdom with
+  `// @vitest-environment jsdom`; `vitest.config.ts` keeps the Node default and
+  `tests/support/setup.ts` adds the jest-dom matchers. No runtime dependency was
+  added for the SDK/edit-mode work. `npm run licenses:check` and
+  `THIRD-PARTY-NOTICES.md` cover them like any other package; after changing the
+  lockfile run `npm run licenses:write`.
 
 ## Versions and changelog
 
@@ -400,13 +436,43 @@ The app version follows the owner's rules, not "features vs fixes":
 
 Versions are independent:
 
-| Axis | Source | Changelog | When to bump |
+| Axis | Source | Changelog | Current value / when to bump |
 |---|---|---|---|
-| App | `package.json#version` | root `CHANGELOG.md` | By the MAJOR/MINOR/PATCH rules above; MAJOR and MINOR only with the owner. |
-| Game edition (plugin) | `plugin.json#version` | `src/games/<id>/CHANGELOG.md` | Any change inside `src/games/<id>/`; one minor per release, even if several books are added. |
-| Sheet format | `plugin.json#schemaVersion` and `schema-version.ts` | that plugin's `CHANGELOG.md` | Only when the stored character format changes; bump it from the baseline with a future migration step (`migrations: []` is the baseline, D52). Describe the migration in the same section. |
-| Plugin API | `PLUGIN_API_VERSION` in `src/games/plugin-api.constants.mjs` | root `CHANGELOG.md` | Additive SDK change → minor (2.1.0); deprecation warns for at least one minor; removal → major (D56). Plugin API 2.0.0 is its own axis, separate from the app version. |
-| Manifest format | `PLUGIN_MANIFEST_VERSION` + `plugin.schema.json` | root `CHANGELOG.md` | Breaking manifest schema (e.g. a new required field) → next integer (3). |
+| App | `package.json#version` | root `CHANGELOG.md` | The SDK 2.0 release is **0.49.0** (a MINOR by the owner's decision); MAJOR and MINOR only with the owner. |
+| Plugin API | `PLUGIN_API_VERSION` in `src/games/plugin-api.constants.mjs` | root `CHANGELOG.md` | **2.0.0**. Additive SDK change → minor (2.1.0); deprecation warns for at least one minor; removal/rename → major (D56, [ADR 0012](adr/0012-plugin-sdk-2.md)). Plugin API is its own axis, separate from the app version. A public contract change updates `tests/unit/fixtures/plugin-sdk-surface.json` in the same commit. |
+| Manifest format | `PLUGIN_MANIFEST_VERSION` + `plugin.schema.json` | root `CHANGELOG.md` | **3**. A breaking manifest schema change (for example a new required field) increments the integer. |
+| Game edition (plugin) | `plugin.json#version` | `src/games/<id>/CHANGELOG.md` | Each plugin's own semver; any change inside `src/games/<id>/` bumps it by one minor per release, even if several books are added. |
+| Sheet format | `plugin.json#schemaVersion` and `schema-version.ts` | that plugin's `CHANGELOG.md` | Baseline: `4` (dnd5e), `11` (dh1), `9` (dh2), `5` (sandbox), with `migrations: []`. A new version starts from the baseline: a non-empty chain begins at `schemaVersion` minus its step count, runs by +1 and ends at `schemaVersion`; the baseline itself was reached offline via `data:upgrade` (D52, [ADR 0013](adr/0013-data-baseline.md)). |
+| Data baseline | `USER_SCHEMA_VERSION` (`src/lib/user-schema.ts`), `SCENE_SCHEMA_VERSION` (`src/lib/scene`), `PARTY_SCHEMA_VERSION` (`src/lib/parties/record.ts`), `src/lib/data-baseline/versions.ts` | root `CHANGELOG.md` | **Profile 9, scene 3, party 2**; sheet versions come from the plugin manifests. A bump changes the minimum the runtime reads and must also extend `scripts/data-upgrade.mjs`, the preflight and the docs. `npm run data:upgrade` is the only conversion path; there is no runtime migration. |
+| Export format | `EXPORT_FORMAT_VERSION` in `src/lib/export-shared.ts` (and `src/lib/transfer/export-manifest.ts`) | root `CHANGELOG.md` | **5.0**. Import accepts only major 5; older envelopes and the old application name are rejected with a "re-export" message ([export-format.md](export-format.md)). |
+
+The Plugin API follows a freeze-and-deprecate policy (2.x):
+
+- **2.x is additive only.** New exports, optional manifest fields and optional
+  hooks are a minor; removal, rename or changed semantics are a major with the
+  owner's explicit decision.
+- **Deprecate before removing.** A deprecated export or field keeps working,
+  is marked `@deprecated` in its JSDoc and documented in the root
+  `CHANGELOG.md`; it stays for at least one minor release and is removed only in
+  the next major.
+- **The surface snapshot moves deliberately.** `tests/unit/plugin-sdk-surface.test.ts`
+  fails on any public-surface change; an intentional addition updates
+  `tests/unit/fixtures/plugin-sdk-surface.json` in the same commit. The schema
+  and boundaries SHA-256 values are part of that snapshot.
+- **The data baseline is separate from the Plugin API.** SDK 2.0, manifest 3,
+  export 5.0 and the baseline schema versions ship together in 0.49.0, but they
+  are independent axes afterwards: a new `data:upgrade` step or an export minor
+  does not silently move `PLUGIN_API_VERSION`, and a future 2.1 SDK addition
+  does not renumber sheets.
+
+The 0.49.0 data baseline (profile 9; sheets 4/11/9/5; scene 3; party 2; export
+5.0) replaces the old runtime chains: profiles and sheets from 0.48 are
+converted by `npm run data:upgrade` while the server is stopped, and the startup
+preflight refuses to start on older files instead of migrating them on read.
+`data:upgrade -- --dry-run` is the read-only check; `--apply` makes a full
+backup first. The baseline values live in one place (`src/lib/data-baseline/versions.ts`
+reads the manifests and schema constants), so the next bump cannot leave the
+preflight with a stale list.
 
 What belongs where:
 

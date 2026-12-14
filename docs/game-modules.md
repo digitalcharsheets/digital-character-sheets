@@ -113,12 +113,13 @@ The rules and reference data of one edition belong to its plugin, not to this
 page. Each shipped game keeps a `src/games/<id>/README.md` next to the code:
 
 - `src/games/dh1/README.md` — the career rank graph, Adepta Sororitas, the 15
-  alternate ranks, the 1e legacy fields and the dh1/dh2 comparison table
-  (`Editions at a glance`).
+  alternate ranks, the note fields carried in the «Наследие» tab and the
+  dh1/dh2 comparison table (`Editions at a glance`).
 - `src/games/dh2/README.md` — the generated 2e data pack and the sheet rules
   that only exist in 2e (aptitudes, psychic, elite advances, starting package,
   influence/requisition, wounds/fate).
-- `src/games/dnd5e/README.md` — the 5e sheet, epic boons and companions.
+- `src/games/dnd5e/README.md` — the 5e sheet (baseline schema v4), epic boons
+  and companions.
 - `src/games/sandbox/README.md` — the reference plugin and the pattern catalog.
 
 This page keeps the parts that are shared by every plugin: the registry, the
@@ -177,6 +178,11 @@ Every module folder has a `plugin.json` (`src/games/plugin.schema.json`):
 
 Rules:
 
+- `manifestVersion` is `3` (`PLUGIN_MANIFEST_VERSION`); `pluginApi` is the
+  Plugin API range (`^2.0.0` for the 2.0 contract), mirrored by
+  `dependencies.host` and checked against the host version (`^`, `~`, `>=`,
+  exact, `*`). An unsupported range form is an explicit generation error, not
+  a silent reinterpretation.
 - `id` equals the folder name and the sheet `systemId`; `version` is semver.
 - `name`/`description` are the display source (admin, creation wizard) and
   declare at least one of `en`/`ru`; other strings stay in `i18n/<locale>.*`.
@@ -189,9 +195,7 @@ Rules:
   steps are entry points too. The manifest member must be a real named export —
   the `plugins-registry` test checks every reference against the module
   namespace.
-- `dependencies.plugins` is reserved (D14); `pluginApi` (mirrored by `dependencies.host`) is the Plugin
-  API range checked by the generator.
-- `pluginApi` is checked against the host version (`^`, `~`, `>=`, exact, `*`).
+- `dependencies.plugins` is reserved (D14).
 - `systemId` is the only sheet discriminant: `aliases` and the
   `gameSystem`/`edition` resolver are removed, and a sheet without `systemId` or
   with an unknown id opens read-only (`plugin_missing`) instead of being
@@ -336,7 +340,11 @@ per-game save handlers out of the page.
      enough — use it as the template (`docs/plugin-sdk.md`);
    - i18n parity (`tests/unit/translations.test.ts`) runs per module;
    - export tests — JSON round-trip and Excel sections for the new module;
-   - a baseline/migration-chain test when the edition declares future migration steps;
+   - on the baseline, `schema.test.ts`/`schema-version.test.ts` pin the current
+     version and the manifest carries `migrations: []`; if the edition later
+     declares future migration steps, add a baseline/migration-chain test;
+   - section conformance (`section-sdk.test.ts`) and a behavioural
+     `sdk-render.test.ts` for the edit mode/autosave contract;
    - a dummy module test in `game-registry.test.ts` proves that a new edition
      needs no core changes.
 8. **Docs** — add the edition to `docs/data-storage.md` (if its fields differ),
@@ -366,16 +374,18 @@ per-game save handlers out of the page.
   defaults (`quantity = 1`) and are not written back until the player saves.
 - A skill keeps its characteristic as data, not in the name:
   `Skill.characteristic` holds a stat code (`agility`, …; dh2 adds
-  `influence`). Sheets written before the field existed carry it in the name
-  (`Акробатика (Лов)`); `skill-characteristic.ts` in each edition resolves it
-  at render time and only the explicit edit moves it into the field. The editor
-  and the Excel export read the same resolver, so the column and the file agree.
+  `influence`). A row whose name still carries the old suffix
+  (`Акробатика (Лов)`) is resolved at render time by `skill-characteristic.ts`
+  in each edition, and only the explicit edit moves the value into the field.
+  The editor and the Excel export read the same resolver, so the column and the
+  file agree. The baseline itself stores the field; the fallback is for rows
+  that still carry the suffix.
 - Export JSON fields and Excel sections are part of the module; the core only
   writes the technical envelope/block.
 - Every module declares `defaultStatus` and `createDemo`; hiding a module in the
   catalog affects creation and menus, not opening existing sheets.
-- Keep `LANDMARK` comments at the module boundary, registry, catalog and
-  migration points.
+- Keep `LANDMARK` comments at the module boundary, registry, catalog and the
+  data baseline/migration points.
 - Game data belongs to the module: a `src/lib/*` file that only a game reads
   must live in `src/games/<id>/` (`epic-boons.ts`, the DH data packs).
   The folder skeleton and naming rules are in
@@ -389,21 +399,28 @@ per-game save handlers out of the page.
 `src/games/sandbox` is a real plugin in the shipping build with
 `defaultStatus: "test"`: only testers and admins see it, and an admin can change
 that in `/admin` like any other game. It is the executable answer to "what does
-a game get from the core?" — the sheet, optional SDK branches, theme, font and
-tests are documented in `src/games/sandbox/README.md`, and
-`src/games/sandbox/PATTERNS.md` indexes the transferable patterns.
+a game get from the core?" — the sheet, the SDK 2.0 edit mode with autosave,
+optional SDK branches, theme, font and tests are documented in
+`src/games/sandbox/README.md`, and `src/games/sandbox/PATTERNS.md` indexes the
+transferable patterns. The sheet format is baseline v5 with `migrations: []`.
 
 ## Reference plugin (fixture)
 
-`tests/fixtures/example-plugin/` is a complete, hidden plugin with its own
-types, zod schema, defaults, demo, export/Excel, i18n and **custom React sheet
-and creation form**, plus `HeaderSubtitle`/`CompactNav`/`CardSummary` slots.
-`tests/unit/example-plugin.test.ts` copies it into a temporary `src/games/` and
-runs the same generator/conformance checks the shipped plugins go through.
+`tests/fixtures/example-plugin/` is a complete, hidden 2.0 plugin with
+`manifestVersion: 3`, `pluginApi: ^2.0.0`, baseline `schemaVersion: 2`,
+`migrations: []`, its own types, zod schema, defaults, demo, export/Excel, i18n
+and **custom React sheet and creation form**, plus
+`HeaderSubtitle`/`CompactNav`/`CardSummary`/`BulkEditor` slots and a theme font.
+Its `sheet.tsx` is the smallest complete example of `editMode`,
+`useSectionDraft` and `useSheetSaveRegistry` (`SheetHandle.saveAll` flushes the
+registry). `tests/unit/example-plugin.test.ts` copies it into a temporary
+`src/games/` and runs the same generator/conformance checks the shipped plugins
+go through.
 
 It is the executable form of "new game = folder + `plugin.json` + `sheet.tsx` +
 `create-form.tsx` + rebuild": the only core-facing API is
-`@/games/plugin-api`, `@/games/types`, the UI kit and the host contexts.
+`@/games/plugin-api`, `@/games/types`, `@/games/plugin-host`, the UI kit and the
+host contexts.
 
 ## Import boundaries
 
@@ -502,13 +519,14 @@ and an admin see the same demo.
 Edition-specific documentation lives with the plugin, so it is versioned and
 removed together with the code:
 
-- `src/games/dh1/README.md` — rank graph, careers, 1e legacy fields, the
-  dh1/dh2 comparison table;
+- `src/games/dh1/README.md` — rank graph, careers, the «Наследие» note fields,
+  the dh1/dh2 comparison table and its test list;
 - `src/games/dh2/README.md` — data pack, 2e sheet rules, shared-with-DH1
-  behaviour;
-- `src/games/dnd5e/README.md` — the 5e sheet, epic boons and companions;
-- `src/games/sandbox/README.md` — the reference plugin, pointing at
-  `src/games/sandbox/PATTERNS.md`.
+  behaviour and its test list;
+- `src/games/dnd5e/README.md` — the 5e sheet (baseline v4), epic boons,
+  companions and its test list;
+- `src/games/sandbox/README.md` — the SDK 2.0 reference plugin and the pattern
+  catalog (`src/games/sandbox/PATTERNS.md`).
 
 `CHANGELOG.md` and `README.md` travel with the plugin: a release that changes
 one game records it in `src/games/<id>/CHANGELOG.md`, while the root

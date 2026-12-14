@@ -35,9 +35,10 @@ dependencies and the generated `.next/` directory.
 The archive contains `server.js`, `start.js`, the traced `node_modules`,
 `.next/server`, `.next/static`, `public/`, `dcs.config.example.json`,
 `THIRD-PARTY-NOTICES.md`, `licenses/` (full texts for the packages actually
-shipped, the vendored Scalar/SheetJS assets and the `OFL` fonts) and this page.
-It runs with Node.js >= 22.12 and needs neither `npm install` nor a network
-connection:
+shipped, the vendored Scalar/SheetJS assets and the `OFL` fonts), `README.md`,
+`CHANGELOG.md`, this page as `docs/deployment.md`, the public release key under
+`keys/` and a generated `RUNNING.md`. It runs with Node.js >= 22.12 and needs
+neither `npm install` nor a network connection:
 
 ```bash
 tar -xzf dcs-<version>-node.tar.gz
@@ -56,7 +57,13 @@ ssh-keygen -Y verify -f keys/allowed_signers \
 
 `start.js` sets `DCS_GIT_COMMIT` and `DCS_BUILD_DATE` for `/api/version`; the
 data directory, `dcs.config.json` and the session secret stay outside the
-archive. `data/`, `.git` and the local config are never packed.
+archive. `data/`, `.git`, `scripts/`, `src/`, `tests/` and the local config are
+never packed: the archive holds only the built server and its docs. That means
+the operator scripts (`dcs-backup.sh`, `data:upgrade`, `trash`) and
+`dcs.config.json` stay with the operator, not in the archive; the generated
+`RUNNING.md` names the backup step, and the offline upgrade script must be run
+from a repository checkout or copied next to the data directory
+([Upgrades](#upgrades)).
 
 The archive has no native modules: image optimization is disabled
 (`images.unoptimized`), so `sharp`/libvips are build-time tools and are not
@@ -117,40 +124,73 @@ variant: the deploy path stays Linux with systemd.
 
 `scripts/dcs-backup.sh` archives the whole data directory with rotation and a
 SHA-256 sidecar; `scripts/dcs-restore-test.sh` checks that an archive starts a
-server and answers `/api/health`. Before an upgrade:
+server and answers `/api/health`. For a regular code upgrade (one that does not
+change the data baseline) the deploy can take the backup itself:
 
 ```bash
 bash scripts/dcs-prod.sh deploy --backup
 ```
 
-The deploy stops if the backup fails. A daily cron entry and the restore
-procedure are in [data-storage.md](data-storage.md#backup-and-restore); copy
-the archive off the host and treat it as personal data.
+The deploy stops if the backup fails. `dcs-backup.sh` archives the whole data
+directory, so `shares.json` and its one `.bak` copy, `parties/`, `.trash/`,
+`.quarantine/` and the secret files are included; copy the archive off the host
+and treat it as personal data. A daily cron entry and the restore procedure are
+in [data-storage.md](data-storage.md#backup-and-restore). `scripts/dcs-prod.sh
+deploy` does **not** convert data versions: do not run it before the 0.48 →
+0.49 conversion, because the restarted new server would refuse to start on an
+old data directory.
+
+For the 0.48 → 0.49 upgrade, take an operator backup with the server stopped,
+in addition to the backup that `data:upgrade --apply` creates itself:
+
+```bash
+bash scripts/dcs-backup.sh --data-dir /opt/dcs-prod/data \
+  --out-dir /var/backups/dcs --keep 14
+```
 
 Before the first public start, walk through [go-live.md](go-live.md).
 
 ## Updating an archive installation (no git)
 
 The release archive is self-contained: Node.js and `node start.js`, no
-`npm install`, no `.git`. To update a server that runs from an archive:
+`npm install`, no `.git`, and no `scripts/`. To update a server that runs from
+an archive:
 
 1. Back up the data directory with the operator's own tooling (`tar`, restic,
-   snapshots — the archive does not contain `scripts/`) and keep the archive's
+   snapshots — the archive does not contain `scripts/`), and keep the archive's
    `SHA256SUMS`/`SHA256SUMS.sig`.
 2. Download the new `.tar.gz`/`.zip`, verify `sha256sum -c` and
    `ssh-keygen -Y verify`, and unpack it beside the current version, for
    example `/opt/dcs/releases/dcs-X.Y.Z/`.
 3. Stop the service.
-4. Switch `/opt/dcs/current` (or the systemd `WorkingDirectory`) to the new
+4. For the 0.48 → 0.49 transition, convert the data directory **before**
+   starting the new build. The archive has no `scripts/`: run the script from a
+   repository checkout of 0.49, or copy the single standalone file
+   `scripts/data-upgrade.mjs` (it imports only `node:*`) next to the data
+   directory:
+   ```bash
+   node /path/to/scripts/data-upgrade.mjs --data-dir /var/lib/dcs --dry-run
+   node /path/to/scripts/data-upgrade.mjs --data-dir /var/lib/dcs --apply
+   ```
+   The script takes its own full tar backup (the parent directory of the data
+   directory by default, or `--backup-dir`), needs the invite key if the data
+   has invite/display records (`--invite-key`, `DCS_INVITE_KEY` or the
+   read-only `.session-secret`), and exits `0`/`2`/`1`; see
+   [Upgrades](#upgrades).
+5. Switch `/opt/dcs/current` (or the systemd `WorkingDirectory`) to the new
    directory. Keep `DCS_DATA_DIR` and `dcs.config.json` outside the archive;
    they do not change.
-5. Start `node start.js` from the new directory. Check `/api/version` (new
-   version/commit/buildId) and `/api/health`.
-6. Keep the previous directory for rollback. If the new version upgraded the
-   data to the baseline, an older binary cannot read it; restore the data
-   backup instead of downgrading blindly.
+6. Start `node start.js` from the new directory. Check `/api/version` (new
+   version/commit/buildId) and `/api/health`; the startup preflight refuses to
+   start and prints the old files and the upgrade command if step 4 was
+   missed or incomplete.
+7. Keep the previous directory for rollback. After the baseline upgrade an
+   older binary cannot read the new data; roll back with the previous binary
+   **and** the data backup, not by downgrading the binary alone.
 
-The generated `RUNNING.md` in every archive repeats these steps.
+The generated `RUNNING.md` in every archive repeats these steps. It is
+generated by `scripts/release.mjs`; the archive operator should use their own
+backup tooling where it mentions a repository script.
 
 ## Environment variables
 
@@ -169,7 +209,7 @@ of silently falling back to a default. Start from
 | `DCS_SESSION_SECRET` | `<data-dir>/.session-secret` | HMAC key for session cookies. Set explicitly if several instances/processes share one data dir or if the data dir is ephemeral. |
 | `DCS_HISTORY_MAX_BYTES` | `2097152` (2 MiB) | Per-sheet history limit, clamped to 64 KiB … 64 MiB. Older revisions are dropped with a truncation marker. |
 | `DCS_TOTP_KEY` | `<data-dir>/.totp-key` | 32 random bytes, base64 (`openssl rand -base64 32`). Encrypts TOTP secrets and keys the backup-code hashes. When unset, a key is generated once into `<data-dir>/.totp-key` (0600), so TOTP works out of the box; that file is part of the data-directory backup. Set the variable to keep the key separate from the data. Losing/changing it makes existing TOTP secrets unreadable — affected users need a recovery phrase, a backup code, or an administrator password reset (all of which disable TOTP). |
-| `DCS_INVITE_KEY` | none (derived from the session secret) | 32 random bytes, base64 (`openssl rand -base64 32`). HMAC key for party invite codes. When unset, it is derived from `DCS_SESSION_SECRET`/`.session-secret` with the `party-invite:key` domain, so no extra file is needed; set it explicitly to rotate invites independently of sessions. Changing it invalidates outstanding invite codes (members already in a party keep access). **Risk of the fallback:** a copy of the data directory (backup, sync, stolen disk) contains `.session-secret`, so the derived invite key travels with it and an attacker can brute-force 8-character invite codes offline; on a multi-user instance set `DCS_INVITE_KEY` explicitly and keep it outside the data directory. |
+| `DCS_INVITE_KEY` | none (derived from the session secret) | 32 random bytes, base64 (`openssl rand -base64 32`). HMAC key for party invite codes and the base for the TV display-link key (`display:key` domain); `data:upgrade` accepts the same key as `--invite-key` to re-derive stored invite/display records. When unset, both are derived from `DCS_SESSION_SECRET`/`.session-secret` with domain separation, so no extra file is needed; set it explicitly to rotate invites and display links independently of sessions. Changing it invalidates outstanding invite codes and makes existing display links non-reproducible (`stale`: they still resolve by hash until reissued or revoked; members already in a party keep access). **Risk of the fallback:** a copy of the data directory (backup, sync, stolen disk) contains `.session-secret`, so the derived invite key travels with it and an attacker can brute-force 8-character invite codes offline; on a multi-user instance set `DCS_INVITE_KEY` explicitly and keep it outside the data directory. |
 | `DCS_COOKIE_SECURE` | unset | `1` forces the `Secure` flag on the session cookie. It is already on by default in production; this variable is a compatible way to enable it in development. |
 | `DCS_COOKIE_INSECURE` | unset | `1` explicitly disables the `Secure` flag (local plain-HTTP development only). |
 | `DCS_ADMIN_USERNAME` | `admin` | Preferred login for the bootstrap administrator; `admin-2`, … if taken. |
@@ -613,33 +653,84 @@ put HTML into a reverse-proxy `proxy_cache`; caching `/_next/static` is fine.
 ## Upgrades
 
 The runtime reads only the current data baseline versions: profile 9, sheets
-4/11/9/5, scene 3 and party 2. Older files are not migrated on read or at
-startup: the preflight refuses to start and points to the offline upgrade
-([ADR 0013](adr/0013-data-baseline.md)).
+4/11/9/5, scene 3 and party 2 ([ADR 0013](adr/0013-data-baseline.md)). Older
+files are not migrated on read or at startup: the startup preflight refuses to
+start and points to the offline upgrade. A newer version of a file is also
+refused and left untouched for a newer build. The full details of what the
+script converts, what it backs up and what it skips are in
+[data-storage.md](data-storage.md#data-baseline-and-the-offline-upgrade).
 
-Upgrading a 0.48 installation:
+### Upgrading 0.48 → 0.49
 
-1. stop the old server;
-2. back up the data directory (the upgrade also takes its own full backup
-   before `--apply`);
-3. run `npm run data:upgrade -- --dry-run`, review the report, then
-   `npm run data:upgrade -- --apply`;
-4. start the new build and check `/api/health`; the preflight stops with the
-   list of old files and the same command if anything was missed.
+The data upgrade is a separate step **before** the new server starts. The 0.49
+`dcs-prod.sh deploy` / archive start does not convert data, and the new build
+will refuse to start on a 0.48 directory.
 
-The archive does not contain `scripts/`, so `data:upgrade` is run from the
-checkout or copied next to the data directory; the command accepts
-`--data-dir` or `DCS_DATA_DIR` when the data directory lives elsewhere.
+1. Stop the old server (`systemctl stop dcs-prod`, or stop the archive
+   process).
+2. Back up the data directory with operator tooling (`scripts/dcs-backup.sh` or
+   your own snapshots). `--apply` also creates its own full tar backup, but the
+   operator copy is what rollback relies on.
+3. Run the conversion from a 0.49 repository checkout (or from the standalone
+   `scripts/data-upgrade.mjs` copied next to the data directory):
+   ```bash
+   npm run data:upgrade -- --dry-run
+   # review the report: changes, skips, warnings, errors
+   npm run data:upgrade -- --apply
+   ```
+   `--data-dir DIR` (or `DCS_DATA_DIR`) selects the data directory;
+   `--backup-dir DIR` puts the tar backup outside the data directory
+   (default: its parent directory); `--json` prints the machine report;
+   `--help` lists the flags. The script needs the invite key to classify
+   invite/display records: `--invite-key`, or `DCS_INVITE_KEY` /
+   `DCS_SESSION_SECRET`, or the read-only `<data-dir>/.session-secret`. If
+   there are invite/display records and no key is available, the run fails
+   before writing; if the key changed, the old records are cleared with a
+   warning and the owner reissues them. Changing `DCS_INVITE_KEY` for the
+   upgrade is not needed when the environment already carries the key the
+   server uses.
+4. Check the exit code: `0` — success or nothing to do; `2` — dry-run found
+   changes (normal, nothing written); `1` — refusal or error (live
+   `.instance.lock`, old/unknown version, backup/write failure, missing invite
+   key). A live server lock makes `--apply` refuse; stop the server first.
+5. Deploy/start the 0.49 build (`bash scripts/dcs-prod.sh deploy`, or the
+   archive switch/start) and check `/api/version`, `/api/health` and the logs.
+   `dcs-prod.sh deploy` does not convert data; `--backup` still takes its own
+   backup, but it is not a substitute for step 3.
+6. The startup preflight runs after the instance lock and before any
+   maintenance: if any profile, sheet, scene or party is below the baseline,
+   the server exits with the list of files and both `data:upgrade` commands. It
+   never migrates or quarantines old data itself.
+
+### Rollback
+
+After the baseline conversion the old 0.48 binary cannot read the new data
+directory. To roll back, stop the 0.49 server, restore the data directory from
+the operator backup taken in step 2 (or from the script's tar backup), and
+start the previous binary. A binary downgrade alone is not enough.
+
+### Archive installations
+
+The archive does not contain `scripts/`, so `data:upgrade` is run from a
+checkout or the single standalone script copied next to the data directory; see
+[Updating an archive installation](#updating-an-archive-installation-no-git).
+`--data-dir` or `DCS_DATA_DIR` selects the data directory when it lives
+elsewhere.
+
+### Startup maintenance
 
 Startup maintenance runs once per process after the preflight:
 
 1. normalizes current-version profiles and sheets (fills missing fields,
    recomputes derived values and keeps existing values);
-2. rebuilds the login index;
-3. creates a bootstrap admin if there is no active one.
+2. hashes any remaining plaintext recovery phrases;
+3. rebuilds derived indexes (logins, emails, reservations), sweeps stale party
+   records and expired trash, prunes mail tokens and runs mail retention;
+4. creates a bootstrap admin if there is no active one.
 
 Startup work is best-effort for a broken file once the versions check passed;
-check the startup log for warnings.
+check the startup log for warnings. The mail worker starts after this
+maintenance, so the first letter never sees an old-version profile.
 
 ## Scaling notes
 

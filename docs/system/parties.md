@@ -23,21 +23,21 @@ its own file, and the display link is the TV-screen token whose policy belongs
 to the display system. Archived tables stay readable in `data/parties`; deleted
 ones move to the trash for 14 days.
 
-`src/lib/parties` is 44 files / 10,918 lines, `src/components/parties` 45
-files / 12,503 lines, and `src/app/api/parties` 30 route files / 48 handlers.
+`src/lib/parties` is 34 files / 7 209 lines, `src/components/parties` 35
+files / 7 488 lines, and `src/app/api/parties` 30 route files / 48 handlers.
 
 ## Current files
 
 | Domain | Files | Responsibility |
 | --- | --- | --- |
-| Record and store | [`store.ts`](../../src/lib/parties/store.ts), [`record.ts`](../../src/lib/parties/record.ts), [`types.ts`](../../src/lib/parties/types.ts), `limits.ts`, `ids.ts` | `party.json` read, normalise and write under locks; server record with uids; public types with member ids; limits and ids. |
+| Record and store | [`store.ts`](../../src/lib/parties/store.ts), [`record.ts`](../../src/lib/parties/record.ts), [`types.ts`](../../src/lib/parties/types.ts), `limits.ts` | `party.json` read, normalise and write under locks; server record with uids; public types with member ids; limits and ids. |
 | Access | [`access.ts`](../../src/lib/parties/access.ts), [`http.ts`](../../src/lib/parties/http.ts), [`views.ts`](../../src/lib/parties/views.ts), `membership.ts` | Access matrix, the shared route wrapper, allowlisted views, leave/remove member. |
 | Grants | `grants.ts`, `grant-revoke.ts`, `grant-presets.ts`, `grant-selection.ts`, `character-parties.ts`, `party-character.ts` | Owner grant list, revocation and presets, the sheet → tables list, sheet reads through a grant. |
 | Invites | `invites.ts`, `invite-code.ts`, `invite-crypto.ts`, `invite-fields.ts`, `named-invites.ts`, `crockford.ts` | Code format and HMAC, common and named invites, joining. |
 | Documents and journal | [`docs.ts`](../../src/lib/parties/docs.ts), `doc-http.ts` | `notes.json`, `shared.json` and `journal.json` plus their HTTP envelope. |
 | Scenes | `scenes.ts` (persistence/service), `scene-http.ts` (route wrapper), `scene-view.ts` (SVG view adapter) | Scene file persistence, save body, active-scene service and the adapters to the scene engine in `src/lib/scene/`. |
 | Lifecycle | `manage.ts`, `sweep.ts`, `cascade.ts`, `trash.ts` | Details, archive/unarchive, startup sweep, account-deletion cascade, trash list/restore. |
-| Views and export | `roster.ts`, [`export.ts`](../../src/lib/parties/export.ts), `table-tab.ts` | Roster cards, portable table export, `?tab=` parsing. |
+| Views | `roster.ts`, `table-tab.ts` | Roster cards and `?tab=` parsing; the portable owner-table export lives in the transfer system. |
 | Table client | [`src/components/tables/data/`](../../src/components/tables/data) — `use-table-resource.ts` (27), `use-table-data.ts` (84) | The one client data layer of the table screen: a typed resource over `usePartyResource` (the internal primitive) and the page-level aggregate (detail, roster, journal). |
 | Table screen | `src/app/tables/[id]/page.tsx` (328), [`src/components/tables/`](../../src/components/tables) — `use-table-page.ts` (184) + section components (29–173) | Tabs, access derivation and URL state in the hook; overview, roster, notes, journal, scenes, members, settings and dialogs in sections. |
 
@@ -69,8 +69,8 @@ re-exported from the entry, so route handlers stay thin adapters without naming
 internal files.
 
 Scene persistence is split: `scenes.ts` keeps the public service (list, read,
-create, update, delete, reorder, active scene — 546 lines), `scenes-store.ts`
-owns the file layer (read/write/quarantine, 176) and `scenes-policy.ts` owns
+create, update, delete, reorder, active scene — 548 lines), `scenes-store.ts`
+owns the file layer (read/write/quarantine, 178) and `scenes-policy.ts` owns
 GM/archived/member checks (32); the engine itself is `src/lib/scene`.
 
 Client data for the scenes tab lives in one layer:
@@ -128,13 +128,13 @@ gallery contain no direct `fetch`.
 ## Gates
 
 - `npm run systems:check` (`scripts/systems/`) enforces the parties boundary:
-  the system is `enforced` in `systems.json` with `mayDependOn` equal to kernel,
-  scene, characters, the plugin contract and the UI kit; `index.ts` and
+  the system is `enforced` in `systems.json` with `mayDependOn` equal to
+  storage, kernel, scene, characters, the plugin contract and the UI kit; `index.ts` and
   `shared.ts` are the only public entries and the system has **no allowlist
-  entries**: the former deep `display-panels → summary-subtitle` import is gone
-  (the component moved to the UI kit), and so are the `parties → display` and
-  `parties → transfer` edges. Only the kernel's wave-3 edges (characters,
-  identity, mail) remain in `allowlist.json` project-wide.
+  entries**. The project-wide allowlist is empty: `parties` has no
+  `parties → display`, `parties → transfer` or deep-import edges, and the
+  display payload builder is composed by the display system through the
+  parties entry.
 - Unit tests (`tests/unit/api/parties-*.test.ts`, the party support builders) and
   visual regression cover behaviour; `plugins:imports` and `plugins:purity` keep
   the kernel free of game knowledge; `npm run verify` runs lint, typecheck, unit

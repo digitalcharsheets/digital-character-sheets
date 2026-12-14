@@ -138,18 +138,21 @@ empty to return to the built-in brand.
 [`src/lib/startup.ts`](../src/lib/startup.ts) once per server start (dev and
 production):
 
-1. checks the data baseline versions (preflight) and refuses to start on an
-   old profile, sheet, scene or party (ADR 0013);
+1. after taking the instance lock, checks the data baseline versions
+   (preflight) and refuses to start on an old, newer or unreadable profile,
+   sheet, scene or party (ADR 0013);
 2. normalizes current-version profiles (schema 9) and fills in missing fields
    (`role`, `isBlocked`, timestamps, …) without overwriting existing values;
-3. rebuilds the derived `index/logins.json`;
+3. rebuilds the derived `index/logins.json`, the email index and the account
+   reservations, hashes remaining plaintext recovery phrases, sweeps expired
+   trash and stale party records and prunes mail retention;
 4. creates a service administrator if there is **no active one**.
 
 The generated account:
 
 - login — `DCS_ADMIN_USERNAME` (default `admin`; if taken, `admin-2`, `admin-3`, …);
 - password — 16 random base64url characters, printed to the server console and
-  written to `<data-dir>/.initial-admin.txt` (mode `0600`);
+  written to `<data-dir>/.initial-admin.txt` (mode `0600`, no `.bak`);
 - role — `admin`, plus a `mustChangePassword` flag shown on `/settings`.
 
 The credentials file and password stay as they are on later restarts while an

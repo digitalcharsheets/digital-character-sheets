@@ -46,8 +46,9 @@ introduced or removed.
    2.x minor is additive only. The public surface is pinned by a snapshot test
    (runtime exports of `plugin-host` and `plugin-api`, the exported names of
    `types` and `plugin-api`, the key context and hook types) and by the SHA-256
-   of `plugin.schema.json`; a deliberate change updates the snapshot in the
-   same commit, an accidental one fails the test.
+   of `plugin.schema.json` and `scripts/plugins/boundaries.json`; a deliberate
+   change updates the snapshot in the same commit, an accidental one fails the
+   test. The snapshot also asserts that the removed 2.0 names do not come back.
 2. **A single edit mode replaces per-section editing.** `CharacterContext`
    exposes `editMode` and `setEditMode` (default `false`; a guest share and
    `/share` always get `false`). `showEditButtons`/`setShowEditButtons` are
@@ -65,11 +66,15 @@ introduced or removed.
    `autoRegister` are removed. `useSheetSave` becomes `useSectionSave(active,
    save)` for aggregates and special cases. The registry is
    `{ register, saveAll, discardAll, hasDirty }`; `register(key, { save,
-   discard?, isDirty? })` keeps a stable mount order; `saveAll` walks the
-   registered callbacks in that order and stops on `false`. `SheetHandle.saveAll()`
-   is kept and calls the registry; the sheet-level dirty flag comes from the
-   registry. `SheetSaveRegistryProvider` is exported and mounted by the host;
-   using `useSheetSaveRegistry` without it fails fast.
+   discard?, isDirty?, suspend?, resume? })` keeps a stable mount order;
+   `saveAll` walks the registered callbacks in that order and stops on `false`;
+   `suspend`/`resume` pause and resume a pending debounce while the leave dialog
+   is open. `SheetHandle.saveAll()` is kept and calls the registry; the
+   sheet-level dirty flag comes from the registry. `SheetSaveRegistryProvider`
+   is exported and mounted by the host (it also forwards the dirty state through
+   `onDirtyChange`); the provider's `focusout` listener flushes dirty drafts
+   unless autosave is suspended, and using `useSheetSaveRegistry` without the
+   provider fails fast.
 4. **Leaving edit mode is safe.** A dirty draft saves after the debounce, on
    focusout/blur, and on `flush` when edit mode is left; `saveAll` flushes every
    registered draft. The exit does not wait for the network (writes stay
@@ -94,8 +99,13 @@ introduced or removed.
    `tests/fixtures/example-plugin` pass the same conformance set
    (`plugins:conformance`, the layout gate and the per-edition section tests),
    and the host test suite covers the hooks, the registry and the edit-mode
-   context with component tests in jsdom (`@testing-library/react`). The
-   reference fixture and the sandbox demonstrate the 2.0 contract only.
+   context with component tests in jsdom (`@testing-library/react`) enabled per
+   file with `// @vitest-environment jsdom`: `tests/support/sdk-dom.ts` is the
+   shared harness, the host tests cover `useSectionDraft`, focusout,
+   `useSectionSave`, the registry/provider, `useEditModeControl`, the leave
+   dialog and both character providers, and each edition has a render test
+   `src/games/<id>/tests/unit/sdk-render.test.ts`. The reference fixture and the
+   sandbox demonstrate the 2.0 contract only.
 
 The data formats, versions and the offline data upgrade are a separate decision
 ([ADR 0013](0013-data-baseline.md)).

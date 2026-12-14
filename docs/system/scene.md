@@ -5,7 +5,7 @@ description: "Vector scenes: document model, validation, operations, the single 
 
 # Scene system
 
-The scene system owns a table's vector map: one JSON document per location, rendered on the GM's canvas, in the gallery preview, in the players' read-only viewer and on the public display. This page describes the current implementation and the intended public entry of the engine.
+The scene system owns a table's vector map: one JSON document per location, rendered on the GM's canvas, in the gallery preview, in the players' read-only viewer and on the public display. This page describes the current implementation and the public entry of the engine.
 
 ## Overview
 
@@ -19,30 +19,31 @@ Schema v3 separates geometry (`kind`) from surface meaning (`role`), so a boolea
 
 A scene lives in its own file, `parties/<id>/scenes/<sceneId>.json`; the scene index fields `sceneOrder`, `scenesRev` and `activeSceneId` live in `party.json` ([data-storage.md](../data-storage.md)). Each scene carries `v`, `id` (`sc_…`), `rev`, `createdAt` and `updatedAt`.
 
-`SCENE_SCHEMA_VERSION = 3` lives in [`model/index.ts`](../../src/lib/scene/model/index.ts); the reader accepts only v3. A file with an older version, or a file that cannot be parsed, is copied to quarantine and skipped in the list; a file with a newer schema version is left untouched — neither rewritten nor quarantined.
+`SCENE_SCHEMA_VERSION = 3` lives in [`model/index.ts`](../../src/lib/scene/model/index.ts); the reader accepts only v3. A file with an older version (v1, v2), or a file that cannot be parsed, is copied to quarantine and skipped in the list; a file with a newer schema version is left untouched — neither rewritten nor quarantined. Startup preflight checks scenes before any read and stops the server on a below-baseline scene, so an old file is normally reported rather than quarantined; only the offline `data:upgrade` converts v1 and v2 ([data-storage.md](../data-storage.md#data-baseline-and-the-offline-upgrade)).
 
 `SCENE_LIMITS` ([`limits.ts`](../../src/lib/scene/limits.ts)) bounds the document: 50 scenes per table, 300 primitives, 64 tokens, 64 points per contour and 600 points across the scene, a 4..24 column and row grid (default 24×16 with 1 m cells), 80-character names and labels, opacity 0.05..1, a cell size of 1..100 in the chosen unit and a 1 MiB scene file.
 
 ## Current files
 
-The scene engine is a system under `src/lib/scene/` (3 233 lines) with a single public entry, plus persistence in [`scenes.ts`](../../src/lib/parties/scenes.ts) (707 lines):
+The scene engine is a system under `src/lib/scene/` (3 123 lines) with a single public entry, plus persistence in [`scenes.ts`](../../src/lib/parties/scenes.ts) (548 lines):
 
 | File | Lines | Responsibility |
 | --- | --- | --- |
-| [`model/index.ts`](../../src/lib/scene/model/index.ts) | 236 | Document types, tokens, initiative and `SCENE_SCHEMA_VERSION` |
+| [`model/index.ts`](../../src/lib/scene/model/index.ts) | 237 | Document types, tokens, initiative and `SCENE_SCHEMA_VERSION` |
 | [`limits.ts`](../../src/lib/scene/limits.ts) | 46 | `SCENE_LIMITS` shared by the server and the editor |
-| [`validation/index.ts`](../../src/lib/scene/validation/index.ts) | 835 | Parse/normalize of the current schema, patch, membership and limits |
+| [`validation/index.ts`](../../src/lib/scene/validation/index.ts) | 796 | Parse/normalize of the current schema, patch, membership and limits |
 | [`ops/edit.ts`](../../src/lib/scene/ops/edit.ts) | 1 176 | Pure editor operations on the document |
-| [`ops/boolean.ts`](../../src/lib/scene/ops/boolean.ts) | 273 | One-shot merge/subtract through `polygon-clipping` |
+| [`ops/boolean.ts`](../../src/lib/scene/ops/boolean.ts) | 274 | One-shot merge/subtract through `polygon-clipping` |
 | [`ops/selection.ts`](../../src/lib/scene/ops/selection.ts) | 208 | Editor selection model and group move |
-| [`save-body.ts`](../../src/lib/scene/save-body.ts) | 70 | PATCH body and `If-Match` helpers |
+| [`save-body.ts`](../../src/lib/scene/save-body.ts) | 72 | PATCH body and `If-Match` helpers |
 | [`ops/groups.ts`](../../src/lib/scene/ops/groups.ts) | 18 | Folder grouping that keeps one order |
 | [`errors.ts`](../../src/lib/scene/errors.ts) | 32 | HTTP status and machine-readable `reason` |
-| [`render-model.ts`](../../src/lib/scene/render-model.ts) | 124 | `SceneRenderModel`, `toRenderModel(doc, presentation)` — the render boundary |
-| [`index.ts`](../../src/lib/scene/index.ts) | 24 | The only public entry of the system |
+| [`render-model.ts`](../../src/lib/scene/render-model.ts) | 200 | `SceneRenderModel`, `toRenderModel(doc, presentation)` — the render boundary |
+| [`palette.ts`](../../src/lib/scene/palette.ts) | 39 | Scene colours shared by the renderer and the editor |
+| [`index.ts`](../../src/lib/scene/index.ts) | 25 | The only public entry of the system |
 
 Persistence and HTTP stay with the data owner: [`scenes.ts`](../../src/lib/parties/scenes.ts)
-(707) writes files under the `party:<id>` lock, and
+(548) writes files under the `party:<id>` lock, and
 [`scene-http.ts`](../../src/lib/parties/scene-http.ts) (269) is the route wrapper
 that parses the body and the `If-Match` header. The SVG view adapter
 [`scene-view.ts`](../../src/lib/parties/scene-view.ts) also lives in parties, next
@@ -59,9 +60,8 @@ lines — gallery, overlay and dialogs over `use-scene-editor`), the gallery
 ([`scenes-gallery.tsx`](../../src/components/parties/scenes-gallery.tsx),
 `scene-card`), `DisplayLinkBox` and the
 [`scene-inspector.tsx`](../../src/components/parties/scene-inspector.tsx)
-panel switcher (102 lines). The former 1 275/1 283-line monoliths are gone: the
-controller is
-[`use-scene-editor.ts`](../../src/components/scene/use-scene-editor.ts) (686)
+panel switcher (102 lines). The controller is
+[`use-scene-editor.ts`](../../src/components/scene/use-scene-editor.ts) (664)
 and every panel is below the 800-line default budget.
 
 Persistence writes atomically with a `.bak` copy under the `party:<id>` lock and bumps `scenesRev`. The renderer lives in `src/components/scene/`: [`scene-svg.tsx`](../../src/components/scene/scene-svg.tsx) is the only SVG renderer, [`scene-canvas.tsx`](../../src/components/scene/scene-canvas.tsx) the interactive wrapper, palette constants are in [`src/lib/scene/palette.ts`](../../src/lib/scene/palette.ts). The table keeps the panel switcher, the gallery (`scenes-gallery.tsx` / `scene-card.tsx`), the dialogs and `player-scene-view.tsx`.
@@ -116,21 +116,21 @@ The renderer consumes `SceneRenderModel` from [`render-model.ts`](../../src/lib/
 
 ## Gates
 
-- 13 unit files / 2 073 lines: nine `tests/unit/scene-*` files (booleans, draft storage, edit and transforms, initiative, lines and tokens, save body, selection, view) and four `tests/unit/parties-scenes*` files (schema, runtime version refusal, lifecycle and locks, order and active scene).
+- 14 unit files: ten `tests/unit/scene/*.test.ts` files (booleans, draft storage, edit and transforms, initiative, lines and tokens, save body, selection, view, render model) and four `tests/unit/parties-scenes*.test.ts` files (schema, runtime version refusal and quarantine, lifecycle and locks, order and active scene).
 - `tests/unit/scene/render-model.test.ts` proves the render boundary: geometry and presentation are copied, a missing presentation throws, and the two adapters (record and display view) produce the colour/initials/HP the renderer draws.
 - Three visual specs — `tests/visual/scene-editor.spec.ts`, `scene-editor.tablet.spec.ts`, `player-scenes.spec.ts` — with PNG baselines in `tests/visual/__screenshots__` and axe checks on the editor and viewer.
-- `npm run systems:check` marks `src/lib/scene/` and `src/components/scene/` as the `scene` system: the engine may depend on the kernel only, the UI may also use the UI kit, and the public entries are `src/lib/scene/index.ts` plus the component folder. There are no legacy scene violations in the allowlist, the editor view, inspector wrapper, all panels and the client layer are inside the default 800-line budget, and the scene service is split into `scenes.ts` (546), `scenes-store.ts` (176) and `scenes-policy.ts` (32); only the engine's `ops/edit.ts` (1 176), `validation/index.ts` (835) and `scene-canvas.tsx` (915) keep a ratchet ceiling.
+- `npm run systems:check` marks `src/lib/scene/` and `src/components/scene/` as the `scene` system: the engine may depend on the kernel (and storage), the UI may also use the UI kit, and the public entries are `src/lib/scene/index.ts` plus the component folder. The allowlist is empty; the editor view, inspector wrapper, all panels and the client layer are inside the default 800-line budget, and the scene service is split into `scenes.ts` (548), `scenes-store.ts` (178) and `scenes-policy.ts` (32). Only the engine's `ops/edit.ts` (1 176) and `scene-canvas.tsx` (911) keep a ratchet ceiling.
 - `tests/unit/openapi.test.ts` compares the documented paths and methods with every `src/app/api/**/route.ts`, so a new scene endpoint without a spec fails the unit suite.
 - The page is registered in the docs map: `npm run docs:check` gates the map and meta sync, and `tests/unit/docs-integrity.test.ts` gates frontmatter, title parity and internal links.
 
 ## Known debt
 
-- The canvas (`scene-canvas.tsx`, 915) and the two engine modules (`ops/edit.ts` 1 176, `validation/index.ts` 835) are above the 800-line default budget and keep a ratchet ceiling; they may only shrink.
-- Scene client data is one layer (`scene-client.ts` + `use-scene-data`/`use-scene-save`/controller), but the table page still fetches its own panels through `usePartyResource`; that shared table client layer is wave 3.
+- The canvas (`scene-canvas.tsx`, 911) and the engine's `ops/edit.ts` (1 176) are above the 800-line default budget and keep a ratchet ceiling; they may only shrink.
+- Scene client data lives in `scene-client.ts` plus `use-scene-data`/`use-scene-save`/controller, while table panels use the shared `components/tables/data/` layer; the remaining panel hooks still name their own URLs.
 - The player's read-only viewer rebuilds a scene record from the allowlist view (`toPlayerSceneRecord`); a viewer that renders the view directly would drop that step.
 
 ## Related
 
 - [architecture.md](../architecture.md), [data-storage.md](../data-storage.md), [security.md](../security.md), [parties.md](../parties.md), [api.md](../api.md), [testing.md](../testing.md), [decisions.md](../decisions.md), [systems.md](../systems.md)
-- [`scenes.ts`](../../src/lib/parties/scenes.ts), [`model/index.ts`](../../src/lib/scene/model/index.ts), [`scene-validation.ts`](../../src/lib/parties/scene-validation.ts), [`scene-edit.ts`](../../src/lib/parties/scene-edit.ts)
+- [`scenes.ts`](../../src/lib/parties/scenes.ts), [`scenes-store.ts`](../../src/lib/parties/scenes-store.ts), [`model/index.ts`](../../src/lib/scene/model/index.ts)
 - [`scene-svg.tsx`](../../src/components/scene/scene-svg.tsx), [`scene-editor.tsx`](../../src/components/parties/scene-editor.tsx), [`palette.ts`](../../src/lib/scene/palette.ts)

@@ -16,11 +16,10 @@ owner writes which file, and which rules a new writer must follow.
 
 ## Overview
 
-The data directory is still plain files with optimistic revisions and two
-locks — there is no database and no multi-file transaction. What changed is
-*where* the primitives live: they are one system with explicit public entries
-and a gate, so a new module cannot quietly re-implement temp-file-and-rename
-or bypass the cache invalidation.
+The data directory is plain files with optimistic revisions and two locks —
+there is no database and no multi-file transaction. The primitives live in one
+system with explicit public entries and a gate, so a new module cannot quietly
+re-implement temp-file-and-rename or bypass the cache invalidation.
 
 - **One process per data directory.** Locks and the read cache are coordinated
   inside one Node process; a second process on the same directory would write
@@ -121,8 +120,7 @@ behaviour did not change. What is shared is the header and the counters:
   opens without a migration) and produce the next record with the counter +1.
 
 `character-conflict.ts`, `scene/save-body.ts`, `parties/http.ts` and the table
-store use these helpers; the old character export names stay as re-exports for
-the rest of the wave. A `409 rev_mismatch` / `grants_conflict` is unchanged.
+store use these helpers. A `409 rev_mismatch` / `grants_conflict` is unchanged.
 
 ## Write protocol
 
@@ -262,8 +260,9 @@ only stops a second instance from corrupting one directory by accident.
 - **Operator backup** — `scripts/dcs-backup.sh` tars the whole data directory
   with a SHA-256 and rotation; `scripts/dcs-restore-test.sh` proves a restore.
   The `.bak` copy is not a backup: it is one version, for a mistaken or
-  interrupted write. The restore test and the operator scripts are unchanged
-  by the storage work.
+  interrupted write. The offline `data:upgrade --apply` takes its own tar
+  backup outside the data directory before writing
+  ([data-storage.md](data-storage.md#data-baseline-and-the-offline-upgrade)).
 - **Trash** — deleted sheets, accounts and tables live in `.trash/` for 14
   days; `.quarantine/` keeps a copy of a file that could not be parsed.
 
@@ -273,13 +272,13 @@ only stops a second instance from corrupting one directory by accident.
 | --- | --- | --- | --- |
 | characters | `users/<uid>/characters/<id>.json`, `archive/`, `trash/`, `history/<id>.jsonl` | `withSheetLock('sheet:<uid>/<id>')` | history JSONL, `.bak` |
 | characters (share) | `shares.json` | `withDataLock` | `.bak` (one copy, hashes only) |
-| parties | `parties/<id>/party.json`, `notes.json`, `shared.json`, `journal.json`, `notes/`, `shared/` documents | `withSheetLock('party:<id>')` / `withSheetLock('party-docs:<id>:<kind>')` | `rev`/`grantsRev` per record or document, `.bak` |
+| parties | `parties/<id>/party.json`, `notes.json`, `shared.json`, `journal.json`, `invites.json` | `withSheetLock('party:<id>')` / `withSheetLock('party-docs:<id>:<kind>')` | `rev`/`grantsRev` per record or document, `.bak` |
 | parties (scenes) | `parties/<id>/scenes/<sceneId>.json` | `withSheetLock('party:<id>')` with `keepRevision` | per-scene `rev`, `.bak` |
-| identity | `users/<uid>/user.json`, `sessions.json`, `tokens.json`, `email-tokens.json`, `index/*.json`, `security/*.json` | `withDataLock` for multi-file changes | `.bak` on the profile and indexes |
-| mail | `mail/<state>/**`, `mail/events.jsonl`, dev `mail/preview/<id>.eml` | `withDataLock` / per-file | — (no `.bak`; `events.jsonl` is append-only) |
+| identity | `users/<uid>/user.json`, `sessions.json`, `tokens.json`, `email-tokens.json`, `index/*.json`, `security/*.json` | `withDataLock` for multi-file changes | `.bak` on the profile and login index; other indexes are derived |
+| mail | `mail/<state>/**`, `mail/events.jsonl`, dev `mail/preview/<id>.eml` | `withDataLock` / per-file | — (no `.bak`; `events.jsonl` is append-only, the preview uses `writeTextAtomic`) |
 | compliance | `consents.jsonl` | append + `withDataLock` for compaction | append-only |
-| admin/ops | `settings/game-catalog.json`, `site-settings.json` | `withDataLock` | `.bak` |
-| kernel (trash) | `.trash/**`, `.quarantine/**` | with the triggering operation | — |
+| admin/ops | `settings/game-catalog.json`, `site-settings.json` | `withDataLock` | — (no `.bak`; both are runtime switches) |
+| kernel (trash) | `.trash/**`, `.quarantine/**` | with the triggering operation | — (moves use `movePath`; quarantine copies use `copyPath`) |
 | kernel (rate limit) | `.state/rate-limit.json` | no global lock (debounced snapshot) | — |
 
 The full on-disk layout and every record schema live in
@@ -292,6 +291,5 @@ The full on-disk layout and every record schema live in
 - [data-storage.md](data-storage.md) — the on-disk layout, record schemas and
   write safety.
 - [systems.md](systems.md) — the systems map and dependency rules.
-- [system/storage.md](system/storage.md) — the system contract.
 - [architecture.md](architecture.md) — where storage sits in the request flow.
 - [`src/lib/storage/`](../src/lib/storage) — the code.

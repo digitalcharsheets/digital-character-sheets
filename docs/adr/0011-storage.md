@@ -9,7 +9,7 @@ description: "ADR: storage as the bottom system, one client save engine and the 
 - **Date:** 2026-12-14
 - **Deciders:** project owner, implementation
 - **Supersedes:** none (extends [ADR 0008](0008-systems-boundaries.md) and [ADR 0010](0010-wave-3-boundaries.md))
-- **Superseded in part by:** [ADR 0012](0012-plugin-sdk-2.md) — item 6 (the additive section SDK 1.10) and the section-SDK debt below
+- **Superseded in part by:** [ADR 0012](0012-plugin-sdk-2.md) — item 6 (the additive section SDK 1.10) and the section-SDK debt below; and by D57 in [decisions.md](../decisions.md) — the raw-write allowlist exceptions described in item 2 and the one-time secret debt below are closed by the `appendText`, `writeSecretFile` and `movePath`/`copyPath` helpers, leaving the allowlist empty
 
 ## Context
 

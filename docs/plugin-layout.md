@@ -52,18 +52,20 @@ src/games/<id>/
   tests/fixtures/*.json    unit data owned by the edition (optional)
 ```
 
-Every path in the tree above is required by the gate except `sections/`,
-`slots/`, `kit/`, `CHANGELOG.md` and `README.md` (documentation, not gated), the
-visual trio (which becomes required as a set as soon as one of its files
-exists), the `tests/visual/__screenshots__/` tree (Playwright-produced
-baselines, not gated) and `tests/fixtures/*.json`, which is optional data for the
-edition's own unit tests. `tests/unit/module.test.ts` and
-`tests/unit/contract.test.ts` are required once the plugin is visible
-(`defaultStatus` is not `hidden`) or reaches version 1.0; a hidden `0.x`
-scaffold may start without them.
+Every path in the tree above is required by the gate (`REQUIRED_FILES`, 19
+files, in `scripts/plugins/check-layout.mjs`) except `sections/`, `slots/`,
+`kit/`, `README.md` and `CHANGELOG.md` (documentation, not gated), the icon
+files (`assets/favicon.svg`/`favicon.png`; without them the host shows the core
+icon), the visual trio (`tests/visual/*.visual.spec.ts`, `tests/visual.json`,
+`tests/fixtures/visual.ts`, required as a set as soon as one of them exists),
+the `tests/visual/__screenshots__/` tree (Playwright-produced baselines, not
+gated) and `tests/fixtures/*.json`, which is optional data for the edition's own
+unit tests. `tests/unit/module.test.ts` and `tests/unit/contract.test.ts` are
+required once the plugin is visible (`defaultStatus` is not `hidden`) or reaches
+version 1.0; a hidden `0.x` scaffold may start without them.
 
-Each visible plugin keeps a `CHANGELOG.md` scoped to that plugin and versioned
-by `plugin.json#version`; the root `CHANGELOG.md` covers the app and the Plugin
+Shipped plugins keep a `CHANGELOG.md` scoped to that plugin and versioned by
+`plugin.json#version`; the root `CHANGELOG.md` covers the app and the Plugin
 SDK. See [development.md](development.md#versions-and-changelog) for what
 belongs where.
 
@@ -77,12 +79,12 @@ belongs where.
 | `schema.ts` | Import/export cannot validate; OpenAPI has no sheet shape |
 | `schema-version.ts` | The version is duplicated between manifest and module |
 | `defaults.ts`, `demo.ts` | Creation and `/demo` have no deterministic drafts |
-| `normalize.ts`, `merge.ts` | Import/legacy data branches by game in the core |
+| `normalize.ts`, `merge.ts` | Import/normalization branches by game appear in the core |
 | `export.ts`, `excel.ts` | Export falls back to raw JSON or loses sections |
 | `create-form.tsx`, `sheet.tsx` | The plugin is not usable from `/new` or the sheet page |
 | `sheet.module.css` | Layout rules leak into `globals.css` (blocked by `plugins:purity`) |
 | `ui.ts`, `bulk-editor.ts`, `fonts.ts` | Slots, `/stats-editor` and the theme font stay empty |
-| `assets/favicon.svg` | The tab icon has no master and falls back to the core icon |
+| `assets/favicon.svg` | Not required: the tab icon has no master and falls back to the core icon |
 | `i18n/en.json`, `i18n/ru.json` | One site language falls back to raw keys |
 | `tests/unit/module.test.ts` | Required once visible or 1.0+: manifest ↔ module and defaults/demo are not checked by the plugin |
 | `tests/unit/contract.test.ts` | Required once visible or 1.0+: feature contract (sections, slots, bulk tables) has no owner |
@@ -141,8 +143,8 @@ different files and are expected:
 | --- | --- | --- | --- | --- |
 | Data pack | `dark-heresy-data.ts`, `dark-heresy-ranks.ts`, `divination-i18n.ts` (hand-written) | `dh2e-*.ts` (generated from an external catalog) | `epic-boons.ts` (feature data) | inline demo data |
 | Edition helpers | `capabilities.ts`, `stats.ts`, `dh-stats.ts`, `field-policy.ts`, `experience.ts`, `gender.ts`, `inventory.ts` | same concept names, own copies | `embedded.ts` (companions), `derive.ts` | `capabilities.ts`, `derive.ts`, `embedded.ts`, `history.ts` |
-| UI sections | eight DH sections | eight DH sections plus `requisition-block.tsx` | 14 5e sections | one small sheet |
-| Tests | 36 files | 34 files | 6 files | 16 files |
+| UI sections | eight DH section files | nine DH section files (including `requisition-block.tsx`) | 14 5e section files | eight small section files |
+| Tests | 35 files | 34 files | 14 files | 17 files |
 
 Two editions of one family (`dh1`, `dh2`) keep **independent copies** of the
 alike mechanics (`dh-stats.ts`, `skill-training.ts`,
@@ -157,13 +159,18 @@ layout gate compares shape.
 branch in one place and doubles as a starter catalog. Its
 [`PATTERNS.md`](../src/games/sandbox/PATTERNS.md) indexes the transferable
 patterns (collection with drag reordering, one edit mode and section autosave
-with `saveAll`, nested entity, derived values with a manual override, progression journal, structured
-conditions, note tabs, create form, creation locks, history labels, export,
-mobile sheet), one file each, guarded by `tests/unit/patterns.test.ts` and the
-screenshot matrix in `tests/visual.json`.
+with `saveAll`/`discardAll` and empty Add rows, nested entity, derived values
+with a manual override, progression journal, structured conditions, note tabs,
+create form, creation locks, history labels, export, mobile sheet), one file
+each, guarded by `tests/unit/patterns.test.ts` and the screenshot matrix in
+`tests/visual.json`.
 
 It covers:
 
+- the SDK 2.0 edit mode: `SectionCard` without per-block pencils or save
+  buttons, `editMode` from the context, `useSectionDraft` autosave,
+  `useSheetSaveRegistry` (`saveAll`/`discardAll`/`hasDirty`), Add in view and
+  empty Add rows that never reach the sheet;
 - `derive`/`derived` (`derive.ts` and the computed `total` field);
 - `import.normalize` / `import.merge` entry points;
 - `history` labels and tokens;
@@ -173,12 +180,17 @@ It covers:
 - a scoped theme with the full token set, `fonts.ts` and `@font-face` in the
   plugin CSS module;
 - the sheet format baseline v5 (`migrations: []`; items, purchases,
-  conditions, experience) with derived `total`/`carryWeight`/`xpFree`.
+  conditions, experience) with derived `total`/`carryWeight`/`xpFree`; there is
+  no `legacy-import` and no runtime migration test.
 
 Copy it when you need a working example of a capability or a section pattern;
 use
 `tests/fixtures/example-plugin` (the target of `npm run plugins:scaffold`) when
-you need the smallest starting point.
+you need the smallest starting point. The fixture is a complete 2.0 plugin too:
+`manifestVersion: 3`, `pluginApi: ^2.0.0`, baseline `schemaVersion: 2`,
+`migrations: []`, `editMode`/`useSectionDraft`/`useSheetSaveRegistry` in its
+`sheet.tsx`, and a small `tests/unit/plugin.test.ts` that checks the baseline
+manifest.
 
 ## Adding a plugin
 
@@ -189,12 +201,14 @@ npm run plugins:layout
 npm run verify
 ```
 
-`plugins:scaffold` copies the fixture and renames it; the new folder already
-has the required skeleton. Then replace types, schema, defaults, demo, form,
-sheet, dictionaries and tests, and add the plugin's `README.md` with the
-edition's rules and its test list (documentation, not gated). The generator and
-the layout gate fail on a missing file or a test named after the id, so the
-standard is not a checklist to remember.
+`plugins:scaffold` copies the 2.0 fixture and renames it; the new folder already
+has the required skeleton, `manifestVersion: 3`, `pluginApi: ^2.0.0`, a baseline
+`schemaVersion` and `migrations: []`. Then replace types, schema, defaults,
+schema-version, demo, form, sheet, dictionaries and tests, and add the plugin's
+`README.md` with the edition's rules and its test list (documentation, not
+gated). The generator and the layout gate fail on a missing required file, an
+id-prefixed test name or a visual config without fixtures, so the standard is
+not a checklist to remember.
 
 ## Icons
 
@@ -224,7 +238,7 @@ build renders it.
 rewrites the rasters and the registry; `npm run icons:check` re-renders in
 memory and fails when a raster lags behind its master (a step of `verify`).
 The plugin list comes from the manifests, not from a hard-coded list in the
-script. A plugin without a master (and without a legacy `favicon.png`) gets
+script. A plugin without a master (and without a ready-made `favicon.png`) gets
 no registry entry: the host shows the core icon - that is the supported
 fallback, and the reason a copy of the core icon is not duplicated per
 plugin. Rendering uses `sharp`, pinned in `devDependencies`.
@@ -242,7 +256,8 @@ plugin. Rendering uses `sharp`, pinned in `devDependencies`.
 | `npm run plugins:imports` | the core imports only the plugin contract |
 | `npm run plugins:purity` | no game names/selectors in core code and CSS |
 | `npm run plugins:conformance` | manifest ↔ module, schema, i18n, slots |
-| `npm run test:plugin -- <id>` | plugin-specific unit tests |
+| `npm run test:plugin -- <id>` | plugin-specific unit tests (including `section-sdk.test.ts` and `sdk-render.test.ts`) |
+| `npm run verify` | the full gate: all of the above plus typecheck, dead code, unit/smoke and docs checks |
 
 ## Related
 

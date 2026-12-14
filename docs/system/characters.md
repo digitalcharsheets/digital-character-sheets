@@ -30,12 +30,12 @@ characters provides the portable character shape they call.
 
 | Area | Files | Responsibility |
 | --- | --- | --- |
-| Storage | [`src/lib/characters/store/`](../../src/lib/characters/store) — `read.ts` (265), `write.ts` (372), `archive.ts` (160), `trash.ts` (249), `internal.ts` (66) | Read, write, create, delete, list active/archived/trashed sheets, revision guard, per-request payload shaping, quarantine of unreadable files. |
+| Storage | [`src/lib/characters/store/`](../../src/lib/characters/store) — `read.ts` (276), `write.ts` (365), `archive.ts` (160), `trash.ts` (272), `internal.ts` (66) | Read, write, create, delete, list active/archived/trashed sheets, revision guard, per-request payload shaping, quarantine of unreadable files. |
 | Shape and rules | `src/lib/character-*.ts` — `schema`, `version`, `derive`, `revision`, `conflict`, `payload`, `order`, `portable`, `freshness`, `save-events`, `delete-error`, `quarantine`, `id` | Schema version and baseline, server-side derived values (ADR 0003), revision bookkeeping, section ordering, portable shape, freshness channel, delete error codes. |
-| History | [`src/lib/character-history.ts`](../../src/lib/character-history.ts) (402), `history-diff.ts` (544), `history-labels.ts` (268), `history-session.ts` (270), `history-types.ts` (165) | Diff model, keyed-array matching, truncation, session grouping, owner API and screen data. |
-| Shares | [`src/lib/shares.ts`](../../src/lib/shares.ts) (472), [`src/lib/shared-character.ts`](../../src/lib/shared-character.ts) | Guest links: token issue/revoke, permissions, 7/30/90-day lifetime, server-side filtering of hidden sections. |
-| Transfer boundary | [`src/lib/transfer/import-service.ts`](../../src/lib/transfer/import-service.ts) (555), [`src/lib/character-portable.ts`](../../src/lib/character-portable.ts) (55) | Import orchestration (owned by `transfer`, which calls the characters entry) and the portable character shape that export/import call. |
-| UI | [`src/components/sheets/`](../../src/components/sheets) (sheet shell, compact sidebar, notes, conditions, quest journal, narrative and shared views, state banners, sortable rows), `archive/` (page sections and the archive hook), [`src/context/character-context.tsx`](../../src/context/character-context.tsx) (643) + `src/context/characters/` (provider split: bootstrap, freshness, save pipeline) | Sheet and archive screens, and the client context that owns the unsaved draft and the save queue. |
+| History | [`src/lib/character-history.ts`](../../src/lib/character-history.ts) (388), `history-diff.ts` (543), `history-labels.ts` (268), `history-session.ts` (270), `history-types.ts` (165) | Diff model, keyed-array matching, truncation, session grouping, owner API and screen data. |
+| Shares | [`src/lib/shares.ts`](../../src/lib/shares.ts) (486), [`src/lib/shared-character.ts`](../../src/lib/shared-character.ts) (369) | Guest links: token issue/revoke, permissions, 7/30/90-day lifetime, server-side filtering of hidden sections; `shares.json` is written with one `.bak`. |
+| Transfer boundary | [`src/lib/transfer/import-service.ts`](../../src/lib/transfer/import-service.ts) (559), [`src/lib/character-portable.ts`](../../src/lib/character-portable.ts) (47) | Import orchestration (owned by `transfer`, which calls the characters entry) and the portable character shape that export/import call. |
+| UI | [`src/components/sheets/`](../../src/components/sheets) (sheet shell, compact sidebar, notes, conditions, quest journal, narrative and shared views, state banners, sortable rows), `archive/` (page sections and the archive hook), [`src/context/character-context.tsx`](../../src/context/character-context.tsx) (652) + `src/context/characters/` (provider split: bootstrap, freshness, save pipeline) | Sheet and archive screens, one edit mode and autosave (`useSectionDraft`/registry), and the client context that owns the unsaved draft and the save queue. |
 | Routes | `src/app/api/characters/**` (11 handlers), `/share/<token>` | List/create, read/save/delete, archive and restore, history, parties of a sheet, share link, order, trash. |
 
 ## Public entry
@@ -70,15 +70,23 @@ Both `kernel → characters` imports are gone from the allowlist.
   persist a different total.
 - Current-version normalization is idempotent, writes only when it changed
   something and never rewrites a sheet of an older or newer `schemaVersion`;
-  old sheets are converted offline by `data:upgrade` (ADR 0013).
+  old sheets are converted offline by `data:upgrade` (ADR 0013). The runtime
+  reads and repairs only the baseline version (4 for `dnd5e`, 11 for `dh1`, 9
+  for `dh2`, 5 for `sandbox`); the startup preflight stops the server before
+  any read if a sheet below or above the baseline is present, and a broken
+  sheet is quarantined instead of being overwritten.
 - History is best-effort: a failed append never fails the save. The log is
   capped at 2 MiB per sheet (default, `DCS_HISTORY_MAX_BYTES`), drops the
   oldest revisions and records a `truncated` marker. Deleting a sheet or an
-  account removes the log.
+  account removes the log. `create` markers are written on creation and
+  `migration` markers only by the offline `data:upgrade`; a startup repair or
+  derived-value recalculation bumps `rev` and keeps a `.bak` without adding a
+  history row.
 - A share token is 32 random bytes; only its SHA-256 is stored in
   `<data-dir>/shares.json` (schema v1, and the reader requires `version: 1`),
   one active link per sheet, and a denied section is removed from the server
-  payload before rendering.
+  payload before rendering. The registry is written with one `shares.json.bak`
+  (hashes only, never bearer tokens); the app never reads the backup.
 - Trash retention is 14 days; restore brings the sheet back as active, and the
   trash metadata lives in a side file so the trashed object keeps its schema.
 - An unreadable or invalid sheet file is quarantined instead of being silently
@@ -90,9 +98,9 @@ Both `kernel → characters` imports are gone from the allowlist.
 receives a filtered projection through the scene/party payload, `transfer`
 builds portable characters and imports them, `admin` lists a user's sheets,
 and `identity` revokes shares and normalises sheet order during account
-deletion. The allowed dependencies are `kernel`, `ui-kit` and `games` (plugin
-contract) — and the system imports nothing else: `systems:check` reports no
-outgoing edges outside that list.
+deletion. The allowed dependencies are `storage`, `kernel`, `ui-kit` and
+`games` (plugin contract) — and the system imports nothing else:
+`systems:check` reports no outgoing edges outside that list.
 
 Two cascades deliberately live in the HTTP adapter, not in the storage: the
 trash-purge routes revoke the table grants of the purged sheet through the
@@ -110,8 +118,12 @@ behaviour.
   history: `tests/unit/character-*.test.ts`, `tests/unit/server-storage.test.ts`,
   `tests/unit/local-storage.test.ts`, `tests/unit/exdev-storage.test.ts`,
   `tests/unit/history-*.test.ts`, `tests/unit/share-*.test.ts`,
-  `tests/unit/shares.test.ts`, `tests/unit/shared-character*.test.ts`,
-  `tests/unit/storage-durability.test.ts`, `tests/unit/characters/`.
+  `tests/unit/shares.test.ts`, `tests/unit/shares-backup.test.ts`,
+  `tests/unit/shared-character*.test.ts`, `tests/unit/storage-durability.test.ts`,
+  `tests/unit/characters/`. The offline upgrade and startup check are covered by
+  `tests/unit/data-upgrade-*.test.ts`, `tests/unit/data-baseline.test.ts` and
+  `tests/unit/preflight.test.ts` (temporary data directories, including
+  `.trash` shadows and sheet history markers).
 - Visual specs cover the sheet, archive, guest share link and history screens in
   the host and plugin projects.
 - `tests/unit/export-completeness.test.ts` guards the portable shape together
@@ -120,7 +132,7 @@ behaviour.
 ## Known debt
 
 - `character-context.tsx` keeps the provider, the draft and the save queue in
-  one file (643 lines); the heavy effects already live in
+  one file (652 lines); the heavy effects already live in
   `src/context/characters/`, and the next split would be the draft state.
 - The `__page`/`__seq` stale-write guard is in-memory, so a restart forgets the
   sequence of in-flight writes (the guard protects seconds, not durability).

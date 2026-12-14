@@ -89,7 +89,7 @@ rules for adding documentation. The same pages are rendered by the app at
 `/docs` (no sign-in), and the API reference stays at `/api/docs`. Useful pages:
 
 - [Plugin SDK](docs/plugin-sdk.md) — how to add a game/edition (`plugin.json`,
-  UI slots, i18n, migrations, conformance).
+  UI slots, i18n, schema baseline, conformance).
 - [Architecture](docs/architecture.md) — stack, auth/session, startup checks.
 - [Data storage](docs/data-storage.md) — on-disk layout and `user.json` schema.
 - [HTTP API](docs/api.md) — endpoints and the `/api/docs` / `/api/openapi.json`

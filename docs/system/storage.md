@@ -13,10 +13,8 @@ are described in [storage.md](../storage.md).
 
 ## Overview
 
-The primitives used to be loose kernel files (`src/lib/data-dir.ts`,
-`fs-atomic.ts`, `data-lock.ts`, `read-cache.ts`, `entity-ids.ts`,
-`crockford.ts`, `security/paths.ts`). They now live together, have explicit
-public entries and one gate, which makes the dependency direction explicit:
+The primitives live together in `src/lib/storage/`, with explicit public
+entries and one gate, which makes the dependency direction explicit:
 `storage` below everything, `kernel` and the domains above it.
 
 ## Current files
@@ -31,13 +29,13 @@ public entries and one gate, which makes the dependency direction explicit:
 | Append-only logs | [`src/lib/storage/append-text.ts`](../../src/lib/storage/append-text.ts) | `appendText`: the only `appendFile` point in the runtime — creates the parent directory, adds no `.tmp`/`.bak`, takes no data lock, drops the read-cache key even on failure. Used by history, consents, mail events and the quarantine report. |
 | Secret files | [`src/lib/storage/secret-file.ts`](../../src/lib/storage/secret-file.ts) | `writeSecretFile`/`writeSecretFileSync`: exclusive `wx` + 0600 + fsync by default (an existing secret is never replaced; `EEXIST` reaches the caller); `overwrite: true` replaces via temp+fsync+rename. Never writes a `.bak`; removes an unfinished file on failure. |
 | Move and copy | [`src/lib/storage/path-ops.ts`](../../src/lib/storage/path-ops.ts) | `movePath` (rename, `EXDEV` copy-and-delete, `EEXIST`/`ENOTEMPTY` propagated, directory never merged into an existing destination) and `copyPath` (recursive, no overwrite by default, `force: true` explicit); both invalidate the read cache for source and destination. |
-| Backup manifest | [`src/lib/storage/backup-policy.ts`](../../src/lib/storage/backup-policy.ts) | One entry per writer (26 writers; 9 with `.bak`, including `shares.json`): target, whether it gets a `.bak`, the owner and the reason; `tests/unit/backup-policy.test.ts` compares it with the real `{ backup: true }` call sites. |
+| Backup manifest | [`src/lib/storage/backup-policy.ts`](../../src/lib/storage/backup-policy.ts) | One entry per writer (26 writers; 9 with `.bak`, including `shares.json`; the dev mail transport writes `mail/preview/<id>.eml` through `writeTextAtomic` without a `.bak`): target, whether it gets a `.bak`, the owner and the reason; `tests/unit/backup-policy.test.ts` compares it with the real `{ backup: true }` call sites. |
 | Locks | [`src/lib/storage/data-lock.ts`](../../src/lib/storage/data-lock.ts) (217 lines) | `withDataLock` — global `mkdir` mutex on `<data-dir>/.lock`; `withSheetLock` — in-process queue per key. |
 | Read cache | [`src/lib/storage/read-cache.ts`](../../src/lib/storage/read-cache.ts) (145 lines) | Parsed-JSON cache: 512 entries, 5-minute TTL, file signature `inode:mtime:size`, write-through invalidation. |
-| Path safety | [`src/lib/storage/path-safety.ts`](../../src/lib/storage/path-safety.ts) (61 lines) | `isSafeId`, `resolveInside`, `resolveCharacterFile`: a request id cannot leave its directory. |
+| Path safety | [`src/lib/storage/path-safety.ts`](../../src/lib/storage/path-safety.ts) (49 lines) | `isSafeId`, `resolveInside`, `resolveCharacterFile`: a request id cannot leave its directory. |
 | Ids | [`src/lib/storage/entity-ids.ts`](../../src/lib/storage/entity-ids.ts) (160 lines), [`src/lib/storage/crockford.ts`](../../src/lib/storage/crockford.ts) (25 lines) | Crockford entity/party/scene ids and the random body generator shared with the browser. |
 | Revisions | [`src/lib/storage/shared.ts`](../../src/lib/storage/shared.ts) | `parseIfMatch`/`formatIfMatch`/`matchesIfMatch` for the strong validator, `*` and lists; `readRevisionField`/`stampRevision` for a domain's own `rev`/`grantsRev`. |
-| One process | [`src/lib/storage/instance-lock.ts`](../../src/lib/storage/instance-lock.ts) (190 lines) | `<data-dir>/.instance.lock`: PID, stale detection, fail-fast start, release on exit and signals. |
+| One process | [`src/lib/storage/instance-lock.ts`](../../src/lib/storage/instance-lock.ts) (208 lines) | `<data-dir>/.instance.lock`: PID, stale detection, fail-fast start, release on exit and signals. |
 
 ## Public entry
 
@@ -48,9 +46,9 @@ public entries and one gate, which makes the dependency direction explicit:
 - `@/lib/storage/client` — client save engine: the queue and the save controller
   (no React context, no `node:*`).
 
-Both are listed in `scripts/systems/systems.json#systems[storage].publicEntries`,
-so a deep import (`@/lib/storage/data-dir` from another system) fails
-`npm run systems:check`.
+The three entries are listed in
+`scripts/systems/systems.json#systems[storage].publicEntries`, so a deep import
+(`@/lib/storage/data-dir` from another system) fails `npm run systems:check`.
 
 ## Invariants
 
@@ -106,8 +104,11 @@ the host API (`docs/plugin-sdk.md`).
   `mayDependOn`, a deep import inside storage, a cycle or an over-budget file
   fails the step.
 - `npm run verify` — ESLint and typecheck cover the folder like any other
-  source; unit tests cover the write, lock, cache, path-safety and
-  instance-lock primitives.
+  source; unit tests cover the write, append, secret, move/copy, lock, cache,
+  path-safety, instance-lock and backup-policy primitives
+  (`tests/unit/append-text.test.ts`, `secret-file.test.ts`, `path-ops.test.ts`,
+  `backup-policy.test.ts`, `shares-backup.test.ts`, `raw-writes-check.test.ts`
+  and the storage suites).
 - The one-process rule is further checked by the instance-lock unit test; the
   operator note is in [storage.md](../storage.md).
 
@@ -119,6 +120,11 @@ the host API (`docs/plugin-sdk.md`).
   `require` aliases, numeric `open` flags or `truncate`/`ftruncate`, and handle
   write tracking is name-based (not a full scope analysis); these are
   documented limits of the static scan, not exceptions in the runtime.
+- The gate scans the runtime under `src` only. Operator tooling in `scripts/`
+  (`data-upgrade.mjs`, `trash.mjs`, `dcs-backup.sh`, release tooling) writes
+  with its own small atomic helpers and is deliberately outside the runtime
+  boundary; the offline upgrade keeps a frozen copy of the write protocol so it
+  stays standalone.
 - `.bak` for `shares.json` is a single previous copy and is not read by the
   app; restoring it manually can revive a revoked hash until it expires or is
   revoked again.

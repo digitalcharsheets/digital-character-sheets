@@ -81,8 +81,9 @@ those dependencies are allowed.
 
 ## Consumers and dependencies
 
-The allowed dependencies are `kernel`, `identity`, `mail`, `characters`,
-`parties`, `games` (the plugin catalog contract) and `ui-kit` (the screens).
+The allowed dependencies are `storage`, `kernel`, `identity`, `mail`,
+`characters`, `parties`, `games` (the plugin catalog contract) and `ui-kit`
+(the screens).
 The account-deletion flow deliberately cascades the user's tables through the
 parties entry and revokes the guest share links through the characters entry
 inside the same lock; that duplication of the identity deletion flow is

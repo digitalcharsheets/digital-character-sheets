@@ -26,6 +26,145 @@ the scene fixes it announced were not actually applied; they are corrected in
 0.42.3.
 
 
+## [Unreleased]
+
+### Added
+
+- **Plugin SDK 2.0: one edit mode and autosave for the whole sheet.** A sheet
+  now opens in view mode with a single pencil toggle in the header (and in the
+  mobile rail for phones); there are no per-block Edit/Save buttons any more.
+  Sections save themselves through `useSectionDraft` (700 ms debounce, blur/
+  focusout, flush on exit) and return `{ draft, setDraft, setPatch, dirty,
+  flush, reset }`; `useSectionSave(active, save)` covers aggregate drafts, and
+  `useSheetSaveRegistry` exposes `{ register, saveAll, discardAll, hasDirty }`
+  with `SheetSaveRegistryProvider` from `@/games/plugin-host`. Leaving edit
+  mode with unsent local drafts opens one Save / Discard / Stay dialog; Add
+  buttons and quick actions stay available in view mode, an untouched Add row
+  is dropped on exit, and `SheetHandle.saveAll()` flushes the registry.
+  `editMode`/`setEditMode` replace `showEditButtons`; `useSheetSave`,
+  `EditSaveBar` and the `saving`/`autoRegister` options are gone. All four
+  shipped editions are on the new contract; details are in their changelogs:
+  [dh1](src/games/dh1/CHANGELOG.md), [dh2](src/games/dh2/CHANGELOG.md),
+  [dnd5e](src/games/dnd5e/CHANGELOG.md), [sandbox](src/games/sandbox/CHANGELOG.md).
+
+- **Offline data upgrade `npm run data:upgrade` and a startup preflight.** The
+  standalone script (`scripts/data-upgrade.mjs`, no project dependencies)
+  converts a 0.48 data directory to the new data baseline:
+  `--dry-run` is the default and writes nothing, `--apply` first takes a full
+  tar backup of the data directory outside it (parent directory by default,
+  `--backup-dir DIR`) and writes only changed files with a `.bak`; a live
+  `.instance.lock` blocks `--apply`. Flags also include `--data-dir DIR`
+  (`DCS_DATA_DIR`), `--invite-key VALUE` (or `DCS_INVITE_KEY` /
+  `DCS_SESSION_SECRET` / the read-only `.session-secret`) and `--json`;
+  exit codes are `0` (success or nothing to do), `2` (dry-run found changes)
+  and `1` (error or refusal). It converts profile 8 → 9, sheets 3/10/8/4 →
+  4/11/9/5, scene 1/2 → 3 and party 1 → 2, clears old random invite codes and
+  43-character display links, and is idempotent. On startup the server checks
+  the baseline versions after taking the instance lock and before any
+  maintenance: an old, newer, unknown or unreadable profile, sheet, scene or
+  party stops the start with the list of files and the upgrade commands
+  instead of being migrated or quarantined. See
+  [docs/data-storage.md](docs/data-storage.md) and
+  [docs/deployment.md](docs/deployment.md#upgrades).
+
+- **Storage helpers and an empty raw-write allowlist.** `appendText` is the
+  only runtime append point (sheet history, consent journal at `0600`, mail
+  events, quarantine report); `writeSecretFile`/`writeSecretFileSync` create
+  `.session-secret`, `.totp-key` and the bootstrap admin file with `wx` + `0600`
+  (or atomically with `overwrite: true`) and never leave a `.bak`;
+  `movePath`/`copyPath` cover trash, account restore, mail queues, party trash
+  and quarantine copies with an `EXDEV`-safe fallback and cache invalidation.
+  The raw-write gate now also catches `cp`/`cpSync`, `fs.promises.*`, write-flag
+  `open` and handle writes; `scripts/quality/raw-write-allowlist.json` is empty.
+  `shares.json` is written with one `.bak` copy (SHA-256 hashes only, never
+  bearer tokens).
+
+- **Component test environment for the SDK.** `jsdom`, `@testing-library/react`,
+  `@testing-library/dom` and `@testing-library/jest-dom` were added as
+  dev-only dependencies (runtime dependencies are unchanged; third-party
+  notices updated). Tests in jsdom cover the autosaving hook, focusout, the
+  save registry and provider, `editMode` context, the leave dialog and a render
+  test per edition; the public surface of Plugin API 2.0 is pinned by a
+  snapshot with the `plugin.schema.json` and boundaries hashes.
+
+### Changed
+
+- **New data baseline.** The runtime reads and writes only the current
+  versions: profile 9, sheets 4 (`dnd5e`), 11 (`dh1`), 9 (`dh2`) and 5
+  (`sandbox`), scene 3 and `party.json` 2; party documents, named invites and
+  `shares.json` stay at version 1. This is a breaking change for data written
+  by 0.48: the new server refuses to start until `npm run data:upgrade -- --apply`
+  has converted the data directory. Rollback after the upgrade requires
+  restoring the data backup, not only the previous binary.
+
+- **Portable export and import at format 5.0.** JSON, Excel, the full backup
+  and the right-of-access export write 5.0 with the baseline sheet versions
+  (`schemaVersion` 4/11/9/5); the export parity manifest gains an explicit
+  `legacy-fields` exclusion.
+  `gameSystem`, DH1 `advancedPath`/`alternatePath`, migration provenance, the
+  old `email` and the old application name are no longer written, and a
+  legacy-field filter strips them at every boundary (JSON, backup, Excel,
+  right of access, import and the fallback of a removed plugin). Import accepts
+  only 5.x and rejects older files and exports from the old application with a
+  machine `reason` and a re-export message; there is no converter for old
+  exports. Table, scene and document data stay owner-scoped: no uids, member
+  ids, invite hashes or display tokens are exported or imported.
+
+- **Scenes, parties, invites and display links at the baseline.** Scenes are
+  read and written as schema 3 only; `party.json` schema 2 has no `initiative`
+  field (the turn tracker lives in each scene); the common invite code is
+  accepted only when its derivation from the party id, issue time and invite
+  key matches the stored hash; the TV display link is accepted only in the
+  16-character derived format. Old random codes and 43-character links stop
+  working; `data:upgrade` clears their records and the owner reissues them.
+  Named invites, normal share links and the `shares.json` `version: 1` check
+  are unchanged.
+
+- **The backup policy manifest has 26 writers, 9 of them with `.bak`** —
+  `shares.json` is now one of the backed-up files. The operator backup scripts
+  and restore test are unchanged; the offline upgrade adds its own tar backup
+  outside the data directory.
+
+- **The file-budget ratchet shrank.** The scene validation module dropped below
+  the 800-line default, so its exception was removed; the cross-system
+  allowlist remains empty and the new storage helpers are part of the
+  `storage` public entry.
+
+- **Playwright scenarios and visual baselines follow the edit mode.** The
+  specs drive the pencil toggle instead of per-block buttons, cover autosave,
+  the leave dialog, Add in view mode and read-only screens, and the baselines
+  were updated for the new header/rail controls.
+
+- **Documentation is current for the release.** `docs/plugin-sdk.md`,
+  `docs/plugin-layout.md`, `docs/game-modules.md`, `docs/data-storage.md`,
+  `docs/export-format.md`, `docs/deployment.md`, `docs/storage.md`,
+  `docs/system/*` and the API reference describe SDK 2.0, the unified edit
+  mode, the data baseline, `data:upgrade`/preflight, export 5.0 and the
+  storage helpers; the decisions legend and ADR 0012/0013 record the new
+  contract and baseline, and the old ADR 0002/0004 are removed.
+
+### Removed
+
+- **Old compatibility layers.** Read-time and startup sheet migrations and their
+  chains, the `gameSystem`/`edition` resolver and manifest `aliases`, legacy
+  import converters (`legacy-import`), legacy sheet/profile fields
+  (`gameSystem`, `advancedPath`, `alternatePath`, `migratedFrom*`,
+  `originalFirebaseId`, `email`), scene v1/v2 runtime support, `party.initiative`,
+  legacy invite/display checks, and import of exports 2.0–4.1 and the old
+  application name are removed. Deliberately kept: one-time SHA-256 password
+  rehash on sign-in, plaintext recovery phrase hashing, current optional
+  defaults, normal share links and named invites.
+
+- **Old tooling and docs.** `scripts/legacy-migration/` (scripts, fixtures,
+  README), `scripts/legal/backfill-divinations.mjs` with the `legal:backfill`
+  npm script, ADR 0002 and ADR 0004 and their references are deleted.
+
+- **Per-section editing APIs.** `EditSaveBar`, `useSheetSave`,
+  `showEditButtons`/`setShowEditButtons`, `onEditingChange` and the section
+  `is*Editing`/`useImperativeHandle` helpers are removed from the host and from
+  all four editions; plugin authors use `editMode` and `useSectionDraft` /
+  `useSectionSave`.
+
 ## [0.48.0] - 2026-12-14
 
 ### Added

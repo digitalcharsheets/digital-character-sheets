@@ -1,16 +1,16 @@
 ---
 title: "Kernel"
-description: "Kernel primitives: atomic storage, locks, read cache, config, ids, routes, API helpers, security and i18n"
+description: "Kernel primitives: trash, config, ids and routes, API helpers, security foundations and i18n"
 ---
 
 # Kernel
 
-The kernel is the layer every other system stands on: it locates the data
-directory, writes JSON safely, serialises writes, caches reads, owns the
-instance configuration and runtime environment, supplies ids and UI route
-builders, the HTTP API helpers, the security foundations and the translation
-machinery. It knows no domain and no game; it is a set of modules under
-`src/lib`, not a package.
+The kernel is the layer every other system stands on: it owns trash, the
+instance configuration and runtime environment, ids and UI route builders, the
+HTTP API helpers, the security foundations and the translation machinery; the
+data directory, atomic writes, locks and the read cache live in the bottom
+[storage](storage.md) system. It knows no domain and no game; it is a set of
+modules under `src/lib`, not a package.
 
 ## Overview
 
@@ -31,12 +31,12 @@ the bottom system [storage](storage.md), which the kernel imports.
 
 | Area | Files | Responsibility |
 | --- | --- | --- |
-| Trash | [`src/lib/trash.ts`](../../src/lib/trash.ts) (428 lines) | Three trashed kinds (character, account, party), metadata side files, retention and cleanup. |
+| Trash | [`src/lib/trash.ts`](../../src/lib/trash.ts) (410 lines) | Three trashed kinds (character, account, party), metadata side files, retention and cleanup; moves go through `movePath`. |
 | Config and env | [`src/lib/config.ts`](../../src/lib/config.ts) (271 lines), [`src/lib/env.ts`](../../src/lib/env.ts) (135 lines) | `dcs.config.json` and its env overrides; `DCS_*` schema validated at startup. |
 | Ids and helpers | [`src/lib/ids.ts`](../../src/lib/ids.ts), [`src/lib/character-id.ts`](../../src/lib/character-id.ts), [`src/lib/utils.ts`](../../src/lib/utils.ts), [`src/lib/deep-equal.ts`](../../src/lib/deep-equal.ts), [`src/lib/routes.ts`](../../src/lib/routes.ts) | uid and login normalisation, new sheet id, `cn`, structural JSON equality, typed UI route builders. |
-| API helpers | [`src/lib/api/`](../../src/lib/api) (7 files, 408 lines) | Entity tags, response envelopes, rate-limit replies, TOTP/sudo/mail failure mapping and own-account deletion. |
-| Security foundations | [`src/lib/security/`](../../src/lib/security) (22 files, 3,538 lines) | Server-side sessions with `jti`, the 10-minute sudo window, CSRF origin guard, scrypt password/phrase hashing, rate limiting, payload and path validation, tokens, TOTP, CSP. |
-| i18n | [`src/lib/i18n/`](../../src/lib/i18n) (11 files, 4,369 lines) | Typed key catalogue, lazy dictionary loading, `en`/`ru` dictionaries (2,073 and 2,080 lines), interpolation and plurals. |
+| API helpers | [`src/lib/api/`](../../src/lib/api) (5 files, 273 lines) | Entity tags, response envelopes, rate-limit replies, TOTP/sudo failure mapping. |
+| Security foundations | [`src/lib/security/`](../../src/lib/security) (21 files, 3,494 lines) | Server-side sessions with `jti`, the 10-minute sudo window, CSRF origin guard, scrypt password/phrase hashing, rate limiting, payload and path validation, tokens, TOTP, CSP. |
+| i18n | [`src/lib/i18n/`](../../src/lib/i18n) (11 files plus 26 domain dictionaries, 4,447 lines) | Typed key catalogue, lazy dictionary loading, `en`/`ru` dictionaries, interpolation and plurals. |
 
 ## Public entry
 
@@ -121,11 +121,13 @@ components share `routes.ts`, `utils.ts`, `deep-equal.ts` and `i18n`.
 - `src/lib/api/` is grouped by request concern, not by meaning. Response
   envelopes and entity tags sit next to a domain operation (deleting one's own
   account) and next to integrations (mail, TOTP, sudo).
-- Part of `src/lib/security/` — sessions, recovery, second factors — belongs to
-  a future identity subsystem, which blurs the infrastructure/account line.
+- Part of `src/lib/security/` — sessions, recovery, second factors — is
+  identity policy living in the kernel layer: `identity` composes these
+  primitives into flows, and moving the account-specific modules into
+  `src/lib/identity/` is a later cleanup.
 - The kernel no longer owns the data directory or the write primitives; they
-  moved to [storage](storage.md), which also checks the one-process rule at
-  startup.
+  live in [storage](storage.md), which also checks the one-process rule and the
+  data baseline preflight at startup.
 
 ## Related
 

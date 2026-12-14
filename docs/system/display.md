@@ -5,7 +5,7 @@ description: "The public TV screen: bearer link policy, payload allowlist, rate 
 
 # Display system
 
-The display system is the table's public read-only screen for a TV or a tablet: the page `/display/<token>` and the endpoint `GET /api/display/<token>`. This page covers the link policy, the payload allowlist, the delivery invariants of the route and the intended module entry.
+The display system is the table's public read-only screen for a TV or a tablet: the page `/display/<token>` and the endpoint `GET /api/display/<token>`. This page covers the link policy, the payload allowlist, the delivery invariants of the route and the module entry.
 
 ## Overview
 
@@ -21,15 +21,15 @@ The system is `src/lib/display/` with a single public entry:
 
 | File | Lines | Responsibility |
 | --- | --- | --- |
-| [`link.ts`](../../src/lib/display/link.ts) | ~400 | Token derivation, hash lookup, resolve, issue/reissue/revoke, GM and member status |
-| [`payload.ts`](../../src/lib/display/payload.ts) | ~210 | Allowlist payload and `buildPublicSceneView()` |
-| [`policy.ts`](../../src/lib/display/policy.ts) | ~35 | Token format and expiry bounds |
-| [`view.ts`](../../src/lib/display/view.ts) | ~35 | Shared helpers: `Retry-After`; HP/initials re-exported from the kernel `vitals` |
-| [`index.ts`](../../src/lib/display/index.ts) | ~12 | The only public entry of the system |
+| [`link.ts`](../../src/lib/display/link.ts) | 405 | Token derivation, hash lookup, resolve, issue/reissue/revoke, GM and member status |
+| [`payload.ts`](../../src/lib/display/payload.ts) | 211 | Allowlist payload and `buildPublicSceneView()` |
+| [`policy.ts`](../../src/lib/display/policy.ts) | 23 | Token format (`16` Crockford chars, 4-char groups) and expiry bounds |
+| [`view.ts`](../../src/lib/display/view.ts) | 32 | Shared helpers: `Retry-After`; HP/initials re-exported from the kernel `vitals` |
+| [`index.ts`](../../src/lib/display/index.ts) | 11 | The only public entry of the system |
 
 The screen UI is four components under `src/components/display/`: `display-screen.tsx` with polling and the TV layout, `display-panels.tsx` for party, stage and initiative, `display-controls.tsx` for language, themes and fullscreen, and `display-unavailable.tsx` for the single unavailable view. The scene adapter moved into the scene engine: `toRenderModelFromDisplayScene()` in `src/lib/scene/render-model.ts` turns the server allowlist view into the `SceneRenderModel` for `SceneSvg`, so neither the screen nor the gallery imports the other system's UI. `SummarySubtitle` lives in the UI kit (it only joins translated facts), and `DisplayLinkBox` stays in `src/components/parties/`, because managing the link is part of the table screen rather than the public screen.
 
-The routes are thin: `src/app/display/[token]/page.tsx` (54) and `not-found.tsx` (10) serve the page; `src/app/api/display/[token]/route.ts` (93) serves the payload; `src/app/api/parties/[id]/display/route.ts` (93) and `.../display/visible/route.ts` (21) manage and expose the link.
+The routes are thin: `src/app/display/[token]/page.tsx` (53) and `not-found.tsx` (10) serve the page; `src/app/api/display/[token]/route.ts` (93) serves the payload; `src/app/api/parties/[id]/display/route.ts` (96) and `.../display/visible/route.ts` (21) manage and expose the link.
 
 ## Public entry
 
@@ -37,7 +37,7 @@ The page resolves the token on every request, renders the first frame on the ser
 
 The API is `GET` only. The bearer token is checked on each request, so revoke, expiry, archiving the table and blocking the owner take effect immediately. A success is `{ success: true, display: payload }` under the security headers; every failure is the same `404` with `reason: not_found`, which does not identify the table.
 
-`src/lib/display/index.ts` is the only public entry: it re-exports the link service, the allowlist payload, the token policy and the view helpers. It depends on kernel primitives, the scene render model and read-only parties data; `src/components/display/` is the UI entry for the screen ([systems.md](../systems.md)).
+`src/lib/display/index.ts` is the only public entry: it re-exports the link service, the allowlist payload, the token policy and the view helpers. It depends on storage and kernel primitives, the scene render model, read-only parties data, the plugin contract and the UI kit; `src/components/display/` is the UI entry for the screen ([systems.md](../systems.md)).
 
 ## Link policy
 
@@ -90,5 +90,5 @@ Initiative is `null` when the tracker is disabled, the table has no active scene
 ## Related
 
 - [security.md](../security.md), [systems.md](../systems.md), [data-storage.md](../data-storage.md), [parties.md](../parties.md), [api.md](../api.md), [testing.md](../testing.md), [decisions.md](../decisions.md), [architecture.md](../architecture.md)
-- [`display.ts`](../../src/lib/parties/display.ts), [`display-payload.ts`](../../src/lib/parties/display-payload.ts), [`display-view.ts`](../../src/lib/display-view.ts)
+- [`link.ts`](../../src/lib/display/link.ts), [`payload.ts`](../../src/lib/display/payload.ts), [`policy.ts`](../../src/lib/display/policy.ts), [`view.ts`](../../src/lib/display/view.ts)
 - [`src/app/display/[token]/page.tsx`](../../src/app/display/[token]/page.tsx), [`src/app/api/display/[token]/route.ts`](../../src/app/api/display/[token]/route.ts), [`display-screen.tsx`](../../src/components/display/display-screen.tsx)

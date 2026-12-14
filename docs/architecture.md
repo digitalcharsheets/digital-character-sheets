@@ -68,6 +68,7 @@ a "thing" below names the code that owns a mechanic, not a system.
 | Data pack generation (dh2 reference) | the edition | `src/games/dh2/scripts/generate.mjs` |
 | Game-agnostic kernel (base fields, quests, Excel writer, import review store, array move) | the core | `src/games/shared/` |
 | Drag-and-drop row wrapper (sensors, keyboard, announcements, handle) | the core, exposed via the plugin host | `src/components/sheets/sortable-rows.tsx` |
+| Sheet edit mode, section drafts and the save registry | the core, exposed via the plugin host | `src/context/characters/context.ts` (`editMode`/`setEditMode`), `src/hooks/use-section-draft.ts`, `src/components/sheets/sheet-save-registry.tsx`, `src/components/sheets/sheet-edit-mode.tsx` |
 | Theme rendering, gates, registry | the core | `src/lib/game-theme.ts`, `scripts/plugins/*` |
 
 The original prototype was scaffolded in Firebase Studio; the current version is
@@ -105,7 +106,7 @@ src/
   components/parties/  Dashboard tables, roster, docs, journal, invite, scenes
   context/             LocalAuthProvider, CharacterProvider, language
   games/               Game plugins (contract, generated registry,
-                       dnd5e/dh1/dh2): a plugin folder owns its plugin.json,
+                       dnd5e/dh1/dh2/sandbox): a plugin folder owns its plugin.json,
                        sheet, form, sections, ui.ts slots, JSON dictionaries
                        and data; registry.generated.ts + i18n.generated.ts are
                        produced from the manifests
@@ -148,7 +149,6 @@ owners.
 | `/display/<token>` | Public read-only table screen for a TV/tablet (bearer token, no sign-in) |
 | `/settings` | Profile, sessions («sign out everywhere»), account deletion |
 | `/login` | Sign in, registration and the two-step recovery |
-| `/settings` | Profile, sessions («sign out everywhere»), account deletion |
 | `/admin` | Administrator panel (HTML shell; data via `/api/admin/*`) |
 | `/maintenance` | Maintenance screen: probes `/api/health` on load, every 10 s and on return, and goes back to `/` when the site answers `200`; a `503` without `reason: maintenance` keeps the screen. |
 | `/demo` | Demo landing, always the guest view |
@@ -352,29 +352,47 @@ See [admin.md](admin.md) for the admin invariants and
 and calls `src/lib/startup.ts`. The first step is the instance lock:
 `<data-dir>/.instance.lock` records the PID, and a second process on the same
 directory logs a fatal error and exits before serving or writing (see
-[storage.md](storage.md)). Then:
+[storage.md](storage.md)).
 
-1. **Data baseline preflight** — profiles, sheets, scenes and parties must be
-   on the current versions (profile 9; sheets 4/11/9/5; scene 3; party 2). A
-   file below the minimum, or above/unknown to it, stops the start and prints
-   the files and the `npm run data:upgrade -- --dry-run` command; the data is
-   converted offline before the server starts ([ADR 0013](adr/0013-data-baseline.md)).
-   `.bak`, history, quarantine, mail, index, settings, secrets and state are
-   not part of the check.
-2. **Profile check** — every `users/<uid>/user.json` on schema 9 is normalized:
-   missing fields (`role`, `isBlocked`, `createdAt`/`updatedAt`, …) are filled
-   in; existing values (including `tester`) are preserved. Older profiles are
-   never rewritten here.
-3. **Character sheets** — every `users/*/characters/*.json` on the current
-   plugin schema is validated, repaired and has its derived values recomputed
-   (`normalizeAllCharacters`). An older sheet is not migrated silently.
-4. **Login index rebuild** — `index/logins.json` is derived and can be
-   regenerated from the profiles.
-5. **Administrator bootstrap** — if no active administrator exists, a service
-   account is created with a generated password (console + data-dir file).
+1. **Data baseline preflight** — before any read that could normalize or
+   quarantine data, the working and `.trash` trees are checked against the
+   baseline versions: profile 9; sheets 4/11/9/5 by `systemId`; scene 3; party 2.
+   A file below the minimum, above/unknown to it, unreadable, or a sheet without
+   a known `systemId` stops the start, prints the files and the
+   `npm run data:upgrade -- --dry-run` command, releases the instance lock and
+   exits with code 1. There is no root marker file: versions live inside each
+   record. `.bak`, history, quarantine, mail, index, settings, secrets, state,
+   shares and v1 documents/invites are not part of the check. The data is
+   converted offline before the server starts ([ADR 0013](adr/0013-data-baseline.md));
+   the runtime never migrates on read or at startup.
+2. **Best-effort maintenance after the preflight** — once every file is on the
+   baseline, the remaining steps log failures instead of blocking the start:
+   - **Profile check** — `users/<uid>/user.json` on schema 9 gets missing fields
+     (`role`, `isBlocked`, `createdAt`/`updatedAt`, …) filled in; existing
+     values (including `tester`) are preserved. Older profiles are never
+     rewritten here (preflight would have stopped them).
+   - **Character sheets** — current-schema sheets are validated, repaired and
+     have their derived values recomputed (`normalizeAllCharacters`); an older
+     sheet is not migrated.
+   - **Party sweep** — expired invites and dangling grants are cleaned up; the
+     party schema version is not bumped.
+   - **Derived indices** — `index/logins.json`, the email index and account
+     reservations are rebuilt from the profiles.
+   - **Retention and trash** — expired mail tokens/outbox entries and trash
+     entries are pruned.
+   - **Recovery phrases** — plaintext recovery phrases left by older versions
+     are hashed to scrypt (password hashes are not touched; login keeps working).
+   - **Administrator bootstrap** — if no active administrator exists, a service
+     account is created with a generated password (console + data-dir file).
+3. **After startup** — the mail worker starts, and a daily sweep repeats the
+   trash, consent-log and mail retention cleanup.
 
-After the preflight, the startup work is best-effort: a read-only or partially
-broken data directory does not prevent the server from starting.
+Preflight errors are not best-effort: they stop the process before maintenance
+can touch the data. The offline counterpart is `npm run data:upgrade`: dry-run
+by default; `--apply` takes a full tar backup outside the data directory and
+refuses to run while `.instance.lock` is live. A data directory that becomes
+unwritable after the preflight still starts; its maintenance failures are
+logged and reported, while preflight failures always stop the process.
 
 ## Client state
 
@@ -389,6 +407,27 @@ broken data directory does not prevent the server from starting.
   the same engine (manual save, 60-second safety save, save on hide, `409`
   dialog) and table documents/journal sessions use the `manual` policy (see
   [storage.md](storage.md)).
+- **One edit mode, autosaving sections.** A sheet opens in view
+  (`editMode: false`); a single toggle in the header (or the compact rail on a
+  phone) switches the whole sheet and the companion, and the mode is not
+  remembered between visits. Sections read `editMode`/`setEditMode` from
+  `CharacterContext` and keep their editable copy in `useSectionDraft`: the
+  draft saves itself after a 700 ms pause and on `focusout`, and
+  `SheetHandle.saveAll()` flushes the sheet registry (`SheetSaveRegistryProvider`
+  in `CharacterProvider`; `saveAll`/`discardAll`/`hasDirty`). Add buttons stay
+  visible in view (except `readOnly`), switch edit mode on and create a draft
+  row; an untouched Add row is filtered by `save` and dropped by `discardAll`.
+  `hasUnsavedChanges` is derived from the registry, not set by sections, and
+  `editMode`/drafts never enter the sheet JSON. The exit dialog
+  (`SheetUnsavedDialog`: Save / Discard / Stay) appears when leaving edit mode,
+  switching a compact section, or opening Share/History/Notes with dirty
+  drafts; while it is open autosave is suspended, so a blur or timer cannot
+  write before "Discard". The page flushes the registry before opening modal
+  editors and before navigation; a `409`/failed save stays with the save queue
+  and `UnsavedIndicator`. Modal editors (`NotesSheet`, `QuestJournalSheet`,
+  `HouseRulesDialog`, `NarrativeSheet`) keep their own Save/Cancel controls. A
+  guest share runs `SharedCharacterProvider` (`readOnly: true`,
+  `editMode: false`, no-op mutations), so the toggle and Add are absent.
 - The only sheet data kept in the browser is a patch that could not be sent:
   `localStorage` key `dcs:unsaved:v1:<uid>` holds the changed fields, the base
   `rev` and the time for at most 24 hours. It is removed once the save reaches

@@ -1,6 +1,6 @@
 ---
 title: "Data storage"
-description: "On-disk data layout, current schema versions, locks, atomic writes, backups"
+description: "On-disk data layout, current schema versions, data baseline, backups and write safety"
 ---
 
 # Data storage
@@ -17,6 +17,10 @@ files are served from a process-local cache (see
 - Override: `DCS_DATA_DIR=/absolute/or/relative/path`.
 - The directory must be writable by the server process.
 - The data directory is **not** committed; `data/*` is gitignored.
+- The versions below are the **0.49.0 data baseline**: the runtime reads and
+  writes only these versions, and a data directory written by 0.48 is converted
+  offline before the new build starts (see [Data baseline](#data-baseline) and
+  [Data baseline and the offline upgrade](#data-baseline-and-the-offline-upgrade)).
 
 ## Layout
 
@@ -263,16 +267,32 @@ be logged into; an administrator can set a password from `/admin`.
 
 ## Data baseline
 
-The runtime reads and writes only the current versions: `user.json` schema 9,
-sheets `4` for `dnd5e`, `11` for `dh1`, `9` for `dh2` and `5` for `sandbox`,
-scene 3 and `party.json` 2; party documents, named invites and `shares.json`
-stay at version 1. A file below the minimum is not migrated on read or at
-startup: it is rejected or quarantined, and the startup preflight stops the
-server until the data directory is converted by the offline `data:upgrade`
-script ([ADR 0013](adr/0013-data-baseline.md),
-[deployment.md](deployment.md#upgrades)). An empty migration chain in a
-manifest is the baseline of its `schemaVersion`; a future chain starts from
-there (D52 in [decisions.md](decisions.md)).
+The runtime reads and writes only the current versions:
+
+| Object | Version |
+| --- | --- |
+| `user.json` | 9 |
+| `dnd5e` sheet | 4 |
+| `dh1` sheet | 11 |
+| `dh2` sheet | 9 |
+| `sandbox` sheet | 5 |
+| scene | 3 |
+| `party.json` | 2 |
+| export envelope | 5.0 |
+| manifest | `manifestVersion: 3`, `pluginApi: ^2.0.0` |
+
+Party documents, named invites and `shares.json` stay at version 1. A file
+below the minimum is not migrated on read or at startup: it is rejected or
+quarantined, and the startup preflight stops the server until the data
+directory is converted by the offline `data:upgrade` script
+([ADR 0013](adr/0013-data-baseline.md), [deployment.md](deployment.md#upgrades)).
+A file above the supported version is never rewritten; the preflight also
+refuses to start with it and leaves it for a newer build. An empty migration
+chain in a manifest is the baseline of its `schemaVersion`; a future chain
+starts from there (D52 in [decisions.md](decisions.md)). The exact versions
+are not repeated by hand: `src/lib/data-baseline/versions.ts` reads the
+profile, scene and party constants and the `schemaVersion` of every registered
+plugin manifest, and the preflight uses that map.
 
 ## Character sheets (schema 4/11/9/5)
 
@@ -290,13 +310,16 @@ starts at `schemaVersion` minus its step count, steps consecutively by one and
 ends at `schemaVersion`.
 
 The startup normalization (`normalizeAllCharacters` in
+`src/lib/character-schema.ts`, with the pure version rules in
 `src/lib/character-version.ts`) validates and repairs only the current version
-and recomputes derived values; it never rewrites an older file. A rewrite
+and recomputes stale derived values; it never rewrites an older file (the
+preflight stops such a data directory before maintenance runs). A rewrite
 caused by a repair or a derived-value recalculation leaves a `.bak` next to the
-sheet and appends a `migration` marker to its history, so a user can see why
-the numbers changed. There is exactly one `.bak` per file: it holds the
-version immediately before the last write that created it, and the next
-backed-up write replaces it.
+sheet and bumps its `rev`; it does not append a history entry. History
+`migration` markers are written only by the offline `data:upgrade` (see
+[Character history](#character-history-change-log)). There is exactly one
+`.bak` per file: it holds the version immediately before the last write that
+created it, and the next backed-up write replaces it.
 
 ### Notes tabs
 
@@ -333,8 +356,9 @@ so an export cannot carry a creation-time snapshot. Carrying capacity is derived
 (DH1 Table 7-31, DH2 Table 7-26) and `totalCarriedWeight` is the sum of the
 inventory, worn armour and equipped weapons; `carry.notes` is the only
 free-text part. The same recomputation runs on save
-and at export. A stale derived value is recomputed on read and persisted by the
-startup scan (with `.bak` and a history marker). For D&D 5e the same step derives the
+and at export. The read path does not heal a current-version sheet: a stale
+derived value is recomputed and persisted by the startup scan (with `.bak` and
+a `rev` bump) and by the next save. For D&D 5e the same step derives the
 level from `experiencePoints` (PHB advancement table) and the `hitDice` string
 from `characterClass` and `level`, so a saved sheet cannot keep a mismatched
 pair such as `experiencePoints: 355000` with `level: 5`. Recalculation only
@@ -568,7 +592,6 @@ Every id is checked before it is turned into a path.
 | `scenesRev` | Revision of scenes and the active scene. Scene writes bump this counter, not `rev`/`updatedAt`: dragging a token must not reorder the table list or break an `If-Match` on renaming the table. Missing in older records and read as `0`. |
 | `activeSceneId` | The scene shown on the party display (one per table, `sc_…`). Absent when the display is empty; a dangling id is treated as empty by the display layer. |
 | `display` | `{ hash, createdAt, expiresAt }` for the read-only screen link, or absent when the link is not issued. Only the SHA-256 of the derived token is stored, so a copy of `party.json` cannot open the screen; `expiresAt: null` means "until revoked". A broken record is ignored (fail closed). |
-
 | `archivedAt`, `archivedBy` | Archive marker: the archive time and the server-only uid of the owner who archived the table (`POST /api/parties/{id}/archive`, cleared by `/restore`). An archived table keeps its directory and is read-only for everyone; `archivedBy` never leaves the server. |
 | `members[]` | `{ id, uid, role: gm\|player, displayName, joinedAt }`. `uid` never leaves the server; `displayName` is a snapshot refreshed from the live profile for API responses. |
 | `grants[]` | `{ id, memberId, characterId, mode: sheet\|summary, permissions, kind: pc\|npc, active, visibleToPlayers, updatedAt }`. A grant is created by the sheet owner only; a GM cannot grant access to someone else's sheet. At most one `active` grant per member, at most 10 active grants per sheet across all parties. |
@@ -681,6 +704,10 @@ Each sheet may have an append-only JSONL log at
 ```
 
 - `source` is `save`, `create` or `migration`; markers have no field diff.
+  `create` is written when a sheet is created, and `migration` only by the
+  offline `data:upgrade` when it rewrites a sheet; startup repair and derived
+  value recalculation do not add a history entry. The marker line is
+  `{"v":1,"id":"…","at":"…","source":"migration","changes":[],"summary":{"changed":0,"added":0,"removed":0,"bulk":0}}`.
 - `changes` are structured before/after entries produced by the core diff
   engine; keyed arrays (inventory, spells, quests) are compared by `id`/`name`.
 - Long values are truncated to a preview; the full value is not stored.
@@ -819,9 +846,9 @@ lock, at most about once per second.
   are not backed up. Which writer is backed up, and why, is the manifest
   [`src/lib/storage/backup-policy.ts`](../src/lib/storage/backup-policy.ts):
   a test compares it with the real call sites, so a new writer cannot skip the
-  decision. A `.bak` that belongs to a sheet is
-  removed when the sheet is archived, trashed or deleted — it never outlives the
-  file it describes.
+  decision (26 writers, 9 of them backed up, including `shares.json`). A `.bak`
+  that belongs to a sheet is removed when the sheet is archived, trashed or
+  deleted — it never outlives the file it describes.
 - **Data lock** — `withDataLock()` creates `<data-dir>/.lock` with `mkdir`
   (atomic) for operations that touch more than one file (register, rename,
   delete, admin updates). Stale locks older than 30 seconds are removed; the
@@ -836,6 +863,11 @@ lock, at most about once per second.
   read cache are correct only with one Node process per data directory. The
   guard, the stale-lock rules and the ownership table are in
   [storage.md](storage.md).
+- **Baseline preflight** — after taking the instance lock and before any
+  maintenance or read, the server checks that every profile, sheet, scene and
+  party is on the baseline version; a below-baseline, newer or unreadable file
+  stops the start. See
+  [Data baseline and the offline upgrade](#data-baseline-and-the-offline-upgrade).
 
 ## Broken sheets and quarantine
 
@@ -916,39 +948,182 @@ stops if the backup fails.
 Per-user JSON/Excel exports are a separate feature; see
 [export-format.md](export-format.md).
 
-## Pre-baseline data and the offline upgrade
+## Data baseline and the offline upgrade
 
-The project started as a Firebase Studio prototype, but the runtime has no
-Firebase SDK and no Firebase migration path. The old offline migration tooling
-(`scripts/legacy-migration/`) and the legacy-import converters were removed
-together with ADR 0002 and ADR 0004; the old data schema is not described here
+Pre-baseline formats are not supported by the runtime. The old offline
+migration tooling (`scripts/legacy-migration/`), the legacy-import converters
+and ADR 0002/0004 were removed; the pre-baseline schemas are not described here
 anymore ([ADR 0013](adr/0013-data-baseline.md), D52–D55 in
-[decisions.md](decisions.md)).
+[decisions.md](decisions.md)). The only place that still knows them is the
+offline upgrade script, which converts a data directory written by 0.48 to the
+baseline before the 0.49 build starts.
 
-A data directory written by 0.48 is converted **offline**, before the new
-build starts:
+### `data:upgrade` command and flags
 
 ```bash
-npm run data:upgrade -- --dry-run   # print the plan, write nothing
-npm run data:upgrade -- --apply     # back up the data directory, then convert
+# dry-run (default): read, check and print the plan; writes nothing
+npm run data:upgrade -- --dry-run
+
+# apply: take a full tar backup outside the data directory, then convert
+npm run data:upgrade -- --apply
 ```
 
-The script walks profiles, sheets in active/archive/trash and their `.trash`
-shadows, tables (record, documents, scenes, invites) and `shares.json`; it
-skips `.bak`, history, quarantine, mail, tokens, sessions and secrets. A file
-that is not on a supported version stops the run with a report instead of being
-guessed. Every change keeps a `.bak`, bumps `rev` and `updatedAt` and appends a
-`migration` marker to a sheet's history; a repeated run is a no-op. Invite and
-display records are classified by re-derivation with the invite key; an old
-random invite or a 43-character display link is removed and the owner reissues
-it. The startup preflight then refuses to start while any profile, sheet, scene
-or party is below the minimum version and prints the same command.
+The script is `scripts/data-upgrade.mjs`, a standalone Node ESM file that
+imports only `node:*` (no project dependencies, no build step).
+
+| Flag | Meaning |
+| --- | --- |
+| `--dry-run` | Default; report only. Mutually exclusive with `--apply`. |
+| `--apply` | Back up the data directory, then write the converted files. |
+| `--data-dir DIR` | Data directory to convert; defaults to `DCS_DATA_DIR` or `./data`. |
+| `--invite-key VALUE` | Base64 32-byte invite key for re-deriving invite/display records; otherwise `DCS_INVITE_KEY`, `DCS_SESSION_SECRET` or `<data-dir>/.session-secret` (read-only). |
+| `--backup-dir DIR` | Where to write the tar backup; defaults to the parent directory of the data directory. Must be outside the data directory. |
+| `--json` | Print the machine-readable report to stdout instead of the human report. |
+| `-h`, `--help` | Print usage. |
+
+Environment: `DCS_DATA_DIR`, `DCS_INVITE_KEY`, `DCS_SESSION_SECRET`.
+
+Exit codes:
+
+| Code | Meaning |
+| --- | --- |
+| `0` | Success, or the data directory is already on the baseline (no changes). |
+| `2` | Dry-run found changes (nothing was written). |
+| `1` | Error or refusal: live `.instance.lock` on `--apply`, unsupported or unknown versions, a sheet without `systemId`, backup or write failure, invite/display records that need a key, or unreadable files. |
+
+### What it reads and skips
+
+The script walks the data directory tree:
+
+- every `users/<uid>/user.json`;
+- sheets in `characters/`, `archive/` and `trash/` (the sheet file itself, not
+  `*.meta.json`), and the same tree in `.trash/users/<shadow>/`;
+- every `parties/<id>/party.json`, its `scenes/<sceneId>.json`, `notes.json`,
+  `shared.json`, `journal.json` and `invites.json`, and the same tree in
+  `.trash/parties/<shadow>/`;
+- `shares.json` (checked only; version 1 stays as it is).
+
+Skipped and listed with a reason in the report: `*.bak`, `history/` (only a
+`migration` marker is appended to a changed sheet), `.quarantine/`, `mail/`,
+`sessions.json`, `email-tokens.json`, `tokens.json`, `security/`, `index/`,
+`consents.jsonl`, `settings/`, `.state/`, `.initial-admin.txt`,
+`.session-secret`, `.totp-key`, `.instance.lock`, `.lock/`, `*.meta.json`,
+`*.tmp` and anything outside the data schema. `docs/`, named invites and
+`shares.json` are verified as version 1 and never rewritten.
+
+Input is limited to the 0.48 versions: profile 8, sheets 3/10/8/4, scene 2
+(plus scene 1, see below), party 1, documents/named invites/shares 1. A file on
+the baseline is a no-op; a lower version, a newer version, a missing or
+non-numeric version, a sheet without `systemId` or an unreadable file is
+reported as an error and nothing is written (exit `1`). The only exception is scene v1: its
+small frozen converter (`migratePrimitiveV1`) lives in the script, so the
+runtime never reads v1. Files are only written when at least one change is
+planned; a second run on the baseline reports no changes and exits `0`.
+
+### Conversions
+
+- **Profile 8 → 9:** copies `email` to `username` when no login exists, removes
+  `email`, `originalFirebaseId`, `migratedFromUid`, `migratedFromAt` and
+  `migratedFromEmail`, hashes a plaintext recovery phrase with scrypt, keeps
+  `passwordHash` and already hashed recovery phrases, updates `updatedAt`.
+- **Sheets 3/10/8/4 → 4/11/9/5:** removes the legacy top-level fields
+  (`gameSystem`, `edition`, `migratedFrom*`, `originalFirebaseId`,
+  `Document ID`, `_key`), moves DH1 `advancedPath`/`alternatePath` into
+  `rankChoices` when the map is absent, keeps plugin fields, bumps `rev`, writes
+  a `.bak` and appends a `migration` marker to `history/<id>.jsonl`.
+- **Scenes 1/2 → 3:** scene v1 primitives go through the frozen converter; scene
+  v2 only moves the version; the result is validated as a v3 scene before
+  writing, `rev` is bumped and `updatedAt` is set, with a `.bak`.
+- **Parties 1 → 2:** removes `initiative`; classifies `invite` and `display` by
+  re-derivation from the invite key. A derived record is kept; an old random
+  invite or a 43-character display link is removed so the owner reissues it.
+  `rev` is bumped and `updatedAt` is set, with a `.bak`.
+- **`.trash` shadows** follow the same rules as the live data; `meta.json` is
+  never touched. A history marker in a user shadow is written only when the
+  shadow already has a `history/` directory; otherwise it is reported as
+  skipped.
+
+A changed profile keeps a `.bak` and updates `updatedAt`; a changed sheet keeps
+a `.bak`, bumps `rev` and appends the `migration` history marker; a changed
+scene or party keeps a `.bak`, bumps `rev` and `updatedAt`. Every `.bak` is one
+copy of the file just before the conversion.
+
+### Backup, lock and failure behaviour
+
+- Before `--apply` writes anything, it creates a full tar backup of the data
+  directory **outside** that directory: default target is the parent directory,
+  or `--backup-dir DIR`; the directory is created `0700` when missing, the
+  archive is `0600` and named `<data-dir-name>.upgrade-backup-<UTC>.tar.gz`
+  (hidden files included, `.partial` while being written). Integrity is checked
+  with `tar -tzf`; an empty or failing archive stops the run before any write.
+  The backup is taken only when there are changes; `--apply` on a baseline
+  directory writes nothing and takes no backup.
+- A **live** `.instance.lock` makes `--apply` refuse with exit `1` and leaves
+  the lock untouched; dry-run continues read-only with a warning. A dead,
+  broken or unreadable lock does not block and is not modified.
+- Changes are written only for files that differ: temp file in the target
+  directory, fsync, original mode, `.bak`, rename and best-effort directory
+  fsync. On a write or history-marker failure the run stops, reports the error
+  and exits `1`; already written files keep their `.bak`.
+- Invite/display classification needs a key. The key comes from `--invite-key`,
+  then `DCS_INVITE_KEY`, then `DCS_SESSION_SECRET`, then
+  `<data-dir>/.session-secret` (read-only; the script never creates or changes
+  it). The display key is derived from the invite key the same way the runtime
+  does. If a party has a valid invite or display record and no key is
+  available, the run fails with exit `1` in both dry-run and apply, before any
+  write. If a key is present but none of the stored records matches its
+  re-derivation, the records are cleared and a warning tells the operator to
+  check the key (it may have changed, or all links may be old).
+
+### Order of operations
+
+1. Stop the server that uses the data directory.
+2. Back up the data directory with operator tooling as well
+   ([deployment.md](deployment.md#upgrades)).
+3. Run `npm run data:upgrade -- --dry-run`, review the report (changes,
+   skips, warnings, errors).
+4. Run `npm run data:upgrade -- --apply` (it takes its own full backup).
+5. Start the new build; the preflight below confirms the data directory is on
+   the baseline.
+
+### Startup preflight
+
+`src/lib/data-baseline/` (`versions.ts`, `preflight.ts`) holds the baseline map
+and the startup check. `runStartupMaintenance` in `src/lib/startup.ts` calls
+`assertDataBaseline` **after** `holdInstanceLock` and **before** any
+maintenance, normalization, quarantine or read. The check is read-only and
+fail-closed:
+
+- it walks profiles, sheets in `characters/`/`archive/`/`trash/`, scenes and
+  `party.json` in the live tree and in `.trash/users`/`.trash/parties`;
+- a file below or above the baseline, a missing or invalid version, a sheet
+  without `systemId` or with an unknown one, or an unreadable JSON file is a
+  violation: the server does not start;
+- the error message lists every affected file with its kind, version and
+  expected version and prints both commands
+  (`npm run data:upgrade -- --dry-run` and `-- --apply`);
+- the instance lock is released before the error is thrown;
+  `src/instrumentation.ts` calls `process.exit(1)`, so no request is served and
+  old scenes/parties never reach the quarantine;
+- `.bak`, `history/`, `.quarantine/`, `mail/`, `shares.json`, `index/`,
+  `settings/`, `security/`, `.state/`, secrets, `*.meta.json`, `*.tmp`,
+  documents and named invites are not checked. An empty or new data directory
+  passes; there is no root baseline marker file.
+
+The preflight and the script are separate on purpose: the preflight only detects
+and reports, and the script is the one component that knows how to convert.
+Use `npm run data:upgrade -- --dry-run` as a read-only check at any time.
 
 ## Related
 
 - [architecture.md](architecture.md) — auth/session and startup checks
-- [admin.md](admin.md) — profile normalization and admin operations
-- [`src/lib/storage/data-dir.ts`](../src/lib/storage/data-dir.ts),
-  [`src/lib/storage/`](../src/lib/storage),
+- [deployment.md](deployment.md#upgrades) — the upgrade and rollback procedure
+- [storage.md](storage.md) — write protocol, locks and backup policy
+- [ADR 0013](adr/0013-data-baseline.md) — the baseline decision and its
+  alternatives
+- [`src/lib/data-baseline/`](../src/lib/data-baseline),
+  [`scripts/data-upgrade.mjs`](../scripts/data-upgrade.mjs),
+  [`src/lib/startup.ts`](../src/lib/startup.ts),
+  [`src/lib/storage/data-dir.ts`](../src/lib/storage/data-dir.ts),
   [`src/lib/characters/store/`](../src/lib/characters/store),
   [`src/lib/user-schema.ts`](../src/lib/user-schema.ts)
