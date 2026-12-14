@@ -26,7 +26,7 @@ the scene fixes it announced were not actually applied; they are corrected in
 0.42.3.
 
 
-## [Unreleased]
+## [0.49.0] - 2026-12-14
 
 ### Added
 
@@ -134,6 +134,14 @@ the scene fixes it announced were not actually applied; they are corrected in
   specs drive the pencil toggle instead of per-block buttons, cover autosave,
   the leave dialog, Add in view mode and read-only screens, and the baselines
   were updated for the new header/rail controls.
+
+- **New view-mode controls follow the UI kit.** Add buttons exposed in view
+  use the kit's variants instead of ad-hoc heights: `sm` (36 px) for DH1/DH2
+  and condition lists, `dense` (44 px on phones, 32 px above) for D&D
+  full-width rows, and `icon-sm` (28 px) / `icon-md` (32 px) for icon-only
+  Add buttons next to `h-7`/`h-8` fields. The new critical-condition fields
+  are 40 px with 16 px text on phones, and the leave dialog's discard action
+  is a destructive button; the affected baselines were re-captured.
 
 - **Documentation is current for the release.** `docs/plugin-sdk.md`,
   `docs/plugin-layout.md`, `docs/game-modules.md`, `docs/data-storage.md`,

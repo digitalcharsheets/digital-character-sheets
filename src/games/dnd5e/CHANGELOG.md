@@ -6,8 +6,23 @@ plugin. The format follows
 [Semantic Versioning](https://semver.org/); the released version is
 `plugin.json#version`, independent of the app version in the
 [root changelog](../../../CHANGELOG.md). A sheet `schemaVersion` changes only
-when the stored character format changes, and the migration is listed with the
-release that introduced it.
+when the stored character format changes; the version is the minimum readable
+baseline, and old sheets are converted by the host's `data:upgrade`.
+
+## [1.27.0] - 2026-12-14
+
+### Changed
+
+- Plugin SDK 2.0: one edit mode and autosaving sections replace the nine per-block Edit/Save buttons; the five sheet areas are saved through one aggregate `useSectionSave` callback, and the companion uses the same draft contract.
+- Sheet baseline is schema 4 (`migrations: []`): migrations 1→2 and 2→3, legacy-import and the `gameSystem` / `edition` fields are removed; old sheets are converted by `data:upgrade`; export is 5.0 without legacy fields.
+
+### Fixed
+
+- The inventory Add row now sits outside the item list, so view mode never renders a non-list element inside `<ul>` (axe `list`).
+
+### Removed
+
+- `legacy.test.ts`; `schema-v3.test.ts` replaced by `schema-v4.test.ts`.
 
 ## [1.26.0] - 2026-12-14
 

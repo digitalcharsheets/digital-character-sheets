@@ -6,8 +6,23 @@ reference plugin. The format follows
 [Semantic Versioning](https://semver.org/); the released version is
 `plugin.json#version`, independent of the app version in the
 [root changelog](../../../CHANGELOG.md). A sheet `schemaVersion` changes only
-when the stored character format changes, and the migration is listed with the
-release that introduced it.
+when the stored character format changes; the version is the minimum readable
+baseline, and old sheets are converted by the host's `data:upgrade`.
+
+## [1.16.0] - 2026-12-14
+
+### Changed
+
+- The reference plugin moved to Plugin SDK 2.0: `SectionCard` no longer draws Edit/Save pencils; sections autosave through `useSectionDraft`, and the kit exposes only the card and helpers. `README.md` and `PATTERNS.md` describe the 2.0 pattern.
+- Sheet baseline is schema 5 (`migrations: []`): migration v4 and legacy-import are removed; export is 5.0 without legacy fields.
+
+### Added
+
+- `embedded.test.ts` (nested entity) and `sdk-render.test.ts` (view/edit/Add/readOnly behaviour).
+
+### Removed
+
+- `legacy.test.ts`, `migration-v4.test.ts`.
 
 ## [1.15.0] - 2026-12-14
 

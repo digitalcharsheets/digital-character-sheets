@@ -6,8 +6,19 @@ plugin. The format follows
 [Semantic Versioning](https://semver.org/); the released version is
 `plugin.json#version`, independent of the app version in the
 [root changelog](../../../CHANGELOG.md). A sheet `schemaVersion` changes only
-when the stored character format changes, and the migration is listed with the
-release that introduced it.
+when the stored character format changes; the version is the minimum readable
+baseline, and old sheets are converted by the host's `data:upgrade`.
+
+## [1.36.0] - 2026-12-14
+
+### Changed
+
+- The sheet uses Plugin SDK 2.0: one edit mode and autosaving section drafts (`useSectionDraft` / `useSectionSave`) replace the per-section Edit/Save buttons; characteristics, skills and talents, equipment, progression, house rules and the built-in cards follow the host contract. Sheet rules and markup outside the edit controls are unchanged.
+- Sheet baseline is schema 11 (`migrations: []`): the v6/v7/v10 migration chain, the legacy-import converter and the `gameSystem` / `edition` alias fields are gone; old sheets are converted by the host's `data:upgrade`. DH1 rank paths are stored only in `rankChoices` (`advancedPath` / `alternatePath` removed); export is format 5.0 and writes no legacy fields.
+
+### Removed
+
+- Legacy and migration tests and fixtures (`legacy.test.ts`, `migration-v6/v7/v10.test.ts`, `dh1-legacy-v2.json`).
 
 ## [1.35.0] - 2026-12-14
 

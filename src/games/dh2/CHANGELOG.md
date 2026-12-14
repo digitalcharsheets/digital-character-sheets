@@ -6,8 +6,19 @@ plugin. The format follows
 [Semantic Versioning](https://semver.org/); the released version is
 `plugin.json#version`, independent of the app version in the
 [root changelog](../../../CHANGELOG.md). A sheet `schemaVersion` changes only
-when the stored character format changes, and the migration is listed with the
-release that introduced it.
+when the stored character format changes; the version is the minimum readable
+baseline, and old sheets are converted by the host's `data:upgrade`.
+
+## [1.34.0] - 2026-12-14
+
+### Changed
+
+- Plugin SDK 2.0: unified edit mode and autosaving drafts in every section; the shared characteristics draft (`characteristics-draft.ts`) feeds the section and the built-in cards through the aggregate save.
+- Sheet baseline is schema 9 (`migrations: []`): the migration chain, legacy-import and the `gameSystem` / `edition` fields are removed; old sheets are converted by `data:upgrade`. DH1-to-2e divination conversion is removed (values are not carried over); export is 5.0 without legacy fields.
+
+### Removed
+
+- Legacy and migration tests and fixtures (`legacy.test.ts`, `migration-v6/v7/v8.test.ts`, `dh2-legacy-v2.json`).
 
 ## [1.33.0] - 2026-12-14
 
