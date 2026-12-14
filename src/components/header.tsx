@@ -7,6 +7,7 @@ import { useParams } from 'next/navigation';
 import {
   ArrowLeft,
   BookText,
+  Check,
   Eye,
   EyeOff,
   History as HistoryIcon,
@@ -14,13 +15,16 @@ import {
   Menu,
   Monitor,
   Pencil,
-  PencilLine,
   Scroll,
   Share2,
   Smartphone,
 } from 'lucide-react';
 
 import { BrandMark } from '@/components/brand-mark';
+import {
+  SheetUnsavedDialog,
+  useEditModeControl,
+} from '@/components/sheets/sheet-edit-mode';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -152,9 +156,15 @@ export function Header({
     isLoaded,
     hideNotes,
     setHideNotes,
-    showEditButtons,
-    setShowEditButtons,
   } = useCharacterContext();
+  const {
+    editMode,
+    toggleEditMode,
+    pendingExit,
+    confirmSave,
+    confirmDiscard,
+    stay,
+  } = useEditModeControl();
   const { language, t, tUnsafe } = useTranslation();
   const siteTitle = useSiteTitle();
   const { user } = useLocalAuth();
@@ -376,12 +386,10 @@ export function Header({
             )}
 
             {/* ─── LANDMARK: HEADER_SHEET_ACTIONS ───
-            Инструменты листа: «Заметки», «Журнал заданий» и тумблеры
-            «заметки»/«правка». Показываются только иконки, подпись —
-            в подсказке при наведении (Tooltip) и в `aria-label`.
-            Доступные имена остались прежними: «Notes», «Журнал заданий»,
-            «Hide Notes», «Show Edit Buttons» — на них опираются визуальные
-            тесты (`tests/visual/helpers.ts`, `getByRole` по имени).
+            Инструменты листа: «Заметки», «Журнал заданий», видимость заметок
+            и единый тумблер правки. Показываются только иконки, подпись —
+            в подсказке при наведении (Tooltip) и в `aria-label` («Edit» /
+            «Done», «Notes», «Hide Notes»); на них опираются визуальные тесты.
             Подписи занимали до 310 px и на планшете (768–1299 px) ломали
             шапку на две строки, поэтому здесь только иконки: группа остаётся
             слева, иконки приложения — справа. */}
@@ -506,29 +514,31 @@ export function Header({
                       <Tooltip delayDuration={0}>
                         <TooltipTrigger asChild>
                           <Button
-                            variant={showEditButtons ? 'secondary' : 'ghost'}
+                            variant={editMode ? 'secondary' : 'outline'}
                             size="icon-header"
-                            onClick={() => setShowEditButtons(!showEditButtons)}
+                            data-testid="edit-mode-toggle"
+                            // Клик по «Готово» не должен сначала размывать
+                            // поле и молча отправлять черновик: решение
+                            // «Сохранить / Не сохранять / Остаться» принимает
+                            // диалог, а не blur.
+                            onMouseDown={(event) => event.preventDefault()}
+                            onClick={toggleEditMode}
                             aria-label={
-                              showEditButtons
-                                ? t('common.hideEditButtons')
-                                : t('common.showEditButtons')
+                              editMode ? t('common.done') : t('common.edit')
                             }
-                            aria-pressed={showEditButtons}
+                            aria-pressed={editMode}
                             className="border-border"
                           >
-                            {showEditButtons ? (
-                              <Pencil className="h-4 w-4" />
+                            {editMode ? (
+                              <Check className="h-4 w-4" />
                             ) : (
-                              <PencilLine className="h-4 w-4" />
+                              <Pencil className="h-4 w-4" />
                             )}
                           </Button>
                         </TooltipTrigger>
                         <TooltipContent side="bottom">
                           <p>
-                            {showEditButtons
-                              ? t('common.hideEditButtons')
-                              : t('common.showEditButtons')}
+                            {editMode ? t('common.done') : t('common.edit')}
                           </p>
                         </TooltipContent>
                       </Tooltip>
@@ -616,6 +626,12 @@ export function Header({
           </div>
         </div>
       </header>
+      <SheetUnsavedDialog
+        open={pendingExit}
+        onSave={confirmSave}
+        onDiscard={confirmDiscard}
+        onStay={stay}
+      />
     </TooltipProvider>
   );
 }

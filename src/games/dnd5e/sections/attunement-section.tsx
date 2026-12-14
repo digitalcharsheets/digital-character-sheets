@@ -16,7 +16,6 @@ import {
 } from '@/components/ui/popover';
 import { Textarea } from '@/components/ui/textarea';
 import {
-  EditSaveBar,
   useCharacterContext,
   useSectionDraft,
   useToast,
@@ -34,36 +33,70 @@ interface AttunementSectionProps {
    */
   idPrefix?: string;
   characterId: string;
-  initialItems: AttunementItem[];
+  initialItems?: AttunementItem[];
+  /**
+   * Куда отдать патч, когда секция живёт в листе компаньона: там один
+   * писатель массива `companions` (черновик списка), поэтому вложенные
+   * секции не пишут в лист сами. На основном листе не передаётся.
+   */
+  onPersist?: (patch: { attunementItems: AttunementItem[] }) => void;
+}
+
+const EMPTY_ATTUNEMENT: AttunementItem[] = [];
+
+function sameAttunementItems(
+  next: readonly AttunementItem[],
+  current: readonly AttunementItem[],
+): boolean {
+  if (next.length !== current.length) return false;
+  return next.every((item, index) => {
+    const other = current[index];
+    return (
+      other !== undefined &&
+      item.id === other.id &&
+      item.description === other.description &&
+      item.attuned === other.attuned &&
+      (item.notes ?? '') === (other.notes ?? '')
+    );
+  });
 }
 
 export function DndAttunementSection({
   characterId,
   initialItems,
+  onPersist,
   idPrefix,
 }: AttunementSectionProps) {
   const idp = idPrefix ? `${idPrefix}-` : '';
-  const { updateCharacter, showEditButtons, hideNotes } = useCharacterContext();
+  const { updateCharacter, editMode, setEditMode, readOnly, hideNotes } =
+    useCharacterContext();
   const { t } = useTranslation();
   const { toast } = useToast();
 
-  const [isAttunementEditing, setIsAttunementEditing] = React.useState(false);
+  const source = initialItems ?? EMPTY_ATTUNEMENT;
   const [newAttunementItem, setNewAttunementItem] = React.useState('');
   const {
     draft: attunementItems,
     setDraft: setAttunementItems,
-    save: saveAttunement,
-  } = useSectionDraft({
-    source: initialItems,
+    flush,
+  } = useSectionDraft<AttunementItem[]>({
+    source,
     syncKey: characterId,
-    autoRegister: isAttunementEditing,
     save: (value) => {
-      updateCharacter(characterId, { attunementItems: value });
-      setIsAttunementEditing(false);
+      // Пустая строка — нетронутый Add: в лист не уходит, а при выходе из
+      // правки её убирает `discardAll`/reset.
+      const meaningful = value.filter((item) => item.description.trim() !== '');
+      if (sameAttunementItems(meaningful, source)) return;
+      if (onPersist) {
+        onPersist({ attunementItems: meaningful });
+        return;
+      }
+      updateCharacter(characterId, { attunementItems: meaningful });
     },
   });
 
   const handleAttunedChange = (id: string, attuned: boolean) => {
+    if (readOnly) return;
     if (attuned) {
       const count = attunementItems.filter((i) => i.attuned).length;
       if (count >= 3) {
@@ -78,9 +111,35 @@ export function DndAttunementSection({
     const next = attunementItems.map((i) =>
       i.id === id ? { ...i, attuned } : i,
     );
-    setAttunementItems(next);
-    if (!isAttunementEditing)
-      updateCharacter(characterId, { attunementItems: next });
+    if (editMode) {
+      setAttunementItems(next);
+      return;
+    }
+    // Просмотр: настройка — быстрое действие, запись уходит сразу.
+    updateCharacter(characterId, { attunementItems: next });
+  };
+
+  const handleAddItem = () => {
+    if (readOnly) return;
+    if (editMode) {
+      const description = newAttunementItem.trim();
+      if (!description) return;
+      setAttunementItems((prev) => [
+        ...prev,
+        { id: `att-${Date.now()}`, description, attuned: false },
+      ]);
+      setNewAttunementItem('');
+      return;
+    }
+    // Просмотр: Add включает правку и добавляет пустую строку в черновик,
+    // чтобы её можно было заполнить без отдельного «Edit».
+    setEditMode(true);
+    setAttunementItems((prev) => [
+      ...prev,
+      { id: `att-${Date.now()}`, description: '', attuned: false },
+    ]);
+    // Пустой Add не ждёт паузы: save отфильтрует его и сразу очистит dirty.
+    flush();
   };
 
   return (
@@ -89,15 +148,6 @@ export function DndAttunementSection({
         <CardTitle className="text-muted-foreground text-10px font-bold tracking-tight uppercase">
           {t('dnd.attunement')}
         </CardTitle>
-        {(showEditButtons || isAttunementEditing) && (
-          <EditSaveBar
-            saveVariant="ghost"
-            iconClassName="h-4 w-4"
-            editing={isAttunementEditing}
-            onEdit={() => setIsAttunementEditing(true)}
-            onSave={() => saveAttunement()}
-          />
-        )}
       </CardHeader>
       <CardContent className="space-y-2 p-4 pt-0">
         {attunementItems.map((it) => (
@@ -109,9 +159,10 @@ export function DndAttunementSection({
               <Checkbox
                 aria-label={t('dnd.attuned')}
                 checked={it.attuned}
+                disabled={readOnly}
                 onCheckedChange={(v) => handleAttunedChange(it.id, !!v)}
               />
-              {isAttunementEditing ? (
+              {editMode ? (
                 <Input
                   value={it.description}
                   onChange={(e) =>
@@ -159,14 +210,22 @@ export function DndAttunementSection({
                     </Label>
                     <Textarea
                       defaultValue={it.notes || ''}
+                      readOnly={readOnly}
                       onBlur={(e) => {
+                        if (readOnly) return;
                         const next = attunementItems.map((item) =>
                           item.id === it.id
                             ? { ...item, notes: e.target.value }
                             : item,
                         );
-                        setAttunementItems(next);
-                        updateCharacter(characterId, { attunementItems: next });
+                        if (editMode) {
+                          setAttunementItems(next);
+                          return;
+                        }
+                        // В просмотре заметка из поповера сохраняется сразу.
+                        updateCharacter(characterId, {
+                          attunementItems: next,
+                        });
                       }}
                       placeholder={`${t('common.addNotes')}...`}
                       className="mt-2 min-h-[100px] text-sm"
@@ -175,7 +234,7 @@ export function DndAttunementSection({
                 </Popover>
               )}
 
-              {isAttunementEditing && (
+              {editMode && !readOnly && (
                 <Button
                   variant="ghost"
                   size="icon"
@@ -192,30 +251,22 @@ export function DndAttunementSection({
             </div>
           </div>
         ))}
-        {isAttunementEditing && (
+        {!readOnly && (
           <div className="flex gap-2 border-t pt-2">
-            <Input
-              placeholder={t('dnd.newItemPlaceholder')}
-              value={newAttunementItem}
-              onChange={(e) => setNewAttunementItem(e.target.value)}
-              className="text-10px h-7"
-            />
+            {editMode && (
+              <Input
+                placeholder={t('dnd.newItemPlaceholder')}
+                value={newAttunementItem}
+                onChange={(e) => setNewAttunementItem(e.target.value)}
+                className="text-10px h-7"
+              />
+            )}
             <Button
               size="sm"
               className="h-7"
-              onClick={() => {
-                if (newAttunementItem.trim()) {
-                  setAttunementItems([
-                    ...attunementItems,
-                    {
-                      id: `att-${Date.now()}`,
-                      description: newAttunementItem.trim(),
-                      attuned: false,
-                    },
-                  ]);
-                  setNewAttunementItem('');
-                }
-              }}
+              aria-label={t('common.add')}
+              title={t('common.add')}
+              onClick={handleAddItem}
             >
               <Plus className="h-3 w-3" />
             </Button>

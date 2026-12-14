@@ -25,6 +25,7 @@ import {
 import {
   ExperienceLogSheet,
   useCharacterContext,
+  useSectionDraft,
   useTranslation,
 } from '@/games/plugin-host';
 import { cn } from '@/lib/utils';
@@ -46,15 +47,12 @@ import { SANDBOX_PURCHASE_KINDS, type SandboxPurchaseKind } from '../types';
  * («ГМ разрешил»). Запрещена только пустая подпись: такую строку потом не
  * опознать.
  *
- * Правки здесь немедленные, в отличие от секций с текстом: счётчики и
- * журнал — операции, а не черновик. Поэтому `saveAll` секции ничего не
- * делает, но контракт листа соблюдает.
+ * Черновик — только `xp` и `purchases`: покупка и удаление строки в правке
+ * копятся до автосохранения, а в просмотре операции применяются сразу.
+ * Открытый журнал — отдельный модальный Sheet со своими Save/Cancel.
  */
-export function ProgressionSection({
-  character,
-  showEditButtons,
-}: SandboxSectionProps) {
-  const { updateCharacter } = useCharacterContext();
+export function ProgressionSection({ character }: SandboxSectionProps) {
+  const { updateCharacter, editMode, setEditMode } = useCharacterContext();
   const { t, language } = useTranslation();
 
   const [spendOpen, setSpendOpen] = React.useState(false);
@@ -63,33 +61,68 @@ export function ProgressionSection({
   const [cost, setCost] = React.useState(0);
   const [kind, setKind] = React.useState<SandboxPurchaseKind>('advance');
 
-  const issues = purchaseIssues(label, cost, character.xp);
+  const source = React.useMemo(
+    () => ({ xp: character.xp, purchases: character.purchases }),
+    [character.xp, character.purchases],
+  );
+  const { draft, setPatch, setDraft } = useSectionDraft({
+    source,
+    syncKey: character.id,
+    save: (value) => {
+      if (
+        value.xp.earned === character.xp.earned &&
+        value.xp.spent === character.xp.spent &&
+        value.purchases === character.purchases
+      ) {
+        return;
+      }
+      updateCharacter(character.id, {
+        xp: value.xp,
+        xpFree: freeExperience(value.xp),
+        purchases: value.purchases,
+      });
+    },
+  });
+
+  const currentXp = editMode ? draft.xp : character.xp;
+  const currentPurchases = editMode ? draft.purchases : character.purchases;
+  const issues = purchaseIssues(label, cost, currentXp);
   const blocked = issues.includes('empty-label');
 
   const setEarned = (value: string) => {
     const parsed = clampInt(value, 0, FIELD_LIMITS.experience);
-    updateCharacter(character.id, {
-      xp: { ...character.xp, earned: parsed },
-      xpFree: freeExperience({ ...character.xp, earned: parsed }),
-    });
+    setPatch({ xp: { ...draft.xp, earned: parsed } });
   };
 
   const buy = () => {
     if (blocked) return;
-    updateCharacter(
-      character.id,
-      buyPurchase(character.purchases, character.xp, {
-        label,
-        kind,
-        cost,
-      }),
-    );
+    // Диалог подтверждает покупку сам; в просмотре клик по Add включает
+    // правку и кладёт строку в черновик, откуда её можно отменить.
+    if (!editMode) setEditMode(true);
+    const patch = buyPurchase(draft.purchases, draft.xp, {
+      label,
+      kind,
+      cost,
+    });
+    setDraft({ xp: patch.xp, purchases: patch.purchases });
     setSpendOpen(false);
     setLabel('');
     setCost(0);
   };
 
-  const rows = character.purchases.map((purchase) => ({
+  const deletePurchase = (id: string) => {
+    if (editMode) {
+      const patch = removePurchase(draft.purchases, draft.xp, id);
+      setDraft({ xp: patch.xp, purchases: patch.purchases });
+      return;
+    }
+    updateCharacter(
+      character.id,
+      removePurchase(character.purchases, character.xp, id),
+    );
+  };
+
+  const rows = currentPurchases.map((purchase) => ({
     id: purchase.id,
     label: purchase.label,
     cost: purchase.cost,
@@ -100,14 +133,7 @@ export function ProgressionSection({
   }));
 
   return (
-    <SectionCard
-      title={t('sandbox.progression')}
-      editing={false}
-      onEdit={() => {}}
-      onSave={() => {}}
-      showEditButtons={false}
-      testId="sandbox-progression"
-    >
+    <SectionCard title={t('sandbox.progression')} testId="sandbox-progression">
       <div className="grid grid-cols-3 gap-3">
         <div className="space-y-1">
           <Label
@@ -116,13 +142,13 @@ export function ProgressionSection({
           >
             {t('sandbox.xpEarned')}
           </Label>
-          {showEditButtons ? (
+          {editMode ? (
             <Input
               id="sandbox-xp-earned"
               type="number"
               min={0}
               max={FIELD_LIMITS.experience}
-              value={character.xp.earned}
+              value={draft.xp.earned}
               onChange={(event) => setEarned(event.target.value)}
               className="h-9"
             />
@@ -137,7 +163,7 @@ export function ProgressionSection({
             {t('sandbox.xpSpent')}
           </div>
           <div className="text-lg font-semibold" data-testid="sandbox-xp-spent">
-            {character.xp.spent}
+            {currentXp.spent}
           </div>
         </div>
         <div className="space-y-1">
@@ -147,28 +173,27 @@ export function ProgressionSection({
           <div
             className={cn(
               'text-lg font-semibold',
-              character.xpFree < 0 && 'text-destructive-soft-foreground',
+              freeExperience(currentXp) < 0 &&
+                'text-destructive-soft-foreground',
             )}
             data-testid="sandbox-xp-free"
           >
-            {character.xpFree}
+            {editMode ? freeExperience(draft.xp) : character.xpFree}
           </div>
         </div>
       </div>
 
       <div className="flex flex-wrap gap-2 border-t pt-3">
-        {showEditButtons && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setSpendOpen(true)}
-            data-testid="sandbox-spend"
-          >
-            <Plus className="mr-1 h-4 w-4" />
-            {t('sandbox.spendXp')}
-          </Button>
-        )}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => setSpendOpen(true)}
+          data-testid="sandbox-spend"
+        >
+          <Plus className="mr-1 h-4 w-4" />
+          {t('sandbox.spendXp')}
+        </Button>
         <Button
           type="button"
           variant="ghost"
@@ -176,7 +201,7 @@ export function ProgressionSection({
           onClick={() => setJournalOpen(true)}
         >
           <BookOpen className="mr-1 h-4 w-4" />
-          {t('sandbox.journal')} ({character.purchases.length})
+          {t('sandbox.journal')} ({currentPurchases.length})
         </Button>
       </div>
 
@@ -194,12 +219,7 @@ export function ProgressionSection({
         sortOldestLabel={t('common.sortOldestFirst')}
         language={language}
         rows={rows}
-        onDelete={(id) =>
-          updateCharacter(
-            character.id,
-            removePurchase(character.purchases, character.xp, id),
-          )
-        }
+        onDelete={deletePurchase}
       />
 
       <Dialog open={spendOpen} onOpenChange={setSpendOpen}>

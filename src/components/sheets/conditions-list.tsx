@@ -19,6 +19,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useCharacterContext } from '@/context/character-context';
 import { cn } from '@/lib/utils';
 
+import { useSheetSaveRegistryStore } from './sheet-save-registry';
 import { SortableItem, SortableRows } from './sortable-rows';
 
 /**
@@ -177,7 +178,8 @@ export function ConditionsList<TEntry extends ConditionEntry = ConditionEntry>({
   labels,
 }: ConditionsListProps<TEntry>) {
   // В гостевой ссылке порядок менять некому: ручки не показываем.
-  const { readOnly } = useCharacterContext();
+  const { readOnly, editMode, setEditMode } = useCharacterContext();
+  const registry = useSheetSaveRegistryStore();
   const list = conditions ?? [];
   const visible = list.filter((condition) => condition.name.trim() !== '');
 
@@ -194,6 +196,10 @@ export function ConditionsList<TEntry extends ConditionEntry = ConditionEntry>({
   };
 
   const add = () => {
+    // Add виден и в просмотре: клик включает общую правку листа, а новая
+    // пустая строка уходит в черновик секции (и отбрасывается при выходе,
+    // если её не заполнили).
+    if (!editMode) setEditMode(true);
     onChange([
       ...list,
       {
@@ -203,6 +209,9 @@ export function ConditionsList<TEntry extends ConditionEntry = ConditionEntry>({
         source: sources[0],
       } as TEntry,
     ]);
+    // Пустая строка не должна копить dirty: save секции её отфильтрует, а
+    // при выходе из правки reset уберёт с экрана.
+    registry.flushDirty();
   };
 
   const reorder = (from: number, to: number) => {
@@ -249,7 +258,7 @@ export function ConditionsList<TEntry extends ConditionEntry = ConditionEntry>({
         ) : (
           <span />
         )}
-        {editing && (
+        {!readOnly && (
           <Button
             type="button"
             variant="outline"

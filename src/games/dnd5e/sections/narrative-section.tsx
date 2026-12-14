@@ -10,7 +10,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import {
-  EditSaveBar,
   useCharacterContext,
   useSectionDraft,
   useTranslation,
@@ -30,52 +29,139 @@ export interface NarrativeData {
   allies?: DnDAlly[];
 }
 
+/** Поля, которыми владеет секция: `divineBoons` живёт в своей секции. */
+type NarrativeFields = {
+  personalityTraits: string[];
+  ideals: string[];
+  bonds: string[];
+  flaws: string[];
+  featuresAndTraits: string[];
+  treasure: string;
+  symbol: string;
+  allies: DnDAlly[];
+};
+
+function normalizeNarrative(data: NarrativeData): NarrativeFields {
+  return {
+    personalityTraits: (data.personalityTraits ?? []).filter(
+      (item) => item.trim() !== '',
+    ),
+    ideals: (data.ideals ?? []).filter((item) => item.trim() !== ''),
+    bonds: (data.bonds ?? []).filter((item) => item.trim() !== ''),
+    flaws: (data.flaws ?? []).filter((item) => item.trim() !== ''),
+    featuresAndTraits: (data.featuresAndTraits ?? []).filter(
+      (item) => item.trim() !== '',
+    ),
+    treasure: data.treasure ?? '',
+    symbol: data.symbol ?? '',
+    allies: (data.allies ?? []).filter((ally) => ally.name.trim() !== ''),
+  };
+}
+
+function sameStringArray(
+  next: readonly string[],
+  current: readonly string[],
+): boolean {
+  return (
+    next.length === current.length &&
+    next.every((item, index) => item === current[index])
+  );
+}
+
+function sameAllies(next: readonly DnDAlly[], current: readonly DnDAlly[]) {
+  return (
+    next.length === current.length &&
+    next.every((ally, index) => {
+      const other = current[index];
+      return (
+        other !== undefined &&
+        ally.id === other.id &&
+        ally.name === other.name &&
+        (ally.notes ?? '') === (other.notes ?? '')
+      );
+    })
+  );
+}
+
+/**
+ * Патч только по полям, которые пользователь изменил относительно снимка на
+ * входе в правку: чужая правка (например, заметок) не затирается, а пустые
+ * строки и союзники без имени в лист не уходят.
+ */
+function narrativePatch(
+  current: NarrativeFields,
+  baseline: NarrativeFields,
+): Partial<NarrativeFields> {
+  const patch: Partial<NarrativeFields> = {};
+  if (!sameStringArray(current.personalityTraits, baseline.personalityTraits))
+    patch.personalityTraits = current.personalityTraits;
+  if (!sameStringArray(current.ideals, baseline.ideals))
+    patch.ideals = current.ideals;
+  if (!sameStringArray(current.bonds, baseline.bonds))
+    patch.bonds = current.bonds;
+  if (!sameStringArray(current.flaws, baseline.flaws))
+    patch.flaws = current.flaws;
+  if (!sameStringArray(current.featuresAndTraits, baseline.featuresAndTraits))
+    patch.featuresAndTraits = current.featuresAndTraits;
+  if (current.treasure !== baseline.treasure) patch.treasure = current.treasure;
+  if (current.symbol !== baseline.symbol) patch.symbol = current.symbol;
+  if (!sameAllies(current.allies, baseline.allies))
+    patch.allies = current.allies;
+  return patch;
+}
+
 interface NarrativeListCardProps {
   titleKey: string;
   items: string[];
-  isEditing: boolean;
   newItem: string;
-  onEdit: () => void;
-  onSave: () => void;
   onItemsChange: (items: string[]) => void;
   onNewItemChange: (val: string) => void;
+  onFlush: () => void;
 }
 
 const NarrativeListCard = ({
   titleKey,
   items,
-  isEditing,
   newItem,
-  onEdit,
-  onSave,
   onItemsChange,
   onNewItemChange,
+  onFlush,
 }: NarrativeListCardProps) => {
-  const { showEditButtons } = useCharacterContext();
+  const { editMode, setEditMode, readOnly } = useCharacterContext();
   const { t } = useTranslation();
+  const visibleItems = editMode
+    ? items
+    : items.filter((item) => item.trim() !== '');
+
+  const handleAdd = () => {
+    if (readOnly) return;
+    if (editMode) {
+      if (!newItem.trim()) return;
+      onItemsChange([...items, newItem.trim()]);
+      onNewItemChange('');
+      return;
+    }
+    // Просмотр: Add включает правку и добавляет пустую строку в черновик.
+    setEditMode(true);
+    onItemsChange([...items, '']);
+    // Пустой Add не ждёт паузы: save отфильтрует его и сразу очистит dirty.
+    onFlush();
+  };
+
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between px-4 pt-2 pb-2">
         <CardTitle className="text-muted-foreground text-10px font-bold uppercase">
           {t(titleKey)}
         </CardTitle>
-        {(showEditButtons || isEditing) && (
-          <EditSaveBar
-            saveVariant="ghost"
-            iconClassName="h-4 w-4"
-            editing={isEditing}
-            onEdit={onEdit}
-            onSave={onSave}
-          />
-        )}
       </CardHeader>
       <CardContent className="space-y-2 p-4 pt-0">
-        {items.map((it, i) => (
+        {visibleItems.map((it, i) => (
           <div
             key={i}
             className="bg-muted/10 text-10px flex justify-between rounded p-1.5"
           >
-            {isEditing ? (
+            {editMode ? (
               <Input
                 value={it}
                 onChange={(e) => {
@@ -88,7 +174,7 @@ const NarrativeListCard = ({
             ) : (
               <span className="font-medium break-words">&bull; {it}</span>
             )}
-            {isEditing && (
+            {editMode && !readOnly && (
               <Button
                 variant="ghost"
                 size="icon"
@@ -102,23 +188,22 @@ const NarrativeListCard = ({
             )}
           </div>
         ))}
-        {isEditing && (
+        {!readOnly && (
           <div className="flex gap-2 border-t pt-2">
-            <Input
-              placeholder={t('dnd.newItemPlaceholder')}
-              value={newItem}
-              onChange={(e) => onNewItemChange(e.target.value)}
-              className="text-10px h-7"
-            />
+            {editMode && (
+              <Input
+                placeholder={t('dnd.newItemPlaceholder')}
+                value={newItem}
+                onChange={(e) => onNewItemChange(e.target.value)}
+                className="text-10px h-7"
+              />
+            )}
             <Button
               size="sm"
               className="h-7"
-              onClick={() => {
-                if (newItem.trim()) {
-                  onItemsChange([...items, newItem.trim()]);
-                  onNewItemChange('');
-                }
-              }}
+              aria-label={t('common.add')}
+              title={t('common.add')}
+              onClick={handleAdd}
             >
               <Plus className="h-3 w-3" />
             </Button>
@@ -138,155 +223,129 @@ interface NarrativeSectionProps {
   idPrefix?: string;
   characterId: string;
   initialData: NarrativeData;
+  /**
+   * Маршрут патча для листа компаньона: массив `companions` пишет общий
+   * черновик списка, а вложенная секция отдаёт ему только свои поля.
+   */
+  onPersist?: (patch: Partial<NarrativeFields>) => void;
 }
 
 export function DndNarrativeSection({
   characterId,
   initialData,
+  onPersist,
   idPrefix,
 }: NarrativeSectionProps) {
   const idp = idPrefix ? `${idPrefix}-` : '';
-  const { updateCharacter, showEditButtons } = useCharacterContext();
+  const { updateCharacter, editMode, setEditMode, readOnly } =
+    useCharacterContext();
   const { t } = useTranslation();
-  const [isTraitEditing, setIsTraitEditing] = React.useState(false);
-  const [isIdealEditing, setIsIdealEditing] = React.useState(false);
-  const [isBondEditing, setIsBondEditing] = React.useState(false);
-  const [isFlawEditing, setIsFlawEditing] = React.useState(false);
-  const [isFeaturesEditing, setIsFeaturesEditing] = React.useState(false);
-  const [isTreasureEditing, setIsTreasureEditing] = React.useState(false);
   const [newTraitItem, setNewTraitItem] = React.useState('');
   const [newIdealItem, setNewIdealItem] = React.useState('');
   const [newBondItem, setNewBondItem] = React.useState('');
   const [newFlawItem, setNewFlawItem] = React.useState('');
   const [newFeatureItem, setNewFeatureItem] = React.useState('');
 
-  const saveRef = React.useRef<() => void>(() => {});
-  const { draft: narrativeData, setDraft: setNarrativeData } = useSectionDraft({
-    source: initialData,
+  const source = initialData;
+  const baselineRef = React.useRef(normalizeNarrative(source));
+  const {
+    draft: narrativeData,
+    setDraft: setNarrativeData,
+    dirty,
+    flush,
+  } = useSectionDraft<NarrativeData>({
+    source,
     syncKey: characterId,
-    syncOnSource: false,
-    autoRegister:
-      isTraitEditing ||
-      isIdealEditing ||
-      isBondEditing ||
-      isFlawEditing ||
-      isFeaturesEditing ||
-      isTreasureEditing,
-    save: () => saveRef.current(),
+    save: (value) => {
+      const patch = narrativePatch(
+        normalizeNarrative(value),
+        baselineRef.current,
+      );
+      if (Object.keys(patch).length === 0) return;
+      if (onPersist) {
+        onPersist(patch);
+        return;
+      }
+      updateCharacter(characterId, patch);
+    },
   });
 
-  const handleSaveTraits = React.useCallback(() => {
-    updateCharacter(characterId, {
-      personalityTraits: narrativeData.personalityTraits,
-    });
-    setIsTraitEditing(false);
-  }, [characterId, narrativeData.personalityTraits, updateCharacter]);
-  const handleSaveIdeals = React.useCallback(() => {
-    updateCharacter(characterId, { ideals: narrativeData.ideals });
-    setIsIdealEditing(false);
-  }, [characterId, narrativeData.ideals, updateCharacter]);
-  const handleSaveBonds = React.useCallback(() => {
-    updateCharacter(characterId, { bonds: narrativeData.bonds });
-    setIsBondEditing(false);
-  }, [characterId, narrativeData.bonds, updateCharacter]);
-  const handleSaveFlaws = React.useCallback(() => {
-    updateCharacter(characterId, { flaws: narrativeData.flaws });
-    setIsFlawEditing(false);
-  }, [characterId, narrativeData.flaws, updateCharacter]);
-  const handleSaveFeatures = React.useCallback(() => {
-    updateCharacter(characterId, {
-      featuresAndTraits: narrativeData.featuresAndTraits,
-    });
-    setIsFeaturesEditing(false);
-  }, [characterId, narrativeData.featuresAndTraits, updateCharacter]);
-
-  const handleSaveTreasure = React.useCallback(() => {
-    updateCharacter(characterId, {
-      treasure: narrativeData.treasure ?? '',
-      symbol: narrativeData.symbol ?? '',
-      allies: narrativeData.allies ?? [],
-    });
-    setIsTreasureEditing(false);
-  }, [
-    characterId,
-    narrativeData.treasure,
-    narrativeData.symbol,
-    narrativeData.allies,
-    updateCharacter,
-  ]);
-
+  // Снимок для diff обновляется только у чистого черновика: пока идёт
+  // правка, чужие изменения выбранных пользователем полей не теряются.
   React.useEffect(() => {
-    saveRef.current = () => {
-      if (isTraitEditing) handleSaveTraits();
-      if (isIdealEditing) handleSaveIdeals();
-      if (isBondEditing) handleSaveBonds();
-      if (isFlawEditing) handleSaveFlaws();
-      if (isFeaturesEditing) handleSaveFeatures();
-      if (isTreasureEditing) handleSaveTreasure();
-    };
-  });
+    if (!dirty) baselineRef.current = normalizeNarrative(source);
+  }, [dirty, source]);
+
+  const allies = narrativeData.allies ?? [];
+  const visibleAllies = editMode
+    ? allies
+    : allies.filter((ally) => ally.name.trim() !== '');
+
+  const handleAddAlly = () => {
+    if (readOnly) return;
+    if (!editMode) setEditMode(true);
+    setNarrativeData((prev) => ({
+      ...prev,
+      allies: [
+        ...(prev.allies ?? []),
+        { id: `ally-${Date.now()}`, name: '', notes: '' },
+      ],
+    }));
+    // Пустой союзник не ждёт паузы: save отфильтрует его и очистит dirty.
+    flush();
+  };
 
   return (
     <div id={`${idp}narrative-section`} className="space-y-6">
       <NarrativeListCard
         titleKey="dnd.personalityTraits"
         items={narrativeData.personalityTraits}
-        isEditing={isTraitEditing}
         newItem={newTraitItem}
-        onEdit={() => setIsTraitEditing(true)}
-        onSave={handleSaveTraits}
         onItemsChange={(items) =>
-          setNarrativeData({ ...narrativeData, personalityTraits: items })
+          setNarrativeData((prev) => ({ ...prev, personalityTraits: items }))
         }
         onNewItemChange={setNewTraitItem}
+        onFlush={flush}
       />
       <NarrativeListCard
         titleKey="dnd.ideals"
         items={narrativeData.ideals}
-        isEditing={isIdealEditing}
         newItem={newIdealItem}
-        onEdit={() => setIsIdealEditing(true)}
-        onSave={handleSaveIdeals}
         onItemsChange={(items) =>
-          setNarrativeData({ ...narrativeData, ideals: items })
+          setNarrativeData((prev) => ({ ...prev, ideals: items }))
         }
         onNewItemChange={setNewIdealItem}
+        onFlush={flush}
       />
       <NarrativeListCard
         titleKey="dnd.bonds"
         items={narrativeData.bonds}
-        isEditing={isBondEditing}
         newItem={newBondItem}
-        onEdit={() => setIsBondEditing(true)}
-        onSave={handleSaveBonds}
         onItemsChange={(items) =>
-          setNarrativeData({ ...narrativeData, bonds: items })
+          setNarrativeData((prev) => ({ ...prev, bonds: items }))
         }
         onNewItemChange={setNewBondItem}
+        onFlush={flush}
       />
       <NarrativeListCard
         titleKey="dnd.flaws"
         items={narrativeData.flaws}
-        isEditing={isFlawEditing}
         newItem={newFlawItem}
-        onEdit={() => setIsFlawEditing(true)}
-        onSave={handleSaveFlaws}
         onItemsChange={(items) =>
-          setNarrativeData({ ...narrativeData, flaws: items })
+          setNarrativeData((prev) => ({ ...prev, flaws: items }))
         }
         onNewItemChange={setNewFlawItem}
+        onFlush={flush}
       />
       <NarrativeListCard
         titleKey="dnd.featuresAndTraits"
         items={narrativeData.featuresAndTraits}
-        isEditing={isFeaturesEditing}
         newItem={newFeatureItem}
-        onEdit={() => setIsFeaturesEditing(true)}
-        onSave={handleSaveFeatures}
         onItemsChange={(items) =>
-          setNarrativeData({ ...narrativeData, featuresAndTraits: items })
+          setNarrativeData((prev) => ({ ...prev, featuresAndTraits: items }))
         }
         onNewItemChange={setNewFeatureItem}
+        onFlush={flush}
       />
 
       <Card id={`${idp}narrative-treasure-card`}>
@@ -294,29 +353,20 @@ export function DndNarrativeSection({
           <CardTitle className="text-muted-foreground text-10px font-bold tracking-tight uppercase">
             {t('dnd.treasureAndAllies')}
           </CardTitle>
-          {(showEditButtons || isTreasureEditing) && (
-            <EditSaveBar
-              saveVariant="ghost"
-              iconClassName="h-4 w-4"
-              editing={isTreasureEditing}
-              onEdit={() => setIsTreasureEditing(true)}
-              onSave={handleSaveTreasure}
-            />
-          )}
         </CardHeader>
         <CardContent className="space-y-3 p-4 pt-0">
           <div className="flex flex-col gap-1">
             <Label className="text-muted-foreground text-10px font-bold uppercase">
               {t('dnd.treasure')}
             </Label>
-            {isTreasureEditing ? (
+            {editMode ? (
               <Textarea
                 value={narrativeData.treasure ?? ''}
                 onChange={(e) =>
-                  setNarrativeData({
-                    ...narrativeData,
+                  setNarrativeData((prev) => ({
+                    ...prev,
                     treasure: e.target.value,
-                  })
+                  }))
                 }
                 className="min-h-[60px] text-xs"
                 placeholder={t('dnd.treasure')}
@@ -331,14 +381,14 @@ export function DndNarrativeSection({
             <Label className="text-muted-foreground text-10px font-bold uppercase">
               {t('dnd.symbol')}
             </Label>
-            {isTreasureEditing ? (
+            {editMode ? (
               <Input
                 value={narrativeData.symbol ?? ''}
                 onChange={(e) =>
-                  setNarrativeData({
-                    ...narrativeData,
+                  setNarrativeData((prev) => ({
+                    ...prev,
                     symbol: e.target.value,
-                  })
+                  }))
                 }
                 className="h-7 text-xs"
                 placeholder={t('dnd.symbol')}
@@ -353,22 +403,22 @@ export function DndNarrativeSection({
             <Label className="text-muted-foreground text-10px font-bold uppercase">
               {t('dnd.allies')}
             </Label>
-            {isTreasureEditing ? (
+            {editMode ? (
               <div className="space-y-2">
-                {(narrativeData.allies ?? []).map((ally, index) => (
+                {visibleAllies.map((ally, index) => (
                   <div key={ally.id} className="flex items-start gap-1">
                     <Input
                       value={ally.name}
                       aria-label={t('common.name')}
                       onChange={(e) =>
-                        setNarrativeData({
-                          ...narrativeData,
-                          allies: (narrativeData.allies ?? []).map((item) =>
+                        setNarrativeData((prev) => ({
+                          ...prev,
+                          allies: (prev.allies ?? []).map((item) =>
                             item.id === ally.id
                               ? { ...item, name: e.target.value }
                               : item,
                           ),
-                        })
+                        }))
                       }
                       className="h-7 flex-1 text-xs"
                       placeholder={t('common.name')}
@@ -377,60 +427,42 @@ export function DndNarrativeSection({
                       value={ally.notes ?? ''}
                       aria-label={t('common.notes')}
                       onChange={(e) =>
-                        setNarrativeData({
-                          ...narrativeData,
-                          allies: (narrativeData.allies ?? []).map((item) =>
+                        setNarrativeData((prev) => ({
+                          ...prev,
+                          allies: (prev.allies ?? []).map((item) =>
                             item.id === ally.id
                               ? { ...item, notes: e.target.value }
                               : item,
                           ),
-                        })
+                        }))
                       }
                       className="h-7 flex-1 text-xs"
                       placeholder={t('common.notes')}
                     />
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={`${t('common.delete')}: ${ally.name || index + 1}`}
-                      className="text-destructive-soft-foreground"
-                      onClick={() =>
-                        setNarrativeData({
-                          ...narrativeData,
-                          allies: (narrativeData.allies ?? []).filter(
-                            (item) => item.id !== ally.id,
-                          ),
-                        })
-                      }
-                    >
-                      <Trash2 className="h-3 w-3" />
-                    </Button>
+                    {!readOnly && (
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`${t('common.delete')}: ${ally.name || index + 1}`}
+                        className="text-destructive-soft-foreground"
+                        onClick={() =>
+                          setNarrativeData((prev) => ({
+                            ...prev,
+                            allies: (prev.allies ?? []).filter(
+                              (item) => item.id !== ally.id,
+                            ),
+                          }))
+                        }
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </Button>
+                    )}
                   </div>
                 ))}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="text-10px h-7 w-full"
-                  onClick={() =>
-                    setNarrativeData({
-                      ...narrativeData,
-                      allies: [
-                        ...(narrativeData.allies ?? []),
-                        {
-                          id: `ally-${Date.now()}`,
-                          name: '',
-                          notes: '',
-                        },
-                      ],
-                    })
-                  }
-                >
-                  <Plus className="mr-1 h-3 w-3" /> {t('common.add')}
-                </Button>
               </div>
-            ) : (narrativeData.allies ?? []).length > 0 ? (
+            ) : visibleAllies.length > 0 ? (
               <ul className="space-y-1">
-                {(narrativeData.allies ?? []).map((ally) => (
+                {visibleAllies.map((ally) => (
                   <li key={ally.id} className="text-xs">
                     <span className="font-semibold">{ally.name}</span>
                     {ally.notes ? (
@@ -444,6 +476,16 @@ export function DndNarrativeSection({
               </ul>
             ) : (
               <span className="text-sm font-semibold">-</span>
+            )}
+            {!readOnly && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="text-10px h-7 w-full"
+                onClick={handleAddAlly}
+              >
+                <Plus className="mr-1 h-3 w-3" /> {t('common.add')}
+              </Button>
             )}
           </div>
         </CardContent>

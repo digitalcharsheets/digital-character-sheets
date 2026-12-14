@@ -15,27 +15,18 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import {
-  EditSaveBar,
   useCharacterContext,
   useSectionDraft,
   useTranslation,
 } from '@/games/plugin-host';
 import { cn } from '@/lib/utils';
 
-import { clampInt } from '../form-values';
 import { SectionHeader } from '../kit';
 import type { Spell } from '../types';
 
-const DEFAULT_SLOTS = {
+const DEFAULT_SLOTS: Record<number, { max: number; current: number }> = {
   1: { max: 0, current: 0 },
   2: { max: 0, current: 0 },
   3: { max: 0, current: 0 },
@@ -47,6 +38,10 @@ const DEFAULT_SLOTS = {
   9: { max: 0, current: 0 },
 };
 
+const EMPTY_SPELLS: Spell[] = [];
+
+type SpellSlots = Record<number, { max: number; current: number }>;
+
 interface SpellsSectionProps {
   /**
    * Префикс для `id`: нужен, когда секция рендерится ещё и в листе
@@ -55,12 +50,63 @@ interface SpellsSectionProps {
    */
   idPrefix?: string;
   characterId: string;
-  initialSpells: Spell[];
-  initialSpellSlots?: Record<number, { max: number; current: number }>;
+  initialSpells?: Spell[];
+  initialSpellSlots?: SpellSlots;
   isCompactView: boolean;
   /** Телефонная подача: только она прячет соседние секции (компакт — нет). */
   isPhoneView: boolean;
   activeCompactSection: string;
+  /**
+   * Маршрут патча для листа компаньона: массив `companions` пишет общий
+   * черновик списка, а вложенная секция отдаёт ему свои поля.
+   */
+  onPersist?: (patch: { spells?: Spell[]; spellSlots?: SpellSlots }) => void;
+  /**
+   * Регистрация досрочного сброса ячеек (долгий отдых в правке): сброс идёт
+   * в этот же черновик, чтобы «Не сохранять» отменил и его.
+   */
+  registerSpellSlotsReset?: (reset: (() => void) | null) => void;
+}
+
+function sameSpells(
+  next: readonly Spell[],
+  current: readonly Spell[],
+): boolean {
+  if (next.length !== current.length) return false;
+  return next.every((spell, index) => {
+    const other = current[index];
+    return (
+      other !== undefined &&
+      spell.id === other.id &&
+      spell.name === other.name &&
+      spell.level === other.level &&
+      (spell.prepared ?? false) === (other.prepared ?? false) &&
+      (spell.notes ?? '') === (other.notes ?? '')
+    );
+  });
+}
+
+function sameSpellSlots(next: SpellSlots, current: SpellSlots): boolean {
+  const keys = new Set([...Object.keys(next), ...Object.keys(current)]);
+  for (const key of keys) {
+    const left = next[Number(key)];
+    const right = current[Number(key)];
+    if (!left || !right) {
+      if (left !== right) return false;
+      continue;
+    }
+    if (left.max !== right.max || left.current !== right.current) return false;
+  }
+  return true;
+}
+
+function resetSpellSlots(slots: SpellSlots): SpellSlots {
+  return Object.fromEntries(
+    Object.entries(slots).map(([level, slot]) => [
+      Number(level),
+      { max: slot.max, current: slot.max },
+    ]),
+  );
 }
 
 export function DndSpellsSection({
@@ -70,40 +116,49 @@ export function DndSpellsSection({
   isCompactView,
   isPhoneView,
   activeCompactSection,
+  onPersist,
+  registerSpellSlotsReset,
   idPrefix,
 }: SpellsSectionProps) {
   const idp = idPrefix ? `${idPrefix}-` : '';
-  const { updateCharacter, showEditButtons, hideNotes } = useCharacterContext();
+  const { updateCharacter, editMode, setEditMode, readOnly, hideNotes } =
+    useCharacterContext();
   const { t } = useTranslation();
   const [isSpellsOpen, setIsSpellsOpen] = React.useState(true);
-  const [editingLevel, setEditingLevel] = React.useState<number | null>(null);
   const [newSpellName, setNewSpellName] = React.useState('');
-  const isAnySpellEditing = editingLevel !== null;
-  const source = React.useMemo<{
-    spells: Spell[];
-    spellSlots: Record<number, { max: number; current: number }>;
-  }>(
-    () => ({
-      spells: initialSpells,
-      spellSlots: initialSpellSlots || DEFAULT_SLOTS,
-    }),
-    [initialSpells, initialSpellSlots],
+  const spellsSource = initialSpells ?? EMPTY_SPELLS;
+  const spellSlotsSource = initialSpellSlots ?? DEFAULT_SLOTS;
+  const source = React.useMemo(
+    () => ({ spells: spellsSource, spellSlots: spellSlotsSource }),
+    [spellsSource, spellSlotsSource],
   );
-  const {
-    draft,
-    setPatch,
-    save: saveSpells,
-  } = useSectionDraft({
+  const { draft, setDraft, setPatch, flush } = useSectionDraft<{
+    spells: Spell[];
+    spellSlots: SpellSlots;
+  }>({
     source,
     syncKey: characterId,
-    autoRegister: isAnySpellEditing,
     save: (value) => {
-      if (editingLevel === null) return;
+      const meaningful = value.spells.filter(
+        (spell) => spell.name.trim() !== '',
+      );
+      if (
+        sameSpells(meaningful, source.spells) &&
+        sameSpellSlots(value.spellSlots, source.spellSlots)
+      ) {
+        return;
+      }
+      if (onPersist) {
+        onPersist({
+          spells: meaningful,
+          spellSlots: value.spellSlots,
+        });
+        return;
+      }
       updateCharacter(characterId, {
-        spells: value.spells,
+        spells: meaningful,
         spellSlots: value.spellSlots,
       });
-      setEditingLevel(null);
     },
   });
   const spells = draft.spells;
@@ -111,26 +166,86 @@ export function DndSpellsSection({
   const setSpells = (
     next: Spell[] | ((previous: Spell[]) => Spell[]),
   ): void => {
-    setPatch({
-      spells: typeof next === 'function' ? next(draft.spells) : next,
-    });
+    setDraft((previous) => ({
+      ...previous,
+      spells: typeof next === 'function' ? next(previous.spells) : next,
+    }));
   };
-  const setSpellSlots = (
-    next:
-      | Record<number, { max: number; current: number }>
-      | ((
-          previous: Record<number, { max: number; current: number }>,
-        ) => Record<number, { max: number; current: number }>),
-  ): void => {
-    setPatch({
-      spellSlots: typeof next === 'function' ? next(draft.spellSlots) : next,
-    });
+  const setSpellSlots = (next: SpellSlots): void => {
+    setPatch({ spellSlots: next });
+  };
+
+  const resetSlotsInDraft = React.useCallback(() => {
+    setDraft((previous) => ({
+      ...previous,
+      spellSlots: resetSpellSlots(previous.spellSlots),
+    }));
+  }, [setDraft]);
+
+  React.useEffect(() => {
+    if (!registerSpellSlotsReset) return;
+    registerSpellSlotsReset(resetSlotsInDraft);
+    return () => registerSpellSlotsReset(null);
+  }, [registerSpellSlotsReset, resetSlotsInDraft]);
+
+  const updateSlot = (level: number, next: SpellSlots) => {
+    if (readOnly) return;
+    if (editMode) {
+      setSpellSlots(next);
+      return;
+    }
+    // Просмотр: ячейки — быстрое действие, запись уходит сразу.
+    updateCharacter(characterId, { spellSlots: next });
+  };
+
+  const handleAddSpell = (level: number) => {
+    if (readOnly) return;
+    if (editMode) {
+      const name = newSpellName.trim();
+      if (!name) return;
+      setSpells([
+        ...spells,
+        {
+          id: `spell-${Date.now()}`,
+          name,
+          level,
+          notes: '',
+        },
+      ]);
+      setNewSpellName('');
+      return;
+    }
+    // Просмотр: Add включает правку и добавляет пустую строку в черновик.
+    setEditMode(true);
+    setSpells([
+      ...spells,
+      {
+        id: `spell-${Date.now()}`,
+        name: '',
+        level,
+        notes: '',
+      },
+    ]);
+    // Пустой Add не ждёт паузы: save отфильтрует его и сразу очистит dirty.
+    flush();
+  };
+
+  const handleSpellNotes = (id: string, notes: string) => {
+    if (readOnly) return;
+    const updated = spells.map((spell) =>
+      spell.id === id ? { ...spell, notes } : spell,
+    );
+    if (editMode) {
+      setSpells(updated);
+      return;
+    }
+    // В просмотре заметка из поповера сохраняется сразу.
+    updateCharacter(characterId, { spells: updated });
   };
 
   const renderSpellBox = (level: number, title: string) => {
     const levelSpells = spells.filter((s) => s.level === level);
     const slots = spellSlots[level] || { max: 0, current: 0 };
-    const isEditing = editingLevel === level;
     return (
       <Card
         key={level}
@@ -147,84 +262,75 @@ export function DndSpellsSection({
                   {t('dnd.slots')}
                 </span>
                 <div className="flex items-center gap-1">
-                  <Button
-                    size="icon"
-                    variant="outline"
-                    className="h-5 w-5"
-                    aria-label={`${title}: ${t('dnd.slots')} ${t('common.decrease')}`}
-                    onClick={() => {
-                      const newMax = Math.max(0, slots.max - 1);
-                      const n = {
-                        ...spellSlots,
-                        [level]: {
-                          ...slots,
-                          max: newMax,
-                          current: Math.min(slots.current, newMax),
-                        },
-                      };
-                      setSpellSlots(n);
-                      updateCharacter(characterId, { spellSlots: n });
-                    }}
-                  >
-                    <Minus className="h-2 w-2" />
-                  </Button>
+                  {!readOnly && (
+                    <Button
+                      size="icon"
+                      variant="outline"
+                      className="h-5 w-5"
+                      aria-label={`${title}: ${t('dnd.slots')} ${t('common.decrease')}`}
+                      onClick={() => {
+                        const newMax = Math.max(0, slots.max - 1);
+                        updateSlot(level, {
+                          ...spellSlots,
+                          [level]: {
+                            ...slots,
+                            max: newMax,
+                            current: Math.min(slots.current, newMax),
+                          },
+                        });
+                      }}
+                    >
+                      <Minus className="h-2 w-2" />
+                    </Button>
+                  )}
                   <span className="w-4 text-center text-xs font-black">
                     {slots.max}
                   </span>
-                  <Button
-                    size="icon"
-                    variant="outline"
-                    className="h-5 w-5"
-                    aria-label={`${title}: ${t('dnd.slots')} ${t('common.increase')}`}
-                    onClick={() => {
-                      const n = {
-                        ...spellSlots,
-                        [level]: {
-                          ...slots,
-                          max: slots.max + 1,
-                          current: slots.current + 1,
-                        },
-                      };
-                      setSpellSlots(n);
-                      updateCharacter(characterId, { spellSlots: n });
-                    }}
-                  >
-                    <Plus className="h-2 w-2" />
-                  </Button>
+                  {!readOnly && (
+                    <Button
+                      size="icon"
+                      variant="outline"
+                      className="h-5 w-5"
+                      aria-label={`${title}: ${t('dnd.slots')} ${t('common.increase')}`}
+                      onClick={() => {
+                        updateSlot(level, {
+                          ...spellSlots,
+                          [level]: {
+                            ...slots,
+                            max: slots.max + 1,
+                            current: slots.current + 1,
+                          },
+                        });
+                      }}
+                    >
+                      <Plus className="h-2 w-2" />
+                    </Button>
+                  )}
                 </div>
               </div>
-            )}
-            {(showEditButtons || isEditing) && (
-              <EditSaveBar
-                saveVariant="ghost"
-                iconClassName="h-4 w-4"
-                editing={isEditing}
-                onEdit={() => setEditingLevel(level)}
-                onSave={() => saveSpells()}
-              />
             )}
           </div>
           {level > 0 && slots.max > 0 && (
             <div className="mt-1 flex items-center justify-center gap-2">
-              <Button
-                size="icon-xs"
-                variant="outline"
-                onClick={() => {
-                  const n = {
-                    ...spellSlots,
-                    [level]: {
-                      ...slots,
-                      current: Math.max(0, slots.current - 1),
-                    },
-                  };
-                  setSpellSlots(n);
-                  updateCharacter(characterId, { spellSlots: n });
-                }}
-                disabled={slots.current <= 0}
-                title={t('common.damage')}
-              >
-                <Minus className="h-3 w-3" />
-              </Button>
+              {!readOnly && (
+                <Button
+                  size="icon-xs"
+                  variant="outline"
+                  onClick={() => {
+                    updateSlot(level, {
+                      ...spellSlots,
+                      [level]: {
+                        ...slots,
+                        current: Math.max(0, slots.current - 1),
+                      },
+                    });
+                  }}
+                  disabled={slots.current <= 0}
+                  title={t('common.damage')}
+                >
+                  <Minus className="h-3 w-3" />
+                </Button>
+              )}
               <div className="flex flex-wrap gap-1">
                 {Array.from({ length: slots.max }).map((_, i) => (
                   <Checkbox
@@ -235,25 +341,25 @@ export function DndSpellsSection({
                   />
                 ))}
               </div>
-              <Button
-                size="icon-xs"
-                variant="outline"
-                onClick={() => {
-                  const n = {
-                    ...spellSlots,
-                    [level]: {
-                      ...slots,
-                      current: Math.min(slots.max, slots.current + 1),
-                    },
-                  };
-                  setSpellSlots(n);
-                  updateCharacter(characterId, { spellSlots: n });
-                }}
-                disabled={slots.current >= slots.max}
-                title={t('dnd.heal')}
-              >
-                <Plus className="h-3 w-3" />
-              </Button>
+              {!readOnly && (
+                <Button
+                  size="icon-xs"
+                  variant="outline"
+                  onClick={() => {
+                    updateSlot(level, {
+                      ...spellSlots,
+                      [level]: {
+                        ...slots,
+                        current: Math.min(slots.max, slots.current + 1),
+                      },
+                    });
+                  }}
+                  disabled={slots.current >= slots.max}
+                  title={t('dnd.heal')}
+                >
+                  <Plus className="h-3 w-3" />
+                </Button>
+              )}
             </div>
           )}
         </CardHeader>
@@ -281,25 +387,17 @@ export function DndSpellsSection({
                       </Label>
                       <Textarea
                         defaultValue={spell.notes || ''}
-                        onBlur={(e) => {
-                          const updated = spells.map((s) =>
-                            s.id === spell.id
-                              ? { ...s, notes: e.target.value }
-                              : s,
-                          );
-                          setSpells(updated);
-                          // Остальные заметки листа (предметы, настройка,
-                          // записи заклинателя) пишутся на blur сразу; без
-                          // этого текст жил до перезагрузки и пропадал.
-                          updateCharacter(characterId, { spells: updated });
-                        }}
+                        readOnly={readOnly}
+                        onBlur={(e) =>
+                          handleSpellNotes(spell.id, e.target.value)
+                        }
                         placeholder={t('common.addNotes')}
                         className="mt-2 min-h-[100px] text-sm"
                       />
                     </PopoverContent>
                   </Popover>
                 )}
-                {isEditing ? (
+                {editMode ? (
                   <div className="bg-muted/30 flex flex-1 items-start gap-1 rounded p-1">
                     {level > 0 && (
                       <Checkbox
@@ -328,16 +426,18 @@ export function DndSpellsSection({
                       }
                       className="h-7 flex-1 text-xs"
                     />
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      className="text-destructive-soft-foreground"
-                      onClick={() =>
-                        setSpells(spells.filter((s) => s.id !== spell.id))
-                      }
-                    >
-                      <Trash2 className="h-3 w-3" />
-                    </Button>
+                    {!readOnly && (
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        className="text-destructive-soft-foreground"
+                        onClick={() =>
+                          setSpells(spells.filter((s) => s.id !== spell.id))
+                        }
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </Button>
+                    )}
                   </div>
                 ) : (
                   <div className="border-muted/50 hover:bg-muted/20 flex flex-1 cursor-default items-center gap-1 border-b py-1 text-xs font-medium transition-colors last:border-0">
@@ -355,31 +455,20 @@ export function DndSpellsSection({
               </li>
             ))}
           </ul>
-          {isEditing && (
+          {!readOnly && (
             <div className="space-y-2 border-t pt-2">
-              <Input
-                placeholder={t('dnd.spellNamePlaceholder')}
-                value={newSpellName}
-                onChange={(e) => setNewSpellName(e.target.value)}
-                className="h-7 text-xs"
-              />
+              {editMode && (
+                <Input
+                  placeholder={t('dnd.spellNamePlaceholder')}
+                  value={newSpellName}
+                  onChange={(e) => setNewSpellName(e.target.value)}
+                  className="h-7 text-xs"
+                />
+              )}
               <Button
                 size="sm"
                 className="text-10px h-7 w-full"
-                onClick={() => {
-                  if (newSpellName.trim()) {
-                    setSpells([
-                      ...spells,
-                      {
-                        id: `spell-${Date.now()}`,
-                        name: newSpellName,
-                        level,
-                        notes: '',
-                      },
-                    ]);
-                    setNewSpellName('');
-                  }
-                }}
+                onClick={() => handleAddSpell(level)}
               >
                 <Plus className="mr-1 h-3 w-3" /> {t('common.add')}
               </Button>

@@ -10,7 +10,6 @@ import { useGameModule } from '@/hooks/use-game-module';
 import { type Character } from '@/lib/types';
 
 import { SheetErrorBoundary } from './sheet-error-boundary';
-import { SheetSaveRegistryProvider } from './sheet-save-registry';
 
 /**
  * ─── LANDMARK: SHEET DISPATCHER ────────────────────────────────────────────
@@ -54,26 +53,24 @@ export const CharacterSheet = forwardRef<
 
   return (
     <SheetErrorBoundary systemId={systemId}>
-      <SheetSaveRegistryProvider>
-        <Suspense
-          fallback={
-            <div
-              className="flex items-center justify-center p-12"
-              data-testid="sheet-loading"
-            >
-              <Loader className="h-6 w-6" />
-            </div>
-          }
-        >
-          <Sheet
-            ref={ref}
-            character={character}
-            isCompactView={isCompactView}
-            isPhoneView={isPhoneView}
-            activeCompactSection={activeCompactSection}
-          />
-        </Suspense>
-      </SheetSaveRegistryProvider>
+      <Suspense
+        fallback={
+          <div
+            className="flex items-center justify-center p-12"
+            data-testid="sheet-loading"
+          >
+            <Loader className="h-6 w-6" />
+          </div>
+        }
+      >
+        <Sheet
+          ref={ref}
+          character={character}
+          isCompactView={isCompactView}
+          isPhoneView={isPhoneView}
+          activeCompactSection={activeCompactSection}
+        />
+      </Suspense>
     </SheetErrorBoundary>
   );
 });

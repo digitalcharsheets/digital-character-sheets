@@ -4,6 +4,7 @@
 import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 
+import { SheetSaveRegistryProvider } from '@/components/sheets/sheet-save-registry';
 import { useSheetView } from '@/hooks/use-sheet-view';
 import { useToast } from '@/hooks/use-toast';
 import { characterDeleteFailure } from '@/lib/characters/shared';
@@ -67,7 +68,14 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
 
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [hideNotes, setHideNotes] = useState(false);
-  const [showEditButtons, setShowEditButtons] = useState(true);
+  const [editMode, setEditMode] = useState(false);
+
+  // Режим правки не запоминается между визитами: уход с листа/переход на
+  // другой экран возвращает просмотр. Черновики при этом сбрасываются вместе
+  // с размонтированием листа.
+  useEffect(() => {
+    setEditMode(false);
+  }, [pathname]);
 
   // Refs — чтобы колбэки оставались стабильными и не пересоздавали эффекты
   // в дочерних компонентах на каждый рендер.
@@ -619,13 +627,12 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
     isTabletScreen,
     toggleCompactView,
     hasUnsavedChanges,
-    setHasUnsavedChanges: setHasUnsavedChangesNow,
     refreshCharacters,
     refreshCharacter,
     hideNotes,
     setHideNotes,
-    showEditButtons,
-    setShowEditButtons,
+    editMode,
+    setEditMode,
     readOnly: false,
     flushSaves,
     hasPendingSaves,
@@ -637,7 +644,9 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
 
   return (
     <CharacterContext.Provider value={value}>
-      {children}
+      <SheetSaveRegistryProvider onDirtyChange={setHasUnsavedChangesNow}>
+        {children}
+      </SheetSaveRegistryProvider>
     </CharacterContext.Provider>
   );
 }

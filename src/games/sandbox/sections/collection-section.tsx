@@ -52,40 +52,29 @@ import type { SandboxItem } from '../types';
  * только схемой: пустое поле `<input type="number">` приходит как `''` и
  * иначе превратилось бы в `NaN` до сохранения.
  */
-export function CollectionSection({
-  character,
-  showEditButtons,
-  onEditingChange,
-}: SandboxSectionProps) {
-  const { updateCharacter } = useCharacterContext();
+export function CollectionSection({ character }: SandboxSectionProps) {
+  const { updateCharacter, editMode, setEditMode, readOnly } =
+    useCharacterContext();
   const { t } = useTranslation();
-  const [editing, setEditing] = React.useState(false);
   const [removeId, setRemoveId] = React.useState<string | null>(null);
-  const stopEditing = () => {
-    setEditing(false);
-    onEditingChange?.(false);
-  };
-  const {
-    draft,
-    setDraft,
-    save: saveDraft,
-  } = useSectionDraft({
+  const { draft, setDraft, flush } = useSectionDraft({
     source: character.items,
     syncKey: character.id,
-    autoRegister: editing,
     save: (value) => {
-      updateCharacter(character.id, itemsPatch(value));
-      stopEditing();
+      // Нетронутые новые строки не уходят в лист: без имени предмет
+      // невозможно опознать, а пустой черновик не должен шуметь записью.
+      const meaningful = value.filter((item) => item.name.trim() !== '');
+      if (sameItems(meaningful, character.items)) return;
+      updateCharacter(character.id, itemsPatch(meaningful));
     },
   });
 
-  const startEditing = () => {
-    setEditing(true);
-    onEditingChange?.(true);
-  };
-
-  const save = () => {
-    saveDraft();
+  const addRow = () => {
+    if (!editMode) setEditMode(true);
+    setDraft((current) => addItem(current));
+    // Пустой Add сразу «сохраняем» (save его отфильтрует): он не должен
+    // копить dirty и поднимать диалог при быстром выходе из правки.
+    flush();
   };
 
   const labels = Object.fromEntries(
@@ -94,15 +83,8 @@ export function CollectionSection({
   const removing = draft.find((item) => item.id === removeId);
 
   return (
-    <SectionCard
-      title={t('sandbox.items')}
-      editing={editing}
-      onEdit={startEditing}
-      onSave={save}
-      showEditButtons={showEditButtons}
-      testId="sandbox-collection"
-    >
-      {editing ? (
+    <SectionCard title={t('sandbox.items')} testId="sandbox-collection">
+      {editMode ? (
         <>
           <SortableRows
             ids={draft.map((item) => item.id)}
@@ -202,17 +184,6 @@ export function CollectionSection({
               {t('sandbox.emptyItems')}
             </p>
           )}
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setDraft((current) => addItem(current))}
-            data-testid="sandbox-add-item"
-          >
-            <Plus className="mr-1 h-4 w-4" />
-            {t('sandbox.addItem')}
-          </Button>
         </>
       ) : (
         <ul className="space-y-2" data-testid="sandbox-item-list">
@@ -238,10 +209,23 @@ export function CollectionSection({
         </ul>
       )}
 
+      {!readOnly && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={addRow}
+          data-testid="sandbox-add-item"
+        >
+          <Plus className="mr-1 h-4 w-4" />
+          {t('sandbox.addItem')}
+        </Button>
+      )}
+
       <div className="text-muted-foreground border-t pt-2 text-xs">
         {t('sandbox.carryWeight')}:{' '}
         <span className="text-foreground font-medium">
-          {editing ? carryWeightOf(draft) : character.carryWeight}
+          {editMode ? carryWeightOf(draft) : character.carryWeight}
         </span>
       </div>
 
@@ -277,6 +261,25 @@ export function CollectionSection({
       </AlertDialog>
     </SectionCard>
   );
+}
+
+function sameItems(
+  next: readonly SandboxItem[],
+  current: readonly SandboxItem[],
+): boolean {
+  if (next.length !== current.length) return false;
+  return next.every((item, index) => {
+    const other = current[index];
+    return (
+      other !== undefined &&
+      item.id === other.id &&
+      item.name === other.name &&
+      item.qty === other.qty &&
+      item.weight === other.weight &&
+      item.status === other.status &&
+      item.notes === other.notes
+    );
+  });
 }
 
 function numberFrom(value: string, min: number, max: number): number {

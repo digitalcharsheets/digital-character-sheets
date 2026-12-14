@@ -14,18 +14,10 @@ import { CharacterSheet } from '@/components/sheets/character-sheet';
 import { CompactSidebar } from '@/components/sheets/compact-sidebar';
 import { NotesSheet } from '@/components/sheets/notes-sheet';
 import { QuestJournalSheet } from '@/components/sheets/quest-journal-dialog';
+import { SheetUnsavedDialog } from '@/components/sheets/sheet-edit-mode';
+import { useSheetSaveRegistryStore } from '@/components/sheets/sheet-save-registry';
 import { SheetStateBanner } from '@/components/sheets/sheet-state-banner';
 import { UnknownSheetView } from '@/components/sheets/unknown-sheet-view';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { UnavailableState } from '@/components/unavailable-state';
 import { useCharacterContext } from '@/context/character-context';
 import { useTranslation } from '@/context/language-context';
@@ -60,10 +52,9 @@ export default function CharacterPage() {
     loadError,
     retryCharacters,
     isPhoneView,
-    hasUnsavedChanges,
-    setHasUnsavedChanges,
     flushSaves,
   } = useCharacterContext();
+  const registry = useSheetSaveRegistryStore();
   const { t } = useTranslation();
   const { user, isUserLoading } = useLocalAuth();
   const { gameThemeEnabled, isLoaded: uiSettingsLoaded } = useUISettings();
@@ -77,6 +68,9 @@ export default function CharacterPage() {
   const [journalOpen, setJournalOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [pendingSectionId, setPendingSectionId] = useState<string | null>(null);
+  // Отложенное действие ухода (История/Поделиться), если остались
+  // неотправленные локальные черновики.
+  const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
   const sheetRef = useRef<SheetHandle | null>(null);
 
   const character = getCharacter(params.id);
@@ -153,23 +147,42 @@ export default function CharacterPage() {
   };
 
   const handleSectionChange = (id: string) => {
-    if (isPhoneView && hasUnsavedChanges) {
+    if (isPhoneView && registry.hasDirty()) {
+      // Пауза автосохранения до решения в диалоге, иначе blur/таймер успеют
+      // записать черновик до «Не сохранять».
+      registry.suspendAutoSave();
       setPendingSectionId(id);
       return;
     }
     performNavigation(id);
   };
 
-  const confirmFailsafe = (save: boolean) => {
-    if (save && sheetRef.current?.saveAll) {
-      sheetRef.current.saveAll();
+  /** Выполнить уход только после решения по неотправленным черновикам. */
+  const guardLeave = (action: () => void) => {
+    if (registry.hasDirty()) {
+      registry.suspendAutoSave();
+      setPendingLeave(() => action);
+      return;
     }
+    action();
+  };
+
+  const confirmFailsafe = (save: boolean) => {
+    if (save) registry.saveAll();
+    else registry.discardAll();
+    registry.resumeAutoSave();
     const id = pendingSectionId;
     setPendingSectionId(null);
-    setHasUnsavedChanges(false);
-    if (id) {
-      performNavigation(id);
-    }
+    if (id) performNavigation(id);
+  };
+
+  const confirmLeave = (save: boolean) => {
+    const action = pendingLeave;
+    setPendingLeave(null);
+    if (save) registry.saveAll();
+    else registry.discardAll();
+    registry.resumeAutoSave();
+    action?.();
   };
 
   useCompactSectionScroll(
@@ -246,17 +259,33 @@ export default function CharacterPage() {
             // Попап показывает только столы владельца: API отвечает по uid
             // сессии, поэтому мастер из стола этот список не получит.
             tablesAction: <CharacterTablesPopover characterId={character.id} />,
-            onNotesClick: isReadOnly ? undefined : () => setNotesOpen(true),
-            onJournalClick: isReadOnly ? undefined : () => setJournalOpen(true),
-            onShareClick: isReadOnly ? undefined : () => setShareOpen(true),
-            onHistoryClick: isReadOnly
+            onNotesClick: isReadOnly
               ? undefined
               : () => {
-                  sheetRef.current?.saveAll();
-                  void flushSaves().then(() =>
-                    router.push(historyPath(character.id)),
-                  );
+                  // Модальные редакторы читают серверный снимок листа:
+                  // досылаем черновики, чтобы они не открылись со старыми
+                  // данными и не затёрли правку.
+                  registry.saveAll();
+                  setNotesOpen(true);
                 },
+            onJournalClick: isReadOnly
+              ? undefined
+              : () => {
+                  registry.saveAll();
+                  setJournalOpen(true);
+                },
+            onShareClick: isReadOnly
+              ? undefined
+              : () => guardLeave(() => setShareOpen(true)),
+            onHistoryClick: isReadOnly
+              ? undefined
+              : () =>
+                  guardLeave(() => {
+                    registry.saveAll();
+                    void flushSaves().then(() =>
+                      router.push(historyPath(character.id)),
+                    );
+                  }),
           }}
           sidebar={
             isPhoneView && !isReadOnly ? (
@@ -292,37 +321,24 @@ export default function CharacterPage() {
                   />
                 </>
               )}
-              <AlertDialog
+              <SheetUnsavedDialog
                 open={!!pendingSectionId}
-                onOpenChange={(open) => !open && setPendingSectionId(null)}
-              >
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>
-                      {t('common.unsavedChanges')}
-                    </AlertDialogTitle>
-                    <AlertDialogDescription>
-                      {t('common.unsavedChangesDesc')}
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel
-                      onClick={() => setPendingSectionId(null)}
-                    >
-                      {t('common.stayAndEdit')}
-                    </AlertDialogCancel>
-                    <AlertDialogAction
-                      onClick={() => confirmFailsafe(false)}
-                      className="border-destructive text-destructive-soft-foreground hover:bg-destructive hover:text-destructive-foreground"
-                    >
-                      {t('common.discardAndContinue')}
-                    </AlertDialogAction>
-                    <AlertDialogAction onClick={() => confirmFailsafe(true)}>
-                      {t('auth.saveAndContinue')}
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
+                onSave={() => confirmFailsafe(true)}
+                onDiscard={() => confirmFailsafe(false)}
+                onStay={() => {
+                  registry.resumeAutoSave();
+                  setPendingSectionId(null);
+                }}
+              />
+              <SheetUnsavedDialog
+                open={pendingLeave !== null}
+                onSave={() => confirmLeave(true)}
+                onDiscard={() => confirmLeave(false)}
+                onStay={() => {
+                  registry.resumeAutoSave();
+                  setPendingLeave(null);
+                }}
+              />
             </>
           }
         >

@@ -36,8 +36,8 @@ import {
   SortableRow,
   SortableRows,
   useCharacterContext,
+  useSectionDraft,
   useSheetCollapse,
-  useSheetSave,
   useTranslation,
 } from '@/games/plugin-host';
 import { moveItem } from '@/games/shared/collection';
@@ -56,9 +56,18 @@ import {
   type CharacteristicCode,
   type DH1Character,
   type Skill,
+  type Talent,
 } from '../types';
-import { EditSaveButton } from './dh-ui-helpers';
 import styles from './skills-talents.module.css';
+
+/** Стабильные пустые списки: без них `source` менял бы ссылку каждый рендер. */
+const NO_SKILLS: Skill[] = [];
+const NO_TALENTS: Talent[] = [];
+
+/** Одинаковые ли элементы по ссылкам — признак того, что патч ничего не меняет. */
+function sameRefs<T>(a: readonly T[], b: readonly T[]): boolean {
+  return a.length === b.length && a.every((item, index) => item === b[index]);
+}
 
 /**
  * Перестановка внутри одной категории умений (базовые/продвинутые): таблицы
@@ -83,6 +92,8 @@ interface SkillTableProps {
   compact: boolean;
   hideNotes: boolean;
   showPlus30: boolean;
+  /** Подсказка пустого имени: новый Add из просмотра приходит без названия. */
+  namePlaceholder: string;
   onNameChange: (id: string, name: string) => void;
   onCharacteristicChange: (id: string, code: CharacteristicCode | '') => void;
   onTrainingChange: (
@@ -111,6 +122,7 @@ const SkillTable = ({
   compact,
   hideNotes,
   showPlus30,
+  namePlaceholder,
   onNameChange,
   onCharacteristicChange,
   onTrainingChange,
@@ -271,7 +283,8 @@ const SkillTable = ({
                       >
                         {editing ? (
                           <Input
-                            defaultValue={skill.name}
+                            value={skill.name}
+                            placeholder={namePlaceholder}
                             onChange={(e) =>
                               onNameChange(skill.id, e.target.value)
                             }
@@ -346,6 +359,7 @@ const SkillTable = ({
                         <Checkbox
                           className="align-middle"
                           checked={training.skilled}
+                          disabled={readOnly}
                           aria-label={`${displayName}: ${t('dh1.skilled')}`}
                           onCheckedChange={(c) =>
                             onTrainingChange(skill.id, 'skilled', !!c)
@@ -356,7 +370,7 @@ const SkillTable = ({
                         <Checkbox
                           className="align-middle"
                           checked={training.plus10}
-                          disabled={!training.skilled}
+                          disabled={readOnly || !training.skilled}
                           aria-label={`${displayName}: +10`}
                           onCheckedChange={(c) =>
                             onTrainingChange(skill.id, 'plus10', !!c)
@@ -369,7 +383,7 @@ const SkillTable = ({
                         <Checkbox
                           className="align-middle"
                           checked={training.plus20}
-                          disabled={!training.plus10}
+                          disabled={readOnly || !training.plus10}
                           aria-label={`${displayName}: +20`}
                           onCheckedChange={(c) =>
                             onTrainingChange(skill.id, 'plus20', !!c)
@@ -381,7 +395,7 @@ const SkillTable = ({
                           <Checkbox
                             className="align-middle"
                             checked={!!training.plus30}
-                            disabled={!training.plus20}
+                            disabled={readOnly || !training.plus20}
                             aria-label={`${displayName}: +30`}
                             onCheckedChange={(c) =>
                               onTrainingChange(skill.id, 'plus30', !!c)
@@ -424,7 +438,6 @@ interface SkillsTalentsSectionProps {
   /** Телефонная подача: только она прячет соседние секции (компакт — нет). */
   isPhoneView: boolean;
   activeCompactSection: string;
-  onEditingChange?: (val: boolean) => void;
 }
 
 export function SkillsTalentsSection({
@@ -432,29 +445,20 @@ export function SkillsTalentsSection({
   isCompactView,
   isPhoneView,
   activeCompactSection,
-  onEditingChange,
 }: SkillsTalentsSectionProps) {
-  const { updateCharacter, hideNotes, showEditButtons } = useCharacterContext();
+  const { updateCharacter, editMode, setEditMode, hideNotes, readOnly } =
+    useCharacterContext();
   const { t } = useTranslation();
 
   const [isSkillsOpen, setIsSkillsOpen] = useSheetCollapse('skills-section');
   const [isTalentsOpen, setIsTalentsOpen] = useSheetCollapse('talents-section');
 
-  const [isSkillsEditing, setIsSkillsEditing] = React.useState(false);
-  const [isTalentsEditing, setIsTalentsEditing] = React.useState(false);
-
-  const [editableSkills, setEditableSkills] = React.useState(
-    character.skills ?? [],
-  );
   const [newBasicSkillName, setNewBasicSkillName] = React.useState('');
   const [newBasicSkillChar, setNewBasicSkillChar] =
     React.useState<string>('agility');
   const [newAdvancedSkillName, setNewAdvancedSkillName] = React.useState('');
   const [newAdvancedSkillChar, setNewAdvancedSkillChar] =
     React.useState<string>('intelligence');
-  const [editableTalents, setEditableTalents] = React.useState(
-    character.talents ?? [],
-  );
   const [newTalentName, setNewTalentName] = React.useState('');
   const [newTalentDescription, setNewTalentDescription] = React.useState('');
 
@@ -463,111 +467,123 @@ export function SkillsTalentsSection({
   // модуля (systemId), переключателя в UI больше нет.
   const showPlus30 = getDarkHeresyCapabilities().plus30;
 
-  const handleSaveSkills = React.useCallback(() => {
-    updateCharacter(character.id, { skills: editableSkills });
-    setIsSkillsEditing(false);
-  }, [character.id, editableSkills, updateCharacter]);
+  const skillsSource = character.skills ?? NO_SKILLS;
+  const talentsSource = character.talents ?? NO_TALENTS;
 
-  const handleSaveTalents = React.useCallback(() => {
-    updateCharacter(character.id, { talents: editableTalents });
-    setIsTalentsEditing(false);
-  }, [character.id, editableTalents, updateCharacter]);
+  const skillsDraft = useSectionDraft<Skill[]>({
+    source: skillsSource,
+    syncKey: character.id,
+    save: (value) => {
+      // Пустое имя — нетронутый Add: не уходит в файл. Сравнение по ссылкам
+      // отсекает случай, когда в черновике только пустые новые строки.
+      const next = value.filter((skill) => skill.name.trim() !== '');
+      if (sameRefs(next, skillsSource)) return;
+      updateCharacter(character.id, { skills: next });
+    },
+  });
+
+  const talentsDraft = useSectionDraft<Talent[]>({
+    source: talentsSource,
+    syncKey: character.id,
+    save: (value) => {
+      const next = value.filter((talent) => talent.name.trim() !== '');
+      if (sameRefs(next, talentsSource)) return;
+      updateCharacter(character.id, { talents: next });
+    },
+  });
+
+  const skills = skillsDraft.draft;
+  const talents = talentsDraft.draft;
 
   /**
-   * Вход в правку умений: характеристика из суффикса названия переезжает в
-   * поле, чтобы «Сохранить» записало чистое имя. На чтении листа данные не
-   * меняются — переписывает только этот явный шаг игрока.
+   * В правке любая правка умений начинается с материализованного списка:
+   * характеристика из суффикса названия переезжает в поле и уходит в файл
+   * только вместе с явной правкой. В просмотре список остаётся как есть —
+   * суффикс там только отображается.
    */
-  const startSkillsEditing = React.useCallback(() => {
-    setEditableSkills(materializeSkills(character.skills ?? []));
-    setIsSkillsOpen(true);
-    setIsSkillsEditing(true);
-  }, [character.skills, setIsSkillsOpen]);
+  const withSkills = (updater: (prev: Skill[]) => Skill[]) => {
+    if (readOnly) return;
+    skillsDraft.setDraft((prev) =>
+      updater(editMode ? materializeSkills(prev) : prev),
+    );
+    if (!editMode) skillsDraft.flush();
+  };
 
-  /**
-   * Вход в правку талантов: черновик пересобирается из листа. Заметка,
-   * сохранённая из поповера в чтении, живёт в `character`, а
-   * `editableTalents` оставался снимком монтирования — «Сохранить» вернуло
-   * бы старую версию и заметка пропадала. Заодно подхватывается порядок
-   * после перетаскивания в чтении.
-   */
-  const startTalentsEditing = React.useCallback(() => {
-    setEditableTalents(character.talents ?? []);
-    setIsTalentsOpen(true);
-    setIsTalentsEditing(true);
-  }, [character.talents, setIsTalentsOpen]);
+  const withTalents = (updater: (prev: Talent[]) => Talent[]) => {
+    if (readOnly) return;
+    talentsDraft.setDraft(updater);
+    if (!editMode) talentsDraft.flush();
+  };
 
-  const setSkillName = React.useCallback((id: string, name: string) => {
-    setEditableSkills((prev) =>
+  const setSkillName = (id: string, name: string) => {
+    withSkills((prev) =>
       prev.map((skill) => (skill.id === id ? { ...skill, name } : skill)),
     );
-  }, []);
+  };
 
-  const setSkillCharacteristic = React.useCallback(
-    (id: string, code: CharacteristicCode | '') => {
-      setEditableSkills((prev) =>
-        prev.map((skill) =>
-          skill.id === id
-            ? {
-                ...skill,
-                characteristic: code === '' ? undefined : code,
-              }
-            : skill,
-        ),
-      );
-    },
-    [],
-  );
+  const setSkillCharacteristic = (
+    id: string,
+    code: CharacteristicCode | '',
+  ) => {
+    withSkills((prev) =>
+      prev.map((skill) =>
+        skill.id === id
+          ? {
+              ...skill,
+              characteristic: code === '' ? undefined : code,
+            }
+          : skill,
+      ),
+    );
+  };
 
-  const setSkillNotes = React.useCallback(
-    (id: string, notes: string) => {
-      if (isSkillsEditing) {
-        setEditableSkills((prev) =>
-          prev.map((skill) => (skill.id === id ? { ...skill, notes } : skill)),
-        );
-        return;
-      }
-      updateCharacter(character.id, {
-        skills: (character.skills ?? []).map((skill) =>
-          skill.id === id ? { ...skill, notes } : skill,
-        ),
-      });
-    },
-    [character.id, character.skills, isSkillsEditing, updateCharacter],
-  );
+  const setSkillNotes = (id: string, notes: string) => {
+    withSkills((prev) =>
+      prev.map((skill) => (skill.id === id ? { ...skill, notes } : skill)),
+    );
+  };
 
-  const removeSkill = React.useCallback((id: string) => {
-    setEditableSkills((prev) => prev.filter((skill) => skill.id !== id));
-  }, []);
+  const removeSkill = (id: string) => {
+    withSkills((prev) => prev.filter((skill) => skill.id !== id));
+  };
 
   /**
-   * Порядок — часть листа (D7): в режиме правки перестановка копится в
-   * `editableSkills` и сохраняется кнопкой, в просмотре сразу уходит в
-   * очередь сохранений, как любая другая правка.
+   * Порядок — часть листа: в правке копится в черновике, в просмотре
+   * уходит сразу.
    */
   const reorderSkills = (type: Skill['type']) => (from: number, to: number) => {
-    if (isSkillsEditing) {
-      setEditableSkills((prev) => moveSkillSubset(prev, type, from, to));
-      return;
-    }
-    updateCharacter(character.id, {
-      skills: moveSkillSubset(character.skills ?? [], type, from, to),
-    });
+    withSkills((prev) => moveSkillSubset(prev, type, from, to));
   };
 
   const reorderTalents = (from: number, to: number) => {
-    if (isTalentsEditing) {
-      setEditableTalents((prev) => moveItem(prev, from, to));
-      return;
-    }
-    updateCharacter(character.id, {
-      talents: moveItem(character.talents ?? [], from, to),
-    });
+    withTalents((prev) => moveItem(prev, from, to));
   };
 
-  const currentTalents = isTalentsEditing
-    ? editableTalents
-    : (character.talents ?? []);
+  const updateTalentNotes = (id: string, notes: string) => {
+    withTalents((prev) =>
+      prev.map((talent) => (talent.id === id ? { ...talent, notes } : talent)),
+    );
+  };
+
+  const setTalentName = (id: string, name: string) => {
+    withTalents((prev) =>
+      prev.map((talent) => (talent.id === id ? { ...talent, name } : talent)),
+    );
+  };
+
+  const setTalentDescription = (id: string, description: string) => {
+    withTalents((prev) =>
+      prev.map((talent) =>
+        talent.id === id ? { ...talent, description } : talent,
+      ),
+    );
+  };
+
+  const removeTalent = (id: string) => {
+    withTalents((prev) => prev.filter((talent) => talent.id !== id));
+  };
+
+  const currentTalents = talents;
   const talentIds = currentTalents.map((talent) => talent.id);
   const talentLabels = Object.fromEntries(
     currentTalents.map((talent) => [talent.id, talent.name]),
@@ -578,31 +594,23 @@ export function SkillsTalentsSection({
     trainingKey: keyof Skill['training'],
     isChecked: boolean,
   ) => {
-    const skillsToUpdate = isSkillsEditing
-      ? editableSkills
-      : (character.skills ?? []);
-    const nextSkills = skillsToUpdate.map((s) => {
-      if (s.id === skillId) {
+    withSkills((prev) =>
+      prev.map((s) => {
+        if (s.id !== skillId) return s;
         // Кумулятивность уровней — правило системы, а не UI: та же функция
         // зовётся из `derive` при записи листа.
         return {
           ...s,
           training: toggleTraining(s.training, trainingKey, isChecked),
         };
-      }
-      return s;
-    });
-    if (isSkillsEditing) {
-      setEditableSkills(nextSkills);
-    } else {
-      updateCharacter(character.id, { skills: nextSkills });
-    }
+      }),
+    );
   };
 
   const addBasicSkill = () => {
     if (newBasicSkillName.trim() !== '') {
-      setEditableSkills([
-        ...editableSkills,
+      withSkills((prev) => [
+        ...prev,
         {
           id: `new-skill-${Date.now()}`,
           name: newBasicSkillName.trim(),
@@ -624,8 +632,8 @@ export function SkillsTalentsSection({
 
   const addAdvancedSkill = () => {
     if (newAdvancedSkillName.trim() !== '') {
-      setEditableSkills([
-        ...editableSkills,
+      withSkills((prev) => [
+        ...prev,
         {
           id: `new-skill-${Date.now()}`,
           name: newAdvancedSkillName.trim(),
@@ -645,10 +653,41 @@ export function SkillsTalentsSection({
     }
   };
 
+  /**
+   * Add в просмотре: кнопка включает общую правку и кладёт в черновик
+   * пустую строку нужной категории; имя заполняется уже в таблице.
+   */
+  const addEmptySkill = (type: Skill['type']) => {
+    if (readOnly) return;
+    if (!editMode) {
+      setEditMode(true);
+      setIsSkillsOpen(true);
+    }
+    skillsDraft.setDraft((prev) => [
+      ...prev,
+      {
+        id: `new-skill-${Date.now()}`,
+        name: '',
+        characteristic: type === 'basic' ? 'agility' : 'intelligence',
+        notes: '',
+        type,
+        training: {
+          skilled: false,
+          plus10: false,
+          plus20: false,
+          plus30: false,
+        },
+      },
+    ]);
+    // Пустая строка не должна копить dirty: save её отфильтрует, а выход из
+    // правки заберёт reset. Иначе быстрый «Готово» поднял бы диалог.
+    skillsDraft.flush();
+  };
+
   const addTalent = () => {
     if (newTalentName.trim() !== '') {
-      setEditableTalents([
-        ...editableTalents,
+      withTalents((prev) => [
+        ...prev,
         {
           id: `new-talent-${Date.now()}`,
           name: newTalentName,
@@ -661,29 +700,41 @@ export function SkillsTalentsSection({
     }
   };
 
-  const currentSkills = isSkillsEditing
-    ? editableSkills
-    : (character.skills ?? []);
+  /** Add таланта в просмотре: включает правку и создаёт пустую строку. */
+  const addEmptyTalent = () => {
+    if (readOnly) return;
+    if (!editMode) {
+      setEditMode(true);
+      setIsTalentsOpen(true);
+    }
+    talentsDraft.setDraft((prev) => [
+      ...prev,
+      {
+        id: `new-talent-${Date.now()}`,
+        name: '',
+        notes: '',
+        description: undefined,
+      },
+    ]);
+    // Пустая строка не копит dirty: save её отфильтрует, reset уберёт.
+    talentsDraft.flush();
+  };
+
+  const currentSkills = editMode ? materializeSkills(skills) : skills;
   const basicSkills = currentSkills.filter((s) => s.type === 'basic');
   const advancedSkills = currentSkills.filter((s) => s.type === 'advanced');
   // Пустая категория не должна оставлять пустую колонку: одна таблица
-  // занимает всю ширину, две — только когда обе непустые. В правке форма
-  // добавления нужна и у пустой категории, поэтому блок не скрываем.
+  // занимает всю ширину, две — только когда обе непустые. Владельцу
+  // категории видны всегда: в просмотре в пустой категории живёт Add, в
+  // правке — форма добавления.
   const showBasic =
-    basicSkills.length > 0 || advancedSkills.length === 0 || isSkillsEditing;
-  const showAdvanced = advancedSkills.length > 0 || isSkillsEditing;
+    basicSkills.length > 0 ||
+    advancedSkills.length === 0 ||
+    editMode ||
+    !readOnly;
+  const showAdvanced = advancedSkills.length > 0 || editMode || !readOnly;
   const singleSkillColumn =
     basicSkills.length === 0 || advancedSkills.length === 0;
-
-  const isAnyEditing = isSkillsEditing || isTalentsEditing;
-  React.useEffect(() => {
-    onEditingChange?.(isAnyEditing);
-  }, [isAnyEditing, onEditingChange]);
-
-  useSheetSave(isSkillsEditing || isTalentsEditing, () => {
-    if (isSkillsEditing) handleSaveSkills();
-    if (isTalentsEditing) handleSaveTalents();
-  });
 
   const showSkills = !isPhoneView || activeCompactSection === 'skills-section';
   const showTalents =
@@ -714,13 +765,6 @@ export function SkillsTalentsSection({
                   {t('common.skills')}
                 </h3>
               </SectionTrigger>
-              {(showEditButtons || isSkillsEditing) && (
-                <EditSaveButton
-                  editing={isSkillsEditing}
-                  onEdit={startSkillsEditing}
-                  onSave={handleSaveSkills}
-                />
-              )}
             </div>
 
             <CollapsibleContent className="w-full">
@@ -738,10 +782,11 @@ export function SkillsTalentsSection({
                     </h4>
                     <SkillTable
                       skills={basicSkills}
-                      editing={isSkillsEditing}
+                      editing={editMode}
                       compact={isCompactView}
                       hideNotes={hideNotes}
                       showPlus30={showPlus30}
+                      namePlaceholder={t('dh1.basic')}
                       onNameChange={setSkillName}
                       onCharacteristicChange={setSkillCharacteristic}
                       onTrainingChange={handleSkillTrainingUpdate}
@@ -749,7 +794,20 @@ export function SkillsTalentsSection({
                       onRemove={removeSkill}
                       onReorder={reorderSkills('basic')}
                     />
-                    {isSkillsEditing && (
+                    {!readOnly && !editMode && (
+                      <div className="mt-4">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => addEmptySkill('basic')}
+                        >
+                          <Plus className="mr-2 h-4 w-4" /> {t('common.add')}{' '}
+                          {t('dh1.basic')}
+                        </Button>
+                      </div>
+                    )}
+                    {!readOnly && editMode && (
                       <div className="bg-background mt-4 flex flex-col gap-2 rounded-md border p-3">
                         <div className="flex gap-2">
                           <Input
@@ -795,10 +853,11 @@ export function SkillsTalentsSection({
                     </h4>
                     <SkillTable
                       skills={advancedSkills}
-                      editing={isSkillsEditing}
+                      editing={editMode}
                       compact={isCompactView}
                       hideNotes={hideNotes}
                       showPlus30={showPlus30}
+                      namePlaceholder={t('dh1.advanced')}
                       onNameChange={setSkillName}
                       onCharacteristicChange={setSkillCharacteristic}
                       onTrainingChange={handleSkillTrainingUpdate}
@@ -806,7 +865,20 @@ export function SkillsTalentsSection({
                       onRemove={removeSkill}
                       onReorder={reorderSkills('advanced')}
                     />
-                    {isSkillsEditing && (
+                    {!readOnly && !editMode && (
+                      <div className="mt-4">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => addEmptySkill('advanced')}
+                        >
+                          <Plus className="mr-2 h-4 w-4" /> {t('common.add')}{' '}
+                          {t('dh1.advanced')}
+                        </Button>
+                      </div>
+                    )}
+                    {!readOnly && editMode && (
                       <div className="bg-background mt-4 flex flex-col gap-2 rounded-md border p-3">
                         <div className="flex gap-2">
                           <Input
@@ -866,17 +938,10 @@ export function SkillsTalentsSection({
                   {t('dh1.talentsAndTraits')}
                 </h3>
               </SectionTrigger>
-              {(showEditButtons || isTalentsEditing) && (
-                <EditSaveButton
-                  editing={isTalentsEditing}
-                  onEdit={startTalentsEditing}
-                  onSave={handleSaveTalents}
-                />
-              )}
             </div>
 
             <CollapsibleContent className="w-full">
-              {isTalentsEditing ? (
+              {editMode ? (
                 <div className="space-y-4">
                   <SortableRows
                     ids={talentIds}
@@ -884,7 +949,7 @@ export function SkillsTalentsSection({
                     onReorder={reorderTalents}
                   >
                     <ul className="space-y-3">
-                      {(editableTalents ?? []).map((talent) => (
+                      {currentTalents.map((talent) => (
                         <SortableItem
                           as="li"
                           key={talent.id}
@@ -917,15 +982,9 @@ export function SkillsTalentsSection({
                                       <Textarea
                                         defaultValue={talent.notes || ''}
                                         onBlur={(e) =>
-                                          setEditableTalents(
-                                            editableTalents.map((t) =>
-                                              t.id === talent.id
-                                                ? {
-                                                    ...t,
-                                                    notes: e.target.value,
-                                                  }
-                                                : t,
-                                            ),
+                                          updateTalentNotes(
+                                            talent.id,
+                                            e.target.value,
                                           )
                                         }
                                         placeholder={`${t('common.addNotes')}...`}
@@ -935,15 +994,10 @@ export function SkillsTalentsSection({
                                   </Popover>
                                 )}
                                 <Input
-                                  defaultValue={talent.name}
+                                  value={talent.name}
+                                  placeholder={t('dh1.newTalentPlaceholder')}
                                   onChange={(e) =>
-                                    setEditableTalents(
-                                      editableTalents.map((t) =>
-                                        t.id === talent.id
-                                          ? { ...t, name: e.target.value }
-                                          : t,
-                                      ),
-                                    )
+                                    setTalentName(talent.id, e.target.value)
                                   }
                                   className="h-9 flex-grow"
                                 />
@@ -951,29 +1005,17 @@ export function SkillsTalentsSection({
                                   variant="ghost"
                                   size="icon-sm"
                                   className="shrink-0"
-                                  onClick={() =>
-                                    setEditableTalents(
-                                      editableTalents.filter(
-                                        (t) => t.id !== talent.id,
-                                      ),
-                                    )
-                                  }
+                                  onClick={() => removeTalent(talent.id)}
                                 >
                                   <Trash2 className="text-destructive-soft-foreground h-4 w-4" />
                                 </Button>
                               </div>
                               <Textarea
-                                defaultValue={talent.description || ''}
+                                value={talent.description || ''}
                                 onChange={(e) =>
-                                  setEditableTalents(
-                                    editableTalents.map((t) =>
-                                      t.id === talent.id
-                                        ? {
-                                            ...t,
-                                            description: e.target.value,
-                                          }
-                                        : t,
-                                    ),
+                                  setTalentDescription(
+                                    talent.id,
+                                    e.target.value,
                                   )
                                 }
                                 placeholder={`${t('common.description')}...`}
@@ -1004,14 +1046,14 @@ export function SkillsTalentsSection({
                 </div>
               ) : (
                 <div className={styles.talents}>
-                  {(character.talents ?? []).length > 0 ? (
+                  {currentTalents.length > 0 ? (
                     <SortableRows
                       ids={talentIds}
                       labelById={talentLabels}
                       onReorder={reorderTalents}
                       layout="grid"
                     >
-                      {character.talents.map((talent) => (
+                      {currentTalents.map((talent) => (
                         <SortableItem
                           key={talent.id}
                           id={talent.id}
@@ -1048,18 +1090,10 @@ export function SkillsTalentsSection({
                                       <Textarea
                                         defaultValue={talent.notes || ''}
                                         onBlur={(e) =>
-                                          updateCharacter(character.id, {
-                                            talents: (
-                                              character.talents || []
-                                            ).map((t) =>
-                                              t.id === talent.id
-                                                ? {
-                                                    ...t,
-                                                    notes: e.target.value,
-                                                  }
-                                                : t,
-                                            ),
-                                          })
+                                          updateTalentNotes(
+                                            talent.id,
+                                            e.target.value,
+                                          )
                                         }
                                         placeholder={`${t('common.addNotes')}...`}
                                         className="mt-2 min-h-[100px] text-sm"
@@ -1104,6 +1138,18 @@ export function SkillsTalentsSection({
                     >
                       {t('dh1.noTalentsOrTraits')}
                     </p>
+                  )}
+                  {!readOnly && (
+                    <div className="mt-4">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={addEmptyTalent}
+                      >
+                        <Plus className="mr-2 h-4 w-4" /> {t('common.add')}
+                      </Button>
+                    </div>
                   )}
                 </div>
               )}

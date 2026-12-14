@@ -16,7 +16,6 @@ import {
 } from '@/components/ui/popover';
 import { Textarea } from '@/components/ui/textarea';
 import {
-  EditSaveBar,
   useCharacterContext,
   useSectionDraft,
   useTranslation,
@@ -27,6 +26,14 @@ import { cn } from '@/lib/utils';
 import { clampInt } from '../form-values';
 import type { InventoryItem } from '../types';
 
+type Currency = {
+  cp: number;
+  sp: number;
+  gp: number;
+  pp: number;
+  ep: number;
+};
+
 interface InventorySectionProps {
   /**
    * Префикс для `id`: нужен, когда секция рендерится ещё и в листе
@@ -35,51 +42,151 @@ interface InventorySectionProps {
    */
   idPrefix?: string;
   characterId: string;
-  initialCurrency: {
-    cp: number;
-    sp: number;
-    gp: number;
-    pp: number;
-    ep: number;
-  };
-  initialEquipment: InventoryItem[];
+  initialCurrency: Currency;
+  initialEquipment?: InventoryItem[];
+  /**
+   * Маршрут патча для листа компаньона: там массив `companions` пишет один
+   * черновик списка, а вложенные секции отдают ему только свои поля.
+   */
+  onPersist?: (patch: {
+    currency?: Currency;
+    equipment?: InventoryItem[];
+  }) => void;
+}
+
+const EMPTY_EQUIPMENT: InventoryItem[] = [];
+
+function sameCurrency(next: Currency, current: Currency): boolean {
+  return (
+    next.cp === current.cp &&
+    next.sp === current.sp &&
+    next.gp === current.gp &&
+    next.pp === current.pp &&
+    next.ep === current.ep
+  );
+}
+
+function sameInventory(
+  next: readonly InventoryItem[],
+  current: readonly InventoryItem[],
+): boolean {
+  if (next.length !== current.length) return false;
+  return next.every((item, index) => {
+    const other = current[index];
+    return (
+      other !== undefined &&
+      item.id === other.id &&
+      item.name === other.name &&
+      item.status === other.status &&
+      (item.notes ?? '') === (other.notes ?? '')
+    );
+  });
 }
 
 export function DndInventorySection({
   characterId,
   initialCurrency,
   initialEquipment,
+  onPersist,
   idPrefix,
 }: InventorySectionProps) {
   const idp = idPrefix ? `${idPrefix}-` : '';
-  const { updateCharacter, showEditButtons, hideNotes } = useCharacterContext();
+  const { updateCharacter, editMode, setEditMode, readOnly, hideNotes } =
+    useCharacterContext();
   const { t } = useTranslation();
 
-  const [isMoneyEditing, setIsMoneyEditing] = React.useState(false);
-  const [isItemsEditing, setIsItemsEditing] = React.useState(false);
   const [newEquipmentItem, setNewEquipmentItem] = React.useState('');
-  const money = useSectionDraft({
+  const { draft: currency, setDraft: setCurrency } = useSectionDraft<Currency>({
     source: initialCurrency,
     syncKey: characterId,
-    autoRegister: isMoneyEditing,
     save: (value) => {
+      if (sameCurrency(value, initialCurrency)) return;
+      if (onPersist) {
+        onPersist({ currency: value });
+        return;
+      }
       updateCharacter(characterId, { currency: value });
-      setIsMoneyEditing(false);
     },
   });
-  const items = useSectionDraft({
-    source: initialEquipment,
+  const equipmentSource = initialEquipment ?? EMPTY_EQUIPMENT;
+  const {
+    draft: equipment,
+    setDraft: setEquipment,
+    flush: flushEquipment,
+  } = useSectionDraft<InventoryItem[]>({
+    source: equipmentSource,
     syncKey: characterId,
-    autoRegister: isItemsEditing,
     save: (value) => {
-      updateCharacter(characterId, { equipment: value });
-      setIsItemsEditing(false);
+      const meaningful = value.filter((item) => item.name.trim() !== '');
+      if (sameInventory(meaningful, equipmentSource)) return;
+      if (onPersist) {
+        onPersist({ equipment: meaningful });
+        return;
+      }
+      updateCharacter(characterId, { equipment: meaningful });
     },
   });
-  const currency = money.draft;
-  const setCurrency = money.setDraft;
-  const equipment = items.draft;
-  const setEquipment = items.setDraft;
+
+  const updateNotes = (id: string, notes: string) => {
+    if (readOnly) return;
+    const next = equipment.map((item) =>
+      item.id === id ? { ...item, notes } : item,
+    );
+    if (editMode) {
+      setEquipment(next);
+      return;
+    }
+    // В просмотре заметка из поповера сохраняется сразу.
+    updateCharacter(characterId, { equipment: next });
+  };
+
+  const handleAddItem = () => {
+    if (readOnly) return;
+    if (editMode) {
+      const name = newEquipmentItem.trim();
+      if (!name) return;
+      setEquipment((prev) => [
+        ...prev,
+        { id: `eq-${Date.now()}`, name, status: 'default' },
+      ]);
+      setNewEquipmentItem('');
+      return;
+    }
+    setEditMode(true);
+    setEquipment((prev) => [
+      ...prev,
+      { id: `eq-${Date.now()}`, name: '', status: 'default' },
+    ]);
+    // Пустой Add не ждёт паузы: save отфильтрует его и сразу очистит dirty.
+    flushEquipment();
+  };
+
+  const renderNotesPopover = (it: InventoryItem, compact: boolean) => (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button
+          variant={it.notes ? 'secondary' : 'ghost'}
+          size={compact ? 'icon-xs' : 'icon'}
+          className={compact ? 'shrink-0' : 'h-5 w-5 shrink-0'}
+          title={t('common.notes')}
+        >
+          <Info className="h-3 w-3" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-64">
+        <Label className="mb-2 block text-xs">
+          {t('common.notesFor')} {it.name || t('dnd.item')}
+        </Label>
+        <Textarea
+          defaultValue={it.notes || ''}
+          readOnly={readOnly}
+          onBlur={(e) => updateNotes(it.id, e.target.value)}
+          placeholder={`${t('common.addNotes')}...`}
+          className="mt-2 min-h-[100px] text-sm"
+        />
+      </PopoverContent>
+    </Popover>
+  );
 
   return (
     <Card id={`${idp}inventory-box`}>
@@ -94,21 +201,12 @@ export function DndInventorySection({
             <Label className="text-10px font-bold uppercase">
               {t('dnd.money')}
             </Label>
-            {(showEditButtons || isMoneyEditing) && (
-              <EditSaveBar
-                saveVariant="ghost"
-                iconClassName="h-4 w-4"
-                editing={isMoneyEditing}
-                onEdit={() => setIsMoneyEditing(true)}
-                onSave={() => money.save()}
-              />
-            )}
           </div>
           <div className="grid grid-cols-5 gap-2">
             {['cp', 'sp', 'ep', 'gp', 'pp'].map((c) => (
               <div key={c} className="flex flex-col items-center">
                 <span className="text-8px font-bold uppercase">{c}</span>
-                {isMoneyEditing ? (
+                {editMode ? (
                   <Input
                     type="number"
                     aria-label={t('dnd.money')}
@@ -135,15 +233,6 @@ export function DndInventorySection({
             <Label className="text-10px font-bold uppercase">
               {t('common.items')}
             </Label>
-            {(showEditButtons || isItemsEditing) && (
-              <EditSaveBar
-                saveVariant="ghost"
-                iconClassName="h-4 w-4"
-                editing={isItemsEditing}
-                onEdit={() => setIsItemsEditing(true)}
-                onSave={() => items.save()}
-              />
-            )}
           </div>
           <ul className="space-y-1 text-xs">
             {equipment.map((it) => (
@@ -151,7 +240,7 @@ export function DndInventorySection({
                 key={it.id}
                 className="group flex items-center justify-between"
               >
-                {isItemsEditing ? (
+                {editMode ? (
                   <div className="flex flex-1 items-center gap-2">
                     <Checkbox
                       checked={it.status === 'lost'}
@@ -177,86 +266,24 @@ export function DndInventorySection({
                       className="h-7 flex-1 text-xs"
                     />
 
-                    {!hideNotes && (
-                      <Popover>
-                        <PopoverTrigger asChild>
-                          <Button
-                            variant={it.notes ? 'secondary' : 'ghost'}
-                            size="icon-xs"
-                            className="shrink-0"
-                            title={t('common.notes')}
-                          >
-                            <Info className="h-3 w-3" />
-                          </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-64">
-                          <Label className="mb-2 block text-xs">
-                            {t('common.notesFor')} {it.name || t('dnd.item')}
-                          </Label>
-                          <Textarea
-                            defaultValue={it.notes || ''}
-                            onBlur={(e) => {
-                              const next = equipment.map((item) =>
-                                item.id === it.id
-                                  ? { ...item, notes: e.target.value }
-                                  : item,
-                              );
-                              setEquipment(next);
-                              updateCharacter(characterId, { equipment: next });
-                            }}
-                            placeholder={`${t('common.addNotes')}...`}
-                            className="mt-2 min-h-[100px] text-sm"
-                          />
-                        </PopoverContent>
-                      </Popover>
-                    )}
+                    {!hideNotes && renderNotesPopover(it, true)}
 
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      className="text-destructive-soft-foreground"
-                      onClick={() =>
-                        setEquipment(equipment.filter((i) => i.id !== it.id))
-                      }
-                    >
-                      <Trash2 className="h-3 w-3" />
-                    </Button>
+                    {!readOnly && (
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        className="text-destructive-soft-foreground"
+                        onClick={() =>
+                          setEquipment(equipment.filter((i) => i.id !== it.id))
+                        }
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </Button>
+                    )}
                   </div>
                 ) : (
                   <div className="flex flex-1 items-center gap-2">
-                    {!hideNotes && (
-                      <Popover>
-                        <PopoverTrigger asChild>
-                          <Button
-                            variant={it.notes ? 'secondary' : 'ghost'}
-                            size="icon"
-                            className="h-5 w-5 shrink-0"
-                            title={t('common.notes')}
-                          >
-                            <Info className="h-3 w-3" />
-                          </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-64">
-                          <Label className="mb-2 block text-xs">
-                            {t('common.notesFor')} {it.name || t('dnd.item')}
-                          </Label>
-                          <Textarea
-                            defaultValue={it.notes || ''}
-                            onBlur={(e) => {
-                              const next = equipment.map((item) =>
-                                item.id === it.id
-                                  ? { ...item, notes: e.target.value }
-                                  : item,
-                              );
-                              setEquipment(next);
-                              updateCharacter(characterId, { equipment: next });
-                            }}
-                            placeholder={`${t('common.addNotes')}...`}
-                            className="mt-2 min-h-[100px] text-sm"
-                          />
-                        </PopoverContent>
-                      </Popover>
-                    )}
+                    {!hideNotes && renderNotesPopover(it, false)}
                     <span
                       className={cn(
                         'flex-1 truncate',
@@ -269,29 +296,21 @@ export function DndInventorySection({
                 )}
               </li>
             ))}
-            {isItemsEditing && (
+            {!readOnly && (
               <div className="flex gap-2 border-t pt-2">
-                <Input
-                  placeholder={t('dnd.newItemPlaceholder')}
-                  value={newEquipmentItem}
-                  onChange={(e) => setNewEquipmentItem(e.target.value)}
-                  className="h-8 text-xs"
-                />
+                {editMode && (
+                  <Input
+                    placeholder={t('dnd.newItemPlaceholder')}
+                    value={newEquipmentItem}
+                    onChange={(e) => setNewEquipmentItem(e.target.value)}
+                    className="h-8 text-xs"
+                  />
+                )}
                 <Button
                   size="sm"
-                  onClick={() => {
-                    if (newEquipmentItem.trim()) {
-                      setEquipment([
-                        ...equipment,
-                        {
-                          id: `eq-${Date.now()}`,
-                          name: newEquipmentItem.trim(),
-                          status: 'default',
-                        },
-                      ]);
-                      setNewEquipmentItem('');
-                    }
-                  }}
+                  aria-label={t('common.add')}
+                  title={t('common.add')}
+                  onClick={handleAddItem}
                 >
                   <Plus className="h-4 w-4" />
                 </Button>

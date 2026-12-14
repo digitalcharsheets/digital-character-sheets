@@ -1,6 +1,6 @@
 {
   "manifestVersion": 2,
-  "pluginApi": "^1.0.0",
+  "pluginApi": "^2.0.0",
   "id": "example",
   "gameId": "exampleGame",
   "shortCode": "example",
@@ -32,7 +32,7 @@
     }
   },
   "dependencies": {
-    "host": "^1.0.0",
+    "host": "^2.0.0",
     "plugins": {}
   },
   "entry": {

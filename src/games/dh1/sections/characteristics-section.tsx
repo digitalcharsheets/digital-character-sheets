@@ -18,7 +18,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import {
   useCharacterContext,
-  useSheetSave,
+  useSectionDraft,
   useTranslation,
 } from '@/games/plugin-host';
 import { cn } from '@/lib/utils';
@@ -36,7 +36,29 @@ import type {
   DarkHeresyStatUpgrade,
   DH1Character,
 } from '../types';
-import { EditSaveButton } from './dh-ui-helpers';
+
+type CharacteristicsDraft = {
+  stats: Record<DarkHeresyStatKey, number>;
+  statUpgrades: Record<DarkHeresyStatKey, DarkHeresyStatUpgrade>;
+  statNotes: Record<DarkHeresyStatKey, string>;
+};
+
+/** Снять/поставить ступень апгрейда, погасив все последующие. */
+function applyUpgrade(
+  upgrades: Record<DarkHeresyStatKey, DarkHeresyStatUpgrade>,
+  statKey: DarkHeresyStatKey,
+  index: number,
+  isChecked: boolean,
+): Record<DarkHeresyStatKey, DarkHeresyStatUpgrade> {
+  const next = { ...upgrades };
+  const specific = [...(next[statKey] || [false, false, false, false])];
+  specific[index] = isChecked;
+  if (!isChecked) {
+    for (let i = index + 1; i < specific.length; i++) specific[i] = false;
+  }
+  next[statKey] = specific as DarkHeresyStatUpgrade;
+  return next;
+}
 
 const CharacteristicStat = ({
   label,
@@ -44,6 +66,7 @@ const CharacteristicStat = ({
   value,
   upgrades,
   editing,
+  readOnly,
   onValueChange,
   onUpgradeChange,
   notes,
@@ -58,6 +81,7 @@ const CharacteristicStat = ({
   value: number;
   upgrades: boolean[];
   editing: boolean;
+  readOnly: boolean;
   onValueChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onUpgradeChange: (index: number, checked: boolean) => void;
   notes?: string;
@@ -76,7 +100,7 @@ const CharacteristicStat = ({
   const bonus = upgradeBonus(currentUpgrades);
   const displayValue = value + bonus;
   const isCheckboxDisabled = (index: number) => {
-    if (editing) return true;
+    if (readOnly) return true;
     if (!currentUpgrades[index] && index > 0 && !currentUpgrades[index - 1])
       return true;
     return false;
@@ -148,7 +172,6 @@ interface CharacteristicsSectionProps {
   isPhoneView: boolean;
   isSkillsPanelCollapsed: boolean;
   isEquipmentPanelCollapsed: boolean;
-  onEditingChange?: (val: boolean) => void;
 }
 
 export function CharacteristicsSection({
@@ -157,37 +180,52 @@ export function CharacteristicsSection({
   isPhoneView,
   isSkillsPanelCollapsed,
   isEquipmentPanelCollapsed,
-  onEditingChange,
 }: CharacteristicsSectionProps) {
-  const { updateCharacter, hideNotes, showEditButtons } = useCharacterContext();
+  const { updateCharacter, editMode, hideNotes, readOnly } =
+    useCharacterContext();
   const { t } = useTranslation();
-  const [isCharacteristicsEditing, setIsCharacteristicsEditing] =
-    React.useState(false);
   // ─── LANDMARK: DH1 CHARACTERISTICS ───
   // У 1-й редакции девять характеристик: `influence` — поле 2e.
-  const [editableStats, setEditableStats] = React.useState(() =>
-    statRecord<number>(character, 'stats', 0),
-  );
-  const [editableStatUpgrades, setEditableStatUpgrades] = React.useState(() =>
-    statRecord<DarkHeresyStatUpgrade>(
-      character,
-      'statUpgrades',
-      EMPTY_STAT_UPGRADE,
-    ),
-  );
-
-  // ─── LANDMARK: SYNC EDITABLE STATE WITH CHARACTER DATA ───
-  React.useEffect(() => {
-    setEditableStats(statRecord<number>(character, 'stats', 0));
-    setEditableStatUpgrades(
-      statRecord<DarkHeresyStatUpgrade>(
+  const source = React.useMemo<CharacteristicsDraft>(
+    () => ({
+      stats: statRecord<number>(character, 'stats', 0),
+      statUpgrades: statRecord<DarkHeresyStatUpgrade>(
         character,
         'statUpgrades',
         EMPTY_STAT_UPGRADE,
       ),
-    );
-  }, [character]);
-  // ─── END SYNC EDITABLE STATE ───
+      statNotes: statRecord<string>(character, 'statNotes', ''),
+    }),
+    // `statRecord` читает весь снимок листа; пересборка на его смену дешевле,
+    // чем риск рассинхрона с внешним обновлением.
+    [character],
+  );
+
+  // Сохраняем только ключи редакции: старый файл с influence не должен
+  // вернуть поле в данные dh1. Пишем лишь изменённые поля, чтобы правка
+  // характеристик не переписывала заметки (и наоборот).
+  const draft = useSectionDraft<CharacteristicsDraft>({
+    source,
+    syncKey: character.id,
+    save: (value) => {
+      const patch: Partial<DH1Character> = {};
+      if (value.stats !== source.stats) {
+        patch.stats = pickAllowedStats(value.stats) as Character['stats'];
+      }
+      if (value.statUpgrades !== source.statUpgrades) {
+        patch.statUpgrades = pickAllowedStats(
+          value.statUpgrades,
+        ) as Character['statUpgrades'];
+      }
+      if (value.statNotes !== source.statNotes) {
+        patch.statNotes = pickAllowedStats(
+          value.statNotes,
+        ) as Character['statNotes'];
+      }
+      if (Object.keys(patch).length === 0) return;
+      updateCharacter(character.id, patch);
+    },
+  });
 
   // ─── LANDMARK: DH1 CHARACTERISTIC LIST ───
   const characteristics = [
@@ -203,66 +241,47 @@ export function CharacteristicsSection({
   ] as const;
   // ─── END DH1 CHARACTERISTIC LIST ───
 
-  const handleSaveCharacteristics = React.useCallback(() => {
-    // Сохраняем только ключи редакции: старый файл с influence не должен
-    // вернуть поле в данные dh1.
-    updateCharacter(character.id, {
-      stats: pickAllowedStats(editableStats),
-      statUpgrades: pickAllowedStats(editableStatUpgrades),
-    } as Partial<Character>);
-    setIsCharacteristicsEditing(false);
-  }, [character.id, editableStats, editableStatUpgrades, updateCharacter]);
-
-  const isAnyEditing = isCharacteristicsEditing;
-  React.useEffect(() => {
-    onEditingChange?.(isAnyEditing);
-  }, [isAnyEditing, onEditingChange]);
-
-  useSheetSave(isCharacteristicsEditing, () => {
-    if (isCharacteristicsEditing) handleSaveCharacteristics();
-  });
-
   const handleUpgradeChange = (
     statKey: DarkHeresyStatKey,
     index: number,
     isChecked: boolean,
   ) => {
-    const apply = (
-      upgrades: Record<DarkHeresyStatKey, DarkHeresyStatUpgrade>,
-    ) => {
-      const next = { ...upgrades };
-      const specific = [...(next[statKey] || [false, false, false, false])];
-      specific[index] = isChecked;
-      if (!isChecked)
-        for (let i = index + 1; i < specific.length; i++) specific[i] = false;
-      next[statKey] = specific as DarkHeresyStatUpgrade;
-      return next;
-    };
-
-    if (isCharacteristicsEditing) {
-      setEditableStatUpgrades((prev) => apply(prev));
-    } else {
-      updateCharacter(character.id, {
-        statUpgrades: pickAllowedStats(
-          apply(
-            statRecord<DarkHeresyStatUpgrade>(
-              character,
-              'statUpgrades',
-              EMPTY_STAT_UPGRADE,
-            ),
-          ),
+    if (readOnly) return;
+    if (editMode) {
+      draft.setDraft((prev) => ({
+        ...prev,
+        statUpgrades: applyUpgrade(
+          prev.statUpgrades,
+          statKey,
+          index,
+          isChecked,
         ),
-      } as Partial<Character>);
+      }));
+      return;
     }
+    updateCharacter(character.id, {
+      statUpgrades: pickAllowedStats(
+        applyUpgrade(source.statUpgrades, statKey, index, isChecked),
+      ),
+    } as Partial<Character>);
   };
 
-  const currentStats = statRecord<number>(character, 'stats', 0);
-  const currentUpgrades = statRecord<DarkHeresyStatUpgrade>(
-    character,
-    'statUpgrades',
-    EMPTY_STAT_UPGRADE,
-  );
-  const currentNotes = statRecord<string>(character, 'statNotes', '');
+  const handleNoteChange = (statKey: DarkHeresyStatKey, note: string) => {
+    if (readOnly) return;
+    if (editMode) {
+      draft.setDraft((prev) => ({
+        ...prev,
+        statNotes: { ...prev.statNotes, [statKey]: note },
+      }));
+      return;
+    }
+    updateCharacter(character.id, {
+      statNotes: pickAllowedStats({
+        ...source.statNotes,
+        [statKey]: note,
+      }),
+    } as Partial<Character>);
+  };
 
   return (
     <Card id="characteristics-card">
@@ -270,13 +289,6 @@ export function CharacteristicsSection({
         <CardTitle className="font-headline">
           {t('common.characteristics')}
         </CardTitle>
-        {(showEditButtons || isCharacteristicsEditing) && (
-          <EditSaveButton
-            editing={isCharacteristicsEditing}
-            onEdit={() => setIsCharacteristicsEditing(true)}
-            onSave={handleSaveCharacteristics}
-          />
-        )}
       </CardHeader>
       <CardContent
         className={cn(
@@ -292,35 +304,24 @@ export function CharacteristicsSection({
             label={t(`dh1.${char.key}Abbr`)}
             // Полное имя — по ключу характеристики, а не по label: label может быть сокращён.
             fullName={t(`dh1.${char.key}`)}
-            value={
-              isCharacteristicsEditing
-                ? editableStats[char.key]
-                : currentStats[char.key]
-            }
-            upgrades={
-              isCharacteristicsEditing
-                ? editableStatUpgrades[char.key]
-                : currentUpgrades[char.key]
-            }
-            editing={isCharacteristicsEditing}
+            value={draft.draft.stats[char.key]}
+            upgrades={draft.draft.statUpgrades[char.key]}
+            editing={editMode}
+            readOnly={readOnly}
             onValueChange={(e) =>
-              setEditableStats((prev) => ({
+              draft.setDraft((prev) => ({
                 ...prev,
-                [char.key]: parseInt(e.target.value, 10) || 0,
+                stats: {
+                  ...prev.stats,
+                  [char.key]: parseInt(e.target.value, 10) || 0,
+                },
               }))
             }
             onUpgradeChange={(index, checked) =>
               handleUpgradeChange(char.key, index, checked)
             }
-            notes={currentNotes[char.key] || undefined}
-            onNoteChange={(note) => {
-              updateCharacter(character.id, {
-                statNotes: pickAllowedStats({
-                  ...currentNotes,
-                  [char.key]: note,
-                }),
-              } as Partial<Character>);
-            }}
+            notes={draft.draft.statNotes[char.key] || undefined}
+            onNoteChange={(note) => handleNoteChange(char.key, note)}
             isCompactView={isCompactView}
             hideNotes={hideNotes}
             // Поповер заметок не знает про i18n: готовые строки передаёт родитель.

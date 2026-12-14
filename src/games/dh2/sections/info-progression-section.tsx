@@ -49,12 +49,14 @@ import {
   ExperienceLogSheet,
   NarrativeSheet,
   useCharacterContext,
+  useSectionDraft,
   useSheetCollapse,
   useTranslation,
   type ConditionsLabels,
 } from '@/games/plugin-host';
 import { cn } from '@/lib/utils';
 
+import type { LocalizedText } from '../../shared/types';
 import { applyAptitudeChoice, isAptitudeLocked } from '../aptitudes-sheet';
 import { characteristicAptitudes, deriveAptitudes } from '../dh2e-aptitudes';
 import {
@@ -103,8 +105,14 @@ import {
   psyRatingCost,
 } from '../psy';
 import { statTotal } from '../stats';
-import type { DH2Character } from '../types';
-import { EditSaveButton } from './dh-ui-helpers';
+import type {
+  ConditionEntry,
+  DH2AptitudeProfile,
+  DH2Character,
+  DH2ExperienceEntry,
+  DH2PsyProfile,
+  GenderCode,
+} from '../types';
 
 interface SectionProps {
   character: DH2Character;
@@ -112,7 +120,6 @@ interface SectionProps {
   /** Телефонная подача: только она прячет соседние секции (компакт — нет). */
   isPhoneView: boolean;
   activeCompactSection?: string;
-  onEditingChange?: (val: boolean) => void;
   /** Импортированный лист проверяется: creation-замки временно открыты. */
   creationReview?: boolean;
 }
@@ -178,7 +185,7 @@ const DetailField = ({
       {editing ? (
         <Input
           id={id}
-          defaultValue={value}
+          value={value}
           onChange={onChange}
           onBlur={onBlur}
           className={cn('h-8', isCompactView && 'h-7 text-xs')}
@@ -343,14 +350,11 @@ const CreationField = ({
 /** Компактный блок полей листа: заголовок + сетка полей. */
 const MetaBlock = ({
   title,
-  action,
   collapsible = false,
   storageId,
   children,
 }: {
   title: string;
-  /** Кнопка правки блока: у состояний она своя, отдельно от всей «Информации». */
-  action?: React.ReactNode;
   /** Заголовок можно свернуть: блок остаётся в дереве, контент прячется. */
   collapsible?: boolean;
   /**
@@ -374,7 +378,6 @@ const MetaBlock = ({
           {title}
         </h4>
       )}
-      {action}
     </div>
   );
   const content = (
@@ -398,36 +401,188 @@ const MetaBlock = ({
   );
 };
 
+/** Черновик паспортных полей и состояний: всё, что правит «Информация». */
+type InfoDraft = {
+  name: string;
+  gender: GenderCode;
+  age: string;
+  height: string;
+  weight: string;
+  skinColor: string;
+  hairColor: string;
+  eyeColor: string;
+  homeWorld: string;
+  background: string;
+  role: string;
+  divination: string;
+  divinationText: LocalizedText;
+  aptitudes: DH2AptitudeProfile;
+  conditions: ConditionEntry[];
+};
+
+function sameStringList(
+  left: readonly string[],
+  right: readonly string[],
+): boolean {
+  return (
+    left.length === right.length &&
+    left.every((value, index) => value === right[index])
+  );
+}
+
+function sameAptitudes(
+  left: DH2AptitudeProfile,
+  right: DH2AptitudeProfile,
+): boolean {
+  if (
+    !sameStringList(left.profile, right.profile) ||
+    !sameStringList(left.extra, right.extra)
+  ) {
+    return false;
+  }
+  const leftKeys = Object.keys(left.chosen);
+  const rightKeys = Object.keys(right.chosen);
+  return (
+    leftKeys.length === rightKeys.length &&
+    leftKeys.every((key) => left.chosen[key] === right.chosen[key])
+  );
+}
+
+function sameDivinationText(
+  left: LocalizedText,
+  right: LocalizedText,
+): boolean {
+  return (
+    (left.en ?? '') === (right.en ?? '') && (left.ru ?? '') === (right.ru ?? '')
+  );
+}
+
+function sameConditions(
+  left: readonly ConditionEntry[],
+  right: readonly ConditionEntry[],
+): boolean {
+  if (left.length !== right.length) return false;
+  return left.every((item, index) => {
+    const other = right[index];
+    return (
+      item.id === other.id &&
+      item.kind === other.kind &&
+      item.name === other.name &&
+      (item.severity ?? '') === (other.severity ?? '') &&
+      (item.effect ?? '') === (other.effect ?? '') &&
+      (item.notes ?? '') === (other.notes ?? '') &&
+      (item.source ?? '') === (other.source ?? '')
+    );
+  });
+}
+
+/** Пробелы по краям пророчества не значимы: пустой текст не должен их копить. */
+function normalizeDivinationText(text: LocalizedText): LocalizedText {
+  const result: LocalizedText = {};
+  if (text.en !== undefined) result.en = text.en.trim();
+  if (text.ru !== undefined) result.ru = text.ru.trim();
+  return result;
+}
+
 export const InfoSection = ({
   character,
   isCompactView,
   isPhoneView,
   activeCompactSection,
-  onEditingChange,
   creationReview,
 }: SectionProps) => {
-  const { updateCharacter, showEditButtons, shareAccess } =
+  const { updateCharacter, editMode, shareAccess, readOnly } =
     useCharacterContext();
   const { t, language } = useTranslation();
-  const [isInfoEditing, setIsInfoEditing] = React.useState(false);
-  /**
-   * Список состояний правится своей кнопкой: импланты, рудименты, мутации и
-   * осквернения живут отдельной жизнью от паспортных полей листа, и включать
-   * ради них правку всей «Информации» неудобно.
-   */
-  const [isConditionsEditing, setIsConditionsEditing] = React.useState(false);
   const [isBackstoryOpen, setIsBackstoryOpen] = React.useState(false);
   const [isAptitudesOpen, setIsAptitudesOpen] =
     useSheetCollapse('dh2-aptitudes');
-  const backgroundLock = backgroundGenderLock(character.background);
+  const source = React.useMemo<InfoDraft>(
+    () => ({
+      name: character.name,
+      gender: character.gender,
+      age: character.age,
+      height: character.height,
+      weight: character.weight,
+      skinColor: character.skinColor,
+      hairColor: character.hairColor,
+      eyeColor: character.eyeColor,
+      homeWorld: character.homeWorld,
+      background: character.background,
+      role: character.role,
+      divination: character.divination,
+      divinationText: { ...(character.divinationText ?? {}) },
+      aptitudes: character.aptitudes,
+      conditions: character.conditions ?? [],
+    }),
+    [
+      character.name,
+      character.gender,
+      character.age,
+      character.height,
+      character.weight,
+      character.skinColor,
+      character.hairColor,
+      character.eyeColor,
+      character.homeWorld,
+      character.background,
+      character.role,
+      character.divination,
+      character.divinationText,
+      character.aptitudes,
+      character.conditions,
+    ],
+  );
+
+  const { draft, setDraft, setPatch, flush } = useSectionDraft({
+    source,
+    syncKey: character.id,
+    save: (value) => {
+      const patch: Partial<DH2Character> = {};
+      if (value.name !== source.name) patch.name = value.name;
+      if (value.gender !== source.gender) patch.gender = value.gender;
+      if (value.age !== source.age) patch.age = value.age;
+      if (value.height !== source.height) patch.height = value.height;
+      if (value.weight !== source.weight) patch.weight = value.weight;
+      if (value.skinColor !== source.skinColor)
+        patch.skinColor = value.skinColor;
+      if (value.hairColor !== source.hairColor)
+        patch.hairColor = value.hairColor;
+      if (value.eyeColor !== source.eyeColor) patch.eyeColor = value.eyeColor;
+      if (value.homeWorld !== source.homeWorld)
+        patch.homeWorld = value.homeWorld;
+      if (value.background !== source.background)
+        patch.background = value.background;
+      if (value.role !== source.role) patch.role = value.role;
+      if (value.divination !== source.divination)
+        patch.divination = value.divination;
+      const divinationText = normalizeDivinationText(value.divinationText);
+      if (
+        !sameDivinationText(
+          divinationText,
+          normalizeDivinationText(source.divinationText),
+        )
+      ) {
+        patch.divinationText = divinationText;
+      }
+      if (!sameAptitudes(value.aptitudes, source.aptitudes)) {
+        patch.aptitudes = value.aptitudes;
+      }
+      const conditions = value.conditions.filter(
+        (condition) => condition.name.trim() !== '',
+      );
+      if (!sameConditions(conditions, source.conditions)) {
+        patch.conditions = conditions;
+      }
+      if (Object.keys(patch).length === 0) return;
+      updateCharacter(character.id, patch);
+    },
+  });
+  const backgroundLock = backgroundGenderLock(draft.background);
   const genderConflict =
     Boolean(backgroundLock) &&
-    Boolean(character.gender) &&
-    character.gender !== backgroundLock;
-
-  React.useEffect(() => {
-    onEditingChange?.(isInfoEditing || isConditionsEditing);
-  }, [isInfoEditing, isConditionsEditing, onEditingChange]);
+    Boolean(draft.gender) &&
+    draft.gender !== backgroundLock;
 
   const conditionLabels: ConditionsLabels = React.useMemo(
     () => ({
@@ -462,7 +617,7 @@ export const InfoSection = ({
   if (!showInfo) return null;
 
   const backgroundEntry = DH2E_BACKGROUNDS.find(
-    (item) => item.id === character.background,
+    (item) => item.id === draft.background,
   );
   const roleTalent = character.startingChoices?.roleTalent
     ? talentLabel(character.startingChoices.roleTalent, t)
@@ -481,15 +636,15 @@ export const InfoSection = ({
   );
 
   const worldEntry = DH2E_HOMEWORLDS.find(
-    (item) => item.id === character.homeWorld,
+    (item) => item.id === draft.homeWorld,
   );
-  const roleEntry = DH2E_ROLES.find((item) => item.id === character.role);
-  const chosenMap = character.aptitudes.chosen ?? {};
+  const roleEntry = DH2E_ROLES.find((item) => item.id === draft.role);
+  const chosenMap = draft.aptitudes.chosen ?? {};
   const derivedAptitudes = deriveAptitudes(
     {
-      homeWorld: character.homeWorld,
-      background: character.background,
-      role: character.role,
+      homeWorld: draft.homeWorld,
+      background: draft.background,
+      role: draft.role,
     },
     chosenMap,
     { fallbackToFirst: true },
@@ -520,7 +675,31 @@ export const InfoSection = ({
   const duplicateAptitudes = [...new Set(derivedAptitudes.duplicates)];
 
   const applyAptitude = (key: string, value: string) => {
-    updateCharacter(character.id, applyAptitudeChoice(character, key, value));
+    if (readOnly) return;
+    setDraft((prev) => ({
+      ...prev,
+      aptitudes: applyAptitudeChoice(
+        {
+          homeWorld: prev.homeWorld,
+          background: prev.background,
+          role: prev.role,
+          aptitudes: prev.aptitudes,
+        },
+        key,
+        value,
+      ).aptitudes,
+    }));
+  };
+
+  /**
+   * Состояния: поля и порядок в правке идут в черновик; в просмотре
+   * перестановка уходит сразу. Add в просмотре сначала включает правку и
+   * добавляет пустую строку, поэтому её не отправляем до заполнения.
+   */
+  const handleConditionsChange = (next: ConditionEntry[]) => {
+    if (readOnly) return;
+    setDraft((prev) => ({ ...prev, conditions: next }));
+    if (!editMode && next.length === draft.conditions.length) flush();
   };
 
   return (
@@ -539,13 +718,6 @@ export const InfoSection = ({
         >
           {t('common.info')}
         </CardTitle>
-        {(showEditButtons || isInfoEditing) && (
-          <EditSaveButton
-            editing={isInfoEditing}
-            onEdit={() => setIsInfoEditing(true)}
-            onSave={() => setIsInfoEditing(false)}
-          />
-        )}
       </CardHeader>
       <CardContent className="pt-0">
         <TooltipProvider delayDuration={150}>
@@ -557,83 +729,67 @@ export const InfoSection = ({
             >
               <DetailField
                 label={t('common.characterName')}
-                value={character.name}
-                editing={isInfoEditing}
-                onBlur={(e) =>
-                  updateCharacter(character.id, { name: e.target.value })
-                }
+                value={draft.name}
+                editing={editMode}
+                onChange={(e) => setPatch({ name: e.target.value })}
                 isCompactView={isCompactView}
               />
               <CreationField
                 label={t('dh2.gender')}
-                value={genderLabel(character.gender, t)}
-                selectedValue={character.gender}
+                value={genderLabel(draft.gender, t)}
+                selectedValue={draft.gender}
                 placeholder={t('dh2.selectGender')}
-                editing={isInfoEditing}
+                editing={editMode}
                 locked={
                   !creationReview &&
-                  isCreationFieldLocked(character.gender) &&
+                  isCreationFieldLocked(draft.gender) &&
                   !genderConflict
                 }
                 warning={genderConflict ? t('dh2.genderConflict') : undefined}
                 isCompactView={isCompactView}
                 options={genderOptions(t)}
-                onSelect={(next) =>
-                  updateCharacter(character.id, { gender: toGenderCode(next) })
-                }
+                onSelect={(next) => setPatch({ gender: toGenderCode(next) })}
               />
               <DetailField
                 label={t('common.age')}
-                value={character.age}
-                editing={isInfoEditing}
-                onBlur={(e) =>
-                  updateCharacter(character.id, { age: e.target.value })
-                }
+                value={draft.age}
+                editing={editMode}
+                onChange={(e) => setPatch({ age: e.target.value })}
                 isCompactView={isCompactView}
               />
               <DetailField
                 label={t('common.height')}
-                value={character.height}
-                editing={isInfoEditing}
-                onBlur={(e) =>
-                  updateCharacter(character.id, { height: e.target.value })
-                }
+                value={draft.height}
+                editing={editMode}
+                onChange={(e) => setPatch({ height: e.target.value })}
                 isCompactView={isCompactView}
               />
               <DetailField
                 label={t('common.weight')}
-                value={character.weight}
-                editing={isInfoEditing}
-                onBlur={(e) =>
-                  updateCharacter(character.id, { weight: e.target.value })
-                }
+                value={draft.weight}
+                editing={editMode}
+                onChange={(e) => setPatch({ weight: e.target.value })}
                 isCompactView={isCompactView}
               />
               <DetailField
                 label={t('dh2.skinColor')}
-                value={character.skinColor}
-                editing={isInfoEditing}
-                onBlur={(e) =>
-                  updateCharacter(character.id, { skinColor: e.target.value })
-                }
+                value={draft.skinColor}
+                editing={editMode}
+                onChange={(e) => setPatch({ skinColor: e.target.value })}
                 isCompactView={isCompactView}
               />
               <DetailField
                 label={t('dh2.hairColor')}
-                value={character.hairColor}
-                editing={isInfoEditing}
-                onBlur={(e) =>
-                  updateCharacter(character.id, { hairColor: e.target.value })
-                }
+                value={draft.hairColor}
+                editing={editMode}
+                onChange={(e) => setPatch({ hairColor: e.target.value })}
                 isCompactView={isCompactView}
               />
               <DetailField
                 label={t('dh2.eyeColor')}
-                value={character.eyeColor}
-                editing={isInfoEditing}
-                onBlur={(e) =>
-                  updateCharacter(character.id, { eyeColor: e.target.value })
-                }
+                value={draft.eyeColor}
+                editing={editMode}
+                onChange={(e) => setPatch({ eyeColor: e.target.value })}
                 isCompactView={isCompactView}
               />
             </MetaBlock>
@@ -646,37 +802,31 @@ export const InfoSection = ({
               <CreationField
                 label={t('dh2.homeWorld')}
                 value={
-                  character.homeWorld
-                    ? homeWorldLabel(character.homeWorld, t)
-                    : ''
+                  draft.homeWorld ? homeWorldLabel(draft.homeWorld, t) : ''
                 }
-                selectedValue={character.homeWorld}
+                selectedValue={draft.homeWorld}
                 placeholder={t('dh2.waitingHomeWorld')}
-                editing={isInfoEditing}
+                editing={editMode}
                 locked={
-                  !creationReview && isCreationFieldLocked(character.homeWorld)
+                  !creationReview && isCreationFieldLocked(draft.homeWorld)
                 }
                 isCompactView={isCompactView}
                 options={DH2E_HOMEWORLDS.map((world) => ({
                   value: world.id,
                   label: homeWorldLabel(world.id, t),
                 }))}
-                onSelect={(next) =>
-                  updateCharacter(character.id, { homeWorld: next })
-                }
+                onSelect={(next) => setPatch({ homeWorld: next })}
               />
               <CreationField
                 label={t('dh2.background')}
                 value={
-                  character.background
-                    ? backgroundLabel(character.background, t)
-                    : ''
+                  draft.background ? backgroundLabel(draft.background, t) : ''
                 }
-                selectedValue={character.background}
+                selectedValue={draft.background}
                 placeholder={t('dh2.background')}
-                editing={isInfoEditing}
+                editing={editMode}
                 locked={
-                  !creationReview && isCreationFieldLocked(character.background)
+                  !creationReview && isCreationFieldLocked(draft.background)
                 }
                 isCompactView={isCompactView}
                 options={DH2E_BACKGROUNDS.map((background) => ({
@@ -685,33 +835,30 @@ export const InfoSection = ({
                 }))}
                 onSelect={(next) => {
                   const lock = backgroundGenderLock(next);
-                  updateCharacter(character.id, {
+                  setDraft((prev) => ({
+                    ...prev,
                     background: next,
                     ...(lock ? { gender: lock } : {}),
-                  });
+                  }));
                 }}
               />
               <CreationField
                 label={t('dh2.role')}
-                value={character.role ? roleLabel(character.role, t) : ''}
-                selectedValue={character.role}
+                value={draft.role ? roleLabel(draft.role, t) : ''}
+                selectedValue={draft.role}
                 placeholder={t('dh2.role')}
-                editing={isInfoEditing}
-                locked={
-                  !creationReview && isCreationFieldLocked(character.role)
-                }
+                editing={editMode}
+                locked={!creationReview && isCreationFieldLocked(draft.role)}
                 isCompactView={isCompactView}
                 options={DH2E_ROLES.map((role) => ({
                   value: role.id,
                   label: roleLabel(role.id, t),
                 }))}
-                onSelect={(next) =>
-                  updateCharacter(character.id, { role: next })
-                }
+                onSelect={(next) => setPatch({ role: next })}
               />
               <ReadOnlyField
                 label={t('dh2.aptitudes')}
-                value={aptitudeLabels(character.aptitudes.profile, t)}
+                value={aptitudeLabels(draft.aptitudes.profile, t)}
                 isCompactView={isCompactView}
               />
               {roleTalent && (
@@ -742,16 +889,15 @@ export const InfoSection = ({
                   .join(', ')}
                 isCompactView={isCompactView}
               />
-              {creationReview || !character.divination ? (
+              {creationReview || !draft.divination ? (
                 <CreationField
                   label={t('dh2.divination')}
-                  value={divinationLabel(character.divination, t)}
-                  selectedValue={character.divination}
+                  value={divinationLabel(draft.divination, t)}
+                  selectedValue={draft.divination}
                   placeholder={t('dh2.selectDivination')}
-                  editing={isInfoEditing}
+                  editing={editMode}
                   locked={
-                    !creationReview &&
-                    isCreationFieldLocked(character.divination)
+                    !creationReview && isCreationFieldLocked(draft.divination)
                   }
                   isCompactView={isCompactView}
                   options={DH2E_DIVINATIONS.map((divination) => ({
@@ -759,28 +905,30 @@ export const InfoSection = ({
                     label: `${rollRange(divination.from, divination.to)} · ${divinationLabel(divination.id, t)}`,
                   }))}
                   onSelect={(next) =>
-                    updateCharacter(character.id, {
+                    setDraft((prev) => ({
+                      ...prev,
                       divination: next,
                       divinationText: {},
-                    })
+                    }))
                   }
                 />
               ) : (
                 <DetailField
                   label={t('dh2.divination')}
                   value={
-                    character.divinationText?.[language] ??
-                    divinationLabel(character.divination, t)
+                    draft.divinationText[language] ??
+                    divinationLabel(draft.divination, t)
                   }
-                  sample={!character.divinationText?.[language]}
-                  editing={isInfoEditing}
-                  onBlur={(e) =>
-                    updateCharacter(character.id, {
+                  sample={!draft.divinationText[language]}
+                  editing={editMode}
+                  onChange={(e) =>
+                    setDraft((prev) => ({
+                      ...prev,
                       divinationText: {
-                        ...(character.divinationText ?? {}),
-                        [language]: e.target.value.trim(),
+                        ...prev.divinationText,
+                        [language]: e.target.value,
                       },
-                    })
+                    }))
                   }
                   isCompactView={isCompactView}
                 />
@@ -789,7 +937,7 @@ export const InfoSection = ({
                 label={t('dh2.divinationEffect')}
                 value={
                   character.divinationEffectText?.[language] ??
-                  divinationEffectLabel(character.divination, t)
+                  divinationEffectLabel(draft.divination, t)
                 }
                 isCompactView={isCompactView}
               />
@@ -806,8 +954,7 @@ export const InfoSection = ({
                       </h4>
                       {!isAptitudesOpen && (
                         <p className="text-muted-foreground text-xs break-words">
-                          {aptitudeLabels(character.aptitudes.profile, t) ||
-                            '—'}
+                          {aptitudeLabels(draft.aptitudes.profile, t) || '—'}
                         </p>
                       )}
                     </div>
@@ -819,7 +966,7 @@ export const InfoSection = ({
                   </CollapsibleTrigger>
                   <CollapsibleContent className="space-y-2 border-t p-3 text-sm">
                     <div className="flex flex-wrap gap-1.5">
-                      {character.aptitudes.profile.map((id) => (
+                      {draft.aptitudes.profile.map((id) => (
                         <Badge key={id} variant="secondary" className="text-xs">
                           {aptitudeLabel(id, t)}
                         </Badge>
@@ -867,10 +1014,10 @@ export const InfoSection = ({
                           }
                           selectedValue={backgroundValue}
                           placeholder={t('dh2.choosePrompt')}
-                          editing={isInfoEditing}
+                          editing={editMode}
                           locked={
                             !creationReview &&
-                            isAptitudeLocked(character, 'background')
+                            isAptitudeLocked(draft, 'background')
                           }
                           lockHintKey="dh2.chosenAptitudeLocked"
                           isCompactView={isCompactView}
@@ -899,10 +1046,10 @@ export const InfoSection = ({
                                 value={aptitudeLabel(slot.value, t)}
                                 selectedValue={slot.value}
                                 placeholder={t('dh2.choosePrompt')}
-                                editing={isInfoEditing}
+                                editing={editMode}
                                 locked={
                                   !creationReview &&
-                                  isAptitudeLocked(character, slot.key)
+                                  isAptitudeLocked(draft, slot.key)
                                 }
                                 lockHintKey="dh2.chosenAptitudeLocked"
                                 isCompactView={isCompactView}
@@ -934,10 +1081,10 @@ export const InfoSection = ({
                           const key = `duplicate.${duplicate}`;
                           const current = chosenMap[key];
                           const locked =
-                            !creationReview && isAptitudeLocked(character, key);
+                            !creationReview && isAptitudeLocked(draft, key);
                           // Выбранную замену видно и в режиме чтения (с замком),
                           // пустую предлагаем только при редактировании.
-                          if (!isInfoEditing && !locked) return null;
+                          if (!editMode && !locked) return null;
                           const options = characteristicAptitudes().filter(
                             (id) =>
                               !derivedAptitudes.profile.includes(id) ||
@@ -950,7 +1097,7 @@ export const InfoSection = ({
                               value={current ? aptitudeLabel(current, t) : ''}
                               selectedValue={current}
                               placeholder={t('dh2.chooseReplacement')}
-                              editing={isInfoEditing}
+                              editing={editMode}
                               locked={locked}
                               lockHintKey="dh2.chosenAptitudeLocked"
                               isCompactView={isCompactView}
@@ -980,30 +1127,18 @@ export const InfoSection = ({
               title={t('dh2.condition')}
               collapsible
               storageId="info-conditions"
-              action={
-                (showEditButtons || isConditionsEditing) && (
-                  <EditSaveButton
-                    editing={isConditionsEditing}
-                    onEdit={() => setIsConditionsEditing(true)}
-                    onSave={() => setIsConditionsEditing(false)}
-                    testId="conditions"
-                  />
-                )
-              }
             >
               <div className="col-span-2 md:col-span-3">
                 <div className="mt-4">
                   <ConditionsList
-                    conditions={character.conditions}
+                    conditions={draft.conditions}
                     kinds={CONDITION_KINDS}
                     positiveKinds={POSITIVE_CONDITION_KINDS}
                     sources={CONDITION_SOURCES}
                     labels={conditionLabels}
-                    editing={isConditionsEditing}
+                    editing={editMode}
                     isCompactView={isCompactView}
-                    onChange={(next) =>
-                      updateCharacter(character.id, { conditions: next })
-                    }
+                    onChange={handleConditionsChange}
                   />
                 </div>
               </div>
@@ -1113,17 +1248,56 @@ const EliteRequirementWarnings = ({
   );
 };
 
+/** Черновик прогрессии: опыт, журнал, элитные продвижения и психика. */
+type ProgressionDraft = {
+  experience: number;
+  totalExpSpent: number;
+  experienceLog: DH2ExperienceEntry[];
+  eliteAdvances: string[];
+  psy: DH2PsyProfile;
+};
+
+type ProgressionPatch = Pick<
+  Partial<DH2Character>,
+  'experience' | 'totalExpSpent' | 'experienceLog' | 'eliteAdvances' | 'psy'
+>;
+
+function sameExperienceLog(
+  left: readonly DH2ExperienceEntry[],
+  right: readonly DH2ExperienceEntry[],
+): boolean {
+  return (
+    left.length === right.length &&
+    left.every((entry, index) => {
+      const other = right[index];
+      return (
+        entry.id === other.id &&
+        entry.kind === other.kind &&
+        entry.ref === other.ref &&
+        entry.cost === other.cost &&
+        entry.createdAt === other.createdAt
+      );
+    })
+  );
+}
+
+function samePsyProfile(left: DH2PsyProfile, right: DH2PsyProfile): boolean {
+  return (
+    left.rating === right.rating &&
+    sameStringList(left.disciplines, right.disciplines) &&
+    sameStringList(left.powers, right.powers)
+  );
+}
+
 export const ProgressionSection = ({
   character,
   isCompactView,
   isPhoneView,
   activeCompactSection,
-  onEditingChange,
 }: SectionProps) => {
-  const { updateCharacter, showEditButtons } = useCharacterContext();
+  const { updateCharacter, editMode, readOnly } = useCharacterContext();
   const { t, language } = useTranslation();
   const psyFieldId = React.useId();
-  const [isProgressionEditing, setIsProgressionEditing] = React.useState(false);
   const [isSpendOpen, setIsSpendOpen] = React.useState(false);
   const [isJournalOpen, setIsJournalOpen] = React.useState(false);
   const [spendAmount, setSpendAmount] = React.useState(0);
@@ -1134,64 +1308,151 @@ export const ProgressionSection = ({
   const [awardWhat, setAwardWhat] = React.useState('');
   const [eliteToAdd, setEliteToAdd] = React.useState('');
 
-  React.useEffect(() => {
-    onEditingChange?.(isProgressionEditing);
-  }, [isProgressionEditing, onEditingChange]);
+  const source = React.useMemo<ProgressionDraft>(
+    () => ({
+      experience: character.experience ?? 0,
+      totalExpSpent: character.totalExpSpent ?? 0,
+      experienceLog: character.experienceLog ?? [],
+      eliteAdvances: character.eliteAdvances ?? [],
+      psy: character.psy ?? { rating: 0, disciplines: [], powers: [] },
+    }),
+    [
+      character.experience,
+      character.totalExpSpent,
+      character.experienceLog,
+      character.eliteAdvances,
+      character.psy,
+    ],
+  );
 
-  const available =
-    (character.experience ?? 0) - (character.totalExpSpent ?? 0);
+  const { draft, setDraft } = useSectionDraft({
+    source,
+    syncKey: character.id,
+    save: (value) => {
+      const patch: ProgressionPatch = {};
+      if (value.experience !== source.experience) {
+        patch.experience = value.experience;
+      }
+      if (value.totalExpSpent !== source.totalExpSpent) {
+        patch.totalExpSpent = value.totalExpSpent;
+      }
+      if (!sameExperienceLog(value.experienceLog, source.experienceLog)) {
+        patch.experienceLog = value.experienceLog;
+      }
+      if (!sameStringList(value.eliteAdvances, source.eliteAdvances)) {
+        patch.eliteAdvances = value.eliteAdvances;
+      }
+      if (!samePsyProfile(value.psy, source.psy)) {
+        patch.psy = value.psy;
+      }
+      if (Object.keys(patch).length === 0) return;
+      updateCharacter(character.id, patch);
+    },
+  });
+
+  // Помощники покупок и удалений считают патч от целого листа: в правке
+  // подставляем черновик, чтобы изменения не терялись до автосохранения.
+  const draftCharacter = React.useMemo<DH2Character>(
+    () => ({
+      ...character,
+      experience: draft.experience,
+      totalExpSpent: draft.totalExpSpent,
+      experienceLog: draft.experienceLog,
+      eliteAdvances: draft.eliteAdvances,
+      psy: draft.psy,
+    }),
+    [character, draft],
+  );
+
+  /** В просмотре быстрые действия пишут сразу, в правке — в черновик. */
+  const applyPatch = (patch: ProgressionPatch) => {
+    if (!editMode) {
+      updateCharacter(character.id, patch);
+      return;
+    }
+    setDraft((prev) => ({
+      ...prev,
+      ...(patch.experience !== undefined
+        ? { experience: patch.experience }
+        : {}),
+      ...(patch.totalExpSpent !== undefined
+        ? { totalExpSpent: patch.totalExpSpent }
+        : {}),
+      ...(patch.experienceLog !== undefined
+        ? { experienceLog: patch.experienceLog }
+        : {}),
+      ...(patch.eliteAdvances !== undefined
+        ? { eliteAdvances: patch.eliteAdvances }
+        : {}),
+      ...(patch.psy !== undefined ? { psy: patch.psy } : {}),
+    }));
+  };
+
+  const available = draft.experience - draft.totalExpSpent;
 
   const handleAwardExp = () => {
     const amount = Number.parseInt(awardAmount, 10) || 0;
     if (amount === 0) return;
     const note = awardWhat.trim() || t('dh2.experienceKind.award');
-    updateCharacter(character.id, {
-      experience: (character.experience ?? 0) + amount,
-      experienceLog: [
-        ...character.experienceLog,
-        {
-          id: `award:${Date.now()}`,
-          kind: 'award',
-          ref: note,
-          cost: amount,
-          createdAt: new Date().toISOString(),
-        },
-      ],
-    });
+    const entry: DH2ExperienceEntry = {
+      id: `award:${Date.now()}`,
+      kind: 'award',
+      ref: note,
+      cost: amount,
+      createdAt: new Date().toISOString(),
+    };
+    if (editMode) {
+      setDraft((prev) => ({
+        ...prev,
+        experience: prev.experience + amount,
+        experienceLog: [...prev.experienceLog, entry],
+      }));
+    } else {
+      updateCharacter(character.id, {
+        experience: (character.experience ?? 0) + amount,
+        experienceLog: [...(character.experienceLog ?? []), entry],
+      });
+    }
     setIsAwardOpen(false);
     setAwardAmount('100');
     setAwardWhat('');
   };
 
   const handleUpdateExperience = (entryId: string, label: string) => {
-    updateCharacter(character.id, {
-      experienceLog: character.experienceLog.map((entry) =>
+    applyPatch({
+      experienceLog: draft.experienceLog.map((entry) =>
         entry.id === entryId ? { ...entry, ref: label } : entry,
       ),
     });
   };
 
   const handleDeleteExperience = (entryId: string) => {
-    const removal = removeDh2ExperienceEntry(character, entryId);
-    if (removal) updateCharacter(character.id, { ...removal });
+    const removal = removeDh2ExperienceEntry(draftCharacter, entryId);
+    if (removal) applyPatch(removal);
   };
 
   const handleSpend = () => {
     if (spendAmount <= 0) return;
     const note = spendWhat.trim();
-    updateCharacter(character.id, {
-      totalExpSpent: character.totalExpSpent + spendAmount,
-      experienceLog: [
-        ...character.experienceLog,
-        {
-          id: `manual:${Date.now()}`,
-          kind: 'other',
-          ref: note || t('dh2.experienceKind.other'),
-          cost: spendAmount,
-          createdAt: new Date().toISOString(),
-        },
-      ],
-    });
+    const entry: DH2ExperienceEntry = {
+      id: `manual:${Date.now()}`,
+      kind: 'other',
+      ref: note || t('dh2.experienceKind.other'),
+      cost: spendAmount,
+      createdAt: new Date().toISOString(),
+    };
+    if (editMode) {
+      setDraft((prev) => ({
+        ...prev,
+        totalExpSpent: prev.totalExpSpent + spendAmount,
+        experienceLog: [...prev.experienceLog, entry],
+      }));
+    } else {
+      updateCharacter(character.id, {
+        totalExpSpent: (character.totalExpSpent ?? 0) + spendAmount,
+        experienceLog: [...(character.experienceLog ?? []), entry],
+      });
+    }
     setSpendAmount(0);
     setSpendWhat('');
     setIsSpendOpen(false);
@@ -1199,10 +1460,10 @@ export const ProgressionSection = ({
 
   // Следующая ступень пси-рейтинга: цена — подсказка, списание — в журнал.
   // Доступный опыт не блокирует покупку: это решает стол.
-  const psyState = psyAdvanceState(character);
-  const psyker = isPsyker(character);
-  const showPsyBlock = psyker || hasPsyData(character);
-  const nextPsyRating = Math.floor(character.psy?.rating ?? 0) + 1;
+  const psyState = psyAdvanceState(draftCharacter);
+  const psyker = isPsyker(draftCharacter);
+  const showPsyBlock = psyker || hasPsyData(draftCharacter);
+  const nextPsyRating = Math.floor(draft.psy.rating ?? 0) + 1;
   const nextPsyCost = psyRatingCost(nextPsyRating);
   const psyStateHint =
     psyState === 'max'
@@ -1212,42 +1473,45 @@ export const ProgressionSection = ({
         : character.role === 'mystic'
           ? t('dh2.psyMysticHint')
           : t('dh2.psyNoPsykerHint');
-  const willpowerTotal = statTotal(character, 'willpower');
+  const willpowerTotal = statTotal(draftCharacter, 'willpower');
 
   const handleRaisePsyRating = () => {
-    const purchase = buyPsyRating(character, t('dh2.psyRating'));
+    const purchase = buyPsyRating(draftCharacter, t('dh2.psyRating'));
     if (!purchase) return;
-    updateCharacter(character.id, purchase.patch);
+    applyPatch(purchase.patch);
   };
 
   const savePsyList = (field: 'disciplines' | 'powers', raw: string): void => {
-    updateCharacter(character.id, {
-      psy: { ...character.psy, [field]: parsePsyList(raw) },
-    });
+    const nextPsy = { ...draft.psy, [field]: parsePsyList(raw) };
+    if (editMode) {
+      setDraft((prev) => ({ ...prev, psy: nextPsy }));
+      return;
+    }
+    updateCharacter(character.id, { psy: nextPsy });
   };
 
-  const availableElites = availableEliteAdvances(character.eliteAdvances);
+  const availableElites = availableEliteAdvances(draft.eliteAdvances);
   const selectedElite = eliteToAdd ? eliteById(eliteToAdd) : undefined;
   // Бесплатное элитное роль/фон выдаёт без требований и разрешения МИ (с. 88
   // англ.), поэтому предупреждения для него не показываем.
   const selectedEliteFree = selectedElite
-    ? eliteCostFor(character, selectedElite) === 0
+    ? eliteCostFor(draftCharacter, selectedElite) === 0
     : false;
 
   const handleAddElite = () => {
     if (!selectedElite) return;
     const purchase = buyEliteAdvance(
-      character,
+      draftCharacter,
       selectedElite.id,
       t(selectedElite.labelKey),
     );
     if (!purchase) return;
-    updateCharacter(character.id, purchase.patch);
+    applyPatch(purchase.patch);
     setEliteToAdd('');
   };
 
   const handleRemoveElite = (eliteId: string) => {
-    updateCharacter(character.id, removeEliteAdvance(character, eliteId));
+    applyPatch(removeEliteAdvance(draftCharacter, eliteId));
   };
 
   const showProgression =
@@ -1272,42 +1536,48 @@ export const ProgressionSection = ({
         </CardTitle>
         <TooltipProvider delayDuration={0}>
           <div className="flex items-center justify-end gap-1.5">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon-md"
-                  className="shrink-0"
-                  aria-label={t('dh2.addExperience')}
-                  onClick={() => {
-                    setAwardAmount('100');
-                    setAwardWhat('');
-                    setIsAwardOpen(true);
-                  }}
-                >
-                  <Plus className="h-4 w-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom">
-                {t('dh2.addExperience')}
-              </TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon-md"
-                  className="shrink-0"
-                  aria-label={t('dh2.spendExp')}
-                  onClick={() => setIsSpendOpen(true)}
-                >
-                  <Minus className="h-4 w-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom">{t('dh2.spendExp')}</TooltipContent>
-            </Tooltip>
+            {!readOnly && (
+              <>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon-md"
+                      className="shrink-0"
+                      aria-label={t('dh2.addExperience')}
+                      onClick={() => {
+                        setAwardAmount('100');
+                        setAwardWhat('');
+                        setIsAwardOpen(true);
+                      }}
+                    >
+                      <Plus className="h-4 w-4" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom">
+                    {t('dh2.addExperience')}
+                  </TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon-md"
+                      className="shrink-0"
+                      aria-label={t('dh2.spendExp')}
+                      onClick={() => setIsSpendOpen(true)}
+                    >
+                      <Minus className="h-4 w-4" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom">
+                    {t('dh2.spendExp')}
+                  </TooltipContent>
+                </Tooltip>
+              </>
+            )}
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
@@ -1325,13 +1595,6 @@ export const ProgressionSection = ({
                 {t('dh2.experienceLog')}
               </TooltipContent>
             </Tooltip>
-            {(showEditButtons || isProgressionEditing) && (
-              <EditSaveButton
-                editing={isProgressionEditing}
-                onEdit={() => setIsProgressionEditing(true)}
-                onSave={() => setIsProgressionEditing(false)}
-              />
-            )}
           </div>
         </TooltipProvider>
       </CardHeader>
@@ -1341,14 +1604,15 @@ export const ProgressionSection = ({
             <Label className="text-muted-foreground text-xs">
               {t('dh2.currentExp')}
             </Label>
-            {isProgressionEditing ? (
+            {editMode ? (
               <Input
                 type="number"
-                defaultValue={character.experience ?? 0}
-                onBlur={(e) =>
-                  updateCharacter(character.id, {
+                value={draft.experience === 0 ? '' : draft.experience}
+                onChange={(e) =>
+                  setDraft((prev) => ({
+                    ...prev,
                     experience: parseInt(e.target.value, 10) || 0,
-                  })
+                  }))
                 }
                 className="h-8"
               />
@@ -1357,7 +1621,7 @@ export const ProgressionSection = ({
                 data-testid="current-exp-value"
                 className="text-sm font-medium"
               >
-                {character.experience ?? 0}
+                {draft.experience}
               </p>
             )}
           </div>
@@ -1365,14 +1629,15 @@ export const ProgressionSection = ({
             <Label className="text-muted-foreground text-xs">
               {t('dh2.totalExpSpent')}
             </Label>
-            {isProgressionEditing ? (
+            {editMode ? (
               <Input
                 type="number"
-                defaultValue={character.totalExpSpent ?? 0}
-                onBlur={(e) =>
-                  updateCharacter(character.id, {
+                value={draft.totalExpSpent === 0 ? '' : draft.totalExpSpent}
+                onChange={(e) =>
+                  setDraft((prev) => ({
+                    ...prev,
                     totalExpSpent: parseInt(e.target.value, 10) || 0,
-                  })
+                  }))
                 }
                 className="h-8"
               />
@@ -1381,7 +1646,7 @@ export const ProgressionSection = ({
                 data-testid="total-exp-spent-value"
                 className="text-sm font-medium"
               >
-                {character.totalExpSpent ?? 0}
+                {draft.totalExpSpent}
               </p>
             )}
           </div>
@@ -1406,13 +1671,13 @@ export const ProgressionSection = ({
         <div className="space-y-3 border-t pt-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="text-sm font-medium">{t('dh2.psySection')}</h4>
-            {psyker && (
+            {psyker && !readOnly && (
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={handleRaisePsyRating}
-                disabled={!canBuyPsyRating(character)}
+                disabled={!canBuyPsyRating(draftCharacter)}
               >
                 {t('dh2.raisePsyRating')}
               </Button>
@@ -1433,30 +1698,28 @@ export const ProgressionSection = ({
                   >
                     {t('dh2.psyRating')}
                   </Label>
-                  {isProgressionEditing ? (
+                  {editMode ? (
                     <Input
                       id={`${psyFieldId}-rating`}
-                      key={character.psy.rating}
                       type="number"
                       min={0}
                       max={PSY_RATING_MAX}
-                      defaultValue={character.psy.rating}
-                      onBlur={(e) =>
-                        updateCharacter(character.id, {
-                          psy: {
-                            ...character.psy,
-                            rating: Math.min(
-                              PSY_RATING_MAX,
-                              Math.max(0, parseInt(e.target.value, 10) || 0),
-                            ),
-                          },
-                        })
-                      }
+                      value={draft.psy.rating}
+                      onChange={(e) => {
+                        const rating = Math.min(
+                          PSY_RATING_MAX,
+                          Math.max(0, parseInt(e.target.value, 10) || 0),
+                        );
+                        setDraft((prev) => ({
+                          ...prev,
+                          psy: { ...prev.psy, rating },
+                        }));
+                      }}
                       className="h-8"
                     />
                   ) : (
                     <p className="text-sm font-medium">
-                      {character.psy.rating || '-'}
+                      {draft.psy.rating || '-'}
                     </p>
                   )}
                 </div>
@@ -1478,16 +1741,17 @@ export const ProgressionSection = ({
                   >
                     {t('dh2.psyDisciplines')}
                   </Label>
-                  {isProgressionEditing ? (
+                  {editMode ? (
                     <Input
                       id={`${psyFieldId}-disciplines`}
-                      defaultValue={formatPsyList(character.psy.disciplines)}
+                      key={`disciplines:${formatPsyList(draft.psy.disciplines)}`}
+                      defaultValue={formatPsyList(draft.psy.disciplines)}
                       onBlur={(e) => savePsyList('disciplines', e.target.value)}
                       className="h-8"
                     />
                   ) : (
                     <p className="text-sm font-medium break-words">
-                      {formatPsyList(character.psy.disciplines) || '-'}
+                      {formatPsyList(draft.psy.disciplines) || '-'}
                     </p>
                   )}
                 </div>
@@ -1498,21 +1762,22 @@ export const ProgressionSection = ({
                   >
                     {t('dh2.psyPowers')}
                   </Label>
-                  {isProgressionEditing ? (
+                  {editMode ? (
                     <Input
                       id={`${psyFieldId}-powers`}
-                      defaultValue={formatPsyList(character.psy.powers)}
+                      key={`powers:${formatPsyList(draft.psy.powers)}`}
+                      defaultValue={formatPsyList(draft.psy.powers)}
                       onBlur={(e) => savePsyList('powers', e.target.value)}
                       className="h-8"
                     />
                   ) : (
                     <p className="text-sm font-medium break-words">
-                      {formatPsyList(character.psy.powers) || '-'}
+                      {formatPsyList(draft.psy.powers) || '-'}
                     </p>
                   )}
                 </div>
               </div>
-              {isProgressionEditing && (
+              {editMode && (
                 <p className="text-muted-foreground text-xs">
                   {t('dh2.psyFreeTextHint')}
                 </p>
@@ -1529,16 +1794,16 @@ export const ProgressionSection = ({
 
         <div className="space-y-3 border-t pt-3">
           <h4 className="text-sm font-medium">{t('dh2.eliteAdvances')}</h4>
-          {character.eliteAdvances.length === 0 ? (
+          {draft.eliteAdvances.length === 0 ? (
             <p className="text-muted-foreground text-xs">
               {t('dh2.noEliteAdvances')}
             </p>
           ) : (
             <ul className="space-y-2">
-              {character.eliteAdvances.map((eliteId) => {
+              {draft.eliteAdvances.map((eliteId) => {
                 const elite = eliteById(eliteId);
                 const free = elite
-                  ? eliteCostFor(character, elite) === 0
+                  ? eliteCostFor(draftCharacter, elite) === 0
                   : false;
                 return (
                   <li key={eliteId} className="rounded-md border p-2 text-sm">
@@ -1546,18 +1811,20 @@ export const ProgressionSection = ({
                       <p className="font-medium">
                         {elite ? t(elite.labelKey) : eliteId}
                         {elite
-                          ? ` · ${eliteCostFor(character, elite)} ${t('dh2.xpAbbr')}`
+                          ? ` · ${eliteCostFor(draftCharacter, elite)} ${t('dh2.xpAbbr')}`
                           : ''}
                       </p>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label={t('dh2.removeEliteAdvance')}
-                        onClick={() => handleRemoveElite(eliteId)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                      {!readOnly && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={t('dh2.removeEliteAdvance')}
+                          onClick={() => handleRemoveElite(eliteId)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      )}
                     </div>
                     {elite && (
                       <>
@@ -1571,7 +1838,7 @@ export const ProgressionSection = ({
                               {t(`dh2.elitePrereq.${elite.id}`)}
                             </p>
                             <EliteRequirementWarnings
-                              character={character}
+                              character={draftCharacter}
                               elite={elite}
                             />
                           </>
@@ -1595,12 +1862,12 @@ export const ProgressionSection = ({
               })}
             </ul>
           )}
-          {character.eliteAdvances.length > 0 && (
+          {!readOnly && draft.eliteAdvances.length > 0 && (
             <p className="text-muted-foreground text-xs">
               {t('dh2.eliteRemoveHint')}
             </p>
           )}
-          {availableElites.length > 0 && (
+          {!readOnly && availableElites.length > 0 && (
             <div className="space-y-2">
               <Select value={eliteToAdd} onValueChange={setEliteToAdd}>
                 <SelectTrigger aria-label={t('dh2.selectEliteAdvance')}>
@@ -1609,8 +1876,8 @@ export const ProgressionSection = ({
                 <SelectContent>
                   {availableElites.map((elite) => (
                     <SelectItem key={elite.id} value={elite.id}>
-                      {t(elite.labelKey)} · {eliteCostFor(character, elite)}{' '}
-                      {t('dh2.xpAbbr')}
+                      {t(elite.labelKey)} ·{' '}
+                      {eliteCostFor(draftCharacter, elite)} {t('dh2.xpAbbr')}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -1630,7 +1897,7 @@ export const ProgressionSection = ({
                         {t(`dh2.elitePrereq.${selectedElite.id}`)}
                       </p>
                       <EliteRequirementWarnings
-                        character={character}
+                        character={draftCharacter}
                         elite={selectedElite}
                       />
                     </>
@@ -1745,7 +2012,7 @@ export const ProgressionSection = ({
         sortNewestLabel={t('common.sortNewestFirst')}
         sortOldestLabel={t('common.sortOldestFirst')}
         language={language}
-        rows={dh2ExperienceRows(character.experienceLog, t)}
+        rows={dh2ExperienceRows(draft.experienceLog, t)}
         onDelete={handleDeleteExperience}
         onUpdate={handleUpdateExperience}
       />

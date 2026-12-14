@@ -11,7 +11,10 @@ import {
  * Словарь характеристик 2-й редакции: девять полей + `influence`.
  */
 export type DarkHeresyStatKey = DarkHeresyCoreStat | 'influence';
-export type DarkHeresyCharacterLike = DH2Character;
+export type DarkHeresyCharacterLike = Pick<
+  DH2Character,
+  'stats' | 'statUpgrades' | 'statNotes'
+>;
 
 export const ALL_DARK_HERESY_STATS: readonly DarkHeresyStatKey[] = [
   ...DARK_HERESY_CORE_STATS,

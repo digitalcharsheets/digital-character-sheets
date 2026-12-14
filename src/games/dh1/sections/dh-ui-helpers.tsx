@@ -13,40 +13,34 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { Textarea } from '@/components/ui/textarea';
-import { EditSaveBar, useTranslation } from '@/games/plugin-host';
+import { useTranslation } from '@/games/plugin-host';
 import { cn } from '@/lib/utils';
 
-// Кнопка «править/сохранить» — общая из SDK секций; имя сохранено для
-// существующих вызовов внутри редакций.
-export { EditSaveBar as EditSaveButton } from '@/games/plugin-host';
-
+/**
+ * Метрика листа (раны, судьба, усталость, безумие, порча): заголовок с
+ * поповером заметки и слот значения. Кнопок правки у блока нет — режимом
+ * управляет общий тумблер листа, а поля ввода показывает сама метрика,
+ * когда он включён.
+ */
 export const MetricBox = ({
   title,
   notes,
   onNoteChange,
   isCompactView,
-  editing,
-  onEdit,
-  onSave,
   hideNotes,
-  showEditButtons,
   children,
 }: {
   title: string;
   notes?: string;
   onNoteChange: (val: string) => void;
   isCompactView: boolean;
-  editing: boolean;
-  onEdit: () => void;
-  onSave: () => void;
   hideNotes: boolean;
-  showEditButtons: boolean;
   children: React.ReactNode;
 }) => {
   const { t } = useTranslation();
   return (
     <div className="flex h-full flex-col">
-      <div className="flex h-9 shrink-0 items-center justify-between px-1">
+      <div className="flex h-9 shrink-0 items-center px-1">
         <div className="flex items-center gap-1 overflow-hidden">
           <h4
             className="text-muted-foreground text-10px truncate font-semibold uppercase sm:text-xs"
@@ -77,11 +71,6 @@ export const MetricBox = ({
                 />
               </PopoverContent>
             </Popover>
-          )}
-        </div>
-        <div className="ml-1 shrink-0">
-          {(showEditButtons || editing) && (
-            <EditSaveBar editing={editing} onEdit={onEdit} onSave={onSave} />
           )}
         </div>
       </div>

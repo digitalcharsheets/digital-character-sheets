@@ -32,64 +32,42 @@ import {
  * коллекции и журнала, а не из характеристик. Один блок показывает, что
  * `derive` считает разные срезы листа.
  */
-export function DerivedSection({
-  character,
-  showEditButtons,
-  onEditingChange,
-}: SandboxSectionProps) {
-  const { updateCharacter } = useCharacterContext();
+export function DerivedSection({ character }: SandboxSectionProps) {
+  const { updateCharacter, editMode } = useCharacterContext();
   const { t } = useTranslation();
-  const [editing, setEditing] = React.useState(false);
-  const stopEditing = () => {
-    setEditing(false);
-    onEditingChange?.(false);
-  };
   const source = React.useMemo(() => numbersOf(character), [character]);
-  const {
-    draft,
-    setDraft,
-    save: saveDraft,
-  } = useSectionDraft({
+  const { draft, setDraft } = useSectionDraft({
     source,
     syncKey: character.id,
-    autoRegister: editing,
     save: (value) => {
+      const total = totalScore(value.might, value.wits, value.manualTotal);
+      if (
+        value.might === character.stats.might &&
+        value.wits === character.stats.wits &&
+        value.manualTotal === character.manualTotal &&
+        total === character.total
+      ) {
+        return;
+      }
       updateCharacter(character.id, {
         stats: { might: value.might, wits: value.wits },
         manualTotal: value.manualTotal,
-        total: totalScore(value.might, value.wits, value.manualTotal),
+        total,
       });
-      stopEditing();
     },
   });
-
-  const startEditing = () => {
-    setEditing(true);
-    onEditingChange?.(true);
-  };
-
-  const save = () => {
-    saveDraft();
-  };
 
   const preview = totalScore(draft.might, draft.wits, draft.manualTotal);
 
   return (
-    <SectionCard
-      title={t('sandbox.derivedSection')}
-      editing={editing}
-      onEdit={startEditing}
-      onSave={save}
-      showEditButtons={showEditButtons}
-      testId="sandbox-derived"
-    >
+    <SectionCard title={t('sandbox.derivedSection')} testId="sandbox-derived">
       <div className="grid grid-cols-2 gap-3">
         {SANDBOX_STATS.map((stat) => (
           <StatField
             key={stat}
             stat={stat}
-            value={editing ? draft[stat] : character.stats[stat]}
-            readOnly={!editing}
+            value={editMode ? draft[stat] : character.stats[stat]}
+            readOnly={!editMode}
             label={t(`sandbox.stat.${stat}`)}
             onChange={(value) =>
               setDraft((current) => ({ ...current, [stat]: value }))
@@ -106,13 +84,13 @@ export function DerivedSection({
           <div
             className="text-primary text-2xl font-semibold"
             data-testid="sandbox-total"
-            title={`${t('sandbox.total')}: ${editing ? preview : character.total}`}
+            title={`${t('sandbox.total')}: ${editMode ? preview : character.total}`}
           >
-            {editing ? preview : character.total}
+            {editMode ? preview : character.total}
           </div>
         </div>
 
-        {editing && (
+        {editMode && (
           <div className="space-y-1">
             <Label htmlFor="sandbox-manual-total" className="text-sm">
               {t('sandbox.manualTotal')}

@@ -23,9 +23,8 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import {
-  EditSaveBar,
   useCharacterContext,
-  useSheetSave,
+  useSectionDraft,
   useTranslation,
 } from '@/games/plugin-host';
 import { FIELD_LIMITS } from '@/games/shared/limits';
@@ -35,16 +34,18 @@ import { cn } from '@/lib/utils';
 import { DND_CLASS_NAMES, hitDieForClass } from '../classes';
 import { abilityModifier, spellAttackBonus, spellSaveDc } from '../derive';
 import { clampInt, formatSpeed } from '../form-values';
+import { longRestPatch } from '../rest';
 import {
   DAMAGE_TYPE_LABEL_KEYS,
   DND_DAMAGE_TYPES,
   type DnDAbility,
   type DnDAttack,
+  type DnDCompanion,
   type DnDDamageType,
   type SpellcastingEntry,
 } from '../types';
 
-interface CombatStats {
+export interface CombatStats {
   armorClass: number;
   /**
    * У персонажа скорость — целое в футах, у спутника — строка вида
@@ -62,6 +63,34 @@ interface CombatStats {
   deathSaves: { successes: number; failures: number };
 }
 
+/** Поля боя, которые секция пишет одним патчем. */
+export type CombatPersistPatch = Partial<
+  Pick<
+    DnDCompanion,
+    | 'armorClass'
+    | 'initiative'
+    | 'hitPoints'
+    | 'temporaryHitPoints'
+    | 'deathSaves'
+    | 'hitPointsNotes'
+    | 'hpTracking'
+    | 'exhaustion'
+    | 'hitDiceUsed'
+    | 'attacks'
+    | 'combatResources'
+    | 'spellcastingEntries'
+  >
+> & { speed?: number | string };
+
+type CombatDraft = {
+  combatStats: CombatStats;
+  exhaustion: number;
+  hitDiceUsed: Record<string, number>;
+  attacks: DnDAttack[];
+  combatResources: CombatResource[];
+  spellcastingEntries: SpellcastingEntry[];
+};
+
 interface CombatSectionProps {
   /**
    * Префикс для `id` карточек: нужен, когда секция рендерится дважды
@@ -70,11 +99,11 @@ interface CombatSectionProps {
   idPrefix?: string;
   characterId: string;
   initialCombatStats: CombatStats;
-  initialExhaustion: number;
-  initialHitDiceUsed: Record<string, number>;
-  initialAttacks: DnDAttack[];
-  initialCombatResources: CombatResource[];
-  initialSpellcastingEntries: SpellcastingEntry[];
+  initialExhaustion?: number;
+  initialHitDiceUsed?: Record<string, number>;
+  initialAttacks?: DnDAttack[];
+  initialCombatResources?: CombatResource[];
+  initialSpellcastingEntries?: SpellcastingEntry[];
   stats: Record<string, number>;
   proficiencyBonus: number;
   progressionData: {
@@ -89,12 +118,152 @@ interface CombatSectionProps {
   activeCompactSection: string;
   manualHitDice?: string;
   onManualHitDiceChange?: (value: string) => void;
-  /** Долгий отдых: применяет эффекты PHB в родителе (лист или спутник). */
+  /** Долгий отдых в просмотре: применяет эффекты PHB в родителе. */
   onLongRest?: () => void;
+  /** Долгий отдых в правке: сброс ячеек идёт в черновик заклинаний. */
+  onResetSpellSlots?: () => void;
   /** Скрыть карточку костей хитов: у спутника её включает showHitDice. */
   hideHitDice?: boolean;
   /** Скрыть карточку атак: у спутника её включает showAttacks. */
   hideAttacks?: boolean;
+  /**
+   * Маршрут патча для листа компаньона: массив `companions` пишет общий
+   * черновик списка, а вложенная секция отдаёт ему свои поля.
+   */
+  onPersist?: (patch: CombatPersistPatch) => void;
+}
+
+const EMPTY_HIT_DICE: Record<string, number> = {};
+const EMPTY_ATTACKS: DnDAttack[] = [];
+const EMPTY_COMBAT_RESOURCES: CombatResource[] = [];
+const EMPTY_SPELLCASTING_ENTRIES: SpellcastingEntry[] = [];
+
+function normalizeAttacks(attacks: readonly DnDAttack[]): DnDAttack[] {
+  return attacks.map((atk) => ({
+    ...atk,
+    ability: atk.ability || 'strength',
+    useProficiencyBonus:
+      atk.useProficiencyBonus !== undefined ? atk.useProficiencyBonus : true,
+    damageDice: atk.damageDice || '1d6',
+    damageModifier: atk.damageModifier || '+0',
+  }));
+}
+
+function sameCombatStats(a: CombatStats, b: CombatStats): boolean {
+  return (
+    a.armorClass === b.armorClass &&
+    a.speed === b.speed &&
+    a.initiative === b.initiative &&
+    a.hitPoints.current === b.hitPoints.current &&
+    a.hitPoints.max === b.hitPoints.max &&
+    a.temporaryHitPoints === b.temporaryHitPoints &&
+    a.deathSaves.successes === b.deathSaves.successes &&
+    a.deathSaves.failures === b.deathSaves.failures &&
+    (a.hitPointsNotes ?? '') === (b.hitPointsNotes ?? '') &&
+    (a.hpTracking ?? '') === (b.hpTracking ?? '')
+  );
+}
+
+function sameHitDice(
+  a: Readonly<Record<string, number>>,
+  b: Readonly<Record<string, number>>,
+): boolean {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  for (const key of keys) {
+    if ((a[key] ?? 0) !== (b[key] ?? 0)) return false;
+  }
+  return true;
+}
+
+function sameAttack(a: DnDAttack, b: DnDAttack): boolean {
+  return (
+    a.id === b.id &&
+    a.name === b.name &&
+    a.ability === b.ability &&
+    a.useProficiencyBonus === b.useProficiencyBonus &&
+    a.damageDice === b.damageDice &&
+    a.damageModifier === b.damageModifier &&
+    a.attackBonus === b.attackBonus &&
+    a.damageType === b.damageType &&
+    (a.notes ?? '') === (b.notes ?? '')
+  );
+}
+
+function sameAttackList(
+  a: readonly DnDAttack[],
+  b: readonly DnDAttack[],
+): boolean {
+  return a.length === b.length && a.every((atk, i) => sameAttack(atk, b[i]));
+}
+
+function sameResource(a: CombatResource, b: CombatResource): boolean {
+  return (
+    a.id === b.id &&
+    a.description === b.description &&
+    a.current === b.current &&
+    a.max === b.max &&
+    (a.notes ?? '') === (b.notes ?? '')
+  );
+}
+
+function sameResourceList(
+  a: readonly CombatResource[],
+  b: readonly CombatResource[],
+): boolean {
+  return a.length === b.length && a.every((res, i) => sameResource(res, b[i]));
+}
+
+function sameSpellcastingEntry(
+  a: SpellcastingEntry,
+  b: SpellcastingEntry,
+): boolean {
+  return (
+    a.id === b.id &&
+    a.ability === b.ability &&
+    (a.attackBonus ?? '') === (b.attackBonus ?? '') &&
+    a.saveDC === b.saveDC &&
+    (a.class ?? '') === (b.class ?? '') &&
+    (a.notes ?? '') === (b.notes ?? '')
+  );
+}
+
+function sameSpellcastingList(
+  a: readonly SpellcastingEntry[],
+  b: readonly SpellcastingEntry[],
+): boolean {
+  return (
+    a.length === b.length &&
+    a.every((entry, i) => sameSpellcastingEntry(entry, b[i]))
+  );
+}
+
+function sameCombatDraft(a: CombatDraft, b: CombatDraft): boolean {
+  return (
+    sameCombatStats(a.combatStats, b.combatStats) &&
+    a.exhaustion === b.exhaustion &&
+    sameHitDice(a.hitDiceUsed, b.hitDiceUsed) &&
+    sameAttackList(a.attacks, b.attacks) &&
+    sameResourceList(a.combatResources, b.combatResources) &&
+    sameSpellcastingList(a.spellcastingEntries, b.spellcastingEntries)
+  );
+}
+
+/**
+ * Нетронутая новая запись заклинателя: `ability: none` и дефолтные поля.
+ * В лист не уходит; существующие записи с такими же значениями не трогаем.
+ */
+function isUntouchedEntry(
+  entry: SpellcastingEntry,
+  existing: readonly SpellcastingEntry[],
+): boolean {
+  if (existing.some((item) => item.id === entry.id)) return false;
+  return (
+    entry.ability === 'none' &&
+    !entry.class &&
+    !entry.notes &&
+    entry.attackBonus === '+0' &&
+    entry.saveDC === 10
+  );
 }
 
 export function DndCombatSection({
@@ -115,11 +284,14 @@ export function DndCombatSection({
   manualHitDice,
   onManualHitDiceChange,
   onLongRest,
+  onResetSpellSlots,
   hideHitDice,
   hideAttacks,
+  onPersist,
 }: CombatSectionProps) {
   const idp = idPrefix ? `${idPrefix}-` : '';
-  const { updateCharacter, showEditButtons, hideNotes } = useCharacterContext();
+  const { updateCharacter, editMode, setEditMode, readOnly, hideNotes } =
+    useCharacterContext();
   const { t } = useTranslation();
 
   const exhaustionEffects = [
@@ -131,16 +303,7 @@ export function DndCombatSection({
     t('dnd.exhaustionEffect6'),
   ];
 
-  const [combatStats, setCombatStats] =
-    React.useState<CombatStats>(initialCombatStats);
-  const [isCombatStatsEditing, setIsCombatStatsEditing] = React.useState(false);
-  const [isHpEditing, setIsHpEditing] = React.useState(false);
   const [hpDelta, setHpDelta] = React.useState<string>('');
-  const [exhaustion, setExhaustion] = React.useState(initialExhaustion);
-  const [hitDiceUsed, setHitDiceUsed] =
-    React.useState<Record<string, number>>(initialHitDiceUsed);
-  const [attacks, setAttacks] = React.useState<DnDAttack[]>(initialAttacks);
-  const [isAttacksEditing, setIsAttacksEditing] = React.useState(false);
   /**
    * Черновики бонуса атаки: `<input type="number">` нельзя контролировать
    * числом, иначе «-» при вводе отрицательного значения сразу превращался
@@ -149,66 +312,83 @@ export function DndCombatSection({
   const [attackBonusDrafts, setAttackBonusDrafts] = React.useState<
     Record<string, string>
   >({});
-  const [combatResources, setCombatResources] = React.useState<
-    CombatResource[]
-  >(initialCombatResources);
-  const [isResourcesEditing, setIsResourcesEditing] = React.useState(false);
   const [newResourceDesc, setNewResourceDesc] = React.useState('');
   const [newResourceMax, setNewResourceMax] = React.useState(1);
 
-  const [spellcastingEntries, setSpellcastingEntries] = React.useState<
-    SpellcastingEntry[]
-  >(initialSpellcastingEntries);
-  const [isSpellcastingEditing, setIsSpellcastingEditing] =
-    React.useState(false);
+  const attacksSource = React.useMemo(
+    () => normalizeAttacks(initialAttacks ?? EMPTY_ATTACKS),
+    [initialAttacks],
+  );
+  const source = React.useMemo<CombatDraft>(
+    () => ({
+      combatStats: initialCombatStats,
+      exhaustion: initialExhaustion ?? 0,
+      hitDiceUsed: initialHitDiceUsed ?? EMPTY_HIT_DICE,
+      attacks: attacksSource,
+      combatResources: initialCombatResources ?? EMPTY_COMBAT_RESOURCES,
+      spellcastingEntries:
+        initialSpellcastingEntries ?? EMPTY_SPELLCASTING_ENTRIES,
+    }),
+    [
+      initialCombatStats,
+      initialExhaustion,
+      initialHitDiceUsed,
+      attacksSource,
+      initialCombatResources,
+      initialSpellcastingEntries,
+    ],
+  );
+  const { draft, setDraft, setPatch, flush } = useSectionDraft<CombatDraft>({
+    source,
+    syncKey: characterId,
+    save: (value) => {
+      // Пустые/нетронутые Add не уходят в лист; если изменений кроме них
+      // нет, запись не делается, а при выходе из правки их убирает reset.
+      const attacks = value.attacks.filter((atk) => atk.name.trim() !== '');
+      const combatResources = value.combatResources.filter(
+        (res) => res.description.trim() !== '',
+      );
+      const spellcastingEntries = value.spellcastingEntries.filter(
+        (entry) => !isUntouchedEntry(entry, source.spellcastingEntries),
+      );
+      const normalized: CombatDraft = {
+        combatStats: value.combatStats,
+        exhaustion: value.exhaustion,
+        hitDiceUsed: value.hitDiceUsed,
+        attacks,
+        combatResources,
+        spellcastingEntries,
+      };
+      if (sameCombatDraft(normalized, source)) return;
+      const patch: CombatPersistPatch = {
+        armorClass: value.combatStats.armorClass,
+        speed: value.combatStats.speed,
+        initiative: value.combatStats.initiative,
+        hitPoints: value.combatStats.hitPoints,
+        temporaryHitPoints: value.combatStats.temporaryHitPoints,
+        deathSaves: value.combatStats.deathSaves,
+        hitPointsNotes: value.combatStats.hitPointsNotes ?? '',
+        hpTracking: value.combatStats.hpTracking ?? '',
+        exhaustion: value.exhaustion,
+        hitDiceUsed: value.hitDiceUsed,
+        attacks,
+        combatResources,
+        spellcastingEntries,
+      };
+      if (onPersist) {
+        onPersist(patch);
+        return;
+      }
+      updateCharacter(characterId, patch);
+    },
+  });
 
-  // Пока открыт хотя бы один редактор, локальный черновик нельзя
-  // перетирать пропсами. Родитель передаёт `initialCombatStats` новым
-  // объектом на каждый рендер, а автосохранение соседнего поля (например,
-  // заметок HP) обновляет контекст — эффект ниже возвращал черновик к
-  // сохранённым значениям прямо во время редактирования.
-  const isAnyEditing =
-    isCombatStatsEditing ||
-    isHpEditing ||
-    isAttacksEditing ||
-    isResourcesEditing ||
-    isSpellcastingEditing;
-
-  React.useEffect(() => {
-    if (isAnyEditing) return;
-    setCombatStats(initialCombatStats);
-    setExhaustion(initialExhaustion);
-    setHitDiceUsed(initialHitDiceUsed);
-    setCombatResources(initialCombatResources);
-    setSpellcastingEntries(initialSpellcastingEntries);
-
-    const migratedAttacks = initialAttacks.map((atk) => ({
-      ...atk,
-      ability: (atk as any).ability || 'strength',
-      useProficiencyBonus:
-        (atk as any).useProficiencyBonus !== undefined
-          ? (atk as any).useProficiencyBonus
-          : true,
-      damageDice: (atk as any).damageDice || '1d6',
-      damageModifier: (atk as any).damageModifier || '+0',
-    }));
-    setAttacks(migratedAttacks);
-  }, [
-    characterId,
-    initialCombatStats,
-    initialExhaustion,
-    initialHitDiceUsed,
-    initialAttacks,
-    initialCombatResources,
-    initialSpellcastingEntries,
-    isAnyEditing,
-  ]);
-
-  React.useEffect(() => {
-    if (!isSpellcastingEditing) {
-      setSpellcastingEntries(initialSpellcastingEntries);
-    }
-  }, [initialSpellcastingEntries, isSpellcastingEditing]);
+  const combatStats = draft.combatStats;
+  const exhaustion = draft.exhaustion;
+  const hitDiceUsed = draft.hitDiceUsed;
+  const attacks = draft.attacks;
+  const combatResources = draft.combatResources;
+  const spellcastingEntries = draft.spellcastingEntries;
 
   const calculateAttackBonus = (
     ability: DnDAbility | 'none',
@@ -230,33 +410,39 @@ export function DndCombatSection({
     field: keyof DnDAttack,
     value: string | number | boolean | undefined,
   ) => {
-    setAttacks((prev) =>
-      prev.map((atk) => {
-        if (atk.id !== id) return atk;
-        return { ...atk, [field]: value } as DnDAttack;
-      }),
-    );
+    if (readOnly) return;
+    setDraft((prev) => ({
+      ...prev,
+      attacks: prev.attacks.map((atk) =>
+        atk.id === id ? ({ ...atk, [field]: value } as DnDAttack) : atk,
+      ),
+    }));
   };
 
   const addAttack = () => {
+    if (readOnly) return;
+    if (!editMode) setEditMode(true);
+    // Имя пустое: нетронутый Add не должен сохраниться как «New attack».
     const newAttack: DnDAttack = {
       id: `atk-${Date.now()}`,
-      name: t('dnd.newAttack'),
+      name: '',
       ability: 'strength',
       useProficiencyBonus: true,
       damageDice: '1d6',
       damageModifier: '+0',
       notes: '',
     };
-    const updated = [...attacks, newAttack];
-    setAttacks(updated);
-    updateCharacter(characterId, { attacks: updated });
+    setDraft((prev) => ({ ...prev, attacks: [...prev.attacks, newAttack] }));
+    // Пустой Add не ждёт паузы: save отфильтрует его и сразу очистит dirty.
+    flush();
   };
 
   const removeAttack = (id: string) => {
-    const updated = attacks.filter((a) => a.id !== id);
-    setAttacks(updated);
-    updateCharacter(characterId, { attacks: updated });
+    if (readOnly) return;
+    setDraft((prev) => ({
+      ...prev,
+      attacks: prev.attacks.filter((atk) => atk.id !== id),
+    }));
   };
 
   const dexMod = abilityModifier(stats.dexterity || 10);
@@ -303,57 +489,19 @@ export function DndCombatSection({
     return entries;
   }, [progressionData, primaryClassLevel, primaryDieSize]);
 
-  const handleSaveCombatStats = React.useCallback(() => {
-    updateCharacter(characterId, {
-      armorClass: combatStats.armorClass,
-      speed: combatStats.speed,
-      initiative: combatStats.initiative,
-    });
-    setIsCombatStatsEditing(false);
-  }, [
-    characterId,
-    combatStats.armorClass,
-    combatStats.speed,
-    combatStats.initiative,
-    updateCharacter,
-  ]);
-  const handleSaveHp = React.useCallback(() => {
-    updateCharacter(characterId, {
-      hitPoints: combatStats.hitPoints,
-      temporaryHitPoints: combatStats.temporaryHitPoints,
-    });
-    setIsHpEditing(false);
-  }, [
-    characterId,
-    combatStats.hitPoints,
-    combatStats.temporaryHitPoints,
-    updateCharacter,
-  ]);
-  const handleSaveAttacks = React.useCallback(() => {
-    updateCharacter(characterId, { attacks });
-    setIsAttacksEditing(false);
-  }, [characterId, attacks, updateCharacter]);
-  const handleSaveResources = React.useCallback(() => {
-    updateCharacter(characterId, { combatResources });
-    setIsResourcesEditing(false);
-  }, [characterId, combatResources, updateCharacter]);
-  const handleSaveSpellcasting = React.useCallback(() => {
-    updateCharacter(characterId, { spellcastingEntries });
-    setIsSpellcastingEditing(false);
-  }, [characterId, spellcastingEntries, updateCharacter]);
-
-  useSheetSave(isAnyEditing, () => {
-    if (isCombatStatsEditing) handleSaveCombatStats();
-    if (isHpEditing) handleSaveHp();
-    if (isAttacksEditing) handleSaveAttacks();
-    if (isResourcesEditing) handleSaveResources();
-    if (isSpellcastingEditing) handleSaveSpellcasting();
-  });
+  const updateCombatStats = (patch: Partial<CombatStats>) => {
+    if (readOnly) return;
+    setDraft((prev) => ({
+      ...prev,
+      combatStats: { ...prev.combatStats, ...patch },
+    }));
+  };
 
   const handleHpMath = (op: 'sub' | 'rec') => {
+    if (readOnly) return;
     const d = parseInt(hpDelta) || 0;
     if (d === 0) return;
-    const n = {
+    const next = {
       ...combatStats.hitPoints,
       current:
         op === 'sub'
@@ -363,18 +511,56 @@ export function DndCombatSection({
               combatStats.hitPoints.current + d,
             ),
     };
-    setCombatStats({ ...combatStats, hitPoints: n });
     setHpDelta('');
-    if (!isHpEditing) updateCharacter(characterId, { hitPoints: n });
+    if (editMode) {
+      setDraft((prev) => ({
+        ...prev,
+        combatStats: { ...prev.combatStats, hitPoints: next },
+      }));
+      return;
+    }
+    updateCharacter(characterId, { hitPoints: next });
+  };
+
+  const handleHpNotes = (notes: string) => {
+    if (readOnly) return;
+    if (editMode) {
+      setDraft((prev) => ({
+        ...prev,
+        combatStats: { ...prev.combatStats, hitPointsNotes: notes },
+      }));
+      return;
+    }
+    // В просмотре заметка из поповера сохраняется сразу.
+    updateCharacter(characterId, { hitPointsNotes: notes });
+  };
+
+  const handleHpTracking = (value: string) => {
+    if (readOnly) return;
+    if (editMode) {
+      setDraft((prev) => ({
+        ...prev,
+        combatStats: { ...prev.combatStats, hpTracking: value },
+      }));
+      return;
+    }
+    updateCharacter(characterId, { hpTracking: value });
   };
 
   const handleResourceCurrentChange = (id: string, delta: number) => {
-    const next = combatResources.map((r) =>
-      r.id === id
-        ? { ...r, current: Math.max(0, Math.min(r.max, r.current + delta)) }
-        : r,
+    if (readOnly) return;
+    const next = draft.combatResources.map((res) =>
+      res.id === id
+        ? {
+            ...res,
+            current: Math.max(0, Math.min(res.max, res.current + delta)),
+          }
+        : res,
     );
-    setCombatResources(next);
+    if (editMode) {
+      setPatch({ combatResources: next });
+      return;
+    }
     updateCharacter(characterId, { combatResources: next });
   };
 
@@ -383,70 +569,169 @@ export function DndCombatSection({
     field: keyof CombatResource,
     value: string | number,
   ) => {
-    setCombatResources((prev) =>
-      prev.map((r) => {
-        if (r.id !== id) return r;
+    if (readOnly) return;
+    setDraft((prev) => ({
+      ...prev,
+      combatResources: prev.combatResources.map((res) => {
+        if (res.id !== id) return res;
         if (field === 'max') {
           const newMax = clampInt(value, 0, FIELD_LIMITS.pool, 0);
-          return { ...r, max: newMax, current: Math.min(r.current, newMax) };
+          return {
+            ...res,
+            max: newMax,
+            current: Math.min(res.current, newMax),
+          };
         }
-        return { ...r, [field]: value };
+        return { ...res, [field]: value };
       }),
+    }));
+  };
+
+  const handleResourceNotes = (id: string, notes: string) => {
+    if (readOnly) return;
+    const next = draft.combatResources.map((res) =>
+      res.id === id ? { ...res, notes } : res,
     );
+    if (editMode) {
+      setPatch({ combatResources: next });
+      return;
+    }
+    updateCharacter(characterId, { combatResources: next });
   };
 
   const addResource = () => {
-    if (newResourceDesc.trim()) {
-      const next = [
-        ...combatResources,
-        {
-          id: `res-${Date.now()}`,
-          description: newResourceDesc.trim(),
-          current: newResourceMax,
-          max: newResourceMax,
-          notes: '',
-        },
-      ];
-      setCombatResources(next);
+    if (readOnly) return;
+    if (editMode) {
+      const description = newResourceDesc.trim();
+      if (!description) return;
+      setDraft((prev) => ({
+        ...prev,
+        combatResources: [
+          ...prev.combatResources,
+          {
+            id: `res-${Date.now()}`,
+            description,
+            current: newResourceMax,
+            max: newResourceMax,
+            notes: '',
+          },
+        ],
+      }));
       setNewResourceDesc('');
       setNewResourceMax(1);
+      return;
     }
+    // Просмотр: Add включает правку и добавляет пустую строку в черновик;
+    // пустой Add сразу досылается, чтобы save его отфильтровал.
+    setEditMode(true);
+    setDraft((prev) => ({
+      ...prev,
+      combatResources: [
+        ...prev.combatResources,
+        {
+          id: `res-${Date.now()}`,
+          description: '',
+          current: 1,
+          max: 1,
+          notes: '',
+        },
+      ],
+    }));
+    flush();
   };
 
   const removeResource = (id: string) => {
-    setCombatResources(combatResources.filter((r) => r.id !== id));
+    if (readOnly) return;
+    setDraft((prev) => ({
+      ...prev,
+      combatResources: prev.combatResources.filter((res) => res.id !== id),
+    }));
   };
 
   const handleDeathSaveChange = (
     type: 'successes' | 'failures',
     value: number,
   ) => {
+    if (readOnly) return;
     const clamped = Math.max(0, Math.min(3, value));
     const next = { ...combatStats.deathSaves, [type]: clamped };
-    setCombatStats({ ...combatStats, deathSaves: next });
+    if (editMode) {
+      setDraft((prev) => ({
+        ...prev,
+        combatStats: { ...prev.combatStats, deathSaves: next },
+      }));
+      return;
+    }
     updateCharacter(characterId, { deathSaves: next });
   };
 
   const resetDeathSaves = () => {
+    if (readOnly) return;
     const next = { successes: 0, failures: 0 };
-    setCombatStats({ ...combatStats, deathSaves: next });
+    if (editMode) {
+      setDraft((prev) => ({
+        ...prev,
+        combatStats: { ...prev.combatStats, deathSaves: next },
+      }));
+      return;
+    }
     updateCharacter(characterId, { deathSaves: next });
   };
 
   const handleExhaustionChange = (delta: number) => {
+    if (readOnly) return;
     const next = Math.max(0, Math.min(6, exhaustion + delta));
-    setExhaustion(next);
+    if (editMode) {
+      setPatch({ exhaustion: next });
+      return;
+    }
     updateCharacter(characterId, { exhaustion: next });
   };
 
   const handleHitDiceUse = (className: string, delta: number) => {
+    if (readOnly) return;
     const entry = hitDiceEntries.find((e) => e.className === className);
     if (!entry) return;
     const currentUsed = hitDiceUsed[className] || 0;
     const nextUsed = Math.max(0, Math.min(entry.level, currentUsed + delta));
     const next = { ...hitDiceUsed, [className]: nextUsed };
-    setHitDiceUsed(next);
+    if (editMode) {
+      setPatch({ hitDiceUsed: next });
+      return;
+    }
     updateCharacter(characterId, { hitDiceUsed: next });
+  };
+
+  const handleLongRest = () => {
+    if (readOnly) return;
+    if (!editMode) {
+      onLongRest?.();
+      return;
+    }
+    // В правке отдых меняет черновик: «Не сохранять» вернёт и хиты, и кости,
+    // и ячейки (их сброс уходит в черновик заклинаний через регистрацию).
+    const restPatch = longRestPatch({
+      level: progressionData.level,
+      hitPoints: combatStats.hitPoints,
+      temporaryHitPoints: combatStats.temporaryHitPoints,
+      deathSaves: combatStats.deathSaves,
+      hitDiceUsed,
+      exhaustion,
+    });
+    if (!restPatch.hitPoints) return;
+    setDraft((prev) => ({
+      ...prev,
+      combatStats: {
+        ...prev.combatStats,
+        hitPoints: restPatch.hitPoints ?? prev.combatStats.hitPoints,
+        temporaryHitPoints:
+          restPatch.temporaryHitPoints ?? prev.combatStats.temporaryHitPoints,
+        deathSaves: restPatch.deathSaves ?? prev.combatStats.deathSaves,
+      },
+      hitDiceUsed: restPatch.hitDiceUsed ?? prev.hitDiceUsed,
+      exhaustion: restPatch.exhaustion ?? prev.exhaustion,
+    }));
+    onResetSpellSlots?.();
   };
 
   // Формулы атаки и DC живут в `derive.ts` рядом с остальными производными:
@@ -464,44 +749,44 @@ export function DndCombatSection({
     );
   }, [spellcastingEntries]);
 
-  // Auto-recalculate spellcasting when stats or proficiency bonus change
+  // Пересчёт бонуса атаки и DC заклинаний при смене характеристик/бонуса
+  // мастерства: сервер делает то же при записи, а черновик не должен
+  // показывать устаревшие числа. Ручная правка полей не затирается, пока
+  // характеристики не изменились.
+  const spellcastingEntriesRef = React.useRef(spellcastingEntries);
   React.useEffect(() => {
-    if (isSpellcastingEditing) return;
-
-    const updated = spellcastingEntries.map((entry) => {
+    spellcastingEntriesRef.current = spellcastingEntries;
+  });
+  React.useEffect(() => {
+    const current = spellcastingEntriesRef.current;
+    let changed = false;
+    const updated = current.map((entry) => {
       if (entry.ability === 'none' || !entry.ability) return entry;
-
-      const newAttackBonus = calculateSpellAttack(entry.ability);
-      const newSaveDC = calculateSpellSaveDC(entry.ability);
-
-      if (entry.attackBonus !== newAttackBonus || entry.saveDC !== newSaveDC) {
-        return { ...entry, attackBonus: newAttackBonus, saveDC: newSaveDC };
+      const attackBonus = spellAttackBonus(
+        entry.ability,
+        stats,
+        proficiencyBonus,
+      );
+      const saveDC = spellSaveDc(entry.ability, stats, proficiencyBonus);
+      if (entry.attackBonus === attackBonus && entry.saveDC === saveDC) {
+        return entry;
       }
-      return entry;
+      changed = true;
+      return { ...entry, attackBonus, saveDC };
     });
-
-    const hasChanges = updated.some(
-      (entry, i) =>
-        entry.attackBonus !== spellcastingEntries[i].attackBonus ||
-        entry.saveDC !== spellcastingEntries[i].saveDC,
-    );
-
-    if (hasChanges) {
-      setSpellcastingEntries(updated);
-      updateCharacter(characterId, { spellcastingEntries: updated });
-    }
-    // `spellcastingEntries` в зависимостях дал бы цикл: эффект сам пишет
-    // новый массив, и он же снова его запускал. Пересчёт нужен только при
-    // смене характеристик/бонуса мастерства.
-  }, [stats, proficiencyBonus]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!changed) return;
+    setDraft((prev) => ({ ...prev, spellcastingEntries: updated }));
+  }, [stats, proficiencyBonus, setDraft]);
 
   const handleSpellcastingFieldChange = (
     id: string,
     field: keyof SpellcastingEntry,
     value: string | number,
   ) => {
-    setSpellcastingEntries((prev) =>
-      prev.map((entry) => {
+    if (readOnly) return;
+    setDraft((prev) => ({
+      ...prev,
+      spellcastingEntries: prev.spellcastingEntries.map((entry) => {
         if (entry.id !== id) return entry;
         const updated = { ...entry, [field]: value };
         if (field === 'ability' && typeof value === 'string') {
@@ -511,21 +796,46 @@ export function DndCombatSection({
         }
         return updated;
       }),
+    }));
+  };
+
+  const handleSpellcastingNotes = (id: string, notes: string) => {
+    if (readOnly) return;
+    const updated = draft.spellcastingEntries.map((entry) =>
+      entry.id === id ? { ...entry, notes } : entry,
     );
+    if (editMode) {
+      setPatch({ spellcastingEntries: updated });
+      return;
+    }
+    updateCharacter(characterId, { spellcastingEntries: updated });
   };
 
   const addSpellcastingEntry = () => {
+    if (readOnly) return;
+    if (!editMode) setEditMode(true);
     const newEntry: SpellcastingEntry = {
       id: `spellcast-${Date.now()}`,
       ability: 'none',
       attackBonus: '+0',
       saveDC: 10,
     };
-    setSpellcastingEntries([...spellcastingEntries, newEntry]);
+    setDraft((prev) => ({
+      ...prev,
+      spellcastingEntries: [...prev.spellcastingEntries, newEntry],
+    }));
+    // Нетронутая запись не ждёт паузы: save отфильтрует её и очистит dirty.
+    flush();
   };
 
   const removeSpellcastingEntry = (id: string) => {
-    setSpellcastingEntries(spellcastingEntries.filter((e) => e.id !== id));
+    if (readOnly) return;
+    setDraft((prev) => ({
+      ...prev,
+      spellcastingEntries: prev.spellcastingEntries.filter(
+        (entry) => entry.id !== id,
+      ),
+    }));
   };
 
   return (
@@ -541,22 +851,13 @@ export function DndCombatSection({
           <CardTitle className="text-muted-foreground text-10px font-bold tracking-tight uppercase">
             {t('dnd.combatStats')}
           </CardTitle>
-          {(showEditButtons || isCombatStatsEditing) && (
-            <EditSaveBar
-              saveVariant="ghost"
-              iconClassName="h-4 w-4"
-              editing={isCombatStatsEditing}
-              onEdit={() => setIsCombatStatsEditing(true)}
-              onSave={handleSaveCombatStats}
-            />
-          )}
         </CardHeader>
         <CardContent className="grid grid-cols-3 gap-4 p-4 pt-0 text-center">
           <div className="bg-background rounded-lg border p-2">
             <Label className="text-muted-foreground text-10px font-bold uppercase">
               {t('dnd.armorClass')}
             </Label>
-            {isCombatStatsEditing ? (
+            {editMode ? (
               <Input
                 type="number"
                 aria-label={t('dnd.armorClass')}
@@ -564,8 +865,7 @@ export function DndCombatSection({
                   combatStats.armorClass === 0 ? '' : combatStats.armorClass
                 }
                 onChange={(e) =>
-                  setCombatStats({
-                    ...combatStats,
+                  updateCombatStats({
                     armorClass: clampInt(e.target.value, 0, 100, 0),
                   })
                 }
@@ -582,7 +882,7 @@ export function DndCombatSection({
             <Label className="text-muted-foreground text-10px font-bold uppercase">
               {t('dnd.initiative')}
             </Label>
-            {isCombatStatsEditing ? (
+            {editMode ? (
               <Input
                 type="number"
                 aria-label={t('dnd.initiative')}
@@ -590,8 +890,7 @@ export function DndCombatSection({
                   combatStats.initiative === 0 ? '' : combatStats.initiative
                 }
                 onChange={(e) =>
-                  setCombatStats({
-                    ...combatStats,
+                  updateCombatStats({
                     initiative: clampInt(e.target.value, -100, 100, 0),
                   })
                 }
@@ -610,15 +909,13 @@ export function DndCombatSection({
             <Label className="text-muted-foreground text-10px font-bold uppercase">
               {t('dnd.speed')}
             </Label>
-            {isCombatStatsEditing ? (
+            {editMode ? (
               typeof combatStats.speed === 'string' ? (
                 <Input
                   type="text"
                   aria-label={t('dnd.speed')}
                   value={combatStats.speed}
-                  onChange={(e) =>
-                    setCombatStats({ ...combatStats, speed: e.target.value })
-                  }
+                  onChange={(e) => updateCombatStats({ speed: e.target.value })}
                   className="h-9 w-full text-center"
                 />
               ) : (
@@ -627,8 +924,7 @@ export function DndCombatSection({
                   aria-label={t('dnd.speed')}
                   value={combatStats.speed === 0 ? '' : combatStats.speed}
                   onChange={(e) =>
-                    setCombatStats({
-                      ...combatStats,
+                    updateCombatStats({
                       speed: clampInt(e.target.value, 0, 1000, 0),
                     })
                   }
@@ -668,16 +964,8 @@ export function DndCombatSection({
                   </Label>
                   <Textarea
                     defaultValue={combatStats.hitPointsNotes || ''}
-                    onBlur={(e) => {
-                      const next = {
-                        ...combatStats,
-                        hitPointsNotes: e.target.value,
-                      };
-                      setCombatStats(next);
-                      updateCharacter(characterId, {
-                        hitPointsNotes: e.target.value,
-                      });
-                    }}
+                    readOnly={readOnly}
+                    onBlur={(e) => handleHpNotes(e.target.value)}
                     placeholder={t('common.notes')}
                     className="mt-2 min-h-[100px] text-sm"
                   />
@@ -685,15 +973,6 @@ export function DndCombatSection({
               </Popover>
             )}
           </div>
-          {(showEditButtons || isHpEditing) && (
-            <EditSaveBar
-              saveVariant="ghost"
-              iconClassName="h-4 w-4"
-              editing={isHpEditing}
-              onEdit={() => setIsHpEditing(true)}
-              onSave={handleSaveHp}
-            />
-          )}
         </CardHeader>
         <CardContent className="space-y-4 p-4 pt-0">
           <div className="grid grid-cols-2 gap-4">
@@ -705,7 +984,7 @@ export function DndCombatSection({
                 <Label className="text-10px font-bold uppercase">
                   {t('dnd.maximum')}
                 </Label>
-                {isHpEditing ? (
+                {editMode ? (
                   <Input
                     type="number"
                     aria-label={t('dnd.maximum')}
@@ -715,8 +994,7 @@ export function DndCombatSection({
                         : combatStats.hitPoints.max
                     }
                     onChange={(e) =>
-                      setCombatStats({
-                        ...combatStats,
+                      updateCombatStats({
                         hitPoints: {
                           ...combatStats.hitPoints,
                           max: clampInt(
@@ -740,7 +1018,7 @@ export function DndCombatSection({
                 <Label className="text-10px font-bold uppercase">
                   {t('common.current')}
                 </Label>
-                {isHpEditing ? (
+                {editMode ? (
                   <Input
                     type="number"
                     aria-label={t('common.current')}
@@ -750,8 +1028,7 @@ export function DndCombatSection({
                         : combatStats.hitPoints.current
                     }
                     onChange={(e) =>
-                      setCombatStats({
-                        ...combatStats,
+                      updateCombatStats({
                         hitPoints: {
                           ...combatStats.hitPoints,
                           current: clampInt(
@@ -777,7 +1054,7 @@ export function DndCombatSection({
                 <Label className="text-10px font-bold uppercase">
                   {t('dnd.temp')}
                 </Label>
-                {isHpEditing ? (
+                {editMode ? (
                   <Input
                     type="number"
                     aria-label={t('dnd.temp')}
@@ -787,8 +1064,7 @@ export function DndCombatSection({
                         : combatStats.temporaryHitPoints
                     }
                     onChange={(e) =>
-                      setCombatStats({
-                        ...combatStats,
+                      updateCombatStats({
                         temporaryHitPoints: clampInt(
                           e.target.value,
                           0,
@@ -805,36 +1081,38 @@ export function DndCombatSection({
                   </div>
                 )}
               </div>
-              <div className="flex flex-col gap-2">
-                <Input
-                  type="text"
-                  inputMode="numeric"
-                  pattern="[0-9]*"
-                  placeholder="+/-"
-                  value={hpDelta}
-                  onChange={(e) => {
-                    const val = e.target.value.replace(/[^0-9]/g, '');
-                    setHpDelta(val);
-                  }}
-                  className="h-8 text-center"
-                />
-                <div className="grid grid-cols-2 gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => handleHpMath('sub')}
-                  >
-                    {t('common.damage')}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => handleHpMath('rec')}
-                  >
-                    {t('dnd.heal')}
-                  </Button>
+              {!readOnly && (
+                <div className="flex flex-col gap-2">
+                  <Input
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    placeholder="+/-"
+                    value={hpDelta}
+                    onChange={(e) => {
+                      const val = e.target.value.replace(/[^0-9]/g, '');
+                      setHpDelta(val);
+                    }}
+                    className="h-8 text-center"
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleHpMath('sub')}
+                    >
+                      {t('common.damage')}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleHpMath('rec')}
+                    >
+                      {t('dnd.heal')}
+                    </Button>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           </div>
 
@@ -844,11 +1122,8 @@ export function DndCombatSection({
             </Label>
             <Textarea
               value={combatStats.hpTracking || ''}
-              onChange={(e) => {
-                const next = { ...combatStats, hpTracking: e.target.value };
-                setCombatStats(next);
-                updateCharacter(characterId, { hpTracking: e.target.value });
-              }}
+              readOnly={readOnly}
+              onChange={(e) => handleHpTracking(e.target.value)}
               placeholder={t('dnd.trackConditions')}
               className="min-h-[80px] resize-none text-xs"
             />
@@ -861,14 +1136,16 @@ export function DndCombatSection({
           <CardTitle className="text-muted-foreground text-10px font-bold tracking-tight uppercase">
             {t('dnd.deathSavesAndExhaustion')}
           </CardTitle>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="text-10px h-6"
-            onClick={resetDeathSaves}
-          >
-            {t('dnd.reset')}
-          </Button>
+          {!readOnly && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-10px h-6"
+              onClick={resetDeathSaves}
+            >
+              {t('dnd.reset')}
+            </Button>
+          )}
         </CardHeader>
         <CardContent className="space-y-4 p-4 pt-0">
           <div className="grid grid-cols-2 gap-4">
@@ -877,19 +1154,21 @@ export function DndCombatSection({
                 {t('dnd.successes')}
               </Label>
               <div className="flex items-center gap-2">
-                <Button
-                  size="icon-xs"
-                  variant="outline"
-                  aria-label={`${t('dnd.successes')} −`}
-                  onClick={() =>
-                    handleDeathSaveChange(
-                      'successes',
-                      combatStats.deathSaves.successes - 1,
-                    )
-                  }
-                >
-                  <Minus className="h-3 w-3" />
-                </Button>
+                {!readOnly && (
+                  <Button
+                    size="icon-xs"
+                    variant="outline"
+                    aria-label={`${t('dnd.successes')} −`}
+                    onClick={() =>
+                      handleDeathSaveChange(
+                        'successes',
+                        combatStats.deathSaves.successes - 1,
+                      )
+                    }
+                  >
+                    <Minus className="h-3 w-3" />
+                  </Button>
+                )}
                 <div className="flex gap-1">
                   {[0, 1, 2].map((i) => (
                     <div
@@ -903,19 +1182,21 @@ export function DndCombatSection({
                     />
                   ))}
                 </div>
-                <Button
-                  size="icon-xs"
-                  variant="outline"
-                  aria-label={`${t('dnd.successes')} +`}
-                  onClick={() =>
-                    handleDeathSaveChange(
-                      'successes',
-                      combatStats.deathSaves.successes + 1,
-                    )
-                  }
-                >
-                  <Plus className="h-3 w-3" />
-                </Button>
+                {!readOnly && (
+                  <Button
+                    size="icon-xs"
+                    variant="outline"
+                    aria-label={`${t('dnd.successes')} +`}
+                    onClick={() =>
+                      handleDeathSaveChange(
+                        'successes',
+                        combatStats.deathSaves.successes + 1,
+                      )
+                    }
+                  >
+                    <Plus className="h-3 w-3" />
+                  </Button>
+                )}
               </div>
             </div>
             <div className="space-y-2">
@@ -923,19 +1204,21 @@ export function DndCombatSection({
                 {t('dnd.failures')}
               </Label>
               <div className="flex items-center gap-2">
-                <Button
-                  size="icon-xs"
-                  variant="outline"
-                  aria-label={`${t('dnd.failures')} −`}
-                  onClick={() =>
-                    handleDeathSaveChange(
-                      'failures',
-                      combatStats.deathSaves.failures - 1,
-                    )
-                  }
-                >
-                  <Minus className="h-3 w-3" />
-                </Button>
+                {!readOnly && (
+                  <Button
+                    size="icon-xs"
+                    variant="outline"
+                    aria-label={`${t('dnd.failures')} −`}
+                    onClick={() =>
+                      handleDeathSaveChange(
+                        'failures',
+                        combatStats.deathSaves.failures - 1,
+                      )
+                    }
+                  >
+                    <Minus className="h-3 w-3" />
+                  </Button>
+                )}
                 <div className="flex gap-1">
                   {[0, 1, 2].map((i) => (
                     <div
@@ -949,19 +1232,21 @@ export function DndCombatSection({
                     />
                   ))}
                 </div>
-                <Button
-                  size="icon-xs"
-                  variant="outline"
-                  aria-label={`${t('dnd.failures')} +`}
-                  onClick={() =>
-                    handleDeathSaveChange(
-                      'failures',
-                      combatStats.deathSaves.failures + 1,
-                    )
-                  }
-                >
-                  <Plus className="h-3 w-3" />
-                </Button>
+                {!readOnly && (
+                  <Button
+                    size="icon-xs"
+                    variant="outline"
+                    aria-label={`${t('dnd.failures')} +`}
+                    onClick={() =>
+                      handleDeathSaveChange(
+                        'failures',
+                        combatStats.deathSaves.failures + 1,
+                      )
+                    }
+                  >
+                    <Plus className="h-3 w-3" />
+                  </Button>
+                )}
               </div>
             </div>
           </div>
@@ -971,15 +1256,17 @@ export function DndCombatSection({
                 {t('dnd.exhaustion')}
               </Label>
               <div className="flex items-center gap-2">
-                <Button
-                  size="icon-xs"
-                  variant="outline"
-                  aria-label={`${t('dnd.exhaustion')}: ${t('common.decrease')}`}
-                  onClick={() => handleExhaustionChange(-1)}
-                  disabled={exhaustion <= 0}
-                >
-                  <Minus className="h-3 w-3" />
-                </Button>
+                {!readOnly && (
+                  <Button
+                    size="icon-xs"
+                    variant="outline"
+                    aria-label={`${t('dnd.exhaustion')}: ${t('common.decrease')}`}
+                    onClick={() => handleExhaustionChange(-1)}
+                    disabled={exhaustion <= 0}
+                  >
+                    <Minus className="h-3 w-3" />
+                  </Button>
+                )}
                 <span
                   className={cn(
                     'w-6 text-center text-lg font-black',
@@ -994,15 +1281,17 @@ export function DndCombatSection({
                 >
                   {exhaustion}
                 </span>
-                <Button
-                  size="icon-xs"
-                  variant="outline"
-                  aria-label={`${t('dnd.exhaustion')}: ${t('common.increase')}`}
-                  onClick={() => handleExhaustionChange(1)}
-                  disabled={exhaustion >= 6}
-                >
-                  <Plus className="h-3 w-3" />
-                </Button>
+                {!readOnly && (
+                  <Button
+                    size="icon-xs"
+                    variant="outline"
+                    aria-label={`${t('dnd.exhaustion')}: ${t('common.increase')}`}
+                    onClick={() => handleExhaustionChange(1)}
+                    disabled={exhaustion >= 6}
+                  >
+                    <Plus className="h-3 w-3" />
+                  </Button>
+                )}
               </div>
             </div>
 
@@ -1042,20 +1331,24 @@ export function DndCombatSection({
           <CardTitle className="text-muted-foreground text-10px font-bold tracking-tight uppercase">
             {t('dnd.hitDice')}
           </CardTitle>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="text-10px h-6"
-            onClick={onLongRest}
-            disabled={!onLongRest || combatStats.hitPoints.current < 1}
-            title={
-              combatStats.hitPoints.current < 1
-                ? t('dnd.longRestNeedsHp')
-                : undefined
-            }
-          >
-            {t('dnd.longRest')}
-          </Button>
+          {!readOnly && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-10px h-6"
+              onClick={handleLongRest}
+              disabled={
+                (!editMode && !onLongRest) || combatStats.hitPoints.current < 1
+              }
+              title={
+                combatStats.hitPoints.current < 1
+                  ? t('dnd.longRestNeedsHp')
+                  : undefined
+              }
+            >
+              {t('dnd.longRest')}
+            </Button>
+          )}
         </CardHeader>
         <CardContent className="space-y-3 p-4 pt-0">
           {hitDiceEntries.map((entry) => {
@@ -1075,7 +1368,8 @@ export function DndCombatSection({
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
-                  {isNpc &&
+                  {!readOnly &&
+                    isNpc &&
                     manualHitDice !== undefined &&
                     onManualHitDiceChange && (
                       <Select
@@ -1099,25 +1393,29 @@ export function DndCombatSection({
                       </Select>
                     )}
 
-                  <Button
-                    size="icon-xs"
-                    variant="outline"
-                    onClick={() => handleHitDiceUse(entry.className, 1)}
-                    disabled={remaining <= 0}
-                  >
-                    <Minus className="h-3 w-3" />
-                  </Button>
+                  {!readOnly && (
+                    <Button
+                      size="icon-xs"
+                      variant="outline"
+                      onClick={() => handleHitDiceUse(entry.className, 1)}
+                      disabled={remaining <= 0}
+                    >
+                      <Minus className="h-3 w-3" />
+                    </Button>
+                  )}
                   <span className="w-12 text-center text-sm font-black">
                     {remaining} / {entry.level}
                   </span>
-                  <Button
-                    size="icon-xs"
-                    variant="outline"
-                    onClick={() => handleHitDiceUse(entry.className, -1)}
-                    disabled={used <= 0}
-                  >
-                    <Plus className="h-3 w-3" />
-                  </Button>
+                  {!readOnly && (
+                    <Button
+                      size="icon-xs"
+                      variant="outline"
+                      onClick={() => handleHitDiceUse(entry.className, -1)}
+                      disabled={used <= 0}
+                    >
+                      <Plus className="h-3 w-3" />
+                    </Button>
+                  )}
                 </div>
               </div>
             );
@@ -1136,21 +1434,6 @@ export function DndCombatSection({
           <CardTitle className="text-muted-foreground text-10px font-bold tracking-tight uppercase">
             {t('dnd.attacksAndSpellcasting')}
           </CardTitle>
-          {(showEditButtons || isAttacksEditing || isSpellcastingEditing) && (
-            <EditSaveBar
-              saveVariant="ghost"
-              iconClassName="h-4 w-4"
-              editing={isAttacksEditing || isSpellcastingEditing}
-              onEdit={() => {
-                setIsAttacksEditing(true);
-                setIsSpellcastingEditing(true);
-              }}
-              onSave={() => {
-                handleSaveAttacks();
-                handleSaveSpellcasting();
-              }}
-            />
-          )}
         </CardHeader>
         <CardContent className="space-y-4 p-4 pt-0">
           {spellcastingEntries.map((entry) => (
@@ -1181,17 +1464,10 @@ export function DndCombatSection({
                         </Label>
                         <Textarea
                           defaultValue={entry.notes || ''}
-                          onBlur={(e) => {
-                            const updated = spellcastingEntries.map((en) =>
-                              en.id === entry.id
-                                ? { ...en, notes: e.target.value }
-                                : en,
-                            );
-                            setSpellcastingEntries(updated);
-                            updateCharacter(characterId, {
-                              spellcastingEntries: updated,
-                            });
-                          }}
+                          readOnly={readOnly}
+                          onBlur={(e) =>
+                            handleSpellcastingNotes(entry.id, e.target.value)
+                          }
                           placeholder={t('common.notes')}
                           className="mt-2 min-h-[100px] text-sm"
                         />
@@ -1202,7 +1478,7 @@ export function DndCombatSection({
                     {t('dnd.ability')}
                   </Label>
                 </div>
-                {isSpellcastingEditing ? (
+                {editMode ? (
                   <Select
                     value={entry.ability}
                     onValueChange={(v) =>
@@ -1282,7 +1558,7 @@ export function DndCombatSection({
                 <Label className="text-muted-foreground text-9px mb-1 block uppercase">
                   {t('dnd.spellcastingClass')}
                 </Label>
-                {isSpellcastingEditing ? (
+                {editMode ? (
                   <Select
                     value={entry.class ?? 'none'}
                     onValueChange={(value) =>
@@ -1315,7 +1591,7 @@ export function DndCombatSection({
                 <Label className="text-muted-foreground text-9px mb-1 block uppercase">
                   {t('dnd.atkBonus')}
                 </Label>
-                {isSpellcastingEditing ? (
+                {editMode ? (
                   <Input
                     value={entry.attackBonus}
                     onChange={(e) =>
@@ -1337,7 +1613,7 @@ export function DndCombatSection({
                 <Label className="text-muted-foreground text-9px mb-1 block uppercase">
                   {t('dnd.spellSaveDC')}
                 </Label>
-                {isSpellcastingEditing ? (
+                {editMode ? (
                   <Input
                     type="number"
                     aria-label={t('dnd.spellSaveDC')}
@@ -1358,7 +1634,7 @@ export function DndCombatSection({
                 )}
               </div>
               <div className="col-span-1 flex justify-end">
-                {isSpellcastingEditing && (
+                {editMode && !readOnly && (
                   <Button
                     variant="ghost"
                     size="icon-md"
@@ -1371,7 +1647,7 @@ export function DndCombatSection({
               </div>
             </div>
           ))}
-          {isSpellcastingEditing && (
+          {!readOnly && (
             <Button
               variant="outline"
               size="sm"
@@ -1396,12 +1672,13 @@ export function DndCombatSection({
                   <Label className="text-muted-foreground text-9px mb-1 block uppercase">
                     {t('common.name')}
                   </Label>
-                  {isAttacksEditing ? (
+                  {editMode ? (
                     <Input
                       value={atk.name}
                       onChange={(e) =>
                         handleAttackFieldChange(atk.id, 'name', e.target.value)
                       }
+                      placeholder={t('dnd.newAttack')}
                       className="h-8 text-xs"
                     />
                   ) : (
@@ -1412,7 +1689,7 @@ export function DndCombatSection({
                   <Label className="text-muted-foreground text-9px mb-1 block uppercase">
                     {t('dnd.ability')}
                   </Label>
-                  {isAttacksEditing ? (
+                  {editMode ? (
                     <Select
                       value={atk.ability || 'strength'}
                       onValueChange={(v) =>
@@ -1457,7 +1734,7 @@ export function DndCombatSection({
                     {t('dnd.proficiency')}
                   </Label>
                   <div className="flex justify-center">
-                    {isAttacksEditing ? (
+                    {editMode ? (
                       <Checkbox
                         checked={atk.useProficiencyBonus}
                         onCheckedChange={(v) =>
@@ -1480,7 +1757,7 @@ export function DndCombatSection({
                   <Label className="text-muted-foreground text-9px mb-1 block uppercase">
                     {t('dnd.atkBonus')}
                   </Label>
-                  {isAttacksEditing ? (
+                  {editMode ? (
                     <Input
                       type="number"
                       aria-label={t('dnd.atkBonus')}
@@ -1545,7 +1822,7 @@ export function DndCombatSection({
                   <Label className="text-muted-foreground text-9px mb-1 block uppercase">
                     {t('dnd.dice')}
                   </Label>
-                  {isAttacksEditing ? (
+                  {editMode ? (
                     <Select
                       value={atk.damageDice}
                       onValueChange={(v) =>
@@ -1589,7 +1866,7 @@ export function DndCombatSection({
                   <Label className="text-muted-foreground text-9px mb-1 block uppercase">
                     {t('dnd.modifier')}
                   </Label>
-                  {isAttacksEditing ? (
+                  {editMode ? (
                     <Input
                       value={atk.damageModifier}
                       onChange={(e) =>
@@ -1609,7 +1886,7 @@ export function DndCombatSection({
                   )}
                 </div>
                 <div className="col-span-1 flex justify-end">
-                  {isAttacksEditing && (
+                  {editMode && !readOnly && (
                     <Button
                       variant="ghost"
                       size="icon-md"
@@ -1625,7 +1902,7 @@ export function DndCombatSection({
                     <Label className="text-muted-foreground text-9px mb-1 block uppercase">
                       {t('dnd.damageType')}
                     </Label>
-                    {isAttacksEditing ? (
+                    {editMode ? (
                       <Select
                         value={atk.damageType ?? 'none'}
                         onValueChange={(value) =>
@@ -1663,7 +1940,7 @@ export function DndCombatSection({
                 </div>
               </div>
             ))}
-            {isAttacksEditing && (
+            {!readOnly && (
               <Button
                 variant="outline"
                 size="sm"
@@ -1682,18 +1959,9 @@ export function DndCombatSection({
           <CardTitle className="text-muted-foreground text-10px font-bold tracking-tight uppercase">
             {t('dnd.combatResources')}
           </CardTitle>
-          {(showEditButtons || isResourcesEditing) && (
-            <EditSaveBar
-              saveVariant="ghost"
-              iconClassName="h-4 w-4"
-              editing={isResourcesEditing}
-              onEdit={() => setIsResourcesEditing(true)}
-              onSave={handleSaveResources}
-            />
-          )}
         </CardHeader>
         <CardContent className="space-y-2 p-4 pt-0">
-          {combatResources.length === 0 && !isResourcesEditing && (
+          {combatResources.length === 0 && !editMode && (
             <p className="text-muted-foreground rounded-lg border border-dashed py-2 text-center text-xs italic">
               {t('dnd.noResources')}
             </p>
@@ -1703,7 +1971,7 @@ export function DndCombatSection({
               key={res.id}
               className="border-muted/20 bg-muted/10 flex items-center justify-between rounded border p-2"
             >
-              {isResourcesEditing ? (
+              {editMode ? (
                 <div className="mr-2 flex flex-1 flex-col gap-1">
                   <Input
                     value={res.description}
@@ -1782,17 +2050,10 @@ export function DndCombatSection({
                         </Label>
                         <Textarea
                           defaultValue={res.notes || ''}
-                          onBlur={(e) => {
-                            const next = combatResources.map((r) =>
-                              r.id === res.id
-                                ? { ...r, notes: e.target.value }
-                                : r,
-                            );
-                            setCombatResources(next);
-                            updateCharacter(characterId, {
-                              combatResources: next,
-                            });
-                          }}
+                          readOnly={readOnly}
+                          onBlur={(e) =>
+                            handleResourceNotes(res.id, e.target.value)
+                          }
                           placeholder={t('common.notes')}
                           className="mt-2 min-h-[100px] text-sm"
                         />
@@ -1805,26 +2066,30 @@ export function DndCombatSection({
                 </div>
               )}
               <div className="flex items-center gap-2">
-                <Button
-                  size="icon-xs"
-                  variant="outline"
-                  onClick={() => handleResourceCurrentChange(res.id, -1)}
-                  disabled={res.current <= 0}
-                >
-                  <Minus className="h-3 w-3" />
-                </Button>
+                {!readOnly && (
+                  <Button
+                    size="icon-xs"
+                    variant="outline"
+                    onClick={() => handleResourceCurrentChange(res.id, -1)}
+                    disabled={res.current <= 0}
+                  >
+                    <Minus className="h-3 w-3" />
+                  </Button>
+                )}
                 <span className="w-12 text-center text-sm font-black">
                   {res.current} / {res.max}
                 </span>
-                <Button
-                  size="icon-xs"
-                  variant="outline"
-                  onClick={() => handleResourceCurrentChange(res.id, 1)}
-                  disabled={res.current >= res.max}
-                >
-                  <Plus className="h-3 w-3" />
-                </Button>
-                {isResourcesEditing && (
+                {!readOnly && (
+                  <Button
+                    size="icon-xs"
+                    variant="outline"
+                    onClick={() => handleResourceCurrentChange(res.id, 1)}
+                    disabled={res.current >= res.max}
+                  >
+                    <Plus className="h-3 w-3" />
+                  </Button>
+                )}
+                {editMode && !readOnly && (
                   <Button
                     variant="ghost"
                     size="icon-xs"
@@ -1837,25 +2102,35 @@ export function DndCombatSection({
               </div>
             </div>
           ))}
-          {isResourcesEditing && (
+          {!readOnly && (
             <div className="flex items-center gap-2 border-t pt-2">
-              <Input
-                placeholder={t('common.resourceName')}
-                value={newResourceDesc}
-                onChange={(e) => setNewResourceDesc(e.target.value)}
-                className="h-8 flex-1 text-xs"
-              />
-              <Input
-                type="number"
-                aria-label={t('common.resourceName')}
-                value={newResourceMax === 0 ? '' : newResourceMax}
-                onChange={(e) =>
-                  setNewResourceMax(parseInt(e.target.value) || 1)
-                }
-                className="h-8 w-16 text-center text-xs"
-                min={1}
-              />
-              <Button size="sm" className="h-8" onClick={addResource}>
+              {editMode && (
+                <>
+                  <Input
+                    placeholder={t('common.resourceName')}
+                    value={newResourceDesc}
+                    onChange={(e) => setNewResourceDesc(e.target.value)}
+                    className="h-8 flex-1 text-xs"
+                  />
+                  <Input
+                    type="number"
+                    aria-label={t('common.resourceName')}
+                    value={newResourceMax === 0 ? '' : newResourceMax}
+                    onChange={(e) =>
+                      setNewResourceMax(parseInt(e.target.value) || 1)
+                    }
+                    className="h-8 w-16 text-center text-xs"
+                    min={1}
+                  />
+                </>
+              )}
+              <Button
+                size="sm"
+                className="h-8"
+                aria-label={t('common.add')}
+                title={t('common.add')}
+                onClick={addResource}
+              >
                 <Plus className="h-4 w-4" />
               </Button>
             </div>

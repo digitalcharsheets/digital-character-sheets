@@ -65,8 +65,8 @@ describe('Plugin API: поддержанные диапазоны', () => {
   });
 
   it('^ держит мажор и нижнюю границу', () => {
-    expect(isHostApiCompatible(`^1.0.0`)).toBe(host[0] === 1);
-    expect(isHostApiCompatible(`^2.0.0`)).toBe(false);
+    expect(isHostApiCompatible(`^${host[0] - 1}.0.0`)).toBe(false);
+    expect(isHostApiCompatible(`^${host[0]}.0.0`)).toBe(true);
     expect(isHostApiCompatible(`^${host[0]}.${host[1]}.${host[2]}`)).toBe(true);
     // Патч выше хоста — уже несовместимо.
     expect(isHostApiCompatible(`^${host[0]}.${host[1]}.${host[2] + 1}`)).toBe(

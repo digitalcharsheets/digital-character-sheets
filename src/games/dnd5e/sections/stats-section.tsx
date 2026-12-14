@@ -14,11 +14,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { Textarea } from '@/components/ui/textarea';
-import {
-  EditSaveBar,
-  useCharacterContext,
-  useTranslation,
-} from '@/games/plugin-host';
+import { useCharacterContext, useTranslation } from '@/games/plugin-host';
 import { cn } from '@/lib/utils';
 
 import { abilityModifier } from '../derive';
@@ -50,6 +46,7 @@ const StatBox = ({
   notes,
   onNoteChange,
   hideNotes,
+  readOnly,
 }: {
   label: string;
   value: number;
@@ -59,6 +56,7 @@ const StatBox = ({
   notes?: string;
   onNoteChange: (val: string) => void;
   hideNotes: boolean;
+  readOnly: boolean;
 }) => {
   const { t } = useTranslation();
   const modifier = abilityModifier(value);
@@ -88,6 +86,7 @@ const StatBox = ({
             </Label>
             <Textarea
               defaultValue={notes || ''}
+              readOnly={readOnly}
               onBlur={(e) => onNoteChange(e.target.value)}
               placeholder={`${t('common.addNotes')}...`}
               className="min-h-[100px] text-sm"
@@ -153,22 +152,16 @@ interface StatsSectionProps {
    * `htmlFor`/`aria-*` и селекторы визуальных тестов.
    */
   idPrefix?: string;
-  characterId: string;
   stats: DnDStats;
-  setStats: React.Dispatch<React.SetStateAction<DnDStats>>;
-  isStatsEditing: boolean;
-  setIsStatsEditing: React.Dispatch<React.SetStateAction<boolean>>;
-  handleSaveStats: () => void;
+  setStats: (next: DnDStats) => void;
+  flushStats: () => void;
   statNotes?: DnDStatNotes;
+  setStatNotes: (next: DnDStatNotes) => void;
   otherProficienciesAndLanguages: string[];
-  setOtherProficienciesAndLanguages: React.Dispatch<
-    React.SetStateAction<string[]>
-  >;
-  isOtherProficienciesEditing: boolean;
-  setIsOtherProficienciesEditing: React.Dispatch<React.SetStateAction<boolean>>;
+  setOtherProficienciesAndLanguages: (next: string[]) => void;
+  flushOtherProf: () => void;
   newProfItem: string;
   setNewProfItem: React.Dispatch<React.SetStateAction<string>>;
-  handleSaveOtherProf: () => void;
   isCompactView: boolean;
   /** Телефонная подача: только она прячет соседние секции (компакт — нет). */
   isPhoneView: boolean;
@@ -178,20 +171,16 @@ interface StatsSectionProps {
 }
 
 export function DndStatsSection({
-  characterId,
   stats,
   setStats,
-  isStatsEditing,
-  setIsStatsEditing,
-  handleSaveStats,
+  flushStats,
   statNotes,
+  setStatNotes,
   otherProficienciesAndLanguages,
   setOtherProficienciesAndLanguages,
-  isOtherProficienciesEditing,
-  setIsOtherProficienciesEditing,
+  flushOtherProf,
   newProfItem,
   setNewProfItem,
-  handleSaveOtherProf,
   isCompactView,
   isPhoneView,
   activeCompactSection,
@@ -200,10 +189,37 @@ export function DndStatsSection({
   idPrefix,
 }: StatsSectionProps) {
   const idp = idPrefix ? `${idPrefix}-` : '';
-  const { updateCharacter, showEditButtons, hideNotes } = useCharacterContext();
+  const { editMode, setEditMode, readOnly, hideNotes } = useCharacterContext();
   const { t } = useTranslation();
 
   const wisdomMod = abilityModifier(stats.wisdom);
+
+  const handleStatNoteChange = (key: keyof DnDStatNotes, value: string) => {
+    if (readOnly) return;
+    const next = { ...(statNotes || {}), [key]: value };
+    setStatNotes(next);
+    // В просмотре заметка из поповера сохраняется сразу, в правке — в черновик.
+    if (!editMode) flushStats();
+  };
+
+  const handleOtherProfAdd = () => {
+    if (readOnly) return;
+    if (editMode) {
+      const value = newProfItem.trim();
+      if (!value) return;
+      setOtherProficienciesAndLanguages([
+        ...otherProficienciesAndLanguages,
+        value,
+      ]);
+      setNewProfItem('');
+      return;
+    }
+    // Просмотр: Add включает правку и добавляет пустую строку в черновик;
+    // пустой Add сразу досылается, чтобы save его отфильтровал.
+    setEditMode(true);
+    setOtherProficienciesAndLanguages([...otherProficienciesAndLanguages, '']);
+    flushOtherProf();
+  };
 
   return (
     <div
@@ -218,15 +234,6 @@ export function DndStatsSection({
             <CardTitle className="text-muted-foreground text-10px font-bold tracking-tight uppercase">
               {t('common.characteristics')}
             </CardTitle>
-            {(showEditButtons || isStatsEditing) && (
-              <EditSaveBar
-                saveVariant="ghost"
-                iconClassName="h-4 w-4"
-                editing={isStatsEditing}
-                onEdit={() => setIsStatsEditing(true)}
-                onSave={handleSaveStats}
-              />
-            )}
           </CardHeader>
           <CardContent className="space-y-3 p-4 pt-0">
             {[
@@ -241,7 +248,7 @@ export function DndStatsSection({
                 key={key}
                 label={t(`common.${key}`)}
                 value={stats[key as keyof DnDStats]}
-                editing={isStatsEditing}
+                editing={editMode}
                 onChange={(e) =>
                   setStats({
                     ...stats,
@@ -251,11 +258,10 @@ export function DndStatsSection({
                 isCompactView={isCompactView}
                 notes={statNotes?.[key as keyof DnDStatNotes]}
                 onNoteChange={(v) =>
-                  updateCharacter(characterId, {
-                    statNotes: { ...(statNotes || {}), [key]: v },
-                  })
+                  handleStatNoteChange(key as keyof DnDStatNotes, v)
                 }
                 hideNotes={hideNotes}
+                readOnly={readOnly}
               />
             ))}
 
@@ -287,15 +293,6 @@ export function DndStatsSection({
             <CardTitle className="text-muted-foreground text-10px font-bold tracking-tight uppercase">
               {t('dnd.otherProficienciesAndLanguages')}
             </CardTitle>
-            {(showEditButtons || isOtherProficienciesEditing) && (
-              <EditSaveBar
-                saveVariant="ghost"
-                iconClassName="h-4 w-4"
-                editing={isOtherProficienciesEditing}
-                onEdit={() => setIsOtherProficienciesEditing(true)}
-                onSave={handleSaveOtherProf}
-              />
-            )}
           </CardHeader>
           <CardContent className="space-y-2 p-4 pt-0">
             {otherProficienciesAndLanguages.map((it, i) => (
@@ -303,7 +300,7 @@ export function DndStatsSection({
                 key={i}
                 className="bg-muted/10 text-10px flex justify-between rounded p-1.5"
               >
-                {isOtherProficienciesEditing ? (
+                {editMode ? (
                   <Input
                     value={it}
                     onChange={(e) => {
@@ -316,7 +313,7 @@ export function DndStatsSection({
                 ) : (
                   <span className="font-medium break-words">&bull; {it}</span>
                 )}
-                {isOtherProficienciesEditing && (
+                {editMode && !readOnly && (
                   <Button
                     variant="ghost"
                     size="icon"
@@ -334,26 +331,22 @@ export function DndStatsSection({
                 )}
               </div>
             ))}
-            {isOtherProficienciesEditing && (
+            {!readOnly && (
               <div className="flex gap-2 border-t pt-2">
-                <Input
-                  placeholder={t('dnd.newItemPlaceholder')}
-                  value={newProfItem}
-                  onChange={(e) => setNewProfItem(e.target.value)}
-                  className="text-10px h-7"
-                />
+                {editMode && (
+                  <Input
+                    placeholder={t('dnd.newItemPlaceholder')}
+                    value={newProfItem}
+                    onChange={(e) => setNewProfItem(e.target.value)}
+                    className="text-10px h-7"
+                  />
+                )}
                 <Button
                   size="sm"
                   className="h-7"
-                  onClick={() => {
-                    if (newProfItem.trim()) {
-                      setOtherProficienciesAndLanguages([
-                        ...otherProficienciesAndLanguages,
-                        newProfItem.trim(),
-                      ]);
-                      setNewProfItem('');
-                    }
-                  }}
+                  aria-label={t('common.add')}
+                  title={t('common.add')}
+                  onClick={handleOtherProfAdd}
                 >
                   <Plus className="h-3 w-3" />
                 </Button>

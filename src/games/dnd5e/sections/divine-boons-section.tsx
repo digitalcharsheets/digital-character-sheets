@@ -40,9 +40,23 @@ interface DivineBoonsSectionProps {
    */
   idPrefix?: string;
   characterId: string;
-  initialBoons: string[];
+  initialBoons?: string[];
   isCompactView: boolean;
   activeCompactSection: string;
+  /**
+   * Маршрут патча для листа компаньона: массив `companions` пишет общий
+   * черновик списка, а вложенная секция отдаёт ему свои поля.
+   */
+  onPersist?: (patch: { divineBoons: string[] }) => void;
+}
+
+const EMPTY_BOONS: string[] = [];
+
+function sameBoons(next: readonly string[], current: readonly string[]) {
+  return (
+    next.length === current.length &&
+    next.every((boon, index) => boon === current[index])
+  );
 }
 
 export function DndDivineBoonsSection({
@@ -50,32 +64,43 @@ export function DndDivineBoonsSection({
   initialBoons,
   isCompactView,
   activeCompactSection,
+  onPersist,
   idPrefix,
 }: DivineBoonsSectionProps) {
   const idp = idPrefix ? `${idPrefix}-` : '';
-  const { updateCharacter, showEditButtons } = useCharacterContext();
+  const { updateCharacter, editMode, setEditMode, readOnly } =
+    useCharacterContext();
   const { t } = useTranslation();
 
   const [isOpen, setIsOpen] = React.useState(true);
   const [isBoonsDialogOpen, setIsBoonsDialogOpen] = React.useState(false);
   const [boonToDelete, setBoonToDelete] = React.useState<number | null>(null);
+  const source = initialBoons ?? EMPTY_BOONS;
   const { draft: divineBoons, setDraft: setDivineBoons } = useSectionDraft<
     string[]
   >({
-    source: initialBoons,
+    source,
     syncKey: characterId,
-    syncOnSource: true,
-    autoRegister: false,
-    save: () => {},
+    save: (value) => {
+      // Пустые строки не уходят в лист; если только они и были добавлены,
+      // запись не делается, а при выходе из правки их убирает `discardAll`.
+      const meaningful = value.filter((boon) => boon.trim() !== '');
+      if (sameBoons(meaningful, source)) return;
+      if (onPersist) {
+        onPersist({ divineBoons: meaningful });
+        return;
+      }
+      updateCharacter(characterId, { divineBoons: meaningful });
+    },
   });
 
   const handleAddBoon = (boon: { name: string; description: string }) => {
     const boonString = boon.description
       ? `${boon.name}: ${boon.description}`
       : boon.name;
-    const updated = [...divineBoons, boonString];
-    setDivineBoons(updated);
-    updateCharacter(characterId, { divineBoons: updated });
+    // Подтверждение диалога пишется в черновик: «Не сохранять» отменит дар.
+    if (!editMode) setEditMode(true);
+    setDivineBoons((prev) => [...prev, boonString]);
   };
 
   const handleDeleteBoon = (index: number) => {
@@ -84,9 +109,7 @@ export function DndDivineBoonsSection({
 
   const confirmDeleteBoon = () => {
     if (boonToDelete !== null) {
-      const updated = divineBoons.filter((_, idx) => idx !== boonToDelete);
-      setDivineBoons(updated);
-      updateCharacter(characterId, { divineBoons: updated });
+      setDivineBoons((prev) => prev.filter((_, idx) => idx !== boonToDelete));
       setBoonToDelete(null);
     }
   };
@@ -109,7 +132,7 @@ export function DndDivineBoonsSection({
                   {t('dnd.divineBoons')}
                 </Label>
               </AccordionTrigger>
-              {showEditButtons && (
+              {!readOnly && (
                 <Button
                   data-testid="add-boon-button"
                   size="sm"
@@ -157,7 +180,7 @@ export function DndDivineBoonsSection({
                                   {boonName}
                                 </span>
                               </AccordionTrigger>
-                              {showEditButtons && (
+                              {editMode && !readOnly && (
                                 <Button
                                   variant="ghost"
                                   size="icon-xs"

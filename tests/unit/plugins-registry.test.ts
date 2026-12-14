@@ -85,7 +85,7 @@ function exampleManifest(
 ): PluginManifest {
   return {
     manifestVersion: 2,
-    pluginApi: '^1.0.0',
+    pluginApi: '^2.0.0',
     id: 'example',
     gameId: 'exampleGame',
     shortCode: 'example',
@@ -104,7 +104,7 @@ function exampleManifest(
       name: { en: 'Example game', ru: 'Пример игры' },
       description: { en: 'Fixture game', ru: 'Фиктивная игра' },
     },
-    dependencies: { host: '^1.0.0', plugins: {} },
+    dependencies: { host: '^2.0.0', plugins: {} },
     entry: { module: 'index.ts#exampleModule' },
     sheet: {
       mode: 'custom',
@@ -496,7 +496,7 @@ describe('ошибки манифеста ловятся при генераци
     const errors = validateCollection([
       {
         dirName: 'example',
-        manifest: exampleManifest({ pluginApi: '^2.0.0' }),
+        manifest: exampleManifest({ pluginApi: '^1.0.0' }),
       },
     ]).join('\n');
     expect(errors).toContain('pluginApi');

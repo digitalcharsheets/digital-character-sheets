@@ -2,6 +2,7 @@
 
 import { ReactNode, useMemo } from 'react';
 
+import { SheetSaveRegistryProvider } from '@/components/sheets/sheet-save-registry';
 import { useViewportFlags } from '@/hooks/use-viewport-flags';
 import type { SharePermissions } from '@/lib/share-permissions';
 import type { Character } from '@/lib/types';
@@ -57,7 +58,6 @@ export function SharedCharacterProvider({
       isTabletScreen,
       toggleCompactView: () => undefined,
       hasUnsavedChanges: false,
-      setHasUnsavedChanges: () => undefined,
       refreshCharacters: async (): Promise<RefreshResult> => 'skipped',
       // Гостевой лист не перечитывается: сессии нет, ссылка отдаёт одну версию.
       refreshCharacter: async (): Promise<RefreshResult> => 'skipped',
@@ -65,8 +65,8 @@ export function SharedCharacterProvider({
       // открыть диалог «Заметки», но закрыть подписи к предметам и ресурсам.
       hideNotes: !permissions.sheetNotes,
       setHideNotes: () => undefined,
-      showEditButtons: false,
-      setShowEditButtons: () => undefined,
+      editMode: false,
+      setEditMode: () => undefined,
       readOnly: true,
       shareAccess: permissions,
       flushSaves: async () => undefined,
@@ -81,7 +81,7 @@ export function SharedCharacterProvider({
 
   return (
     <CharacterContext.Provider value={value}>
-      {children}
+      <SheetSaveRegistryProvider>{children}</SheetSaveRegistryProvider>
     </CharacterContext.Provider>
   );
 }

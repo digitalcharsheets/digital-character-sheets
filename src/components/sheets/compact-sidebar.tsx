@@ -5,14 +5,18 @@ import { useState } from 'react';
 
 import {
   BookText,
+  Check,
   Eye,
   EyeOff,
   Pencil,
-  PencilLine,
   Scale,
   Scroll,
 } from 'lucide-react';
 
+import {
+  SheetUnsavedDialog,
+  useEditModeControl,
+} from '@/components/sheets/sheet-edit-mode';
 import { Button } from '@/components/ui/button';
 import {
   Tooltip,
@@ -62,8 +66,15 @@ export function CompactSidebar({
   onJournalClick,
 }: CompactSidebarProps) {
   const { t, tUnsafe } = useTranslation();
-  const { hideNotes, setHideNotes, showEditButtons, setShowEditButtons } =
-    useCharacterContext();
+  const { hideNotes, setHideNotes } = useCharacterContext();
+  const {
+    editMode,
+    toggleEditMode,
+    pendingExit,
+    confirmSave,
+    confirmDiscard,
+    stay,
+  } = useEditModeControl();
   const [isHouseRulesDialogOpen, setIsHouseRulesDialogOpen] = useState(false);
 
   const uiSlots = useGameUiSlots(resolveCharacterSystemId(character));
@@ -203,29 +214,25 @@ export function CompactSidebar({
             <Tooltip delayDuration={0}>
               <TooltipTrigger asChild>
                 <Button
-                  variant={showEditButtons ? 'secondary' : 'ghost'}
-                  onClick={() => setShowEditButtons(!showEditButtons)}
-                  aria-label={
-                    showEditButtons
-                      ? t('common.hideEditButtons')
-                      : t('common.showEditButtons')
-                  }
+                  variant={editMode ? 'secondary' : 'ghost'}
+                  data-testid="edit-mode-toggle"
+                  // Как и в шапке: не размываем поле до решения в диалоге.
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={toggleEditMode}
+                  aria-label={editMode ? t('common.done') : t('common.edit')}
+                  aria-pressed={editMode}
                   className="w-full"
                   size="icon"
                 >
-                  {showEditButtons ? (
-                    <Pencil className="h-5 w-5" />
+                  {editMode ? (
+                    <Check className="h-5 w-5" />
                   ) : (
-                    <PencilLine className="h-5 w-5" />
+                    <Pencil className="h-5 w-5" />
                   )}
                 </Button>
               </TooltipTrigger>
               <TooltipContent side="right">
-                <p>
-                  {showEditButtons
-                    ? t('common.hideEditButtons')
-                    : t('common.showEditButtons')}
-                </p>
+                <p>{editMode ? t('common.done') : t('common.edit')}</p>
               </TooltipContent>
             </Tooltip>
           </>
@@ -244,6 +251,12 @@ export function CompactSidebar({
           />
         )}
       </nav>
+      <SheetUnsavedDialog
+        open={pendingExit}
+        onSave={confirmSave}
+        onDiscard={confirmDiscard}
+        onStay={stay}
+      />
     </TooltipProvider>
   );
 }

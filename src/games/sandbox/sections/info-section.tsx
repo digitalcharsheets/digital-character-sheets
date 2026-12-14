@@ -17,85 +17,63 @@ import { SectionCard, type SandboxSectionProps } from '../kit';
 
 /**
  * ─── PATTERN: SECTION SAVE (P02) ──────────────────────────────────────────
- * Секция «Персонаж»: три текстовых поля, собственный Edit/Save и черновик,
- * который не уходит в лист до сохранения. Ровно так же устроены остальные
- * секции макета, поэтому лист может сохранить всё открытое через `saveAll`,
- * не зная, что внутри.
+ * Секция «Персонаж»: три текстовых поля и черновик, который уходит в лист
+ * сам — по паузе, на blur и при выходе из правки. Ровно так же устроены
+ * остальные секции макета, поэтому лист может дослать всё открытое через
+ * `saveAll`, не зная, что внутри.
  *
+ * Правка общая на лист (`editMode` из контекста), своих кнопок у секции нет.
  * `readOnly`, а не `disabled`: поле остаётся фокусируемым и читаемым
  * скринридером, но менять его в просмотре нельзя.
  */
-export function InfoSection({
-  character,
-  showEditButtons,
-  onEditingChange,
-}: SandboxSectionProps) {
-  const { updateCharacter } = useCharacterContext();
+export function InfoSection({ character }: SandboxSectionProps) {
+  const { updateCharacter, editMode } = useCharacterContext();
   const { t } = useTranslation();
-  const [editing, setEditing] = React.useState(false);
   const lockedOrigin = isCreationFieldLocked(character, 'origin');
   const lockedRole = isCreationFieldLocked(character, 'role');
-  const stopEditing = () => {
-    setEditing(false);
-    onEditingChange?.(false);
-  };
-  const {
-    draft,
-    setPatch,
-    save: saveDraft,
-  } = useSectionDraft({
+  const { draft, setPatch } = useSectionDraft({
+    // Весь лист как источник: save пишет только три своих поля, а пустой
+    // черновик синхронизируется с любым обновлением листа.
     source: character,
     syncKey: character.id,
-    autoRegister: editing,
     save: (value) => {
-      updateCharacter(character.id, {
-        rank: value.rank.trim(),
-        origin: value.origin.trim(),
-        role: value.role.trim(),
-      });
-      stopEditing();
+      const rank = value.rank.trim();
+      const origin = value.origin.trim();
+      const role = value.role.trim();
+      if (
+        rank === character.rank &&
+        origin === character.origin &&
+        role === character.role
+      ) {
+        return;
+      }
+      updateCharacter(character.id, { rank, origin, role });
     },
   });
 
-  const startEditing = () => {
-    setEditing(true);
-    onEditingChange?.(true);
-  };
-
-  const save = () => {
-    saveDraft();
-  };
-
   return (
-    <SectionCard
-      title={t('sandbox.infoSection')}
-      editing={editing}
-      onEdit={startEditing}
-      onSave={save}
-      showEditButtons={showEditButtons}
-      testId="sandbox-info"
-    >
+    <SectionCard title={t('sandbox.infoSection')} testId="sandbox-info">
       <div className="grid gap-3 sm:grid-cols-3">
         <Field
           id="sandbox-rank"
           label={t('sandbox.rank')}
-          value={editing ? draft.rank : character.rank}
-          readOnly={!editing}
+          value={editMode ? draft.rank : character.rank}
+          readOnly={!editMode}
           onChange={(rank) => setPatch({ rank })}
         />
         <Field
           id="sandbox-origin"
           label={t('sandbox.origin')}
-          value={editing ? draft.origin : character.origin}
-          readOnly={!editing || lockedOrigin}
+          value={editMode ? draft.origin : character.origin}
+          readOnly={!editMode || lockedOrigin}
           locked={lockedOrigin}
           onChange={(origin) => setPatch({ origin })}
         />
         <Field
           id="sandbox-role"
           label={t('sandbox.role')}
-          value={editing ? draft.role : character.role}
-          readOnly={!editing || lockedRole}
+          value={editMode ? draft.role : character.role}
+          readOnly={!editMode || lockedRole}
           locked={lockedRole}
           onChange={(role) => setPatch({ role })}
         />

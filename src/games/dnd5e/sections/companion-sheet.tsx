@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 
-import { Edit, Save, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -11,16 +11,17 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
   useCharacterContext,
-  useSheetSave,
+  useSectionDraft,
   useTranslation,
 } from '@/games/plugin-host';
 
 import { savingThrowValue, skillValue } from '../derive';
+import type { ProgressionData } from '../progression-rules';
 import { longRestPatch } from '../rest';
-import type { DnDCompanion, DnDSavingThrow, DnDSkill } from '../types';
+import type { DnDAlly, DnDCompanion, DnDSavingThrow, DnDSkill } from '../types';
 import { DndAttunementSection } from './attunement-section';
 import { DndCharacterInfoSection } from './character-info-section';
-import { DndCombatSection } from './combat-section';
+import { DndCombatSection, type CombatStats } from './combat-section';
 import { DndDivineBoonsSection } from './divine-boons-section';
 import { DndInventorySection } from './inventory-section';
 import { DndNarrativeSection } from './narrative-section';
@@ -180,54 +181,146 @@ const SECTION_LABELS: Record<string, string> = {
   hitDice: 'dnd.hitDice',
 };
 
+const EMPTY_STRINGS: string[] = [];
+const EMPTY_STAT_NOTES: NonNullable<DnDCompanion['statNotes']> = {};
+const EMPTY_COMPANION_CURRENCY = { cp: 0, sp: 0, gp: 0, pp: 0, ep: 0 };
+
+function sameStringArray(
+  next: readonly string[],
+  current: readonly string[],
+): boolean {
+  return (
+    next.length === current.length &&
+    next.every((item, index) => item === current[index])
+  );
+}
+
+/** Новый спутник: пустое имя, остальное — дефолты листа NPC. */
+export function createEmptyCompanion(): DnDCompanion {
+  return {
+    id: `comp-${Date.now()}`,
+    name: '',
+    type: '',
+    size: '',
+    armorClass: 10,
+    initiative: 0,
+    speed: '30',
+    proficiencyBonus: '+2',
+    stats: {
+      strength: 10,
+      dexterity: 10,
+      constitution: 10,
+      intelligence: 10,
+      wisdom: 10,
+      charisma: 10,
+    },
+    skills: [],
+    hitPoints: { current: 10, max: 10 },
+    actions: [],
+    features: [],
+    characterClass: 'NPC',
+    level: 1,
+    experiencePoints: 0,
+    hitDice: '1d8',
+    showStats: true,
+    showCombat: true,
+    showAttacks: true,
+    showInventory: true,
+    showSpells: false,
+    showNarrative: false,
+    showInfo: false,
+    showProgression: false,
+    showDivineBoons: false,
+    showHitDice: true,
+  };
+}
+
+/**
+ * Поля спутника, которыми управляет сам лист спутника (имя/тип/размер,
+ * видимость секций, прогрессия, характеристики, спасброски, навыки и прочие
+ * владения), живут в общем черновике списка компаньонов. Вложенные секции
+ * (бой, заклинания, инвентарь, повествование, информация, дары) держат свои
+ * черновики и в правке отдают патчи сюда через `onPersist` — поэтому запись
+ * в лист всегда одна и не затирает соседние правки.
+ */
 interface CompanionSheetProps {
   companion: DnDCompanion;
-  onUpdate: (updates: Partial<DnDCompanion>) => void;
+  /** Спутника ещё нет в листе: он добавлен в черновик и не сохранялся. */
+  isNew: boolean;
+  /** Изменить общий черновик списка компаньонов (без немедленной записи). */
+  onPatch: (patch: Record<string, unknown>) => void;
+  /** Изменить черновик и сразу дослать его (патч вложенной секции). */
+  onPersist: (patch: Record<string, unknown>) => void;
+  /** Дослать общий черновик списка (быстрое действие в просмотре). */
+  onFlush: () => void;
   onDelete: () => void;
-  isEditing: boolean;
-  onToggleEdit: () => void;
 }
 
 export function CompanionSheet({
   companion,
-  onUpdate,
+  isNew,
+  onPatch,
+  onPersist,
+  onFlush,
   onDelete,
-  isEditing,
-  onToggleEdit,
 }: CompanionSheetProps) {
   const { t } = useTranslation();
-  const { showEditButtons } = useCharacterContext();
+  const { editMode, readOnly } = useCharacterContext();
+  const companionId = `companion-${companion.id}`;
 
-  const [isProgressionEditing, setIsProgressionEditing] = React.useState(false);
-  const [isStatsEditing, setIsStatsEditing] = React.useState(false);
-  const [isSavesEditing, setIsSavesEditing] = React.useState(false);
-  const [isSkillsEditing, setIsSkillsEditing] = React.useState(false);
-  const [isOtherProficienciesEditing, setIsOtherProficienciesEditing] =
-    React.useState(false);
-
-  const [progressionData, setProgressionData] = React.useState({
-    characterClass: companion.characterClass || companion.type || 'NPC',
-    level: companion.level || 1,
-    experiencePoints: companion.experiencePoints || 0,
-    isMulticlass: companion.isMulticlass || false,
-    multiclasses: companion.multiclasses || [],
-  });
   const [expToCount, setExpToCount] = React.useState(0);
+  const [newProfItem, setNewProfItem] = React.useState('');
+  const spellSlotsResetRef = React.useRef<(() => void) | null>(null);
+  const registerSpellSlotsReset = React.useCallback(
+    (reset: (() => void) | null) => {
+      spellSlotsResetRef.current = reset;
+    },
+    [],
+  );
 
-  const [stats, setStats] = React.useState(companion.stats);
-  const [savingThrows, setSavingThrows] = React.useState<DnDSavingThrow[]>(
+  /**
+   * Патч собственных полей спутника. Пока у нового спутника нет имени, он
+   * всё ещё нетронутый Add: `save` его отфильтрует, поэтому сразу досылаем
+   * черновик, чтобы не поднимать диалог «не сохранять» на пустом.
+   */
+  const patchOwn = (patch: Record<string, unknown>) => {
+    onPatch(patch);
+    const name = typeof patch.name === 'string' ? patch.name : companion.name;
+    if (isNew && name.trim() === '') onFlush();
+  };
+
+  const progressionData = React.useMemo<ProgressionData>(
+    () => ({
+      characterClass: companion.characterClass || companion.type || 'NPC',
+      level: companion.level || 1,
+      experiencePoints: companion.experiencePoints || 0,
+      isMulticlass: companion.isMulticlass || false,
+      multiclasses: companion.multiclasses || [],
+    }),
+    [
+      companion.characterClass,
+      companion.type,
+      companion.level,
+      companion.experiencePoints,
+      companion.isMulticlass,
+      companion.multiclasses,
+    ],
+  );
+
+  const stats = companion.stats;
+  const statNotes = companion.statNotes ?? EMPTY_STAT_NOTES;
+  const savingThrows =
     companion.savingThrows && companion.savingThrows.length > 0
       ? companion.savingThrows
-      : DEFAULT_SAVING_THROWS,
-  );
-  const [skills, setSkills] = React.useState(
+      : DEFAULT_SAVING_THROWS;
+  const skills =
     companion.skills && companion.skills.length > 0
       ? companion.skills
-      : DEFAULT_SKILLS,
+      : DEFAULT_SKILLS;
+  const otherProfSource = React.useMemo(
+    () => companion.otherProficienciesAndLanguages ?? EMPTY_STRINGS,
+    [companion.otherProficienciesAndLanguages],
   );
-  const [otherProficienciesAndLanguages, setOtherProficienciesAndLanguages] =
-    React.useState<string[]>(companion.otherProficienciesAndLanguages || []);
-  const [newProfItem, setNewProfItem] = React.useState('');
 
   const profBonus = parseInt(
     companion.proficiencyBonus?.replace('+', '') || '2',
@@ -235,56 +328,79 @@ export function CompanionSheet({
 
   // Формулы — общие с листом персонажа: вторая копия в компоненте давала
   // экспертизу в 3× мастерства и теряла ручную поправку спасбросков.
-  const calculatedSkills = React.useMemo(() => {
-    return skills.map((skill) =>
-      isSkillsEditing
-        ? skill
-        : { ...skill, value: skillValue(skill, stats, profBonus) },
-    );
-  }, [skills, stats, profBonus, isSkillsEditing]);
+  const calculatedSkills = React.useMemo(
+    () =>
+      skills.map((skill) => ({
+        ...skill,
+        value: skillValue(skill, stats, profBonus),
+      })),
+    [skills, stats, profBonus],
+  );
 
   const passivePerception =
     10 + (calculatedSkills.find((s) => s.name === 'perception')?.value || 0);
 
-  const calculatedSavingThrows = React.useMemo(() => {
-    return savingThrows.map((st) => ({
-      ...st,
-      value: savingThrowValue(st, stats, profBonus),
-    }));
-  }, [savingThrows, stats, profBonus]);
-
-  const handleSaveProgression = React.useCallback(() => {
-    onUpdate({ ...progressionData });
-    setIsProgressionEditing(false);
-  }, [progressionData, onUpdate]);
-
-  // Опыт компаньона сохраняется сразу, как и у основного персонажа.
-  const handlePersistExperience = React.useCallback(
-    (experiencePoints: number, level: number) => {
-      onUpdate({ experiencePoints, level });
-    },
-    [onUpdate],
+  const calculatedSavingThrows = React.useMemo(
+    () =>
+      savingThrows.map((st) => ({
+        ...st,
+        value: savingThrowValue(st, stats, profBonus),
+      })),
+    [savingThrows, stats, profBonus],
   );
 
-  const handleSaveStats = React.useCallback(() => {
-    onUpdate({ stats });
-    setIsStatsEditing(false);
-  }, [stats, onUpdate]);
+  const setProgressionData = (next: ProgressionData) => {
+    patchOwn({
+      characterClass: next.characterClass,
+      level: next.level,
+      experiencePoints: next.experiencePoints,
+      isMulticlass: next.isMulticlass,
+      multiclasses: next.multiclasses,
+    });
+  };
 
-  const handleSaveSaves = React.useCallback(() => {
-    onUpdate({ savingThrows: calculatedSavingThrows });
-    setIsSavesEditing(false);
-  }, [calculatedSavingThrows, onUpdate]);
+  const setStats = (next: DnDCompanion['stats']) => {
+    patchOwn({ stats: next });
+  };
 
-  const handleSaveSkills = React.useCallback(() => {
-    onUpdate({ skills: calculatedSkills });
-    setIsSkillsEditing(false);
-  }, [calculatedSkills, onUpdate]);
+  const setStatNotes = (next: NonNullable<DnDCompanion['statNotes']>) => {
+    patchOwn({ statNotes: next });
+  };
 
-  const handleSaveOtherProf = React.useCallback(() => {
-    onUpdate({ otherProficienciesAndLanguages });
-    setIsOtherProficienciesEditing(false);
-  }, [otherProficienciesAndLanguages, onUpdate]);
+  // Владения и ручные поправки сохраняем уже пересчитанными — так же, как
+  // основной лист: сервер пересчитает их и сам, но файл остаётся согласованным.
+  const setSavingThrows = (next: DnDSavingThrow[]) => {
+    patchOwn({
+      savingThrows: next.map((st) => ({
+        ...st,
+        value: savingThrowValue(st, stats, profBonus),
+      })),
+    });
+  };
+
+  const setSkills = (next: DnDSkill[]) => {
+    patchOwn({
+      skills: next.map((skill) => ({
+        ...skill,
+        value: skillValue(skill, stats, profBonus),
+      })),
+    });
+  };
+
+  // Прочие владения — отдельный черновик: пустой Add в просмотре не должен
+  // уходить в общий патч списка, а заполненная строка — теряться.
+  const otherProfDraft = useSectionDraft<string[]>({
+    source: otherProfSource,
+    syncKey: companionId,
+    save: (value) => {
+      const meaningful = value.filter((item) => item.trim() !== '');
+      if (sameStringArray(meaningful, otherProfSource)) return;
+      onPersist({ otherProficienciesAndLanguages: meaningful });
+    },
+  });
+  const otherProficienciesAndLanguages = otherProfDraft.draft;
+  const setOtherProficienciesAndLanguages = (next: string[]) =>
+    otherProfDraft.setDraft(next);
 
   const show = {
     stats: companion.showStats ?? true,
@@ -299,13 +415,14 @@ export function CompanionSheet({
     hitDice: companion.showHitDice ?? true,
   };
 
-  const combatStats = React.useMemo(
+  const combatStats = React.useMemo<CombatStats>(
     () => ({
       armorClass: companion.armorClass,
       // Скорость спутника в схеме — строка (shortString): «5 ft, fly 60 ft».
       // parseInt здесь терял хвост и отдавал секции число, из-за чего PUT
       // отклонялся валидацией как «speed: expected string, received number».
       speed: companion.speed ?? '30',
+      initiative: companion.initiative ?? 0,
       hitPoints: companion.hitPoints || { current: 10, max: 10 },
       temporaryHitPoints: companion.temporaryHitPoints || 0,
       deathSaves: companion.deathSaves || { successes: 0, failures: 0 },
@@ -315,6 +432,7 @@ export function CompanionSheet({
     [
       companion.armorClass,
       companion.speed,
+      companion.initiative,
       companion.hitPoints,
       companion.temporaryHitPoints,
       companion.deathSaves,
@@ -323,55 +441,132 @@ export function CompanionSheet({
     ],
   );
 
-  const stableEmptyArray = React.useMemo(() => [], []);
-  const stableEmptyObject = React.useMemo(() => ({}), []);
+  const headerData = React.useMemo(
+    () => ({
+      background: companion.background || '',
+      race: companion.race || companion.type || '',
+      alignment: companion.alignment || '',
+      age: companion.age || '',
+      eyes: companion.eyes || '',
+      skin: companion.skin || '',
+      height: companion.height || '',
+      weight: companion.weight || '',
+      hair: companion.hair || '',
+      backstory: companion.backstory || '',
+      notes: companion.notes || '',
+    }),
+    [
+      companion.background,
+      companion.race,
+      companion.type,
+      companion.alignment,
+      companion.age,
+      companion.eyes,
+      companion.skin,
+      companion.height,
+      companion.weight,
+      companion.hair,
+      companion.backstory,
+      companion.notes,
+    ],
+  );
+
+  // Схема спутника — looseObject: старые/ручные правки могли сохранить
+  // сокровища, символ и союзников, поэтому отдаём их секции повествования.
+  const companionNarrative = companion as DnDCompanion & {
+    treasure?: string;
+    symbol?: string;
+    allies?: DnDAlly[];
+  };
+  const narrativeData = React.useMemo(
+    () => ({
+      personalityTraits: companion.personalityTraits || [],
+      ideals: companion.ideals || [],
+      bonds: companion.bonds || [],
+      flaws: companion.flaws || [],
+      featuresAndTraits: companion.featuresAndTraits || [],
+      divineBoons: [],
+      treasure: companionNarrative.treasure,
+      symbol: companionNarrative.symbol,
+      allies: companionNarrative.allies,
+    }),
+    [
+      companion.personalityTraits,
+      companion.ideals,
+      companion.bonds,
+      companion.flaws,
+      companion.featuresAndTraits,
+      companionNarrative.treasure,
+      companionNarrative.symbol,
+      companionNarrative.allies,
+    ],
+  );
+
+  const currencySource = React.useMemo(
+    () => companion.currency ?? EMPTY_COMPANION_CURRENCY,
+    [companion.currency],
+  );
 
   const toggleVisibility = (key: keyof typeof show) => {
+    if (readOnly) return;
     const fieldKey =
       `show${key.charAt(0).toUpperCase() + key.slice(1)}` as keyof DnDCompanion;
-    onUpdate({ [fieldKey]: !show[key] });
+    patchOwn({ [fieldKey]: !show[key] });
   };
 
-  // Хостовый «сохранить всё» (история, гостевая ссылка, уход со страницы)
-  // должен забрать и открытые редакторы спутника; дочерние секции
-  // регистрируются в том же реестре сами.
-  useSheetSave(
-    isProgressionEditing ||
-      isStatsEditing ||
-      isSavesEditing ||
-      isSkillsEditing ||
-      isOtherProficienciesEditing,
-    () => {
-      if (isProgressionEditing) handleSaveProgression();
-      if (isStatsEditing) handleSaveStats();
-      if (isSavesEditing) handleSaveSaves();
-      if (isSkillsEditing) handleSaveSkills();
-      if (isOtherProficienciesEditing) handleSaveOtherProf();
-    },
-  );
+  const handleLongRest = () => {
+    const patch = longRestPatch(companion);
+    if (Object.keys(patch).length === 0) return;
+    // Просмотр: отдых — быстрое действие, запись уходит сразу (патч + flush).
+    onPersist(patch);
+  };
+
+  const handleResetSpellSlots = () => {
+    if (spellSlotsResetRef.current) {
+      spellSlotsResetRef.current();
+      return;
+    }
+    // Секция заклинаний скрыта: сбрасываем ячейки в общем черновике.
+    if (!companion.spellSlots) return;
+    const reset = Object.fromEntries(
+      Object.entries(companion.spellSlots).map(([level, slot]) => [
+        Number(level),
+        { max: slot.max, current: slot.max },
+      ]),
+    );
+    onPatch({ spellSlots: reset });
+  };
+
+  const handleManualHitDiceChange = (value: string) => {
+    if (editMode) {
+      onPatch({ hitDice: value });
+      return;
+    }
+    onPersist({ hitDice: value });
+  };
 
   return (
     <Card className="border-2 p-6">
       <CardHeader className="mb-6 flex flex-col justify-between gap-4 border-b p-0 pb-4 md:flex-row md:items-center">
         <div className="flex-1">
-          {isEditing ? (
+          {editMode ? (
             <div className="space-y-2">
               <Input
                 value={companion.name}
-                onChange={(e) => onUpdate({ name: e.target.value })}
+                onChange={(e) => patchOwn({ name: e.target.value })}
                 className="h-10 w-full text-xl font-bold"
                 placeholder={t('dnd.companionNamePlaceholder')}
               />
               <div className="flex gap-2">
                 <Input
                   value={companion.type}
-                  onChange={(e) => onUpdate({ type: e.target.value })}
+                  onChange={(e) => patchOwn({ type: e.target.value })}
                   className="h-8 flex-1 text-sm"
                   placeholder={t('dnd.companionTypePlaceholder')}
                 />
                 <Input
                   value={companion.size}
-                  onChange={(e) => onUpdate({ size: e.target.value })}
+                  onChange={(e) => patchOwn({ size: e.target.value })}
                   className="h-8 flex-1 text-sm"
                   placeholder={t('dnd.companionSizePlaceholder')}
                 />
@@ -393,33 +588,21 @@ export function CompanionSheet({
           )}
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          {(showEditButtons || isEditing) && (
+          {editMode && !readOnly && (
             <Button
-              data-testid={isEditing ? 'save-button' : 'edit-button'}
-              aria-label={isEditing ? t('common.save') : t('common.edit')}
+              variant="ghost"
               size="icon-md"
-              variant={isEditing ? 'default' : 'outline'}
-              onClick={onToggleEdit}
+              className="text-destructive-soft-foreground hover:bg-destructive/10"
+              aria-label={t('common.delete')}
+              onClick={onDelete}
             >
-              {isEditing ? (
-                <Save className="h-4 w-4" />
-              ) : (
-                <Edit className="h-4 w-4" />
-              )}
+              <Trash2 className="h-4 w-4" />
             </Button>
           )}
-          <Button
-            variant="ghost"
-            size="icon-md"
-            className="text-destructive-soft-foreground hover:bg-destructive/10"
-            onClick={onDelete}
-          >
-            <Trash2 className="h-4 w-4" />
-          </Button>
         </div>
       </CardHeader>
 
-      {isEditing && (
+      {editMode && (
         <div className="bg-muted/30 mb-6 flex flex-wrap gap-4 rounded-lg border p-4">
           <Label className="mb-1 w-full text-xs font-bold uppercase">
             {t('dnd.showSections')}
@@ -451,48 +634,34 @@ export function CompanionSheet({
           <div className="flex flex-col items-stretch gap-6 md:flex-row">
             {show.progression && (
               <DndProgressionSection
-                idPrefix={`companion-${companion.id}`}
+                idPrefix={companionId}
                 progressionData={progressionData}
                 setProgressionData={setProgressionData}
+                flushProgression={onFlush}
                 expToCount={expToCount}
                 setExpToCount={setExpToCount}
-                isProgressionEditing={isProgressionEditing}
-                setIsProgressionEditing={setIsProgressionEditing}
-                handleSaveProgression={handleSaveProgression}
                 stats={stats}
-                onPersistExperience={handlePersistExperience}
-                onPersistProgression={(patch) => onUpdate(patch)}
               />
             )}
 
             {show.divineBoons && (
               <DndDivineBoonsSection
-                idPrefix={`companion-${companion.id}`}
-                characterId={`companion-${companion.id}`}
-                initialBoons={companion.divineBoons || []}
+                idPrefix={companionId}
+                characterId={companionId}
+                initialBoons={companion.divineBoons}
                 isCompactView={false}
                 activeCompactSection=""
+                onPersist={onPersist}
               />
             )}
 
             {show.info && (
               <DndCharacterInfoSection
-                idPrefix={`companion-${companion.id}`}
-                characterId={`companion-${companion.id}`}
+                idPrefix={companionId}
+                characterId={companionId}
                 initialName={companion.name}
-                initialHeaderData={{
-                  background: companion.background || '',
-                  race: companion.race || companion.type || '',
-                  alignment: companion.alignment || '',
-                  age: companion.age || '',
-                  eyes: companion.eyes || '',
-                  skin: companion.skin || '',
-                  height: companion.height || '',
-                  weight: companion.weight || '',
-                  hair: companion.hair || '',
-                  backstory: companion.backstory || '',
-                  notes: companion.notes || '',
-                }}
+                initialHeaderData={headerData}
+                onPersist={onPersist}
               />
             )}
           </div>
@@ -500,23 +669,19 @@ export function CompanionSheet({
           <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-12">
             {show.stats && (
               <DndStatsSection
-                idPrefix={`companion-${companion.id}`}
-                characterId={`companion-${companion.id}`}
+                idPrefix={companionId}
                 stats={stats}
                 setStats={setStats}
-                isStatsEditing={isStatsEditing}
-                setIsStatsEditing={setIsStatsEditing}
-                handleSaveStats={handleSaveStats}
-                statNotes={companion.statNotes}
+                flushStats={onFlush}
+                statNotes={statNotes}
+                setStatNotes={setStatNotes}
                 otherProficienciesAndLanguages={otherProficienciesAndLanguages}
                 setOtherProficienciesAndLanguages={
                   setOtherProficienciesAndLanguages
                 }
-                isOtherProficienciesEditing={isOtherProficienciesEditing}
-                setIsOtherProficienciesEditing={setIsOtherProficienciesEditing}
+                flushOtherProf={otherProfDraft.flush}
                 newProfItem={newProfItem}
                 setNewProfItem={setNewProfItem}
-                handleSaveOtherProf={handleSaveOtherProf}
                 isCompactView={false}
                 isPhoneView={false}
                 activeCompactSection=""
@@ -527,19 +692,14 @@ export function CompanionSheet({
 
             {show.stats && (
               <DndSavesSkillsSection
-                idPrefix={`companion-${companion.id}`}
-                characterId={`companion-${companion.id}`}
+                idPrefix={companionId}
                 savingThrows={savingThrows}
                 setSavingThrows={setSavingThrows}
-                isSavesEditing={isSavesEditing}
-                setIsSavesEditing={setIsSavesEditing}
-                handleSaveSaves={handleSaveSaves}
+                flushSaves={onFlush}
                 calculatedSavingThrows={calculatedSavingThrows}
                 skills={skills}
                 setSkills={setSkills}
-                isSkillsEditing={isSkillsEditing}
-                setIsSkillsEditing={setIsSkillsEditing}
-                handleSaveSkills={handleSaveSkills}
+                flushSkills={onFlush}
                 calculatedSkills={calculatedSkills}
                 isCompactView={false}
                 isPhoneView={false}
@@ -550,22 +710,15 @@ export function CompanionSheet({
 
             {show.combat && (
               <DndCombatSection
-                idPrefix={`companion-${companion.id}`}
+                idPrefix={companionId}
                 key={`combat-${companion.id}`}
-                characterId={`companion-${companion.id}`}
-                initialCombatStats={{
-                  ...combatStats,
-                  initiative: companion.initiative ?? 0,
-                }}
-                initialExhaustion={companion.exhaustion || 0}
-                initialHitDiceUsed={companion.hitDiceUsed ?? stableEmptyObject}
-                initialAttacks={companion.attacks ?? stableEmptyArray}
-                initialCombatResources={
-                  companion.combatResources ?? stableEmptyArray
-                }
-                initialSpellcastingEntries={
-                  companion.spellcastingEntries ?? stableEmptyArray
-                }
+                characterId={companionId}
+                initialCombatStats={combatStats}
+                initialExhaustion={companion.exhaustion ?? 0}
+                initialHitDiceUsed={companion.hitDiceUsed}
+                initialAttacks={companion.attacks}
+                initialCombatResources={companion.combatResources}
+                initialSpellcastingEntries={companion.spellcastingEntries}
                 stats={stats}
                 proficiencyBonus={profBonus}
                 progressionData={progressionData}
@@ -573,49 +726,39 @@ export function CompanionSheet({
                 isPhoneView={false}
                 activeCompactSection=""
                 manualHitDice={companion.hitDice || 'None'}
-                onManualHitDiceChange={(value) => onUpdate({ hitDice: value })}
-                onLongRest={() => onUpdate(longRestPatch(companion))}
+                onManualHitDiceChange={handleManualHitDiceChange}
+                onLongRest={handleLongRest}
+                onResetSpellSlots={handleResetSpellSlots}
                 hideAttacks={!show.attacks}
                 hideHitDice={!show.hitDice}
+                onPersist={onPersist}
               />
             )}
 
             <div className="space-y-6 md:col-span-3">
               {show.narrative && (
                 <DndNarrativeSection
-                  idPrefix={`companion-${companion.id}`}
-                  characterId={`companion-${companion.id}`}
-                  initialData={{
-                    personalityTraits: companion.personalityTraits || [],
-                    ideals: companion.ideals || [],
-                    bonds: companion.bonds || [],
-                    flaws: companion.flaws || [],
-                    featuresAndTraits: companion.featuresAndTraits || [],
-                    divineBoons: [],
-                  }}
+                  idPrefix={companionId}
+                  characterId={companionId}
+                  initialData={narrativeData}
+                  onPersist={onPersist}
                 />
               )}
 
               {show.inventory && (
                 <>
                   <DndAttunementSection
-                    idPrefix={`companion-${companion.id}`}
-                    characterId={`companion-${companion.id}`}
-                    initialItems={companion.attunementItems || []}
+                    idPrefix={companionId}
+                    characterId={companionId}
+                    initialItems={companion.attunementItems}
+                    onPersist={onPersist}
                   />
                   <DndInventorySection
-                    idPrefix={`companion-${companion.id}`}
-                    characterId={`companion-${companion.id}`}
-                    initialCurrency={
-                      companion.currency || {
-                        cp: 0,
-                        sp: 0,
-                        ep: 0,
-                        gp: 0,
-                        pp: 0,
-                      }
-                    }
-                    initialEquipment={companion.equipment || []}
+                    idPrefix={companionId}
+                    characterId={companionId}
+                    initialCurrency={currencySource}
+                    initialEquipment={companion.equipment}
+                    onPersist={onPersist}
                   />
                 </>
               )}
@@ -624,13 +767,15 @@ export function CompanionSheet({
 
           {show.spells && (
             <DndSpellsSection
-              idPrefix={`companion-${companion.id}`}
-              characterId={`companion-${companion.id}`}
-              initialSpells={companion.spells || []}
+              idPrefix={companionId}
+              characterId={companionId}
+              initialSpells={companion.spells}
               initialSpellSlots={companion.spellSlots}
               isCompactView={false}
               isPhoneView={false}
               activeCompactSection=""
+              onPersist={onPersist}
+              registerSpellSlotsReset={registerSpellSlotsReset}
             />
           )}
         </div>

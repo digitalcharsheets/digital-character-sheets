@@ -44,8 +44,8 @@ import {
   SortableItem,
   SortableRows,
   useCharacterContext,
+  useSectionDraft,
   useSheetCollapse,
-  useSheetSave,
   useTranslation,
 } from '@/games/plugin-host';
 import { CarrySummary } from '@/games/shared/carry-summary';
@@ -69,13 +69,14 @@ import {
   BodyPart,
   MeleeWeapon,
   RangedWeapon,
+  type DarkHeresyEquipment,
   type DH1Character,
+  type InventoryItem,
 } from '../types';
 import { clampThrones, collectMonthlyIncome } from '../wealth';
 import { CustomResourceCounter } from './custom-resource-counter';
-import { EditSaveButton } from './dh-ui-helpers';
 
-const defaultEquipment = {
+const defaultEquipment: DarkHeresyEquipment = {
   armor: {
     Head: null,
     'Right arm': null,
@@ -86,6 +87,33 @@ const defaultEquipment = {
   },
   weapons: { melee: [], ranged: [] },
 };
+
+/** Стабильные пустые значения для нормализованного `source` черновика. */
+const NO_INVENTORY: InventoryItem[] = [];
+const NO_CARRY: NonNullable<DH1Character['carry']> = {};
+const DEFAULT_WEALTH: NonNullable<DH1Character['wealth']> = {
+  throneGelt: 0,
+  monthlyIncome: 0,
+  notes: '',
+};
+
+/**
+ * Один черновик на всю секцию: оборудование, богатство, инвентарь и заметка
+ * о грузе. Поля разные, но правятся в одной секции и уходят одним патчем;
+ * иначе последовательные сохранения из устаревшего снимка затирали бы друг
+ * друга.
+ */
+type EquipmentSectionDraft = {
+  equipment: DarkHeresyEquipment;
+  wealth: NonNullable<DH1Character['wealth']>;
+  inventory: InventoryItem[];
+  carry: NonNullable<DH1Character['carry']>;
+};
+
+/** Одинаковые ли элементы по ссылкам — признак того, что патч ничего не меняет. */
+function sameRefs<T>(a: readonly T[], b: readonly T[]): boolean {
+  return a.length === b.length && a.every((item, index) => item === b[index]);
+}
 
 const ARMOR_TYPES = [
   'Primitive',
@@ -209,7 +237,6 @@ interface EquipmentInventorySectionProps {
   /** Телефонная подача: только она прячет соседние секции (компакт — нет). */
   isPhoneView: boolean;
   activeCompactSection: string;
-  onEditingChange?: (val: boolean) => void;
 }
 
 export function EquipmentInventorySection({
@@ -217,126 +244,123 @@ export function EquipmentInventorySection({
   isCompactView,
   isPhoneView,
   activeCompactSection,
-  onEditingChange,
 }: EquipmentInventorySectionProps) {
-  const { updateCharacter, hideNotes, showEditButtons, readOnly } =
+  const { updateCharacter, editMode, setEditMode, hideNotes, readOnly } =
     useCharacterContext();
   const { t } = useTranslation();
 
-  const [isWealthEditing, setIsWealthEditing] = React.useState(false);
-  const [isArmorEditing, setIsArmorEditing] = React.useState(false);
-  const [isMeleeWeaponsEditing, setIsMeleeWeaponsEditing] =
-    React.useState(false);
-  const [isRangedWeaponsEditing, setIsRangedWeaponsEditing] =
-    React.useState(false);
   // Новый элемент рендерится только в раскрытом «Не экипировано»:
   // после добавления раскрываем нужный аккордеон, иначе клик по кнопке
   // выглядит как «ничего не произошло».
   const [openWeaponSlot, setOpenWeaponSlot] = React.useState<
     'melee' | 'ranged' | null
   >(null);
-  const [isInventoryEditing, setIsInventoryEditing] = React.useState(false);
   const [isEquipmentSectionOpen, setIsEquipmentSectionOpen] =
     useSheetCollapse('equipment-section');
   const [isInventorySectionOpen, setIsInventorySectionOpen] =
     useSheetCollapse('inventory-section');
   const [isArmorExpanded, setIsArmorExpanded] = React.useState(false);
-
-  const [editableWealth, setEditableWealth] = React.useState({
-    throneGelt: character.wealth?.throneGelt ?? 0,
-    monthlyIncome: character.wealth?.monthlyIncome ?? 0,
-    notes: character.wealth?.notes ?? '',
-  });
-  const [editableEquipment, setEditableEquipment] = React.useState(
-    character.equipment ?? defaultEquipment,
-  );
-  const [editableInventory, setEditableInventory] = React.useState(
-    character.inventory ?? [],
-  );
   const [newInventoryItem, setNewInventoryItem] = React.useState('');
 
-  const handleSaveWealth = React.useCallback(() => {
-    updateCharacter(character.id, { wealth: editableWealth });
-    setIsWealthEditing(false);
-  }, [character.id, editableWealth, updateCharacter]);
-  const isAnyEditing =
-    isWealthEditing ||
-    isArmorEditing ||
-    isMeleeWeaponsEditing ||
-    isRangedWeaponsEditing ||
-    isInventoryEditing;
+  const source = React.useMemo<EquipmentSectionDraft>(() => {
+    const stored = character.equipment;
+    return {
+      equipment: stored
+        ? {
+            armor: stored.armor ?? defaultEquipment.armor,
+            weapons: {
+              melee: stored.weapons?.melee ?? [],
+              ranged: stored.weapons?.ranged ?? [],
+            },
+          }
+        : defaultEquipment,
+      wealth: character.wealth ?? DEFAULT_WEALTH,
+      inventory: character.inventory ?? NO_INVENTORY,
+      carry: character.carry ?? NO_CARRY,
+    };
+  }, [
+    character.equipment,
+    character.wealth,
+    character.inventory,
+    character.carry,
+  ]);
+
+  const draft = useSectionDraft<EquipmentSectionDraft>({
+    source,
+    syncKey: character.id,
+    save: (value) => {
+      // Пустые строки оружия и предметов — нетронутые Add: в файл они не
+      // уходят. Если после фильтра всё совпало с серверным снимком, патч не
+      // отправляем и считаем сохранение успешным.
+      const equipment: DarkHeresyEquipment = {
+        armor: value.equipment.armor,
+        weapons: {
+          melee: value.equipment.weapons.melee.filter(
+            (weapon) => weapon.name.trim() !== '',
+          ),
+          ranged: value.equipment.weapons.ranged.filter(
+            (weapon) => weapon.name.trim() !== '',
+          ),
+        },
+      };
+      const inventory = value.inventory.filter(
+        (item) => item.name.trim() !== '',
+      );
+      const equipmentChanged =
+        equipment.armor !== source.equipment.armor ||
+        !sameRefs(equipment.weapons.melee, source.equipment.weapons.melee) ||
+        !sameRefs(equipment.weapons.ranged, source.equipment.weapons.ranged);
+      const wealthChanged = value.wealth !== source.wealth;
+      const inventoryChanged = !sameRefs(inventory, source.inventory);
+      const carryChanged = value.carry !== source.carry;
+      if (
+        !equipmentChanged &&
+        !wealthChanged &&
+        !inventoryChanged &&
+        !carryChanged
+      ) {
+        return;
+      }
+      // Пишем только изменившиеся поля: иначе правка инвентаря отправляла бы
+      // устаревший снимок оборудования и затирала чужие изменения.
+      const patch: Partial<DH1Character> = {};
+      if (equipmentChanged) patch.equipment = equipment;
+      if (wealthChanged) patch.wealth = value.wealth;
+      if (inventoryChanged) patch.inventory = inventory;
+      if (carryChanged) patch.carry = value.carry;
+      updateCharacter(character.id, patch);
+    },
+  });
 
   /**
-   * Свежий снимок оборудования в `editableEquipment` перед правкой.
-   *
-   * Без него переключение «Экипировано» в режиме просмотра терялось: снимок
-   * оставался от монтирования секции, и сохранение писало старые флаги.
-   * Если другая секция уже правится, снимок не берём — иначе пропадут её
-   * несохранённые изменения.
+   * Просмотр: быстрое действие уходит на сервер сразу (через flush, чтобы не
+   * ждать паузы автосохранения). Правка: копится в черновике.
    */
-  const beginEquipmentEditing = (open: () => void) => {
-    if (!isAnyEditing) {
-      setEditableEquipment(
-        JSON.parse(JSON.stringify(character.equipment ?? defaultEquipment)),
-      );
-    }
-    open();
+  const commit = (
+    updater: (prev: EquipmentSectionDraft) => EquipmentSectionDraft,
+  ) => {
+    draft.setDraft(updater);
+    if (!editMode) draft.flush();
   };
 
-  const handleSaveArmor = React.useCallback(() => {
-    const base = character.equipment ?? defaultEquipment;
-    updateCharacter(character.id, {
-      equipment: { ...base, armor: editableEquipment.armor },
-    });
-    setIsArmorEditing(false);
-  }, [character.id, character.equipment, editableEquipment, updateCharacter]);
-  const handleSaveMeleeWeapons = React.useCallback(() => {
-    const base = character.equipment ?? defaultEquipment;
-    updateCharacter(character.id, {
-      equipment: {
-        ...base,
-        weapons: {
-          ...(base.weapons ?? defaultEquipment.weapons),
-          melee: editableEquipment.weapons?.melee ?? [],
-        },
-      },
-    });
-    setIsMeleeWeaponsEditing(false);
-  }, [character.id, character.equipment, editableEquipment, updateCharacter]);
-  const handleSaveRangedWeapons = React.useCallback(() => {
-    const base = character.equipment ?? defaultEquipment;
-    updateCharacter(character.id, {
-      equipment: {
-        ...base,
-        weapons: {
-          ...(base.weapons ?? defaultEquipment.weapons),
-          ranged: editableEquipment.weapons?.ranged ?? [],
-        },
-      },
-    });
-    setIsRangedWeaponsEditing(false);
-  }, [character.id, character.equipment, editableEquipment, updateCharacter]);
+  /** Любая правка оборудования идёт через общий черновик секции. */
+  const updateEquipment = (
+    updater: (prev: DarkHeresyEquipment) => DarkHeresyEquipment,
+  ) => {
+    if (readOnly) return;
+    commit((prev) => ({ ...prev, equipment: updater(prev.equipment) }));
+  };
+
   /** Общая часть: видимый список оружия -> сгруппированный массив. */
   const applyWeaponMove = (
     kind: 'melee' | 'ranged',
     next: ReturnType<typeof reorderWeaponGroup>,
   ) => {
     if (!next) return;
-    const editing =
-      kind === 'melee' ? isMeleeWeaponsEditing : isRangedWeaponsEditing;
-    if (editing) {
-      setEditableEquipment((prev) => ({
-        ...prev,
-        weapons: { ...prev.weapons, [kind]: next },
-      }));
-      return;
-    }
-    updateCharacter(character.id, {
-      equipment: {
-        ...character.equipment,
-        weapons: { ...character.equipment.weapons, [kind]: next },
-      },
-    });
+    updateEquipment((prev) => ({
+      ...prev,
+      weapons: { ...prev.weapons, [kind]: next },
+    }));
   };
 
   const reorderMeleeWeapons = (from: number, to: number) =>
@@ -351,70 +375,24 @@ export function EquipmentInventorySection({
       reorderWeaponGroup(rangedWeaponsAll, rangedWeaponVisible, from, to),
     );
 
-  const handleSaveInventory = React.useCallback(() => {
-    updateCharacter(character.id, { inventory: editableInventory });
-    setIsInventoryEditing(false);
-  }, [character.id, editableInventory, updateCharacter]);
-
   /**
-   * Порядок предметов — часть листа: в правке копится в `editableInventory`,
-   * в просмотре сразу уходит в очередь сохранений (D7).
+   * Порядок предметов — часть листа: в правке копится в черновике, в
+   * просмотре сразу уходит на сервер.
    */
   const reorderInventory = (from: number, to: number) => {
-    if (isInventoryEditing) {
-      setEditableInventory((prev) => moveItem(prev, from, to));
-      return;
-    }
-    updateCharacter(character.id, {
-      inventory: moveItem(character.inventory ?? [], from, to),
-    });
+    if (readOnly) return;
+    commit((prev) => ({
+      ...prev,
+      inventory: moveItem(prev.inventory, from, to),
+    }));
   };
-
-  React.useEffect(() => {
-    onEditingChange?.(isAnyEditing);
-  }, [isAnyEditing, onEditingChange]);
-
-  // Сохранение всех секций сразу собирает оборудование одним патчем:
-  // последовательные вызовы handleSave* писали бы каждый свою версию
-  // от одного и того же снимка и затирали бы друг друга.
-  useSheetSave(
-    isArmorEditing ||
-      isMeleeWeaponsEditing ||
-      isRangedWeaponsEditing ||
-      isWealthEditing ||
-      isInventoryEditing,
-    () => {
-      if (isArmorEditing || isMeleeWeaponsEditing || isRangedWeaponsEditing) {
-        const base = character.equipment ?? defaultEquipment;
-        updateCharacter(character.id, {
-          equipment: {
-            ...base,
-            armor: isArmorEditing ? editableEquipment.armor : base.armor,
-            weapons: {
-              melee: isMeleeWeaponsEditing
-                ? (editableEquipment.weapons?.melee ?? [])
-                : (base.weapons?.melee ?? []),
-              ranged: isRangedWeaponsEditing
-                ? (editableEquipment.weapons?.ranged ?? [])
-                : (base.weapons?.ranged ?? []),
-            },
-          },
-        });
-        setIsArmorEditing(false);
-        setIsMeleeWeaponsEditing(false);
-        setIsRangedWeaponsEditing(false);
-      }
-      if (isWealthEditing) handleSaveWealth();
-      if (isInventoryEditing) handleSaveInventory();
-    },
-  );
 
   const handleArmorChange = (
     part: BodyPart,
     field: keyof ArmorPiece,
     value: string,
   ) => {
-    setEditableEquipment((prev) => {
+    updateEquipment((prev) => {
       const newArmor = { ...prev.armor };
       const currentPiece = newArmor[part]
         ? { ...newArmor[part]! }
@@ -433,7 +411,7 @@ export function EquipmentInventorySection({
     field: keyof Omit<MeleeWeapon, 'id'>,
     value: string | boolean,
   ) => {
-    setEditableEquipment((prev) => ({
+    updateEquipment((prev) => ({
       ...prev,
       weapons: {
         ...prev.weapons,
@@ -451,10 +429,76 @@ export function EquipmentInventorySection({
       },
     }));
   };
+
+  /** Заметка к оружию: в правке — в черновик (blur досылает), в просмотре — сразу. */
+  const setMeleeNotes = (weaponId: string, notes: string) => {
+    if (readOnly) return;
+    commit((prev) => ({
+      ...prev,
+      equipment: {
+        ...prev.equipment,
+        weapons: {
+          ...prev.equipment.weapons,
+          melee: prev.equipment.weapons.melee.map((w) =>
+            w.id === weaponId ? { ...w, notes } : w,
+          ),
+        },
+      },
+    }));
+  };
+
+  const setRangedNotes = (weaponId: string, notes: string) => {
+    if (readOnly) return;
+    commit((prev) => ({
+      ...prev,
+      equipment: {
+        ...prev.equipment,
+        weapons: {
+          ...prev.equipment.weapons,
+          ranged: prev.equipment.weapons.ranged.map((w) =>
+            w.id === weaponId ? { ...w, notes } : w,
+          ),
+        },
+      },
+    }));
+  };
+
+  const setMeleeEquipped = (weaponId: string, equipped: boolean) => {
+    if (readOnly) return;
+    updateEquipment((prev) => ({
+      ...prev,
+      weapons: {
+        ...prev.weapons,
+        melee: prev.weapons.melee.map((w) =>
+          w.id === weaponId ? { ...w, equipped } : w,
+        ),
+      },
+    }));
+  };
+
+  const setRangedEquipped = (weaponId: string, equipped: boolean) => {
+    if (readOnly) return;
+    updateEquipment((prev) => ({
+      ...prev,
+      weapons: {
+        ...prev.weapons,
+        ranged: prev.weapons.ranged.map((w) =>
+          w.id === weaponId ? { ...w, equipped } : w,
+        ),
+      },
+    }));
+  };
+
+  /**
+   * Add оружия: в просмотре кнопка включает правку и кладёт в черновик
+   * пустую строку (пустое имя не уйдёт в файл, пока его не заполнят).
+   */
   const addMeleeWeapon = () => {
+    if (readOnly) return;
+    if (!editMode) setEditMode(true);
     const newWeapon: MeleeWeapon = {
       id: `melee-${Date.now()}`,
-      name: t('dh1.newMeleeWeapon'),
+      name: '',
       type: '',
       range: '',
       penetration: '',
@@ -463,21 +507,24 @@ export function EquipmentInventorySection({
       notes: '',
       equipped: false,
     };
-    setEditableEquipment((prev) => ({
+    updateEquipment((prev) => ({
       ...prev,
       weapons: {
         ...prev.weapons,
-        melee: [...(prev.weapons.melee ?? []), newWeapon],
+        melee: [...prev.weapons.melee, newWeapon],
       },
     }));
+    // Пустую строку save отфильтрует и сразу очистит dirty; reset уберёт её
+    // при выходе, поэтому быстрый «Готово» не поднимет диалог.
+    draft.flush();
     setOpenWeaponSlot('melee');
   };
   const removeMeleeWeapon = (weaponId: string) => {
-    setEditableEquipment((prev) => ({
+    updateEquipment((prev) => ({
       ...prev,
       weapons: {
         ...prev.weapons,
-        melee: (prev.weapons.melee ?? []).filter((w) => w.id !== weaponId),
+        melee: prev.weapons.melee.filter((w) => w.id !== weaponId),
       },
     }));
   };
@@ -487,7 +534,7 @@ export function EquipmentInventorySection({
     field: keyof Omit<RangedWeapon, 'id'>,
     value: string | number | boolean,
   ) => {
-    setEditableEquipment((prev) => ({
+    updateEquipment((prev) => ({
       ...prev,
       weapons: {
         ...prev.weapons,
@@ -507,9 +554,11 @@ export function EquipmentInventorySection({
     }));
   };
   const addRangedWeapon = () => {
+    if (readOnly) return;
+    if (!editMode) setEditMode(true);
     const newWeapon: RangedWeapon = {
       id: `ranged-${Date.now()}`,
-      name: t('dh1.newRangedWeapon'),
+      name: '',
       type: '',
       range: '',
       rof: '',
@@ -521,39 +570,107 @@ export function EquipmentInventorySection({
       notes: '',
       equipped: false,
     };
-    setEditableEquipment((prev) => ({
+    updateEquipment((prev) => ({
       ...prev,
       weapons: {
         ...prev.weapons,
-        ranged: [...(prev.weapons.ranged ?? []), newWeapon],
+        ranged: [...prev.weapons.ranged, newWeapon],
       },
     }));
+    draft.flush();
     setOpenWeaponSlot('ranged');
   };
   const removeRangedWeapon = (weaponId: string) => {
-    setEditableEquipment((prev) => ({
+    updateEquipment((prev) => ({
       ...prev,
       weapons: {
         ...prev.weapons,
-        ranged: (prev.weapons.ranged ?? []).filter((w) => w.id !== weaponId),
+        ranged: prev.weapons.ranged.filter((w) => w.id !== weaponId),
       },
     }));
   };
 
+  const updateInventoryItem = (id: string, patch: Partial<InventoryItem>) => {
+    if (readOnly) return;
+    commit((prev) => ({
+      ...prev,
+      inventory: prev.inventory.map((item) =>
+        item.id === id ? { ...item, ...patch } : item,
+      ),
+    }));
+  };
+
+  const removeInventoryItem = (id: string) => {
+    if (readOnly) return;
+    commit((prev) => ({
+      ...prev,
+      inventory: prev.inventory.filter((item) => item.id !== id),
+    }));
+  };
+
+  /** Форма добавления в правке: пишет в черновик, пустое имя игнорирует. */
   const addInventoryItem = () => {
     if (newInventoryItem.trim() !== '') {
-      setEditableInventory([
-        ...editableInventory,
+      const item: InventoryItem = {
+        id: `new-inv-${Date.now()}`,
+        name: newInventoryItem.trim(),
+        status: 'default',
+        notes: '',
+        quantity: 1,
+      };
+      commit((prev) => ({ ...prev, inventory: [...prev.inventory, item] }));
+      setNewInventoryItem('');
+    }
+  };
+
+  /** Add в просмотре: включает правку и кладёт в черновик пустую строку. */
+  const addEmptyInventoryItem = () => {
+    if (readOnly) return;
+    if (!editMode) setEditMode(true);
+    commit((prev) => ({
+      ...prev,
+      inventory: [
+        ...prev.inventory,
         {
           id: `new-inv-${Date.now()}`,
-          name: newInventoryItem,
+          name: '',
           status: 'default',
           notes: '',
           quantity: 1,
         },
-      ]);
-      setNewInventoryItem('');
-    }
+      ],
+    }));
+    // Пустая строка не копит dirty: save её отфильтрует, reset уберёт.
+    draft.flush();
+  };
+
+  const setWealthField = (
+    field: 'throneGelt' | 'monthlyIncome',
+    raw: string,
+  ) => {
+    draft.setDraft((prev) => ({
+      ...prev,
+      wealth: { ...prev.wealth, [field]: clampThrones(raw) },
+    }));
+  };
+
+  const setWealthNotes = (notes: string) => {
+    if (readOnly) return;
+    commit((prev) => ({ ...prev, wealth: { ...prev.wealth, notes } }));
+  };
+
+  /** Получить жалование — быстрое действие: в просмотре сразу, в правке в черновик. */
+  const collectSalary = () => {
+    if (readOnly) return;
+    commit((prev) => ({
+      ...prev,
+      wealth: collectMonthlyIncome(prev.wealth),
+    }));
+  };
+
+  const setCarryNotes = (notes: string) => {
+    if (readOnly) return;
+    commit((prev) => ({ ...prev, carry: { ...prev.carry, notes } }));
   };
 
   const bodyParts: BodyPart[] = [
@@ -614,23 +731,12 @@ export function EquipmentInventorySection({
     { value: 'Master-Crafted', label: t('dh1.armorQualityMasterCrafted') },
   ];
 
-  // Каждая ветка берёт свой источник: правка одного вида оружия не должна
-  // подменять отображение соседнего (иначе переключение в просмотре теряется).
-  const storedEquipment = character.equipment ?? defaultEquipment;
-  const currentEquipment = {
-    armor: isArmorEditing ? editableEquipment.armor : storedEquipment.armor,
-    weapons: {
-      melee: isMeleeWeaponsEditing
-        ? (editableEquipment.weapons?.melee ?? [])
-        : (storedEquipment.weapons?.melee ?? []),
-      ranged: isRangedWeaponsEditing
-        ? (editableEquipment.weapons?.ranged ?? [])
-        : (storedEquipment.weapons?.ranged ?? []),
-    },
-  };
-  const currentInventory = isInventoryEditing
-    ? editableInventory
-    : (character.inventory ?? []);
+  // Всё отображение и производные (вес, цена) считаются от черновика секции:
+  // так правка и быстрые действия видны сразу, а сохранение уходит одним
+  // патчем из актуального снимка.
+  const currentEquipment = draft.draft.equipment;
+  const currentInventory = draft.draft.inventory;
+  const currentWealth = draft.draft.wealth;
   const inventoryIds = currentInventory.map((item) => item.id);
   const inventoryLabels = Object.fromEntries(
     currentInventory.map((item) => [item.id, item.name]),
@@ -797,15 +903,6 @@ export function EquipmentInventorySection({
                         )}
                       </div>
                     </CollapsibleTrigger>
-                    {(showEditButtons || isArmorEditing) && (
-                      <EditSaveButton
-                        editing={isArmorEditing}
-                        onEdit={() =>
-                          beginEquipmentEditing(() => setIsArmorEditing(true))
-                        }
-                        onSave={handleSaveArmor}
-                      />
-                    )}
                   </div>
                   <CollapsibleContent
                     forceMount={!isPhoneView ? true : undefined}
@@ -823,7 +920,7 @@ export function EquipmentInventorySection({
                               {translatedName} ({bodyPartLocations[part]})
                             </h5>
                             <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
-                              {isArmorEditing ? (
+                              {editMode ? (
                                 <>
                                   <div className="space-y-1">
                                     <Label>{t('dh1.armorAp')}</Label>
@@ -1006,7 +1103,7 @@ export function EquipmentInventorySection({
                 }
               >
                 <div className="space-y-4" data-testid="melee-weapons">
-                  {isMeleeWeaponsEditing && (
+                  {!readOnly && (
                     <Button
                       data-testid="add-melee-weapon"
                       onClick={addMeleeWeapon}
@@ -1023,17 +1120,6 @@ export function EquipmentInventorySection({
                       <h4 className="text-lg font-semibold">
                         {t('dh1.meleeWeapons')}
                       </h4>
-                      {(showEditButtons || isMeleeWeaponsEditing) && (
-                        <EditSaveButton
-                          editing={isMeleeWeaponsEditing}
-                          onEdit={() =>
-                            beginEquipmentEditing(() =>
-                              setIsMeleeWeaponsEditing(true),
-                            )
-                          }
-                          onSave={handleSaveMeleeWeapons}
-                        />
-                      )}
                     </div>
                     <div className="space-y-2">
                       {equippedMeleeWeapons.map((weapon) => (
@@ -1046,9 +1132,10 @@ export function EquipmentInventorySection({
                             <div className="bg-background/50 space-y-2 rounded-lg border p-3">
                               <div className="flex items-start justify-between">
                                 {handle}
-                                {isMeleeWeaponsEditing ? (
+                                {editMode ? (
                                   <Input
-                                    defaultValue={weapon.name}
+                                    value={weapon.name}
+                                    placeholder={t('dh1.newMeleeWeapon')}
                                     onChange={(e) =>
                                       handleMeleeWeaponChange(
                                         weapon.id,
@@ -1083,44 +1170,12 @@ export function EquipmentInventorySection({
                                         </Label>
                                         <Textarea
                                           defaultValue={weapon.notes || ''}
-                                          {...(isMeleeWeaponsEditing
-                                            ? {
-                                                onChange: (e) =>
-                                                  handleMeleeWeaponChange(
-                                                    weapon.id,
-                                                    'notes',
-                                                    e.target.value,
-                                                  ),
-                                              }
-                                            : {
-                                                onBlur: (e) =>
-                                                  updateCharacter(
-                                                    character.id,
-                                                    {
-                                                      equipment: {
-                                                        ...character.equipment,
-                                                        weapons: {
-                                                          ...character.equipment
-                                                            .weapons,
-                                                          melee: (
-                                                            character.equipment
-                                                              .weapons.melee ??
-                                                            []
-                                                          ).map((w) =>
-                                                            w.id === weapon.id
-                                                              ? {
-                                                                  ...w,
-                                                                  notes:
-                                                                    e.target
-                                                                      .value,
-                                                                }
-                                                              : w,
-                                                          ),
-                                                        },
-                                                      },
-                                                    },
-                                                  ),
-                                              })}
+                                          onBlur={(e) =>
+                                            setMeleeNotes(
+                                              weapon.id,
+                                              e.target.value,
+                                            )
+                                          }
                                           placeholder={t(
                                             'dh1.addNotesPlaceholder',
                                           )}
@@ -1129,7 +1184,7 @@ export function EquipmentInventorySection({
                                       </PopoverContent>
                                     </Popover>
                                   )}
-                                  {isMeleeWeaponsEditing && (
+                                  {editMode && (
                                     <Button
                                       variant="ghost"
                                       size="icon-sm"
@@ -1144,7 +1199,7 @@ export function EquipmentInventorySection({
                                 </div>
                               </div>
                               <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
-                                {isMeleeWeaponsEditing ? (
+                                {editMode ? (
                                   <>
                                     <div className="space-y-1">
                                       {' '}
@@ -1313,29 +1368,9 @@ export function EquipmentInventorySection({
                               <div className="flex items-center space-x-2 pt-2">
                                 <Checkbox
                                   checked={!!weapon.equipped}
+                                  disabled={readOnly}
                                   onCheckedChange={(c) =>
-                                    isMeleeWeaponsEditing
-                                      ? handleMeleeWeaponChange(
-                                          weapon.id,
-                                          'equipped',
-                                          !!c,
-                                        )
-                                      : updateCharacter(character.id, {
-                                          equipment: {
-                                            ...character.equipment,
-                                            weapons: {
-                                              ...character.equipment.weapons,
-                                              melee: (
-                                                character.equipment.weapons
-                                                  .melee ?? []
-                                              ).map((w) =>
-                                                w.id === weapon.id
-                                                  ? { ...w, equipped: !!c }
-                                                  : w,
-                                              ),
-                                            },
-                                          },
-                                        })
+                                    setMeleeEquipped(weapon.id, !!c)
                                   }
                                 />
                                 <Label className="text-xs">
@@ -1395,9 +1430,10 @@ export function EquipmentInventorySection({
                                 <div className="bg-background/50 space-y-2 rounded-lg border p-3">
                                   <div className="flex items-start justify-between">
                                     {handle}
-                                    {isMeleeWeaponsEditing ? (
+                                    {editMode ? (
                                       <Input
-                                        defaultValue={weapon.name}
+                                        value={weapon.name}
+                                        placeholder={t('dh1.newMeleeWeapon')}
                                         onChange={(e) =>
                                           handleMeleeWeaponChange(
                                             weapon.id,
@@ -1435,47 +1471,12 @@ export function EquipmentInventorySection({
                                             </Label>
                                             <Textarea
                                               defaultValue={weapon.notes || ''}
-                                              {...(isMeleeWeaponsEditing
-                                                ? {
-                                                    onChange: (e) =>
-                                                      handleMeleeWeaponChange(
-                                                        weapon.id,
-                                                        'notes',
-                                                        e.target.value,
-                                                      ),
-                                                  }
-                                                : {
-                                                    onBlur: (e) =>
-                                                      updateCharacter(
-                                                        character.id,
-                                                        {
-                                                          equipment: {
-                                                            ...character.equipment,
-                                                            weapons: {
-                                                              ...character
-                                                                .equipment
-                                                                .weapons,
-                                                              melee: (
-                                                                character
-                                                                  .equipment
-                                                                  .weapons
-                                                                  .melee ?? []
-                                                              ).map((w) =>
-                                                                w.id ===
-                                                                weapon.id
-                                                                  ? {
-                                                                      ...w,
-                                                                      notes:
-                                                                        e.target
-                                                                          .value,
-                                                                    }
-                                                                  : w,
-                                                              ),
-                                                            },
-                                                          },
-                                                        },
-                                                      ),
-                                                  })}
+                                              onBlur={(e) =>
+                                                setMeleeNotes(
+                                                  weapon.id,
+                                                  e.target.value,
+                                                )
+                                              }
                                               placeholder={t(
                                                 'dh1.addNotesPlaceholder',
                                               )}
@@ -1484,7 +1485,7 @@ export function EquipmentInventorySection({
                                           </PopoverContent>
                                         </Popover>
                                       )}
-                                      {isMeleeWeaponsEditing && (
+                                      {editMode && (
                                         <Button
                                           variant="ghost"
                                           size="icon-sm"
@@ -1499,7 +1500,7 @@ export function EquipmentInventorySection({
                                     </div>
                                   </div>
                                   <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
-                                    {isMeleeWeaponsEditing ? (
+                                    {editMode ? (
                                       <>
                                         <div className="space-y-1">
                                           {' '}
@@ -1676,33 +1677,9 @@ export function EquipmentInventorySection({
                                   <div className="flex items-center space-x-2 pt-2">
                                     <Checkbox
                                       checked={!!weapon.equipped}
+                                      disabled={readOnly}
                                       onCheckedChange={(c) =>
-                                        isMeleeWeaponsEditing
-                                          ? handleMeleeWeaponChange(
-                                              weapon.id,
-                                              'equipped',
-                                              !!c,
-                                            )
-                                          : updateCharacter(character.id, {
-                                              equipment: {
-                                                ...character.equipment,
-                                                weapons: {
-                                                  ...character.equipment
-                                                    .weapons,
-                                                  melee: (
-                                                    character.equipment.weapons
-                                                      .melee ?? []
-                                                  ).map((w) =>
-                                                    w.id === weapon.id
-                                                      ? {
-                                                          ...w,
-                                                          equipped: !!c,
-                                                        }
-                                                      : w,
-                                                  ),
-                                                },
-                                              },
-                                            })
+                                        setMeleeEquipped(weapon.id, !!c)
                                       }
                                     />
                                     <Label className="text-xs">
@@ -1738,7 +1715,7 @@ export function EquipmentInventorySection({
                 }
               >
                 <div className="space-y-4" data-testid="ranged-weapons">
-                  {isRangedWeaponsEditing && (
+                  {!readOnly && (
                     <Button
                       data-testid="add-ranged-weapon"
                       onClick={addRangedWeapon}
@@ -1755,17 +1732,6 @@ export function EquipmentInventorySection({
                       <h4 className="text-lg font-semibold">
                         {t('dh1.rangedWeapons')}
                       </h4>
-                      {(showEditButtons || isRangedWeaponsEditing) && (
-                        <EditSaveButton
-                          editing={isRangedWeaponsEditing}
-                          onEdit={() =>
-                            beginEquipmentEditing(() =>
-                              setIsRangedWeaponsEditing(true),
-                            )
-                          }
-                          onSave={handleSaveRangedWeapons}
-                        />
-                      )}
                     </div>
                     <div className="space-y-2">
                       {equippedRangedWeapons.map((weapon) => (
@@ -1778,9 +1744,10 @@ export function EquipmentInventorySection({
                             <div className="bg-background/50 space-y-2 rounded-lg border p-3">
                               <div className="flex items-start justify-between">
                                 {handle}
-                                {isRangedWeaponsEditing ? (
+                                {editMode ? (
                                   <Input
-                                    defaultValue={weapon.name}
+                                    value={weapon.name}
+                                    placeholder={t('dh1.newRangedWeapon')}
                                     onChange={(e) =>
                                       handleRangedWeaponChange(
                                         weapon.id,
@@ -1815,44 +1782,12 @@ export function EquipmentInventorySection({
                                         </Label>
                                         <Textarea
                                           defaultValue={weapon.notes || ''}
-                                          {...(isRangedWeaponsEditing
-                                            ? {
-                                                onChange: (e) =>
-                                                  handleRangedWeaponChange(
-                                                    weapon.id,
-                                                    'notes',
-                                                    e.target.value,
-                                                  ),
-                                              }
-                                            : {
-                                                onBlur: (e) =>
-                                                  updateCharacter(
-                                                    character.id,
-                                                    {
-                                                      equipment: {
-                                                        ...character.equipment,
-                                                        weapons: {
-                                                          ...character.equipment
-                                                            .weapons,
-                                                          ranged: (
-                                                            character.equipment
-                                                              .weapons.ranged ??
-                                                            []
-                                                          ).map((w) =>
-                                                            w.id === weapon.id
-                                                              ? {
-                                                                  ...w,
-                                                                  notes:
-                                                                    e.target
-                                                                      .value,
-                                                                }
-                                                              : w,
-                                                          ),
-                                                        },
-                                                      },
-                                                    },
-                                                  ),
-                                              })}
+                                          onBlur={(e) =>
+                                            setRangedNotes(
+                                              weapon.id,
+                                              e.target.value,
+                                            )
+                                          }
                                           placeholder={t(
                                             'dh1.addNotesPlaceholder',
                                           )}
@@ -1861,7 +1796,7 @@ export function EquipmentInventorySection({
                                       </PopoverContent>
                                     </Popover>
                                   )}
-                                  {isRangedWeaponsEditing && (
+                                  {editMode && (
                                     <Button
                                       variant="ghost"
                                       size="icon-sm"
@@ -1876,7 +1811,7 @@ export function EquipmentInventorySection({
                                 </div>
                               </div>
                               <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
-                                {isRangedWeaponsEditing ? (
+                                {editMode ? (
                                   <>
                                     <div className="space-y-1">
                                       {' '}
@@ -2135,29 +2070,9 @@ export function EquipmentInventorySection({
                               <div className="flex items-center space-x-2 pt-2">
                                 <Checkbox
                                   checked={!!weapon.equipped}
+                                  disabled={readOnly}
                                   onCheckedChange={(c) =>
-                                    isRangedWeaponsEditing
-                                      ? handleRangedWeaponChange(
-                                          weapon.id,
-                                          'equipped',
-                                          !!c,
-                                        )
-                                      : updateCharacter(character.id, {
-                                          equipment: {
-                                            ...character.equipment,
-                                            weapons: {
-                                              ...character.equipment.weapons,
-                                              ranged: (
-                                                character.equipment.weapons
-                                                  .ranged ?? []
-                                              ).map((w) =>
-                                                w.id === weapon.id
-                                                  ? { ...w, equipped: !!c }
-                                                  : w,
-                                              ),
-                                            },
-                                          },
-                                        })
+                                    setRangedEquipped(weapon.id, !!c)
                                   }
                                 />
                                 <Label className="text-xs">
@@ -2219,9 +2134,10 @@ export function EquipmentInventorySection({
                                 <div className="bg-background/50 space-y-2 rounded-lg border p-3">
                                   <div className="flex items-start justify-between">
                                     {handle}
-                                    {isRangedWeaponsEditing ? (
+                                    {editMode ? (
                                       <Input
-                                        defaultValue={weapon.name}
+                                        value={weapon.name}
+                                        placeholder={t('dh1.newRangedWeapon')}
                                         onChange={(e) =>
                                           handleRangedWeaponChange(
                                             weapon.id,
@@ -2259,47 +2175,12 @@ export function EquipmentInventorySection({
                                             </Label>
                                             <Textarea
                                               defaultValue={weapon.notes || ''}
-                                              {...(isRangedWeaponsEditing
-                                                ? {
-                                                    onChange: (e) =>
-                                                      handleRangedWeaponChange(
-                                                        weapon.id,
-                                                        'notes',
-                                                        e.target.value,
-                                                      ),
-                                                  }
-                                                : {
-                                                    onBlur: (e) =>
-                                                      updateCharacter(
-                                                        character.id,
-                                                        {
-                                                          equipment: {
-                                                            ...character.equipment,
-                                                            weapons: {
-                                                              ...character
-                                                                .equipment
-                                                                .weapons,
-                                                              ranged: (
-                                                                character
-                                                                  .equipment
-                                                                  .weapons
-                                                                  .ranged ?? []
-                                                              ).map((w) =>
-                                                                w.id ===
-                                                                weapon.id
-                                                                  ? {
-                                                                      ...w,
-                                                                      notes:
-                                                                        e.target
-                                                                          .value,
-                                                                    }
-                                                                  : w,
-                                                              ),
-                                                            },
-                                                          },
-                                                        },
-                                                      ),
-                                                  })}
+                                              onBlur={(e) =>
+                                                setRangedNotes(
+                                                  weapon.id,
+                                                  e.target.value,
+                                                )
+                                              }
                                               placeholder={t(
                                                 'dh1.addNotesPlaceholder',
                                               )}
@@ -2308,7 +2189,7 @@ export function EquipmentInventorySection({
                                           </PopoverContent>
                                         </Popover>
                                       )}
-                                      {isRangedWeaponsEditing && (
+                                      {editMode && (
                                         <Button
                                           variant="ghost"
                                           size="icon-sm"
@@ -2323,7 +2204,7 @@ export function EquipmentInventorySection({
                                     </div>
                                   </div>
                                   <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
-                                    {isRangedWeaponsEditing ? (
+                                    {editMode ? (
                                       <>
                                         <div className="space-y-1">
                                           {' '}
@@ -2598,33 +2479,9 @@ export function EquipmentInventorySection({
                                   <div className="flex items-center space-x-2 pt-2">
                                     <Checkbox
                                       checked={!!weapon.equipped}
+                                      disabled={readOnly}
                                       onCheckedChange={(c) =>
-                                        isRangedWeaponsEditing
-                                          ? handleRangedWeaponChange(
-                                              weapon.id,
-                                              'equipped',
-                                              !!c,
-                                            )
-                                          : updateCharacter(character.id, {
-                                              equipment: {
-                                                ...character.equipment,
-                                                weapons: {
-                                                  ...character.equipment
-                                                    .weapons,
-                                                  ranged: (
-                                                    character.equipment.weapons
-                                                      .ranged ?? []
-                                                  ).map((w) =>
-                                                    w.id === weapon.id
-                                                      ? {
-                                                          ...w,
-                                                          equipped: !!c,
-                                                        }
-                                                      : w,
-                                                  ),
-                                                },
-                                              },
-                                            })
+                                        setRangedEquipped(weapon.id, !!c)
                                       }
                                     />
                                     <Label className="text-xs">
@@ -2688,7 +2545,7 @@ export function EquipmentInventorySection({
                         <PopoverTrigger asChild>
                           <Button
                             variant={
-                              character.wealth?.notes ? 'secondary' : 'ghost'
+                              currentWealth.notes ? 'secondary' : 'ghost'
                             }
                             size="icon-xs"
                             className="shrink-0"
@@ -2701,18 +2558,8 @@ export function EquipmentInventorySection({
                             {t('dh1.wealthNotes')}
                           </Label>
                           <Textarea
-                            defaultValue={character.wealth?.notes || ''}
-                            onBlur={(e) =>
-                              updateCharacter(character.id, {
-                                wealth: {
-                                  ...(character.wealth ?? {
-                                    throneGelt: 0,
-                                    monthlyIncome: 0,
-                                  }),
-                                  notes: e.target.value,
-                                },
-                              })
-                            }
+                            defaultValue={currentWealth.notes || ''}
+                            onBlur={(e) => setWealthNotes(e.target.value)}
                             placeholder={t('dh1.wealthNotesPlaceholder')}
                             className="min-h-[100px] text-sm"
                           />
@@ -2720,40 +2567,23 @@ export function EquipmentInventorySection({
                       </Popover>
                     )}
                   </div>
-                  {(showEditButtons || isWealthEditing) && (
-                    <EditSaveButton
-                      editing={isWealthEditing}
-                      onEdit={() => {
-                        setEditableWealth({
-                          throneGelt: character.wealth?.throneGelt ?? 0,
-                          monthlyIncome: character.wealth?.monthlyIncome ?? 0,
-                          notes: character.wealth?.notes ?? '',
-                        });
-                        setIsWealthEditing(true);
-                      }}
-                      onSave={handleSaveWealth}
-                    />
-                  )}
                 </div>
-                {isWealthEditing ? (
+                {editMode ? (
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <div className="space-y-1">
                       <Label>{t('dh1.throneGelt')}</Label>
                       <Input
                         type="number"
                         value={
-                          editableWealth.throneGelt === 0
+                          currentWealth.throneGelt === 0
                             ? ''
-                            : editableWealth.throneGelt
+                            : currentWealth.throneGelt
                         }
                         min={0}
                         max={1_000_000_000}
                         step={1}
                         onChange={(e) =>
-                          setEditableWealth((prev) => ({
-                            ...prev,
-                            throneGelt: clampThrones(e.target.value),
-                          }))
+                          setWealthField('throneGelt', e.target.value)
                         }
                       />
                     </div>
@@ -2762,18 +2592,15 @@ export function EquipmentInventorySection({
                       <Input
                         type="number"
                         value={
-                          editableWealth.monthlyIncome === 0
+                          currentWealth.monthlyIncome === 0
                             ? ''
-                            : editableWealth.monthlyIncome
+                            : currentWealth.monthlyIncome
                         }
                         min={0}
                         max={1_000_000_000}
                         step={1}
                         onChange={(e) =>
-                          setEditableWealth((prev) => ({
-                            ...prev,
-                            monthlyIncome: clampThrones(e.target.value),
-                          }))
+                          setWealthField('monthlyIncome', e.target.value)
                         }
                       />
                     </div>
@@ -2783,66 +2610,44 @@ export function EquipmentInventorySection({
                     <div className="bg-background flex items-center justify-between rounded border p-2">
                       <span>{t('dh1.throneGelt')}:</span>{' '}
                       <span className="text-primary font-bold">
-                        {character.wealth?.throneGelt ?? 0}
+                        {currentWealth.throneGelt ?? 0}
                       </span>
                     </div>
                     <div className="bg-background flex items-center justify-between rounded border p-2">
                       <span>{t('dh1.monthlyIncome')}:</span>{' '}
                       <span className="text-primary font-bold">
-                        {character.wealth?.monthlyIncome ?? 0}
+                        {currentWealth.monthlyIncome ?? 0}
                       </span>
                     </div>
                   </div>
                 )}
-                {!isWealthEditing &&
-                  (character.wealth?.monthlyIncome ?? 0) > 0 && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      className="mt-3"
-                      data-testid="dh1-collect-salary"
-                      title={t('dh1.collectSalaryHint')}
-                      onClick={() =>
-                        updateCharacter(character.id, {
-                          wealth: collectMonthlyIncome(
-                            character.wealth ?? {
-                              throneGelt: 0,
-                              monthlyIncome: 0,
-                            },
-                          ),
-                        })
-                      }
-                    >
-                      <Coins className="mr-2 h-4 w-4" />
-                      {t('dh1.collectSalary')}
-                    </Button>
-                  )}
+                {!readOnly && (currentWealth.monthlyIncome ?? 0) > 0 && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="mt-3"
+                    data-testid="dh1-collect-salary"
+                    title={t('dh1.collectSalaryHint')}
+                    onClick={collectSalary}
+                  >
+                    <Coins className="mr-2 h-4 w-4" />
+                    {t('dh1.collectSalary')}
+                  </Button>
+                )}
               </div>
               <div className="bg-card space-y-4 rounded-lg border p-4 shadow-sm">
                 <div className="flex items-center justify-between border-b pb-2">
                   <h4 className="text-lg font-semibold">{t('common.items')}</h4>
-                  {(showEditButtons || isInventoryEditing) && (
-                    <EditSaveButton
-                      editing={isInventoryEditing}
-                      onEdit={() => {
-                        // Снимок берётся в момент входа в правку: переключения
-                        // «потеряно» из режима просмотра не должны откатиться.
-                        setEditableInventory(character.inventory ?? []);
-                        setIsInventoryEditing(true);
-                      }}
-                      onSave={handleSaveInventory}
-                    />
-                  )}
                 </div>
-                {isInventoryEditing ? (
+                {editMode ? (
                   <div className="space-y-2">
                     <SortableRows
                       ids={inventoryIds}
                       labelById={inventoryLabels}
                       onReorder={reorderInventory}
                     >
-                      {editableInventory.map((item) => (
+                      {currentInventory.map((item) => (
                         <SortableItem
                           key={item.id}
                           id={item.id}
@@ -2854,16 +2659,13 @@ export function EquipmentInventorySection({
                               <div className="col-span-3 flex items-center gap-2">
                                 {handle}
                                 <Input
-                                  defaultValue={item.name}
+                                  value={item.name}
+                                  placeholder={t('dh1.newInventoryItem')}
                                   aria-label={t('common.items')}
                                   onChange={(e) =>
-                                    setEditableInventory(
-                                      editableInventory.map((i) =>
-                                        i.id === item.id
-                                          ? { ...i, name: e.target.value }
-                                          : i,
-                                      ),
-                                    )
+                                    updateInventoryItem(item.id, {
+                                      name: e.target.value,
+                                    })
                                   }
                                   className="h-8 flex-1 text-sm"
                                 />
@@ -2880,18 +2682,9 @@ export function EquipmentInventorySection({
                                   placeholder="1"
                                   aria-label={t('common.quantity')}
                                   onChange={(e) =>
-                                    setEditableInventory(
-                                      editableInventory.map((i) =>
-                                        i.id === item.id
-                                          ? {
-                                              ...i,
-                                              quantity: parseQuantity(
-                                                e.target.value,
-                                              ),
-                                            }
-                                          : i,
-                                      ),
-                                    )
+                                    updateInventoryItem(item.id, {
+                                      quantity: parseQuantity(e.target.value),
+                                    })
                                   }
                                   className="h-8 text-sm"
                                 />
@@ -2908,18 +2701,9 @@ export function EquipmentInventorySection({
                                   placeholder="0.0"
                                   aria-label={t('common.weight')}
                                   onChange={(e) =>
-                                    setEditableInventory(
-                                      editableInventory.map((i) =>
-                                        i.id === item.id
-                                          ? {
-                                              ...i,
-                                              weight: parseWeight(
-                                                e.target.value,
-                                              ),
-                                            }
-                                          : i,
-                                      ),
-                                    )
+                                    updateInventoryItem(item.id, {
+                                      weight: parseWeight(e.target.value),
+                                    })
                                   }
                                   className="h-8 text-sm"
                                 />
@@ -2936,16 +2720,9 @@ export function EquipmentInventorySection({
                                   placeholder="0"
                                   aria-label={t('dh1.inventoryPrice')}
                                   onChange={(e) =>
-                                    setEditableInventory(
-                                      editableInventory.map((i) =>
-                                        i.id === item.id
-                                          ? {
-                                              ...i,
-                                              price: parsePrice(e.target.value),
-                                            }
-                                          : i,
-                                      ),
-                                    )
+                                    updateInventoryItem(item.id, {
+                                      price: parsePrice(e.target.value),
+                                    })
                                   }
                                   className="h-8 text-sm"
                                 />
@@ -2955,18 +2732,9 @@ export function EquipmentInventorySection({
                                   checked={readStatus(item) === 'lost'}
                                   aria-label={t('dh1.inventoryLost')}
                                   onCheckedChange={(checked) =>
-                                    setEditableInventory(
-                                      editableInventory.map((i) =>
-                                        i.id === item.id
-                                          ? {
-                                              ...i,
-                                              status: checked
-                                                ? 'lost'
-                                                : 'default',
-                                            }
-                                          : i,
-                                      ),
-                                    )
+                                    updateInventoryItem(item.id, {
+                                      status: checked ? 'lost' : 'default',
+                                    })
                                   }
                                 />
                                 <Label className="text-xs">
@@ -2992,16 +2760,9 @@ export function EquipmentInventorySection({
                                       <Textarea
                                         defaultValue={item.notes || ''}
                                         onBlur={(e) =>
-                                          setEditableInventory(
-                                            editableInventory.map((i) =>
-                                              i.id === item.id
-                                                ? {
-                                                    ...i,
-                                                    notes: e.target.value,
-                                                  }
-                                                : i,
-                                            ),
-                                          )
+                                          updateInventoryItem(item.id, {
+                                            notes: e.target.value,
+                                          })
                                         }
                                         placeholder={t(
                                           'dh1.addNotesPlaceholder',
@@ -3015,13 +2776,7 @@ export function EquipmentInventorySection({
                                   variant="ghost"
                                   size="icon-sm"
                                   className="shrink-0"
-                                  onClick={() =>
-                                    setEditableInventory(
-                                      editableInventory.filter(
-                                        (i) => i.id !== item.id,
-                                      ),
-                                    )
-                                  }
+                                  onClick={() => removeInventoryItem(item.id)}
                                 >
                                   <Trash2 className="text-destructive-soft-foreground h-4 w-4" />
                                 </Button>
@@ -3078,22 +2833,12 @@ export function EquipmentInventorySection({
                                     {handle}
                                     <Checkbox
                                       checked={lost}
+                                      disabled={readOnly}
                                       aria-label={t('dh1.inventoryLost')}
                                       title={t('dh1.inventoryLost')}
                                       onCheckedChange={(checked) =>
-                                        updateCharacter(character.id, {
-                                          inventory: (
-                                            character.inventory ?? []
-                                          ).map((i) =>
-                                            i.id === item.id
-                                              ? {
-                                                  ...i,
-                                                  status: checked
-                                                    ? 'lost'
-                                                    : 'default',
-                                                }
-                                              : i,
-                                          ),
+                                        updateInventoryItem(item.id, {
+                                          status: checked ? 'lost' : 'default',
                                         })
                                       }
                                     />
@@ -3128,17 +2873,8 @@ export function EquipmentInventorySection({
                                           <Textarea
                                             defaultValue={item.notes || ''}
                                             onBlur={(e) =>
-                                              updateCharacter(character.id, {
-                                                inventory: (
-                                                  character.inventory ?? []
-                                                ).map((i) =>
-                                                  i.id === item.id
-                                                    ? {
-                                                        ...i,
-                                                        notes: e.target.value,
-                                                      }
-                                                    : i,
-                                                ),
+                                              updateInventoryItem(item.id, {
+                                                notes: e.target.value,
                                               })
                                             }
                                             placeholder={t(
@@ -3194,6 +2930,18 @@ export function EquipmentInventorySection({
                         </span>
                       </div>
                     )}
+                    {!readOnly && (
+                      <div className="pt-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={addEmptyInventoryItem}
+                        >
+                          <Plus className="mr-2 h-4 w-4" /> {t('common.add')}
+                        </Button>
+                      </div>
+                    )}
                   </>
                 )}
                 <CarrySummary
@@ -3217,13 +2965,9 @@ export function EquipmentInventorySection({
                   }}
                   encumbered={carryEncumbered}
                   capped={carryValues.capped}
-                  notes={character.carry?.notes ?? ''}
-                  notesEditing={isInventoryEditing}
-                  onNotesBlur={(value) =>
-                    updateCharacter(character.id, {
-                      carry: { ...character.carry, notes: value },
-                    })
-                  }
+                  notes={draft.draft.carry.notes ?? ''}
+                  notesEditing={editMode}
+                  onNotesBlur={setCarryNotes}
                 />
                 <CustomResourceCounter
                   character={character}

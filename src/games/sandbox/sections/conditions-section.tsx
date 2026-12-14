@@ -24,45 +24,26 @@ import {
  * Sprained ankle», а не абзац. Типы и источники объявляет редакция, ядро
  * только рисует список.
  *
- * Черновик живёт до Save, как у остальных секций: игрок может добавить
- * несколько записей и отменить всё, не трогая лист.
+ * Черновик живёт до автосохранения/выхода из правки: игрок может добавить
+ * несколько записей и отменить всё, не трогая лист. Пустые строки в лист не
+ * уходят и отбрасываются при выходе.
  */
 const CONDITION_SOURCES = ['manual', 'session', 'import'] as const;
+const EMPTY_CONDITIONS: SandboxCondition[] = [];
 
-export function ConditionsSection({
-  character,
-  showEditButtons,
-  onEditingChange,
-}: SandboxSectionProps) {
-  const { updateCharacter } = useCharacterContext();
+export function ConditionsSection({ character }: SandboxSectionProps) {
+  const { updateCharacter, editMode } = useCharacterContext();
   const { t } = useTranslation();
-  const [editing, setEditing] = React.useState(false);
-  const stopEditing = () => {
-    setEditing(false);
-    onEditingChange?.(false);
-  };
-  const {
-    draft,
-    setDraft,
-    save: saveDraft,
-  } = useSectionDraft({
-    source: character.conditions,
+  const source = character.conditions ?? EMPTY_CONDITIONS;
+  const { draft, setDraft } = useSectionDraft({
+    source,
     syncKey: character.id,
-    autoRegister: editing,
     save: (value) => {
-      updateCharacter(character.id, { conditions: [...value] });
-      stopEditing();
+      const meaningful = value.filter((item) => item.name.trim() !== '');
+      if (sameConditions(meaningful, source)) return;
+      updateCharacter(character.id, { conditions: meaningful });
     },
   });
-
-  const startEditing = () => {
-    setEditing(true);
-    onEditingChange?.(true);
-  };
-
-  const save = () => {
-    saveDraft();
-  };
 
   const kindLabels: Record<string, string> = {
     injury: t(conditionKindKey('injury')),
@@ -76,21 +57,14 @@ export function ConditionsSection({
   };
 
   return (
-    <SectionCard
-      title={t('sandbox.conditions')}
-      editing={editing}
-      onEdit={startEditing}
-      onSave={save}
-      showEditButtons={showEditButtons}
-      testId="sandbox-conditions"
-    >
+    <SectionCard title={t('sandbox.conditions')} testId="sandbox-conditions">
       <ConditionsList<SandboxCondition>
-        conditions={editing ? draft : character.conditions}
+        conditions={editMode ? draft : source}
         onChange={setDraft}
         kinds={SANDBOX_CONDITION_KINDS as readonly SandboxConditionKind[]}
         sources={CONDITION_SOURCES}
         positiveKinds={['boon']}
-        editing={editing}
+        editing={editMode}
         labels={{
           title: '',
           add: t('sandbox.addCondition'),
@@ -108,4 +82,24 @@ export function ConditionsSection({
       />
     </SectionCard>
   );
+}
+
+function sameConditions(
+  next: readonly SandboxCondition[],
+  current: readonly SandboxCondition[],
+): boolean {
+  if (next.length !== current.length) return false;
+  return next.every((item, index) => {
+    const other = current[index];
+    return (
+      other !== undefined &&
+      item.id === other.id &&
+      item.kind === other.kind &&
+      item.name === other.name &&
+      (item.severity ?? '') === (other.severity ?? '') &&
+      (item.effect ?? '') === (other.effect ?? '') &&
+      (item.notes ?? '') === (other.notes ?? '') &&
+      (item.source ?? '') === (other.source ?? '')
+    );
+  });
 }

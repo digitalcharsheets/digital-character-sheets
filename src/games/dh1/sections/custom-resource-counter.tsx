@@ -18,12 +18,12 @@ import {
   SortableItem,
   SortableRows,
   useCharacterContext,
+  useSectionDraft,
   useTranslation,
 } from '@/games/plugin-host';
 import { moveItem } from '@/games/shared/collection';
 
 import type { DH1Character } from '../types';
-import { EditSaveButton } from './dh-ui-helpers';
 
 type CustomResource = {
   id: string;
@@ -33,6 +33,17 @@ type CustomResource = {
   notes?: string;
 };
 
+/** Стабильный пустой список: без него `source` менял бы ссылку каждый рендер. */
+const NO_RESOURCES: CustomResource[] = [];
+
+/** Одинаковые ли элементы по ссылкам — признак того, что патч ничего не меняет. */
+function sameRefs(
+  a: readonly CustomResource[],
+  b: readonly CustomResource[],
+): boolean {
+  return a.length === b.length && a.every((item, index) => item === b[index]);
+}
+
 export function CustomResourceCounter({
   character,
   isCompactView,
@@ -40,32 +51,46 @@ export function CustomResourceCounter({
   character: DH1Character;
   isCompactView: boolean;
 }) {
-  const { updateCharacter, hideNotes, showEditButtons } = useCharacterContext();
+  const { updateCharacter, editMode, setEditMode, hideNotes, readOnly } =
+    useCharacterContext();
   const { t } = useTranslation();
-  const [resources, setResources] = React.useState<CustomResource[]>(
-    character.customResources || [],
-  );
-  const [isEditing, setIsEditing] = React.useState(false);
+  const source = character.customResources ?? NO_RESOURCES;
   const [newDesc, setNewDesc] = React.useState('');
   const [newMax, setNewMax] = React.useState(1);
 
-  React.useEffect(() => {
-    setResources(character.customResources || []);
-  }, [character.customResources]);
+  const draft = useSectionDraft<CustomResource[]>({
+    source,
+    syncKey: character.id,
+    save: (value) => {
+      // Пустое имя — нетронутый Add: не уходит в файл. Если кроме него
+      // ничего не изменилось, save успешен и без записи.
+      const next = value.filter(
+        (resource) => resource.description.trim() !== '',
+      );
+      if (sameRefs(next, source)) return;
+      updateCharacter(character.id, { customResources: next });
+    },
+  });
+  const resources = draft.draft;
 
-  const handleSave = React.useCallback(() => {
-    updateCharacter(character.id, { customResources: resources });
-    setIsEditing(false);
-  }, [character.id, resources, updateCharacter]);
+  /**
+   * Просмотр: быстрое действие уходит на сервер сразу (через flush, чтобы
+   * не ждать паузы автосохранения). Правка: копится в черновике.
+   */
+  const commit = (updater: (prev: CustomResource[]) => CustomResource[]) => {
+    draft.setDraft(updater);
+    if (!editMode) draft.flush();
+  };
 
   const handleChangeCurrent = (id: string, delta: number) => {
-    const next = resources.map((r) =>
-      r.id === id
-        ? { ...r, current: Math.max(0, Math.min(r.max, r.current + delta)) }
-        : r,
+    if (readOnly) return;
+    commit((prev) =>
+      prev.map((r) =>
+        r.id === id
+          ? { ...r, current: Math.max(0, Math.min(r.max, r.current + delta)) }
+          : r,
+      ),
     );
-    setResources(next);
-    updateCharacter(character.id, { customResources: next });
   };
 
   const handleFieldChange = (
@@ -73,7 +98,7 @@ export function CustomResourceCounter({
     field: 'description' | 'max' | 'notes',
     value: string | number,
   ) => {
-    setResources((prev) =>
+    draft.setDraft((prev) =>
       prev.map((r) => {
         if (r.id !== id) return r;
         if (field === 'max') {
@@ -89,46 +114,76 @@ export function CustomResourceCounter({
     );
   };
 
+  /** Форма добавления в правке: пишет в черновик, пустое имя игнорирует. */
   const addResource = () => {
     if (newDesc.trim()) {
-      const next = [
-        ...resources,
-        {
-          id: `res-${Date.now()}`,
-          description: newDesc.trim(),
-          current: newMax,
-          max: newMax,
-          notes: '',
-        },
-      ];
-      setResources(next);
+      const next = {
+        id: `res-${Date.now()}`,
+        description: newDesc.trim(),
+        current: newMax,
+        max: newMax,
+        notes: '',
+      };
+      draft.setDraft((prev) => [...prev, next]);
       setNewDesc('');
       setNewMax(1);
     }
   };
 
+  /**
+   * Add в просмотре: кнопка включает общую правку и кладёт в черновик
+   * пустую строку; она уйдёт в файл только после заполнения имени.
+   */
+  const addEmptyResource = () => {
+    if (readOnly) return;
+    if (!editMode) setEditMode(true);
+    draft.setDraft((prev) => [
+      ...prev,
+      {
+        id: `res-${Date.now()}`,
+        description: '',
+        current: 1,
+        max: 1,
+        notes: '',
+      },
+    ]);
+    // Пустую строку save отфильтрует и сразу очистит dirty; при выходе её
+    // уберёт reset, так что быстрый «Готово» не поднимет диалог.
+    draft.flush();
+  };
+
   const removeResource = (id: string) => {
-    const next = resources.filter((r) => r.id !== id);
-    setResources(next);
-    updateCharacter(character.id, { customResources: next });
+    if (readOnly) return;
+    commit((prev) => prev.filter((r) => r.id !== id));
   };
 
   /**
-   * Порядок ресурсов — часть листа. В правке он копится вместе с полями и
-   * уходит на диск по «Сохранить», в просмотре — сразу в очередь сохранений:
-   * иначе перестановка теряется при закрытии листа.
+   * Порядок ресурсов — часть листа: в правке копится в черновике, в
+   * просмотре уходит сразу.
    */
   const reorderResources = (from: number, to: number) => {
-    const next = moveItem(resources, from, to);
-    setResources(next);
-    if (!isEditing) {
-      updateCharacter(character.id, { customResources: next });
-    }
+    if (readOnly) return;
+    commit((prev) => moveItem(prev, from, to));
   };
 
   const resourceIds = resources.map((resource) => resource.id);
   const resourceLabels = Object.fromEntries(
     resources.map((resource) => [resource.id, resource.description]),
+  );
+
+  // Кнопка добавления в просмотре: форма с полями показывается только в правке.
+  const addButton = !readOnly && !editMode && (
+    <Button
+      type="button"
+      size="sm"
+      variant="outline"
+      className="h-8"
+      onClick={addEmptyResource}
+      aria-label={t('dh1.addResource')}
+    >
+      <Plus className="mr-1.5 h-3.5 w-3.5" />
+      {t('dh1.addResource')}
+    </Button>
   );
 
   // ─── DESKTOP / TABLET UI ───
@@ -137,16 +192,9 @@ export function CustomResourceCounter({
       <div className="border-t pt-2" data-testid="custom-resources">
         <div className="mb-2 flex flex-row items-center justify-between">
           <h4 className="text-sm font-semibold">{t('dh1.customResources')}</h4>
-          {(showEditButtons || isEditing) && (
-            <EditSaveButton
-              editing={isEditing}
-              onEdit={() => setIsEditing(true)}
-              onSave={handleSave}
-            />
-          )}
         </div>
         <div className="space-y-2">
-          {resources.length === 0 && !isEditing && (
+          {resources.length === 0 && !editMode && (
             <p className="text-muted-foreground rounded-lg border border-dashed py-2 text-center text-xs italic">
               {t('dh1.noCustomResourcesAdded')}
             </p>
@@ -166,7 +214,7 @@ export function CustomResourceCounter({
                 {(handle) => (
                   <>
                     {handle}
-                    {isEditing ? (
+                    {editMode ? (
                       <div className="mr-2 flex flex-1 flex-col gap-1">
                         <div className="flex items-center gap-1">
                           <Input
@@ -247,15 +295,14 @@ export function CustomResourceCounter({
                               <Textarea
                                 defaultValue={res.notes || ''}
                                 onBlur={(e) => {
-                                  const next = resources.map((r) =>
-                                    r.id === res.id
-                                      ? { ...r, notes: e.target.value }
-                                      : r,
+                                  if (readOnly) return;
+                                  commit((prev) =>
+                                    prev.map((r) =>
+                                      r.id === res.id
+                                        ? { ...r, notes: e.target.value }
+                                        : r,
+                                    ),
                                   );
-                                  setResources(next);
-                                  updateCharacter(character.id, {
-                                    customResources: next,
-                                  });
                                 }}
                                 placeholder={t('common.notes')}
                                 className="mt-2 min-h-[100px] text-sm"
@@ -269,26 +316,30 @@ export function CustomResourceCounter({
                       </div>
                     )}
                     <div className="flex items-center gap-2">
-                      <Button
-                        size="icon-xs"
-                        variant="outline"
-                        onClick={() => handleChangeCurrent(res.id, -1)}
-                        disabled={res.current <= 0}
-                      >
-                        <Minus className="h-3 w-3" />
-                      </Button>
+                      {!readOnly && (
+                        <Button
+                          size="icon-xs"
+                          variant="outline"
+                          onClick={() => handleChangeCurrent(res.id, -1)}
+                          disabled={res.current <= 0}
+                        >
+                          <Minus className="h-3 w-3" />
+                        </Button>
+                      )}
                       <span className="w-12 text-center text-sm font-black">
                         {res.current} / {res.max}
                       </span>
-                      <Button
-                        size="icon-xs"
-                        variant="outline"
-                        onClick={() => handleChangeCurrent(res.id, 1)}
-                        disabled={res.current >= res.max}
-                      >
-                        <Plus className="h-3 w-3" />
-                      </Button>
-                      {isEditing && (
+                      {!readOnly && (
+                        <Button
+                          size="icon-xs"
+                          variant="outline"
+                          onClick={() => handleChangeCurrent(res.id, 1)}
+                          disabled={res.current >= res.max}
+                        >
+                          <Plus className="h-3 w-3" />
+                        </Button>
+                      )}
+                      {!readOnly && (
                         <Button
                           variant="ghost"
                           size="icon-xs"
@@ -305,7 +356,8 @@ export function CustomResourceCounter({
               </SortableItem>
             ))}
           </SortableRows>
-          {isEditing && (
+          {addButton && <div className="border-t pt-2">{addButton}</div>}
+          {!readOnly && editMode && (
             <div className="flex items-center gap-2 border-t pt-2">
               <Input
                 placeholder={t('common.resourceName')}
@@ -343,16 +395,9 @@ export function CustomResourceCounter({
           <CardTitle className="text-muted-foreground text-10px font-bold tracking-tight uppercase">
             {t('dh1.customResources')}
           </CardTitle>
-          {(showEditButtons || isEditing) && (
-            <EditSaveButton
-              editing={isEditing}
-              onEdit={() => setIsEditing(true)}
-              onSave={handleSave}
-            />
-          )}
         </CardHeader>
         <CardContent className="space-y-2 p-3 pt-0">
-          {resources.length === 0 && !isEditing && (
+          {resources.length === 0 && !editMode && (
             <p className="text-muted-foreground text-10px rounded border border-dashed py-1 text-center italic">
               {t('dh1.noCustomResources')}
             </p>
@@ -372,7 +417,7 @@ export function CustomResourceCounter({
                 {(handle) => (
                   <>
                     {handle}
-                    {isEditing ? (
+                    {editMode ? (
                       <div className="flex min-w-0 flex-1 flex-col gap-1">
                         <div className="flex items-center gap-1">
                           <Input
@@ -454,15 +499,14 @@ export function CustomResourceCounter({
                               <Textarea
                                 defaultValue={res.notes || ''}
                                 onBlur={(e) => {
-                                  const next = resources.map((r) =>
-                                    r.id === res.id
-                                      ? { ...r, notes: e.target.value }
-                                      : r,
+                                  if (readOnly) return;
+                                  commit((prev) =>
+                                    prev.map((r) =>
+                                      r.id === res.id
+                                        ? { ...r, notes: e.target.value }
+                                        : r,
+                                    ),
                                   );
-                                  setResources(next);
-                                  updateCharacter(character.id, {
-                                    customResources: next,
-                                  });
                                 }}
                                 placeholder={t('common.notes')}
                                 className="mt-2 min-h-[80px] text-xs"
@@ -476,28 +520,32 @@ export function CustomResourceCounter({
                       </div>
                     )}
                     <div className="flex items-center gap-1">
-                      <Button
-                        size="icon"
-                        variant="outline"
-                        className="h-5 w-5"
-                        onClick={() => handleChangeCurrent(res.id, -1)}
-                        disabled={res.current <= 0}
-                      >
-                        <Minus className="h-2.5 w-2.5" />
-                      </Button>
+                      {!readOnly && (
+                        <Button
+                          size="icon"
+                          variant="outline"
+                          className="h-5 w-5"
+                          onClick={() => handleChangeCurrent(res.id, -1)}
+                          disabled={res.current <= 0}
+                        >
+                          <Minus className="h-2.5 w-2.5" />
+                        </Button>
+                      )}
                       <span className="w-8 text-center text-xs font-black">
                         {res.current}/{res.max}
                       </span>
-                      <Button
-                        size="icon"
-                        variant="outline"
-                        className="h-5 w-5"
-                        onClick={() => handleChangeCurrent(res.id, 1)}
-                        disabled={res.current >= res.max}
-                      >
-                        <Plus className="h-2.5 w-2.5" />
-                      </Button>
-                      {isEditing && (
+                      {!readOnly && (
+                        <Button
+                          size="icon"
+                          variant="outline"
+                          className="h-5 w-5"
+                          onClick={() => handleChangeCurrent(res.id, 1)}
+                          disabled={res.current >= res.max}
+                        >
+                          <Plus className="h-2.5 w-2.5" />
+                        </Button>
+                      )}
+                      {!readOnly && (
                         <Button
                           variant="ghost"
                           size="icon"
@@ -514,7 +562,8 @@ export function CustomResourceCounter({
               </SortableItem>
             ))}
           </SortableRows>
-          {isEditing && (
+          {addButton && <div className="border-t pt-1">{addButton}</div>}
+          {!readOnly && editMode && (
             <div className="flex items-center gap-1 border-t pt-1">
               <Input
                 placeholder={t('common.name')}

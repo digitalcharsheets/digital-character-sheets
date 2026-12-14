@@ -8,8 +8,10 @@ import { Button } from '@/components/ui/button';
 import {
   NarrativeSheet,
   useCharacterContext,
+  useSectionDraft,
   useTranslation,
 } from '@/games/plugin-host';
+import type { NoteTab } from '@/games/shared/types';
 
 import { SectionCard, type SandboxSectionProps } from '../kit';
 import { addNoteTab, updateNoteTab } from '../narrative';
@@ -21,21 +23,34 @@ import { addNoteTab, updateNoteTab } from '../narrative';
  * полем `notes` (его видят экспорт и гостевая ссылка), остальные лежат в
  * `noteTabs`, поэтому формат старых листов не меняется.
  *
- * Вкладка — данные листа: добавление сразу пишет `noteTabs`, а содержимое
- * сохраняет сам Sheet по «Сохранить». `saveAll` секции пуст: открытый Sheet
- * — это отдельный диалог, а не черновик секции.
+ * Список вкладок — черновик секции: новая вкладка в просмотре включает
+ * правку и уходит в черновик, а содержимое сохраняет сам Sheet по
+ * «Сохранить» (модальный редактор со своими Save/Cancel).
  */
-export function NarrativeSection({
-  character,
-  showEditButtons,
-}: SandboxSectionProps) {
-  const { updateCharacter } = useCharacterContext();
+const EMPTY_TABS: NoteTab[] = [];
+
+export function NarrativeSection({ character }: SandboxSectionProps) {
+  const { updateCharacter, editMode, setEditMode, readOnly } =
+    useCharacterContext();
   const { t } = useTranslation();
   const [activeTab, setActiveTab] = React.useState<string | null>(null);
+  const source = character.noteTabs ?? EMPTY_TABS;
+  const {
+    draft: noteTabs,
+    setDraft,
+    flush,
+  } = useSectionDraft({
+    source,
+    syncKey: character.id,
+    save: (value) => {
+      if (value === source) return;
+      updateCharacter(character.id, { noteTabs: value });
+    },
+  });
 
   const tabs = [
     { id: 'notes', title: t('sandbox.notes'), body: character.notes },
-    ...(character.noteTabs ?? []).map((tab) => ({
+    ...(editMode ? noteTabs : source).map((tab) => ({
       id: tab.id,
       title: tab.title,
       body: tab.body,
@@ -49,30 +64,23 @@ export function NarrativeSection({
       updateCharacter(character.id, { notes: next });
       return;
     }
-    updateCharacter(character.id, {
-      noteTabs: updateNoteTab(character.noteTabs, activeTab, { body: next }),
-    });
+    // Sheet подтвердил сохранение сам: отправляем вкладку сразу, не ожидая
+    // паузы автосохранения.
+    const current = editMode ? noteTabs : source;
+    setDraft(updateNoteTab(current, activeTab, { body: next }));
+    flush();
   };
 
   const addTab = () => {
-    const next = addNoteTab(
-      character.noteTabs,
-      t('sandbox.noteTabTitle', {
-        n: (character.noteTabs?.length ?? 0) + 2,
-      }),
+    if (!editMode) setEditMode(true);
+    const current = editMode ? noteTabs : source;
+    setDraft(
+      addNoteTab(current, t('sandbox.noteTabTitle', { n: current.length + 2 })),
     );
-    updateCharacter(character.id, { noteTabs: next });
   };
 
   return (
-    <SectionCard
-      title={t('sandbox.notes')}
-      editing={false}
-      onEdit={() => {}}
-      onSave={() => {}}
-      showEditButtons={false}
-      testId="sandbox-narrative"
-    >
+    <SectionCard title={t('sandbox.notes')} testId="sandbox-narrative">
       <ul className="space-y-1">
         {tabs.map((tab) => (
           <li key={tab.id}>
@@ -96,7 +104,7 @@ export function NarrativeSection({
         ))}
       </ul>
 
-      {showEditButtons && (
+      {!readOnly && (
         <Button
           type="button"
           variant="outline"

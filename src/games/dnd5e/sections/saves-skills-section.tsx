@@ -2,17 +2,13 @@
 
 import * as React from 'react';
 
-import { RefreshCw, Save } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
-import {
-  EditSaveBar,
-  useCharacterContext,
-  useTranslation,
-} from '@/games/plugin-host';
+import { useCharacterContext, useTranslation } from '@/games/plugin-host';
 import { cn } from '@/lib/utils';
 
 import { clampInt } from '../form-values';
@@ -65,18 +61,13 @@ interface SavesSkillsSectionProps {
    * `htmlFor`/`aria-*` и селекторы визуальных тестов.
    */
   idPrefix?: string;
-  characterId: string;
   savingThrows: DnDSavingThrow[];
-  setSavingThrows: React.Dispatch<React.SetStateAction<DnDSavingThrow[]>>;
-  isSavesEditing: boolean;
-  setIsSavesEditing: React.Dispatch<React.SetStateAction<boolean>>;
-  handleSaveSaves: () => void;
+  setSavingThrows: (next: DnDSavingThrow[]) => void;
+  flushSaves: () => void;
   calculatedSavingThrows: DnDSavingThrow[];
   skills: DnDSkill[];
-  setSkills: React.Dispatch<React.SetStateAction<DnDSkill[]>>;
-  isSkillsEditing: boolean;
-  setIsSkillsEditing: React.Dispatch<React.SetStateAction<boolean>>;
-  handleSaveSkills: () => void;
+  setSkills: (next: DnDSkill[]) => void;
+  flushSkills: () => void;
   calculatedSkills: DnDSkill[];
   isCompactView: boolean;
   /** Телефонная подача: только она прячет соседние секции (компакт — нет). */
@@ -86,18 +77,13 @@ interface SavesSkillsSectionProps {
 }
 
 export function DndSavesSkillsSection({
-  characterId,
   savingThrows,
   setSavingThrows,
-  isSavesEditing,
-  setIsSavesEditing,
-  handleSaveSaves,
+  flushSaves,
   calculatedSavingThrows,
   skills,
   setSkills,
-  isSkillsEditing,
-  setIsSkillsEditing,
-  handleSaveSkills,
+  flushSkills,
   calculatedSkills,
   isCompactView,
   isPhoneView,
@@ -106,12 +92,91 @@ export function DndSavesSkillsSection({
   idPrefix,
 }: SavesSkillsSectionProps) {
   const idp = idPrefix ? `${idPrefix}-` : '';
-  const { showEditButtons, getCharacter, updateCharacter } =
-    useCharacterContext();
+  const { editMode, readOnly } = useCharacterContext();
   const { t } = useTranslation();
 
-  const character = getCharacter(characterId) as any;
-  const stats = character?.stats;
+  const updateSavingThrow = (index: number, updated: DnDSavingThrow) => {
+    if (readOnly) return;
+    setSavingThrows(
+      savingThrows.map((save, idx) => (idx === index ? updated : save)),
+    );
+  };
+
+  const clearSavingThrowModifier = (index: number) => {
+    if (readOnly) return;
+    setSavingThrows(
+      savingThrows.map((save, idx) =>
+        idx === index ? { ...save, manualModifier: undefined } : save,
+      ),
+    );
+  };
+
+  const handleSavingThrowProficient = (index: number, value: boolean) => {
+    if (readOnly) return;
+    setSavingThrows(
+      savingThrows.map((save, idx) =>
+        idx === index ? { ...save, proficient: value } : save,
+      ),
+    );
+    // В просмотре владение — быстрое действие; в правке ждёт автосохранения.
+    if (!editMode) flushSaves();
+  };
+
+  const handleSavingThrowModifier = (index: number, rawValue: string) => {
+    if (readOnly) return;
+    const value =
+      rawValue === '' ? undefined : clampInt(rawValue, -100, 100, 0);
+    updateSavingThrow(index, {
+      ...savingThrows[index],
+      manualModifier: value,
+    });
+  };
+
+  const handleSkillProficient = (index: number, value: boolean) => {
+    if (readOnly) return;
+    setSkills(
+      skills.map((skill, idx) =>
+        idx === index
+          ? {
+              ...skill,
+              proficient: value,
+              expertise: value ? skill.expertise : false,
+            }
+          : skill,
+      ),
+    );
+    if (!editMode) flushSkills();
+  };
+
+  const handleSkillExpertise = (index: number, value: boolean) => {
+    if (readOnly) return;
+    setSkills(
+      skills.map((skill, idx) =>
+        idx === index ? { ...skill, expertise: value } : skill,
+      ),
+    );
+    if (!editMode) flushSkills();
+  };
+
+  const handleSkillModifier = (index: number, rawValue: string) => {
+    if (readOnly) return;
+    const value =
+      rawValue === '' ? undefined : clampInt(rawValue, -100, 100, 0);
+    setSkills(
+      skills.map((skill, idx) =>
+        idx === index ? { ...skill, manualModifier: value } : skill,
+      ),
+    );
+  };
+
+  const clearSkillModifier = (index: number) => {
+    if (readOnly) return;
+    setSkills(
+      skills.map((skill, idx) =>
+        idx === index ? { ...skill, manualModifier: undefined } : skill,
+      ),
+    );
+  };
 
   return (
     <div
@@ -139,20 +204,11 @@ export function DndSavesSkillsSection({
           <CardTitle className="text-muted-foreground text-10px font-bold tracking-tight uppercase">
             {t('dnd.savingThrows')}
           </CardTitle>
-          {(showEditButtons || isSavesEditing) && (
-            <EditSaveBar
-              saveVariant="ghost"
-              iconClassName="h-4 w-4"
-              editing={isSavesEditing}
-              onEdit={() => setIsSavesEditing(true)}
-              onSave={handleSaveSaves}
-            />
-          )}
         </CardHeader>
         <CardContent className="space-y-1 p-4 pt-0">
           {calculatedSavingThrows.map((st, i) => {
             const originalSt = savingThrows[i];
-            const hasModifier = (originalSt.manualModifier ?? 0) !== 0;
+            const hasModifier = (originalSt?.manualModifier ?? 0) !== 0;
 
             return (
               <div
@@ -162,58 +218,32 @@ export function DndSavesSkillsSection({
                 <Checkbox
                   aria-label={t('dnd.proficient')}
                   checked={st.proficient}
-                  onCheckedChange={(v) => {
-                    const updated = savingThrows.map((s, idx) =>
-                      idx === i ? { ...s, proficient: !!v } : s,
-                    );
-                    setSavingThrows(updated);
-                    updateCharacter(characterId, { savingThrows: updated });
-                  }}
+                  disabled={readOnly}
+                  onCheckedChange={(v) => handleSavingThrowProficient(i, !!v)}
                 />
                 <div className="w-10 text-center">
-                  {isSavesEditing ? (
+                  {editMode ? (
                     <div className="flex flex-col items-center gap-0.5">
                       <Input
                         type="number"
                         aria-label={t('dnd.modifier')}
                         value={
-                          originalSt.manualModifier === undefined
+                          originalSt?.manualModifier === undefined
                             ? ''
                             : originalSt.manualModifier
                         }
-                        onChange={(e) => {
-                          const rawVal = e.target.value;
-                          const val =
-                            rawVal === ''
-                              ? undefined
-                              : clampInt(rawVal, -100, 100, 0);
-                          const updated = savingThrows.map((s, idx) =>
-                            idx === i ? { ...s, manualModifier: val } : s,
-                          );
-                          setSavingThrows(updated);
-                          updateCharacter(characterId, {
-                            savingThrows: updated,
-                          });
-                        }}
+                        onChange={(e) =>
+                          handleSavingThrowModifier(i, e.target.value)
+                        }
                         className="h-6 w-12 p-0 text-center text-xs"
                         placeholder="+0"
                       />
-                      {hasModifier && (
+                      {hasModifier && !readOnly && (
                         <Button
                           size="icon"
                           variant="ghost"
                           className="text-muted-foreground hover:text-foreground h-4 w-4 p-0"
-                          onClick={() => {
-                            const updated = savingThrows.map((s, idx) =>
-                              idx === i
-                                ? { ...s, manualModifier: undefined }
-                                : s,
-                            );
-                            setSavingThrows(updated);
-                            updateCharacter(characterId, {
-                              savingThrows: updated,
-                            });
-                          }}
+                          onClick={() => clearSavingThrowModifier(i)}
                           title={t('dnd.clearManualModifier')}
                         >
                           <RefreshCw className="h-3 w-3" />
@@ -246,21 +276,12 @@ export function DndSavesSkillsSection({
           <CardTitle className="text-muted-foreground text-10px font-bold tracking-tight uppercase">
             {t('common.skills')}
           </CardTitle>
-          {(showEditButtons || isSkillsEditing) && (
-            <EditSaveBar
-              saveVariant="ghost"
-              iconClassName="h-4 w-4"
-              editing={isSkillsEditing}
-              onEdit={() => setIsSkillsEditing(true)}
-              onSave={handleSaveSkills}
-            />
-          )}
         </CardHeader>
 
         <CardContent className="space-y-1 p-4 pt-0">
           {calculatedSkills.map((sk, i) => {
             const originalSk = skills[i];
-            const hasModifier = (originalSk.manualModifier ?? 0) !== 0;
+            const hasModifier = (originalSk?.manualModifier ?? 0) !== 0;
             const displayValue = sk.value;
 
             return (
@@ -271,73 +292,37 @@ export function DndSavesSkillsSection({
                 <Checkbox
                   aria-label={t('dnd.proficient')}
                   checked={sk.proficient}
-                  onCheckedChange={(v) => {
-                    const updated = skills.map((s, idx) =>
-                      idx === i
-                        ? {
-                            ...s,
-                            proficient: !!v,
-                            expertise: !!v ? s.expertise : false,
-                          }
-                        : s,
-                    );
-                    setSkills(updated);
-                    updateCharacter(characterId, { skills: updated });
-                  }}
+                  disabled={readOnly}
+                  onCheckedChange={(v) => handleSkillProficient(i, !!v)}
                 />
                 <Checkbox
                   aria-label={t('dnd.expertise')}
                   checked={sk.expertise || false}
-                  disabled={!sk.proficient}
-                  onCheckedChange={(v) => {
-                    const updated = skills.map((s, idx) =>
-                      idx === i ? { ...s, expertise: !!v } : s,
-                    );
-                    setSkills(updated);
-                    updateCharacter(characterId, { skills: updated });
-                  }}
+                  disabled={!sk.proficient || readOnly}
+                  onCheckedChange={(v) => handleSkillExpertise(i, !!v)}
                   className="border-primary/50 data-[state=checked]:bg-accent"
                 />
                 <div className="w-10 text-center">
-                  {isSkillsEditing ? (
+                  {editMode ? (
                     <div className="flex flex-col items-center gap-0.5">
                       <Input
                         type="number"
                         aria-label={t('dnd.modifier')}
                         value={
-                          originalSk.manualModifier === undefined
+                          originalSk?.manualModifier === undefined
                             ? ''
                             : originalSk.manualModifier
                         }
-                        onChange={(e) => {
-                          const rawVal = e.target.value;
-                          const val =
-                            rawVal === ''
-                              ? undefined
-                              : clampInt(rawVal, -100, 100, 0);
-                          const updated = skills.map((s, idx) =>
-                            idx === i ? { ...s, manualModifier: val } : s,
-                          );
-                          setSkills(updated);
-                          updateCharacter(characterId, { skills: updated });
-                        }}
+                        onChange={(e) => handleSkillModifier(i, e.target.value)}
                         className="h-6 w-12 p-0 text-center text-xs"
                         placeholder="+0"
                       />
-                      {hasModifier && (
+                      {hasModifier && !readOnly && (
                         <Button
                           size="icon"
                           variant="ghost"
                           className="text-muted-foreground hover:text-foreground h-4 w-4 p-0"
-                          onClick={() => {
-                            const updated = skills.map((s, idx) =>
-                              idx === i
-                                ? { ...s, manualModifier: undefined }
-                                : s,
-                            );
-                            setSkills(updated);
-                            updateCharacter(characterId, { skills: updated });
-                          }}
+                          onClick={() => clearSkillModifier(i)}
                           title={t('dnd.clearManualModifier')}
                         >
                           <RefreshCw className="h-3 w-3" />

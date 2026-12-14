@@ -5,15 +5,22 @@ import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { useCharacterContext, useTranslation } from '@/games/plugin-host';
+import {
+  useCharacterContext,
+  useSectionDraft,
+  useSheetSaveRegistry,
+  useTranslation,
+} from '@/games/plugin-host';
 import type { SheetHandle } from '@/games/types';
 
 import styles from './sheet.module.css';
 import type { ExampleCharacter } from './types';
 
 /**
- * Кастомный React-лист эталонного плагина: ядро не знает, что здесь внутри,
- * ему важны только пропсы и `SheetHandle.saveAll()`.
+ * Кастомный React-лист эталонного плагина 2.0: ядро не знает, что здесь
+ * внутри, ему важны только пропсы и `SheetHandle.saveAll()`. Правка
+ * включается общим `editMode` из контекста, заметки — черновик секции с
+ * автосохранением, `saveAll()` досылает его через реестр листа.
  */
 export const ExampleSheet = React.forwardRef<
   SheetHandle,
@@ -24,12 +31,20 @@ export const ExampleSheet = React.forwardRef<
     activeCompactSection: string;
   }
 >(({ character }, ref) => {
-  const { updateCharacter, showEditButtons } = useCharacterContext();
+  const { updateCharacter, editMode } = useCharacterContext();
+  const registry = useSheetSaveRegistry();
   const { t } = useTranslation();
-  const [notes, setNotes] = React.useState(character.notes);
+
+  const { draft: notes, setDraft: setNotes } = useSectionDraft({
+    source: character.notes,
+    syncKey: character.id,
+    save: (value) => {
+      updateCharacter(character.id, { notes: value });
+    },
+  });
 
   React.useImperativeHandle(ref, () => ({
-    saveAll: () => updateCharacter(character.id, { notes }),
+    saveAll: () => registry.saveAll(),
   }));
 
   return (
@@ -44,7 +59,7 @@ export const ExampleSheet = React.forwardRef<
           </span>
           <Input
             value={character.rank}
-            readOnly={!showEditButtons}
+            readOnly={!editMode}
             onChange={(event) =>
               updateCharacter(character.id, { rank: event.target.value })
             }
@@ -52,6 +67,7 @@ export const ExampleSheet = React.forwardRef<
         </div>
         <Textarea
           value={notes}
+          readOnly={!editMode}
           onChange={(event) => setNotes(event.target.value)}
           aria-label={t('example.notes')}
         />

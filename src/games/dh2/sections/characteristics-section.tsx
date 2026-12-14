@@ -18,27 +18,22 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import {
   useCharacterContext,
-  useSheetSave,
+  useSectionDraft,
   useTranslation,
 } from '@/games/plugin-host';
 import { cn } from '@/lib/utils';
 
 import { getDarkHeresyCapabilities } from '../capabilities';
+import {
+  characteristicsPatch,
+  characteristicsSource,
+  toggleStatUpgrade,
+} from '../characteristics-draft';
 import { upgradeBonus } from '../dh-stats';
 import { DH2E_STAT_STEPS } from '../dh2e-rules';
 import { formatMovementValue, movementFromCharacter } from '../movement';
-import {
-  EMPTY_STAT_UPGRADE,
-  pickAllowedStats,
-  statRecord,
-  type DarkHeresyStatKey,
-} from '../stats';
-import type {
-  DH2Character as Character,
-  DarkHeresyStatUpgrade,
-  DH2Character,
-} from '../types';
-import { EditSaveButton } from './dh-ui-helpers';
+import type { DarkHeresyStatKey } from '../stats';
+import type { DH2Character } from '../types';
 
 const CharacteristicStat = ({
   statKey,
@@ -85,7 +80,6 @@ const CharacteristicStat = ({
   const bonus = upgradeBonus(currentUpgrades);
   const displayValue = value + bonus;
   const isCheckboxDisabled = (index: number) => {
-    if (editing) return true;
     if (!currentUpgrades[index] && index > 0 && !currentUpgrades[index - 1])
       return true;
     return false;
@@ -128,7 +122,7 @@ const CharacteristicStat = ({
         /*
          * У Влияния в 2e нет ступеней повышения: оно меняется по сюжету и
          * решению ГМ. Вместо галочек — шаг −/+ как у Безумия и Порчи; в
-         * правке значение по-прежнему можно вписать числом.
+         * правке значение можно вписать числом.
          */
         <div className="mb-1 flex flex-1 items-center justify-center gap-1">
           <Button
@@ -212,7 +206,6 @@ interface CharacteristicsSectionProps {
   isPhoneView: boolean;
   isSkillsPanelCollapsed: boolean;
   isEquipmentPanelCollapsed: boolean;
-  onEditingChange?: (val: boolean) => void;
 }
 
 export function CharacteristicsSection({
@@ -221,40 +214,39 @@ export function CharacteristicsSection({
   isPhoneView,
   isSkillsPanelCollapsed,
   isEquipmentPanelCollapsed,
-  onEditingChange,
 }: CharacteristicsSectionProps) {
-  const { updateCharacter, hideNotes, showEditButtons } = useCharacterContext();
+  const { updateCharacter, editMode, hideNotes, readOnly } =
+    useCharacterContext();
   const { t } = useTranslation();
   const capabilities = getDarkHeresyCapabilities(character);
-  const [isCharacteristicsEditing, setIsCharacteristicsEditing] =
-    React.useState(false);
   // ─── LANDMARK: EDITION-AGNOSTIC STAT VIEW ───
   // Характеристики приводятся к одному словарю (девять + influence).
   // Для dh1 ключ influence отфильтровывается при сохранении, поэтому
   // лишнего поля в данных не появляется.
-  const [editableStats, setEditableStats] = React.useState(() =>
-    statRecord<number>(character, 'stats', 0),
-  );
-  const [editableStatUpgrades, setEditableStatUpgrades] = React.useState(() =>
-    statRecord<DarkHeresyStatUpgrade>(
-      character,
-      'statUpgrades',
-      EMPTY_STAT_UPGRADE,
-    ),
+  const {
+    stats: statsValue,
+    statUpgrades: statUpgradesValue,
+    statNotes: statNotesValue,
+  } = character;
+  const source = React.useMemo(
+    () =>
+      characteristicsSource({
+        stats: statsValue,
+        statUpgrades: statUpgradesValue,
+        statNotes: statNotesValue,
+      }),
+    [statsValue, statUpgradesValue, statNotesValue],
   );
 
-  // ─── LANDMARK: SYNC EDITABLE STATE WITH CHARACTER DATA ───
-  React.useEffect(() => {
-    setEditableStats(statRecord<number>(character, 'stats', 0));
-    setEditableStatUpgrades(
-      statRecord<DarkHeresyStatUpgrade>(
-        character,
-        'statUpgrades',
-        EMPTY_STAT_UPGRADE,
-      ),
-    );
-  }, [character]);
-  // ─── END SYNC EDITABLE STATE ───
+  const { draft, setDraft, setPatch, flush } = useSectionDraft({
+    source,
+    syncKey: character.id,
+    save: (value) => {
+      const patch = characteristicsPatch(value, source, capabilities.influence);
+      if (Object.keys(patch).length === 0) return;
+      updateCharacter(character.id, patch);
+    },
+  });
 
   // ─── LANDMARK: DYNAMIC CHARACTERISTICS BASED ON CAPABILITIES ───
   const upgradeTitles = React.useMemo(
@@ -283,98 +275,52 @@ export function CharacteristicsSection({
   }, [capabilities.influence]);
   // ─── END DYNAMIC CHARACTERISTICS ───
 
-  const handleSaveCharacteristics = React.useCallback(() => {
-    // Сохраняем только ключи, которые существуют в редакции: dh1 не должен
-    // получить influence, даже если он был в форме/старом файле.
-    updateCharacter(character.id, {
-      stats: pickAllowedStats(editableStats, capabilities.influence),
-      statUpgrades: pickAllowedStats(
-        editableStatUpgrades,
-        capabilities.influence,
-      ),
-    } as Partial<Character>);
-    setIsCharacteristicsEditing(false);
-  }, [
-    character.id,
-    editableStats,
-    editableStatUpgrades,
-    updateCharacter,
-    capabilities.influence,
-  ]);
-
-  const isAnyEditing = isCharacteristicsEditing;
-  React.useEffect(() => {
-    onEditingChange?.(isAnyEditing);
-  }, [isAnyEditing, onEditingChange]);
-
-  useSheetSave(isCharacteristicsEditing, () => {
-    if (isCharacteristicsEditing) handleSaveCharacteristics();
-  });
-
   const handleUpgradeChange = (
     statKey: DarkHeresyStatKey,
     index: number,
     isChecked: boolean,
   ) => {
-    const apply = (
-      upgrades: Record<DarkHeresyStatKey, DarkHeresyStatUpgrade>,
-    ) => {
-      const next = { ...upgrades };
-      const specific = [
-        ...(next[statKey] || [false, false, false, false, false]),
-      ];
-      specific[index] = isChecked;
-      if (!isChecked)
-        for (let i = index + 1; i < specific.length; i++) specific[i] = false;
-      next[statKey] = specific as DarkHeresyStatUpgrade;
-      return next;
-    };
-
-    if (isCharacteristicsEditing) {
-      setEditableStatUpgrades((prev) => apply(prev));
-    } else {
-      updateCharacter(character.id, {
-        statUpgrades: pickAllowedStats(
-          apply(
-            statRecord<DarkHeresyStatUpgrade>(
-              character,
-              'statUpgrades',
-              EMPTY_STAT_UPGRADE,
-            ),
-          ),
-          capabilities.influence,
-        ),
-      } as Partial<Character>);
-    }
+    if (readOnly) return;
+    setPatch({
+      statUpgrades: toggleStatUpgrade(
+        draft.statUpgrades,
+        statKey,
+        index,
+        isChecked,
+      ),
+    });
+    // В просмотре апгрейд уходит сразу; в правке ждёт паузы/blur.
+    if (!editMode) flush();
   };
 
   /**
    * Влияние меняется сразу, как Безумие и Порча: в правке шаг копится в
-   * локальном состоянии и уходит на сервер по «Сохранить», в чтении —
-   * сохраняется сразу.
+   * черновике, в просмотре — сохраняется сразу.
    */
   const handleInfluenceStep = (delta: number) => {
-    const step = (base: number) => Math.max(0, base + delta);
-    if (isCharacteristicsEditing) {
-      setEditableStats((prev) => ({
-        ...prev,
-        influence: step(prev.influence || 0),
-      }));
-      return;
-    }
-    const stats = statRecord<number>(character, 'stats', 0);
-    updateCharacter(character.id, {
-      stats: { ...stats, influence: step(stats.influence || 0) },
-    } as Partial<Character>);
+    if (readOnly) return;
+    setDraft((prev) => ({
+      ...prev,
+      stats: {
+        ...prev.stats,
+        influence: Math.max(0, (prev.stats.influence || 0) + delta),
+      },
+    }));
+    if (!editMode) flush();
   };
 
-  const currentStats = statRecord<number>(character, 'stats', 0);
-  const currentUpgrades = statRecord<DarkHeresyStatUpgrade>(
-    character,
-    'statUpgrades',
-    EMPTY_STAT_UPGRADE,
-  );
-  const currentNotes = statRecord<string>(character, 'statNotes', '');
+  /**
+   * Заметка из поповера: в просмотре пишется сразу, в правке — в черновик,
+   * откуда её досылают blur/пауза автосохранения.
+   */
+  const handleNoteChange = (statKey: DarkHeresyStatKey, note: string) => {
+    if (readOnly) return;
+    setDraft((prev) => ({
+      ...prev,
+      statNotes: { ...prev.statNotes, [statKey]: note },
+    }));
+    if (!editMode) flush();
+  };
 
   return (
     <Card id="characteristics-card">
@@ -382,13 +328,6 @@ export function CharacteristicsSection({
         <CardTitle className="font-headline">
           {t('common.characteristics')}
         </CardTitle>
-        {(showEditButtons || isCharacteristicsEditing) && (
-          <EditSaveButton
-            editing={isCharacteristicsEditing}
-            onEdit={() => setIsCharacteristicsEditing(true)}
-            onSave={handleSaveCharacteristics}
-          />
-        )}
       </CardHeader>
       <CardContent
         className={cn(
@@ -405,37 +344,25 @@ export function CharacteristicsSection({
             label={t(`dh2.${char.key}Abbr`)}
             // Полное имя — по ключу характеристики, а не по label: label может быть сокращён.
             fullName={t(`dh2.${char.key}`)}
-            value={
-              isCharacteristicsEditing
-                ? editableStats[char.key]
-                : currentStats[char.key]
-            }
-            upgrades={
-              isCharacteristicsEditing
-                ? editableStatUpgrades[char.key]
-                : currentUpgrades[char.key]
-            }
+            value={draft.stats[char.key]}
+            upgrades={draft.statUpgrades[char.key]}
             upgradeTitles={upgradeTitles}
-            editing={isCharacteristicsEditing}
+            editing={editMode}
             onValueChange={(e) =>
-              setEditableStats((prev) => ({
+              setDraft((prev) => ({
                 ...prev,
-                [char.key]: parseInt(e.target.value, 10) || 0,
+                stats: {
+                  ...prev.stats,
+                  [char.key]: parseInt(e.target.value, 10) || 0,
+                },
               }))
             }
             onUpgradeChange={(index, checked) =>
               handleUpgradeChange(char.key, index, checked)
             }
             onStep={handleInfluenceStep}
-            notes={currentNotes[char.key] || undefined}
-            onNoteChange={(note) => {
-              updateCharacter(character.id, {
-                statNotes: pickAllowedStats(
-                  { ...currentNotes, [char.key]: note },
-                  capabilities.influence,
-                ),
-              } as Partial<Character>);
-            }}
+            notes={draft.statNotes[char.key] || undefined}
+            onNoteChange={(note) => handleNoteChange(char.key, note)}
             isCompactView={isCompactView}
             hideNotes={hideNotes}
             // Поповер заметок не знает про i18n: готовые строки передаёт родитель.

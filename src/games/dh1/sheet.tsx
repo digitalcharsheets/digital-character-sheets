@@ -24,6 +24,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import {
   useCharacterContext,
+  useSectionDraft,
   useSheetCollapse,
   useSheetSaveRegistry,
   useTranslation,
@@ -41,7 +42,7 @@ import { isFieldFilled } from './field-policy';
 import { formatMovementValue, movementFromCharacter } from './movement';
 import { ArmorDisplay } from './sections/armor-display';
 import { CharacteristicsSection } from './sections/characteristics-section';
-import { EditSaveButton, MetricBox } from './sections/dh-ui-helpers';
+import { MetricBox } from './sections/dh-ui-helpers';
 import { EquipmentInventorySection } from './sections/equipment-inventory-section';
 import {
   InfoSection,
@@ -49,8 +50,17 @@ import {
 } from './sections/info-progression-section';
 import { SkillsTalentsSection } from './sections/skills-talents-section';
 import styles from './sheet.module.css';
-import { EMPTY_STAT_UPGRADE, pickAllowedStats, statRecord } from './stats';
-import type { DH1Character as Character, DH1Character } from './types';
+import {
+  EMPTY_STAT_UPGRADE,
+  pickAllowedStats,
+  statRecord,
+  type DarkHeresyStatKey,
+} from './stats';
+import type {
+  DH1Character as Character,
+  DarkHeresyStatUpgrade,
+  DH1Character,
+} from './types';
 
 /** Шаг «−/+» для Безумия и Порчи: значение меняется сразу, ниже нуля не уходит. */
 const PointsStepper = ({
@@ -60,6 +70,7 @@ const PointsStepper = ({
   increaseLabel,
   testId,
   size,
+  readOnly = false,
 }: {
   value: number;
   onChange: (delta: number) => void;
@@ -67,6 +78,8 @@ const PointsStepper = ({
   increaseLabel: string;
   testId: string;
   size: 'sm' | 'lg';
+  /** Гостю шаги не показываем: он только читает значение. */
+  readOnly?: boolean;
 }) => {
   const buttonClass = size === 'sm' ? 'h-5 w-5' : 'h-6 w-6';
   const iconClass = size === 'sm' ? 'h-3 w-3' : 'h-4 w-4';
@@ -74,6 +87,9 @@ const PointsStepper = ({
     size === 'sm'
       ? 'min-w-[1.2rem] text-center text-sm font-bold'
       : 'text-primary min-w-[1.5rem] text-center text-2xl font-bold';
+  if (readOnly) {
+    return <span className={valueClass}>{value}</span>;
+  }
   return (
     <div className="flex items-center justify-center gap-1">
       <Button
@@ -104,23 +120,80 @@ const PointsStepper = ({
   );
 };
 
-type PointKey = 'wounds' | 'fatePoints' | 'fatigue' | 'insanity' | 'corruption';
+/** Стабильные пустые значения: `source` черновиков не должен меняться по ссылке. */
+const NO_CRITICAL_CONDITIONS: NonNullable<DH1Character['criticalConditions']> =
+  [];
 
-const POINT_KEYS: readonly PointKey[] = [
-  'wounds',
-  'fatePoints',
-  'fatigue',
-  'insanity',
-  'corruption',
-];
+/** Одинаковые ли элементы по ссылкам — признак того, что патч ничего не меняет. */
+function sameRefs<T>(a: readonly T[], b: readonly T[]): boolean {
+  return a.length === b.length && a.every((item, index) => item === b[index]);
+}
 
-const EMPTY_POINT_EDITING: Record<PointKey, boolean> = {
-  wounds: false,
-  fatePoints: false,
-  fatigue: false,
-  insanity: false,
-  corruption: false,
+type PointsValue = { current: number; max: number; notes: string };
+type SimplePointsValue = { total: number; notes: string };
+type CharacteristicDraft = {
+  stats: Record<DarkHeresyStatKey, number>;
+  statUpgrades: Record<DarkHeresyStatKey, DarkHeresyStatUpgrade>;
+  statNotes: Record<DarkHeresyStatKey, string>;
 };
+
+type SheetPointsDraft = {
+  wounds: PointsValue;
+  fatePoints: PointsValue;
+  fatigue: { current: number; notes: string };
+  insanity: SimplePointsValue;
+  corruption: SimplePointsValue;
+};
+
+/**
+ * Нормализация очков из листа: старые файлы могли не иметь заметок или
+ * части полей, а черновик должен получить предсказуемую форму.
+ */
+function toPointsValue(value: unknown): PointsValue {
+  const source = (value ?? {}) as {
+    current?: unknown;
+    max?: unknown;
+    notes?: unknown;
+  };
+  return {
+    current: typeof source.current === 'number' ? source.current : 0,
+    max: typeof source.max === 'number' ? source.max : 0,
+    notes: typeof source.notes === 'string' ? source.notes : '',
+  };
+}
+
+function toSimpleValue(value: unknown): SimplePointsValue {
+  const source = (value ?? {}) as { total?: unknown; notes?: unknown };
+  return {
+    total: typeof source.total === 'number' ? source.total : 0,
+    notes: typeof source.notes === 'string' ? source.notes : '',
+  };
+}
+
+function toFatigueValue(value: unknown): { current: number; notes: string } {
+  const source = (value ?? {}) as { current?: unknown; notes?: unknown };
+  return {
+    current: Math.max(0, Number(source.current) || 0),
+    notes: typeof source.notes === 'string' ? source.notes : '',
+  };
+}
+
+/** Снять/поставить ступень апгрейда, погасив все последующие. */
+function applyUpgrade(
+  upgrades: Record<DarkHeresyStatKey, DarkHeresyStatUpgrade>,
+  statKey: DarkHeresyStatKey,
+  index: number,
+  isChecked: boolean,
+): Record<DarkHeresyStatKey, DarkHeresyStatUpgrade> {
+  const next = { ...upgrades };
+  const specific = [...(next[statKey] || [false, false, false, false])];
+  specific[index] = isChecked;
+  if (!isChecked) {
+    for (let i = index + 1; i < specific.length; i++) specific[i] = false;
+  }
+  next[statKey] = specific as DarkHeresyStatUpgrade;
+  return next;
+}
 
 export const Dh1Sheet = React.forwardRef<
   any,
@@ -133,9 +206,10 @@ export const Dh1Sheet = React.forwardRef<
 >(({ character, isCompactView, isPhoneView, activeCompactSection }, ref) => {
   const {
     updateCharacter,
-    setHasUnsavedChanges,
+    editMode,
+    setEditMode,
+    readOnly,
     hideNotes,
-    showEditButtons,
     isTabletScreen,
   } = useCharacterContext();
   const saveRegistry = useSheetSaveRegistry();
@@ -161,8 +235,6 @@ export const Dh1Sheet = React.forwardRef<
     finishCreationReview(character.id);
     setCreationReview(false);
   };
-  const [editingPoints, setEditingPoints] =
-    React.useState<Record<PointKey, boolean>>(EMPTY_POINT_EDITING);
   // Свёрнутость боковых панелей — раскладка устройства: игрок сворачивает
   // снаряжение ради широких талантов и ждёт тот же вид после перезагрузки.
   const [isSkillsPanelCollapsed, setIsSkillsPanelCollapsed] = useSheetCollapse(
@@ -171,154 +243,195 @@ export const Dh1Sheet = React.forwardRef<
   );
   const [isEquipmentPanelCollapsed, setIsEquipmentPanelCollapsed] =
     useSheetCollapse('equipment-panel-collapsed', false);
-  const [isCharacteristicsEditing, setIsCharacteristicsEditing] =
-    React.useState(false);
-  // ─── LANDMARK: DH1 STAT VIEW ───
-  // Девять характеристик 1e; при сохранении остаются только ключи редакции,
-  // поэтому influence из старого файла в данные не возвращается.
-  const [editableStats, setEditableStats] = React.useState(() =>
-    statRecord<number>(character, 'stats', 0),
+
+  // ─── LANDMARK: DH1 INLINE CHARACTERISTICS DRAFT ───
+  // Телефон и планшет рисуют характеристики прямо в листе, десктоп — через
+  // CharacteristicsSection; одновременно эти ветки не рендерятся, поэтому
+  // черновики не пересекаются. Девять характеристик 1e; при сохранении
+  // остаются только ключи редакции, поэтому influence из старого файла в
+  // данные не возвращается.
+  const inlineStatsSource = React.useMemo<CharacteristicDraft>(
+    () => ({
+      stats: statRecord<number>(character, 'stats', 0),
+      statUpgrades: statRecord<DarkHeresyStatUpgrade>(
+        character,
+        'statUpgrades',
+        EMPTY_STAT_UPGRADE,
+      ),
+      statNotes: statRecord<string>(character, 'statNotes', ''),
+    }),
+    // `statRecord` читает весь снимок листа; пересборка на его смену дешевле,
+    // чем риск рассинхрона с внешним обновлением.
+    [character],
   );
-  const [editableStatUpgrades, setEditableStatUpgrades] = React.useState(() =>
-    statRecord(character, 'statUpgrades', EMPTY_STAT_UPGRADE),
-  );
 
-  React.useEffect(() => {
-    setEditableStats(statRecord<number>(character, 'stats', 0));
-    setEditableStatUpgrades(
-      statRecord(character, 'statUpgrades', EMPTY_STAT_UPGRADE),
-    );
-  }, [character]);
-
-  const handleSaveCharacteristics = React.useCallback(() => {
-    updateCharacter(character.id, {
-      stats: pickAllowedStats(editableStats),
-      statUpgrades: pickAllowedStats(editableStatUpgrades),
-    } as Partial<Character>);
-    setIsCharacteristicsEditing(false);
-  }, [character.id, editableStats, editableStatUpgrades, updateCharacter]);
-
-  const [sectionEditing, setSectionEditing] = React.useState<
-    Record<string, boolean>
-  >({});
-  const reportSectionEditing = React.useCallback(
-    (key: string, val: boolean) => {
-      setSectionEditing((prev) =>
-        prev[key] === val ? prev : { ...prev, [key]: val },
-      );
+  const inlineStatsDraft = useSectionDraft<CharacteristicDraft>({
+    source: inlineStatsSource,
+    syncKey: character.id,
+    save: (value) => {
+      const patch: Partial<DH1Character> = {};
+      if (value.stats !== inlineStatsSource.stats) {
+        patch.stats = pickAllowedStats(value.stats) as Character['stats'];
+      }
+      if (value.statUpgrades !== inlineStatsSource.statUpgrades) {
+        patch.statUpgrades = pickAllowedStats(
+          value.statUpgrades,
+        ) as Character['statUpgrades'];
+      }
+      if (value.statNotes !== inlineStatsSource.statNotes) {
+        patch.statNotes = pickAllowedStats(
+          value.statNotes,
+        ) as Character['statNotes'];
+      }
+      if (Object.keys(patch).length === 0) return;
+      updateCharacter(character.id, patch);
     },
-    [],
+  });
+  const inlineStats = inlineStatsDraft.draft;
+
+  /** Быстрое действие характеристик: в просмотре сразу, в правке в черновик. */
+  const patchInlineStats = (
+    updater: (prev: CharacteristicDraft) => CharacteristicDraft,
+  ) => {
+    if (readOnly) return;
+    inlineStatsDraft.setDraft(updater);
+    if (!editMode) inlineStatsDraft.flush();
+  };
+
+  const setInlineStatValue = (key: DarkHeresyStatKey, raw: string) => {
+    patchInlineStats((prev) => ({
+      ...prev,
+      stats: { ...prev.stats, [key]: parseInt(raw, 10) || 0 },
+    }));
+  };
+
+  const toggleInlineUpgrade = (
+    key: DarkHeresyStatKey,
+    index: number,
+    checked: boolean,
+  ) => {
+    patchInlineStats((prev) => ({
+      ...prev,
+      statUpgrades: applyUpgrade(prev.statUpgrades, key, index, checked),
+    }));
+  };
+
+  const setInlineStatNote = (key: DarkHeresyStatKey, note: string) => {
+    patchInlineStats((prev) => ({
+      ...prev,
+      statNotes: { ...prev.statNotes, [key]: note },
+    }));
+  };
+
+  // ─── LANDMARK: DH1 POINTS DRAFT ───
+  // Очки (раны, судьба, усталость, безумие, порча) — один объектный
+  // черновик: правка любого значения и заметки уходит одним патчем.
+  const pointsSource = React.useMemo<SheetPointsDraft>(
+    () => ({
+      wounds: toPointsValue(character.wounds),
+      fatePoints: toPointsValue(character.fatePoints),
+      fatigue: toFatigueValue(character.fatigue1st),
+      insanity: toSimpleValue(character.insanityPoints),
+      corruption: toSimpleValue(character.corruptionPoints),
+    }),
+    [
+      character.wounds,
+      character.fatePoints,
+      character.fatigue1st,
+      character.insanityPoints,
+      character.corruptionPoints,
+    ],
   );
 
-  const getPointsObject = (p: any) => {
-    if (typeof p === 'object' && p !== null && 'max' in p && 'current' in p)
-      return { current: p.current, max: p.max, notes: p.notes || '' };
-    return { current: 0, max: 0, notes: '' };
-  };
-  const getSimplePointsObject = (p: any) => {
-    if (typeof p === 'object' && p !== null && 'total' in p)
-      return { total: p.total, notes: p.notes || '' };
-    return { total: 0, notes: '' };
-  };
-
-  const [editablePoints, setEditablePoints] = React.useState({
-    wounds: getPointsObject(character.wounds),
-    fatePoints: getPointsObject(character.fatePoints),
-  });
-
-  React.useEffect(() => {
-    setEditablePoints({
-      wounds: getPointsObject(character.wounds),
-      fatePoints: getPointsObject(character.fatePoints),
-    });
-  }, [character.wounds, character.fatePoints]);
-
-  const [editableFatigue, setEditableFatigue] = React.useState(
-    Math.max(0, Number(character.fatigue1st?.current) || 0),
-  );
-  const [editableSimplePoints, setEditableSimplePoints] = React.useState({
-    insanity: getSimplePointsObject(character.insanityPoints).total,
-    corruption: getSimplePointsObject(character.corruptionPoints).total,
-  });
-
-  const isAnyPointsEditing = Object.values(editingPoints).some(Boolean);
-  const isAnyEditing =
-    isAnyPointsEditing || Object.values(sectionEditing).some(Boolean);
-  React.useEffect(() => {
-    setHasUnsavedChanges(isAnyEditing);
-  }, [isAnyEditing, setHasUnsavedChanges]);
-
-  const openPointEditing = (key: PointKey) => {
-    // Черновик берём из листа в момент открытия правки, а не эффектом:
-    // иначе сохранение заметки сбрасывало бы недописанное значение.
-    if (key === 'fatigue') {
-      setEditableFatigue(
-        Math.max(0, Number(character.fatigue1st?.current) || 0),
-      );
-    }
-    if (key === 'insanity' || key === 'corruption') {
-      const field = key === 'insanity' ? 'insanityPoints' : 'corruptionPoints';
-      setEditableSimplePoints((prev) => ({
-        ...prev,
-        [key]: getSimplePointsObject(character[field]).total,
-      }));
-    }
-    setEditingPoints((prev) => ({ ...prev, [key]: true }));
-  };
-  const closePointEditing = (key: PointKey) => {
-    setEditingPoints((prev) => ({ ...prev, [key]: false }));
-  };
-
-  /** Патч одного блока: общий билдер держит сохранение одного и всех вместе. */
-  const pointPatch = (key: PointKey): Partial<DH1Character> => {
-    if (key === 'wounds') {
-      return {
-        wounds: {
-          ...editablePoints.wounds,
-          current: clampWoundPoints(
-            editablePoints.wounds.current,
-            editablePoints.wounds.max,
-          ),
-        },
-      };
-    }
-    if (key === 'fatePoints') {
-      return {
-        fatePoints: {
-          ...editablePoints.fatePoints,
+  const pointsDraft = useSectionDraft<SheetPointsDraft>({
+    source: pointsSource,
+    syncKey: character.id,
+    save: (value) => {
+      const patch: Partial<DH1Character> = {};
+      if (value.wounds !== pointsSource.wounds) {
+        patch.wounds = {
+          ...value.wounds,
+          current: clampWoundPoints(value.wounds.current, value.wounds.max),
+        };
+      }
+      if (value.fatePoints !== pointsSource.fatePoints) {
+        patch.fatePoints = {
+          ...value.fatePoints,
           current: clampResourcePoints(
-            editablePoints.fatePoints.current,
-            editablePoints.fatePoints.max,
+            value.fatePoints.current,
+            value.fatePoints.max,
           ),
-        },
-      };
-    }
-    if (key === 'fatigue') {
-      return {
-        fatigue1st: {
-          ...(character.fatigue1st || {}),
-          current: Math.max(0, editableFatigue),
-        },
-      };
-    }
-    const field = key === 'insanity' ? 'insanityPoints' : 'corruptionPoints';
-    const current = getSimplePointsObject(character[field]);
-    const total = Math.min(100, Math.max(0, editableSimplePoints[key]));
-    return { [field]: { ...current, total } } as Partial<DH1Character>;
+        };
+      }
+      if (value.fatigue !== pointsSource.fatigue) {
+        const fatigue: NonNullable<DH1Character['fatigue1st']> = {
+          current: Math.max(0, value.fatigue.current),
+        };
+        // Заметку пишем, только если она есть или была: иначе не добавляем
+        // пустое поле в файл, где его не было.
+        if (
+          character.fatigue1st?.notes !== undefined ||
+          value.fatigue.notes !== ''
+        ) {
+          fatigue.notes = value.fatigue.notes;
+        }
+        patch.fatigue1st = fatigue;
+      }
+      if (value.insanity !== pointsSource.insanity) {
+        patch.insanityPoints = {
+          ...value.insanity,
+          total: Math.min(100, Math.max(0, value.insanity.total)),
+        };
+      }
+      if (value.corruption !== pointsSource.corruption) {
+        patch.corruptionPoints = {
+          ...value.corruption,
+          total: Math.min(100, Math.max(0, value.corruption.total)),
+        };
+      }
+      if (Object.keys(patch).length === 0) return;
+      updateCharacter(character.id, patch);
+    },
+  });
+  const points = pointsDraft.draft;
+
+  const patchPoints = (
+    updater: (prev: SheetPointsDraft) => SheetPointsDraft,
+  ) => {
+    if (readOnly) return;
+    pointsDraft.setDraft(updater);
+    if (!editMode) pointsDraft.flush();
   };
 
-  const savePoint = (key: PointKey) => {
-    updateCharacter(character.id, pointPatch(key));
-    closePointEditing(key);
-  };
-
-  const saveAllPoints = () => {
-    const patch: Partial<DH1Character> = {};
-    for (const key of POINT_KEYS) {
-      if (editingPoints[key]) Object.assign(patch, pointPatch(key));
+  const handlePointChange = (
+    pointType: 'wounds' | 'fatePoints' | 'insanityPoints' | 'corruptionPoints',
+    delta: number,
+  ) => {
+    if (pointType === 'wounds' || pointType === 'fatePoints') {
+      patchPoints((prev) => {
+        const current = prev[pointType];
+        const newVal = current.current + delta;
+        return {
+          ...prev,
+          [pointType]: {
+            ...current,
+            current:
+              pointType === 'wounds'
+                ? clampWoundPoints(newVal, current.max)
+                : clampResourcePoints(newVal, current.max),
+          },
+        };
+      });
+      return;
     }
-    if (Object.keys(patch).length > 0) updateCharacter(character.id, patch);
-    setEditingPoints(EMPTY_POINT_EDITING);
+    const key = pointType === 'insanityPoints' ? 'insanity' : 'corruption';
+    patchPoints((prev) => ({
+      ...prev,
+      [key]: {
+        ...prev[key],
+        total: Math.min(100, Math.max(0, prev[key].total + delta)),
+      },
+    }));
   };
 
   /** Безумие и Порча меняются сразу на 1, не ниже нуля. */
@@ -326,48 +439,97 @@ export const Dh1Sheet = React.forwardRef<
     field: 'insanityPoints' | 'corruptionPoints',
     delta: number,
   ) => {
-    const current = getSimplePointsObject(character[field]);
-    const next = Math.max(0, current.total + delta);
-    if (next === current.total) return;
-    updateCharacter(character.id, {
-      [field]: { ...current, total: next },
-    });
+    handlePointChange(field, delta);
   };
 
-  const handleSaveAll = () => {
-    saveAllPoints();
-    saveRegistry.saveAll();
-  };
-
-  React.useImperativeHandle(ref, () => ({ saveAll: handleSaveAll }));
-
-  const handlePointChange = (
-    pointType: 'wounds' | 'fatePoints' | 'insanityPoints' | 'corruptionPoints',
-    delta: number,
+  const handleNestedPointsChange = (
+    pointType: 'wounds' | 'fatePoints',
+    field: 'current' | 'max',
+    value: string,
   ) => {
-    const dataToUpdate: Partial<DH1Character> = {};
-    if (pointType === 'wounds' || pointType === 'fatePoints') {
-      const currentPoints = getPointsObject(character[pointType]);
-      const newVal = currentPoints.current + delta;
-      dataToUpdate[pointType] = {
-        ...currentPoints,
-        current:
-          pointType === 'wounds'
-            ? clampWoundPoints(newVal, currentPoints.max)
-            : clampResourcePoints(newVal, currentPoints.max),
-      };
-    } else {
-      const currentPoints = getSimplePointsObject(character[pointType]);
-      dataToUpdate[pointType] = {
-        ...currentPoints,
-        total: Math.min(currentPoints.total + delta, 100),
-      };
-    }
-    updateCharacter(character.id, dataToUpdate);
+    patchPoints((prev) => ({
+      ...prev,
+      [pointType]: { ...prev[pointType], [field]: parseInt(value, 10) || 0 },
+    }));
   };
+
+  const setSimplePointValue = (key: 'insanity' | 'corruption', raw: string) => {
+    patchPoints((prev) => ({
+      ...prev,
+      [key]: {
+        ...prev[key],
+        total: Math.max(0, Math.min(100, parseInt(raw, 10) || 0)),
+      },
+    }));
+  };
+
+  const setPointNotes = (key: keyof SheetPointsDraft, value: string) => {
+    patchPoints((prev) => ({
+      ...prev,
+      [key]: { ...prev[key], notes: value },
+    }));
+  };
+
+  // ─── LANDMARK: DH1 CRITICAL CONDITIONS DRAFT ───
+  const criticalSource = character.criticalConditions ?? NO_CRITICAL_CONDITIONS;
+  const criticalDraft = useSectionDraft<
+    NonNullable<DH1Character['criticalConditions']>
+  >({
+    source: criticalSource,
+    syncKey: character.id,
+    save: (value) => {
+      const next = value.filter((condition) => condition.name.trim() !== '');
+      if (sameRefs(next, criticalSource)) return;
+      updateCharacter(character.id, { criticalConditions: next });
+    },
+  });
+  const criticalConditions = criticalDraft.draft;
+
+  const patchCriticalConditions = (
+    updater: (
+      prev: NonNullable<DH1Character['criticalConditions']>,
+    ) => NonNullable<DH1Character['criticalConditions']>,
+  ) => {
+    if (readOnly) return;
+    criticalDraft.setDraft(updater);
+    if (!editMode) criticalDraft.flush();
+  };
+
+  /**
+   * Add критического состояния: в просмотре кнопка включает правку и кладёт
+   * в черновик пустую строку; имя вводится уже в строке, пустое не сохранится.
+   */
+  const addCriticalCondition = () => {
+    if (readOnly) return;
+    if (!editMode) setEditMode(true);
+    patchCriticalConditions((prev) => [
+      ...prev,
+      { id: `new-cc-${Date.now()}`, name: '', notes: '' },
+    ]);
+    // Пустую строку save отфильтрует и сразу очистит dirty; reset уберёт её
+    // при выходе, поэтому быстрый «Готово» не поднимет диалог.
+    criticalDraft.flush();
+  };
+
+  const setCriticalConditionName = (id: string, name: string) => {
+    patchCriticalConditions((prev) =>
+      prev.map((condition) =>
+        condition.id === id ? { ...condition, name } : condition,
+      ),
+    );
+  };
+
+  const removeCriticalCondition = (id: string) => {
+    patchCriticalConditions((prev) =>
+      prev.filter((condition) => condition.id !== id),
+    );
+  };
+
+  React.useImperativeHandle(ref, () => ({
+    saveAll: () => saveRegistry.saveAll(),
+  }));
 
   // ─── LANDMARK: FATIGUE & CRITICAL CONDITIONS LOGIC (EXISTING) ───
-  const [newCriticalCondition, setNewCriticalCondition] = React.useState('');
   const getEffectiveStat = (statKey: keyof typeof character.stats) => {
     const baseStat = character.stats[statKey];
     const upgrades = character.statUpgrades?.[statKey] || [
@@ -382,58 +544,30 @@ export const Dh1Sheet = React.forwardRef<
   const getStatMod = (stat: number) => statBonus(stat);
   const effectiveToughness = getEffectiveStat('toughness');
   // У 1-й редакции ровно одно поле усталости.
-  const fatigue = character.fatigue1st;
+  const fatigue = points.fatigue;
   const fatigueMax = Math.max(0, getStatMod(effectiveToughness));
   const handleFatigueChange = (delta: number) => {
-    const currentVal = fatigue?.current ?? 0;
-    const newVal = Math.max(0, Math.min(currentVal + delta, fatigueMax));
-    const next = { ...(fatigue || {}), current: newVal };
-    updateCharacter(character.id, {
-      fatigue1st: next,
-    } as Partial<Character>);
-  };
-  const updateFatigue = (patch: { current?: number; notes?: string }) => {
-    updateCharacter(character.id, {
-      fatigue1st: {
-        ...(fatigue || {}),
-        ...patch,
-      },
-    } as Partial<Character>);
-  };
-  const addCriticalCondition = () => {
-    if (newCriticalCondition.trim() !== '') {
-      const currentConditions = character.criticalConditions || [];
-      updateCharacter(character.id, {
-        criticalConditions: [
-          ...currentConditions,
-          {
-            id: `new-cc-${Date.now()}`,
-            name: newCriticalCondition.trim(),
-            notes: '',
-          },
-        ],
-      });
-      setNewCriticalCondition('');
-    }
-  };
-  const removeCriticalCondition = (id: string) => {
-    const currentConditions = character.criticalConditions || [];
-    updateCharacter(character.id, {
-      criticalConditions: currentConditions.filter((c) => c.id !== id),
-    });
-  };
-  // ─── END FATIGUE & CRITICAL CONDITIONS LOGIC ───
-
-  const handleNestedPointsChange = (
-    pointType: 'wounds' | 'fatePoints',
-    field: 'current' | 'max',
-    value: string,
-  ) => {
-    setEditablePoints((prev) => ({
+    patchPoints((prev) => ({
       ...prev,
-      [pointType]: { ...prev[pointType], [field]: parseInt(value, 10) || 0 },
+      fatigue: {
+        ...prev.fatigue,
+        current: Math.max(
+          0,
+          Math.min(prev.fatigue.current + delta, fatigueMax),
+        ),
+      },
     }));
   };
+  const setFatigueValue = (raw: string) => {
+    patchPoints((prev) => ({
+      ...prev,
+      fatigue: {
+        ...prev.fatigue,
+        current: Math.max(0, Math.min(parseInt(raw, 10) || 0, fatigueMax)),
+      },
+    }));
+  };
+  // ─── END FATIGUE & CRITICAL CONDITIONS LOGIC ───
 
   return (
     <div
@@ -456,13 +590,6 @@ export const Dh1Sheet = React.forwardRef<
                     {t('common.characteristics')}
                   </CardTitle>
                 </div>
-                {(showEditButtons || isCharacteristicsEditing) && (
-                  <EditSaveButton
-                    editing={isCharacteristicsEditing}
-                    onEdit={() => setIsCharacteristicsEditing(true)}
-                    onSave={handleSaveCharacteristics}
-                  />
-                )}
               </div>
               <div className="mt-2 grid grid-cols-5 gap-0.5">
                 {(
@@ -498,23 +625,12 @@ export const Dh1Sheet = React.forwardRef<
                       label: t('dh1.fellowshipAbbr'),
                     },
                   ] as const
-                ).map((char, idx) => {
-                  const stats = isCharacteristicsEditing
-                    ? editableStats
-                    : statRecord<number>(character, 'stats', 0);
-                  const statUpgrades = isCharacteristicsEditing
-                    ? editableStatUpgrades
-                    : statRecord(character, 'statUpgrades', EMPTY_STAT_UPGRADE);
-                  const statNotes = statRecord<string>(
-                    character,
-                    'statNotes',
-                    '',
-                  );
-                  const val = stats[char.key] || 0;
-                  const upgrades = (statUpgrades[char.key] ||
+                ).map((char) => {
+                  const val = inlineStats.stats[char.key] || 0;
+                  const upgrades = (inlineStats.statUpgrades[char.key] ||
                     EMPTY_STAT_UPGRADE) as boolean[];
                   const bonus = upgradeBonus(upgrades);
-                  const notes = statNotes[char.key] || '';
+                  const notes = inlineStats.statNotes[char.key] || '';
                   return (
                     <div
                       key={char.key}
@@ -542,19 +658,9 @@ export const Dh1Sheet = React.forwardRef<
                             </Label>
                             <Textarea
                               defaultValue={notes}
-                              onBlur={(e) => {
-                                const nextNotes = {
-                                  ...statRecord<string>(
-                                    character,
-                                    'statNotes',
-                                    '',
-                                  ),
-                                  [char.key]: e.target.value,
-                                };
-                                updateCharacter(character.id, {
-                                  statNotes: pickAllowedStats(nextNotes),
-                                } as Partial<Character>);
-                              }}
+                              onBlur={(e) =>
+                                setInlineStatNote(char.key, e.target.value)
+                              }
                               placeholder={t(
                                 'dh1.addNotesCharacteristicPlaceholder',
                               )}
@@ -567,15 +673,12 @@ export const Dh1Sheet = React.forwardRef<
                         {char.label}
                       </div>
                       <div className="mt-1 mb-1 flex flex-col items-center justify-center gap-1">
-                        {isCharacteristicsEditing ? (
+                        {editMode ? (
                           <Input
                             type="number"
                             value={val === 0 ? '' : val}
                             onChange={(e) =>
-                              setEditableStats((prev) => ({
-                                ...prev,
-                                [char.key]: parseInt(e.target.value, 10) || 0,
-                              }))
+                              setInlineStatValue(char.key, e.target.value)
                             }
                             className="text-primary h-6 w-10 [appearance:textfield] px-1 text-center text-xs leading-tight font-bold [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                           />
@@ -590,52 +693,14 @@ export const Dh1Sheet = React.forwardRef<
                               key={upgradeIdx}
                               checked={checked}
                               disabled={
-                                !checked &&
-                                upgradeIdx > 0 &&
-                                !upgrades[upgradeIdx - 1]
+                                readOnly ||
+                                (!checked &&
+                                  upgradeIdx > 0 &&
+                                  !upgrades[upgradeIdx - 1])
                               }
-                              onCheckedChange={(c) => {
-                                const currentUpgrades = isCharacteristicsEditing
-                                  ? editableStatUpgrades
-                                  : statRecord(
-                                      character,
-                                      'statUpgrades',
-                                      EMPTY_STAT_UPGRADE,
-                                    );
-                                const nextUpgrades = { ...currentUpgrades };
-                                const specific = [
-                                  ...(nextUpgrades[char.key] || [
-                                    false,
-                                    false,
-                                    false,
-                                    false,
-                                  ]),
-                                ];
-                                specific[upgradeIdx] = !!c;
-                                if (!c) {
-                                  for (
-                                    let i = upgradeIdx + 1;
-                                    i < specific.length;
-                                    i++
-                                  ) {
-                                    specific[i] = false;
-                                  }
-                                }
-                                nextUpgrades[char.key] = specific as [
-                                  boolean,
-                                  boolean,
-                                  boolean,
-                                  boolean,
-                                ];
-                                if (isCharacteristicsEditing) {
-                                  setEditableStatUpgrades(nextUpgrades);
-                                } else {
-                                  updateCharacter(character.id, {
-                                    statUpgrades:
-                                      pickAllowedStats(nextUpgrades),
-                                  } as Partial<Character>);
-                                }
-                              }}
+                              onCheckedChange={(c) =>
+                                toggleInlineUpgrade(char.key, upgradeIdx, !!c)
+                              }
                               dot
                             />
                           ))}
@@ -650,28 +715,17 @@ export const Dh1Sheet = React.forwardRef<
               <div className="grid grid-cols-2 gap-1">
                 <MetricBox
                   title={t('dh1.wounds')}
-                  notes={getPointsObject(character.wounds).notes}
-                  onNoteChange={(val) =>
-                    updateCharacter(character.id, {
-                      wounds: {
-                        ...getPointsObject(character.wounds),
-                        notes: val,
-                      },
-                    })
-                  }
-                  editing={editingPoints.wounds}
-                  onEdit={() => openPointEditing('wounds')}
-                  onSave={() => savePoint('wounds')}
+                  notes={points.wounds.notes}
+                  onNoteChange={(val) => setPointNotes('wounds', val)}
                   isCompactView={isPhoneView}
                   hideNotes={hideNotes}
-                  showEditButtons={showEditButtons}
                 >
                   <div className="flex items-center justify-center gap-1">
-                    {editingPoints.wounds ? (
+                    {editMode ? (
                       <>
                         <Input
                           type="number"
-                          value={editablePoints.wounds.current}
+                          value={points.wounds.current}
                           onChange={(e) =>
                             handleNestedPointsChange(
                               'wounds',
@@ -686,7 +740,7 @@ export const Dh1Sheet = React.forwardRef<
                         </span>
                         <Input
                           type="number"
-                          value={editablePoints.wounds.max}
+                          value={points.wounds.max}
                           onChange={(e) =>
                             handleNestedPointsChange(
                               'wounds',
@@ -699,59 +753,50 @@ export const Dh1Sheet = React.forwardRef<
                       </>
                     ) : (
                       <div className="flex items-center justify-center gap-1">
-                        <Button
-                          size="icon"
-                          variant="outline"
-                          className="h-5 w-5"
-                          onClick={() => handlePointChange('wounds', -1)}
-                        >
-                          <Minus className="h-3 w-3" />
-                        </Button>
+                        {!readOnly && (
+                          <Button
+                            size="icon"
+                            variant="outline"
+                            className="h-5 w-5"
+                            onClick={() => handlePointChange('wounds', -1)}
+                          >
+                            <Minus className="h-3 w-3" />
+                          </Button>
+                        )}
                         <span className="min-w-[1.2rem] text-center text-sm font-bold">
-                          {getPointsObject(character.wounds).current}
+                          {points.wounds.current}
                         </span>
-                        <Button
-                          size="icon"
-                          variant="outline"
-                          className="h-5 w-5"
-                          onClick={() => handlePointChange('wounds', 1)}
-                        >
-                          <Plus className="h-3 w-3" />
-                        </Button>
+                        {!readOnly && (
+                          <Button
+                            size="icon"
+                            variant="outline"
+                            className="h-5 w-5"
+                            onClick={() => handlePointChange('wounds', 1)}
+                          >
+                            <Plus className="h-3 w-3" />
+                          </Button>
+                        )}
                         <span className="text-muted-foreground text-10px mx-0.5">
                           /
                         </span>
-                        <span className="text-sm">
-                          {getPointsObject(character.wounds).max}
-                        </span>
+                        <span className="text-sm">{points.wounds.max}</span>
                       </div>
                     )}
                   </div>
                 </MetricBox>
                 <MetricBox
                   title={t('dh1.fatePoints')}
-                  notes={getPointsObject(character.fatePoints).notes}
-                  onNoteChange={(val) =>
-                    updateCharacter(character.id, {
-                      fatePoints: {
-                        ...getPointsObject(character.fatePoints),
-                        notes: val,
-                      },
-                    })
-                  }
-                  editing={editingPoints.fatePoints}
-                  onEdit={() => openPointEditing('fatePoints')}
-                  onSave={() => savePoint('fatePoints')}
+                  notes={points.fatePoints.notes}
+                  onNoteChange={(val) => setPointNotes('fatePoints', val)}
                   isCompactView={isPhoneView}
                   hideNotes={hideNotes}
-                  showEditButtons={showEditButtons}
                 >
                   <div className="flex items-center justify-center gap-1">
-                    {editingPoints.fatePoints ? (
+                    {editMode ? (
                       <>
                         <Input
                           type="number"
-                          value={editablePoints.fatePoints.current}
+                          value={points.fatePoints.current}
                           onChange={(e) =>
                             handleNestedPointsChange(
                               'fatePoints',
@@ -766,7 +811,7 @@ export const Dh1Sheet = React.forwardRef<
                         </span>
                         <Input
                           type="number"
-                          value={editablePoints.fatePoints.max}
+                          value={points.fatePoints.max}
                           onChange={(e) =>
                             handleNestedPointsChange(
                               'fatePoints',
@@ -779,31 +824,33 @@ export const Dh1Sheet = React.forwardRef<
                       </>
                     ) : (
                       <div className="flex items-center justify-center gap-1">
-                        <Button
-                          size="icon"
-                          variant="outline"
-                          className="h-5 w-5"
-                          onClick={() => handlePointChange('fatePoints', -1)}
-                        >
-                          <Minus className="h-3 w-3" />
-                        </Button>
+                        {!readOnly && (
+                          <Button
+                            size="icon"
+                            variant="outline"
+                            className="h-5 w-5"
+                            onClick={() => handlePointChange('fatePoints', -1)}
+                          >
+                            <Minus className="h-3 w-3" />
+                          </Button>
+                        )}
                         <span className="min-w-[1.2rem] text-center text-sm font-bold">
-                          {getPointsObject(character.fatePoints).current}
+                          {points.fatePoints.current}
                         </span>
-                        <Button
-                          size="icon"
-                          variant="outline"
-                          className="h-5 w-5"
-                          onClick={() => handlePointChange('fatePoints', 1)}
-                        >
-                          <Plus className="h-3 w-3" />
-                        </Button>
+                        {!readOnly && (
+                          <Button
+                            size="icon"
+                            variant="outline"
+                            className="h-5 w-5"
+                            onClick={() => handlePointChange('fatePoints', 1)}
+                          >
+                            <Plus className="h-3 w-3" />
+                          </Button>
+                        )}
                         <span className="text-muted-foreground text-10px mx-0.5">
                           /
                         </span>
-                        <span className="text-sm">
-                          {getPointsObject(character.fatePoints).max}
-                        </span>
+                        <span className="text-sm">{points.fatePoints.max}</span>
                       </div>
                     )}
                   </div>
@@ -814,31 +861,17 @@ export const Dh1Sheet = React.forwardRef<
               <MetricBox
                 title={t('dh1.fatigue')}
                 notes={fatigue.notes}
-                onNoteChange={(val) => updateFatigue({ notes: val })}
-                editing={editingPoints.fatigue}
-                onEdit={() => openPointEditing('fatigue')}
-                onSave={() => savePoint('fatigue')}
+                onNoteChange={(val) => setPointNotes('fatigue', val)}
                 isCompactView={isPhoneView}
                 hideNotes={hideNotes}
-                showEditButtons={showEditButtons}
               >
                 <div className="flex items-center justify-center gap-1">
-                  {editingPoints.fatigue ? (
+                  {editMode ? (
                     <>
                       <Input
                         type="number"
-                        value={editableFatigue}
-                        onChange={(e) =>
-                          setEditableFatigue(
-                            Math.max(
-                              0,
-                              Math.min(
-                                parseInt(e.target.value, 10) || 0,
-                                fatigueMax,
-                              ),
-                            ),
-                          )
-                        }
+                        value={fatigue.current}
+                        onChange={(e) => setFatigueValue(e.target.value)}
                         className="h-6 w-10 px-1 text-center text-xs"
                       />
                       <span className="text-muted-foreground text-10px">/</span>
@@ -846,25 +879,29 @@ export const Dh1Sheet = React.forwardRef<
                     </>
                   ) : (
                     <div className="flex items-center justify-center gap-1">
-                      <Button
-                        size="icon"
-                        variant="outline"
-                        className="h-5 w-5"
-                        onClick={() => handleFatigueChange(-1)}
-                      >
-                        <Minus className="h-3 w-3" />
-                      </Button>
+                      {!readOnly && (
+                        <Button
+                          size="icon"
+                          variant="outline"
+                          className="h-5 w-5"
+                          onClick={() => handleFatigueChange(-1)}
+                        >
+                          <Minus className="h-3 w-3" />
+                        </Button>
+                      )}
                       <span className="min-w-[1.2rem] text-center text-sm font-bold">
                         {fatigue.current ?? 0}
                       </span>
-                      <Button
-                        size="icon"
-                        variant="outline"
-                        className="h-5 w-5"
-                        onClick={() => handleFatigueChange(1)}
-                      >
-                        <Plus className="h-3 w-3" />
-                      </Button>
+                      {!readOnly && (
+                        <Button
+                          size="icon"
+                          variant="outline"
+                          className="h-5 w-5"
+                          onClick={() => handleFatigueChange(1)}
+                        >
+                          <Plus className="h-3 w-3" />
+                        </Button>
+                      )}
                       <span className="text-muted-foreground text-10px mx-0.5">
                         /
                       </span>
@@ -879,19 +916,34 @@ export const Dh1Sheet = React.forwardRef<
                   {t('dh1.criticalConditions')}
                 </h4>
                 <div className="space-y-2">
-                  {(character.criticalConditions || []).map((condition) => (
+                  {criticalConditions.map((condition) => (
                     <div
                       key={condition.id}
                       className="bg-muted/50 flex items-center justify-between gap-2 rounded-md p-2"
                     >
-                      <span className="flex-1 text-sm break-words">
-                        {condition.name}
-                      </span>
-                      {showEditButtons && (
+                      {editMode ? (
+                        <Input
+                          value={condition.name}
+                          placeholder={t('dh1.addCriticalCondition')}
+                          onChange={(e) =>
+                            setCriticalConditionName(
+                              condition.id,
+                              e.target.value,
+                            )
+                          }
+                          className="h-8 flex-1 text-sm"
+                        />
+                      ) : (
+                        <span className="flex-1 text-sm break-words">
+                          {condition.name}
+                        </span>
+                      )}
+                      {editMode && (
                         <Button
                           size="icon-xs"
                           variant="ghost"
                           className="text-destructive-soft-foreground hover:text-destructive-soft-foreground"
+                          aria-label={t('common.delete')}
                           onClick={() => removeCriticalCondition(condition.id)}
                         >
                           <Trash2 className="h-4 w-4" />
@@ -899,19 +951,15 @@ export const Dh1Sheet = React.forwardRef<
                       )}
                     </div>
                   ))}
-                  {showEditButtons && (
+                  {!readOnly && (
                     <div className="flex gap-2 pt-2">
-                      <Input
-                        placeholder={t('dh1.addCriticalCondition')}
-                        value={newCriticalCondition}
-                        onChange={(e) =>
-                          setNewCriticalCondition(e.target.value)
-                        }
-                        onKeyDown={(e) =>
-                          e.key === 'Enter' && addCriticalCondition()
-                        }
-                      />
-                      <Button onClick={addCriticalCondition} size="sm">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={addCriticalCondition}
+                        aria-label={t('dh1.addCriticalCondition')}
+                      >
                         <Plus className="mr-2 h-4 w-4" /> {t('common.add')}
                       </Button>
                     </div>
@@ -921,43 +969,24 @@ export const Dh1Sheet = React.forwardRef<
               <div className="grid grid-cols-2 gap-1">
                 <MetricBox
                   title={t('dh1.insanity')}
-                  notes={getSimplePointsObject(character.insanityPoints).notes}
-                  onNoteChange={(val) =>
-                    updateCharacter(character.id, {
-                      insanityPoints: {
-                        ...getSimplePointsObject(character.insanityPoints),
-                        notes: val,
-                      },
-                    })
-                  }
-                  editing={editingPoints.insanity}
-                  onEdit={() => openPointEditing('insanity')}
-                  onSave={() => savePoint('insanity')}
+                  notes={points.insanity.notes}
+                  onNoteChange={(val) => setPointNotes('insanity', val)}
                   isCompactView={isPhoneView}
                   hideNotes={hideNotes}
-                  showEditButtons={showEditButtons}
                 >
                   <div className="flex items-center justify-center">
-                    {editingPoints.insanity ? (
+                    {editMode ? (
                       <Input
                         type="number"
-                        value={editableSimplePoints.insanity}
+                        value={points.insanity.total}
                         onChange={(e) =>
-                          setEditableSimplePoints((prev) => ({
-                            ...prev,
-                            insanity: Math.max(
-                              0,
-                              Math.min(100, parseInt(e.target.value, 10) || 0),
-                            ),
-                          }))
+                          setSimplePointValue('insanity', e.target.value)
                         }
                         className="h-7 w-14 text-center text-sm font-bold"
                       />
                     ) : (
                       <PointsStepper
-                        value={
-                          getSimplePointsObject(character.insanityPoints).total
-                        }
+                        value={points.insanity.total}
                         onChange={(delta) =>
                           changeSimplePoints('insanityPoints', delta)
                         }
@@ -965,52 +994,31 @@ export const Dh1Sheet = React.forwardRef<
                         increaseLabel={t('dh1.increaseInsanity')}
                         testId="insanity-points"
                         size="sm"
+                        readOnly={readOnly}
                       />
                     )}
                   </div>
                 </MetricBox>
                 <MetricBox
                   title={t('dh1.corruption')}
-                  notes={
-                    getSimplePointsObject(character.corruptionPoints).notes
-                  }
-                  onNoteChange={(val) =>
-                    updateCharacter(character.id, {
-                      corruptionPoints: {
-                        ...getSimplePointsObject(character.corruptionPoints),
-                        notes: val,
-                      },
-                    })
-                  }
-                  editing={editingPoints.corruption}
-                  onEdit={() => openPointEditing('corruption')}
-                  onSave={() => savePoint('corruption')}
+                  notes={points.corruption.notes}
+                  onNoteChange={(val) => setPointNotes('corruption', val)}
                   isCompactView={isPhoneView}
                   hideNotes={hideNotes}
-                  showEditButtons={showEditButtons}
                 >
                   <div className="flex items-center justify-center">
-                    {editingPoints.corruption ? (
+                    {editMode ? (
                       <Input
                         type="number"
-                        value={editableSimplePoints.corruption}
+                        value={points.corruption.total}
                         onChange={(e) =>
-                          setEditableSimplePoints((prev) => ({
-                            ...prev,
-                            corruption: Math.max(
-                              0,
-                              Math.min(100, parseInt(e.target.value, 10) || 0),
-                            ),
-                          }))
+                          setSimplePointValue('corruption', e.target.value)
                         }
                         className="h-7 w-14 text-center text-sm font-bold"
                       />
                     ) : (
                       <PointsStepper
-                        value={
-                          getSimplePointsObject(character.corruptionPoints)
-                            .total
-                        }
+                        value={points.corruption.total}
                         onChange={(delta) =>
                           changeSimplePoints('corruptionPoints', delta)
                         }
@@ -1018,6 +1026,7 @@ export const Dh1Sheet = React.forwardRef<
                         increaseLabel={t('dh1.increaseCorruption')}
                         testId="corruption-points"
                         size="sm"
+                        readOnly={readOnly}
                       />
                     )}
                   </div>
@@ -1104,7 +1113,6 @@ export const Dh1Sheet = React.forwardRef<
             isPhoneView={isPhoneView}
             activeCompactSection={activeCompactSection}
             creationReview={creationReview}
-            onEditingChange={(v: boolean) => reportSectionEditing('info', v)}
           />
           {isPhoneView && (
             <div className="bg-card text-card-foreground mt-6 rounded-lg border p-4">
@@ -1127,9 +1135,6 @@ export const Dh1Sheet = React.forwardRef<
             isPhoneView={isPhoneView}
             activeCompactSection={activeCompactSection}
             creationReview={creationReview}
-            onEditingChange={(v: boolean) =>
-              reportSectionEditing('progression', v)
-            }
           />
         </div>
         {!isPhoneView && (
@@ -1170,7 +1175,6 @@ export const Dh1Sheet = React.forwardRef<
           {isPhoneView ? (
             <div className="w-full min-w-0">
               <SkillsTalentsSection
-                onEditingChange={(v) => reportSectionEditing('skills', v)}
                 character={character}
                 isCompactView={isPhoneView}
                 isPhoneView={isPhoneView}
@@ -1210,7 +1214,6 @@ export const Dh1Sheet = React.forwardRef<
               </CardHeader>
               <CardContent className="space-y-8 pt-0">
                 <SkillsTalentsSection
-                  onEditingChange={(v) => reportSectionEditing('skills', v)}
                   character={character}
                   isCompactView={isPhoneView}
                   isPhoneView={isPhoneView}
@@ -1221,28 +1224,17 @@ export const Dh1Sheet = React.forwardRef<
                   <div className="grid grid-cols-2 gap-4">
                     <MetricBox
                       title={t('dh1.wounds')}
-                      notes={getPointsObject(character.wounds).notes}
-                      onNoteChange={(val) =>
-                        updateCharacter(character.id, {
-                          wounds: {
-                            ...getPointsObject(character.wounds),
-                            notes: val,
-                          },
-                        })
-                      }
-                      editing={editingPoints.wounds}
-                      onEdit={() => openPointEditing('wounds')}
-                      onSave={() => savePoint('wounds')}
+                      notes={points.wounds.notes}
+                      onNoteChange={(val) => setPointNotes('wounds', val)}
                       isCompactView={isPhoneView}
                       hideNotes={hideNotes}
-                      showEditButtons={showEditButtons}
                     >
                       <div className="flex h-full flex-col items-center justify-center text-center">
-                        {editingPoints.wounds ? (
+                        {editMode ? (
                           <div className="flex items-center justify-center gap-2">
                             <Input
                               type="number"
-                              value={editablePoints.wounds.current}
+                              value={points.wounds.current}
                               onChange={(e) =>
                                 handleNestedPointsChange(
                                   'wounds',
@@ -1255,7 +1247,7 @@ export const Dh1Sheet = React.forwardRef<
                             <span className="text-muted-foreground">/</span>
                             <Input
                               type="number"
-                              value={editablePoints.wounds.max}
+                              value={points.wounds.max}
                               onChange={(e) =>
                                 handleNestedPointsChange(
                                   'wounds',
@@ -1268,25 +1260,29 @@ export const Dh1Sheet = React.forwardRef<
                           </div>
                         ) : (
                           <div className="flex items-center justify-center gap-2">
-                            <Button
-                              size="icon-xs"
-                              variant="outline"
-                              onClick={() => handlePointChange('wounds', -1)}
-                            >
-                              <Minus className="h-4 w-4" />
-                            </Button>
+                            {!readOnly && (
+                              <Button
+                                size="icon-xs"
+                                variant="outline"
+                                onClick={() => handlePointChange('wounds', -1)}
+                              >
+                                <Minus className="h-4 w-4" />
+                              </Button>
+                            )}
                             <p className="text-primary w-12 text-center text-2xl font-bold">
-                              {getPointsObject(character.wounds).current}
+                              {points.wounds.current}
                             </p>
-                            <Button
-                              size="icon-xs"
-                              variant="outline"
-                              onClick={() => handlePointChange('wounds', 1)}
-                            >
-                              <Plus className="h-4 w-4" />
-                            </Button>
+                            {!readOnly && (
+                              <Button
+                                size="icon-xs"
+                                variant="outline"
+                                onClick={() => handlePointChange('wounds', 1)}
+                              >
+                                <Plus className="h-4 w-4" />
+                              </Button>
+                            )}
                             <p className="text-muted-foreground ml-2 text-xl font-medium">
-                              / {getPointsObject(character.wounds).max}
+                              / {points.wounds.max}
                             </p>
                           </div>
                         )}
@@ -1294,28 +1290,17 @@ export const Dh1Sheet = React.forwardRef<
                     </MetricBox>
                     <MetricBox
                       title={t('dh1.fatePoints')}
-                      notes={getPointsObject(character.fatePoints).notes}
-                      onNoteChange={(val) =>
-                        updateCharacter(character.id, {
-                          fatePoints: {
-                            ...getPointsObject(character.fatePoints),
-                            notes: val,
-                          },
-                        })
-                      }
-                      editing={editingPoints.fatePoints}
-                      onEdit={() => openPointEditing('fatePoints')}
-                      onSave={() => savePoint('fatePoints')}
+                      notes={points.fatePoints.notes}
+                      onNoteChange={(val) => setPointNotes('fatePoints', val)}
                       isCompactView={isPhoneView}
                       hideNotes={hideNotes}
-                      showEditButtons={showEditButtons}
                     >
                       <div className="flex h-full flex-col items-center justify-center text-center">
-                        {editingPoints.fatePoints ? (
+                        {editMode ? (
                           <div className="flex items-center justify-center gap-2">
                             <Input
                               type="number"
-                              value={editablePoints.fatePoints.current}
+                              value={points.fatePoints.current}
                               onChange={(e) =>
                                 handleNestedPointsChange(
                                   'fatePoints',
@@ -1328,7 +1313,7 @@ export const Dh1Sheet = React.forwardRef<
                             <span className="text-muted-foreground">/</span>
                             <Input
                               type="number"
-                              value={editablePoints.fatePoints.max}
+                              value={points.fatePoints.max}
                               onChange={(e) =>
                                 handleNestedPointsChange(
                                   'fatePoints',
@@ -1341,27 +1326,33 @@ export const Dh1Sheet = React.forwardRef<
                           </div>
                         ) : (
                           <div className="flex items-center justify-center gap-2">
-                            <Button
-                              size="icon-xs"
-                              variant="outline"
-                              onClick={() =>
-                                handlePointChange('fatePoints', -1)
-                              }
-                            >
-                              <Minus className="h-4 w-4" />
-                            </Button>
+                            {!readOnly && (
+                              <Button
+                                size="icon-xs"
+                                variant="outline"
+                                onClick={() =>
+                                  handlePointChange('fatePoints', -1)
+                                }
+                              >
+                                <Minus className="h-4 w-4" />
+                              </Button>
+                            )}
                             <p className="text-primary w-12 text-center text-2xl font-bold">
-                              {getPointsObject(character.fatePoints).current}
+                              {points.fatePoints.current}
                             </p>
-                            <Button
-                              size="icon-xs"
-                              variant="outline"
-                              onClick={() => handlePointChange('fatePoints', 1)}
-                            >
-                              <Plus className="h-4 w-4" />
-                            </Button>
+                            {!readOnly && (
+                              <Button
+                                size="icon-xs"
+                                variant="outline"
+                                onClick={() =>
+                                  handlePointChange('fatePoints', 1)
+                                }
+                              >
+                                <Plus className="h-4 w-4" />
+                              </Button>
+                            )}
                             <p className="text-muted-foreground ml-2 text-xl font-medium">
-                              / {getPointsObject(character.fatePoints).max}
+                              / {points.fatePoints.max}
                             </p>
                           </div>
                         )}
@@ -1384,31 +1375,19 @@ export const Dh1Sheet = React.forwardRef<
                             title={t('dh1.fatigue')}
                             notes={fatigue.notes}
                             onNoteChange={(val) =>
-                              updateFatigue({ notes: val })
+                              setPointNotes('fatigue', val)
                             }
-                            editing={editingPoints.fatigue}
-                            onEdit={() => openPointEditing('fatigue')}
-                            onSave={() => savePoint('fatigue')}
                             isCompactView={isPhoneView}
                             hideNotes={hideNotes}
-                            showEditButtons={showEditButtons}
                           >
                             <div className="flex h-full flex-col items-center justify-center text-center">
-                              {editingPoints.fatigue ? (
+                              {editMode ? (
                                 <div className="flex items-center justify-center gap-2">
                                   <Input
                                     type="number"
-                                    value={editableFatigue}
+                                    value={fatigue.current}
                                     onChange={(e) =>
-                                      setEditableFatigue(
-                                        Math.max(
-                                          0,
-                                          Math.min(
-                                            parseInt(e.target.value, 10) || 0,
-                                            fatigueMax,
-                                          ),
-                                        ),
-                                      )
+                                      setFatigueValue(e.target.value)
                                     }
                                     className="h-8 w-16 text-center text-lg font-bold"
                                   />
@@ -1421,23 +1400,27 @@ export const Dh1Sheet = React.forwardRef<
                                 </div>
                               ) : (
                                 <div className="flex items-center justify-center gap-2">
-                                  <Button
-                                    size="icon-xs"
-                                    variant="outline"
-                                    onClick={() => handleFatigueChange(-1)}
-                                  >
-                                    <Minus className="h-4 w-4" />
-                                  </Button>
+                                  {!readOnly && (
+                                    <Button
+                                      size="icon-xs"
+                                      variant="outline"
+                                      onClick={() => handleFatigueChange(-1)}
+                                    >
+                                      <Minus className="h-4 w-4" />
+                                    </Button>
+                                  )}
                                   <p className="text-primary w-12 text-center text-2xl font-bold">
                                     {fatigue.current ?? 0}
                                   </p>
-                                  <Button
-                                    size="icon-xs"
-                                    variant="outline"
-                                    onClick={() => handleFatigueChange(1)}
-                                  >
-                                    <Plus className="h-4 w-4" />
-                                  </Button>
+                                  {!readOnly && (
+                                    <Button
+                                      size="icon-xs"
+                                      variant="outline"
+                                      onClick={() => handleFatigueChange(1)}
+                                    >
+                                      <Plus className="h-4 w-4" />
+                                    </Button>
+                                  )}
                                   <p className="text-muted-foreground ml-2 text-xl font-medium">
                                     / {fatigueMax}
                                   </p>
@@ -1453,43 +1436,52 @@ export const Dh1Sheet = React.forwardRef<
                           {t('dh1.criticalConditions')}
                         </h4>
                         <div className="space-y-2">
-                          {(character.criticalConditions || []).map(
-                            (condition) => (
-                              <div
-                                key={condition.id}
-                                className="bg-muted/50 flex items-center justify-between gap-2 rounded-md p-2"
-                              >
+                          {criticalConditions.map((condition) => (
+                            <div
+                              key={condition.id}
+                              className="bg-muted/50 flex items-center justify-between gap-2 rounded-md p-2"
+                            >
+                              {editMode ? (
+                                <Input
+                                  value={condition.name}
+                                  placeholder={t('dh1.addCriticalCondition')}
+                                  onChange={(e) =>
+                                    setCriticalConditionName(
+                                      condition.id,
+                                      e.target.value,
+                                    )
+                                  }
+                                  className="h-8 flex-1 text-sm"
+                                />
+                              ) : (
                                 <span className="flex-1 text-sm break-words">
                                   {condition.name}
                                 </span>
-                                {showEditButtons && (
-                                  <Button
-                                    size="icon-xs"
-                                    variant="ghost"
-                                    className="text-destructive-soft-foreground hover:text-destructive-soft-foreground"
-                                    onClick={() =>
-                                      removeCriticalCondition(condition.id)
-                                    }
-                                  >
-                                    <Trash2 className="h-4 w-4" />
-                                  </Button>
-                                )}
-                              </div>
-                            ),
-                          )}
-                          {showEditButtons && (
+                              )}
+                              {editMode && (
+                                <Button
+                                  size="icon-xs"
+                                  variant="ghost"
+                                  className="text-destructive-soft-foreground hover:text-destructive-soft-foreground"
+                                  aria-label={t('common.delete')}
+                                  onClick={() =>
+                                    removeCriticalCondition(condition.id)
+                                  }
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              )}
+                            </div>
+                          ))}
+                          {!readOnly && (
                             <div className="flex gap-2 pt-2">
-                              <Input
-                                placeholder={t('dh1.addCriticalCondition')}
-                                value={newCriticalCondition}
-                                onChange={(e) =>
-                                  setNewCriticalCondition(e.target.value)
-                                }
-                                onKeyDown={(e) =>
-                                  e.key === 'Enter' && addCriticalCondition()
-                                }
-                              />
-                              <Button onClick={addCriticalCondition} size="sm">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={addCriticalCondition}
+                                aria-label={t('dh1.addCriticalCondition')}
+                              >
                                 <Plus className="mr-2 h-4 w-4" />{' '}
                                 {t('common.add')}
                               </Button>
@@ -1523,13 +1515,6 @@ export const Dh1Sheet = React.forwardRef<
                   <CardTitle className="font-headline">
                     {t('common.characteristics')}
                   </CardTitle>
-                  {(showEditButtons || isCharacteristicsEditing) && (
-                    <EditSaveButton
-                      editing={isCharacteristicsEditing}
-                      onEdit={() => setIsCharacteristicsEditing(true)}
-                      onSave={handleSaveCharacteristics}
-                    />
-                  )}
                 </CardHeader>
                 <CardContent className="space-y-4 pt-0">
                   <div className="grid grid-cols-5 gap-1">
@@ -1573,26 +1558,11 @@ export const Dh1Sheet = React.forwardRef<
                         },
                       ] as const
                     ).map((char) => {
-                      const stats = isCharacteristicsEditing
-                        ? editableStats
-                        : statRecord<number>(character, 'stats', 0);
-                      const statUpgrades = isCharacteristicsEditing
-                        ? editableStatUpgrades
-                        : statRecord(
-                            character,
-                            'statUpgrades',
-                            EMPTY_STAT_UPGRADE,
-                          );
-                      const statNotes = statRecord<string>(
-                        character,
-                        'statNotes',
-                        '',
-                      );
-                      const val = stats[char.key] || 0;
-                      const upgrades = (statUpgrades[char.key] ||
+                      const val = inlineStats.stats[char.key] || 0;
+                      const upgrades = (inlineStats.statUpgrades[char.key] ||
                         EMPTY_STAT_UPGRADE) as boolean[];
                       const bonus = upgradeBonus(upgrades);
-                      const notes = statNotes[char.key] || '';
+                      const notes = inlineStats.statNotes[char.key] || '';
                       return (
                         <div
                           key={char.key}
@@ -1620,19 +1590,9 @@ export const Dh1Sheet = React.forwardRef<
                                 </Label>
                                 <Textarea
                                   defaultValue={notes}
-                                  onBlur={(e) => {
-                                    const nextNotes = {
-                                      ...statRecord<string>(
-                                        character,
-                                        'statNotes',
-                                        '',
-                                      ),
-                                      [char.key]: e.target.value,
-                                    };
-                                    updateCharacter(character.id, {
-                                      statNotes: pickAllowedStats(nextNotes),
-                                    } as Partial<Character>);
-                                  }}
+                                  onBlur={(e) =>
+                                    setInlineStatNote(char.key, e.target.value)
+                                  }
                                   placeholder={t(
                                     'dh1.addNotesCharacteristicPlaceholder',
                                   )}
@@ -1645,16 +1605,12 @@ export const Dh1Sheet = React.forwardRef<
                             {char.label}
                           </div>
                           <div className="mt-1 mb-1 flex flex-col items-center justify-center gap-1">
-                            {isCharacteristicsEditing ? (
+                            {editMode ? (
                               <Input
                                 type="number"
                                 value={val === 0 ? '' : val}
                                 onChange={(e) =>
-                                  setEditableStats((prev) => ({
-                                    ...prev,
-                                    [char.key]:
-                                      parseInt(e.target.value, 10) || 0,
-                                  }))
+                                  setInlineStatValue(char.key, e.target.value)
                                 }
                                 className="text-primary h-6 w-10 [appearance:textfield] px-1 text-center text-xs leading-tight font-bold [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                               />
@@ -1669,55 +1625,18 @@ export const Dh1Sheet = React.forwardRef<
                                   key={upgradeIdx}
                                   checked={checked}
                                   disabled={
-                                    !checked &&
-                                    upgradeIdx > 0 &&
-                                    !upgrades[upgradeIdx - 1]
+                                    readOnly ||
+                                    (!checked &&
+                                      upgradeIdx > 0 &&
+                                      !upgrades[upgradeIdx - 1])
                                   }
-                                  onCheckedChange={(c) => {
-                                    const currentUpgrades =
-                                      isCharacteristicsEditing
-                                        ? editableStatUpgrades
-                                        : statRecord(
-                                            character,
-                                            'statUpgrades',
-                                            EMPTY_STAT_UPGRADE,
-                                          );
-                                    const nextUpgrades = {
-                                      ...currentUpgrades,
-                                    };
-                                    const specific = [
-                                      ...(nextUpgrades[char.key] || [
-                                        false,
-                                        false,
-                                        false,
-                                        false,
-                                      ]),
-                                    ];
-                                    specific[upgradeIdx] = !!c;
-                                    if (!c) {
-                                      for (
-                                        let i = upgradeIdx + 1;
-                                        i < specific.length;
-                                        i++
-                                      ) {
-                                        specific[i] = false;
-                                      }
-                                    }
-                                    nextUpgrades[char.key] = specific as [
-                                      boolean,
-                                      boolean,
-                                      boolean,
-                                      boolean,
-                                    ];
-                                    if (isCharacteristicsEditing) {
-                                      setEditableStatUpgrades(nextUpgrades);
-                                    } else {
-                                      updateCharacter(character.id, {
-                                        statUpgrades:
-                                          pickAllowedStats(nextUpgrades),
-                                      } as Partial<Character>);
-                                    }
-                                  }}
+                                  onCheckedChange={(c) =>
+                                    toggleInlineUpgrade(
+                                      char.key,
+                                      upgradeIdx,
+                                      !!c,
+                                    )
+                                  }
                                   dot
                                 />
                               ))}
@@ -1772,9 +1691,6 @@ export const Dh1Sheet = React.forwardRef<
               </Card>
             ) : (
               <CharacteristicsSection
-                onEditingChange={(v: boolean) =>
-                  reportSectionEditing('characteristics', v)
-                }
                 character={character}
                 isCompactView={isPhoneView}
                 isPhoneView={isPhoneView}
@@ -1803,7 +1719,6 @@ export const Dh1Sheet = React.forwardRef<
           {isPhoneView ? (
             <div className="w-full min-w-0">
               <EquipmentInventorySection
-                onEditingChange={(v) => reportSectionEditing('equipment', v)}
                 character={character}
                 isCompactView={isPhoneView}
                 isPhoneView={isPhoneView}
@@ -1843,7 +1758,6 @@ export const Dh1Sheet = React.forwardRef<
               </CardHeader>
               <CardContent className="space-y-8 pt-0">
                 <EquipmentInventorySection
-                  onEditingChange={(v) => reportSectionEditing('equipment', v)}
                   character={character}
                   isCompactView={isPhoneView}
                   isPhoneView={isPhoneView}
@@ -1852,50 +1766,25 @@ export const Dh1Sheet = React.forwardRef<
                 <div className="grid grid-cols-2 gap-4">
                   <MetricBox
                     title={t('dh1.insanity')}
-                    notes={
-                      getSimplePointsObject(character.insanityPoints).notes
-                    }
-                    onNoteChange={(val) =>
-                      updateCharacter(character.id, {
-                        insanityPoints: {
-                          ...getSimplePointsObject(character.insanityPoints),
-                          notes: val,
-                        },
-                      })
-                    }
-                    editing={editingPoints.insanity}
-                    onEdit={() => openPointEditing('insanity')}
-                    onSave={() => savePoint('insanity')}
+                    notes={points.insanity.notes}
+                    onNoteChange={(val) => setPointNotes('insanity', val)}
                     isCompactView={isPhoneView}
                     hideNotes={hideNotes}
-                    showEditButtons={showEditButtons}
                   >
                     {' '}
                     <div className="flex h-full items-center justify-center">
-                      {editingPoints.insanity ? (
+                      {editMode ? (
                         <Input
                           type="number"
-                          value={editableSimplePoints.insanity}
+                          value={points.insanity.total}
                           onChange={(e) =>
-                            setEditableSimplePoints((prev) => ({
-                              ...prev,
-                              insanity: Math.max(
-                                0,
-                                Math.min(
-                                  100,
-                                  parseInt(e.target.value, 10) || 0,
-                                ),
-                              ),
-                            }))
+                            setSimplePointValue('insanity', e.target.value)
                           }
                           className="h-7 w-14 text-center text-sm font-bold"
                         />
                       ) : (
                         <PointsStepper
-                          value={
-                            getSimplePointsObject(character.insanityPoints)
-                              .total
-                          }
+                          value={points.insanity.total}
                           onChange={(delta) =>
                             changeSimplePoints('insanityPoints', delta)
                           }
@@ -1903,56 +1792,32 @@ export const Dh1Sheet = React.forwardRef<
                           increaseLabel={t('dh1.increaseInsanity')}
                           testId="insanity-points"
                           size="lg"
+                          readOnly={readOnly}
                         />
                       )}
                     </div>
                   </MetricBox>
                   <MetricBox
                     title={t('dh1.corruption')}
-                    notes={
-                      getSimplePointsObject(character.corruptionPoints).notes
-                    }
-                    onNoteChange={(val) =>
-                      updateCharacter(character.id, {
-                        corruptionPoints: {
-                          ...getSimplePointsObject(character.corruptionPoints),
-                          notes: val,
-                        },
-                      })
-                    }
-                    editing={editingPoints.corruption}
-                    onEdit={() => openPointEditing('corruption')}
-                    onSave={() => savePoint('corruption')}
+                    notes={points.corruption.notes}
+                    onNoteChange={(val) => setPointNotes('corruption', val)}
                     isCompactView={isPhoneView}
                     hideNotes={hideNotes}
-                    showEditButtons={showEditButtons}
                   >
                     {' '}
                     <div className="flex h-full items-center justify-center">
-                      {editingPoints.corruption ? (
+                      {editMode ? (
                         <Input
                           type="number"
-                          value={editableSimplePoints.corruption}
+                          value={points.corruption.total}
                           onChange={(e) =>
-                            setEditableSimplePoints((prev) => ({
-                              ...prev,
-                              corruption: Math.max(
-                                0,
-                                Math.min(
-                                  100,
-                                  parseInt(e.target.value, 10) || 0,
-                                ),
-                              ),
-                            }))
+                            setSimplePointValue('corruption', e.target.value)
                           }
                           className="h-7 w-14 text-center text-sm font-bold"
                         />
                       ) : (
                         <PointsStepper
-                          value={
-                            getSimplePointsObject(character.corruptionPoints)
-                              .total
-                          }
+                          value={points.corruption.total}
                           onChange={(delta) =>
                             changeSimplePoints('corruptionPoints', delta)
                           }
@@ -1960,6 +1825,7 @@ export const Dh1Sheet = React.forwardRef<
                           increaseLabel={t('dh1.increaseCorruption')}
                           testId="corruption-points"
                           size="lg"
+                          readOnly={readOnly}
                         />
                       )}
                     </div>

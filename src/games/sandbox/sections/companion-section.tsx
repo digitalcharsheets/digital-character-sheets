@@ -24,23 +24,17 @@ import type { SandboxCompanion } from '../types';
  * (`findEmbedded`/`updateEmbedded`). Секция пишет не в корень листа, а по
  * виртуальному id, и хост сам решает, какой патч вернуть.
  *
+ * Правка общая (`editMode`), своих кнопок Edit/Save у секции нет. Пустой
+ * спутник без имени не уходит в лист и отбрасывается при выходе из правки.
  * Заметки спутника уважают `shareAccess`: гостю, которому скрыли заметки,
  * они не показываются и не редактируются.
  */
-export function CompanionSection({
-  character,
-  showEditButtons,
-  onEditingChange,
-}: SandboxSectionProps) {
-  const { updateCharacter, shareAccess } = useCharacterContext();
+export function CompanionSection({ character }: SandboxSectionProps) {
+  const { updateCharacter, shareAccess, editMode, setEditMode, readOnly } =
+    useCharacterContext();
   const { t } = useTranslation();
   const companion = character.companion;
   const notesVisible = shareAccess?.sheetNotes !== false;
-  const [editing, setEditing] = React.useState(false);
-  const stopEditing = () => {
-    setEditing(false);
-    onEditingChange?.(false);
-  };
   // Снимок спутника стабилен между рендерами одного листа: без useMemo
   // новый объект-заглушка каждый рендер сбрасывал бы черновик.
   const companionSource = React.useMemo<SandboxCompanion>(
@@ -50,75 +44,51 @@ export function CompanionSection({
         : { id: 'companion-1', name: '', kind: '', notes: '' },
     [companion],
   );
-  const {
-    draft,
-    setDraft,
-    save: saveDraft,
-  } = useSectionDraft({
+  const { draft, setDraft } = useSectionDraft({
     source: companionSource,
     syncKey: character.id,
-    autoRegister: editing,
     save: (value) => {
-      if (!companion) {
-        stopEditing();
+      const name = value.name.trim();
+      const kind = value.kind.trim();
+      if (companion) {
+        if (
+          name === companion.name &&
+          kind === companion.kind &&
+          (!notesVisible || value.notes === (companion.notes ?? ''))
+        ) {
+          return;
+        }
+        updateCharacter(`companion-${value.id}`, {
+          name,
+          kind,
+          ...(notesVisible ? { notes: value.notes } : {}),
+        });
         return;
       }
-      updateCharacter(`companion-${value.id}`, {
-        name: value.name.trim(),
-        kind: value.kind.trim(),
-        ...(notesVisible ? { notes: value.notes } : {}),
+      // Новый спутник без имени — пустой Add: не уходит в лист.
+      if (!name && !kind && (!notesVisible || value.notes.trim() === '')) {
+        return;
+      }
+      updateCharacter(character.id, {
+        companion: {
+          id: value.id,
+          name,
+          kind,
+          ...(notesVisible ? { notes: value.notes } : {}),
+        },
       });
-      stopEditing();
     },
   });
 
-  const startEditing = () => {
-    setEditing(true);
-    onEditingChange?.(true);
-  };
-
-  const save = () => {
-    saveDraft();
-  };
-
-  const addCompanion = () => {
-    updateCharacter(character.id, {
-      companion: {
-        id: 'companion-1',
-        name: t('sandbox.companion'),
-        kind: '',
-        notes: '',
-      },
-    });
+  const beginCompanion = () => {
+    // Пустой черновик уже в draft: клик лишь открывает правку, запись
+    // уйдёт после первого содержательного ввода.
+    setEditMode(true);
   };
 
   return (
-    <SectionCard
-      title={t('sandbox.companion')}
-      editing={editing}
-      onEdit={startEditing}
-      onSave={save}
-      showEditButtons={showEditButtons && Boolean(companion)}
-      testId="sandbox-companion"
-    >
-      {!companion ? (
-        <div className="space-y-2">
-          <p className="text-muted-foreground text-sm">
-            {t('sandbox.companionEmpty')}
-          </p>
-          {showEditButtons && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={addCompanion}
-            >
-              <Plus className="mr-1 h-4 w-4" />
-              {t('sandbox.companionAdd')}
-            </Button>
-          )}
-        </div>
-      ) : editing ? (
+    <SectionCard title={t('sandbox.companion')} testId="sandbox-companion">
+      {editMode ? (
         <div className="space-y-3">
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
@@ -170,7 +140,7 @@ export function CompanionSection({
             </div>
           )}
         </div>
-      ) : (
+      ) : companion ? (
         <div className="space-y-1 text-sm">
           <p className="font-medium">{companion.name}</p>
           <p className="text-muted-foreground">
@@ -178,6 +148,24 @@ export function CompanionSection({
           </p>
           {notesVisible && (
             <p className="text-muted-foreground">{companion.notes}</p>
+          )}
+        </div>
+      ) : (
+        <div className="space-y-2">
+          <p className="text-muted-foreground text-sm">
+            {t('sandbox.companionEmpty')}
+          </p>
+          {!readOnly && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={beginCompanion}
+              data-testid="sandbox-add-companion"
+            >
+              <Plus className="mr-1 h-4 w-4" />
+              {t('sandbox.companionAdd')}
+            </Button>
           )}
         </div>
       )}

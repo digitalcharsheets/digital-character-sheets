@@ -80,8 +80,9 @@ export function SharedSheetView({
   // Контекст закрывает NarrativeSheet/ExperienceLog, а этот страж — остальные
   // контролы, включая порталы Radix: их DOM живёт вне листа.
   //
-  // Кнопки действий («Damage», «Long rest», шаг очков DH2 и т.п.) секции
-  // рисуют вне `showEditButtons`, поэтому одного `readOnly` на полях мало.
+  // Быстрые действия («Damage», «Long rest», шаг очков DH2 и т.п.) секции
+  // рисуют и в просмотре, поэтому одного `editMode: false`/`readOnly` на полях
+  // мало.
   // Блокируем их по DOM, но оставляем рабочими чтение: вкладки, свёртки и
   // поповеры помечены `aria-expanded`/`aria-haspopup`, а собственные
   // «Collapse»-кнопки DH — `data-testid="collapse-…"`. Явное исключение —

@@ -18,12 +18,12 @@ import {
   SortableItem,
   SortableRows,
   useCharacterContext,
+  useSectionDraft,
   useTranslation,
 } from '@/games/plugin-host';
 import { moveItem } from '@/games/shared/collection';
 
 import type { DH2Character } from '../types';
-import { EditSaveButton } from './dh-ui-helpers';
 
 type CustomResource = {
   id: string;
@@ -40,32 +40,57 @@ export function CustomResourceCounter({
   character: DH2Character;
   isCompactView: boolean;
 }) {
-  const { updateCharacter, hideNotes, showEditButtons } = useCharacterContext();
+  const { updateCharacter, editMode, setEditMode, hideNotes, readOnly } =
+    useCharacterContext();
   const { t } = useTranslation();
-  const [resources, setResources] = React.useState<CustomResource[]>(
-    character.customResources || [],
+  const source = React.useMemo(
+    () => character.customResources ?? [],
+    [character.customResources],
   );
-  const [isEditing, setIsEditing] = React.useState(false);
   const [newDesc, setNewDesc] = React.useState('');
   const [newMax, setNewMax] = React.useState(1);
 
-  React.useEffect(() => {
-    setResources(character.customResources || []);
-  }, [character.customResources]);
+  const { draft, setDraft, flush } = useSectionDraft({
+    source,
+    syncKey: character.id,
+    save: (value) => {
+      // Пустое описание — нетронутый Add: в файл не попадает.
+      const next = value.filter(
+        (resource) => resource.description.trim() !== '',
+      );
+      if (JSON.stringify(next) === JSON.stringify(source)) return;
+      updateCharacter(character.id, { customResources: next });
+    },
+  });
 
-  const handleSave = React.useCallback(() => {
-    updateCharacter(character.id, { customResources: resources });
-    setIsEditing(false);
-  }, [character.id, resources, updateCharacter]);
+  /** В правке ресурсы меняются в черновике, в просмотре — сразу в листе. */
+  const updateResources = (
+    updater: (resources: CustomResource[]) => CustomResource[],
+  ) => {
+    if (readOnly) return;
+    if (editMode) {
+      setDraft(updater);
+      return;
+    }
+    updateCharacter(character.id, {
+      customResources: updater(draft),
+    });
+  };
 
   const handleChangeCurrent = (id: string, delta: number) => {
-    const next = resources.map((r) =>
-      r.id === id
-        ? { ...r, current: Math.max(0, Math.min(r.max, r.current + delta)) }
-        : r,
+    updateResources((resources) =>
+      resources.map((resource) =>
+        resource.id === id
+          ? {
+              ...resource,
+              current: Math.max(
+                0,
+                Math.min(resource.max, resource.current + delta),
+              ),
+            }
+          : resource,
+      ),
     );
-    setResources(next);
-    updateCharacter(character.id, { customResources: next });
   };
 
   const handleFieldChange = (
@@ -73,59 +98,69 @@ export function CustomResourceCounter({
     field: 'description' | 'max' | 'notes',
     value: string | number,
   ) => {
-    setResources((prev) =>
-      prev.map((r) => {
-        if (r.id !== id) return r;
+    updateResources((resources) =>
+      resources.map((resource) => {
+        if (resource.id !== id) return resource;
         if (field === 'max') {
           const newMaxVal = Math.max(0, parseInt(String(value), 10) || 0);
           return {
-            ...r,
+            ...resource,
             max: newMaxVal,
-            current: Math.min(r.current, newMaxVal),
+            current: Math.min(resource.current, newMaxVal),
           };
         }
-        return { ...r, [field]: value };
+        return { ...resource, [field]: value };
       }),
     );
   };
 
   const addResource = () => {
-    if (newDesc.trim()) {
-      const next = [
-        ...resources,
-        {
-          id: `res-${Date.now()}`,
-          description: newDesc.trim(),
-          current: newMax,
-          max: newMax,
-          notes: '',
-        },
-      ];
-      setResources(next);
-      setNewDesc('');
-      setNewMax(1);
-    }
+    if (newDesc.trim() === '') return;
+    setDraft((prev) => [
+      ...prev,
+      {
+        id: `res-${Date.now()}`,
+        description: newDesc.trim(),
+        current: newMax,
+        max: newMax,
+        notes: '',
+      },
+    ]);
+    setNewDesc('');
+    setNewMax(1);
+  };
+
+  /** Add из просмотра: включает правку и добавляет пустую строку в черновик. */
+  const addEmptyResource = () => {
+    if (readOnly) return;
+    if (!editMode) setEditMode(true);
+    setDraft((prev) => [
+      ...prev,
+      {
+        id: `res-${Date.now()}`,
+        description: '',
+        current: 1,
+        max: 1,
+        notes: '',
+      },
+    ]);
+    // Пустое описание не ждёт паузы: save отфильтрует строку и снимет dirty.
+    flush();
   };
 
   const removeResource = (id: string) => {
-    const next = resources.filter((r) => r.id !== id);
-    setResources(next);
-    updateCharacter(character.id, { customResources: next });
+    updateResources((resources) => resources.filter((r) => r.id !== id));
   };
 
   /**
-   * Порядок ресурсов — часть листа. В правке он копится вместе с полями и
-   * уходит на диск по «Сохранить», в просмотре — сразу в очередь сохранений:
-   * иначе перестановка теряется при закрытии листа.
+   * Порядок ресурсов — часть листа: в правке он копится в черновике, в
+   * просмотре сразу уходит в очередь сохранений.
    */
   const reorderResources = (from: number, to: number) => {
-    const next = moveItem(resources, from, to);
-    setResources(next);
-    if (!isEditing) {
-      updateCharacter(character.id, { customResources: next });
-    }
+    updateResources((resources) => moveItem(resources, from, to));
   };
 
+  const resources = draft;
   const resourceIds = resources.map((resource) => resource.id);
   const resourceLabels = Object.fromEntries(
     resources.map((resource) => [resource.id, resource.description]),
@@ -137,16 +172,9 @@ export function CustomResourceCounter({
       <div className="border-t pt-2" data-testid="custom-resources">
         <div className="mb-2 flex flex-row items-center justify-between">
           <h4 className="text-sm font-semibold">{t('dh2.customResources')}</h4>
-          {(showEditButtons || isEditing) && (
-            <EditSaveButton
-              editing={isEditing}
-              onEdit={() => setIsEditing(true)}
-              onSave={handleSave}
-            />
-          )}
         </div>
         <div className="space-y-2">
-          {resources.length === 0 && !isEditing && (
+          {resources.length === 0 && !editMode && (
             <p className="text-muted-foreground rounded-lg border border-dashed py-2 text-center text-xs italic">
               {t('dh2.noCustomResourcesAdded')}
             </p>
@@ -166,7 +194,7 @@ export function CustomResourceCounter({
                 {(handle) => (
                   <>
                     {handle}
-                    {isEditing ? (
+                    {editMode ? (
                       <div className="mr-2 flex flex-1 flex-col gap-1">
                         <div className="flex items-center gap-1">
                           <Input
@@ -246,17 +274,13 @@ export function CustomResourceCounter({
                               </Label>
                               <Textarea
                                 defaultValue={res.notes || ''}
-                                onBlur={(e) => {
-                                  const next = resources.map((r) =>
-                                    r.id === res.id
-                                      ? { ...r, notes: e.target.value }
-                                      : r,
-                                  );
-                                  setResources(next);
-                                  updateCharacter(character.id, {
-                                    customResources: next,
-                                  });
-                                }}
+                                onBlur={(e) =>
+                                  handleFieldChange(
+                                    res.id,
+                                    'notes',
+                                    e.target.value,
+                                  )
+                                }
                                 placeholder={t('common.notes')}
                                 className="mt-2 min-h-[100px] text-sm"
                               />
@@ -288,7 +312,7 @@ export function CustomResourceCounter({
                       >
                         <Plus className="h-3 w-3" />
                       </Button>
-                      {isEditing && (
+                      {editMode && (
                         <Button
                           variant="ghost"
                           size="icon-xs"
@@ -305,7 +329,7 @@ export function CustomResourceCounter({
               </SortableItem>
             ))}
           </SortableRows>
-          {isEditing && (
+          {editMode ? (
             <div className="flex items-center gap-2 border-t pt-2">
               <Input
                 placeholder={t('common.resourceName')}
@@ -329,6 +353,20 @@ export function CustomResourceCounter({
                 <Plus className="h-4 w-4" />
               </Button>
             </div>
+          ) : (
+            !readOnly && (
+              <div className="border-t pt-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 w-full"
+                  onClick={addEmptyResource}
+                  aria-label={t('dh2.addResource')}
+                >
+                  <Plus className="mr-2 h-4 w-4" /> {t('common.add')}
+                </Button>
+              </div>
+            )
           )}
         </div>
       </div>
@@ -343,16 +381,9 @@ export function CustomResourceCounter({
           <CardTitle className="text-muted-foreground text-10px font-bold tracking-tight uppercase">
             {t('dh2.customResources')}
           </CardTitle>
-          {(showEditButtons || isEditing) && (
-            <EditSaveButton
-              editing={isEditing}
-              onEdit={() => setIsEditing(true)}
-              onSave={handleSave}
-            />
-          )}
         </CardHeader>
         <CardContent className="space-y-2 p-3 pt-0">
-          {resources.length === 0 && !isEditing && (
+          {resources.length === 0 && !editMode && (
             <p className="text-muted-foreground text-10px rounded border border-dashed py-1 text-center italic">
               {t('dh2.noCustomResources')}
             </p>
@@ -372,7 +403,7 @@ export function CustomResourceCounter({
                 {(handle) => (
                   <>
                     {handle}
-                    {isEditing ? (
+                    {editMode ? (
                       <div className="flex min-w-0 flex-1 flex-col gap-1">
                         <div className="flex items-center gap-1">
                           <Input
@@ -453,17 +484,13 @@ export function CustomResourceCounter({
                               </Label>
                               <Textarea
                                 defaultValue={res.notes || ''}
-                                onBlur={(e) => {
-                                  const next = resources.map((r) =>
-                                    r.id === res.id
-                                      ? { ...r, notes: e.target.value }
-                                      : r,
-                                  );
-                                  setResources(next);
-                                  updateCharacter(character.id, {
-                                    customResources: next,
-                                  });
-                                }}
+                                onBlur={(e) =>
+                                  handleFieldChange(
+                                    res.id,
+                                    'notes',
+                                    e.target.value,
+                                  )
+                                }
                                 placeholder={t('common.notes')}
                                 className="mt-2 min-h-[80px] text-xs"
                               />
@@ -497,7 +524,7 @@ export function CustomResourceCounter({
                       >
                         <Plus className="h-2.5 w-2.5" />
                       </Button>
-                      {isEditing && (
+                      {editMode && (
                         <Button
                           variant="ghost"
                           size="icon"
@@ -514,7 +541,7 @@ export function CustomResourceCounter({
               </SortableItem>
             ))}
           </SortableRows>
-          {isEditing && (
+          {editMode ? (
             <div className="flex items-center gap-1 border-t pt-1">
               <Input
                 placeholder={t('common.name')}
@@ -538,6 +565,20 @@ export function CustomResourceCounter({
                 <Plus className="h-3 w-3" />
               </Button>
             </div>
+          ) : (
+            !readOnly && (
+              <div className="border-t pt-1">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-7 w-full"
+                  onClick={addEmptyResource}
+                  aria-label={t('dh2.addResource')}
+                >
+                  <Plus className="mr-1 h-3 w-3" /> {t('common.add')}
+                </Button>
+              </div>
+            )
           )}
         </CardContent>
       </Card>

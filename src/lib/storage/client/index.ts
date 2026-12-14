@@ -7,7 +7,12 @@
  * статус, версию, таймеры, коалесинг и повторы.
  */
 
-export { createSaveRegistry, type SheetSaveRegistry } from './registry';
+export {
+  createSaveRegistry,
+  type SheetSaveEntry,
+  type SheetSaveRegistry,
+  type SheetSaveRegistryStore,
+} from './registry';
 
 export {
   createSaveQueue,

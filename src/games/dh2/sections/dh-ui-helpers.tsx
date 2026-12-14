@@ -13,34 +13,22 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { Textarea } from '@/components/ui/textarea';
-import { EditSaveBar, useTranslation } from '@/games/plugin-host';
+import { useTranslation } from '@/games/plugin-host';
 import { cn } from '@/lib/utils';
-
-// Кнопка «править/сохранить» — общая из SDK секций; имя сохранено для
-// существующих вызовов внутри редакций.
-export { EditSaveBar as EditSaveButton } from '@/games/plugin-host';
 
 export const MetricBox = ({
   title,
   notes,
   onNoteChange,
   isCompactView,
-  editing,
-  onEdit,
-  onSave,
   hideNotes,
-  showEditButtons,
   children,
 }: {
   title: string;
   notes?: string;
   onNoteChange: (val: string) => void;
   isCompactView: boolean;
-  editing: boolean;
-  onEdit: () => void;
-  onSave: () => void;
   hideNotes: boolean;
-  showEditButtons: boolean;
   children: React.ReactNode;
 }) => {
   const { t } = useTranslation();
@@ -77,11 +65,6 @@ export const MetricBox = ({
                 />
               </PopoverContent>
             </Popover>
-          )}
-        </div>
-        <div className="ml-1 shrink-0">
-          {(showEditButtons || editing) && (
-            <EditSaveBar editing={editing} onEdit={onEdit} onSave={onSave} />
           )}
         </div>
       </div>

@@ -93,8 +93,11 @@ export interface CharacterContextType {
   isSmallScreen: boolean;
   isTabletScreen: boolean;
   toggleCompactView: () => void;
+  /**
+   * Есть неотправленные локальные черновики (реестр секций). Ведёт реестр,
+   * а не секции: секция отдаёт `dirty` через `useSectionDraft`.
+   */
   hasUnsavedChanges: boolean;
-  setHasUnsavedChanges: (val: boolean) => void;
   /**
    * Перечитать список персонажей с сервера (дашборд делает это при возврате
    * на страницу и при возврате фокуса в окно). Пропускает обновление, если
@@ -113,12 +116,17 @@ export interface CharacterContextType {
   ) => Promise<RefreshResult>;
   hideNotes: boolean;
   setHideNotes: (val: boolean) => void;
-  showEditButtons: boolean;
-  setShowEditButtons: (val: boolean) => void;
   /**
-   * Только просмотр: гостевая ссылка. Отличается от `showEditButtons: false`
-   * тем, что даже «всегда доступные» поля заметок и переключатели данных
-   * должны быть закрыты.
+   * Глобальный режим правки листа: по умолчанию `false` (просмотр). Включает
+   * все секции и компаньона; уходит из шапки/мобильного рейла. Режим не
+   * запоминается между визитами.
+   */
+  editMode: boolean;
+  setEditMode: (val: boolean) => void;
+  /**
+   * Только просмотр: гостевая ссылка. В отличие от `editMode: false` тут не
+   * просто закрыты поля ввода, а ещё и скрыты Add-кнопки/быстрые действия,
+   * которые меняют данные.
    */
   readOnly: boolean;
   /**

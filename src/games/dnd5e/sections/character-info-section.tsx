@@ -2,15 +2,12 @@
 
 import * as React from 'react';
 
-import { Save } from 'lucide-react';
-
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
 } from '@/components/ui/accordion';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -23,7 +20,6 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import {
-  EditSaveBar,
   useCharacterContext,
   useSectionDraft,
   useTranslation,
@@ -263,43 +259,42 @@ interface CharacterInfoSectionProps {
   characterId: string;
   initialName: string;
   initialHeaderData: HeaderData;
+  /**
+   * Маршрут патча для листа компаньона: массив `companions` пишет общий
+   * черновик списка, а вложенная секция отдаёт ему только изменённые поля.
+   */
+  onPersist?: (patch: Partial<HeaderData> & { name?: string }) => void;
 }
 
 export function DndCharacterInfoSection({
   characterId,
   initialName,
   initialHeaderData,
+  onPersist,
   idPrefix,
 }: CharacterInfoSectionProps) {
   const idp = idPrefix ? `${idPrefix}-` : '';
-  const { updateCharacter, showEditButtons, shareAccess } =
-    useCharacterContext();
+  const { updateCharacter, editMode, shareAccess } = useCharacterContext();
   const { t } = useTranslation();
 
   const [isOpen, setIsOpen] = React.useState(true);
-  const [isHeaderEditing, setIsHeaderEditing] = React.useState(false);
   /**
-   * Снимок полей на момент входа в редактирование. Сохраняем только
+   * Снимок полей на момент последнего чистого состояния. Сохраняем только
    * изменённые поля: иначе карточка отправляла и свою старую копию заметок,
    * затирая текст, сохранённый панелью «Заметки» (её правка обновляет
    * `character.notes`, но локальный черновик карточки её не видел).
    */
   const baselineRef = React.useRef({
     name: initialName,
-    header: initialHeaderData,
+    header: { ...initialHeaderData },
   });
   const source = React.useMemo(
     () => ({ name: initialName, header: initialHeaderData }),
     [initialName, initialHeaderData],
   );
-  const {
-    draft,
-    setPatch,
-    save: saveHeader,
-  } = useSectionDraft({
+  const { draft, setDraft, dirty } = useSectionDraft({
     source,
     syncKey: characterId,
-    autoRegister: isHeaderEditing,
     save: (value) => {
       const baseline = baselineRef.current;
       const patch: Partial<HeaderData> & { name?: string } = {};
@@ -309,26 +304,37 @@ export function DndCharacterInfoSection({
           patch[key] = value.header[key];
         }
       }
-      if (Object.keys(patch).length > 0) {
-        updateCharacter(characterId, patch);
+      if (Object.keys(patch).length === 0) return;
+      if (onPersist) {
+        onPersist(patch);
+        return;
       }
-      setIsHeaderEditing(false);
+      updateCharacter(characterId, patch);
     },
   });
+
+  // Снимок для diff обновляется у чистого черновика: пока идёт правка,
+  // внешняя правка заметок не затирается и не попадает в патч.
+  React.useEffect(() => {
+    if (!dirty) {
+      baselineRef.current = {
+        name: draft.name,
+        header: { ...draft.header },
+      };
+    }
+  }, [dirty, draft]);
+
   const name = draft.name;
   const headerData = draft.header;
-  const setName = (next: string) => setPatch({ name: next });
+  const setName = (next: string) =>
+    setDraft((prev) => ({ ...prev, name: next }));
   const setHeaderData = (
     next: HeaderData | ((prev: HeaderData) => HeaderData),
   ) =>
-    setPatch({
-      header: typeof next === 'function' ? next(headerData) : next,
-    });
-
-  const handleStartEditing = React.useCallback(() => {
-    baselineRef.current = { name, header: { ...headerData } };
-    setIsHeaderEditing(true);
-  }, [name, headerData]);
+    setDraft((prev) => ({
+      ...prev,
+      header: typeof next === 'function' ? next(prev.header) : next,
+    }));
 
   return (
     <Accordion
@@ -349,28 +355,19 @@ export function DndCharacterInfoSection({
                 {t('dnd.characterInfo')}
               </Label>
             </AccordionTrigger>
-            {(showEditButtons || isHeaderEditing) && (
-              <EditSaveBar
-                saveVariant="ghost"
-                iconClassName="h-4 w-4"
-                editing={isHeaderEditing}
-                onEdit={handleStartEditing}
-                onSave={() => saveHeader()}
-              />
-            )}
           </CardHeader>
           <AccordionContent>
             <CardContent className="grid grid-cols-2 gap-4 p-4 md:grid-cols-3">
               <DetailField
                 label={t('common.characterName')}
                 value={name}
-                editing={isHeaderEditing}
+                editing={editMode}
                 onChange={setName}
               />
               <DetailSelectField
                 label={t('dnd.race')}
                 value={headerData.race}
-                editing={isHeaderEditing}
+                editing={editMode}
                 onChange={(v) => setHeaderData({ ...headerData, race: v })}
                 options={Object.keys(RACE_TRANSLATION_KEYS)}
                 translationKeys={RACE_TRANSLATION_KEYS}
@@ -379,7 +376,7 @@ export function DndCharacterInfoSection({
               <DetailSelectField
                 label={t('dnd.background')}
                 value={headerData.background}
-                editing={isHeaderEditing}
+                editing={editMode}
                 onChange={(v) =>
                   setHeaderData({ ...headerData, background: v })
                 }
@@ -390,7 +387,7 @@ export function DndCharacterInfoSection({
               <DetailSelectField
                 label={t('dnd.alignment')}
                 value={headerData.alignment}
-                editing={isHeaderEditing}
+                editing={editMode}
                 onChange={(v) => setHeaderData({ ...headerData, alignment: v })}
                 options={Object.keys(ALIGNMENT_TRANSLATION_KEYS)}
                 translationKeys={ALIGNMENT_TRANSLATION_KEYS}
@@ -399,37 +396,37 @@ export function DndCharacterInfoSection({
               <DetailField
                 label={t('common.age')}
                 value={headerData.age}
-                editing={isHeaderEditing}
+                editing={editMode}
                 onChange={(v) => setHeaderData({ ...headerData, age: v })}
               />
               <DetailField
                 label={t('dnd.eyes')}
                 value={headerData.eyes}
-                editing={isHeaderEditing}
+                editing={editMode}
                 onChange={(v) => setHeaderData({ ...headerData, eyes: v })}
               />
               <DetailField
                 label={t('dnd.skin')}
                 value={headerData.skin}
-                editing={isHeaderEditing}
+                editing={editMode}
                 onChange={(v) => setHeaderData({ ...headerData, skin: v })}
               />
               <DetailField
                 label={t('common.height')}
                 value={headerData.height}
-                editing={isHeaderEditing}
+                editing={editMode}
                 onChange={(v) => setHeaderData({ ...headerData, height: v })}
               />
               <DetailField
                 label={t('common.weight')}
                 value={headerData.weight}
-                editing={isHeaderEditing}
+                editing={editMode}
                 onChange={(v) => setHeaderData({ ...headerData, weight: v })}
               />
               <DetailField
                 label={t('dnd.hairFur')}
                 value={headerData.hair}
-                editing={isHeaderEditing}
+                editing={editMode}
                 onChange={(v) => setHeaderData({ ...headerData, hair: v })}
               />
               {(shareAccess?.backstory !== false ||
@@ -442,7 +439,7 @@ export function DndCharacterInfoSection({
                           {t('common.backstory')}
                         </AccordionTrigger>
                         <AccordionContent className="pt-2">
-                          {isHeaderEditing ? (
+                          {editMode ? (
                             <Textarea
                               value={headerData.backstory}
                               onChange={(e) =>
@@ -468,7 +465,7 @@ export function DndCharacterInfoSection({
                           {t('common.notes')}
                         </AccordionTrigger>
                         <AccordionContent className="pt-2">
-                          {isHeaderEditing ? (
+                          {editMode ? (
                             <Textarea
                               value={headerData.notes}
                               onChange={(e) =>
