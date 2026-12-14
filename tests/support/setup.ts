@@ -1,3 +1,8 @@
+// Матчеры jest-dom для компонентных тестов (jsdom): `toBeInTheDocument`,
+// `toHaveAttribute` и т.п. Импорт безопасен в node-окружении — тесты без
+// прагмы `@vitest-environment jsdom` просто не вызывают DOM-матчеры.
+import '@testing-library/jest-dom/vitest';
+
 /**
  * Полифилы для node-окружения тестов (setupFiles в vitest.config.ts).
  *

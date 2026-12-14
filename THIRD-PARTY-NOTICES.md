@@ -8,7 +8,7 @@ Digital Character Sheets распространяется по лицензии 
 Полные тексты лицензий лежат в самих пакетах
 (`node_modules/<пакет>/LICENSE*`).
 
-Всего пакетов: 878.
+Всего пакетов: 936.
 
 ## Сводка
 
@@ -17,18 +17,18 @@ Digital Character Sheets распространяется по лицензии 
 | (MIT AND Zlib) | 1 |
 | (WTFPL OR MIT) | 1 |
 | 0BSD | 1 |
-| Apache-2.0 | 44 |
+| Apache-2.0 | 46 |
 | Apache-2.0 AND LGPL-3.0-or-later | 3 |
 | Apache-2.0 AND LGPL-3.0-or-later AND MIT | 1 |
-| BlueOak-1.0.0 | 2 |
-| BSD-2-Clause | 8 |
-| BSD-3-Clause | 6 |
+| BlueOak-1.0.0 | 3 |
+| BSD-2-Clause | 10 |
+| BSD-3-Clause | 7 |
 | CC-BY-4.0 | 1 |
-| CC0-1.0 | 1 |
-| ISC | 29 |
+| CC0-1.0 | 2 |
+| ISC | 30 |
 | LGPL-3.0-or-later | 10 |
-| MIT | 752 |
-| MIT-0 | 2 |
+| MIT | 800 |
+| MIT-0 | 4 |
 | MPL-2.0 | 14 |
 | Python-2.0 | 1 |
 | Unlicense | 1 |
@@ -37,7 +37,12 @@ Digital Character Sheets распространяется по лицензии 
 
 | Пакет | Версия | Лицензия | Область |
 | --- | --- | --- | --- |
+| @acemir/cssom | 0.9.33 | MIT | development |
+| @adobe/css-tools | 4.5.0 | MIT | development |
 | @alloc/quick-lru | 5.2.0 | MIT | development |
+| @asamuzakjp/css-color | 4.1.2 | MIT | development |
+| @asamuzakjp/dom-selector | 6.8.1 | MIT | development |
+| @asamuzakjp/nwsapi | 2.3.9 | MIT | development |
 | @assemblyscript/loader | 0.19.23 | Apache-2.0 | development |
 | @axe-core/playwright | 4.14.1 | MPL-2.0 | development |
 | @babel/code-frame | 7.29.7 | MIT | development |
@@ -53,10 +58,17 @@ Digital Character Sheets распространяется по лицензии 
 | @babel/helper-validator-option | 7.29.7 | MIT | development |
 | @babel/helpers | 7.29.13 | MIT | development |
 | @babel/parser | 7.29.13 | MIT | development |
+| @babel/runtime | 7.29.19 | MIT | development |
 | @babel/template | 7.29.7 | MIT | development |
 | @babel/traverse | 7.29.13 | MIT | development |
 | @babel/types | 7.29.11 | MIT | development |
 | @colors/colors | 1.5.0 | MIT | development, optional |
+| @csstools/color-helpers | 6.1.3 | MIT-0 | development |
+| @csstools/css-calc | 3.4.4 | MIT | development |
+| @csstools/css-color-parser | 4.2.8 | MIT | development |
+| @csstools/css-parser-algorithms | 4.0.3 | MIT | development |
+| @csstools/css-syntax-patches-for-csstree | 1.1.17 | MIT-0 | development |
+| @csstools/css-tokenizer | 4.0.3 | MIT | development |
 | @dnd-kit/accessibility | 3.1.1 | MIT | production |
 | @dnd-kit/core | 6.3.1 | MIT | production |
 | @dnd-kit/sortable | 10.0.0 | MIT | production |
@@ -77,6 +89,7 @@ Digital Character Sheets распространяется по лицензии 
 | @eslint/js | 9.39.5 | MIT | development |
 | @eslint/object-schema | 2.1.7 | Apache-2.0 | development |
 | @eslint/plugin-kit | 0.4.1 | Apache-2.0 | development |
+| @exodus/bytes | 1.16.0 | MIT | development |
 | @floating-ui/core | 1.8.0 | MIT | production |
 | @floating-ui/dom | 1.8.0 | MIT | production |
 | @floating-ui/react-dom | 2.1.9 | MIT | production |
@@ -274,8 +287,12 @@ Digital Character Sheets распространяется по лицензии 
 | @tailwindcss/oxide-win32-arm64-msvc | 4.3.5 | MIT | development, optional |
 | @tailwindcss/oxide-win32-x64-msvc | 4.3.5 | MIT | development, optional |
 | @tailwindcss/postcss | 4.3.5 | MIT | development |
+| @testing-library/dom | 10.4.2 | MIT | development |
+| @testing-library/jest-dom | 8.0.0 | MIT | development |
+| @testing-library/react | 16.3.3 | MIT | development |
 | @tybys/wasm-util | 0.10.3 | MIT | development, optional |
 | @tybys/wasm-util | 0.10.5 | MIT | development, optional |
+| @types/aria-query | 5.0.4 | MIT | development |
 | @types/chai | 5.2.3 | MIT | development |
 | @types/debug | 4.1.13 | MIT | production |
 | @types/deep-eql | 4.0.2 | MIT | development |
@@ -332,12 +349,15 @@ Digital Character Sheets распространяется по лицензии 
 | acorn | 7.4.1 | MIT | development |
 | acorn | 8.19.0 | MIT | production |
 | acorn-jsx | 5.3.2 | MIT | production |
+| agent-base | 7.1.4 | MIT | development |
 | ajv | 6.15.0 | MIT | development |
 | ajv | 8.20.0 | MIT | production |
 | ansi-regex | 5.0.1 | MIT | development |
 | ansi-styles | 4.3.0 | MIT | development |
+| ansi-styles | 5.2.0 | MIT | development |
 | argparse | 2.0.1 | Python-2.0 | development |
 | aria-hidden | 1.2.4 | MIT | production |
+| aria-query | 5.3.0 | Apache-2.0 | development |
 | aria-query | 5.3.2 | Apache-2.0 | development |
 | array-buffer-byte-length | 1.0.2 | MIT | development |
 | array-includes | 3.2.0 | MIT | development |
@@ -365,6 +385,7 @@ Digital Character Sheets распространяется по лицензии 
 | balanced-match | 4.0.4 | MIT | development |
 | base64-js | 1.5.1 | MIT | development |
 | baseline-browser-mapping | 2.11.35 | Apache-2.0 | production |
+| bidi-js | 1.1.0 | MIT | development |
 | blamer | 1.0.7 | MIT | development |
 | brace-expansion | 1.1.21 | MIT | development |
 | brace-expansion | 5.0.12 | MIT | development |
@@ -405,13 +426,18 @@ Digital Character Sheets распространяется по лицензии 
 | convert-source-map | 2.0.0 | MIT | development |
 | cross-argv | 2.0.0 | MIT | development |
 | cross-spawn | 7.1.0 | MIT | development |
+| css-tree | 3.2.1 | MIT | development |
+| css.escape | 1.5.1 | MIT | development |
+| cssstyle | 5.3.7 | MIT | development |
 | csstype | 3.2.3 | MIT | production |
 | damerau-levenshtein | 1.0.8 | BSD-2-Clause | development |
+| data-urls | 6.0.1 | MIT | development |
 | data-view-buffer | 1.0.2 | MIT | development |
 | data-view-byte-length | 1.0.2 | MIT | development |
 | data-view-byte-offset | 1.0.1 | MIT | development |
 | debug | 3.2.7 | MIT | development |
 | debug | 4.4.3 | MIT | production |
+| decimal.js | 10.6.0 | MIT | development |
 | decode-named-character-reference | 1.3.0 | MIT | production |
 | deep-is | 0.1.4 | MIT | development |
 | define-data-property | 1.1.4 | MIT | development |
@@ -423,12 +449,15 @@ Digital Character Sheets распространяется по лицензии 
 | devlop | 1.1.0 | MIT | production |
 | doctrine | 2.1.0 | Apache-2.0 | development |
 | doctypes | 1.1.0 | MIT | development |
+| dom-accessibility-api | 0.5.16 | MIT | development |
+| dom-accessibility-api | 0.6.3 | MIT | development |
 | dunder-proto | 1.0.1 | MIT | development |
 | electron-to-chromium | 1.5.479 | ISC | development |
 | emoji-regex | 8.0.0 | MIT | development |
 | emoji-regex | 9.2.2 | MIT | development |
 | end-of-stream | 1.4.5 | MIT | development |
 | enhanced-resolve | 5.26.1 | MIT | development |
+| entities | 9.0.0 | BSD-2-Clause | development |
 | es-abstract | 1.24.2 | MIT | development |
 | es-abstract-get | 1.0.0 | MIT | development |
 | es-define-property | 1.0.1 | MIT | development |
@@ -535,9 +564,12 @@ Digital Character Sheets распространяется по лицензии 
 | hdr-histogram-percentiles-obj | 3.0.0 | MIT | development |
 | hermes-estree | 0.25.1 | MIT | development |
 | hermes-parser | 0.25.1 | MIT | development |
+| html-encoding-sniffer | 6.0.0 | MIT | development |
 | html-url-attributes | 3.0.1 | MIT | production |
 | html-void-elements | 3.0.0 | MIT | production |
 | http-parser-js | 0.5.10 | MIT | development |
+| http-proxy-agent | 7.0.2 | MIT | development |
+| https-proxy-agent | 7.0.6 | MIT | development |
 | human-signals | 1.1.1 | Apache-2.0 | development |
 | hyperid | 4.0.0 | MIT | development |
 | ieee754 | 1.2.1 | BSD-3-Clause | development |
@@ -545,6 +577,7 @@ Digital Character Sheets распространяется по лицензии 
 | ignore | 7.0.14 | MIT | development |
 | import-fresh | 3.3.1 | MIT | development |
 | imurmurhash | 0.1.4 | MIT | development |
+| indent-string | 4.0.0 | MIT | development |
 | inline-style-parser | 0.2.7 | MIT | production |
 | inline-style-parser | 0.2.9 | MIT | production |
 | internal-slot | 1.1.0 | MIT | development |
@@ -573,6 +606,7 @@ Digital Character Sheets распространяется по лицензии 
 | is-number | 7.0.0 | MIT | development |
 | is-number-object | 1.1.1 | MIT | development |
 | is-plain-obj | 4.1.0 | MIT | production |
+| is-potential-custom-element-name | 1.0.1 | MIT | development |
 | is-promise | 2.2.2 | MIT | development |
 | is-regex | 1.2.1 | MIT | development |
 | is-set | 2.0.3 | MIT | development |
@@ -593,6 +627,7 @@ Digital Character Sheets распространяется по лицензии 
 | js-yaml | 4.3.2 | MIT | development |
 | jscpd | 4.3.0 | MIT | development |
 | jscpd-sarif-reporter | 4.2.5 | MIT | development |
+| jsdom | 27.4.0 | MIT | development |
 | jsesc | 3.1.0 | MIT | development |
 | json-buffer | 3.0.1 | MIT | development |
 | json-schema-traverse | 0.4.1 | MIT | development |
@@ -627,8 +662,10 @@ Digital Character Sheets распространяется по лицензии 
 | lodash.merge | 4.6.2 | MIT | development |
 | longest-streak | 3.1.0 | MIT | production |
 | loose-envify | 1.4.0 | MIT | development |
+| lru-cache | 11.6.0 | BlueOak-1.0.0 | development |
 | lru-cache | 5.1.1 | ISC | development |
 | lucide-react | 1.86.0 | ISC | production |
+| lz-string | 1.5.0 | MIT | development |
 | magic-string | 1.4.5 | MIT | production |
 | manage-path | 2.0.0 | MIT | development |
 | markdown-extensions | 2.0.0 | MIT | production |
@@ -651,6 +688,7 @@ Digital Character Sheets распространяется по лицензии 
 | mdast-util-to-hast | 13.2.2 | MIT | production |
 | mdast-util-to-markdown | 2.2.3 | MIT | production |
 | mdast-util-to-string | 4.0.0 | MIT | production |
+| mdn-data | 2.27.1 | CC0-1.0 | development |
 | merge-stream | 2.0.0 | MIT | development |
 | merge2 | 1.4.1 | MIT | development |
 | micromark | 4.0.3 | MIT | production |
@@ -693,6 +731,7 @@ Digital Character Sheets распространяется по лицензии 
 | mime-db | 1.52.0 | MIT | development |
 | mime-types | 2.1.35 | MIT | development |
 | mimic-fn | 2.1.0 | MIT | development |
+| min-indent | 1.0.1 | MIT | development |
 | minimatch | 11.0.8 | BlueOak-1.0.0 | development |
 | minimatch | 3.1.5 | ISC | development |
 | minimist | 1.2.8 | MIT | development |
@@ -733,6 +772,7 @@ Digital Character Sheets распространяется по лицензии 
 | parent-module | 1.0.1 | MIT | development |
 | parse-entities | 4.0.2 | MIT | production |
 | parse-standard-args | 0.3.0 | MIT | development |
+| parse5 | 8.1.1 | MIT | development |
 | path-exists | 4.0.0 | MIT | development |
 | path-key | 3.1.1 | MIT | development |
 | path-parse | 1.0.7 | MIT | development |
@@ -749,6 +789,7 @@ Digital Character Sheets распространяется по лицензии 
 | prettier | 3.10.1 | MIT | development |
 | prettier-plugin-tailwindcss | 0.8.1 | MIT | development |
 | pretty-bytes | 5.6.0 | MIT | development |
+| pretty-format | 27.5.1 | MIT | development |
 | progress | 2.0.3 | MIT | development |
 | promise | 7.3.1 | MIT | development |
 | prop-types | 15.8.1 | MIT | development |
@@ -773,6 +814,7 @@ Digital Character Sheets распространяется по лицензии 
 | react-dom | 19.3.1 | MIT | production |
 | react-hook-form | 7.92.0 | MIT | production |
 | react-is | 16.13.1 | MIT | development |
+| react-is | 17.0.2 | MIT | development |
 | react-markdown | 10.1.0 | MIT | production |
 | react-remove-scroll | 2.7.2 | MIT | production |
 | react-remove-scroll-bar | 2.3.8 | MIT | production |
@@ -781,6 +823,7 @@ Digital Character Sheets распространяется по лицензии 
 | recma-jsx | 1.0.1 | MIT | production |
 | recma-parse | 1.0.0 | MIT | production |
 | recma-stringify | 1.0.0 | MIT | production |
+| redent | 3.0.0 | MIT | development |
 | reflect.getprototypeof | 1.0.10 | MIT | development |
 | regex | 6.1.0 | MIT | production |
 | regex-recursion | 6.0.2 | MIT | production |
@@ -808,6 +851,7 @@ Digital Character Sheets распространяется по лицензии 
 | safe-array-concat | 1.1.4 | MIT | development |
 | safe-push-apply | 1.0.0 | MIT | development |
 | safe-regex-test | 1.1.0 | MIT | development |
+| saxes | 6.0.0 | ISC | development |
 | scheduler | 0.28.0 | MIT | production |
 | scroll-into-view-if-needed | 3.2.1 | MIT | production |
 | semver | 6.3.2 | ISC | development |
@@ -845,6 +889,7 @@ Digital Character Sheets распространяется по лицензии 
 | strip-ansi | 6.0.1 | MIT | development |
 | strip-bom | 3.0.0 | MIT | development |
 | strip-final-newline | 2.0.0 | MIT | development |
+| strip-indent | 3.0.0 | MIT | development |
 | strip-json-comments | 3.1.1 | MIT | development |
 | strip-json-comments | 5.0.3 | MIT | development |
 | style-to-js | 1.1.21 | MIT | production |
@@ -853,6 +898,7 @@ Digital Character Sheets распространяется по лицензии 
 | styled-jsx | 5.1.6 | MIT | production |
 | supports-color | 7.2.0 | MIT | development |
 | supports-preserve-symlinks-flag | 1.0.0 | MIT | development |
+| symbol-tree | 3.2.4 | MIT | development |
 | tailwind-merge | 3.7.3 | MIT | production |
 | tailwindcss | 4.3.5 | MIT | production |
 | tapable | 2.3.3 | MIT | development |
@@ -860,8 +906,12 @@ Digital Character Sheets распространяется по лицензии 
 | tinybench | 6.2.3 | MIT | development |
 | tinyexec | 1.5.1 | MIT | production |
 | tinyglobby | 0.2.17 | MIT | production |
+| tldts | 7.6.8 | MIT | development |
+| tldts-core | 7.6.8 | MIT | development |
 | to-regex-range | 5.0.1 | MIT | development |
 | token-stream | 1.0.0 | MIT | development |
+| tough-cookie | 6.1.1 | BSD-3-Clause | development |
+| tr46 | 6.0.0 | MIT | development |
 | trim-lines | 3.0.1 | MIT | production |
 | trough | 2.2.0 | MIT | production |
 | ts-api-utils | 2.5.0 | MIT | development |
@@ -896,8 +946,13 @@ Digital Character Sheets распространяется по лицензии 
 | vite | 8.3.7 | MIT | production |
 | vitest | 5.1.2 | MIT | development |
 | void-elements | 3.1.0 | MIT | development |
+| w3c-xmlserializer | 5.0.0 | MIT | development |
 | walk-up-path | 4.0.0 | ISC | development |
 | web-namespaces | 2.0.1 | MIT | production |
+| webidl-conversions | 8.0.1 | BSD-2-Clause | development |
+| whatwg-mimetype | 4.0.0 | MIT | development |
+| whatwg-mimetype | 5.0.0 | MIT | development |
+| whatwg-url | 15.1.0 | MIT | development |
 | which | 2.0.2 | ISC | development |
 | which-boxed-primitive | 1.1.1 | MIT | development |
 | which-builtin-type | 1.2.1 | MIT | development |
@@ -907,7 +962,10 @@ Digital Character Sheets распространяется по лицензии 
 | with | 7.0.2 | MIT | development |
 | word-wrap | 1.2.5 | MIT | development |
 | wrappy | 1.0.2 | ISC | development |
+| ws | 8.23.2 | MIT | development |
 | xlsx | 0.20.3 | Apache-2.0 | development |
+| xml-name-validator | 5.0.0 | Apache-2.0 | development |
+| xmlchars | 2.2.0 | MIT | development |
 | yallist | 3.1.1 | ISC | development |
 | yaml | 2.9.1 | ISC | production |
 | yocto-queue | 0.1.0 | MIT | development |
