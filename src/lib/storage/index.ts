@@ -1,7 +1,8 @@
 /**
  * ─── LANDMARK: STORAGE / SERVER ENTRY ───────────────────────────────────────
- * Серверный вход системы storage: пути в data-dir, атомарная запись JSON,
- * локи, кэш чтения и проверка путей.
+ * Серверный вход системы storage: пути в data-dir, атомарная запись JSON и
+ * текста, append-only журналы, секреты, перемещение/копирование, локи, кэш
+ * чтения и проверка путей.
  *
  * Система нижняя: она не импортирует другие системы (`mayDependOn: []`), а все
  * остальные импортируют её. Правила и раскладка — `docs/storage.md`.
@@ -73,6 +74,16 @@ export {
 } from './fs-atomic';
 
 export { writeTextAtomic, type WriteTextAtomicOptions } from './text-atomic';
+
+export { appendText, type AppendTextOptions } from './append-text';
+
+export {
+  writeSecretFile,
+  writeSecretFileSync,
+  type SecretFileOptions,
+} from './secret-file';
+
+export { copyPath, movePath, type CopyPathOptions } from './path-ops';
 
 export { withDataLock, withSheetLock } from './data-lock';
 

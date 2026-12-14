@@ -5,7 +5,7 @@ import path from 'node:path';
 
 import nodemailer from 'nodemailer';
 
-import { getMailPreviewDir } from '@/lib/storage';
+import { getMailPreviewDir, writeTextAtomic } from '@/lib/storage';
 
 import { normalizeEmail } from './address';
 import type { MailRuntimeConfig } from './config';
@@ -134,7 +134,11 @@ function createFileTransport(config: MailRuntimeConfig): MailTransport {
       const id = crypto.randomUUID();
       const dir = getMailPreviewDir();
       await fsp.mkdir(dir, { recursive: true });
-      await fsp.writeFile(path.join(dir, `${id}.eml`), info.message);
+      // UUID-имя уникально, .bak не нужен: preview — dev-only и живёт сутки.
+      await writeTextAtomic(
+        path.join(dir, `${id}.eml`),
+        info.message.toString('utf8'),
+      );
       return { messageId: `file:${id}` };
     },
   };

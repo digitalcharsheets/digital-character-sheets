@@ -10,6 +10,7 @@ import {
   getTrashFile,
   getTrashMetaFile,
   invalidateCachedFile,
+  movePath,
   resolveCharacterFile,
   withDataLock,
   writeJsonAtomic,
@@ -17,7 +18,6 @@ import {
 import {
   createCharacterTrashMeta,
   isTrashExpired,
-  moveFileOrDir,
   readTrashMeta,
 } from '@/lib/trash';
 
@@ -96,7 +96,7 @@ async function trashFromSource(
     }
 
     await fs.mkdir(getTrashDir(userId), { recursive: true });
-    await moveFileOrDir(source, destination);
+    await movePath(source, destination);
     await removeSheetBackup(source);
     const meta = createCharacterTrashMeta(characterId, now);
     try {
@@ -197,7 +197,7 @@ export async function restoreCharacterFromTrash(
 
     await enforceCharacterQuota(userId, { isNewSheet: true });
     await fs.mkdir(getCharactersDir(userId), { recursive: true });
-    await moveFileOrDir(source, destination);
+    await movePath(source, destination);
     await fs.unlink(metaFile).catch(() => undefined);
     invalidateCharacterList(userId);
     resetWriteSeqGuard(userId, characterId);

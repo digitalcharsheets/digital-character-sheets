@@ -6,12 +6,12 @@ import {
   getPartyFile,
   getPartyTrashDir,
   invalidateCachedFile,
+  movePath,
   withDataLock,
 } from '@/lib/storage';
 import { isPartyId } from '@/lib/storage/shared';
 import {
   isTrashExpired,
-  moveFileOrDir,
   parseTrashMeta,
   TRASH_RETENTION_DAYS,
 } from '@/lib/trash';
@@ -200,7 +200,7 @@ export async function restoreTrashedParty(
       };
     }
 
-    await moveFileOrDir(candidate.dir, destination);
+    await movePath(candidate.dir, destination);
     await fs.unlink(path.join(destination, 'meta.json')).catch(() => undefined);
     invalidateCachedFile(file);
     return { ok: true, party: candidate.entry };

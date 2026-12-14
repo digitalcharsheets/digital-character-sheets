@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   authenticateUser,
@@ -10,7 +10,7 @@ import {
   verifySecondFactor,
 } from '@/lib/identity';
 import { issueRecoveryToken } from '@/lib/security/tokens';
-import { totpCodeForStep } from '@/lib/security/totp';
+import { getTotpKey, totpCodeForStep } from '@/lib/security/totp';
 import {
   disableTotp,
   enableTotp,
@@ -187,5 +187,68 @@ describe('TOTP: enrollment, вход и backup-коды', () => {
     const attempt = await authenticateUser('totp-broken-key', PASSWORD);
     expect(attempt.success).toBe(false);
     expect(attempt.reason).toBe('totp_unavailable');
+  });
+});
+
+describe('ключ .totp-key: эксклюзивное создание', () => {
+  it('существующий ключ не перезаписывается и не получает .bak', () => {
+    delete process.env.DCS_TOTP_KEY;
+    const keyFile = path.join(dataDir, '.totp-key');
+    const existing = crypto.randomBytes(32).toString('base64');
+    fs.writeFileSync(keyFile, `${existing}\n`, {
+      encoding: 'utf8',
+      mode: 0o600,
+    });
+    fs.chmodSync(keyFile, 0o600);
+
+    const key = getTotpKey();
+
+    expect(key).not.toBeNull();
+    expect(key!.toString('base64')).toBe(existing);
+    expect(fs.readFileSync(keyFile, 'utf8')).toBe(`${existing}\n`);
+    expect(fs.statSync(keyFile).mode & 0o777).toBe(0o600);
+    expect(fs.existsSync(`${keyFile}.bak`)).toBe(false);
+    expect(
+      fs.readdirSync(dataDir).filter((name) => name.endsWith('.tmp')),
+    ).toEqual([]);
+  });
+
+  it('гонка на создании: EEXIST читает уже созданный ключ (sync-путь)', () => {
+    delete process.env.DCS_TOTP_KEY;
+    const keyFile = path.join(dataDir, '.totp-key');
+    const existing = crypto.randomBytes(32).toString('base64');
+    fs.writeFileSync(keyFile, `${existing}\n`, {
+      encoding: 'utf8',
+      mode: 0o600,
+    });
+
+    // Имитируем гонку: первый readOrCreateKeyFile «не видит» файл (ENOENT),
+    // openSync('wx') получает EEXIST, и ключ читается повторно.
+    const realReadFileSync = fs.readFileSync.bind(fs) as typeof fs.readFileSync;
+    let reads = 0;
+    const readSpy = vi.spyOn(fs, 'readFileSync').mockImplementation(((
+      ...args: unknown[]
+    ) => {
+      reads += 1;
+      if (reads === 1) {
+        throw Object.assign(new Error('ENOENT: no such file'), {
+          code: 'ENOENT',
+        });
+      }
+      return (realReadFileSync as (...a: unknown[]) => unknown)(...args);
+    }) as typeof fs.readFileSync);
+
+    let key: Buffer | null = null;
+    try {
+      key = getTotpKey();
+    } finally {
+      readSpy.mockRestore();
+    }
+
+    expect(reads).toBeGreaterThanOrEqual(2);
+    expect(key).not.toBeNull();
+    expect(key!.toString('base64')).toBe(existing);
+    expect(fs.readFileSync(keyFile, 'utf8')).toBe(`${existing}\n`);
+    expect(fs.existsSync(`${keyFile}.tmp`)).toBe(false);
   });
 });

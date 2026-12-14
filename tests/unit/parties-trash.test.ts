@@ -1,16 +1,21 @@
 import fs from 'node:fs';
+import fsp from 'node:fs/promises';
 import path from 'node:path';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { newUid } from '@/lib/ids';
 import { archiveParty, deleteParty, readPartyRecord } from '@/lib/parties';
-import { getPartyDir, getPartyFile, getPartyTrashDir } from '@/lib/storage';
+import {
+  getPartyDir,
+  getPartyFile,
+  getPartyTrashDir,
+  movePath,
+} from '@/lib/storage';
 import { newPartyId } from '@/lib/storage/shared';
 import {
   cleanupExpiredTrash,
   createPartyTrashMeta,
-  moveFileOrDir,
   parseTrashMeta,
   readTrashMeta,
   TRASH_RETENTION_DAYS,
@@ -103,6 +108,49 @@ describe('deleteParty и метаданные корзины', () => {
     // Идемпотентность повторного DELETE: каталога в data/parties уже нет.
     const again = await deleteParty(party.id, ownerUid);
     expect(again).toMatchObject({ ok: false, status: 404 });
+  });
+
+  it('при EEXIST от rename берёт новый суффикс и не теряет стол', async () => {
+    const ownerUid = newUid();
+    const party = await createParty(ownerUid, 'Гонка имён');
+
+    // Первый rename (перемещение каталога в корзину) падает EEXIST: так ведёт
+    // себя ФС, когда тень с тем же timestamp уже есть. movePath обязан
+    // пробросить код, а deleteParty — повторить с новым суффиксом.
+    const originalRename = fsp.rename.bind(fsp) as typeof fsp.rename;
+    let renameCalls = 0;
+    const renameSpy = vi.spyOn(fsp, 'rename').mockImplementation((async (
+      from: unknown,
+      to: unknown,
+    ) => {
+      renameCalls += 1;
+      if (renameCalls === 1) {
+        throw Object.assign(new Error('EEXIST: file already exists'), {
+          code: 'EEXIST',
+        });
+      }
+      return (originalRename as (...args: unknown[]) => unknown)(from, to);
+    }) as typeof fsp.rename);
+
+    let result: Awaited<ReturnType<typeof deleteParty>>;
+    try {
+      result = await deleteParty(party.id, ownerUid);
+    } finally {
+      renameSpy.mockRestore();
+    }
+
+    expect(result).toMatchObject({ ok: true });
+    expect(renameCalls).toBeGreaterThanOrEqual(2);
+    const entries = trashEntries();
+    expect(entries).toHaveLength(1);
+    expect(entries[0].startsWith(`${party.id}-`)).toBe(true);
+    expect(readRawMeta(entries[0])).toMatchObject({
+      kind: 'party',
+      partyId: party.id,
+    });
+    expect(
+      fs.existsSync(path.join(getPartyTrashDir(), entries[0], 'party.json')),
+    ).toBe(true);
   });
 
   it('parseTrashMeta принимает party и отвергает небезопасный partyId', () => {
@@ -219,7 +267,7 @@ describe('восстановление оператором', () => {
     // удаление meta.json.
     const [entry] = trashEntries();
     const destination = getPartyDir(party.id)!;
-    await moveFileOrDir(path.join(getPartyTrashDir(), entry), destination);
+    await movePath(path.join(getPartyTrashDir(), entry), destination);
     fs.unlinkSync(path.join(destination, 'meta.json'));
 
     const restored = await readPartyRecord(party.id);

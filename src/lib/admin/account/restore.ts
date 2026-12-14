@@ -10,6 +10,7 @@ import {
   clearReadCache,
   getCharactersDir,
   getUserDir,
+  movePath,
   withDataLock,
 } from '@/lib/storage';
 
@@ -22,7 +23,7 @@ import {
   readEmailIndexForUpdate,
   writeEmailIndex,
 } from '../../mail';
-import { isTrashExpired, moveFileOrDir } from '../../trash';
+import { isTrashExpired } from '../../trash';
 import {
   readLoginIndexForUpdate,
   rebuildLoginIndex,
@@ -124,7 +125,7 @@ export async function restoreUserByAdmin(
         }
       }
 
-      await moveFileOrDir(entry.dir, getUserDir(targetUid));
+      await movePath(entry.dir, getUserDir(targetUid));
       await fs
         .unlink(path.join(getUserDir(targetUid), 'meta.json'))
         .catch(() => undefined);

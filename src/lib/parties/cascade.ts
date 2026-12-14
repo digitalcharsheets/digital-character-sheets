@@ -6,10 +6,11 @@ import {
   getPartyFile,
   getPartyTrashDir,
   invalidateCachedFile,
+  movePath,
   writeJsonAtomic,
 } from '@/lib/storage';
 import { readRevisionField } from '@/lib/storage/shared';
-import { createPartyTrashMeta, moveFileOrDir } from '@/lib/trash';
+import { createPartyTrashMeta } from '@/lib/trash';
 
 import type { PartyRecordV1 } from './record';
 import { listPartyRecords, updateParty } from './store';
@@ -52,7 +53,7 @@ async function movePartyDirToTrash(
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   let target = path.join(trashDir, `${party.id}-${stamp}`);
   try {
-    await moveFileOrDir(source, target);
+    await movePath(source, target);
   } catch (error) {
     const code = (error as NodeJS.ErrnoException)?.code;
     if (code !== 'EEXIST' && code !== 'ENOTEMPTY') throw error;
@@ -60,7 +61,7 @@ async function movePartyDirToTrash(
       trashDir,
       `${party.id}-${stamp}-${Math.random().toString(36).slice(2, 6)}`,
     );
-    await moveFileOrDir(source, target);
+    await movePath(source, target);
   }
   invalidateCachedFile(file);
 

@@ -1,9 +1,8 @@
 import crypto from 'crypto';
-import fs from 'fs/promises';
 import path from 'path';
 
 import { isLoginReserved } from '@/lib/identity';
-import { getDataDir } from '@/lib/storage';
+import { getDataDir, writeSecretFile } from '@/lib/storage';
 
 import { createServiceAdmin } from './identity';
 import { normalizeLogin } from './ids';
@@ -54,15 +53,10 @@ async function writeCredentialsFile(
   ].join('\n');
 
   try {
-    await fs.mkdir(getDataDir(), { recursive: true });
-    await fs.writeFile(file, content, { encoding: 'utf8', mode: 0o600 });
-    try {
-      // mode в writeFile действует только при создании файла; если файл
-      // остался от прошлого bootstrap — выставляем права явно.
-      await fs.chmod(file, 0o600);
-    } catch {
-      /* Windows/некоторые ФС не поддерживают chmod — не критично */
-    }
+    // overwrite: файл мог остаться от прошлого bootstrap (например, после
+    // блокировки всех админов) — новый пароль обязан его заменить, но без
+    // .bak: копия рядом хранила бы старый пароль.
+    await writeSecretFile(file, content, { mode: 0o600, overwrite: true });
     return file;
   } catch (error) {
     console.error('Failed to write initial admin credentials file:', error);

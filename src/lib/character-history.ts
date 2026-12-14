@@ -3,6 +3,7 @@ import fs from 'fs/promises';
 import path from 'path';
 
 import {
+  appendText,
   getHistoryFile,
   invalidateCachedFile,
   readThroughCache,
@@ -278,13 +279,9 @@ export async function appendHistory(
   }
 
   const prefix = currentBytes > 0 && !(await endsWithNewline(file)) ? '\n' : '';
-  const handle = await fs.open(file, 'a');
-  try {
-    await handle.write(`${prefix}${line}\n`);
-  } finally {
-    await handle.close();
-  }
-  invalidateCachedFile(file);
+  // Append, а не переписывание: лок не берём — компакция выше уже берёт
+  // withDataLock, и вложенный лок дал бы дедлок. Кэш сбрасывает appendText.
+  await appendText(file, `${prefix}${line}\n`);
 }
 
 /** Маркер создания листа (без полного diff). */

@@ -1,4 +1,3 @@
-import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import {
@@ -6,6 +5,7 @@ import {
   getPartyFile,
   getPartyTrashDir,
   invalidateCachedFile,
+  movePath,
   withDataLock,
   writeJsonAtomic,
 } from '@/lib/storage';
@@ -284,19 +284,6 @@ function trashTarget(partyId: string, stamp: string): string {
   return path.join(getPartyTrashDir(), `${partyId}-${stamp}`);
 }
 
-async function moveToTrash(source: string, target: string): Promise<void> {
-  try {
-    await fs.rename(source, target);
-    return;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException)?.code !== 'EXDEV') throw error;
-  }
-  // Сетевые/экзотические ФС не умеют rename между каталогами: копируем целиком
-  // и только потом удаляем источник, чтобы данные не остались «нигде».
-  await fs.cp(source, target, { recursive: true });
-  await fs.rm(source, { recursive: true, force: true });
-}
-
 /**
  * Удалить стол в корзину. Owner-only; участники и инвайты исчезают вместе с
  * каталогом. `deletedAt` возвращается, чтобы API показал срок восстановления.
@@ -338,11 +325,12 @@ export async function deleteParty(
     const now = new Date();
     const deletedAt = now.toISOString();
     const stamp = deletedAt.replace(/[:.]/g, '-');
-    await fs.mkdir(getPartyTrashDir(), { recursive: true });
 
+    // movePath создаёт каталог назначения и EXDEV-безопасен; EEXIST/ENOTEMPTY
+    // пробрасываются, поэтому при совпадении имени берём новый суффикс.
     let target = trashTarget(partyId, stamp);
     try {
-      await moveToTrash(dir, target);
+      await movePath(dir, target);
     } catch (error) {
       const code = (error as NodeJS.ErrnoException)?.code;
       if (code !== 'EEXIST' && code !== 'ENOTEMPTY') throw error;
@@ -350,7 +338,7 @@ export async function deleteParty(
         partyId,
         `${stamp}-${Math.random().toString(36).slice(2, 6)}`,
       );
-      await moveToTrash(dir, target);
+      await movePath(dir, target);
     }
     invalidateCachedFile(file);
 

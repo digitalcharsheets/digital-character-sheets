@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import {
+  appendText,
   getMailEventsFile,
   getMailFailedDir,
   getMailKeysDir,
@@ -12,6 +13,7 @@ import {
   getMailSendingDir,
   getMailSentDir,
   getMailStateFile,
+  movePath,
   writeJsonAtomic,
   writeTextAtomic,
 } from '@/lib/storage';
@@ -148,21 +150,6 @@ async function readJobFile(file: string): Promise<MailJob | null> {
   }
 }
 
-/**
- * Перенос файла с запасным путём для ФС без rename между каталогами (EXDEV на
- * overlay/9p): копия + удаление. Claim остаётся однопроцессным, поэтому этого
- * достаточно; в production data-dir обычно ext4.
- */
-async function moveFile(from: string, to: string): Promise<void> {
-  try {
-    await fs.rename(from, to);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'EXDEV') throw error;
-    await fs.copyFile(from, to);
-    await fs.unlink(from);
-  }
-}
-
 async function listJobFiles(dir: string): Promise<string[]> {
   try {
     const entries = await fs.readdir(dir);
@@ -199,9 +186,7 @@ async function appendEvent(entry: {
     status: entry.status,
     ...(entry.attempts !== undefined ? { attempts: entry.attempts } : {}),
   });
-  const file = getMailEventsFile();
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  await fs.appendFile(file, `${line}\n`, 'utf8');
+  await appendText(getMailEventsFile(), `${line}\n`);
 }
 
 export interface MailState {
@@ -353,8 +338,7 @@ export async function recoverStaleSending(nowMs = Date.now()): Promise<number> {
         await fs.unlink(file);
         continue;
       }
-      await fs.mkdir(getMailOutboxDir(), { recursive: true });
-      await moveFile(file, path.join(getMailOutboxDir(), name));
+      await movePath(file, path.join(getMailOutboxDir(), name));
       recovered += 1;
     } catch {
       // Файл исчез или переименование проиграло гонку — не критично.
@@ -390,8 +374,7 @@ export async function claimNextMail(
     const from = path.join(outbox, `${job.id}.json`);
     const to = path.join(getMailSendingDir(), `${job.id}.json`);
     try {
-      await fs.mkdir(getMailSendingDir(), { recursive: true });
-      await moveFile(from, to);
+      await movePath(from, to);
       return job;
     } catch {
       // Кто-то забрал это письмо раньше — пробуем следующее.

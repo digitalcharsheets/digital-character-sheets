@@ -2,6 +2,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import {
+  appendText,
+  copyPath,
   getDataDir,
   getQuarantineDir,
   getQuarantineReportFile,
@@ -56,7 +58,7 @@ let reportChain: Promise<void> = Promise.resolve();
 function appendReport(entry: QuarantineReportEntry): Promise<void> {
   const line = `${JSON.stringify(entry)}\n`;
   reportChain = reportChain
-    .then(() => fs.appendFile(getQuarantineReportFile(), line, 'utf8'))
+    .then(() => appendText(getQuarantineReportFile(), line))
     .catch((error) => {
       // Отчёт — диагностика: его сбой не должен превращаться в необработанный
       // rejection или ронять чтение листа.
@@ -92,13 +94,11 @@ export async function quarantineFile(
   const at = new Date().toISOString();
   try {
     const dir = path.join(getQuarantineDir(), options.group);
-    await fs.mkdir(dir, { recursive: true });
     // Двоеточия и точки в имени ломают Windows и сортировку: заменяем на '-'.
     const stamp = at.replace(/[:.]/g, '-');
-    await fs.copyFile(
-      filePath,
-      path.join(dir, `${options.name}-${stamp}.json`),
-    );
+    // Копия — доказательство: copyPath не перезаписывает существующую и
+    // создаёт каталог группы сам.
+    await copyPath(filePath, path.join(dir, `${options.name}-${stamp}.json`));
     await appendReport({
       at,
       ...options.report,

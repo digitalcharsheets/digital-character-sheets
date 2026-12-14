@@ -13,6 +13,7 @@ import {
   getUsersDir,
   invalidateCachedFile,
   isSafeId,
+  movePath,
   withDataLock,
   writeJsonAtomic,
 } from '@/lib/storage';
@@ -82,34 +83,6 @@ export interface TrashCleanupReport {
   accounts: number;
   parties: number;
   errors: string[];
-}
-
-/**
- * Перемещение файла или каталога в пределах data-dir. На обычной ФС это
- * атомарный `rename`; на сетевых/FUSE-ФС с `EXDEV` — копирование и удаление
- * источника. Кэш чтения сбрасывается для обоих путей: иначе список листов
- * мог бы отдать запись, которой уже нет.
- */
-export async function moveFileOrDir(
-  source: string,
-  destination: string,
-): Promise<void> {
-  await fs.mkdir(path.dirname(destination), { recursive: true });
-  try {
-    await fs.rename(source, destination);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException)?.code !== 'EXDEV') throw error;
-    const stat = await fs.stat(source);
-    if (stat.isDirectory()) {
-      await fs.cp(source, destination, { recursive: true, force: true });
-      await fs.rm(source, { recursive: true, force: true });
-    } else {
-      await fs.copyFile(source, destination);
-      await fs.unlink(source);
-    }
-  }
-  invalidateCachedFile(source);
-  invalidateCachedFile(destination);
 }
 
 export function createCharacterTrashMeta(
@@ -261,8 +234,9 @@ export async function moveAccountToTrash(
     getAccountTrashDir(),
     `${uid}-${stamp}-${suffix}`,
   );
-  await fs.mkdir(getAccountTrashDir(), { recursive: true });
-  await moveFileOrDir(source, destination);
+  // movePath сам создаёт каталог назначения и сбрасывает кэш обоих путей;
+  // clearReadCache ниже снимает и ключи дочерних файлов аккаунта.
+  await movePath(source, destination);
   clearReadCache();
 
   const meta = createAccountTrashMeta(uid);

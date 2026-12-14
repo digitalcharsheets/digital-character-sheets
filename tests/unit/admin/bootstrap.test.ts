@@ -123,6 +123,39 @@ describe('ensureServiceAdmin', () => {
     expect((await readStoredUser(existing.uid))?.isBlocked).toBe(true);
   });
 
+  it('повторный bootstrap перезаписывает .initial-admin.txt новым паролем без .bak', async () => {
+    const first = await ensureServiceAdmin();
+    expect(first.created).toBe(true);
+    const file = path.join(dataDir, INITIAL_ADMIN_FILE);
+    const firstContent = fs.readFileSync(file, 'utf8');
+    expect(firstContent).toContain(`Password:    ${first.password}`);
+
+    // Блокируем единственного админа: следующий bootstrap создаёт нового
+    // (`admin` занят, поэтому `admin-2`) и обязан заменить файл учётных данных.
+    const firstUid = await resolveLogin(first.username!);
+    const paths = userPaths(dataDir, firstUid!);
+    const stored = readJson(paths.userFile);
+    stored.isBlocked = true;
+    stored.blockedAt = new Date().toISOString();
+    fs.writeFileSync(paths.userFile, JSON.stringify(stored));
+
+    const second = await ensureServiceAdmin();
+    expect(second.created).toBe(true);
+    expect(second.username).toBe('admin-2');
+    expect(second.password).not.toBe(first.password);
+
+    const content = fs.readFileSync(file, 'utf8');
+    expect(content).toContain('Login:       admin-2');
+    expect(content).toContain(`Password:    ${second.password}`);
+    expect(content).not.toContain(first.password!);
+    // overwrite: true — temp+fsync+rename, mode 0600, старый пароль не в .bak.
+    expect(fs.statSync(file).mode & 0o777).toBe(0o600);
+    expect(fs.existsSync(`${file}.bak`)).toBe(false);
+    expect(
+      fs.readdirSync(dataDir).filter((name) => name.endsWith('.tmp')),
+    ).toEqual([]);
+  });
+
   it('runStartupMaintenance дополняет профиль текущей версии и создаёт админа', async () => {
     const user = await seedUser('old-user', 'user-pass-1234');
     const paths = userPaths(dataDir, user.uid);

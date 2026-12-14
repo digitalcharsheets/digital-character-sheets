@@ -126,6 +126,14 @@ export const BACKUP_POLICY: BackupPolicyEntry[] = [
       'очередь и аудит доставки: адрес и тело письма не должны оставаться в .bak; state и ключи идемпотентности короткоживущие',
   },
   {
+    source: 'src/lib/mail/transport.ts',
+    target: 'mail/preview/<id>.eml',
+    backup: false,
+    owner: 'mail',
+    reason:
+      'dev-only file-транспорт: письмо в preview живёт сутки и не перезаписывается (UUID-имя); .bak не нужен и оставил бы тело письма с токеном рядом',
+  },
+  {
     source: 'src/lib/security/sessions.ts',
     target: 'sessions.json',
     backup: false,
@@ -166,10 +174,10 @@ export const BACKUP_POLICY: BackupPolicyEntry[] = [
   {
     source: 'src/lib/shares.ts',
     target: 'shares.json',
-    backup: false,
+    backup: true,
     owner: 'characters',
     reason:
-      'хэши гостевых ссылок; токен на диске не хранится, а ссылка при потере перевыпускается владельцем',
+      'реестр выданных гостевых ссылок: перевыпуск меняет токен и ломает уже разосланные ссылки; .bak — одна копия предыдущего реестра, в ней только SHA-256-хэши, не bearer-токены',
   },
   {
     source: 'src/lib/site-settings.ts',

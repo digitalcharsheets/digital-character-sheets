@@ -80,10 +80,8 @@ describe('POST /api/auth/register: согласие', () => {
     expect(res.status).toBe(200);
     expect(body.user.uid).toBeTruthy();
 
-    const lines = fs
-      .readFileSync(path.join(dataDir, 'consents.jsonl'), 'utf8')
-      .trim()
-      .split('\n');
+    const consentsFile = path.join(dataDir, 'consents.jsonl');
+    const lines = fs.readFileSync(consentsFile, 'utf8').trim().split('\n');
     expect(lines).toHaveLength(1);
     expect(JSON.parse(lines[0])).toMatchObject({
       uid: body.user.uid,
@@ -91,6 +89,10 @@ describe('POST /api/auth/register: согласие', () => {
       source: 'register',
     });
     expect(JSON.parse(lines[0]).at).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    // appendText с mode 0600: журнал согласий не читается чужими; .bak у
+    // append-only журнала не появляется.
+    expect(fs.statSync(consentsFile).mode & 0o777).toBe(0o600);
+    expect(fs.existsSync(`${consentsFile}.bak`)).toBe(false);
   });
 });
 

@@ -7,10 +7,10 @@ import {
   getArchiveDir,
   getArchiveFile,
   getCharactersDir,
+  movePath,
   resolveCharacterFile,
   withDataLock,
 } from '@/lib/storage';
-import { moveFileOrDir } from '@/lib/trash';
 import { Character } from '@/lib/types';
 
 import type { ArchivedCharacterSummary, CharacterSummary } from '../shared';
@@ -59,7 +59,7 @@ export async function archiveCharacterFromServer(
     }
 
     await fs.mkdir(getArchiveDir(userId), { recursive: true });
-    await moveFileOrDir(source, destination);
+    await movePath(source, destination);
     await removeSheetBackup(source);
     const archivedAt = new Date().toISOString();
     const summary = await readFileSummary(destination, characterId);
@@ -100,7 +100,7 @@ export async function unarchiveCharacterFromServer(
     await enforceCharacterQuota(userId, { isNewSheet: true });
 
     await fs.mkdir(getCharactersDir(userId), { recursive: true });
-    await moveFileOrDir(source, destination);
+    await movePath(source, destination);
     invalidateCharacterList(userId);
     resetWriteSeqGuard(userId, characterId);
     return readFileSummary(destination, characterId);

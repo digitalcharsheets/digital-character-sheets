@@ -214,7 +214,10 @@ async function readSharesFile(): Promise<SharesFile> {
 
 async function writeSharesFile(file: SharesFile): Promise<void> {
   await fs.mkdir(path.dirname(getSharesFile()), { recursive: true });
-  await writeJsonAtomic(getSharesFile(), file);
+  // Одна копия предыдущего реестра: ошибочная перезапись не должна требовать
+  // перевыпуска уже выданных ссылок (перевыпуск меняет токен). В .bak только
+  // SHA-256-хэши, не bearer-токены; одна копия, приложение его не читает.
+  await writeJsonAtomic(getSharesFile(), file, { backup: true });
 }
 
 function isExpired(record: ShareRecord, nowMs: number): boolean {

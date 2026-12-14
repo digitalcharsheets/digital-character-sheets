@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { getDataDir, writeTextAtomic } from '@/lib/storage';
+import { appendText, getDataDir, writeTextAtomic } from '@/lib/storage';
 
 /**
  * ─── LANDMARK: CONSENT LOG ─────────────────────────────────────────────────
@@ -49,7 +49,7 @@ export async function appendConsent(record: {
     ...record,
     at: new Date().toISOString(),
   } satisfies ConsentRecord);
-  await fs.appendFile(consentsFile(), `${line}\n`, { mode: 0o600 });
+  await appendText(consentsFile(), `${line}\n`, { mode: 0o600 });
 }
 
 /**

@@ -1,8 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import path from 'node:path';
 
-import { getDataDir, getTotpKeyFile } from '@/lib/storage';
+import { getDataDir, getTotpKeyFile, writeSecretFileSync } from '@/lib/storage';
 
 import { safeStringEqual } from './timing';
 
@@ -167,13 +166,10 @@ function readOrCreateKeyFile(): Buffer {
   }
 
   const generated = crypto.randomBytes(32).toString('base64');
-  fs.mkdirSync(path.dirname(file), { recursive: true });
   try {
-    fs.writeFileSync(file, `${generated}\n`, {
-      encoding: 'utf8',
-      mode: 0o600,
-      flag: 'wx',
-    });
+    // wx + 0600 + fsyncSync: существующий ключ не перезаписывается, .bak рядом
+    // с ключом шифрования не создаётся.
+    writeSecretFileSync(file, `${generated}\n`, { mode: 0o600 });
     return Buffer.from(generated, 'base64');
   } catch (error) {
     if ((error as NodeJS.ErrnoException)?.code === 'EEXIST') {

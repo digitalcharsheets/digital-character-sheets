@@ -4,26 +4,45 @@
  *  scripts/quality/check-raw-writes.mjs — сырые записи мимо storage
  * ============================================================================
  *
- *  JSON и перезаписываемый текст пишутся только через `writeJsonAtomic` /
- *  `writeTextAtomic` (`src/lib/storage/`): temp рядом, fsync, rename, сброс
- *  кэша, один `.bak`. Прямой `fs.writeFile`/`rename` из домена теряет все эти
- *  гарантии незаметно — гейт ловит такие вызовы и требует либо переноса на
- *  примитив, либо записи в allowlist с причиной и сроком.
+ *  Весь рантайм пишет только через `src/lib/storage/`: `writeJsonAtomic` /
+ *  `writeTextAtomic` (temp рядом, fsync, rename, сброс кэша, один `.bak`),
+ *  `appendText` (append-only журналы), `writeSecretFile`/`writeSecretFileSync`
+ *  (`wx`+0600 или overwrite через temp+fsync+rename), `movePath`/`copyPath`
+ *  (EXDEV-безопасные перемещение и копирование). Прямой `fs.writeFile` /
+ *  `rename` / `cp` из домена теряет эти гарантии незаметно — гейт ловит такие
+ *  вызовы и требует переноса на примитив storage.
  *
  *  Что считается сырой записью:
- *    • вызовы `writeFile`, `appendFile`, `rename`, `copyFile`, `createWriteStream`,
- *      их `*Sync`-варианты — через namespace/default-импорт `fs`, `node:fs`,
- *      `fs/promises`, `node:fs/promises` или именованный импорт оттуда.
+ *    • вызовы `writeFile`, `appendFile`, `rename`, `copyFile`, `cp`, `write`,
+ *      `writev`, `createWriteStream` и их `*Sync`-варианты — через
+ *      namespace/default-импорт `fs`, `node:fs`, `fs/promises`,
+ *      `node:fs/promises`, именованный импорт оттуда или `fs.promises.*`
+ *      (включая `import { promises as fsp } from 'node:fs'`);
+ *    • `open`/`openSync` из этих же модулей со строковым флагом записи
+ *      (`w`, `a`, `x`, `+`); `open(path, 'r')` — чтение и не считается;
+ *    • `write`/`writeFile`/`appendFile`/`writev` на handle, полученном из
+ *      такого write-`open` (`const handle = await fs.open(file, 'a')`);
+ *    • динамический `import('fs…')` и `require('fs…')`: обход статического
+ *      импорта запрещён целиком (читать fs тоже можно только статически).
+ *
  *  Что НЕ считается (и почему):
- *    • те же вызовы из `src/lib/storage/` — там примитив и живёт;
- *    • `mkdir`, `unlink`, `rm` — это не запись содержимого;
+ *    • вызовы из `src/lib/storage/` — там примитивы и живут;
+ *    • `mkdir`, `unlink`, `rm`, `rmdir`, `chmod` — это не запись содержимого;
  *    • вызовы в тестах (`tests/`, `*.test.ts`, `*.spec.ts`) — тесты создают
  *      фикстуры;
- *    • вызовы в `scripts/` — операторский инструмент, не рантайм сервера.
+ *    • вызовы в `scripts/` и `src/games/<id>/scripts/` — операторский и
+ *      сборочный тулинг (генераторы данных плагинов), не рантайм сервера;
+ *    • `src/lib/storage/**` — единственное место, где допустим `open('w')`.
  *
- *  Исключения — `scripts/quality/raw-write-allowlist.json`: файл + потолок
- *  вызовов + `reason` + `removeBy`. Храповик: новый вызов без записи, рост
- *  сверх потолка и запись, которой уже нечего объяснять, — ошибка.
+ *  Область сканирования: рантайм `.ts/.tsx/.mjs/.js` в `src` вне storage,
+ *  тестов и генераторов. `.mjs`/`.js` включены, чтобы билд-скрипт или
+ *  воркер, перенесённый в `src`, не стал дырой.
+ *
+ *  Allowlist `scripts/quality/raw-write-allowlist.json` пуст: у каждой сырой
+ *  записи есть хелпер storage, новых исключений нет. Формат записи (если
+ *  когда-нибудь понадобится): файл + потолок вызовов + `reason` + `removeBy`;
+ *  храповик по-прежнему ловит новый файл, рост сверх потолка и неиспользуемую
+ *  запись.
  *
  *  Использование:
  *    npm run raw-writes:check
@@ -60,26 +79,82 @@ const RAW_CALLS = new Set([
   'renameSync',
   'copyFile',
   'copyFileSync',
+  'cp',
+  'cpSync',
+  'write',
+  'writeSync',
+  'writev',
+  'writevSync',
   'createWriteStream',
 ]);
 
-function listSources(dir) {
+const OPEN_CALLS = new Set(['open', 'openSync']);
+
+/** Методы записи на handle, полученном из write-`open`. */
+const HANDLE_WRITE_METHODS = new Set([
+  'write',
+  'writeFile',
+  'appendFile',
+  'writev',
+]);
+
+/**
+ * Строковый флаг записи: `w`, `a`, `x` создают/пишут, `+` открывает на
+ * чтение и запись (`r+` тоже пишет). `'r'` и `'rs'` — только чтение.
+ */
+const WRITE_FLAG_RE = /[wax+]/;
+
+const SOURCE_FILE_RE = /\.(ts|tsx|mjs|js)$/;
+const TEST_FILE_RE = /\.(test|spec)\.(ts|tsx|mjs|js)$/;
+/** Генераторы данных плагинов — сборочный тулинг, как `scripts/**`. */
+const NON_RUNTIME_SOURCE_RE = /^src\/games\/[^/]+\/scripts\//;
+
+export function listSources(dir = path.join(ROOT, 'src')) {
   const found = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (['node_modules', '.next', '.git'].includes(entry.name)) continue;
     const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) found.push(...listSources(full));
-    else if (
-      /\.(ts|tsx)$/.test(entry.name) &&
-      !/\.(test|spec)\.tsx?$/.test(entry.name)
-    ) {
-      found.push(full);
+    if (entry.isDirectory()) {
+      found.push(...listSources(full));
+      continue;
     }
+    if (!SOURCE_FILE_RE.test(entry.name)) continue;
+    if (TEST_FILE_RE.test(entry.name)) continue;
+    const relative = path.relative(ROOT, full).split(path.sep).join('/');
+    if (NON_RUNTIME_SOURCE_RE.test(relative)) continue;
+    found.push(full);
   }
   return found;
 }
 
-/** Сырые вызовы записи в одном файле: имена функций и количество. */
+function unwrapExpression(node) {
+  let current = node;
+  while (current) {
+    if (ts.isParenthesizedExpression(current)) {
+      current = current.expression;
+      continue;
+    }
+    if (ts.isAwaitExpression(current)) {
+      current = current.expression;
+      continue;
+    }
+    break;
+  }
+  return current;
+}
+
+function isWriteFlag(node) {
+  return ts.isStringLiteral(node) && WRITE_FLAG_RE.test(node.text);
+}
+
+function hasWriteFlag(parameters) {
+  return parameters.length > 1 && isWriteFlag(parameters[1]);
+}
+
+/**
+ * Сырые вызовы записи в одном файле: имена функций и строки. Экспортируется
+ * для тестов детектора; `fileName` важен для определения ScriptKind (`.mjs`).
+ */
 export function findRawWrites(sourceText, fileName) {
   const sourceFile = ts.createSourceFile(
     fileName,
@@ -87,8 +162,12 @@ export function findRawWrites(sourceText, fileName) {
     ts.ScriptTarget.Latest,
     true,
   );
-  const namespaces = new Set();
-  const namedImports = new Set();
+  /** Локальное имя → вид импортированного модуля: `fs` или `promises`. */
+  const namespaces = new Map();
+  /** `import { promises as fsp } from 'node:fs'` → локальное имя fsp. */
+  const promisesAliases = new Set();
+  /** Локальное имя именованного импорта → каноническое имя вызова. */
+  const namedImports = new Map();
 
   for (const statement of sourceFile.statements) {
     if (!ts.isImportDeclaration(statement)) continue;
@@ -96,40 +175,144 @@ export function findRawWrites(sourceText, fileName) {
     if (!ts.isStringLiteral(specifier) || !FS_MODULES.has(specifier.text)) {
       continue;
     }
+    const moduleKind =
+      specifier.text === 'fs' || specifier.text === 'node:fs'
+        ? 'fs'
+        : 'promises';
     const clause = statement.importClause;
     if (!clause) continue;
-    if (clause.name) namespaces.add(clause.name.text);
+    if (clause.name) namespaces.set(clause.name.text, moduleKind);
     const bindings = clause.namedBindings;
     if (!bindings) continue;
-    if (ts.isNamespaceImport(bindings)) namespaces.add(bindings.name.text);
-    if (ts.isNamedImports(bindings)) {
+    if (ts.isNamespaceImport(bindings)) {
+      namespaces.set(bindings.name.text, moduleKind);
+    } else if (ts.isNamedImports(bindings)) {
       for (const element of bindings.elements) {
-        const imported = element.propertyName ?? element.name;
-        if (RAW_CALLS.has(imported.text)) namedImports.add(element.name.text);
+        const imported = (element.propertyName ?? element.name).text;
+        const local = element.name.text;
+        if (imported === 'promises') {
+          promisesAliases.add(local);
+        } else if (RAW_CALLS.has(imported) || OPEN_CALLS.has(imported)) {
+          namedImports.set(local, imported);
+        }
       }
     }
   }
 
+  const methodResult = (method) => {
+    if (RAW_CALLS.has(method)) return { type: 'raw', name: method };
+    if (OPEN_CALLS.has(method)) return { type: 'open', name: method };
+    return null;
+  };
+
+  /**
+   * Разобрать вызываемое выражение: именованный импорт, `ns.method`,
+   * `fs.promises.method` или `promisesAlias.method`. Возвращает каноническое
+   * имя (алиас `writeFile as wf` сообщается как `writeFile`).
+   */
+  const resolveCallee = (callee) => {
+    if (ts.isIdentifier(callee)) {
+      const canonical = namedImports.get(callee.text);
+      if (!canonical) return null;
+      return OPEN_CALLS.has(canonical)
+        ? { type: 'open', name: canonical }
+        : { type: 'raw', name: canonical };
+    }
+    if (!ts.isPropertyAccessExpression(callee)) return null;
+    const method = callee.name.text;
+    const target = callee.expression;
+    // `fs.promises.method`: свойство `promises` у namespace из fs/node:fs.
+    if (
+      ts.isPropertyAccessExpression(target) &&
+      target.name.text === 'promises' &&
+      ts.isIdentifier(target.expression) &&
+      namespaces.get(target.expression.text) === 'fs'
+    ) {
+      return methodResult(method);
+    }
+    if (ts.isIdentifier(target)) {
+      const kind = namespaces.get(target.text);
+      if (
+        kind === 'fs' ||
+        kind === 'promises' ||
+        promisesAliases.has(target.text)
+      ) {
+        return methodResult(method);
+      }
+    }
+    return null;
+  };
+
+  // Handle от write-open: `const h = await fs.open(f, 'a')`. Собираем отдельным
+  // проходом до вызовов, чтобы `h.write(...)` не зависел от порядка обхода.
+  const writeHandles = new Set();
+  const noteHandleBinding = (nameNode, initializer) => {
+    if (!ts.isIdentifier(nameNode) || !initializer) return;
+    const value = unwrapExpression(initializer);
+    if (!ts.isCallExpression(value)) return;
+    const resolved = resolveCallee(value.expression);
+    if (!resolved || resolved.type !== 'open') return;
+    if (!hasWriteFlag(value.arguments)) return;
+    writeHandles.add(nameNode.text);
+  };
+  const collectHandles = (node) => {
+    if (ts.isVariableDeclaration(node)) {
+      noteHandleBinding(node.name, node.initializer);
+    } else if (
+      ts.isBinaryExpression(node) &&
+      node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+      ts.isIdentifier(node.left)
+    ) {
+      noteHandleBinding(node.left, node.right);
+    }
+    ts.forEachChild(node, collectHandles);
+  };
+  collectHandles(sourceFile);
+
   const calls = [];
+  const pushCall = (name, node) => {
+    const { line } = sourceFile.getLineAndCharacterOfPosition(
+      node.getStart(sourceFile),
+    );
+    calls.push({ name, line: line + 1 });
+  };
+  const isDynamicFsImport = (node) => {
+    if (node.expression.kind !== ts.SyntaxKind.ImportKeyword) return false;
+    const argument = node.arguments[0];
+    return ts.isStringLiteral(argument) && FS_MODULES.has(argument.text);
+  };
+  const isFsRequire = (node) => {
+    const callee = node.expression;
+    const isRequire =
+      (ts.isIdentifier(callee) && callee.text === 'require') ||
+      (ts.isPropertyAccessExpression(callee) && callee.name.text === 'require');
+    if (!isRequire) return false;
+    const argument = node.arguments[0];
+    return ts.isStringLiteral(argument) && FS_MODULES.has(argument.text);
+  };
+
   const visit = (node) => {
     if (ts.isCallExpression(node)) {
-      const callee = node.expression;
-      let name = null;
-      if (ts.isIdentifier(callee)) {
-        if (namedImports.has(callee.text)) name = callee.text;
-      } else if (
-        ts.isPropertyAccessExpression(callee) &&
-        ts.isIdentifier(callee.expression) &&
-        namespaces.has(callee.expression.text) &&
-        RAW_CALLS.has(callee.name.text)
-      ) {
-        name = callee.name.text;
-      }
-      if (name) {
-        const { line } = sourceFile.getLineAndCharacterOfPosition(
-          node.getStart(sourceFile),
-        );
-        calls.push({ name, line: line + 1 });
+      if (isDynamicFsImport(node)) {
+        pushCall('import', node);
+      } else if (isFsRequire(node)) {
+        pushCall('require', node);
+      } else {
+        const resolved = resolveCallee(node.expression);
+        if (resolved) {
+          if (resolved.type === 'raw') {
+            pushCall(resolved.name, node);
+          } else if (resolved.type === 'open' && hasWriteFlag(node.arguments)) {
+            pushCall(resolved.name, node);
+          }
+        } else if (
+          ts.isPropertyAccessExpression(node.expression) &&
+          ts.isIdentifier(node.expression.expression) &&
+          writeHandles.has(node.expression.expression.text) &&
+          HANDLE_WRITE_METHODS.has(node.expression.name.text)
+        ) {
+          pushCall(`handle.${node.expression.name.text}`, node);
+        }
       }
     }
     ts.forEachChild(node, visit);
@@ -140,7 +323,7 @@ export function findRawWrites(sourceText, fileName) {
 
 function walkWrites() {
   const result = [];
-  for (const file of listSources(path.join(ROOT, 'src'))) {
+  for (const file of listSources()) {
     if (file.startsWith(STORAGE_DIR + path.sep)) continue;
     const relative = path.relative(ROOT, file).split(path.sep).join('/');
     const calls = findRawWrites(fs.readFileSync(file, 'utf8'), file);
@@ -149,7 +332,7 @@ function walkWrites() {
   return result.sort((a, b) => a.file.localeCompare(b.file));
 }
 
-function validateAllowlist(entries) {
+export function validateAllowlist(entries) {
   const errors = [];
   const seen = new Set();
   for (const entry of entries) {
@@ -178,7 +361,7 @@ export function evaluateRawWrites({ writes, entries }) {
           .map((call) => `${call.name}:${call.line}`)
           .join(
             ', ',
-          )}) — используйте writeJsonAtomic/writeTextAtomic или внесите в allowlist`,
+          )}) — используйте writeJsonAtomic/writeTextAtomic/appendText/writeSecretFile/movePath/copyPath`,
       );
       continue;
     }
@@ -228,6 +411,8 @@ function main() {
     if (errors.length > 0) {
       console.error('\n✗ Сырые записи JSON/текста вне storage:');
       for (const error of errors) console.error(`  - ${error}`);
+    } else if (entries.length === 0) {
+      console.log('\n✓ Сырых записей JSON/текста вне storage нет');
     } else {
       console.log('\n✓ Сырые записи только в allowlist');
     }

@@ -381,14 +381,14 @@ node scripts/quality/check-assets.mjs \
   || die "Мёртвый ассет или CSS-селектор (см. вывод; scripts/quality/asset-allowlist.json)"
 ok "ассеты и CSS используются"
 
-# JSON и перезаписываемый текст пишутся только через storage: temp рядом,
-# fsync, rename, сброс кэша и один `.bak`. Прямой writeFile/rename из домена
-# теряет это незаметно; исключения — append-only логи, секреты-bootstrap и
-# перемещения между каталогами, с причиной и сроком в allowlist.
+# Весь рантайм пишет только через storage: writeJsonAtomic/writeTextAtomic,
+# appendText (журналы), writeSecretFile(Sync) (секреты), movePath/copyPath
+# (перемещения и копии). Allowlist пуст; прямой writeFile/rename/cp/open('a')
+# из домена запрещён.
 step "6/9 сырые записи JSON/текста (scripts/quality/check-raw-writes.mjs)"
 node scripts/quality/check-raw-writes.mjs \
-  || die "Сырая запись JSON/текста вне storage (см. вывод; scripts/quality/raw-write-allowlist.json)"
-ok "сырые записи только в allowlist"
+  || die "Сырая запись JSON/текста вне storage (см. вывод; используйте writeJsonAtomic/writeTextAtomic/appendText/writeSecretFile/movePath/copyPath)"
+ok "сырых записей вне storage нет"
 
 # ── 7. unit-тесты ───────────────────────────────────────────────────────────
 if [ "$SKIP_UNIT" -eq 0 ]; then

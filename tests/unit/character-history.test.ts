@@ -1,4 +1,5 @@
 import fs from 'fs';
+import path from 'path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -78,6 +79,35 @@ describe('appendHistory/readHistory', () => {
     expect(read.oldestAt).toBe(new Date(NOW).toISOString());
     expect(read.truncated).toBe(false);
     expect(read.parseErrors).toBe(0);
+  });
+
+  it('readHistory → appendHistory → readHistory сразу видит новую ревизию', async () => {
+    await appendHistory(
+      uid,
+      CHARACTER_ID,
+      { changes: [changed('name', 'A', 'B')], summary: summary() },
+      { nowMs: NOW },
+    );
+    expect((await readHistory(uid, CHARACTER_ID)).revisions).toHaveLength(1);
+
+    // Второй read идёт после прогрева кэша чтения: append обязан сбросить
+    // ключ, иначе страница истории отдала бы старый разбор.
+    await appendHistory(
+      uid,
+      CHARACTER_ID,
+      { changes: [changed('name', 'B', 'C')], summary: summary() },
+      { nowMs: NOW + 1000 },
+    );
+    const read = await readHistory(uid, CHARACTER_ID);
+    expect(read.revisions).toHaveLength(2);
+    expect(read.revisions[1].changes[0]).toMatchObject({
+      path: 'name',
+      after: { value: 'C' },
+    });
+    // append остаётся append: ни .bak, ни .tmp рядом с журналом.
+    const dir = fs.readdirSync(path.dirname(historyFile()));
+    expect(dir.filter((name) => name.endsWith('.bak'))).toEqual([]);
+    expect(dir.filter((name) => name.endsWith('.tmp'))).toEqual([]);
   });
 
   it('не создаёт файл для пустого save, но пишет create/migration маркеры', async () => {

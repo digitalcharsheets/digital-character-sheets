@@ -28,7 +28,10 @@ public entries and one gate, which makes the dependency direction explicit:
 | Client-safe entry | [`src/lib/storage/shared.ts`](../../src/lib/storage/shared.ts) | Entity ids and the Crockford alphabet; imports no `node:*` (it is bundled for the scene editor). |
 | Data directory | [`src/lib/storage/data-dir.ts`](../../src/lib/storage/data-dir.ts) (408 lines) | One helper per path: users, sheets, history, archive, trash, indexes, sessions, mail, settings, parties, scenes, quarantine. `DCS_DATA_DIR` or `<cwd>/data`. |
 | Atomic writes | [`src/lib/storage/fs-atomic.ts`](../../src/lib/storage/fs-atomic.ts), [`src/lib/storage/text-atomic.ts`](../../src/lib/storage/text-atomic.ts) | One shared writer: temp file in the target directory, `fsync`, `rename`, optional single `.bak`, read-cache invalidation, best-effort directory sync, `EXDEV` fallback, optional file mode. `writeJsonAtomic` wraps it for JSON, `writeTextAtomic` for text. |
-| Backup manifest | [`src/lib/storage/backup-policy.ts`](../../src/lib/storage/backup-policy.ts) | One entry per writer: target, whether it gets a `.bak`, the owner and the reason; `tests/unit/backup-policy.test.ts` compares it with the real `{ backup: true }` call sites. |
+| Append-only logs | [`src/lib/storage/append-text.ts`](../../src/lib/storage/append-text.ts) | `appendText`: the only `appendFile` point in the runtime — creates the parent directory, adds no `.tmp`/`.bak`, takes no data lock, drops the read-cache key even on failure. Used by history, consents, mail events and the quarantine report. |
+| Secret files | [`src/lib/storage/secret-file.ts`](../../src/lib/storage/secret-file.ts) | `writeSecretFile`/`writeSecretFileSync`: exclusive `wx` + 0600 + fsync by default (an existing secret is never replaced; `EEXIST` reaches the caller); `overwrite: true` replaces via temp+fsync+rename. Never writes a `.bak`; removes an unfinished file on failure. |
+| Move and copy | [`src/lib/storage/path-ops.ts`](../../src/lib/storage/path-ops.ts) | `movePath` (rename, `EXDEV` copy-and-delete, `EEXIST`/`ENOTEMPTY` propagated, directory never merged into an existing destination) and `copyPath` (recursive, no overwrite by default, `force: true` explicit); both invalidate the read cache for source and destination. |
+| Backup manifest | [`src/lib/storage/backup-policy.ts`](../../src/lib/storage/backup-policy.ts) | One entry per writer (26 writers; 9 with `.bak`, including `shares.json`): target, whether it gets a `.bak`, the owner and the reason; `tests/unit/backup-policy.test.ts` compares it with the real `{ backup: true }` call sites. |
 | Locks | [`src/lib/storage/data-lock.ts`](../../src/lib/storage/data-lock.ts) (217 lines) | `withDataLock` — global `mkdir` mutex on `<data-dir>/.lock`; `withSheetLock` — in-process queue per key. |
 | Read cache | [`src/lib/storage/read-cache.ts`](../../src/lib/storage/read-cache.ts) (145 lines) | Parsed-JSON cache: 512 entries, 5-minute TTL, file signature `inode:mtime:size`, write-through invalidation. |
 | Path safety | [`src/lib/storage/path-safety.ts`](../../src/lib/storage/path-safety.ts) (61 lines) | `isSafeId`, `resolveInside`, `resolveCharacterFile`: a request id cannot leave its directory. |
@@ -56,6 +59,10 @@ so a deep import (`@/lib/storage/data-dir` from another system) fails
 - Every JSON write goes through `writeJsonAtomic`. The temp file lives in the
   target directory, the rename is atomic on one filesystem, and an `EXDEV`
   answer degrades to a direct write: atomicity is lost, the data is kept.
+- Every other write has a named helper in storage: `appendText` for JSONL
+  appends, `writeSecretFile(Sync)` for one-time secrets, `movePath`/`copyPath`
+  for moves and copies, `writeTextAtomic` for whole-file text. Raw `fs` write
+  calls outside `src/lib/storage/` are forbidden.
 - Profile and login-index mutations, account and party deletion and session
   registry writes run under `withDataLock`. The mutex is the directory
   `<data-dir>/.lock`; a lock older than 30 seconds is treated as abandoned and
@@ -86,9 +93,14 @@ the host API (`docs/plugin-sdk.md`).
 
 ## Gates
 
-- `npm run raw-writes:check` — a raw `writeFile`/`appendFile`/`rename`/
-  `copyFile` outside `src/lib/storage`, beyond the allowlist with a reason and
-  a `removeBy`, fails the step (also a step of `npm run verify`).
+- `npm run raw-writes:check` — a raw write outside `src/lib/storage` fails the
+  step (also a step of `npm run verify`); the allowlist is empty. The gate
+  catches `writeFile`/`appendFile`/`rename`/`copyFile`/`cp`/`write`/`writev`/
+  `createWriteStream` and their `*Sync` variants through namespace, named,
+  `fs.promises.*` and `promises as` imports, `open`/`openSync` with a write
+  flag, handle writes on such an `open`, and dynamic `import`/`require` of fs
+  modules. Scope: runtime `.ts/.tsx/.mjs/.js` in `src` outside storage, tests
+  and `src/games/<id>/scripts/` generators.
 - `npm run systems:check` — `storage` is an `enforced` system with
   `mayDependOn: []`; a system that imports it without naming it in
   `mayDependOn`, a deep import inside storage, a cycle or an over-budget file
@@ -101,13 +113,15 @@ the host API (`docs/plugin-sdk.md`).
 
 ## Known debt
 
-- `writeTextAtomic` has a `mode` option, but the one-time secret files
-  (`session`, `.totp-key`, the bootstrap admin file) still create themselves
-  with an exclusive `wx` flag: atomic rename cannot express "never overwrite an
-  existing secret". They stay in the raw-write allowlist until a dedicated
-  secret writer exists.
 - Multi-process access remains unsupported; the instance lock only prevents a
   second instance from starting, it is not a distributed lock.
+- The gate does not see `fs` calls reached through a re-export/wrapper,
+  `require` aliases, numeric `open` flags or `truncate`/`ftruncate`, and handle
+  write tracking is name-based (not a full scope analysis); these are
+  documented limits of the static scan, not exceptions in the runtime.
+- `.bak` for `shares.json` is a single previous copy and is not read by the
+  app; restoring it manually can revive a revoked hash until it expires or is
+  revoked again.
 
 ## Related
 

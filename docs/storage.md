@@ -29,10 +29,18 @@ or bypass the cache invalidation.
 - **One atomic JSON writer.** `writeJsonAtomic` is the only way to replace a
   JSON file; it writes a temp file next to the target, fsyncs it, renames it,
   fsyncs the directory (best effort), drops the read-cache entry and copies the
-  previous version to `<file>.bak` when asked.
-- **Append-only logs are appended.** A JSONL log is not rewritten line by line;
-  the ones that are compacted (`character-history`, `consents`,
-  `mail/events.jsonl`) are rewritten whole through `writeTextAtomic`.
+  previous version to `<file>.bak` when asked. `writeTextAtomic` is the same
+  contract for text.
+- **Every other write has one helper too.** `appendText` appends JSONL lines
+  without temp/rename/`.bak`; `writeSecretFile`/`writeSecretFileSync` create
+  one-time secrets with `wx` + 0600 (or replace them with temp+fsync+rename
+  when `overwrite: true`); `movePath`/`copyPath` move and copy files or
+  directories with an `EXDEV` fallback and read-cache invalidation. Outside
+  `src/lib/storage/`, raw `fs` write calls are forbidden.
+- **Append-only logs are appended through `appendText`.** A JSONL log is not
+  rewritten line by line; the ones that are compacted (`character-history`,
+  `consents`, `mail/events.jsonl`) are rewritten whole through
+  `writeTextAtomic`.
 - **Domain code owns the record.** `characters` owns the sheet files and the
   change history, `parties` owns tables, documents and scenes, `identity` owns
   profiles and sessions, `mail` owns its outbox. Storage owns only *how* the
@@ -48,6 +56,9 @@ src/lib/storage/
   data-dir.ts       <data-dir> layout: one helper per path
   fs-atomic.ts      writeJsonAtomic and the shared atomic writer
   text-atomic.ts    writeTextAtomic: the same contract for text files
+  append-text.ts    appendText: the only appendFile point (JSONL logs)
+  secret-file.ts    writeSecretFile(Sync): wx+0600 or overwrite via rename
+  path-ops.ts       movePath/copyPath: EXDEV-safe move and recursive copy
   data-lock.ts      withDataLock (directory mutex), withSheetLock (per key)
   read-cache.ts     parsed-JSON cache with signature validation
   path-safety.ts    request-id validation and containment check
@@ -61,7 +72,7 @@ src/lib/storage/
 
 | Entry | For | Contains |
 | --- | --- | --- |
-| `@/lib/storage` | server code | `data-dir`, atomic writes (JSON and text), locks, read cache, path safety, instance lock, backup manifest |
+| `@/lib/storage` | server code | `data-dir`, atomic writes (JSON and text), append/secrets/move/copy helpers, locks, read cache, path safety, instance lock, backup manifest |
 | `@/lib/storage/shared` | server and client code | entity ids, Crockford alphabet, `If-Match` parser/formatter and revision helpers |
 | `@/lib/storage/client` | client components | the save queue and `createSaveController` (`queue`, `autosave`, `manual` policies); no React contexts, no `node:*` |
 
@@ -138,13 +149,15 @@ The read cache keys on the file signature `inode:mtime:size` and a 5-minute
 TTL, so an external edit is visible on the next read; a write in this process
 invalidates the entry immediately.
 
-### Append-only exceptions
+### Append-only logs
 
-Not everything is a rewrite. These writes are append-only and stay `appendFile`
-rather than going through the atomic writer:
+Not everything is a rewrite. These writes are append-only and go through
+`appendText` (the only `appendFile` call in the runtime), not through the atomic
+writer; no `.tmp`, `rename` or `.bak` is involved and `appendText` takes no
+data lock (history compaction takes `withDataLock` itself):
 
 - `users/<uid>/history/<id>.jsonl` — the sheet change log;
-- `consents.jsonl` — proof of policy/terms acceptance;
+- `consents.jsonl` — proof of policy/terms acceptance (created with 0600);
 - `mail/events.jsonl` — delivery audit without addresses or bodies;
 - `.quarantine/report.jsonl` — one line per quarantined file.
 
@@ -152,22 +165,48 @@ A compaction pass may still rewrite a whole JSONL file (the history compaction
 and the erased-account consent cleanup do); that rewrite goes through
 `writeTextAtomic`, not an append.
 
+### Other write helpers
+
+- `writeSecretFile`/`writeSecretFileSync` — one-time secrets
+  (`.session-secret`, `.totp-key`, `.initial-admin.txt`). The default is
+  exclusive creation (`wx`) with mode 0600 and fsync, so an existing key is
+  never replaced; a concurrent or repeated call gets `EEXIST` and reads the
+  existing file. `overwrite: true` (the admin bootstrap file) uses
+  temp+fsync+rename with mode 0600. Neither mode creates a `.bak`: a copy next
+  to a secret would leak the previous password/key. A failed write removes the
+  unfinished file; `fsync` is best effort, as in `fs-atomic`.
+- `movePath`/`copyPath` — moving and copying files or directories (trash,
+  account restore, mail queues, party trash, quarantine copies). `movePath`
+  uses `rename`; on `EXDEV` it copies and removes the source only after a
+  successful copy. A file replacement follows `rename` (overwrites the
+  destination), a directory is never merged into an existing destination:
+  `EEXIST` is propagated and callers (party trash) retry with a new suffix.
+  `copyPath` does not overwrite by default (`force: true` is explicit) and
+  copies directories recursively. Both drop the read-cache keys of source and
+  destination; callers that know a child file (or the whole account) still
+  clear it themselves. Neither creates `.bak`.
+
 ### Raw writes
 
-Everything else that is not a whole-file rewrite or an append is a raw call
-(`writeFile`, `appendFile`, `rename`, `copyFile`) outside storage, and the gate
-`scripts/quality/check-raw-writes.mjs` (`npm run raw-writes:check`, a step of
-`npm run verify`) fails on a new one. The allowlist
-`scripts/quality/raw-write-allowlist.json` keeps the remaining calls with a
-per-file ceiling, a reason and a `removeBy`. Today they are:
+There are no raw writes outside `src/lib/storage/` in the runtime: the allowlist
+`scripts/quality/raw-write-allowlist.json` is empty (`entries: []`), and the
+gate `scripts/quality/check-raw-writes.mjs` (`npm run raw-writes:check`, a step
+of `npm run verify`) fails on a new one. The gate scans runtime
+`.ts/.tsx/.mjs/.js` in `src` outside `src/lib/storage/`, tests and the plugin
+data generators (`src/games/<id>/scripts/`), and catches:
 
-| Call | Why it stays |
-| --- | --- |
-| `appendFile` in `character-quarantine`, `legal/consents`, `mail/outbox` | append-only logs and the quarantine report |
-| `writeFile` in `mail/transport` | the dev `file` transport writes a preview `.eml` outside production |
-| `writeFile`/`writeFileSync` in `session`, `security/totp`, `admin-bootstrap` | one-time secret files created with the exclusive `wx` flag and mode 0600; `rename` cannot express "do not overwrite" |
-| `rename`/`copyFile` in `trash`, `parties/manage`, `mail/outbox` | moving a file or directory between queues and into the trash, not rewriting JSON |
-| `copyFile` in `character-quarantine` | byte copy of an unreadable file kept as evidence |
+- `writeFile`, `appendFile`, `rename`, `copyFile`, `cp`, `write`, `writev`,
+  `createWriteStream` and their `*Sync` variants (namespace, named import,
+  `fs.promises.*`, `import { promises as fsp }`);
+- `open`/`openSync` with a string write flag (`w`, `a`, `x`, `+`), and
+  `write`/`writeFile`/`appendFile`/`writev` on a handle returned by such an
+  `open`; `open(path, 'r')` is reading and is not flagged;
+- dynamic `import('fs…')` and `require('fs…')`.
+
+The former exceptions are covered by the helpers: the quarantine report and
+consents use `appendText`, the dev `.eml` preview uses `writeTextAtomic`, the
+secret files use `writeSecretFile(Sync)`, trash/queues use `movePath` and the
+quarantine copy uses `copyPath`.
 
 ## Locks
 
@@ -208,10 +247,18 @@ only stops a second instance from corrupting one directory by accident.
 - **`<file>.bak`** — one copy per file, written by a backed-up write. The next
   backed-up write replaces it; a brand-new file gets none. Which files are
   backed up is a decision, not a default: `backup-policy.ts` lists every writer
-  with `backup: true|false`, the target, the owner and the reason, and
-  `tests/unit/backup-policy.test.ts` compares the manifest with the real
-  `{ backup: true }` call sites. A new writer without an entry fails the test.
-  Which files are
+  (26 entries: 9 with `.bak`, 17 without) with `backup: true|false`, the
+  target, the owner and the reason, and `tests/unit/backup-policy.test.ts`
+  compares the manifest with the real `{ backup: true }` call sites. A new
+  writer without an entry fails the test. Secrets, append-only logs, mail and
+  sessions never get a `.bak`.
+- **`shares.json.bak`** — the share registry is written with `{ backup: true }`:
+  one copy of the previous registry, replaced on each write. Reissuing a link
+  changes its token, so a mistaken overwrite must not force every guest link to
+  be reissued. The backup contains only SHA-256 hashes, not bearer tokens; the
+  app never reads it, and manually restoring it could bring back a just-revoked
+  hash until it expires or is revoked again, so restoring the `.bak` is an
+  operator decision.
 - **Operator backup** — `scripts/dcs-backup.sh` tars the whole data directory
   with a SHA-256 and rotation; `scripts/dcs-restore-test.sh` proves a restore.
   The `.bak` copy is not a backup: it is one version, for a mistaken or
@@ -225,11 +272,11 @@ only stops a second instance from corrupting one directory by accident.
 | Owner | Files | Lock | Audit/history |
 | --- | --- | --- | --- |
 | characters | `users/<uid>/characters/<id>.json`, `archive/`, `trash/`, `history/<id>.jsonl` | `withSheetLock('sheet:<uid>/<id>')` | history JSONL, `.bak` |
-| characters (share) | `shares.json` | `withDataLock` | — |
+| characters (share) | `shares.json` | `withDataLock` | `.bak` (one copy, hashes only) |
 | parties | `parties/<id>/party.json`, `notes.json`, `shared.json`, `journal.json`, `notes/`, `shared/` documents | `withSheetLock('party:<id>')` / `withSheetLock('party-docs:<id>:<kind>')` | `rev`/`grantsRev` per record or document, `.bak` |
 | parties (scenes) | `parties/<id>/scenes/<sceneId>.json` | `withSheetLock('party:<id>')` with `keepRevision` | per-scene `rev`, `.bak` |
 | identity | `users/<uid>/user.json`, `sessions.json`, `tokens.json`, `email-tokens.json`, `index/*.json`, `security/*.json` | `withDataLock` for multi-file changes | `.bak` on the profile and indexes |
-| mail | `mail/<state>/**`, `mail/events.jsonl` | `withDataLock` / per-file | — |
+| mail | `mail/<state>/**`, `mail/events.jsonl`, dev `mail/preview/<id>.eml` | `withDataLock` / per-file | — (no `.bak`; `events.jsonl` is append-only) |
 | compliance | `consents.jsonl` | append + `withDataLock` for compaction | append-only |
 | admin/ops | `settings/game-catalog.json`, `site-settings.json` | `withDataLock` | `.bak` |
 | kernel (trash) | `.trash/**`, `.quarantine/**` | with the triggering operation | — |

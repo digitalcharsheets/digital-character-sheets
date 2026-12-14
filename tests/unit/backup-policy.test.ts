@@ -109,4 +109,33 @@ describe('backup policy', () => {
       .map((writer) => writer.source);
     expect(mismatched).toEqual([]);
   });
+
+  it('содержит 26 писателей: shares с .bak, mail/transport без .bak', () => {
+    expect(BACKUP_POLICY).toHaveLength(26);
+    expect(BACKUP_POLICY.filter((entry) => entry.backup)).toHaveLength(9);
+
+    const shares = BACKUP_POLICY.find(
+      (entry) => entry.source === 'src/lib/shares.ts',
+    );
+    expect(shares).toMatchObject({
+      target: 'shares.json',
+      backup: true,
+      owner: 'characters',
+    });
+
+    // dev-транспорт переведён на writeTextAtomic: запись в манифесте обязана
+    // быть, а .bak у preview-письма с токеном в теле не нужен.
+    const transport = BACKUP_POLICY.find(
+      (entry) => entry.source === 'src/lib/mail/transport.ts',
+    );
+    expect(transport).toMatchObject({
+      target: 'mail/preview/<id>.eml',
+      backup: false,
+      owner: 'mail',
+    });
+
+    const writers = collectWriters();
+    expect(writers).toHaveLength(26);
+    expect(writers.filter((writer) => writer.backup)).toHaveLength(9);
+  });
 });

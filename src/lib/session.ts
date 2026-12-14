@@ -1,8 +1,11 @@
 import crypto from 'crypto';
 import fs from 'fs/promises';
-import path from 'path';
 
-import { getDataDir, getSessionSecretFile } from '@/lib/storage';
+import {
+  getDataDir,
+  getSessionSecretFile,
+  writeSecretFile,
+} from '@/lib/storage';
 
 import {
   createSessionRecord,
@@ -59,6 +62,23 @@ export function signatureMatches(given: string, expected: string): boolean {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
+const SECRET_READ_ATTEMPTS = 20;
+const SECRET_READ_DELAY_MS = 5;
+
+/**
+ * Прочитать существующий секрет после `EEXIST`. Параллельный запрос мог
+ * только что открыть файл с `wx`, но ещё не успеть записать содержимое;
+ * короткий повторный опрос не даёт вернуть пустой ключ и подписать им cookie.
+ */
+async function readExistingSecret(file: string): Promise<string> {
+  for (let attempt = 0; attempt < SECRET_READ_ATTEMPTS; attempt += 1) {
+    const existing = (await fs.readFile(file, 'utf8')).trim();
+    if (existing) return existing;
+    await new Promise((resolve) => setTimeout(resolve, SECRET_READ_DELAY_MS));
+  }
+  throw new Error('Session secret file is empty.');
+}
+
 /**
  * Ключ подписи cookie: `DCS_SESSION_SECRET` или `<data-dir>/.session-secret`.
  * Отдельные ключи на каждую подпись не заводим: один секрет на инстанс проще
@@ -89,20 +109,16 @@ export async function getSessionSecret(): Promise<string> {
     // Файла ещё нет — создадим ниже.
   }
 
-  await fs.mkdir(path.dirname(file), { recursive: true });
   const generated = crypto.randomBytes(32).toString('hex');
   try {
-    // 'wx' — не перезаписываем секрет, созданный параллельным запросом.
-    await fs.writeFile(file, `${generated}\n`, {
-      encoding: 'utf8',
-      mode: 0o600,
-      flag: 'wx',
-    });
+    // wx + 0600 + fsync: не перезаписываем секрет, созданный параллельным
+    // запросом, и не оставляем .bak рядом с ключом подписи.
+    await writeSecretFile(file, `${generated}\n`, { mode: 0o600 });
     cachedSecret = { dataDir, secret: generated };
     return generated;
   } catch (error) {
     if ((error as NodeJS.ErrnoException)?.code === 'EEXIST') {
-      const existing = (await fs.readFile(file, 'utf8')).trim();
+      const existing = await readExistingSecret(file);
       cachedSecret = { dataDir, secret: existing };
       return existing;
     }

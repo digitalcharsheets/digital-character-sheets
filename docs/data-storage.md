@@ -59,6 +59,7 @@ files are served from a process-local cache (see
     email-otp.json              active sign-in codes by uid (HMAC hash only)
     two-factor-challenges.json  live sign-in challenges by `jti` (5 minutes)
   shares.json                   read-only share links (schema v1, hashed tokens)
+  shares.json.bak               previous share registry (one copy, hashes only)
   mail/
     outbox/<id>.json            queued letter (address + rendered body)
     sending/<id>.json           claimed by the worker
@@ -203,7 +204,12 @@ missing object on an older record means all four are allowed, so upgrading does
 not silently narrow links that were already handed out. `expiresAt: null` means
 “until revoked”. Changing permissions uses `PATCH` and keeps the same token.
 Expired records are pruned on the next write; deleting a sheet revokes its link,
-and deleting an account removes all of its records.
+and deleting an account removes all of its records. The registry is written
+with `{ backup: true }`: `shares.json.bak` keeps one copy of the previous
+registry (hashes only, never tokens). Reissuing a link changes its token, so a
+mistaken overwrite should not force every already issued guest link to be
+reissued. The app never reads `.bak`; manually restoring it can revive a hash
+that was just revoked until its expiry or the next revoke.
 
 `email-tokens.json` stores only SHA-256 hashes of single-use address
 verification (24 h) and password reset (30 min) tokens, together with `uid`,
@@ -797,12 +803,21 @@ lock, at most about once per second.
   (documented in `src/lib/storage/fs-atomic.ts`). The file is written as compact JSON
   (no indentation): the schema and fields are unchanged, old pretty-printed
   files are still read, and the user-facing export stays pretty.
-- **Backups** — sheets, `user.json`, `index/logins.json` and table files are
-  written with `{ backup: true }`: the previous version is copied to
-  `<file>.bak` before the rename. There is one copy per file, replaced by the
-  next backed-up write; a brand-new file gets none. Sessions, tokens, mail, site settings and the
-  rate-limit snapshot are not backed up. Which writer is backed up, and why, is
-  the manifest [`src/lib/storage/backup-policy.ts`](../src/lib/storage/backup-policy.ts):
+- **Other write helpers** — JSONL logs are appended with `appendText()` (no
+  temp/`.bak` and no data lock; the read-cache entry is dropped); one-time
+  secrets use `writeSecretFile()`/`writeSecretFileSync()` (`wx` + 0600 + fsync,
+  or temp+fsync+rename with `overwrite: true`) and never get a `.bak`; moving
+  and copying files or directories goes through `movePath()`/`copyPath()`
+  (EXDEV-safe, read-cache invalidated, no `.bak`, directories are not merged
+  into an existing destination). The dev `file` transport writes
+  `mail/preview/<id>.eml` through `writeTextAtomic()`.
+- **Backups** — sheets, `user.json`, `index/logins.json`, table files and
+  `shares.json` are written with `{ backup: true }`: the previous version is
+  copied to `<file>.bak` before the rename. There is one copy per file, replaced
+  by the next backed-up write; a brand-new file gets none. Sessions, tokens,
+  mail, secrets, append-only logs, site settings and the rate-limit snapshot
+  are not backed up. Which writer is backed up, and why, is the manifest
+  [`src/lib/storage/backup-policy.ts`](../src/lib/storage/backup-policy.ts):
   a test compares it with the real call sites, so a new writer cannot skip the
   decision. A `.bak` that belongs to a sheet is
   removed when the sheet is archived, trashed or deleted — it never outlives the
