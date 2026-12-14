@@ -1881,18 +1881,23 @@ test.describe('вид листа: компактный и обычный', () =>
       expect(await duplicates(), 'обычный вид: дубли id').toEqual([]);
 
       // Все необязательные секции компаньона действительно отрисовались.
+      // Секции получают префикс `companion-<id>`: у нескольких спутников
+      // одинаковые id секций давали дубли в DOM.
+      const companionPrefix = `companion-${String((companion as { id?: unknown }).id)}`;
       for (const id_ of [
-        'companion-attunement-card',
-        'companion-inventory-box',
-        'companion-spells-section',
-        'companion-narrative-section',
-        'companion-progression-section',
-        'companion-character-info-card',
-        'companion-divine-boons-section',
+        'attunement-card',
+        'inventory-box',
+        'spells-section',
+        'narrative-section',
+        'progression-section',
+        'character-info-card',
+        'divine-boons-section',
       ]) {
-        await expect(page.locator(`#${id_}`), `${id_} отрисован`).toHaveCount(
-          1,
-        );
+        const fullId = `${companionPrefix}-${id_}`;
+        await expect(
+          page.locator(`#${fullId}`),
+          `${fullId} отрисован`,
+        ).toHaveCount(1);
       }
 
       await page
