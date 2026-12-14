@@ -15,9 +15,11 @@ import type {
   PartyMemberView,
   PartyNoteView,
 } from '@/lib/parties/shared';
+import { saveManually } from '@/lib/storage/client';
 
 import { DocDeleteDialog } from './doc-delete-dialog';
 import { DocFormDialog, type DocFormValues } from './doc-form-dialog';
+import { sendPartyDocumentSave } from './party-document-save';
 import {
   DocActions,
   PartySectionHeader,
@@ -113,29 +115,35 @@ export function DocsPanel({
 
   const save = async (values: DocFormValues): Promise<boolean> => {
     const editing = form?.doc ?? null;
-    const response = await fetch(
-      editing
-        ? `/api/parties/${partyId}/${variant}/${editing.id}`
-        : `/api/parties/${partyId}/${variant}`,
-      {
-        method: editing ? 'PUT' : 'POST',
-        headers: {
-          'content-type': 'application/json',
-          ...(editing ? { 'if-match': `"${editing.rev}"` } : {}),
-        },
-        body: JSON.stringify({
-          title: values.title,
-          body: values.body,
-          ...(isNotes
-            ? {}
-            : {
-                kind: 'handout',
-                visibility: values.visibility ?? editing?.visibility ?? 'all',
-              }),
-        }),
+    const payload = {
+      title: values.title,
+      body: values.body,
+      ...(isNotes
+        ? {}
+        : {
+            kind: 'handout' as const,
+            visibility: values.visibility ?? editing?.visibility ?? 'all',
+          }),
+    };
+    // Документ/раздатка — политика `manual`: только явное сохранение, без
+    // таймеров; `If-Match` ставит общий контроллер из версии документа.
+    const saved = await saveManually<typeof payload>({
+      id: editing?.id ?? 'new',
+      payload,
+      rev: editing?.rev,
+      adapter: {
+        save: ({ id, data, ifMatch }) =>
+          sendPartyDocumentSave({
+            url: editing
+              ? `/api/parties/${partyId}/${variant}/${id}`
+              : `/api/parties/${partyId}/${variant}`,
+            method: editing ? 'PUT' : 'POST',
+            ...(editing ? { ifMatch } : {}),
+            body: data,
+          }),
       },
-    ).catch(() => null);
-    if (!response?.ok) return false;
+    });
+    if (!saved) return false;
     docs.reload();
     return true;
   };

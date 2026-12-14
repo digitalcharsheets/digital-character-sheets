@@ -24,6 +24,7 @@ public entries and one gate, which makes the dependency direction explicit:
 | Area | Files | Responsibility |
 | --- | --- | --- |
 | Server entry | [`src/lib/storage/index.ts`](../../src/lib/storage/index.ts) | One named export per server primitive; the only server entry consumers may import. |
+| Client entry | [`src/lib/storage/client/index.ts`](../../src/lib/storage/client/index.ts) | Save queue (`queue.ts`) and `createSaveController` (`controller.ts`) for the three save policies; imported by client components only. |
 | Client-safe entry | [`src/lib/storage/shared.ts`](../../src/lib/storage/shared.ts) | Entity ids and the Crockford alphabet; imports no `node:*` (it is bundled for the scene editor). |
 | Data directory | [`src/lib/storage/data-dir.ts`](../../src/lib/storage/data-dir.ts) (408 lines) | One helper per path: users, sheets, history, archive, trash, indexes, sessions, mail, settings, parties, scenes, quarantine. `DCS_DATA_DIR` or `<cwd>/data`. |
 | Atomic writes | [`src/lib/storage/fs-atomic.ts`](../../src/lib/storage/fs-atomic.ts), [`src/lib/storage/text-atomic.ts`](../../src/lib/storage/text-atomic.ts) | One shared writer: temp file in the target directory, `fsync`, `rename`, optional single `.bak`, read-cache invalidation, best-effort directory sync, `EXDEV` fallback, optional file mode. `writeJsonAtomic` wraps it for JSON, `writeTextAtomic` for text. |
@@ -41,6 +42,8 @@ public entries and one gate, which makes the dependency direction explicit:
   it, never from a file inside `src/lib/storage/`.
 - `@/lib/storage/shared` — client-safe entry: entity ids, Crockford, revision
   helpers.
+- `@/lib/storage/client` — client save engine: the queue and the save controller
+  (no React context, no `node:*`).
 
 Both are listed in `scripts/systems/systems.json#systems[storage].publicEntries`,
 so a deep import (`@/lib/storage/data-dir` from another system) fails

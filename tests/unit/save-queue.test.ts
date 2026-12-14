@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { createSaveQueue, type PendingSave } from '@/lib/save-queue';
+import { createSaveQueue, type PendingSave } from '@/lib/storage/client';
 
 interface Sheet {
   name?: string;

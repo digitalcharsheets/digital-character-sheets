@@ -14,7 +14,7 @@ import {
 } from '@/lib/freshness-channel';
 import { pollDelay } from '@/lib/freshness-poll';
 import type { LocalUser } from '@/lib/local-storage';
-import type { SaveQueue } from '@/lib/save-queue';
+import type { SaveQueue } from '@/lib/storage/client';
 import type { Character } from '@/lib/types';
 
 import type { RefreshReason, RefreshResult } from './context';

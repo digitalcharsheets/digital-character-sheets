@@ -15,7 +15,7 @@ import {
   type DraftCharacter,
 } from '@/lib/pending-draft';
 import { characterPath, currentPathname, loginPath } from '@/lib/routes';
-import type { SaveQueue } from '@/lib/save-queue';
+import type { SaveQueue } from '@/lib/storage/client';
 import type { Character } from '@/lib/types';
 import {
   classifyRestoredEntry,

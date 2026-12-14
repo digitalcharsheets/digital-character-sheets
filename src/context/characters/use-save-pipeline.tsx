@@ -14,7 +14,7 @@ import {
   createSaveQueue,
   type SaveMeta,
   type SaveQueue,
-} from '@/lib/save-queue';
+} from '@/lib/storage/client';
 import type { Character } from '@/lib/types';
 import { appendUnsaved, removeUnsaved } from '@/lib/unsaved-store';
 

@@ -43,7 +43,8 @@ or bypass the cache invalidation.
 ```text
 src/lib/storage/
   index.ts          server entry: paths, write, locks, cache, path safety
-  shared.ts         client-safe entry: entity ids and the Crockford alphabet
+  shared.ts         client-safe entry: entity ids, Crockford, revision helpers
+  client/           client save engine: queue, SaveController, drafts
   data-dir.ts       <data-dir> layout: one helper per path
   fs-atomic.ts      writeJsonAtomic and the shared atomic writer
   text-atomic.ts    writeTextAtomic: the same contract for text files
@@ -62,12 +63,36 @@ src/lib/storage/
 | --- | --- | --- |
 | `@/lib/storage` | server code | `data-dir`, atomic writes (JSON and text), locks, read cache, path safety, instance lock, backup manifest |
 | `@/lib/storage/shared` | server and client code | entity ids, Crockford alphabet, `If-Match` parser/formatter and revision helpers |
+| `@/lib/storage/client` | client components | the save queue and `createSaveController` (`queue`, `autosave`, `manual` policies); no React contexts, no `node:*` |
 
 Deep imports from another system fail `npm run systems:check`. A module of
 storage imports its siblings relatively; consumers import an entry.
 
 `shared` must stay free of `node:*` imports: it is bundled into the browser
 for the scene editor, which creates ids before saving.
+
+## Client save controller
+
+Every client screen that writes goes through one engine in
+`src/lib/storage/client/`:
+
+- **`queue`** — sheets. `createSaveQueue` is the internal engine: one PUT in
+  flight per sheet, coalesced batches, a 250 ms settle delay, retries of
+  network/5xx, `__page`/`__seq` ordering and a queue snapshot for `keepalive`
+  delivery. The character context keeps one queue keyed by character id.
+- **`autosave`** — scenes. Manual save plus the 60-second safety save and the
+  save on `pagehide`/`visibilitychange`, one PATCH in flight, edits made during
+  a request immediately queued. A `409` is a `conflict`: the screen shows the
+  dialog and only a person decides; `forceSave(rev)` saves over the server
+  version after that choice.
+- **`manual`** — table documents and journal sessions: an explicit save with
+  `If-Match` and no timers.
+
+`createSaveController` owns the status (`clean`, `dirty`, `saving`, `saved`,
+`error`, `conflict`), the current revision and the `If-Match` header; the
+adapter owns only transport and response parsing. The scene hook also keeps the
+draft in `sessionStorage` and the unload warning; the sheet pipeline keeps the
+patch drafts (`src/lib/unsaved-store.ts`) and the toast.
 
 ## Revisions and `If-Match`
 

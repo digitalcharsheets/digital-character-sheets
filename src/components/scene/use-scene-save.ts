@@ -8,10 +8,16 @@ import {
 } from '@/components/scene/scene-draft-storage';
 import {
   applySavedRevision,
-  sceneIfMatch,
   sceneSaveBody,
   type SceneRecord,
 } from '@/lib/scene';
+import {
+  createSaveController,
+  type SaveAdapter,
+  type SaveController,
+  type SaveResult,
+  type SaveStatus,
+} from '@/lib/storage/client';
 
 /**
  * ─── LANDMARK: SCENE SAVE PIPELINE ────────────────────────────────────────
@@ -26,6 +32,10 @@ import {
  *
  * `409` не «лечится» молча: вызывающий показывает диалог, и только человек
  * решает — перезагрузить серверную версию или сохранить свою.
+ *
+ * Политика `autosave` (статус, `rev`, таймер, «правка в полёте») живёт в
+ * `@/lib/storage/client`; хук оставляет транспорту сцены диалог конфликта,
+ * черновик в `sessionStorage` и предупреждение при уходе со страницы.
  */
 
 const SAFETY_AUTOSAVE_MS = 60_000;
@@ -55,6 +65,16 @@ export interface UseSceneSaveOptions {
   onError: () => void;
 }
 
+/** Статус контроллера — статус экрана: конфликт показывается как «грязно». */
+function toSceneStatus(status: SaveStatus): SceneSaveStatus {
+  if (status === 'conflict') return 'dirty';
+  if (status === 'clean' || status === 'dirty' || status === 'saved') {
+    return status;
+  }
+  if (status === 'saving') return 'saving';
+  return 'error';
+}
+
 async function fetchScene(
   partyId: string,
   sceneId: string,
@@ -80,17 +100,15 @@ export function useSceneSave({
   onError,
 }: UseSceneSaveOptions): SceneSaveController {
   const [status, setStatus] = useState<SceneSaveStatus>('clean');
-
-  const draftRef = useRef<SceneRecord | null>(scene);
-  const serverRevRef = useRef<number | null>(scene?.rev ?? null);
-  const inFlightRef = useRef(false);
-  const pendingRef = useRef(false);
-  const versionRef = useRef(0);
-  // Статус нужен в cleanup-эффектах и обработчике visibility: state-замыкание
-  // там устаревает, а черновик сохранять надо по факту «есть несохранённое».
   const statusRef = useRef<SceneSaveStatus>('clean');
-  const timerRef = useRef<number | null>(null);
   const callbacksRef = useRef({ onSaved, onConflict, onError });
+  const controllerRef = useRef<{
+    partyId: string;
+    readOnly: boolean;
+    controller: SaveController<SceneRecord>;
+  } | null>(null);
+  /** id сцены, для которой открыт контроллер: смена id = новый документ. */
+  const sceneIdRef = useRef<string | null>(scene?.id ?? null);
 
   useEffect(() => {
     callbacksRef.current = { onSaved, onConflict, onError };
@@ -100,148 +118,104 @@ export function useSceneSave({
     statusRef.current = status;
   }, [status]);
 
-  // Смена документа (другая сцена) — новый базовый rev и чистый статус.
-  // Правка той же сцены сюда не входит: черновик ведёт markDirty.
-  useEffect(() => {
-    if (draftRef.current?.id === scene?.id) return;
-    draftRef.current = scene;
-    serverRevRef.current = scene?.rev ?? null;
-    versionRef.current = 0;
-    // Отложенный сброс статуса: синхронный setState в эффекте дал бы
-    // каскадный рендер сразу после монтирования.
-    const timer = window.setTimeout(() => setStatus('clean'), 0);
-    return () => window.clearTimeout(timer);
-  }, [scene]);
-
-  const clearTimer = useCallback(() => {
-    if (timerRef.current !== null) {
-      window.clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-  }, []);
-
-  const performSaveRef = useRef<
-    (revOverride?: number, keepalive?: boolean) => Promise<boolean>
-  >(async () => true);
-
-  const performSave = useCallback(
-    async (revOverride?: number, keepalive = false): Promise<boolean> => {
-      const draft = draftRef.current;
-      const rev = revOverride ?? serverRevRef.current;
-      if (!draft || rev === null || readOnly) return true;
-      if (inFlightRef.current) {
-        pendingRef.current = true;
-        return false;
-      }
-
-      inFlightRef.current = true;
-      pendingRef.current = false;
-      clearTimer();
-      setStatus('saving');
-      const versionAtStart = versionRef.current;
-      let conflictHit = false;
-
-      try {
-        const response = await fetch(
-          `/api/parties/${partyId}/scenes/${draft.id}`,
-          {
+  // Контроллер один на стол/режим: транспорт читает актуальные callbacks через
+  // ref, а при переходе к другому столу старый экземпляр уничтожается.
+  if (
+    !controllerRef.current ||
+    controllerRef.current.partyId !== partyId ||
+    controllerRef.current.readOnly !== readOnly
+  ) {
+    controllerRef.current?.controller.destroy();
+    const controller = createSaveController<SceneRecord>({
+      id: scene?.id ?? 'scene',
+      policy: 'autosave',
+      initial: scene,
+      autosaveMs: SAFETY_AUTOSAVE_MS,
+      canSave: () => !readOnly,
+      onStatus: (next) => setStatus(toSceneStatus(next)),
+      applySaved: (current, sent, result) => {
+        const saved = result.data as SceneRecord | undefined;
+        if (!saved) return current;
+        return applySavedRevision(current ?? null, sent, saved) ?? undefined;
+      },
+      adapter: {
+        save: (async ({
+          id,
+          data,
+          ifMatch,
+          keepalive,
+        }): Promise<SaveResult> => {
+          const response = await fetch(`/api/parties/${partyId}/scenes/${id}`, {
             method: 'PATCH',
             headers: {
               'Content-Type': 'application/json',
-              'If-Match': sceneIfMatch(rev),
+              'If-Match': ifMatch,
             },
-            body: JSON.stringify(sceneSaveBody(draft)),
+            body: JSON.stringify(sceneSaveBody(data)),
             ...(keepalive ? { keepalive: true } : {}),
-          },
-        );
+          });
 
-        if (response.status === 409) {
-          // Пока шёл PATCH, мастер мог уйти на другую сцену: тогда конфликт
-          // уже не про текущий экран, и диалог поверх новой сцены не нужен.
-          if (draftRef.current?.id !== draft.id) return true;
-          conflictHit = true;
-          pendingRef.current = false;
-          const remote =
-            (await fetchScene(partyId, draft.id)) ??
-            ({ ...draft, rev: rev + 1 } as SceneRecord);
-          callbacksRef.current.onConflict(remote);
-          setStatus('dirty');
-          return false;
-        }
-        if (!response.ok) throw new Error(`save ${response.status}`);
+          if (response.status === 409) {
+            // Пока шёл PATCH, мастер мог уйти на другую сцену: тогда конфликт
+            // уже не про текущий экран, и диалог поверх новой сцены не нужен.
+            if (controller.getData()?.id !== id) return { status: 200 };
+            const remote =
+              (await fetchScene(partyId, id)) ??
+              ({ ...data, rev: data.rev + 1 } as SceneRecord);
+            callbacksRef.current.onConflict(remote);
+            return { status: 409, conflict: true };
+          }
+          if (!response.ok) {
+            return { status: response.status };
+          }
+          const body = (await response.json()) as { scene?: SceneRecord };
+          if (!body.scene) return { status: null };
+          clearSceneDraft(partyId, id);
+          callbacksRef.current.onSaved(body.scene);
+          return {
+            status: response.status,
+            rev: body.scene.rev,
+            data: body.scene,
+          };
+        }) as SaveAdapter<SceneRecord>['save'],
+      },
+    });
+    controllerRef.current = { partyId, readOnly, controller };
+    sceneIdRef.current = scene?.id ?? null;
+  }
+  const controller = controllerRef.current.controller;
 
-        const body = (await response.json()) as { scene?: SceneRecord };
-        if (!body.scene) throw new Error('saved scene is empty');
-        const saved = body.scene;
-        clearSceneDraft(partyId, draft.id);
-        const current = draftRef.current;
-        const sameScene = current !== null && current.id === draft.id;
-        // Правки, сделанные во время запроса, остаются в черновике: сохраняем
-        // только новые rev/updatedAt. Иначе следующая очередь отправила бы
-        // устаревший снимок, а UI показал бы «сохранено».
-        draftRef.current = applySavedRevision(current, draft, saved);
-        if (!sameScene) return true;
-        serverRevRef.current = saved.rev;
-        callbacksRef.current.onSaved(saved);
-        if (versionRef.current !== versionAtStart) {
-          // Пока сохраняли, мастер продолжил править: сразу в очередь.
-          pendingRef.current = true;
-          setStatus('dirty');
-        } else {
-          setStatus('saved');
-        }
-        return true;
-      } catch {
-        if (draftRef.current?.id === draft.id) {
-          callbacksRef.current.onError();
-          setStatus('error');
-        }
-        return false;
-      } finally {
-        inFlightRef.current = false;
-        if (!conflictHit && pendingRef.current) {
-          pendingRef.current = false;
-          void performSaveRef.current();
-        }
-      }
-    },
-    [clearTimer, partyId, readOnly],
-  );
-
+  // Смена документа (другая сцена) — новый базовый rev и чистый статус.
+  // Правка той же сцены сюда не входит: черновик ведёт markDirty.
   useEffect(() => {
-    performSaveRef.current = performSave;
-  }, [performSave]);
+    const nextId = scene?.id ?? null;
+    if (sceneIdRef.current === nextId) return;
+    sceneIdRef.current = nextId;
+    controller.reset(scene);
+  }, [controller, scene]);
 
   const markDirty = useCallback(
     (next: SceneRecord) => {
       if (readOnly) return;
-      draftRef.current = next;
-      versionRef.current += 1;
-      setStatus('dirty');
+      controller.markDirty(next);
     },
-    [readOnly],
+    [controller, readOnly],
   );
 
-  const saveNow = useCallback(() => performSave(), [performSave]);
+  const saveNow = useCallback(() => controller.saveNow(), [controller]);
 
   const forceSave = useCallback(
     (serverRev: number) => {
-      serverRevRef.current = serverRev;
-      void performSave(serverRev);
+      void controller.forceSave(serverRev);
     },
-    [performSave],
+    [controller],
   );
 
   const reset = useCallback(
     (next: SceneRecord | null) => {
-      clearTimer();
-      draftRef.current = next;
-      serverRevRef.current = next?.rev ?? null;
-      versionRef.current = 0;
-      pendingRef.current = false;
-      setStatus('clean');
+      controller.reset(next);
     },
-    [clearTimer],
+    [controller],
   );
 
   // Размонтирование редактора (переход на другую вкладку стола) не должно
@@ -249,7 +223,7 @@ export function useSceneSave({
   useEffect(() => {
     if (readOnly) return;
     return () => {
-      const draft = draftRef.current;
+      const draft = controller.getData();
       if (
         draft &&
         (statusRef.current === 'dirty' || statusRef.current === 'error')
@@ -257,21 +231,10 @@ export function useSceneSave({
         saveSceneDraft(partyId, draft);
       }
     };
-  }, [partyId, readOnly]);
-
-  // Страховочный автосейв: редактор работает без явных «точек сохранения»,
-  // падение вкладки не должно стоить всей сцены.
-  useEffect(() => {
-    if (readOnly || status !== 'dirty') return;
-    clearTimer();
-    timerRef.current = window.setTimeout(() => {
-      timerRef.current = null;
-      void performSave(undefined, true);
-    }, SAFETY_AUTOSAVE_MS);
-    return clearTimer;
-  }, [clearTimer, performSave, readOnly, status]);
+  }, [controller, partyId, readOnly]);
 
   // Уход со страницы: предупреждение и последняя попытка сохранить.
+  // Страховочный 60-секундный автосейв ведёт сам контроллер.
   useEffect(() => {
     if (readOnly) return;
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -282,9 +245,9 @@ export function useSceneSave({
     const onVisibilityChange = () => {
       if (document.visibilityState !== 'hidden') return;
       if (status !== 'dirty') return;
-      const draft = draftRef.current;
+      const draft = controller.getData();
       if (draft) saveSceneDraft(partyId, draft);
-      void performSave(undefined, true);
+      void controller.saveNow({ keepalive: true });
     };
     window.addEventListener('beforeunload', onBeforeUnload);
     document.addEventListener('visibilitychange', onVisibilityChange);
@@ -292,7 +255,7 @@ export function useSceneSave({
       window.removeEventListener('beforeunload', onBeforeUnload);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [partyId, performSave, readOnly, status]);
+  }, [controller, partyId, readOnly, status]);
 
   return {
     status,

@@ -23,9 +23,11 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useTranslation } from '@/context/language-context';
 import type { PartyMemberView, PartySessionView } from '@/lib/parties/shared';
+import { saveManually } from '@/lib/storage/client';
 
 import { DocDeleteDialog } from './doc-delete-dialog';
 import { formatSessionDate } from './format';
+import { sendPartyDocumentSave } from './party-document-save';
 import {
   DocActions,
   PartySectionHeader,
@@ -84,30 +86,34 @@ export function JournalPanel({
 
   const save = async (values: SessionValues): Promise<boolean> => {
     const editing = form?.session ?? null;
-    const response = await fetch(
-      editing
-        ? `/api/parties/${partyId}/journal/${editing.id}`
-        : `/api/parties/${partyId}/journal`,
-      {
-        method: editing ? 'PUT' : 'POST',
-        headers: {
-          'content-type': 'application/json',
-          ...(editing ? { 'if-match': `"${editing.rev}"` } : {}),
-        },
-        body: JSON.stringify({
-          title: values.title,
-          date: values.date,
-          recap: values.recap,
-          ...(values.gmNotes !== undefined ? { gmNotes: values.gmNotes } : {}),
-          ...(values.xp !== undefined ? { xp: values.xp } : {}),
-          ...(values.loot !== undefined ? { loot: values.loot } : {}),
-          ...(editing
-            ? {}
-            : { attendance: members.map((member) => member.id) }),
-        }),
+    const payload = {
+      title: values.title,
+      date: values.date,
+      recap: values.recap,
+      ...(values.gmNotes !== undefined ? { gmNotes: values.gmNotes } : {}),
+      ...(values.xp !== undefined ? { xp: values.xp } : {}),
+      ...(values.loot !== undefined ? { loot: values.loot } : {}),
+      ...(editing ? {} : { attendance: members.map((member) => member.id) }),
+    };
+    // Сессия журнала — политика `manual`: явное сохранение с `If-Match`
+    // из версии записи, никаких автосейвов.
+    const saved = await saveManually<typeof payload>({
+      id: editing?.id ?? 'new',
+      payload,
+      rev: editing?.rev,
+      adapter: {
+        save: ({ id, data, ifMatch }) =>
+          sendPartyDocumentSave({
+            url: editing
+              ? `/api/parties/${partyId}/journal/${id}`
+              : `/api/parties/${partyId}/journal`,
+            method: editing ? 'PUT' : 'POST',
+            ...(editing ? { ifMatch } : {}),
+            body: data,
+          }),
       },
-    ).catch(() => null);
-    if (!response?.ok) return false;
+    });
+    if (!saved) return false;
     journal.reload();
     onSaved?.();
     return true;
