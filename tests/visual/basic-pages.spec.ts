@@ -1509,13 +1509,19 @@ test.describe('единый режим правки листа', { tag: '@fast' 
       await openApp(page, sheetPath(id));
       await expectViewMode(page);
       await expect(page.getByTestId('edit-mode-toggle')).toHaveCount(1);
-      // Быстрые действия (чекбоксы/радио) в просмотре видимы по замыслу —
-      // проверяем отсутствие именно полей ввода данных.
-      await expect(
-        page.locator(
+      // Быстрые действия в просмотре видны по замыслу: чекбоксы/радио и
+      // карточка хитов (поле «+/-» и заметка к хитам пишут сразу). Остальных
+      // полей ввода данных в просмотре быть не должно.
+      const strayInputs = await page
+        .locator(
           'main input:not([type="checkbox"]):not([type="radio"]):visible, main textarea:visible, main select:visible',
-        ),
-      ).toHaveCount(0);
+        )
+        .evaluateAll(
+          (nodes) =>
+            nodes.filter((node) => !node.closest('[id$="hit-points-card"]'))
+              .length,
+        );
+      expect(strayInputs, 'поля ввода данных вне быстрых действий').toBe(0);
       for (const testId of [
         'edit-button',
         'save-button',
