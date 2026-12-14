@@ -3,7 +3,6 @@ import { NextResponse } from 'next/server';
 import { tooManyRequests } from '@/lib/api/rate-limit';
 import { jsonError } from '@/lib/api/respond';
 import { getInstanceConfig } from '@/lib/config';
-import { withDataLock } from '@/lib/data-lock';
 import { getStoredUser } from '@/lib/identity';
 import {
   claimEmailInIndex,
@@ -25,6 +24,7 @@ import {
 } from '@/lib/security/rate-limit';
 import { revokeAllSessionsForUser } from '@/lib/security/sessions';
 import { readSession } from '@/lib/session';
+import { withDataLock } from '@/lib/storage';
 import { writeStoredUser } from '@/lib/user-schema';
 
 type ConfirmOutcome =

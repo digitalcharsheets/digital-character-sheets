@@ -2,11 +2,14 @@ import crypto from 'crypto';
 import fs from 'fs/promises';
 import path from 'path';
 
-import { getSharesFile } from './data-dir';
-import { withDataLock } from './data-lock';
-import { writeJsonAtomic } from './fs-atomic';
+import {
+  getSharesFile,
+  isSafeId,
+  withDataLock,
+  writeJsonAtomic,
+} from '@/lib/storage';
+
 import { isUid } from './ids';
-import { isSafeId } from './security/paths';
 import {
   DEFAULT_SHARE_PERMISSIONS,
   isSharePermissions,

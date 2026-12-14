@@ -1,5 +1,6 @@
+import { withDataLock } from '@/lib/storage';
+
 import { normalizeCharacterOrder } from '../../characters';
-import { withDataLock } from '../../data-lock';
 import type { Language } from '../../language';
 import {
   readStoredUser,

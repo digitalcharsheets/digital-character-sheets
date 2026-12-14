@@ -22,8 +22,8 @@ import {
   type PartyRecordV1,
 } from '@/lib/parties';
 import type { SceneRecord, SceneToken } from '@/lib/scene';
+import { newGrantId } from '@/lib/storage/shared';
 
-import { newGrantId } from '../entity-ids';
 import type {
   ParseExportResult,
   ParseWarning,

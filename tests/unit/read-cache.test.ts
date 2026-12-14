@@ -10,15 +10,18 @@ import {
   saveCharacterToServer,
   updateCharacterOnServer,
 } from '@/lib/characters';
-import { getSessionsFile } from '@/lib/data-dir';
-import { writeJsonAtomic } from '@/lib/fs-atomic';
 import { newUid } from '@/lib/ids';
-import { clearReadCache, readJsonThroughCache } from '@/lib/read-cache';
 import {
   createSessionRecord,
   isSessionActive,
   revokeSession,
 } from '@/lib/security/sessions';
+import {
+  clearReadCache,
+  getSessionsFile,
+  readJsonThroughCache,
+  writeJsonAtomic,
+} from '@/lib/storage';
 
 import {
   makeCharacter,

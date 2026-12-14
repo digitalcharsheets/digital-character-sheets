@@ -11,6 +11,7 @@
     "plugin-layout",
     "brand",
     "data-storage",
+    "storage",
     "api",
     "security",
     "sharing",

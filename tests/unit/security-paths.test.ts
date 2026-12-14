@@ -8,7 +8,7 @@ import {
   MAX_SAFE_ID_LENGTH,
   resolveCharacterFile,
   resolveInside,
-} from '@/lib/security/paths';
+} from '@/lib/storage';
 
 /**
  * Границы путей: id листа и uid приходят из запроса, поэтому до любого

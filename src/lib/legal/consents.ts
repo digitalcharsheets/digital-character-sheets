@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { getDataDir } from '@/lib/data-dir';
+import { getDataDir } from '@/lib/storage';
 
 /**
  * ─── LANDMARK: CONSENT LOG ─────────────────────────────────────────────────

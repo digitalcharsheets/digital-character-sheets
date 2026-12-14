@@ -6,11 +6,11 @@
  */
 import {
   isMemberId,
+  isSafeId,
   isSceneId,
   isScenePrimitiveId,
   isSceneTokenId,
-} from '@/lib/entity-ids';
-import { isSafeId } from '@/lib/security/paths';
+} from '@/lib/storage/shared';
 
 import { PartySceneError } from '../errors';
 import { SCENE_LIMITS } from '../limits';

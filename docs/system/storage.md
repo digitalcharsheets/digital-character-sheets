@@ -1,0 +1,111 @@
+---
+title: "Storage"
+description: "Storage as a system: paths, atomic writes, locks, read cache, path safety, ids and the one-process guard"
+---
+
+# Storage
+
+Storage is the bottom system of the application. It owns the paths inside the
+data directory, atomic writes, locks, the parsed-JSON read cache, path safety
+and the id alphabet. Every other system may import it, it imports none of them
+and it knows no domain and no game. The protocol and the ownership of records
+are described in [storage.md](../storage.md).
+
+## Overview
+
+The primitives used to be loose kernel files (`src/lib/data-dir.ts`,
+`fs-atomic.ts`, `data-lock.ts`, `read-cache.ts`, `entity-ids.ts`,
+`crockford.ts`, `security/paths.ts`). They now live together, have explicit
+public entries and one gate, which makes the dependency direction explicit:
+`storage` below everything, `kernel` and the domains above it.
+
+## Current files
+
+| Area | Files | Responsibility |
+| --- | --- | --- |
+| Server entry | [`src/lib/storage/index.ts`](../../src/lib/storage/index.ts) | One named export per server primitive; the only server entry consumers may import. |
+| Client-safe entry | [`src/lib/storage/shared.ts`](../../src/lib/storage/shared.ts) | Entity ids and the Crockford alphabet; imports no `node:*` (it is bundled for the scene editor). |
+| Data directory | [`src/lib/storage/data-dir.ts`](../../src/lib/storage/data-dir.ts) (408 lines) | One helper per path: users, sheets, history, archive, trash, indexes, sessions, mail, settings, parties, scenes, quarantine. `DCS_DATA_DIR` or `<cwd>/data`. |
+| Atomic writes | [`src/lib/storage/fs-atomic.ts`](../../src/lib/storage/fs-atomic.ts) (131 lines) | `writeJsonAtomic`: temp file in the target directory, `fsync`, `rename`, optional single `.bak`, read-cache invalidation, best-effort directory sync, `EXDEV` fallback. |
+| Locks | [`src/lib/storage/data-lock.ts`](../../src/lib/storage/data-lock.ts) (217 lines) | `withDataLock` — global `mkdir` mutex on `<data-dir>/.lock`; `withSheetLock` — in-process queue per key. |
+| Read cache | [`src/lib/storage/read-cache.ts`](../../src/lib/storage/read-cache.ts) (145 lines) | Parsed-JSON cache: 512 entries, 5-minute TTL, file signature `inode:mtime:size`, write-through invalidation. |
+| Path safety | [`src/lib/storage/path-safety.ts`](../../src/lib/storage/path-safety.ts) (61 lines) | `isSafeId`, `resolveInside`, `resolveCharacterFile`: a request id cannot leave its directory. |
+| Ids | [`src/lib/storage/entity-ids.ts`](../../src/lib/storage/entity-ids.ts) (160 lines), [`src/lib/storage/crockford.ts`](../../src/lib/storage/crockford.ts) (25 lines) | Crockford entity/party/scene ids and the random body generator shared with the browser. |
+| One process | [`src/lib/storage/instance-lock.ts`](../../src/lib/storage/instance-lock.ts) (190 lines) | `<data-dir>/.instance.lock`: PID, stale detection, fail-fast start, release on exit and signals. |
+
+## Public entry
+
+- `@/lib/storage` — server entry. Consumers import everything server-side from
+  it, never from a file inside `src/lib/storage/`.
+- `@/lib/storage/shared` — client-safe entry: entity ids and Crockford.
+
+Both are listed in `scripts/systems/systems.json#systems[storage].publicEntries`,
+so a deep import (`@/lib/storage/data-dir` from another system) fails
+`npm run systems:check`.
+
+## Invariants
+
+- `DCS_DATA_DIR` is read on every call; empty or missing means `<cwd>/data`.
+  Nothing writes outside the resolved data directory.
+- Every JSON write goes through `writeJsonAtomic`. The temp file lives in the
+  target directory, the rename is atomic on one filesystem, and an `EXDEV`
+  answer degrades to a direct write: atomicity is lost, the data is kept.
+- Profile and login-index mutations, account and party deletion and session
+  registry writes run under `withDataLock`. The mutex is the directory
+  `<data-dir>/.lock`; a lock older than 30 seconds is treated as abandoned and
+  the wait is capped at 2 seconds.
+- A single sheet, party or document file is written under `withSheetLock` with
+  a namespaced key (`sheet:<uid>/<id>`, `party:<id>`, `party-docs:<id>:<kind>`).
+  Different keys run in parallel; the same key runs strictly in order.
+- Reads go through the read cache. The signature makes an external edit visible
+  on the next read, and a write in this process invalidates the key at once.
+  The cache, and the locks, are correct only with one Node process per data
+  directory; startup enforces that with the instance lock.
+- Path safety is applied before any id becomes a path: the id must match the
+  safe alphabet and the resolved path must stay inside its base directory.
+- `shared` imports no `node:*` module; `storage` imports no other system.
+
+## Consumers
+
+Every enabled system imports storage: `kernel` (API helpers, security, i18n),
+`characters` (sheet files, history, shares), `parties` (tables, documents,
+scenes), `identity` (profiles, sessions, indexes), `mail` (outbox, tokens),
+`admin` (site settings, catalog), `transfer` (export/import), `compliance`
+(consent journal), `scene` and `display` (ids and paths). The `mayDependOn`
+list in `scripts/systems/systems.json` names `storage` for each of them;
+`kernel` lists it first.
+
+Games do not import storage at runtime: a plugin reads and writes only through
+the host API (`docs/plugin-sdk.md`).
+
+## Gates
+
+- `npm run systems:check` — `storage` is an `enforced` system with
+  `mayDependOn: []`; a system that imports it without naming it in
+  `mayDependOn`, a deep import inside storage, a cycle or an over-budget file
+  fails the step.
+- `npm run verify` — ESLint and typecheck cover the folder like any other
+  source; unit tests cover the write, lock, cache, path-safety and
+  instance-lock primitives.
+- The one-process rule is further checked by the instance-lock unit test; the
+  operator note is in [storage.md](../storage.md).
+
+## Known debt
+
+- `writeTextAtomic` does not exist yet: the change history and the consent
+  compaction still carry their own temp-file writes. They move to a shared
+  text writer in the next step of the storage wave.
+- The backup manifest is a decision list in code, not yet a checked table: the
+  `.bak` flag is still passed by each caller.
+- Multi-process access remains unsupported; the instance lock only prevents a
+  second instance from starting, it is not a distributed lock.
+
+## Related
+
+- [storage.md](../storage.md) — write protocol, ownership table, locks, backup
+  policy, one process per data dir.
+- [systems.md](../systems.md) — the systems map, dependency rules and owners.
+- [kernel.md](kernel.md) — the kernel that now imports storage.
+- [data-storage.md](../data-storage.md) — the full on-disk layout.
+- [architecture.md](../architecture.md) — stack, layout and request flow.
+- [decisions.md](../decisions.md) — the decisions behind the system map.

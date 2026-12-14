@@ -1,9 +1,13 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { getPartyDir, getPartyFile, getPartyTrashDir } from '@/lib/data-dir';
-import { writeJsonAtomic } from '@/lib/fs-atomic';
-import { invalidateCachedFile } from '@/lib/read-cache';
+import {
+  getPartyDir,
+  getPartyFile,
+  getPartyTrashDir,
+  invalidateCachedFile,
+  writeJsonAtomic,
+} from '@/lib/storage';
 import { createPartyTrashMeta, moveFileOrDir } from '@/lib/trash';
 
 import type { PartyRecordV1 } from './record';

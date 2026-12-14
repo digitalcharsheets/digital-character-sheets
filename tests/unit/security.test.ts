@@ -3,7 +3,6 @@ import fs from 'node:fs';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { getRecoveryTokensFile } from '@/lib/data-dir';
 import {
   hashPassword,
   MIN_PASSWORD_LENGTH,
@@ -30,6 +29,7 @@ import {
   RECOVERY_TOKEN_TTL_MS,
   revokeRecoveryTokensForUser,
 } from '@/lib/security/tokens';
+import { getRecoveryTokensFile } from '@/lib/storage';
 
 import { readJson, removeDir, useTempDataDir } from '@tests/support';
 

@@ -3,7 +3,6 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { getUserDir } from '@/lib/data-dir';
 import { newUid } from '@/lib/ids';
 import {
   evaluateQuota,
@@ -12,6 +11,7 @@ import {
   MAX_SHEETS_PER_ACCOUNT,
   QuotaExceededError,
 } from '@/lib/quotas';
+import { getUserDir } from '@/lib/storage';
 
 import { removeDir, useTempDataDir } from '@tests/support';
 

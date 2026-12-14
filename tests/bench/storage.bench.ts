@@ -6,8 +6,8 @@ import path from 'node:path';
 import { beforeAll, describe, test } from 'vitest';
 
 import { appendHistory, readHistory } from '@/lib/characters';
-import { writeJsonAtomic } from '@/lib/fs-atomic';
 import { countActiveSessions } from '@/lib/security/sessions';
+import { writeJsonAtomic } from '@/lib/storage';
 
 /**
  * Микробенчи файлового хранилища. Гоняются отдельно от verify (`npm run bench`):

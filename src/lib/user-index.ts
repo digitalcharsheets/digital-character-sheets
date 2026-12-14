@@ -2,10 +2,15 @@ import fs from 'fs/promises';
 import type { Dirent } from 'node:fs';
 import path from 'path';
 
-import { getDataDir, getLoginIndexFile, getUsersDir } from './data-dir';
-import { writeJsonAtomic } from './fs-atomic';
+import {
+  getDataDir,
+  getLoginIndexFile,
+  getUsersDir,
+  readThroughCache,
+  writeJsonAtomic,
+} from '@/lib/storage';
+
 import { normalizeLogin } from './ids';
-import { readThroughCache } from './read-cache';
 
 /**
  * ─── LANDMARK: LOGIN INDEX ──────────────────────────────────────────────────

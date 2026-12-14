@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { getEmailIndexFile } from '@/lib/data-dir';
 import { getStoredUser } from '@/lib/identity';
+import { getEmailIndexFile } from '@/lib/storage';
 import { writeStoredUser, type StoredUser } from '@/lib/user-schema';
 
 import { loginAs } from './api-auth';

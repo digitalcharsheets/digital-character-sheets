@@ -1,10 +1,14 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { getPartyDir, getPartyFile, getPartyTrashDir } from '@/lib/data-dir';
-import { withDataLock } from '@/lib/data-lock';
-import { writeJsonAtomic } from '@/lib/fs-atomic';
-import { invalidateCachedFile } from '@/lib/read-cache';
+import {
+  getPartyDir,
+  getPartyFile,
+  getPartyTrashDir,
+  invalidateCachedFile,
+  withDataLock,
+  writeJsonAtomic,
+} from '@/lib/storage';
 import { createPartyTrashMeta } from '@/lib/trash';
 
 import { getPartyForMember, requireGm } from './access';

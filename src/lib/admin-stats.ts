@@ -1,9 +1,10 @@
 import fs from 'fs/promises';
 import os from 'os';
 
+import { getDataDir } from '@/lib/storage';
+
 import { listUsersForAdmin } from './admin';
 import type { AdminOverview } from './admin-types';
-import { getDataDir } from './data-dir';
 import { summarizeSessions } from './security/sessions';
 
 /**

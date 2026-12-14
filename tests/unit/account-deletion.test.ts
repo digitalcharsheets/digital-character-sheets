@@ -7,7 +7,6 @@ import {
   getCharactersFromServer,
   saveCharacterToServer,
 } from '@/lib/characters';
-import { getAccountTrashDir } from '@/lib/data-dir';
 import {
   authenticateUser,
   deleteUserAccount,
@@ -15,6 +14,7 @@ import {
   registerUser,
 } from '@/lib/identity';
 import { newUid } from '@/lib/ids';
+import { getAccountTrashDir } from '@/lib/storage';
 import { resolveLogin } from '@/lib/user-index';
 
 import {

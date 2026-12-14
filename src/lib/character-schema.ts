@@ -2,6 +2,13 @@ import fs from 'fs/promises';
 import type { Dirent } from 'node:fs';
 import path from 'path';
 
+import {
+  getCharactersDir,
+  getUsersDir,
+  withDataLock,
+  writeJsonAtomic,
+} from '@/lib/storage';
+
 import { healCharacterDerive } from './character-derive';
 import { appendMigrationMarker } from './character-history';
 import {
@@ -12,9 +19,6 @@ import {
   normalizeCharacterRecord,
   type ParsedCharacterRecord,
 } from './character-version';
-import { getCharactersDir, getUsersDir } from './data-dir';
-import { withDataLock } from './data-lock';
-import { writeJsonAtomic } from './fs-atomic';
 import { isUid } from './ids';
 
 /**

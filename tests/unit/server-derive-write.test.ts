@@ -9,7 +9,7 @@ import {
   saveCharacterToServer,
   updateCharacterOnServer,
 } from '@/lib/characters';
-import { getCharactersDir } from '@/lib/data-dir';
+import { getCharactersDir } from '@/lib/storage';
 
 import {
   makeCharacter,

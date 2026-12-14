@@ -5,7 +5,7 @@ import {
   getDataDir,
   getQuarantineDir,
   getQuarantineReportFile,
-} from './data-dir';
+} from '@/lib/storage';
 
 /**
  * ─── LANDMARK: BROKEN FILE QUARANTINE ──────────────────────────────────────

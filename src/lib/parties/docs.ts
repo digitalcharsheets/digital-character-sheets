@@ -5,8 +5,10 @@ import {
   getPartyJournalFile,
   getPartyNotesFile,
   getPartySharedFile,
-} from '@/lib/data-dir';
-import { withSheetLock } from '@/lib/data-lock';
+  readThroughCache,
+  withSheetLock,
+  writeJsonAtomic,
+} from '@/lib/storage';
 import {
   isMemberId,
   isNoteId,
@@ -15,9 +17,7 @@ import {
   newNoteId,
   newSessionId,
   newSharedId,
-} from '@/lib/entity-ids';
-import { writeJsonAtomic } from '@/lib/fs-atomic';
-import { readThroughCache } from '@/lib/read-cache';
+} from '@/lib/storage/shared';
 
 import { requireGm } from './access';
 import { jsonByteLength, PARTY_LIMITS } from './limits';

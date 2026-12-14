@@ -16,6 +16,7 @@ deploying lives here, one topic per page.
 | --- | --- |
 | [architecture.md](architecture.md) | Stack, application layout, auth/session flow, startup checks, client state |
 | [systems.md](systems.md) | The project's internal systems: responsibilities, public entries, dependency rules, owners and gates |
+| [system/storage.md](system/storage.md) | Storage as a system: paths, atomic writes, locks, read cache, path safety, ids and the one-process guard |
 | [system/kernel.md](system/kernel.md) | Kernel primitives: atomic storage, locks, read cache, config, ids, routes, API helpers, security and i18n |
 | [system/parties.md](system/parties.md) | Tables as a system: records, access matrix, grants, invites, documents, journal and scene persistence |
 | [system/scene.md](system/scene.md) | Vector scenes: document model, validation, operations, the single renderer and its consumers |
@@ -32,6 +33,7 @@ deploying lives here, one topic per page.
 | [plugin-layout.md](plugin-layout.md) | Canonical folder/file skeleton for a game plugin, naming rules for code and tests, and the automated layout gate |
 | [brand.md](brand.md) | The product mark, the game mark family, how every icon size is built, and the rules for using the logo |
 | [data-storage.md](data-storage.md) | On-disk data layout, user schema, locks, atomic writes, backups, legacy Firebase schema |
+| [storage.md](storage.md) | The storage system: data ownership, write protocol, locks, one process per data dir, backup policy and who saves what |
 | [api.md](api.md) | HTTP API, OpenAPI/Scalar docs, auth, endpoint map |
 | [security.md](security.md) | Threat model, trust boundaries, session/recovery/path invariants, limits, runbook |
 | [sharing.md](sharing.md) | Read-only guest links: owner flow, token model, public page, privacy |

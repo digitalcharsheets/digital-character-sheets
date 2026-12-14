@@ -8,9 +8,11 @@ import {
   setCharacterRevision,
 } from '@/lib/character-revision';
 import { normalizeCharacterRecord } from '@/lib/character-version';
-import { getCharactersDir } from '@/lib/data-dir';
-import { readThroughCache } from '@/lib/read-cache';
-import { resolveCharacterFile } from '@/lib/security/paths';
+import {
+  getCharactersDir,
+  readThroughCache,
+  resolveCharacterFile,
+} from '@/lib/storage';
 import { Character } from '@/lib/types';
 
 import type { CharacterSummary } from '../shared';

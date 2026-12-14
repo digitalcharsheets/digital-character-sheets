@@ -2,7 +2,6 @@ import fs from 'node:fs';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { getPartyScenesDir, getQuarantineDir } from '@/lib/data-dir';
 import {
   createPartyScene,
   deletePartyScene,
@@ -13,6 +12,7 @@ import {
   updatePartyScene,
   type PartyRecordV1,
 } from '@/lib/parties';
+import { getPartyScenesDir, getQuarantineDir } from '@/lib/storage';
 
 import { readJson, removeDir, useTempDataDir } from '@tests/support';
 import {

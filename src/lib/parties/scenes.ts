@@ -1,17 +1,6 @@
 import fs from 'node:fs/promises';
 
 import { quarantineFile } from '@/lib/characters';
-import { getPartySceneFile, getPartyScenesDir } from '@/lib/data-dir';
-import { withSheetLock } from '@/lib/data-lock';
-import {
-  isMemberId,
-  isSceneId,
-  isScenePrimitiveId,
-  isSceneTokenId,
-  newSceneId,
-} from '@/lib/entity-ids';
-import { writeJsonAtomic } from '@/lib/fs-atomic';
-import { readThroughCache } from '@/lib/read-cache';
 import {
   asPayload,
   DEFAULT_BACKGROUND,
@@ -44,7 +33,21 @@ import {
   type SceneTokenKind,
   type SceneTokenSize,
 } from '@/lib/scene';
-import { isSafeId } from '@/lib/security/paths';
+import {
+  getPartySceneFile,
+  getPartyScenesDir,
+  isSafeId,
+  readThroughCache,
+  withSheetLock,
+  writeJsonAtomic,
+} from '@/lib/storage';
+import {
+  isMemberId,
+  isSceneId,
+  isScenePrimitiveId,
+  isSceneTokenId,
+  newSceneId,
+} from '@/lib/storage/shared';
 
 import { requireGm } from './access';
 import { jsonByteLength, SCENE_LIMITS } from './limits';

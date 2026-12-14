@@ -4,9 +4,9 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { instanceConfigSchema } from '@/lib/config';
-import { getMailPreviewDir } from '@/lib/data-dir';
 import { getMailRuntimeConfig } from '@/lib/mail/config';
 import { createMailTransport } from '@/lib/mail/transport';
+import { getMailPreviewDir } from '@/lib/storage';
 
 import { removeDir, useTempDataDir } from '@tests/support';
 

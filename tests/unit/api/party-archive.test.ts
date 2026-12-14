@@ -16,8 +16,8 @@ import {
   PATCH as partyPatch,
 } from '@/app/api/parties/[id]/route';
 import { GET as partiesGet } from '@/app/api/parties/route';
-import { getPartyDir, getPartyTrashDir } from '@/lib/data-dir';
 import { createParty, readPartyRecord } from '@/lib/parties';
+import { getPartyDir, getPartyTrashDir } from '@/lib/storage';
 
 import { removeDir, useTempDataDir } from '@tests/support';
 import { cookieFor, register } from '@tests/support/character-flows';

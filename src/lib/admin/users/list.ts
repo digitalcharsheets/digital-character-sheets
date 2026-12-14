@@ -1,6 +1,7 @@
 import path from 'path';
 
-import { getCharactersDir } from '../../data-dir';
+import { getCharactersDir } from '@/lib/storage';
+
 import { scanUserRecords } from '../../user-schema';
 import { countCharacterFiles, listDeletedAccounts } from '../internal';
 import { computeStats } from '../stats';

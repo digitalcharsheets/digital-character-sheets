@@ -5,7 +5,8 @@ import path from 'node:path';
 
 import nodemailer from 'nodemailer';
 
-import { getMailPreviewDir } from '../data-dir';
+import { getMailPreviewDir } from '@/lib/storage';
+
 import { normalizeEmail } from './address';
 import type { MailRuntimeConfig } from './config';
 

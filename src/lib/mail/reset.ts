@@ -1,4 +1,5 @@
-import { withDataLock } from '../data-lock';
+import { withDataLock } from '@/lib/storage';
+
 import { normalizeLogin } from '../ids';
 import { hashPasswordAsync, passwordPolicyError } from '../security/password';
 import { revokeAllSessionsForUser } from '../security/sessions';

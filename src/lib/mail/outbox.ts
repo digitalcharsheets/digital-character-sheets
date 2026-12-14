@@ -12,8 +12,9 @@ import {
   getMailSendingDir,
   getMailSentDir,
   getMailStateFile,
-} from '../data-dir';
-import { writeJsonAtomic } from '../fs-atomic';
+  writeJsonAtomic,
+} from '@/lib/storage';
+
 import { isUid } from '../ids';
 import { normalizeEmail } from './address';
 

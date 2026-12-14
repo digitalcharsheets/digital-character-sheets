@@ -12,9 +12,13 @@ import {
   saveCharacterToServer,
   updateCharacterOnServer,
 } from '@/lib/characters';
-import { getCharactersDir, getDataDir, getUserFile } from '@/lib/data-dir';
-import { writeJsonAtomic } from '@/lib/fs-atomic';
 import { getAccountUsage } from '@/lib/quotas';
+import {
+  getCharactersDir,
+  getDataDir,
+  getUserFile,
+  writeJsonAtomic,
+} from '@/lib/storage';
 import { writeStoredUser } from '@/lib/user-schema';
 
 import {

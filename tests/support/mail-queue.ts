@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { getMailOutboxDir } from '@/lib/data-dir';
+import { getMailOutboxDir } from '@/lib/storage';
 
 import { readJson } from './data-dir';
 

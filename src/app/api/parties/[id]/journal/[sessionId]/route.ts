@@ -1,4 +1,3 @@
-import { isSessionId } from '@/lib/entity-ids';
 import {
   deleteSession,
   handleDocDelete,
@@ -6,6 +5,7 @@ import {
   updateSession,
   type DocItemOptions,
 } from '@/lib/parties';
+import { isSessionId } from '@/lib/storage/shared';
 
 type Params = { id: string; sessionId: string };
 

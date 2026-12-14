@@ -1,6 +1,6 @@
 import polygonClipping from 'polygon-clipping';
 
-import { newScenePrimitiveId } from '@/lib/entity-ids';
+import { newScenePrimitiveId } from '@/lib/storage/shared';
 
 import { SCENE_LIMITS } from '../limits';
 import type {

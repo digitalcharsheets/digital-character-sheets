@@ -2,9 +2,12 @@ import crypto from 'crypto';
 import fs from 'fs/promises';
 import path from 'path';
 
-import { getTwoFactorChallengesFile } from '../data-dir';
-import { withDataLock } from '../data-lock';
-import { writeJsonAtomic } from '../fs-atomic';
+import {
+  getTwoFactorChallengesFile,
+  withDataLock,
+  writeJsonAtomic,
+} from '@/lib/storage';
+
 import {
   buildCookieHeader,
   getSessionSecret,

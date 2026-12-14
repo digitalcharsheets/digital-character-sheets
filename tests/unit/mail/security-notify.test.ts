@@ -3,9 +3,9 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { getMailOutboxDir } from '@/lib/data-dir';
 import { newUid } from '@/lib/ids';
 import { notifySecurityEvent } from '@/lib/mail/security-notify';
+import { getMailOutboxDir } from '@/lib/storage';
 import type { StoredUser } from '@/lib/user-schema';
 
 import { readJson, removeDir, useTempDataDir } from '@tests/support';

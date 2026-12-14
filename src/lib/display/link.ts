@@ -1,7 +1,5 @@
 import crypto from 'node:crypto';
 
-import { withSheetLock } from '@/lib/data-lock';
-import { crockfordFromDigest } from '@/lib/entity-ids';
 import {
   hashesEqual,
   listPartyRecords,
@@ -13,6 +11,8 @@ import {
   type PartyRecordV1,
 } from '@/lib/parties';
 import { getSessionSecret } from '@/lib/session';
+import { withSheetLock } from '@/lib/storage';
+import { crockfordFromDigest } from '@/lib/storage/shared';
 import { readStoredUser } from '@/lib/user-schema';
 
 import {

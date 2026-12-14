@@ -5,9 +5,9 @@ import { describe, expect, it } from 'vitest';
 
 import { POST as confirmRoute } from '@/app/api/auth/email/verify/confirm/route';
 import { POST as requestRoute } from '@/app/api/auth/email/verify/request/route';
-import { getEmailIndexFile, getMailOutboxDir } from '@/lib/data-dir';
 import { getStoredUser } from '@/lib/identity';
 import { issueEmailToken } from '@/lib/mail/tokens';
+import { getEmailIndexFile, getMailOutboxDir } from '@/lib/storage';
 import { writeStoredUser } from '@/lib/user-schema';
 
 import { readJson, sessionHeaders } from '@tests/support';

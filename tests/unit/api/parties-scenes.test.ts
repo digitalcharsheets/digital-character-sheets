@@ -12,8 +12,8 @@ import {
   GET as scenesGet,
   POST as scenesPost,
 } from '@/app/api/parties/[id]/scenes/route';
-import { getPartySceneFile } from '@/lib/data-dir';
 import { readPartyRecord, updateParty } from '@/lib/parties';
+import { getPartySceneFile } from '@/lib/storage';
 
 import { removeDir, useTempDataDir } from '@tests/support';
 import { json, jsonRequest, req } from '@tests/support/http';

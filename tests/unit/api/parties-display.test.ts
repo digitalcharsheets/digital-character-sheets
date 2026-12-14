@@ -8,9 +8,9 @@ import {
   GET as displayGet,
   POST as displayPost,
 } from '@/app/api/parties/[id]/display/route';
-import { getPartyFile } from '@/lib/data-dir';
 import { normalizeDisplayToken, resolvePartyDisplay } from '@/lib/display';
 import { updateParty } from '@/lib/parties';
+import { getPartyFile } from '@/lib/storage';
 
 import { removeDir, useTempDataDir } from '@tests/support';
 import { json, req } from '@tests/support/http';

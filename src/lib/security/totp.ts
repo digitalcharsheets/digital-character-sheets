@@ -2,7 +2,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { getDataDir, getTotpKeyFile } from '../data-dir';
+import { getDataDir, getTotpKeyFile } from '@/lib/storage';
+
 import { safeStringEqual } from './timing';
 
 /**

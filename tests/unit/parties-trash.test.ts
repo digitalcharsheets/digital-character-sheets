@@ -3,10 +3,10 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { getPartyDir, getPartyFile, getPartyTrashDir } from '@/lib/data-dir';
-import { newPartyId } from '@/lib/entity-ids';
 import { newUid } from '@/lib/ids';
 import { archiveParty, deleteParty, readPartyRecord } from '@/lib/parties';
+import { getPartyDir, getPartyFile, getPartyTrashDir } from '@/lib/storage';
+import { newPartyId } from '@/lib/storage/shared';
 import {
   cleanupExpiredTrash,
   createPartyTrashMeta,

@@ -2,9 +2,9 @@ import { NextResponse } from 'next/server';
 
 import { requireAdminSudo } from '@/lib/admin-auth';
 import { jsonError } from '@/lib/api/respond';
-import { withDataLock } from '@/lib/data-lock';
 import { getStoredUser } from '@/lib/identity';
 import { normalizeEmail } from '@/lib/mail';
+import { withDataLock } from '@/lib/storage';
 import { writeStoredUser } from '@/lib/user-schema';
 
 /** Сбросить статус `bounced` после смены/починки адреса (только админ). */

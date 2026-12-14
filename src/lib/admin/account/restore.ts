@@ -6,10 +6,14 @@ import {
   findReservedLogin,
   removeAccountReservation,
 } from '@/lib/identity';
+import {
+  clearReadCache,
+  getCharactersDir,
+  getUserDir,
+  withDataLock,
+} from '@/lib/storage';
 
 import type { AdminActionResponse } from '../../admin-types';
-import { getCharactersDir, getUserDir } from '../../data-dir';
-import { withDataLock } from '../../data-lock';
 import { isUid, normalizeLogin } from '../../ids';
 import {
   claimEmailInIndex,
@@ -18,7 +22,6 @@ import {
   readEmailIndexForUpdate,
   writeEmailIndex,
 } from '../../mail';
-import { clearReadCache } from '../../read-cache';
 import { isTrashExpired, moveFileOrDir } from '../../trash';
 import {
   readLoginIndexForUpdate,

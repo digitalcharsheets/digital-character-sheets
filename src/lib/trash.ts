@@ -3,6 +3,7 @@ import type { Dirent } from 'node:fs';
 import path from 'path';
 
 import {
+  clearReadCache,
   getAccountTrashDir,
   getHistoryFile,
   getPartyTrashDir,
@@ -10,13 +11,14 @@ import {
   getTrashMetaFile,
   getUserDir,
   getUsersDir,
-} from './data-dir';
-import { withDataLock } from './data-lock';
-import { isPartyId } from './entity-ids';
-import { writeJsonAtomic } from './fs-atomic';
+  invalidateCachedFile,
+  isSafeId,
+  withDataLock,
+  writeJsonAtomic,
+} from '@/lib/storage';
+import { isPartyId } from '@/lib/storage/shared';
+
 import { isUid } from './ids';
-import { clearReadCache, invalidateCachedFile } from './read-cache';
-import { isSafeId } from './security/paths';
 
 /**
  * ─── LANDMARK: TRASH ────────────────────────────────────────────────────────

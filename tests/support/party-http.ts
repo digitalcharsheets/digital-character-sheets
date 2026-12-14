@@ -15,7 +15,7 @@ import { expect } from 'vitest';
 import { POST as archiveRoute } from '@/app/api/parties/[id]/archive/route';
 import { POST as restoreRoute } from '@/app/api/parties/[id]/restore/route';
 import { DELETE as partyDelete } from '@/app/api/parties/[id]/route';
-import { getPartyDir, getPartyTrashDir } from '@/lib/data-dir';
+import { getPartyDir, getPartyTrashDir } from '@/lib/storage';
 
 import { cookieFor, register } from './character-flows';
 import { req } from './http';

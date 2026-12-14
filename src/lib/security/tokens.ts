@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 
-import { getRecoveryTokensFile } from '../data-dir';
-import { withDataLock } from '../data-lock';
+import { getRecoveryTokensFile, withDataLock } from '@/lib/storage';
+
 import { isUid } from '../ids';
 import {
   pruneTokenMap,

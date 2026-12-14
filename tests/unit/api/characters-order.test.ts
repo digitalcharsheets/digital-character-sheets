@@ -10,9 +10,9 @@ import {
 } from '@/app/api/characters/route';
 import { listGameModules } from '@/games/registry';
 import { applyCharacterOrder, normalizeCharacterOrder } from '@/lib/characters';
-import { getCharactersDir } from '@/lib/data-dir';
 import { getStoredUser } from '@/lib/identity';
 import { resetAuthRateLimits } from '@/lib/security/rate-limit';
+import { getCharactersDir } from '@/lib/storage';
 
 import {
   makeCharacter,

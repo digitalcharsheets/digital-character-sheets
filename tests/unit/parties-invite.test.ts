@@ -2,7 +2,6 @@ import fs from 'fs';
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { getPartyFile } from '@/lib/data-dir';
 import { newUid } from '@/lib/ids';
 import {
   findPartyByInviteCode,
@@ -16,6 +15,7 @@ import {
   revokeInvite,
   updateParty,
 } from '@/lib/parties';
+import { getPartyFile } from '@/lib/storage';
 
 import {
   INVITE_TEST_DAY,

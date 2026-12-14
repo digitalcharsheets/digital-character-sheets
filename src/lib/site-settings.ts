@@ -3,8 +3,7 @@ import path from 'node:path';
 
 import { z } from 'zod';
 
-import { getDataDir } from '@/lib/data-dir';
-import { writeJsonAtomic } from '@/lib/fs-atomic';
+import { getDataDir, writeJsonAtomic } from '@/lib/storage';
 
 /**
  * ─── LANDMARK: SITE SETTINGS ────────────────────────────────────────────────

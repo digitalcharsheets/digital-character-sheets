@@ -3,7 +3,6 @@ import fs from 'node:fs';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { getEmailTokensFile } from '@/lib/data-dir';
 import { newUid } from '@/lib/ids';
 import {
   consumeEmailToken,
@@ -14,6 +13,7 @@ import {
   pruneEmailTokens,
   revokeEmailTokensForUser,
 } from '@/lib/mail/tokens';
+import { getEmailTokensFile } from '@/lib/storage';
 
 import { readJson, removeDir, useTempDataDir } from '@tests/support';
 

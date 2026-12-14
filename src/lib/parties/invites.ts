@@ -1,5 +1,5 @@
-import { withDataLock } from '@/lib/data-lock';
-import { newMemberId } from '@/lib/entity-ids';
+import { withDataLock } from '@/lib/storage';
+import { newMemberId } from '@/lib/storage/shared';
 
 import { getPartyForMember, requireGm } from './access';
 /**

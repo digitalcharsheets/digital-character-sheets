@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { saveCharacterToServer } from '@/lib/characters';
-import { newGrantId } from '@/lib/entity-ids';
 import {
   buildPartyRoster,
   updateParty,
   type PartyRecordV1,
 } from '@/lib/parties';
 import { DEFAULT_SHARE_PERMISSIONS } from '@/lib/share-permissions';
+import { newGrantId } from '@/lib/storage/shared';
 
 import { makeCharacter, removeDir, useTempDataDir } from '@tests/support';
 import { register } from '@tests/support/character-flows';

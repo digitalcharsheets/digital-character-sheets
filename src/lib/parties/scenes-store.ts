@@ -1,10 +1,6 @@
 import fs from 'node:fs/promises';
 
 import { quarantineFile } from '@/lib/characters';
-import { getPartySceneFile, getPartyScenesDir } from '@/lib/data-dir';
-import { isSceneId } from '@/lib/entity-ids';
-import { writeJsonAtomic } from '@/lib/fs-atomic';
-import { readThroughCache } from '@/lib/read-cache';
 import {
   isRecord,
   normalizeSceneRecord,
@@ -12,6 +8,13 @@ import {
   SCENE_SCHEMA_VERSION,
   type SceneRecord,
 } from '@/lib/scene';
+import {
+  getPartySceneFile,
+  getPartyScenesDir,
+  readThroughCache,
+  writeJsonAtomic,
+} from '@/lib/storage';
+import { isSceneId } from '@/lib/storage/shared';
 
 import { jsonByteLength, SCENE_LIMITS } from './limits';
 import { memberIdsOf } from './scenes-policy';

@@ -8,7 +8,6 @@ import {
   sudoFailureResponse,
 } from '@/lib/api/sudo';
 import { getInstanceConfig } from '@/lib/config';
-import { withDataLock } from '@/lib/data-lock';
 import { getStoredUser } from '@/lib/identity';
 import {
   enqueueMail,
@@ -31,6 +30,7 @@ import {
 import { requireSudo } from '@/lib/security/require-sudo';
 import { clearSudo } from '@/lib/security/sudo';
 import { getActiveSession } from '@/lib/session';
+import { withDataLock } from '@/lib/storage';
 import { writeStoredUser } from '@/lib/user-schema';
 
 /**

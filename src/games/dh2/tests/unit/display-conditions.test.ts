@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { saveCharacterToServer } from '@/lib/characters';
-import { newGrantId } from '@/lib/entity-ids';
 import {
   createPartyScene,
   readPartyRecord,
@@ -9,6 +8,7 @@ import {
   updatePartyScene,
 } from '@/lib/parties';
 import { DEFAULT_SHARE_PERMISSIONS } from '@/lib/share-permissions';
+import { newGrantId } from '@/lib/storage/shared';
 
 import { makeCharacter, removeDir, useTempDataDir } from '@tests/support';
 import { cookieFor, register } from '@tests/support/character-flows';

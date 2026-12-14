@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { GET as characterPartiesGet } from '@/app/api/characters/[id]/parties/route';
-import { newMemberId } from '@/lib/entity-ids';
 import {
   createParty,
   replaceMemberGrants,
   updateParty,
   type PartyRecordV1,
 } from '@/lib/parties';
+import { newMemberId } from '@/lib/storage/shared';
 
 import {
   makeCharacter,

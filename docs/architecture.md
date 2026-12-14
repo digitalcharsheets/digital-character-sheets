@@ -177,7 +177,7 @@ Next.js route handler
   │  requireModuleAccess()   → role × game catalog visibility
   ▼
 src/lib/* (server-only)
-  │  data-dir.ts, data-lock.ts, fs-atomic.ts,
+  │  storage/ (data-dir, locks, atomic write, read cache),
   │  characters/ (store, history, shares), identity/ (login, account),
   │  game-catalog.ts, module-access.ts
   ▼

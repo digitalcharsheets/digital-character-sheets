@@ -3,9 +3,9 @@ import path from 'path';
 import { resetWriteSeqGuard, revokeSharesForUser } from '@/lib/characters';
 import { addAccountReservation } from '@/lib/identity';
 import { cascadeDeletedAccountParties } from '@/lib/parties';
+import { withDataLock } from '@/lib/storage';
 
 import type { AdminActionResponse } from '../../admin-types';
-import { withDataLock } from '../../data-lock';
 import { isUid, normalizeLogin } from '../../ids';
 import {
   normalizeEmail,

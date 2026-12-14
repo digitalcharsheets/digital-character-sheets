@@ -21,23 +21,19 @@ Second, the kernel is generic: game knowledge belongs to plugins, and the
 plugin gates fail a core file that reaches into a game folder or names a game
 field.
 
-The primitives fall into families: on-disk storage (paths, atomic writes,
-trash), concurrency (locks and the read cache), instance configuration and
+The primitives fall into families: trash, instance configuration and
 environment validation, identifiers and UI routes, HTTP helpers shared by route
 handlers, security foundations (sessions, sudo, CSRF, hashing, rate limits) and
-i18n.
+i18n. The data directory, atomic writes, locks, read cache and entity ids are
+the bottom system [storage](storage.md), which the kernel imports.
 
 ## Current files
 
 | Area | Files | Responsibility |
 | --- | --- | --- |
-| Data directory | [`src/lib/data-dir.ts`](../../src/lib/data-dir.ts) (408 lines) | One path per on-disk object: users, characters, history, archive, trash, indexes, sessions, mail, settings, parties, scenes, quarantine. `DCS_DATA_DIR` or `<cwd>/data`. |
-| Atomic writes | [`src/lib/fs-atomic.ts`](../../src/lib/fs-atomic.ts) (131 lines) | `writeJsonAtomic`: temporary file in the target directory, `fsync`, `rename`, optional single `.bak`, read-cache invalidation, best-effort directory sync. |
-| Locks | [`src/lib/data-lock.ts`](../../src/lib/data-lock.ts) (217 lines) | `withDataLock` — global `mkdir` mutex on `<data-dir>/.lock`; `withSheetLock` — in-process queue per key. |
-| Read cache | [`src/lib/read-cache.ts`](../../src/lib/read-cache.ts) (145 lines) | Parsed-JSON cache: 512 entries, 5-minute TTL, file signature `inode:mtime:size`, write-through invalidation. |
 | Trash | [`src/lib/trash.ts`](../../src/lib/trash.ts) (428 lines) | Three trashed kinds (character, account, party), metadata side files, retention and cleanup. |
 | Config and env | [`src/lib/config.ts`](../../src/lib/config.ts) (271 lines), [`src/lib/env.ts`](../../src/lib/env.ts) (135 lines) | `dcs.config.json` and its env overrides; `DCS_*` schema validated at startup. |
-| Ids and helpers | [`src/lib/ids.ts`](../../src/lib/ids.ts), [`src/lib/entity-ids.ts`](../../src/lib/entity-ids.ts), [`src/lib/crockford.ts`](../../src/lib/crockford.ts), [`src/lib/character-id.ts`](../../src/lib/character-id.ts), [`src/lib/utils.ts`](../../src/lib/utils.ts), [`src/lib/deep-equal.ts`](../../src/lib/deep-equal.ts), [`src/lib/routes.ts`](../../src/lib/routes.ts) | uid and login normalisation, Crockford entity/party/scene ids shared by kernel and domain code, new sheet id, `cn`, structural JSON equality, typed UI route builders. |
+| Ids and helpers | [`src/lib/ids.ts`](../../src/lib/ids.ts), [`src/lib/character-id.ts`](../../src/lib/character-id.ts), [`src/lib/utils.ts`](../../src/lib/utils.ts), [`src/lib/deep-equal.ts`](../../src/lib/deep-equal.ts), [`src/lib/routes.ts`](../../src/lib/routes.ts) | uid and login normalisation, new sheet id, `cn`, structural JSON equality, typed UI route builders. |
 | API helpers | [`src/lib/api/`](../../src/lib/api) (7 files, 408 lines) | Entity tags, response envelopes, rate-limit replies, TOTP/sudo/mail failure mapping and own-account deletion. |
 | Security foundations | [`src/lib/security/`](../../src/lib/security) (22 files, 3,538 lines) | Server-side sessions with `jti`, the 10-minute sudo window, CSRF origin guard, scrypt password/phrase hashing, rate limiting, payload and path validation, tokens, TOTP, CSP. |
 | i18n | [`src/lib/i18n/`](../../src/lib/i18n) (11 files, 4,369 lines) | Typed key catalogue, lazy dictionary loading, `en`/`ru` dictionaries (2,073 and 2,080 lines), interpolation and plurals. |
@@ -90,12 +86,10 @@ consumers stop depending on internal file placement.
 
 ## Consumers
 
-Every other system imports the kernel directly. Parties take the data
-directory, atomic writes, both locks, the read cache and trash helpers;
-identity and auth take sessions, sudo, payload validation and hashing;
-characters take storage, history, shares and trash; mail, admin and transfer
-take the same primitives. At the time of writing 37 files use `withDataLock`,
-23 import `writeJsonAtomic` and 7 use `withSheetLock`.
+Every other system imports the kernel directly. Parties take trash helpers
+(and storage primitives from [storage](storage.md)); identity and auth take
+sessions, sudo, payload validation and hashing; characters take history,
+shares and trash; mail, admin and transfer take the same primitives.
 
 Pages and route handlers consume it too: API routes import the HTTP helpers;
 components share `routes.ts`, `utils.ts`, `deep-equal.ts` and `i18n`.
@@ -128,8 +122,9 @@ components share `routes.ts`, `utils.ts`, `deep-equal.ts` and `i18n`.
   account) and next to integrations (mail, TOTP, sudo).
 - Part of `src/lib/security/` — sessions, recovery, second factors — belongs to
   a future identity subsystem, which blurs the infrastructure/account line.
-- The one-process-per-data-directory requirement is an operating rule, not
-  something the code checks or enforces.
+- The kernel no longer owns the data directory or the write primitives; they
+  moved to [storage](storage.md), which also checks the one-process rule at
+  startup.
 
 ## Related
 

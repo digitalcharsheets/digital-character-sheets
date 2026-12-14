@@ -2,15 +2,6 @@ import path from 'path';
 
 import { describe, expect, it } from 'vitest';
 
-import { getPartiesDir, getPartyDir, getPartyFile } from '@/lib/data-dir';
-import {
-  isGrantId,
-  isMemberId,
-  isPartyId,
-  newGrantId,
-  newMemberId,
-  newPartyId,
-} from '@/lib/entity-ids';
 import { newUid } from '@/lib/ids';
 import {
   createPartyRecord,
@@ -18,6 +9,15 @@ import {
   PartyValidationError,
   type PartyRecordV1,
 } from '@/lib/parties';
+import { getPartiesDir, getPartyDir, getPartyFile } from '@/lib/storage';
+import {
+  isGrantId,
+  isMemberId,
+  isPartyId,
+  newGrantId,
+  newMemberId,
+  newPartyId,
+} from '@/lib/storage/shared';
 
 const NOW = Date.parse('2026-05-12T18:00:00.000Z');
 const NOW_ISO = new Date(NOW).toISOString();

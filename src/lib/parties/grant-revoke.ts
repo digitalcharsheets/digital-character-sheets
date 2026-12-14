@@ -1,4 +1,4 @@
-import { withDataLock } from '@/lib/data-lock';
+import { withDataLock } from '@/lib/storage';
 
 import { findMember } from './access';
 import { listPartyRecords, updateParty } from './store';

@@ -16,14 +16,14 @@ import {
   trashCharacterFromServer,
   unarchiveCharacterFromServer,
 } from '@/lib/characters';
+import { newUid } from '@/lib/ids';
 import {
   getAccountTrashDir,
   getArchiveDir,
   getTrashDir,
   getTrashFile,
   getTrashMetaFile,
-} from '@/lib/data-dir';
-import { newUid } from '@/lib/ids';
+} from '@/lib/storage';
 import {
   cleanupExpiredTrash,
   moveAccountToTrash,

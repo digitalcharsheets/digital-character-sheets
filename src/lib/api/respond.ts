@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 
-import { isSafeId } from '@/lib/security/paths';
 import { getSessionUid } from '@/lib/session';
+import { isSafeId } from '@/lib/storage';
 
 /** API-ответы с приватными данными не кэшируются. */
 export const NO_STORE = { 'Cache-Control': 'no-store' } as const;

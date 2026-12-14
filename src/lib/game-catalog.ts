@@ -11,11 +11,14 @@ import {
   type ModuleStatus,
   type SystemId,
 } from '@/games/types';
+import {
+  getGameCatalogFile,
+  getSettingsDir,
+  readThroughCache,
+  withDataLock,
+  writeJsonAtomic,
+} from '@/lib/storage';
 
-import { getGameCatalogFile, getSettingsDir } from './data-dir';
-import { withDataLock } from './data-lock';
-import { writeJsonAtomic } from './fs-atomic';
-import { readThroughCache } from './read-cache';
 import type { UserRole } from './user-role';
 
 /**

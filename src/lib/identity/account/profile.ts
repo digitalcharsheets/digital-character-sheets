@@ -6,9 +6,8 @@ import {
   readEmailIndexForUpdate,
   writeEmailIndex,
 } from '@/lib/mail';
+import { getUserFile, withDataLock } from '@/lib/storage';
 
-import { getUserFile } from '../../data-dir';
-import { withDataLock } from '../../data-lock';
 import { normalizeLogin } from '../../ids';
 import type { LocalUser } from '../../local-storage';
 import {

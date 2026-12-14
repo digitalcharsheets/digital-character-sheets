@@ -1,8 +1,27 @@
 {
   "//": "Матрица систем проекта. Источник истины для scripts/systems/check.mjs и docs/systems.md.",
   "//format": "paths: точный путь, префикс (оканчивается '/') или glob с '*' в пределах одного сегмента. systems проверяются по порядку: первое совпадение выигрывает.",
-  "enforced": ["kernel", "scene", "display", "parties", "api-contract"],
+  "enforced": [
+    "storage",
+    "kernel",
+    "scene",
+    "display",
+    "parties",
+    "api-contract"
+  ],
   "systems": [
+    {
+      "id": "storage",
+      "title": "Storage",
+      "status": "enforced",
+      "paths": ["src/lib/storage/"],
+      "mayDependOn": [],
+      "publicEntries": [
+        "src/lib/storage/index.ts",
+        "src/lib/storage/shared.ts",
+        "src/lib/storage/client/"
+      ]
+    },
     {
       "id": "kernel",
       "title": "Kernel",
@@ -11,10 +30,6 @@
         "src/lib/api/",
         "src/lib/security/",
         "src/lib/i18n/",
-        "src/lib/data-dir.ts",
-        "src/lib/fs-atomic.ts",
-        "src/lib/data-lock.ts",
-        "src/lib/read-cache.ts",
         "src/lib/trash.ts",
         "src/lib/config.ts",
         "src/lib/ids.ts",
@@ -24,11 +39,9 @@
         "src/lib/deep-equal.ts",
         "src/lib/session.ts",
         "src/lib/user-schema.ts",
-        "src/lib/entity-ids.ts",
-        "src/lib/crockford.ts",
         "src/lib/user-role.ts"
       ],
-      "mayDependOn": ["games"],
+      "mayDependOn": ["storage", "games"],
       "publicEntries": ["*"]
     },
     {
@@ -36,7 +49,7 @@
       "title": "Scene",
       "status": "enforced",
       "paths": ["src/lib/scene/", "src/components/scene/"],
-      "mayDependOn": ["kernel", "ui-kit"],
+      "mayDependOn": ["storage", "kernel", "ui-kit"],
       "publicEntries": ["src/lib/scene/index.ts", "src/components/scene/"]
     },
     {
@@ -44,7 +57,14 @@
       "title": "Display",
       "status": "enforced",
       "paths": ["src/lib/display/", "src/components/display/"],
-      "mayDependOn": ["kernel", "scene", "parties", "ui-kit", "games"],
+      "mayDependOn": [
+        "storage",
+        "kernel",
+        "scene",
+        "parties",
+        "ui-kit",
+        "games"
+      ],
       "publicEntries": ["src/lib/display/index.ts", "src/components/display/"]
     },
     {
@@ -56,7 +76,14 @@
         "src/components/parties/",
         "src/components/tables/"
       ],
-      "mayDependOn": ["kernel", "scene", "characters", "games", "ui-kit"],
+      "mayDependOn": [
+        "storage",
+        "kernel",
+        "scene",
+        "characters",
+        "games",
+        "ui-kit"
+      ],
       "publicEntries": ["src/lib/parties/index.ts", "src/lib/parties/shared.ts"]
     },
     {
@@ -100,7 +127,7 @@
         "src/components/sheets/",
         "src/context/characters/"
       ],
-      "mayDependOn": ["kernel", "ui-kit", "games"],
+      "mayDependOn": ["storage", "kernel", "ui-kit", "games"],
       "publicEntries": [
         "src/lib/characters/index.ts",
         "src/lib/characters/shared.ts"
@@ -117,7 +144,14 @@
         "src/lib/totp-service.ts",
         "src/lib/email-otp-service.ts"
       ],
-      "mayDependOn": ["kernel", "mail", "characters", "parties", "compliance"],
+      "mayDependOn": [
+        "storage",
+        "kernel",
+        "mail",
+        "characters",
+        "parties",
+        "compliance"
+      ],
       "publicEntries": ["src/lib/identity/index.ts"]
     },
     {
@@ -132,6 +166,7 @@
         "src/app/admin/"
       ],
       "mayDependOn": [
+        "storage",
         "kernel",
         "identity",
         "games",
@@ -147,7 +182,7 @@
       "title": "Mail",
       "status": "enforced",
       "paths": ["src/lib/mail/"],
-      "mayDependOn": ["kernel"],
+      "mayDependOn": ["storage", "kernel"],
       "publicEntries": ["src/lib/mail/index.ts"]
     },
     {
@@ -155,7 +190,7 @@
       "title": "Compliance",
       "status": "documented",
       "paths": ["src/lib/legal/", "scripts/legal/"],
-      "mayDependOn": ["kernel"],
+      "mayDependOn": ["storage", "kernel"],
       "publicEntries": ["*"]
     },
     {
@@ -171,6 +206,7 @@
         "src/components/transfer/"
       ],
       "mayDependOn": [
+        "storage",
         "kernel",
         "characters",
         "parties",

@@ -1,5 +1,9 @@
 import path from 'path';
 
+import { isSafeId, MAX_SAFE_ID_LENGTH } from './shared';
+
+export { isSafeId, MAX_SAFE_ID_LENGTH };
+
 /**
  * ─── LANDMARK: PATH SAFETY ──────────────────────────────────────────────────
  * id листа приходит из URL (`/api/characters/[id]`), а попадает в путь
@@ -16,22 +20,6 @@ import path from 'path';
  * Функции возвращают `null`/`false` вместо исключений: роут должен ответить
  * `400`, а не `500`, и до файловой системы дойти не должен.
  */
-
-/** Разрешённые символы id: буквы, цифры, `_`, `-`. */
-const SAFE_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
-
-export const MAX_SAFE_ID_LENGTH = 64;
-
-/**
- * Безопасен ли id для использования как имя файла.
- * `path.basename` — вторая, независимая от regex проверка: если шаблон
- * когда-нибудь ослабят, `..` и разделители всё равно отсекутся.
- */
-export function isSafeId(value: unknown): value is string {
-  if (typeof value !== 'string') return false;
-  if (!SAFE_ID_RE.test(value)) return false;
-  return path.basename(value) === value;
-}
 
 /**
  * Собрать путь `<baseDir>/<fileName>` и убедиться, что он не выходит из

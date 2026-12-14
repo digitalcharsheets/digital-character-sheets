@@ -1,4 +1,3 @@
-import { isNoteId } from '@/lib/entity-ids';
 import {
   deleteNote,
   handleDocDelete,
@@ -6,6 +5,7 @@ import {
   updateNote,
   type DocItemOptions,
 } from '@/lib/parties';
+import { isNoteId } from '@/lib/storage/shared';
 
 type Params = { id: string; docId: string };
 

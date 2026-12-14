@@ -2,7 +2,6 @@ import fs from 'node:fs';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { getEmailOtpFile } from '@/lib/data-dir';
 import { newUid } from '@/lib/ids';
 import {
   EMAIL_OTP_TTL_MS,
@@ -10,6 +9,7 @@ import {
   revokeEmailOtpCode,
   verifyEmailOtpCode,
 } from '@/lib/security/email-otp-store';
+import { getEmailOtpFile } from '@/lib/storage';
 
 import { readJson, removeDir, useTempDataDir } from '@tests/support';
 

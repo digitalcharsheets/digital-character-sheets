@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { getUserDir } from './data-dir';
+import { getUserDir } from '@/lib/storage';
 
 /**
  * ─── LANDMARK: ACCOUNT QUOTAS ───────────────────────────────────────────────

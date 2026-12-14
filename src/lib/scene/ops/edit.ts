@@ -1,4 +1,4 @@
-import { newScenePrimitiveId, newSceneTokenId } from '@/lib/entity-ids';
+import { newScenePrimitiveId, newSceneTokenId } from '@/lib/storage/shared';
 
 import { SCENE_LIMITS } from '../limits';
 import type {

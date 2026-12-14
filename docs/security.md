@@ -73,7 +73,7 @@ src/lib (session, storage, auth)    ← path and format validation
 | --- | --- |
 | Reset another account's password without any proof | Recovery must prove possession of the phrase and hand out a single-use token; `recover/update` accepts only that token ([`src/lib/security/tokens.ts`](../src/lib/security/tokens.ts)) |
 | Guess the recovery phrase word by word | Whole-phrase comparison after normalization; ownership words from sheets are not a factor |
-| Read or overwrite files outside `users/<uid>/characters` (`../user`, absolute ids) | One validator for request ids and one containment check ([`src/lib/security/paths.ts`](../src/lib/security/paths.ts)) |
+| Read or overwrite files outside `users/<uid>/characters` (`../user`, absolute ids) | One validator for request ids and one containment check ([`src/lib/storage/path-safety.ts`](../src/lib/storage/path-safety.ts)) |
 | Offline cracking of a leaked password hash | Salted `scrypt` with a versioned format and `timingSafeEqual` |
 | Online password guessing | Shared limiter per IP + login, `429` with `Retry-After` ([`src/lib/security/rate-limit.ts`](../src/lib/security/rate-limit.ts)) |
 | Account enumeration (login / `exists`) | Identical status and text for «no account» and «wrong password»; existence checks are rate limited |
@@ -125,8 +125,8 @@ src/lib (session, storage, auth)    ← path and format validation
    session secret are data-dir/server-only. A share token is shown once by
    `POST`; `GET` and the data directory expose only its hash.
 7. **Writes are atomic and profile mutations are locked.**
-   [`writeJsonAtomic`](../src/lib/fs-atomic.ts) and `withDataLock`
-   ([`src/lib/data-lock.ts`](../src/lib/data-lock.ts)) keep truncated JSON and
+   [`writeJsonAtomic`](../src/lib/storage/fs-atomic.ts) and `withDataLock`
+   ([`src/lib/storage/data-lock.ts`](../src/lib/storage/data-lock.ts)) keep truncated JSON and
    lost index entries out of the data directory.
 8. **A share link is read-only and revocable.** It never grants writes, never
    exposes `userId`, and stops working on revoke, expiry, blocked/deleted owner,

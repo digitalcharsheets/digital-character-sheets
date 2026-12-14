@@ -11,8 +11,8 @@ import {
   readHistory,
 } from '@/lib/characters';
 import type { HistoryChange, HistorySummary } from '@/lib/characters/shared';
-import { getHistoryFile } from '@/lib/data-dir';
 import { newUid } from '@/lib/ids';
+import { getHistoryFile } from '@/lib/storage';
 
 import { removeDir, useTempDataDir } from '@tests/support';
 

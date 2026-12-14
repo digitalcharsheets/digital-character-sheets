@@ -1,4 +1,3 @@
-import { isPartyId } from '@/lib/entity-ids';
 import {
   getPartyForMember,
   getPartyScene,
@@ -16,6 +15,7 @@ import {
   type PortableTable,
   type PortableTableSource,
 } from '@/lib/portable-table';
+import { isPartyId } from '@/lib/storage/shared';
 
 /**
  * ─── LANDMARK: PARTY EXPORT ────────────────────────────────────────────────

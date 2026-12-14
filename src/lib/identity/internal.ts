@@ -1,7 +1,7 @@
 import { normalizeEmail, readEmailIndexForUpdate } from '@/lib/mail';
+import { withDataLock } from '@/lib/storage';
 
 import { isEmailReserved, isLoginReserved } from '../account-reservations';
-import { withDataLock } from '../data-lock';
 import { defaultDisplayName, newUid } from '../ids';
 import type { LocalUser } from '../local-storage';
 import { hashRecoveryPhraseAsync } from '../security/phrase';

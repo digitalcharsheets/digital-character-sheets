@@ -10,8 +10,8 @@ import {
   readHistory,
   saveCharacterToServer,
 } from '@/lib/characters';
-import { writeJsonAtomic } from '@/lib/fs-atomic';
 import { newUid } from '@/lib/ids';
+import { writeJsonAtomic } from '@/lib/storage';
 
 import {
   makeCharacter,

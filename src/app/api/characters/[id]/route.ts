@@ -16,9 +16,9 @@ import {
   type WriteToken,
 } from '@/lib/characters';
 import { QuotaExceededError } from '@/lib/quotas';
-import { isSafeId } from '@/lib/security/paths';
 import { readJsonObject } from '@/lib/security/payload';
 import { getSessionUid } from '@/lib/session';
+import { isSafeId } from '@/lib/storage';
 import type { Character } from '@/lib/types';
 
 /**

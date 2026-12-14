@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { withDataLock, withSheetLock } from '@/lib/data-lock';
+import { withDataLock, withSheetLock } from '@/lib/storage';
 
 import { removeDir, useTempDataDir } from '@tests/support';
 

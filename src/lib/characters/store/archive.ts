@@ -1,15 +1,15 @@
 import fs from 'fs/promises';
 import path from 'path';
 
+import { enforceCharacterQuota } from '@/lib/quotas';
+import { revokeShareForCharacter } from '@/lib/shares';
 import {
   getArchiveDir,
   getArchiveFile,
   getCharactersDir,
-} from '@/lib/data-dir';
-import { withDataLock } from '@/lib/data-lock';
-import { enforceCharacterQuota } from '@/lib/quotas';
-import { resolveCharacterFile } from '@/lib/security/paths';
-import { revokeShareForCharacter } from '@/lib/shares';
+  resolveCharacterFile,
+  withDataLock,
+} from '@/lib/storage';
 import { moveFileOrDir } from '@/lib/trash';
 import { Character } from '@/lib/types';
 

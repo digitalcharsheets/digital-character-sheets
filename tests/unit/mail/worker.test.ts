@@ -4,13 +4,13 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { instanceConfigSchema } from '@/lib/config';
-import { getMailOutboxDir, getMailSendingDir } from '@/lib/data-dir';
 import { getStoredUser } from '@/lib/identity';
 import { newUid } from '@/lib/ids';
 import { getMailRuntimeConfig } from '@/lib/mail/config';
 import { enqueueMail, type EnqueueMailInput } from '@/lib/mail/outbox';
 import { processMailQueue } from '@/lib/mail/worker';
 import { resetSiteSettingsCache } from '@/lib/site-settings';
+import { getMailOutboxDir, getMailSendingDir } from '@/lib/storage';
 import { writeStoredUser, type StoredUser } from '@/lib/user-schema';
 
 import { removeDir, useTempDataDir } from '@tests/support';

@@ -2,9 +2,8 @@ import crypto from 'crypto';
 import fs from 'fs/promises';
 import path from 'path';
 
-import { getEmailOtpFile } from '../data-dir';
-import { withDataLock } from '../data-lock';
-import { writeJsonAtomic } from '../fs-atomic';
+import { getEmailOtpFile, withDataLock, writeJsonAtomic } from '@/lib/storage';
+
 import { getSessionSecret } from '../session';
 
 /**

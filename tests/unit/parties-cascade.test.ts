@@ -13,10 +13,10 @@ import {
   trashCharacterFromServer,
   unarchiveCharacterFromServer,
 } from '@/lib/characters';
-import { getPartyDir, getPartyTrashDir } from '@/lib/data-dir';
 import { deleteUserAccount, registerUser } from '@/lib/identity';
 import { newUid } from '@/lib/ids';
 import { readPartyRecord, replaceMemberGrants } from '@/lib/parties';
+import { getPartyDir, getPartyTrashDir } from '@/lib/storage';
 
 import {
   makeCharacter,

@@ -8,8 +8,8 @@ import {
   saveCharacterToServer,
   updateCharacterOnServer,
 } from '@/lib/characters';
-import { getHistoryFile } from '@/lib/data-dir';
 import { newUid } from '@/lib/ids';
+import { getHistoryFile } from '@/lib/storage';
 import type { Character } from '@/lib/types';
 
 import {

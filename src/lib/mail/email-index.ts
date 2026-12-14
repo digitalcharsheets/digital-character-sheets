@@ -1,10 +1,13 @@
 import fs from 'fs/promises';
 import path from 'path';
 
-import { getEmailIndexFile } from '../data-dir';
-import { writeJsonAtomic } from '../fs-atomic';
+import {
+  getEmailIndexFile,
+  readThroughCache,
+  writeJsonAtomic,
+} from '@/lib/storage';
+
 import { isUid } from '../ids';
-import { readThroughCache } from '../read-cache';
 import { scanUserRecords } from '../user-schema';
 import { normalizeEmail } from './address';
 

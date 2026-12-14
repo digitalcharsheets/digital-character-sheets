@@ -2,8 +2,13 @@ import crypto from 'crypto';
 import fs from 'fs/promises';
 import path from 'path';
 
-import { getHistoryFile } from './data-dir';
-import { withDataLock } from './data-lock';
+import {
+  getHistoryFile,
+  invalidateCachedFile,
+  readThroughCache,
+  withDataLock,
+} from '@/lib/storage';
+
 import {
   emptyHistorySummary,
   HISTORY_DEFAULT_MAX_BYTES,
@@ -18,7 +23,6 @@ import {
   type HistoryTruncationMarker,
 } from './history-types';
 import { isUid } from './ids';
-import { invalidateCachedFile, readThroughCache } from './read-cache';
 
 /**
  * ─── LANDMARK: CHARACTER HISTORY STORE ──────────────────────────────────────

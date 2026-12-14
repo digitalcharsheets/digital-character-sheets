@@ -4,9 +4,9 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { POST as removeRoute } from '@/app/api/auth/email/remove/route';
-import { getEmailIndexFile, getMailOutboxDir } from '@/lib/data-dir';
 import { getStoredUser } from '@/lib/identity';
 import { enqueueMail } from '@/lib/mail/outbox';
+import { getEmailIndexFile, getMailOutboxDir } from '@/lib/storage';
 import { writeStoredUser } from '@/lib/user-schema';
 
 import { readJson, sessionHeaders } from '@tests/support';

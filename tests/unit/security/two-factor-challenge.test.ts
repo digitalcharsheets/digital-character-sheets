@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { getTwoFactorChallengesFile } from '@/lib/data-dir';
 import { newUid } from '@/lib/ids';
 import {
   clearTwoFactorCookieHeader,
@@ -8,6 +7,7 @@ import {
   createTwoFactorChallenge,
   readTwoFactorChallenge,
 } from '@/lib/security/two-factor-challenge';
+import { getTwoFactorChallengesFile } from '@/lib/storage';
 
 import { readJson, removeDir, useTempDataDir } from '@tests/support';
 

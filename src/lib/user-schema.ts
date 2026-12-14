@@ -1,9 +1,16 @@
 import fs from 'fs/promises';
 import type { Dirent } from 'node:fs';
 
-import { getUserDir, getUserFile, getUsersDir } from './data-dir';
-import { withDataLock } from './data-lock';
-import { writeJsonAtomic } from './fs-atomic';
+import {
+  getUserDir,
+  getUserFile,
+  getUsersDir,
+  isSafeId,
+  readThroughCache,
+  withDataLock,
+  writeJsonAtomic,
+} from '@/lib/storage';
+
 import {
   defaultDisplayName,
   isUid,
@@ -11,8 +18,6 @@ import {
   normalizeLogin,
 } from './ids';
 import { parseLanguage, type Language } from './language';
-import { readThroughCache } from './read-cache';
-import { isSafeId } from './security/paths';
 import { isUserRole, type UserRole } from './user-role';
 
 /**

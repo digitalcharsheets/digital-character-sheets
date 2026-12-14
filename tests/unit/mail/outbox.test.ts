@@ -4,15 +4,6 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import {
-  getMailEventsFile,
-  getMailFailedDir,
-  getMailKeysDir,
-  getMailOutboxDir,
-  getMailPreviewDir,
-  getMailSendingDir,
-  getMailSentDir,
-} from '@/lib/data-dir';
 import { newUid } from '@/lib/ids';
 import {
   claimNextMail,
@@ -24,6 +15,15 @@ import {
   recoverStaleSending,
   type EnqueueMailInput,
 } from '@/lib/mail/outbox';
+import {
+  getMailEventsFile,
+  getMailFailedDir,
+  getMailKeysDir,
+  getMailOutboxDir,
+  getMailPreviewDir,
+  getMailSendingDir,
+  getMailSentDir,
+} from '@/lib/storage';
 
 import { readJson, removeDir, useTempDataDir } from '@tests/support';
 

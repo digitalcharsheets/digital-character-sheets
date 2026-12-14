@@ -11,9 +11,9 @@
  */
 
 import { saveCharacterToServer } from '@/lib/characters';
-import { newMemberId } from '@/lib/entity-ids';
 import { newUid } from '@/lib/ids';
 import { createParty, updateParty, type PartyRecordV1 } from '@/lib/parties';
+import { newMemberId } from '@/lib/storage/shared';
 
 import { makeCharacter, pluginIds } from './fixtures';
 

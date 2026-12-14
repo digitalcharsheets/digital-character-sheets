@@ -3,7 +3,7 @@ import fsp from 'node:fs/promises';
 import { isIP } from 'node:net';
 import path from 'node:path';
 
-import { getDataDir, getRateLimitStateFile } from '../data-dir';
+import { getDataDir, getRateLimitStateFile } from '@/lib/storage';
 
 /**
  * ─── LANDMARK: RATE LIMIT ───────────────────────────────────────────────────

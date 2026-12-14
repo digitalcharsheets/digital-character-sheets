@@ -1,12 +1,11 @@
 import { resolveCharacterSystemId } from '@/games/character-system';
 import { getCharacterFromServer } from '@/lib/characters';
-import { withDataLock } from '@/lib/data-lock';
-import { newGrantId } from '@/lib/entity-ids';
-import { isSafeId } from '@/lib/security/paths';
 import {
   parseSharePermissions,
   type SharePermissions,
 } from '@/lib/share-permissions';
+import { isSafeId, withDataLock } from '@/lib/storage';
+import { newGrantId } from '@/lib/storage/shared';
 
 import { findMember, getPartyForMember, requireGm } from './access';
 import { PARTY_LIMITS } from './limits';

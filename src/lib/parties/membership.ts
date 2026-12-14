@@ -1,4 +1,4 @@
-import { isMemberId } from '@/lib/entity-ids';
+import { isMemberId } from '@/lib/storage/shared';
 
 import { getPartyForMember, requireGm } from './access';
 import type { PartyRecordV1 } from './record';

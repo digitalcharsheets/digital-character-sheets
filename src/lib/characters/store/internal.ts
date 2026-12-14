@@ -1,7 +1,7 @@
 import fs from 'fs/promises';
 import path from 'path';
 
-import { getUserDir } from '@/lib/data-dir';
+import { getUserDir } from '@/lib/storage';
 
 // Каталог пользователя создаётся при первой записи: профиль и листы
 // появляются в одном месте.

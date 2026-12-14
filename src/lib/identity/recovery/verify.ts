@@ -1,4 +1,5 @@
-import { withDataLock } from '../../data-lock';
+import { withDataLock } from '@/lib/storage';
+
 import type { LocalUser } from '../../local-storage';
 import {
   hashRecoveryPhraseAsync,

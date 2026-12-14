@@ -3,11 +3,14 @@ import type { Dirent } from 'node:fs';
 import path from 'path';
 
 import { normalizeEmail } from '@/lib/mail';
+import {
+  getAccountReservationsFile,
+  getAccountTrashDir,
+  readJsonThroughCache,
+  writeJsonAtomic,
+} from '@/lib/storage';
 
-import { getAccountReservationsFile, getAccountTrashDir } from './data-dir';
-import { writeJsonAtomic } from './fs-atomic';
 import { isUid, normalizeLogin } from './ids';
-import { readJsonThroughCache } from './read-cache';
 import type { AccountTrashMeta } from './trash';
 import type { StoredUser } from './user-schema';
 

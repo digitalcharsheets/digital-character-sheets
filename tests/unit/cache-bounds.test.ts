@@ -16,7 +16,7 @@ import {
   saveCharacterToServer,
 } from '@/lib/characters';
 import { newUid } from '@/lib/ids';
-import { clearReadCache, readJsonThroughCache } from '@/lib/read-cache';
+import { clearReadCache, readJsonThroughCache } from '@/lib/storage';
 
 import { makeCharacter, removeDir, useTempDataDir } from '@tests/support';
 

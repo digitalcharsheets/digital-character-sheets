@@ -1,11 +1,10 @@
 import { findReservedLogin, isEmailReserved } from '@/lib/identity';
+import { getCharactersDir, withDataLock } from '@/lib/storage';
 
 import type {
   AdminActionResponse,
   AdminUserUpdatePatch,
 } from '../../admin-types';
-import { getCharactersDir } from '../../data-dir';
-import { withDataLock } from '../../data-lock';
 import type { StoredUser } from '../../identity';
 import { isUid, normalizeLogin } from '../../ids';
 import {

@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { withDataLock } from '@/lib/data-lock';
 import { newUid } from '@/lib/ids';
 import {
   PARTY_LIMITS,
@@ -10,6 +9,7 @@ import {
   updateParty,
   type PartyRecordV1,
 } from '@/lib/parties';
+import { withDataLock } from '@/lib/storage';
 
 import { removeDir, useTempDataDir } from '@tests/support';
 import {

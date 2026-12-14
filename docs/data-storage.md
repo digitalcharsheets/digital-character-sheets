@@ -830,7 +830,7 @@ lock, at most about once per second.
   directory (Windows, some FUSE mounts) skip it instead of failing a write that
   already happened. Readers see either the old complete file or the new complete
   file. If `rename` fails with `EXDEV`, the helper falls back to a direct write
-  (documented in `src/lib/fs-atomic.ts`). The file is written as compact JSON
+  (documented in `src/lib/storage/fs-atomic.ts`). The file is written as compact JSON
   (no indentation): the schema and fields are unchanged, old pretty-printed
   files are still read, and the user-facing export stays pretty.
 - **Backups** — sheets, `user.json` and `index/logins.json` are written with
@@ -849,6 +849,11 @@ lock, at most about once per second.
 - **Stale-write guard** — the client sends `__page`/`__seq` with sheet updates;
   the server drops writes that arrive out of order. This state is in memory and
   is not persisted.
+- **One process** — startup takes `<data-dir>/.instance.lock` with the PID and
+  refuses to run when another live process holds the directory; locks and the
+  read cache are correct only with one Node process per data directory. The
+  guard, the stale-lock rules and the ownership table are in
+  [storage.md](storage.md).
 
 ## Broken sheets and quarantine
 
@@ -966,6 +971,7 @@ regular user flow; see [api.md](api.md) for its current status.
 
 - [architecture.md](architecture.md) — auth/session and startup checks
 - [admin.md](admin.md) — profile normalization and admin operations
-- [`src/lib/data-dir.ts`](../src/lib/data-dir.ts),
+- [`src/lib/storage/data-dir.ts`](../src/lib/storage/data-dir.ts),
+  [`src/lib/storage/`](../src/lib/storage),
   [`src/lib/characters/store/`](../src/lib/characters/store),
   [`src/lib/user-schema.ts`](../src/lib/user-schema.ts)

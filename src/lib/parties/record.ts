@@ -1,3 +1,11 @@
+import { isUid } from '@/lib/ids';
+import {
+  DEFAULT_SHARE_PERMISSIONS,
+  normalizeSharePermissions,
+  parseSharePermissions,
+  type SharePermissions,
+} from '@/lib/share-permissions';
+import { isSafeId } from '@/lib/storage';
 import {
   isGrantId,
   isMemberId,
@@ -6,15 +14,7 @@ import {
   isSceneTokenId,
   newMemberId,
   newPartyId,
-} from '@/lib/entity-ids';
-import { isUid } from '@/lib/ids';
-import { isSafeId } from '@/lib/security/paths';
-import {
-  DEFAULT_SHARE_PERMISSIONS,
-  normalizeSharePermissions,
-  parseSharePermissions,
-  type SharePermissions,
-} from '@/lib/share-permissions';
+} from '@/lib/storage/shared';
 
 import {
   isInviteHash,

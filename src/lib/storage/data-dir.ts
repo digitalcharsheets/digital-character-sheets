@@ -1,7 +1,7 @@
 import path from 'path';
 
 import { isPartyId, isSceneId } from './entity-ids';
-import { isSafeId, resolveInside } from './security/paths';
+import { isSafeId, resolveInside } from './path-safety';
 
 /**
  * Каталог, в котором лежат аккаунты и листы персонажей.

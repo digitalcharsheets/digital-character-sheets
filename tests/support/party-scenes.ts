@@ -6,7 +6,6 @@
  * (модель/лимиты и жизненный цикл) не копировали один и тот же стол.
  */
 
-import { getPartySceneFile } from '@/lib/data-dir';
 import { newUid } from '@/lib/ids';
 import {
   createPartyScene,
@@ -14,6 +13,7 @@ import {
   readPartyRecord,
   type PartyRecordV1,
 } from '@/lib/parties';
+import { getPartySceneFile } from '@/lib/storage';
 
 import { createPartyWithPlayer } from './party-fixtures';
 

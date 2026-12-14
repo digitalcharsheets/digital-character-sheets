@@ -3,8 +3,6 @@ import fs from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { saveCharacterToServer } from '@/lib/characters';
-import { getPartyFile } from '@/lib/data-dir';
-import { newGrantId } from '@/lib/entity-ids';
 import {
   createPartyScene,
   getPartyScene,
@@ -13,6 +11,8 @@ import {
   updatePartyScene,
 } from '@/lib/parties';
 import { DEFAULT_SHARE_PERMISSIONS } from '@/lib/share-permissions';
+import { getPartyFile } from '@/lib/storage';
+import { newGrantId } from '@/lib/storage/shared';
 
 import { makeCharacter, removeDir, useTempDataDir } from '@tests/support';
 import { cookieFor } from '@tests/support/character-flows';

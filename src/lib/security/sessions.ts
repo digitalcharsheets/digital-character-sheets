@@ -2,10 +2,12 @@ import crypto from 'crypto';
 import fs from 'fs/promises';
 import path from 'path';
 
-import { getSessionsFile } from '../data-dir';
-import { withDataLock } from '../data-lock';
-import { writeJsonAtomic } from '../fs-atomic';
-import { readJsonThroughCache } from '../read-cache';
+import {
+  getSessionsFile,
+  readJsonThroughCache,
+  withDataLock,
+  writeJsonAtomic,
+} from '@/lib/storage';
 
 /**
  * ─── LANDMARK: SERVER-SIDE SESSIONS ─────────────────────────────────────────

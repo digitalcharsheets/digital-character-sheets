@@ -2,7 +2,8 @@ import crypto from 'crypto';
 import fs from 'fs/promises';
 import path from 'path';
 
-import { getDataDir, getSessionSecretFile } from './data-dir';
+import { getDataDir, getSessionSecretFile } from '@/lib/storage';
+
 import {
   createSessionRecord,
   isSessionActive,

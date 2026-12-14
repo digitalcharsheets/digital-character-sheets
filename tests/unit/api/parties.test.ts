@@ -12,8 +12,8 @@ import {
   GET as partiesGet,
   POST as partiesPost,
 } from '@/app/api/parties/route';
-import { getDataDir } from '@/lib/data-dir';
 import { createParty, readPartyRecord, updateParty } from '@/lib/parties';
+import { getDataDir } from '@/lib/storage';
 
 import { removeDir, useTempDataDir } from '@tests/support';
 import { cookieFor, register } from '@tests/support/character-flows';

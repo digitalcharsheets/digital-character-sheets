@@ -4,14 +4,14 @@ import path from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { POST as notesPost } from '@/app/api/parties/[id]/notes/route';
-import { getPartyNotesFile } from '@/lib/data-dir';
-import { newNoteId } from '@/lib/entity-ids';
 import {
   createParty,
   PARTY_LIMITS,
   readPartyRecord,
   updateParty,
 } from '@/lib/parties';
+import { getPartyNotesFile } from '@/lib/storage';
+import { newNoteId } from '@/lib/storage/shared';
 
 import { removeDir, useTempDataDir } from '@tests/support';
 import { cookieFor, register } from '@tests/support/character-flows';

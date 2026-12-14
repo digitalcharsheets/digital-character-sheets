@@ -1,7 +1,7 @@
 import { cascadeDeletedAccountParties } from '@/lib/parties';
+import { withDataLock } from '@/lib/storage';
 
 import { resetWriteSeqGuard, revokeSharesForUser } from '../../characters';
-import { withDataLock } from '../../data-lock';
 import { isUid } from '../../ids';
 import { markConsentsErased } from '../../legal/consents';
 import { revokeEmailOtpCode } from '../../security/email-otp-store';

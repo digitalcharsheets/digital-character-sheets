@@ -1,5 +1,6 @@
+import { withDataLock } from '@/lib/storage';
+
 import { isLoginReserved } from '../../account-reservations';
-import { withDataLock } from '../../data-lock';
 import { normalizeLogin } from '../../ids';
 import { getMailRuntimeConfig } from '../../mail';
 import {

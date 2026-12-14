@@ -18,14 +18,17 @@ import {
   stampCharacterRevision,
 } from '@/lib/character-revision';
 import { normalizeCharacterRecord } from '@/lib/character-version';
-import { getCharactersDir } from '@/lib/data-dir';
-import { withDataLock, withSheetLock } from '@/lib/data-lock';
-import { writeJsonAtomic } from '@/lib/fs-atomic';
 import { diffCharacterRecords } from '@/lib/history-diff';
 import { isUid } from '@/lib/ids';
 import { enforceCharacterQuota } from '@/lib/quotas';
-import { resolveCharacterFile } from '@/lib/security/paths';
 import { revokeShareForCharacter } from '@/lib/shares';
+import {
+  getCharactersDir,
+  resolveCharacterFile,
+  withDataLock,
+  withSheetLock,
+  writeJsonAtomic,
+} from '@/lib/storage';
 import { Character } from '@/lib/types';
 
 import type { WriteToken } from '../shared';

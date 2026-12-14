@@ -19,7 +19,8 @@ is in [architecture.md](architecture.md); this page says what the folders mean.
 
 | System | Responsibility | Current entry points | May depend on | Status |
 | --- | --- | --- | --- | --- |
-| **kernel** | Data directory, atomic JSON writes, locks, read cache, trash, config, ids, routes, API helpers, security foundations, i18n | `src/lib/{data-dir,fs-atomic,data-lock,read-cache,trash,config,ids,routes,utils}.ts`, `src/lib/api/`, `src/lib/security/`, `src/lib/i18n/` | plugin contract modules only | enforced |
+| **storage** | Data directory layout, atomic JSON writes, locks, read cache, path safety, entity ids, one-process guard | `@/lib/storage` (`index.ts`), `@/lib/storage/shared`, `src/lib/storage/*` | none | enforced |
+| **kernel** | Trash, config, ids, routes, API helpers, security foundations, i18n | `src/lib/{trash,config,ids,routes,utils}.ts`, `src/lib/api/`, `src/lib/security/`, `src/lib/i18n/` | storage, plugin contract modules | enforced |
 | **ui-kit** | Shared UI primitives (Radix/shadcn), size pairs, kit registry | `@/components/ui/*`, `src/components/ui/kit.registry.ts` | kernel | documented |
 | **games** | Game plugins: manifest, registry, sheet/form/sections, dictionaries, export adapters | `src/games/plugin-api.ts`, `src/games/plugin-host.ts`, `src/games/types.ts`, `src/games/<id>/plugin.json` | plugin API only | documented (plugin gates) |
 | **characters** | Character sheets: storage, schema/versioning, revisions, history, shares, trash, Excel/JSON export | `@/lib/characters` (`index.ts`, client-safe `shared.ts`), `src/context/character-context.tsx` + `src/context/characters/`, `src/components/sheets/` | kernel, ui-kit, games (contract) | enforced |
@@ -49,6 +50,10 @@ transfer), and the rest stay documented.
   systems and their API, never the internals of another system.
 - `components/<system>` may import `lib/<system>`, `kernel` and `ui-kit`; a
   component of one system imports another system only through its public entry.
+- `storage` is the bottom system: it imports nothing (no system and no
+  `node:*` in its client-safe entry), and every system may name it in
+  `mayDependOn`. It owns the data directory, atomic writes, locks, the read
+  cache, path safety and entity ids. The protocol is in [storage.md](storage.md).
 - `lib/<system>` may import `kernel` and the domain dependencies listed above.
   It must not import `@/components`, `@/app`, `next/*` or `node:*` outside the
   kernel (explicit exceptions live in the boundary allowlist).
@@ -106,6 +111,9 @@ of the client-safe entry, so panels stop polling on their own.
   `check-core-imports.mjs` (core never imports a plugin folder),
   `check-core-purity.mjs` (core does not know game ids/fields), plugin layout and
   conformance. The allowlist files carry a reason and a removal deadline.
+- **Storage** — `storage` is below everything; it must stay free of imports
+  into other systems and of domain knowledge. The protocol and the ownership
+  table are in [storage.md](storage.md).
 - **Core systems** — `npm run systems:check` (`scripts/systems/check.mjs`)
   reads `scripts/systems/systems.json` (paths, `mayDependOn`, `publicEntries`)
   and fails on a forbidden import, a deep import into another system, a cycle
@@ -127,6 +135,7 @@ name is filled in as the team grows.
 
 | System | Owner (role) | Wave |
 | --- | --- | --- |
+| storage | core maintainer (to be named) | shipped |
 | kernel | core maintainer (to be named) | shipped |
 | ui-kit | UI maintainer (to be named) | — |
 | games | games maintainer (to be named) | — |
@@ -170,10 +179,10 @@ name is filled in as the team grows.
 
 ## Enforcement snapshot (2026-12-13)
 
-Ten systems are `enforced` today: `kernel`, `scene`, `display`, `parties`,
-`characters`, `identity`, `mail`, `admin`, `transfer` and `api-contract`. Four
-are `documented` and keep their status in wave 3: `ui-kit`, `games`,
-`compliance` and `engineering-meta`.
+Eleven systems are `enforced` today: `storage`, `kernel`, `scene`, `display`,
+`parties`, `characters`, `identity`, `mail`, `admin`, `transfer` and
+`api-contract`. Four stay `documented`: `ui-kit`, `games`, `compliance` and
+`engineering-meta`.
 
 The project-wide allowlist is **empty**. Every violation found so far is fixed:
 `parties`, `display`, `characters`, `identity` and `mail` have no entries, the
@@ -184,7 +193,10 @@ ratchet ceilings that may only shrink.
 ## Related
 
 - [architecture.md](architecture.md) — stack, layout, request flow, client state.
-- [system/kernel.md](system/kernel.md) — storage, locks, reads and the API layer.
+- [storage.md](storage.md) — the write protocol, ownership, locks, instance guard
+  and backup policy.
+- [system/storage.md](system/storage.md) — the storage system contract.
+- [system/kernel.md](system/kernel.md) — trash, config, security, ids and the API layer.
 - [system/parties.md](system/parties.md) — tables, grants, invites and scenes.
 - [system/scene.md](system/scene.md) — the scene document and the renderer.
 - [system/display.md](system/display.md) — the public screen and its policy.

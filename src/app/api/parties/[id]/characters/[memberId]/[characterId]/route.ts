@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
 
 import { jsonError, NO_STORE } from '@/lib/api/respond';
-import { isMemberId } from '@/lib/entity-ids';
 import { readPartyCharacter, withPartyContext } from '@/lib/parties';
-import { isSafeId } from '@/lib/security/paths';
+import { isSafeId } from '@/lib/storage';
+import { isMemberId } from '@/lib/storage/shared';
 
 /**
  * ─── LANDMARK: GET /api/parties/[id]/characters/[memberId]/[characterId] ──

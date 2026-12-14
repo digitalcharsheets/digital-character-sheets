@@ -1,4 +1,5 @@
-import { withDataLock } from '../../data-lock';
+import { withDataLock } from '@/lib/storage';
+
 import {
   hashRecoveryPhraseAsync,
   isRecoveryPhraseHash,

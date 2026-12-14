@@ -1,19 +1,19 @@
 import fs from 'fs/promises';
 
 import { deleteCharacterHistory } from '@/lib/character-history';
+import { enforceCharacterQuota } from '@/lib/quotas';
+import { revokeShareForCharacter } from '@/lib/shares';
 import {
   getArchiveFile,
   getCharactersDir,
   getTrashDir,
   getTrashFile,
   getTrashMetaFile,
-} from '@/lib/data-dir';
-import { withDataLock } from '@/lib/data-lock';
-import { writeJsonAtomic } from '@/lib/fs-atomic';
-import { enforceCharacterQuota } from '@/lib/quotas';
-import { invalidateCachedFile } from '@/lib/read-cache';
-import { resolveCharacterFile } from '@/lib/security/paths';
-import { revokeShareForCharacter } from '@/lib/shares';
+  invalidateCachedFile,
+  resolveCharacterFile,
+  withDataLock,
+  writeJsonAtomic,
+} from '@/lib/storage';
 import {
   createCharacterTrashMeta,
   isTrashExpired,

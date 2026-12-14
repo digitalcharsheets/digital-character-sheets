@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 
-import { getEmailTokensFile } from '../data-dir';
-import { withDataLock } from '../data-lock';
+import { getEmailTokensFile, withDataLock } from '@/lib/storage';
+
 import { isUid } from '../ids';
 import {
   pruneTokenMap,

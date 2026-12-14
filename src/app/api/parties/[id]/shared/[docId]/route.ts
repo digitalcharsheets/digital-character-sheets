@@ -1,4 +1,3 @@
-import { isSharedId } from '@/lib/entity-ids';
 import {
   deleteShared,
   handleDocDelete,
@@ -6,6 +5,7 @@ import {
   updateShared,
   type DocItemOptions,
 } from '@/lib/parties';
+import { isSharedId } from '@/lib/storage/shared';
 
 type Params = { id: string; docId: string };
 

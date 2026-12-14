@@ -11,9 +11,9 @@ import {
   pruneEmailTokens,
   rebuildEmailIndex,
 } from '@/lib/mail';
+import { getDataDir, holdInstanceLock, InstanceLockError } from '@/lib/storage';
 
 import { ensureServiceAdmin, type ServiceAdminReport } from './admin-bootstrap';
-import { getDataDir } from './data-dir';
 import {
   hashLegacyRecoveryPhrases,
   type HashLegacyPhrasesReport,
@@ -128,6 +128,19 @@ function logAdminReport(report: ServiceAdminReport): void {
 export async function runStartupMaintenance(
   options: { force?: boolean } = {},
 ): Promise<StartupReport> {
+  // Один процесс на data-dir: локи и кэш чтения координаты внутри процесса,
+  // второй экземпляр на одном каталоге писал бы по устаревшим снимкам.
+  // Занятый каталог — отказ стартовать, а не тихая работа поверх соседа.
+  try {
+    await holdInstanceLock();
+  } catch (error) {
+    if (error instanceof InstanceLockError) {
+      console.error(`[dcs] ${error.message}`);
+      process.exit(1);
+    }
+    throw error;
+  }
+
   const dataDir = getDataDir();
   if (!options.force && cachedReport && cachedDataDir === dataDir) {
     return cachedReport;

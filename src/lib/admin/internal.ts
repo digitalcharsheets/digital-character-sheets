@@ -2,8 +2,9 @@ import fs from 'fs/promises';
 import type { Dirent } from 'node:fs';
 import path from 'path';
 
+import { getAccountTrashDir, getUserDir } from '@/lib/storage';
+
 import type { AdminActionResponse } from '../admin-types';
-import { getAccountTrashDir, getUserDir } from '../data-dir';
 import { isUid } from '../ids';
 import { readTrashMeta, type AccountTrashMeta } from '../trash';
 import {

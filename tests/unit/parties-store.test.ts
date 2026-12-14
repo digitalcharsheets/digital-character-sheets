@@ -3,13 +3,6 @@ import path from 'path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import {
-  getDataDir,
-  getPartiesDir,
-  getPartyDir,
-  getPartyFile,
-} from '@/lib/data-dir';
-import { newMemberId, newPartyId } from '@/lib/entity-ids';
 import { newUid } from '@/lib/ids';
 import {
   assertPartyDirFits,
@@ -22,6 +15,13 @@ import {
   updateParty,
   type PartyRecordV1,
 } from '@/lib/parties';
+import {
+  getDataDir,
+  getPartiesDir,
+  getPartyDir,
+  getPartyFile,
+} from '@/lib/storage';
+import { newMemberId, newPartyId } from '@/lib/storage/shared';
 
 import { readJson, removeDir, useTempDataDir } from '@tests/support';
 

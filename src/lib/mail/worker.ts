@@ -1,4 +1,5 @@
-import { withDataLock } from '../data-lock';
+import { withDataLock } from '@/lib/storage';
+
 import { EMAIL_OTP_TTL_MS } from '../security/email-otp-store';
 import { readSiteSettingsCached } from '../site-settings';
 import {

@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { writeJsonAtomic } from '../fs-atomic';
+import { writeJsonAtomic } from '@/lib/storage';
 
 /**
  * ─── LANDMARK: TOKEN FILE ───────────────────────────────────────────────────

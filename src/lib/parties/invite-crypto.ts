@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 
-import { crockfordFromDigest, randomCrockford } from '@/lib/entity-ids';
 import { getSessionSecret } from '@/lib/session';
+import { crockfordFromDigest, randomCrockford } from '@/lib/storage/shared';
 
 import { INVITE_CODE_LENGTH, normalizeInviteCode } from './invite-code';
 
