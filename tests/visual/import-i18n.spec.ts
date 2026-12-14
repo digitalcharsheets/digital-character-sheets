@@ -1,12 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
-import {
-  dismissWelcome,
-  firstSystemId,
-  openApp,
-  prepare,
-  registerAccount,
-} from './helpers';
+import { firstSystemId, openApp, prepare, registerAccount } from './helpers';
 
 /**
  * Импорт: ошибки приходят из парсера машинным reason-кодом, а текст — из
@@ -40,15 +34,24 @@ function legacyEnvelope(overrides: {
   };
 }
 
+type ImportAccount = 'canonical' | 'worker' | 'tables' | 'empty';
+
 async function openImportDialog(
   page: Page,
   context: BrowserContext,
   language: 'en' | 'ru',
+  account: ImportAccount,
 ): Promise<void> {
-  await prepare(context, { account: 'canonical', language });
+  // Импорт ограничен 5 запросами в минуту на IP+uid: серия отказных конвертов
+  // на одном аккаунте упиралась бы в 429 вместо ожидаемой ошибки формата,
+  // поэтому сценарии разведены по разным аккаунтам.
+  await prepare(context, { account, language });
   await openApp(page, '/');
-  // Canonical пуст: закрываем первый вход, чтобы был диалог импорта.
-  await dismissWelcome(page);
+  // У пустого аккаунта сначала показывается первый вход — закрываем его.
+  const welcome = page.getByTestId('welcome-dismiss');
+  if (await welcome.isVisible().catch(() => false)) {
+    await welcome.click();
+  }
   await page
     .getByRole('button', { name: /Import Character|Импорт персонажа/ })
     .click();
@@ -104,7 +107,12 @@ test.describe('импорт: переводы ошибок', () => {
     ['ru', 'Неизвестный файл: ожидался экспорт Digital Character Sheets.'],
   ] as const) {
     test(`неизвестный формат (${lang})`, async ({ page, context }) => {
-      await openImportDialog(page, context, lang);
+      await openImportDialog(
+        page,
+        context,
+        lang,
+        lang === 'en' ? 'canonical' : 'worker',
+      );
       await uploadFile(page, 'bad.json', []);
 
       await expect(
@@ -130,7 +138,12 @@ test.describe('импорт: переводы ошибок', () => {
       page,
       context,
     }) => {
-      await openImportDialog(page, context, lang);
+      await openImportDialog(
+        page,
+        context,
+        lang,
+        lang === 'en' ? 'tables' : 'empty',
+      );
       await uploadFile(
         page,
         'legacy-app-4.1.json',
@@ -157,7 +170,12 @@ test.describe('импорт: переводы ошибок', () => {
     ],
   ] as const) {
     test(`старый экспорт: версия 4.1 (${lang})`, async ({ page, context }) => {
-      await openImportDialog(page, context, lang);
+      await openImportDialog(
+        page,
+        context,
+        lang,
+        lang === 'en' ? 'canonical' : 'worker',
+      );
       await uploadFile(
         page,
         'unsupported-version-4.1.json',
@@ -177,7 +195,7 @@ test.describe('импорт: переводы ошибок', () => {
     page,
     context,
   }) => {
-    await openImportDialog(page, context, 'en');
+    await openImportDialog(page, context, 'en', 'tables');
     await uploadFile(
       page,
       'invalid.json',

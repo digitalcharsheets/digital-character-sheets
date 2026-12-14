@@ -557,8 +557,20 @@ test.describe('единый режим правки DH2', { tag: '@plugin:dh2' }
       await expect(toggle).toHaveAttribute('aria-pressed', 'true');
       await expect(spent).toHaveValue('7300');
 
-      // «Не сохранять»: значение не уходит на сервер и откатывается.
-      await spent.fill('7400');
+      // «Остаться» оставляет черновик: выходим с сохранением — 7300 на диске.
+      await leaveEditMode(page, 'save');
+      await expect
+        .poll(async () => (await readCharacter(page, id))?.totalExpSpent)
+        .toBe(7300);
+
+      // «Не сохранять»: новое значение не уходит на сервер и откатывается.
+      await startEditing(page);
+      const spentDiscard = page
+        .locator('#progression-section:visible')
+        .first()
+        .locator('input[type="number"]')
+        .nth(1);
+      await spentDiscard.fill('7400');
       await leaveEditMode(page, 'discard');
       await expect(toggle).toHaveAttribute('aria-pressed', 'false');
       await openApp(page, sheetPath(id));
@@ -567,8 +579,8 @@ test.describe('единый режим правки DH2', { tag: '@plugin:dh2' }
           .locator('#progression-section:visible')
           .first()
           .getByTestId('total-exp-spent-value'),
-      ).toHaveText('7200');
-      expect((await readCharacter(page, id))?.totalExpSpent).toBe(7200);
+      ).toHaveText('7300');
+      expect((await readCharacter(page, id))?.totalExpSpent).toBe(7300);
 
       // «Сохранить»: значение уходит PUT и переживает reload.
       await startEditing(page);

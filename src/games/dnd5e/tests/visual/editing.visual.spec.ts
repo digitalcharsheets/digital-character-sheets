@@ -273,15 +273,26 @@ test.describe(
         await expect(toggle).toHaveAttribute('aria-pressed', 'true');
         await expect(xp).toHaveValue('23200');
 
-        // «Не сохранять»: значение не уходит на сервер и откатывается.
-        await xp.fill('23300');
+        // «Остаться» оставляет черновик: выходим с сохранением — 23200.
+        await leaveEditMode(page, 'save');
+        await expect
+          .poll(async () => (await readCharacter(page, id))?.experiencePoints)
+          .toBe(23200);
+
+        // «Не сохранять»: новое значение не уходит на сервер и откатывается.
+        await startEditing(page);
+        const xpDiscard = page
+          .locator('#progression-section:visible')
+          .first()
+          .getByRole('textbox');
+        await xpDiscard.fill('23300');
         await leaveEditMode(page, 'discard');
         await expect(toggle).toHaveAttribute('aria-pressed', 'false');
         await openApp(page, sheetPath(id));
         await expect(
           page.locator('#progression-section:visible').first(),
-        ).toContainText('23100');
-        expect((await readCharacter(page, id))?.experiencePoints).toBe(23100);
+        ).toContainText('23200');
+        expect((await readCharacter(page, id))?.experiencePoints).toBe(23200);
 
         // «Сохранить»: значение уходит PUT и переживает reload.
         await startEditing(page);
@@ -348,9 +359,24 @@ test.describe(
         await expect(dialog).toHaveCount(0);
         await expect(toggle).toHaveAttribute('aria-pressed', 'true');
 
+        // «Остаться» оставляет черновик: выходим с сохранением — 9 на сервере.
+        await leaveEditMode(page, 'save');
+        await expect
+          .poll(async () => {
+            const [saved] = await fetchCharacters(page);
+            return saved?.stats?.strength;
+          })
+          .toBe(9);
+
         // «Не сохранять»: навигация продолжается, правка остаётся открытой,
-        // значение откатывается к серверному.
-        await strength.fill('10');
+        // новое значение откатывается к серверному (9).
+        puts.length = 0;
+        await startEditing(page);
+        const strengthAgain = page
+          .getByTestId('compact-stats-bar')
+          .locator('input[type="number"]')
+          .first();
+        await strengthAgain.fill('10');
         await tapRail();
         await expect(dialog).toBeVisible();
         await dialog
@@ -358,10 +384,10 @@ test.describe(
           .click();
         await expect(dialog).toHaveCount(0);
         await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-        await expect(strength).toHaveValue('8');
+        await expect(strengthAgain).toHaveValue('9');
         expect(puts, '«Не сохранять» не отправляет PUT').toHaveLength(0);
         const [character] = await fetchCharacters(page);
-        expect(character?.stats?.strength).toBe(8);
+        expect(character?.stats?.strength).toBe(9);
 
         await leaveEditMode(page, 'save');
         await expect(toggle).toHaveAttribute('aria-pressed', 'false');

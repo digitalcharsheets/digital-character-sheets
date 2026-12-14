@@ -79,7 +79,10 @@ test.describe('лист D&D — чтение', { tag: '@plugin:dnd5e' }, () => {
         'Add Companion видна в просмотре',
       ).toBeVisible();
       await expect(
-        page.getByRole('button', { name: 'Add Attack', exact: true }),
+        page
+          .locator('#attacks-and-spellcasting-box:visible')
+          .first()
+          .getByRole('button', { name: 'Add Attack', exact: true }),
         'Add Attack видна в просмотре',
       ).toBeVisible();
 

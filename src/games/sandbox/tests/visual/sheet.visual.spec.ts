@@ -474,15 +474,27 @@ test.describe('лист песочницы', { tag: '@plugin:sandbox' }, () => {
       await expect(toggle).toHaveAttribute('aria-pressed', 'true');
       await expect(firstName).toHaveValue('Rope (20 m)');
 
-      // «Не сохранять»: значение не уходит на сервер и откатывается.
-      await firstName.fill('Rope (25 m)');
+      // «Остаться» оставляет черновик: выходим с сохранением — 20 m на диске.
+      await leaveEditMode(page, 'save');
+      await expect
+        .poll(async () => (await readSheet(page, id))?.items?.[0]?.name)
+        .toBe('Rope (20 m)');
+
+      // «Не сохранять»: новое значение не уходит на сервер и откатывается.
+      await startEditing(page);
+      await page
+        .locator('#collection-section:visible')
+        .first()
+        .locator('input[aria-label="Name"]')
+        .first()
+        .fill('Rope (25 m)');
       await leaveEditMode(page, 'discard');
       await expect(toggle).toHaveAttribute('aria-pressed', 'false');
       await page.reload();
       await expect(
         page.locator('[data-testid="sandbox-item-list"] li').first(),
-      ).toContainText('Rope (15 m)');
-      expect((await readSheet(page, id))?.items?.[0]?.name).toBe('Rope (15 m)');
+      ).toContainText('Rope (20 m)');
+      expect((await readSheet(page, id))?.items?.[0]?.name).toBe('Rope (20 m)');
 
       // «Сохранить»: значение уходит PUT и переживает reload.
       await startEditing(page);

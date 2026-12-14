@@ -556,6 +556,13 @@ test.describe(
         await expect(
           displayCard(page, 'Blade A').getByRole('checkbox'),
         ).toBeChecked();
+        // Ждём, пока быстрая правка B дойдёт до сервера: иначе её PUT мог бы
+        // прийти после сохранения правки и вернуть старый флаг A.
+        await expect
+          .poll(
+            async () => (await savedWeapons(page, id))?.melee?.[1]?.equipped,
+          )
+          .toBe(true);
 
         // Вход в правку не должен показать устаревший снимок.
         await startEditing(page);
@@ -565,6 +572,9 @@ test.describe(
 
         // Выключаем A и сохраняем: правка B обязана уцелеть.
         (await editCard(page, 'Blade A')).getByRole('checkbox').click();
+        await expect(
+          editCard(page, 'Blade A').getByRole('checkbox'),
+        ).not.toBeChecked();
         await expect(
           editCard(page, 'Blade B').getByRole('checkbox'),
         ).toBeChecked();
@@ -1122,16 +1132,27 @@ test.describe('единый режим правки DH1', { tag: '@plugin:dh1' }
       await expect(toggle).toHaveAttribute('aria-pressed', 'true');
       await expect(spent).toHaveValue('2300');
 
-      // «Не сохранять»: значение не уходит на сервер, после reload — прежнее.
-      await spent.fill('2400');
+      // «Остаться» оставляет черновик: выходим с сохранением — 2300 на диске.
+      await leaveEditMode(page, 'save');
+      await expect
+        .poll(async () => (await readCharacter(page, id))?.totalExpSpent)
+        .toBe(2300);
+
+      // «Не сохранять»: новое значение не уходит на сервер и откатывается.
+      await startEditing(page);
+      const spentDiscard = page
+        .locator('#progression-section:visible')
+        .first()
+        .locator('#total-exp-edit');
+      await spentDiscard.fill('2400');
       await leaveEditMode(page, 'discard');
       await expect(toggle).toHaveAttribute('aria-pressed', 'false');
       await openApp(page, sheetPath(id));
       const reloaded = page.locator('#progression-section:visible').first();
       await expect(reloaded.getByTestId('total-exp-spent-value')).toHaveText(
-        '2200',
+        '2300',
       );
-      expect((await readCharacter(page, id))?.totalExpSpent).toBe(2200);
+      expect((await readCharacter(page, id))?.totalExpSpent).toBe(2300);
 
       // «Сохранить»: значение уходит PUT и переживает reload.
       await startEditing(page);

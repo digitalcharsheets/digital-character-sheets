@@ -234,8 +234,27 @@ test.describe('Dark Heresy — русская локаль', { tag: '@plugin:dh1
       await expect(toggle).toHaveAttribute('aria-pressed', 'true');
       await expect(spent).toHaveValue('2300');
 
-      // «Не сохранять»: значение не уходит на сервер и откатывается.
-      await spent.fill('2400');
+      // «Остаться» оставляет черновик: выходим с сохранением — 2300 на диске.
+      await leaveEditMode(page, 'save');
+      await expect
+        .poll(
+          async () =>
+            (await fetchCharacters(page)).find(
+              (character) => character.id === id,
+            )?.totalExpSpent,
+        )
+        .toBe(2300);
+      expect(puts.length, '«Сохранить» отправляет PUT').toBeGreaterThan(0);
+
+      // «Не сохранять»: новое значение не уходит на сервер и откатывается.
+      puts.length = 0;
+      await startEditing(page);
+      await openMobileSection(page, 'Опыт', 'progression-section');
+      const spentDiscard = page
+        .locator('#progression-section:visible')
+        .first()
+        .locator('#total-exp-edit');
+      await spentDiscard.fill('2400');
       await leaveEditMode(page, 'discard');
       await expect(toggle).toHaveAttribute('aria-pressed', 'false');
       expect(puts, '«Не сохранять» не отправляет PUT').toHaveLength(0);
@@ -247,7 +266,7 @@ test.describe('Dark Heresy — русская локаль', { tag: '@plugin:dh1
           .locator('#progression-section:visible')
           .first()
           .getByTestId('total-exp-spent-value'),
-      ).toHaveText('2200');
+      ).toHaveText('2300');
 
       // «Сохранить»: значение уходит PUT и переживает reload.
       await startEditing(page);
