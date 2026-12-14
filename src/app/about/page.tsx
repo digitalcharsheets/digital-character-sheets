@@ -12,7 +12,7 @@ import { AboutView } from '@/components/about/about-view';
 export const metadata: Metadata = {
   title: 'About',
   description:
-    'Self-hosted character sheets for tabletop RPGs: stack, license, data storage and credits.',
+    'Self-hosted campaign hub for tabletop RPGs: sheets, GM tables, scenes and a TV screen; stack, license and data storage.',
   alternates: { canonical: '/about' },
 };
 

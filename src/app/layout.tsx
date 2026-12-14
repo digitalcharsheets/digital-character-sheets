@@ -85,7 +85,9 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 
   const siteName = await resolveSiteName();
-  const description = `Character sheets for ${GAME_TITLES.join(', ')}`;
+  const description =
+    `Character sheets, GM tables and a TV screen for ${GAME_TITLES.join(', ')} — ` +
+    'self-hosted, no database.';
 
   /*
     Язык карточки ссылки читается там же, где язык разметки: страница на

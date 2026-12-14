@@ -1,8 +1,13 @@
 # Digital Character Sheets
 
-**Free, open-source (MIT), self-hosted character sheet app for tabletop RPGs.**
+**Free, open-source (MIT), self-hosted campaign hub for tabletop RPGs:
+character sheets, a GM table and a shared TV screen.**
 D&D 5e and Dark Heresy 1e/2e in your browser, on your own server: JSON files on
 disk, no database, no cloud account. English and Russian UI.
+
+A campaign hub for a real table: each player keeps their own sheet, the GM runs
+one table with grants, invites, notes and a session journal, and the TV shows
+the active scene, party vitals and visible enemies.
 
 **[Live demo](https://dcsheets.space/demo)** · [Quick start](#quick-start) ·
 [Documentation](docs/README.md)
@@ -24,6 +29,10 @@ disk, no database, no cloud account. English and Russian UI.
   read-only sheets, GM notes, handouts and a session journal. One edition per
   table; the owner archives it read-only or moves it to a 14-day trash. See
   [docs/parties.md](docs/parties.md).
+- **Scenes and a shared TV screen:** vector maps with tokens, per-scene
+  initiative and a full-screen editor; a public read-only display link shows the
+  active scene, party vitals and visible enemies on a TV or tablet without an
+  account. See [docs/parties.md](docs/parties.md).
 - Local accounts with a recovery phrase, password change and account deletion;
   optional TOTP two-factor authentication with QR enrollment and one-time
   backup codes.

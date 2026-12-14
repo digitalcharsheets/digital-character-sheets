@@ -1,6 +1,17 @@
 {
   "name": "digital-character-sheets",
   "version": "0.47.0",
+  "description": "Self-hosted campaign hub for tabletop RPGs: character sheets, GM tables, scenes and a shared TV screen; JSON files, no database.",
+  "keywords": [
+    "ttrpg",
+    "dnd5e",
+    "dark-heresy",
+    "character-sheets",
+    "self-hosted",
+    "virtual-tabletop",
+    "nextjs",
+    "no-database"
+  ],
   "private": true,
   "license": "MIT",
   "author": "OtherSelf and Ruslan Komlev (ThFree)",

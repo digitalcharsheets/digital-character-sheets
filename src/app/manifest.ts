@@ -25,7 +25,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: siteName,
     short_name: 'DCS',
     description:
-      'Self-hosted character sheets for D&D 5e, Dark Heresy and custom systems.',
+      'Self-hosted campaign hub: character sheets, GM tables, scenes and a shared TV screen.',
     start_url: '/',
     scope: '/',
     display: 'standalone',
