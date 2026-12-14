@@ -32,13 +32,15 @@ public entries and one gate, which makes the dependency direction explicit:
 | Read cache | [`src/lib/storage/read-cache.ts`](../../src/lib/storage/read-cache.ts) (145 lines) | Parsed-JSON cache: 512 entries, 5-minute TTL, file signature `inode:mtime:size`, write-through invalidation. |
 | Path safety | [`src/lib/storage/path-safety.ts`](../../src/lib/storage/path-safety.ts) (61 lines) | `isSafeId`, `resolveInside`, `resolveCharacterFile`: a request id cannot leave its directory. |
 | Ids | [`src/lib/storage/entity-ids.ts`](../../src/lib/storage/entity-ids.ts) (160 lines), [`src/lib/storage/crockford.ts`](../../src/lib/storage/crockford.ts) (25 lines) | Crockford entity/party/scene ids and the random body generator shared with the browser. |
+| Revisions | [`src/lib/storage/shared.ts`](../../src/lib/storage/shared.ts) | `parseIfMatch`/`formatIfMatch`/`matchesIfMatch` for the strong validator, `*` and lists; `readRevisionField`/`stampRevision` for a domain's own `rev`/`grantsRev`. |
 | One process | [`src/lib/storage/instance-lock.ts`](../../src/lib/storage/instance-lock.ts) (190 lines) | `<data-dir>/.instance.lock`: PID, stale detection, fail-fast start, release on exit and signals. |
 
 ## Public entry
 
 - `@/lib/storage` — server entry. Consumers import everything server-side from
   it, never from a file inside `src/lib/storage/`.
-- `@/lib/storage/shared` — client-safe entry: entity ids and Crockford.
+- `@/lib/storage/shared` — client-safe entry: entity ids, Crockford, revision
+  helpers.
 
 Both are listed in `scripts/systems/systems.json#systems[storage].publicEntries`,
 so a deep import (`@/lib/storage/data-dir` from another system) fails

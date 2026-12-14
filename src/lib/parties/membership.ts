@@ -1,4 +1,4 @@
-import { isMemberId } from '@/lib/storage/shared';
+import { isMemberId, readRevisionField } from '@/lib/storage/shared';
 
 import { getPartyForMember, requireGm } from './access';
 import type { PartyRecordV1 } from './record';
@@ -49,7 +49,7 @@ function baseWithout(current: PartyRecordV1, memberId: string): PartyRecordV1 {
     members: current.members.filter((member) => member.id !== memberId),
     grants,
     // Гранты изменились вместе с составом: клиенту нужен новый `grantsRev`.
-    grantsRev: current.grantsRev + 1,
+    grantsRev: readRevisionField(current, 'grantsRev') + 1,
   };
 }
 

@@ -1,10 +1,9 @@
 import { NextResponse } from 'next/server';
 
 import { jsonError, NO_STORE, unauthorized } from '@/lib/api/respond';
-import { parseIfMatchHeader } from '@/lib/characters';
 import { readJsonObject } from '@/lib/security/payload';
 import { getSessionUid } from '@/lib/session';
-import { isPartyId } from '@/lib/storage/shared';
+import { isPartyId, parseIfMatch } from '@/lib/storage/shared';
 
 import { getPartyForMember } from './access';
 import { PartyDocsError } from './docs';
@@ -135,7 +134,7 @@ export function parseDocIfMatch(request: Request): DocIfMatchResult {
       ),
     };
   }
-  const parsed = parseIfMatchHeader(header);
+  const parsed = parseIfMatch(header);
   if (!parsed) {
     return {
       ok: false,
@@ -168,7 +167,7 @@ export function parseGrantsIfMatch(
       ),
     };
   }
-  const parsed = parseIfMatchHeader(header);
+  const parsed = parseIfMatch(header);
   if (!parsed) {
     return {
       ok: false,

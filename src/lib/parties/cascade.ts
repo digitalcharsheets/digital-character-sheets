@@ -8,6 +8,7 @@ import {
   invalidateCachedFile,
   writeJsonAtomic,
 } from '@/lib/storage';
+import { readRevisionField } from '@/lib/storage/shared';
 import { createPartyTrashMeta, moveFileOrDir } from '@/lib/trash';
 
 import type { PartyRecordV1 } from './record';
@@ -96,7 +97,9 @@ async function removeMemberFromParty(
         ...current,
         members: current.members.filter((item) => item.id !== member.id),
         grants,
-        grantsRev: grantsChanged ? current.grantsRev + 1 : current.grantsRev,
+        grantsRev: grantsChanged
+          ? readRevisionField(current, 'grantsRev') + 1
+          : current.grantsRev,
       };
     },
     { locked: true },

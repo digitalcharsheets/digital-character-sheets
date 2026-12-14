@@ -1,3 +1,5 @@
+import { formatIfMatch } from '@/lib/storage/shared';
+
 import type { SceneRecord } from './model';
 
 /** Тело PATCH сцены: все поля, которые редактор сохраняет целиком. */
@@ -45,7 +47,7 @@ export function sceneSaveBody(scene: SceneRecord): SceneSaveBody {
  * заголовок без кавычек уже стоил неработающего переноса в папку.
  */
 export function sceneIfMatch(rev: number): string {
-  return `"${rev}"`;
+  return formatIfMatch(rev);
 }
 
 /** Метаданные ответа сервера, которые нужно перенести в черновик. */

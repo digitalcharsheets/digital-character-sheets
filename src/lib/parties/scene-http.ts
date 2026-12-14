@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 
 import { jsonError, NO_STORE } from '@/lib/api/respond';
-import { parseIfMatchHeader } from '@/lib/characters';
 import { readJsonObject } from '@/lib/security/payload';
+import { parseIfMatch } from '@/lib/storage/shared';
 
 import {
   handleCreatedItem,
@@ -154,7 +154,7 @@ function parseSceneIfMatch(request: Request): SceneIfMatchResult {
       ),
     };
   }
-  const parsed = parseIfMatchHeader(header);
+  const parsed = parseIfMatch(header);
   if (!parsed) {
     return {
       ok: false,

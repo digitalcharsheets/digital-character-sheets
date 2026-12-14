@@ -7,40 +7,17 @@ import type { Character } from './types';
  * закрывает «тихую перезапись»: две вкладки больше не затирают правки друг
  * друга, вторая получает `409 rev_mismatch` и текущий лист.
  *
- * Формат заголовка — сильный валидатор `rev` в кавычках (`If-Match: "7"`),
- * как у обычного ETag; `*` означает «лист существует на момент записи».
- * Несколько значений через запятую допустимы: хватает совпадения любого.
+ * Формат заголовка и разбор живут в storage/shared (`parseIfMatch`,
+ * `formatIfMatch`, `matchesIfMatch`): тем же форматом пользуются стол,
+ * документ, гранты и сцена. Здесь остаётся только ошибка конфликта листа;
+ * прежние имена экспортов — реэкспорты до конца волны.
  */
 
-export type IfMatch = { any: true } | { revs: number[] };
-
-/**
- * Разобрать `If-Match`. `null` — заголовок не по формату: роут отвечает
- * `400 invalid_if_match`, а не молча игнорирует защиту.
- */
-export function parseIfMatchHeader(header: string): IfMatch | null {
-  const tokens = header
-    .split(',')
-    .map((token) => token.trim())
-    .filter((token) => token !== '');
-  if (tokens.length === 0) return null;
-  // `*` — самостоятельное значение по RFC 9110; смешивать его с тегами
-  // бессмысленно, поэтому не принимаем.
-  if (tokens.includes('*')) {
-    return tokens.length === 1 ? { any: true } : null;
-  }
-  const revs: number[] = [];
-  for (const token of tokens) {
-    const match = /^"(\d+)"$/.exec(token);
-    if (!match) return null;
-    revs.push(Number(match[1]));
-  }
-  return { revs };
-}
-
-export function matchesIfMatch(value: IfMatch, revision: number): boolean {
-  return 'any' in value ? true : value.revs.includes(revision);
-}
+export {
+  matchesIfMatch,
+  parseIfMatch as parseIfMatchHeader,
+  type IfMatch,
+} from '@/lib/storage/shared';
 
 /** Запись отклонена: версия на диске не совпала с `If-Match`. */
 export class RevisionMismatchError extends Error {

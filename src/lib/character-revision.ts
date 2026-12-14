@@ -1,3 +1,5 @@
+import { readRevisionField, stampRevision } from '@/lib/storage/shared';
+
 /**
  * ─── LANDMARK: CHARACTER REVISION ──────────────────────────────────────────
  * `rev` — серверный счётчик содержимого листа: целое >= 0, растёт на 1 при
@@ -21,11 +23,7 @@ const CHARACTER_REVISION_FIELD = 'rev';
  * формат должен открываться без миграции.
  */
 export function readCharacterRevision(source: unknown): number {
-  if (!source || typeof source !== 'object') return 0;
-  const value = (source as Record<string, unknown>)[CHARACTER_REVISION_FIELD];
-  if (typeof value !== 'number' || !Number.isFinite(value)) return 0;
-  const integer = Math.trunc(value);
-  return integer > 0 ? integer : 0;
+  return readRevisionField(source, CHARACTER_REVISION_FIELD);
 }
 
 /** Поставить конкретное значение (чтение старого файла, инициализация). */
@@ -45,6 +43,11 @@ export function stampCharacterRevision<T extends Record<string, unknown>>(
   character: T,
   baseRevision?: number,
 ): T & { rev: number } {
+  if (baseRevision === undefined) {
+    return stampRevision(character, CHARACTER_REVISION_FIELD) as T & {
+      rev: number;
+    };
+  }
   const base =
     typeof baseRevision === 'number' && Number.isFinite(baseRevision)
       ? Math.max(0, Math.trunc(baseRevision))

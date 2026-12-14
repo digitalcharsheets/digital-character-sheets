@@ -1,3 +1,5 @@
+import { formatIfMatch } from '@/lib/storage/shared';
+
 import { readCharacterRevision } from './character-revision';
 import type { Character } from './types';
 
@@ -27,10 +29,7 @@ export function ifNoneMatchHeaders(
 export function ifMatchHeaders(
   revision: number | undefined,
 ): Record<string, string> {
-  if (typeof revision !== 'number' || !Number.isFinite(revision)) {
-    return { 'If-Match': '*' };
-  }
-  return { 'If-Match': `"${Math.max(0, Math.trunc(revision))}"` };
+  return { 'If-Match': formatIfMatch(revision) };
 }
 
 /**

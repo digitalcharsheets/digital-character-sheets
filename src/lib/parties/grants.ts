@@ -5,7 +5,7 @@ import {
   type SharePermissions,
 } from '@/lib/share-permissions';
 import { isSafeId, withDataLock } from '@/lib/storage';
-import { newGrantId } from '@/lib/storage/shared';
+import { newGrantId, readRevisionField } from '@/lib/storage/shared';
 
 import { findMember, getPartyForMember, requireGm } from './access';
 import { PARTY_LIMITS } from './limits';
@@ -299,7 +299,7 @@ async function replaceActorGrants(
         return {
           ...current,
           grants: [...others, ...nextGrants],
-          grantsRev: current.grantsRev + 1,
+          grantsRev: readRevisionField(current, 'grantsRev') + 1,
         };
       },
       { locked: true, nowMs: input.nowMs },

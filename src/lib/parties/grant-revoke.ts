@@ -1,4 +1,5 @@
 import { withDataLock } from '@/lib/storage';
+import { readRevisionField } from '@/lib/storage/shared';
 
 import { findMember } from './access';
 import { listPartyRecords, updateParty } from './store';
@@ -50,7 +51,7 @@ export async function revokePartyGrantsForCharacter(
         (current) => ({
           ...current,
           grants: next,
-          grantsRev: current.grantsRev + 1,
+          grantsRev: readRevisionField(current, 'grantsRev') + 1,
         }),
         { locked: true },
       );

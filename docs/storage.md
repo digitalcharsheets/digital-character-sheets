@@ -61,13 +61,32 @@ src/lib/storage/
 | Entry | For | Contains |
 | --- | --- | --- |
 | `@/lib/storage` | server code | `data-dir`, atomic writes (JSON and text), locks, read cache, path safety, instance lock, backup manifest |
-| `@/lib/storage/shared` | server and client code | entity ids, Crockford alphabet |
+| `@/lib/storage/shared` | server and client code | entity ids, Crockford alphabet, `If-Match` parser/formatter and revision helpers |
 
 Deep imports from another system fail `npm run systems:check`. A module of
 storage imports its siblings relatively; consumers import an entry.
 
 `shared` must stay free of `node:*` imports: it is bundled into the browser
 for the scene editor, which creates ids before saving.
+
+## Revisions and `If-Match`
+
+Every mutable record carries its own revision field and keeps its own meaning:
+a sheet has `rev`, a table `rev` with a separate `grantsRev` for grants, a
+document and a journal session `rev`, a scene `rev`. Counting and conflict
+behaviour did not change. What is shared is the header and the counters:
+
+- `parseIfMatch(header)` — strong validator `"7"`, `*` or a comma list; weak
+  `W/"7"` and mixed values are rejected (`400 invalid_if_match`);
+- `formatIfMatch(revision)` — `"7"`, or `*` when there is no revision yet;
+- `matchesIfMatch(value, revision)` — does the header accept this revision;
+- `readRevisionField(record, field)` and `stampRevision(record, field)` — read a
+  tag as a finite non-negative integer (anything else is 0, so an old file
+  opens without a migration) and produce the next record with the counter +1.
+
+`character-conflict.ts`, `scene/save-body.ts`, `parties/http.ts` and the table
+store use these helpers; the old character export names stay as re-exports for
+the rest of the wave. A `409 rev_mismatch` / `grants_conflict` is unchanged.
 
 ## Write protocol
 

@@ -11,7 +11,7 @@ import {
   withSheetLock,
   writeJsonAtomic,
 } from '@/lib/storage';
-import { isPartyId } from '@/lib/storage/shared';
+import { isPartyId, readRevisionField } from '@/lib/storage/shared';
 
 import { jsonByteLength, PARTY_LIMITS } from './limits';
 import {
@@ -293,7 +293,7 @@ export async function updateParty(
       ? { ...next, rev: current.rev, updatedAt: current.updatedAt }
       : {
           ...next,
-          rev: current.rev + 1,
+          rev: readRevisionField(current, 'rev') + 1,
           updatedAt: new Date(options.nowMs ?? Date.now()).toISOString(),
         };
     // Последний барьер: в файл уходит только то, что снова проходит
