@@ -76,9 +76,9 @@ export function SceneEditor({
     undo,
     redo,
     saveController,
-    saveNow,
     openViewer,
     openEditor,
+    openPanel,
     backToGallery,
     loadScene,
     mutate,
@@ -268,26 +268,6 @@ export function SceneEditor({
         </span>
         <div className="ml-auto" />
         <div className="flex items-center gap-1">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t('scenes.undo')}
-            disabled={undo.length === 0}
-            onClick={undoEdit}
-          >
-            ↶
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t('scenes.redo')}
-            disabled={redo.length === 0}
-            onClick={redoEdit}
-          >
-            ↷
-          </Button>
           {isTabletScreen ? (
             <Button
               type="button"
@@ -351,6 +331,13 @@ export function SceneEditor({
                 onSelect={setSelection}
                 onViewChange={applyView}
                 memberColors={memberColors}
+                onDuplicateSelection={duplicateSelection}
+                onDeleteSelection={deleteSelection}
+                onMoveSelectionLayer={moveSelectionLayer}
+                onApplySelectionRole={applySelectionRole}
+                onOpenPanel={openPanel}
+                onClearSelection={() => setSelection(null)}
+                onFitView={() => applyView(SCENE_VIEW_DEFAULT)}
               />
             )}
           </div>

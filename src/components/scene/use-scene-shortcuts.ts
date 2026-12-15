@@ -58,7 +58,7 @@ export function useSceneShortcuts({
       // снятием выделения: иначе Esc закроет не то состояние.
       if (
         document.querySelector(
-          '[role="alertdialog"], [data-shape-editor], [data-label-editor], [data-polygon-active="true"]',
+          '[role="alertdialog"], [data-shape-editor], [data-label-editor], [data-polygon-active="true"], [data-scene-context-menu]',
         )
       ) {
         return;

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import { blockingViolations } from './axe';
-import { openScenesTab } from './editor-helpers';
+import { openSceneEditorTab, openScenesTab } from './editor-helpers';
 import {
   expectNoHorizontalOverflow,
   expectNoRawI18nKeys,
@@ -207,6 +207,134 @@ test.describe('редактор сцен', () => {
       await page.keyboard.press('Escape');
       await page.keyboard.press('Escape');
       await expect(page.getByTestId('scene-editor-overlay')).toHaveCount(0);
+    },
+  );
+
+  test(
+    'desktop: контекстное меню и единственная пара Undo/Redo',
+    { tag: ['@fast', '@desktop'] },
+    async ({ page, context }) => {
+      const display = getDisplayParty();
+      test.skip(!display, 'нет посеянной сцены (нужен data-dir)');
+
+      await openSceneEditorTab(page, context, display!.id);
+      // D12: пара Undo/Redo осталась только в тулбаре.
+      await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(1);
+      await expect(page.getByRole('button', { name: 'Redo' })).toHaveCount(1);
+
+      const canvas = page.getByTestId('scene-canvas');
+      const box = await canvas.boundingBox();
+      expect(box).not.toBeNull();
+      const menu = page.getByTestId('scene-context-menu');
+
+      // Пустой канвас: вписать сцену и свойства сцены, без действий объекта.
+      await page.mouse.click(box!.x + 20, box!.y + 20, { button: 'right' });
+      await expect(menu).toBeVisible();
+      await expect(
+        menu.getByRole('menuitem', { name: 'Fit to view' }),
+      ).toBeVisible();
+      await expect(
+        menu.getByRole('menuitem', { name: 'Scene properties' }),
+      ).toBeVisible();
+      await expect(
+        menu.getByRole('menuitem', { name: 'Duplicate' }),
+      ).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await expect(menu).toHaveCount(0);
+
+      // ПКМ по фигуре выбирает её и даёт общие действия; дубликат обратим.
+      const beforeCount = await page.locator('[data-primitive-kind]').count();
+      const rectBox = await page
+        .locator('[data-primitive-kind="rect"]')
+        .nth(1)
+        .boundingBox();
+      expect(rectBox).not.toBeNull();
+      await page.mouse.click(
+        rectBox!.x + rectBox!.width * 0.2,
+        rectBox!.y + rectBox!.height * 0.3,
+        { button: 'right' },
+      );
+      await expect(menu).toBeVisible();
+      await expect(
+        menu.getByRole('menuitem', { name: 'Duplicate' }),
+      ).toBeVisible();
+      await expect(
+        menu.getByRole('menuitem', { name: 'Delete' }),
+      ).toBeVisible();
+      await expect(
+        menu.getByRole('menuitem', { name: 'Forward' }),
+      ).toBeVisible();
+      await expect(
+        menu.getByRole('menuitem', { name: 'Backward' }),
+      ).toBeVisible();
+      await expect(page.getByTestId('primitive-selection')).toBeVisible();
+      expect(
+        await blockingViolations(page),
+        'контекстное меню: axe serious/critical',
+      ).toEqual([]);
+      await screenshotPage(page, 'scene-editor-menu-desktop-en.png', {
+        maskAvatar: false,
+        maxDiffPixelRatio: 0.02,
+      });
+      await menu.getByRole('menuitem', { name: 'Duplicate' }).click();
+      await expect(menu).toHaveCount(0);
+      await expect(page.locator('[data-primitive-kind]')).toHaveCount(
+        beforeCount + 1,
+      );
+      await page.keyboard.press('Control+z');
+      await expect(page.locator('[data-primitive-kind]')).toHaveCount(
+        beforeCount,
+      );
+
+      // ПКМ по токену: «Все свойства…» переводит фокус в инспектор.
+      const tokenBox = await page
+        .locator('[data-token-id]')
+        .first()
+        .boundingBox();
+      expect(tokenBox).not.toBeNull();
+      await page.mouse.click(
+        tokenBox!.x + tokenBox!.width / 2,
+        tokenBox!.y + tokenBox!.height / 2,
+        { button: 'right' },
+      );
+      await expect(menu).toBeVisible();
+      await menu.getByRole('menuitem', { name: 'All properties…' }).click();
+      await expect(menu).toHaveCount(0);
+      await expect(
+        page
+          .getByTestId('scene-properties-panel')
+          .getByRole('tab', { name: 'Properties' }),
+      ).toHaveAttribute('aria-selected', 'true');
+      await expect(page.locator('#token-label')).toBeFocused();
+
+      // Кнопка «⋯» у выделения открывает то же меню; Escape возвращает фокус.
+      const trigger = page.getByTestId('scene-context-menu-trigger');
+      await expect(trigger).toBeVisible();
+      await trigger.click();
+      await expect(menu).toBeVisible();
+      await expect(
+        menu.getByRole('menuitem', { name: 'Duplicate' }),
+      ).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(menu).toHaveCount(0);
+      await expect(trigger).toBeFocused();
+
+      // ПКМ по пустому месту при выделении даёт «Снять выделение».
+      await page.mouse.click(box!.x + 20, box!.y + 20, { button: 'right' });
+      await expect(menu).toBeVisible();
+      await menu.getByRole('menuitem', { name: 'Clear selection' }).click();
+      await expect(page.getByTestId('token-selection')).toHaveCount(0);
+
+      // «Свойства сцены» открывают вкладку «Сцена» и фокусируют имя.
+      await page.mouse.click(box!.x + 20, box!.y + 20, { button: 'right' });
+      await expect(menu).toBeVisible();
+      await menu.getByRole('menuitem', { name: 'Scene properties' }).click();
+      await expect(
+        page
+          .getByTestId('scene-properties-panel')
+          .getByRole('tab', { name: 'Scene' }),
+      ).toHaveAttribute('aria-selected', 'true');
+      await expect(page.locator('#scene-name')).toBeFocused();
     },
   );
 

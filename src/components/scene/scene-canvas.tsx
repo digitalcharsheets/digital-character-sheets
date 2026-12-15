@@ -2,10 +2,17 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { X } from 'lucide-react';
+import { MoreHorizontal } from 'lucide-react';
 
 import {
-  SCENE_ROLES,
+  SceneCanvasHint,
+  SceneLabelEditor,
+  SceneShapeEditor,
+  type LabelEditing,
+  type ShapeEditing,
+} from '@/components/scene/scene-canvas-overlays';
+import { SceneContextMenu } from '@/components/scene/scene-context-menu';
+import {
   SCENE_ZOOM_MAX,
   SCENE_ZOOM_MIN,
   type SceneSelection,
@@ -14,14 +21,6 @@ import {
 } from '@/components/scene/scene-editor-types';
 import { SceneSvg } from '@/components/scene/scene-svg';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { useTranslation } from '@/context/language-context';
 import {
   addPrimitive,
@@ -44,7 +43,6 @@ import {
   SCENE_PALETTE,
   selectionBounds,
   selectionCount,
-  snapCell,
   togglePrimitiveInSelection,
   toggleTokenInSelection,
   tokenAtPoint,
@@ -52,10 +50,7 @@ import {
   toRenderModelFromRecord,
   translateSelectionInGrid,
   updateLabelText,
-  updateShapeGeometry,
-  updateShapeRole,
   type ResizeCorner,
-  type SceneLabelPrimitive,
   type ScenePoint,
   type ScenePrimitiveRole,
   type SceneRecord,
@@ -99,10 +94,28 @@ interface SceneCanvasProps {
   onViewChange: (view: SceneView) => void;
   /** memberId → цвет профиля (PC-токены в редакторе). */
   memberColors?: Record<string, string>;
+  /** Действия выделения из контроллера редактора (для контекстного меню). */
+  onDuplicateSelection?: () => void;
+  onDeleteSelection?: () => void;
+  onMoveSelectionLayer?: (direction: 'forward' | 'backward') => void;
+  onApplySelectionRole?: (role: ScenePrimitiveRole) => void;
+  onOpenPanel?: (
+    tab: 'properties' | 'scene' | 'initiative',
+    focusSelector?: string,
+  ) => void;
+  onClearSelection?: () => void;
+  onFitView?: () => void;
 }
 
 type DragState =
-  | { kind: 'token'; preview: SceneRecord; tokenId: string }
+  | {
+      kind: 'token';
+      preview: SceneRecord;
+      tokenId: string;
+      start: ScenePoint;
+      tokenX: number;
+      tokenY: number;
+    }
   | {
       kind: 'move';
       preview: SceneRecord;
@@ -129,35 +142,6 @@ type DragState =
       panY: number;
     };
 
-interface LabelEditing {
-  id: string;
-  text: string;
-  left: number;
-  top: number;
-}
-
-const KIND_LABELS_CANVAS: Record<
-  'rect' | 'ellipse' | 'polygon' | 'polyline',
-  | 'scenes.toolRect'
-  | 'scenes.toolEllipse'
-  | 'scenes.toolPolygon'
-  | 'scenes.toolLine'
-> = {
-  rect: 'scenes.toolRect',
-  ellipse: 'scenes.toolEllipse',
-  polygon: 'scenes.toolPolygon',
-  polyline: 'scenes.toolLine',
-};
-
-const ROLE_LABELS_CANVAS = {
-  floor: 'scenes.roleFloor',
-  wall: 'scenes.roleWall',
-  door: 'scenes.roleDoor',
-  water: 'scenes.roleWater',
-  hazard: 'scenes.roleHazard',
-  decor: 'scenes.roleDecor',
-} as const;
-
 const HANDLE_TOLERANCE = 0.45;
 /** Поле вокруг сетки: крайние ручки не прилипают к границе контейнера. */
 const CANVAS_PADDING = 14;
@@ -178,20 +162,27 @@ export function SceneCanvas({
   onSelect,
   onViewChange,
   memberColors,
+  onDuplicateSelection,
+  onDeleteSelection,
+  onMoveSelectionLayer,
+  onApplySelectionRole,
+  onOpenPanel,
+  onClearSelection,
+  onFitView,
 }: SceneCanvasProps) {
   const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
   const [previewScene, setPreviewScene] = useState<SceneRecord | null>(null);
   const [labelEditing, setLabelEditing] = useState<LabelEditing | null>(null);
-  const [shapeEditing, setShapeEditing] = useState<{
-    id: string;
-    left: number;
-    top: number;
-  } | null>(null);
+  const [shapeEditing, setShapeEditing] = useState<ShapeEditing | null>(null);
   const [polyPoints, setPolyPoints] = useState<ScenePoint[]>([]);
   const [hoverPoint, setHoverPoint] = useState<ScenePoint | null>(null);
   const [spacePressed, setSpacePressed] = useState(false);
+  const [menu, setMenu] = useState<{
+    target: 'empty' | 'selection';
+    position: { x: number; y: number };
+  } | null>(null);
 
   const metrics = useCallback(() => {
     const element = containerRef.current;
@@ -316,8 +307,6 @@ export function SceneCanvas({
 
   const selectedIds = primitiveIdsOf(selection);
   const selectedTokenIds = tokenIdsOf(selection);
-  const groupBounds =
-    selectionCount(selection) > 1 ? selectionBounds(scene, selection) : null;
   const selectedPrimitives = scene.primitives.filter((primitive) =>
     selectedIds.includes(primitive.id),
   );
@@ -395,6 +384,14 @@ export function SceneCanvas({
 
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (readOnly) return;
+    if (event.button === 2 || event.button > 2) return;
+    if (
+      (event.target as HTMLElement).closest(
+        'button, [data-label-editor], [data-shape-editor], [data-scene-context-menu]',
+      )
+    ) {
+      return;
+    }
     if (
       event.button === 1 ||
       (event.button === 0 && (spacePressed || tool === 'hand'))
@@ -410,7 +407,6 @@ export function SceneCanvas({
       });
       return;
     }
-    if ((event.target as HTMLElement).closest('[data-label-editor]')) return;
     const point = pointFromEvent(event);
     if (!point) return;
     const snapped = clampScenePoint(point, scene.grid);
@@ -460,7 +456,14 @@ export function SceneCanvas({
             start: snapped,
           });
         } else {
-          setDrag({ kind: 'token', preview: scene, tokenId: token.id });
+          setDrag({
+            kind: 'token',
+            preview: scene,
+            tokenId: token.id,
+            start: snapped,
+            tokenX: token.x,
+            tokenY: token.y,
+          });
         }
         setPreviewScene(scene);
         return;
@@ -556,10 +559,13 @@ export function SceneCanvas({
     if (!drag) return;
 
     if (drag.kind === 'token') {
+      // Тянем токен за точку захвата, а не за левый верхний угол: иначе
+      // токен «прыгает» под курсор при первом же движении.
+      const target = clampScenePoint(point, scene.grid);
       setPreviewScene(
         moveToken(drag.preview, drag.tokenId, {
-          x: snapCell(point.x),
-          y: snapCell(point.y),
+          x: drag.tokenX + (target.x - drag.start.x),
+          y: drag.tokenY + (target.y - drag.start.y),
         }),
       );
       return;
@@ -635,11 +641,10 @@ export function SceneCanvas({
     if (!primitive) return;
     onSelect({ kind: 'primitive', ids: [primitive.id] });
     if (primitive.kind === 'label') {
-      const label: SceneLabelPrimitive = primitive;
       setLabelEditing({
-        id: label.id,
-        text: label.text,
-        ...clientFromCell({ x: label.x, y: label.y }),
+        id: primitive.id,
+        text: primitive.text,
+        ...clientFromCell({ x: primitive.x, y: primitive.y }),
       });
       return;
     }
@@ -659,6 +664,43 @@ export function SceneCanvas({
     });
   };
 
+  const handleContextMenu = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (readOnly) return;
+    event.preventDefault();
+    const targetElement = event.target as HTMLElement;
+    if (
+      targetElement.closest(
+        'button, [data-label-editor], [data-shape-editor], [data-scene-context-menu]',
+      )
+    ) {
+      return;
+    }
+    const point = pointFromEvent(event);
+    let target: 'empty' | 'selection' = 'empty';
+    if (point) {
+      const token = tokenAtPoint(scene, point);
+      if (token) {
+        const inGroup =
+          selection !== null &&
+          selectionCount(selection) > 1 &&
+          selectedTokenIds.includes(token.id);
+        if (!inGroup) onSelect({ kind: 'token', id: token.id });
+        target = 'selection';
+      } else {
+        const primitive = primitiveAtPoint(scene, point, 0.2);
+        if (primitive) {
+          const inGroup =
+            selection !== null &&
+            selectionCount(selection) > 1 &&
+            selectedIds.includes(primitive.id);
+          if (!inGroup) onSelect({ kind: 'primitive', ids: [primitive.id] });
+          target = 'selection';
+        }
+      }
+    }
+    setMenu({ target, position: { x: event.clientX, y: event.clientY } });
+  };
+
   const previewPolygon =
     polyPoints.length > 0
       ? tool === 'polygon'
@@ -671,19 +713,6 @@ export function SceneCanvas({
             role,
           )
       : null;
-
-  useEffect(() => {
-    if (!shapeEditing) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        setShapeEditing(null);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [shapeEditing]);
 
   const shapeTarget = shapeEditing
     ? scene.primitives.find((primitive) => primitive.id === shapeEditing.id)
@@ -703,6 +732,26 @@ export function SceneCanvas({
         (corner) => handlePoints[corner],
       )
     : [];
+
+  const selectionBox = selection ? selectionBounds(scene, selection) : null;
+  const triggerPosition = (() => {
+    if (readOnly || !selectionBox || !containerRef.current) return null;
+    const anchor = clientFromCell({
+      x: selectionBox.x + selectionBox.w,
+      y: selectionBox.y,
+    });
+    const rect = containerRef.current.getBoundingClientRect();
+    return {
+      left: Math.min(
+        Math.max(8, rect.width - 44),
+        Math.max(8, anchor.left + 6),
+      ),
+      top: Math.min(
+        Math.max(8, rect.height - 44),
+        Math.max(8, anchor.top - 18),
+      ),
+    };
+  })();
 
   return (
     <div
@@ -733,6 +782,7 @@ export function SceneCanvas({
         if (event.buttons === 0) finishDrag();
       }}
       onAuxClick={(event) => event.preventDefault()}
+      onContextMenu={handleContextMenu}
       onDoubleClick={handleDoubleClick}
     >
       <div
@@ -767,145 +817,80 @@ export function SceneCanvas({
             })()
           : null}
       </div>
-      {labelEditing ? (
-        <div
-          data-label-editor
-          className="absolute z-10 w-44 -translate-x-1/2 -translate-y-1/2"
-          style={{ left: labelEditing.left, top: labelEditing.top }}
-        >
-          <Input
-            autoFocus
-            value={labelEditing.text}
-            maxLength={80}
-            className="bg-background h-8"
-            onPointerDown={(event) => event.stopPropagation()}
-            onChange={(event) =>
-              setLabelEditing((current) =>
-                current ? { ...current, text: event.target.value } : current,
-              )
+      {triggerPosition ? (
+        <Button
+          type="button"
+          variant="secondary"
+          size="icon-sm"
+          data-scene-context-menu-trigger
+          data-testid="scene-context-menu-trigger"
+          aria-label={t('scenes.moreActions')}
+          aria-haspopup="menu"
+          aria-expanded={menu !== null}
+          className="absolute z-20 shadow"
+          style={{ left: triggerPosition.left, top: triggerPosition.top }}
+          onClick={(event) => {
+            event.stopPropagation();
+            if (menu) {
+              setMenu(null);
+              return;
             }
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                event.preventDefault();
-                commitLabelEditing();
-              }
-              if (event.key === 'Escape') {
-                event.preventDefault();
-                setLabelEditing(null);
-              }
-            }}
-            onBlur={() => commitLabelEditing()}
-          />
-        </div>
+            setMenu({
+              target: 'selection',
+              position: { x: event.clientX, y: event.clientY },
+            });
+          }}
+        >
+          <MoreHorizontal className="h-4 w-4" aria-hidden />
+        </Button>
+      ) : null}
+      {labelEditing ? (
+        <SceneLabelEditor
+          editing={labelEditing}
+          onTextChange={(text) =>
+            setLabelEditing((current) =>
+              current ? { ...current, text } : current,
+            )
+          }
+          onCommit={() => commitLabelEditing()}
+          onCancel={() => setLabelEditing(null)}
+        />
       ) : null}
       {shapeEditing &&
       shapeTarget &&
       (shapeTarget.kind === 'rect' || shapeTarget.kind === 'ellipse') ? (
-        <div
-          data-shape-editor
-          data-testid="scene-shape-editor"
-          className="border-border bg-background absolute z-20 w-60 rounded-lg border p-2 shadow-lg"
-          style={{ left: shapeEditing.left, top: shapeEditing.top }}
-          onPointerDown={(event) => event.stopPropagation()}
-        >
-          <div className="mb-1 flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold">
-              {t(KIND_LABELS_CANVAS[shapeTarget.kind])}
-            </span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label={t('common.close')}
-              data-testid="scene-shape-editor-close"
-              onClick={() => setShapeEditing(null)}
-            >
-              <X className="h-3.5 w-3.5" aria-hidden />
-            </Button>
-          </div>
-          <div className="grid grid-cols-2 gap-1.5">
-            {(shapeTarget.kind === 'rect'
-              ? ([
-                  ['x', shapeTarget.x],
-                  ['y', shapeTarget.y],
-                  ['w', shapeTarget.w],
-                  ['h', shapeTarget.h],
-                ] as const)
-              : ([
-                  ['cx', shapeTarget.cx],
-                  ['cy', shapeTarget.cy],
-                  ['rx', shapeTarget.rx],
-                  ['ry', shapeTarget.ry],
-                ] as const)
-            ).map(([field, value]) => (
-              <label key={field} className="space-y-0.5 text-[11px]">
-                <span className="text-muted-foreground">
-                  {t(`scenes.geometry.${field}`)}
-                </span>
-                <Input
-                  type="number"
-                  step={0.5}
-                  min={0}
-                  value={value}
-                  className="h-8"
-                  onChange={(event) =>
-                    onChange(
-                      updateShapeGeometry(scene, shapeTarget.id, {
-                        [field]: Number(event.target.value),
-                      }),
-                    )
-                  }
-                />
-              </label>
-            ))}
-          </div>
-          <div className="mt-1.5 space-y-0.5">
-            <span className="text-muted-foreground text-[11px]">
-              {t('scenes.roleLabel')}
-            </span>
-            <Select
-              value={shapeTarget.role}
-              onValueChange={(value) => {
-                if (value === shapeTarget.role) return;
-                onChange(
-                  updateShapeRole(
-                    scene,
-                    shapeTarget.id,
-                    value as ScenePrimitiveRole,
-                  ),
-                );
-              }}
-            >
-              <SelectTrigger className="h-8" aria-label={t('scenes.roleLabel')}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {SCENE_ROLES.map((role) => (
-                  <SelectItem key={role} value={role}>
-                    {t(ROLE_LABELS_CANVAS[role])}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <p className="text-muted-foreground mt-1 text-[10px]">
-            {t('scenes.onMapHint')}
-          </p>
-        </div>
+        <SceneShapeEditor
+          editing={shapeEditing}
+          target={shapeTarget}
+          scene={scene}
+          onChange={onChange}
+          onClose={() => setShapeEditing(null)}
+        />
       ) : null}
-      {readOnly ? null : (
-        <p className="text-muted-foreground bg-card/80 pointer-events-none absolute bottom-2 left-2 rounded px-2 py-1 text-[11px]">
-          {polyPoints.length > 0
-            ? t('scenes.polygonHint')
-            : t('scenes.canvasHint', {
-                size: scene.grid.size,
-                unit:
-                  scene.grid.unit === 'ft'
-                    ? t('scenes.unitFt')
-                    : t('scenes.unitM'),
-              })}
-        </p>
-      )}
+      <SceneCanvasHint
+        readOnly={readOnly}
+        grid={scene.grid}
+        polygonActive={polyPoints.length > 0}
+        tool={tool}
+        minPointsReached={polyPoints.length >= (tool === 'polygon' ? 3 : 2)}
+      />
+      {menu ? (
+        <SceneContextMenu
+          scene={scene}
+          selection={selection}
+          target={menu.target}
+          position={menu.position}
+          onClose={() => setMenu(null)}
+          onChange={onChange}
+          onDuplicate={onDuplicateSelection}
+          onDeleteSelection={onDeleteSelection}
+          onMoveLayer={onMoveSelectionLayer}
+          onApplyRole={onApplySelectionRole}
+          onOpenPanel={onOpenPanel}
+          onClearSelection={onClearSelection}
+          onFitView={onFitView}
+        />
+      ) : null}
     </div>
   );
 }

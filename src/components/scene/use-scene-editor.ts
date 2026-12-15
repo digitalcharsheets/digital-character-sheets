@@ -166,6 +166,24 @@ export function useSceneEditorController({
   // иначе `loadScene` в эффекте зацикливал бы GET.
   const { markDirty, reset: resetSceneSave, saveNow } = saveController;
 
+  const openPanel = useCallback(
+    (tab: 'properties' | 'scene' | 'initiative', focusSelector?: string) => {
+      setPanelTab(tab);
+      if (isTabletScreen) setPanelOpen(true);
+      window.setTimeout(() => {
+        const root = overlayRef.current;
+        if (!root) return;
+        const target = focusSelector
+          ? root.querySelector<HTMLElement>(focusSelector)
+          : root.querySelector<HTMLElement>(
+              '[data-testid="scene-properties-panel"] [role="tab"][aria-selected="true"]',
+            );
+        target?.focus();
+      }, 0);
+    },
+    [isTabletScreen],
+  );
+
   const openViewer = useCallback((id: string) => {
     setSelectedId(id);
     setViewerId(id);
@@ -220,7 +238,7 @@ export function useSceneEditorController({
       // так же поступают inline-редакторы подписи, мини-панель фигуры и полигон.
       if (
         document.querySelector(
-          '[role="alertdialog"], [data-shape-editor], [data-label-editor], [data-polygon-active="true"]',
+          '[role="alertdialog"], [data-shape-editor], [data-label-editor], [data-polygon-active="true"], [data-scene-context-menu]',
         )
       ) {
         return;
@@ -639,6 +657,7 @@ export function useSceneEditorController({
     saveNow,
     openViewer,
     openEditor,
+    openPanel,
     backToGallery,
     loadScene,
     mutate,
