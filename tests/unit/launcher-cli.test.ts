@@ -185,6 +185,9 @@ describe('launcher: --headless', () => {
       expect(fs.existsSync(path.join(dataDir, 'logs', 'server.log'))).toBe(
         true,
       );
+      // Сводка с путём печатается после health; ждём её, иначе под нагрузкой
+      // проверка успевает раньше вывода (флейк на CI).
+      await waitForOutput(proc, dataDir);
       expect(proc.stdout()).toContain(dataDir);
       proc.child.kill('SIGTERM');
       const result = await proc.wait();
