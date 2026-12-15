@@ -243,14 +243,26 @@ If the address does change:
 
 ## Connect players
 
-There is no dedicated connection page in this release: tell players the address
-`http://<ip>:<port>` and have them open it in the browser of their phone or
-tablet. Nothing is installed on their devices. (Invite dialogs do draw a QR
-code for the invite link, but there is no page that shows the server address to
-scan; see [Invite, display and share links](#invite-display-and-share-links).)
+The public page `/connect` shows the LAN address(es) of this server, a QR code
+that points to the LAN address (not to `localhost`), a plain text link next to
+it and three steps for players. Open it from the "Local network access" card
+in `/admin` (shown in LAN mode or with the private preset), from the launcher
+(`--open-connect`), or directly at `http://<ip>:<port>/connect`. The page is
+not gated by login: it contains only RFC1918/link-local addresses, no secrets,
+and is marked `noindex`/`no-store`. If the laptop has several interfaces, the
+page lists every private IPv4 address and explains how to pick the right one;
+`169.254.*` is shown last as a fallback. In a non-standard network (NAT, a
+different port seen by phones, or a test stand) the operator can set
+`DCS_CONNECT_URL=http://<visible-host>:<port>` (comma/space-separated for
+several addresses); it overrides the addresses computed from the interfaces.
+
+Players still need no installation on their phones. Invite dialogs draw a QR
+for the invite link; `/connect` is the server-wide address page. Links built by
+invite and display dialogs still use the address of the tab they were created
+in, so open the admin UI by LAN address (see below).
 
 1. Join the same trusted Wi-Fi as the laptop.
-2. Open `http://<ip>:<port>`.
+2. Scan the QR on `/connect` or open `http://<ip>:<port>`.
 3. Register on `/login` (registration is open by default) and create a sheet.
    A game master can also create a table at `/tables`, invite players by code
    or link, and open the TV screen at `/display/<token>`; see `parties.md` in
@@ -714,8 +726,12 @@ out before the folder is replaced on an update.
 - `--portable` suits a USB stick or a self-contained folder; the normal choice
   is the per-user folder, which survives unpacking a new kit beside the old
   one.
-- `<data-dir>/launcher.json` stores the chosen port, version and time; no
-  credentials or secrets.
+- `<data-dir>/launcher.json` stores the chosen port, version, time and a small
+  `backup` block (`launches`, optional `lastReminderAt`/`lastBackupAt`); no
+  credentials or secrets. Every 10th successful start (and only when no backup
+  was made from the menu or the last one is older than 14 days) the launcher
+  prints one reminder line; `Backup`/`Restore` in the menu update
+  `lastBackupAt` and reset the counter.
 - server logs go to `<data-dir>/logs/server.log`.
 - backups go to `<data-dir>/../backups` (or `DCS_BACKUP_DIR`); with
   `--portable` that is `<app>/backups`, inside the application folder.
@@ -729,8 +745,11 @@ out before the folder is replaced on an update.
   mode (for example `DCS_LAN=0` with `DCS_COOKIE_SECURE=1`); a conflict stops
   the start with an environment error.
 - Service options: `--port PORT`, `--portable`, `--data-dir DIR`, `--no-open`,
-  `--headless` (foreground, no menu or browser; used by CI), `--connect`
-  (print the connect addresses and exit; no QR yet) and `--help`.
+  `--headless` (foreground, no menu or browser; used by CI), `--open-connect`
+  (open `/connect` in the browser instead of `/`, including for an already
+  running instance), `--connect` (print the connect addresses and the
+  `/connect` link, then exit; it does not start a server or open a browser) and
+  `--help`.
 
 ### Updating a kit
 
@@ -785,11 +804,12 @@ old one. Data and config stay outside the application folder (unless you chose
   reference for files under `ops/`.
 - **Address and first run:** the kit prints the LAN address(es) and the first
   administrator credentials from `.initial-admin.txt`, and opens the browser at
-  the LAN address rather than `localhost` so invite and display links work.
-  There is no separate connection page yet; players still type the
-  `http://<ip>:<port>` address printed by the kit. The launcher opens on
-  `0.0.0.0`; allow its process through the firewall on the private profile only
-  (see [Bind, address and firewall](#bind-address-and-firewall)).
+  the LAN address rather than `localhost` so invite and display links work. Use
+  `--open-connect` (or the card in `/admin`) to open `/connect` with the QR
+  code and a plain text link for phones; `--connect` prints the same addresses
+  and exits without starting a server. The launcher opens on `0.0.0.0`; allow
+  its process through the firewall on the private profile only (see
+  [Bind, address and firewall](#bind-address-and-firewall)).
 
 If the kit does not ship `runtime/` and a `start.*` wrapper, follow the L0
 instructions in this page: install Node.js >= 22.12 and run `node start.js`.

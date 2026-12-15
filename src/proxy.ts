@@ -27,8 +27,13 @@ import { readStoredUser } from '@/lib/user-schema';
  */
 const MUTATION_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
-/** Пути, доступные при обслуживании: вход и сам экран обслуживания. */
-const MAINTENANCE_OPEN_PATHS = new Set(['/login', '/maintenance']);
+/**
+ * Пути, доступные при обслуживании: вход, сам экран обслуживания и публичная
+ * страница подключения `/connect`. Страница подключения статична и не ходит в
+ * API; если бы maintenance уводил её на `/maintenance`, игроки не смогли бы
+ * узнать LAN-адрес именно тогда, когда сервер обновляют.
+ */
+const MAINTENANCE_OPEN_PATHS = new Set(['/login', '/maintenance', '/connect']);
 
 /** API, без которых не войти и не узнать версию сборки. */
 const MAINTENANCE_OPEN_API = ['/api/auth/', '/api/version'];

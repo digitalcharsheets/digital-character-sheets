@@ -156,6 +156,7 @@ owners.
 | `/display/<token>` | Public read-only table screen for a TV/tablet (bearer token, no sign-in) |
 | `/settings` | Profile, sessions («sign out everywhere»), account deletion |
 | `/login` | Sign in, registration and the two-step recovery |
+| `/connect` | Public LAN connection page: RFC1918/link-local addresses, QR on the LAN URL, text link and steps; no auth, `noindex`/`no-store`; core-only dictionary, stays reachable during maintenance (`MAINTENANCE_OPEN_PATHS`). Optional `DCS_CONNECT_URL` overrides the computed addresses. |
 | `/admin` | Administrator panel (HTML shell; data via `/api/admin/*`) |
 | `/maintenance` | Maintenance screen: probes `/api/health` on load, every 10 s and on return, and goes back to `/` when the site answers `200`; a `503` without `reason: maintenance` keeps the screen. |
 | `/demo` | Demo landing, always the guest view |

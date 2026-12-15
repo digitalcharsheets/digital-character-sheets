@@ -25,6 +25,7 @@ import { resolveCharacterSystemId } from '@/games/character-system-meta';
 import { listPluginManifests } from '@/games/registry-meta';
 import { getAppInfo } from '@/lib/app-info';
 import { getInstanceConfig } from '@/lib/config';
+import { isConnectEnabled } from '@/lib/connect/access';
 import { loadTranslations, type PluginScope } from '@/lib/i18n/load';
 import {
   LANGUAGE_COOKIE,
@@ -33,6 +34,7 @@ import {
 } from '@/lib/language';
 import { PRIVACY_VERSION } from '@/lib/legal/privacy';
 import { TERMS_VERSION } from '@/lib/legal/terms';
+import { isCoreOnlyPath } from '@/lib/navigation/core-paths';
 import { resolveSharedSheetCached } from '@/lib/shared-character';
 import { resolveSiteName } from '@/lib/site-name';
 import { readSiteSettingsCached } from '@/lib/site-settings';
@@ -185,18 +187,11 @@ export const viewport: Viewport = {
 /**
  * Срез словаря по маршруту (Q14). `/login` и публичные документы живут на
  * ядре; `/share/<token>` — ядро + словарь листа одной редакции; остальные
- * страницы (дашборд, админка) — все плагины, как раньше.
+ * страницы (дашборд, админка) — все плагины, как раньше. Сам список путей —
+ * в `core-paths.ts`, общий с `LanguageProvider` (клиентская навигация).
  */
-const CORE_ONLY_PATHS = [
-  /^\/maintenance$/,
-  /^\/terms$/,
-  /^\/privacy$/,
-  /^\/about$/,
-  /^\/docs(?:\/|$)/,
-];
-
 async function resolvePluginScope(pathname: string): Promise<PluginScope> {
-  if (CORE_ONLY_PATHS.some((pattern) => pattern.test(pathname))) return [];
+  if (isCoreOnlyPath(pathname)) return [];
   const shareMatch = /^\/share\/([^/?#]+)/.exec(pathname);
   if (shareMatch) {
     try {
@@ -270,6 +265,18 @@ export default async function RootLayout({
       loginRestrictedToStaff: siteSettings.access.loginRestrictedToStaff,
     },
     ageMinimum: instanceConfig.legal.ageMinimum,
+    /*
+      Карточка «Доступ по локальной сети» в `/admin` видна только в LAN-режиме
+      или приватном пресете: в публичном HTTPS внутренние адреса бесполезны и
+      раскрывали бы сеть. Признак считается здесь, потому что клиент не читает
+      env и `dcs.config.json`.
+    */
+    connect: {
+      enabled: isConnectEnabled({
+        env: process.env,
+        privacyEnabled: instanceConfig.legal.privacy.enabled,
+      }),
+    },
   };
 
   return (

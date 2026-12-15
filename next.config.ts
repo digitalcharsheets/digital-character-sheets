@@ -222,6 +222,19 @@ const nextConfig: NextConfig = {
       },
       {
         /*
+          Страница подключения `/connect` раскрывает внутренние LAN-адреса
+          инстанса: в поиске ей не место. `Cache-Control: no-store` дублирует
+          общее правило HTML, чтобы контракт `no-store + noindex` был виден
+          рядом с остальными приватными маршрутами.
+        */
+        source: '/connect',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+          { key: 'Cache-Control', value: 'no-store' },
+        ],
+      },
+      {
+        /*
           Токен подтверждения живёт во fragment ссылки; страница не должна
           попадать в индекс, кэш или Referer внешнего сайта.
         */

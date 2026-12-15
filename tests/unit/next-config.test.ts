@@ -112,6 +112,19 @@ describe('next.config: страница входа не индексируетс
   });
 });
 
+describe('next.config: страница подключения не индексируется и не кэшируется', () => {
+  it('отдаёт X-Robots-Tag noindex и Cache-Control no-store для /connect', async () => {
+    const headers = await nextConfig.headers?.();
+    const entry = headers!.find((item) => item.source === '/connect');
+    expect(entry, 'нет правила для /connect').toBeTruthy();
+    const byKey = new Map(
+      entry!.headers.map((header) => [header.key, header.value]),
+    );
+    expect(byKey.get('X-Robots-Tag')).toContain('noindex');
+    expect(byKey.get('Cache-Control')).toBe('no-store');
+  });
+});
+
 describe('next.config: приватность гостевой ссылки', () => {
   const getShareHeaders = async () => {
     const headers = await nextConfig.headers?.();

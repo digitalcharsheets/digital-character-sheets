@@ -50,6 +50,39 @@ export const enShell = {
   'privateInstance.title': 'Private instance',
   'privateInstance.notice':
     'This instance is for a trusted local network. The privacy policy and terms pages are disabled; the operator is responsible for the data. Do not expose it to the internet.',
+  // Страница подключения /connect: QR на LAN-адрес, шаги и предупреждение.
+  'connect.eyebrow': 'Local network',
+  'connect.title': 'Connect from your phone',
+  'connect.subtitle': 'Join {name} from a phone or tablet on the same Wi-Fi.',
+  'connect.metaTitle': 'Connect to this server',
+  'connect.metaDescription':
+    'Scan the QR code or open the local network address on your phone to join this instance.',
+  'connect.warningTitle': 'Trusted network only',
+  'connect.warningBody':
+    'The connection is unencrypted HTTP. Do not expose this server to the internet or use it on public Wi-Fi.',
+  'connect.addressLabel': 'Address for your phone',
+  'connect.qrAlt': 'QR code for {url}',
+  'connect.otherAddresses': 'Other addresses',
+  'connect.linkLocalHint':
+    'A 169.254.x.x address is a fallback and may not work from a phone. If the phone cannot open it, connect this computer to Wi-Fi or Ethernet.',
+  'connect.addressHint':
+    'If your phone cannot open this address, check the network settings on this computer.',
+  'connect.stepsTitle': 'How to connect',
+  'connect.step1Title': 'Join the same Wi-Fi',
+  'connect.step1Body':
+    'The phone and this computer must be on the same local network.',
+  'connect.step2Title': 'Scan the QR code or open the link',
+  'connect.step2Body':
+    'Point the camera at the code, or type the address into the browser.',
+  'connect.step3Title': 'Sign in or create an account',
+  'connect.step3Body':
+    'Register on the sign-in page; a game master can also send an invite link.',
+  'connect.emptyTitle': 'No local network address found',
+  'connect.emptyBody':
+    'Connect this computer to Wi-Fi or Ethernet, then reload the page. On this computer the app is available at:',
+  'connect.emptyHint':
+    'If the network is non-standard, the server operator can set the address via DCS_CONNECT_URL.',
+  'connect.openApp': 'Open the app',
   'footer.privacy': 'Privacy',
   'footer.terms': 'Terms',
   'footer.label': 'Site footer',

@@ -15,6 +15,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
+import { AdminLanAccessCard } from '@/components/connect/lan-access-card';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -190,6 +191,10 @@ export function AdminOverview() {
           {error}
         </p>
       )}
+
+      {/* В публичном HTTPS карточка не рендерится (connect.enabled=false):
+          внутренние LAN-адреса снаружи бесполезны. */}
+      <AdminLanAccessCard />
 
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {cards.map((card) => {

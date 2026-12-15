@@ -90,6 +90,13 @@ describe('proxy: режим обслуживания', () => {
     ).toBe('1');
   });
 
+  it('страница подключения /connect остаётся открытой', async () => {
+    await openMaintenance();
+    const response = await proxy(request('/connect'));
+    expect(response.headers.get('x-middleware-next')).toBe('1');
+    expect(response.headers.get('x-middleware-rewrite')).toBeNull();
+  });
+
   it('API отвечает 503 с reason maintenance', async () => {
     await openMaintenance();
     const response = await proxy(request('/api/characters'));

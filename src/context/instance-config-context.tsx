@@ -18,6 +18,12 @@ export interface PublicInstanceConfig {
   registration: { open: boolean };
   access: { loginRestrictedToStaff: boolean };
   ageMinimum: number;
+  /**
+   * Показывать ли «локальный» доступ (карточка в `/admin` со ссылкой на
+   * `/connect`): LAN-режим (`DCS_LAN=1`) или приватный пресет. В публичном
+   * HTTPS — `false`; значение считает root layout, клиент env не читает.
+   */
+  connect: { enabled: boolean };
 }
 
 const FALLBACK: PublicInstanceConfig = {
@@ -26,6 +32,7 @@ const FALLBACK: PublicInstanceConfig = {
   registration: { open: true },
   access: { loginRestrictedToStaff: false },
   ageMinimum: 16,
+  connect: { enabled: false },
 };
 
 const InstanceConfigContext = createContext<PublicInstanceConfig>(FALLBACK);

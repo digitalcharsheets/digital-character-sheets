@@ -76,8 +76,10 @@ wrappers, the built server and the operator documentation (`RUNNING.md`,
 and no internet connection is needed after the download. On the first start the
 launcher picks a free port and a per-user data folder, opens the app at its LAN
 address and prints the first-administrator login; players on the same Wi-Fi
-open `http://<ip>:<port>` from their phones. The data folder, `--portable`
-mode, backups, firewall and limits are described in [docs/lan.md](docs/lan.md);
+open `http://<ip>:<port>` from their phones, or scan the QR on the `/connect`
+page (the launcher opens it with `--open-connect`, and `/admin` links to it in
+LAN mode). The data folder, `--portable` mode, backups, firewall and limits are
+described in [docs/lan.md](docs/lan.md);
 `RUNNING.md` inside the archive is the operator guide for backup, updates and
 troubleshooting.
 

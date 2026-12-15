@@ -31,6 +31,7 @@ import {
   readLanguageCookie,
   type Language,
 } from '@/lib/language';
+import { isCoreOnlyPath } from '@/lib/navigation/core-paths';
 
 export type { Language };
 
@@ -55,19 +56,13 @@ const LanguageContext = createContext<LanguageContextType | undefined>(
   undefined,
 );
 
-/** Маршруты, которым хватает ядра (совпадает с CORE_ONLY_PATHS layout). */
-const CORE_CLIENT_PATHS = [
-  /^\/maintenance(?:\/|$)/,
-  /^\/terms(?:\/|$)/,
-  /^\/privacy(?:\/|$)/,
-  /^\/about(?:\/|$)/,
-  /^\/docs(?:\/|$)/,
-];
-
 /** Срез словаря для текущего клиентского маршрута. */
 function clientScopeFor(pathname: string, initial: PluginScope): PluginScope {
   if (pathname.startsWith('/share/')) return initial;
-  if (CORE_CLIENT_PATHS.some((pattern) => pattern.test(pathname))) return [];
+  // Тот же список публичных/служебных маршрутов, что у root layout: ядро без
+  // плагинов. `/connect` входит в него, поэтому клиентский переход на неё не
+  // тянет словари плагинов.
+  if (isCoreOnlyPath(pathname)) return [];
   return 'all';
 }
 

@@ -161,6 +161,8 @@ const CORE_NAMESPACES = [
   'maintenance',
   // Уведомление приватного LAN-инстанса на главной (политика выключена).
   'privateInstance',
+  // Публичная страница подключения /connect: QR, адреса, шаги.
+  'connect',
   // Пользовательское соглашение /terms.
   'terms',
 ];

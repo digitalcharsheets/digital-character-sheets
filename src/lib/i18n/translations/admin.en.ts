@@ -246,4 +246,9 @@ export const enAdmin = {
     'Plain text: a blank line separates paragraphs. HTML is generated automatically and escaped; no markdown or raw HTML.',
   'admin.mailResetStatsHint':
     'Deletes the sent history, the counters and the last error; idempotency keys are kept.',
+  // Карточка «Доступ по локальной сети» в обзоре /admin (LAN/private только).
+  'admin.lanAccessTitle': 'Local network access',
+  'admin.lanAccessDescription':
+    'Players on the same Wi-Fi can connect from their phones. Open the connection page and show the QR code.',
+  'admin.lanAccessAction': 'Open connection page',
 } satisfies Record<string, string>;

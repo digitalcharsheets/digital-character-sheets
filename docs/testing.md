@@ -603,7 +603,7 @@ plugin keeps its own inside the plugin folder, next to the spec:
 
 - Projects: `desktop` (1440×900) and `mobile` (Pixel 7); host `tablet`
   (1024×768) only for `tests/visual/tablet.spec.ts`, which covers dashboard,
-  settings, new, admin, archive and the guest share link. The same file has a
+  settings, new, admin, archive, connect and the guest share link. The same file has a
   768×1024 portrait block (`dashboard`, `settings`, `new`, `admin`, `archive`,
   `share`) because the narrow tablet reflows those screens; portrait PNGs use
   the `*-portrait-*` suffix so they do not collide with the landscape set.
@@ -899,6 +899,18 @@ environment (Linux, ideally the official Playwright Docker image matching
 `npx playwright --version`). A diff "out of nowhere" usually means a different
 OS or missing fonts.
 
+### Connect baselines
+
+`tests/visual/connect.spec.ts` captures the public `/connect` page in the
+desktop and mobile projects: light en/ru, dark and warm. `tablet.spec.ts` adds
+the 1024×768 en/ru shots. The page builds the QR and text link from the server's
+LAN address; `scripts/visual.sh` starts the visual server with a fixed
+`DCS_CONNECT_URL=http://192.168.1.20:3000`, so the baselines do not depend on
+the container/stand IP or the random port. In a real installation the address is
+computed from `os.networkInterfaces()` or set by the same variable. Update the
+PNGs with `npm run test:visual:update -- --grep connect` in a separate
+`test(visual)` commit.
+
 ### Docs baselines
 
 `tests/visual/docs.spec.ts` captures two public `/docs` screens in the desktop
@@ -940,16 +952,17 @@ article baseline even when no component code changed:
 | `themes.spec.ts` | Light / dark / warm themes; game-theme opt-in and the default core palette |
 | `user-menu.spec.ts` | Profile menu (user, admin, RU), display settings, 80% UI scale, 140% text + 150% UI at 390 |
 | `admin.spec.ts` | `/admin/users`: list, create/edit/block/delete dialogs, sheet statuses, access panel; `/admin/manage`: games & editions |
+| `connect.spec.ts` | Public `/connect` in light, dark and warm themes, en/ru: QR, text URL, steps and warning; `DCS_CONNECT_URL` fixes the address so QR/baselines do not depend on the stand IP/port |
 | `share.spec.ts` | Guest read-only share link (no edit toggle, no Add, read-only notes/tools), optional history tab, invalid link, owner dialog |
 | `history.spec.ts` | Character history timeline, empty state, and DH1/DH2 label/code checks |
 | `robustness.spec.ts` | Load failures: not-found and retry screens |
 | `i18n-raw.spec.ts` | No raw translation keys in the rendered UI |
 | `language.spec.ts` | First-frame language: server-rendered `lang`/strings for cookie and `Accept-Language`, switch without reload, profile save |
-| `tablet.spec.ts` | Tablet 1024×768 screens, landscape and portrait: dashboard, tables, settings, new, admin, archive, share |
-| `a11y.spec.ts` | axe gate on the key host screens and the D&D sheet, plus the Russian locale and the dark/warm dashboard (accent contrast); fails on `serious`/`critical` |
+| `tablet.spec.ts` | Tablet 1024×768 screens, landscape and portrait: dashboard, tables, settings, new, admin, archive, share, connect |
+| `a11y.spec.ts` | axe gate on the key host screens (including `/connect`) and the D&D sheet, plus the Russian locale and the dark/warm dashboard (accent contrast); fails on `serious`/`critical` |
 | `layout-width.spec.ts` | Content cap (1760px, centered) and card grid: five columns at 1760+, four at 1440, three at 1024, two at 768, one at 393 |
 | `character-order.spec.ts` | Drag-and-drop card order with the keyboard, `PUT /api/characters/order`, persistence after reload; restores the original order afterwards |
-| `a11y-touch.spec.ts` | Touch target sizes of the compact shell and sheets below 768 px |
+| `a11y-touch.spec.ts` | Touch target sizes of the compact shell, the `/connect` address link/home button and sheets below 768 px |
 | `admin-mail.spec.ts` | `/admin/mail`: settings, queue and delivery states |
 | `archive.spec.ts` | `/archive`: archived sheets, restore and delete; the **Tables** tab (owner and player cards, tab counts, restore, move to trash, `?tab=` deep links) and the read-only `/tables?archived=1` view |
 | `table-archive.spec.ts` | owner archives an active table from `/tables` through the confirmation and restores it from `/archive` (end-to-end); the archived table screen is read-only with the banner and no invite action, desktop and mobile |
