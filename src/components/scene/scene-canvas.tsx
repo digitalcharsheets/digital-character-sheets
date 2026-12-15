@@ -20,6 +20,7 @@ import {
   type SceneView,
 } from '@/components/scene/scene-editor-types';
 import { SceneSvg } from '@/components/scene/scene-svg';
+import { useSceneContextMenu } from '@/components/scene/use-scene-context-menu';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/context/language-context';
 import {
@@ -40,8 +41,8 @@ import {
   primitiveIdsOf,
   resizePrimitiveInGrid,
   SCENE_CELL_PX,
+  SCENE_LIMITS,
   SCENE_PALETTE,
-  selectionBounds,
   selectionCount,
   togglePrimitiveInSelection,
   toggleTokenInSelection,
@@ -179,10 +180,6 @@ export function SceneCanvas({
   const [polyPoints, setPolyPoints] = useState<ScenePoint[]>([]);
   const [hoverPoint, setHoverPoint] = useState<ScenePoint | null>(null);
   const [spacePressed, setSpacePressed] = useState(false);
-  const [menu, setMenu] = useState<{
-    target: 'empty' | 'selection';
-    position: { x: number; y: number };
-  } | null>(null);
 
   const metrics = useCallback(() => {
     const element = containerRef.current;
@@ -228,9 +225,7 @@ export function SceneCanvas({
   );
 
   const pointFromEvent = useCallback(
-    (
-      event: React.PointerEvent | React.MouseEvent | WheelEvent,
-    ): ScenePoint | null => {
+    (event: { clientX: number; clientY: number }): ScenePoint | null => {
       const m = metrics();
       if (!m) return null;
       const localX =
@@ -258,6 +253,22 @@ export function SceneCanvas({
     },
     [metrics, view],
   );
+
+  const contextMenu = useSceneContextMenu({
+    scene,
+    selection,
+    readOnly,
+    tool,
+    spacePressed,
+    containerRef,
+    onSelect,
+    getPointFromEvent: pointFromEvent,
+    getClientFromCell: clientFromCell,
+    onLongPress: () => {
+      setDrag(null);
+      setPreviewScene(null);
+    },
+  });
 
   // Колесо над картой зумит к курсору и не скроллит страницу. Нативный
   // слушатель с passive:false, потому что React вешает wheel пассивно.
@@ -334,14 +345,16 @@ export function SceneCanvas({
 
   const finishPolygon = useCallback(
     (points: ScenePoint[] = polyPoints) => {
-      if (points.length < 2) {
-        setPolyPoints([]);
-        return;
-      }
+      // Сервер принимает полигон от трёх точек и линию от двух; клиент не
+      // должен создавать заведомо несохраняемую фигуру.
+      const minPoints = tool === 'polygon' ? 3 : 2;
+      const limited = points.slice(0, SCENE_LIMITS.pointsPerPrimitive);
+      if (limited.length < minPoints) return;
+      if (scene.primitives.length >= SCENE_LIMITS.primitivesPerScene) return;
       const primitive =
         tool === 'polygon'
-          ? makePolygon(points, role)
-          : makePolyline(points, role);
+          ? makePolygon(limited, role)
+          : makePolyline(limited, role);
       setPolyPoints([]);
       setHoverPoint(null);
       onSelect({ kind: 'primitive', ids: [primitive.id] });
@@ -349,6 +362,13 @@ export function SceneCanvas({
     },
     [onChange, onSelect, polyPoints, role, scene, tool],
   );
+
+  // Смена инструмента прерывает начатый контур: иначе точки полигона
+  // превращались бы в линию (или наоборот) при завершении.
+  useEffect(() => {
+    setPolyPoints([]);
+    setHoverPoint(null);
+  }, [tool]);
 
   useEffect(() => {
     if (polyPoints.length === 0) return;
@@ -466,6 +486,7 @@ export function SceneCanvas({
           });
         }
         setPreviewScene(scene);
+        contextMenu.armLongPress(event, 'selection');
         return;
       }
 
@@ -491,12 +512,14 @@ export function SceneCanvas({
           start: snapped,
         });
         setPreviewScene(scene);
+        contextMenu.armLongPress(event, 'selection');
         return;
       }
       // Пустое место: тянем рамку выделения, а не просто сбрасываем выбор.
       if (!event.shiftKey) onSelect(null);
       event.currentTarget.setPointerCapture(event.pointerId);
       setDrag({ kind: 'marquee', start: snapped, current: snapped });
+      contextMenu.armLongPress(event, 'empty');
       return;
     }
 
@@ -517,7 +540,13 @@ export function SceneCanvas({
         finishPolygon();
         return;
       }
-      setPolyPoints((current) => [...current, snapped]);
+      setPolyPoints((current) => {
+        if (current.length >= SCENE_LIMITS.pointsPerPrimitive) return current;
+        const last = current[current.length - 1];
+        if (last && last.x === snapped.x && last.y === snapped.y)
+          return current;
+        return [...current, snapped];
+      });
       setHoverPoint(snapped);
       return;
     }
@@ -548,6 +577,12 @@ export function SceneCanvas({
           panY: drag.panY + (event.clientY - drag.startClientY),
         }),
       );
+      return;
+    }
+    if (
+      contextMenu.longPressPending() &&
+      !contextMenu.longPressMoved(event.clientX, event.clientY)
+    ) {
       return;
     }
     const point = pointFromEvent(event);
@@ -611,6 +646,7 @@ export function SceneCanvas({
   };
 
   const finishDrag = () => {
+    contextMenu.cancelLongPress();
     if (!drag) return;
     if (drag.kind === 'pan') {
       setDrag(null);
@@ -630,11 +666,13 @@ export function SceneCanvas({
 
   const handleDoubleClick = (event: React.MouseEvent<HTMLDivElement>) => {
     if (readOnly) return;
-    if (polyPoints.length >= 2) {
-      const points = polyPoints.slice(0, -1);
-      finishPolygon(points.length >= 2 ? points : polyPoints);
+    if (tool === 'polygon' || tool === 'line') {
+      // Двойной клик завершает контур; недостающие точки не создают
+      // вырожденную фигуру, а остаются в наборе до следующего клика.
+      finishPolygon();
       return;
     }
+    if (tool !== 'select') return;
     const point = pointFromEvent(event);
     if (!point) return;
     const primitive = primitiveAtPoint(scene, point, 0.2);
@@ -662,43 +700,6 @@ export function SceneCanvas({
         Math.min(event.clientY - rect.top + 8, rect.height - 150),
       ),
     });
-  };
-
-  const handleContextMenu = (event: React.MouseEvent<HTMLDivElement>) => {
-    if (readOnly) return;
-    event.preventDefault();
-    const targetElement = event.target as HTMLElement;
-    if (
-      targetElement.closest(
-        'button, [data-label-editor], [data-shape-editor], [data-scene-context-menu]',
-      )
-    ) {
-      return;
-    }
-    const point = pointFromEvent(event);
-    let target: 'empty' | 'selection' = 'empty';
-    if (point) {
-      const token = tokenAtPoint(scene, point);
-      if (token) {
-        const inGroup =
-          selection !== null &&
-          selectionCount(selection) > 1 &&
-          selectedTokenIds.includes(token.id);
-        if (!inGroup) onSelect({ kind: 'token', id: token.id });
-        target = 'selection';
-      } else {
-        const primitive = primitiveAtPoint(scene, point, 0.2);
-        if (primitive) {
-          const inGroup =
-            selection !== null &&
-            selectionCount(selection) > 1 &&
-            selectedIds.includes(primitive.id);
-          if (!inGroup) onSelect({ kind: 'primitive', ids: [primitive.id] });
-          target = 'selection';
-        }
-      }
-    }
-    setMenu({ target, position: { x: event.clientX, y: event.clientY } });
   };
 
   const previewPolygon =
@@ -733,25 +734,38 @@ export function SceneCanvas({
       )
     : [];
 
-  const selectionBox = selection ? selectionBounds(scene, selection) : null;
-  const triggerPosition = (() => {
-    if (readOnly || !selectionBox || !containerRef.current) return null;
-    const anchor = clientFromCell({
-      x: selectionBox.x + selectionBox.w,
-      y: selectionBox.y,
-    });
-    const rect = containerRef.current.getBoundingClientRect();
-    return {
+  const openGeometryEditor = useCallback(() => {
+    const primitive = singleResizable;
+    if (
+      !primitive ||
+      (primitive.kind !== 'rect' && primitive.kind !== 'ellipse')
+    ) {
+      return;
+    }
+    const rect = containerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const bounds = primitiveBounds(primitive);
+    const anchor = clientFromCell({ x: bounds.x + bounds.w, y: bounds.y });
+    setShapeEditing({
+      id: primitive.id,
       left: Math.min(
-        Math.max(8, rect.width - 44),
-        Math.max(8, anchor.left + 6),
+        Math.max(8, anchor.left + 8),
+        Math.max(8, rect.width - 250),
       ),
-      top: Math.min(
-        Math.max(8, rect.height - 44),
-        Math.max(8, anchor.top - 18),
-      ),
-    };
-  })();
+      top: Math.min(Math.max(8, anchor.top), Math.max(8, rect.height - 150)),
+    });
+  }, [clientFromCell, singleResizable]);
+
+  const openLabelEditor = useCallback(() => {
+    const primitive =
+      selectedPrimitives.length === 1 ? selectedPrimitives[0] : null;
+    if (!primitive || primitive.kind !== 'label') return;
+    setLabelEditing({
+      id: primitive.id,
+      text: primitive.text,
+      ...clientFromCell({ x: primitive.x, y: primitive.y }),
+    });
+  }, [clientFromCell, selectedPrimitives]);
 
   return (
     <div
@@ -779,10 +793,11 @@ export function SceneCanvas({
       onPointerUp={finishDrag}
       onPointerCancel={finishDrag}
       onPointerLeave={(event) => {
+        contextMenu.cancelLongPress();
         if (event.buttons === 0) finishDrag();
       }}
       onAuxClick={(event) => event.preventDefault()}
-      onContextMenu={handleContextMenu}
+      onContextMenu={contextMenu.handleContextMenu}
       onDoubleClick={handleDoubleClick}
     >
       <div
@@ -817,7 +832,7 @@ export function SceneCanvas({
             })()
           : null}
       </div>
-      {triggerPosition ? (
+      {contextMenu.triggerPosition ? (
         <Button
           type="button"
           variant="secondary"
@@ -826,20 +841,13 @@ export function SceneCanvas({
           data-testid="scene-context-menu-trigger"
           aria-label={t('scenes.moreActions')}
           aria-haspopup="menu"
-          aria-expanded={menu !== null}
+          aria-expanded={contextMenu.menu !== null}
           className="absolute z-20 shadow"
-          style={{ left: triggerPosition.left, top: triggerPosition.top }}
-          onClick={(event) => {
-            event.stopPropagation();
-            if (menu) {
-              setMenu(null);
-              return;
-            }
-            setMenu({
-              target: 'selection',
-              position: { x: event.clientX, y: event.clientY },
-            });
+          style={{
+            left: contextMenu.triggerPosition.left,
+            top: contextMenu.triggerPosition.top,
           }}
+          onClick={contextMenu.handleTriggerClick}
         >
           <MoreHorizontal className="h-4 w-4" aria-hidden />
         </Button>
@@ -873,14 +881,15 @@ export function SceneCanvas({
         polygonActive={polyPoints.length > 0}
         tool={tool}
         minPointsReached={polyPoints.length >= (tool === 'polygon' ? 3 : 2)}
+        onDone={finishPolygon}
       />
-      {menu ? (
+      {contextMenu.menu ? (
         <SceneContextMenu
           scene={scene}
           selection={selection}
-          target={menu.target}
-          position={menu.position}
-          onClose={() => setMenu(null)}
+          target={contextMenu.menu.target}
+          position={contextMenu.menu.position}
+          onClose={contextMenu.closeMenu}
           onChange={onChange}
           onDuplicate={onDuplicateSelection}
           onDeleteSelection={onDeleteSelection}
@@ -889,6 +898,8 @@ export function SceneCanvas({
           onOpenPanel={onOpenPanel}
           onClearSelection={onClearSelection}
           onFitView={onFitView}
+          onEditGeometry={openGeometryEditor}
+          onEditLabel={openLabelEditor}
         />
       ) : null}
     </div>

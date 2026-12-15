@@ -79,7 +79,7 @@ export const enScenes = {
   'scenes.toolPolygon': 'Polygon',
   'scenes.toolLine': 'Line',
   'scenes.polygonHint':
-    'Click to add points · Enter or double-click finishes · Esc cancels · Backspace removes a point',
+    'Click to add points · Done, Enter or double-click finishes · Esc cancels · Backspace removes a point',
   'scenes.geometry.x': 'X',
   'scenes.geometry.y': 'Y',
   'scenes.geometry.w': 'Width',
@@ -245,4 +245,7 @@ export const enScenes = {
   'scenes.polygonDone': 'Done',
   'scenes.finishPolygon': 'Finish polygon',
   'scenes.finishLine': 'Finish line',
+  'scenes.hpFromSheet': 'HP comes from the sheet',
+  'scenes.openInitiative': 'Open turn tracker',
+  'scenes.opacityValue': '{percent}% opacity',
 } satisfies Record<string, string>;

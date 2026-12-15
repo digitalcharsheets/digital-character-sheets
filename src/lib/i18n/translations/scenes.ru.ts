@@ -79,7 +79,7 @@ export const ruScenes = {
   'scenes.toolPolygon': 'Полигон',
   'scenes.toolLine': 'Линия',
   'scenes.polygonHint':
-    'Клик — точка · Enter или двойной клик — готово · Esc — отмена · Backspace — убрать точку',
+    'Кликайте, чтобы добавить точки · «Готово», Enter или двойной клик завершают · Esc отменяет · Backspace убирает точку',
   'scenes.geometry.x': 'X',
   'scenes.geometry.y': 'Y',
   'scenes.geometry.w': 'Ширина',
@@ -246,4 +246,7 @@ export const ruScenes = {
   'scenes.polygonDone': 'Готово',
   'scenes.finishPolygon': 'Завершить полигон',
   'scenes.finishLine': 'Завершить линию',
+  'scenes.hpFromSheet': 'HP берётся из листа',
+  'scenes.openInitiative': 'Открыть трекер ходов',
+  'scenes.opacityValue': '{percent}% непрозрачности',
 } satisfies Record<string, string>;

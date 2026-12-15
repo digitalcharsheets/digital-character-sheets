@@ -1,7 +1,11 @@
 import { expect, test } from '@playwright/test';
 
 import { blockingViolations } from './axe';
-import { openSceneEditorTab, openScenesTab } from './editor-helpers';
+import {
+  openSceneEditorTab,
+  openScenesTab,
+  sceneCanvasTools,
+} from './editor-helpers';
 import {
   expectNoHorizontalOverflow,
   expectNoRawI18nKeys,
@@ -335,6 +339,234 @@ test.describe('редактор сцен', () => {
           .getByRole('tab', { name: 'Scene' }),
       ).toHaveAttribute('aria-selected', 'true');
       await expect(page.locator('#scene-name')).toBeFocused();
+    },
+  );
+
+  test(
+    'desktop: элементные меню, подменю и клавиатура',
+    { tag: ['@fast', '@desktop'] },
+    async ({ page, context }) => {
+      const display = getDisplayParty();
+      test.skip(!display, 'нет посеянной сцены (нужен data-dir)');
+
+      await openSceneEditorTab(page, context, display!.id);
+      const menu = page.getByTestId('scene-context-menu');
+
+      // Токен: переключатели видимости и showHp работают, меню остаётся открытым.
+      const firstToken = await page
+        .locator('[data-token-id]')
+        .first()
+        .boundingBox();
+      expect(firstToken).not.toBeNull();
+      await page.mouse.click(
+        firstToken!.x + firstToken!.width / 2,
+        firstToken!.y + firstToken!.height / 2,
+        { button: 'right' },
+      );
+      await expect(menu).toBeVisible();
+      await screenshotPage(page, 'scene-editor-menu-token-en.png', {
+        maskAvatar: false,
+        maxDiffPixelRatio: 0.02,
+      });
+      const visible = menu.getByRole('menuitemcheckbox', {
+        name: 'Visible to players',
+      });
+      const wasVisible = await visible.getAttribute('aria-checked');
+      await visible.click();
+      await expect(menu).toBeVisible();
+      await expect(visible).toHaveAttribute(
+        'aria-checked',
+        wasVisible === 'true' ? 'false' : 'true',
+      );
+      await visible.click();
+      await expect(visible).toHaveAttribute(
+        'aria-checked',
+        wasVisible ?? 'true',
+      );
+      const showHp = menu.getByRole('menuitemcheckbox', { name: 'Show HP' });
+      const wasShowHp = await showHp.getAttribute('aria-checked');
+      await showHp.click();
+      await expect(showHp).toHaveAttribute(
+        'aria-checked',
+        wasShowHp === 'true' ? 'false' : 'true',
+      );
+      await showHp.click();
+      await expect(showHp).toHaveAttribute('aria-checked', wasShowHp ?? 'true');
+
+      // HP-подменю у связанного токена ведёт в лист, а не в ручные виталии.
+      await menu.getByTestId('scene-context-menu-token-hp').click();
+      await expect(
+        menu.getByRole('menuitem', { name: 'HP comes from the sheet' }),
+      ).toBeDisabled();
+      await menu.getByTestId('scene-context-menu-back').click();
+      await page.keyboard.press('Escape');
+      await expect(menu).toHaveCount(0);
+
+      // HP-подменю у токена с ручными виталиями: быстрый урон и возврат.
+      const harpyB = await page
+        .locator('[data-token-id]')
+        .filter({ hasText: 'Harpy B' })
+        .boundingBox();
+      expect(harpyB).not.toBeNull();
+      await page.mouse.click(
+        harpyB!.x + harpyB!.width / 2,
+        harpyB!.y + harpyB!.height / 2,
+        { button: 'right' },
+      );
+      await expect(menu).toBeVisible();
+      await menu.getByTestId('scene-context-menu-token-hp').click();
+      await expect(
+        menu.getByRole('menuitem', { name: 'Damage 5' }),
+      ).toBeVisible();
+      await expect(
+        menu.getByRole('menuitem', { name: 'Heal 1' }),
+      ).toBeVisible();
+      await menu.getByRole('menuitem', { name: 'Damage 5' }).click();
+      await expect(menu).toBeVisible();
+      await menu.getByTestId('scene-context-menu-back').click();
+      await page.keyboard.press('Escape');
+      await expect(menu).toHaveCount(0);
+      await page.keyboard.press('Control+z');
+
+      // Фигура: геометрия, подменю роли и возврат через Undo.
+      const rectBox = await page
+        .locator('[data-primitive-kind="rect"]')
+        .nth(1)
+        .boundingBox();
+      expect(rectBox).not.toBeNull();
+      const bridgePoint = {
+        x: rectBox!.x + rectBox!.width * 0.2,
+        y: rectBox!.y + rectBox!.height * 0.3,
+      };
+      await page.mouse.click(bridgePoint.x, bridgePoint.y, { button: 'right' });
+      await expect(menu).toBeVisible();
+      await menu.getByRole('menuitem', { name: 'Edit geometry' }).click();
+      await expect(page.getByTestId('scene-shape-editor')).toBeVisible();
+      await page.getByTestId('scene-shape-editor-close').click();
+      await expect(page.getByTestId('scene-shape-editor')).toHaveCount(0);
+
+      await page.getByTestId('scene-context-menu-trigger').click();
+      await expect(menu).toBeVisible();
+      await menu.getByTestId('scene-context-menu-role').click();
+      await menu.getByRole('menuitemradio', { name: 'Water' }).click();
+      await expect(menu).toHaveCount(0);
+      await page.getByTestId('scene-context-menu-trigger').click();
+      await menu.getByTestId('scene-context-menu-role').click();
+      await expect(
+        menu.getByRole('menuitemradio', { name: 'Water' }),
+      ).toHaveAttribute('aria-checked', 'true');
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
+      await expect(menu).toHaveCount(0);
+      await page.keyboard.press('Control+z');
+
+      // Подпись: «Редактировать текст» открывает inline-поле; Shift+F10
+      // открывает меню с клавиатуры на выделении.
+      const labelBox = await page
+        .locator('[data-primitive-kind="label"]')
+        .boundingBox();
+      expect(labelBox).not.toBeNull();
+      await page.mouse.click(
+        labelBox!.x + labelBox!.width / 2,
+        labelBox!.y + labelBox!.height / 2,
+        { button: 'right' },
+      );
+      await expect(menu).toBeVisible();
+      await menu.getByRole('menuitem', { name: 'Edit text' }).click();
+      await expect(page.locator('[data-label-editor] input')).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(page.locator('[data-label-editor]')).toHaveCount(0);
+
+      await page.keyboard.press('Shift+F10');
+      await expect(menu).toBeVisible();
+      await expect(
+        menu.getByRole('menuitem', { name: 'Edit text' }),
+      ).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(menu).toHaveCount(0);
+    },
+  );
+
+  test(
+    'desktop: полигон и линия — Готово, Enter и двойной клик',
+    { tag: ['@fast', '@desktop'] },
+    async ({ page, context }) => {
+      const display = getDisplayParty();
+      test.skip(!display, 'нет посеянной сцены (нужен data-dir)');
+
+      await openSceneEditorTab(page, context, display!.id);
+      const { point, done, polygonCount, lineCount } =
+        await sceneCanvasTools(page);
+
+      // Полигон: две точки — «Готово» disabled, Enter не создаёт фигуру.
+      const beforePolygon = await polygonCount();
+      await page.getByRole('button', { name: 'Polygon' }).click();
+      const a = point(0.28, 0.3);
+      const b = point(0.42, 0.3);
+      const c = point(0.42, 0.48);
+      const d = point(0.28, 0.48);
+      await page.mouse.click(a.x, a.y);
+      await page.mouse.click(b.x, b.y);
+      await expect(done).toBeVisible();
+      await expect(done).toBeDisabled();
+      await page.keyboard.press('Enter');
+      await expect(done).toBeVisible();
+      await expect(done).toBeDisabled();
+      // Escape снимает незавершённый контур (и его превью).
+      await page.keyboard.press('Escape');
+      await expect(done).toHaveCount(0);
+      await expect(page.locator('[data-primitive-kind="polygon"]')).toHaveCount(
+        beforePolygon,
+      );
+
+      await page.mouse.click(a.x, a.y);
+      await page.mouse.click(b.x, b.y);
+      await page.mouse.click(c.x, c.y);
+      await expect(done).toBeEnabled();
+      await screenshotPage(page, 'scene-editor-polygon-en.png', {
+        maskAvatar: false,
+        maxDiffPixelRatio: 0.02,
+      });
+      await page.keyboard.press('Enter');
+      await expect(page.locator('[data-primitive-kind="polygon"]')).toHaveCount(
+        beforePolygon + 1,
+      );
+      await expect(done).toHaveCount(0);
+      await page.keyboard.press('Control+z');
+
+      // Замыкание на первую точку и кнопка «Готово» на планшете/десктопе.
+      await page.mouse.click(a.x, a.y);
+      await page.mouse.click(b.x, b.y);
+      await page.mouse.click(c.x, c.y);
+      await page.mouse.click(d.x, d.y);
+      await page.mouse.click(a.x, a.y);
+      await expect(page.locator('[data-primitive-kind="polygon"]')).toHaveCount(
+        beforePolygon + 1,
+      );
+      await page.keyboard.press('Control+z');
+
+      // Линия: двойной клик завершает, затем «Готово» на второй линии.
+      await page.getByRole('button', { name: 'Line' }).click();
+      const beforeLine = await lineCount();
+      const l1 = point(0.55, 0.25);
+      const l2 = point(0.68, 0.25);
+      const l3 = point(0.68, 0.4);
+      await page.mouse.click(l1.x, l1.y);
+      await page.mouse.click(l2.x, l2.y);
+      await page.mouse.dblclick(l3.x, l3.y);
+      await expect(
+        page.locator('[data-primitive-kind="polyline"]'),
+      ).toHaveCount(beforeLine + 1);
+      await page.keyboard.press('Control+z');
+
+      await page.mouse.click(l1.x, l1.y);
+      await page.mouse.click(l2.x, l2.y);
+      await expect(done).toBeEnabled();
+      await done.click();
+      await expect(
+        page.locator('[data-primitive-kind="polyline"]'),
+      ).toHaveCount(beforeLine + 1);
+      await page.keyboard.press('Control+z');
     },
   );
 

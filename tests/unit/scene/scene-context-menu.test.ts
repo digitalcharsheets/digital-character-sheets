@@ -1,12 +1,7 @@
 // @vitest-environment jsdom
-import { createElement, type ComponentProps, type ReactNode } from 'react';
-
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { SceneContextMenu } from '@/components/scene/scene-context-menu';
-import { LanguageProvider } from '@/context/language-context';
-import { enTranslations } from '@/lib/i18n/translations.en';
 import {
   addPrimitive,
   addToken,
@@ -17,7 +12,7 @@ import {
 } from '@/lib/scene';
 
 import { makeTestScene, TEST_SCENE_GRID } from '@tests/support/scene-fixtures';
-import { withChildren } from '@tests/support/sdk-dom';
+import { renderSceneMenu } from '@tests/support/scene-menu';
 
 /**
  * ─── LANDMARK: SCENE CONTEXT MENU TESTS ───────────────────────────────────
@@ -25,20 +20,6 @@ import { withChildren } from '@tests/support/sdk-dom';
  * закрытие по Escape/клику мимо, возврат фокуса и клавиатурная навигация.
  * Элементные действия и long-press проверяются отдельно (этап 2).
  */
-
-function Wrapper({ children }: { children?: ReactNode }) {
-  return createElement(
-    LanguageProvider,
-    withChildren(
-      {
-        initialLanguage: 'en' as const,
-        initialMessages: enTranslations,
-        pluginScope: [],
-      },
-      children,
-    ),
-  );
-}
 
 function baseScene(): SceneRecord {
   const rect = makeRect(
@@ -55,40 +36,16 @@ function baseScene(): SceneRecord {
   return addToken(addPrimitive(makeTestScene(), rect), token);
 }
 
-function renderMenu({
-  scene = baseScene(),
-  selection = null,
-  target = 'empty',
-  position = { x: 40, y: 40 },
-  handlers = {},
-}: {
-  scene?: SceneRecord;
-  selection?: SceneSelection;
-  target?: 'empty' | 'selection';
-  position?: { x: number; y: number };
-  handlers?: Partial<ComponentProps<typeof SceneContextMenu>>;
-}) {
-  const onClose = handlers.onClose ?? vi.fn();
-  const props = {
-    scene,
-    selection,
-    target,
-    position,
-    onClose,
-    onChange: handlers.onChange ?? vi.fn(),
-    onDuplicate: handlers.onDuplicate ?? vi.fn(),
-    onDeleteSelection: handlers.onDeleteSelection ?? vi.fn(),
-    onMoveLayer: handlers.onMoveLayer ?? vi.fn(),
-    onApplyRole: handlers.onApplyRole ?? vi.fn(),
-    onOpenPanel: handlers.onOpenPanel ?? vi.fn(),
-    onClearSelection: handlers.onClearSelection ?? vi.fn(),
-    onFitView: handlers.onFitView ?? vi.fn(),
-    ...handlers,
-  };
-  const view = render(createElement(SceneContextMenu, props), {
-    wrapper: Wrapper,
+function renderMenu(
+  options: Omit<Parameters<typeof renderSceneMenu>[0], 'scene'> & {
+    scene?: SceneRecord;
+  },
+) {
+  const props = renderSceneMenu({
+    scene: options.scene ?? baseScene(),
+    ...options,
   });
-  return { props, view };
+  return { props };
 }
 
 afterEach(() => {
@@ -151,7 +108,7 @@ describe('SceneContextMenu: выделение', () => {
     expect(props.onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('у одиночного токена нет слоя примитивов, но есть общие действия', () => {
+  it('у одиночного токена есть слой токена и общие действия', () => {
     const scene = baseScene();
     const token = scene.tokens[0];
     renderMenu({
@@ -161,9 +118,8 @@ describe('SceneContextMenu: выделение', () => {
     });
     expect(screen.getByRole('menuitem', { name: 'Duplicate' })).toBeVisible();
     expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeVisible();
-    expect(
-      screen.queryByRole('menuitem', { name: 'Forward' }),
-    ).not.toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Forward' })).toBeVisible();
+    expect(screen.getByRole('menuitem', { name: 'Backward' })).toBeVisible();
   });
 
   it('«Все свойства…» открывает инспектор на нужном поле', () => {

@@ -10,27 +10,19 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
 
-import {
-  ArrowDown,
-  ArrowLeft,
-  ArrowUp,
-  Check,
-  ChevronRight,
-  Copy,
-  Maximize2,
-  Settings2,
-  Trash2,
-  X,
-} from 'lucide-react';
+import { ArrowLeft, Check, ChevronRight } from 'lucide-react';
 
+import {
+  buildSceneMenuEntries,
+  type MenuEntry,
+  type MenuView,
+  type SceneContextMenuHandlers,
+  type SceneContextMenuTarget,
+} from '@/components/scene/scene-context-menu-model';
 import type { SceneSelection } from '@/components/scene/scene-editor-types';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/context/language-context';
-import {
-  primitiveIdsOf,
-  type ScenePrimitiveRole,
-  type SceneRecord,
-} from '@/lib/scene';
+import type { SceneRecord } from '@/lib/scene';
 import { cn } from '@/lib/utils';
 
 /**
@@ -46,42 +38,10 @@ import { cn } from '@/lib/utils';
  * внутри меню, Escape/влево — назад из подменю, Escape в корне — закрыть.
  */
 
-export type SceneContextMenuTarget = 'empty' | 'selection';
-
-type MenuView = 'main' | 'role' | 'opacity' | 'hp' | 'initiative';
-
-type MenuEntry =
-  | {
-      kind: 'action';
-      id: string;
-      label: string;
-      icon?: typeof Copy;
-      checked?: boolean;
-      role?: 'menuitem' | 'menuitemcheckbox' | 'menuitemradio';
-      disabled?: boolean;
-      keepOpen?: boolean;
-      restoreFocus?: boolean;
-      submenu?: MenuView;
-      submenuValue?: string;
-      onSelect: () => void;
-    }
-  | { kind: 'separator'; id: string };
-
-export interface SceneContextMenuHandlers {
-  onChange: (scene: SceneRecord) => void;
-  onDuplicate?: () => void;
-  onDeleteSelection?: () => void;
-  onMoveLayer?: (direction: 'forward' | 'backward') => void;
-  onApplyRole?: (role: ScenePrimitiveRole) => void;
-  onOpenPanel?: (
-    tab: 'properties' | 'scene' | 'initiative',
-    focusSelector?: string,
-  ) => void;
-  onClearSelection?: () => void;
-  onFitView?: () => void;
-  onEditGeometry?: () => void;
-  onEditLabel?: () => void;
-}
+export type {
+  SceneContextMenuHandlers,
+  SceneContextMenuTarget,
+} from '@/components/scene/scene-context-menu-model';
 
 export interface SceneContextMenuProps extends SceneContextMenuHandlers {
   scene: SceneRecord;
@@ -110,30 +70,40 @@ export function SceneContextMenu({
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const [view, setView] = useState<MenuView>('main');
   const [coords, setCoords] = useState(position);
-  const [viewLabel, setViewLabel] = useState<string | null>(null);
 
-  const tokenIds = useMemo(() => {
-    if (target !== 'selection') return [];
-    return selection?.kind === 'token'
-      ? [selection.id]
-      : selection?.kind === 'mixed'
-        ? selection.tokenIds
-        : [];
-  }, [selection, target]);
-  const primitiveIds = useMemo(
-    () => (target === 'selection' ? primitiveIdsOf(selection) : []),
-    [selection, target],
-  );
   const singleToken =
-    tokenIds.length === 1
-      ? (scene.tokens.find((token) => token.id === tokenIds[0]) ?? null)
+    target === 'selection' && selection?.kind === 'token'
+      ? (scene.tokens.find((token) => token.id === selection.id) ?? null)
       : null;
-  const singlePrimitive =
-    primitiveIds.length === 1
-      ? (scene.primitives.find(
-          (primitive) => primitive.id === primitiveIds[0],
-        ) ?? null)
-      : null;
+  const viewTitle =
+    view === 'role'
+      ? t('scenes.roleLabel')
+      : view === 'opacity'
+        ? t('scenes.opacity')
+        : view === 'hp'
+          ? singleToken?.manualVitals
+            ? `${t('scenes.vitalsLabel')} · ${singleToken.manualVitals.current}/${singleToken.manualVitals.max}`
+            : t('scenes.vitalsLabel')
+          : view === 'initiative'
+            ? t('scenes.initiative')
+            : null;
+  const openSubmenu = (entry: Extract<MenuEntry, { kind: 'action' }>) => {
+    if (!entry.submenu || entry.disabled) return;
+    setView(entry.submenu);
+  };
+
+  const entries = useMemo(
+    () =>
+      buildSceneMenuEntries({
+        view,
+        target,
+        scene,
+        selection,
+        handlers,
+        t,
+      }),
+    [handlers, scene, selection, t, target, view],
+  );
   const focusFirst = useCallback(() => {
     const first = menuRef.current?.querySelector<HTMLButtonElement>(
       '[role^="menuitem"]:not([disabled])',
@@ -217,149 +187,45 @@ export function SceneContextMenu({
     }
   };
 
-  const openSubmenu = (entry: Extract<MenuEntry, { kind: 'action' }>) => {
-    if (!entry.submenu || entry.disabled) return;
-    setViewLabel(entry.label);
-    setView(entry.submenu);
-  };
-
-  const entries = useMemo<MenuEntry[]>(() => {
-    if (view === 'main') {
-      if (target === 'empty') {
-        const items: MenuEntry[] = [];
-        if (handlers.onClearSelection && selection) {
-          items.push({
-            kind: 'action',
-            id: 'deselect',
-            label: t('scenes.deselect'),
-            icon: X,
-            onSelect: handlers.onClearSelection,
-          });
+  // Меню, открытое долгим тапом, может потерять фокус после touchend
+  // (браузер фокусирует канвас). Escape и навигация должны работать и тогда,
+  // когда фокус вне меню; иначе глобальные горячие клавиши редактора молча
+  // игнорируют нажатие из-за guard'а открытого меню.
+  useEffect(() => {
+    const onWindowKeyDown = (event: KeyboardEvent) => {
+      const element = menuRef.current;
+      if (!element || event.defaultPrevented) return;
+      const target = event.target as Node | null;
+      if (target && element.contains(target)) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        if (view !== 'main') {
+          setView('main');
+          return;
         }
-        if (handlers.onFitView) {
-          items.push({
-            kind: 'action',
-            id: 'fit',
-            label: t('scenes.zoomFit'),
-            icon: Maximize2,
-            onSelect: handlers.onFitView,
-          });
-        }
-        if (items.length > 0) items.push({ kind: 'separator', id: 'sep-1' });
-        if (handlers.onOpenPanel) {
-          items.push({
-            kind: 'action',
-            id: 'scene-properties',
-            label: t('scenes.sceneProperties'),
-            icon: Settings2,
-            restoreFocus: false,
-            onSelect: () => handlers.onOpenPanel?.('scene', '#scene-name'),
-          });
-        }
-        return items;
+        close(true);
+        return;
       }
-
-      return buildSelectionEntries();
-    }
-
-    if (view === 'role') return buildRoleEntries();
-    if (view === 'opacity') return buildOpacityEntries();
-    if (view === 'hp') return buildHpEntries();
-    return buildInitiativeEntries();
-
-    // ─── Меню выделения ───────────────────────────────────────────────────
-    function buildSelectionEntries(): MenuEntry[] {
-      const items: MenuEntry[] = [];
-      if (handlers.onDuplicate) {
-        items.push({
-          kind: 'action',
-          id: 'duplicate',
-          label: t('scenes.duplicate'),
-          icon: Copy,
-          onSelect: handlers.onDuplicate,
-        });
+      if (
+        event.key === 'ArrowDown' ||
+        event.key === 'ArrowUp' ||
+        event.key === 'Home' ||
+        event.key === 'End' ||
+        event.key === 'Tab'
+      ) {
+        const items = element.querySelectorAll<HTMLButtonElement>(
+          '[role^="menuitem"]:not([disabled])',
+        );
+        if (items.length === 0) return;
+        event.preventDefault();
+        event.stopPropagation();
+        items[0]?.focus();
       }
-      if (handlers.onDeleteSelection) {
-        items.push({
-          kind: 'action',
-          id: 'delete',
-          label: t('scenes.deleteSelection'),
-          icon: Trash2,
-          onSelect: handlers.onDeleteSelection,
-        });
-      }
-      if (primitiveIds.length > 0 && handlers.onMoveLayer) {
-        items.push({
-          kind: 'action',
-          id: 'layer-forward',
-          label: t('scenes.layerForward'),
-          icon: ArrowUp,
-          onSelect: () => handlers.onMoveLayer?.('forward'),
-        });
-        items.push({
-          kind: 'action',
-          id: 'layer-backward',
-          label: t('scenes.layerBackward'),
-          icon: ArrowDown,
-          onSelect: () => handlers.onMoveLayer?.('backward'),
-        });
-      }
-      if (items.length > 0) items.push({ kind: 'separator', id: 'sep-1' });
-
-      // Элементные действия добавляются в следующих пунктах плана.
-      if (singleToken) {
-        // видимость/showHp/HP/инициатива — этап 2
-      }
-      if (singlePrimitive) {
-        // геометрия/роль/opacity/dash — этап 2
-      }
-      if (handlers.onOpenPanel) {
-        items.push({
-          kind: 'action',
-          id: 'properties',
-          label: t('scenes.openProperties'),
-          icon: Settings2,
-          restoreFocus: false,
-          onSelect: () => {
-            const focus =
-              singleToken !== null
-                ? '#token-label'
-                : singlePrimitive !== null
-                  ? '#primitive-opacity'
-                  : undefined;
-            handlers.onOpenPanel?.('properties', focus);
-          },
-        });
-      }
-      return items;
-    }
-
-    // ─── Подменю (заполняются этапом 2) ──────────────────────────────────
-    function buildRoleEntries(): MenuEntry[] {
-      return [];
-    }
-
-    function buildOpacityEntries(): MenuEntry[] {
-      return [];
-    }
-
-    function buildHpEntries(): MenuEntry[] {
-      return [];
-    }
-
-    function buildInitiativeEntries(): MenuEntry[] {
-      return [];
-    }
-  }, [
-    handlers,
-    primitiveIds,
-    selection,
-    singlePrimitive,
-    singleToken,
-    target,
-    t,
-    view,
-  ]);
+    };
+    window.addEventListener('keydown', onWindowKeyDown, true);
+    return () => window.removeEventListener('keydown', onWindowKeyDown, true);
+  }, [close, view]);
 
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     const items = Array.from(
@@ -372,7 +238,6 @@ export function SceneContextMenu({
       event.stopPropagation();
       if (view !== 'main') {
         setView('main');
-        setViewLabel(null);
         return;
       }
       close(true);
@@ -381,7 +246,6 @@ export function SceneContextMenu({
     if (event.key === 'ArrowLeft' && view !== 'main') {
       event.preventDefault();
       setView('main');
-      setViewLabel(null);
       return;
     }
     if (event.key === 'ArrowRight') {
@@ -450,9 +314,9 @@ export function SceneContextMenu({
     >
       {view !== 'main' ? (
         <>
-          {viewLabel ? (
+          {viewTitle ? (
             <div className="text-muted-foreground px-2 py-1 text-[11px] font-semibold">
-              {viewLabel}
+              {viewTitle}
             </div>
           ) : null}
           <Button
@@ -463,10 +327,7 @@ export function SceneContextMenu({
             data-menu-id="back"
             data-testid="scene-context-menu-back"
             className="w-full justify-start gap-2 font-normal"
-            onClick={() => {
-              setView('main');
-              setViewLabel(null);
-            }}
+            onClick={() => setView('main')}
           >
             <ArrowLeft className="h-4 w-4" aria-hidden />
             {t('common.back')}

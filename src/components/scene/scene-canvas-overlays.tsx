@@ -274,7 +274,7 @@ export function SceneCanvasHint({
           }
           disabled={!minPointsReached}
           onPointerDown={(event) => event.stopPropagation()}
-          onClick={onDone}
+          onClick={() => onDone()}
         >
           {t('scenes.polygonDone')}
         </Button>

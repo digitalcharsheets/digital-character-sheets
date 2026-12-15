@@ -48,3 +48,28 @@ export async function openPlayerScenesTab(
   await openApp(page, `/tables/${partyId}?tab=scenes`);
   await expect(page.getByTestId('player-scenes')).toBeVisible();
 }
+
+/**
+ * Геометрия канваса и счётчики фигур для сценариев рисования: точки задаются
+ * долями канваса, поэтому тест не зависит от вьюпорта проекта. Общая
+ * обвязка desktop- и touch-сценариев «Готово»/полигона.
+ */
+export async function sceneCanvasTools(page: Page) {
+  const canvas = page.getByTestId('scene-canvas');
+  const box = await canvas.boundingBox();
+  if (!box) throw new Error('канвас сцены не найден');
+  const point = (fx: number, fy: number) => ({
+    x: box.x + box.width * fx,
+    y: box.y + box.height * fy,
+  });
+  const count = (kind: string) =>
+    page.locator(`[data-primitive-kind="${kind}"]`).count();
+  return {
+    canvas,
+    box,
+    point,
+    done: page.getByTestId('scene-polygon-done'),
+    polygonCount: () => count('polygon'),
+    lineCount: () => count('polyline'),
+  };
+}
