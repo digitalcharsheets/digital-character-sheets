@@ -113,7 +113,7 @@ function Field({
         )}
       </Label>
       {readOnly ? (
-        <div className="flex min-h-9 items-center text-sm font-medium">
+        <div className="flex min-h-10 items-center text-sm font-medium">
           {value || '—'}
         </div>
       ) : (

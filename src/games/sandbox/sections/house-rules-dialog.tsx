@@ -42,8 +42,8 @@ export function SandboxHouseRulesDialog({
         </DialogHeader>
         <p className="text-sm">{t('sandbox.houseRulesBody')}</p>
         <DialogFooter>
-          <Button onClick={() => onOpenChange(false)}>
-            {t('common.cancel')}
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            {t('common.close')}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -113,7 +113,7 @@ export function CollectionSection({ character }: SandboxSectionProps) {
                             }),
                           )
                         }
-                        className="h-8 min-w-40 flex-1"
+                        className="min-w-40 flex-1"
                       />
                       <Input
                         aria-label={t('sandbox.qty')}
@@ -128,7 +128,7 @@ export function CollectionSection({ character }: SandboxSectionProps) {
                             }),
                           )
                         }
-                        className="h-8 w-20"
+                        className="w-20"
                       />
                       <Input
                         aria-label={t('sandbox.weight')}
@@ -147,7 +147,7 @@ export function CollectionSection({ character }: SandboxSectionProps) {
                             }),
                           )
                         }
-                        className="h-8 w-24"
+                        className="w-24"
                       />
                       <label className="flex items-center gap-1 text-xs">
                         <Checkbox
@@ -165,7 +165,7 @@ export function CollectionSection({ character }: SandboxSectionProps) {
                       <Button
                         type="button"
                         variant="ghost"
-                        size="icon-md"
+                        size="icon"
                         className="text-destructive-soft-foreground"
                         aria-label={t('sandbox.removeItem')}
                         onClick={() => setRemoveId(item.id)}

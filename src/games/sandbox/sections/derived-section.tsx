@@ -108,13 +108,13 @@ export function DerivedSection({ character }: SandboxSectionProps) {
                     manualTotal: clampInt(event.target.value, -999, 999),
                   }))
                 }
-                className="h-8 w-24"
+                className="w-24"
               />
               {draft.manualTotal !== 0 && (
                 <Button
                   type="button"
                   variant="ghost"
-                  size="icon-md"
+                  size="icon"
                   aria-label={t('sandbox.resetTotal')}
                   title={t('sandbox.resetTotal')}
                   onClick={() =>
@@ -183,7 +183,9 @@ function StatField({
         {label}
       </Label>
       {readOnly ? (
-        <div className="text-lg font-semibold">{value}</div>
+        <div className="flex min-h-10 items-center text-lg font-semibold">
+          {value}
+        </div>
       ) : (
         <Input
           id={`sandbox-stat-${stat}`}
@@ -192,7 +194,6 @@ function StatField({
           max={99}
           value={value}
           onChange={(event) => onChange(clampInt(event.target.value, 1, 99))}
-          className="h-9"
         />
       )}
     </div>

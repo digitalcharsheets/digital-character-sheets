@@ -26,18 +26,73 @@ function sectionFiles(): string[] {
     .map((name) => `sections/${name}`);
 }
 
+function readDirFiles(dir: string, extensions: string[]): string[] {
+  const full = path.join(base, dir);
+  if (!fs.existsSync(full)) return [];
+  return fs
+    .readdirSync(full)
+    .filter((name) => extensions.some((ext) => name.endsWith(ext)))
+    .map((name) => `${dir}/${name}`);
+}
+
 function allFiles(): string[] {
   return [
     ...sectionFiles().map(read),
     read('sheet.tsx'),
-    ...(fs.existsSync(path.join(base, 'kit'))
-      ? fs
-          .readdirSync(path.join(base, 'kit'))
-          .filter((name) => name.endsWith('.tsx') || name.endsWith('.ts'))
-          .map((name) => read(`kit/${name}`))
-      : []),
+    ...readDirFiles('kit', ['.tsx', '.ts']).map(read),
   ];
 }
+
+/** Файлы с контролами листа: секции, кит, слоты, форма создания и баннер. */
+function controlFiles(): string[] {
+  return [
+    'sheet.tsx',
+    'create-form.tsx',
+    'creation-review-banner.tsx',
+    ...sectionFiles(),
+    ...readDirFiles('kit', ['.tsx']),
+    ...readDirFiles('slots', ['.tsx']),
+  ];
+}
+
+/** Открывающий JSX-тег от `<Name` до `>`, с учётом строк и `{}`. */
+function openingTag(source: string, start: number): string | null {
+  let depth = 0;
+  let quote: string | null = null;
+  for (let i = start; i < source.length; i += 1) {
+    const char = source[i];
+    if (quote) {
+      if (char === '\\') {
+        i += 1;
+        continue;
+      }
+      if (char === quote) quote = null;
+      continue;
+    }
+    if (char === '"' || char === "'" || char === '`') {
+      quote = char;
+      continue;
+    }
+    if (char === '{') {
+      depth += 1;
+      continue;
+    }
+    if (char === '}') {
+      depth -= 1;
+      continue;
+    }
+    if (char === '>' && depth === 0) return source.slice(start, i + 1);
+  }
+  return null;
+}
+
+/**
+ * `h-6`…`h-9`, `h-[…]` и их адаптивные варианты. `h-auto` (строка-вкладка
+ * заметок) — не высота контрола и не ловится.
+ */
+const RAW_HEIGHT =
+  /(?<![\w-])(?:sm:|md:|max-sm:|max-md:|lg:|xl:)?h-(?:\d+|\[[^\]]+\])/;
+const CONTROL_TAG = /<(?:Button|Input|Select|Textarea|SelectTrigger)(?=[\s>])/g;
 
 describe('sandbox: секции на SDK 2.0', () => {
   it('не держат ref-машинерии saveAll', () => {
@@ -95,5 +150,21 @@ describe('sandbox: секции на SDK 2.0', () => {
     const kit = [read('kit/index.ts'), read('kit/ui-helpers.tsx')].join('\n');
     expect(kit).not.toContain('plugin-host');
     expect(kit).not.toContain('EditSaveBar');
+  });
+
+  it('контролы следуют UI-киту: высота задаётся вариантом, а не className', () => {
+    // Песочница — образец для новых игр: поле ввода 40px, кнопки 40/36/32,
+    // иконки — icon/icon-sm/icon-md, плотность — dense; ручных `h-*` нет.
+    const violations: string[] = [];
+    for (const file of controlFiles()) {
+      const text = read(file);
+      for (const match of text.matchAll(CONTROL_TAG)) {
+        const tag = openingTag(text, match.index ?? 0);
+        if (!tag || !RAW_HEIGHT.test(tag)) continue;
+        const line = text.slice(0, match.index).split('\n').length;
+        violations.push(`${file}:${line}: ${tag.replace(/\s+/g, ' ')}`);
+      }
+    }
+    expect(violations).toEqual([]);
   });
 });

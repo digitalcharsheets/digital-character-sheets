@@ -48,13 +48,13 @@ export function SandboxHeaderActions({
     <Button
       variant="outline"
       size="sm"
-      className="ml-2 h-7 shrink-0 px-2"
+      className="ml-2 w-9 shrink-0 px-0 xl:w-auto xl:px-3"
       onClick={boost}
       aria-label={t('sandbox.headerAction')}
       data-testid="sandbox-boost"
       disabled={character.stats.might >= maxStat}
     >
-      <Sparkles className="h-4 w-4 xl:mr-2" />
+      <Sparkles className="h-4 w-4" />
       <span className="hidden xl:inline">{t('sandbox.boost')}</span>
     </Button>
   );

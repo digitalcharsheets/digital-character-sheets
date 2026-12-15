@@ -150,10 +150,9 @@ export function ProgressionSection({ character }: SandboxSectionProps) {
               max={FIELD_LIMITS.experience}
               value={draft.xp.earned}
               onChange={(event) => setEarned(event.target.value)}
-              className="h-9"
             />
           ) : (
-            <div className="flex min-h-9 items-center text-lg font-semibold">
+            <div className="flex min-h-10 items-center text-lg font-semibold">
               {character.xp.earned}
             </div>
           )}
