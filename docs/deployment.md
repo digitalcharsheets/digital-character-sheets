@@ -211,8 +211,10 @@ of silently falling back to a default. Start from
 | `DCS_MEMORY_WARN_BYTES` | `536870912` (512 MiB) | Process RSS threshold for the memory watchdog. When RSS is above it, the app logs `[dcs] memory: rss=…` every 5 minutes, at most once per 15 minutes. It never restarts or blocks anything; the real limit is the supervisor's (see [Memory and the process ceiling](#memory-and-the-process-ceiling)). |
 | `DCS_TOTP_KEY` | `<data-dir>/.totp-key` | 32 random bytes, base64 (`openssl rand -base64 32`). Encrypts TOTP secrets and keys the backup-code hashes. When unset, a key is generated once into `<data-dir>/.totp-key` (0600), so TOTP works out of the box; that file is part of the data-directory backup. Set the variable to keep the key separate from the data. Losing/changing it makes existing TOTP secrets unreadable — affected users need a recovery phrase, a backup code, or an administrator password reset (all of which disable TOTP). |
 | `DCS_INVITE_KEY` | none (derived from the session secret) | 32 random bytes, base64 (`openssl rand -base64 32`). HMAC key for party invite codes and the base for the TV display-link key (`display:key` domain); `data:upgrade` accepts the same key as `--invite-key` to re-derive stored invite/display records. When unset, both are derived from `DCS_SESSION_SECRET`/`.session-secret` with domain separation, so no extra file is needed; set it explicitly to rotate invites and display links independently of sessions. Changing it invalidates outstanding invite codes and makes existing display links non-reproducible (`stale`: they still resolve by hash until reissued or revoked; members already in a party keep access). **Risk of the fallback:** a copy of the data directory (backup, sync, stolen disk) contains `.session-secret`, so the derived invite key travels with it and an attacker can brute-force 8-character invite codes offline; on a multi-user instance set `DCS_INVITE_KEY` explicitly and keep it outside the data directory. |
-| `DCS_COOKIE_SECURE` | unset | `1` forces the `Secure` flag on the session cookie. It is already on by default in production; this variable is a compatible way to enable it in development. |
-| `DCS_COOKIE_INSECURE` | unset | `1` explicitly disables the `Secure` flag (local plain-HTTP development only). |
+| `DCS_COOKIE_SECURE` | unset | `1` forces the `Secure` flag on the session cookie. It is already on by default in production; this variable is a compatible way to enable it in development. Cannot be combined with `DCS_LAN=1`. |
+| `DCS_COOKIE_INSECURE` | unset | `1` explicitly disables the `Secure` flag (local plain-HTTP development only). LAN mode uses `DCS_LAN=1` instead of this debug flag. |
+| `DCS_LAN` | unset | `1` enables LAN mode: plain HTTP in a trusted local network, cookies without `Secure`/`__Host-`, and a startup `lan_mode` warning. See [LAN mode](#lan-mode). Never expose it to the internet. |
+| `DCS_EDGE` | `proxy` (`local` when `DCS_LAN=1` unless set) | `proxy` trusts `X-Forwarded-For`/`X-Real-IP` from the reverse proxy; `local` trusts only the socket address injected by `scripts/lan-edge-shim.cjs` and ignores `X-Forwarded-For`. |
 | `DCS_ADMIN_USERNAME` | `admin` | Preferred login for the bootstrap administrator; `admin-2`, … if taken. |
 | `DCS_CONFIG_PATH` | `./dcs.config.json` | Path to the instance config file (see below). |
 | `DCS_CONFIG` | unset | JSON merged over the config file, e.g. `{"legal":{"privacy":{"enabled":false}}}`. Useful for containers where mounting a file is awkward; not for secrets, the value is visible in the environment. |
@@ -221,6 +223,29 @@ of silently falling back to a default. Start from
 | `PORT` | `3000` | HTTP port. |
 
 See [data-storage.md](data-storage.md) for the directory layout.
+
+### LAN mode
+
+`DCS_LAN=1` is the explicit opt-in for a laptop on a trusted home LAN: players
+open `http://<ip>:3000` from their phones. It is **not** a public deployment
+mode and does not replace HTTPS:
+
+- no TLS: passwords, recovery phrases, cookies and invite codes travel in
+  plain text inside the LAN; use WPA2/3 and never forward the port or use guest
+  networks;
+- cookies lose `Secure` and the `__Host-` prefix; `DCS_LAN=1` with
+  `DCS_COOKIE_SECURE=1` stops the boot;
+- `DCS_EDGE` defaults to `local`: a preload shim sets `x-real-ip` from the
+  socket and removes `X-Forwarded-For`, so clients cannot choose their
+  rate-limit bucket. An explicit `DCS_EDGE=proxy` keeps the reverse-proxy logic
+  for a LAN behind a local TLS proxy;
+- `HOSTNAME` is honoured by the standalone `server.js` and by `npm start`
+  (`scripts/start.mjs` adds `-H` when `HOSTNAME` is an IP or `localhost`); the
+  user guide is `docs/lan.md` in the release archive.
+
+The startup log contains one `severity=warn`, `event=lan_mode` line. Public
+deployments keep HTTPS, loopback bind and overwritten `X-Forwarded-For` as
+required by [go-live.md](go-live.md).
 
 ## Retention the policy promises
 
@@ -508,7 +533,8 @@ See [admin.md](admin.md) for the bootstrap rules.
 ## HTTPS and reverse proxy
 
 The app does not terminate TLS itself. Run it behind a reverse proxy (nginx,
-Caddy, Traefik, …) and:
+Caddy, Traefik, …); LAN mode (`DCS_LAN=1`) is the only supported exception and
+is limited to a trusted local network. In the default public setup:
 
 - forward `Host` and `X-Forwarded-Proto`;
 - keep `NODE_ENV=production` so the session cookie is `Secure` and uses the

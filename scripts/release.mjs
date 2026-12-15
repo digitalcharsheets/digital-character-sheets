@@ -141,6 +141,12 @@ cpSync(
   join(stageDir, 'docs', 'deployment.md'),
 );
 
+// LAN-режим: start.js подключает шим рядом с собой, а не из scripts/.
+cpSync(
+  join(root, 'scripts', 'lan-edge-shim.cjs'),
+  join(stageDir, 'lan-edge-shim.cjs'),
+);
+
 const keysSource = join(root, 'keys');
 if (existsSync(join(keysSource, 'release-signing.pub'))) {
   mkdirSync(join(stageDir, 'keys'), { recursive: true });
@@ -233,24 +239,27 @@ writeFileSync(
     `function shutdown(signal) {\n` +
     `  if (shuttingDown) return;\n` +
     `  shuttingDown = true;\n` +
-    `  console.log(JSON.stringify({ ts: new Date().toISOString(), level: 'info', event: 'shutdown.start', signal }));\n` +
+    `  console.log(JSON.stringify({ ts: new Date().toISOString(), severity: 'info', event: 'shutdown.start', signal }));\n` +
     `  if (!httpServer || typeof httpServer.close !== 'function') {\n` +
-    `    console.error(JSON.stringify({ ts: new Date().toISOString(), level: 'error', event: 'shutdown.no_server', signal }));\n` +
+    `    console.error(JSON.stringify({ ts: new Date().toISOString(), severity: 'error', event: 'shutdown.no_server', signal }));\n` +
     `    process.exit(1);\n` +
     `  }\n` +
     `  httpServer.close(() => {\n` +
-    `    console.log(JSON.stringify({ ts: new Date().toISOString(), level: 'info', event: 'shutdown.done', signal }));\n` +
+    `    console.log(JSON.stringify({ ts: new Date().toISOString(), severity: 'info', event: 'shutdown.done', signal }));\n` +
     `    process.exit(0);\n` +
     `  });\n` +
     `  if (typeof httpServer.closeIdleConnections === 'function') httpServer.closeIdleConnections();\n` +
     `  setTimeout(() => {\n` +
-    `    console.error(JSON.stringify({ ts: new Date().toISOString(), level: 'error', event: 'shutdown.timeout', signal }));\n` +
+    `    console.error(JSON.stringify({ ts: new Date().toISOString(), severity: 'error', event: 'shutdown.timeout', signal }));\n` +
     `    if (typeof httpServer.closeAllConnections === 'function') httpServer.closeAllConnections();\n` +
     `    process.exit(1);\n` +
     `  }, 10000).unref();\n` +
     `}\n` +
     `process.on('SIGTERM', () => shutdown('SIGTERM'));\n` +
     `process.on('SIGINT', () => shutdown('SIGINT'));\n` +
+    `// LAN-режим: шим ставит x-real-ip из сокета и убирает клиентский XFF;\n` +
+    `// в proxy он ничего не меняет.\n` +
+    `require('./lan-edge-shim.cjs');\n` +
     `require('./server.js');\n`,
 );
 

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { EnvConfigError, getMemoryWarnBytes, parseRuntimeEnv } from '@/lib/env';
+import {
+  EnvConfigError,
+  getMemoryWarnBytes,
+  parseRuntimeEnv,
+  resolveEdgeMode,
+} from '@/lib/env';
 
 /**
  * ─── LANDMARK: RUNTIME ENV ──────────────────────────────────────────────────
@@ -45,6 +50,33 @@ describe('runtime env', () => {
     expect(env.DCS_DATA_DIR).toBeUndefined();
     expect(env.DCS_HISTORY_MAX_BYTES).toBeUndefined();
     expect(env.DCS_COOKIE_SECURE).toBeUndefined();
+  });
+
+  it('принимает DCS_LAN и DCS_EDGE в допустимых значениях', () => {
+    expect(parseRuntimeEnv({ DCS_LAN: '1' }).DCS_LAN).toBe('1');
+    expect(parseRuntimeEnv({ DCS_LAN: '0' }).DCS_LAN).toBe('0');
+    expect(parseRuntimeEnv({ DCS_EDGE: 'local' }).DCS_EDGE).toBe('local');
+    expect(parseRuntimeEnv({ DCS_EDGE: 'proxy' }).DCS_EDGE).toBe('proxy');
+    expect(parseRuntimeEnv({ DCS_LAN: '1', DCS_EDGE: 'proxy' }).DCS_EDGE).toBe(
+      'proxy',
+    );
+  });
+
+  it('пустые DCS_LAN и DCS_EDGE считаются незаданными', () => {
+    const env = parseRuntimeEnv({ DCS_LAN: '', DCS_EDGE: '   ' });
+    expect(env.DCS_LAN).toBeUndefined();
+    expect(env.DCS_EDGE).toBeUndefined();
+  });
+
+  it('падает на невалидных DCS_LAN и DCS_EDGE', () => {
+    for (const value of ['yes', 'true', '2', '01']) {
+      expect(() => parseRuntimeEnv({ DCS_LAN: value })).toThrow(EnvConfigError);
+    }
+    for (const value of ['direct', 'LOCAL', 'local ']) {
+      expect(() => parseRuntimeEnv({ DCS_EDGE: value })).toThrow(
+        EnvConfigError,
+      );
+    }
   });
 
   it('падает на нечисловом пороге watchdog памяти', () => {
@@ -133,5 +165,55 @@ describe('runtime env', () => {
     expect(() => parseRuntimeEnv({ DCS_GIT_COMMIT: 'not-a-sha' })).toThrow(
       EnvConfigError,
     );
+  });
+
+  it('запрещает LAN-режим с Secure-cookie', () => {
+    try {
+      parseRuntimeEnv({ DCS_LAN: '1', DCS_COOKIE_SECURE: '1' });
+      throw new Error('ожидалась ошибка');
+    } catch (error) {
+      expect(error).toBeInstanceOf(EnvConfigError);
+      const issues = (error as EnvConfigError).issues.join('\n');
+      expect(issues).toContain('DCS_LAN');
+      expect(issues).toContain('DCS_COOKIE_SECURE');
+      expect(issues).toContain('HTTP');
+    }
+  });
+
+  it('LAN-режим совместим с DCS_COOKIE_INSECURE, а DCS_LAN=0 — с Secure', () => {
+    expect(
+      parseRuntimeEnv({ DCS_LAN: '1', DCS_COOKIE_INSECURE: '1' }),
+    ).toMatchObject({ DCS_LAN: '1', DCS_COOKIE_INSECURE: '1' });
+    expect(
+      parseRuntimeEnv({ DCS_LAN: '0', DCS_COOKIE_SECURE: '1' })
+        .DCS_COOKIE_SECURE,
+    ).toBe('1');
+  });
+});
+
+describe('resolveEdgeMode', () => {
+  it('по умолчанию proxy: без LAN и без явного DCS_EDGE', () => {
+    expect(resolveEdgeMode({})).toBe('proxy');
+    expect(resolveEdgeMode({ DCS_LAN: '0' })).toBe('proxy');
+    expect(resolveEdgeMode({ DCS_LAN: '', DCS_EDGE: '' })).toBe('proxy');
+  });
+
+  it('DCS_LAN=1 включает local, если DCS_EDGE не задан', () => {
+    expect(resolveEdgeMode({ DCS_LAN: '1' })).toBe('local');
+    expect(resolveEdgeMode({ DCS_LAN: '1', DCS_EDGE: '' })).toBe('local');
+  });
+
+  it('явный DCS_EDGE важнее LAN-умолчания', () => {
+    expect(resolveEdgeMode({ DCS_LAN: '1', DCS_EDGE: 'proxy' })).toBe('proxy');
+    expect(resolveEdgeMode({ DCS_LAN: '1', DCS_EDGE: 'local' })).toBe('local');
+    expect(resolveEdgeMode({ DCS_EDGE: 'local' })).toBe('local');
+    expect(resolveEdgeMode({ DCS_EDGE: 'proxy' })).toBe('proxy');
+  });
+
+  it('невалидный DCS_EDGE не считается явным', () => {
+    // На старте такое значение отсекает validateRuntimeEnv; резолвер лишь
+    // не даёт ему приоритета над LAN-умолчанием.
+    expect(resolveEdgeMode({ DCS_EDGE: 'direct' })).toBe('proxy');
+    expect(resolveEdgeMode({ DCS_LAN: '1', DCS_EDGE: 'direct' })).toBe('local');
   });
 });

@@ -22,8 +22,22 @@ export async function register(): Promise<void> {
   // Форма всех `DCS_*` проверяется до файловых операций: опечатка в
   // `DCS_HISTORY_MAX_BYTES` или `DCS_PUBLIC_URL` должна падать на старте, а
   // не тихо подменяться default при первом запросе.
-  const { validateRuntimeEnv } = await import('./lib/env');
+  const { resolveEdgeMode, validateRuntimeEnv } = await import('./lib/env');
   validateRuntimeEnv();
+
+  // LAN — осознанный отказ от HTTPS в доверенной сети: оператор должен видеть
+  // это в журнале при каждом старте, а не только в README. Пишем до тяжёлого
+  // startup, чтобы предупреждение осталось и при его падении; секретов и
+  // cookie в полях нет.
+  if (process.env.DCS_LAN === '1' && !lanModeWarningLogged) {
+    lanModeWarningLogged = true;
+    const { logEvent } = await import('./lib/log');
+    logEvent('warn', 'lan_mode', {
+      edge: resolveEdgeMode(),
+      tls: 'none',
+      trust: 'trusted-network-only',
+    });
+  }
 
   // Битый `DCS_TOTP_KEY` должен падать на старте, а не при первом входе
   // пользователя с включённым вторым фактором.
@@ -59,6 +73,12 @@ export async function register(): Promise<void> {
 
   scheduleMaintenanceSweep();
 }
+
+/**
+ * Next зовёт `register()` один раз на процесс; флаг страхует повторный вызов
+ * того же модуля (тесты, ручной повтор) от дубля предупреждения в журнале.
+ */
+let lanModeWarningLogged = false;
 
 /** Раз в сутки: сроки хранения не должны зависеть от рестартов и визитов. */
 const MAINTENANCE_SWEEP_INTERVAL_MS = 24 * 60 * 60 * 1000;

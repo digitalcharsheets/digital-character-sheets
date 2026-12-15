@@ -100,7 +100,10 @@ The default configuration is conservative, but the operator must:
    `$remote_addr` (see [deployment.md](docs/deployment.md)); otherwise clients
    can rotate their rate-limit bucket.
 2. Keep `NODE_ENV=production` so the session cookie is `Secure` and uses the
-   `__Host-` prefix.
+   `__Host-` prefix. The only supported exception is LAN mode (`DCS_LAN=1`):
+   plain HTTP in a trusted local network, with cookies without `Secure` and the
+   local socket edge; it must never be exposed to the internet or used behind a
+   public proxy. See [deployment.md](docs/deployment.md#lan-mode).
 3. For TOTP, either set `DCS_TOTP_KEY` (32 random bytes, base64) and keep it out
    of data-directory backups, or rely on the generated `<data-dir>/.totp-key`
    (0600). Losing the key disables TOTP for enrolled users (backup codes,
@@ -120,4 +123,7 @@ The default configuration is conservative, but the operator must:
 - There is no email verification, password reset by email, CAPTCHA or
   invitation-only registration. The rate limiter and account quotas are the
   controls for abuse.
+- LAN mode sends passwords, recovery phrases, cookies and invite codes in plain
+  HTTP inside the local network. The perimeter is the network (WPA2/3, trusted
+  devices); port-forwarding, guest Wi-Fi and public exposure are unsupported.
 - The project is maintained by a small team; no bug bounty is offered.

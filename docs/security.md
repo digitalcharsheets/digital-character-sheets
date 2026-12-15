@@ -60,6 +60,12 @@ src/lib (session, storage, auth)    ← path and format validation
 
 - The client is **always** untrusted. Nothing in the React tree is a security
   control: a hidden «Админка» item is UX, `requireAdmin` is the control.
+- In LAN mode (`DCS_LAN=1`) there is no reverse proxy: the app is reached
+  directly over plain HTTP, cookies lose `Secure`/`__Host-`, and `DCS_EDGE=local`
+  (the default for LAN) takes the client IP from the socket via
+  `scripts/lan-edge-shim.cjs` and ignores `X-Forwarded-For`. This is an explicit
+  opt-in for a trusted local network, not a public deployment mode; the nginx
+  boundary above remains mandatory for public instances.
 - `src/lib` trusts its callers only for values that already passed validation
   (uid from `getSessionUid`, ids checked by `assertSafeId`).
 - The data directory is trusted for integrity but every external id used to
@@ -232,7 +238,10 @@ Password hashing rules
 
 - The cookie is `HttpOnly`, `SameSite=Lax`, `Path=/`, and `Secure` by default in
   production (`DCS_COOKIE_INSECURE=1` is a deliberate, documented opt-out for
-  local development). The expiry is covered by the HMAC.
+  local development). The expiry is covered by the HMAC. In LAN mode
+  (`DCS_LAN=1`) `Secure` and the `__Host-` prefix are deliberately dropped so
+  the cookie works over HTTP; the same flag governs the 2fa, sudo and language
+  cookies, and `DCS_COOKIE_SECURE=1` conflicts with it at startup.
 - Every login creates a `jti` record in `<data-dir>/sessions.json`
   ([`src/lib/security/sessions.ts`](../src/lib/security/sessions.ts)), and
   `getSessionUid` accepts a cookie only while that record is alive.
@@ -333,6 +342,13 @@ the same boundary. Without the headers the key is `unknown` (one shared bucket,
 fail-closed). The application listens on loopback only; a direct exposure of the
 port makes the headers forgeable. [api.md](api.md) lists the contract per
 endpoint.
+
+In LAN mode (`DCS_EDGE=local`, the default with `DCS_LAN=1`) the trust boundary
+moves to the socket: `scripts/lan-edge-shim.cjs` overwrites `x-real-ip` with
+`req.socket.remoteAddress`, deletes `x-forwarded-for`, and the limiter reads only
+`x-real-ip`. A forged `X-Forwarded-For` therefore cannot choose a bucket. The
+shim is loaded by `start.js` (archive) and `scripts/start.mjs` (source checkout);
+`next dev` has no shim, so limits fall back to `unknown` there.
 
 ## Browser-side boundaries
 

@@ -3,6 +3,7 @@ import fsp from 'node:fs/promises';
 import { isIP } from 'node:net';
 import path from 'node:path';
 
+import { resolveEdgeMode } from '@/lib/env';
 import {
   getDataDir,
   getRateLimitStateFile,
@@ -507,16 +508,22 @@ function parseClientIp(value: string | null | undefined): string | null {
 }
 
 /**
- * IP клиента. Граница доверия — nginx: он перезаписывает `X-Forwarded-For`
- * (`$remote_addr`), поэтому клиентское значение не может оказаться справа.
- * Берём последний адрес списка, а не первый: первый клиент дописывает сам, и
- * именно на нём держался обход лимита. Мусор в последнем адресе даёт
- * `unknown`, а не «следующий слева» — иначе подделка снова прошла бы.
- *
- * `X-Real-IP` — тот же уровень доверия (nginx ставит `$remote_addr`); если
+ * IP клиента. В proxy-режиме граница доверия — nginx: он перезаписывает
+ * `X-Forwarded-For` (`$remote_addr`), поэтому клиентское значение не может
+ * оказаться справа. Берём последний адрес списка, а не первый: первый клиент
+ * дописывает сам, и именно на нём держался обход лимита. Мусор в последнем
+ * адресе даёт `unknown`, а не «следующий слева» — иначе подделка снова прошла
+ * бы. `X-Real-IP` — тот же уровень доверия (nginx ставит `$remote_addr`); если
  * заголовков нет, ключ `unknown` — лимит общий, но fail-closed.
+ *
+ * В local-режиме прокси нет: IP ставит preload `scripts/lan-edge-shim.cjs` из
+ * адреса сокета. Поэтому читаем только `x-real-ip`, а `X-Forwarded-For`
+ * игнорируем целиком — иначе клиент выбрал бы себе бакет поддельным XFF.
  */
 export function clientIpFromRequest(request: Request): string {
+  if (resolveEdgeMode() === 'local') {
+    return parseClientIp(request.headers.get('x-real-ip')) ?? 'unknown';
+  }
   const forwarded = request.headers.get('x-forwarded-for');
   if (forwarded) {
     const parts = forwarded

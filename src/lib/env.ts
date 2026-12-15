@@ -26,6 +26,18 @@ const optionalFlag = z.preprocess(
   z.enum(['0', '1']).optional(),
 );
 
+/**
+ * Режим определения IP клиента: `proxy` — клиент приходит через доверенный
+ * прокси (публичный деплой), `local` — подключается напрямую, без прокси.
+ */
+export type EdgeMode = 'proxy' | 'local';
+
+const optionalEdgeMode = z.preprocess(
+  (value) =>
+    typeof value === 'string' && value.trim() === '' ? undefined : value,
+  z.enum(['proxy', 'local']).optional(),
+);
+
 const optionalPositiveInteger = z.preprocess(
   (value) =>
     typeof value === 'string' && value.trim() === '' ? undefined : value,
@@ -83,6 +95,8 @@ export const runtimeEnvSchema = z
     DCS_INVITE_KEY: inviteKey,
     DCS_COOKIE_SECURE: optionalFlag,
     DCS_COOKIE_INSECURE: optionalFlag,
+    DCS_LAN: optionalFlag,
+    DCS_EDGE: optionalEdgeMode,
     DCS_HISTORY_MAX_BYTES: optionalPositiveInteger,
     DCS_MEMORY_WARN_BYTES: optionalPositiveInteger,
     DCS_PUBLIC_URL: publicUrl,
@@ -102,12 +116,41 @@ export const runtimeEnvSchema = z
           'DCS_COOKIE_SECURE=1 и DCS_COOKIE_INSECURE=1 взаимоисключающие',
       });
     }
+    // По HTTP браузер не отправит Secure-cookie: LAN-режим и явный Secure
+    // означают взаимоисключающие ожидания, лучше упасть на старте.
+    if (env.DCS_LAN === '1' && env.DCS_COOKIE_SECURE === '1') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['DCS_COOKIE_SECURE'],
+        message:
+          'DCS_LAN=1 и DCS_COOKIE_SECURE=1 взаимоисключающие: LAN-режим работает по HTTP, поэтому браузер не отправит Secure-cookie',
+      });
+    }
   });
 
 export type RuntimeEnv = z.infer<typeof runtimeEnvSchema>;
 
 /** Источник значений: `process.env`, тестовая карта или systemd-окружение. */
 export type RuntimeEnvSource = Record<string, string | undefined>;
+
+function isEdgeMode(value: string | undefined): value is EdgeMode {
+  return value === 'proxy' || value === 'local';
+}
+
+/**
+ * Эффективный режим edge. Явный `DCS_EDGE` важнее LAN-умолчания: оператор
+ * может включить LAN за HTTPS-прокси (nginx/Tailscale) и оставить `proxy`.
+ * Без явного значения `DCS_LAN=1` означает прямой HTTP, то есть `local`.
+ *
+ * Значение вне `proxy|local` явным не считается: на старте его отсекает
+ * `validateRuntimeEnv`, а резолвер не бросает из рантайм-пути (лимиты).
+ */
+export function resolveEdgeMode(
+  source: RuntimeEnvSource = process.env,
+): EdgeMode {
+  if (isEdgeMode(source.DCS_EDGE)) return source.DCS_EDGE;
+  return source.DCS_LAN === '1' ? 'local' : 'proxy';
+}
 
 export class EnvConfigError extends Error {
   readonly issues: string[];
