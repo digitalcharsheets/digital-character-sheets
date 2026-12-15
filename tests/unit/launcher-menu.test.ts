@@ -1,4 +1,4 @@
-import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -12,10 +12,17 @@ import {
   makeFakeApp,
   portBusy,
   ROOT,
+  startLauncher,
+  startMenuLauncher,
   stopQuietly,
   tempDir,
+  waitForHealth,
+  waitForOutput,
   waitUntil,
+  type Launcher,
 } from '@tests/support/launcher';
+
+import * as launcherRaw from '../../scripts/launcher.mjs';
 
 /**
  * ─── LANDMARK: LAUNCHER MENU BACKUP AND RESTORE ────────────────────────────
@@ -24,8 +31,12 @@ import {
  * «Бэкап» → «Восстановить» → «Выход» с настоящими `ops/dcs-backup.mjs` и
  * tar: старый data-dir переносится в `.before-restore-*` и не удаляется,
  * восстановленный каталог содержит данные бэкапа, а не записи после него.
+ * Отдельно — напоминание о бэкапе: показ на N-м запуске, сброс счётчика
+ * меню «Бэкап» и отсутствие напоминания на следующем N-м запуске.
  * Браузер не открывается (`--no-open`); сервер фейковый.
  */
+
+const launcher = launcherRaw as unknown as Launcher;
 
 afterAll(cleanupLauncherTemps);
 
@@ -35,84 +46,6 @@ if (!hasTar) {
   console.warn(
     'launcher-menu.test.ts: tar недоступен — сценарий меню пропущен',
   );
-}
-
-const FAKE_TTY = `// TTY без pty: меню видит терминал, ввод приходит из pipe.
-process.stdin.isTTY = true;
-process.stdout.isTTY = true;
-process.stderr.isTTY = true;
-if (typeof process.stdin.setRawMode !== 'function') {
-  process.stdin.setRawMode = () => {};
-}
-if (typeof process.stdout.columns !== 'number') process.stdout.columns = 100;
-`;
-
-interface MenuProc {
-  child: ChildProcess;
-  send(text: string): void;
-  out(): string;
-  err(): string;
-  waitFor(marker: string, count?: number): Promise<void>;
-  waitExit(timeoutMs?: number): Promise<{ status: number | null }>;
-}
-
-function startMenu(
-  launcher: string,
-  args: string[],
-  env: NodeJS.ProcessEnv,
-): MenuProc {
-  const preload = path.join(tempDir('dcs fake-tty-'), 'fake-tty.cjs');
-  fs.writeFileSync(preload, FAKE_TTY);
-  const child = spawn(
-    process.execPath,
-    ['--require', preload, launcher, ...args],
-    {
-      cwd: path.dirname(launcher),
-      env,
-      stdio: ['pipe', 'pipe', 'pipe'],
-      detached: process.platform !== 'win32',
-      windowsHide: true,
-    },
-  );
-  let out = '';
-  let err = '';
-  child.stdout?.on('data', (chunk: Buffer) => {
-    out += chunk.toString('utf8');
-  });
-  child.stderr?.on('data', (chunk: Buffer) => {
-    err += chunk.toString('utf8');
-  });
-  const occurrences = (marker: string): number => out.split(marker).length - 1;
-  return {
-    child,
-    send: (text) => {
-      child.stdin?.write(text);
-    },
-    out: () => out,
-    err: () => err,
-    waitFor: async (marker, count = 1) => {
-      await waitUntil(
-        () => occurrences(marker) >= count,
-        `menu output ${marker} (${count})`,
-        20_000,
-      );
-    },
-    waitExit: (timeoutMs = 20_000) =>
-      new Promise((resolve, reject) => {
-        if (child.exitCode !== null) {
-          resolve({ status: child.exitCode });
-          return;
-        }
-        const timer = setTimeout(() => {
-          stopQuietly(child);
-          reject(new Error(`timeout waiting menu exit; stderr=${err}`));
-        }, timeoutMs);
-        child.once('close', (code) => {
-          clearTimeout(timer);
-          resolve({ status: code });
-        });
-      }),
-  };
 }
 
 function seedDataDir(dataDir: string): void {
@@ -125,16 +58,35 @@ function seedDataDir(dataDir: string): void {
   fs.writeFileSync(path.join(dataDir, '.session-secret'), 'secret\n');
 }
 
+function copyBackupScript(appDir: string): void {
+  fs.mkdirSync(path.join(appDir, 'ops'));
+  fs.copyFileSync(
+    path.join(ROOT, 'scripts', 'dcs-backup.mjs'),
+    path.join(appDir, 'ops', 'dcs-backup.mjs'),
+  );
+}
+
+function readState(dataDir: string): {
+  port: number;
+  version: string;
+  updatedAt: string;
+  backup: {
+    launches: number;
+    lastReminderAt?: string;
+    lastBackupAt?: string;
+  };
+} {
+  return JSON.parse(
+    fs.readFileSync(path.join(dataDir, 'launcher.json'), 'utf8'),
+  );
+}
+
 describe('launcher: меню (бэкап и восстановление)', () => {
   it.skipIf(process.platform === 'win32' || !hasTar)(
     'бэкап → восстановление переносит старый data-dir и восстанавливает данные',
     async () => {
-      const { appDir, launcher } = makeFakeApp('dcs menu app-');
-      fs.mkdirSync(path.join(appDir, 'ops'));
-      fs.copyFileSync(
-        path.join(ROOT, 'scripts', 'dcs-backup.mjs'),
-        path.join(appDir, 'ops', 'dcs-backup.mjs'),
-      );
+      const { appDir, launcher: launcherPath } = makeFakeApp('dcs menu app-');
+      copyBackupScript(appDir);
       // data-dir внутри отдельного корня: бэкапы (<data-dir>/../backups) и
       // .before-restore-* не попадают в общий os.tmpdir() и не смешиваются
       // с другими тестами/запусками.
@@ -142,10 +94,10 @@ describe('launcher: меню (бэкап и восстановление)', () =
       const dataDir = path.join(root, 'data');
       seedDataDir(dataDir);
       const port = await freePort();
-      const proc = startMenu(
-        launcher,
+      const proc = startMenuLauncher(
+        launcherPath,
         ['--no-open', '--data-dir', dataDir, '--port', String(port)],
-        baseEnv({ FAKE_PASSWORD }),
+        { env: baseEnv({ FAKE_PASSWORD }) },
       );
       try {
         await proc.waitFor('Выбор (1–8):');
@@ -165,6 +117,15 @@ describe('launcher: меню (бэкап и восстановление)', () =
           fs.existsSync(path.join(backupsDir, `${archives[0]}.sha256`)),
         ).toBe(true);
         expect(proc.out()).toContain('backups');
+        // Успешный бэкап фиксирует lastBackupAt и сбрасывает счётчик запусков.
+        const afterBackup = readState(dataDir);
+        expect(afterBackup.port).toBe(port);
+        expect(afterBackup.backup.launches).toBe(0);
+        expect(afterBackup.backup.lastBackupAt).toMatch(
+          /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/,
+        );
+        expect(afterBackup.backup.lastReminderAt).toBeUndefined();
+        expect(JSON.stringify(afterBackup)).not.toContain(FAKE_PASSWORD);
 
         // Запись после бэкапа: в восстановленный каталог не попадёт, останется в старом.
         fs.writeFileSync(
@@ -212,6 +173,16 @@ describe('launcher: меню (бэкап и восстановление)', () =
         expect(fs.existsSync(path.join(dataDir, '.instance.lock'))).toBe(false);
         expect(proc.out()).toContain('Старый каталог сохранён');
         expect(proc.out()).toContain('не удаляйте');
+        // «Восстановить» тоже обновляет lastBackupAt поверх восстановленного
+        // launcher.json и сбрасывает счётчик/напоминание.
+        const afterRestore = readState(dataDir);
+        expect(afterRestore.port).toBe(port);
+        expect(afterRestore.backup.launches).toBe(0);
+        expect(afterRestore.backup.lastBackupAt).toMatch(
+          /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/,
+        );
+        expect(afterRestore.backup.lastReminderAt).toBeUndefined();
+        expect(JSON.stringify(afterRestore)).not.toContain(FAKE_PASSWORD);
 
         // 8) Выход останавливает сервер и выходит 0.
         proc.send('8\n');
@@ -222,6 +193,101 @@ describe('launcher: меню (бэкап и восстановление)', () =
       } finally {
         stopQuietly(proc.child);
       }
+    },
+  );
+
+  it.skipIf(process.platform === 'win32' || !hasTar)(
+    'напоминание: показ на N-м запуске, сброс меню «Бэкап», тишина на следующем N-м',
+    async () => {
+      const EVERY = launcher.BACKUP_REMINDER_EVERY;
+      const { appDir, launcher: launcherPath } = makeFakeApp('dcs remind app-');
+      copyBackupScript(appDir);
+      const root = tempDir('dcs remind root-');
+      const dataDir = path.join(root, 'data');
+      seedDataDir(dataDir);
+      const port = await freePort();
+      // 9 успешных запусков «до»: следующий, N-й, обязан напомнить о бэкапе.
+      fs.writeFileSync(
+        path.join(dataDir, 'launcher.json'),
+        `${JSON.stringify(
+          {
+            port,
+            version: '9.9.9',
+            updatedAt: new Date().toISOString(),
+            backup: { launches: EVERY - 1 },
+          },
+          null,
+          2,
+        )}\n`,
+      );
+
+      const proc = startMenuLauncher(
+        launcherPath,
+        ['--no-open', '--data-dir', dataDir, '--port', String(port)],
+        { env: baseEnv({ FAKE_PASSWORD }) },
+      );
+      let backupAt: string | undefined;
+      try {
+        await proc.waitFor('Выбор (1–8):');
+        expect(proc.out()).toContain('Digital Character Sheets запущен');
+        expect(proc.out()).toContain('пора сделать бэкап');
+        const atReminder = readState(dataDir);
+        expect(atReminder.backup.launches).toBe(EVERY);
+        expect(atReminder.backup.lastReminderAt).toMatch(
+          /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/,
+        );
+        expect(atReminder.backup.lastBackupAt).toBeUndefined();
+
+        // 4) Бэкап: счётчик и reminder сброшены, lastBackupAt — свежий.
+        proc.send('4\n');
+        await proc.waitFor('Готово. Последний бэкап');
+        await proc.waitFor('Выбор (1–8):', 2);
+        const afterBackup = readState(dataDir);
+        expect(afterBackup.backup.launches).toBe(0);
+        expect(afterBackup.backup.lastReminderAt).toBeUndefined();
+        expect(afterBackup.backup.lastBackupAt).toBeTruthy();
+        backupAt = afterBackup.backup.lastBackupAt;
+
+        proc.send('8\n');
+        const exited = await proc.waitExit();
+        expect(exited.status).toBe(0);
+        await waitUntil(async () => !(await portBusy(port)), 'port free');
+      } finally {
+        stopQuietly(proc.child);
+      }
+
+      // Десять новых успешных запусков после бэкапа: на N-м напоминания нет,
+      // потому что lastBackupAt свежий (меню «Бэкап» его только что обновило).
+      let lastStdout = '';
+      for (let index = 1; index <= EVERY; index += 1) {
+        const run = startLauncher(
+          launcherPath,
+          ['--headless', '--data-dir', dataDir, '--port', String(port)],
+          { env: baseEnv({ FAKE_PASSWORD }) },
+        );
+        try {
+          await waitForHealth(port, 200);
+          await waitForOutput(run, 'Сервер работает в foreground');
+          await waitUntil(
+            () => readState(dataDir).backup.launches === index,
+            `launches ${index}`,
+          );
+          lastStdout = run.stdout();
+          expect(lastStdout, `launch ${index}`).not.toContain(
+            'пора сделать бэкап',
+          );
+        } finally {
+          run.child.kill('SIGTERM');
+          await run.wait();
+          stopQuietly(run.child);
+        }
+        await waitUntil(async () => !(await portBusy(port)), 'port free');
+      }
+      const afterRuns = readState(dataDir);
+      expect(afterRuns.backup.launches).toBe(EVERY);
+      expect(afterRuns.backup.lastReminderAt).toBeUndefined();
+      expect(afterRuns.backup.lastBackupAt).toBe(backupAt);
+      expect(lastStdout).toContain('Digital Character Sheets запущен');
     },
   );
 });

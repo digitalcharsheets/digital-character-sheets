@@ -152,22 +152,39 @@ describe('launcher: креды и launcher.json', () => {
     expect(launcher.redactSecrets('x', ['x'])).toBe('***');
   });
 
-  it('launcher.json: только port/version/updatedAt, без секретов; битый файл — null', () => {
+  it('launcher.json: port/version/updatedAt + backup, без секретов; битый файл — null', () => {
     const state = launcher.buildLauncherState({
       port: 3003,
       version: '0.49.0',
       now: new Date('2026-12-15T12:00:00.000Z'),
+      backup: { launches: 3, lastBackupAt: '2026-12-01T00:00:00.000Z' },
     });
-    expect(Object.keys(state)).toEqual(['port', 'version', 'updatedAt']);
+    expect(Object.keys(state)).toEqual([
+      'port',
+      'version',
+      'updatedAt',
+      'backup',
+    ]);
     expect(state).toEqual({
       port: 3003,
       version: '0.49.0',
       updatedAt: '2026-12-15T12:00:00.000Z',
+      backup: { launches: 3, lastBackupAt: '2026-12-01T00:00:00.000Z' },
     });
     const serialized = launcher.serializeLauncherState(state);
     expect(serialized).not.toContain('password');
     expect(serialized).not.toContain('Password');
-    expect(launcher.parseLauncherState(serialized)).toEqual(state);
+    // parse нормализует необязательные даты в null, форма остаётся прежней.
+    expect(launcher.parseLauncherState(serialized)).toEqual({
+      port: 3003,
+      version: '0.49.0',
+      updatedAt: '2026-12-15T12:00:00.000Z',
+      backup: {
+        launches: 3,
+        lastReminderAt: null,
+        lastBackupAt: '2026-12-01T00:00:00.000Z',
+      },
+    });
     expect(launcher.parseLauncherState('{oops')).toBeNull();
     expect(launcher.parseLauncherState('[]')).toBeNull();
     expect(
@@ -176,5 +193,46 @@ describe('launcher: креды и launcher.json', () => {
     expect(() => launcher.buildLauncherState({ port: 0 })).toThrow(
       /недопустимый порт/,
     );
+  });
+
+  it('старый launcher.json без backup читается с нулями; мусорный backup не ломает чтение', () => {
+    const old = launcher.parseLauncherState(
+      JSON.stringify({
+        port: 3000,
+        version: '0.48.0',
+        updatedAt: '2026-11-01T00:00:00.000Z',
+      }),
+    );
+    expect(old).toEqual({
+      port: 3000,
+      version: '0.48.0',
+      updatedAt: '2026-11-01T00:00:00.000Z',
+      backup: { launches: 0, lastReminderAt: null, lastBackupAt: null },
+    });
+    for (const backup of [
+      undefined,
+      null,
+      'oops',
+      [],
+      { launches: -3, lastBackupAt: 'not-a-date' },
+    ]) {
+      expect(launcher.parseBackupState(backup), JSON.stringify(backup)).toEqual(
+        {
+          launches: 0,
+          lastReminderAt: null,
+          lastBackupAt: null,
+        },
+      );
+    }
+    expect(
+      launcher.parseBackupState({
+        launches: 7,
+        lastBackupAt: '2026-12-01T00:00:00Z',
+      }),
+    ).toEqual({
+      launches: 7,
+      lastReminderAt: null,
+      lastBackupAt: '2026-12-01T00:00:00.000Z',
+    });
   });
 });

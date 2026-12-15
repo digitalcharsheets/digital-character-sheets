@@ -10,9 +10,10 @@ import { fileURLToPath } from 'node:url';
  * ─── LANDMARK: LAUNCHER TEST SUPPORT ───────────────────────────────────────
  * Общая часть тестов `scripts/launcher.mjs`: типы экспортов модуля (JS без
  * .d.ts) и процессные помощники — фейковый `start.js` с health 200/503,
- * запуск лаунчера, ожидание вывода/health, свободный порт и уборка
- * временных каталогов. Вынесено из `launcher*.test.ts`, чтобы каждый файл
- * укладывался в лимит 400 строк.
+ * запуск лаунчера (включая fake-TTY для меню и подставной браузер),
+ * ожидание вывода/health, свободный порт и уборка временных каталогов.
+ * Вынесено из `launcher*.test.ts`, чтобы каждый файл укладывался в лимит
+ * 400 строк.
  */
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -20,6 +21,33 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.resolve(HERE, '../..');
 export const LAUNCHER = path.join(ROOT, 'scripts', 'launcher.mjs');
 export const FAKE_PASSWORD = 'fake-admin-pass-9f3c';
+
+/** Нормализованный блок `backup` из `<data-dir>/launcher.json`. */
+export interface LauncherBackupState {
+  launches: number;
+  lastReminderAt: string | null;
+  lastBackupAt: string | null;
+}
+
+/** Разобранный `launcher.json`; старый файл без `backup` даёт нули. */
+export interface LauncherState {
+  port: number | null;
+  version: string | null;
+  updatedAt: string | null;
+  backup: LauncherBackupState;
+}
+
+/** Записываемая форма `launcher.json`: необязательные даты опускаются. */
+export interface LauncherStateFile {
+  port: number;
+  version: string | null;
+  updatedAt: string;
+  backup: {
+    launches: number;
+    lastReminderAt?: string;
+    lastBackupAt?: string;
+  };
+}
 
 /** Экспорты `scripts/launcher.mjs`, которые используются тестами. */
 export interface Launcher {
@@ -60,6 +88,10 @@ export interface Launcher {
     platform: string,
     dir: string,
   ): { command: string; args: string[] };
+  buildBrowserUrl(options?: {
+    primary?: string | null;
+    openConnect?: boolean;
+  }): string;
   shouldOpenBrowser(options?: Record<string, unknown>): boolean;
   parseInitialAdminCredentials(text: string): {
     username: string;
@@ -67,16 +99,32 @@ export interface Launcher {
     created: string | null;
   } | null;
   redactSecrets(text: string, secrets?: string[]): string;
-  parseLauncherState(raw: string): {
-    port: number | null;
-    version: string | null;
-    updatedAt: string | null;
-  } | null;
+  BACKUP_REMINDER_EVERY: number;
+  BACKUP_REMINDER_MAX_AGE_DAYS: number;
+  parseBackupState(raw: unknown): LauncherBackupState;
+  isBackupStale(
+    lastBackupAt: string | Date | null | undefined,
+    options?: { now?: Date | string; maxAgeDays?: number },
+  ): boolean;
+  applyLaunchToBackup(options?: {
+    backup?: unknown;
+    now?: Date | string;
+    every?: number;
+    maxAgeDays?: number;
+  }): { backup: LauncherBackupState; showReminder: boolean };
+  buildBackupResetState(options?: { now?: Date | string }): LauncherBackupState;
+  formatBackupReminder(options?: {
+    headless?: boolean;
+    dataDir?: string;
+    scriptName?: string;
+  }): string;
+  parseLauncherState(raw: string): LauncherState | null;
   buildLauncherState(options: {
     port: number;
     version?: string | null;
     now?: Date | string;
-  }): { port: number; version: string | null; updatedAt: string };
+    backup?: Partial<LauncherBackupState> | null;
+  }): LauncherStateFile;
   serializeLauncherState(state: unknown): string;
   resolveConfigChoice(options: {
     env?: Record<string, string | undefined>;
@@ -108,6 +156,7 @@ export interface Launcher {
     noOpen: boolean;
     headless: boolean;
     connect: boolean;
+    openConnect: boolean;
     help: boolean;
   };
   buildHelpText(): string;
@@ -380,6 +429,130 @@ export async function runLauncher(
   } = {},
 ): Promise<RunResult> {
   return startLauncher(launcherPath, args, options).wait(options.timeoutMs);
+}
+
+// ── фейковый TTY (меню) и подставной браузер ────────────────────────────────
+
+/** Preload для меню без pty: isTTY=true, setRawMode-заглушка, ввод из pipe. */
+export const FAKE_TTY_PRELOAD = `// TTY без pty: меню видит терминал, ввод приходит из pipe.
+process.stdin.isTTY = true;
+process.stdout.isTTY = true;
+process.stderr.isTTY = true;
+if (typeof process.stdin.setRawMode !== 'function') {
+  process.stdin.setRawMode = () => {};
+}
+if (typeof process.stdout.columns !== 'number') process.stdout.columns = 100;
+`;
+
+export interface MenuProc {
+  child: ChildProcess;
+  send(text: string): void;
+  out(): string;
+  err(): string;
+  waitFor(marker: string, count?: number): Promise<void>;
+  waitExit(timeoutMs?: number): Promise<RunResult>;
+}
+
+/** Запустить лаунчер в fake-TTY (меню) с вводом через pipe. */
+export function startMenuLauncher(
+  launcherPath: string,
+  args: string[],
+  options: { cwd?: string; env?: NodeJS.ProcessEnv } = {},
+): MenuProc {
+  const preload = path.join(tempDir('dcs fake-tty-'), 'fake-tty.cjs');
+  fs.writeFileSync(preload, FAKE_TTY_PRELOAD);
+  const child = spawn(
+    process.execPath,
+    ['--require', preload, launcherPath, ...args],
+    {
+      cwd: options.cwd ?? path.dirname(launcherPath),
+      env: options.env ?? baseEnv(),
+      stdio: ['pipe', 'pipe', 'pipe'],
+      detached: process.platform !== 'win32',
+      windowsHide: true,
+    },
+  );
+  let out = '';
+  let err = '';
+  child.stdout?.on('data', (chunk: Buffer) => {
+    out += chunk.toString('utf8');
+  });
+  child.stderr?.on('data', (chunk: Buffer) => {
+    err += chunk.toString('utf8');
+  });
+  const occurrences = (marker: string): number => out.split(marker).length - 1;
+  const waitExit = (timeoutMs = 20_000): Promise<RunResult> =>
+    new Promise((resolve, reject) => {
+      if (child.exitCode !== null) {
+        resolve({
+          status: child.exitCode,
+          signal: child.signalCode,
+          stdout: out,
+          stderr: err,
+        });
+        return;
+      }
+      const timer = setTimeout(() => {
+        stopQuietly(child);
+        reject(
+          new Error(`timeout waiting menu exit; stdout=${out}\nstderr=${err}`),
+        );
+      }, timeoutMs);
+      child.once('close', (code, signal) => {
+        clearTimeout(timer);
+        resolve({ status: code, signal, stdout: out, stderr: err });
+      });
+    });
+  return {
+    child,
+    send: (text) => {
+      child.stdin?.write(text);
+    },
+    out: () => out,
+    err: () => err,
+    waitFor: async (marker, count = 1) => {
+      await waitUntil(
+        () => occurrences(marker) >= count,
+        `menu output ${marker} (${count})`,
+        20_000,
+      );
+    },
+    waitExit,
+  };
+}
+
+export interface FakeBrowser {
+  /** Файл-маркер: подставной браузер пишет туда переданный URL. */
+  marker: string;
+  /** Окружение с подставным браузером первым в PATH. */
+  env(extra?: Record<string, string | undefined>): NodeJS.ProcessEnv;
+  url(): string | null;
+}
+
+/**
+ * Подставной браузер (`xdg-open` на Linux, `open` на macOS): пишет URL в
+ * маркер и выходит. На Windows `cmd /c start` так не подменить — null.
+ */
+export function fakeBrowser(prefix = 'dcs fake-browser-'): FakeBrowser | null {
+  if (process.platform === 'win32') return null;
+  const dir = tempDir(prefix);
+  const marker = path.join(dir, 'browser.url');
+  const command = process.platform === 'darwin' ? 'open' : 'xdg-open';
+  fs.writeFileSync(
+    path.join(dir, command),
+    `#!/bin/sh\nprintf '%s\\n' "$1" > "${marker}"\nexit 0\n`,
+    { mode: 0o755 },
+  );
+  return {
+    marker,
+    env: (extra = {}) =>
+      baseEnv({
+        PATH: `${dir}${path.delimiter}${process.env.PATH ?? ''}`,
+        ...extra,
+      }),
+    url: () =>
+      fs.existsSync(marker) ? fs.readFileSync(marker, 'utf8').trim() : null,
+  };
 }
 
 // ── ожидание и порты ────────────────────────────────────────────────────────

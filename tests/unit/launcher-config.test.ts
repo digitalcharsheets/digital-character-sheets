@@ -146,6 +146,7 @@ describe('launcher: флаги и справка', () => {
       noOpen: false,
       headless: false,
       connect: false,
+      openConnect: false,
       help: false,
     });
     expect(
@@ -156,6 +157,7 @@ describe('launcher: флаги и справка', () => {
         '--no-open',
         '--headless',
         '--connect',
+        '--open-connect',
       ]),
     ).toMatchObject({
       port: 3010,
@@ -163,6 +165,7 @@ describe('launcher: флаги и справка', () => {
       noOpen: true,
       headless: true,
       connect: true,
+      openConnect: true,
       help: false,
     });
     expect(
@@ -196,6 +199,8 @@ describe('launcher: флаги и справка', () => {
       '--no-open',
       '--headless',
       '--connect',
+      '--open-connect',
+      '/connect',
       '--help',
       'DCS_DATA_DIR',
       'DCS_CONFIG_PATH',
@@ -206,6 +211,9 @@ describe('launcher: флаги и справка', () => {
       'Library/Application Support',
       'XDG_DATA_HOME',
       'launcher.json',
+      'backup',
+      'lastBackupAt',
+      'Напоминание о бэкапе',
       'logs/server.log',
       '.initial-admin.txt',
       'backups',

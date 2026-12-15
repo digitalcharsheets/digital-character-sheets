@@ -7,8 +7,8 @@
  *  Один Node-скрипт без внешних зависимостей (`node:*` only): поднимает
  *  сервер из распакованного архива, выбирает свободный порт, настраивает
  *  LAN-окружение, показывает адреса и первые креды, открывает браузер на
- *  LAN-адресе и даёт меню управления (старт/стоп/перезапуск, бэкап,
- *  восстановление, логи, папка данных).
+ *  LAN-адресе (с `--open-connect` — на `/connect`) и даёт меню управления
+ *  (старт/стоп/перезапуск, бэкап, восстановление, логи, папка данных).
  *
  *  В архиве лежит рядом с `start.js` как `launcher.mjs`; обёртки
  *  `start.cmd`/`start.command`/`start.sh` вызывают его. В чекауте
@@ -17,20 +17,30 @@
  *
  *  Режимы:
  *    • по умолчанию (TTY) — запуск, сводка, браузер на LAN-адресе и меню;
+ *    • `--open-connect` — браузер открывает `<LAN-адрес>/connect` вместо `/`
+ *      (в том числе у уже запущенного экземпляра);
  *    • `--headless` — foreground без меню и браузера, сигналы пересылаются
  *      серверу (для CI и L2-оболочки);
- *    • `--connect` — печатает адреса для подключения и выходит (без QR);
+ *    • `--connect` — печатает адреса для подключения и выходит (без QR;
+ *      сервер не запускает, браузер не открывает);
  *    • `--no-open` — меню без браузера;
  *    • `--help` — справка.
  *
  *  Инварианты:
  *    • второй сервер на том же каталоге данных не запускается: health на
  *      сохранённом/дефолтных портах и `launcher.json`; при 200 открывается
- *      существующий адрес, при 503 показывается `checks.dataDir` и причина;
+ *      существующий адрес (с `--open-connect` — `/connect`), при 503
+ *      показывается `checks.dataDir` и причина;
  *    • пароль первого администратора читается только из
  *      `<data-dir>/.initial-admin.txt` и печатается в консоль; в `launcher.json`
  *      и `<data-dir>/logs/server.log` он не пишется (серверу ставится
  *      `DCS_QUIET_ADMIN_CREDS=1`);
+ *    • счётчик успешных запусков и напоминание о бэкапе живут в
+ *      `<data-dir>/launcher.json` (блок `backup`), а не в репозитории;
+ *      напоминание показывается не чаще каждого 10-го успешного старта и
+ *      только если бэкапа не было или последний старше 14 дней; при уже
+ *      запущенном экземпляре счётчик не растёт, а меню «Бэкап»/«Восстановить»
+ *      обновляет `lastBackupAt` и сбрасывает счётчик;
  *    • старый data-dir при восстановлении не удаляется: переносится в
  *      `<data-dir>.before-restore-*`; при ошибке распаковки возвращается на
  *      место;
@@ -86,6 +96,10 @@ export const INITIAL_ADMIN_FILE = '.initial-admin.txt';
 export const LAUNCHER_STATE_FILE = 'launcher.json';
 export const SERVER_LOG_FILE = 'server.log';
 export const QUIET_ADMIN_CREDS_ENV = 'DCS_QUIET_ADMIN_CREDS';
+/** Напоминание о бэкапе: не чаще каждого N-го успешного запуска… */
+export const BACKUP_REMINDER_EVERY = 10;
+/** …и только если бэкапа не было или последний старше стольких дней. */
+export const BACKUP_REMINDER_MAX_AGE_DAYS = 14;
 
 /** Ошибка лаунчера с сообщением для оператора (без стектрейса). */
 export class LauncherError extends Error {
@@ -491,6 +505,19 @@ export function buildAccessUrls({ addresses = [], port } = {}) {
   };
 }
 
+/**
+ * URL, который открывает браузер: главная LAN-адреса или `/connect` при
+ * `--open-connect`. Страница подключения — тот же origin, чтобы телефону
+ * показывались LAN-адреса, а не localhost.
+ */
+export function buildBrowserUrl({ primary, openConnect = false } = {}) {
+  if (typeof primary !== 'string' || primary.trim() === '') {
+    throw new LauncherError('не передан адрес для открытия браузера');
+  }
+  const base = primary.trim().replace(/\/+$/, '');
+  return openConnect ? `${base}/connect` : base;
+}
+
 export function browserCommand(platform, url) {
   if (platform === 'win32') {
     return { command: 'cmd', args: ['/c', 'start', '', url] };
@@ -505,7 +532,11 @@ export function folderOpenCommand(platform, dir) {
   return { command: 'xdg-open', args: [dir] };
 }
 
-/** Открывать ли браузер: только в интерактивном меню и без запретов. */
+/**
+ * Открывать ли браузер: только в интерактивном меню и без запретов.
+ * `--open-connect` меняет только целевой URL (`buildBrowserUrl`), а не само
+ * решение: `--no-open`, `--headless` и `--connect` по-прежнему не открывают.
+ */
 export function shouldOpenBrowser({
   headless = false,
   noOpen = false,
@@ -562,7 +593,139 @@ export function redactSecrets(text, secrets = []) {
   return result;
 }
 
-/** Разобрать `launcher.json`: только port/version/updatedAt, без секретов. */
+// ── launcher.json: порт, версия, счётчик запусков и бэкапа ──────────────────
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function toDate(value) {
+  if (value instanceof Date) {
+    return Number.isFinite(value.getTime()) ? value : null;
+  }
+  if (typeof value !== 'string' || value.trim() === '') return null;
+  const ms = Date.parse(value);
+  return Number.isFinite(ms) ? new Date(ms) : null;
+}
+
+function isoOrNull(value) {
+  const date = toDate(value);
+  return date ? date.toISOString() : null;
+}
+
+/**
+ * Нормализовать блок `backup` из `launcher.json`. Старые файлы без него
+ * читаются как нулевой счётчик и отсутствие бэкапа: формат прошлых версий
+ * `{port, version, updatedAt}` остаётся совместимым.
+ */
+export function parseBackupState(raw) {
+  const source =
+    raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const launches =
+    Number.isSafeInteger(source.launches) && source.launches >= 0
+      ? source.launches
+      : 0;
+  return {
+    launches,
+    lastReminderAt: isoOrNull(source.lastReminderAt),
+    lastBackupAt: isoOrNull(source.lastBackupAt),
+  };
+}
+
+/** Компактный блок для записи: необязательные даты не пишем, пока их нет. */
+function compactBackupState(backup) {
+  const normalized = parseBackupState(backup);
+  return {
+    launches: normalized.launches,
+    ...(normalized.lastReminderAt
+      ? { lastReminderAt: normalized.lastReminderAt }
+      : {}),
+    ...(normalized.lastBackupAt
+      ? { lastBackupAt: normalized.lastBackupAt }
+      : {}),
+  };
+}
+
+/** Бэкапа не было или он старше `maxAgeDays` — напоминание уместно. */
+export function isBackupStale(
+  lastBackupAt,
+  { now = new Date(), maxAgeDays = BACKUP_REMINDER_MAX_AGE_DAYS } = {},
+) {
+  const backupAt = isoOrNull(lastBackupAt);
+  if (!backupAt) return true;
+  const current = toDate(now);
+  if (!current) return true;
+  const days = Number.isFinite(Number(maxAgeDays))
+    ? Number(maxAgeDays)
+    : BACKUP_REMINDER_MAX_AGE_DAYS;
+  return current.getTime() - Date.parse(backupAt) >= Math.max(0, days) * DAY_MS;
+}
+
+/**
+ * Учесть успешный запуск: увеличить счётчик и решить, показывать ли
+ * напоминание. Напоминание — только на каждом N-м запуске и только при
+ * отсутствующем или устаревшем бэкапе; `lastReminderAt` фиксирует показ.
+ */
+export function applyLaunchToBackup({
+  backup = null,
+  now = new Date(),
+  every = BACKUP_REMINDER_EVERY,
+  maxAgeDays = BACKUP_REMINDER_MAX_AGE_DAYS,
+} = {}) {
+  const current = toDate(now) ?? new Date();
+  const previous = parseBackupState(backup);
+  const step =
+    Number.isSafeInteger(every) && every > 0 ? every : BACKUP_REMINDER_EVERY;
+  const launches = previous.launches + 1;
+  const showReminder =
+    launches % step === 0 &&
+    isBackupStale(previous.lastBackupAt, {
+      now: current,
+      maxAgeDays,
+    });
+  return {
+    backup: {
+      launches,
+      lastReminderAt: showReminder
+        ? current.toISOString()
+        : previous.lastReminderAt,
+      lastBackupAt: previous.lastBackupAt,
+    },
+    showReminder,
+  };
+}
+
+/** Состояние после успешного «Бэкап»/«Восстановить»: счётчик и reminder сброшены. */
+export function buildBackupResetState({ now = new Date() } = {}) {
+  const current = toDate(now) ?? new Date();
+  return {
+    launches: 0,
+    lastReminderAt: null,
+    lastBackupAt: current.toISOString(),
+  };
+}
+
+/**
+ * Строка напоминания о бэкапе. В `--headless` меню недоступно, поэтому
+ * подсказываем команду резервного копирования вместо пункта меню.
+ */
+export function formatBackupReminder({
+  headless = false,
+  dataDir = '',
+  scriptName = 'ops/dcs-backup.mjs',
+} = {}) {
+  if (headless) {
+    return (
+      `  Напоминание: пора сделать бэкап — ${scriptName} --data-dir ` +
+      `${dataDir || '<data-dir>'} (в меню: 4) Бэкап; для согласованной ` +
+      'копии остановите сервер).'
+    );
+  }
+  return '  Напоминание: пора сделать бэкап: меню → 4) Бэкап.';
+}
+
+/**
+ * Разобрать `launcher.json`: порт, версия, время и блок `backup`; креды и
+ * секреты сюда не пишутся. Старый формат без `backup` читается с нулями.
+ */
 export function parseLauncherState(raw) {
   if (typeof raw !== 'string') return null;
   let data;
@@ -576,18 +739,26 @@ export function parseLauncherState(raw) {
     port: parsePortValue(data.port),
     version: typeof data.version === 'string' ? data.version : null,
     updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : null,
+    backup: parseBackupState(data.backup),
   };
 }
 
-export function buildLauncherState({ port, version = null, now = new Date() }) {
-  if (parsePortValue(port) === null) {
+export function buildLauncherState({
+  port,
+  version = null,
+  now = new Date(),
+  backup = null,
+} = {}) {
+  const parsedPort = parsePortValue(port);
+  if (parsedPort === null) {
     throw new LauncherError(`launcher.json: недопустимый порт ${String(port)}`);
   }
-  const date = now instanceof Date ? now : new Date(now);
+  const date = toDate(now) ?? new Date();
   return {
-    port,
+    port: parsedPort,
     version: version ?? null,
     updatedAt: date.toISOString(),
+    backup: compactBackupState(backup),
   };
 }
 
@@ -798,7 +969,7 @@ export function collectWarnings({
 
 /**
  * @param {string[]} [argv]
- * @returns {{ port: number | null, portable: boolean, dataDir: string | null, noOpen: boolean, headless: boolean, connect: boolean, help: boolean }}
+ * @returns {{ port: number | null, portable: boolean, dataDir: string | null, noOpen: boolean, headless: boolean, connect: boolean, openConnect: boolean, help: boolean }}
  */
 export function parseArgs(argv = []) {
   const args = {
@@ -808,6 +979,7 @@ export function parseArgs(argv = []) {
     noOpen: false,
     headless: false,
     connect: false,
+    openConnect: false,
     help: false,
   };
   for (let index = 0; index < argv.length; index += 1) {
@@ -822,6 +994,10 @@ export function parseArgs(argv = []) {
     }
     if (raw === '--no-open') {
       args.noOpen = true;
+      continue;
+    }
+    if (raw === '--open-connect') {
+      args.openConnect = true;
       continue;
     }
     if (raw === '--headless') {
@@ -882,8 +1058,8 @@ export function buildHelpText() {
 
 Лаунчер поднимает сервер из папки рядом с собой (start.js или server.js),
 сам выбирает порт и каталог данных, включает LAN-режим и открывает браузер
-на LAN-адресе (не на localhost). Нужен Node.js >= ${MIN_NODE_VERSION};
-в L1-комплекте используется runtime/node.
+на LAN-адресе (не на localhost); с --open-connect — сразу страницу /connect.
+Нужен Node.js >= ${MIN_NODE_VERSION}; в L1-комплекте используется runtime/node.
 
 Флаги:
   --port PORT        порт 1..65535; иначе PORT из окружения, сохранённый
@@ -891,10 +1067,15 @@ export function buildHelpText() {
   --portable         каталог данных рядом с приложением: <app>/data
   --data-dir DIR     каталог данных (важнее --portable, DCS_DATA_DIR и профиля)
   --no-open          не открывать браузер (меню остаётся)
+  --open-connect     открыть в браузере страницу подключения
+                     http://<LAN-IP>:<port>/connect вместо главной; при уже
+                     запущенном экземпляре — его /connect; --no-open и
+                     --headless браузер не открывают
   --headless         foreground без меню и браузера; SIGINT/SIGTERM
                      пересылаются серверу, лаунчер ждёт его выхода
-  --connect          показать адреса для подключения и выйти; сервер не
-                     запускает, браузер не открывает, QR пока нет
+  --connect          показать адреса и ссылку на /connect и выйти; сервер не
+                     запускает и браузер не открывает; чтобы открыть /connect,
+                     используйте --open-connect
   -h, --help         эта справка
 
 Каталог данных (по умолчанию — профиль пользователя, Q2):
@@ -912,10 +1093,11 @@ export function buildHelpText() {
   Приоритет: --port > PORT > сохранённый в <data-dir>/launcher.json >
   свободный из 3000..3010. Если на сохранённом/дефолтных портах уже отвечает
   /api/health этого приложения (200 ok), второй сервер не запускается:
-  печатается/открывается существующий адрес, код выхода 0. Если health
-  отвечает 503 (status=degraded, checks.dataDir=error), сервер жив, но
-  каталог данных недоступен: печатается причина, второй сервер не
-  запускается, код выхода 1. Занятый чужим процессом --port — ошибка.
+  печатается/открывается существующий адрес (с --open-connect — /connect),
+  код выхода 0. Если health отвечает 503 (status=degraded,
+  checks.dataDir=error), сервер жив, но каталог данных недоступен:
+  печатается причина, второй сервер не запускается, код выхода 1. Занятый
+  чужим процессом --port — ошибка.
 
 Окружение:
   Лаунчер ставит: NODE_ENV=production, HOSTNAME=0.0.0.0, DCS_LAN=1,
@@ -931,7 +1113,9 @@ export function buildHelpText() {
   по умолчанию у dcs-backup — 7).
 
 Файлы:
-  <data-dir>/launcher.json          порт, версия, время; без кредов/секретов
+  <data-dir>/launcher.json          порт, версия, время и блок backup
+                                    (счётчик запусков/бэкапа); без кредов и
+                                    секретов
   <data-dir>/logs/server.log        лог сервера (дописывается)
   <data-dir>/.initial-admin.txt     креды первого администратора; лаунчер
                                     читает и показывает их, в лог не пишет
@@ -958,7 +1142,8 @@ export function buildHelpText() {
   8) Выход            остановить сервер (если запущен) и выйти
   Ctrl+C / SIGTERM в меню также останавливают сервер. Браузер открывается
   при старте; при повторном запуске, когда сервер уже работает, —
-  открывается существующий LAN-адрес, второй сервер не стартует.
+  открывается существующий LAN-адрес (с --open-connect — /connect), второй
+  сервер не стартует.
 
 Бэкап и восстановление:
   Бэкапы — полные tar.gz каталога данных (пользователи, листы, столы,
@@ -970,6 +1155,11 @@ export function buildHelpText() {
   восстановления сначала выполните ops/data-upgrade.mjs (см. RUNNING.md).
   При --portable каталог бэкапов <app>/backups лежит внутри папки
   приложения — копируйте архивы наружу до обновления архива.
+  Напоминание о бэкапе: каждый ${BACKUP_REMINDER_EVERY}-й успешный запуск, если
+  бэкапа ещё не было или последний старше ${BACKUP_REMINDER_MAX_AGE_DAYS} дней,
+  лаунчер одной строкой напоминает сделать бэкап (запуск не блокируется;
+  счётчик и даты — в launcher.json). «Бэкап» и «Восстановить» в меню
+  обновляют lastBackupAt и сбрасывают счётчик.
 
 Предупреждения:
   - только доверенная сеть: LAN работает по HTTP, пароли и cookie идут
@@ -1557,7 +1747,8 @@ function readAppVersion(appDir) {
   }
 }
 
-function readSavedPort(ctx) {
+/** Прочитать `launcher.json`; битый файл/невалидный порт — предупреждение и null. */
+function readLauncherState(ctx) {
   let raw;
   try {
     raw = readFileSync(ctx.statePath, 'utf8');
@@ -1571,21 +1762,38 @@ function readSavedPort(ctx) {
     );
     return null;
   }
-  return state.port;
+  return state;
 }
 
-function writeLauncherState(ctx, port) {
+/** Перечитать состояние с диска (после восстановления data-dir). */
+function refreshLauncherState(ctx) {
+  const state = readLauncherState(ctx);
+  ctx.launcherState = state;
+  ctx.savedPort = state?.port ?? null;
+  return state;
+}
+
+/**
+ * Записать `launcher.json`. Без явного `backup` сохраняется текущий блок:
+ * ранняя запись порта до старта сервера не должна терять счётчик запусков.
+ */
+function writeLauncherState(
+  ctx,
+  { port, backup = null, now = new Date() } = {},
+) {
   const state = buildLauncherState({
     port,
     version: ctx.version,
-    now: new Date(),
+    now,
+    backup: backup ?? ctx.launcherState?.backup ?? null,
   });
   const tmp = `${ctx.statePath}.${process.pid}.tmp`;
   try {
     mkdirSync(ctx.dataDir, { recursive: true });
     writeFileSync(tmp, serializeLauncherState(state));
     renameSync(tmp, ctx.statePath);
-    ctx.savedPort = port;
+    ctx.savedPort = state.port;
+    ctx.launcherState = state;
   } catch (error) {
     try {
       rmSync(tmp, { force: true });
@@ -1597,6 +1805,61 @@ function writeLauncherState(ctx, port) {
     );
   }
   return state;
+}
+
+/**
+ * Учесть успешный старт сервера: счётчик запусков растёт только здесь, уже
+ * после health 200. Если обновить файл не удалось, запуск не прерываем.
+ */
+function recordSuccessfulLaunch(ctx, port) {
+  const now = new Date();
+  const plan = applyLaunchToBackup({
+    backup: ctx.launcherState?.backup ?? null,
+    now,
+  });
+  try {
+    writeLauncherState(ctx, { port, backup: plan.backup, now });
+  } catch (error) {
+    console.warn(
+      `launcher: не удалось обновить счётчик запусков в ${ctx.statePath}: ` +
+        `${error instanceof Error ? error.message : String(error)}`,
+    );
+    return false;
+  }
+  return plan.showReminder;
+}
+
+/**
+ * После успешного «Бэкап»/«Восстановить»: lastBackupAt=сейчас, счётчик и
+ * напоминание сброшены. Порт берём из launcher.json, иначе из подсказки.
+ */
+function recordBackupInState(ctx, { portHint = null, now = new Date() } = {}) {
+  // ctx.launcherState актуален: старт и восстановление его обновляют, поэтому
+  // повторно читать файл (и дублировать предупреждение о порче) не нужно.
+  const state = ctx.launcherState;
+  const port =
+    parsePortValue(state?.port) ??
+    parsePortValue(portHint) ??
+    parsePortValue(ctx.savedPort);
+  if (port === null) {
+    return {
+      updated: false,
+      warning: `не удалось обновить ${LAUNCHER_STATE_FILE}: не найден порт`,
+    };
+  }
+  try {
+    writeLauncherState(ctx, {
+      port,
+      backup: buildBackupResetState({ now }),
+      now,
+    });
+    return { updated: true, warning: null };
+  } catch (error) {
+    return {
+      updated: false,
+      warning: error instanceof Error ? error.message : String(error),
+    };
+  }
 }
 
 function ensureDataDir(ctx) {
@@ -1699,6 +1962,21 @@ function printCredentials(ctx, { hintIfMissing = false } = {}) {
   }
 }
 
+/** Одна строка напоминания о бэкапе после старта; запуск не блокирует. */
+function printBackupReminder(ctx) {
+  const script = findBackupScript(ctx.appDir);
+  const scriptName = script
+    ? path.relative(ctx.appDir, script).split(path.sep).join('/')
+    : 'ops/dcs-backup.mjs';
+  console.log(
+    formatBackupReminder({
+      headless: ctx.args.headless,
+      dataDir: ctx.dataDir,
+      scriptName,
+    }),
+  );
+}
+
 function printLogTail(ctx, lines = 40) {
   const text = readLogTail(ctx.logFile, lines);
   if (!text.trim()) return;
@@ -1738,13 +2016,17 @@ function openBrowserSafely(ctx, port) {
     return;
   }
   const urls = resolveUrls(ctx, port);
-  const { command, args } = browserCommand(ctx.platform, urls.primary);
-  console.log(`  Браузер: открываю ${urls.primary}`);
+  const target = buildBrowserUrl({
+    primary: urls.primary,
+    openConnect: ctx.args.openConnect,
+  });
+  const { command, args } = browserCommand(ctx.platform, target);
+  console.log(`  Браузер: открываю ${target}`);
   openExternal(
     ctx,
     command,
     args,
-    `не удалось открыть браузер (${command}); откройте вручную: ${urls.primary}`,
+    `не удалось открыть браузер (${command}); откройте вручную: ${target}`,
   );
 }
 
@@ -1914,9 +2196,11 @@ function teeChildOutput(child, fd) {
 
 /**
  * Запустить сервер, если он ещё не запущен. Возвращает:
- *   `existing` — health 200 на одном из портов (второй сервер не стартует);
+ *   `existing` — health 200 на одном из портов (второй сервер не стартует,
+ *                счётчик запусков в launcher.json не растёт);
  *   `degraded` — health 503 (сервер жив, data-dir недоступен);
- *   `started`  — запущен и ответил 200 (child/tracker/port);
+ *   `started`  — запущен и ответил 200 (child/tracker/port; счётчик запусков
+ *                уже увеличен, `backupReminder` — показывать ли напоминание);
  *   `error`    — не удалось выбрать порт/запустить/дождаться health.
  */
 async function launchServer(ctx, { mirror = false, controller = null } = {}) {
@@ -1983,7 +2267,9 @@ async function launchServer(ctx, { mirror = false, controller = null } = {}) {
   }
 
   try {
-    writeLauncherState(ctx, port);
+    // Порт сохраняем до старта сервера: --connect/второй запуск найдут его
+    // даже если сервер не поднимется. Счётчик запусков здесь не трогаем.
+    writeLauncherState(ctx, { port });
   } catch (error) {
     return {
       outcome: 'error',
@@ -2056,6 +2342,7 @@ async function launchServer(ctx, { mirror = false, controller = null } = {}) {
     if (controller?.signal || tracker.exited) break;
     const health = await probeHealth(port, { timeoutMs: 800 });
     if (health.kind === 'healthy') {
+      const backupReminder = recordSuccessfulLaunch(ctx, port);
       return {
         outcome: 'started',
         port,
@@ -2063,6 +2350,7 @@ async function launchServer(ctx, { mirror = false, controller = null } = {}) {
         tracker,
         env: envInfo.env,
         warnings: envInfo.warnings,
+        backupReminder,
       };
     }
     if (health.kind === 'degraded') {
@@ -2142,6 +2430,9 @@ function printStarted(ctx, result) {
   } else {
     console.log('  Адрес в LAN: не найден (проверьте Wi-Fi/Ethernet)');
   }
+  console.log(
+    `  Подключение: ${buildBrowserUrl({ primary: urls.primary, openConnect: true })}`,
+  );
   console.log(`  Loopback:    ${urls.loopback}`);
   console.log(`  Порт:        ${result.port}`);
   console.log(`  Данные:      ${ctx.dataDir}`);
@@ -2176,6 +2467,9 @@ function printExisting(ctx, result) {
   } else {
     console.log('  Адрес в LAN: не найден (проверьте Wi-Fi/Ethernet)');
   }
+  console.log(
+    `  Подключение: ${buildBrowserUrl({ primary: urls.primary, openConnect: true })}`,
+  );
   console.log(`  Loopback:    ${urls.loopback}`);
   console.log(`  Порт:        ${result.port}`);
   console.log(`  Данные:      ${ctx.dataDir}`);
@@ -2268,6 +2562,11 @@ async function runConnect(ctx) {
   } else {
     console.log('  LAN:      не найден (проверьте Wi-Fi/Ethernet)');
   }
+  // --connect только печатает адреса и выходит; страницу /connect не открывает,
+  // но её URL полезен, чтобы продиктовать игрокам одну ссылку.
+  console.log(
+    `  Страница: ${buildBrowserUrl({ primary: urls.primary, openConnect: true })}`,
+  );
   console.log(`  Loopback: ${urls.loopback}`);
   console.log(`  Данные:   ${ctx.dataDir}`);
   console.log(
@@ -2346,6 +2645,7 @@ async function runHeadless(ctx) {
     }
     printStarted(ctx, result);
     printCredentials(ctx, { hintIfMissing: true });
+    if (result.backupReminder) printBackupReminder(ctx);
     console.log(
       '  Сервер работает в foreground; остановка — Ctrl+C или SIGTERM.',
     );
@@ -2468,6 +2768,7 @@ async function launchForMenu(
   printStarted(ctx, result);
   printCredentials(ctx, { hintIfMissing: true });
   if (openBrowser) openBrowserSafely(ctx, result.port);
+  if (result.backupReminder) printBackupReminder(ctx);
   return 'started';
 }
 
@@ -2574,9 +2875,22 @@ async function menuBackup(ctx, session) {
     `  Бэкапы лежат в ${backupDir}; это персональные данные и секреты — ` +
       'храните их вне общего доступа и копируйте offsite.',
   );
+  // Бэкап уже создан: даже если launcher.json не обновился, успех не отменяем.
+  const stateUpdate = recordBackupInState(ctx, {
+    portHint: session.port ?? ctx.savedPort,
+  });
+  if (!stateUpdate.updated) {
+    console.warn(
+      `launcher: бэкап готов, но ${stateUpdate.warning}; напоминание о бэкапе ` +
+        'может повториться.',
+    );
+  }
 }
 
 async function menuRestore(ctx, session, ask) {
+  // Порт до остановки: понадобится, если в восстановленном data-dir нет
+  // launcher.json, а дату бэкапа всё равно нужно зафиксировать.
+  const previousPort = session.port ?? ctx.savedPort;
   if (session.child && !session.tracker?.exited) {
     console.log('  Останавливаю сервер на время восстановления...');
     await stopSession(ctx, session);
@@ -2669,7 +2983,10 @@ async function menuRestore(ctx, session, ask) {
       dataDir: ctx.dataDir,
       now: new Date(),
     });
-    ctx.savedPort = readSavedPort(ctx);
+    // Восстановленный data-dir мог принести свой launcher.json (или не иметь
+    // его): перечитываем порт и фиксируем бэкап уже поверх восстановленного.
+    refreshLauncherState(ctx);
+    const stateUpdate = recordBackupInState(ctx, { portHint: previousPort });
     console.log('');
     console.log(
       `  Готово: данные восстановлены из ${chosen.name} в ${result.dataDir} ` +
@@ -2695,6 +3012,12 @@ async function menuRestore(ctx, session, ask) {
       '  Если бэкап снят со старой версии данных, сначала выполните ' +
         'ops/data-upgrade.mjs (см. RUNNING.md).',
     );
+    if (!stateUpdate.updated) {
+      console.warn(
+        `launcher: данные восстановлены, но ${stateUpdate.warning}; ` +
+          'напоминание о бэкапе может повториться.',
+      );
+    }
   } catch (error) {
     printError(error instanceof Error ? error.message : String(error));
     console.log(
@@ -2869,6 +3192,7 @@ function prepareContext(args) {
     logFile: path.join(dataDir, 'logs', SERVER_LOG_FILE),
     version: readAppVersion(layout.appDir),
     savedPort: null,
+    launcherState: null,
     configChoice: null,
   };
   ctx.configChoice = resolveConfigChoice({
@@ -2876,7 +3200,7 @@ function prepareContext(args) {
     appDir: ctx.appDir,
     invocationCwd,
   });
-  ctx.savedPort = readSavedPort(ctx);
+  refreshLauncherState(ctx);
   return ctx;
 }
 

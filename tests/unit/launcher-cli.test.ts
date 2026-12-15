@@ -45,6 +45,8 @@ describe('launcher: справка и ошибки CLI', () => {
       '--no-open',
       '--headless',
       '--connect',
+      '--open-connect',
+      '/connect',
       'DCS_DATA_DIR',
       'launcher.json',
     ]) {
@@ -123,9 +125,16 @@ describe('launcher: --headless', () => {
         'utf8',
       );
       const state = JSON.parse(stateRaw);
-      expect(Object.keys(state)).toEqual(['port', 'version', 'updatedAt']);
+      expect(Object.keys(state)).toEqual([
+        'port',
+        'version',
+        'updatedAt',
+        'backup',
+      ]);
       expect(state.port).toBe(port);
       expect(state.version).toBe('9.9.9');
+      // Первый успешный старт: счётчик 1, напоминания и дат бэкапа ещё нет.
+      expect(state.backup).toEqual({ launches: 1 });
       expect(stateRaw).not.toContain(FAKE_PASSWORD);
 
       const logFile = path.join(dataDir, 'logs', 'server.log');
