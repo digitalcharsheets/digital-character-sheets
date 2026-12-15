@@ -10,12 +10,19 @@
  * ссылки, команды и упоминания файлов в операторских документах. На выходе —
  * `.tar.gz`, `.zip` и `SHA256SUMS`.
  *
+ * С флагом `--kits` после L0-архивов собираются L1-комплекты (win-x64,
+ * mac-arm64, linux-x64): к payload добавляется закреплённый Node.js из
+ * `scripts/runtime.json`, а сами комплекты входят в `SHA256SUMS` и подпись.
+ * Кэш рантайма — `RUNTIME_CACHE` или `--runtime-cache DIR` (по умолчанию
+ * `.cache/runtime`).
+ *
  * Запуск: `node scripts/release.mjs` (сборка) или
  * `node scripts/release.mjs --skip-build` (готовый `.next`).
- * Требуется Node.js >= 22.12; для zip — `zip` или Python 3.
+ * `--kits` — дополнительно собрать L1-комплекты; `--runtime-cache DIR` —
+ * каталог кэша Node.js. Требуется Node.js >= 22.12; для zip — `zip` или
+ * Python 3; для комплектов — ещё `tar` и (для zip) `python3`/`zip`.
  */
 import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import {
   chmodSync,
   cpSync,
@@ -43,6 +50,11 @@ import {
   collectLicenseBundle,
   LicenseBundleError,
 } from './release/licenses.mjs';
+import {
+  buildKits,
+  formatSha256Sums,
+  loadRuntimeManifest,
+} from './release/runtime.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
@@ -51,11 +63,36 @@ const folder = `dcs-${version}`;
 const distDir = join(root, 'dist');
 const stageDir = join(distDir, folder);
 const skipBuild = process.argv.includes('--skip-build');
+const withKits = process.argv.includes('--kits');
 
 function fail(message) {
   console.error(`release: ${message}`);
   process.exit(1);
 }
+
+/** Значение флага `--flag VALUE` / `--flag=VALUE`; без значения — ошибка. */
+function optionValue(flag) {
+  for (let index = 0; index < process.argv.length; index += 1) {
+    const arg = process.argv[index];
+    if (arg === flag) {
+      const value = process.argv[index + 1];
+      if (!value || value.startsWith('--')) {
+        fail(`${flag} требует значение — путь к каталогу кэша рантайма`);
+      }
+      return value;
+    }
+    if (arg.startsWith(`${flag}=`)) {
+      const value = arg.slice(flag.length + 1);
+      if (!value) {
+        fail(`${flag} требует значение — путь к каталогу кэша рантайма`);
+      }
+      return value;
+    }
+  }
+  return undefined;
+}
+
+const runtimeCacheArg = optionValue('--runtime-cache');
 
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, { stdio: 'inherit', ...options });
@@ -94,6 +131,22 @@ if (missingArchiveSources.length > 0) {
     `в репозитории нет файлов для архива: ${missingArchiveSources.join(', ')}; ` +
       'подготовьте docs/lan.md, .env.example, приватный пресет, ops-скрипты и unit',
   );
+}
+
+/*
+  Манифест рантайма проверяем до сборки и очистки dist: опечатка в версии,
+  URL или SHA-256 должна ронять `--kits` сразу, а не после `next build` и
+  удаления прошлых архивов.
+*/
+let runtimeManifest = null;
+if (withKits) {
+  try {
+    runtimeManifest = loadRuntimeManifest(root);
+  } catch (error) {
+    fail(
+      `L1-комплекты: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
 }
 
 let archiveDocs;
@@ -449,15 +502,41 @@ if (zip.error?.code === 'ENOENT') {
   fail(`zip exited with ${zip.status}`);
 }
 
-function sha256(file) {
-  return createHash('sha256').update(readFileSync(file)).digest('hex');
+/*
+  L1-комплекты собираются после L0-архивов и до SHA256SUMS: иначе их хэши не
+  попадут в контрольную сумму и подпись. Каждый комплект — копия того же
+  stage плюс закреплённый рантайм; stage при этом не меняется. `--kits`
+  выключен — сюда не заходим, L0-артефакты и SHA256SUMS прежние.
+*/
+const artifactPaths = [tarPath, zipPath];
+if (withKits) {
+  let kitReport;
+  try {
+    kitReport = await buildKits({
+      root,
+      stageDir,
+      distDir,
+      folder,
+      version,
+      cacheDir:
+        runtimeCacheArg ?? (process.env.RUNTIME_CACHE?.trim() || undefined),
+      manifest: runtimeManifest,
+      log: (message) => console.log(`release: ${message}`),
+    });
+  } catch (error) {
+    fail(
+      `L1-комплекты не собраны: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+  for (const archive of kitReport.archives) artifactPaths.push(archive.path);
+  console.log(
+    `release: L1-комплекты — ${kitReport.archives.map((item) => item.file).join(', ')}`,
+  );
 }
 
-const sums = [tarPath, zipPath]
-  .map((file) => `${sha256(file)}  ${basename(file)}`)
-  .join('\n');
+const sums = formatSha256Sums(artifactPaths);
 const sumsPath = join(distDir, 'SHA256SUMS');
-writeFileSync(sumsPath, `${sums}\n`);
+writeFileSync(sumsPath, sums);
 
 const signingKey = process.env.DCS_RELEASE_SIGNING_KEY?.trim();
 const signer =
@@ -496,10 +575,10 @@ if (signingKey) {
   );
 }
 
-for (const file of [tarPath, zipPath]) {
+for (const file of artifactPaths) {
   console.log(
     `release: ${basename(file)} (${(readFileSync(file).byteLength / 1024 / 1024).toFixed(1)} MiB)`,
   );
 }
-console.log(`release: SHA256SUMS\n${sums}`);
+console.log(`release: SHA256SUMS\n${sums.trimEnd()}`);
 console.log(`release: ${folder} готов`);

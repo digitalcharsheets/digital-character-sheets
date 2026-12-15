@@ -101,6 +101,9 @@ describe('launcher: --headless', () => {
     try {
       await waitForHealth(port, 200);
       await waitForOutput(proc, 'Digital Character Sheets запущен');
+      // Заголовок печатается до чтения .initial-admin.txt: ждём и креды,
+      // иначе под нагрузкой проверка stdout успевает раньше пароля.
+      await waitForOutput(proc, FAKE_PASSWORD);
 
       const snapshot = JSON.parse(fs.readFileSync(envOut, 'utf8'));
       expect(snapshot).toMatchObject({
