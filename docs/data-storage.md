@@ -827,7 +827,10 @@ lock, at most about once per second.
   directory (Windows, some FUSE mounts) skip it instead of failing a write that
   already happened. Readers see either the old complete file or the new complete
   file. If `rename` fails with `EXDEV`, the helper falls back to a direct write
-  (documented in `src/lib/storage/fs-atomic.ts`). The file is written as compact JSON
+  (documented in `src/lib/storage/fs-atomic.ts`). `EBUSY`/`EPERM` from `rename`
+  are retried up to three attempts (25 ms and 50 ms apart) for transient Windows
+  locks; other errors fail immediately and the temp file is removed. The file
+  is written as compact JSON
   (no indentation): the schema and fields are unchanged, old pretty-printed
   files are still read, and the user-facing export stays pretty.
 - **Other write helpers** — JSONL logs are appended with `appendText()` (no

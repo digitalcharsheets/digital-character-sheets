@@ -143,6 +143,10 @@ Every overwriting write follows the same steps:
 data is kept, atomicity is lost. The helper logs nothing for that case; it is
 covered by tests.
 
+`EBUSY` and `EPERM` from `rename` are retried twice more (25 ms and 50 ms): on
+Windows an antivirus, indexer or another reader can hold the target briefly.
+Other errors fail on the first attempt, and the temp file is always removed.
+
 The read cache keys on the file signature `inode:mtime:size` and a 5-minute
 TTL, so an external edit is visible on the next read; a write in this process
 invalidates the entry immediately.

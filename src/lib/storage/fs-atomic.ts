@@ -74,6 +74,45 @@ async function backupPreviousVersion(filePath: string): Promise<void> {
 }
 
 /**
+ * `rename` на Windows и сетевых/FUSE-ФС может кратковременно отдать EBUSY или
+ * EPERM: целевой файл ещё держит читатель (антивирус, индексатор, другой
+ * запрос к тому же листу) и отпускает его через десятки миллисекунд. Повторяем
+ * только эти коды: EACCES/ENOSPC/EXDEV так не «остывают», а EXDEV ещё и уходит
+ * в фолбэк прямой записи, поэтому ждать перед ними незачем.
+ *
+ * Попыток всего три (первая + две задержки). 25 и 50 мс — в пределах 20–50 мс:
+ * окно короткое, чтобы не задерживать запрос пользователя, но переживает
+ * типичную блокировку файла на Windows. После последней попытки наружу летит
+ * именно её ошибка, а очистку tmp по-прежнему делает вызывающий код.
+ */
+const RENAME_RETRY_CODES = new Set(['EBUSY', 'EPERM']);
+const RENAME_RETRY_DELAYS_MS = [25, 50] as const;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+function isRetryableRenameError(error: unknown): boolean {
+  const code = (error as NodeJS.ErrnoException | null)?.code;
+  return code !== undefined && RENAME_RETRY_CODES.has(code);
+}
+
+async function renameWithRetry(from: string, to: string): Promise<void> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await fs.rename(from, to);
+      return;
+    } catch (error) {
+      const delayMs = RENAME_RETRY_DELAYS_MS[attempt];
+      if (delayMs === undefined || !isRetryableRenameError(error)) throw error;
+      await sleep(delayMs);
+    }
+  }
+}
+
+/**
  * Внутренний атомарный писатель для строки: JSON и текст идут одним путём,
  * поэтому у них одинаковые гарантии (temp рядом, fsync, rename, каталог,
  * `.bak`, сброс кэша). Наружу через `@/lib/storage` он не отдаётся: системы
@@ -101,7 +140,7 @@ export async function writeFileAtomic(
     // Бэкап — строго до подмены: `.bak` должен содержать версию, которую
     // читатель увидел бы, если бы процесс упал между копией и `rename`.
     if (options.backup) await backupPreviousVersion(filePath);
-    await fs.rename(tmpPath, filePath);
+    await renameWithRetry(tmpPath, filePath);
     invalidateCachedFile(filePath);
     await syncDirectory(dirPath);
   } catch (error) {
