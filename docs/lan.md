@@ -72,7 +72,7 @@ combination is not a substitute for the public HTTPS deployment. Leave
 For the Node archive (L0) — the path documented in this page:
 
 - **Node.js >= 22.12** on the host (24.x LTS is the runtime bundled with the
-  optional L1 kits; see [Bundled L1 kit](#bundled-l1-kit)).
+  L1 kits for Windows, macOS and Linux; see [Bundled L1 kit](#bundled-l1-kit)).
 - the release archive unpacked into a writable folder; no `npm install` and no
   network connection are needed;
 - a **data directory** outside the unpacked archive, for example
@@ -508,7 +508,8 @@ archive, same as the public archive installation.
 The archive's `RUNNING.md` repeats the update and rollback steps for the
 archive layout;
 [deployment.md](deployment.md#updating-an-archive-installation-no-git) covers
-the same procedure and the repository equivalents.
+the same procedure and the repository equivalents. A kit is updated the same
+way, folder beside folder; see [Updating a kit](#updating-a-kit).
 
 ## Limits and risks
 
@@ -640,40 +641,155 @@ directory and opens the LAN address. A **bundled kit** (L1) is a separate
 distribution level that adds `runtime/` (a pinned Node.js runtime); its
 wrappers prefer `runtime/node` and need no installed Node.
 
-The wrapper/launcher starts the same server payload with LAN mode and a data
-directory, and takes care of the differences listed here:
+### Kits, archives and contents
 
-- **Runtime and launcher:** in L1, `runtime/node` (or `runtime/node.exe`) is
-  the bundled Node.js; the `start.*` wrappers call `launcher.mjs` with it.
-  In L0, `launcher.mjs` runs on the installed Node.js. You still do not need
-  `npm`, a network connection or an admin install.
-- **Environment:** the launcher sets `DCS_LAN=1`, `DCS_EDGE=local`,
-  `HOSTNAME=0.0.0.0` and `DCS_DATA_DIR` for the server; if the kit offers the
-  private preset as its default config, it uses
-  `dcs.config.private.example.json` unless you point `DCS_CONFIG_PATH` or
-  `DCS_CONFIG` at your own config. Explicit `DCS_*` values you set win unless
-  they conflict (for example `DCS_LAN=1` with `DCS_COOKIE_SECURE=1`), in which
-  case the start fails with an environment error.
-- **Data directory:** the kit chooses a per-user data folder by default, so
-  replacing the application folder on an update does not touch the data; a
-  portable mode keeps `./data` next to the application when the kit offers it.
-  Set `DCS_DATA_DIR` explicitly if you need a fixed location, and point backups
-  at that directory.
+A release that ships L1 publishes the Node archive (L0) and three kits:
+
+| Kit | Archive | Platform | Runtime in the kit |
+| --- | --- | --- | --- |
+| Windows | `dcs-<version>-win-x64.zip` | Windows 10/11 x64 | `runtime/node.exe` |
+| macOS | `dcs-<version>-mac-arm64.zip` | macOS arm64 (Apple silicon) | `runtime/node` |
+| Linux | `dcs-<version>-linux-x64.tar.gz` | Linux x64, glibc (not musl/Alpine) | `runtime/node` |
+
+Intel Macs are the **second wave**: `dcs-<version>-mac-x64.zip` is not part of
+this release. On an Intel Mac use the Node archive (L0) with Node.js >= 22.12,
+or wait for the second-wave kit.
+
+Each archive unpacks into one folder, `dcs-<version>-<target>/`, with the same
+payload as the Node archive (`server.js`, `start.js`, `launcher.mjs`, the
+`start.*` wrappers, `ops/`, `README.md`, `RUNNING.md`, `docs/lan.md`,
+`docs/deployment.md`, the config templates, `keys/`, `licenses/`, `NOTICE`)
+plus:
+
+- `runtime/node` (macOS/Linux) or `runtime/node.exe` (Windows) — the pinned
+  Node.js 24.x runtime. The wrappers and the launcher call it directly; the
+  host's Node.js is not used and `npm` is not needed;
+- `runtime/LICENSE` — the Node.js license, and `runtime/README.txt` — the
+  exact version, source URL and pinned SHA-256;
+- a Node.js section in `NOTICE`, which points at `runtime/LICENSE`.
+
+The server payload is built once on Linux; the runtime is the official
+Node.js archive for each platform and is verified against the pinned SHA-256
+hashes in the repository (`scripts/runtime.json`). Nothing is compiled on
+Windows or macOS, and the kit is relocatable: the runtime travels inside the
+folder. `SHA256SUMS` covers the Node archive and every kit; `SHA256SUMS.sig`
+signs that file when the release key is configured.
+
+### First start and wrappers
+
+Unpack the kit and start it with the wrapper — no commands and no Node.js
+install are required:
+
+- **Windows:** unpack the zip, then double-click `start.cmd`;
+- **macOS:** unpack the zip, then right-click `start.command` → **Open** on the
+  first launch (after the confirmation, a double-click works);
+- **Linux:** unpack the tarball, then run `start.sh` (`./start.sh`, or
+  `sh start.sh` if the executable bit was lost).
+
+The wrappers change into the kit folder, run `runtime/node` (or
+`runtime/node.exe`) when it is present — falling back to an installed `node` in
+L0 — and start `launcher.mjs`. The launcher starts the server in LAN mode on
+`0.0.0.0`, picks a free port (3000–3010, remembered in
+`<data-dir>/launcher.json`), opens the browser at the LAN address (not
+`localhost`) and prints the address, the first-administrator credentials and
+the menu. A console window stays open while the server runs; its menu starts
+and stops the server, runs backup/restore, shows logs and opens the data
+folder.
+
+### Data directory and `--portable`
+
+The kit keeps the application and the data apart: the unpacked folder can be
+replaced on an update, the data directory is not touched. By default
+`launcher.mjs` uses a per-user folder:
+
+- Windows: `%LOCALAPPDATA%\DigitalCharsheets\data`
+- macOS: `~/Library/Application Support/DigitalCharsheets/data`
+- Linux: `${XDG_DATA_HOME:-~/.local/share}/digital-charsheets/data`
+
+Precedence: `--data-dir` > `--portable` > `DCS_DATA_DIR` > the per-user folder.
+`--portable` keeps `./data` next to the application (inside the kit folder); it
+is an explicit choice, not the default, and backups taken there must be copied
+out before the folder is replaced on an update.
+
+- `--portable` suits a USB stick or a self-contained folder; the normal choice
+  is the per-user folder, which survives unpacking a new kit beside the old
+  one.
+- `<data-dir>/launcher.json` stores the chosen port, version and time; no
+  credentials or secrets.
+- server logs go to `<data-dir>/logs/server.log`.
+- backups go to `<data-dir>/../backups` (or `DCS_BACKUP_DIR`); with
+  `--portable` that is `<app>/backups`, inside the application folder.
+- `DCS_CONFIG_PATH` / `DCS_CONFIG` point at `dcs.config.json`; the launcher
+  uses `dcs.config.private.example.json` from the kit unless you set your own.
+  Your config and data directory should live outside the kit folder: the next
+  kit does not include them, and replacing the folder must not remove them.
+- Starting from the kit needs no manual environment variables: the launcher
+  sets `DCS_LAN=1`, `DCS_EDGE=local`, `HOSTNAME=0.0.0.0`, `DCS_DATA_DIR` and
+  `PORT`. Explicit `DCS_*` values you set win unless they conflict with LAN
+  mode (for example `DCS_LAN=0` with `DCS_COOKIE_SECURE=1`); a conflict stops
+  the start with an environment error.
+- Service options: `--port PORT`, `--portable`, `--data-dir DIR`, `--no-open`,
+  `--headless` (foreground, no menu or browser; used by CI), `--connect`
+  (print the connect addresses and exit; no QR yet) and `--help`.
+
+### Updating a kit
+
+There is no in-place updater: an update is a new kit folder unpacked beside the
+old one. Data and config stay outside the application folder (unless you chose
+`--portable`), so the new kit does not touch them.
+
+1. **Back up** the data directory (launcher menu → Backup, or
+   `node ops/dcs-backup.mjs`). With `--portable`, copy the backups out of the
+   kit folder first.
+2. **Verify** `SHA256SUMS` (and `SHA256SUMS.sig` when shipped) before
+   unpacking, as for the L0 archive.
+3. **Unpack** the new kit beside the old one (for example both under
+   `/opt/dcs/releases/`); do not unpack over the running folder.
+4. **Stop** the server (menu or `Ctrl+C`), then start the new folder with the
+   same `start.*` wrapper. The runtime is inside the new folder; nothing
+   system-wide is installed or replaced.
+5. **Check** `/api/version` and `/api/health`, sign in and open a sheet and a
+   table. If the release changed the data baseline, convert the data offline
+   with the new kit's `ops/data-upgrade.mjs` before the first start (see
+   [Data baseline and upgrades](#data-baseline-and-upgrades)).
+6. **Roll back** by stopping the server and starting the previous kit folder.
+   If the baseline was converted, restore the backup taken in step 1 first.
+   Keep the old folder until the new one has been checked.
+
+### Size, permissions and OS prompts
+
+- **Size:** the Node archive (L0) is about 19–21 MiB. A kit adds the pinned
+  Node.js runtime: in the 0.49.0 build the kits are 54–62 MiB archived and
+  170–204 MiB unpacked. The release budget is at most 80 MB per kit archive
+  and at most 300 MB unpacked; allow for that much free disk space. The build
+  prints the actual archive sizes; the unpacked payload itself is the same as
+  L0.
+- **Permissions:** inside the archives `runtime/node`, `start.command` and
+  `start.sh` carry mode `0755`, and `start.cmd` uses CRLF. `tar -xzf` and
+  `unzip` normally restore the executable bit; if a file manager or copy step
+  loses it, run `chmod +x runtime/node start.sh start.command` in the kit
+  folder (Linux/macOS). The kit is a per-user folder: no installer, no admin
+  rights, no system-wide Node.js changes.
+- **Operating-system prompts:** bundled kits are not signed with a paid OS
+  certificate. Windows SmartScreen and macOS Gatekeeper may ask for one
+  confirmation on the first launch: on Windows **More info → Run anyway**, on
+  macOS right-click `start.command` → **Open** (or System Settings → Privacy &
+  Security → **Open Anyway**). After that one confirmation the kit starts
+  normally; do not disable the OS protection. The `SHA256SUMS` checksums and the
+  SSH signature of `SHA256SUMS.sig` (when present) verify the release files;
+  that is release integrity, not an OS signature.
+- **Logs and control:** a foreground window or the kit's menu stops the server
+  with `Ctrl+C`/`SIGTERM`; the server log is `<data-dir>/logs/server.log`. The
+  server behavior, cookies, health endpoints, backups and data baseline are the
+  same as in the L0 sections above; the archive's `RUNNING.md` remains the
+  reference for files under `ops/`.
 - **Address and first run:** the kit prints the LAN address(es) and the first
   administrator credentials from `.initial-admin.txt`, and opens the browser at
   the LAN address rather than `localhost` so invite and display links work.
   There is no separate connection page yet; players still type the
-  `http://<ip>:<port>` address printed by the kit.
-- **Operating-system prompts:** bundled kits are not signed with a paid OS
-  certificate. Windows SmartScreen and macOS Gatekeeper may ask for one
-  confirmation on the first launch; do not disable the OS protection. The
-  SHA-256 checksums and the SSH signature of `SHA256SUMS` (when present) still
-  verify the release files; that is release integrity, not an OS signature.
-- **Logs and control:** a foreground window or the kit's menu stops the server
-  with `Ctrl+C`/`SIGTERM`; when the kit writes a server log, it lives in
-  `<data-dir>/logs/server.log`. The server behavior, cookies, health endpoints,
-  backups and data baseline are the same as in the L0 sections above; the
-  archive's `RUNNING.md` remains the reference for files under `ops/`.
+  `http://<ip>:<port>` address printed by the kit. The launcher opens on
+  `0.0.0.0`; allow its process through the firewall on the private profile only
+  (see [Bind, address and firewall](#bind-address-and-firewall)).
 
 If the kit does not ship `runtime/` and a `start.*` wrapper, follow the L0
 instructions in this page: install Node.js >= 22.12 and run `node start.js`.

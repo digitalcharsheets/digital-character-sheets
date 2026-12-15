@@ -27,11 +27,12 @@
 - `CHANGELOG.md`, `LICENSE`, `NOTICE`, `THIRD-PARTY-NOTICES.md`, `keys/`,
   `licenses/`.
 
-Комплект L1 (`dcs-<version>-<os>-<arch>.zip`) содержит тот же payload плюс
-`runtime/` (Node.js). Обёртки запуска есть уже в L0-архиве: там они используют
-установленный Node.js, а в L1 предпочитают `runtime/node` (Windows:
-`runtime\node.exe`). Без установленного Node L1 работает «из коробки», L0
-требует Node.js >= 22.12.
+Комплекты L1 — `dcs-<version>-win-x64.zip`, `dcs-<version>-mac-arm64.zip`
+(Apple Silicon; `mac-x64` — вторая волна) и `dcs-<version>-linux-x64.tar.gz` —
+содержат тот же payload плюс `runtime/` (Node.js). Обёртки запуска есть уже в
+L0-архиве: там они используют установленный Node.js, а в L1 предпочитают
+`runtime/node` (Windows: `runtime\node.exe`). Без установленного Node L1
+работает «из коробки», L0 требует Node.js >= 22.12.
 
 `data/` в архив не входит. Каталог данных (`DCS_DATA_DIR`) — ваш, он лежит вне
 архива, переживает обновление и не должен попадать в поставку.
@@ -94,7 +95,9 @@ node start.js
 - Не закрывайте терминал: `Ctrl+C` останавливает сервер штатно. Для постоянной
   работы используйте systemd (§7) или лаунчер.
 
-L1: распакуйте `dcs-<version>-<os>-<arch>.zip` и запустите `start.cmd`,
+L1: распакуйте свой комплект — `dcs-<version>-win-x64.zip` (Windows),
+`dcs-<version>-mac-arm64.zip` (macOS Apple Silicon) или
+`dcs-<version>-linux-x64.tar.gz` (Linux) — и запустите `start.cmd`,
 `start.command` или `start.sh`. Лаунчер сам выставит `DCS_DATA_DIR`, `PORT`,
 `HOSTNAME=0.0.0.0`, `DCS_LAN=1`, `DCS_EDGE=local`, подставит приватный пресет и
 откроет LAN-адрес; подробности — в §7.

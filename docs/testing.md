@@ -6,9 +6,10 @@ description: "Unit, smoke, visual regression, authoring rules and the pre-deploy
 # Testing
 
 Layers: unit and integration tests (Vitest), an HTTP smoke test, Playwright
-visual regression, an opt-in LAN browser e2e, and the pre-deploy gate that ties
-them together. The opt-in LAN, performance, load, race and benchmark suites sit
-outside the gate. None of them touch your real `./data` directory.
+visual regression, an opt-in LAN browser e2e, the portable-kit smoke in the OS
+CI matrix, and the pre-deploy gate that ties them together. The opt-in LAN,
+portable-kit, performance, load, race and benchmark suites sit outside the
+gate. None of them touch your real `./data` directory.
 
 ## Types and where they live
 
@@ -25,7 +26,8 @@ outside the gate. None of them touch your real `./data` directory.
 | Benchmarks | Vitest bench | `tests/bench/*.bench.ts` | no | — |
 | Dev / stand smoke | Node + Chromium | `scripts/dev-smoke.mjs`, `scripts/stand-smoke.mjs` | no | — |
 | LAN login e2e | Node + Playwright Chromium | `scripts/lan-login.mjs` against a throwaway production server on the LAN IP | no | ~35 s |
-| Backup, release and archive links | Vitest, Node, temporary data dirs and real `tar` | `tests/unit/dcs-backup-script.test.ts`, `tests/unit/release-*.test.ts` (archive docs, link-check, unit, start preflight) | yes | part of the host unit run |
+| Portable kits (L1) | Node + OS matrix (`.github/workflows/portable.yml`) | `scripts/kit-smoke.mjs` against the unpacked kit through its own `runtime/node` on `ubuntu-latest`, `windows-latest`, `macos-latest` | no (separate workflow) | — |
+| Backup, release and archive links | Vitest, Node, temporary data dirs and real `tar` | `tests/unit/dcs-backup-script.test.ts`, `tests/unit/release-*.test.ts` (archive docs, link-check, unit, start preflight), `tests/unit/ci-portable.test.ts` (kits workflow and download docs) | yes | part of the host unit run |
 | Launcher | Vitest, Node, temporary dirs and fake health/process seams | `tests/unit/launcher*.test.ts` (data-dir, port, IP, credentials, flags, quiet log) | yes | part of the host unit run |
 
 ¹ Measured on a 6-core Linux box with a warm `.next`, default 4 visual workers;
@@ -988,7 +990,10 @@ These run by hand against a built server and are not part of `npm run verify`:
   report-only unless `--assert`;
 - `npm run test:dev`, `npm run test:stand` and `npm run test:lan` —
   hydration/health, remote stand smoke and the LAN login e2e;
-  `npm run check:build-id -- <url>` — the build-id contract.
+  `npm run check:build-id -- <url>` — the build-id contract;
+- `scripts/kit-smoke.mjs` — L1 kit smoke through the kit's own runtime; it runs
+  in the portable-kits CI matrix and locally (see
+  [Portable kits CI and kit-smoke](#portable-kits-ci-and-kit-smoke)).
 
 ### Limits
 
@@ -1226,6 +1231,103 @@ What the scenario covers:
 Exit codes are 0 (all checks passed) and 1 (any failure, no LAN IP, no build or
 the server did not stop in time). `--help` prints the same requirements. The
 real `./data`, the public deploy and `playwright.config.ts` are never involved.
+
+## Portable kits CI and kit-smoke
+
+`scripts/kit-smoke.mjs` is the smoke check for the L1 bundled kits (Windows x64,
+macOS arm64, Linux x64; see [lan.md](lan.md#bundled-l1-kit)). It is not part of
+`npm run verify`: `verify` and `test:visual` are bash scripts and a kit has to
+be launched on a real Windows and macOS runner, so the check lives in its own
+workflow, `.github/workflows/portable.yml`.
+
+### CI matrix
+
+- **`build`** (`ubuntu-latest`): checkout, Node from `.nvmrc`, `npm ci`,
+  `npm run release -- --kits`, `sha256sum -c dist/SHA256SUMS`, then upload of
+  the `portable-kits` artifact with the three kit archives
+  (`dcs-<version>-win-x64.zip`, `dcs-<version>-mac-arm64.zip`,
+  `dcs-<version>-linux-x64.tar.gz`), the L0 archives
+  (`dcs-<version>-node.tar.gz`, `dcs-<version>-node.zip`), `SHA256SUMS` and
+  `SHA256SUMS.sig` when the build produced one. The portable workflow does
+  not configure the signing secret, so its `SHA256SUMS` is unsigned; the
+  signed path is the tag release in `release.yml`. The runtime cache lives in
+  `.cache/runtime` and is restored by `actions/cache` keyed on
+  `scripts/runtime.json`.
+- **`smoke`** (`needs: build`, matrix `include`): `ubuntu-latest` →
+  `linux-x64`, `windows-latest` → `win-x64`, `macos-latest` → `mac-arm64`.
+  Each leg downloads `portable-kits`, unpacks **its own** kit (`tar -xzf` for
+  Linux, `unzip` for macOS, `Expand-Archive` in PowerShell for Windows), checks
+  that the kit runtime is present and executable (Linux/macOS), and runs the
+  checkout's `scripts/kit-smoke.mjs` from the checkout directory with the kit's
+  runtime:
+  - Linux/macOS:
+    `<extracted>/runtime/node scripts/kit-smoke.mjs --app-dir <extracted> --node <extracted>/runtime/node`
+  - Windows:
+    `<extracted>\runtime\node.exe scripts\kit-smoke.mjs --app-dir <extracted> --node <extracted>\runtime\node.exe`
+  The leg installs no npm dependencies and never calls `npm run verify`; it
+  uses the kit's `runtime/node` directly. Console output is teed to
+  `smoke-logs/`; on failure the job uploads the `kit-smoke-<target>` artifact.
+  Job timeout is 25 minutes (15 per smoke step) so a hung server cannot block
+  the matrix.
+- **Triggers:** `pull_request`, `push` to `main`/`thfree-dev` and
+  `workflow_dispatch`; `permissions: contents: read`; concurrency cancels a
+  superseded run on the same ref. `release.yml` separately rebuilds with
+  `node scripts/release.mjs --kits` on a tag and attaches the three kits,
+  `SHA256SUMS` and `SHA256SUMS.sig` to the GitHub Release.
+
+### What kit-smoke checks
+
+`scripts/kit-smoke.mjs` is `node:*`-only and runs from the checkout; the
+application under test is the unpacked kit. It starts
+`launcher.mjs --headless --data-dir <temp> --port <free> --no-open` through the
+kit's `runtime/node` (or `runtime\node.exe`), waits for `/api/health` 200,
+checks `/privacy` 404 (private preset), registers an account over HTTP without
+consent, checks that the LAN `Set-Cookie` has no `Secure` or `__Host-`, signs
+in, reads `/api/characters` (and checks `401` without the cookie), and checks
+that the generated administrator password never reaches
+`<data-dir>/logs/server.log`. It then stops the server: Linux/macOS send
+SIGTERM and expect exit 0, a released instance lock and a free port; Windows
+terminates the process tree and waits for the port to be free (the launcher's
+exit code is not asserted as 0 there). The temporary data directory is removed
+at the end, on failure too unless `--keep` is passed; `--keep` keeps the
+temporary directory and logs and prints the path. Exit code 0 means all checks
+passed, 1 means any failure or timeout. On failure the redacted tails of
+`server.log` and the launcher log are printed. `--help` documents `--app-dir`,
+`--node`, `--port` and `--keep`.
+
+### Local run
+
+Build the kits from a checkout; the pinned Node.js runtime is downloaded from
+nodejs.org into `.cache/runtime` (or `RUNTIME_CACHE`) and verified against
+`scripts/runtime.json`; packaging needs `python3` (or `zip`) for zips and `tar`:
+
+```bash
+npm run release -- --kits
+ls -lh dist/   # dcs-<version>-{win-x64,mac-arm64,linux-x64}.* + L0 + SHA256SUMS
+```
+
+Unpack a kit outside the checkout and run the checkout's smoke through the
+kit's runtime:
+
+```bash
+# Linux example
+mkdir -p /tmp/dcs-kit
+tar -xzf dist/dcs-<version>-linux-x64.tar.gz -C /tmp/dcs-kit
+app="/tmp/dcs-kit/dcs-<version>-linux-x64"
+"$app/runtime/node" scripts/kit-smoke.mjs --app-dir "$app" --node "$app/runtime/node"
+```
+
+On macOS use `unzip -q dist/dcs-<version>-mac-arm64.zip -d /tmp/dcs-kit` and
+`$app/runtime/node`; on Windows expand `dcs-<version>-win-x64.zip` and run
+`<extracted>\runtime\node.exe scripts\kit-smoke.mjs --app-dir <extracted> --node <extracted>\runtime\node.exe`
+from the checkout. `--keep` keeps the temp data directory and server log for
+inspection, and `--port PORT` pins the port. The point of the check is the
+kit's own runtime: do not replace it with the developer's `node`.
+
+`tests/unit/ci-portable.test.ts` pins this contract: the `portable.yml` jobs,
+matrix, artifact and unpack commands, no `npm` in the smoke job, the
+`release.yml` `--kits` build and three kit assets, and the download docs in
+README and `docs/lan.md`.
 
 ## Performance checks
 

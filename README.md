@@ -9,7 +9,8 @@ A campaign hub for a real table: each player keeps their own sheet, the GM runs
 one table with grants, invites, notes and a session journal, and the TV shows
 the active scene, party vitals and visible enemies.
 
-**[Live demo](https://dcsheets.space/demo)** · [Quick start](#quick-start) ·
+**[Live demo](https://dcsheets.space/demo)** ·
+[Download](#download-for-windowsmacoslinux) · [Quick start](#quick-start) ·
 [Documentation](docs/README.md)
 
 ## Features
@@ -54,6 +55,56 @@ the active scene, party vitals and visible enemies.
 - **Games and editions are plugins:** a folder with a `plugin.json` and a
   custom React sheet/form, discovered at build time. Adding one needs no core
   edits — see [docs/plugin-sdk.md](docs/plugin-sdk.md).
+
+## Download for Windows/macOS/Linux
+
+Download the latest release from
+[GitHub Releases](https://github.com/digitalcharsheets/digital-character-sheets/releases).
+No terminal, no Node.js install and no npm are needed: unpack one archive and
+start the app — on Windows and macOS with a double-click.
+
+| Your computer | Download this file | Unpack and start |
+| --- | --- | --- |
+| Windows 10/11 x64 | `dcs-<version>-win-x64.zip` | Unpack, then double-click `start.cmd` |
+| macOS on Apple silicon (M-series) | `dcs-<version>-mac-arm64.zip` | Unpack, then right-click `start.command` → **Open** |
+| Linux x64 (glibc) | `dcs-<version>-linux-x64.tar.gz` | Unpack, then run `start.sh` |
+
+These are the **L1 bundled kits**: each archive contains the pinned Node.js
+runtime under `runtime/` (with its license), the launcher, the `start.*`
+wrappers, the built server and the operator documentation (`RUNNING.md`,
+`docs/lan.md`, `docs/deployment.md`, `ops/`). Nothing is installed system-wide
+and no internet connection is needed after the download. On the first start the
+launcher picks a free port and a per-user data folder, opens the app at its LAN
+address and prints the first-administrator login; players on the same Wi-Fi
+open `http://<ip>:<port>` from their phones. The data folder, `--portable`
+mode, backups, firewall and limits are described in [docs/lan.md](docs/lan.md);
+`RUNNING.md` inside the archive is the operator guide for backup, updates and
+troubleshooting.
+
+**One confirmation from the operating system.** The kits are not signed with a
+paid Windows/macOS code-signing certificate, so the system may ask once:
+
+- **Windows SmartScreen:** click **More info → Run anyway**.
+- **macOS Gatekeeper:** right-click `start.command` → **Open** → **Open** (or
+  allow it in System Settings → Privacy & Security → **Open Anyway**).
+
+Do not disable SmartScreen or Gatekeeper. After that one confirmation the kit
+starts normally. `SHA256SUMS` (and `SHA256SUMS.sig` when the release is signed)
+verifies the downloaded files; that is release integrity, not an OS signature.
+
+**Intel Macs are the second wave.** `dcs-<version>-mac-x64.zip` is planned for
+the second wave and is not part of this release; the macOS kit here is Apple
+silicon (`mac-arm64`) only. On an Intel Mac, use the Node archive below with
+Node.js >= 22.12, or wait for the `mac-x64` kit.
+
+**Already have Node.js >= 22.12?** The Node archive (**L0**) is still published:
+`dcs-<version>-node.tar.gz` and `dcs-<version>-node.zip` carry the same server,
+launcher, `start.*` wrappers and docs without a bundled runtime. Unpack it,
+then run `start.cmd` / `start.command` / `start.sh` (they use your installed
+`node`) or `node start.js`; the archive's `RUNNING.md` covers the manual start,
+`DCS_DATA_DIR` and the LAN variables. See
+[docs/deployment.md](docs/deployment.md) for the archive contents and
+`SHA256SUMS` verification.
 
 ## Quick start
 

@@ -40,10 +40,12 @@ node start.js
 `<DCS_DATA_DIR>/.initial-admin.txt`; смените пароль после первого входа.
 Проверка: `curl -fsS http://127.0.0.1:3000/api/health`.
 
-L1: распакуйте `dcs-<version>-<os>-<arch>.zip` и запустите `start.cmd` (Windows),
-`start.command` (macOS) или `start.sh` (Linux) — обёртки предпочтут встроенный
-`runtime/node`. Подробности, флаги (`--headless`, `--portable`, `--connect`) и
-меню — в [RUNNING.md](RUNNING.md).
+L1: распакуйте свой комплект — `dcs-<version>-win-x64.zip` (Windows),
+`dcs-<version>-mac-arm64.zip` (macOS Apple Silicon; `mac-x64` — вторая волна)
+или `dcs-<version>-linux-x64.tar.gz` (Linux) — и запустите `start.cmd`
+(Windows), `start.command` (macOS) или `start.sh` (Linux); обёртки предпочтут
+встроенный `runtime/node`. Подробности, флаги (`--headless`, `--portable`,
+`--connect`) и меню — в [RUNNING.md](RUNNING.md).
 
 Для публичного HTTPS-деплоя за обратным прокси не используйте LAN-режим:
 задайте `HOSTNAME=127.0.0.1`, не включайте `DCS_LAN` и следуйте

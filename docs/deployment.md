@@ -29,8 +29,31 @@ builds the app and writes a self-contained archive to `dist/`:
 
 - `dcs-<version>-node.tar.gz`
 - `dcs-<version>-node.zip`
-- `SHA256SUMS` (both files)
+- `SHA256SUMS` (the two L0 files; all five artifacts with `--kits`)
 - `SHA256SUMS.sig` (when `DCS_RELEASE_SIGNING_KEY` is set)
+
+With `--kits` (`npm run release -- --kits` or `node scripts/release.mjs
+--kits`) the same build additionally packs the L1 bundled kits for machines
+without Node.js:
+
+- `dcs-<version>-win-x64.zip` — Windows x64, `runtime/node.exe`;
+- `dcs-<version>-mac-arm64.zip` — macOS on Apple silicon, `runtime/node`;
+- `dcs-<version>-linux-x64.tar.gz` — Linux x64 (glibc), `runtime/node`.
+
+Each kit is the same payload as the Node archive plus `runtime/` (the pinned
+Node.js 24.x runtime from `scripts/runtime.json`, with `runtime/LICENSE` and
+`runtime/README.txt`) and the Node.js section in `NOTICE`. `SHA256SUMS` then
+covers the Node archive and all three kits, and `SHA256SUMS.sig` signs that
+combined file. Intel Macs are the second wave: `dcs-<version>-mac-x64.zip` is
+not built by this release. The runtime is downloaded from nodejs.org into
+`.cache/runtime` (or `RUNTIME_CACHE`) and checked against the pinned SHA-256;
+packaging a kit needs `python3` (or `zip`) and `tar` on the build host, not
+on the user's machine. The release workflow attaches the Node archive, the
+three kits and `SHA256SUMS`/`SHA256SUMS.sig` to the GitHub Release. Without
+`--kits` the output is the Node pair only, as before. Unpacking, starting and
+updating a kit is described in [lan.md](lan.md#bundled-l1-kit); the CI matrix
+that runs each kit on its own OS is in
+[testing.md](testing.md#portable-kits-ci-and-kit-smoke).
 
 The archive contains `server.js`, `start.js`, `lan-edge-shim.cjs`, the traced
 `node_modules`, `.next/server`, `.next/static`, `public/`,
@@ -96,8 +119,9 @@ archive targets; `docs/deployment.md` itself is still required in the archive.
 The archive's `ops/dcs-prod.service` is checked against the paths it names.
 
 `node scripts/release.mjs --skip-build` (from the repository) reuses an existing
-`.next`. The zip step needs `zip` or Python 3. Signing, key generation and
-rotation are in
+`.next` and combines with `--kits` when the kits are needed too. The zip step
+needs `zip` or Python 3; the kits additionally need `python3`/`zip` and `tar`.
+Signing, key generation and rotation are in
 [keys/README.md](../keys/README.md); the archive ships the public key and
 `allowed_signers`.
 
@@ -144,7 +168,8 @@ Neither script runs on Windows. For a local test bench there,
 [development.md](development.md#windows-dev-server). Production has no Windows
 variant of these scripts: the checkout deploy path stays Linux with systemd. An
 archive installation on Windows or macOS is started with `node start.js` (or
-the bundled-kit launcher, when present); see [lan.md](lan.md).
+the bundled-kit launcher, which needs no installed Node.js); see
+[lan.md](lan.md#bundled-l1-kit).
 
 ## Backups
 
