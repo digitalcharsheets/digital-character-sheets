@@ -39,11 +39,12 @@ The archive contains `server.js`, `start.js`, `lan-edge-shim.cjs`, the traced
 shipped, the vendored Scalar/SheetJS assets and the `OFL` fonts), its own
 `README.md` (a product and start page, not this development README),
 `CHANGELOG.md`, `RUNNING.md` (the complete operator guide), this page as
-`docs/deployment.md`, `docs/lan.md`, the public release key under `keys/` and
-the portable operator set under `ops/` (`ops/dcs-backup.mjs`,
-`ops/data-upgrade.mjs`, `ops/dcs-prod.service`, copied from `scripts/` by
-`release.mjs`). It runs with Node.js >= 22.12 and needs neither `npm install`
-nor a network connection:
+`docs/deployment.md`, `docs/lan.md`, the launcher `launcher.mjs` with the
+`start.cmd` / `start.command` / `start.sh` wrappers, the public release key
+under `keys/` and the portable operator set under `ops/`
+(`ops/dcs-backup.mjs`, `ops/data-upgrade.mjs`, `ops/dcs-prod.service`, copied
+from `scripts/` by `release.mjs`). It runs with Node.js >= 22.12 and needs
+neither `npm install` nor a network connection:
 
 ```bash
 tar -xzf dcs-<version>-node.tar.gz

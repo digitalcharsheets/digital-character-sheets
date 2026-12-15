@@ -98,6 +98,10 @@ function makeStage(): string {
   writeStageFile(stage, 'server.js', '// standalone server stub\n');
   writeStageFile(stage, 'start.js', '// archive start stub\n');
   writeStageFile(stage, 'lan-edge-shim.cjs', '// LAN edge shim stub\n');
+  writeStageFile(stage, 'launcher.mjs', '// launcher stub\n');
+  writeStageFile(stage, 'start.cmd', '@echo off\n');
+  writeStageFile(stage, 'start.command', '#!/bin/sh\n');
+  writeStageFile(stage, 'start.sh', '#!/bin/sh\n');
   writeStageFile(stage, 'package.json', '{}\n');
 
   writeStageFile(stage, 'ops/dcs-backup.mjs', '// backup stub\n');
@@ -269,6 +273,14 @@ describe('link-check: команды и пути RUNNING', () => {
     expectError(errors, 'node start.js', 'отсутствующий файл архива');
     expectError(errors, 'node ops/ghost.mjs', 'отсутствующий файл архива');
     expect(errors.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('требует launcher.mjs и все обёртки запуска', () => {
+    const stage = makeStage();
+    const files = ['launcher.mjs', 'start.cmd', 'start.command', 'start.sh'];
+    for (const file of files) removeStageFile(stage, file);
+    const errors = errorsFor(stage);
+    for (const file of files) expectError(errors, file, 'отсутствует в архиве');
   });
 
   it('ловит dev-команды и репозиторные пути в RUNNING инлайн-кодом', () => {

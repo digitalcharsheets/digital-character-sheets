@@ -384,6 +384,14 @@ sessions, mail queue, `consents.jsonl` when used, and the secrets
   `DCS_DATA_DIR` (see `RUNNING.md` in the archive for `--out`, `--keep`,
   `--dry-run` and the restore steps). `RUNNING.md` is the operator's single
   entry point for backup and restore.
+- **Launcher menu:** "Backup" runs `ops/dcs-backup.mjs` into
+  `<data-dir>/../backups` (`DCS_BACKUP_DIR` overrides; `DCS_BACKUP_KEEP`,
+  default 7), so with `--portable` the archives land in `<app>/backups` — copy
+  them outside before updating the folder. "Restore" stops the server, checks
+  the `.sha256` sidecar and `tar -tzf`, moves the current data directory to
+  `<data-dir>.before-restore-<UTC>` (kept, not deleted), extracts the chosen
+  backup into a clean data directory, removes `.instance.lock` from the
+  restored copy and leaves the server stopped for a health/login check.
 - **Repository checkout (from the repository):** `scripts/dcs-backup.sh`
   archives the directory with rotation and a checksum, and
   `scripts/dcs-restore-test.sh` checks that an archive starts a server and
@@ -625,18 +633,20 @@ threat model and invariants, see `security.md`.
 ## Bundled L1 kit
 
 The Node archive (L0) above is the path that works with an installed Node.js.
-A **bundled kit** is a separate distribution level: if the kit ships
-`runtime/` (a pinned Node.js runtime) and a launcher with `start.cmd`,
-`start.command` or `start.sh`, use that wrapper instead of installing Node and
-running `node start.js` yourself.
+It already ships the launcher `launcher.mjs` and the `start.cmd`,
+`start.command`, `start.sh` wrappers: with Node installed, `node launcher.mjs`
+or a wrapper starts the server with the LAN defaults, chooses a port and a data
+directory and opens the LAN address. A **bundled kit** (L1) is a separate
+distribution level that adds `runtime/` (a pinned Node.js runtime); its
+wrappers prefer `runtime/node` and need no installed Node.
 
-When present, the kit's wrapper starts the same server payload with LAN mode
-and a data directory, and it takes care of the differences listed here:
+The wrapper/launcher starts the same server payload with LAN mode and a data
+directory, and takes care of the differences listed here:
 
-- **Runtime and launcher:** `runtime/node` (or `runtime/node.exe`) is the
-  bundled Node.js; the launcher is a Node script in the kit and the `start.*`
-  wrappers call it. You still do not need `npm`, a network connection or an
-  admin install.
+- **Runtime and launcher:** in L1, `runtime/node` (or `runtime/node.exe`) is
+  the bundled Node.js; the `start.*` wrappers call `launcher.mjs` with it.
+  In L0, `launcher.mjs` runs on the installed Node.js. You still do not need
+  `npm`, a network connection or an admin install.
 - **Environment:** the launcher sets `DCS_LAN=1`, `DCS_EDGE=local`,
   `HOSTNAME=0.0.0.0` and `DCS_DATA_DIR` for the server; if the kit offers the
   private preset as its default config, it uses

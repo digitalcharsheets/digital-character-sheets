@@ -17,6 +17,7 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
+  chmodSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -31,6 +32,7 @@ import { fileURLToPath } from 'node:url';
 import {
   ARCHIVE_COPIED_FILES,
   ARCHIVE_GENERATED_DOCS,
+  ARCHIVE_LAUNCHER_SOURCES,
   ARCHIVE_OPS_FILES,
   ARCHIVE_OPS_SOURCES,
   renderArchiveDocs,
@@ -82,6 +84,7 @@ const buildDate =
 const archiveSourceFiles = [
   ...ARCHIVE_COPIED_FILES,
   ...ARCHIVE_OPS_SOURCES.map((entry) => entry.source),
+  ...ARCHIVE_LAUNCHER_SOURCES.map((entry) => entry.source),
 ];
 const missingArchiveSources = archiveSourceFiles.filter(
   (relative) => !existsSync(join(root, relative)),
@@ -196,6 +199,20 @@ for (const { source, target } of ARCHIVE_OPS_SOURCES) {
   const targetPath = join(stageDir, target);
   mkdirSync(dirname(targetPath), { recursive: true });
   cpSync(join(root, source), targetPath);
+}
+
+/*
+  Лаунчер и обёртки запуска: в L0-архиве они работают с установленным Node.js,
+  в L1-комплекте обёртки предпочитают `runtime/`. start.command/start.sh
+  должны быть исполняемыми в архиве; zip-шаг сохраняет режим файла.
+*/
+for (const { source, target } of ARCHIVE_LAUNCHER_SOURCES) {
+  const targetPath = join(stageDir, target);
+  mkdirSync(dirname(targetPath), { recursive: true });
+  cpSync(join(root, source), targetPath);
+}
+for (const target of ['start.command', 'start.sh']) {
+  chmodSync(join(stageDir, target), 0o755);
 }
 
 // LAN-режим: start.js подключает шим рядом с собой, а не из scripts/.

@@ -4,6 +4,7 @@ import { join, posix } from 'node:path';
 import {
   ARCHIVE_COPIED_FILES,
   ARCHIVE_GENERATED_DOCS,
+  ARCHIVE_LAUNCHER_FILES,
   ARCHIVE_OPS_FILES,
   extractMarkdownLinkTargets,
   lineNumberAt,
@@ -79,13 +80,15 @@ const ARCHIVE_SHIPPED_DOCS = Object.freeze([
 
 /**
  * Файлы архива, которые операторские документы называют по имени. Упоминание
- * обязано существовать; `dcs.config.json`, `.env.local`, `runtime/`,
- * `start.cmd` и прочие пользовательские/L1-файлы сюда не входят.
+ * обязано существовать; `dcs.config.json`, `.env.local`, `runtime/` и прочие
+ * пользовательские/L1-файлы сюда не входят. Лаунчер и обёртки входят в
+ * L0-архив, поэтому их упоминания тоже проверяются.
  */
 const ARCHIVE_MENTION_FILES = Object.freeze([
   ...ARCHIVE_COPIED_FILES,
   ...ARCHIVE_GENERATED_DOCS,
   ...ARCHIVE_OPS_FILES,
+  ...ARCHIVE_LAUNCHER_FILES,
   'THIRD-PARTY-NOTICES.md',
   'server.js',
   'start.js',

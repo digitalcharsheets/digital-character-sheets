@@ -84,6 +84,35 @@ export const ARCHIVE_OPS_FILES = Object.freeze(
   ARCHIVE_OPS_SOURCES.map((entry) => entry.target),
 );
 
+/**
+ * Лаунчер и обёртки запуска: источник в репозитории → путь в архиве.
+ * В L0-архиве они уже есть и используют установленный Node.js; в L1-комплекте
+ * рядом добавляется `runtime/`, который обёртки предпочитают системному node.
+ */
+export const ARCHIVE_LAUNCHER_SOURCES = Object.freeze([
+  Object.freeze({
+    source: 'scripts/launcher.mjs',
+    target: 'launcher.mjs',
+  }),
+  Object.freeze({
+    source: 'scripts/launcher/start.cmd',
+    target: 'start.cmd',
+  }),
+  Object.freeze({
+    source: 'scripts/launcher/start.command',
+    target: 'start.command',
+  }),
+  Object.freeze({
+    source: 'scripts/launcher/start.sh',
+    target: 'start.sh',
+  }),
+]);
+
+/** Файлы лаунчера и обёрток, которые обязаны быть в stage. */
+export const ARCHIVE_LAUNCHER_FILES = Object.freeze(
+  ARCHIVE_LAUNCHER_SOURCES.map((entry) => entry.target),
+);
+
 /** Файлы архива, на которые может ссылаться RUNNING.md. */
 export const ARCHIVE_KNOWN_TARGETS = Object.freeze([
   ...ARCHIVE_GENERATED_DOCS,
@@ -93,6 +122,7 @@ export const ARCHIVE_KNOWN_TARGETS = Object.freeze([
   'keys/allowed_signers',
   'licenses/README.md',
   ...ARCHIVE_OPS_FILES,
+  ...ARCHIVE_LAUNCHER_FILES,
 ]);
 
 /**

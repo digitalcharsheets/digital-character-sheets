@@ -12,13 +12,19 @@ Digital Character Sheets — self-hosted хаб для настольных RPG:
 [LICENSE](LICENSE) и [NOTICE](NOTICE).
 
 В архиве — собранное приложение (standalone-сервер Next.js), а не исходники:
-установка зависимостей и сборка не нужны. Для L0 нужен только Node.js >= 22.12;
-в комплекте L1 Node уже лежит внутри (`runtime/`), а запуск делают `start.cmd`,
-`start.command` или `start.sh`.
+установка зависимостей и сборка не нужны. Рядом лежат `launcher.mjs` и обёртки
+`start.cmd`, `start.command`, `start.sh`: они выбирают свободный порт и каталог
+данных, показывают LAN-адрес и первые креды, открывают браузер и дают меню
+(остановить/перезапустить, бэкап, логи). Для L0 нужен только Node.js >= 22.12;
+в комплекте L1 Node уже лежит внутри (`runtime/`).
 
 ## Как запустить
 
 L0 (Node.js >= 22.12 установлен), из распакованного каталога архива:
+запустите `node launcher.mjs` (или обёртку `start.cmd` / `start.command` /
+`start.sh` — она использует установленный Node). Лаунчер сам подберёт порт,
+каталог данных и LAN-адрес, покажет первые креды и откроет браузер. Без
+лаунчера можно запустить вручную:
 
 ```bash
 export DCS_DATA_DIR=/var/lib/dcs
@@ -35,9 +41,9 @@ node start.js
 Проверка: `curl -fsS http://127.0.0.1:3000/api/health`.
 
 L1: распакуйте `dcs-<version>-<os>-<arch>.zip` и запустите `start.cmd` (Windows),
-`start.command` (macOS) или `start.sh` (Linux). Лаунчер сам подберёт порт,
-каталог данных и откроет LAN-адрес; подробности и флаги — в
-[RUNNING.md](RUNNING.md).
+`start.command` (macOS) или `start.sh` (Linux) — обёртки предпочтут встроенный
+`runtime/node`. Подробности, флаги (`--headless`, `--portable`, `--connect`) и
+меню — в [RUNNING.md](RUNNING.md).
 
 Для публичного HTTPS-деплоя за обратным прокси не используйте LAN-режим:
 задайте `HOSTNAME=127.0.0.1`, не включайте `DCS_LAN` и следуйте
