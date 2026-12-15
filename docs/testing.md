@@ -25,6 +25,7 @@ outside the gate. None of them touch your real `./data` directory.
 | Benchmarks | Vitest bench | `tests/bench/*.bench.ts` | no | — |
 | Dev / stand smoke | Node + Chromium | `scripts/dev-smoke.mjs`, `scripts/stand-smoke.mjs` | no | — |
 | LAN login e2e | Node + Playwright Chromium | `scripts/lan-login.mjs` against a throwaway production server on the LAN IP | no | ~35 s |
+| Backup, release and archive links | Vitest, Node, temporary data dirs and real `tar` | `tests/unit/dcs-backup-script.test.ts`, `tests/unit/release-*.test.ts` (archive docs, link-check, unit, start preflight) | yes | part of the host unit run |
 
 ¹ Measured on a 6-core Linux box with a warm `.next`, default 4 visual workers;
 see [development.md](development.md#how-long-checks-take) for the command table

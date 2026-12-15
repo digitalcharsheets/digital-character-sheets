@@ -39,10 +39,11 @@ The archive contains `server.js`, `start.js`, `lan-edge-shim.cjs`, the traced
 shipped, the vendored Scalar/SheetJS assets and the `OFL` fonts), its own
 `README.md` (a product and start page, not this development README),
 `CHANGELOG.md`, `RUNNING.md` (the complete operator guide), this page as
-`docs/deployment.md`, `docs/lan.md`, the public release key under `keys/` and,
-in the self-hosted archive layout, the portable operator set under `ops/`
-(`ops/dcs-backup.mjs`, `ops/data-upgrade.mjs`, `ops/dcs-prod.service`). It runs
-with Node.js >= 22.12 and needs neither `npm install` nor a network connection:
+`docs/deployment.md`, `docs/lan.md`, the public release key under `keys/` and
+the portable operator set under `ops/` (`ops/dcs-backup.mjs`,
+`ops/data-upgrade.mjs`, `ops/dcs-prod.service`, copied from `scripts/` by
+`release.mjs`). It runs with Node.js >= 22.12 and needs neither `npm install`
+nor a network connection:
 
 ```bash
 tar -xzf dcs-<version>-node.tar.gz
@@ -78,10 +79,20 @@ The archive has no native modules: image optimization is disabled
 traced. That keeps the same `.tar.gz`/`.zip` valid on any OS with Node.js and
 removes the only LGPL dependency from the shipped artifact.
 `scripts/release.mjs` (from the repository) fails before packing if the license
-bundle is incomplete; the packages actually
+bundle is incomplete or the archive link-check fails; the packages actually
 shipped and their texts are listed in `licenses/README.md`. Fonts
 (`next/font/local`) and `xlsx` are vendored, so the build does not depend on
 Google Fonts or `cdn.sheetjs.com`.
+
+Before packing, the link-check validates every relative link in `RUNNING.md`,
+the archive `README.md`, `docs/lan.md` and `ops/`, and checks that commands and
+file references in those operator documents point to files present in the
+archive (`node ops/...`, `node start.js`, configs, keys, licenses). A reference
+to a repository-only file (`scripts/`, `src/`, contributor `docs/*` pages) in
+those documents fails the release instead of shipping a broken instruction.
+The contributor links in this page are reference only and are not treated as
+archive targets; `docs/deployment.md` itself is still required in the archive.
+The archive's `ops/dcs-prod.service` is checked against the paths it names.
 
 `node scripts/release.mjs --skip-build` (from the repository) reuses an existing
 `.next`. The zip step needs `zip` or Python 3. Signing, key generation and
