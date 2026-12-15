@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { newUid } from '@/lib/ids';
 import {
@@ -166,6 +166,19 @@ describe('challenge второй ступени', () => {
       expect(created.cookieHeader).toContain('Secure');
     } finally {
       delete process.env.DCS_COOKIE_SECURE;
+    }
+  });
+
+  it('в LAN снимает Secure и __Host- даже в production', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('DCS_LAN', '1');
+    try {
+      const created = await createTwoFactorChallenge(newUid(), NOW);
+      expect(created.cookieHeader).toContain('dcs_2fa=');
+      expect(created.cookieHeader).not.toContain('__Host-');
+      expect(created.cookieHeader).not.toContain('Secure');
+    } finally {
+      vi.unstubAllEnvs();
     }
   });
 });

@@ -14,6 +14,8 @@
  * `node:crypto` в клиентский бандл.
  */
 
+import { cookieSecureFlag } from '@/lib/security/cookie-flags';
+
 export const SITE_LANGUAGES = ['en', 'ru'] as const;
 
 /** Язык интерфейса сайта. */
@@ -164,12 +166,6 @@ export function persistLanguageCookie(language: Language): void {
     `Max-Age=${LANGUAGE_COOKIE_MAX_AGE}; SameSite=Lax${secure}`;
 }
 
-function languageCookieSecureFlag(): boolean {
-  if (process.env.DCS_COOKIE_INSECURE === '1') return false;
-  if (process.env.DCS_COOKIE_SECURE === '1') return true;
-  return process.env.NODE_ENV === 'production';
-}
-
 /**
  * `Set-Cookie` с выбором языка — для серверных ответов (вход, сохранение
  * настроек). Флаги согласованы с сессионной cookie, кроме HttpOnly: значение
@@ -182,6 +178,6 @@ export function languageCookieHeader(language: Language): string {
     'SameSite=Lax',
     `Max-Age=${LANGUAGE_COOKIE_MAX_AGE}`,
   ];
-  if (languageCookieSecureFlag()) parts.push('Secure');
+  if (cookieSecureFlag()) parts.push('Secure');
   return parts.join('; ');
 }

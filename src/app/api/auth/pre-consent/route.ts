@@ -17,7 +17,7 @@ import {
   LOGIN_RATE_LIMIT,
   rateLimitKey,
 } from '@/lib/security/rate-limit';
-import { sessionCookieName } from '@/lib/session';
+import { clearSessionCookieHeaders } from '@/lib/session';
 import { listOwnerPortableTables } from '@/lib/transfer';
 import { buildBackupEnvelope } from '@/lib/transfer/shared';
 
@@ -130,11 +130,12 @@ export async function POST(request: Request) {
         );
       }
       const response = NextResponse.json({ success: true, deleted: true });
-      // Старая cookie могла остаться в браузере: стираем на всякий случай.
-      response.headers.append(
-        'Set-Cookie',
-        `${sessionCookieName()}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax`,
-      );
+      // Старая cookie могла остаться в браузере: стираем оба имени тем же
+      // строителем, что и выдаёт сессию. Ручной `Set-Cookie` без `Secure`
+      // браузер отвергает для `__Host-`-имени в production.
+      for (const header of clearSessionCookieHeaders()) {
+        response.headers.append('Set-Cookie', header);
+      }
       return response;
     }
 

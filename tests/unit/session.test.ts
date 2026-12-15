@@ -39,6 +39,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  delete process.env.DCS_LAN;
   delete process.env.DCS_COOKIE_INSECURE;
   delete process.env.DCS_COOKIE_SECURE;
   removeDir(dataDir);
@@ -199,6 +200,19 @@ describe('cookie сессии: флаги', () => {
   it('DCS_COOKIE_SECURE=1 оставлен как совместимый способ включить Secure', async () => {
     vi.stubEnv('DCS_COOKIE_SECURE', '1');
     expect(await sessionCookieHeader(UID)).toMatch(/; Secure/);
+    vi.unstubAllEnvs();
+  });
+
+  it('DCS_LAN=1 снимает Secure и __Host- даже в production', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('DCS_LAN', '1');
+
+    const header = await sessionCookieHeader(UID);
+    expect(header).toMatch(new RegExp(`^${SESSION_COOKIE}=`));
+    expect(header).not.toMatch(/Secure/);
+    expect(header).not.toContain('__Host-');
+    expect(clearSessionCookieHeader()).not.toMatch(/Secure/);
+
     vi.unstubAllEnvs();
   });
 

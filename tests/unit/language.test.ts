@@ -106,6 +106,12 @@ describe('languageCookieHeader', () => {
     vi.stubEnv('DCS_COOKIE_SECURE', '1');
     expect(languageCookieHeader('en')).toContain('Secure');
   });
+
+  it('в LAN не добавляет Secure даже в production', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('DCS_LAN', '1');
+    expect(languageCookieHeader('en')).not.toContain('Secure');
+  });
 });
 
 describe('cookie в браузере', () => {

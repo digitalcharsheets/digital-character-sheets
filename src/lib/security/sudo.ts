@@ -1,13 +1,12 @@
 import crypto from 'crypto';
 
 import {
-  buildCookieHeader,
-  cookieSecureFlag,
   getSessionSecret,
   parseCookieHeader,
   signatureMatches,
   type VerifiedSession,
 } from '../session';
+import { buildCookieHeader, sessionCookieName } from './cookie-flags';
 import {
   clearSessionSudo,
   getSessionSudoUntil,
@@ -49,7 +48,7 @@ export type SudoState =
 
 /** Имя cookie для текущего окружения. */
 export function sudoCookieName(): string {
-  return cookieSecureFlag() ? SUDO_COOKIE_HOST : SUDO_COOKIE;
+  return sessionCookieName(SUDO_COOKIE);
 }
 
 function sign(secret: string, uid: string, exp: number, jti: string): string {

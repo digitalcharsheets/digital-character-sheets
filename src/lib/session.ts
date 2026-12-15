@@ -8,6 +8,10 @@ import {
 } from '@/lib/storage';
 
 import {
+  buildCookieHeader,
+  sessionCookieName as buildCookieName,
+} from './security/cookie-flags';
+import {
   createSessionRecord,
   isSessionActive,
   revokeSession,
@@ -24,8 +28,8 @@ import { readStoredUser } from './user-schema';
  * Подпись — HMAC-SHA256 по `<uid>.<exp>.<jti>`, ключ берётся из
  * `DCS_SESSION_SECRET` или из `<data-dir>/.session-secret` (создаётся один
  * раз, права 0600). Cookie `HttpOnly; SameSite=Lax; Path=/`, флаг `Secure`
- * включён по умолчанию в production (отключается только `DCS_COOKIE_INSECURE=1`
- * для локальной разработки).
+ * включён по умолчанию в production (отключается `DCS_LAN=1` для доверенной
+ * LAN или `DCS_COOKIE_INSECURE=1` для локальной разработки).
  *
  * `jti` связывает cookie с записью в `<data-dir>/sessions.json`
  * (`security/sessions.ts`): logout и смена пароля/фразы гасят запись, и та же
@@ -257,48 +261,15 @@ export async function revokeSessionFromRequest(
   return revokeSession(session.jti);
 }
 
-/**
- * Флаг `Secure` для cookie. По умолчанию включён в production: приложение
- * разворачивают за HTTPS-прокси, а cookie без `Secure` уезжает по http.
- * Отключение — только явным `DCS_COOKIE_INSECURE=1` для локальной разработки.
- * `DCS_COOKIE_SECURE=1` оставлен как совместимый способ включить флаг в dev.
- */
-export function cookieSecureFlag(): boolean {
-  if (process.env.DCS_COOKIE_INSECURE === '1') return false;
-  if (process.env.DCS_COOKIE_SECURE === '1') return true;
-  return process.env.NODE_ENV === 'production';
-}
-
 /** Имя сессионной cookie для текущего окружения. */
-export function sessionCookieName(): string {
-  return cookieSecureFlag() ? SESSION_COOKIE_HOST : SESSION_COOKIE;
-}
-
-/**
- * Собрать `Set-Cookie` в одном формате для всех подписанных cookie инстанса:
- * `HttpOnly; SameSite=Lax; Path=/`, `Secure` в production. Вторая ступень входа
- * пользуется тем же строителем, чтобы атрибуты не разъезжались.
- */
-export function buildCookieHeader(
-  name: string,
-  value: string,
-  maxAgeSeconds: number,
-): string {
-  const parts = [
-    `${name}=${value}`,
-    'Path=/',
-    'HttpOnly',
-    'SameSite=Lax',
-    `Max-Age=${maxAgeSeconds}`,
-  ];
-  if (cookieSecureFlag()) parts.push('Secure');
-  return parts.join('; ');
+function currentSessionCookieName(): string {
+  return buildCookieName(SESSION_COOKIE);
 }
 
 /** Заголовок Set-Cookie, который ставит сессию после входа. */
 export async function sessionCookieHeader(uid: string): Promise<string> {
   const { value, maxAge } = await createSession(uid);
-  return buildCookieHeader(sessionCookieName(), value, maxAge);
+  return buildCookieHeader(currentSessionCookieName(), value, maxAge);
 }
 
 /** Значение Set-Cookie, стирающее одну сессионную cookie. */
@@ -308,7 +279,7 @@ function clearCookieValue(name: string): string {
 
 /** Заголовок Set-Cookie, который стирает текущую сессию при выходе. */
 export function clearSessionCookieHeader(): string {
-  return clearCookieValue(sessionCookieName());
+  return clearCookieValue(currentSessionCookieName());
 }
 
 /**

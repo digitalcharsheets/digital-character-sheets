@@ -9,11 +9,11 @@ import {
 } from '@/lib/storage';
 
 import {
-  buildCookieHeader,
   getSessionSecret,
   parseCookieHeader,
   signatureMatches,
 } from '../session';
+import { buildCookieHeader, sessionCookieName } from './cookie-flags';
 
 /**
  * ─── LANDMARK: TWO-FACTOR CHALLENGE ─────────────────────────────────────────
@@ -66,15 +66,9 @@ export interface VerifiedChallenge {
   jti: string;
 }
 
-function cookieSecureFlag(): boolean {
-  if (process.env.DCS_COOKIE_INSECURE === '1') return false;
-  if (process.env.DCS_COOKIE_SECURE === '1') return true;
-  return process.env.NODE_ENV === 'production';
-}
-
 /** Имя cookie для текущего окружения: в production — с префиксом `__Host-`. */
 export function twoFactorCookieName(): string {
-  return cookieSecureFlag() ? TWO_FACTOR_COOKIE_HOST : TWO_FACTOR_COOKIE;
+  return sessionCookieName(TWO_FACTOR_COOKIE);
 }
 
 function sign(secret: string, uid: string, exp: number, jti: string): string {
