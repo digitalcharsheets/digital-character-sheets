@@ -391,7 +391,9 @@ function usage() {
   return `data:upgrade — офлайн-перевод данных Digital Character Sheets (0.48 → baseline 0.49)
 
 Использование:
-  node scripts/data-upgrade.mjs [флаги]
+  node ops/data-upgrade.mjs [флаги]      # в распакованном архиве
+  node scripts/data-upgrade.mjs [флаги]  # в репозитории (npm run data:upgrade)
+  npm run data:upgrade -- [флаги]        # в репозитории
 
 По умолчанию — DRY-RUN: только чтение, проверка и отчёт. Запись выполняется
 только с --apply; перед ней создаётся полный tar-бэкап data-dir вне data-dir.
@@ -432,8 +434,9 @@ consents.jsonl, settings/, .state/, .initial-admin.txt, .session-secret,
   1 — ошибка/отказ (живой .instance.lock, старые/неизвестные версии, сбой
       бэкапа/записи, invite/display без ключа, ошибки чтения).
 
-Порядок: остановите сервер на data-dir → node scripts/data-upgrade.mjs --dry-run →
-проверьте отчёт → node scripts/data-upgrade.mjs --apply → перезапустите сервер.
+Порядок: остановите сервер на data-dir → node ops/data-upgrade.mjs --dry-run (в
+архиве) или npm run data:upgrade -- --dry-run (в репозитории) → проверьте отчёт →
+--apply → перезапустите сервер.
 `;
 }
 

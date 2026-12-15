@@ -7,7 +7,8 @@ import { USER_SCHEMA_VERSION } from '@/lib/user-schema';
  * ─── LANDMARK: DATA BASELINE VERSIONS ──────────────────────────────────────
  * Версии, с которыми рантайм умеет работать: профиль, листы, сцены и столы.
  * Это одновременно и минимум, и потолок: старые файлы преобразует офлайн-
- * скрипт `npm run data:upgrade`, а более новые не читает и не перезаписывает
+ * скрипт `data-upgrade` (`ops/data-upgrade.mjs` в архиве, `npm run data:upgrade`
+ * в репозитории), а более новые не читает и не перезаписывает
  * ни один из слоёв. Отдельного корневого маркера у data-dir нет — версия
  * каждого объекта живёт в его файле, поэтому preflight обходит файлы.
  *
@@ -31,6 +32,17 @@ export const DATA_UPGRADE_DRY_RUN = 'npm run data:upgrade -- --dry-run';
 
 /** Применение преобразований после проверки отчёта dry-run. */
 export const DATA_UPGRADE_APPLY = 'npm run data:upgrade -- --apply';
+
+/**
+ * Те же команды для распакованного архива: `npm run` и `scripts/` там
+ * отсутствуют, а `ops/data-upgrade.mjs` лежит рядом с `start.js`. Preflight
+ * печатает обе формы с явной пометкой, чтобы оператор не искал несуществующий
+ * скрипт.
+ */
+export const DATA_UPGRADE_ARCHIVE_DRY_RUN =
+  'node ops/data-upgrade.mjs --data-dir <data-dir> --dry-run';
+export const DATA_UPGRADE_ARCHIVE_APPLY =
+  'node ops/data-upgrade.mjs --data-dir <data-dir> --apply';
 
 /**
  * Текущая точка данных. Новый объект на каждый вызов: вызывающий не должен

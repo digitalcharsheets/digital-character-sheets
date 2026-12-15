@@ -183,6 +183,14 @@ describe('preflight в старте', () => {
     expect(message).toContain(`требуется ${baseline.profile}`);
     expect(message).toContain('npm run data:upgrade -- --dry-run');
     expect(message).toContain('npm run data:upgrade -- --apply');
+    // В архиве нет ни npm run, ни scripts/: preflight обязан назвать обе формы.
+    expect(message).toContain(
+      'node ops/data-upgrade.mjs --data-dir <data-dir> --dry-run',
+    );
+    expect(message).toContain(
+      'node ops/data-upgrade.mjs --data-dir <data-dir> --apply',
+    );
+    expect(message).toContain('в архиве:');
     expect(message).not.toContain('secret-password-hash-value');
     expect(message).not.toContain('secret-session-value');
     expect(errors.join('\n')).toContain('npm run data:upgrade -- --dry-run');

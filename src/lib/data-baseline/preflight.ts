@@ -6,6 +6,8 @@ import { getDataDir } from '@/lib/storage';
 
 import {
   DATA_UPGRADE_APPLY,
+  DATA_UPGRADE_ARCHIVE_APPLY,
+  DATA_UPGRADE_ARCHIVE_DRY_RUN,
   DATA_UPGRADE_DRY_RUN,
   getDataBaselineVersions,
   type DataBaselineVersions,
@@ -539,9 +541,11 @@ export function formatDataBaselineError(report: DataBaselineReport): string {
     `[dcs] preflight: данные в каталоге ${report.dataDir} не соответствуют текущей версии схемы — несовместимых файлов: ${report.violations.length}.`,
     'Сервер с такими данными не запускается; файлы не изменялись.',
     'Проверьте данные без записи:',
-    `  ${DATA_UPGRADE_DRY_RUN}`,
+    `  в архиве: ${DATA_UPGRADE_ARCHIVE_DRY_RUN}`,
+    `  из репозитория: ${DATA_UPGRADE_DRY_RUN}`,
     'После проверки отчёта примените изменения:',
-    `  ${DATA_UPGRADE_APPLY}`,
+    `  в архиве: ${DATA_UPGRADE_ARCHIVE_APPLY}`,
+    `  из репозитория: ${DATA_UPGRADE_APPLY}`,
     '',
     'Несовместимые файлы:',
   ];
