@@ -3,7 +3,9 @@
  * ─── LANDMARK: RELEASE ARCHIVE ──────────────────────────────────────────────
  * Собирает автономный релизный архив: `next build` с `output: 'standalone'`,
  * затем `dcs-<version>/` с `server.js`, статикой, `public/` и документацией
- * для запуска. На выходе — `.tar.gz`, `.zip` и `SHA256SUMS`.
+ * для запуска. Архивный `README.md` и `RUNNING.md` рендерятся из шаблонов
+ * `scripts/release/templates/` (с версией, коммитом и датой сборки), а не
+ * копируются из dev-README. На выходе — `.tar.gz`, `.zip` и `SHA256SUMS`.
  *
  * Запуск: `node scripts/release.mjs` (сборка) или
  * `node scripts/release.mjs --skip-build` (готовый `.next`).
@@ -23,6 +25,11 @@ import {
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import {
+  ARCHIVE_COPIED_FILES,
+  ARCHIVE_GENERATED_DOCS,
+  renderArchiveDocs,
+} from './release/archive-docs.mjs';
 import {
   assertComplete,
   collectLicenseBundle,
@@ -59,6 +66,36 @@ function gitCommit() {
 const releaseCommit = process.env.DCS_GIT_COMMIT?.trim() || gitCommit();
 const buildDate =
   process.env.DCS_BUILD_DATE?.trim() || new Date().toISOString();
+
+/*
+  Состав архива и операторские документы проверяем до сборки и очистки dist:
+  отсутствие docs/lan.md или приватного пресета должно падать с понятным
+  сообщением до `next build` и до удаления прошлых архивов, а не после.
+*/
+const missingArchiveSources = ARCHIVE_COPIED_FILES.filter(
+  (relative) => !existsSync(join(root, relative)),
+);
+if (missingArchiveSources.length > 0) {
+  fail(
+    `в репозитории нет файлов для архива: ${missingArchiveSources.join(', ')}; ` +
+      'подготовьте docs/lan.md, .env.example, приватный пресет и остальные документы',
+  );
+}
+
+let archiveDocs;
+try {
+  archiveDocs = renderArchiveDocs({
+    version,
+    commit: releaseCommit || 'unknown',
+    buildDate,
+  });
+} catch (error) {
+  fail(
+    `не удалось собрать архивные документы: ${
+      error instanceof Error ? error.message : String(error)
+    }`,
+  );
+}
 
 if (!skipBuild) {
   console.log(
@@ -126,20 +163,17 @@ for (const entry of readdirSync(nextOut, { withFileTypes: true })) {
 cpSync(staticDir, join(stageDir, '.next', 'static'), { recursive: true });
 cpSync(join(root, 'public'), join(stageDir, 'public'), { recursive: true });
 
-for (const file of [
-  'README.md',
-  'CHANGELOG.md',
-  'LICENSE',
-  'NOTICE',
-  'dcs.config.example.json',
-]) {
-  cpSync(join(root, file), join(stageDir, file));
+/*
+  Документы и шаблоны конфигурации копируются по единому списку: он же
+  проверяется до сборки и служит целями ссылок из RUNNING.md. Корневой
+  README.md — dev-README репозитория — сюда не входит; архивный README
+  рендерится ниже из шаблона.
+*/
+for (const relative of ARCHIVE_COPIED_FILES) {
+  const target = join(stageDir, relative);
+  mkdirSync(dirname(target), { recursive: true });
+  cpSync(join(root, relative), target);
 }
-mkdirSync(join(stageDir, 'docs'), { recursive: true });
-cpSync(
-  join(root, 'docs', 'deployment.md'),
-  join(stageDir, 'docs', 'deployment.md'),
-);
 
 // LAN-режим: start.js подключает шим рядом с собой, а не из scripts/.
 cpSync(
@@ -161,6 +195,8 @@ const forbidden = [
   'data',
   '.git',
   '.env',
+  '.env.local',
+  '.env.production',
   'dcs.config.json',
   'tests',
   'src',
@@ -175,44 +211,13 @@ for (const name of forbidden) {
   }
 }
 
-writeFileSync(
-  join(stageDir, 'RUNNING.md'),
-  `# Digital Character Sheets ${version}
-
-Standalone-архив: Node.js >= 22.12, без \`npm install\` и без сети.
-
-\`\`\`bash
-export DCS_DATA_DIR=/var/lib/dcs
-export PORT=3000
-export HOSTNAME=127.0.0.1
-node start.js
-\`\`\`
-
-- \`DCS_DATA_DIR\` — записываемый каталог данных, снаружи архива.
-- \`DCS_CONFIG_PATH\` — необязательный \`dcs.config.json\`; шаблон рядом.
-- \`DCS_SESSION_SECRET\` — можно не задавать: секрет создастся в data-dir.
-- Проверка: \`curl -fsS http://127.0.0.1:3000/api/health\`.
-- Обратный прокси, TLS и бэкапы — на операторе; см. \`docs/deployment.md\`
-  рядом.
-
-## Обновление без git
-
-1. Сделайте бэкап data-dir: \`bash scripts/dcs-backup.sh ...\` или свой.
-2. Скачайте новый архив и \`SHA256SUMS\`/\`SHA256SUMS.sig\`, проверьте
-   \`sha256sum -c\` и \`ssh-keygen -Y verify\`.
-3. Распакуйте новую версию рядом со старой, например
-   \`/opt/dcs/releases/dcs-X.Y.Z/\`.
-4. Остановите сервис, переключите \`/opt/dcs/current\` на новый каталог
-   (или \`WorkingDirectory\` в unit) — data-dir и \`dcs.config.json\` остаются
-   снаружи и не меняются.
-5. Запустите \`node start.js\` из нового каталога и проверьте
-   \`/api/version\` и \`/api/health\`.
-6. Старый каталог сохраните для отката. После миграций схемы откат на
-   старую версию может быть несовместим — тогда восстанавливайте бэкап data.
-
-Архив собран из коммита \`${releaseCommit || 'unknown'}\`.
-`,
-);
+/*
+  README.md и RUNNING.md приходят из шаблонов: dev-README репозитория и старая
+  короткая инструкция не описывают LAN, бэкап и управление архивом. Тексты
+  уже отрендерены и провалидированы до сборки (renderArchiveDocs).
+*/
+writeFileSync(join(stageDir, 'README.md'), archiveDocs.readme);
+writeFileSync(join(stageDir, 'RUNNING.md'), archiveDocs.running);
 
 writeFileSync(
   join(stageDir, 'start.js'),
@@ -306,6 +311,23 @@ console.log(
     `вендоренных ассетов ${licenseBundle.report.vendored.length}, ` +
     `шрифтов ${licenseBundle.report.fonts.length}`,
 );
+
+/*
+  Гейт состава архива: операторские документы, шаблоны конфигов, start.js и
+  LAN-шим должны реально лежать в stage. Опечатка в списке копирования или
+  неудачная запись не должны оставить «почти полный» архив, который упадёт у
+  оператора. Link-check ссылок добавится вместе с копированием `ops/`.
+*/
+for (const relative of [
+  ...ARCHIVE_COPIED_FILES,
+  ...ARCHIVE_GENERATED_DOCS,
+  'start.js',
+  'lan-edge-shim.cjs',
+]) {
+  if (!existsSync(join(stageDir, relative))) {
+    fail(`в stage нет ${relative} — архив неполон`);
+  }
+}
 
 const tarPath = join(distDir, `${folder}-node.tar.gz`);
 console.log('release: packing tar.gz');

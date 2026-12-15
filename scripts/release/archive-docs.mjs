@@ -1,0 +1,205 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+/**
+ * ─── LANDMARK: ARCHIVE DOCS ─────────────────────────────────────────────────
+ * Архивный README и RUNNING — единственные операторские документы, которые
+ * видит пользователь распакованной поставки. Они собираются из шаблонов
+ * `templates/` с версией, коммитом и датой сборки, а не копируются из
+ * dev-README: иначе оператор получает инструкцию про исходники и команды
+ * репозитория, которых в архиве нет.
+ *
+ * Модуль чистый (кроме чтения собственных шаблонов): release.mjs вызывает
+ * renderArchiveDocs до упаковки, а тесты проверяют рендер и ссылки без
+ * сборки standalone. Список копируемых файлов — единый источник правды для
+ * release.mjs и проверок состава архива.
+ */
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+
+export const ARCHIVE_TEMPLATES_DIR = join(HERE, 'templates');
+
+export const ARCHIVE_DOC_TEMPLATES = Object.freeze({
+  readme: 'archive-README.md',
+  running: 'RUNNING.md',
+});
+
+export const ARCHIVE_DOC_PLACEHOLDERS = Object.freeze([
+  'VERSION',
+  'COMMIT',
+  'BUILD_DATE',
+]);
+
+/**
+ * Файлы репозитория, которые попадают в архив как есть. Пути одновременно
+ * являются целями относительных ссылок из RUNNING.md и архивного README.
+ */
+export const ARCHIVE_COPIED_FILES = Object.freeze([
+  '.env.example',
+  'CHANGELOG.md',
+  'LICENSE',
+  'NOTICE',
+  'dcs.config.example.json',
+  'dcs.config.private.example.json',
+  'docs/deployment.md',
+  'docs/lan.md',
+]);
+
+/**
+ * Документы, которые release.mjs генерирует из шаблонов. Корневой README.md
+ * репозитория сюда не входит: это dev-README, и в архив он не копируется.
+ */
+export const ARCHIVE_GENERATED_DOCS = Object.freeze([
+  'README.md',
+  'RUNNING.md',
+]);
+
+/**
+ * Операторские файлы `ops/`. Ссылки на них уже есть в RUNNING.md, поэтому
+ * проверка ссылок считает их известными целями; release.mjs начнёт их
+ * копировать вместе с каталогом `ops/`, когда он появится в репозитории.
+ */
+export const ARCHIVE_PLANNED_OPS_FILES = Object.freeze([
+  'ops/dcs-backup.mjs',
+  'ops/data-upgrade.mjs',
+  'ops/dcs-prod.service',
+]);
+
+/** Файлы архива, на которые может ссылаться RUNNING.md. */
+export const ARCHIVE_KNOWN_TARGETS = Object.freeze([
+  ...ARCHIVE_GENERATED_DOCS,
+  ...ARCHIVE_COPIED_FILES,
+  'THIRD-PARTY-NOTICES.md',
+  'keys/README.md',
+  'keys/allowed_signers',
+  'licenses/README.md',
+  ...ARCHIVE_PLANNED_OPS_FILES,
+]);
+
+/**
+ * Цели ссылок архивного README: короткая страница ведёт только на документы
+ * и шаблоны поставки. Операторские скрипты описаны в RUNNING.md, чтобы
+ * README не зависел от `ops/`, пока каталог не копируется в архив.
+ */
+export const ARCHIVE_README_TARGETS = Object.freeze([
+  'RUNNING.md',
+  'docs/lan.md',
+  'docs/deployment.md',
+  'dcs.config.example.json',
+  'dcs.config.private.example.json',
+  'CHANGELOG.md',
+  'LICENSE',
+  'NOTICE',
+  'keys/README.md',
+  'licenses/README.md',
+]);
+
+const PLACEHOLDER_RE = /\{\{([A-Z][A-Z0-9_]*)\}\}/g;
+const ANY_PLACEHOLDER_RE = /\{\{[^}]*\}\}/;
+const LINK_RE = /!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
+
+function readTemplate(name) {
+  return readFileSync(join(ARCHIVE_TEMPLATES_DIR, name), 'utf8');
+}
+
+function normalizeValue(value, field, fallback) {
+  const text =
+    value === undefined || value === null ? '' : String(value).trim();
+  if (text) return text;
+  if (fallback !== undefined) return fallback;
+  throw new Error(`renderArchiveDocs: не задано поле "${field}"`);
+}
+
+/**
+ * Подставить значения в `{{PLACEHOLDER}}`-шаблон. Неизвестный или пустой
+ * плейсхолдер — ошибка: лучше упасть до упаковки, чем отдать оператору
+ * документ с `{{VERSION}}` внутри.
+ *
+ * @param {string} template
+ * @param {Record<string, string>} values
+ * @returns {string}
+ */
+export function renderTemplate(template, values = {}) {
+  const rendered = template.replace(PLACEHOLDER_RE, (match, key) => {
+    const value = values[key];
+    if (typeof value !== 'string' || value.length === 0) {
+      throw new Error(`renderTemplate: нет значения для ${match}`);
+    }
+    return value;
+  });
+  const leftover = rendered.match(ANY_PLACEHOLDER_RE);
+  if (leftover) {
+    throw new Error(`renderTemplate: нераскрытый плейсхолдер ${leftover[0]}`);
+  }
+  return rendered;
+}
+
+/**
+ * Собрать архивный README и RUNNING из шаблонов. Коммит может отсутствовать
+ * (сборка не из git) — тогда в документах честно печатается `unknown`.
+ *
+ * @param {{ version?: string, commit?: string, buildDate?: string }} values
+ * @returns {{ readme: string, running: string }}
+ */
+export function renderArchiveDocs(values = {}) {
+  const replacements = {
+    VERSION: normalizeValue(values.version, 'version'),
+    COMMIT: normalizeValue(values.commit, 'commit', 'unknown'),
+    BUILD_DATE: normalizeValue(values.buildDate, 'buildDate'),
+  };
+
+  return {
+    readme: renderTemplate(
+      readTemplate(ARCHIVE_DOC_TEMPLATES.readme),
+      replacements,
+    ),
+    running: renderTemplate(
+      readTemplate(ARCHIVE_DOC_TEMPLATES.running),
+      replacements,
+    ),
+  };
+}
+
+function isExternalTarget(target) {
+  if (!target) return true;
+  if (target.startsWith('#') || target.startsWith('/')) return true;
+  // Схема (`https:`, `mailto:`, `tel:`) — не файл архива.
+  return /^[a-z][a-z0-9+.-]*:/i.test(target);
+}
+
+function normalizeRelativeTarget(raw) {
+  const target = raw.replace(/^<|>$/g, '');
+  if (isExternalTarget(target)) return null;
+  const withoutSuffix = target.split(/[?#]/)[0];
+  if (!withoutSuffix) return null;
+
+  const parts = [];
+  for (const part of withoutSuffix.replace(/\\/g, '/').split('/')) {
+    if (!part || part === '.') continue;
+    if (part === '..') {
+      if (parts.length > 0) parts.pop();
+      else parts.push('..');
+      continue;
+    }
+    parts.push(part);
+  }
+  return parts.length > 0 ? parts.join('/') : null;
+}
+
+/**
+ * Относительные цели markdown-ссылок документа (без якорей, query и
+ * внешних схем). Нужен проверкам «ссылки ведут только на файлы архива»;
+ * полный link-check по stage появится в release.mjs вместе с `ops/`.
+ *
+ * @param {string} markdown
+ * @returns {string[]}
+ */
+export function extractRelativeMarkdownLinks(markdown) {
+  const targets = [];
+  for (const match of markdown.matchAll(LINK_RE)) {
+    const target = normalizeRelativeTarget(match[1]);
+    if (target) targets.push(target);
+  }
+  return targets;
+}
