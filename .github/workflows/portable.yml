@@ -1,0 +1,168 @@
+name: Portable kits
+
+# L1-комплекты (win-x64, mac-arm64, linux-x64) собираются один раз на Linux:
+# payload у них общий, платформенный только рантайм Node.js. Smoke каждой ОС
+# запускает свой комплект через runtime из него же, а не через npm/verify:
+# verify и visual — bash-скрипты и требуют Linux.
+on:
+  pull_request:
+  push:
+    branches: [main, thfree-dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: portable-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: build kits
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # Кэш рантайма Node.js между запусками: release.mjs скачивает архивы
+      # nodejs.org и сверяет SHA-256; сам кэш в dist и артефакт не попадает.
+      RUNTIME_CACHE: ${{ github.workspace }}/.cache/runtime
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Restore runtime cache
+        uses: actions/cache@v4
+        with:
+          path: .cache/runtime
+          key: dcs-runtime-${{ runner.os }}-${{ hashFiles('scripts/runtime.json') }}
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build portable kits
+        run: npm run release -- --kits
+
+      - name: Verify SHA256SUMS
+        working-directory: dist
+        run: sha256sum -c SHA256SUMS
+
+      # .sig появится, только если сборка подписана; в portable-контуре ключа
+      # нет, подпись делает release.yml по тегу.
+      - name: Upload portable kits
+        uses: actions/upload-artifact@v4
+        with:
+          name: portable-kits
+          path: |
+            dist/dcs-*-win-x64.zip
+            dist/dcs-*-mac-arm64.zip
+            dist/dcs-*-linux-x64.tar.gz
+            dist/dcs-*-node.tar.gz
+            dist/dcs-*-node.zip
+            dist/SHA256SUMS
+            dist/SHA256SUMS.sig
+          if-no-files-found: error
+          retention-days: 7
+
+  smoke:
+    name: smoke (${{ matrix.target }})
+    needs: build
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: linux-x64
+          - os: windows-latest
+            target: win-x64
+          - os: macos-latest
+            target: mac-arm64
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download portable kits
+        uses: actions/download-artifact@v4
+        with:
+          name: portable-kits
+          path: portable-kits
+
+      - name: Smoke linux-x64 kit
+        if: runner.os == 'Linux'
+        shell: bash
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          mkdir -p smoke-logs extracted
+          kit="$(find portable-kits -type f -name 'dcs-*-linux-x64.tar.gz' -print -quit)"
+          if [ -z "$kit" ]; then
+            echo "::error::в артефакте portable-kits нет linux-x64 комплекта"
+            exit 1
+          fi
+          tar -xzf "$kit" -C extracted
+          app="$PWD/extracted/$(basename "$kit" .tar.gz)"
+          node="$app/runtime/node"
+          if [ ! -x "$node" ]; then
+            echo "::error::runtime/node в комплекте не исполняемый: $node"
+            ls -l "$app/runtime" || true
+            exit 1
+          fi
+          # kit-smoke запускается из checkout, а приложение и Node — из комплекта.
+          "$node" scripts/kit-smoke.mjs --app-dir "$app" --node "$node" 2>&1 \
+            | tee smoke-logs/kit-smoke-linux-x64.log
+
+      - name: Smoke mac-arm64 kit
+        if: runner.os == 'macOS'
+        shell: bash
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          mkdir -p smoke-logs extracted
+          kit="$(find portable-kits -type f -name 'dcs-*-mac-arm64.zip' -print -quit)"
+          if [ -z "$kit" ]; then
+            echo "::error::в артефакте portable-kits нет mac-arm64 комплекта"
+            exit 1
+          fi
+          unzip -q "$kit" -d extracted
+          app="$PWD/extracted/$(basename "$kit" .zip)"
+          node="$app/runtime/node"
+          if [ ! -x "$node" ]; then
+            echo "::error::runtime/node в комплекте не исполняемый: $node"
+            ls -l "$app/runtime" || true
+            exit 1
+          fi
+          "$node" scripts/kit-smoke.mjs --app-dir "$app" --node "$node" 2>&1 \
+            | tee smoke-logs/kit-smoke-mac-arm64.log
+
+      - name: Smoke win-x64 kit
+        if: runner.os == 'Windows'
+        shell: pwsh
+        timeout-minutes: 15
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force -Path smoke-logs | Out-Null
+          $kit = Get-ChildItem -Path portable-kits -Recurse -File -Filter 'dcs-*-win-x64.zip' | Select-Object -First 1
+          if (-not $kit) { throw 'в артефакте portable-kits нет win-x64 комплекта' }
+          Expand-Archive -Path $kit.FullName -DestinationPath extracted -Force
+          $app = Join-Path (Get-Location) (Join-Path 'extracted' $kit.BaseName)
+          $node = Join-Path $app 'runtime\node.exe'
+          if (-not (Test-Path $node)) { throw "runtime\node.exe в комплекте не найден: $node" }
+          # Native stderr не должен становиться terminating error: решение по коду.
+          $ErrorActionPreference = 'Continue'
+          & $node 'scripts\kit-smoke.mjs' --app-dir $app --node $node 2>&1 | Tee-Object -FilePath 'smoke-logs\kit-smoke-win-x64.log'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload smoke logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kit-smoke-${{ matrix.target }}
+          path: smoke-logs/
+          if-no-files-found: ignore

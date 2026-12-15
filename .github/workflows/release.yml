@@ -22,7 +22,7 @@ jobs:
   release:
     name: release
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
     steps:
@@ -55,7 +55,7 @@ jobs:
           chmod 600 "$key"
           DCS_RELEASE_SIGNING_KEY="$key" \
           DCS_RELEASE_SIGNER="$signer" \
-            node scripts/release.mjs
+            node scripts/release.mjs --kits
 
       - name: Build release notes
         run: |
@@ -71,6 +71,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           assets=(
+            dist/dcs-*-win-x64.zip
+            dist/dcs-*-mac-arm64.zip
+            dist/dcs-*-linux-x64.tar.gz
             dist/dcs-*-node.tar.gz
             dist/dcs-*-node.zip
             dist/SHA256SUMS
