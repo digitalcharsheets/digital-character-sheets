@@ -204,7 +204,7 @@ case count.
 | `npm run test:visual:fast` | the same plus `next build` (~2.7 min) | ~6 min |
 | `npm run test:visual:games -- --skip-build` | plugin screens (195 PNG baselines) | ~6.5 min |
 | `npm run test:visual:host -- --skip-build` | host screens (194 PNG baselines) | ≈9–10 min (estimated from the full-run share) |
-| `npm run test:visual -- --skip-build` | full suite, 389 PNG baselines (`--list` prints the scenario count) | ~15–20 min |
+| `npm run test:visual -- --skip-build` | full suite, 403 PNG baselines (`--list` prints the scenario count) | ~15–20 min |
 | `npm run test:visual` | the same plus `next build` | ~19–22 min |
 | `npm run test:smoke` | 100 HTTP checks against a running server | ~10 s |
 | `npm run verify` | the full gate without visual | ~11–15 min |

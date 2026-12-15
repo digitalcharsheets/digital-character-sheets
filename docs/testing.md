@@ -20,7 +20,7 @@ gate. None of them touch your real `./data` directory.
 | Data upgrade and preflight | Vitest, Node, temporary data dirs | `tests/unit/data-upgrade-*.test.ts`, `data-baseline.test.ts`, `preflight.test.ts` | yes | part of the host unit run |
 | Integration (mail) | Vitest + loopback SMTP | `tests/integration/*.test.ts` (3 files / 6 tests) | yes | ~15 s |
 | HTTP smoke | `scripts/smoke.mjs` | against a built server | yes | ~10 s |
-| Visual regression | Playwright, 6 projects | `tests/visual/*.spec.ts`, `src/games/<id>/tests/visual/*.visual.spec.ts` (31 specs, 389 PNG baselines) | no | ~15–20 min full, ~3.5–6 min `@fast` |
+| Visual regression | Playwright, 6 projects | `tests/visual/*.spec.ts`, `src/games/<id>/tests/visual/*.visual.spec.ts` (73 specs, 403 PNG baselines) | no | ~15–20 min full, ~3.5–6 min `@fast` |
 | Performance (`@perf`) | Playwright | `tests/perf/*.spec.ts` | no | — |
 | Load / race | autocannon / HTTP runner | `scripts/load.mjs`, `scripts/race.mjs` | no | — |
 | Benchmarks | Vitest bench | `tests/bench/*.bench.ts` | no | — |
@@ -437,10 +437,11 @@ fixtures take the first installed plugin, `PARTY_TEST_SYSTEM`):
 | `tests/unit/parties-scenes.test.ts`, `parties-scenes-lifecycle.test.ts`, `parties-scenes-order.test.ts` | scene schema v3, ids/paths, create/update/delete under the party lock, reorder, active scene, quarantined files, limits |
 | `tests/unit/parties-scenes-migration.test.ts` | runtime scene versions: v1/v2 files are quarantined and not opened through `getPartyScene`, v3 is read, a newer schema is left untouched |
 | `tests/unit/scene-edit*.test.ts`, `scene-boolean.test.ts` | editor operations: move/resize/rotate, labels, tokens, initiative, line widths/dashes, one-shot polygon booleans |
+| `tests/unit/scene-context-menu*.test.ts`, `scene-audit-fixes.test.ts` | context menu (empty canvas, common/element actions, submenus, focus/Escape/keyboard), ellipse 1×1, duplicate at grid edge, token opacity clamp |
 | `tests/unit/scene-save-body.test.ts`, `scene-draft-storage.test.ts` | `If-Match` helpers, saved revision reconciliation, sessionStorage draft restore/clear |
 | `tests/unit/scene-view.test.ts` | gallery/viewer model: scene → SVG view keeps hidden tokens for the GM and drops scene metadata |
 | `tests/unit/scene-selection.test.ts` | marquee selection of shapes and tokens, Shift-click toggling, group bounds and clamped group move |
-| `tests/visual/scene-editor.spec.ts`, `scene-editor.tablet.spec.ts` | gallery, read-only viewer, full-screen editor, token panel, on-map shape panel, marquee group, tablet slide-over properties and dark/warm themes; axe serious/critical on the editor and viewer |
+| `tests/visual/scene-editor.spec.ts`, `scene-editor.tablet.spec.ts` | gallery, read-only viewer, full-screen editor, context menu and element submenus, long-press touch, polygon/line Done and completion paths, panel widths 360/340 and tabs, token panel, on-map shape panel, marquee group, tablet slide-over properties, Russian menu and dark/warm themes; axe serious/critical on the editor and viewer |
 | `tests/unit/api/display-payload.test.ts` | public display allowlist: active scene, hidden tokens and `showHp:false` vitals filtered, NPC visibility, initiative rows |
 | `tests/unit/api/display-screen.test.ts` | display screen access: `ETag`/`304`, revoke/archive/unknown token `404`, rate limit |
 | `tests/unit/api/party-display.test.ts` | display link lifecycle: issue/rotate/revoke, only the hash is stored, expiry, archived status `active:false` |
@@ -587,7 +588,9 @@ The unified edit mode and autosave have their own layer:
 
 The public display screen and the scene editor are covered by
 `tests/visual/display.spec.ts`, `scene-editor.spec.ts` and
-`scene-editor.tablet.spec.ts`. The visual setup seeds a dedicated
+`scene-editor.tablet.spec.ts`; the editor specs exercise the context menu,
+touch long-press, polygon/line completion and panel widths in addition to the
+screenshots. The visual setup seeds a dedicated
 `visual-display` account with a party, a vector scene, an active-scene link and
 a display token, so the TV snapshot is the real public payload (the hidden
 token is filtered out) and the editor is opened through `?tab=scenes`. The TV
@@ -655,8 +658,8 @@ The core shell is part of the screenshots, not just of the CSS:
   `/settings`, `/stats-editor`, `/admin`, `/admin/users`, `/admin/manage`, `/admin/mail`,
   `/reset-password`, `/verify-email`, errors and 404. The legal pages keep
   their text/version SHA: adding the ToC changed anchors, not the article.
-- The suite ships **389 PNG baselines**: 194 host (desktop 102, mobile 67,
-  tablet 25) and 195 plugin (desktop-games 126, mobile-games 61, tablet-games
+- The suite ships **403 PNG baselines**: 207 host (desktop 109, mobile 71,
+  tablet 27) and 196 plugin (desktop-games 127, mobile-games 61, tablet-games
   8). Project runs are one per scenario × project, not per PNG; `npm run
   test:visual -- --list` prints the current list. `npm run test:visual:update`
   rewrites baselines; update them deliberately after a shell/width/theme change,

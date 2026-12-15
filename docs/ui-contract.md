@@ -255,15 +255,17 @@ but not the drawn "stone", matching the agreed mockup. This is the same kind of
 exception as the avatar identity palette: every literal carries an explicit
 `ui-kit: allow — карта: …` marker, so the colour gate sees it as intentional.
 Map text keeps a dark halo (`tokenLabelHalo`), so token labels stay readable on
-any background. The palette covers the v2 surface roles
-(`floor|wall|door|water|hazard|decor`) plus token/initiative colours; geometry
-(`rect|ellipse|polygon|polyline|label`) and opacity are data, not new tokens.
-The editor canvas disables SVG pointer events and text selection, so dragging a
-token never selects its label; the read-only players’ Scenes tab reuses the
-same `SceneSvg` and the same palette, so an opened scene looks identical to the
-GM editor and the TV screen. Panels, badges and controls around the map use the normal
-tokens; there is no TV-specific theme — the screen switches the same global
-light/dark/warm.
+any background. The palette covers the surface roles
+(`floor|wall|door|water|hazard|decor`, schema v3) plus token/initiative colours;
+geometry (`rect|ellipse|polygon|polyline|label`) and opacity are data, not new
+tokens. The editor canvas disables SVG pointer events and text selection, so
+dragging a token never selects its label; the read-only players’ Scenes tab
+reuses the same `SceneSvg` and the same palette, so an opened scene looks
+identical to the GM editor and the TV screen. Editor-only chrome — the context
+menu, the `⋯` button and the polygon/line Done button — uses the standard
+popover/card/primary tokens and adds no map colours. Panels, badges and
+controls around the map use the normal tokens; there is no TV-specific theme —
+the screen switches the same global light/dark/warm.
 
 ## Drift guard
 
