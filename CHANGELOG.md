@@ -26,6 +26,55 @@ the scene fixes it announced were not actually applied; they are corrected in
 0.42.3.
 
 
+## [0.51.0] - 2026-12-16
+
+Scene editor release: quick actions through a context menu, a touch-friendly
+way to finish polygons and lines, and panel/audit fixes. The scene schema, the
+scene API and the TV allowlist are unchanged.
+
+### Added
+
+- **Scene context menu.** Right-click, a long press, the `⋯` button near the
+  selection and `ContextMenu`/`Shift+F10` open the scene menu. Common actions
+  are duplicate, delete and layer; shapes get edit geometry (rect/ellipse),
+  surface, opacity and dash; tokens get visibility, `showHp`, manual HP
+  actions, initiative and token layer; labels get text editing; groups get the
+  applicable subset. The menu supports arrows/Home/End/Tab/Escape, returns
+  focus and stays out of read-only, viewer and phone surfaces. The empty canvas
+  offers clear selection, fit to view and scene properties.
+- **Explicit Done for polygons and lines.** The canvas shows a Done button
+  while a contour is in progress; a polygon needs at least 3 points, a line 2,
+  and a contour is capped at 64 points. Enter, double-click and closing a
+  polygon on its first point continue to work.
+- **Touch long press.** Holding for 500 ms opens the menu; moving more than
+  8 px cancels it, so panning and drawing are not affected.
+- **Panel accessibility.** Panel tabs expose `aria-controls`/`tabpanel`, a
+  roving `tabIndex` and arrow keys; the tablet toggle exposes
+  `aria-expanded`/`aria-controls`; Escape closes the tablet panel before
+  leaving the editor.
+
+### Changed
+
+- **One undo/redo pair.** The duplicated Undo/Redo buttons in the editor header
+  are gone; the toolbar pair remains.
+- **Scene panel width stays fixed.** 360 px on desktop and a 340 px overlay on
+  tablet across all tabs and at the 768/1024/1300/1440 breakpoints.
+- **Scene editor documentation.** The scene system, testing and UI contract
+  pages describe the menu, the Done button, the current file budgets and the
+  known debt.
+
+### Fixed
+
+- Right-click in the editable editor no longer selects or draws with the
+  active tool and no longer opens the browser menu; it opens the scene menu.
+- The Turns tab labels hidden tokens as Hidden instead of Visible to players.
+- Token opacity is clamped to 0.05…1; ellipses are at least 1×1 cell;
+  duplicated shapes stay inside the grid; duplicate/paste and label/token
+  creation respect scene limits.
+- Dragging a single token keeps the grab point instead of jumping to the
+  cursor; double-click outside Select no longer edits objects; changing the
+  tool cancels an unfinished polygon/line; the footer unit label is localized.
+
 ## [0.50.0] - 2026-12-15
 
 Self-hosted LAN release: the app can be run as a trusted-network instance
