@@ -2,10 +2,13 @@
 /**
  * ─── LANDMARK: RELEASE ARCHIVE ──────────────────────────────────────────────
  * Собирает автономный релизный архив: `next build` с `output: 'standalone'`,
- * затем `dcs-<version>/` с `server.js`, статикой, `public/` и документацией
- * для запуска. Архивный `README.md` и `RUNNING.md` рендерятся из шаблонов
- * `scripts/release/templates/` (с версией, коммитом и датой сборки), а не
- * копируются из dev-README. На выходе — `.tar.gz`, `.zip` и `SHA256SUMS`.
+ * затем `dcs-<version>/` с `server.js`, статикой, `public/`, операторским
+ * набором `ops/` и документацией для запуска. Архивный `README.md` и
+ * `RUNNING.md` рендерятся из шаблонов `scripts/release/templates/` (с версией,
+ * коммитом и датой сборки), а не копируются из dev-README; `ops/` собирается
+ * из `scripts/` по `ARCHIVE_OPS_SOURCES`. Перед упаковкой link-check проверяет
+ * ссылки, команды и упоминания файлов в операторских документах. На выходе —
+ * `.tar.gz`, `.zip` и `SHA256SUMS`.
  *
  * Запуск: `node scripts/release.mjs` (сборка) или
  * `node scripts/release.mjs --skip-build` (готовый `.next`).
@@ -28,8 +31,11 @@ import { fileURLToPath } from 'node:url';
 import {
   ARCHIVE_COPIED_FILES,
   ARCHIVE_GENERATED_DOCS,
+  ARCHIVE_OPS_FILES,
+  ARCHIVE_OPS_SOURCES,
   renderArchiveDocs,
 } from './release/archive-docs.mjs';
+import { checkArchiveLinks } from './release/archive-links.mjs';
 import {
   assertComplete,
   collectLicenseBundle,
@@ -68,17 +74,22 @@ const buildDate =
   process.env.DCS_BUILD_DATE?.trim() || new Date().toISOString();
 
 /*
-  Состав архива и операторские документы проверяем до сборки и очистки dist:
-  отсутствие docs/lan.md или приватного пресета должно падать с понятным
-  сообщением до `next build` и до удаления прошлых архивов, а не после.
+  Состав архива, операторские документы и ops-исходники проверяем до сборки
+  и очистки dist: отсутствие docs/lan.md, приватного пресета, бэкапа,
+  data-upgrade или unit должно падать с понятным сообщением до `next build` и
+  до удаления прошлых архивов, а не после.
 */
-const missingArchiveSources = ARCHIVE_COPIED_FILES.filter(
+const archiveSourceFiles = [
+  ...ARCHIVE_COPIED_FILES,
+  ...ARCHIVE_OPS_SOURCES.map((entry) => entry.source),
+];
+const missingArchiveSources = archiveSourceFiles.filter(
   (relative) => !existsSync(join(root, relative)),
 );
 if (missingArchiveSources.length > 0) {
   fail(
     `в репозитории нет файлов для архива: ${missingArchiveSources.join(', ')}; ` +
-      'подготовьте docs/lan.md, .env.example, приватный пресет и остальные документы',
+      'подготовьте docs/lan.md, .env.example, приватный пресет, ops-скрипты и unit',
   );
 }
 
@@ -175,6 +186,18 @@ for (const relative of ARCHIVE_COPIED_FILES) {
   cpSync(join(root, relative), target);
 }
 
+/*
+  Операторский набор `ops/`: в репозитории у скриптов и unit свои имена и
+  каталоги, в архив они ложатся под операторскими путями из RUNNING.md.
+  Источник и цель берутся из одного списка (ARCHIVE_OPS_SOURCES), чтобы
+  копирование, проверка состава и link-check не разъехались.
+*/
+for (const { source, target } of ARCHIVE_OPS_SOURCES) {
+  const targetPath = join(stageDir, target);
+  mkdirSync(dirname(targetPath), { recursive: true });
+  cpSync(join(root, source), targetPath);
+}
+
 // LAN-режим: start.js подключает шим рядом с собой, а не из scripts/.
 cpSync(
   join(root, 'scripts', 'lan-edge-shim.cjs'),
@@ -219,54 +242,95 @@ for (const name of forbidden) {
 writeFileSync(join(stageDir, 'README.md'), archiveDocs.readme);
 writeFileSync(join(stageDir, 'RUNNING.md'), archiveDocs.running);
 
-writeFileSync(
-  join(stageDir, 'start.js'),
-  `process.env.DCS_GIT_COMMIT ||= ${JSON.stringify(releaseCommit)};\n` +
-    `process.env.DCS_BUILD_DATE ||= ${JSON.stringify(buildDate)};\n` +
-    `// Standalone server.js не вешает SIGTERM сам. Перехватываем startServer,\n` +
-    `// чтобы закрыть listener, дать текущим ответам дописаться и выйти.\n` +
-    `const http = require('http');\n` +
-    `const startServerModule = require('next/dist/server/lib/start-server');\n` +
-    `const originalStartServer = startServerModule.startServer;\n` +
-    `let httpServer = null;\n` +
-    `// startServer не возвращает http.Server, поэтому ловим его при создании.\n` +
-    `const originalCreateServer = http.createServer;\n` +
-    `http.createServer = (...args) => {\n` +
-    `  httpServer = originalCreateServer(...args);\n` +
-    `  return httpServer;\n` +
-    `};\n` +
-    `startServerModule.startServer = async (...args) => {\n` +
-    `  const result = await originalStartServer(...args);\n` +
-    `  httpServer = result && typeof result.close === 'function' ? result : result?.server ?? null;\n` +
-    `  return result;\n` +
-    `};\n` +
-    `let shuttingDown = false;\n` +
-    `function shutdown(signal) {\n` +
-    `  if (shuttingDown) return;\n` +
-    `  shuttingDown = true;\n` +
-    `  console.log(JSON.stringify({ ts: new Date().toISOString(), severity: 'info', event: 'shutdown.start', signal }));\n` +
-    `  if (!httpServer || typeof httpServer.close !== 'function') {\n` +
-    `    console.error(JSON.stringify({ ts: new Date().toISOString(), severity: 'error', event: 'shutdown.no_server', signal }));\n` +
-    `    process.exit(1);\n` +
-    `  }\n` +
-    `  httpServer.close(() => {\n` +
-    `    console.log(JSON.stringify({ ts: new Date().toISOString(), severity: 'info', event: 'shutdown.done', signal }));\n` +
-    `    process.exit(0);\n` +
-    `  });\n` +
-    `  if (typeof httpServer.closeIdleConnections === 'function') httpServer.closeIdleConnections();\n` +
-    `  setTimeout(() => {\n` +
-    `    console.error(JSON.stringify({ ts: new Date().toISOString(), severity: 'error', event: 'shutdown.timeout', signal }));\n` +
-    `    if (typeof httpServer.closeAllConnections === 'function') httpServer.closeAllConnections();\n` +
-    `    process.exit(1);\n` +
-    `  }, 10000).unref();\n` +
-    `}\n` +
-    `process.on('SIGTERM', () => shutdown('SIGTERM'));\n` +
-    `process.on('SIGINT', () => shutdown('SIGINT'));\n` +
-    `// LAN-режим: шим ставит x-real-ip из сокета и убирает клиентский XFF;\n` +
-    `// в proxy он ничего не меняет.\n` +
-    `require('./lan-edge-shim.cjs');\n` +
-    `require('./server.js');\n`,
-);
+/*
+  start.js архива: preflight Node, graceful shutdown и LAN-шим.
+  Шаблон держим одной строкой-константой без подстановок, кроме коммита и
+  даты: тест извлекает его из исходника, проверяет `node --check` и запускает
+  с подменённой версией Node, чтобы preflight срабатывал до require server.
+*/
+const START_SCRIPT_TEMPLATE = `process.env.DCS_GIT_COMMIT ||= __DCS_GIT_COMMIT__;
+process.env.DCS_BUILD_DATE ||= __DCS_BUILD_DATE__;
+// Preflight до require('next/...'): standalone-сервер и его зависимости
+// требуют Node.js >= 22.12 (package.json engines). На старом Node падение
+// случилось бы позже и выглядело как ошибка модуля или синтаксиса внутри next.
+const MIN_NODE_VERSION = '22.12';
+const nodeParts = String(process.versions.node || '')
+  .replace(/^v/, '')
+  .split('.')
+  .map((part) => parseInt(part, 10));
+const minNodeParts = MIN_NODE_VERSION.split('.').map((part) => parseInt(part, 10));
+const nodeOk =
+  nodeParts.length >= 2 &&
+  nodeParts.every((part) => Number.isFinite(part)) &&
+  (nodeParts[0] > minNodeParts[0] ||
+    (nodeParts[0] === minNodeParts[0] && nodeParts[1] >= minNodeParts[1]));
+if (!nodeOk) {
+  console.error(
+    JSON.stringify({
+      ts: new Date().toISOString(),
+      severity: 'error',
+      event: 'start.node_version',
+      required: '>=' + MIN_NODE_VERSION,
+      actual: String(process.versions.node || 'unknown'),
+    }),
+  );
+  console.error(
+    'Digital Character Sheets требует Node.js >= ' +
+      MIN_NODE_VERSION +
+      ', запущен ' +
+      (process.versions.node ? 'v' + process.versions.node : 'неизвестный Node') +
+      '. Установите Node.js 22.12+ (LTS 24) и запустите node start.js снова; в комплекте L1 используется runtime/node.',
+  );
+  process.exit(1);
+}
+// Standalone server.js не вешает SIGTERM сам. Перехватываем startServer,
+// чтобы закрыть listener, дать текущим ответам дописаться и выйти.
+const http = require('http');
+const startServerModule = require('next/dist/server/lib/start-server');
+const originalStartServer = startServerModule.startServer;
+let httpServer = null;
+// startServer не возвращает http.Server, поэтому ловим его при создании.
+const originalCreateServer = http.createServer;
+http.createServer = (...args) => {
+  httpServer = originalCreateServer(...args);
+  return httpServer;
+};
+startServerModule.startServer = async (...args) => {
+  const result = await originalStartServer(...args);
+  httpServer = result && typeof result.close === 'function' ? result : result?.server ?? null;
+  return result;
+};
+let shuttingDown = false;
+function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(JSON.stringify({ ts: new Date().toISOString(), severity: 'info', event: 'shutdown.start', signal }));
+  if (!httpServer || typeof httpServer.close !== 'function') {
+    console.error(JSON.stringify({ ts: new Date().toISOString(), severity: 'error', event: 'shutdown.no_server', signal }));
+    process.exit(1);
+  }
+  httpServer.close(() => {
+    console.log(JSON.stringify({ ts: new Date().toISOString(), severity: 'info', event: 'shutdown.done', signal }));
+    process.exit(0);
+  });
+  if (typeof httpServer.closeIdleConnections === 'function') httpServer.closeIdleConnections();
+  setTimeout(() => {
+    console.error(JSON.stringify({ ts: new Date().toISOString(), severity: 'error', event: 'shutdown.timeout', signal }));
+    if (typeof httpServer.closeAllConnections === 'function') httpServer.closeAllConnections();
+    process.exit(1);
+  }, 10000).unref();
+}
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
+// LAN-режим: шим ставит x-real-ip из сокета и убирает клиентский XFF;
+// в proxy он ничего не меняет.
+require('./lan-edge-shim.cjs');
+require('./server.js');
+`;
+const startScript = START_SCRIPT_TEMPLATE.replace('__DCS_GIT_COMMIT__', () =>
+  JSON.stringify(releaseCommit),
+).replace('__DCS_BUILD_DATE__', () => JSON.stringify(buildDate));
+writeFileSync(join(stageDir, 'start.js'), startScript);
 
 /*
   Комплект сторонних лицензий: тексты по фактической поставке, вендоренные
@@ -313,13 +377,14 @@ console.log(
 );
 
 /*
-  Гейт состава архива: операторские документы, шаблоны конфигов, start.js и
-  LAN-шим должны реально лежать в stage. Опечатка в списке копирования или
-  неудачная запись не должны оставить «почти полный» архив, который упадёт у
-  оператора. Link-check ссылок добавится вместе с копированием `ops/`.
+  Гейт состава архива: операторские документы, ops-набор, шаблоны конфигов,
+  start.js и LAN-шим должны реально лежать в stage. Опечатка в списке
+  копирования или неудачная запись не должны оставить «почти полный» архив,
+  который упадёт у оператора.
 */
 for (const relative of [
   ...ARCHIVE_COPIED_FILES,
+  ...ARCHIVE_OPS_FILES,
   ...ARCHIVE_GENERATED_DOCS,
   'start.js',
   'lan-edge-shim.cjs',
@@ -328,6 +393,28 @@ for (const relative of [
     fail(`в stage нет ${relative} — архив неполон`);
   }
 }
+
+/*
+  Link-check — релизный гейт операторской документации: markdown-ссылки,
+  команды `node ...` и упоминания файлов в RUNNING/README/docs/lan/ops должны
+  вести на реальные файлы stage, а не в репозиторий. Запускается после
+  лицензий и проверки состава (в stage уже есть keys/, licenses/, ops/), но
+  до упаковки: битая инструкция не должна попасть в архив.
+*/
+const linkReport = checkArchiveLinks(stageDir);
+if (!linkReport.ok) {
+  for (const error of linkReport.errors) {
+    console.error(`release: link-check: ${error}`);
+  }
+  fail(
+    `link-check архива: ${linkReport.errors.length} ошибок — исправьте ссылки, команды и ops до упаковки`,
+  );
+}
+console.log(
+  `release: link-check — документов ${linkReport.checked.docs.length}, ` +
+    `ссылок ${linkReport.checked.links}, путей ${linkReport.checked.paths}, ` +
+    `ops-файлов ${linkReport.checked.opsFiles.length}`,
+);
 
 const tarPath = join(distDir, `${folder}-node.tar.gz`);
 console.log('release: packing tar.gz');

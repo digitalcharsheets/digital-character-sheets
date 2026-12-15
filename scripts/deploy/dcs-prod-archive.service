@@ -1,0 +1,51 @@
+# systemd unit для распакованного релизного архива Digital Character Sheets
+# (L0 на Linux). В архиве лежит как ops/dcs-prod.service.
+#
+# Установка: скопируйте в /etc/systemd/system/dcs-prod.service, проверьте
+# User/Group, пути и лимиты под свой инстанс, затем:
+#   systemctl daemon-reload && systemctl enable --now dcs-prod
+#
+# По умолчанию включён LAN-режим из RUNNING.md §7.2 и docs/lan.md: сервер
+# слушает 0.0.0.0 и работает по HTTP в доверенной сети. Для публичного
+# HTTPS-деплоя за обратным прокси поставьте HOSTNAME=127.0.0.1 и уберите
+# DCS_LAN=1 и DCS_EDGE=local (тогда edge по умолчанию — proxy); см.
+# docs/deployment.md. Не открывайте LAN-настройки в интернет.
+#
+# WorkingDirectory — распакованный архив, где лежит start.js. DCS_CONFIG_PATH
+# указывает на приватный LAN-пресет из архива; для обновлений надёжнее
+# скопировать конфиг и env-файл вне папки версии и задать абсолютные пути.
+#
+# Память — пример для небольшого инстанса. Держите --max-old-space-size ниже
+# MemoryMax, чтобы V8 собирал мусор раньше, чем cgroup убьёт процесс:
+# приложение только пишет предупреждение в лог и само не перезапускается.
+
+[Unit]
+Description=Digital Character Sheets (release archive)
+After=network.target
+
+[Service]
+Type=simple
+User=dcs
+Group=dcs
+WorkingDirectory=/opt/dcs/current
+Environment=NODE_ENV=production
+Environment=PORT=3000
+Environment=HOSTNAME=0.0.0.0
+Environment=DCS_LAN=1
+Environment=DCS_EDGE=local
+Environment=DCS_DATA_DIR=/var/lib/dcs
+Environment=DCS_CONFIG_PATH=/opt/dcs/current/dcs.config.private.example.json
+Environment=DCS_MEMORY_WARN_BYTES=536870912
+Environment=NODE_OPTIONS=--max-old-space-size=640
+# Необязательный файл переменных рядом с start.js; в systemd он перекрывает
+# Environment=, поэтому не дублируйте значения в двух местах. Для сервиса
+# удобнее держать env-файл вне папки версии и подключать по абсолютному пути.
+EnvironmentFile=-/opt/dcs/current/.env.local
+ExecStart=/usr/bin/node start.js
+Restart=always
+RestartSec=3
+MemoryHigh=768M
+MemoryMax=1G
+
+[Install]
+WantedBy=multi-user.target

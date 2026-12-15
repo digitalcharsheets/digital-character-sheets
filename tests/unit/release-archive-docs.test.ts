@@ -10,7 +10,8 @@ import {
   ARCHIVE_DOC_TEMPLATES,
   ARCHIVE_GENERATED_DOCS,
   ARCHIVE_KNOWN_TARGETS,
-  ARCHIVE_PLANNED_OPS_FILES,
+  ARCHIVE_OPS_FILES,
+  ARCHIVE_OPS_SOURCES,
   ARCHIVE_README_TARGETS,
   ARCHIVE_TEMPLATES_DIR,
   extractRelativeMarkdownLinks,
@@ -25,9 +26,9 @@ import {
  * проверяем рендер шаблонов, полноту гайда и то, что ссылки и команды ведут
  * только на файлы архива, а не в исходники репозитория.
  *
- * `ops/` добавляется в архив вместе с каталогом, поэтому ссылки на него
- * проверяются как планируемые цели (`ARCHIVE_PLANNED_OPS_FILES`), а не как
- * отсутствующие.
+ * `ops/` — реальный операторский набор архива (`ARCHIVE_OPS_FILES`): ссылки
+ * RUNNING на него должны быть в списке известных целей, а release.mjs обязан
+ * копировать исходники из `scripts/` под операторскими именами.
  */
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -127,6 +128,7 @@ describe('release archive docs: RUNNING', () => {
   it('покрывает запуск, управление, обновление, бэкап, LAN и troubleshooting', () => {
     const required = [
       'Node.js >= 22.12',
+      'Node ниже 22.12',
       'runtime/',
       'start.cmd',
       'node start.js',
@@ -177,13 +179,13 @@ describe('release archive docs: RUNNING', () => {
     }
   });
 
-  it('ссылается только на известные файлы архива, включая планируемые ops', () => {
+  it('ссылается только на известные файлы архива, включая ops', () => {
     const targets = extractRelativeMarkdownLinks(docs.running);
 
     for (const target of targets) {
       expect(ARCHIVE_KNOWN_TARGETS, target).toContain(target);
     }
-    for (const target of ARCHIVE_PLANNED_OPS_FILES) {
+    for (const target of ARCHIVE_OPS_FILES) {
       expect(targets, target).toContain(target);
     }
     expect(targets).toContain('docs/lan.md');
@@ -259,9 +261,67 @@ describe('release archive docs: связка с release.mjs', () => {
     );
   });
 
-  it('падает с понятной ошибкой, если документов архива нет до сборки', () => {
+  it('копирует ops-набор под операторскими именами из единого списка', () => {
+    expect(ARCHIVE_OPS_SOURCES).toEqual([
+      { source: 'scripts/dcs-backup.mjs', target: 'ops/dcs-backup.mjs' },
+      { source: 'scripts/data-upgrade.mjs', target: 'ops/data-upgrade.mjs' },
+      {
+        source: 'scripts/deploy/dcs-prod-archive.service',
+        target: 'ops/dcs-prod.service',
+      },
+    ]);
+    expect(ARCHIVE_OPS_FILES).toEqual([
+      'ops/dcs-backup.mjs',
+      'ops/data-upgrade.mjs',
+      'ops/dcs-prod.service',
+    ]);
+    for (const target of ARCHIVE_OPS_FILES) {
+      expect(ARCHIVE_KNOWN_TARGETS).toContain(target);
+    }
+
+    expect(source).toContain(
+      'for (const { source, target } of ARCHIVE_OPS_SOURCES)',
+    );
+    expect(source).toContain('cpSync(join(root, source), targetPath)');
+    expect(source).toContain('...ARCHIVE_OPS_FILES');
+  });
+
+  it('не кладёт ops в forbidden и проверяет ops-исходники до сборки', () => {
+    const forbidden = source.match(/const forbidden = \[([\s\S]*?)\];/);
+    expect(forbidden).not.toBeNull();
+    expect(forbidden?.[1]).not.toMatch(/'ops'/);
+    expect(forbidden?.[1]).toContain("'scripts'");
+    expect(source).toContain(
+      '...ARCHIVE_OPS_SOURCES.map((entry) => entry.source)',
+    );
+  });
+
+  it('делает link-check после лицензий и до упаковки', () => {
+    const render = source.indexOf('renderArchiveDocs(');
+    const startScript = source.indexOf(
+      "writeFileSync(join(stageDir, 'start.js'), startScript)",
+    );
+    const licenses = source.indexOf('collectLicenseBundle(');
+    const links = source.indexOf('checkArchiveLinks(stageDir)');
+    const packing = source.indexOf("console.log('release: packing tar.gz')");
+
+    expect(render).toBeGreaterThan(-1);
+    expect(startScript).toBeGreaterThan(render);
+    expect(licenses).toBeGreaterThan(startScript);
+    expect(links).toBeGreaterThan(licenses);
+    expect(packing).toBeGreaterThan(links);
+
+    expect(source).toContain("from './release/archive-links.mjs'");
+    expect(source).toContain('for (const error of linkReport.errors)');
+  });
+
+  it('падает с понятной ошибкой, если документов или ops-исходников нет до сборки', () => {
     expect(source).toContain('missingArchiveSources');
     expect(source).toContain('нет файлов для архива');
-    expect(source).toContain('ARCHIVE_COPIED_FILES.filter');
+    expect(source).toContain('ARCHIVE_COPIED_FILES');
+    expect(source).toContain(
+      '...ARCHIVE_OPS_SOURCES.map((entry) => entry.source)',
+    );
+    expect(source).toContain('ops-скрипты и unit');
   });
 });

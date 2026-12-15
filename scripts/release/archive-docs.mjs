@@ -32,8 +32,10 @@ export const ARCHIVE_DOC_PLACEHOLDERS = Object.freeze([
 ]);
 
 /**
- * Файлы репозитория, которые попадают в архив как есть. Пути одновременно
- * являются целями относительных ссылок из RUNNING.md и архивного README.
+ * Файлы репозитория, которые попадают в архив как есть, без переименования.
+ * Пути одновременно являются целями относительных ссылок из RUNNING.md и
+ * архивного README; операторский набор `ops/` копируется отдельно по
+ * `ARCHIVE_OPS_SOURCES`, потому что в репозитории у него другие имена.
  */
 export const ARCHIVE_COPIED_FILES = Object.freeze([
   '.env.example',
@@ -56,15 +58,31 @@ export const ARCHIVE_GENERATED_DOCS = Object.freeze([
 ]);
 
 /**
- * Операторские файлы `ops/`. Ссылки на них уже есть в RUNNING.md, поэтому
- * проверка ссылок считает их известными целями; release.mjs начнёт их
- * копировать вместе с каталогом `ops/`, когда он появится в репозитории.
+ * Операторские файлы `ops/`: источник в репозитории → путь в архиве.
+ * Скрипты и unit лежат не в `ops/` репозитория, потому что в чекауте у них
+ * своё место (`scripts/`, `scripts/deploy/`) и свои обёртки; в архив они
+ * попадают под операторскими именами. Один список задаёт и копирование в
+ * release.mjs, и состав `ops/`, который проверяет link-check.
  */
-export const ARCHIVE_PLANNED_OPS_FILES = Object.freeze([
-  'ops/dcs-backup.mjs',
-  'ops/data-upgrade.mjs',
-  'ops/dcs-prod.service',
+export const ARCHIVE_OPS_SOURCES = Object.freeze([
+  Object.freeze({
+    source: 'scripts/dcs-backup.mjs',
+    target: 'ops/dcs-backup.mjs',
+  }),
+  Object.freeze({
+    source: 'scripts/data-upgrade.mjs',
+    target: 'ops/data-upgrade.mjs',
+  }),
+  Object.freeze({
+    source: 'scripts/deploy/dcs-prod-archive.service',
+    target: 'ops/dcs-prod.service',
+  }),
 ]);
+
+/** Операторские файлы архива (`ops/`), которые обязаны быть в stage. */
+export const ARCHIVE_OPS_FILES = Object.freeze(
+  ARCHIVE_OPS_SOURCES.map((entry) => entry.target),
+);
 
 /** Файлы архива, на которые может ссылаться RUNNING.md. */
 export const ARCHIVE_KNOWN_TARGETS = Object.freeze([
@@ -74,13 +92,13 @@ export const ARCHIVE_KNOWN_TARGETS = Object.freeze([
   'keys/README.md',
   'keys/allowed_signers',
   'licenses/README.md',
-  ...ARCHIVE_PLANNED_OPS_FILES,
+  ...ARCHIVE_OPS_FILES,
 ]);
 
 /**
  * Цели ссылок архивного README: короткая страница ведёт только на документы
- * и шаблоны поставки. Операторские скрипты описаны в RUNNING.md, чтобы
- * README не зависел от `ops/`, пока каталог не копируется в архив.
+ * и шаблоны поставки. Операторские скрипты и unit описаны в RUNNING.md,
+ * поэтому markdown-ссылок на `ops/` в README нет.
  */
 export const ARCHIVE_README_TARGETS = Object.freeze([
   'RUNNING.md',
@@ -168,14 +186,25 @@ function isExternalTarget(target) {
   return /^[a-z][a-z0-9+.-]*:/i.test(target);
 }
 
-function normalizeRelativeTarget(raw) {
+export function lineNumberAt(text, index) {
+  let line = 1;
+  for (let i = 0; i < index; i += 1) {
+    if (text.charCodeAt(i) === 10) line += 1;
+  }
+  return line;
+}
+
+function cleanLinkTarget(raw) {
   const target = raw.replace(/^<|>$/g, '');
   if (isExternalTarget(target)) return null;
   const withoutSuffix = target.split(/[?#]/)[0];
   if (!withoutSuffix) return null;
+  return withoutSuffix.replace(/\\/g, '/');
+}
 
+function collapseRelativePath(target) {
   const parts = [];
-  for (const part of withoutSuffix.replace(/\\/g, '/').split('/')) {
+  for (const part of target.split('/')) {
     if (!part || part === '.') continue;
     if (part === '..') {
       if (parts.length > 0) parts.pop();
@@ -188,18 +217,41 @@ function normalizeRelativeTarget(raw) {
 }
 
 /**
+ * Сырые относительные цели markdown-ссылок с номером строки: `{ target,
+ * line }`. Цели нужны link-check в координатах документа (относительно его
+ * каталога), поэтому `../` здесь не схлопывается и якорь/query отбрасываются
+ * только вместе с внешними схемами и абсолютными путями.
+ *
+ * @param {string} markdown
+ * @returns {{ target: string, line: number }[]}
+ */
+export function extractMarkdownLinkTargets(markdown) {
+  const targets = [];
+  for (const match of markdown.matchAll(LINK_RE)) {
+    const target = cleanLinkTarget(match[1]);
+    if (!target) continue;
+    targets.push({
+      target,
+      line: lineNumberAt(markdown, match.index ?? 0),
+    });
+  }
+  return targets;
+}
+
+/**
  * Относительные цели markdown-ссылок документа (без якорей, query и
- * внешних схем). Нужен проверкам «ссылки ведут только на файлы архива»;
- * полный link-check по stage появится в release.mjs вместе с `ops/`.
+ * внешних схем), схлопнутые без учёта каталога документа: `[e](docs/../LICENSE)`
+ * → `LICENSE`. Удобны проверкам шаблонов; link-check по stage работает с
+ * `extractMarkdownLinkTargets`, чтобы разрешать путь от каталога документа.
  *
  * @param {string} markdown
  * @returns {string[]}
  */
 export function extractRelativeMarkdownLinks(markdown) {
   const targets = [];
-  for (const match of markdown.matchAll(LINK_RE)) {
-    const target = normalizeRelativeTarget(match[1]);
-    if (target) targets.push(target);
+  for (const { target } of extractMarkdownLinkTargets(markdown)) {
+    const normalized = collapseRelativePath(target);
+    if (normalized) targets.push(normalized);
   }
   return targets;
 }
