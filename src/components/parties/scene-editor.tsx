@@ -25,6 +25,12 @@ import { SceneCreateDialog } from './scene-create-dialog';
 import { SceneInspector } from './scene-inspector';
 import { ScenesGallery } from './scenes-gallery';
 
+const PANEL_TABS = [
+  ['properties', 'scenes.panelProperties'],
+  ['scene', 'scenes.panelScene'],
+  ['initiative', 'scenes.panelInitiative'],
+] as const;
+
 /**
  * ─── LANDMARK: SCENE EDITOR ───────────────────────────────────────────────
  * Вкладка «Сцены» стола мастера: витрина локаций, полноэкранный просмотр и
@@ -274,6 +280,8 @@ export function SceneEditor({
               variant="outline"
               size="sm"
               onClick={() => setPanelOpen((current) => !current)}
+              aria-expanded={panelOpen}
+              aria-controls="scene-properties-panel"
               data-testid="scene-editor-properties-toggle"
             >
               {t('scenes.panelProperties')}
@@ -346,7 +354,10 @@ export function SceneEditor({
               {t('scenes.saveShortcut')} ·{' '}
               {t('scenes.canvasHint', {
                 size: scene?.grid.size ?? 5,
-                unit: scene?.grid.unit ?? 'ft',
+                unit:
+                  scene?.grid.unit === 'm'
+                    ? t('scenes.unitM')
+                    : t('scenes.unitFt'),
               })}
             </span>
             <span className="tabular-nums">
@@ -388,31 +399,59 @@ export function SceneEditor({
               'fixed top-14 right-0 bottom-0 z-20 w-[340px] shadow-2xl',
             isTabletScreen && !panelOpen && 'hidden',
           )}
+          id="scene-properties-panel"
           data-testid="scene-properties-panel"
         >
-          <div className="border-border flex gap-1 border-b p-2" role="tablist">
-            {(
-              [
-                ['properties', 'scenes.panelProperties'],
-                ['scene', 'scenes.panelScene'],
-                ['initiative', 'scenes.panelInitiative'],
-              ] as const
-            ).map(([value, label]) => (
+          <div
+            className="border-border flex gap-1 border-b p-2"
+            role="tablist"
+            aria-label={t('scenes.panelTabs')}
+          >
+            {PANEL_TABS.map(([value, label], index) => (
               <Button
                 key={value}
+                id={`scene-panel-tab-${value}`}
                 type="button"
                 role="tab"
                 aria-selected={panelTab === value}
+                aria-controls={`scene-panel-${value}`}
+                tabIndex={panelTab === value ? 0 : -1}
                 variant={panelTab === value ? 'secondary' : 'ghost'}
                 size="sm"
                 className="flex-1 text-xs"
                 onClick={() => setPanelTab(value)}
+                onKeyDown={(event) => {
+                  let nextIndex = index;
+                  if (event.key === 'ArrowRight') {
+                    nextIndex = (index + 1) % PANEL_TABS.length;
+                  } else if (event.key === 'ArrowLeft') {
+                    nextIndex =
+                      (index - 1 + PANEL_TABS.length) % PANEL_TABS.length;
+                  } else if (event.key === 'Home') {
+                    nextIndex = 0;
+                  } else if (event.key === 'End') {
+                    nextIndex = PANEL_TABS.length - 1;
+                  } else {
+                    return;
+                  }
+                  event.preventDefault();
+                  const nextValue = PANEL_TABS[nextIndex][0];
+                  setPanelTab(nextValue);
+                  document
+                    .getElementById(`scene-panel-tab-${nextValue}`)
+                    ?.focus();
+                }}
               >
                 {t(label)}
               </Button>
             ))}
           </div>
-          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
+          <div
+            id={`scene-panel-${panelTab}`}
+            role="tabpanel"
+            aria-labelledby={`scene-panel-tab-${panelTab}`}
+            className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3"
+          >
             {panelTab === 'scene' ? (
               <DisplayLinkBox
                 partyId={partyId}

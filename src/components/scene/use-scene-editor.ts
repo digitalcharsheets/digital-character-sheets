@@ -243,6 +243,11 @@ export function useSceneEditorController({
       ) {
         return;
       }
+      if (isTabletScreen && panelOpen) {
+        event.preventDefault();
+        setPanelOpen(false);
+        return;
+      }
       if (tool === 'hand') {
         event.preventDefault();
         setTool('select');
@@ -255,7 +260,7 @@ export function useSceneEditorController({
       window.removeEventListener('keydown', onKeyDown);
       document.body.style.overflow = previousOverflow;
     };
-  }, [backToGallery, editorOpen, tool]);
+  }, [backToGallery, editorOpen, isTabletScreen, panelOpen, tool]);
 
   // Фокус не уходит из полноэкранного редактора в интерфейс под ним.
   useEffect(() => {
@@ -439,9 +444,13 @@ export function useSceneEditorController({
   const pasteClipboard = useCallback(() => {
     if (!scene || clipboardRef.current.length === 0) return;
     const { scene: next, ids } = insertPrimitives(scene, clipboardRef.current);
+    if (!sceneWithinLimits(next)) {
+      toast({ variant: 'destructive', title: t('scenes.actionLimit') });
+      return;
+    }
     mutate(next);
     setSelection({ kind: 'primitive', ids });
-  }, [mutate, scene]);
+  }, [mutate, scene, t, toast]);
 
   const duplicateSelection = useCallback(() => {
     if (!scene || !selection) return;
@@ -454,6 +463,10 @@ export function useSceneEditorController({
       primitiveIds.length > 0 ? duplicatePrimitives(next, primitiveIds) : null;
     if (primitives) next = primitives.scene;
     if (!tokens && !primitives) return;
+    if (!sceneWithinLimits(next)) {
+      toast({ variant: 'destructive', title: t('scenes.actionLimit') });
+      return;
+    }
     mutate(next);
     if (tokens && primitives) {
       setSelection({
@@ -470,7 +483,7 @@ export function useSceneEditorController({
     } else if (primitives) {
       setSelection({ kind: 'primitive', ids: primitives.ids });
     }
-  }, [mutate, scene, selection]);
+  }, [mutate, scene, selection, t, toast]);
 
   const applyBoolean = (kind: 'merge' | 'subtract') => {
     if (!scene) return;

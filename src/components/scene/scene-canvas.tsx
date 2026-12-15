@@ -552,6 +552,7 @@ export function SceneCanvas({
     }
 
     if (tool === 'label') {
+      if (scene.primitives.length >= SCENE_LIMITS.primitivesPerScene) return;
       const primitive = makeLabel(scene.grid, snapped, t('scenes.toolLabel'));
       onChange(addPrimitive(scene, primitive));
       onSelect({ kind: 'primitive', ids: [primitive.id] });
@@ -559,6 +560,7 @@ export function SceneCanvas({
     }
 
     if (tool === 'token') {
+      if (scene.tokens.length >= SCENE_LIMITS.tokensPerScene) return;
       const token = makeToken(scene.grid, snapped, {
         kind: 'enemy',
         label: t('scenes.toolToken'),

@@ -249,4 +249,6 @@ export const ruScenes = {
   'scenes.hpFromSheet': 'HP берётся из листа',
   'scenes.openInitiative': 'Открыть трекер ходов',
   'scenes.opacityValue': '{percent}% непрозрачности',
+  'scenes.panelTabs': 'Вкладки панели сцены',
+  'scenes.actionLimit': 'Действие превысит лимиты сцены.',
 } satisfies Record<string, string>;

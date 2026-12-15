@@ -248,4 +248,6 @@ export const enScenes = {
   'scenes.hpFromSheet': 'HP comes from the sheet',
   'scenes.openInitiative': 'Open turn tracker',
   'scenes.opacityValue': '{percent}% opacity',
+  'scenes.panelTabs': 'Scene panel tabs',
+  'scenes.actionLimit': 'The action would exceed the scene limits.',
 } satisfies Record<string, string>;

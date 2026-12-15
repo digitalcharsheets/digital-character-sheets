@@ -570,6 +570,89 @@ test.describe('редактор сцен', () => {
     },
   );
 
+  test(
+    'desktop: панель 360/340 на всех вкладках и границах',
+    { tag: ['@fast', '@desktop'] },
+    async ({ page, context }) => {
+      const display = getDisplayParty();
+      test.skip(!display, 'нет посеянной сцены (нужен data-dir)');
+
+      await openSceneEditorTab(page, context, display!.id);
+      const toggle = page.getByTestId('scene-editor-properties-toggle');
+      const panel = page.getByTestId('scene-properties-panel');
+
+      for (const width of [1440, 1300, 1024, 768]) {
+        await page.setViewportSize({ width, height: 900 });
+        const expected = width >= 1300 ? 360 : 340;
+        if (width >= 1300) {
+          await expect(toggle).toHaveCount(0);
+          await expect(panel).toBeVisible();
+        } else {
+          await expect(toggle).toHaveAttribute(
+            'aria-controls',
+            'scene-properties-panel',
+          );
+          if (!(await panel.isVisible())) await toggle.click();
+          await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+        }
+        await expect
+          .poll(async () => (await panel.boundingBox())?.width)
+          .toBe(expected);
+
+        for (const [tab, id] of [
+          ['Properties', 'properties'],
+          ['Scene', 'scene'],
+          ['Turns', 'initiative'],
+        ] as const) {
+          await panel.getByRole('tab', { name: tab }).click();
+          await expect(panel.getByRole('tab', { name: tab })).toHaveAttribute(
+            'aria-selected',
+            'true',
+          );
+          await expect(panel.getByRole('tab', { name: tab })).toHaveAttribute(
+            'aria-controls',
+            `scene-panel-${id}`,
+          );
+          await expect(page.locator(`#scene-panel-${id}`)).toHaveAttribute(
+            'role',
+            'tabpanel',
+          );
+          await expect
+            .poll(async () => (await panel.boundingBox())?.width)
+            .toBe(expected);
+          const overflow = await panel.evaluate(
+            (element) => element.scrollWidth > element.clientWidth + 1,
+          );
+          expect(overflow, `панель ${width}px, вкладка ${tab}`).toBe(false);
+          await expectNoHorizontalOverflow(page);
+        }
+      }
+
+      // Стрелки переключают вкладки и переносят фокус; DOM-фокус на панели.
+      await page.setViewportSize({ width: 1440, height: 900 });
+      const propertiesTab = panel.getByRole('tab', { name: 'Properties' });
+      await propertiesTab.click();
+      await propertiesTab.focus();
+      await page.keyboard.press('ArrowRight');
+      await expect(panel.getByRole('tab', { name: 'Scene' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+      await expect(panel.getByRole('tab', { name: 'Scene' })).toBeFocused();
+      await page.keyboard.press('ArrowLeft');
+      await expect(propertiesTab).toHaveAttribute('aria-selected', 'true');
+      await expect(propertiesTab).toBeFocused();
+
+      // В «Ходах» скрытый токен помечен «Hidden», а не «Visible to players».
+      await panel.getByRole('tab', { name: 'Turns' }).click();
+      await page.getByRole('combobox', { name: 'Add a token' }).click();
+      await expect(
+        page.getByRole('option', { name: 'Shaman · Hidden' }),
+      ).toBeVisible();
+      await page.keyboard.press('Escape');
+    },
+  );
+
   for (const [theme, snapshot] of [
     ['dark', 'scene-editor-dark-en.png'],
     ['warm', 'scene-editor-warm-en.png'],

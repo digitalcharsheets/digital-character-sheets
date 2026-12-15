@@ -1,7 +1,11 @@
 import { expect, test } from '@playwright/test';
 
 import { openSceneEditorTab, sceneCanvasTools } from './editor-helpers';
-import { getDisplayParty, screenshotPage } from './helpers';
+import {
+  expectNoHorizontalOverflow,
+  getDisplayParty,
+  screenshotPage,
+} from './helpers';
 
 /**
  * Планшетный кадр редактора (проект `tablet`, 1024×768): сетка 768…1299 px,
@@ -21,12 +25,29 @@ test.describe('редактор сцен (планшет)', () => {
       maxDiffPixelRatio: 0.02,
     });
     // На планшете свойства — выезжающая панель, а не постоянная колонка.
-    await page.getByTestId('scene-editor-properties-toggle').click();
-    await expect(page.getByTestId('scene-properties-panel')).toBeVisible();
+    const toggle = page.getByTestId('scene-editor-properties-toggle');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(toggle).toHaveAttribute(
+      'aria-controls',
+      'scene-properties-panel',
+    );
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    const panel = page.getByTestId('scene-properties-panel');
+    await expect(panel).toBeVisible();
+    await expect.poll(async () => (await panel.boundingBox())?.width).toBe(340);
+    await expectNoHorizontalOverflow(page);
     await screenshotPage(page, 'scene-editor-tablet-panel-en.png', {
       maskAvatar: false,
       maxDiffPixelRatio: 0.02,
     });
+    for (const tab of ['Scene', 'Turns', 'Properties']) {
+      await panel.getByRole('tab', { name: tab }).click();
+      await expect
+        .poll(async () => (await panel.boundingBox())?.width)
+        .toBe(340);
+      await expectNoHorizontalOverflow(page);
+    }
   });
 });
 

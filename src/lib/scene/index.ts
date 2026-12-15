@@ -19,6 +19,7 @@ export * from './errors';
 export * from './save-body';
 export * from './render-model';
 export * from './ops/edit';
+export * from './ops/duplicate';
 export * from './ops/boolean';
 export * from './ops/selection';
 export * from './ops/groups';

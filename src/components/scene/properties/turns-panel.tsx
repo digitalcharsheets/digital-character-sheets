@@ -292,7 +292,7 @@ export function SceneTurnsPanel({
                 {available.map((token) => (
                   <SelectItem key={token.id} value={token.id}>
                     {token.label}
-                    {token.visible ? '' : ` · ${t('scenes.visible')}`}
+                    {token.visible ? '' : ` · ${t('scenes.hiddenToken')}`}
                   </SelectItem>
                 ))}
               </SelectContent>

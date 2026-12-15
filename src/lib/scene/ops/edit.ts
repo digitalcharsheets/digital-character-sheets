@@ -89,7 +89,9 @@ export function makeEllipse(
   role: ScenePrimitiveRole,
 ): SceneShapePrimitive | null {
   const geometry = rectFromPoints(start, end, grid);
-  if (!geometry) return null;
+  // Сервер требует rx/ry >= 0.5 клетки, то есть диаметр от одной клетки:
+  // протяжка 0.5×0.5 проходила редактор, но не сохранялась.
+  if (!geometry || geometry.w < 1 || geometry.h < 1) return null;
   return {
     id: newScenePrimitiveId(),
     kind: 'ellipse',
@@ -961,6 +963,16 @@ export function updateToken(
       if (next.memberId === undefined) delete next.memberId;
       if (next.characterId === undefined) delete next.characterId;
       if (next.manualVitals === undefined) delete next.manualVitals;
+      if (next.opacity !== undefined) {
+        const raw = Number.isFinite(next.opacity)
+          ? next.opacity
+          : SCENE_LIMITS.opacityMax;
+        next.opacity = clamp(
+          raw,
+          SCENE_LIMITS.opacityMin,
+          SCENE_LIMITS.opacityMax,
+        );
+      }
       const size = next.size;
       return {
         ...next,
@@ -1080,8 +1092,9 @@ export function resizePrimitiveInGrid(
   const minY = Math.min(anchorY, target.y);
   const maxX = Math.max(anchorX, target.x);
   const maxY = Math.max(anchorY, target.y);
-  const w = Math.max(SCENE_SNAP, snapCell(maxX - minX));
-  const h = Math.max(SCENE_SNAP, snapCell(maxY - minY));
+  const minExtent = primitive.kind === 'ellipse' ? 1 : SCENE_SNAP;
+  const w = Math.max(minExtent, snapCell(maxX - minX));
+  const h = Math.max(minExtent, snapCell(maxY - minY));
   const x = clamp(snapCell(minX), 0, scene.grid.cols - w);
   const y = clamp(snapCell(minY), 0, scene.grid.rows - h);
 
@@ -1101,76 +1114,4 @@ export function resizePrimitiveInGrid(
         }
       : item,
   );
-}
-
-/** Вставить копии примитивов из буфера, выдав им новые ids. */
-export interface DuplicatedTokens {
-  scene: SceneRecord;
-  ids: string[];
-}
-
-/** Дублировать токены со сдвигом (игроки/враги на поле). */
-export function duplicateTokens(
-  scene: SceneRecord,
-  ids: string[],
-  offset = SCENE_SNAP,
-): DuplicatedTokens {
-  const selected = scene.tokens.filter((token) => ids.includes(token.id));
-  if (selected.length === 0) return { scene, ids: [] };
-  const copies = selected.map((token) => ({
-    ...token,
-    id: newSceneTokenId(),
-    x: clamp(snapCell(token.x + offset), 0, scene.grid.cols - token.size),
-    y: clamp(snapCell(token.y + offset), 0, scene.grid.rows - token.size),
-  }));
-  return {
-    scene: { ...scene, tokens: [...scene.tokens, ...copies] },
-    ids: copies.map((token) => token.id),
-  };
-}
-
-export function insertPrimitives(
-  scene: SceneRecord,
-  primitives: ScenePrimitive[],
-): DuplicatedPrimitives {
-  const copies = primitives.map((primitive) => ({
-    ...structuredClone(primitive),
-    id: newScenePrimitiveId(),
-  })) as ScenePrimitive[];
-  if (copies.length === 0) return { scene, ids: [] };
-  return {
-    scene: { ...scene, primitives: [...scene.primitives, ...copies] },
-    ids: copies.map((primitive) => primitive.id),
-  };
-}
-
-export interface DuplicatedPrimitives {
-  scene: SceneRecord;
-  ids: string[];
-}
-
-/** Дублировать набор фигур со сдвигом на полклетки; ids — новые. */
-export function duplicatePrimitives(
-  scene: SceneRecord,
-  ids: string[],
-  offset = SCENE_SNAP,
-): DuplicatedPrimitives {
-  const selected = scene.primitives.filter((primitive) =>
-    ids.includes(primitive.id),
-  );
-  if (selected.length === 0) return { scene, ids: [] };
-  const copies = selected.map((primitive) => {
-    const copy = {
-      ...translatePrimitive(primitive, offset, offset),
-      id: newScenePrimitiveId(),
-    } as ScenePrimitive;
-    return copy;
-  });
-  return {
-    scene: {
-      ...scene,
-      primitives: [...scene.primitives, ...copies],
-    },
-    ids: copies.map((primitive) => primitive.id),
-  };
 }
