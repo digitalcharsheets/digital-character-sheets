@@ -70,6 +70,7 @@
     "check:build-id": "node scripts/check-build-id.mjs",
     "test:dev": "node scripts/dev-smoke.mjs",
     "test:stand": "node scripts/stand-smoke.mjs",
+    "test:lan": "node scripts/lan-login.mjs",
     "trash": "node scripts/trash.mjs",
     "verify": "bash scripts/predeploy.sh",
     "release": "node scripts/release.mjs",
