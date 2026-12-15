@@ -653,6 +653,45 @@ test.describe('редактор сцен', () => {
     },
   );
 
+  test(
+    'desktop: меню и вкладки редактора на русском',
+    { tag: ['@desktop'] },
+    async ({ page, context }) => {
+      const display = getDisplayParty();
+      test.skip(!display, 'нет посеянной сцены (нужен data-dir)');
+
+      await prepare(context, { account: 'display', language: 'ru' });
+      await openApp(page, `/tables/${display!.id}?tab=scenes`);
+      await expect(page.getByTestId('scene-editor')).toBeVisible();
+      await page.getByTestId('scene-gallery-edit').first().click();
+      await expect(page.getByTestId('scene-canvas')).toBeVisible();
+
+      const tokenBox = await page
+        .locator('[data-token-id]')
+        .first()
+        .boundingBox();
+      expect(tokenBox).not.toBeNull();
+      await page.mouse.click(
+        tokenBox!.x + tokenBox!.width / 2,
+        tokenBox!.y + tokenBox!.height / 2,
+        { button: 'right' },
+      );
+      const menu = page.getByTestId('scene-context-menu');
+      await expect(menu).toBeVisible();
+      await expect(menu).toHaveAttribute('aria-label', 'Действия со сценой');
+      await expect(
+        menu.getByRole('menuitem', { name: 'Дублировать' }),
+      ).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(menu).toHaveCount(0);
+
+      const panel = page.getByTestId('scene-properties-panel');
+      await expect(panel.getByRole('tab', { name: 'Свойства' })).toBeVisible();
+      await expect(panel.getByRole('tab', { name: 'Сцена' })).toBeVisible();
+      await expect(panel.getByRole('tab', { name: 'Ходы' })).toBeVisible();
+    },
+  );
+
   for (const [theme, snapshot] of [
     ['dark', 'scene-editor-dark-en.png'],
     ['warm', 'scene-editor-warm-en.png'],
