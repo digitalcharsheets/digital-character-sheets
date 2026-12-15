@@ -26,7 +26,7 @@ gate. None of them touch your real `./data` directory.
 | Benchmarks | Vitest bench | `tests/bench/*.bench.ts` | no | — |
 | Dev / stand smoke | Node + Chromium | `scripts/dev-smoke.mjs`, `scripts/stand-smoke.mjs` | no | — |
 | LAN login e2e | Node + Playwright Chromium | `scripts/lan-login.mjs` against a throwaway production server on the LAN IP | no | ~35 s |
-| Portable kits (L1) | Node + OS matrix (`.github/workflows/portable.yml`) | `scripts/kit-smoke.mjs` against the unpacked kit through its own `runtime/node` on `ubuntu-latest`, `windows-latest`, `macos-latest` | no (separate workflow) | — |
+| Portable kits (L1) | Node + OS matrix (`.github/workflows/portable.yml`) | `scripts/kit-smoke.mjs` against the unpacked kit through its own `runtime/node` on `ubuntu-latest`, `windows-latest`, `macos-15` (arm64) | no (separate workflow) | — |
 | Backup, release and archive links | Vitest, Node, temporary data dirs and real `tar` | `tests/unit/dcs-backup-script.test.ts`, `tests/unit/release-*.test.ts` (archive docs, link-check, unit, start preflight), `tests/unit/ci-portable.test.ts` (kits workflow and download docs) | yes | part of the host unit run |
 | Launcher | Vitest, Node, temporary dirs and fake health/process seams | `tests/unit/launcher*.test.ts` (data-dir, port, IP, credentials, flags, quiet log) | yes | part of the host unit run |
 
@@ -1254,7 +1254,9 @@ workflow, `.github/workflows/portable.yml`.
   `.cache/runtime` and is restored by `actions/cache` keyed on
   `scripts/runtime.json`.
 - **`smoke`** (`needs: build`, matrix `include`): `ubuntu-latest` →
-  `linux-x64`, `windows-latest` → `win-x64`, `macos-latest` → `mac-arm64`.
+  `linux-x64`, `windows-latest` → `win-x64`, `macos-15` → `mac-arm64` (Apple Silicon).
+  `macos-15` выбран явно: `macos-latest` (macOS 26) в этом репозитории долго
+  стоял в очереди mac-раннеров; при желании замените обратно после проверки.
   Each leg downloads `portable-kits`, unpacks **its own** kit (`tar -xzf` for
   Linux, `unzip` for macOS, `Expand-Archive` in PowerShell for Windows), checks
   that the kit runtime is present and executable (Linux/macOS), and runs the

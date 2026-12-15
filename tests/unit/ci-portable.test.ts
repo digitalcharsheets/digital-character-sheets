@@ -36,9 +36,9 @@ function jobBlock(workflow: string, job: string): string {
 
 /** Пары `os`/`target` из matrix.include smoke-джобы. */
 function matrixLegs(smoke: string): string[] {
-  return [...smoke.matchAll(/- os: ([a-z-]+)\n\s+target: ([a-z0-9-]+)/g)].map(
-    (match) => `${match[1]}/${match[2]}`,
-  );
+  return [
+    ...smoke.matchAll(/- os: ([a-z0-9-]+)\n\s+target: ([a-z0-9-]+)/g),
+  ].map((match) => `${match[1]}/${match[2]}`);
 }
 
 /** Окно текста вокруг слова: смысл проверяем рядом с упоминанием. */
@@ -128,7 +128,7 @@ describe('portable.yml: job smoke гоняет каждый комплект н�
     expect(matrixLegs(smoke)).toEqual([
       'ubuntu-latest/linux-x64',
       'windows-latest/win-x64',
-      'macos-latest/mac-arm64',
+      'macos-15/mac-arm64',
     ]);
   });
 
@@ -321,7 +321,7 @@ describe('docs/testing.md: kit-smoke, CI-матрица и локальный з
       'scripts/kit-smoke.mjs',
       'ubuntu-latest',
       'windows-latest',
-      'macos-latest',
+      'macos-15',
       'linux-x64',
       'win-x64',
       'mac-arm64',
