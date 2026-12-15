@@ -891,7 +891,9 @@ quarantine is the persistent copy an operator can inspect.
 `GET /api/characters`, `GET /api/characters/<id>`, and a `PUT` whose current
 file cannot be parsed all use this path. Archiving, trashing and deleting leave
 the quarantined copies untouched (they live outside `users/` and do not count
-toward the account quota).
+toward the account quota). The daily sweep removes copies older than 90 days
+(by `mtime`) and drops empty group directories; `report.jsonl` is kept as the
+history and is not pruned.
 
 ## Backup and restore
 

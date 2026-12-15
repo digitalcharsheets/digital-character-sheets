@@ -1,3 +1,4 @@
+import type { Dirent } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
@@ -138,4 +139,67 @@ export function quarantineBrokenCharacter(
     reason,
     report: { uid: userId, id: characterId },
   });
+}
+
+/**
+ * Срок хранения копий карантина. Копия — диагностическое доказательство, а не
+ * данные пользователя, поэтому она не должна копиться вечно; отчёт
+ * `report.jsonl` живёт отдельно и чисткой не затрагивается.
+ */
+const QUARANTINE_RETENTION_DAYS = 90;
+const QUARANTINE_RETENTION_MS = QUARANTINE_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+
+export interface QuarantineCleanupReport {
+  removed: number;
+  errors: string[];
+}
+
+async function listDirectory(dir: string): Promise<Dirent[]> {
+  try {
+    return await fs.readdir(dir, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Удалить копии карантина старше срока. Возраст считается по mtime файла:
+ * имя содержит метку копии, но mtime переживает переименование и не требует
+ * разбора имени. Каталоги групп (uid или `parties`) и `report.jsonl` в корне
+ * не трогаем; опустевший каталог группы убираем, чтобы не копить пустые uid.
+ */
+export async function pruneExpiredQuarantine(
+  nowMs: number = Date.now(),
+): Promise<QuarantineCleanupReport> {
+  const report: QuarantineCleanupReport = { removed: 0, errors: [] };
+  const cutoff = nowMs - QUARANTINE_RETENTION_MS;
+
+  for (const group of await listDirectory(getQuarantineDir())) {
+    if (!group.isDirectory()) continue;
+
+    const groupDir = path.join(getQuarantineDir(), group.name);
+    for (const entry of await listDirectory(groupDir)) {
+      if (!entry.isFile()) continue;
+
+      const file = path.join(groupDir, entry.name);
+      try {
+        const stat = await fs.stat(file);
+        if (stat.mtimeMs > cutoff) continue;
+        await fs.unlink(file);
+        report.removed += 1;
+      } catch (error) {
+        report.errors.push(
+          `${group.name}/${entry.name}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
+
+    try {
+      if ((await fs.readdir(groupDir)).length === 0) await fs.rmdir(groupDir);
+    } catch {
+      // Не пуст или уже удалён: следующий такт попробует снова.
+    }
+  }
+
+  return report;
 }

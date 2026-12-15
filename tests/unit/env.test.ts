@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { EnvConfigError, parseRuntimeEnv } from '@/lib/env';
+import { EnvConfigError, getMemoryWarnBytes, parseRuntimeEnv } from '@/lib/env';
 
 /**
  * ─── LANDMARK: RUNTIME ENV ──────────────────────────────────────────────────
@@ -19,6 +19,7 @@ describe('runtime env', () => {
     const env = parseRuntimeEnv({
       DCS_DATA_DIR: '/var/lib/dcs',
       DCS_HISTORY_MAX_BYTES: '1048576',
+      DCS_MEMORY_WARN_BYTES: '536870912',
       DCS_COOKIE_SECURE: '1',
       DCS_PUBLIC_URL: 'https://dcs.example.org',
       DCS_ADMIN_USERNAME: 'admin',
@@ -44,6 +45,22 @@ describe('runtime env', () => {
     expect(env.DCS_DATA_DIR).toBeUndefined();
     expect(env.DCS_HISTORY_MAX_BYTES).toBeUndefined();
     expect(env.DCS_COOKIE_SECURE).toBeUndefined();
+  });
+
+  it('падает на нечисловом пороге watchdog памяти', () => {
+    expect(() => parseRuntimeEnv({ DCS_MEMORY_WARN_BYTES: '512MB' })).toThrow(
+      EnvConfigError,
+    );
+    expect(() => parseRuntimeEnv({ DCS_MEMORY_WARN_BYTES: '0' })).toThrow(
+      EnvConfigError,
+    );
+  });
+
+  it('порог watchdog по умолчанию 512 MiB', () => {
+    expect(getMemoryWarnBytes({})).toBe(512 * 1024 * 1024);
+    expect(getMemoryWarnBytes({ DCS_MEMORY_WARN_BYTES: '1048576' })).toBe(
+      1048576,
+    );
   });
 
   it('падает на нечисловом лимите истории', () => {

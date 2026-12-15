@@ -1,0 +1,35 @@
+# systemd unit template for the production checkout.
+#
+# Copy to /etc/systemd/system/dcs-prod.service, adjust the paths, the service
+# user and the numbers to the instance, then:
+#   systemctl daemon-reload && systemctl enable --now dcs-prod
+#
+# Memory values are an example for a small instance. Keep
+# --max-old-space-size below MemoryMax so V8 collects before the cgroup kills
+# the process; the application watchdog only logs and never restarts.
+
+[Unit]
+Description=Digital Character Sheets
+After=network.target
+
+[Service]
+Type=simple
+User=dcs
+Group=dcs
+WorkingDirectory=/opt/dcs/current
+Environment=NODE_ENV=production
+Environment=PORT=3000
+Environment=HOSTNAME=127.0.0.1
+Environment=NODE_OPTIONS=--max-old-space-size=640
+Environment=DCS_MEMORY_WARN_BYTES=536870912
+# Adjust or remove: data and instance config usually live outside the checkout.
+# Environment=DCS_DATA_DIR=/var/lib/dcs
+EnvironmentFile=-/opt/dcs/current/.env.local
+ExecStart=/usr/bin/node scripts/start.mjs
+Restart=always
+RestartSec=3
+MemoryHigh=768M
+MemoryMax=1G
+
+[Install]
+WantedBy=multi-user.target

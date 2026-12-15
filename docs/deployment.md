@@ -208,6 +208,7 @@ of silently falling back to a default. Start from
 | `DCS_BUILD_DATE` | unset | Build date shown in the version tooltip (`null` when unset). |
 | `DCS_SESSION_SECRET` | `<data-dir>/.session-secret` | HMAC key for session cookies. Set explicitly if several instances/processes share one data dir or if the data dir is ephemeral. |
 | `DCS_HISTORY_MAX_BYTES` | `2097152` (2 MiB) | Per-sheet history limit, clamped to 64 KiB … 64 MiB. Older revisions are dropped with a truncation marker. |
+| `DCS_MEMORY_WARN_BYTES` | `536870912` (512 MiB) | Process RSS threshold for the memory watchdog. When RSS is above it, the app logs `[dcs] memory: rss=…` every 5 minutes, at most once per 15 minutes. It never restarts or blocks anything; the real limit is the supervisor's (see [Memory and the process ceiling](#memory-and-the-process-ceiling)). |
 | `DCS_TOTP_KEY` | `<data-dir>/.totp-key` | 32 random bytes, base64 (`openssl rand -base64 32`). Encrypts TOTP secrets and keys the backup-code hashes. When unset, a key is generated once into `<data-dir>/.totp-key` (0600), so TOTP works out of the box; that file is part of the data-directory backup. Set the variable to keep the key separate from the data. Losing/changing it makes existing TOTP secrets unreadable — affected users need a recovery phrase, a backup code, or an administrator password reset (all of which disable TOTP). |
 | `DCS_INVITE_KEY` | none (derived from the session secret) | 32 random bytes, base64 (`openssl rand -base64 32`). HMAC key for party invite codes and the base for the TV display-link key (`display:key` domain); `data:upgrade` accepts the same key as `--invite-key` to re-derive stored invite/display records. When unset, both are derived from `DCS_SESSION_SECRET`/`.session-secret` with domain separation, so no extra file is needed; set it explicitly to rotate invites and display links independently of sessions. Changing it invalidates outstanding invite codes and makes existing display links non-reproducible (`stale`: they still resolve by hash until reissued or revoked; members already in a party keep access). **Risk of the fallback:** a copy of the data directory (backup, sync, stolen disk) contains `.session-secret`, so the derived invite key travels with it and an attacker can brute-force 8-character invite codes offline; on a multi-user instance set `DCS_INVITE_KEY` explicitly and keep it outside the data directory. |
 | `DCS_COOKIE_SECURE` | unset | `1` forces the `Secure` flag on the session cookie. It is already on by default in production; this variable is a compatible way to enable it in development. |
@@ -746,6 +747,48 @@ maintenance, so the first letter never sees an old-version profile.
   and do not wait for each other.
 - `DCS_SESSION_SECRET` is only needed if the data dir is ephemeral or you
   migrate it; with one process the generated `.session-secret` is enough.
+
+## Memory and the process ceiling
+
+The application does not enforce a memory limit itself and never tries to
+GC or restart on its own. It bounds the caches it owns and logs when RSS
+crosses `DCS_MEMORY_WARN_BYTES` (default 512 MiB, checked every 5 minutes,
+one warning per 15 minutes):
+
+```text
+[dcs] memory: rss=612MiB heapUsed=214MiB threshold=512MiB
+```
+
+The line is a signal, not a brake. The ceiling comes from the supervisor, for
+example the systemd template
+[`scripts/deploy/dcs-prod.service`](../scripts/deploy/dcs-prod.service):
+
+```ini
+Environment=NODE_OPTIONS=--max-old-space-size=640
+MemoryHigh=768M
+MemoryMax=1G
+Restart=always
+```
+
+Adjust paths, the service user and the numbers to the instance. Keep
+`--max-old-space-size` below `MemoryMax` so V8 collects garbage before the
+cgroup kills the process. In a container set `--memory=1g` and the same
+`NODE_OPTIONS` inside it.
+
+When `MemoryMax` is reached the kernel sends `SIGKILL`; systemd restarts the
+service. Sheet writes use a temporary file and a rename, so an in-flight save
+may be lost but a sheet file cannot be left half-written. After such a restart
+check the journal for `[dcs] memory:` lines, inspect `.quarantine/` and compare
+the RSS with the cache counters from `/api/health` (read cache 512, list cache
+64): if the caches sit at their maxima the limit is simply too small for the
+working set; if RSS keeps rising while the counters stay low, look for a
+regression and report it with the log line.
+
+Bounded in process: read cache (512 entries, TTL 5 min), character list cache
+(64, TTL 60 s), rate-limit buckets (10 000 keys plus one overflow bucket),
+sessions, 2FA challenges and email OTP codes (10 000 each), email tokens
+(2 000), share records (10 000) and the write-order guard (8 pages per sheet).
+Everything else that grows is on disk and handled by the daily sweep.
 
 ## API documentation
 

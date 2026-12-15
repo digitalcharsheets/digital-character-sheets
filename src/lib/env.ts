@@ -32,6 +32,13 @@ const optionalPositiveInteger = z.preprocess(
   z.coerce.number().int().positive().optional(),
 );
 
+/**
+ * Порог watchdog'а памяти по умолчанию. Он только логирует: жёсткий предел
+ * задаёт cgroup/systemd, а не приложение — при OOM-kill процесс перезапускает
+ * супервизор.
+ */
+const MEMORY_WARN_BYTES_DEFAULT = 512 * 1024 * 1024;
+
 const gitCommit = optionalString.refine(
   (value) => value === undefined || /^[0-9a-f]{7,64}$/i.test(value),
   'DCS_GIT_COMMIT: ожидается hex-коммит длиной 7–64 символа',
@@ -77,6 +84,7 @@ export const runtimeEnvSchema = z
     DCS_COOKIE_SECURE: optionalFlag,
     DCS_COOKIE_INSECURE: optionalFlag,
     DCS_HISTORY_MAX_BYTES: optionalPositiveInteger,
+    DCS_MEMORY_WARN_BYTES: optionalPositiveInteger,
     DCS_PUBLIC_URL: publicUrl,
     DCS_ADMIN_USERNAME: optionalString,
     DCS_GIT_COMMIT: gitCommit,
@@ -132,4 +140,18 @@ export function validateRuntimeEnv(
   source: RuntimeEnvSource = process.env,
 ): void {
   parseRuntimeEnv(source);
+}
+
+/**
+ * Порог watchdog'а памяти. Разбираем только одну переменную: watchdog не
+ * должен зависеть от того, вызывали ли `validateRuntimeEnv` в этом процессе
+ * (тесты и CLI-скрипты), а опечатка всё равно ловится на старте сервера.
+ */
+export function getMemoryWarnBytes(
+  source: RuntimeEnvSource = process.env,
+): number {
+  return (
+    parseRuntimeEnv({ DCS_MEMORY_WARN_BYTES: source.DCS_MEMORY_WARN_BYTES })
+      .DCS_MEMORY_WARN_BYTES ?? MEMORY_WARN_BYTES_DEFAULT
+  );
 }

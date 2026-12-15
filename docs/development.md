@@ -270,8 +270,9 @@ before starting). Environment overrides: `DCS_PORT`, `DCS_HOST`,
 the default is `<checkout>\data`).
 
 The script is development-only: production stays on Linux with
-[`scripts/dcs-prod.sh`](../scripts/dcs-prod.sh) and its systemd unit, see
-[deployment.md](deployment.md).
+[`scripts/dcs-prod.sh`](../scripts/dcs-prod.sh) and its systemd unit
+([`scripts/deploy/dcs-prod.service`](../scripts/deploy/dcs-prod.service)),
+see [deployment.md](deployment.md).
 
 ### Dead code
 

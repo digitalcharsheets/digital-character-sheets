@@ -11,8 +11,9 @@
  * Подробности и отчёт — в `src/lib/startup.ts`. На Edge-рантайме (если он
  * когда-нибудь понадобится) файловых операций нет, поэтому шаг пропускается.
  *
- * Здесь же — суточный таймер очистки корзины: без него просроченные копии
- * удалялись только на старте и при открытии архива, а политика обещает
+ * Здесь же — суточный таймер обслуживания: корзина, просроченные инвайты
+ * столов, журнал согласий, почтовые токены/файлы и старые копии карантина.
+ * Без него часть уборок случалась бы только на старте, а политика обещает
  * уничтожение в срок (14 дней корзины, не более 30 дней на уничтожение).
  */
 export async function register(): Promise<void> {
@@ -51,11 +52,16 @@ export async function register(): Promise<void> {
   const { startMailWorker } = await import('./lib/mail/worker');
   startMailWorker();
 
+  // Watchdog только пишет в лог: жёсткий предел памяти — забота супервизора
+  // (cgroup/systemd), а не приложения.
+  const { startMemoryWatchdog } = await import('./lib/memory-watchdog');
+  startMemoryWatchdog();
+
   scheduleMaintenanceSweep();
 }
 
 /** Раз в сутки: сроки хранения не должны зависеть от рестартов и визитов. */
-const TRASH_SWEEP_INTERVAL_MS = 24 * 60 * 60 * 1000;
+const MAINTENANCE_SWEEP_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 function scheduleMaintenanceSweep(): void {
   const sweep = () => {
@@ -83,9 +89,41 @@ function scheduleMaintenanceSweep(): void {
       .catch((error) => {
         console.error('[dcs] чистка почтового каталога не удалась', error);
       });
+    // Истёкший инвайт стола на старте уже снимается, но процесс живёт
+    // месяцами: без суточного такта он оставался бы в party.json до рестарта.
+    void import('./lib/parties/sweep')
+      .then(({ sweepPartyRecords }) => sweepPartyRecords())
+      .then((report) => {
+        if (report.expiredInvites > 0) {
+          console.info(
+            `[dcs] столы: снято истёкших инвайтов — ${report.expiredInvites}`,
+          );
+        }
+        for (const issue of report.issues) {
+          console.warn(`[dcs] столы: ${issue}`);
+        }
+      })
+      .catch((error) => {
+        console.error('[dcs] чистка инвайтов столов не удалась', error);
+      });
+    // Копии битых файлов — диагностика, а не вечное хранилище; report.jsonl
+    // остаётся историей, удаляются только старые копии.
+    void import('./lib/character-quarantine')
+      .then((module) => module.pruneExpiredQuarantine())
+      .then((report) => {
+        if (report.removed > 0) {
+          console.info(`[dcs] карантин: удалено копий — ${report.removed}`);
+        }
+        for (const issue of report.errors) {
+          console.warn(`[dcs] карантин: ${issue}`);
+        }
+      })
+      .catch((error) => {
+        console.error('[dcs] чистка карантина не удалась', error);
+      });
   };
 
-  const timer = setInterval(sweep, TRASH_SWEEP_INTERVAL_MS);
+  const timer = setInterval(sweep, MAINTENANCE_SWEEP_INTERVAL_MS);
   // Таймер не должен держать процесс живым в тестах и CLI-скриптах.
   if (typeof timer.unref === 'function') timer.unref();
 }
