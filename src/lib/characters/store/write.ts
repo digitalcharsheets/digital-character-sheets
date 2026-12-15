@@ -1,5 +1,6 @@
 import fs from 'fs/promises';
 
+import { getCharacterModule } from '@/games/character-system';
 import { RevisionMismatchError } from '@/lib/character-conflict';
 import { applyCharacterDerive } from '@/lib/character-derive';
 import {
@@ -278,9 +279,11 @@ export async function updateCharacterOnServer(
 
       // Считаем diff до добавления userId владельца: служебные поля в историю не
       // попадают, а сравнение идёт по содержанию листа.
+      const historyConfig = getCharacterModule(character)?.history;
       const diff = diffCharacterRecords(
         character as unknown as Record<string, unknown>,
         derived as unknown as Record<string, unknown>,
+        { itemLabelFields: historyConfig?.itemLabelFields },
       );
 
       // Привязка к владельцу. Поле не входит в тип Character (это метаданные,

@@ -108,6 +108,34 @@ describe('history recording', () => {
     expect(afterStale.revisions).toHaveLength(2);
   });
 
+  it('подписывает добавленную запись журнала опыта DH2 текстом игрока', async () => {
+    const dh2 = makeCharacter('dh2', { id: 'dh2-history' }) as Character;
+    await saveCharacterToServer(uid, dh2);
+    const award = {
+      id: 'award:1797275266372',
+      kind: 'award',
+      ref: 'Конец партии',
+      cost: 100,
+      createdAt: '2026-12-14T19:07:46.000Z',
+    };
+
+    await updateCharacterOnServer(uid, dh2.id, {
+      experience: 100,
+      experienceLog: [award],
+    });
+
+    const read = await readHistory(uid, dh2.id);
+    const last = read.revisions[read.revisions.length - 1];
+    expect(last.changes).toContainEqual(
+      expect.objectContaining({
+        kind: 'added',
+        path: 'experienceLog',
+        key: award.id,
+        label: 'Конец партии',
+      }),
+    );
+  });
+
   it('удаляет историю вместе с листом', async () => {
     const file = getHistoryFile(uid, CHARACTER_ID);
     expect(file).not.toBeNull();

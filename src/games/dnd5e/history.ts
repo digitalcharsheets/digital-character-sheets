@@ -140,7 +140,7 @@ export const dnd5eHistory: GameHistoryConfig = {
     'attacks.damageType': 'dnd.damageType',
     multiclasses: 'dnd.multiclass',
   },
-  itemLabelFields: ['name', 'title', 'description'],
+  itemLabelFields: ['name', 'title', 'description', 'label'],
   tokens: {
     yes: 'dnd.historyYes',
     no: 'dnd.historyNo',

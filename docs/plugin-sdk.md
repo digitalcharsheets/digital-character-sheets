@@ -583,7 +583,8 @@ Rules:
   `tests/unit/parties-party-summary.test.ts`.
 - `ui` is not set on the module object anymore — slots live in `ui.ts`.
 - `history` (SDK 1.1, optional) — `labels` (`path → i18n key`), `collections`
-  (array path → title key), `itemLabelFields`, `valueLabels` (code → key), an
+  (array path → title key), `itemLabelFields` (item fields used as the history
+  label and when rendering an object value), `valueLabels` (code → key), an
   optional `formatValue(path, value, t)` for values that need a parser (arrays
   of ids, nested objects, enums) and `tokens` (yes/no, quest/item status keys).
   All keys must live in the module dictionary; shared sheet/quest fields may

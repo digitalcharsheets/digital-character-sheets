@@ -75,7 +75,9 @@ response also carries `totalSessions`, `totalRevisions` and storage info
 
 The page is owner-only. Labels come from the edition plugin
 (`GameHistoryConfig.labels` / `collections`); unknown fields fall back to a
-humanised path. Values are localised by the plugin too (`valueLabels`,
+humanised path. Keyed collection elements take their label from the plugin's
+`itemLabelFields`, so a field such as the DH2 experience-log note is shown
+instead of the element id. Values are localised by the plugin too (`valueLabels`,
 `formatValue` and `tokens`): gender codes, home worlds, aptitudes, divination
 ids and starting choices are shown as text; booleans and quest/item statuses
 use tokens with plugin keys; arrays are joined and `null` becomes a dash.

@@ -246,7 +246,8 @@ export const dh2History: GameHistoryConfig = {
       unspecified: 'dh2.genderUnspecified',
     },
   },
-  itemLabelFields: ['name', 'title', 'description'],
+  // Текст записи журнала опыта лежит в `ref`, а не в `label`.
+  itemLabelFields: ['name', 'title', 'description', 'ref'],
   tokens: {
     yes: 'dh2.historyYes',
     no: 'dh2.historyNo',

@@ -285,7 +285,7 @@ export const dh1History: GameHistoryConfig = {
       unspecified: 'dh1.genderUnspecified',
     },
   },
-  itemLabelFields: ['name', 'title', 'description'],
+  itemLabelFields: ['name', 'title', 'description', 'label'],
   tokens: {
     yes: 'dh1.historyYes',
     no: 'dh1.historyNo',

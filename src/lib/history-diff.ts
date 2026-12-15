@@ -33,6 +33,11 @@ export interface CharacterDiff {
 export interface DiffOptions {
   maxChanges?: number;
   maxValueChars?: number;
+  /**
+   * Поля элемента коллекции, из которых берётся подпись в истории. Плагин
+   * объявляет их в `history.itemLabelFields`.
+   */
+  itemLabelFields?: readonly string[];
 }
 
 /**
@@ -108,10 +113,18 @@ interface KeyedItem {
 }
 
 const KEY_FIELDS = ['id', 'key', 'name', 'title', 'label', 'class'] as const;
-const LABEL_FIELDS = ['name', 'title', 'description', 'label'] as const;
+const DEFAULT_ITEM_LABEL_FIELDS = [
+  'name',
+  'title',
+  'description',
+  'label',
+] as const;
 
-function labelOf(item: Record<string, unknown>): string | undefined {
-  for (const field of LABEL_FIELDS) {
+function labelOf(
+  item: Record<string, unknown>,
+  fields: readonly string[],
+): string | undefined {
+  for (const field of fields) {
     const value = item[field];
     if (typeof value === 'string' && value.trim() !== '') {
       return value.length > 80 ? value.slice(0, 80) : value;
@@ -121,7 +134,10 @@ function labelOf(item: Record<string, unknown>): string | undefined {
 }
 
 /** Стабильный ключ элемента массива; `null`, если ключа нет или он не уникален. */
-function keyedItems(array: readonly unknown[]): KeyedItem[] | null {
+function keyedItems(
+  array: readonly unknown[],
+  labelFields: readonly string[],
+): KeyedItem[] | null {
   const result: KeyedItem[] = [];
   const seen = new Set<string>();
 
@@ -141,7 +157,7 @@ function keyedItems(array: readonly unknown[]): KeyedItem[] | null {
     }
     if (key === undefined || seen.has(key)) return null;
     seen.add(key);
-    result.push({ key, label: labelOf(item), item });
+    result.push({ key, label: labelOf(item, labelFields), item });
   }
 
   return result;
@@ -172,6 +188,7 @@ function diffObject(
   after: Record<string, unknown>,
   changes: HistoryChange[],
   maxChars: number,
+  labelFields: readonly string[],
 ): void {
   const keys = Array.from(
     new Set([...Object.keys(before), ...Object.keys(after)]),
@@ -201,7 +218,7 @@ function diffObject(
       continue;
     }
 
-    diffValue(path, before[key], after[key], changes, maxChars);
+    diffValue(path, before[key], after[key], changes, maxChars, labelFields);
   }
 }
 
@@ -211,16 +228,17 @@ function diffValue(
   after: unknown,
   changes: HistoryChange[],
   maxChars: number,
+  labelFields: readonly string[],
 ): void {
   if (deepEqual(before, after)) return;
 
   if (isPlainObject(before) && isPlainObject(after)) {
-    diffObject(path, before, after, changes, maxChars);
+    diffObject(path, before, after, changes, maxChars, labelFields);
     return;
   }
 
   if (Array.isArray(before) && Array.isArray(after)) {
-    diffArray(path, before, after, changes, maxChars);
+    diffArray(path, before, after, changes, maxChars, labelFields);
     return;
   }
 
@@ -404,11 +422,12 @@ function diffArray(
   after: readonly unknown[],
   changes: HistoryChange[],
   maxChars: number,
+  labelFields: readonly string[],
 ): void {
   if (before.length === 0 && after.length === 0) return;
 
-  const beforeKeyed = keyedItems(before);
-  const afterKeyed = keyedItems(after);
+  const beforeKeyed = keyedItems(before, labelFields);
+  const afterKeyed = keyedItems(after, labelFields);
 
   if (before.length === 0 && afterKeyed) {
     for (const item of afterKeyed) {
@@ -522,7 +541,8 @@ export function diffCharacterRecords(
   );
 
   const changes: HistoryChange[] = [];
-  diffObject('', before, after, changes, maxChars);
+  const labelFields = options.itemLabelFields ?? DEFAULT_ITEM_LABEL_FIELDS;
+  diffObject('', before, after, changes, maxChars, labelFields);
   if (changes.length === 0) return null;
 
   const summary = summarize(changes);
