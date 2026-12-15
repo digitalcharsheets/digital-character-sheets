@@ -778,8 +778,8 @@ old one. Data and config stay outside the application folder (unless you chose
 ### Size, permissions and OS prompts
 
 - **Size:** the Node archive (L0) is about 19–21 MiB. A kit adds the pinned
-  Node.js runtime: in the 0.49.0 build the kits are 54–62 MiB archived and
-  170–204 MiB unpacked. The release budget is at most 80 MB per kit archive
+  Node.js runtime: in the 0.50.0 build the kits are 54–62 MiB archived and
+  about 170–210 MiB unpacked. The release budget is at most 80 MB per kit archive
   and at most 300 MB unpacked; allow for that much free disk space. The build
   prints the actual archive sizes; the unpacked payload itself is the same as
   L0.

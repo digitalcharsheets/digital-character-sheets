@@ -26,6 +26,71 @@ the scene fixes it announced were not actually applied; they are corrected in
 0.42.3.
 
 
+## [0.50.0] - 2026-12-15
+
+Self-hosted LAN release: the app can be run as a trusted-network instance
+without a public HTTPS deployment, and shipped as self-contained L0/L1
+archives. Public HTTPS deployments and the 0.49.0 data baseline are unchanged.
+
+### Added
+
+- **LAN mode (`DCS_LAN=1`, `DCS_EDGE=local|proxy`).** Explicit opt-in to serve
+  plain HTTP in a trusted network: cookies lose `Secure`/`__Host-`, the local
+  edge takes the client IP from the socket and ignores `X-Forwarded-For`, and
+  startup logs one `lan_mode` warning. `DCS_COOKIE_SECURE=1` with `DCS_LAN=1`
+  fails before start; the public HTTPS checklist is unchanged.
+- **LAN operator guide and private instance preset.** `docs/lan.md` covers
+  start, firewall, DHCP/IP changes, origin traps, backups and limits;
+  `dcs.config.private.example.json` disables `/privacy`, `/terms`, the consent
+  gate and `consents.jsonl`, shows a private-instance notice and hides the
+  Privacy links in the footer and About page. `privacy=false` + `terms=true`
+  is rejected by the config schema.
+- **Self-contained L0 archive with `ops/`.** `RUNNING.md` and a short archive
+  `README.md` are rendered per release; `ops/` ships a portable
+  `dcs-backup.mjs` (tar + SHA-256 sidecar, rotation, dry-run, lock),
+  `data-upgrade.mjs` and an archive-adapted `dcs-prod.service`. A release
+  link-check validates every link, command and file reference in RUNNING,
+  README, `docs/lan.md` and `ops/`, and fails before packing on a broken or
+  repository-only reference.
+- **Launcher and wrappers.** `launcher.mjs` with `start.cmd` /
+  `start.command` / `start.sh` chooses a free port (3000–3010), a profile or
+  `--portable` data directory, LAN addresses and the first administrator
+  credentials; opens the browser at the LAN URL; supports `--headless`,
+  `--connect` (print-only), `--open-connect` and `--no-open`; offers a menu
+  (start/stop/restart, backup, restore, logs, data folder) and reminders to
+  back up every 10th start / 14 days. Server logs live in
+  `<data-dir>/logs/server.log`; the initial admin password is not written to
+  the log or `launcher.json`.
+- **L1 bundled kits.** `npm run release -- --kits` adds pinned Node.js 24.24.0
+  runtimes for `win-x64`, `mac-arm64` and `linux-x64` (verified by SHA-256),
+  Node's license and notice, CRLF `start.cmd`, and executable wrappers. The
+  CI workflow `portable.yml` builds the kits on Linux and runs `kit-smoke.mjs`
+  on Ubuntu, Windows and macOS; `release.yml` publishes L0 + L1 artifacts.
+  macOS x64 kits and L2 single-file kits remain future work.
+- **`/connect` page and QR.** A public, `noindex`/`no-store` page shows the
+  server's RFC1918/link-local addresses, a QR code pointing at the LAN URL, a
+  text link and three steps for players; `DCS_CONNECT_URL` overrides the
+  address in non-standard networks. The admin overview links to it in LAN or
+  private-preset mode, and the launcher can open it with `--open-connect`.
+- **Visual and accessibility coverage.** Baselines for `/connect` (desktop,
+  mobile, tablet; light/dark/warm; en/ru), plus axe and touch-target checks.
+
+### Changed
+
+- Cookie flags are built in one module (`cookie-flags.ts`), shared by the
+  session, 2FA, sudo, language and pre-consent cookies.
+- `fs-atomic` retries `rename` on `EBUSY`/`EPERM` (three attempts), which
+  makes atomic saves reliable on Windows and synced folders.
+- `start.js` checks Node.js >= 22.12 before loading the server; the preflight
+  and `data-upgrade --help` print both archive and checkout command forms.
+- Boot/login docs and archive README point at `RUNNING.md` and the kit
+  wrappers instead of repository commands.
+
+### Fixed
+
+- TOTP backup codes are documented as tied to `.totp-key` (losing the key
+  breaks them), matching the implementation.
+
 ## [0.49.0] - 2026-12-14
 
 ### Added
