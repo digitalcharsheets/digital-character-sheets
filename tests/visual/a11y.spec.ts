@@ -41,6 +41,7 @@ const PAGES: {
   { name: 'dashboard', path: '/', account: 'worker' },
   { name: 'demo', path: '/demo', account: 'guest' },
   { name: 'login', path: '/login', account: 'guest' },
+  { name: 'connect', path: '/connect', account: 'guest' },
   { name: 'privacy', path: '/privacy', account: 'guest' },
   { name: 'terms', path: '/terms', account: 'guest' },
   { name: 'settings', path: '/settings', account: 'worker' },

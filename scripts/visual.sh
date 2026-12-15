@@ -224,6 +224,10 @@ else
   # Поэтому задаём фиктивные значения явно, а не гасим переменные: «пусто»
   # теперь означает «прочитать .git», и снимки менялись бы после каждого
   # коммита. Ожидаемая подпись на снимках: «vX.Y.Z · 0000000».
+  # `/connect` показывает LAN-адрес и QR; на стенде/в контейнере IP и порт
+  # разные, поэтому для эталонов фиксируем один URL (override
+  # DCS_CONNECT_URL — штатный способ задать адрес вручную).
+  DCS_CONNECT_URL="${DCS_CONNECT_URL:-http://192.168.1.20:3000}" \
   DCS_DATA_DIR="$DATA_DIR" DCS_CONFIG="$VISUAL_CONFIG" \
     NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 \
     DCS_GIT_COMMIT=0000000 DCS_GIT_BRANCH=visual DCS_BUILD_DATE= \

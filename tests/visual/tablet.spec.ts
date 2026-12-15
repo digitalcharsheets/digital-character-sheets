@@ -109,6 +109,27 @@ test.describe('планшет 1024x768', () => {
     await screenshotPage(page, 'new-ru.png');
   });
 
+  test('connect — en', { tag: '@fast' }, async ({ page, context }) => {
+    await prepare(context, { authenticated: false });
+    await openApp(page, '/connect');
+    await expect(
+      page.getByRole('heading', { name: 'Connect from your phone' }),
+    ).toBeVisible();
+    await expect(page.getByTestId('connect-url')).toHaveText(
+      'http://192.168.1.20:3000',
+    );
+    await screenshotPage(page, 'connect-en.png');
+  });
+
+  test('connect — ru', { tag: '@fast' }, async ({ page, context }) => {
+    await prepare(context, { authenticated: false, language: 'ru' });
+    await openApp(page, '/connect');
+    await expect(
+      page.getByRole('heading', { name: 'Подключение с телефона' }),
+    ).toBeVisible();
+    await screenshotPage(page, 'connect-ru.png');
+  });
+
   test('admin — en', { tag: '@fast' }, async ({ page, context }) => {
     test.skip(
       !readAdminState(),

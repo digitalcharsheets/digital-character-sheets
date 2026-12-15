@@ -35,6 +35,32 @@ test.describe('тач-цели карточки персонажа', () => {
   });
 });
 
+test.describe('тач-цели /connect', () => {
+  test('ссылка на LAN-адрес и кнопка «Открыть приложение» @mobile @fast', async ({
+    page,
+    context,
+  }) => {
+    await prepare(context, { authenticated: false });
+    await openApp(page, '/connect');
+
+    const url = page.getByTestId('connect-url');
+    await expect(url).toBeVisible();
+    await expect(url).toHaveAccessibleName(/192\.168\.1\.20:3000/);
+    const urlBox = await url.boundingBox();
+    expect(urlBox, 'connect-url: геометрия').not.toBeNull();
+    expect(urlBox!.height, 'connect-url: высота').toBeGreaterThanOrEqual(32);
+
+    const home = page.getByTestId('connect-home-link');
+    await expect(home).toBeVisible();
+    await expect(home).toHaveAccessibleName(/.+/);
+    const homeBox = await home.boundingBox();
+    expect(homeBox, 'connect-home-link: геометрия').not.toBeNull();
+    expect(homeBox!.height, 'connect-home-link: высота').toBeGreaterThanOrEqual(
+      40,
+    );
+  });
+});
+
 test.describe('типографика по шкале', () => {
   test('заголовок дашборда берёт sm:text-3xl, а не 2xl @desktop @fast', async ({
     page,
