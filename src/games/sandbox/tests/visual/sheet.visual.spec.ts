@@ -46,6 +46,7 @@ const EDIT_SECTIONS = [
   { id: 'info-section', png: 'sheet-sandbox-edit-info-en.png' },
   { id: 'derived-section', png: 'sheet-sandbox-edit-derived-en.png' },
   { id: 'collection-section', png: 'sheet-sandbox-edit-collection-en.png' },
+  { id: 'progression-section', png: 'sheet-sandbox-edit-progression-en.png' },
   { id: 'conditions-section', png: 'sheet-sandbox-edit-conditions-en.png' },
 ] as const;
 

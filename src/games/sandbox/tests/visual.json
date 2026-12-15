@@ -15,7 +15,7 @@
     ]
   },
   "requiredEditSections": {
-    "sheet": ["info", "derived", "collection", "conditions"]
+    "sheet": ["info", "derived", "collection", "progression", "conditions"]
   },
   "requiredRuEditSections": {
     "sheet": ["collection"]
