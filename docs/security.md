@@ -58,6 +58,19 @@ src/lib (session, storage, auth)    ← path and format validation
 <data-dir> on disk                  ← trusted, owned by the service account
 ```
 
+In LAN mode the proxy and TLS step disappear; the trust boundary moves to the
+socket:
+
+```
+browser on the LAN
+   │  untrusted headers, cookie, body; plain HTTP, no TLS
+   ▼
+Next route handlers (src/app/api)   ← DCS_EDGE=local: x-real-ip from the socket,
+   │                                   X-Forwarded-For removed
+   ▼
+src/lib (session, storage, auth) → <data-dir>
+```
+
 - The client is **always** untrusted. Nothing in the React tree is a security
   control: a hidden «Админка» item is UX, `requireAdmin` is the control.
 - In LAN mode (`DCS_LAN=1`) there is no reverse proxy: the app is reached
@@ -65,7 +78,10 @@ src/lib (session, storage, auth)    ← path and format validation
   (the default for LAN) takes the client IP from the socket via
   `scripts/lan-edge-shim.cjs` and ignores `X-Forwarded-For`. This is an explicit
   opt-in for a trusted local network, not a public deployment mode; the nginx
-  boundary above remains mandatory for public instances.
+  boundary above remains mandatory for public instances. The perimeter is the
+  LAN itself: every device on it can reach `/login` and `/admin`, and the app
+  does not validate `Host`; see [lan.md](lan.md) and
+  [LAN mode and residual risks](#lan-mode-and-residual-risks).
 - `src/lib` trusts its callers only for values that already passed validation
   (uid from `getSessionUid`, ids checked by `assertSafeId`).
 - The data directory is trusted for integrity but every external id used to
@@ -242,6 +258,10 @@ Password hashing rules
   (`DCS_LAN=1`) `Secure` and the `__Host-` prefix are deliberately dropped so
   the cookie works over HTTP; the same flag governs the 2fa, sudo and language
   cookies, and `DCS_COOKIE_SECURE=1` conflicts with it at startup.
+  [`src/lib/security/cookie-flags.ts`](../src/lib/security/cookie-flags.ts) is
+  the single module deciding flags and names (`dcs_session`/`dcs_2fa`/`dcs_sudo`
+  and `dcs_language` without `Secure` in LAN); public production keeps
+  `__Host-` and `Secure`. See [lan.md](lan.md).
 - Every login creates a `jti` record in `<data-dir>/sessions.json`
   ([`src/lib/security/sessions.ts`](../src/lib/security/sessions.ts)), and
   `getSessionUid` accepts a cookie only while that record is alive.
@@ -348,7 +368,66 @@ moves to the socket: `scripts/lan-edge-shim.cjs` overwrites `x-real-ip` with
 `req.socket.remoteAddress`, deletes `x-forwarded-for`, and the limiter reads only
 `x-real-ip`. A forged `X-Forwarded-For` therefore cannot choose a bucket. The
 shim is loaded by `start.js` (archive) and `scripts/start.mjs` (source checkout);
-`next dev` has no shim, so limits fall back to `unknown` there.
+`next dev` has no shim, so limits fall back to `unknown` there. An explicit
+`DCS_EDGE=proxy` restores the proxy rules for a LAN behind a local TLS proxy;
+leave `DCS_LAN` unset for any internet-facing instance. See [lan.md](lan.md).
+
+## LAN mode and residual risks
+
+LAN mode (`DCS_LAN=1`) is an explicit trade-off: plain HTTP on a network the
+operator trusts. The operator guide is [lan.md](lan.md); the public mode, its
+HTTPS requirement and the checklist in [go-live.md](go-live.md) are unchanged by
+it.
+
+- **Plain HTTP.** Passwords, recovery phrases, invites, invite/display tokens,
+  session/2fa/sudo cookies and sheet data travel in clear text inside the LAN.
+  Acceptable only on a trusted WPA2/WPA3 network (or a private VPN); never
+  port-forward, never use guest or public Wi-Fi, and never expose the port
+  through a public proxy or a public DNS name. TLS for a LAN is a local
+  reverse-proxy/Tailscale setup with `DCS_EDGE=proxy`; `DCS_LAN=1` still drops
+  `Secure`, so an internet-facing instance should use the standard HTTPS
+  deployment with `DCS_LAN` unset. LAN mode does not become a public deployment.
+- **Any device on the LAN can reach `/login` and `/admin`.** The perimeter is
+  the network, not the application. Rate limits, role checks, blocking, the
+  sudo window and account quotas remain, but an administrator must change the
+  bootstrap password immediately and delete `<data-dir>/.initial-admin.txt`.
+  Registration is open by default; close it or restrict sign-in to staff in
+  `/admin` when the network is not fully trusted.
+- **DNS rebinding and `Host`.** The app serves whatever `Host` header it
+  receives; there is no host allowlist in this release. Do not publish a public
+  DNS A record for the LAN address and do not use random public hostnames; open
+  the app by its LAN IP. A host allowlist is a separate decision.
+- **Invite, display and share links use `window.location.origin`.** Invite
+  links (and the invite QR), display links and share links are built in the
+  browser; opening the admin panel by `localhost` produces links phones cannot
+  open. Open the admin panel and tables by the LAN IP, and reissue links after
+  a DHCP address change.
+- **Mail is unavailable with an empty `publicUrl`.** Mail requires an HTTPS
+  canonical URL (`instance.publicUrl` or `DCS_PUBLIC_URL`); the private preset
+  keeps `mail.enabled=false` and `publicUrl` empty, so email verification,
+  email reset and email sign-in codes are off. TOTP, backup codes and the
+  recovery phrase remain. An account whose only second factor is email codes
+  cannot sign in while mail is off; recovery or an administrator reset disables
+  the method.
+- **Backups are personal data and secrets.** A data-directory backup contains
+  `.session-secret`, `.totp-key`, profile and recovery hashes, sheets, tables,
+  history, the mail queue and `consents.jsonl` when used. Keep it encrypted,
+  off the host and out of shared folders; the archive's `ops/dcs-backup.mjs`
+  and the repository's `scripts/dcs-backup.sh` copy the whole directory. A
+  leaked `.session-secret` allows session forgery; a leaked `.totp-key` exposes
+  TOTP secrets.
+- **Cookies live without `Secure`.** A session cookie is valid for 14 days and
+  is replayable by anyone who obtains it; HTTPS removes network interception,
+  not theft from the device. Logout / «sign out everywhere», password or phrase
+  changes and an administrator reset revoke sessions.
+- **The dev server is not LAN acceptance.** `next dev` has no edge shim, so
+  limits fall back to `unknown`; use `node start.js` or `npm start` for LAN.
+- **The private preset is not a legal exemption.** `legal.privacy.enabled=false`
+  hides `/privacy` and the consent gate and a fresh data directory then has no
+  `consents.jsonl`; the operator still processes the personal data in the data
+  directory and backups. The policy pages are not rewritten for HTTP, which is
+  why the preset switches them off instead of promising HTTPS. See
+  [data-storage.md](data-storage.md) and [deployment.md](deployment.md#instance-config).
 
 ## Browser-side boundaries
 
@@ -393,11 +472,14 @@ secret). Enrollment,
 disabling and backup-code regeneration require the current password, and a
 successful code (or backup code) is required after the password at sign-in.
 Recovery and an administrator password reset disable TOTP, so a lost device
-cannot lock the owner out permanently; losing `DCS_TOTP_KEY`/`.totp-key` makes
-existing secrets unreadable (backup codes do not depend on the secret, but their
-hashes do use the key). Keeping the key in the data directory is the default
-trade-off for an out-of-the-box feature; set the environment variable to keep it
-outside the backup.
+cannot lock the owner out permanently; losing or changing
+`DCS_TOTP_KEY`/`.totp-key` makes existing TOTP secrets unreadable and
+invalidates the backup-code hashes (they are keyed with the same key), so a
+second-factor sign-in fails closed until the user recovers the account by
+phrase or an administrator resets the password (both disable TOTP). Keeping the
+key in the data directory is the default trade-off for an out-of-the-box
+feature; set the environment variable to keep it outside the backup, and back
+up the key separately if TOTP must survive a data-directory restore.
 
 ### Email sign-in codes (second factor by mail)
 
@@ -529,6 +611,7 @@ Secrets and where they live:
 | Secret | Location | Rotate by |
 | --- | --- | --- |
 | Session signing key | `DCS_SESSION_SECRET` or `<data-dir>/.session-secret` | Replace the value/file and restart: every cookie and every `sessions.json` record becomes unusable (users sign in again) |
+| TOTP key | `DCS_TOTP_KEY` or `<data-dir>/.totp-key` | Restore the same key from its backup to keep TOTP; replacing it makes existing TOTP secrets and backup codes unusable (affected users recover by phrase or an administrator reset, which disable TOTP) |
 | Account passwords | `users/<uid>/user.json` (`passwordHash`) | `PUT /api/auth/profile` (current password required), recovery flow, or the administrator |
 | Recovery phrases | `users/<uid>/user.json` (`recoveryPhrase`) | Profile/phrase endpoints (current password required) or the recovery flow (both rotate the hash and revoke other sessions) |
 | Recovery tokens | `<data-dir>/tokens.json` | `recover/update` burns the used token; `revokeRecoveryTokensForUser` / password reset kills the rest; deleting the file is always safe |
@@ -569,7 +652,11 @@ upgrade.
   the link's content permissions) to anyone holding the link; it is off by
   default.
 - Backups copy `<data-dir>` as a whole and are stored with the same care as
-  credentials.
+  credentials. A backup contains `.session-secret` and `.totp-key` as well as
+  personal data, so keep it encrypted, off the host and out of shared folders;
+  the archive's `ops/dcs-backup.mjs` and the repository's
+  `scripts/dcs-backup.sh` copy the whole directory. See [lan.md](lan.md) for
+  the LAN backup procedure and the warnings.
 - Rotating `.session-secret` (or `DCS_SESSION_SECRET`) invalidates every
   outstanding cookie; see [deployment.md](deployment.md).
 
@@ -589,9 +676,19 @@ text edit without a version bump and a version bump without a text edit both
 fail the gate. When you change what the code processes, update the map, the
 document text and its version in the same change.
 
+A private LAN instance may switch both documents off with
+`legal.privacy.enabled=false` and `legal.terms.enabled=false` (the private
+preset, [`dcs.config.private.example.json`](../dcs.config.private.example.json)):
+the pages answer `404`, the consent gate is off, and a fresh data directory has
+no `consents.jsonl`. The document texts and versions are not changed by that
+switch; the operator remains responsible for the personal data. See
+[lan.md](lan.md) and [deployment.md](deployment.md#instance-config).
+
 ## Related
 
 - [architecture.md](architecture.md) — request flow and module layout
+- [lan.md](lan.md) — LAN mode: plain HTTP, residual risks and operator guide
+- [go-live.md](go-live.md) — public HTTPS launch checklist (not for LAN)
 - [data-storage.md](data-storage.md) — on-disk layout, locks, atomic writes
 - [api.md](api.md) — endpoints and statuses
 - [admin.md](admin.md) — roles, first administrator, block/delete rules

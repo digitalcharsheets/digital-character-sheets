@@ -102,14 +102,25 @@ The default configuration is conservative, but the operator must:
 2. Keep `NODE_ENV=production` so the session cookie is `Secure` and uses the
    `__Host-` prefix. The only supported exception is LAN mode (`DCS_LAN=1`):
    plain HTTP in a trusted local network, with cookies without `Secure` and the
-   local socket edge; it must never be exposed to the internet or used behind a
-   public proxy. See [deployment.md](docs/deployment.md#lan-mode).
+   local socket edge (`DCS_EDGE=local`); it must never be exposed to the
+   internet, port-forwarded, or used on guest/public Wi-Fi or behind a public
+   proxy. On a LAN instance, change the bootstrap administrator password
+   immediately, delete `<data-dir>/.initial-admin.txt`, and remember that any
+   device on the network can reach `/login` and `/admin` and that the app does
+   not restrict `Host`. See [deployment.md](docs/deployment.md#lan-mode) and
+   [docs/lan.md](docs/lan.md).
 3. For TOTP, either set `DCS_TOTP_KEY` (32 random bytes, base64) and keep it out
    of data-directory backups, or rely on the generated `<data-dir>/.totp-key`
-   (0600). Losing the key disables TOTP for enrolled users (backup codes,
-   recovery phrase or an administrator reset remain).
+   (0600). Losing or changing the key disables TOTP and makes backup codes
+   unusable for enrolled users; the recovery phrase or an administrator reset
+   remains the way back (both disable TOTP). Back up the key separately if TOTP
+   must survive a data-directory restore.
 4. Protect the data directory: it contains password and recovery-phrase hashes,
-   TOTP secrets and account data. Backups must be encrypted.
+   TOTP secrets and account data. Backups must be encrypted and stored off the
+   host; the archive's `ops/dcs-backup.mjs` (and the repository's
+   `scripts/dcs-backup.sh`) copy `.session-secret` and `.totp-key` as well, so
+   treat every backup as personal data and secrets. See
+   [docs/lan.md](docs/lan.md#backups-and-restore).
 5. Never commit `data/`, `.secrets/` or environment files; the repository
    `.gitignore` already excludes the data directory.
 
@@ -123,7 +134,14 @@ The default configuration is conservative, but the operator must:
 - There is no email verification, password reset by email, CAPTCHA or
   invitation-only registration. The rate limiter and account quotas are the
   controls for abuse.
-- LAN mode sends passwords, recovery phrases, cookies and invite codes in plain
-  HTTP inside the local network. The perimeter is the network (WPA2/3, trusted
-  devices); port-forwarding, guest Wi-Fi and public exposure are unsupported.
+- LAN mode sends passwords, recovery phrases, cookies, invite/display tokens and
+  sheet data in plain HTTP inside the local network. The perimeter is the
+  network (WPA2/3, trusted devices); port-forwarding, guest Wi-Fi, public
+  exposure and a public DNS name are unsupported. Any device on the LAN can
+  reach `/login` and `/admin`, and `Host` is not restricted (DNS rebinding is
+  not mitigated beyond keeping the address off public DNS); invite, display and
+  share links are built from `window.location.origin`, so open the admin panel
+  by the LAN IP. Mail is off with an empty `instance.publicUrl`. Backups contain
+  personal data and instance secrets. See [docs/lan.md](docs/lan.md) and
+  [docs/security.md](docs/security.md#lan-mode-and-residual-risks).
 - The project is maintained by a small team; no bug bounty is offered.

@@ -73,7 +73,7 @@ files are served from a process-local cache (see
     preview/<id>.eml            dev `file` transport output
     events.jsonl                audit without address or body
     state.json                  last tick, counters, last error
-  consents.jsonl                append-only proof of policy/terms acceptance
+  consents.jsonl                append-only proof of policy/terms acceptance (optional; see below)
   site-settings.json            runtime switches edited in /admin
   .session-secret               HMAC key for session cookies (0600)
   .totp-key                     TOTP encryption/backup key, if env is unset (0600)
@@ -129,6 +129,16 @@ Rules the code keeps:
 
 The file is small (about 120 bytes per acceptance) and safe to include in a
 data-directory backup: it contains no passwords, no e-mail and no content.
+
+**Private instance.** With the private preset
+([`dcs.config.private.example.json`](../dcs.config.private.example.json),
+`legal.privacy.enabled=false`, `legal.terms.enabled=false`) the consent gate
+and the checkbox are off: registration and sign-in write no rows, and a fresh
+data directory never creates `consents.jsonl` (a deleted account that never
+accepted anything writes no tombstone either). The file appears on the first
+acceptance event only. Hiding the documents does not remove the operator's
+obligations for the personal data in the directory; see [lan.md](lan.md) and
+[deployment.md](deployment.md#instance-config).
 
 `<uid>` is a random UUID and never changes. The login is an attribute, so
 renaming an account only rewrites `user.json` and the index entry — the
@@ -903,11 +913,16 @@ history and is not pruned.
 The whole account state is the data directory. Tables live in `parties/`
 inside it, so a backup includes them, their documents and their trash; the
 archive keeps the `archivedAt` marker and `.trash/parties` entries exactly as
-they were on disk. `scripts/dcs-backup.sh` reports the number of tables next
-to users and sheets, and `scripts/dcs-restore-test.sh` counts restored tables
-and parses every `parties/<id>/party.json` before starting the server, so a
-broken table file fails the restore check instead of surfacing at the first
-table open.
+they were on disk. `scripts/dcs-backup.sh` (from the repository) reports the
+number of tables next to users and sheets, and `scripts/dcs-restore-test.sh`
+(from the repository) counts restored tables and parses every
+`parties/<id>/party.json` before starting the server, so a broken table file
+fails the restore check instead of surfacing at the first table open.
+
+In the self-hosted archive the portable backup is `ops/dcs-backup.mjs`: run
+`node ops/dcs-backup.mjs` with `DCS_DATA_DIR` (the archive's `RUNNING.md` lists
+`--out`, `--keep`, `--dry-run` and the restore steps). The `scripts/` commands
+below are repository tooling; the archive does not carry `scripts/`.
 
 `scripts/dcs-backup.sh` archives the directory with rotation and a checksum:
 
@@ -921,10 +936,12 @@ bash scripts/dcs-backup.sh \
 The archive is `dcs-backup-<UTC>.tar.gz` (mode `0600`) with a
 `.sha256` sidecar; rotation removes only older `dcs-backup-*.tar.gz` files in
 that directory. A lock prevents two backups at once. Hidden files such as
-`.session-secret` and `.totp-key` are included, so treat every archive as a
-secret. The tar is a point-in-time copy of files, not a transaction across all
-files: stop the service (or quiesce writes) when a consistent cross-file
-snapshot is required.
+`.session-secret` and `.totp-key` are included, as are sheets, tables, history,
+the mail queue and `consents.jsonl` when used, so treat every archive as
+personal data and secrets: encrypt it, keep it out of shared folders and copy
+it off the host. The tar is a point-in-time copy of files, not a transaction
+across all files: stop the service (or quiesce writes) when a consistent
+cross-file snapshot is required.
 
 Copy the archive off the host (rsync/scp/object storage) and keep another copy
 on a different disk. A daily cron entry:
@@ -943,12 +960,16 @@ bash scripts/dcs-restore-test.sh \
 
 The test unpacks into a temporary directory, starts a production server on a
 random port and requires `/api/health` 200/`ok`; the real data directory is not
-touched. To restore manually, extract the archive into an empty data directory
-and start the app with that `DCS_DATA_DIR`; `index/logins.json` can be deleted
-and will be rebuilt.
+touched. To restore manually, stop the server, extract the archive into an
+empty data directory outside the application folder and start the app with that
+`DCS_DATA_DIR`; `index/logins.json` can be deleted and will be rebuilt. A
+stale `.instance.lock` from a crashed process does not block the next start, and
+restoring over a running instance is not supported. The archive's `RUNNING.md`
+covers the archive equivalent (backup and restore with `ops/dcs-backup.mjs`),
+and [lan.md](lan.md#backups-and-restore) covers the LAN case.
 
-`scripts/dcs-prod.sh deploy --backup` takes a backup before an upgrade and
-stops if the backup fails.
+`scripts/dcs-prod.sh deploy --backup` (from the repository) takes a backup
+before an upgrade and stops if the backup fails.
 
 Per-user JSON/Excel exports are a separate feature; see
 [export-format.md](export-format.md).
@@ -966,6 +987,11 @@ baseline before the 0.49 build starts.
 ### `data:upgrade` command and flags
 
 ```bash
+# archive installation (the script ships as ops/data-upgrade.mjs)
+node ops/data-upgrade.mjs --dry-run
+node ops/data-upgrade.mjs --apply
+
+# repository checkout (from the repository)
 # dry-run (default): read, check and print the plan; writes nothing
 npm run data:upgrade -- --dry-run
 
@@ -974,7 +1000,9 @@ npm run data:upgrade -- --apply
 ```
 
 The script is `scripts/data-upgrade.mjs`, a standalone Node ESM file that
-imports only `node:*` (no project dependencies, no build step).
+imports only `node:*` (no project dependencies, no build step); the archive
+ships the same file as `ops/data-upgrade.mjs` and its `RUNNING.md` covers the
+archive steps. `--apply` needs `tar` on `PATH` in both forms.
 
 | Flag | Meaning |
 | --- | --- |
@@ -1084,10 +1112,14 @@ copy of the file just before the conversion.
 
 1. Stop the server that uses the data directory.
 2. Back up the data directory with operator tooling as well
-   ([deployment.md](deployment.md#upgrades)).
-3. Run `npm run data:upgrade -- --dry-run`, review the report (changes,
-   skips, warnings, errors).
-4. Run `npm run data:upgrade -- --apply` (it takes its own full backup).
+   ([deployment.md](deployment.md#upgrades)) — `node ops/dcs-backup.mjs` in the
+   archive, `bash scripts/dcs-backup.sh` in a checkout (both contain personal
+   data and the instance secrets; see [lan.md](lan.md#backups-and-restore)).
+3. Run `node ops/data-upgrade.mjs --dry-run` in the archive (or
+   `npm run data:upgrade -- --dry-run` from a checkout), review the report
+   (changes, skips, warnings, errors).
+4. Run `--apply` in the same form (it takes its own full tar backup outside the
+   data directory).
 5. Start the new build; the preflight below confirms the data directory is on
    the baseline.
 
@@ -1106,7 +1138,8 @@ fail-closed:
   violation: the server does not start;
 - the error message lists every affected file with its kind, version and
   expected version and prints both commands
-  (`npm run data:upgrade -- --dry-run` and `-- --apply`);
+  (`npm run data:upgrade -- --dry-run` and `-- --apply`; in the archive use
+  `node ops/data-upgrade.mjs`);
 - the instance lock is released before the error is thrown;
   `src/instrumentation.ts` calls `process.exit(1)`, so no request is served and
   old scenes/parties never reach the quarantine;
@@ -1123,6 +1156,7 @@ Use `npm run data:upgrade -- --dry-run` as a read-only check at any time.
 
 - [architecture.md](architecture.md) — auth/session and startup checks
 - [deployment.md](deployment.md#upgrades) — the upgrade and rollback procedure
+- [lan.md](lan.md) — LAN mode: private preset, backups and upgrades in the archive
 - [storage.md](storage.md) — write protocol, locks and backup policy
 - [ADR 0013](adr/0013-data-baseline.md) — the baseline decision and its
   alternatives

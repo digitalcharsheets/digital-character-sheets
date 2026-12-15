@@ -33,6 +33,10 @@ the active scene, party vitals and visible enemies.
   initiative and a full-screen editor; a public read-only display link shows the
   active scene, party vitals and visible enemies on a TV or tablet without an
   account. See [docs/parties.md](docs/parties.md).
+- **Play on your own Wi-Fi:** run the app on a laptop at the table and let
+  players join from phones or tablets on the same trusted local network — no
+  internet connection and nothing to install on their devices. LAN mode is an
+  explicit opt-in; see [docs/lan.md](docs/lan.md).
 - Local accounts with a recovery phrase, password change and account deletion;
   optional TOTP two-factor authentication with QR enrollment and one-time
   backup codes.
@@ -82,6 +86,11 @@ default. `DCS_COOKIE_INSECURE=1` is a local-http opt-out only. The full
 environment-variable table and backup notes are in
 [docs/deployment.md](docs/deployment.md).
 
+For a table on a laptop in a trusted local network, LAN mode serves the same app
+over plain HTTP to phones on the same Wi-Fi (`DCS_LAN=1`); it uses no TLS and is
+not for the internet. See [docs/lan.md](docs/lan.md); a public instance still
+needs HTTPS as above and the checklist in [docs/go-live.md](docs/go-live.md).
+
 ## Documentation
 
 Start at **[docs/README.md](docs/README.md)** — it explains the structure and
@@ -103,6 +112,8 @@ rules for adding documentation. The same pages are rendered by the app at
   [sandbox](src/games/sandbox/CHANGELOG.md).
 - [Testing](docs/testing.md) — unit, smoke, visual and pre-deploy checks.
 - [Deployment](docs/deployment.md) — production start, env vars, backups.
+- [LAN mode](docs/lan.md) — offline play on a trusted local network: setup,
+  firewall, backups, upgrades and limits.
 - [Security policy](SECURITY.md) — reporting a vulnerability, scope, secure
   configuration and known residual risks.
 - [Accessibility](ACCESSIBILITY.md) — supported environments, automated axe

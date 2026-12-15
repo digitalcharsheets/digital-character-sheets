@@ -24,21 +24,25 @@ dependencies and the generated `.next/` directory.
 
 ## Release archive
 
-`npm run release` builds the app and writes a self-contained archive to
-`dist/`:
+`npm run release` (from the repository; an archive operator does not rebuild)
+builds the app and writes a self-contained archive to `dist/`:
 
 - `dcs-<version>-node.tar.gz`
 - `dcs-<version>-node.zip`
 - `SHA256SUMS` (both files)
 - `SHA256SUMS.sig` (when `DCS_RELEASE_SIGNING_KEY` is set)
 
-The archive contains `server.js`, `start.js`, the traced `node_modules`,
-`.next/server`, `.next/static`, `public/`, `dcs.config.example.json`,
+The archive contains `server.js`, `start.js`, `lan-edge-shim.cjs`, the traced
+`node_modules`, `.next/server`, `.next/static`, `public/`,
+`dcs.config.example.json`, `dcs.config.private.example.json`, `.env.example`,
 `THIRD-PARTY-NOTICES.md`, `licenses/` (full texts for the packages actually
-shipped, the vendored Scalar/SheetJS assets and the `OFL` fonts), `README.md`,
-`CHANGELOG.md`, this page as `docs/deployment.md`, the public release key under
-`keys/` and a generated `RUNNING.md`. It runs with Node.js >= 22.12 and needs
-neither `npm install` nor a network connection:
+shipped, the vendored Scalar/SheetJS assets and the `OFL` fonts), its own
+`README.md` (a product and start page, not this development README),
+`CHANGELOG.md`, `RUNNING.md` (the complete operator guide), this page as
+`docs/deployment.md`, `docs/lan.md`, the public release key under `keys/` and,
+in the self-hosted archive layout, the portable operator set under `ops/`
+(`ops/dcs-backup.mjs`, `ops/data-upgrade.mjs`, `ops/dcs-prod.service`). It runs
+with Node.js >= 22.12 and needs neither `npm install` nor a network connection:
 
 ```bash
 tar -xzf dcs-<version>-node.tar.gz
@@ -58,32 +62,40 @@ ssh-keygen -Y verify -f keys/allowed_signers \
 `start.js` sets `DCS_GIT_COMMIT` and `DCS_BUILD_DATE` for `/api/version`; the
 data directory, `dcs.config.json` and the session secret stay outside the
 archive. `data/`, `.git`, `scripts/`, `src/`, `tests/` and the local config are
-never packed: the archive holds only the built server and its docs. That means
-the operator scripts (`dcs-backup.sh`, `data:upgrade`, `trash`) and
-`dcs.config.json` stay with the operator, not in the archive; the generated
-`RUNNING.md` names the backup step, and the offline upgrade script must be run
-from a repository checkout or copied next to the data directory
-([Upgrades](#upgrades)).
+never packed: the archive holds only the built server, its docs and the
+operator set. The repository keeps the same operator tools under `scripts/`
+and `scripts/deploy/` (from the repository: `dcs-backup.sh`,
+`data-upgrade.mjs`, `dcs-prod.service`) and the development README; the
+archive-side counterpart is `ops/` — the portable copies that the self-hosted
+packaging adds to the archive — and `RUNNING.md` is the single entry point for
+start, stop, logs, backup/restore, upgrades and troubleshooting.
+The docs shipped with the archive are `docs/deployment.md` and `docs/lan.md`;
+the remaining pages under `docs/` belong to the repository. LAN mode is
+documented in [lan.md](lan.md).
 
 The archive has no native modules: image optimization is disabled
 (`images.unoptimized`), so `sharp`/libvips are build-time tools and are not
 traced. That keeps the same `.tar.gz`/`.zip` valid on any OS with Node.js and
-removes the only LGPL dependency from the shipped artifact. `scripts/release.mjs`
-fails before packing if the license bundle is incomplete; the packages actually
+removes the only LGPL dependency from the shipped artifact.
+`scripts/release.mjs` (from the repository) fails before packing if the license
+bundle is incomplete; the packages actually
 shipped and their texts are listed in `licenses/README.md`. Fonts
 (`next/font/local`) and `xlsx` are vendored, so the build does not depend on
 Google Fonts or `cdn.sheetjs.com`.
 
-`node scripts/release.mjs --skip-build` reuses an existing `.next`. The zip
-step needs `zip` or Python 3. Signing, key generation and rotation are in
+`node scripts/release.mjs --skip-build` (from the repository) reuses an existing
+`.next`. The zip step needs `zip` or Python 3. Signing, key generation and
+rotation are in
 [keys/README.md](../keys/README.md); the archive ships the public key and
 `allowed_signers`.
 
 ## Deploy scripts
 
-Two operator scripts live in `scripts/` and are versioned with the code; run them
-as `bash scripts/<name>.sh` (scripts carry no executable bit). They replace the
-manual command chains and print what they did and what failed.
+Two operator scripts live in `scripts/` and are versioned with the code (from
+the repository; they are not packed into the release archive). Run them as
+`bash scripts/<name>.sh` (scripts carry no executable bit). They replace the
+manual command chains and print what they did and what failed. An archive
+installation is managed through its `RUNNING.md` and `ops/` set instead.
 
 `scripts/dcs-prod.sh` automates the production update that used to be
 `git pull && npm ci && npm run build && sudo systemctl restart dcs-prod`:
@@ -118,79 +130,93 @@ plain `start`.
 Neither script runs on Windows. For a local test bench there,
 `scripts/dcs-dev.bat` starts the same dev server without `screen` or WSL — see
 [development.md](development.md#windows-dev-server). Production has no Windows
-variant: the deploy path stays Linux with systemd.
+variant of these scripts: the checkout deploy path stays Linux with systemd. An
+archive installation on Windows or macOS is started with `node start.js` (or
+the bundled-kit launcher, when present); see [lan.md](lan.md).
 
 ## Backups
 
-`scripts/dcs-backup.sh` archives the whole data directory with rotation and a
-SHA-256 sidecar; `scripts/dcs-restore-test.sh` checks that an archive starts a
-server and answers `/api/health`. For a regular code upgrade (one that does not
-change the data baseline) the deploy can take the backup itself:
+`scripts/dcs-backup.sh` (from the repository) archives the whole data directory
+with rotation and a SHA-256 sidecar; `scripts/dcs-restore-test.sh` (from the
+repository) checks that an archive starts a server and answers `/api/health`.
+The archive's portable counterpart is `ops/dcs-backup.mjs` (run
+`node ops/dcs-backup.mjs`), with its `--out`, `--keep` and `--dry-run` flags
+and the restore procedure in `RUNNING.md`;
+[lan.md](lan.md#backups-and-restore) covers the LAN case.
+
+For a regular code upgrade in a checkout (one that does not change the data
+baseline) the deploy can take the backup itself:
 
 ```bash
 bash scripts/dcs-prod.sh deploy --backup
 ```
 
-The deploy stops if the backup fails. `dcs-backup.sh` archives the whole data
-directory, so `shares.json` and its one `.bak` copy, `parties/`, `.trash/`,
-`.quarantine/` and the secret files are included; copy the archive off the host
-and treat it as personal data. A daily cron entry and the restore procedure are
-in [data-storage.md](data-storage.md#backup-and-restore). `scripts/dcs-prod.sh
+The deploy stops if the backup fails. `dcs-backup.sh` and
+`ops/dcs-backup.mjs` archive the whole data directory, so `shares.json` and its
+one `.bak` copy, `parties/`, `.trash/`, `.quarantine/` and the secret files are
+included; copy the archive off the host and treat it as personal data, not as
+an ordinary file copy. A daily cron entry and the restore procedure are in
+[data-storage.md](data-storage.md#backup-and-restore). `scripts/dcs-prod.sh
 deploy` does **not** convert data versions: do not run it before the 0.48 →
 0.49 conversion, because the restarted new server would refuse to start on an
 old data directory.
 
 For the 0.48 → 0.49 upgrade, take an operator backup with the server stopped,
-in addition to the backup that `data:upgrade --apply` creates itself:
+in addition to the backup that `data:upgrade --apply` creates itself — in the
+archive `node ops/dcs-backup.mjs` (see `RUNNING.md`), in a checkout:
 
 ```bash
 bash scripts/dcs-backup.sh --data-dir /opt/dcs-prod/data \
   --out-dir /var/backups/dcs --keep 14
 ```
 
-Before the first public start, walk through [go-live.md](go-live.md).
+Before the first public start, walk through [go-live.md](go-live.md). LAN
+instances do not use that checklist; see [lan.md](lan.md).
 
 ## Updating an archive installation (no git)
 
 The release archive is self-contained: Node.js and `node start.js`, no
-`npm install`, no `.git`, and no `scripts/`. To update a server that runs from
-an archive:
+`npm install`, no `.git`, and no repository `scripts/`. Its operator set lives
+under `ops/`, and `RUNNING.md` is the single entry point. To update a server
+that runs from an archive:
 
-1. Back up the data directory with the operator's own tooling (`tar`, restic,
-   snapshots — the archive does not contain `scripts/`), and keep the archive's
-   `SHA256SUMS`/`SHA256SUMS.sig`.
-2. Download the new `.tar.gz`/`.zip`, verify `sha256sum -c` and
-   `ssh-keygen -Y verify`, and unpack it beside the current version, for
-   example `/opt/dcs/releases/dcs-X.Y.Z/`.
+1. Back up the data directory with the archive's `node ops/dcs-backup.mjs` (or
+   the operator's own tooling), and keep the archive's `SHA256SUMS` and, when
+   shipped, `SHA256SUMS.sig`.
+2. Download the new `.tar.gz`/`.zip`, verify `sha256sum -c SHA256SUMS` and (when
+   `SHA256SUMS.sig` is present) `ssh-keygen -Y verify`, and unpack it beside
+   the current version, for example `/opt/dcs/releases/dcs-X.Y.Z/`.
 3. Stop the service.
-4. For the 0.48 → 0.49 transition, convert the data directory **before**
-   starting the new build. The archive has no `scripts/`: run the script from a
-   repository checkout of 0.49, or copy the single standalone file
-   `scripts/data-upgrade.mjs` (it imports only `node:*`) next to the data
-   directory:
+4. If the release changes the data baseline (for example 0.48 → 0.49), convert
+   the data directory **before** starting the new build. Run the script from
+   the new archive, where it ships as `ops/data-upgrade.mjs` (the same file is
+   `scripts/data-upgrade.mjs` in the repository, from the repository):
    ```bash
-   node /path/to/scripts/data-upgrade.mjs --data-dir /var/lib/dcs --dry-run
-   node /path/to/scripts/data-upgrade.mjs --data-dir /var/lib/dcs --apply
+   node ops/data-upgrade.mjs --data-dir /var/lib/dcs --dry-run
+   node ops/data-upgrade.mjs --data-dir /var/lib/dcs --apply
    ```
-   The script takes its own full tar backup (the parent directory of the data
-   directory by default, or `--backup-dir`), needs the invite key if the data
-   has invite/display records (`--invite-key`, `DCS_INVITE_KEY` or the
-   read-only `.session-secret`), and exits `0`/`2`/`1`; see
-   [Upgrades](#upgrades).
+   From a checkout the equivalent is
+   `npm run data:upgrade -- --data-dir /var/lib/dcs --dry-run` and `--apply`
+   (from the repository). `--apply` needs `tar` and writes its own full tar
+   backup outside the data directory (the parent directory by default, or
+   `--backup-dir`); the script needs the invite key if the data has
+   invite/display records (`--invite-key`, `DCS_INVITE_KEY` or the read-only
+   `.session-secret`), and exits `0`/`2`/`1`; see [Upgrades](#upgrades).
 5. Switch `/opt/dcs/current` (or the systemd `WorkingDirectory`) to the new
    directory. Keep `DCS_DATA_DIR` and `dcs.config.json` outside the archive;
    they do not change.
 6. Start `node start.js` from the new directory. Check `/api/version` (new
    version/commit/buildId) and `/api/health`; the startup preflight refuses to
    start and prints the old files and the upgrade command if step 4 was
-   missed or incomplete.
+   missed or incomplete. In the archive use `node ops/data-upgrade.mjs` for
+   conversion (`npm run data:upgrade` is the checkout form).
 7. Keep the previous directory for rollback. After the baseline upgrade an
    older binary cannot read the new data; roll back with the previous binary
    **and** the data backup, not by downgrading the binary alone.
 
-The generated `RUNNING.md` in every archive repeats these steps. It is
-generated by `scripts/release.mjs`; the archive operator should use their own
-backup tooling where it mentions a repository script.
+`RUNNING.md` in every archive repeats these steps for the archive layout; the
+archive operator should use the archive's `ops/` tools (or their own backup
+tooling) rather than repository scripts.
 
 ## Environment variables
 
@@ -209,12 +235,12 @@ of silently falling back to a default. Start from
 | `DCS_SESSION_SECRET` | `<data-dir>/.session-secret` | HMAC key for session cookies. Set explicitly if several instances/processes share one data dir or if the data dir is ephemeral. |
 | `DCS_HISTORY_MAX_BYTES` | `2097152` (2 MiB) | Per-sheet history limit, clamped to 64 KiB … 64 MiB. Older revisions are dropped with a truncation marker. |
 | `DCS_MEMORY_WARN_BYTES` | `536870912` (512 MiB) | Process RSS threshold for the memory watchdog. When RSS is above it, the app logs `[dcs] memory: rss=…` every 5 minutes, at most once per 15 minutes. It never restarts or blocks anything; the real limit is the supervisor's (see [Memory and the process ceiling](#memory-and-the-process-ceiling)). |
-| `DCS_TOTP_KEY` | `<data-dir>/.totp-key` | 32 random bytes, base64 (`openssl rand -base64 32`). Encrypts TOTP secrets and keys the backup-code hashes. When unset, a key is generated once into `<data-dir>/.totp-key` (0600), so TOTP works out of the box; that file is part of the data-directory backup. Set the variable to keep the key separate from the data. Losing/changing it makes existing TOTP secrets unreadable — affected users need a recovery phrase, a backup code, or an administrator password reset (all of which disable TOTP). |
+| `DCS_TOTP_KEY` | `<data-dir>/.totp-key` | 32 random bytes, base64 (`openssl rand -base64 32`). Encrypts TOTP secrets and keys the backup-code hashes. When unset, a key is generated once into `<data-dir>/.totp-key` (0600), so TOTP works out of the box; that file is part of the data-directory backup. Set the variable to keep the key separate from the data. Losing/changing it makes existing TOTP secrets unreadable and invalidates the keyed backup-code hashes — affected users need a recovery phrase or an administrator password reset (both disable TOTP); a leaked key exposes the TOTP secrets. |
 | `DCS_INVITE_KEY` | none (derived from the session secret) | 32 random bytes, base64 (`openssl rand -base64 32`). HMAC key for party invite codes and the base for the TV display-link key (`display:key` domain); `data:upgrade` accepts the same key as `--invite-key` to re-derive stored invite/display records. When unset, both are derived from `DCS_SESSION_SECRET`/`.session-secret` with domain separation, so no extra file is needed; set it explicitly to rotate invites and display links independently of sessions. Changing it invalidates outstanding invite codes and makes existing display links non-reproducible (`stale`: they still resolve by hash until reissued or revoked; members already in a party keep access). **Risk of the fallback:** a copy of the data directory (backup, sync, stolen disk) contains `.session-secret`, so the derived invite key travels with it and an attacker can brute-force 8-character invite codes offline; on a multi-user instance set `DCS_INVITE_KEY` explicitly and keep it outside the data directory. |
 | `DCS_COOKIE_SECURE` | unset | `1` forces the `Secure` flag on the session cookie. It is already on by default in production; this variable is a compatible way to enable it in development. Cannot be combined with `DCS_LAN=1`. |
 | `DCS_COOKIE_INSECURE` | unset | `1` explicitly disables the `Secure` flag (local plain-HTTP development only). LAN mode uses `DCS_LAN=1` instead of this debug flag. |
-| `DCS_LAN` | unset | `1` enables LAN mode: plain HTTP in a trusted local network, cookies without `Secure`/`__Host-`, and a startup `lan_mode` warning. See [LAN mode](#lan-mode). Never expose it to the internet. |
-| `DCS_EDGE` | `proxy` (`local` when `DCS_LAN=1` unless set) | `proxy` trusts `X-Forwarded-For`/`X-Real-IP` from the reverse proxy; `local` trusts only the socket address injected by `scripts/lan-edge-shim.cjs` and ignores `X-Forwarded-For`. |
+| `DCS_LAN` | unset | `1` enables LAN mode: plain HTTP in a trusted local network, cookies without `Secure`/`__Host-`, and a startup `lan_mode` warning. See [LAN mode](#lan-mode) and [lan.md](lan.md). Never expose it to the internet. |
+| `DCS_EDGE` | `proxy` (`local` when `DCS_LAN=1` unless set) | `proxy` trusts `X-Forwarded-For`/`X-Real-IP` from the reverse proxy; `local` trusts only the socket address injected by `lan-edge-shim.cjs` (`scripts/lan-edge-shim.cjs` in the repository) and ignores `X-Forwarded-For`. |
 | `DCS_ADMIN_USERNAME` | `admin` | Preferred login for the bootstrap administrator; `admin-2`, … if taken. |
 | `DCS_CONFIG_PATH` | `./dcs.config.json` | Path to the instance config file (see below). |
 | `DCS_CONFIG` | unset | JSON merged over the config file, e.g. `{"legal":{"privacy":{"enabled":false}}}`. Useful for containers where mounting a file is awkward; not for secrets, the value is visible in the environment. |
@@ -228,24 +254,37 @@ See [data-storage.md](data-storage.md) for the directory layout.
 
 `DCS_LAN=1` is the explicit opt-in for a laptop on a trusted home LAN: players
 open `http://<ip>:3000` from their phones. It is **not** a public deployment
-mode and does not replace HTTPS:
+mode and does not replace HTTPS. The operator guide — start, firewall and DHCP,
+backups, upgrades and residual risks — is [lan.md](lan.md), shipped in the
+archive as `docs/lan.md`; the short version:
 
 - no TLS: passwords, recovery phrases, cookies and invite codes travel in
   plain text inside the LAN; use WPA2/3 and never forward the port or use guest
   networks;
-- cookies lose `Secure` and the `__Host-` prefix; `DCS_LAN=1` with
-  `DCS_COOKIE_SECURE=1` stops the boot;
+- the session, 2fa and sudo cookies lose `Secure` and the `__Host-` prefix
+  (`dcs_session`, `dcs_2fa`, `dcs_sudo`; `dcs_language` loses `Secure`);
+  `DCS_LAN=1` with `DCS_COOKIE_SECURE=1` stops the boot, and
+  `DCS_COOKIE_INSECURE=1` is only a development flag;
 - `DCS_EDGE` defaults to `local`: a preload shim sets `x-real-ip` from the
   socket and removes `X-Forwarded-For`, so clients cannot choose their
   rate-limit bucket. An explicit `DCS_EDGE=proxy` keeps the reverse-proxy logic
-  for a LAN behind a local TLS proxy;
-- `HOSTNAME` is honoured by the standalone `server.js` and by `npm start`
-  (`scripts/start.mjs` adds `-H` when `HOSTNAME` is an IP or `localhost`); the
-  user guide is `docs/lan.md` in the release archive.
+  for a LAN behind a local TLS proxy; the cookies still drop `Secure`, so leave
+  `DCS_LAN` unset for the public HTTPS deployment;
+- `HOSTNAME` is honoured by the standalone `server.js` behind `start.js` and by
+  `npm start` in a checkout (`scripts/start.mjs`, from the repository, adds
+  `-H` when `HOSTNAME` is an IP or `localhost`, and `DCS_LAN=1` falls back to
+  `-H 0.0.0.0`); an explicit `-H` wins. Set `HOSTNAME=0.0.0.0` for LAN and keep
+  loopback (`-H 127.0.0.1`) for the public setup;
+- `dcs.config.private.example.json` is the private-instance preset
+  (`legal.privacy.enabled=false`, `legal.terms.enabled=false`, empty
+  `instance.publicUrl`, mail off); point `DCS_CONFIG_PATH` at it. Hiding the
+  policy does not remove the operator's personal-data obligations, and an
+  empty `publicUrl` leaves the mail channel unavailable — see [lan.md](lan.md).
 
-The startup log contains one `severity=warn`, `event=lan_mode` line. Public
-deployments keep HTTPS, loopback bind and overwritten `X-Forwarded-For` as
-required by [go-live.md](go-live.md).
+The startup log contains one `severity=warn`, `event=lan_mode` line (`edge`,
+`tls: none`, `trust: trusted-network-only`). Public deployments keep HTTPS,
+loopback bind and overwritten `X-Forwarded-For` as required by
+[go-live.md](go-live.md); go-live is not a LAN checklist.
 
 ## Retention the policy promises
 
@@ -260,7 +299,10 @@ required by [go-live.md](go-live.md).
   Anything longer makes the policy wrong, not the logs.
 - **Backups of the data directory** — up to 30 days, overwritten after that.
   Whichever tool you use (restic, borg, rsync snapshots), set the retention to
-  30 days: deletion of an account must reach the copies within that window.
+  30 days: deletion of an account must reach the copies within that window. A
+  private LAN instance with `legal.privacy.enabled=false` does not serve that
+  page; keep the same 30-day cap as a sensible default and still treat backups
+  as personal data ([lan.md](lan.md#backups-and-restore)).
 - **Rate-limit snapshot** — 60 minutes, enforced by the app itself.
 
 ## Instance config
@@ -336,9 +378,15 @@ operator's details with defaults. `allowedOrigins` is read by `next.config.ts`,
 so changing it needs a rebuild.
 
 `legal.privacy.enabled: false` hides `/privacy`, the consent checkbox and the
-consent gate. That is meant for a private instance with no outside users: any
-instance that collects accounts still processes personal data, so hiding the
-policy does not remove the obligation — see `docs/operator-kit/` when it lands.
+consent gate; `legal.terms.enabled: false` hides `/terms` as well. That is
+meant for a private instance with no outside users: any instance that collects
+accounts still processes personal data, so hiding the policy does not remove
+the obligation. The private LAN preset
+[`dcs.config.private.example.json`](../dcs.config.private.example.json) sets
+both switches off, leaves `instance.publicUrl` empty and keeps mail off; point
+`DCS_CONFIG_PATH` at it. The combination `privacy=false` with `terms=true` is
+rejected when the config is loaded. See [lan.md](lan.md) for the LAN operator
+guide and the consent-log section of `data-storage.md` in the repository.
 
 **Tables and the public screen add data categories.** From 0.42 an instance
 stores table memberships, grants, the GM's notes, handouts, the session journal,
@@ -448,10 +496,12 @@ polling does not flood journald.
 Passwords, cookies, tokens and email fields are replaced with `[redacted]`
 (including nested objects). Do not add request bodies to logs.
 
-`npm start` runs `scripts/start.mjs`, which preloads `graceful-shim.cjs` into
-Next: on `SIGTERM`/`SIGINT` it stops accepting connections, waits for
-in-flight responses and exits; after 10 seconds it force-closes connections and
-exits non-zero. The release archive has the same behaviour in `start.js`, so
+`npm start` runs `scripts/start.mjs` (from the repository), which preloads
+`graceful-shim.cjs` (and `lan-edge-shim.cjs` in `local` edge mode) into Next:
+on `SIGTERM`/`SIGINT` it
+stops accepting connections, waits for in-flight responses and exits; after 10
+seconds it force-closes connections and exits non-zero. The release archive has
+the same behaviour in `start.js`, which also requires `lan-edge-shim.cjs`, so
 `systemctl stop dcs-prod` lets current writes finish instead of cutting the
 process.
 
@@ -690,25 +740,33 @@ script converts, what it backs up and what it skips are in
 ### Upgrading 0.48 → 0.49
 
 The data upgrade is a separate step **before** the new server starts. The 0.49
-`dcs-prod.sh deploy` / archive start does not convert data, and the new build
-will refuse to start on a 0.48 directory.
+`scripts/dcs-prod.sh deploy` (from the repository) / archive start does not
+convert data, and the new build will refuse to start on a 0.48 directory.
 
 1. Stop the old server (`systemctl stop dcs-prod`, or stop the archive
    process).
-2. Back up the data directory with operator tooling (`scripts/dcs-backup.sh` or
-   your own snapshots). `--apply` also creates its own full tar backup, but the
-   operator copy is what rollback relies on.
-3. Run the conversion from a 0.49 repository checkout (or from the standalone
-   `scripts/data-upgrade.mjs` copied next to the data directory):
+2. Back up the data directory with operator tooling: the archive's
+   `node ops/dcs-backup.mjs`, or in a checkout `scripts/dcs-backup.sh` (from
+   the repository), or your own snapshots. `--apply` also creates its own full
+   tar backup, but the operator copy is what rollback relies on.
+3. Run the conversion from the 0.49 archive (`node ops/data-upgrade.mjs`) or
+   from a 0.49 repository checkout (`npm run data:upgrade -- --dry-run` /
+   `--apply`; from the repository, where the same standalone file is
+   `scripts/data-upgrade.mjs`):
    ```bash
+   # archive
+   node ops/data-upgrade.mjs --dry-run
+   node ops/data-upgrade.mjs --apply
+
+   # repository checkout (from the repository)
    npm run data:upgrade -- --dry-run
-   # review the report: changes, skips, warnings, errors
    npm run data:upgrade -- --apply
    ```
    `--data-dir DIR` (or `DCS_DATA_DIR`) selects the data directory;
    `--backup-dir DIR` puts the tar backup outside the data directory
    (default: its parent directory); `--json` prints the machine report;
-   `--help` lists the flags. The script needs the invite key to classify
+   `--help` lists the flags. `--apply` needs `tar` on `PATH` and takes its own
+   full tar backup before writing. The script needs the invite key to classify
    invite/display records: `--invite-key`, or `DCS_INVITE_KEY` /
    `DCS_SESSION_SECRET`, or the read-only `<data-dir>/.session-secret`. If
    there are invite/display records and no key is available, the run fails
@@ -720,14 +778,16 @@ will refuse to start on a 0.48 directory.
    changes (normal, nothing written); `1` — refusal or error (live
    `.instance.lock`, old/unknown version, backup/write failure, missing invite
    key). A live server lock makes `--apply` refuse; stop the server first.
-5. Deploy/start the 0.49 build (`bash scripts/dcs-prod.sh deploy`, or the
-   archive switch/start) and check `/api/version`, `/api/health` and the logs.
-   `dcs-prod.sh deploy` does not convert data; `--backup` still takes its own
-   backup, but it is not a substitute for step 3.
+5. Deploy/start the 0.49 build (`bash scripts/dcs-prod.sh deploy` from the
+   repository, or the archive switch/start) and check `/api/version`,
+   `/api/health` and the logs. `dcs-prod.sh deploy` does not convert data;
+   `--backup` still takes its own backup, but it is not a substitute for step 3.
 6. The startup preflight runs after the instance lock and before any
    maintenance: if any profile, sheet, scene or party is below the baseline,
-   the server exits with the list of files and both `data:upgrade` commands. It
-   never migrates or quarantines old data itself.
+   the server exits with the list of files and both `data:upgrade` commands. In
+   the archive use `node ops/data-upgrade.mjs --dry-run` / `--apply` for those
+   steps (`npm run data:upgrade` is the checkout form). The preflight never
+   migrates or quarantines old data itself.
 
 ### Rollback
 
@@ -738,11 +798,13 @@ start the previous binary. A binary downgrade alone is not enough.
 
 ### Archive installations
 
-The archive does not contain `scripts/`, so `data:upgrade` is run from a
-checkout or the single standalone script copied next to the data directory; see
+The archive ships the script as `ops/data-upgrade.mjs`; run
+`node ops/data-upgrade.mjs --dry-run` and `--apply` from the archive. The
+`npm run data:upgrade` form and `scripts/data-upgrade.mjs` are the repository
+checkout (from the repository). See
 [Updating an archive installation](#updating-an-archive-installation-no-git).
 `--data-dir` or `DCS_DATA_DIR` selects the data directory when it lives
-elsewhere.
+elsewhere; `--apply` needs `tar` on `PATH`.
 
 ### Startup maintenance
 
@@ -787,7 +849,8 @@ one warning per 15 minutes):
 
 The line is a signal, not a brake. The ceiling comes from the supervisor, for
 example the systemd template
-[`scripts/deploy/dcs-prod.service`](../scripts/deploy/dcs-prod.service):
+[`scripts/deploy/dcs-prod.service`](../scripts/deploy/dcs-prod.service) (from
+the repository; the archive ships its adapted unit as `ops/dcs-prod.service`):
 
 ```ini
 Environment=NODE_OPTIONS=--max-old-space-size=640
@@ -826,6 +889,8 @@ own origin, so an offline installation needs no extra step. See
 
 ## Related
 
+- [lan.md](lan.md) — LAN mode: offline play on a trusted network, backups, upgrades and limits
+- [security.md](security.md) — threat model, trust boundaries and residual risks
 - [data-storage.md](data-storage.md) — what to back up
 - [admin.md](admin.md) — bootstrap admin and access control
 - [testing.md](testing.md) — pre-deploy verification

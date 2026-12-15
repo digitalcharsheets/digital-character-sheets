@@ -17,6 +17,12 @@ scenes are JSON files in a data directory, and the same Node process serves both
 the UI and the API. Cross-account data lives in `data/parties/` — the one entity
 read by several accounts; sheets stay under `users/<uid>/characters/`.
 
+The same process can serve a **trusted local network over plain HTTP** when LAN
+mode is explicitly enabled (`DCS_LAN=1`); the public HTTPS deployment remains
+the default contract, and LAN mode changes only the cookie flags, the client-IP
+edge and the bind address. See [LAN mode and the edge](#lan-mode-and-the-edge)
+and [lan.md](lan.md).
+
 Games and editions are **modules**: every sheet type, form, validator, demo,
 translations and export adapter lives under `src/games/<systemId>/`, and the
 core works through a single registry. Adding a game does not touch the core.
@@ -85,7 +91,7 @@ formats have a new baseline ([data-storage.md](data-storage.md#data-baseline),
 | UI | React 19, TypeScript, Tailwind CSS 4, Radix/shadcn components |
 | State | React contexts (`LocalAuthProvider`, `CharacterProvider`) + a small save queue |
 | Storage | Node `fs` + JSON files under a data directory; no DB |
-| Auth | Signed HttpOnly session cookie; per-user `user.json` |
+| Auth | Signed HttpOnly session cookie (`Secure` + `__Host-` in public production, dropped in LAN mode); per-user `user.json` |
 | API docs | OpenAPI 3.1 + Scalar at `/api/docs`; engineering docs at `/docs` |
 | Tests | Vitest, HTTP smoke script, Playwright visual regression |
 
@@ -121,7 +127,8 @@ tests/
   integration/         Vitest: mail flows through a loopback SMTP server
   visual/              Playwright host screens + their baselines
 src/games/<id>/tests/  Plugin tests, screens and their own baselines
-scripts/               smoke / visual / predeploy / dev helpers
+scripts/               smoke / visual / predeploy / dev helpers; start.mjs,
+                       graceful-shim.cjs and lan-edge-shim.cjs
 scripts/plugins/       plugin manifest validation, registry/i18n generation and
                        import-boundary check (`npm run plugins:*`)
 docs/                  This documentation
@@ -206,6 +213,43 @@ src/lib/* (server-only)
   files, exports and the DATA `rev` contract are untouched. The drag layer is
   `@dnd-kit` (pointer + keyboard sensors); the pointer activator is the handle,
   so clicking a card still opens the sheet.
+
+### LAN mode and the edge
+
+LAN mode is the explicit opt-in (`DCS_LAN=1`) for serving the same pages over
+plain HTTP in a trusted local network. All pages, routes and role checks are the
+same as in public mode; the public HTTPS contract is unchanged. Three
+boundaries differ:
+
+- **Cookies.** Public production sets `__Host-dcs_session` with `Secure`; LAN
+  mode sets `dcs_session` without `Secure` or `__Host-`, because a browser does
+  not send a `Secure` cookie over HTTP. The `dcs_2fa` and `dcs_sudo` cookies
+  follow the same rule and `dcs_language` loses `Secure`.
+  [`src/lib/security/cookie-flags.ts`](../src/lib/security/cookie-flags.ts) is
+  the single source for flags and names; `DCS_LAN=1` with
+  `DCS_COOKIE_SECURE=1` stops the boot, while `DCS_COOKIE_INSECURE=1` stays a
+  development flag.
+- **Client IP and edge.** With `DCS_EDGE=proxy` (the default public mode), the
+  limiter trusts the last `X-Forwarded-For` hop and `X-Real-IP` written by the
+  reverse proxy. With `DCS_EDGE=local` (the default when `DCS_LAN=1`; an
+  explicit `DCS_EDGE=proxy` overrides it), [`scripts/lan-edge-shim.cjs`](../scripts/lan-edge-shim.cjs)
+  is preloaded with `node --require` by [`scripts/start.mjs`](../scripts/start.mjs)
+  in a checkout and by `start.js` in the archive: it overwrites `x-real-ip` with
+  the socket address, deletes `X-Forwarded-For`, and
+  [`src/lib/security/rate-limit.ts`](../src/lib/security/rate-limit.ts) reads
+  only `x-real-ip`. A client cannot choose its rate-limit bucket in LAN mode.
+  `next dev` loads no shim, so limits fall back to `unknown` there.
+- **Bind address.** The standalone `server.js` behind the archive's
+  `node start.js` binds to `HOSTNAME` (`0.0.0.0` by default; set
+  `HOSTNAME=0.0.0.0` for LAN and `127.0.0.1` for the public loopback).
+  `next start` ignores `HOSTNAME`, so `scripts/start.mjs` in a checkout turns a
+  bindable `HOSTNAME` (an IP or `localhost`) into `-H` and, under `DCS_LAN=1`,
+  falls back to `-H 0.0.0.0`; an explicit `-H` wins. Public deployments keep
+  `-H 127.0.0.1` behind the proxy.
+
+The startup warning is described under [Startup](#startup). The operator guide
+is [lan.md](lan.md); the security trade-offs are in
+[security.md](security.md#lan-mode-and-residual-risks).
 
 ### Page shell and widths
 
@@ -324,7 +368,13 @@ is written to disk.
 - The session cookie contains `<uid>.<exp>.<jti>.<hmac>`; the HMAC key comes
   from `DCS_SESSION_SECRET` or `<data-dir>/.session-secret` (created with mode
   `0600`). The cookie is `HttpOnly; SameSite=Lax`, `Secure` in production, and
-  valid for 14 days.
+  valid for 14 days. In LAN mode (`DCS_LAN=1`) it drops `Secure` and the
+  `__Host-` prefix and is named `dcs_session` (as are `dcs_2fa`/`dcs_sudo`;
+  `dcs_language` loses `Secure`), because LAN serves plain HTTP.
+  [`src/lib/security/cookie-flags.ts`](../src/lib/security/cookie-flags.ts) is
+  the single place that decides flags and names; public production keeps
+  `Secure` + `__Host-`, and `DCS_LAN=1` with `DCS_COOKIE_SECURE=1` fails
+  startup. See [lan.md](lan.md).
 - `jti` points at a live record in `<data-dir>/sessions.json`
   ([`src/lib/security/sessions.ts`](../src/lib/security/sessions.ts)). Logout,
   password/phrase changes, recovery and administrator actions delete the record,
@@ -349,10 +399,14 @@ See [admin.md](admin.md) for the admin invariants and
 ## Startup
 
 `src/instrumentation.ts` runs once per Node server process (dev and production)
-and calls `src/lib/startup.ts`. The first step is the instance lock:
-`<data-dir>/.instance.lock` records the PID, and a second process on the same
-directory logs a fatal error and exits before serving or writing (see
-[storage.md](storage.md)).
+and calls `src/lib/startup.ts`. Before the startup pass it validates the runtime
+environment (`validateRuntimeEnv()` in [`src/lib/env.ts`](../src/lib/env.ts))
+and, with `DCS_LAN=1`, logs one `severity=warn`, `event=lan_mode` line (`edge`,
+`tls: "none"`, `trust: "trusted-network-only"`); the warning is emitted before
+the maintenance pass, so it survives a preflight failure. The first startup step
+is the instance lock: `<data-dir>/.instance.lock` records the PID, and a second
+process on the same directory logs a fatal error and exits before serving or
+writing (see [storage.md](storage.md)).
 
 1. **Data baseline preflight** — before any read that could normalize or
    quarantine data, the working and `.trash` trees are checked against the
@@ -499,6 +553,8 @@ place the shell was flushed first and the same `notFound()` answered `200`.
 
 ## Related
 
+- [lan.md](lan.md) — LAN mode: plain HTTP in a trusted network, cookie flags, edge and limits
+- [security.md](security.md) — threat model, trust boundaries and residual risks
 - [game-modules.md](game-modules.md) — how a game/edition is added
 - [storage.md](storage.md) — write protocol, locks, instance guard, client save engine
 - [data-storage.md](data-storage.md) — concrete files and schemas

@@ -109,6 +109,7 @@ environment variables: [deployment.md](deployment.md).
 | `npm run test:load` / `test:race` | autocannon load scenarios and HTTP race checks (opt-in; `--assert` for exit 1). |
 | `npm run bench` | Vitest microbenchmarks of normalize/derive/Excel/storage (report only). |
 | `npm run test:stand` | Opt-in browser smoke against a running stand (`DCS_STAND_*` env). |
+| `npm run test:lan` | LAN e2e: throwaway production server on `0.0.0.0` + Chromium over a real LAN IP (private preset, temporary data dir, `DCS_LAN=1`, `DCS_EDGE=local`); needs a fresh build and a LAN interface; opt-in, not in `verify`. |
 | `npm run verify` | Full pre-deploy gate: lockfile + line endings + format + lint + plugin/system/layout gates + docs meta + typecheck + licences + dead code + unit/integration + build + smoke. |
 | `npm run release` | Build the standalone release archive in `dist/`: `.tar.gz`, `.zip`, `SHA256SUMS`; with `DCS_RELEASE_SIGNING_KEY` also `SHA256SUMS.sig` (see [deployment.md](deployment.md#release-archive)). |
 | `npm run backup` | Archive the data directory with rotation and a SHA-256 sidecar (`scripts/dcs-backup.sh`). |

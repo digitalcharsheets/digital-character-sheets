@@ -26,6 +26,7 @@
     "i18n",
     "testing",
     "deployment",
+    "lan",
     "go-live",
     "external:[API reference](/api/docs)"
   ]

@@ -5,10 +5,15 @@ description: "Pre-flight and post-deploy checklist for a public launch"
 
 # Go-live checklist
 
-This page is the operator's last gate before a public launch and after each
-deploy. Details for every item live in
-[deployment.md](deployment.md), [data-storage.md](data-storage.md),
-[security.md](security.md) and [legal](#privacy-and-terms).
+This page is the operator's last gate before a **public HTTPS launch** and
+after each deploy. It is not a LAN checklist: a LAN-only instance runs plain
+HTTP in a trusted local network and is documented in [lan.md](lan.md). LAN mode
+must never be exposed to the internet, and none of the HTTPS, HSTS, loopback or
+proxy items below may be skipped on a public instance.
+
+Details for every item live in [deployment.md](deployment.md),
+[data-storage.md](data-storage.md), [security.md](security.md) and
+[legal](#privacy-and-terms); for LAN mode see [lan.md](lan.md).
 
 ## Before the first public start
 

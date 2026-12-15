@@ -6,9 +6,9 @@ description: "Unit, smoke, visual regression, authoring rules and the pre-deploy
 # Testing
 
 Layers: unit and integration tests (Vitest), an HTTP smoke test, Playwright
-visual regression, and the pre-deploy gate that ties them together. The
-opt-in performance, load, race and benchmark suites sit outside the gate. None
-of them touch your real `./data` directory.
+visual regression, an opt-in LAN browser e2e, and the pre-deploy gate that ties
+them together. The opt-in LAN, performance, load, race and benchmark suites sit
+outside the gate. None of them touch your real `./data` directory.
 
 ## Types and where they live
 
@@ -24,6 +24,7 @@ of them touch your real `./data` directory.
 | Load / race | autocannon / HTTP runner | `scripts/load.mjs`, `scripts/race.mjs` | no | — |
 | Benchmarks | Vitest bench | `tests/bench/*.bench.ts` | no | — |
 | Dev / stand smoke | Node + Chromium | `scripts/dev-smoke.mjs`, `scripts/stand-smoke.mjs` | no | — |
+| LAN login e2e | Node + Playwright Chromium | `scripts/lan-login.mjs` against a throwaway production server on the LAN IP | no | ~35 s |
 
 ¹ Measured on a 6-core Linux box with a warm `.next`, default 4 visual workers;
 see [development.md](development.md#how-long-checks-take) for the command table
@@ -68,6 +69,7 @@ npm run test:visual:prune   # list obsolete PNG baselines
 npm run test:visual:update  # rewrite baselines
 npm run test:visual:report  # open the HTML report
 npm run test:dev            # dev-proxy hydration + health/version smoke
+npm run test:lan            # LAN e2e: login, cookies and tables over http://<lan-ip>:<port> (fresh build)
 npm run check:build-id -- <url>  # HTML/dpl/buildId contract of a running server
 ```
 
@@ -982,8 +984,9 @@ These run by hand against a built server and are not part of `npm run verify`:
 - `npm run test:race` — four HTTP race scenarios (parallel registration,
   parallel writes to one sheet, logout during writes, delete during writes);
   report-only unless `--assert`;
-- `npm run test:dev` and `npm run test:stand` — hydration/health and remote
-  stand smoke; `npm run check:build-id -- <url>` — the build-id contract.
+- `npm run test:dev`, `npm run test:stand` and `npm run test:lan` —
+  hydration/health, remote stand smoke and the LAN login e2e;
+  `npm run check:build-id -- <url>` — the build-id contract.
 
 ### Limits
 
@@ -1160,6 +1163,67 @@ history, archives/restores the sheet, creates a read-only link and checks the
 mobile guest sheet for a compact section rail. The temporary sheet is moved to
 trash and purged in `finally`. Without the three variables the script prints a
 skip message and exits 0.
+
+## LAN login e2e
+
+`npm run test:lan` is an opt-in browser check of the LAN mode described in
+[lan.md](lan.md): the client side of HTTP cookies, session survival on reload
+and the table flow over a real LAN address. It is not part of `verify` or CI —
+CI runners have no private LAN interface and the check needs a fresh production
+build, a real RFC1918 address and Chromium:
+
+```bash
+npm run build            # .next/BUILD_ID must be newer than the sources
+npm run test:lan         # start a throwaway server, run the browser scenario
+npm run test:lan -- --keep   # keep the temporary data dir and server log
+```
+
+The script starts `node scripts/start.mjs -H 0.0.0.0 -p <port>` with
+`NODE_ENV=production`, `DCS_LAN=1`, `DCS_EDGE=local`, a temporary
+`DCS_DATA_DIR`, `DCS_CONFIG_PATH=dcs.config.private.example.json` and a
+deterministic test `DCS_INVITE_KEY`, waits for `/api/health` 200 (75 s timeout),
+and stops the server with SIGTERM (SIGKILL only after a 20 s timeout). The
+temporary data directory is removed afterwards; `--keep` keeps it and the
+server log and prints their path. Passwords, recovery phrases, the invite code
+and the display token are never printed; the server log is shown only on
+failure, with the known secrets redacted (the temporary server's generated
+initial-admin password included).
+
+The LAN address comes from `os.networkInterfaces()`: a non-internal IPv4 from
+`10/8`, `172.16/12` or `192.168/16`, preferring physical interfaces and
+`192.168.*`. When no such address exists the script fails with exit code 1 and
+explains why instead of a silent skip. `DCS_LAN_TEST_IP=<ipv4>` overrides the
+choice on a machine with Docker/VPN interfaces. Loopback is never used: the
+browser opens `http://<lan-ip>:<port>`, and every navigation is checked to stay
+on that origin.
+
+What the scenario covers:
+
+- guest `/` — `private-instance-notice` is visible, the footer has no links to
+  `/privacy` or `/terms`;
+- registration through the `/login` UI without a consent checkbox; a fresh
+  account, no `/privacy` link in the form, and the browser cookie jar shows
+  `dcs_session` without `Secure` or `__Host-` (`HttpOnly`, `SameSite=Lax`),
+  with no Secure cookie at all (the raw `Set-Cookie` header is checked too
+  when Playwright exposes it);
+- reload keeps the session (`app-header` is still there); logout drops it
+  (`GET /api/characters` → 401), and login through the UI works without
+  consent and sets a LAN-safe cookie again;
+- `GET /api/characters` through `context.request` → 200; `GET /privacy` → 404;
+  `consents.jsonl` is absent from the temporary data dir;
+- `/about` shows the private "Your data" text and has no `/privacy` or `/terms`
+  links;
+- a table, its invite code and its display link are created through the API;
+  a second account registers through the UI in a phone-sized context, opens
+  `/join/<code>`, sees the preview and joins; an anonymous context opens
+  `/display/<token>` (200, the table name and `display-screen` are present, no
+  session);
+- switching the language writes `dcs_language` without `Secure`; after a reload
+  `<html lang="ru">` proves the cookie is read by the server.
+
+Exit codes are 0 (all checks passed) and 1 (any failure, no LAN IP, no build or
+the server did not stop in time). `--help` prints the same requirements. The
+real `./data`, the public deploy and `playwright.config.ts` are never involved.
 
 ## Performance checks
 

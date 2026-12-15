@@ -187,9 +187,22 @@ old fields, personal data and guessing rules alive.
 - The offline script is the only place that knows pre-baseline shapes, so the
   runtime and the upgrade can be tested separately; the script is idempotent
   and dry-runs by default.
-- `data:upgrade` and the preflight live outside the application bundle; an
-  archive installation needs the script beside the data directory, and that is
-  an operator step.
+- `data:upgrade` and the preflight live outside the application bundle. The
+  self-hosted archive ships the script as `ops/data-upgrade.mjs` with
+  `RUNNING.md`, so an archive operator runs `node ops/data-upgrade.mjs
+  --dry-run` / `--apply`; the `npm run data:upgrade` form and
+  `scripts/data-upgrade.mjs` belong to a repository checkout. `--apply` needs
+  `tar` on `PATH` in both forms.
+- `consents.jsonl` is not required by the baseline: a private LAN instance that
+  disables the legal documents (the private preset) creates no such file, and
+  the preflight and the upgrade ignore it when present. See
+  [data-storage.md](../data-storage.md) and [lan.md](../lan.md).
+- The operator backup taken before `--apply` (the script's own tar backup, the
+  archive's `ops/dcs-backup.mjs` or the repository's `scripts/dcs-backup.sh`)
+  contains personal data and instance secrets — profiles, sheets, tables,
+  history, `.session-secret`, `.totp-key` and the mail queue. Keep it outside
+  the data directory, restrict access and encrypt offsite copies; a leaked
+  backup can be used to forge sessions or decrypt TOTP secrets.
 
 ## Alternatives considered
 
