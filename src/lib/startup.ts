@@ -108,6 +108,17 @@ function logAdminReport(report: ServiceAdminReport): void {
     return;
   }
 
+  // Креды уже в файле, а лаунчер показывает их сам из .initial-admin.txt:
+  // пароль в stdout осел бы в <data-dir>/logs/server.log. Подавляем блок
+  // только при DCS_QUIET_ADMIN_CREDS=1 и успешной записи файла; без файла
+  // (read-only data-dir) пароль остаётся единственным путём в /admin.
+  if (process.env.DCS_QUIET_ADMIN_CREDS === '1' && report.credentialsFile) {
+    console.info(
+      `[dcs] startup: создан служебный администратор; логин и пароль записаны в ${report.credentialsFile}`,
+    );
+    return;
+  }
+
   // Пароль печатаем в консоль: файл мог не записаться (read-only data-dir),
   // а без пароля первый вход в /admin невозможен.
   console.info('');

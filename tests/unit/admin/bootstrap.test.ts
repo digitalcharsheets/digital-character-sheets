@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GET as adminCharactersGet } from '@/app/api/admin/users/[uid]/characters/route';
 import { ensureServiceAdmin, INITIAL_ADMIN_FILE } from '@/lib/admin-bootstrap';
@@ -34,6 +34,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
   removeDir(dataDir);
   resetWriteSeqGuard();
 });
@@ -173,6 +175,58 @@ describe('ensureServiceAdmin', () => {
       role: 'user',
       isBlocked: false,
     });
+  });
+});
+
+describe('ensureServiceAdmin: тихий вывод кредов (DCS_QUIET_ADMIN_CREDS)', () => {
+  const printedInfo = (spy: { mock: { calls: unknown[][] } }): string =>
+    spy.mock.calls
+      .map((call) => call.map((part) => String(part)).join(' '))
+      .join('\n');
+
+  it('DCS_QUIET_ADMIN_CREDS=1: пароль не печатается, если .initial-admin.txt записан', async () => {
+    vi.stubEnv('DCS_QUIET_ADMIN_CREDS', '1');
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const report = await runStartupMaintenance({ force: true });
+
+    expect(report.admin?.created).toBe(true);
+    const password = report.admin!.password!;
+    const file = path.join(dataDir, INITIAL_ADMIN_FILE);
+    expect(report.admin?.credentialsFile).toBe(file);
+    expect(fs.readFileSync(file, 'utf8')).toContain(password);
+
+    const printed = printedInfo(info);
+    expect(printed).not.toContain(password);
+    expect(printed).toContain(file);
+    expect(printed).toContain('создан служебный администратор');
+  });
+
+  it('файл не записан — пароль печатается как раньше, несмотря на quiet', async () => {
+    vi.stubEnv('DCS_QUIET_ADMIN_CREDS', '1');
+    // Каталог на месте файла: rename временного файла поверх каталога падает.
+    fs.mkdirSync(path.join(dataDir, INITIAL_ADMIN_FILE));
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const report = await runStartupMaintenance({ force: true });
+
+    expect(report.admin?.created).toBe(true);
+    expect(report.admin?.credentialsFile).toBeUndefined();
+    const password = report.admin!.password!;
+    const printed = printedInfo(info);
+    expect(printed).toContain('Пароль:');
+    expect(printed).toContain(password);
+    expect(printed).toContain('Создан служебный администратор');
+  });
+
+  it('без quiet-режима (DCS_QUIET_ADMIN_CREDS=0) блок пароля печатается как раньше', async () => {
+    vi.stubEnv('DCS_QUIET_ADMIN_CREDS', '0');
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const report = await runStartupMaintenance({ force: true });
+
+    expect(report.admin?.created).toBe(true);
+    const printed = printedInfo(info);
+    expect(printed).toContain('Пароль:');
+    expect(printed).toContain(report.admin!.password!);
   });
 });
 

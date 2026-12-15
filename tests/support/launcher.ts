@@ -1,0 +1,485 @@
+import { spawn, type ChildProcess } from 'node:child_process';
+import fs from 'node:fs';
+import net, { type AddressInfo } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+
+/**
+ * ─── LANDMARK: LAUNCHER TEST SUPPORT ───────────────────────────────────────
+ * Общая часть тестов `scripts/launcher.mjs`: типы экспортов модуля (JS без
+ * .d.ts) и процессные помощники — фейковый `start.js` с health 200/503,
+ * запуск лаунчера, ожидание вывода/health, свободный порт и уборка
+ * временных каталогов. Вынесено из `launcher*.test.ts`, чтобы каждый файл
+ * укладывался в лимит 400 строк.
+ */
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+
+export const ROOT = path.resolve(HERE, '../..');
+export const LAUNCHER = path.join(ROOT, 'scripts', 'launcher.mjs');
+export const FAKE_PASSWORD = 'fake-admin-pass-9f3c';
+
+/** Экспорты `scripts/launcher.mjs`, которые используются тестами. */
+export interface Launcher {
+  isNodeVersionSupported(version?: string): boolean;
+  resolveDataDir(options?: Record<string, unknown>): {
+    dataDir: string;
+    source: string;
+  };
+  collectDataDirWarnings(options?: Record<string, unknown>): string[];
+  isPathInside(parent: string, child: string, platform?: string): boolean;
+  parsePortValue(raw: unknown): number | null;
+  buildPortPlan(options?: Record<string, unknown>): {
+    explicitPort: number | null;
+    selectCandidates: number[];
+    probeCandidates: number[];
+  };
+  selectPort(options: {
+    explicitPort?: number | null;
+    candidates?: number[];
+    isFree: (port: number) => boolean | Promise<boolean>;
+  }): Promise<number>;
+  isPortFree(
+    port: number,
+    options?: { host?: string; timeoutMs?: number },
+  ): Promise<boolean>;
+  collectLanAddresses(interfaces?: Record<string, unknown>): string[];
+  buildAccessUrls(options?: Record<string, unknown>): {
+    lan: string[];
+    loopback: string;
+    primary: string;
+    all: string[];
+  };
+  browserCommand(
+    platform: string,
+    url: string,
+  ): { command: string; args: string[] };
+  folderOpenCommand(
+    platform: string,
+    dir: string,
+  ): { command: string; args: string[] };
+  shouldOpenBrowser(options?: Record<string, unknown>): boolean;
+  parseInitialAdminCredentials(text: string): {
+    username: string;
+    password: string;
+    created: string | null;
+  } | null;
+  redactSecrets(text: string, secrets?: string[]): string;
+  parseLauncherState(raw: string): {
+    port: number | null;
+    version: string | null;
+    updatedAt: string | null;
+  } | null;
+  buildLauncherState(options: {
+    port: number;
+    version?: string | null;
+    now?: Date | string;
+  }): { port: number; version: string | null; updatedAt: string };
+  serializeLauncherState(state: unknown): string;
+  resolveConfigChoice(options: {
+    env?: Record<string, string | undefined>;
+    appDir: string;
+    invocationCwd?: string;
+    exists?: (file: string) => boolean;
+  }): {
+    source: string;
+    configPath: string | null;
+    envPatch: Record<string, string>;
+    warnings: string[];
+  };
+  buildServerEnv(options: {
+    baseEnv?: Record<string, string | undefined>;
+    port: number;
+    dataDir: string;
+    appDir: string;
+    invocationCwd?: string;
+    configChoice?: unknown;
+  }): {
+    env: Record<string, string | undefined>;
+    warnings: string[];
+    config: { source: string; configPath: string | null };
+  };
+  parseArgs(argv?: string[]): {
+    port: number | null;
+    portable: boolean;
+    dataDir: string | null;
+    noOpen: boolean;
+    headless: boolean;
+    connect: boolean;
+    help: boolean;
+  };
+  buildHelpText(): string;
+  resolveAppLayout(options: {
+    launcherDir: string;
+    exists?: (file: string) => boolean;
+  }): { appDir: string; entry: string; kind: string };
+  classifyHealth(
+    status: number,
+    body: unknown,
+  ): { kind: string; status?: string; dataDirCheck?: string | null };
+  probeHealth<T = { kind: string; httpStatus?: number }>(
+    port: number,
+    options?: {
+      fetchImpl?: (
+        url: string,
+        init?: unknown,
+      ) => Promise<{ status: number; text(): Promise<string> }>;
+      timeoutMs?: number;
+    },
+  ): Promise<T>;
+  findRunningInstance<T>(
+    ports: number[],
+    probe: (port: number) => T | Promise<T>,
+  ): Promise<{ port: number; health: T } | null>;
+  resolveBackupDir(options: Record<string, unknown>): string;
+  findBackupScript(
+    appDir: string,
+    exists?: (file: string) => boolean,
+  ): string | null;
+  buildBackupArgs(options: { dataDir: string; backupDir: string }): string[];
+  isBackupArchiveName(name: string): boolean;
+  selectBackupArchives(names: string[]): string[];
+  listBackupArchives(backupDir: string): {
+    name: string;
+    path: string;
+    size: number | null;
+    mtimeMs: number | null;
+  }[];
+  formatBytes(bytes: number): string;
+  parseSha256Sidecar(
+    text: string,
+  ): { hash: string; fileName: string | null } | null;
+  sha256File(filePath: string): string;
+  verifyArchiveChecksum(archivePath: string): {
+    status: string;
+    expected?: string;
+    actual?: string;
+  };
+  isSafeTarEntry(entry: string): boolean;
+  validateTarListing(listing: string): {
+    ok: boolean;
+    entries: string[];
+    unsafe: string[];
+  };
+  buildBeforeRestorePath(options: {
+    dataDir: string;
+    now?: Date;
+    exists?: (file: string) => boolean;
+  }): string;
+  restoreBackup(options: {
+    archivePath: string;
+    dataDir: string;
+    now?: Date;
+    exists?: (file: string) => boolean;
+    tarList?: (archivePath: string) => string | Promise<string>;
+    tarExtract?: (
+      archivePath: string,
+      targetDir: string,
+    ) => void | Promise<void>;
+    checksum?: (
+      archivePath: string,
+    ) => { status: string } & Record<string, unknown>;
+  }): Promise<{
+    dataDir: string;
+    archivePath: string;
+    beforeRestore: string | null;
+    entries: number;
+    checksum: string;
+  }>;
+  tailLines(text: string, count?: number): string;
+  readLogTail(filePath: string, count?: number, maxBytes?: number): string;
+  collectWarnings(options: Record<string, unknown>): string[];
+}
+
+// ── временные каталоги и окружение ──────────────────────────────────────────
+
+const temps: string[] = [];
+
+/** Удалить все временные каталоги, созданные `tempDir` в этом файле тестов. */
+export function cleanupLauncherTemps(): void {
+  for (const dir of temps) {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  temps.length = 0;
+}
+
+export function tempDir(prefix = 'dcs launcher-cli-'): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  temps.push(dir);
+  return dir;
+}
+
+const STRIP_ENV = [
+  'DCS_DATA_DIR',
+  'DCS_LAN',
+  'DCS_EDGE',
+  'DCS_CONFIG',
+  'DCS_CONFIG_PATH',
+  'DCS_COOKIE_SECURE',
+  'DCS_COOKIE_INSECURE',
+  'DCS_QUIET_ADMIN_CREDS',
+  'DCS_BACKUP_DIR',
+  'DCS_BACKUP_KEEP',
+  'PORT',
+  'FAKE_HEALTH',
+  'FAKE_MARKER',
+  'FAKE_ENV_OUT',
+  'FAKE_STOP_OUT',
+  'FAKE_PASSWORD',
+];
+
+/** Окружение процесса без унаследованных DCS_* и PORT, с явными overrides. */
+export function baseEnv(
+  extra: Record<string, string | undefined> = {},
+): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...process.env };
+  for (const key of STRIP_ENV) delete env[key];
+  for (const [key, value] of Object.entries(extra)) {
+    if (value === undefined) delete env[key];
+    else env[key] = value;
+  }
+  return env;
+}
+
+// ── фейковое приложение и запуск лаунчера ───────────────────────────────────
+
+/** Фейковый start.js: health 200/503, креды, env-снимок, метки старта/стопа. */
+export function fakeStartSource(): string {
+  return [
+    "const http = require('node:http');",
+    "const fs = require('node:fs');",
+    "const path = require('node:path');",
+    "const dataDir = process.env.DCS_DATA_DIR || path.join(process.cwd(), 'data');",
+    'fs.mkdirSync(dataDir, { recursive: true });',
+    "if (process.env.FAKE_MARKER) fs.appendFileSync(process.env.FAKE_MARKER, process.pid + '\\n');",
+    'if (process.env.FAKE_ENV_OUT) fs.writeFileSync(process.env.FAKE_ENV_OUT, JSON.stringify({',
+    '  NODE_ENV: process.env.NODE_ENV, HOSTNAME: process.env.HOSTNAME,',
+    '  DCS_LAN: process.env.DCS_LAN, DCS_EDGE: process.env.DCS_EDGE,',
+    '  PORT: process.env.PORT, DCS_DATA_DIR: process.env.DCS_DATA_DIR,',
+    '  DCS_CONFIG_PATH: process.env.DCS_CONFIG_PATH,',
+    '  DCS_QUIET_ADMIN_CREDS: process.env.DCS_QUIET_ADMIN_CREDS,',
+    '  cwd: process.cwd(),',
+    '}, null, 2));',
+    "const creds = path.join(dataDir, '.initial-admin.txt');",
+    'if (!fs.existsSync(creds) && process.env.FAKE_PASSWORD) {',
+    "  fs.writeFileSync(creds, ['Digital Character Sheets — initial administrator', '', 'Admin panel: /admin', 'Login:       admin', 'Password:    ' + process.env.FAKE_PASSWORD, 'Created:     2026-12-15T00:00:00.000Z', ''].join('\\n'), { mode: 0o600 });",
+    '}',
+    "const degraded = process.env.FAKE_HEALTH === 'degraded';",
+    "console.log(JSON.stringify({ event: 'fake.start', port: process.env.PORT }));",
+    'const server = http.createServer((req, res) => {',
+    "  if (req.url === '/api/health') {",
+    "    const body = degraded ? { status: 'degraded', checks: { dataDir: 'error' } } : { status: 'ok', version: '0.49.0', checks: { dataDir: 'ok' } };",
+    "    res.writeHead(degraded ? 503 : 200, { 'content-type': 'application/json' });",
+    '    res.end(JSON.stringify(body));',
+    '    return;',
+    '  }',
+    "  res.writeHead(404, { 'content-type': 'text/plain' });",
+    "  res.end('not found');",
+    '});',
+    'let stopping = false;',
+    'function stop(signal) {',
+    '  if (stopping) return;',
+    '  stopping = true;',
+    "  if (process.env.FAKE_STOP_OUT) fs.appendFileSync(process.env.FAKE_STOP_OUT, signal + '\\n');",
+    "  console.log(JSON.stringify({ event: 'fake.stop', signal }));",
+    '  server.close(() => process.exit(0));',
+    '  setTimeout(() => process.exit(0), 1000).unref();',
+    '}',
+    "process.on('SIGTERM', () => stop('SIGTERM'));",
+    "process.on('SIGINT', () => stop('SIGINT'));",
+    "server.listen(Number(process.env.PORT), '0.0.0.0');",
+  ].join('\n');
+}
+
+/** Временный «архив»: launcher.mjs, фейковый start.js, пресет и package.json. */
+export function makeFakeApp(prefix = 'dcs launcher app-'): {
+  appDir: string;
+  launcher: string;
+} {
+  const appDir = tempDir(prefix);
+  fs.copyFileSync(LAUNCHER, path.join(appDir, 'launcher.mjs'));
+  fs.writeFileSync(path.join(appDir, 'start.js'), fakeStartSource());
+  fs.writeFileSync(path.join(appDir, 'package.json'), '{"version":"9.9.9"}');
+  fs.writeFileSync(path.join(appDir, 'dcs.config.private.example.json'), '{}');
+  return { appDir, launcher: path.join(appDir, 'launcher.mjs') };
+}
+
+export interface RunResult {
+  status: number | null;
+  signal: NodeJS.Signals | null;
+  stdout: string;
+  stderr: string;
+}
+
+export interface LauncherProc {
+  child: ChildProcess;
+  stdout(): string;
+  stderr(): string;
+  wait(timeoutMs?: number): Promise<RunResult>;
+}
+
+export function startLauncher(
+  launcherPath: string,
+  args: string[],
+  options: { cwd?: string; env?: NodeJS.ProcessEnv } = {},
+): LauncherProc {
+  const child = spawn(process.execPath, [launcherPath, ...args], {
+    cwd: options.cwd ?? path.dirname(launcherPath),
+    env: options.env ?? baseEnv(),
+    stdio: ['ignore', 'pipe', 'pipe'],
+    windowsHide: true,
+    // Своя группа процессов на POSIX: при аварийной уборке теста SIGKILL
+    // по группе гасит и лаунчер, и его фейковый сервер (иначе сирота держит
+    // порт и каталог). На Windows группа не используется.
+    detached: process.platform !== 'win32',
+  });
+  let out = '';
+  let err = '';
+  child.stdout?.on('data', (chunk: Buffer) => {
+    out += chunk.toString('utf8');
+  });
+  child.stderr?.on('data', (chunk: Buffer) => {
+    err += chunk.toString('utf8');
+  });
+  const wait = (timeoutMs = 20_000): Promise<RunResult> =>
+    new Promise((resolve, reject) => {
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        child.kill('SIGKILL');
+        reject(
+          new Error(`timeout waiting launcher; stdout=${out}\nstderr=${err}`),
+        );
+      }, timeoutMs);
+      child.once('close', (code, signal) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve({ status: code, signal, stdout: out, stderr: err });
+      });
+      child.once('error', (error) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        reject(error);
+      });
+    });
+  return { child, stdout: () => out, stderr: () => err, wait };
+}
+
+export async function runLauncher(
+  launcherPath: string,
+  args: string[],
+  options: {
+    cwd?: string;
+    env?: NodeJS.ProcessEnv;
+    timeoutMs?: number;
+  } = {},
+): Promise<RunResult> {
+  return startLauncher(launcherPath, args, options).wait(options.timeoutMs);
+}
+
+// ── ожидание и порты ────────────────────────────────────────────────────────
+
+export async function waitUntil(
+  predicate: () => boolean | Promise<boolean>,
+  label: string,
+  timeoutMs = 12_000,
+): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (await predicate()) return;
+    await sleep(100);
+  }
+  throw new Error(`timeout: ${label}`);
+}
+
+export async function waitForOutput(
+  proc: LauncherProc,
+  needle: string,
+  timeoutMs = 12_000,
+): Promise<void> {
+  await waitUntil(
+    () => proc.stdout().includes(needle),
+    `stdout ${needle}`,
+    timeoutMs,
+  );
+}
+
+export async function waitForHealth(
+  port: number,
+  expected: 200 | 503,
+  timeoutMs = 15_000,
+): Promise<void> {
+  await waitUntil(
+    async () => {
+      try {
+        const response = await fetch(`http://127.0.0.1:${port}/api/health`, {
+          signal: AbortSignal.timeout(1000),
+        });
+        return response.status === expected;
+      } catch {
+        return false;
+      }
+    },
+    `health ${expected} on ${port}`,
+    timeoutMs,
+  );
+}
+
+export function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.once('error', reject);
+    server.listen(0, '0.0.0.0', () => {
+      const { port } = server.address() as AddressInfo;
+      server.close(() => resolve(port));
+    });
+  });
+}
+
+export function portBusy(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = net.connect({ port, host: '127.0.0.1' });
+    socket.setTimeout(500);
+    socket.once('connect', () => {
+      socket.destroy();
+      resolve(true);
+    });
+    socket.once('error', () => resolve(false));
+    socket.once('timeout', () => {
+      socket.destroy();
+      resolve(false);
+    });
+  });
+}
+
+export function markerCount(file: string): number {
+  if (!fs.existsSync(file)) return 0;
+  return fs
+    .readFileSync(file, 'utf8')
+    .split(/\r?\n/)
+    .filter((line) => line.trim() !== '').length;
+}
+
+export function stopQuietly(child: ChildProcess): void {
+  // Группа лаунчера: даже если сам лаунчер уже убит/вышел, его фейковый
+  // сервер мог остаться сиротой и держать порт. На POSIX добиваем группу.
+  if (process.platform !== 'win32' && child.pid) {
+    try {
+      process.kill(-child.pid, 'SIGKILL');
+    } catch {
+      /* группы уже нет */
+    }
+  }
+  if (child.exitCode === null || child.signalCode === null) {
+    try {
+      child.kill('SIGKILL');
+    } catch {
+      /* уже завершился */
+    }
+  }
+}
