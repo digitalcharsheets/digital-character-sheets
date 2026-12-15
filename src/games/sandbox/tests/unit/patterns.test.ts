@@ -28,7 +28,7 @@ describe('sandbox: индекс паттернов', () => {
     .map((line) => line.split('|').map((cell) => cell.trim()));
 
   it('каждая строка ссылается на существующий файл и тест', () => {
-    expect(rows.length).toBe(12);
+    expect(rows.length).toBe(13);
     for (const cells of rows) {
       const id = cells[1];
       const file = backtick(cells[3]);

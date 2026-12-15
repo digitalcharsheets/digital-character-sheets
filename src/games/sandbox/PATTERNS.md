@@ -8,6 +8,14 @@
 черновики на `useSectionDraft`/реестре, `SectionCard` без собственных кнопок
 Edit/Save, Add в просмотре и отбрасывание пустых Add.
 
+Собственные поля и кнопки песочницы — примитивы ядра по
+[`docs/ui-contract.md`](../../../docs/ui-contract.md) и доске `theme-palette`:
+поля ввода и селекты 40px, кнопки 40/36/32, иконочные `icon`/`icon-sm`/`icon-md`,
+плотные строки `dense` 44→32; ручных `h-*` в `className` у контролов нет — это
+сторожит `section-sdk.test.ts` (общий `ConditionsList` живёт по своим плотным
+правилам). Свой CSS и токены темы отвечают только за раскладку, шрифт и палитру
+игры.
+
 Каталог ведётся вместе с кодом: `tests/unit/patterns.test.ts` сверяет
 таблицу с файлами, поэтому строка «готов» без кода не пройдёт проверку.
 
@@ -25,6 +33,7 @@ Edit/Save, Add в просмотре и отбрасывание пустых Ad
 | P10 | История и подписи | `history.ts`, `labels.ts` | вложенные пути, `collections`, `formatValue` | `history.test.ts` | готов |
 | P11 | Экспорт | `export.ts`, `excel.ts` | поля экспорта 5.0 по `GameExportConfig`, Excel | `export.test.ts` | готов |
 | P12 | Мобильный лист | `sheet.tsx`, `sheet.module.css`, `slots/index.tsx` | `isPhoneView` ≠ `isCompactView`, якоря, `@container` | `tests/visual/sheet.visual.spec.ts` | готов |
+| P13 | UI-слоты и действия игры | `ui.ts`, `slots/index.tsx`, `slots/header-actions.tsx`, `sections/house-rules-dialog.tsx`, `bulk-editor.ts` | все шесть слотов: `HeaderActions` пишет в лист через host API и тост, `HouseRulesDialog` — своё тело модального окна вне `editMode`, `BulkEditor` — таблицы массовой правки | `contract.test.ts` | готов |
 
 ## Как читать строку
 

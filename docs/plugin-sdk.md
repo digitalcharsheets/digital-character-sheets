@@ -24,7 +24,11 @@ testers and admins only, `defaultStatus: "test"`) — own CSS module, scoped
 theme with the full token set, all six slots, demo, export, `derive`, `import`,
 history, the unified edit mode with autosave and an embedded companion. Use it
 next to the scaffold when you want to see a finished plugin instead of a
-template.
+template. Its [`PATTERNS.md`](../src/games/sandbox/PATTERNS.md) maps every
+copyable section pattern, and its own controls follow the component scale in
+[ui-contract.md](ui-contract.md) (40 px fields, `sm`/`icon`/`icon-md` buttons,
+`dense` rows; no raw heights), so a new game can copy the markup as well as the
+data flow.
 
 1. **Copy a template.** The smallest complete plugin is the conformance fixture
    [`tests/fixtures/example-plugin/`](../tests/fixtures/example-plugin): types,

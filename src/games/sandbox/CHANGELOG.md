@@ -9,6 +9,25 @@ reference plugin. The format follows
 when the stored character format changes; the version is the minimum readable
 baseline, and old sheets are converted by the host's `data:upgrade`.
 
+## [Unreleased]
+
+### Changed
+
+- The reference sheet now follows the UI-kit component scale throughout: the
+  Items, Stats and Experience fields are 40 px instead of dense 32/36 px
+  overrides, row actions use the 40 px `icon` button, read-only values align to
+  the same height, the header Boost action uses the `icon-header` variant, and
+  the house-rules dialog uses the neutral outline Close button. No data, schema
+  or SDK behaviour changes.
+
+### Added
+
+- `README.md` documents how to start a new game from the sandbox (scaffold the
+  minimal fixture, copy only the needed patterns and tests, keep the edit
+  contract and the UI-kit scale); `PATTERNS.md` indexes the six UI slots (P13)
+  and states the control rules; `section-sdk.test.ts` guards the sandbox
+  controls against raw height classes in `className`.
+
 ## [1.16.0] - 2026-12-14
 
 ### Changed
