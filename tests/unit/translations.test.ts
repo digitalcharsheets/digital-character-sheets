@@ -159,6 +159,8 @@ const CORE_NAMESPACES = [
   'privacy',
   // Экран режима обслуживания /maintenance.
   'maintenance',
+  // Уведомление приватного LAN-инстанса на главной (политика выключена).
+  'privateInstance',
   // Пользовательское соглашение /terms.
   'terms',
 ];

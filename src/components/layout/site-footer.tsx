@@ -118,9 +118,13 @@ export function SiteFooter({
             >
               {t('footer.license')}
             </a>
-            <Link className={linkClass} href="/privacy">
-              {t('footer.privacy')}
-            </Link>
+            {/* Приватный пресет выключает /privacy (404), поэтому и ссылку
+                на неё не показываем; в публичном режиме она на месте. */}
+            {instance.privacy.enabled && (
+              <Link className={linkClass} href="/privacy">
+                {t('footer.privacy')}
+              </Link>
+            )}
             {instance.terms.enabled && (
               <Link className={linkClass} href="/terms">
                 {t('footer.terms')}

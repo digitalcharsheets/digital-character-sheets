@@ -2,6 +2,7 @@
 
 import { DemoLanding } from '@/components/demo-landing';
 import { AppFrame } from '@/components/layout/app-frame';
+import { PrivateInstanceNotice } from '@/components/layout/private-instance-notice';
 
 /**
  * ─── LANDMARK: SHARED_DEMO_LANDING_VIEW ────────────────────────────────────
@@ -22,6 +23,9 @@ export function DemoLandingView() {
       className="bg-background"
       header={{ authAction: 'login' }}
     >
+      {/* Уведомление приватного пресета — над лендингом, до заголовка:
+          в публичном режиме компонент не рендерит ничего. */}
+      <PrivateInstanceNotice />
       <DemoLanding createHref="/new" />
     </AppFrame>
   );

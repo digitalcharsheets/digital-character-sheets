@@ -71,6 +71,34 @@ describe('instance config', () => {
     expect(config.dev.allowedOrigins).toEqual(['dev.example.org']);
   });
 
+  it('privacy=false и terms=true — исключение с путём legal.terms.enabled', () => {
+    fs.writeFileSync(
+      file,
+      JSON.stringify({
+        legal: {
+          privacy: { enabled: false },
+          terms: { enabled: true },
+        },
+      }),
+    );
+
+    // Условия ссылаются на политику как на договор, но при выключенной
+    // политике согласие с ними не проверяется: полурежим запрещён на старте.
+    expect(() => loadInstanceConfig()).toThrow(/legal\.terms\.enabled/);
+    expect(() => loadInstanceConfig()).toThrow(/privacy\.enabled=false/);
+  });
+
+  it('privacy=false при выключенных по умолчанию terms работает', () => {
+    fs.writeFileSync(
+      file,
+      JSON.stringify({ legal: { privacy: { enabled: false } } }),
+    );
+
+    const config = loadInstanceConfig();
+    expect(config.legal.privacy.enabled).toBe(false);
+    expect(config.legal.terms.enabled).toBe(false);
+  });
+
   it('DCS_CONFIG накладывается поверх файла', () => {
     fs.writeFileSync(file, JSON.stringify({ legal: { ageMinimum: 18 } }));
     process.env.DCS_CONFIG = JSON.stringify({

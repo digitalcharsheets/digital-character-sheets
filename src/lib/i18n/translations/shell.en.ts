@@ -12,6 +12,8 @@ export const enShell = {
   'about.privacyTitle': 'Your data',
   'about.privacyBody':
     'Accounts, sheets, history and sessions live in the data directory of this server: no database, no third-party services, no analytics or trackers. A share link is read-only and can be revoked at any time. What exactly is stored, why, on what basis and for how long is described in the privacy policy.',
+  'about.privacyBodyPrivate':
+    'Accounts, sheets, history and sessions live in the data directory of this server: no database, no third-party services, no analytics or trackers. A share link is read-only and can be revoked at any time. This is a private instance: the operator is responsible for the data and for how it is stored and used.',
   'about.creditsTitle': 'Credits',
   'about.creditsBody':
     'Idea and project — OtherSelf; code and infrastructure — Ruslan Komlev (ThFree). The sources are MIT-licensed; no third-party text or artwork ships with them.',
@@ -45,6 +47,9 @@ export const enShell = {
     'Still under maintenance — the site will come back on its own.',
   'maintenance.unavailable': 'Could not check the status. Is the service down?',
   'maintenance.contact': 'If this takes long, write to the operator.',
+  'privateInstance.title': 'Private instance',
+  'privateInstance.notice':
+    'This instance is for a trusted local network. The privacy policy and terms pages are disabled; the operator is responsible for the data. Do not expose it to the internet.',
   'footer.privacy': 'Privacy',
   'footer.terms': 'Terms',
   'footer.label': 'Site footer',

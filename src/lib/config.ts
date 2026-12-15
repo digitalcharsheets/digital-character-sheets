@@ -93,59 +93,75 @@ const mailSchema = z
     },
   }));
 
-export const instanceConfigSchema = z.object({
-  instance: z
-    .object({
-      publicName: z.string().default('Digital Character Sheets'),
-      /** Канонический https-URL для ссылок в письмах; пусто — почта не готова. */
-      publicUrl: z.string().default(''),
-    })
-    .default(() => ({
-      publicName: 'Digital Character Sheets',
-      publicUrl: '',
-    })),
-  legal: z
-    .object({
-      privacy: z
-        .object({ enabled: z.boolean().default(true) })
-        .default(() => ({ enabled: true })),
-      terms: z
-        .object({ enabled: z.boolean().default(false) })
-        .default(() => ({ enabled: false })),
-      operator: operatorSchema.default(() => ({
-        name: '',
-        postalAddress: '',
-        contactEmail: 'ruslan@thfree.ru',
-        registryNumber: '',
+export const instanceConfigSchema = z
+  .object({
+    instance: z
+      .object({
+        publicName: z.string().default('Digital Character Sheets'),
+        /** Канонический https-URL для ссылок в письмах; пусто — почта не готова. */
+        publicUrl: z.string().default(''),
+      })
+      .default(() => ({
+        publicName: 'Digital Character Sheets',
+        publicUrl: '',
       })),
-      /** Минимальный возраст по политике; текст и гейт используют одно число. */
-      ageMinimum: z.number().int().min(0).max(21).default(16),
-    })
-    .default(() => ({
-      privacy: { enabled: true },
-      terms: { enabled: false },
-      operator: {
-        name: '',
-        postalAddress: '',
-        contactEmail: 'ruslan@thfree.ru',
-        registryNumber: '',
-      },
-      ageMinimum: 16,
-    })),
-  hosting: z
-    .object({
-      provider: z.string().default(''),
-      country: z.string().default('RU'),
-    })
-    .default(() => ({ provider: '', country: 'RU' })),
-  dev: z
-    .object({
-      /** Хосты, которым Next разрешает dev-запросы (HMR, server actions). */
-      allowedOrigins: z.array(z.string()).default([]),
-    })
-    .default(() => ({ allowedOrigins: [] })),
-  mail: mailSchema,
-});
+    legal: z
+      .object({
+        privacy: z
+          .object({ enabled: z.boolean().default(true) })
+          .default(() => ({ enabled: true })),
+        terms: z
+          .object({ enabled: z.boolean().default(false) })
+          .default(() => ({ enabled: false })),
+        operator: operatorSchema.default(() => ({
+          name: '',
+          postalAddress: '',
+          contactEmail: 'ruslan@thfree.ru',
+          registryNumber: '',
+        })),
+        /** Минимальный возраст по политике; текст и гейт используют одно число. */
+        ageMinimum: z.number().int().min(0).max(21).default(16),
+      })
+      .default(() => ({
+        privacy: { enabled: true },
+        terms: { enabled: false },
+        operator: {
+          name: '',
+          postalAddress: '',
+          contactEmail: 'ruslan@thfree.ru',
+          registryNumber: '',
+        },
+        ageMinimum: 16,
+      })),
+    hosting: z
+      .object({
+        provider: z.string().default(''),
+        country: z.string().default('RU'),
+      })
+      .default(() => ({ provider: '', country: 'RU' })),
+    dev: z
+      .object({
+        /** Хосты, которым Next разрешает dev-запросы (HMR, server actions). */
+        allowedOrigins: z.array(z.string()).default([]),
+      })
+      .default(() => ({ allowedOrigins: [] })),
+    mail: mailSchema,
+  })
+  .superRefine((config, ctx) => {
+    // Условия использования ссылаются на политику как на договор, а при
+    // выключенной политике согласие с ними молча не проверяется: /terms
+    // остался бы доступен, но регистрация его не спрашивала бы. Такой
+    // полурежим не даёт оператору никаких гарантий, поэтому запрещаем его
+    // на старте, а не оставляем «на усмотрение» текста условий.
+    if (!config.legal.privacy.enabled && config.legal.terms.enabled) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['legal', 'terms', 'enabled'],
+        message:
+          'terms.enabled=true несовместим с privacy.enabled=false: условия использования не проверяются без политики конфиденциальности. Включите политику или выключите условия.',
+      });
+    }
+  });
 
 export type InstanceConfig = z.infer<typeof instanceConfigSchema>;
 

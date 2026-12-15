@@ -30,6 +30,7 @@ import { DynamicFavicon } from '@/components/dynamic-favicon';
 import { ImportCharacterDialog } from '@/components/import-character-dialog';
 import { AppFrame } from '@/components/layout/app-frame';
 import { PageHeader } from '@/components/layout/page-header';
+import { PrivateInstanceNotice } from '@/components/layout/private-instance-notice';
 import { PageLoader } from '@/components/loader';
 import { DashboardTables } from '@/components/parties/dashboard-tables';
 import { WelcomeTracks } from '@/components/parties/welcome-tracks';
@@ -193,6 +194,10 @@ export default function DashboardPage() {
     <>
       <DynamicFavicon />
       <AppFrame width="standard" header={{}}>
+        {/* Приватный пресет: предупреждение видно и на первом входе, до
+            приветственных блоков и баннера черновика. В публичном режиме
+            компонент возвращает null. */}
+        <PrivateInstanceNotice />
         {/* Один `<style>` акцента на всю страницу: правила `[data-card-accent]`
             общие для карточек столов и персонажей, поэтому тег живёт выше
             секций, а не внутри списка персонажей. */}

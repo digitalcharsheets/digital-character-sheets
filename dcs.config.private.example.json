@@ -1,0 +1,44 @@
+{
+  "$comment": "Шаблон приватного LAN-инстанса для доверенной домашней сети. Политика конфиденциальности и условия использования выключены: страницы /privacy и /terms отключены, согласие при регистрации не запрашивается, а за данные отвечает оператор. Заполните реквизиты оператора и не открывайте инстанс в интернет (никаких port-forward и гостевых Wi-Fi). Скопируйте в dcs.config.json или укажите путь в DCS_CONFIG_PATH; перезапуск процесса обязателен.",
+  "instance": {
+    "publicName": "Digital Character Sheets",
+    "publicUrl": ""
+  },
+  "legal": {
+    "privacy": {
+      "enabled": false
+    },
+    "terms": {
+      "enabled": false
+    },
+    "operator": {
+      "name": "",
+      "postalAddress": "",
+      "contactEmail": "",
+      "registryNumber": ""
+    },
+    "ageMinimum": 16
+  },
+  "hosting": {
+    "provider": "",
+    "country": ""
+  },
+  "dev": {
+    "allowedOrigins": ["localhost", "127.0.0.1"]
+  },
+  "mail": {
+    "enabled": false,
+    "transport": "smtp",
+    "from": "",
+    "bounceTo": "",
+    "ratePerMinute": 30,
+    "smtp": {
+      "host": "",
+      "port": 587,
+      "secure": false,
+      "user": "",
+      "password": "",
+      "caFile": ""
+    }
+  }
+}

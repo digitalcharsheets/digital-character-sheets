@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { AppFrame } from '@/components/layout/app-frame';
 import { PageHeader } from '@/components/layout/page-header';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useInstanceConfig } from '@/context/instance-config-context';
 import { useTranslation } from '@/context/language-context';
 
 /**
@@ -25,11 +26,18 @@ const external = {
 
 export function AboutView() {
   const { t } = useTranslation();
+  const instance = useInstanceConfig();
+  // Публичный режим ссылается на политику конфиденциальности в тексте «Ваши
+  // данные»; приватный пресет её выключает, поэтому там отдельный текст без
+  // упоминания политики и без ссылки на /privacy.
+  const privacyBody = instance.privacy.enabled
+    ? t('about.privacyBody')
+    : t('about.privacyBodyPrivate');
 
   const blocks: Array<{ title: string; body: string }> = [
     { title: t('about.whatTitle'), body: t('about.whatBody') },
     { title: t('about.stackTitle'), body: t('about.stackBody') },
-    { title: t('about.privacyTitle'), body: t('about.privacyBody') },
+    { title: t('about.privacyTitle'), body: privacyBody },
     { title: t('about.creditsTitle'), body: t('about.creditsBody') },
     { title: t('about.disclaimerTitle'), body: t('about.disclaimerBody') },
   ];
@@ -79,10 +87,14 @@ export function AboutView() {
             >
               CHANGELOG
             </a>
-            <span aria-hidden>·</span>
-            <Link className="underline underline-offset-2" href="/privacy">
-              {t('footer.privacy')}
-            </Link>
+            {instance.privacy.enabled && (
+              <>
+                <span aria-hidden>·</span>
+                <Link className="underline underline-offset-2" href="/privacy">
+                  {t('footer.privacy')}
+                </Link>
+              </>
+            )}
           </CardContent>
         </Card>
 
