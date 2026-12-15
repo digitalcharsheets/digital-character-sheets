@@ -286,6 +286,9 @@ per-game save handlers out of the page.
 ## Adding a new edition (example: `dh3`)
 
 1. **Module folder** `src/games/dh3/`:
+   Contribution path and PR/issue checklist:
+   [Adding a new game](../CONTRIBUTING.md#adding-a-new-game); content rules:
+   [CONTENT-POLICY.md](../CONTENT-POLICY.md).
    Start from the scaffold, not from a neighbouring edition:
    `npm run plugins:scaffold -- dh3 --game darkHeresy --order 40`. The scaffold
    copies `tests/fixtures/example-plugin` and leaves the required skeleton

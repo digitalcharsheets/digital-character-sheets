@@ -16,6 +16,14 @@
 - [ ] No new deep imports across systems; file budgets did not grow (a larger
       budget needs a decision and the owner's approval)
 
+## New game or plugin (if applicable)
+
+- [ ] Changes live in `src/games/<id>/` only; no core edits (a host capability is a separate contract issue/PR)
+- [ ] Manifest, generated registry and baseline schema (`migrations: []`) are consistent; `plugins:check` and `npm run test:plugin -- <id>` pass
+- [ ] Only the needed sandbox patterns are copied; the 2.0 edit contract is kept (`editMode`, `useSectionDraft`, registry; no `EditSaveBar`/`showEditButtons`)
+- [ ] UI controls follow `docs/ui-contract.md`; content policy respected (names/short mechanics only; no rulebook text, copied tables, flavour or artwork)
+- [ ] Plugin CHANGELOG has an `[Unreleased]` entry; version bump, dated release entry, root release notes and tag/Release are left to the maintainer
+
 ## Checks
 
 - [ ] `npm run verify` — exit 0 (paste the result)

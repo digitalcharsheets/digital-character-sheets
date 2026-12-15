@@ -30,11 +30,24 @@ copyable section pattern, and its own controls follow the component scale in
 `dense` rows; no raw heights), so a new game can copy the markup as well as the
 data flow.
 
+**External authors.** A new game is contributed as a pull request to this
+repository: fork, branch, scaffold, PR. There is no runtime loading, upload or
+marketplace (D1, D5); a game reaches operators with the next app release. Open
+a New game issue first and follow
+[Adding a new game](../CONTRIBUTING.md#adding-a-new-game); the
+[content policy](../CONTENT-POLICY.md) applies (names, ids, numbers and short
+mechanical statements are fine; rulebook prose, copied tables, flavour text and
+artwork are not). Iterate with `plugins:check`, `test:plugin -- <id>` and the
+affected visual spec; before the PR run `npm run verify` (about 7–9 minutes) and
+the affected visual tests. Add an `[Unreleased]` plugin CHANGELOG entry in the
+PR; version bump, dated release entry, root release notes, tag and Release are
+the maintainer's step.
+
 1. **Copy a template.** The smallest complete plugin is the conformance fixture
    [`tests/fixtures/example-plugin/`](../tests/fixtures/example-plugin): types,
    zod schema, defaults, demo, export/Excel, JSON dictionaries, a custom React
-   sheet and form, UI slots and `plugin.json`. The scaffold copies everything
-   except its `tests/` directory: real plugin tests live in
+   sheet and form, UI slots and `plugin.json`. The scaffold copies this fixture
+   (not the sandbox) and omits its `tests/` directory: real plugin tests live in
    `src/games/<id>/tests/`.
 2. **Create the folder** `src/games/<id>/` (the folder name must equal `plugin.json#id`).
 3. **Write `plugin.json`** (see [Manifest](#manifest)): `id`, `gameId`,
@@ -56,7 +69,8 @@ data flow.
    npm run plugins:boundaries   # import rules
    npm run plugins:conformance  # plugin contract (unit set)
    npm run test:plugin -- mygame # edition unit tests, section-sdk and sdk-render
-   npm run verify               # everything together
+   npm run test:visual:plugin -- mygame # affected visual spec and baselines
+   npm run verify               # everything together, before the PR
    ```
    The plugin appears in `/new`, `/demo`, `/admin` (per catalog/F) and its
    sheets open via `/api/...` and `/<characterId>`.

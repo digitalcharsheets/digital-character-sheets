@@ -113,10 +113,12 @@ rules for adding documentation. The same pages are rendered by the app at
 ## Contributing
 
 Bug reports, feature requests and pull requests are welcome. Start with
-[CONTRIBUTING.md](CONTRIBUTING.md); participation is covered by the
-[Code of Conduct](CODE_OF_CONDUCT.md). Report security issues privately as
-described in [SECURITY.md](SECURITY.md). Content and licensing boundaries are
-in [CONTENT-POLICY.md](CONTENT-POLICY.md) and [NOTICE](NOTICE).
+[CONTRIBUTING.md](CONTRIBUTING.md); adding a game or edition has its own
+checklist in
+[Adding a new game](CONTRIBUTING.md#adding-a-new-game). Participation is covered
+by the [Code of Conduct](CODE_OF_CONDUCT.md). Report security issues privately
+as described in [SECURITY.md](SECURITY.md). Content and licensing boundaries
+are in [CONTENT-POLICY.md](CONTENT-POLICY.md) and [NOTICE](NOTICE).
 
 ## Tech stack
 

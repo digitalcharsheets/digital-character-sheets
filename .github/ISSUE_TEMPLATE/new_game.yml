@@ -1,0 +1,70 @@
+name: New game or edition
+description: Propose a new game sheet plugin or a new edition of an existing game family.
+title: '[game]: '
+labels: ['enhancement']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Game sheets are plugins inside this repository: a new game is contributed
+        as a pull request and ships with the next app release (no runtime upload
+        or marketplace). Read `CONTRIBUTING.md` → "Adding a new game",
+        `docs/plugin-sdk.md` and `src/games/sandbox/README.md` before starting.
+        Keep the proposal small and honest: a working minimal sheet first.
+  - type: input
+    id: game
+    attributes:
+      label: Game and edition
+      description: Name and edition, for example "Call of Cthulhu 7e".
+      placeholder: Call of Cthulhu 7e
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options:
+        - New game family
+        - New edition of an existing family
+        - Not sure yet
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Minimal sheet scope
+      description: What should the first version cover? Fields such as characteristics, derived values, skills, inventory, conditions, notes; what is explicitly out of scope?
+      placeholder: Characteristics and derived HP/MP/Luck/Sanity, skills list, inventory, notes. No full rulebook content or automated combat.
+    validations:
+      required: true
+  - type: textarea
+    id: patterns
+    attributes:
+      label: Sandbox patterns to reuse
+      description: Which patterns from `src/games/sandbox/PATTERNS.md` fit? (collection, derived + manual override, conditions, narrative, progression, companion, create form, history, export…)
+  - type: dropdown
+    id: contribution
+    attributes:
+      label: Can you contribute the implementation?
+      options:
+        - Yes, I can open a pull request
+        - I can help, but need guidance
+        - No, I am only proposing the idea
+    validations:
+      required: true
+  - type: checkboxes
+    id: policy
+    attributes:
+      label: Content and legal
+      options:
+        - label: I understand only names, ids, numbers and short mechanical statements are allowed; no rulebook prose, copied tables, flavour text or publisher artwork (`CONTENT-POLICY.md`).
+          required: true
+        - label: I understand the project is unofficial and not affiliated with the game's publisher; contributions are MIT, no CLA.
+          required: true
+        - label: I understand a new game is code in this repository and ships with an app release; there is no runtime upload, ZIP or marketplace.
+          required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes for the maintainer
+      description: Links, constraints, prior art, target order in the catalog, or anything else useful.
