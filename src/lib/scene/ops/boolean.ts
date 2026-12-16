@@ -20,8 +20,9 @@ import type {
  *
  * Геометрия — MIT `polygon-clipping` (D7); контуры приходят из
  * rect/ellipse/polygon, эллипс аппроксимируется 32 отрезками. Сцена хранит
- * простые полигоны без дырок, поэтому у результата берутся внешние кольца:
- * внутренние отверстия отбрасываются (документировано в инспекторе).
+ * полигоны с дырками (D42), поэтому входные дырки передаются в библиотеку
+ * как внутренние кольца, а внутренние кольца результата сохраняются в
+ * `holes`. Полилинии в операциях не участвуют: это линия, а не заливка.
  */
 
 const ELLIPSE_SEGMENTS = 32;
@@ -39,14 +40,24 @@ const { union, difference } = polygonClipping as unknown as {
   difference: (subject: Polygon, ...clips: Polygon[]) => MultiPolygon;
 };
 
-function primitiveRing(primitive: ScenePrimitive): Ring | null {
+function closeRing(points: readonly ScenePoint[]): Ring {
+  const ring: Ring = points.map(
+    (point) => [point.x, point.y] as [number, number],
+  );
+  ring.push([...ring[0]] as Pair);
+  return ring;
+}
+
+function primitivePolygon(primitive: ScenePrimitive): Polygon | null {
   if (primitive.kind === 'rect') {
     return [
-      [primitive.x, primitive.y],
-      [primitive.x + primitive.w, primitive.y],
-      [primitive.x + primitive.w, primitive.y + primitive.h],
-      [primitive.x, primitive.y + primitive.h],
-      [primitive.x, primitive.y],
+      [
+        [primitive.x, primitive.y],
+        [primitive.x + primitive.w, primitive.y],
+        [primitive.x + primitive.w, primitive.y + primitive.h],
+        [primitive.x, primitive.y + primitive.h],
+        [primitive.x, primitive.y],
+      ],
     ];
   }
   if (primitive.kind === 'ellipse') {
@@ -59,15 +70,14 @@ function primitiveRing(primitive: ScenePrimitive): Ring | null {
       ]);
     }
     ring.push([...ring[0]] as Pair);
-    return ring;
+    return [ring];
   }
   if (primitive.kind === 'polygon') {
     if (primitive.points.length < 3) return null;
-    const ring: Ring = primitive.points.map(
-      (point) => [point.x, point.y] as [number, number],
-    );
-    ring.push([...ring[0]] as Pair);
-    return ring;
+    return [
+      closeRing(primitive.points),
+      ...(primitive.holes ?? []).map((ring) => closeRing(ring)),
+    ];
   }
   // Полилиния — линия, а не заливка: в булевых операциях не участвует.
   return null;
@@ -114,6 +124,8 @@ function styleOf(primitive: ScenePrimitive): {
   role: ScenePrimitiveRole;
   opacity: number;
   label?: string;
+  dash?: boolean;
+  dashSpacing?: number;
 } {
   if (primitive.kind === 'label') {
     return { role: 'decor', opacity: primitive.opacity };
@@ -122,6 +134,10 @@ function styleOf(primitive: ScenePrimitive): {
     role: primitive.role,
     opacity: primitive.opacity,
     ...(primitive.label === undefined ? {} : { label: primitive.label }),
+    ...(primitive.dash === undefined ? {} : { dash: primitive.dash }),
+    ...(primitive.dashSpacing === undefined
+      ? {}
+      : { dashSpacing: primitive.dashSpacing }),
   };
 }
 
@@ -157,6 +173,10 @@ function resultPrimitives(
       role: style.role,
       opacity: style.opacity,
       ...(style.label === undefined ? {} : { label: style.label }),
+      ...(style.dash === undefined ? {} : { dash: style.dash }),
+      ...(style.dashSpacing === undefined
+        ? {}
+        : { dashSpacing: style.dashSpacing }),
       points,
       ...(holes.length === 0 ? {} : { holes }),
     });
@@ -179,8 +199,8 @@ function plan(
     ids.includes(primitive.id),
   );
   if (operands.length < minimum) return null;
-  const rings = operands.map(primitiveRing);
-  if (rings.some((ring) => ring === null)) return null;
+  const polygons = operands.map(primitivePolygon);
+  if (polygons.some((polygon) => polygon === null)) return null;
   const insertAt = Math.max(
     ...operands.map((primitive) =>
       scene.primitives.findIndex((item) => item.id === primitive.id),
@@ -199,12 +219,11 @@ function applyResult(
 ): SceneRecord | null {
   const prepared = plan(scene, ids, minimum);
   if (!prepared) return null;
-  const rings = prepared.operands
-    .map(primitiveRing)
-    .filter((ring): ring is Ring => ring !== null);
-  if (rings.length < minimum) return null;
+  const geoms = prepared.operands
+    .map(primitivePolygon)
+    .filter((polygon): polygon is Polygon => polygon !== null);
+  if (geoms.length < minimum) return null;
 
-  const geoms = rings.map((ring) => [ring] as Polygon);
   let multi: MultiPolygon;
   try {
     multi = operation(geoms);
@@ -270,5 +289,5 @@ export function canBoolean(scene: SceneRecord, ids: string[]): boolean {
     ids.includes(primitive.id),
   );
   if (operands.length < 2) return false;
-  return operands.every((primitive) => primitiveRing(primitive) !== null);
+  return operands.every((primitive) => primitivePolygon(primitive) !== null);
 }

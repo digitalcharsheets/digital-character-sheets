@@ -283,6 +283,42 @@ describe('DioramaSvg — этап 2: стены, стендики, кольца 
     expect(noHp).toContain('data-testid="diorama-token-turn-ring"');
   });
 
+  it('затемнение базы понимает короткий hex и не ломает не-hex цвет', () => {
+    const base = toRenderModelFromRecord(
+      makeTestScene({
+        tokens: [
+          {
+            id: 'tk_color',
+            kind: 'pc',
+            label: 'Mira Voss',
+            x: 6,
+            y: 6,
+            size: 1,
+            visible: true,
+            showHp: false,
+          },
+        ],
+      }),
+    );
+    const withColor = (color: string) => ({
+      ...base,
+      tokens: base.tokens.map((token) => ({
+        ...token,
+        presentation: { ...token.presentation, color },
+      })),
+    });
+
+    const short = render(withColor('#fa0'), null);
+    expect(short).not.toContain('NaN');
+    // #ffaa00, затемнённый на 0.62 и 0.42 для базы и контура.
+    expect(short).toContain('fill="#9e6900"');
+    expect(short).toContain('stroke="#6b4700"');
+
+    const css = render(withColor('rgb(1, 2, 3)'), null);
+    expect(css).not.toContain('NaN');
+    expect(css).toContain('fill="rgb(1, 2, 3)"');
+  });
+
   it('снимок SVG детерминирован для контрольной сцены', () => {
     const markup = render(richModel(), 'tk_visible');
     expect(markup).toMatchSnapshot();

@@ -147,6 +147,9 @@ export const enScenes = {
     'The scene changed in another window. Reload it to continue.',
   'scenes.reload': 'Reload',
   'scenes.saveFailed': 'Save failed',
+  'scenes.saveEmptyText':
+    'The scene name, token labels and label text cannot be empty.',
+  'scenes.saveInvalid': 'The scene has invalid data: fix it before saving.',
   'scenes.saved': 'Saved',
   'scenes.saving': 'Saving…',
   'scenes.toolSelect': 'Select',

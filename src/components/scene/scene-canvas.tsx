@@ -35,7 +35,10 @@ import type {
 import { ScenePortalMarkers } from '@/components/scene/scene-portal-markers';
 import { SceneRunCanvas } from '@/components/scene/scene-run-canvas';
 import { SceneSvg } from '@/components/scene/scene-svg';
-import { pressToken } from '@/components/scene/scene-token-drag';
+import {
+  pressToken,
+  sameSceneContent,
+} from '@/components/scene/scene-token-drag';
 import { useSceneContextMenu } from '@/components/scene/use-scene-context-menu';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/context/language-context';
@@ -71,6 +74,7 @@ import {
   type ScenePortal,
   type ScenePrimitiveRole,
   type SceneRecord,
+  type SceneRenderModel,
 } from '@/lib/scene';
 import { cn } from '@/lib/utils';
 
@@ -122,6 +126,12 @@ interface SceneCanvasProps {
   onViewChange: (view: SceneView) => void;
   /** memberId → цвет профиля (PC-токены в редакторе). */
   memberColors?: Record<string, string>;
+  /**
+   * Готовая render-модель для read-only просмотра (allowlist-вид с цветом PC
+   * и HP-кольцами). В редакторе игнорируется: там карта строится из записи и
+   * локального превью жеста.
+   */
+  renderModel?: SceneRenderModel;
   /** Действия выделения из контроллера редактора (для контекстного меню). */
   onDuplicateSelection?: () => void;
   onDeleteSelection?: () => void;
@@ -149,6 +159,7 @@ function SceneEditCanvas({
   onSelect,
   onViewChange,
   memberColors,
+  renderModel,
   onDuplicateSelection,
   onDeleteSelection,
   onMoveSelectionLayer,
@@ -283,6 +294,16 @@ function SceneEditCanvas({
   useEffect(() => {
     if (polyPoints.length === 0) return;
     const onKeyDown = (event: KeyboardEvent) => {
+      // Пока контур активен, поля инспектора остаются рабочими: Enter,
+      // Backspace и Escape в них не должны забирать точки контура.
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.closest('input, textarea, select, [contenteditable="true"]') ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
       if (event.key === 'Enter') {
         event.preventDefault();
         finishPolygon();
@@ -544,7 +565,8 @@ function SceneEditCanvas({
     const next = previewScene;
     setDrag(null);
     setPreviewScene(null);
-    if (next && next !== drag.preview) onChange(next);
+    if (next && next !== drag.preview && !sameSceneContent(drag.preview, next))
+      onChange(next);
   };
 
   const handleDoubleClick = (event: React.MouseEvent<HTMLDivElement>) => {
@@ -606,9 +628,15 @@ function SceneEditCanvas({
   const shown = previewPolygon
     ? { ...rendered, primitives: [...rendered.primitives, previewPolygon] }
     : rendered;
+  // В read-only просмотре (allowlist-вид игрока) используется готовая модель:
+  // она несёт цвет PC и HP-кольца, которых в SceneRecord нет. Редактор и
+  // превью жеста по-прежнему собирают модель из текущего черновика.
   const renderScene = useMemo(
-    () => toRenderModelFromRecord(shown, memberColors),
-    [shown, memberColors],
+    () =>
+      readOnly && renderModel
+        ? renderModel
+        : toRenderModelFromRecord(shown, memberColors),
+    [memberColors, readOnly, renderModel, shown],
   );
 
   const resizeHandlePoints = handlePoints

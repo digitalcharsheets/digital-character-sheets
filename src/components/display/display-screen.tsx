@@ -379,9 +379,12 @@ export function DisplayScreen({
               </div>
             )}
             {scene ? (
-              <>
-                <SceneLegend className="absolute bottom-3 left-3" />
-                <span className="bg-card/85 text-muted-foreground absolute right-3 bottom-3 rounded px-2 py-1 text-[11px] tabular-nums">
+              // Легенда и подпись сетки — один нижний ряд: на узком экране
+              // шесть ролей переносятся, и отдельные absolute-плашки
+              // перекрывали друг друга.
+              <div className="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex flex-wrap items-end justify-between gap-2">
+                <SceneLegend />
+                <span className="bg-card/85 text-muted-foreground rounded px-2 py-1 text-[11px] tabular-nums">
                   {t('display.grid', {
                     size: scene.grid.size,
                     unit:
@@ -392,7 +395,7 @@ export function DisplayScreen({
                     rows: scene.grid.rows,
                   })}
                 </span>
-              </>
+              </div>
             ) : null}
           </div>
         </section>

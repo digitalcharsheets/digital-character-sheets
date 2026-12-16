@@ -484,7 +484,9 @@ export function buildSceneMenuEntries({
               singleToken !== null
                 ? '#token-label'
                 : singlePrimitive !== null
-                  ? '#primitive-opacity'
+                  ? singlePrimitive.kind === 'label'
+                    ? '#label-opacity'
+                    : '#primitive-opacity'
                   : undefined;
             handlers.onOpenPanel?.('properties', focus);
           },
@@ -499,11 +501,11 @@ export function buildSceneMenuEntries({
         id: `role-${role}`,
         label: t(ROLE_LABEL_KEYS[role]),
         role: 'menuitemradio' as const,
-        checked: allShapesSelected
-          ? shapePrimitives.every((primitive) => primitive.role === role)
-          : singlePrimitive !== null &&
-            singlePrimitive.kind !== 'label' &&
-            singlePrimitive.role === role,
+        // Отметка — по выбранным фигурам: в смешанной группе с подписью
+        // `allShapesSelected` ложно, но общая роль у фигур всё равно видна.
+        checked:
+          shapePrimitives.length > 0 &&
+          shapePrimitives.every((primitive) => primitive.role === role),
         onSelect: () => handlers.onApplyRole?.(role),
       }));
     }
@@ -547,7 +549,9 @@ export function buildSceneMenuEntries({
             icon: Settings2,
             restoreFocus: false,
             onSelect: () =>
-              handlers.onOpenPanel?.('properties', '#token-vitals-current'),
+              // У связанного с листом токена блока ручных виталий нет:
+              // фокусируем подпись токена, а не несуществующее поле.
+              handlers.onOpenPanel?.('properties', '#token-label'),
           });
         }
         return items;

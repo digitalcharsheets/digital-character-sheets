@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { toDisplaySceneView } from '@/lib/parties';
-import type { SceneRecord } from '@/lib/scene';
+import { toDisplaySceneView, toPlayerSceneRecord } from '@/lib/parties';
+import type { DisplaySceneView } from '@/lib/parties/shared';
+import { SCENE_SCHEMA_VERSION, type SceneRecord } from '@/lib/scene';
 
 /**
  * ─── LANDMARK: SCENE VIEW MODEL ───────────────────────────────────────────
@@ -103,5 +104,68 @@ describe('toDisplaySceneView', () => {
     // они не попадают (allowlist/ТВ не расширяем).
     expect(view.portals).toBeUndefined();
     expect(view.locationId).toBeUndefined();
+  });
+});
+
+describe('toPlayerSceneRecord', () => {
+  it('переносит только поля SceneToken, не протаскивая display-поля', () => {
+    const view: DisplaySceneView = {
+      id: 'sc_PLAYER0001',
+      name: 'Bridge',
+      grid: { cols: 24, rows: 16, unit: 'ft', size: 5 },
+      background: 'stone-dark',
+      primitives: [],
+      rev: 4,
+      tokens: [
+        {
+          id: 'tk_PLAYER0001',
+          kind: 'pc',
+          memberId: 'm_1',
+          color: '#C92A2A',
+          label: 'Mira Voss',
+          x: 2,
+          y: 3,
+          size: 1,
+          showHp: true,
+          opacity: 0.5,
+          characterName: 'Mira Voss',
+          vitals: [
+            {
+              id: 'hp',
+              labelKey: 'display.vitalsHp',
+              value: '5/10',
+              isHealth: true,
+            },
+          ],
+          conditions: [{ id: 'c_1', labelKey: 'condition.tempHp' }],
+        },
+      ],
+    };
+
+    const record = toPlayerSceneRecord(view, {
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-02T00:00:00.000Z',
+    });
+
+    expect(record.v).toBe(SCENE_SCHEMA_VERSION);
+    expect(record.visibleToPlayers).toBe(true);
+    expect(record.tokens[0]).toEqual({
+      id: 'tk_PLAYER0001',
+      kind: 'pc',
+      memberId: 'm_1',
+      label: 'Mira Voss',
+      x: 2,
+      y: 3,
+      size: 1,
+      visible: true,
+      showHp: true,
+      opacity: 0.5,
+    });
+    // Цвет, виталии и состояния — presentation, а не поля записи: их несёт
+    // render-модель allowlist-вида (toRenderModelFromDisplayScene).
+    for (const field of ['color', 'vitals', 'conditions', 'characterName']) {
+      expect(record.tokens[0]).not.toHaveProperty(field);
+    }
+    expect(record.tokens[0]).not.toHaveProperty('visibleToPlayers');
   });
 });

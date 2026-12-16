@@ -12,6 +12,8 @@ export const ruDisplay = {
   'display.legendWall': 'камень',
   'display.legendWater': 'вода',
   'display.legendHazard': 'опасно',
+  'display.legendDoor': 'дверь',
+  'display.legendDecor': 'декор',
   'display.kindPc': 'игрок',
   'display.kindNpc': 'НПС',
   'display.kindEnemy': 'враг',

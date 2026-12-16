@@ -7,6 +7,7 @@ import { useSearchParams } from 'next/navigation';
 import { SceneCanvas } from '@/components/scene/scene-canvas';
 import { clearSceneDraft } from '@/components/scene/scene-draft-storage';
 import { SCENE_VIEW_DEFAULT } from '@/components/scene/scene-editor-types';
+import { SceneMemberColorsProvider } from '@/components/scene/scene-member-colors';
 import { SceneToolbar } from '@/components/scene/scene-toolbar';
 import { SceneViewer } from '@/components/scene/scene-viewer';
 import { useSceneEditorController } from '@/components/scene/use-scene-editor';
@@ -576,6 +577,39 @@ export function SceneEditor({
 
   if (library.currentLocation) {
     return (
+      <SceneMemberColorsProvider memberColors={memberColors}>
+        <div data-testid="scene-editor" className="space-y-3">
+          {readOnly ? (
+            <Alert>
+              <AlertDescription>
+                {archived ? t('scenes.archived') : t('scenes.mobileReadOnly')}
+              </AlertDescription>
+            </Alert>
+          ) : null}
+          <LocationOverview
+            partyId={partyId}
+            list={list}
+            location={library.currentLocation}
+            chapter={library.activeChapter}
+            readOnly={readOnly}
+            library={library}
+            onBack={() => {
+              const id = library.openLocationId;
+              setFocusLocationId(id);
+              library.closeLocation();
+            }}
+            onOpenEditor={openEditor}
+            onShowActive={(id) => void showActive(id)}
+            onCreateScene={() => setCreateOpen(true)}
+          />
+          {createDialog}
+        </div>
+      </SceneMemberColorsProvider>
+    );
+  }
+
+  return (
+    <SceneMemberColorsProvider memberColors={memberColors}>
       <div data-testid="scene-editor" className="space-y-3">
         {readOnly ? (
           <Alert>
@@ -584,67 +618,38 @@ export function SceneEditor({
             </AlertDescription>
           </Alert>
         ) : null}
-        <LocationOverview
+        <DisplayLinkBox partyId={partyId} audience="gm" readOnly={readOnly} />
+        <ScenesLibrary
           partyId={partyId}
           list={list}
-          location={library.currentLocation}
-          chapter={library.activeChapter}
           readOnly={readOnly}
           library={library}
-          onBack={() => {
-            const id = library.openLocationId;
-            setFocusLocationId(id);
-            library.closeLocation();
-          }}
+          onOpenViewer={openViewer}
           onOpenEditor={openEditor}
-          onShowActive={(id) => void showActive(id)}
+          onActivateScene={(id) => void showActive(id)}
+          onDeleteScene={(id) => void deleteScene(id)}
           onCreateScene={() => setCreateOpen(true)}
+          focusLocationId={focusLocationId}
+          onFocusHandled={() => setFocusLocationId(null)}
         />
+        {viewerId !== null && scene?.id === viewerId ? (
+          <SceneViewer
+            scene={scene}
+            memberColors={memberColors}
+            onClose={() => setViewerId(null)}
+            onEdit={
+              readOnly
+                ? undefined
+                : () => {
+                    const id = scene.id;
+                    setViewerId(null);
+                    openEditor(id);
+                  }
+            }
+          />
+        ) : null}
         {createDialog}
       </div>
-    );
-  }
-
-  return (
-    <div data-testid="scene-editor" className="space-y-3">
-      {readOnly ? (
-        <Alert>
-          <AlertDescription>
-            {archived ? t('scenes.archived') : t('scenes.mobileReadOnly')}
-          </AlertDescription>
-        </Alert>
-      ) : null}
-      <DisplayLinkBox partyId={partyId} audience="gm" readOnly={readOnly} />
-      <ScenesLibrary
-        partyId={partyId}
-        list={list}
-        readOnly={readOnly}
-        library={library}
-        onOpenViewer={openViewer}
-        onOpenEditor={openEditor}
-        onActivateScene={(id) => void showActive(id)}
-        onDeleteScene={(id) => void deleteScene(id)}
-        onCreateScene={() => setCreateOpen(true)}
-        focusLocationId={focusLocationId}
-        onFocusHandled={() => setFocusLocationId(null)}
-      />
-      {viewerId !== null && scene?.id === viewerId ? (
-        <SceneViewer
-          scene={scene}
-          memberColors={memberColors}
-          onClose={() => setViewerId(null)}
-          onEdit={
-            readOnly
-              ? undefined
-              : () => {
-                  const id = scene.id;
-                  setViewerId(null);
-                  openEditor(id);
-                }
-          }
-        />
-      ) : null}
-      {createDialog}
-    </div>
+    </SceneMemberColorsProvider>
   );
 }

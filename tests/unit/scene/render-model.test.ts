@@ -98,7 +98,7 @@ describe('scene: модель рендера', () => {
 });
 
 describe('scene: адаптеры presentation', () => {
-  it('редактор: цвет участника, инициалы и отсутствие HP из записи', () => {
+  it('редактор: цвет участника, инициалы; без manualVitals HP нет', () => {
     const scene = makeTestScene({
       tokens: [
         token({ memberId: 'm_AAAAAAAAAA', label: 'Анна Мария' }),
@@ -157,5 +157,136 @@ describe('scene: адаптеры presentation', () => {
     expect(prepared.initials).toBe('АМ');
     expect(prepared.hp?.ratio).toBeCloseTo(0.6);
     expect(prepared.hp?.tone).toBe('mid');
+  });
+
+  it('экран: виталии при showHp:false не превращаются в кольцо HP', () => {
+    // Сервер уже вырезает виталии без showHp, но рендер не должен доверять
+    // этому: иначе любой другой адаптер раскрыл бы здоровье через кольцо.
+    const model = toRenderModelFromDisplayScene({
+      id: 'sc_BBBBBBBBBB',
+      name: 'Сцена',
+      grid: { cols: 4, rows: 4, unit: 'm', size: 1 },
+      background: 'stone-dark',
+      primitives: [],
+      rev: 2,
+      tokens: [
+        {
+          id: 'tk_AAAAAAAAAA',
+          kind: 'enemy',
+          label: 'Страж',
+          x: 0,
+          y: 0,
+          size: 1,
+          showHp: false,
+          color: '#a8453f',
+          vitals: [{ id: 'hp', value: '12/20', isHealth: true }],
+        },
+      ],
+    });
+    expect(model.tokens[0].showHp).toBe(false);
+    expect(model.tokens[0].presentation.hp).toBeUndefined();
+  });
+});
+
+describe('scene: HP из manualVitals в записи', () => {
+  it('showHp + manualVitals без листа даёт кольцо HP, как в display-payload', () => {
+    const model = toRenderModelFromRecord(
+      makeTestScene({
+        tokens: [
+          token({
+            id: 'tk_mid',
+            showHp: true,
+            manualVitals: { current: 12, max: 30 },
+          }),
+          token({
+            id: 'tk_high',
+            kind: 'npc',
+            label: 'Страж',
+            showHp: true,
+            manualVitals: { current: 9, max: 10 },
+          }),
+          token({
+            id: 'tk_low',
+            kind: 'enemy',
+            label: 'Гоблин',
+            showHp: true,
+            manualVitals: { current: 1, max: 4 },
+          }),
+        ],
+      }),
+    );
+
+    expect(model.tokens[0].presentation.hp).toEqual({
+      ratio: 0.4,
+      tone: 'mid',
+    });
+    expect(model.tokens[1].presentation.hp).toEqual({
+      ratio: 0.9,
+      tone: 'high',
+    });
+    expect(model.tokens[2].presentation.hp).toEqual({
+      ratio: 0.25,
+      tone: 'low',
+    });
+  });
+
+  it('showHp:false скрывает ручные виталии', () => {
+    const model = toRenderModelFromRecord(
+      makeTestScene({
+        tokens: [
+          token({
+            showHp: false,
+            manualVitals: { current: 12, max: 30 },
+          }),
+        ],
+      }),
+    );
+    expect(model.tokens[0].showHp).toBe(false);
+    expect(model.tokens[0].presentation.hp).toBeUndefined();
+  });
+
+  it('токен, связанный с листом, HP из записи не получает', () => {
+    // Виталии листа приходят только с ТВ/игрока через allowlist-адаптер;
+    // запись не должна угадывать HP по manualVitals у связанного токена.
+    const model = toRenderModelFromRecord(
+      makeTestScene({
+        tokens: [
+          token({
+            characterId: 'ch_AAAAAAAAAA',
+            showHp: true,
+            manualVitals: { current: 12, max: 30 },
+          }),
+          token({
+            id: 'tk_linked_only',
+            characterId: 'ch_BBBBBBBBBB',
+            showHp: true,
+          }),
+        ],
+      }),
+    );
+    for (const renderToken of model.tokens) {
+      expect(renderToken.presentation.hp).toBeUndefined();
+    }
+  });
+
+  it('скрытый токен сохраняет visible:false и получает HP из manualVitals', () => {
+    // Маркер скрытости рисует рендер; HP для ручных виталиев считается и у
+    // скрытого токена — так GM видит его здоровье в редакторе.
+    const model = toRenderModelFromRecord(
+      makeTestScene({
+        tokens: [
+          token({
+            visible: false,
+            showHp: true,
+            manualVitals: { current: 12, max: 30 },
+          }),
+        ],
+      }),
+    );
+    expect(model.tokens[0].visible).toBe(false);
+    expect(model.tokens[0].presentation.hp).toEqual({
+      ratio: 0.4,
+      tone: 'mid',
+    });
   });
 });

@@ -5,7 +5,7 @@ description: "ADR: the scene engine with pure layers, one render model and two r
 
 # ADR 0009: the scene engine as a system with one render model and two renderers
 
-- **Status:** accepted, amended 2026-12-16 (DIORAMA D61; TV views and GM push D62)
+- **Status:** accepted, amended 2026-12-16/17 (DIORAMA D61; TV views and GM push D62; hardening D64; role style, preview parity and import snap D65)
 - **Date:** 2026-12-13
 - **Deciders:** project owner, implementation
 - **Supersedes:** none (implements [ADR 0008](0008-systems-boundaries.md) for the scene)
@@ -50,11 +50,13 @@ either source, or the display contract leaks back into the table.
    layer is one module (`scene-client.ts`) for list, one scene, preview, roster,
    create, folder `PATCH` with `If-Match`, order, delete and active scene.
 4. **Budgets and tests travel with the engine.** New files default to 800
-   lines; `ops/edit.ts` (1 176), `validation/index.ts` (835) and
-   `scene-canvas.tsx` (915) keep ratchet ceilings that may only shrink. The
-   render boundary is pinned by `tests/unit/scene/render-model.test.ts`, schema
-   v1→v2 migration and limits by `tests/unit/parties-scenes*`, the editor and
-   scene UI by the visual specs (`scene-editor`, `scene-editor.tablet`,
+   lines; `ops/edit.ts` (1 153, ratchet 1 176) and `scene-canvas.tsx` (857,
+   ratchet 911) keep ceilings that may only shrink; `validation/index.ts` sits
+   at the 800-line default, with grid arithmetic in `validation/snap.ts` and
+   movement helpers in `ops/grid.ts`. The render boundary is pinned by
+   `tests/unit/scene/render-model.test.ts` plus the renderer/viewer tests,
+   schema and limits by `tests/unit/parties-scenes*`, and the editor and scene
+   UI by the visual specs (`scene-editor`, `scene-editor.tablet`,
    `player-scenes`).
 5. **Scene persistence stays with the table.** The data owner keeps files,
    locks and GM/archived policy: `src/lib/parties/scenes.ts` (service),
@@ -66,8 +68,9 @@ either source, or the display contract leaks back into the table.
    + `src/components/scene/diorama-svg.tsx`). It consumes the *same*
    `SceneRenderModel` from the allowlist adapter; there is no third input
    adapter and no `SceneRecord` access on the TV. `SceneSvg` remains the renderer
-   for the editor, gallery and players' viewer, so their flat geometry and
-   visual baselines do not change. The TV at ≥1300 px defaults to the diorama,
+   for the editor, gallery and players' viewer, so their flat geometry does not
+   change; the player's presentation is aligned with the TV in item 7. The TV
+   at ≥1300 px defaults to the diorama,
    offers a 30° skew through the optional `SceneSvg view="skew"` (the same flat
    renderer under `SKEW_MATRIX`, no extruded walls) and a flat map as fallback
    (D62); the GM can push any of the three from the run screen for the run
@@ -79,12 +82,38 @@ either source, or the display contract leaks back into the table.
    so they cannot appear in its DOM or frame. Projection is memoized with the
    scene reference and `DioramaSvg` is `React.memo`, so a 304 poll pulse does
    not rebuild it.
+7. **Hardening without schema change (amendment, D64).** `showHp` gates the HP
+   ring in both adapters and renderers; zero/NaN ratios draw only the track.
+   The players' viewer receives the allowlist render model, so PC colour and HP
+   match the TV while `toPlayerSceneRecord` carries only scene fields. Both
+   renderers fit labels into their frame (flat clamps anchors and flips
+   bottom-row token labels; the diorama widens `viewBox` by estimated text
+   width); `SceneSvg` is memoized like `DioramaSvg` and uses `useId` for its
+   grid pattern. The scene parser validates new geometry on the 0.5 grid
+   (ellipses by bounding-box corners) while reads stay lenient and PATCH may
+   preserve unchanged legacy values; boolean operations keep input `holes` and
+   the top shape's dash. The schema, display payload and render-model shape are
+   unchanged.
+8. **One role style, preview parity and import snap (amendment, D65).**
+   `surfaceStyle` is shared by both renderers (`door`/`hazard` dashed everywhere
+   including `polyline`, `wall` solid unless `dash`, `decor` dash colour), and
+   the TV legend lists all six roles. `toRenderModelFromRecord` computes the HP
+   ring for unlinked `manualVitals` tokens; the flat renderer marks
+   `visible:false` tokens; the GM preview renders the record with roster
+   `memberColors` via a context while the player preview keeps the allowlist
+   model and refreshes on `updatedAt`. Portable imports snap old off-grid
+   geometry before PATCH; normal PATCH stays strict. A permanent 24×24 arena
+   fixture and visual spec cover all roles, primitive kinds and token sizes.
+   Schema, API and export format are unchanged.
+
 
 ## Consequences
 
 - The display screen, the gallery and the player's viewer share one render
   model; the gallery/editor/player share `SceneSvg`, while the TV has the
-  additional `DioramaSvg` (D61) and the skew projection of `SceneSvg` (D62). A new token field is added in the model, the
+  additional `DioramaSvg` (D61) and the skew projection of `SceneSvg` (D62).
+  The player's viewer and the TV use the display adapter, so PC colour and HP
+  are the same on both (D64). A new token field is added in the model, the
   render model and the adapters, and both renderers/visual specs catch a
   regression once.
 - The table and the public screen can change independently as long as the

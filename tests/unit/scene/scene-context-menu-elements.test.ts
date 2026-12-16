@@ -295,3 +295,48 @@ describe('SceneContextMenu: подменю', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('SceneContextMenu: фокус инспектора и смешанная группа', () => {
+  it('подпись: «Все свойства…» ведёт к полю её прозрачности', () => {
+    const scene = sceneWithElements();
+    const onOpenPanel = vi.fn();
+    renderMenu({
+      scene,
+      selection: primitiveSelection(scene, 'label'),
+      handlers: { onOpenPanel },
+    });
+    fireEvent.click(screen.getByRole('menuitem', { name: 'All properties…' }));
+    expect(onOpenPanel).toHaveBeenCalledWith('properties', '#label-opacity');
+  });
+
+  it('связанный токен: HP-подменю ведёт к подписи, а не к скрытым ручным HP', () => {
+    const scene = sceneWithElements();
+    const onOpenPanel = vi.fn();
+    renderMenu({
+      scene,
+      selection: tokenSelection(scene, 'Harpy'),
+      handlers: { onOpenPanel },
+    });
+    fireEvent.click(screen.getByTestId('scene-context-menu-token-hp'));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'All properties…' }));
+    expect(onOpenPanel).toHaveBeenCalledWith('properties', '#token-label');
+  });
+
+  it('смешанная группа: общая роль фигур отмечена, подпись не мешает', () => {
+    const scene = sceneWithElements();
+    renderMenu({
+      scene,
+      selection: {
+        kind: 'primitive',
+        ids: [scene.primitives[0].id, scene.primitives[1].id],
+      },
+    });
+    fireEvent.click(screen.getByTestId('scene-context-menu-role'));
+    expect(
+      screen.getByRole('menuitemradio', { name: 'Floor' }),
+    ).toHaveAttribute('aria-checked', 'true');
+    expect(
+      screen.getByRole('menuitemradio', { name: 'Water' }),
+    ).toHaveAttribute('aria-checked', 'false');
+  });
+});

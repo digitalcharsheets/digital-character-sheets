@@ -21,7 +21,10 @@ import type {
 } from '@/components/scene/scene-editor-types';
 import { ScenePortalMarkers } from '@/components/scene/scene-portal-markers';
 import { SceneSvg } from '@/components/scene/scene-svg';
-import { pressToken } from '@/components/scene/scene-token-drag';
+import {
+  pressToken,
+  sameSceneContent,
+} from '@/components/scene/scene-token-drag';
 import { useTranslation } from '@/context/language-context';
 import {
   clampScenePoint,
@@ -225,7 +228,8 @@ export function SceneRunCanvas({
     const next = previewScene;
     setDrag(null);
     setPreviewScene(null);
-    if (next && next !== drag.preview) onChange(next);
+    if (next && next !== drag.preview && !sameSceneContent(drag.preview, next))
+      onChange(next);
   };
 
   const rendered = previewScene ?? scene;

@@ -1,6 +1,6 @@
 ---
 title: "Scene system"
-description: "Vector scenes: document model, validation, operations, the single renderer and its consumers"
+description: "Vector scenes: document model, validation, operations, one render model with flat/skew and diorama renderers, and their consumers"
 ---
 
 # Scene system
@@ -25,51 +25,58 @@ A scene lives in its own file, `parties/<id>/scenes/<sceneId>.json`; the scene i
 
 ## Current files
 
-The scene engine is a system under `src/lib/scene/` (3 360 lines) with a single public entry, plus persistence in [`scenes.ts`](../../src/lib/parties/scenes.ts) (661 lines):
+The scene engine is a system under `src/lib/scene/` (about 4 500 lines) with a single public entry, plus persistence in [`scenes.ts`](../../src/lib/parties/scenes.ts) (694 lines):
 
 | File | Lines | Responsibility |
 | --- | --- | --- |
 | [`model/index.ts`](../../src/lib/scene/model/index.ts) | 266 | Document types, tokens, portals, initiative, parent and `SCENE_SCHEMA_VERSION` |
 | [`limits.ts`](../../src/lib/scene/limits.ts) | 57 | `SCENE_LIMITS` shared by the server and the editor |
-| [`validation/index.ts`](../../src/lib/scene/validation/index.ts) | 778 | Parse/normalize of the current schema, parent XOR, patch, membership and limits |
-| [`validation/fields.ts`](../../src/lib/scene/validation/fields.ts) | 32 | Shared payload error, `isRecord` and trimmed text field |
+| [`validation/index.ts`](../../src/lib/scene/validation/index.ts) | 800 | Parse/normalize of the current schema, parent XOR, patch, membership and limits |
+| [`validation/snap.ts`](../../src/lib/scene/validation/snap.ts) | 202 | 0.5-grid checks, ellipse bounding-box rule and legacy-value allowance |
+| [`validation/fields.ts`](../../src/lib/scene/validation/fields.ts) | 45 | Shared payload error, `isRecord`, trimmed text and date helpers |
 | [`validation/portals.ts`](../../src/lib/scene/validation/portals.ts) | 104 | Local portal shape, coordinates, labels and the 20-portal limit |
-| [`ops/edit.ts`](../../src/lib/scene/ops/edit.ts) | 1 146 | Pure editor operations on the document |
-| [`ops/duplicate.ts`](../../src/lib/scene/ops/duplicate.ts) | 108 | Duplicate/paste copies kept inside the grid |
-| [`ops/boolean.ts`](../../src/lib/scene/ops/boolean.ts) | 274 | One-shot merge/subtract through `polygon-clipping` |
-| [`ops/selection.ts`](../../src/lib/scene/ops/selection.ts) | 208 | Editor selection model and group move |
-| [`save-body.ts`](../../src/lib/scene/save-body.ts) | 78 | PATCH body (including `portals`) and `If-Match` helpers |
+| [`ops/edit.ts`](../../src/lib/scene/ops/edit.ts) | 1 153 | Pure editor operations on the document |
+| [`ops/grid.ts`](../../src/lib/scene/ops/grid.ts) | 51 | Grid arithmetic: snapped shifts and duplicate clamping |
+| [`ops/duplicate.ts`](../../src/lib/scene/ops/duplicate.ts) | 103 | Duplicate/paste copies kept inside the grid |
+| [`ops/boolean.ts`](../../src/lib/scene/ops/boolean.ts) | 293 | One-shot merge/subtract through `polygon-clipping`, keeping holes and dash |
+| [`ops/selection.ts`](../../src/lib/scene/ops/selection.ts) | 236 | Editor selection model and group move |
+| [`save-body.ts`](../../src/lib/scene/save-body.ts) | 76 | PATCH body (including `portals`) and `If-Match` helpers |
 | [`errors.ts`](../../src/lib/scene/errors.ts) | 35 | HTTP status and machine-readable `reason` |
-| [`render-model.ts`](../../src/lib/scene/render-model.ts) | 200 | `SceneRenderModel`, `toRenderModel(doc, presentation)` — the render boundary |
-| [`palette.ts`](../../src/lib/scene/palette.ts) | 39 | Scene colours shared by the renderer and the editor |
-| [`index.ts`](../../src/lib/scene/index.ts) | 26 | The only public entry of the system |
+| [`render-model.ts`](../../src/lib/scene/render-model.ts) | 281 | `SceneRenderModel`, `toRenderModel(doc, presentation)` and the adapters — the render boundary |
+| [`surface-style.ts`](../../src/lib/scene/surface-style.ts) | 117 | One role style for flat and diorama: fill/stroke/width/dash and legend swatches |
+| [`diorama.ts`](../../src/lib/scene/diorama.ts) | 586 | Isometric projection, wall extrusion, standees and label/viewBox bounds for the TV |
+| [`skew.ts`](../../src/lib/scene/skew.ts) | 35 | The 30° skew matrix and its viewBox for the flat TV view |
+| [`defaults.ts`](../../src/lib/scene/defaults.ts) | 11 | Default grid and background |
+| [`palette.ts`](../../src/lib/scene/palette.ts) | 40 | Scene colours shared by the renderers and the editor |
+| [`index.ts`](../../src/lib/scene/index.ts) | 29 | The only public entry of the system |
 
 Persistence and HTTP stay with the data owner: [`scenes.ts`](../../src/lib/parties/scenes.ts)
-(661) writes files under the `party:<id>` lock, and
+(694) writes files under the `party:<id>` lock, and
 [`scene-http.ts`](../../src/lib/parties/scene-http.ts) (332) is the route wrapper
 that parses the body and the `If-Match` header. The SVG view adapter
 [`scene-view.ts`](../../src/lib/parties/scene-view.ts) also lives in parties, next
 to the `DisplaySceneView` it builds from a record.
 
-The renderer, the editor panels and the editor controller are the `scene`
-system's UI in `src/components/scene/`: `scene-svg`, `scene-canvas` (909), the
-extracted `scene-canvas-overlays` (inline label/shape editors and the
+The renderers, the editor panels and the editor controller are the `scene`
+system's UI in `src/components/scene/`: `scene-svg` (607, flat/skew
+renderer), `diorama-svg` (421, TV isometric renderer), `scene-canvas` (857),
+the extracted `scene-canvas-overlays` (inline label/shape editors and the
 polygon/line hint with Done), `scene-context-menu` plus its model and
 `use-scene-context-menu` hook (pointer, long-press and keyboard triggers),
 `scene-viewer`, `scene-toolbar`, `scene-editor-types`,
 `scene-draft-storage`, `use-scene-save`, `use-scene-data` (list, roster), `use-scene-shortcuts` (hotkeys) and `properties/` (`fields`,
 `properties-panel`, `token-panel`, `scene-panel`, `turns-panel`). The table
 keeps only thin adapters: the
-[`scene-editor.tsx`](../../src/components/parties/scene-editor.tsx) view (617
+[`scene-editor.tsx`](../../src/components/parties/scene-editor.tsx) view (655
 lines — library, location overview, overlay and dialogs over
 `use-scene-editor`), the library/overview components and `scene-card` in
 `components/parties` (D59), `DisplayLinkBox` and the
 [`scene-inspector.tsx`](../../src/components/parties/scene-inspector.tsx)
-panel switcher (102 lines). The controller is
-[`use-scene-editor.ts`](../../src/components/scene/use-scene-editor.ts) (696)
+panel switcher (111 lines). The controller is
+[`use-scene-editor.ts`](../../src/components/scene/use-scene-editor.ts) (791)
 and every panel is below the 800-line default budget.
 
-Persistence writes atomically with a `.bak` copy under the `party:<id>` lock and bumps `scenesRev`. Portals are cross-file links, so the service checks them beyond the scene parser: a PATCH with `portals` verifies that the source is in a location, the target exists, is not the scene and is in the same location, answering `409 layout_conflict` with `code` (`portal_on_non_location`, `portal_target_self`, `portal_target_unknown`, `portal_target_mismatch`); a corrupted stored layout fails closed with `409 broken_reference` in `getPartyLayout`/`listPartyScenes`. `placeScene` leaving a location removes the moved scene's portals and incoming portals from its old neighbours, `deletePartyScene` removes incoming portals, `deleteLocation` removes portals from all detached scenes, and every such multi-file change is compensated on failure; `updateLocation applyToScenes` preserves portals. `POST /scenes` never creates portals. The renderer lives in `src/components/scene/`: [`scene-svg.tsx`](../../src/components/scene/scene-svg.tsx) is the only SVG renderer, [`scene-canvas.tsx`](../../src/components/scene/scene-canvas.tsx) the interactive wrapper, palette constants are in [`src/lib/scene/palette.ts`](../../src/lib/scene/palette.ts). The table keeps the panel switcher, the gallery (`scenes-gallery.tsx` / `scene-card.tsx`), the dialogs and `player-scene-view.tsx`.
+Persistence writes atomically with a `.bak` copy under the `party:<id>` lock and bumps `scenesRev`. Portals are cross-file links, so the service checks them beyond the scene parser: a PATCH with `portals` verifies that the source is in a location, the target exists, is not the scene and is in the same location, answering `409 layout_conflict` with `code` (`portal_on_non_location`, `portal_target_self`, `portal_target_unknown`, `portal_target_mismatch`); a corrupted stored layout fails closed with `409 broken_reference` in `getPartyLayout`/`listPartyScenes`. `placeScene` leaving a location removes the moved scene's portals and incoming portals from its old neighbours, `deletePartyScene` removes incoming portals, `deleteLocation` removes portals from all detached scenes, and every such multi-file change is compensated on failure; `updateLocation applyToScenes` preserves portals. `POST /scenes` never creates portals. The renderers live in `src/components/scene/`: [`scene-svg.tsx`](../../src/components/scene/scene-svg.tsx) draws the flat map (and the TV's skew view under `SKEW_MATRIX`), [`diorama-svg.tsx`](../../src/components/scene/diorama-svg.tsx) draws the TV isometric view, and both consume the same `SceneRenderModel`; [`scene-canvas.tsx`](../../src/components/scene/scene-canvas.tsx) is the interactive wrapper, palette constants are in [`src/lib/scene/palette.ts`](../../src/lib/scene/palette.ts). The table keeps the panel switcher, the gallery (`scenes-gallery.tsx` / `scene-card.tsx`), the dialogs and `player-scene-view.tsx`.
 
 ## Public entry
 
@@ -96,9 +103,13 @@ orchestration stays in the thin `parties/scene-editor.tsx` view and its controll
 
 ## Render flow
 
-`SceneSvg` is the only renderer. It is a pure component without state or requests, so the editor canvas, the gallery preview, the player tab and the public display share one drawing path instead of four. Geometry is drawn by `kind`, fill and stroke by `role`; colours come from `SCENE_PALETTE` and are absolute values, because the map is content and must not follow the light or warm UI themes.
+There is one render model and two renderers. `SceneSvg` draws the flat map (and the TV's skew view) for the editor canvas, gallery preview, player viewer, GM run screen and the flat/skew TV modes; `DioramaSvg` draws the TV isometric view. Both are pure, memoized components without state or requests, and both consume `SceneRenderModel` from [`render-model.ts`](../../src/lib/scene/render-model.ts): geometry plus a per-token `presentation` (colour, initials, prepared HP ring). They do not know `DisplaySceneView`, `memberId`, vitals or the avatar. Geometry is drawn by `kind`, fill and stroke by `role`; colours come from `SCENE_PALETTE` and are absolute values, because the map is content and must not follow the light or warm UI themes.
 
-The renderer consumes `SceneRenderModel` from [`render-model.ts`](../../src/lib/scene/render-model.ts): geometry plus a per-token `presentation` (colour, initials, prepared HP ring). It does not know `DisplaySceneView`, `memberId`, vitals or the avatar. Both adapters live in the engine: `toRenderModelFromRecord()` takes a stored record and the member-colour map (HP stays absent, as before), and `toRenderModelFromDisplayScene()` takes the structurally typed server allowlist view (colour and vitals included) and computes the HP ring through the kernel `vitals.ts` helpers. `toPlayerSceneRecord()` rebuilds a record from that view so the player's read-only viewer reuses the same canvas, and the gallery card imports `toRenderModelFromDisplayScene` from `@/lib/scene` instead of the display system.
+The engine owns both adapters: `toRenderModelFromRecord()` takes a stored record and the member-colour map, and `toRenderModelFromDisplayScene()` takes the structurally typed server allowlist view (colour, vitals and `showHp`) and computes the HP ring through the kernel `vitals.ts` helpers. HP is prepared and drawn only when the token's `showHp` is true; a zero or invalid ratio renders the track without an arc. The record adapter computes HP for unlinked tokens with `manualVitals` (the same data the display payload uses); a token linked to a sheet (`characterId`) gets HP only from the TV/player allowlist, not from the record. The player's read-only viewer passes the allowlist render model to the same canvas, so PC colour and HP rings match the TV; `toPlayerSceneRecord()` carries only the scene fields. The GM preview uses the record adapter with roster `memberColors` from a context (`scene-member-colors.tsx`) and therefore shows the same PC colours, manual HP and hidden-token markers as the editor; the player preview keeps the allowlist adapter and refreshes when the summary `updatedAt` changes. Flat and diorama fit labels into their frame with the shared conservative `estimateLabelWidth()`; flat clamps token/zone label anchors and flips bottom-row token labels above the token, while the diorama widens its `viewBox` only when a label would overflow. Labels are HTML-escaped by React, and each `SceneSvg` derives its grid-pattern id with `useId`.
+
+Surface style (`surfaceStyle`) is shared by both renderers: `door`/`hazard` are dashed everywhere, including `polyline`; `wall` is solid unless the user set `dash`; `decor` dashes use the `decor` colour; an extruded wall polyline in the diorama remains solid. Flat and diorama labels for walls/doors are both rendered. The TV legend shows all six roles.
+
+Callers should not rely on a renderer to hide `visible:false` tokens: the display and player payloads are filtered server-side, the diorama additionally skips hidden tokens in both its DOM and its `viewBox`, and the flat renderer intentionally draws them for the GM's editor, GM preview and run screen — with a dashed ring and slash (`token-hidden-marker`) so the GM can tell them apart.
 
 ## Editor interactions
 
@@ -130,6 +141,7 @@ cell, a duplicate stays inside the grid, and token opacity is clamped to
 ## Invariants
 
 - Every scene write validates the whole merged document before serialising: a patch is applied to the stored record and the result goes through `parseSceneValue()`. Invalid input is `400 invalid_payload`; exceeding a quota is `409 quota_exceeded`.
+- Geometry is validated on the 0.5 grid: rect/token/label/point coordinates and sizes must snap, and an ellipse is checked by its bounding-box corners (`cx ± rx`, `cy ± ry`) so the quarter `cx`/`cy`/`rx`/`ry` of a half-cell drag stay valid. A file with legacy off-grid coordinates is still read and preserved, and a PATCH may keep unchanged legacy values (`tokens`-only saves work); any new off-grid value is `400 invalid_payload`. The conflict rules for portals and layout stay exact.
 - Editing is optimistic per scene. The client sends `If-Match` from the last server `rev`; a stale `rev` is `409 rev_mismatch` and the editor asks the person whether to take the server version or keep their own.
 - A scene write bumps `scenesRev` but keeps the party `rev` (`keepRevision`, D40 in [decisions.md](../decisions.md)): dragging a token must not break an `If-Match` on renaming the table.
 - All scene mutations are owner-GM only. An archived table stays readable but read-only for scene writes (`403 party_archived`).
@@ -143,29 +155,31 @@ cell, a duplicate stays inside the grid, and token opacity is clamped to
 
 - The GM's Scenes tab on the table screen ([`src/app/tables/[id]/page.tsx`](../../src/app/tables/[id]/page.tsx)) mounts the editor, inspector and gallery.
 - The player's Scenes tab mounts `PlayerSceneView` and reads the allowlist routes, not the GM scene API.
-- The gallery card preview and the full-screen viewer use the same canvas and SVG renderer; the viewer has no editing tools.
-- The public display builds its scene view through `buildPublicSceneView()` and renders it with `SceneSvg`, so the TV never sees a GM scene record.
+- The gallery card preview and the full-screen viewer use the same canvas and flat renderer; the viewer has no editing tools. The GM preview and the player's viewer use the same render model but different adapters: the GM preview renders the scene record with roster colours (hidden markers and manual HP included), the player preview/viewer render the allowlist model (PC colour and HP; the player preview refreshes on `updatedAt`).
+- The public display builds its scene view through `buildPublicSceneView()` and renders it with `SceneSvg` (flat or skew) or `DioramaSvg` (isometric), so the TV never sees a GM scene record.
 - Table export and backup carry scenes as data; the portable-table tests check the scene shape and warnings.
 
 ## Gates
 
-- 18 unit files: fourteen `tests/unit/scene/*.test.ts` files (booleans, context menu and its element actions, draft storage, edit and transforms, initiative, lines and tokens, save body, selection, view, render model, audit fixes, v5 portals) and four `tests/unit/parties-scenes*.test.ts` files (schema, runtime version refusal and quarantine, lifecycle and locks, order and active scene) plus `tests/unit/parties-scenes-portals.test.ts` (portal PATCH, cross-file checks, cleanup and compensation).
+- The scene kernel unit files under `tests/unit/scene/` (42 files) cover booleans (including holes and dash), the context menu and its element actions, draft storage, edit and transforms, initiative, lines and tokens, save body, selection, view, render model, audit fixes, v5 portals, the 0.5 grid and legacy read/PATCH tolerance, label/grid clamping, op robustness, the flat and diorama renderers, the shared surface style, the hidden-token marker, the viewer/player presentation, the editor controller (undo, save, drafts, load races, shortcuts, validation), the GM/player preview adapters and the permanent Sunken arena fixture (`scene-arena-fixture.test.ts`). `tests/unit/parties-scenes*.test.ts` (8 files) cover schema and limits, runtime version refusal and quarantine, lifecycle and locks, order and active scene, portals (PATCH, cross-file checks, cleanup and compensation), legacy geometry in the service and rollback of scene writes on a party write failure.
 - `tests/unit/scene/render-model.test.ts` proves the render boundary: geometry and presentation are copied, a missing presentation throws, and the two adapters (record and display view) produce the colour/initials/HP the renderer draws.
-- Three visual specs — `tests/visual/scene-editor.spec.ts`, `scene-editor.tablet.spec.ts`, `player-scenes.spec.ts` — with PNG baselines in `tests/visual/__screenshots__` and axe checks on the editor and viewer. The editor scenarios also cover the context menu, long-press touch gestures, polygon/line completion, panel widths at 768/1024/1300/1440 and the Russian menu.
-- `npm run systems:check` marks `src/lib/scene/` and `src/components/scene/` as the `scene` system: the engine may depend on the kernel (and storage), the UI may also use the UI kit, and the public entries are `src/lib/scene/index.ts` plus the component folder. The allowlist is empty; the editor view, inspector wrapper, all panels, the menu model/hook and the client layer are inside the default 800-line budget, and the scene service is split into `scenes.ts` (661), `scenes-store.ts` (178) and `scenes-policy.ts` (32). Only the engine's `ops/edit.ts` (1 146) and `scene-canvas.tsx` (909) keep a ratchet ceiling.
+- Scene visual specs — `tests/visual/scene-editor.spec.ts`, `scene-editor.tablet.spec.ts`, `player-scenes.spec.ts`, `scene-save.spec.ts`, `scene-arena.spec.ts` and the scene parts of `locations*.spec.ts` — with PNG baselines in `tests/visual/__screenshots__` and axe checks on the editor and viewer. The editor scenarios also cover the context menu, long-press touch gestures, polygon/line completion, panel widths at 768/1024/1300/1440 and the Russian menu; `scene-arena` covers a permanent dense 24×24 arena (all roles, primitive kinds and token sizes, hidden/showHp:false tokens, manual HP, initiative) in the TV diorama/flat/skew, GM gallery and editor.
+- `npm run systems:check` marks `src/lib/scene/` and `src/components/scene/` as the `scene` system: the engine may depend on the kernel (and storage), the UI may also use the UI kit, and the public entries are `src/lib/scene/index.ts` plus the component folder. The allowlist is empty; the editor view, inspector wrapper, all panels, the menu model/hook and the client layer are inside the default 800-line budget, and the scene service is split into `scenes.ts` (694), `scenes-store.ts` (178) and `scenes-policy.ts` (32). Only the engine's `ops/edit.ts` (1 153) and `scene-canvas.tsx` (857) keep a ratchet ceiling.
 - `tests/unit/openapi.test.ts` compares the documented paths and methods with every `src/app/api/**/route.ts`, so a new scene endpoint without a spec fails the unit suite.
 - The page is registered in the docs map: `npm run docs:check` gates the map and meta sync, and `tests/unit/docs-integrity.test.ts` gates frontmatter, title parity and internal links.
 
 ## Known debt
 
-- The canvas (`scene-canvas.tsx`, 909) and the engine's `ops/edit.ts` (1 146) are above the 800-line default budget and keep a ratchet ceiling; they may only shrink.
-- Surface roles remain visual. `polyline` with `door`/`hazard` is solid while other shapes are dashed, `dashSpacing` applies only to the custom `dash` flag, `decor` dash uses the floor colour and boolean operations drop `dash`/`dashSpacing`/`width`; a single role-style decision is still open.
-- The player viewer rebuilds a record from the allowlist view and therefore does not draw HP rings or the same PC colour as the TV; the master preview and the player preview also differ in presentation.
-- Hidden tokens have no marker on the editor canvas, and `showHp`/`manualVitals`/turn rings are drawn only on the TV. Empty required text fields are rejected by the server rather than before Save; the server's 0.5-step check for primitives/tokens (`Math.round(value * 2)`) is effectively always true, while portal coordinates use an exact `x * 2` integer check.
-- Hotkeys are suspended while an inline shape/label editor is open; `overLimits` disables the Save button but not Ctrl+S or autosave. The total-points (600) guard on the client is left to the over-limit warning, while the per-contour limit (64) is enforced.
-- Vertex editing for polygon/polyline and group resize are not implemented; chapters, locations and their overview live in the `parties` system (D59).
-- Scene client data lives in `scene-client.ts` plus `use-scene-data`/`use-scene-save`/controller, while table panels use the shared `components/tables/data/` layer; the remaining panel hooks still name their own URLs.
-- The player's read-only viewer rebuilds a scene record from the allowlist view (`toPlayerSceneRecord`); a viewer that renders the view directly would drop that step.
+- The canvas (`scene-canvas.tsx`, 857) and the engine's `ops/edit.ts` (1 153) are above the 800-line default budget and keep a ratchet ceiling; they may only shrink.
+- Surface roles remain visual. `surfaceStyle` now defines `door`/`hazard` dash, wall dash and the `decor` colour for both renderers; an extruded wall polyline in the diorama still ignores `dash` (there is no dash on the extrusion), wall `rect`/`polygon`/`ellipse` stay flat while only wall polylines are extruded, and `SCENE_PALETTE.wall`/`door` remain unused. `dashSpacing` still applies only to the custom `dash` flag. Boolean operations keep `holes`, `dash` and `dashSpacing`.
+- The GM preview now uses the record adapter with roster colours and matches the editor for PC colour, manual HP and hidden markers; linked-sheet HP is still absent there (vitals live only in the TV/player allowlist payload, not in the scene record). The player preview uses the allowlist model and refreshes on `updatedAt`; the player viewer still materializes a minimal `SceneRecord` for canvas metrics and passes the allowlist render model separately.
+- The flat renderer marks hidden tokens (dashed ring + slash) and draws manual HP for unlinked tokens in the editor, GM preview and GM run screen; linked-sheet HP and turn rings remain TV/player-only. Empty required text, over-limit scenes and structurally invalid drafts are blocked before PATCH with a localized error; the fields themselves are not marked until Save is attempted. Legacy scenes with off-grid coordinates stay readable, and PATCH may preserve unchanged legacy values, but any new off-grid value is rejected; portable import snaps old off-grid geometry before PATCH, while `data:upgrade` still uses a frozen lenient check and does not guarantee a 0.5-grid result.
+- Legacy-value allowance is collected per field value, not per primitive id: a new value that happens to equal an existing legacy value anywhere in the scene passes. Bounds and finiteness are still enforced; this is a contract edge rather than a security gap.
+- Diorama labels are placed without collision avoidance (D14 only guarantees they stay above geometry), long labels on tiny grids may still overflow in the flat renderer, and `dioramaViewBox` re-projects objects and labels that the component already builds. The target-TV manual check (3 m, 30 poll cycles) remains with the owner.
+- The canvas keeps vertex editing for polygon/polyline and group resize/rotate unimplemented; chapters, locations and their overview live in the `parties` system (D59).
+- Scene client data lives in `scene-client.ts` plus `use-scene-data`/`use-scene-save`/controller, while table panels use the shared `components/tables/data/` layer. The player viewer still materializes a minimal `SceneRecord` for canvas metrics and passes the allowlist render model separately.
+- `showActive` writes the active scene optimistically without serializing concurrent requests; `waitForSaveToSettle` waits for a PATCH without a timeout. Both are low-probability UI edges, not data-integrity paths.
+- `docs/system/scene.md` and the ADR should stay in sync with new roles/primitives; a `data:upgrade` pass still uses a frozen lenient geometry check, so it does not guarantee a 0.5-grid result.
 
 ## Related
 

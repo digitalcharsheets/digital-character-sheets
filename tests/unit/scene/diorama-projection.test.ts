@@ -6,6 +6,7 @@ import {
   dioramaLabelAnchor,
   dioramaPrimitivePoints,
   dioramaViewBox,
+  estimateLabelWidth,
   isoProject,
   type SceneRenderModel,
 } from '@/lib/scene';
@@ -172,7 +173,8 @@ describe('проекция диорамы', () => {
         opacity: 1,
       }),
     ).toEqual(isoProject(3, 5));
-    // Стены и двери пока не рисуются, их подписи не должны появляться.
+    // Стены и двери рисуются, поэтому их подписи не теряются: якорь — центр
+    // bounds, как у плоской карты (стена-полилиния не исключение).
     expect(
       dioramaLabelAnchor({
         id: 'sp_wall',
@@ -181,11 +183,89 @@ describe('проекция диорамы', () => {
         opacity: 1,
         points: [
           { x: 0, y: 0 },
-          { x: 1, y: 0 },
+          { x: 2, y: 0 },
         ],
         label: 'Стена',
       }),
+    ).toEqual(isoProject(1, 0));
+    expect(
+      dioramaLabelAnchor({
+        id: 'sp_door',
+        kind: 'polyline',
+        role: 'door',
+        opacity: 1,
+        points: [
+          { x: 2, y: 2 },
+          { x: 4, y: 2 },
+        ],
+        label: 'Дверь',
+      }),
+    ).toEqual(isoProject(3, 2));
+    // Без подписи якоря нет.
+    expect(
+      dioramaLabelAnchor({
+        id: 'sp_wall',
+        kind: 'polyline',
+        role: 'wall',
+        opacity: 1,
+        points: [
+          { x: 0, y: 0 },
+          { x: 2, y: 0 },
+        ],
+      }),
     ).toBeNull();
+  });
+
+  it('viewBox расширяется под длинную подпись токена у края карты', () => {
+    const tokenAt = (label: string): SceneRenderModel =>
+      model({
+        tokens: [
+          {
+            id: 'tk_1',
+            kind: 'npc',
+            label,
+            x: 0,
+            y: 15,
+            size: 1,
+            visible: true,
+            showHp: false,
+            presentation: { color: '#2f7d5c', initials: 'А' },
+          },
+        ],
+      });
+    const longLabel = 'Очень длинное имя токена';
+    const [shortX] = viewBox(dioramaViewBox(tokenAt('А')));
+    const [longX, , longWidth] = viewBox(dioramaViewBox(tokenAt(longLabel)));
+    const anchor = isoProject(0.5, 15.5);
+    const estimated = estimateLabelWidth(longLabel, DIORAMA_CELL_PX * 0.42);
+
+    // Короткая подпись помещается в прежний запас, длинная расширяет кадр.
+    expect(longX).toBeLessThan(shortX);
+    expect(longX).toBeLessThanOrEqual(anchor.x - estimated / 2);
+    expect(longX + longWidth).toBeGreaterThanOrEqual(anchor.x + estimated / 2);
+  });
+
+  it('viewBox учитывает ширину длинной подписи зоны у края', () => {
+    const text = 'Очень длинная подпись зоны у края';
+    const scene = model({
+      primitives: [
+        {
+          id: 'sp_zone',
+          kind: 'rect',
+          role: 'floor',
+          opacity: 1,
+          x: 20,
+          y: 0,
+          w: 4,
+          h: 2,
+          label: text,
+        },
+      ],
+    });
+    const [x, , width] = viewBox(dioramaViewBox(scene));
+    const anchor = isoProject(22, 1);
+    const estimated = estimateLabelWidth(text, DIORAMA_CELL_PX * 0.26);
+    expect(x + width).toBeGreaterThanOrEqual(anchor.x + estimated / 2);
   });
 
   it('viewBox детерминирован для одинаковой сцены', () => {

@@ -47,11 +47,12 @@ export function toDisplaySceneView(scene: SceneRecord): DisplaySceneView {
 /**
  * Обратная сборка для вкладки игрока: read-only просмотрщик типизирован
  * записью сцены (внутри та же `SceneCanvas`, что у мастера), а сервер отдаёт
- * игроку allowlist-вид без служебных полей записи. Просмотрщику нужны только
- * имя, геометрия и видимые токены, поэтому дополняем вид полями списка, а не
- * возвращаем отфильтрованную сцену в схему: скрытые токены к этому моменту
- * уже вырезаны сервером, `visibleToPlayers` здесь — факт доступа, а не флаг
- * хранения.
+ * игроку allowlist-вид без служебных полей записи. Запись здесь — только
+ * оболочка для канваса (имя, геометрия, видимые токены), поэтому переносим
+ * поля токена по allowlist, а не раскладываем весь display-вид: цвет, HP и
+ * состояния приходят в рендер отдельно, через `toRenderModelFromDisplayScene`.
+ * Скрытые токены к этому моменту уже вырезаны сервером, `visibleToPlayers`
+ * здесь — факт доступа, а не флаг хранения.
  */
 export function toPlayerSceneRecord(
   view: DisplaySceneView,
@@ -64,13 +65,19 @@ export function toPlayerSceneRecord(
     grid: { ...view.grid },
     background: view.background,
     primitives: view.primitives.map((primitive) => ({ ...primitive })),
-    // `visible` обязателен в записи сцены; у allowlist-вида все токены уже
-    // видимые, поэтому константа честная. Остальные поля токена (цвет, HP,
-    // состояния) сохраняем: `SceneSvg` рисует их игроку так же, как на экране
-    // стола, а в записи мастера их и не было — они приходят из display-слоя.
     tokens: view.tokens.map((token): SceneToken => ({
-      ...token,
+      id: token.id,
+      kind: token.kind,
+      ...(token.memberId === undefined ? {} : { memberId: token.memberId }),
+      label: token.label,
+      x: token.x,
+      y: token.y,
+      size: token.size,
+      // `visible` обязателен в записи сцены; у allowlist-вида все токены уже
+      // видимые, поэтому константа честная.
       visible: true,
+      showHp: token.showHp,
+      ...(token.opacity === undefined ? {} : { opacity: token.opacity }),
     })),
     visibleToPlayers: true,
     rev: view.rev,

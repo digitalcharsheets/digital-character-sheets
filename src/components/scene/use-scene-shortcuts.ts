@@ -10,7 +10,9 @@ import type { SceneSelection, SceneTool } from './scene-editor-types';
  * ─── LANDMARK: SCENE SHORTCUTS ───────────────────────────────────────────
  * Горячие клавиши полноэкранного редактора: Ctrl+S/Z/Y/C/V/D, стрелки,
  * Delete и Esc. Вынесены из контроллера, чтобы сочетания оставались одним
- * местом, а компонент не разрастался.
+ * местом, а компонент не разрастался. `readOnly` здесь означает «шорткаты
+ * выключены»: контроллер передаёт сюда и закрытый полноэкранный редактор,
+ * чтобы галерея и read-only просмотрщик не меняли сцену скрытно.
  */
 export function useSceneShortcuts({
   readOnly,
@@ -53,22 +55,52 @@ export function useSceneShortcuts({
           target.tagName === 'TEXTAREA' ||
           target.tagName === 'SELECT' ||
           target.isContentEditable);
-      if (editing) return;
-      // Внутренние окна и незавершённые инструменты имеют приоритет над
-      // снятием выделения: иначе Esc закроет не то состояние.
+      const modifier = event.metaKey || event.ctrlKey;
+      // Модальные окна и меню забирают клавиатуру себе (включая Escape).
+      // Inline-редакторы и контур полигона обрабатывают Escape/Enter/Backspace
+      // сами, поэтому им отдаём приоритет только в этих клавишах, а не во всех.
       if (
         document.querySelector(
-          '[role="alertdialog"], [data-shape-editor], [data-label-editor], [data-polygon-active="true"], [data-scene-context-menu]',
+          '[role="alertdialog"], [data-scene-context-menu]',
         )
       ) {
         return;
       }
-      const modifier = event.metaKey || event.ctrlKey;
       // Сочетания — по `event.code`, а не `event.key`: в русской раскладке
       // физическая S даёт «ы», и Ctrl+S/Ctrl+Z переставали работать.
+      // Сохранение работает и из поля ввода: иначе браузер открывал бы своё
+      // «Сохранить страницу» вместо сохранения сцены.
       if (modifier && event.code === 'KeyS') {
         event.preventDefault();
         void saveNow();
+        return;
+      }
+      if (editing) return;
+      const inlineEditorOpen = document.querySelector(
+        '[data-shape-editor], [data-label-editor]',
+      );
+      const polygonActive = document.querySelector(
+        '[data-polygon-active="true"]',
+      );
+      if (event.key === 'Escape') {
+        // Если отменять нечего, не перехватываем Esc: его обработает
+        // глобальный выход из полноэкранного редактора, inline-редактор или
+        // контур полигона.
+        if (inlineEditorOpen || polygonActive) return;
+        if (!selection && tool !== 'hand') return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (tool === 'hand') setTool('select');
+        else setSelection(null);
+        return;
+      }
+      if (polygonActive) return;
+      // При открытом inline-редакторе фигуры/метки разрешаем только историю:
+      // Delete/стрелки/вставка относились бы к выделению под редактором.
+      if (
+        inlineEditorOpen &&
+        !(modifier && (event.code === 'KeyZ' || event.code === 'KeyY'))
+      ) {
         return;
       }
       if (modifier && event.code === 'KeyZ') {
@@ -105,16 +137,6 @@ export function useSceneShortcuts({
               ? step
               : 0;
         mutate(translateSelectionInGrid(scene, selection, dx, dy));
-        return;
-      }
-      if (event.key === 'Escape') {
-        // Если отменять нечего, не перехватываем Esc: его обработает
-        // глобальный выход из полноэкранного редактора.
-        if (!selection && tool !== 'hand') return;
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        if (tool === 'hand') setTool('select');
-        else setSelection(null);
         return;
       }
       if (event.key === 'Delete' || event.key === 'Backspace') {

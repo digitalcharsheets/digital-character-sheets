@@ -14,7 +14,11 @@ import {
 } from '@/components/scene/scene-editor-types';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/context/language-context';
-import type { ScenePrimitiveRole, SceneRecord } from '@/lib/scene';
+import type {
+  ScenePrimitiveRole,
+  SceneRecord,
+  SceneRenderModel,
+} from '@/lib/scene';
 
 const VIEW_ROLE: ScenePrimitiveRole = 'floor';
 const VIEWER_SHELL = '#15171d'; // ui-kit: allow — фон read-only просмотра, вне палитры темы
@@ -30,11 +34,18 @@ const VIEWER_SHELL = '#15171d'; // ui-kit: allow — фон read-only просм
 export function SceneViewer({
   scene,
   memberColors,
+  renderModel,
   onClose,
   onEdit,
 }: {
   scene: SceneRecord;
   memberColors?: Record<string, string>;
+  /**
+   * Готовая модель для read-only просмотра: у игрока это allowlist-вид с
+   * цветом PC и HP-кольцами, которых нет в записи сцены. Мастеру не нужна —
+   * его карта собирается из записи и `memberColors`.
+   */
+  renderModel?: SceneRenderModel;
   onClose: () => void;
   /** Мастеру — переход в редактор прямо из просмотра; у игрока его нет. */
   onEdit?: () => void;
@@ -155,6 +166,7 @@ export function SceneViewer({
             onSelect={() => undefined}
             onViewChange={setView}
             memberColors={memberColors}
+            renderModel={renderModel}
           />
         </div>
       </div>

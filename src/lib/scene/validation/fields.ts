@@ -15,6 +15,19 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+/** Строка с разбираемой датой; пустые и нечисловые отсекаются. */
+export function isValidDate(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.trim() !== '' &&
+    Number.isFinite(Date.parse(value))
+  );
+}
+
+export function toIso(value: string): string {
+  return new Date(value).toISOString();
+}
+
 export function text(
   value: unknown,
   options: { required: boolean; max: number; label: string },

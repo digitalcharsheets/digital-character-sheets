@@ -307,19 +307,32 @@ export async function createPartyScene(
       current.activeSceneId !== undefined &&
       (await readSceneFile(party.id, current.activeSceneId, memberIds)) !==
         null;
-    const updated = await updateParty(
-      party.id,
-      (fresh) => ({
-        ...fresh,
-        scenesRev: fresh.scenesRev + 1,
-        sceneOrder: [...(fresh.sceneOrder ?? []), record.id],
-        ...(keepActive ? {} : { activeSceneId: record.id }),
-      }),
-      { locked: true, keepRevision: true, nowMs },
-    );
-    if (!updated) {
-      await removeSceneFile(party.id, id);
-      throw new PartySceneError(404, 'not_found', 'Party not found.');
+    try {
+      const updated = await updateParty(
+        party.id,
+        (fresh) => ({
+          ...fresh,
+          scenesRev: fresh.scenesRev + 1,
+          sceneOrder: [...(fresh.sceneOrder ?? []), record.id],
+          ...(keepActive ? {} : { activeSceneId: record.id }),
+        }),
+        { locked: true, keepRevision: true, nowMs },
+      );
+      if (!updated) {
+        throw new PartySceneError(404, 'not_found', 'Party not found.');
+      }
+    } catch (error) {
+      // Файл сцены уже на диске: без отката осиротевшая сцена осталась бы
+      // в списке после сбоя записи party.json.
+      try {
+        await removeSceneFile(party.id, id);
+      } catch (cleanupError) {
+        console.error(
+          `Failed to remove scene ${id} in party ${party.id}:`,
+          cleanupError,
+        );
+      }
+      throw error;
     }
     return record;
   });
@@ -363,7 +376,12 @@ export async function updatePartyScene(
       );
     }
 
-    const patch = asPayload(() => parseScenePatch(input, existing.grid));
+    // Неизменённая legacy-геометрия (координаты вне шага 0.5) переживает
+    // PATCH: иначе tokens-only сохранение из ведения или правка имени
+    // старой сцены упирались бы в 400. Новые значения проверяются строго.
+    const patch = asPayload(() =>
+      parseScenePatch(input, existing.grid, { legacy: existing }),
+    );
     const candidate: SceneRecord = {
       ...existing,
       ...(patch.name === undefined ? {} : { name: patch.name }),
@@ -416,7 +434,9 @@ export async function updatePartyScene(
 
     // Единый разбор кандидата: правка не может протащить то, что не пройдёт
     // проверку при следующем чтении с диска.
-    const record = asPayload(() => parseSceneValue(candidate, memberIds, true));
+    const record = asPayload(() =>
+      parseSceneValue(candidate, memberIds, true, { legacy: existing }),
+    );
     if (existing.locationId !== undefined) {
       // Сцена в локации делит сетку/фон и клетки с соседями: PATCH не должен
       // обойти layout-инварианты (иначе следующее чтение уйдёт в fail closed).
@@ -445,14 +465,27 @@ export async function updatePartyScene(
       if (problem) throw layoutConflict(problem);
     }
     await writeSceneFile(party.id, record);
-
-    const updated = await updateParty(
-      party.id,
-      (fresh) => ({ ...fresh, scenesRev: fresh.scenesRev + 1 }),
-      { locked: true, keepRevision: true, nowMs },
-    );
-    if (!updated) {
-      throw new PartySceneError(404, 'not_found', 'Party not found.');
+    try {
+      const updated = await updateParty(
+        party.id,
+        (fresh) => ({ ...fresh, scenesRev: fresh.scenesRev + 1 }),
+        { locked: true, keepRevision: true, nowMs },
+      );
+      if (!updated) {
+        throw new PartySceneError(404, 'not_found', 'Party not found.');
+      }
+    } catch (error) {
+      // Сцена уже перезаписана: возвращаем прежнюю версию, иначе PATCH без
+      // роста scenesRev оставил бы на диске новую ревизию.
+      try {
+        await writeSceneFile(party.id, existing);
+      } catch (restoreError) {
+        console.error(
+          `Failed to restore scene ${sceneId} in party ${party.id}:`,
+          restoreError,
+        );
+      }
+      throw error;
     }
     return record;
   });

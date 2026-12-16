@@ -26,6 +26,69 @@ the scene fixes it announced were not actually applied; they are corrected in
 0.42.3.
 
 
+## [Unreleased]
+
+Scene engine audit: correctness fixes in the SVG renderers, the editor/save
+pipeline and the scene core. No scene schema, API or export-format change.
+
+### Fixed
+
+- **Scene geometry is validated on the 0.5 grid on write.** New off-grid
+  coordinates/sizes (including `ellipse` fields outside the bounding-box rule)
+  are `400 invalid_payload`; disk reads stay lenient for legacy files, and a
+  PATCH may preserve unchanged legacy values. Editor-created ellipses with
+  quarter `cx`/`rx` and half-cell corners remain valid.
+- **Boolean operations keep incoming holes and the top shape's dash**, so a
+  polygon with a hole is no longer filled by Merge/Subtract.
+- **Renderer labels no longer clip.** Flat clamps token/zone anchors and moves
+  bottom-row token labels above the token; the diorama widens its `viewBox` by
+  estimated text width and renders wall/door labels (and token-label opacity)
+  as the flat map does.
+- **HP and presentation parity.** `showHp` gates HP in both adapters and
+  renderers; zero/invalid HP draws only the track. The player's viewer now
+  receives the allowlist render model, so PC colour and HP rings match the TV;
+  `toPlayerSceneRecord` carries only scene fields. `SceneSvg` uses `useId` for
+  its grid pattern and is memoized like `DioramaSvg`, so a 304 TV pulse does
+  not rebuild flat/skew SVG.
+- **Editor/save race fixes.** Undo/redo no longer double-push in StrictMode;
+  no-op drags do not dirty the scene or add an undo step; “Done”/Escape wait for
+  an in-flight PATCH; over-limit, empty-text and structurally invalid drafts are
+  blocked before PATCH with localized errors; restored and switched-away drafts
+  are kept; stale scene loads and shortcut leakage into the read-only viewer
+  are fixed; cross-grid paste is clamped/rejected instead of producing an
+  invalid document.
+- **Core operation and service fixes.** Label movement/duplication respects the
+  grid and legacy bounds; polygon hit-testing handles repeated vertices; token
+  link changes drop `memberId` from non-PC tokens; initiative round stops at
+  999; opacity clamps NaN/Infinity; scene file writes roll back when the party
+  update fails.
+
+### Changed
+
+- **One surface style for flat and diorama.** `door` and `hazard` are dashed
+  everywhere (including `polyline`), `wall` is solid unless the user set
+  `dash`, and `decor` dashes use the `decor` colour. The TV legend now lists
+  all six roles: floor, stone, water, hazard, door and decor.
+- **Editor and previews show hidden tokens and manual HP.** The flat renderer
+  marks `visible:false` tokens with a dashed ring and slash; `manualVitals`
+  tokens draw the HP ring in the editor, GM preview and GM run screen (linked
+  sheets stay TV/player-only). GM previews use the scene record and roster
+  colours (context, no prop drilling), while player previews keep the allowlist
+  model and refresh on `updatedAt`.
+- **Old portable backups import again.** Scene geometry outside the 0.5 grid is
+  snapped on import (quarter-grid ellipses with grid-aligned corners are
+  preserved); the normal PATCH/API stays strict.
+- **Permanent "Sunken arena" visual fixture.** A 24×24 scene with all surface
+  roles, all primitive kinds, a water ring with a hole, walls/doors, hazard
+  lines/zones, decor blocks, PC/NPC, enemies of sizes 1/2/3, a hidden enemy,
+  `showHp:false`, manual HP and initiative; covered by a unit test and a
+  `scene-arena` visual spec (TV diorama/flat/skew, gallery, editor).
+- Player viewer and TV now share the same PC colour and HP presentation; the
+  player viewer baseline PNG and the scene/display/decisions/ADR docs are
+  updated. Old editor extracts pass; portable files with truly off-grid
+  coordinates are snapped on import instead of failing with
+  `scene_restore_failed`.
+
 ## [0.55.1-rc.1] - 2026-12-16
 
 Correct the PLAN 0 header/navigation fixes from 0.55.0. No API, schema or data

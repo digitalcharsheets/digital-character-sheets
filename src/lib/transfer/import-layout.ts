@@ -16,6 +16,7 @@ import type {
   PortableLocation,
   PortableScene,
 } from '../portable-table';
+import { normalizeImportedGeometry } from './import-geometry';
 import type { ImportWarning } from './import-service';
 
 /**
@@ -28,7 +29,8 @@ import type { ImportWarning } from './import-service';
  *   2. локации в порядке `order`; локация без главы не создаётся;
  *   3. сцены в порядке `scenes`: сцена локации создаётся с сеткой и фоном
  *      локации (конфликт в файле не размещается — сцена остаётся одиночной),
- *      затем `placeScene` ставит её в главу/локацию;
+ *      геометрия старого бэкапа нормализуется к сетке 0.5 перед PATCH
+ *      (`import-geometry`), затем `placeScene` ставит её в главу/локацию;
  *   4. порталы 5.2 — после расстановки сцен: цель задана индексом, поэтому
  *      новые id целей уже известны. Порталы ставятся только между сценами
  *      одной локации; конфликт (сцена/цель не размещены, сбой PATCH) даёт
@@ -94,13 +96,20 @@ async function restoreSceneContent(
     grid: scene.grid,
     background: scene.background,
   });
+  // Старый бэкап мог сохранить координаты вне шага 0.5: строгий PATCH
+  // отклонил бы такую сцену целиком, поэтому нормализуем только её контент.
+  const geometry = normalizeImportedGeometry(
+    scene.grid,
+    scene.primitives,
+    portableTokens(scene, idMap),
+  );
   await updatePartyScene(
     party,
     actorUid,
     record.id,
     {
-      primitives: scene.primitives,
-      tokens: portableTokens(scene, idMap),
+      primitives: geometry.primitives,
+      tokens: geometry.tokens,
       visibleToPlayers: scene.visibleToPlayers,
       ...(scene.initiative === undefined
         ? {}

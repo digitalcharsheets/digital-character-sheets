@@ -15,10 +15,11 @@ import type {
   SceneTokenKind,
   SceneTokenSize,
 } from '../model';
+import { SCENE_SNAP, snapCell, snapShiftIntoRange } from './grid';
 
 /**
  * ─── LANDMARK: SCENE EDITING ──────────────────────────────────────────────
- * Чистые операции редактора сцены (схема v3): привязка к половине клетки,
+ * Чистые операции редактора сцены (схема v5): привязка к половине клетки,
  * создание фигур из протяжки, клэмп при уменьшении сетки, неизменяемые
  * мутации, попадание курсора. Модуль без React и DOM, поэтому его проверяет
  * unit-тест, а компонент лишь вызывает функции.
@@ -28,11 +29,7 @@ import type {
  * `SCENE_LIMITS`. Сервер всё равно повторит проверку.
  */
 
-export const SCENE_SNAP = 0.5;
-
-export function snapCell(value: number): number {
-  return Math.round(value / SCENE_SNAP) * SCENE_SNAP;
-}
+export { SCENE_SNAP, snapCell } from './grid';
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -232,6 +229,18 @@ export function primitiveBounds(primitive: ScenePrimitive): PlaneBounds {
   return pointsBounds(primitive.points);
 }
 
+/**
+ * Габариты для перемещения и дубликата: у метки ограничиваем только её точку.
+ * Текст метки может выходить за карту и у допустимой сцены, а привязка к
+ * текстовым габаритам давала сдвиги не по сетке и уводила точку за край.
+ */
+export function primitiveMoveBounds(primitive: ScenePrimitive): PlaneBounds {
+  if (primitive.kind === 'label') {
+    return { x: primitive.x, y: primitive.y, w: 0, h: 0 };
+  }
+  return primitiveBounds(primitive);
+}
+
 function pointInPolygon(point: ScenePoint, polygon: ScenePoint[]): boolean {
   let inside = false;
   for (
@@ -311,8 +320,7 @@ export function primitiveContainsPoint(
       point.x <= bounds.x + bounds.w + tolerance &&
       point.y >= bounds.y - tolerance &&
       point.y <= bounds.y + bounds.h + tolerance &&
-      primitive.points.some((segment) => {
-        const index = primitive.points.indexOf(segment);
+      primitive.points.some((segment, index) => {
         const next = primitive.points[(index + 1) % primitive.points.length];
         return distanceToSegment(point, segment, next) <= tolerance;
       })
@@ -574,7 +582,9 @@ export function advanceInitiative(
       nextIndex = index + 1;
       if (nextIndex >= sorted.length) {
         nextIndex = 0;
-        round += 1;
+        // Сервер принимает раунд только до 999: шаг с последнего не должен
+        // делать сцену несохраняемой.
+        round = Math.min(999, round + 1);
       }
     } else {
       nextIndex = index - 1;
@@ -816,7 +826,10 @@ export function updateShapeOpacity(
   id: string,
   opacity: number,
 ): SceneRecord {
-  const value = clamp(opacity, SCENE_LIMITS.opacityMin, 1);
+  // Нечисловой ввод не должен записывать NaN в документ: сервер такое не
+  // примет, а `clamp` с NaN возвращает NaN. Как и у токена, берём максимум.
+  const raw = Number.isFinite(opacity) ? opacity : SCENE_LIMITS.opacityMax;
+  const value = clamp(raw, SCENE_LIMITS.opacityMin, SCENE_LIMITS.opacityMax);
   return updatePrimitiveById(scene, id, (primitive) => ({
     ...primitive,
     opacity: value,
@@ -940,9 +953,13 @@ export function linkTokenToSheet(
     });
   }
   return updateToken(scene, tokenId, {
-    ...(link.kind === 'pc' && link.memberId !== undefined
-      ? { memberId: link.memberId }
-      : {}),
+    // При смене вида связь с участником снимается: memberId допустим только
+    // у PC, иначе PATCH отклоняется.
+    ...(link.kind === 'pc'
+      ? link.memberId === undefined
+        ? {}
+        : { memberId: link.memberId }
+      : { memberId: undefined }),
     characterId: link.characterId,
     ...(link.characterName === undefined ? {} : { label: link.characterName }),
   });
@@ -961,6 +978,9 @@ export function updateToken(
       // `undefined` в патче означает «отвязать»: JSON его всё равно выбросит,
       // но в состоянии редактора поле не должно оставаться.
       if (next.memberId === undefined) delete next.memberId;
+      // memberId сервер принимает только у PC: после смены вида старый
+      // владелец иначе остался бы в токене и PATCH упал бы с 400.
+      if (next.kind !== 'pc') delete next.memberId;
       if (next.characterId === undefined) delete next.characterId;
       if (next.manualVitals === undefined) delete next.manualVitals;
       if (next.opacity !== undefined) {
@@ -1055,26 +1075,13 @@ export function movePrimitivesInGrid(
     ids.includes(primitive.id),
   );
   if (selected.length === 0) return scene;
-  const left = Math.min(
-    ...selected.map((primitive) => primitiveBounds(primitive).x),
-  );
-  const top = Math.min(
-    ...selected.map((primitive) => primitiveBounds(primitive).y),
-  );
-  const right = Math.max(
-    ...selected.map(
-      (primitive) =>
-        primitiveBounds(primitive).x + primitiveBounds(primitive).w,
-    ),
-  );
-  const bottom = Math.max(
-    ...selected.map(
-      (primitive) =>
-        primitiveBounds(primitive).y + primitiveBounds(primitive).h,
-    ),
-  );
-  const limitedDx = clamp(snapCell(dx), -left, scene.grid.cols - right);
-  const limitedDy = clamp(snapCell(dy), -top, scene.grid.rows - bottom);
+  const bounds = selected.map(primitiveMoveBounds);
+  const left = Math.min(...bounds.map((item) => item.x));
+  const top = Math.min(...bounds.map((item) => item.y));
+  const right = Math.max(...bounds.map((item) => item.x + item.w));
+  const bottom = Math.max(...bounds.map((item) => item.y + item.h));
+  const limitedDx = snapShiftIntoRange(dx, -left, scene.grid.cols - right);
+  const limitedDy = snapShiftIntoRange(dy, -top, scene.grid.rows - bottom);
   const idSet = new Set(ids);
   return {
     ...scene,

@@ -2,11 +2,12 @@ import { newScenePrimitiveId, newSceneTokenId } from '@/lib/storage/shared';
 
 import type { ScenePrimitive, SceneRecord } from '../model';
 import {
-  primitiveBounds,
+  primitiveMoveBounds,
   SCENE_SNAP,
   snapCell,
   translatePrimitive,
 } from './edit';
+import { fitShift } from './grid';
 
 /**
  * ─── LANDMARK: SCENE DUPLICATION ──────────────────────────────────────────
@@ -75,7 +76,7 @@ export function duplicatePrimitives(
     ids.includes(primitive.id),
   );
   if (selected.length === 0) return { scene, ids: [] };
-  const bounds = selected.map((primitive) => primitiveBounds(primitive));
+  const bounds = selected.map((primitive) => primitiveMoveBounds(primitive));
   const left = Math.min(...bounds.map((item) => item.x));
   const top = Math.min(...bounds.map((item) => item.y));
   const right = Math.max(...bounds.map((item) => item.x + item.w));
@@ -83,14 +84,8 @@ export function duplicatePrimitives(
   // Дубликат не должен выезжать за сетку: у правого/нижнего края сдвигаем
   // в противоположную сторону, а если фигура во всю ширину — оставляем на
   // месте (наложение допустимо, невалидная координата — нет).
-  let dx = offset;
-  if (right + dx > scene.grid.cols) {
-    dx = left - dx >= 0 ? -dx : scene.grid.cols - right;
-  }
-  let dy = offset;
-  if (bottom + dy > scene.grid.rows) {
-    dy = top - dy >= 0 ? -dy : scene.grid.rows - bottom;
-  }
+  const dx = fitShift(offset, left, right, scene.grid.cols);
+  const dy = fitShift(offset, top, bottom, scene.grid.rows);
   const copies = selected.map((primitive) => {
     const copy = {
       ...translatePrimitive(primitive, dx, dy),

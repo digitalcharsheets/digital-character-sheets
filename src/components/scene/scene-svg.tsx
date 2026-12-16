@@ -1,9 +1,13 @@
+import { memo, useId } from 'react';
+
 import {
+  estimateLabelWidth,
   primitiveBounds,
   SCENE_CELL_PX,
   SCENE_PALETTE,
   SKEW_MATRIX,
   skewViewBox,
+  surfaceStyle,
   type ScenePoint,
   type ScenePrimitive,
   type SceneRenderModel,
@@ -54,15 +58,89 @@ function tokenRadius(size: number): number {
   return CELL * 0.4;
 }
 
-function PrimitiveLabel({ primitive }: { primitive: ScenePrimitive }) {
+const LABEL_EDGE_PAD = CELL * 0.08;
+const ZONE_LABEL_FONT = CELL * 0.24;
+const TOKEN_LABEL_FONT = CELL * 0.26;
+
+/**
+ * Прижимает центр подписи по X внутрь карты: длинное имя у левого/правого
+ * края иначе обрезается viewBox'ом. Если текст шире самой карты, центрируем
+ * его — уменьшать кегль или резать имя рендер не вправе; 80-символьные имена
+ * на крошечной сетке остаются известным пределом (см. отчёт/роадмап).
+ */
+function fitLabelCenterX(
+  centerX: number,
+  frameWidth: number,
+  text: string,
+  fontSize: number,
+  letterSpacing = 0,
+): number {
+  const halfWidth =
+    estimateLabelWidth(text, fontSize, letterSpacing) / 2 + LABEL_EDGE_PAD;
+  if (halfWidth * 2 >= frameWidth) return frameWidth / 2;
+  return Math.min(Math.max(centerX, halfWidth), frameWidth - halfWidth);
+}
+
+/** То же по Y для подписей с `dominantBaseline="middle"`. */
+function fitLabelCenterY(
+  centerY: number,
+  frameHeight: number,
+  fontSize: number,
+): number {
+  const halfHeight = fontSize * 0.6 + LABEL_EDGE_PAD;
+  if (halfHeight * 2 >= frameHeight) return frameHeight / 2;
+  return Math.min(Math.max(centerY, halfHeight), frameHeight - halfHeight);
+}
+
+/**
+ * Базовая линия подписи токена: по умолчанию под кружком, но у нижнего края
+ * карты она уходила за viewBox — там подпись переносится над токеном.
+ */
+function tokenLabelY(
+  centerY: number,
+  radius: number,
+  frameHeight: number,
+  fontSize: number,
+): number {
+  const below = centerY + radius + CELL * 0.3;
+  const descender = fontSize * 0.24 + LABEL_EDGE_PAD;
+  if (below + descender <= frameHeight) return below;
+  const above = centerY - radius - fontSize * 0.24 - CELL * 0.1;
+  if (above - fontSize * 0.8 >= LABEL_EDGE_PAD) return above;
+  return Math.min(
+    Math.max(below, fontSize * 0.8 + LABEL_EDGE_PAD),
+    frameHeight - descender,
+  );
+}
+
+function PrimitiveLabel({
+  primitive,
+  frameWidth,
+  frameHeight,
+}: {
+  primitive: ScenePrimitive;
+  frameWidth: number;
+  frameHeight: number;
+}) {
   if (primitive.kind === 'label') return null;
   if (!primitive.label) return null;
   const bounds = primitiveBounds(primitive);
+  const x = fitLabelCenterX(
+    (bounds.x + bounds.w / 2) * CELL,
+    frameWidth,
+    primitive.label,
+    ZONE_LABEL_FONT,
+  );
+  const y = fitLabelCenterY(
+    (bounds.y + bounds.h / 2) * CELL,
+    frameHeight,
+    ZONE_LABEL_FONT,
+  );
   return (
     <text
-      x={(bounds.x + bounds.w / 2) * CELL}
-      y={(bounds.y + bounds.h / 2) * CELL}
-      fontSize={CELL * 0.24}
+      x={x}
+      y={y}
+      fontSize={ZONE_LABEL_FONT}
       fontWeight={600}
       fill={SCENE_PALETTE.zoneLabel}
       textAnchor="middle"
@@ -73,15 +151,31 @@ function PrimitiveLabel({ primitive }: { primitive: ScenePrimitive }) {
   );
 }
 
-function ShapePrimitive({ primitive }: { primitive: ScenePrimitive }) {
+function ShapePrimitive({
+  primitive,
+  frameWidth,
+  frameHeight,
+}: {
+  primitive: ScenePrimitive;
+  frameWidth: number;
+  frameHeight: number;
+}) {
   if (primitive.kind === 'label') {
+    const fontSize = CELL * 0.3 * (primitive.size ?? 1);
+    const letterSpacing = CELL * 0.04 * (primitive.size ?? 1);
     return (
       <text
-        x={primitive.x * CELL}
-        y={primitive.y * CELL}
-        fontSize={CELL * 0.3 * (primitive.size ?? 1)}
+        x={fitLabelCenterX(
+          primitive.x * CELL,
+          frameWidth,
+          primitive.text,
+          fontSize,
+          letterSpacing,
+        )}
+        y={fitLabelCenterY(primitive.y * CELL, frameHeight, fontSize)}
+        fontSize={fontSize}
         fontWeight={700}
-        letterSpacing={CELL * 0.04 * (primitive.size ?? 1)}
+        letterSpacing={letterSpacing}
         fill={SCENE_PALETTE.markerLabel}
         textAnchor="middle"
         dominantBaseline="middle"
@@ -92,45 +186,21 @@ function ShapePrimitive({ primitive }: { primitive: ScenePrimitive }) {
     );
   }
 
-  const { role, opacity } = primitive;
-  const dashedByRole = role === 'hazard' || role === 'door';
-  const customDash = primitive.dash === true;
-  const dashed = customDash || dashedByRole;
-  const strokeOnly = role === 'wall' || role === 'door';
-  const strokeColor =
-    role === 'door'
-      ? SCENE_PALETTE.doorEdge
-      : role === 'hazard'
-        ? SCENE_PALETTE.hazardEdge
-        : role === 'wall'
-          ? SCENE_PALETTE.wallEdge
-          : role === 'water'
-            ? SCENE_PALETTE.water
-            : SCENE_PALETTE.floor;
-  const fillColor =
-    role === 'water'
-      ? SCENE_PALETTE.water
-      : role === 'hazard'
-        ? SCENE_PALETTE.hazard
-        : role === 'decor'
-          ? SCENE_PALETTE.decor
-          : SCENE_PALETTE.floor;
-  const strokeWidth = CELL * (role === 'door' ? 0.2 : 0.24);
-  const dashSpacing = primitive.dashSpacing ?? 2;
-  const dashArray = customDash
-    ? `${strokeWidth * dashSpacing} ${strokeWidth * dashSpacing}`
-    : dashed
-      ? `${CELL * 0.18} ${CELL * 0.14}`
-      : undefined;
-
-  const strokeProps = {
-    fill: strokeOnly ? 'none' : fillColor,
-    stroke: strokeOnly || dashed ? strokeColor : undefined,
-    strokeWidth: strokeOnly || dashed ? strokeWidth : undefined,
-    strokeDasharray: dashArray,
+  // Стиль роли — из общего модуля: flat и диорама не расходятся в пунктире
+  // и цветах (door/hazard пунктирны везде, decor обводится своим цветом).
+  const style = surfaceStyle(primitive);
+  const paint = {
+    fill: style.fill,
+    ...(style.stroke === undefined ? {} : { stroke: style.stroke }),
+    ...(style.strokeWidth === undefined
+      ? {}
+      : { strokeWidth: style.strokeWidth }),
+    ...(style.dashArray === undefined
+      ? {}
+      : { strokeDasharray: style.dashArray }),
     strokeLinecap: 'round' as const,
     strokeLinejoin: 'round' as const,
-    opacity,
+    opacity: primitive.opacity,
   };
 
   if (primitive.kind === 'rect') {
@@ -141,9 +211,13 @@ function ShapePrimitive({ primitive }: { primitive: ScenePrimitive }) {
           y={primitive.y * CELL}
           width={primitive.w * CELL}
           height={primitive.h * CELL}
-          {...strokeProps}
+          {...paint}
         />
-        <PrimitiveLabel primitive={primitive} />
+        <PrimitiveLabel
+          primitive={primitive}
+          frameWidth={frameWidth}
+          frameHeight={frameHeight}
+        />
       </g>
     );
   }
@@ -156,9 +230,13 @@ function ShapePrimitive({ primitive }: { primitive: ScenePrimitive }) {
           cy={primitive.cy * CELL}
           rx={primitive.rx * CELL}
           ry={primitive.ry * CELL}
-          {...strokeProps}
+          {...paint}
         />
-        <PrimitiveLabel primitive={primitive} />
+        <PrimitiveLabel
+          primitive={primitive}
+          frameWidth={frameWidth}
+          frameHeight={frameHeight}
+        />
       </g>
     );
   }
@@ -171,36 +249,35 @@ function ShapePrimitive({ primitive }: { primitive: ScenePrimitive }) {
         .join(' ');
       return (
         <g>
-          <path d={path} fillRule="evenodd" {...strokeProps} />
-          <PrimitiveLabel primitive={primitive} />
+          <path d={path} fillRule="evenodd" {...paint} />
+          <PrimitiveLabel
+            primitive={primitive}
+            frameWidth={frameWidth}
+            frameHeight={frameHeight}
+          />
         </g>
       );
     }
     return (
       <g>
-        <polygon points={points} {...strokeProps} />
-        <PrimitiveLabel primitive={primitive} />
+        <polygon points={points} {...paint} />
+        <PrimitiveLabel
+          primitive={primitive}
+          frameWidth={frameWidth}
+          frameHeight={frameHeight}
+        />
       </g>
     );
   }
 
   return (
     <g>
-      <polyline
-        points={points}
-        fill="none"
-        stroke={strokeColor}
-        strokeWidth={CELL * (primitive.width ?? (role === 'door' ? 0.2 : 0.24))}
-        strokeDasharray={
-          primitive.dash
-            ? `${CELL * (primitive.width ?? (role === 'door' ? 0.2 : 0.24)) * (primitive.dashSpacing ?? 2)} ${CELL * (primitive.width ?? (role === 'door' ? 0.2 : 0.24)) * (primitive.dashSpacing ?? 2)}`
-            : undefined
-        }
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        opacity={opacity}
+      <polyline points={points} {...paint} />
+      <PrimitiveLabel
+        primitive={primitive}
+        frameWidth={frameWidth}
+        frameHeight={frameHeight}
       />
-      <PrimitiveLabel primitive={primitive} />
     </g>
   );
 }
@@ -208,14 +285,27 @@ function ShapePrimitive({ primitive }: { primitive: ScenePrimitive }) {
 function TokenGlyph({
   token,
   active,
+  frameWidth,
+  frameHeight,
 }: {
   token: SceneRenderToken;
   active: boolean;
+  frameWidth: number;
+  frameHeight: number;
 }) {
   const radius = tokenRadius(token.size);
   const cx = (token.x + token.size / 2) * CELL;
   const cy = (token.y + token.size / 2) * CELL;
-  const { color, initials, hp } = token.presentation;
+  // Подпись не должна обрезаться краем карты: по X центр прижимается к
+  // границам по оценённой ширине, по Y у нижнего ряда переезжает над токеном.
+  const labelX = fitLabelCenterX(cx, frameWidth, token.label, TOKEN_LABEL_FONT);
+  const labelY = tokenLabelY(cy, radius, frameHeight, TOKEN_LABEL_FONT);
+  const { color, initials } = token.presentation;
+  // Кольцо HP — только при открытом `showHp`: payload с виталиями без флага
+  // не должен раскрывать здоровье через рендер (DioramaSvg проверяет так же).
+  const hp = token.showHp ? token.presentation.hp : undefined;
+  const hpRatio =
+    hp && Number.isFinite(hp.ratio) ? Math.max(0, Math.min(1, hp.ratio)) : 0;
   // HP — кольцо вокруг кружка, а не полоска под ним: на карте полоса
   // перекрывала подпись и плохо читалась на ТВ, кольцо же видно со всех сторон.
   const ringRadius = radius + CELL * 0.12;
@@ -227,6 +317,13 @@ function TokenGlyph({
   const turnRingRadius = radius + CELL * 0.06;
   const turnStrokeWidth = CELL * 0.07;
   const opacity = token.opacity ?? 1;
+  // Скрытый токен видит только мастер (редактор, GM-превью, GM-RUN): на ТВ и
+  // у игрока таких токенов нет в allowlist-виде. Маркер — пунктирное кольцо
+  // снаружи HP/хода и слэш поверх кружка; подложка держит его читаемым и на
+  // камне, и на бумаге. HP, кольцо хода и рамка выделения остаются на месте.
+  const hidden = token.visible === false;
+  const hiddenRingRadius = radius + CELL * 0.26;
+  const slash = radius * 0.72;
 
   return (
     <g data-token-id={token.id} data-token-kind={token.kind} opacity={opacity}>
@@ -252,6 +349,7 @@ function TokenGlyph({
       {hp ? (
         <g data-testid="token-hp-ring">
           <circle
+            data-testid="token-hp-track"
             cx={cx}
             cy={cy}
             r={ringRadius}
@@ -259,23 +357,28 @@ function TokenGlyph({
             stroke={SCENE_PALETTE.hpTrack}
             strokeWidth={hpStrokeWidth}
           />
-          <circle
-            cx={cx}
-            cy={cy}
-            r={ringRadius}
-            fill="none"
-            stroke={
-              hp.tone === 'low'
-                ? SCENE_PALETTE.hpLow
-                : hp.tone === 'mid'
-                  ? SCENE_PALETTE.hpMid
-                  : SCENE_PALETTE.hpHigh
-            }
-            strokeWidth={hpStrokeWidth}
-            strokeLinecap="round"
-            strokeDasharray={`${ringCircumference * hp.ratio} ${ringCircumference}`}
-            transform={`rotate(-90 ${cx} ${cy})`}
-          />
+          {/* Нулевая доля — только трек: dasharray «0 …» с round-окончанием
+              рисует точку и создаёт ложное «немного HP» на нуле. */}
+          {hpRatio > 0 ? (
+            <circle
+              data-testid="token-hp-arc"
+              cx={cx}
+              cy={cy}
+              r={ringRadius}
+              fill="none"
+              stroke={
+                hp.tone === 'low'
+                  ? SCENE_PALETTE.hpLow
+                  : hp.tone === 'mid'
+                    ? SCENE_PALETTE.hpMid
+                    : SCENE_PALETTE.hpHigh
+              }
+              strokeWidth={hpStrokeWidth}
+              strokeLinecap="round"
+              strokeDasharray={`${ringCircumference * hpRatio} ${ringCircumference}`}
+              transform={`rotate(-90 ${cx} ${cy})`}
+            />
+          ) : null}
         </g>
       ) : null}
       {active ? (
@@ -289,10 +392,51 @@ function TokenGlyph({
           strokeWidth={turnStrokeWidth}
         />
       ) : null}
+      {hidden ? (
+        <g data-testid="token-hidden-marker">
+          <circle
+            cx={cx}
+            cy={cy}
+            r={hiddenRingRadius}
+            fill="none"
+            stroke={SCENE_PALETTE.tokenLabelHalo}
+            strokeWidth={CELL * 0.12}
+            strokeOpacity={0.8}
+          />
+          <circle
+            cx={cx}
+            cy={cy}
+            r={hiddenRingRadius}
+            fill="none"
+            stroke={SCENE_PALETTE.hiddenMarker}
+            strokeWidth={CELL * 0.065}
+            strokeDasharray={`${CELL * 0.13} ${CELL * 0.1}`}
+          />
+          <line
+            x1={cx - slash}
+            y1={cy - slash}
+            x2={cx + slash}
+            y2={cy + slash}
+            stroke={SCENE_PALETTE.tokenLabelHalo}
+            strokeWidth={CELL * 0.16}
+            strokeLinecap="round"
+          />
+          <line
+            x1={cx - slash}
+            y1={cy - slash}
+            x2={cx + slash}
+            y2={cy + slash}
+            stroke={SCENE_PALETTE.hiddenMarker}
+            strokeWidth={CELL * 0.085}
+            strokeLinecap="round"
+          />
+        </g>
+      ) : null}
       <text
-        x={cx}
-        y={cy + radius + CELL * 0.3}
-        fontSize={CELL * 0.26}
+        data-testid="token-label"
+        x={labelX}
+        y={labelY}
+        fontSize={TOKEN_LABEL_FONT}
         fontWeight={600}
         fill={SCENE_PALETTE.tokenLabel}
         stroke={SCENE_PALETTE.tokenLabelHalo}
@@ -306,7 +450,7 @@ function TokenGlyph({
   );
 }
 
-export function SceneSvg({
+function SceneSvgComponent({
   scene,
   turnTokenId,
   selectedPrimitiveIds,
@@ -318,7 +462,12 @@ export function SceneSvg({
   const width = scene.grid.cols * CELL;
   const height = scene.grid.rows * CELL;
   const isSkew = view === 'skew';
-  const gridId = `scene-grid-${scene.id}`;
+  // id паттерна сетки уникален для каждого экземпляра: одну сцену могут
+  // рисовать одновременно канвас и превью/вьюер, а дубли id в DOM ломают
+  // ссылку url(#…) и валидность разметки. scene.id оставляем для отладки.
+  const instanceId = useId().replace(/[^a-zA-Z0-9_-]/gu, '');
+  const sceneKey = scene.id.replace(/[^a-zA-Z0-9_-]/gu, '');
+  const gridId = `scene-grid-${sceneKey}-${instanceId}`;
   const isPaper = scene.background === 'paper';
   const baseFill =
     scene.background === 'none'
@@ -372,7 +521,11 @@ export function SceneSvg({
             data-primitive-id={primitive.id}
             data-primitive-kind={primitive.kind}
           >
-            <ShapePrimitive primitive={primitive} />
+            <ShapePrimitive
+              primitive={primitive}
+              frameWidth={width}
+              frameHeight={height}
+            />
           </g>
         ))}
         {(selectedPrimitiveIds ?? []).map((selectedId) => {
@@ -415,6 +568,8 @@ export function SceneSvg({
             key={token.id}
             token={token}
             active={token.id === turnTokenId}
+            frameWidth={width}
+            frameHeight={height}
           />
         ))}
         {(selectedTokenIds ?? []).map((tokenId) => {
@@ -441,3 +596,12 @@ export function SceneSvg({
     </svg>
   );
 }
+
+/**
+ * Мемоизация: на ТВ 304-опрос каждые 2,5 с меняет только пульс «В эфире», а
+ * модель сцены и вид стабильны. Без `memo` плоская карта и скос пересобирали
+ * бы весь SVG плотной сцены на каждом пульсе. В редакторе пропсы меняются
+ * вместе с выделением/сценой, поэтому memo не мешает перерисовке.
+ */
+export const SceneSvg = memo(SceneSvgComponent);
+SceneSvg.displayName = 'SceneSvg';

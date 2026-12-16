@@ -32,6 +32,32 @@ export type TokenPressDrag =
       start: ScenePoint;
     };
 
+/**
+ * Совпадает ли содержимое сцены после жеста с исходным. Клик по объекту с
+ * дрожанием указателя в пределах той же клетки не должен помечать сцену
+ * грязной и добавлять пустой шаг undo: операции возвращают новые объекты
+ * даже при нулевом сдвиге. Сначала сравниваем ссылки (обычно всё, кроме
+ * затронутых объектов, то же самое), затем — содержимое.
+ */
+export function sameSceneContent(
+  left: SceneRecord,
+  right: SceneRecord,
+): boolean {
+  const sameRefs = <T>(first: T[], second: T[]): boolean =>
+    first.length === second.length &&
+    first.every((item, index) => item === second[index]);
+  if (
+    sameRefs(left.primitives, right.primitives) &&
+    sameRefs(left.tokens, right.tokens)
+  ) {
+    return true;
+  }
+  return (
+    JSON.stringify([left.primitives, left.tokens]) ===
+    JSON.stringify([right.primitives, right.tokens])
+  );
+}
+
 export function tokenPress(
   scene: SceneRecord,
   selection: SceneSelection,

@@ -17,7 +17,7 @@ import { useTheme } from 'next-themes';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/context/language-context';
-import { SCENE_PALETTE } from '@/lib/scene';
+import { surfaceSwatch } from '@/lib/scene';
 import { cn } from '@/lib/utils';
 
 import type { DisplayViewMode } from './display-view';
@@ -175,16 +175,23 @@ export function DisplayControls({
 /** Легенда карты: цвета контента, поэтому подписи короткие и без статусов. */
 export function SceneLegend({ className }: { className?: string }) {
   const { t } = useTranslation();
+  // Образцы цветов — из общего style-модуля ролей (`surfaceSwatch`), чтобы
+  // легенда не расходилась с тем, как роль реально нарисована на карте.
+  // `wall` в легенде по-прежнему «камень»: роль контурная, поэтому цвет —
+  // обводка стены; `door`/`decor` добавлены, чтобы ТВ объяснял все шесть ролей.
   const items: Array<{ label: string; color: string }> = [
-    { label: t('display.legendFloor'), color: SCENE_PALETTE.floor },
-    { label: t('display.legendWall'), color: SCENE_PALETTE.wallEdge },
-    { label: t('display.legendWater'), color: SCENE_PALETTE.water },
-    { label: t('display.legendHazard'), color: SCENE_PALETTE.hazardEdge },
+    { label: t('display.legendFloor'), color: surfaceSwatch('floor') },
+    { label: t('display.legendWall'), color: surfaceSwatch('wall') },
+    { label: t('display.legendWater'), color: surfaceSwatch('water') },
+    { label: t('display.legendHazard'), color: surfaceSwatch('hazard') },
+    { label: t('display.legendDoor'), color: surfaceSwatch('door') },
+    { label: t('display.legendDecor'), color: surfaceSwatch('decor') },
   ];
   return (
     <ul
       className={cn(
-        'border-border bg-card/90 text-muted-foreground flex items-center gap-3 rounded-md border px-2.5 py-1 text-[11px] backdrop-blur',
+        // flex-wrap: на телефоне шесть ролей не должны вылезать за экран.
+        'border-border bg-card/90 text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border px-2.5 py-1 text-[11px] backdrop-blur',
         className,
       )}
     >

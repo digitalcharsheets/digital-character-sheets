@@ -19,7 +19,7 @@ deploying lives here, one topic per page.
 | [system/storage.md](system/storage.md) | Storage as a system: paths, atomic writes, locks, read cache, path safety, ids and the one-process guard |
 | [system/kernel.md](system/kernel.md) | Kernel primitives: trash, config, ids and routes, API helpers, security foundations and i18n |
 | [system/parties.md](system/parties.md) | Tables as a system: records, access matrix, grants, invites, documents, journal and scene persistence |
-| [system/scene.md](system/scene.md) | Vector scenes: document model, validation, operations, the single renderer and its consumers |
+| [system/scene.md](system/scene.md) | Vector scenes: document model, validation, operations, one render model with flat/skew and diorama renderers, and their consumers |
 | [system/display.md](system/display.md) | The public TV screen: bearer link policy, payload allowlist, rate limits and the display route |
 | [system/characters.md](system/characters.md) | Character sheets as a system: storage, revisions, change history, guest shares, archive and trash |
 | [system/identity.md](system/identity.md) | Accounts and sessions as a system: registration, sign-in, two-factor, recovery, sudo and account deletion |

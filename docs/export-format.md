@@ -167,6 +167,12 @@ translates it through `io.importError*`. There is no converter for old exports
   `schemaVersion` 4 for `dnd5e`, 11 for `dh1`, 9 for `dh2` and 5 for `sandbox`;
   the import runs the same current version rules as the runtime and rejects an
   older sheet version.
+- **Legacy scene geometry on import.** A 5.x export written by an older build
+  may contain coordinates outside the 0.5 grid. Such scenes are imported: the
+  geometry is snapped to 0.5 before the scene is written (rect/ellipse/polygon/
+  polyline/label/tokens; a quarter-grid ellipse whose bounding-box corners are
+  already on 0.5 is preserved). This applies only to the import path — the
+  normal scene PATCH stays strict for new off-grid values.
 - Older exports keep their removed fields (`gameSystem`, `advancedPath`,
   `alternatePath`, migration provenance, the old `email`), which the baseline
   no longer accepts; re-exporting is the only path. A `5.x` file cannot smuggle

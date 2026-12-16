@@ -1,0 +1,290 @@
+import { createElement, StrictMode, type ReactNode } from 'react';
+
+import { renderHook, waitFor } from '@testing-library/react';
+import { expect, vi } from 'vitest';
+
+import { useSceneEditorController } from '@/components/scene/use-scene-editor';
+import {
+  addPrimitive,
+  makePolygon,
+  makeRect,
+  type SceneRecord,
+  type SceneSummaryView,
+} from '@/lib/scene';
+
+import { makeTestScene, TEST_SCENE_GRID } from './scene-fixtures';
+
+/**
+ * ─── LANDMARK: SCENE EDITOR CONTROLLER HARNESS ────────────────────────────
+ * Общая обвязка тестов контроллера редактора: управляемый fetch с
+ * in-memory «сервером» сцен, отложенные ответы для гонок и StrictMode-обёртка.
+ * Сами тесты разнесены по доменам (undo, сохранение, черновики, загрузка,
+ * шорткаты) и подключают этот модуль; моки контекста/тоста объявляются в
+ * каждом тестовом файле, потому что `vi.mock` поднимается только в нём.
+ */
+
+export const PARTY = 'p_AAAAAAAAAA';
+export const SCENE_A_ID = 'sc_AAAAAAAAAA';
+export const SCENE_B_ID = 'sc_BBBBBBBBBB';
+export const UPDATED_AT = '2026-12-16T10:00:00.000Z';
+
+export { makeTestScene, TEST_SCENE_GRID };
+
+export interface Deferred<T> {
+  promise: Promise<T>;
+  resolve: (value: T) => void;
+  reject: (error?: unknown) => void;
+}
+
+export function deferred<T>(): Deferred<T> {
+  let resolve!: (value: T) => void;
+  let reject!: (error?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+export function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+export interface RouteContext {
+  method: string;
+  path: string;
+  body: Record<string, unknown>;
+  headers: Headers;
+}
+
+export interface PatchCall {
+  sceneId: string;
+  body: Record<string, unknown>;
+  ifMatch: string | null;
+}
+
+export interface ApiHandlers {
+  list?: () => Response | Promise<Response>;
+  getScene?: Record<
+    string,
+    (context: RouteContext) => Response | Promise<Response>
+  >;
+  patch?: (
+    sceneId: string,
+    context: RouteContext,
+    call: PatchCall,
+  ) => Response | Promise<Response>;
+}
+
+export interface TestServer {
+  scenes: Record<string, SceneRecord>;
+  activeSceneId: string | null;
+  scenesRev: number;
+}
+
+let server: TestServer = freshServer();
+
+function freshServer(): TestServer {
+  return {
+    scenes: {
+      [SCENE_A_ID]: makeTestScene({ id: SCENE_A_ID, name: 'A' }),
+      [SCENE_B_ID]: makeTestScene({ id: SCENE_B_ID, name: 'B' }),
+    },
+    activeSceneId: SCENE_A_ID,
+    scenesRev: 1,
+  };
+}
+
+/** Сбросить in-memory сервер и браузерные хранилища перед тестом. */
+export function resetHarness(): void {
+  server = freshServer();
+  window.localStorage.clear();
+  window.sessionStorage.clear();
+  document.body.innerHTML = '';
+}
+
+export function getServer(): TestServer {
+  return server;
+}
+
+/** Положить сцену в in-memory сервер (до рендера контроллера). */
+export function putScene(scene: SceneRecord): void {
+  server.scenes[scene.id] = scene;
+}
+
+function summaryOf(scene: SceneRecord): SceneSummaryView {
+  return {
+    id: scene.id,
+    name: scene.name,
+    grid: scene.grid,
+    background: scene.background,
+    rev: scene.rev,
+    createdAt: scene.createdAt,
+    updatedAt: scene.updatedAt,
+    primitiveCount: scene.primitives.length,
+    tokenCount: scene.tokens.length,
+    visibleTokenCount: scene.tokens.filter((token) => token.visible).length,
+    active: server.activeSceneId === scene.id,
+    visibleToPlayers: scene.visibleToPlayers,
+  };
+}
+
+function listBody(): unknown {
+  return {
+    success: true,
+    scenes: Object.values(server.scenes).map(summaryOf),
+    chapters: [],
+    locations: [],
+    activeSceneId: server.activeSceneId,
+    scenesRev: server.scenesRev,
+  };
+}
+
+/** Применить PATCH к in-memory серверу и вернуть сохранённую сцену. */
+export function applyPatch(
+  sceneId: string,
+  body: Record<string, unknown>,
+): Response {
+  const base = server.scenes[sceneId];
+  const saved: SceneRecord = {
+    ...base,
+    ...(body as Partial<SceneRecord>),
+    rev: base.rev + 1,
+    updatedAt: UPDATED_AT,
+  };
+  server.scenes[sceneId] = saved;
+  return jsonResponse({ success: true, scene: saved });
+}
+
+/** Управляемый fetch: маршруты можно менять по ходу теста. */
+export function mockApi(handlers: ApiHandlers = {}) {
+  const patchCalls: PatchCall[] = [];
+  const fetchMock = vi.fn(
+    async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input), 'http://localhost');
+      const method = (init?.method ?? 'GET').toUpperCase();
+      const body = init?.body
+        ? (JSON.parse(String(init.body)) as Record<string, unknown>)
+        : {};
+      const headers = new Headers(init?.headers);
+      const context: RouteContext = {
+        method,
+        path: url.pathname,
+        body,
+        headers,
+      };
+      if (method === 'GET' && url.pathname === `/api/parties/${PARTY}/scenes`) {
+        return handlers.list ? handlers.list() : jsonResponse(listBody());
+      }
+      if (
+        method === 'GET' &&
+        url.pathname === `/api/parties/${PARTY}/characters`
+      ) {
+        return jsonResponse({ success: true, characters: [] });
+      }
+      const sceneMatch = url.pathname.match(
+        new RegExp(`^/api/parties/${PARTY}/scenes/([^/]+)$`),
+      );
+      if (sceneMatch) {
+        const sceneId = sceneMatch[1];
+        if (method === 'GET') {
+          const handler = handlers.getScene?.[sceneId];
+          return handler
+            ? handler(context)
+            : jsonResponse({ success: true, scene: server.scenes[sceneId] });
+        }
+        if (method === 'PATCH') {
+          const call: PatchCall = {
+            sceneId,
+            body,
+            ifMatch: context.headers.get('if-match'),
+          };
+          patchCalls.push(call);
+          return handlers.patch
+            ? handlers.patch(sceneId, context, call)
+            : applyPatch(sceneId, body);
+        }
+      }
+      throw new Error(`unexpected fetch ${method} ${url.pathname}`);
+    },
+  );
+  vi.stubGlobal('fetch', fetchMock);
+  return { fetchMock, patchCalls };
+}
+
+function wrapper({ children }: { children: ReactNode }) {
+  return createElement(StrictMode, null, children);
+}
+
+/** Отрисовать контроллер в StrictMode и дождаться загрузки списка и сцены A. */
+export async function renderController() {
+  const rendered = renderHook(
+    () => useSceneEditorController({ partyId: PARTY, archived: false }),
+    { wrapper },
+  );
+  await waitFor(() => {
+    expect(rendered.result.current.list).not.toBeNull();
+    expect(rendered.result.current.scene?.id).toBe(SCENE_A_ID);
+  });
+  return rendered;
+}
+
+/** Прямоугольник 2×2 в сцену (по умолчанию в клетках 2..4). */
+export function rectIn(
+  scene: SceneRecord,
+  from = { x: 2, y: 2 },
+  to = { x: 4, y: 4 },
+): SceneRecord {
+  const rect = makeRect(scene.grid, from, to, 'floor')!;
+  return addPrimitive(scene, rect);
+}
+
+export function sceneWithRect(): SceneRecord {
+  return rectIn(makeTestScene({ id: SCENE_A_ID, name: 'A' }));
+}
+
+/** Сцена, превышающая общий лимит точек (10 контуров по 64 точки). */
+export function overLimitScene(): SceneRecord {
+  let scene = makeTestScene({ id: SCENE_A_ID, name: 'A' });
+  for (let index = 0; index < 10; index += 1) {
+    scene = addPrimitive(
+      scene,
+      makePolygon(
+        Array.from({ length: 64 }, (_, point) => ({
+          x: (point % 20) * 0.5,
+          y: Math.floor(point / 20) * 0.5,
+        })),
+        'floor',
+      ),
+    );
+  }
+  return scene;
+}
+
+export const idle = (ms = 0) =>
+  new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Прочитать черновик сцены, не забирая его из sessionStorage. */
+export function storedDraft(sceneId: string): SceneRecord | null {
+  const raw = window.sessionStorage.getItem(
+    `dcs:scene-draft:${PARTY}:${sceneId}`,
+  );
+  return raw === null ? null : (JSON.parse(raw) as SceneRecord);
+}
+
+/** Событие клавиатуры, которое всплывает до window и допускает preventDefault. */
+export function pressKey(
+  target: EventTarget,
+  init: KeyboardEventInit & { code: string },
+): KeyboardEvent {
+  const event = new KeyboardEvent('keydown', {
+    bubbles: true,
+    cancelable: true,
+    ...init,
+  });
+  target.dispatchEvent(event);
+  return event;
+}

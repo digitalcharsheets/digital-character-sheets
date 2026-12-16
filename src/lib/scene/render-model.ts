@@ -135,11 +135,8 @@ export function toRenderModel(
 }
 
 /**
- * Presentation записи сцены для редактора и галереи: цвет PC — из карты
- * участников или детерминированный цвет личности, NPC/враг — по виду.
- * Ручные виталии токена рендер, как и раньше, кольцом не рисует.
+ * Токен allowlist-вида экрана: presentation уже посчитана сервером.
  */
-/** Токен allowlist-вида экрана: presentation уже посчитана сервером. */
 export type DisplaySceneTokenInput = SceneDocumentInput['tokens'][number] & {
   readonly color?: string;
   readonly memberId?: string;
@@ -155,14 +152,16 @@ export type DisplaySceneInput = Omit<SceneDocumentInput, 'tokens'> & {
  * Модель рендера из публичного allowlist-вида: `/display` и вкладка игрока.
  * Адаптер живёт в движке сцены, а не в display: иначе parties-галерея тянула
  * бы display-систему только ради превью. Presentation берётся из вида (цвет
- * PC, виталии), инициалы — из подписи токена.
+ * PC, виталии), инициалы — из подписи токена. Виталии без `showHp` кольцом не
+ * становятся: сервер их и не отдаёт, но граница рендера не должна полагаться
+ * на то, что чужой адаптер уже отфильтровал HP.
  */
 export function toRenderModelFromDisplayScene(
   view: DisplaySceneInput,
 ): SceneRenderModel {
   const presentation: Record<string, SceneTokenPresentation> = {};
   for (const token of view.tokens) {
-    const hp = hpFromVitals(token.vitals ?? []);
+    const hp = token.showHp ? hpFromVitals(token.vitals ?? []) : null;
     presentation[token.id] = {
       color:
         token.color ??
@@ -178,6 +177,74 @@ export function toRenderModelFromDisplayScene(
   return toRenderModel(view, presentation);
 }
 
+/**
+ * Оценка ширины строки в пикселях viewBox. Точные метрики шрифта без DOM не
+ * доступны, а подписи до 80 символов не должны вылезать за кадр или карту:
+ * коэффициенты намеренно консервативные (шире реального sans-serif), чтобы
+ * ошибка шла в сторону запаса, а не обрезки. Общая для flat и диорамы.
+ */
+const NARROW_GLYPHS = new Set([
+  'i',
+  'l',
+  'I',
+  'j',
+  'J',
+  '1',
+  '!',
+  '.',
+  ',',
+  ':',
+  ';',
+  "'",
+  '|',
+  '(',
+  ')',
+  '[',
+  ']',
+  '-',
+  '/',
+  '\\',
+]);
+const WIDE_GLYPHS = new Set([
+  'M',
+  'W',
+  'm',
+  'w',
+  'Ш',
+  'Щ',
+  'Ж',
+  'Ю',
+  'Ф',
+  'Ы',
+  'М',
+]);
+
+/** Ширина строки в пикселях по эмпирической оценке символов. */
+export function estimateLabelWidth(
+  text: string,
+  fontSize: number,
+  letterSpacing = 0,
+): number {
+  const glyphs = [...text];
+  let units = 0;
+  for (const glyph of glyphs) {
+    if (glyph === ' ') units += 0.32;
+    else if (NARROW_GLYPHS.has(glyph)) units += 0.36;
+    else if (WIDE_GLYPHS.has(glyph)) units += 1;
+    else units += 0.75;
+  }
+  return units * fontSize + Math.max(0, glyphs.length - 1) * letterSpacing;
+}
+
+/**
+ * Presentation записи сцены для редактора, GM-превью и GM-RUN: цвет PC — из
+ * карты участников или детерминированный цвет личности, NPC/враг — по виду.
+ * HP-кольцо считается только для «несвязанного» токена с `showHp` и
+ * `manualVitals` — теми же данными, что сервер кладёт в display-payload,
+ * поэтому редактор и ТВ показывают одинаковую долю. Токен, связанный с листом
+ * (`characterId`), HP из записи не получает: виталии листа приходят только с
+ * ТВ/игрока через allowlist-адаптер, дублировать их здесь нечем.
+ */
 export function toRenderModelFromRecord(
   scene: SceneRecord,
   memberColors?: Readonly<Record<string, string>>,
@@ -191,9 +258,23 @@ export function toRenderModelFromRecord(
         : token.kind === 'enemy'
           ? SCENE_PALETTE.enemy
           : SCENE_PALETTE.npc;
+    // Как в display-payload: ручные виталии идут в HP только без листа и
+    // только при открытом showHp; иначе здоровье не раскрывается.
+    const manualHp =
+      token.showHp && !token.characterId && token.manualVitals
+        ? token.manualVitals
+        : null;
     presentation[token.id] = {
       color: presentationColor,
       initials: tokenInitials(token.label),
+      ...(manualHp
+        ? {
+            hp: {
+              ratio: hpRatio(manualHp),
+              tone: hpTone(manualHp),
+            },
+          }
+        : {}),
     };
   }
   return toRenderModel(scene, presentation);

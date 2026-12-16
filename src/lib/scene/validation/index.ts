@@ -34,10 +34,28 @@ import {
   type SceneTokenKind,
   type SceneTokenSize,
 } from '../model';
-import { invalid, isRecord, ScenePayloadError, text } from './fields';
+import {
+  invalid,
+  isRecord,
+  isValidDate,
+  ScenePayloadError,
+  text,
+  toIso,
+} from './fields';
 import { normalizePortals, parsePortals } from './portals';
+import {
+  coordinateInRange,
+  ellipseOnGrid,
+  extentInRange,
+  geometryContext,
+  numberInRange,
+  snappedExtent,
+  type GeometryContext,
+  type SceneParseOptions,
+} from './snap';
 
 export { ScenePayloadError, isRecord, text } from './fields';
+export type { SceneParseOptions } from './snap';
 
 const SHAPE_ROLES: ReadonlySet<string> = new Set([
   'floor',
@@ -65,35 +83,12 @@ const BACKGROUNDS: ReadonlySet<string> = new Set([
   'none',
 ]);
 
-function isValidDate(value: unknown): value is string {
-  return (
-    typeof value === 'string' &&
-    value.trim() !== '' &&
-    Number.isFinite(Date.parse(value))
-  );
-}
-
-function toIso(value: string): string {
-  return new Date(value).toISOString();
-}
-
 function isIntegerInRange(value: unknown, min: number, max: number): boolean {
   return (
     typeof value === 'number' &&
     Number.isInteger(value) &&
     value >= min &&
     value <= max
-  );
-}
-
-/** Шаг сетки — 0.5 клетки: редактор привязывает и контуры, и токены. */
-function isSnappedCoordinate(value: unknown, max: number): boolean {
-  return (
-    typeof value === 'number' &&
-    Number.isFinite(value) &&
-    value >= 0 &&
-    value <= max &&
-    Number.isInteger(Math.round(value * 2))
   );
 }
 
@@ -148,15 +143,19 @@ export function normalizeBackground(value: unknown): SceneBackground {
   return value as SceneBackground;
 }
 
-function normalizePoint(value: unknown, grid: SceneGrid): ScenePoint {
+function normalizePoint(
+  value: unknown,
+  grid: SceneGrid,
+  ctx: GeometryContext,
+): ScenePoint {
   if (!isRecord(value)) invalid('point must be an object');
-  if (!isSnappedCoordinate(value.x, grid.cols)) {
+  if (!coordinateInRange(value.x, grid.cols, 'x', ctx)) {
     invalid(`point.x must be snapped inside 0…${grid.cols}`);
   }
-  if (!isSnappedCoordinate(value.y, grid.rows)) {
+  if (!coordinateInRange(value.y, grid.rows, 'y', ctx)) {
     invalid(`point.y must be snapped inside 0…${grid.rows}`);
   }
-  return { x: value.x as number, y: value.y as number };
+  return { x: value.x, y: value.y };
 }
 
 function normalizeOpacity(value: unknown): number {
@@ -177,6 +176,7 @@ function normalizeOpacity(value: unknown): number {
 function normalizePoints(
   value: unknown,
   grid: SceneGrid,
+  ctx: GeometryContext,
   min: number = SCENE_LIMITS.minPointsPerPrimitive,
 ): ScenePoint[] {
   if (!Array.isArray(value)) invalid('geometry.points must be an array');
@@ -185,30 +185,20 @@ function normalizePoints(
       `geometry.points must be ${min}…${SCENE_LIMITS.pointsPerPrimitive}`,
     );
   }
-  return value.map((point) => normalizePoint(point, grid));
+  return value.map((point) => normalizePoint(point, grid, ctx));
 }
 
 /** Дырки полигона: кольцо минимум из трёх точек. */
-function normalizeHoles(value: unknown, grid: SceneGrid): ScenePoint[][] {
+function normalizeHoles(
+  value: unknown,
+  grid: SceneGrid,
+  ctx: GeometryContext,
+): ScenePoint[][] {
   if (!Array.isArray(value)) invalid('geometry.holes must be an array');
   if (value.length > SCENE_LIMITS.pointsPerPrimitive) {
     invalid('too many polygon holes');
   }
-  return value.map((ring) => normalizePoints(ring, grid, 3));
-}
-
-/** Положительный размер в клетках с шагом 0.5 (не меньше 0.5). */
-function normalizeExtent(value: unknown, max: number, label: string): number {
-  if (
-    typeof value !== 'number' ||
-    !Number.isFinite(value) ||
-    value < 0.5 ||
-    value > max ||
-    !Number.isInteger(Math.round(value * 2))
-  ) {
-    invalid(`${label} must be 0.5…${max} with step 0.5`);
-  }
-  return value;
+  return value.map((ring) => normalizePoints(ring, grid, ctx, 3));
 }
 
 type SceneGeometryPayload = Pick<SceneShapePrimitive, 'kind'> &
@@ -217,43 +207,53 @@ type SceneGeometryPayload = Pick<SceneShapePrimitive, 'kind'> &
 function normalizeGeometry(
   value: unknown,
   grid: SceneGrid,
+  ctx: GeometryContext,
 ): SceneGeometryPayload {
   if (!isRecord(value)) invalid('primitive.geometry must be an object');
   if (typeof value.kind !== 'string' || !GEOMETRY_KINDS.has(value.kind)) {
     invalid('primitive.geometry.kind is not supported');
   }
   if (value.kind === 'rect') {
-    if (!isSnappedCoordinate(value.x, grid.cols - 0.5)) {
-      invalid('rect.x is outside the grid');
+    if (!coordinateInRange(value.x, grid.cols - 0.5, 'x', ctx)) {
+      invalid(`rect.x must be snapped inside 0…${grid.cols - 0.5}`);
     }
-    if (!isSnappedCoordinate(value.y, grid.rows - 0.5)) {
-      invalid('rect.y is outside the grid');
+    if (!coordinateInRange(value.y, grid.rows - 0.5, 'y', ctx)) {
+      invalid(`rect.y must be snapped inside 0…${grid.rows - 0.5}`);
     }
-    const x = value.x as number;
-    const y = value.y as number;
-    const w = normalizeExtent(value.w, grid.cols - x, 'rect.w');
-    const h = normalizeExtent(value.h, grid.rows - y, 'rect.h');
-    return { kind: 'rect', x, y, w, h };
+    const x = value.x;
+    const y = value.y;
+    if (!snappedExtent(value.w, grid.cols - x, 'w', ctx)) {
+      invalid(`rect.w must be 0.5…${grid.cols - x} with step 0.5`);
+    }
+    if (!snappedExtent(value.h, grid.rows - y, 'h', ctx)) {
+      invalid(`rect.h must be 0.5…${grid.rows - y} with step 0.5`);
+    }
+    return { kind: 'rect', x, y, w: value.w, h: value.h };
   }
   if (value.kind === 'ellipse') {
-    if (!isSnappedCoordinate(value.cx, grid.cols)) {
-      invalid('ellipse.cx is outside the grid');
+    // Центр и радиусы эллипса проверяются вместе по углам рамки: четвертные
+    // cx/rx при углах на сетке 0.5 — законная геометрия.
+    if (!numberInRange(value.cx, 0, grid.cols)) {
+      invalid(`ellipse.cx is outside the grid`);
     }
-    if (!isSnappedCoordinate(value.cy, grid.rows)) {
-      invalid('ellipse.cy is outside the grid');
+    if (!numberInRange(value.cy, 0, grid.rows)) {
+      invalid(`ellipse.cy is outside the grid`);
     }
-    const cx = value.cx as number;
-    const cy = value.cy as number;
-    const rx = normalizeExtent(
-      value.rx,
-      Math.min(cx, grid.cols - cx) || grid.cols,
-      'ellipse.rx',
-    );
-    const ry = normalizeExtent(
-      value.ry,
-      Math.min(cy, grid.rows - cy) || grid.rows,
-      'ellipse.ry',
-    );
+    const cx = value.cx;
+    const cy = value.cy;
+    const maxRx = Math.min(cx, grid.cols - cx) || grid.cols;
+    const maxRy = Math.min(cy, grid.rows - cy) || grid.rows;
+    if (!extentInRange(value.rx, maxRx)) {
+      invalid(`ellipse.rx must be 0.5…${maxRx}`);
+    }
+    if (!extentInRange(value.ry, maxRy)) {
+      invalid(`ellipse.ry must be 0.5…${maxRy}`);
+    }
+    const rx = value.rx;
+    const ry = value.ry;
+    if (!ellipseOnGrid(cx, cy, rx, ry, ctx)) {
+      invalid('ellipse must be snapped to the 0.5 grid');
+    }
     if (cx - rx < 0 || cx + rx > grid.cols) invalid('ellipse exceeds grid');
     if (cy - ry < 0 || cy + ry > grid.rows) invalid('ellipse exceeds grid');
     return { kind: 'ellipse', cx, cy, rx, ry };
@@ -261,10 +261,11 @@ function normalizeGeometry(
   const points = normalizePoints(
     value.points,
     grid,
+    ctx,
     value.kind === 'polygon' ? 3 : SCENE_LIMITS.minPointsPerPrimitive,
   );
   if (value.kind === 'polygon' && value.holes !== undefined) {
-    const holes = normalizeHoles(value.holes, grid);
+    const holes = normalizeHoles(value.holes, grid, ctx);
     return { kind: 'polygon', points, holes };
   }
   if (value.holes !== undefined) invalid('holes are allowed for polygons only');
@@ -289,17 +290,21 @@ function normalizeGeometry(
   return { kind: value.kind as 'polygon' | 'polyline', points };
 }
 
-function normalizePrimitive(value: unknown, grid: SceneGrid): ScenePrimitive {
+function normalizePrimitive(
+  value: unknown,
+  grid: SceneGrid,
+  ctx: GeometryContext,
+): ScenePrimitive {
   if (!isRecord(value)) invalid('primitive must be an object');
   if (!isScenePrimitiveId(value.id)) invalid('primitive id is invalid');
   const opacity = normalizeOpacity(value.opacity);
 
   if (value.kind === 'label') {
-    if (!isSnappedCoordinate(value.x, grid.cols)) {
-      invalid('label.x is outside the grid');
+    if (!coordinateInRange(value.x, grid.cols, 'x', ctx)) {
+      invalid(`label.x must be snapped inside 0…${grid.cols}`);
     }
-    if (!isSnappedCoordinate(value.y, grid.rows)) {
-      invalid('label.y is outside the grid');
+    if (!coordinateInRange(value.y, grid.rows, 'y', ctx)) {
+      invalid(`label.y must be snapped inside 0…${grid.rows}`);
     }
     let size: number | undefined;
     if (value.size !== undefined) {
@@ -348,7 +353,7 @@ function normalizePrimitive(value: unknown, grid: SceneGrid): ScenePrimitive {
       );
     }
   }
-  const geometry = normalizeGeometry(value, grid);
+  const geometry = normalizeGeometry(value, grid, ctx);
   const primitive = {
     id: value.id,
     role: value.role as ScenePrimitiveRole,
@@ -378,12 +383,12 @@ function normalizePrimitive(value: unknown, grid: SceneGrid): ScenePrimitive {
  * сцена обязана остаться читаемой. Такая связь отбрасывается в памяти
  * (токен остаётся с подписью), а не превращает весь файл в карантин.
  */
-/** Папка сцены: до 40 символов, пустая строка = без папки. */
 function normalizeToken(
   value: unknown,
   grid: SceneGrid,
   memberIds: ReadonlySet<string> | null,
   strictMembership: boolean,
+  ctx: GeometryContext,
 ): SceneToken {
   if (!isRecord(value)) invalid('token must be an object');
   if (!isSceneTokenId(value.id)) invalid('token id is invalid');
@@ -397,10 +402,10 @@ function normalizeToken(
   const size = value.size as SceneTokenSize;
   const maxX = grid.cols - size;
   const maxY = grid.rows - size;
-  if (!isSnappedCoordinate(value.x, maxX)) {
+  if (!coordinateInRange(value.x, maxX, 'x', ctx)) {
     invalid(`token.x must be snapped inside 0…${maxX}`);
   }
-  if (!isSnappedCoordinate(value.y, maxY)) {
+  if (!coordinateInRange(value.y, maxY, 'y', ctx)) {
     invalid(`token.y must be snapped inside 0…${maxY}`);
   }
 
@@ -555,13 +560,16 @@ function normalizeManualVitals(
 /**
  * Строгий разбор одной сцены. Всё, что не прошло проверку, бросает
  * `ScenePayloadError`: для файла это значит «не сцена» (карантин), для тела
- * запроса — `400 invalid_payload`.
+ * запроса — `400 invalid_payload`. `options.legacy` пропускает неизменённые
+ * значения текущей записи, `options.lenientGeometry` — только чтение с диска.
  */
 export function parseSceneValue(
   value: unknown,
   memberIds: ReadonlySet<string> | null,
   strictMembership: boolean,
+  options: SceneParseOptions = {},
 ): SceneRecord {
+  const ctx = geometryContext(options);
   if (!isRecord(value)) invalid('scene must be an object');
   if (value.v !== SCENE_SCHEMA_VERSION) {
     invalid('scene version is not supported');
@@ -588,7 +596,7 @@ export function parseSceneValue(
   const primitives: ScenePrimitive[] = [];
   let totalPoints = 0;
   for (const raw of value.primitives) {
-    const primitive = normalizePrimitive(raw, grid);
+    const primitive = normalizePrimitive(raw, grid, ctx);
     if (primitiveIds.has(primitive.id)) invalid('duplicate primitive id');
     primitiveIds.add(primitive.id);
     if (primitive.kind !== 'label') {
@@ -616,7 +624,7 @@ export function parseSceneValue(
   const tokenIds = new Set<string>();
   const tokens: SceneToken[] = [];
   for (const raw of value.tokens) {
-    const token = normalizeToken(raw, grid, memberIds, strictMembership);
+    const token = normalizeToken(raw, grid, memberIds, strictMembership, ctx);
     if (tokenIds.has(token.id)) invalid('duplicate token id');
     tokenIds.add(token.id);
     tokens.push(token);
@@ -687,7 +695,7 @@ export function normalizeSceneRecord(
   memberIds: ReadonlySet<string> = new Set(),
 ): SceneRecord | null {
   try {
-    return parseSceneValue(value, memberIds, false);
+    return parseSceneValue(value, memberIds, false, { lenientGeometry: true });
   } catch (error) {
     if (error instanceof ScenePayloadError) return null;
     throw error;
@@ -697,7 +705,9 @@ export function normalizeSceneRecord(
 export function parseScenePatch(
   input: Record<string, unknown>,
   grid: SceneGrid,
+  options: SceneParseOptions = {},
 ): ScenePatch {
+  const ctx = geometryContext({ legacy: options.legacy });
   const patch: ScenePatch = {};
   if (input.name !== undefined) {
     patch.name = text(input.name, {
@@ -711,10 +721,14 @@ export function parseScenePatch(
     patch.background = normalizeBackground(input.background);
   }
   if (input.primitives !== undefined) {
-    patch.primitives = parsePrimitives(input.primitives, patch.grid ?? grid);
+    patch.primitives = parsePrimitives(
+      input.primitives,
+      patch.grid ?? grid,
+      ctx,
+    );
   }
   if (input.tokens !== undefined) {
-    patch.tokens = parseTokens(input.tokens, patch.grid ?? grid);
+    patch.tokens = parseTokens(input.tokens, patch.grid ?? grid, ctx);
   }
   if (input.portals !== undefined) {
     // Пустой массив — явная очистка порталов, а не «поле не передано».
@@ -732,7 +746,11 @@ export function parseScenePatch(
   return patch;
 }
 
-function parsePrimitives(value: unknown, grid: SceneGrid): ScenePrimitive[] {
+function parsePrimitives(
+  value: unknown,
+  grid: SceneGrid,
+  ctx: GeometryContext,
+): ScenePrimitive[] {
   if (!Array.isArray(value)) invalid('primitives must be an array');
   if (value.length > SCENE_LIMITS.primitivesPerScene) {
     invalid(`primitives is longer than ${SCENE_LIMITS.primitivesPerScene}`);
@@ -740,7 +758,7 @@ function parsePrimitives(value: unknown, grid: SceneGrid): ScenePrimitive[] {
   const ids = new Set<string>();
   const primitives: ScenePrimitive[] = [];
   for (const raw of value) {
-    const primitive = normalizePrimitive(raw, grid);
+    const primitive = normalizePrimitive(raw, grid, ctx);
     if (ids.has(primitive.id)) invalid('duplicate primitive id');
     ids.add(primitive.id);
     primitives.push(primitive);
@@ -749,7 +767,11 @@ function parsePrimitives(value: unknown, grid: SceneGrid): ScenePrimitive[] {
 }
 
 /** Токены на этапе патча: состав стола сверяется финальным разбором. */
-function parseTokens(value: unknown, grid: SceneGrid): SceneToken[] {
+function parseTokens(
+  value: unknown,
+  grid: SceneGrid,
+  ctx: GeometryContext,
+): SceneToken[] {
   if (!Array.isArray(value)) invalid('tokens must be an array');
   if (value.length > SCENE_LIMITS.tokensPerScene) {
     invalid(`tokens is longer than ${SCENE_LIMITS.tokensPerScene}`);
@@ -757,7 +779,7 @@ function parseTokens(value: unknown, grid: SceneGrid): SceneToken[] {
   const ids = new Set<string>();
   const tokens: SceneToken[] = [];
   for (const raw of value) {
-    const token = normalizeToken(raw, grid, null, true);
+    const token = normalizeToken(raw, grid, null, true, ctx);
     if (ids.has(token.id)) invalid('duplicate token id');
     ids.add(token.id);
     tokens.push(token);

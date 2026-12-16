@@ -2,9 +2,10 @@ import type { SceneGrid, SceneRecord, SceneToken } from '../model';
 import {
   movePrimitivesInGrid,
   primitiveBounds,
-  snapCell,
+  primitiveMoveBounds,
   translatePrimitive,
 } from './edit';
+import { snapShiftIntoRange } from './grid';
 
 /**
  * ─── LANDMARK: SCENE SELECTION ────────────────────────────────────────────
@@ -141,6 +142,33 @@ export function toggleTokenInSelection(
 }
 
 /**
+ * Габариты для сдвига: у меток ограничиваем только точку, как и в
+ * `movePrimitivesInGrid`; текст метки может выходить за карту.
+ */
+function movementBounds(
+  scene: SceneRecord,
+  selection: SceneSelection,
+): SelectionRect | null {
+  const rects: SelectionRect[] = [];
+  const primitiveIds = new Set(primitiveIdsOf(selection));
+  const tokenIds = new Set(tokenIdsOf(selection));
+  for (const primitive of scene.primitives) {
+    if (primitiveIds.has(primitive.id)) {
+      rects.push(primitiveMoveBounds(primitive));
+    }
+  }
+  for (const token of scene.tokens) {
+    if (tokenIds.has(token.id)) rects.push(tokenRect(token));
+  }
+  if (rects.length === 0) return null;
+  const x = Math.min(...rects.map((rect) => rect.x));
+  const y = Math.min(...rects.map((rect) => rect.y));
+  const right = Math.max(...rects.map((rect) => rect.x + rect.w));
+  const bottom = Math.max(...rects.map((rect) => rect.y + rect.h));
+  return { x, y, w: right - x, h: bottom - y };
+}
+
+/**
  * Сдвинуть всё выделение на сетку. Общий клэмп по габаритам группы: ни одна
  * фигура/токен не уезжает за границу сцены.
  */
@@ -153,15 +181,15 @@ export function translateSelectionInGrid(
   if (tokenIdsOf(selection).length === 0) {
     return movePrimitivesInGrid(scene, primitiveIdsOf(selection), dx, dy);
   }
-  const bounds = selectionBounds(scene, selection);
+  const bounds = movementBounds(scene, selection);
   if (!bounds) return scene;
-  const limitedDx = clamp(
-    snapCell(dx),
+  const limitedDx = snapShiftIntoRange(
+    dx,
     -bounds.x,
     scene.grid.cols - (bounds.x + bounds.w),
   );
-  const limitedDy = clamp(
-    snapCell(dy),
+  const limitedDy = snapShiftIntoRange(
+    dy,
     -bounds.y,
     scene.grid.rows - (bounds.y + bounds.h),
   );

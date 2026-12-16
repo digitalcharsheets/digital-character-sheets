@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 
 import { SceneViewer } from '@/components/scene/scene-viewer';
 import { useTableResource } from '@/components/tables/data/use-table-resource';
@@ -12,7 +12,10 @@ import {
   toPlayerSceneRecord,
   type DisplaySceneView,
 } from '@/lib/parties/shared';
-import type { PlayerSceneList } from '@/lib/scene';
+import {
+  toRenderModelFromDisplayScene,
+  type PlayerSceneList,
+} from '@/lib/scene';
 
 import { DisplayLinkBox } from './display-link-box';
 import { ScenesGallery } from './scenes-gallery';
@@ -65,12 +68,20 @@ export function PlayerSceneView({ partyId }: { partyId: string }) {
     : null;
   // Просмотрщик типизирован записью сцены (внутри та же карта, что у
   // мастера), а игрок получает allowlist-вид: собираем запись из вида и
-  // строки списка. Если мастер снял видимость, опрос вернёт 404 — просмотр
-  // закрывается, а не показывает устаревшую карту.
+  // строки списка. Цвет PC и HP-кольца в запись не входят — их несёт
+  // render-модель allowlist-вида, которую SceneViewer отдаёт в канвас.
+  // Если мастер снял видимость, опрос вернёт 404 — просмотр закрывается, а не
+  // показывает устаревшую карту.
   const viewerScene =
     viewerView && viewerSummary && !viewerResource.failed
       ? toPlayerSceneRecord(viewerView, viewerSummary)
       : null;
+  // Модель мемоизируется по ссылке вида: опрос списка раз в 4 с не должен
+  // пересобирать карту, пока allowlist-вид не изменился.
+  const viewerRenderModel = useMemo(
+    () => (viewerView ? toRenderModelFromDisplayScene(viewerView) : null),
+    [viewerView],
+  );
 
   // Стабильный колбэк: просмотрщик держит на нём эффект фокуса, а опрос
   // списка перерисовывает родителя каждые 4 с.
@@ -125,7 +136,11 @@ export function PlayerSceneView({ partyId }: { partyId: string }) {
         onOpen={setViewerId}
       />
       {viewerScene ? (
-        <SceneViewer scene={viewerScene} onClose={closeViewer} />
+        <SceneViewer
+          scene={viewerScene}
+          renderModel={viewerRenderModel ?? undefined}
+          onClose={closeViewer}
+        />
       ) : null}
     </div>
   );

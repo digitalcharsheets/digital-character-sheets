@@ -27,11 +27,18 @@ import { ScenePreview } from './scene-preview';
  * Что нужно карточке от сводки сцены. Мастер присылает `SceneSummaryView`,
  * игрок — `PlayerSceneSummaryView`: здесь только общие поля, иначе карточка
  * знала бы о разнице ролей больше, чем ей нужно. `rev` есть только у
- * мастера; по нему превью перезапрашивается после сохранения сцены.
+ * мастера; у игрока ревизии нет, поэтому ключом обновления превью служит
+ * `updatedAt` (есть в обеих сводках).
  */
 export type GallerySceneView = Pick<
   SceneSummaryView,
-  'id' | 'name' | 'grid' | 'background' | 'primitiveCount' | 'tokenCount'
+  | 'id'
+  | 'name'
+  | 'grid'
+  | 'background'
+  | 'primitiveCount'
+  | 'tokenCount'
+  | 'updatedAt'
 > & { rev?: number };
 
 /**
@@ -106,7 +113,7 @@ export function SceneCard({
             <ScenePreview
               partyId={partyId}
               sceneId={scene.id}
-              rev={scene.rev}
+              rev={scene.rev ?? scene.updatedAt}
               audience={audience}
             />
             <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-transparent opacity-0 transition-opacity group-hover:opacity-100" />

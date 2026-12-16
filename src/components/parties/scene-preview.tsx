@@ -1,31 +1,46 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { AlertTriangle } from 'lucide-react';
 
 import { fetchScenePreview } from '@/components/scene/scene-client';
+import { useSceneMemberColors } from '@/components/scene/scene-member-colors';
 import { SceneSvg } from '@/components/scene/scene-svg';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslation } from '@/context/language-context';
+import type { DisplaySceneView } from '@/lib/parties/shared';
 import {
-  toDisplaySceneView,
-  type DisplaySceneView,
-} from '@/lib/parties/shared';
-import { toRenderModelFromDisplayScene, type SceneRecord } from '@/lib/scene';
+  toRenderModelFromDisplayScene,
+  toRenderModelFromRecord,
+  type SceneRecord,
+  type SceneRenderModel,
+} from '@/lib/scene';
 import { cn } from '@/lib/utils';
 
 /**
  * ─── LANDMARK: SCENE PREVIEW ──────────────────────────────────────────────
  * Ленивое превью сцены для карточки витрины, карты локации и списка обзора.
- * Один компонент на все три места: источник зависит от роли (мастер видит
- * сцену целиком, игрок — allowlist-вид), а обзор локации просит `hideTokens`:
- * карта нужна мастеру для навигации, токены остаются в сцене и на ТВ.
+ * Один компонент на все три места, но источник и адаптер рендера зависят от
+ * роли:
+ *
+ *   • мастер (`audience='gm'`) получает запись сцены и собирает модель тем же
+ *     `toRenderModelFromRecord`, что редактор и ТВ: сохраняются `visible`
+ *     (скрытые токены), `manualVitals` и цвет PC по `memberColors` из
+ *     контекста; связанные с листом токены HP в превью не получают — виталии
+ *     листа в запись сцены не входят;
+ *   • игрок (`audience='player'`) получает allowlist-вид, где цвет PC и
+ *     HP-кольца уже посчитаны сервером; GM-цвета контекста сюда не попадают.
  *
  * Запрос ленивый: карточка локации в библиотеке появляется в кадре не
- * сразу, а сцен в локации может быть два десятка. `rev` в зависимостях
- * перезапрашивает превью после сохранения сцены в редакторе.
+ * сразу, а сцен в локации может быть два десятка. `rev` — ключ обновления
+ * (`rev` мастера или `updatedAt` витрины игрока): его смена перезапрашивает
+ * превью после сохранения сцены в редакторе.
  */
+type PreviewData =
+  | { sceneId: string; audience: 'gm'; record: SceneRecord }
+  | { sceneId: string; audience: 'player'; view: DisplaySceneView };
+
 export function ScenePreview({
   partyId,
   sceneId,
@@ -36,8 +51,12 @@ export function ScenePreview({
 }: {
   partyId: string;
   sceneId: string;
-  /** Версия сцены: меняется после сохранения в редакторе. */
-  rev?: number;
+  /**
+   * Ключ обновления превью: у мастера — `rev`, у игрока — `updatedAt`
+   * (в `PlayerSceneSummaryView` ревизии нет). Любое изменение ключа
+   * перезапрашивает данные.
+   */
+  rev?: number | string;
   /** Чьё превью: у игрока отдельный allowlist-эндпоинт. */
   audience?: 'gm' | 'player';
   /** Не рисовать токены (карта локации и обзор). */
@@ -45,8 +64,9 @@ export function ScenePreview({
   className?: string;
 }) {
   const { t } = useTranslation();
+  const memberColors = useSceneMemberColors();
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const [preview, setPreview] = useState<DisplaySceneView | null>(null);
+  const [preview, setPreview] = useState<PreviewData | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -55,13 +75,20 @@ export function ScenePreview({
     const load = async () => {
       try {
         const raw = await fetchScenePreview(partyId, sceneId, audience);
-        // Мастер получает запись сцены (у неё есть `v`), а форма для
-        // рендера — общая display-форма. Обзор локации токены не рисует.
-        const next = (
-          'v' in raw ? toDisplaySceneView(raw as unknown as SceneRecord) : raw
-        ) as DisplaySceneView;
-        if (!cancelled) {
-          setPreview(hideTokens ? { ...next, tokens: [] } : next);
+        if (cancelled) return;
+        if (audience === 'gm') {
+          setPreview({
+            sceneId,
+            audience: 'gm',
+            // GM-эндпоинт отдаёт запись сцены целиком.
+            record: raw as unknown as SceneRecord,
+          });
+        } else {
+          setPreview({
+            sceneId,
+            audience: 'player',
+            view: raw as unknown as DisplaySceneView,
+          });
         }
       } catch {
         if (!cancelled) setFailed(true);
@@ -91,7 +118,24 @@ export function ScenePreview({
     };
   }, [audience, hideTokens, partyId, rev, sceneId]);
 
-  const state = failed ? 'failed' : preview ? 'ready' : 'loading';
+  // Пока новое превью не пришло, не показываем чужую сцену/роль.
+  const current =
+    preview && preview.sceneId === sceneId && preview.audience === audience
+      ? preview
+      : null;
+
+  // Модель стабильна по ссылке, пока превью, скрытие токенов и цвета
+  // участников не изменились: иначе мемоизированный `SceneSvg` пересобирал
+  // бы карту на каждом ререндере родителя (например, при обновлении списка).
+  const model = useMemo<SceneRenderModel | null>(() => {
+    if (!current) return null;
+    const next =
+      current.audience === 'gm'
+        ? toRenderModelFromRecord(current.record, memberColors)
+        : toRenderModelFromDisplayScene(current.view);
+    return hideTokens ? { ...next, tokens: [] } : next;
+  }, [current, hideTokens, memberColors]);
+  const state = failed ? 'failed' : model ? 'ready' : 'loading';
   return (
     <div
       ref={containerRef}
@@ -104,8 +148,8 @@ export function ScenePreview({
           <AlertTriangle className="h-4 w-4" aria-hidden />
           <span className="sr-only">{t('scenes.thumbFailed')}</span>
         </div>
-      ) : preview ? (
-        <SceneSvg scene={toRenderModelFromDisplayScene(preview)} />
+      ) : model ? (
+        <SceneSvg scene={model} />
       ) : (
         <Skeleton className="h-full w-full rounded-none" />
       )}

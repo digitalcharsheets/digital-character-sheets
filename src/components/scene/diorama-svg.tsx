@@ -4,12 +4,13 @@ import {
   DIORAMA_CELL_PX,
   dioramaGridPath,
   dioramaHpArcPath,
-  dioramaLabelAnchor,
+  dioramaLabels,
   dioramaObjects,
   dioramaPrimitivePoints,
   dioramaViewBox,
   isoProject,
   SCENE_PALETTE,
+  surfaceStyle,
   type DioramaObject,
   type DioramaPoint,
   type DioramaTokenObject,
@@ -31,8 +32,6 @@ import { cn } from '@/lib/utils';
  */
 
 const CELL = DIORAMA_CELL_PX;
-const LABEL_SIZE = CELL * 0.3;
-const ZONE_LABEL_SIZE = CELL * 0.26;
 const HP_COLORS = {
   high: SCENE_PALETTE.hpHigh,
   mid: SCENE_PALETTE.hpMid,
@@ -44,13 +43,6 @@ interface DioramaSvgProps {
   /** Токен, чей сейчас ход: золотое кольцо на базе. */
   turnTokenId?: string | null;
   className?: string;
-}
-
-interface FloorStyle {
-  fill: string;
-  stroke?: string;
-  strokeWidth?: number;
-  dashArray?: string;
 }
 
 function round(value: number): number {
@@ -69,14 +61,27 @@ function pathString(points: DioramaPoint[], close: boolean): string {
   return `${commands.join(' ')}${close ? ' Z' : ''}`;
 }
 
+/**
+ * Затемнение цвета базы/контура. Цвет приходит из presentation и в теории
+ * может быть коротким hex (`#fa0`) или не-hex строкой: без нормализации
+ * `parseInt` давал NaN и в fill попадал `#fa00NaN`. Для не-hex возвращаем
+ * исходную строку — браузер отрисует её как есть, без битого атрибута.
+ */
 function shadeHex(hex: string, factor: number): string {
-  const raw = hex.replace('#', '').slice(0, 6);
+  const raw = hex.trim().replace(/^#/u, '');
+  const expanded = /^[0-9a-f]{3}$/iu.test(raw)
+    ? raw
+        .split('')
+        .map((char) => char + char)
+        .join('')
+    : raw;
+  if (!/^[0-9a-f]{6}$/iu.test(expanded)) return hex;
   const rgb = [0, 2, 4].map((offset) =>
     Math.max(
       0,
       Math.min(
         255,
-        Math.round(parseInt(raw.slice(offset, offset + 2), 16) * factor),
+        Math.round(parseInt(expanded.slice(offset, offset + 2), 16) * factor),
       ),
     ),
   );
@@ -86,65 +91,6 @@ function shadeHex(hex: string, factor: number): string {
 function wallFaceFill(kind: DioramaWallFaceKind): string {
   if (kind === 'top') return SCENE_PALETTE.wallEdge;
   return shadeHex(SCENE_PALETTE.wallEdge, kind === 'side-x' ? 0.56 : 0.7);
-}
-
-/**
- * Стиль плоских элементов: пол/вода/опасность/декор, а также плоские стены
- * (не-полилинии) и двери. Полилинии-стены экструдируются отдельными
- * объектами и в этот слой не попадают. Семантика та же, что у `SceneSvg`.
- */
-function floorStyle(primitive: SceneShapePrimitive): FloorStyle {
-  const { role } = primitive;
-  const customDash = primitive.dash === true;
-  const dashed = customDash || role === 'hazard' || role === 'door';
-  const strokeOnly = role === 'wall' || role === 'door';
-  const strokeColor =
-    role === 'door'
-      ? SCENE_PALETTE.doorEdge
-      : role === 'hazard'
-        ? SCENE_PALETTE.hazardEdge
-        : role === 'water'
-          ? SCENE_PALETTE.water
-          : role === 'wall'
-            ? SCENE_PALETTE.wallEdge
-            : SCENE_PALETTE.floor;
-  const fill =
-    role === 'water'
-      ? SCENE_PALETTE.water
-      : role === 'hazard'
-        ? SCENE_PALETTE.hazard
-        : role === 'decor'
-          ? SCENE_PALETTE.decor
-          : SCENE_PALETTE.floor;
-  const width =
-    CELL *
-    (primitive.kind === 'polyline'
-      ? (primitive.width ?? (role === 'door' ? 0.2 : 0.24))
-      : role === 'door'
-        ? 0.2
-        : 0.24);
-  const spacing = primitive.dashSpacing ?? 2;
-  const customDashArray = `${round(width * spacing)} ${round(width * spacing)}`;
-  const defaultDashArray = `${round(CELL * 0.18)} ${round(CELL * 0.14)}`;
-  if (strokeOnly || primitive.kind === 'polyline') {
-    return {
-      fill: strokeOnly ? 'none' : fill,
-      stroke: strokeColor,
-      strokeWidth: width,
-      ...(customDash
-        ? { dashArray: customDashArray }
-        : dashed
-          ? { dashArray: defaultDashArray }
-          : {}),
-    };
-  }
-  if (!dashed) return { fill };
-  return {
-    fill,
-    stroke: strokeColor,
-    strokeWidth: width,
-    dashArray: customDash ? customDashArray : defaultDashArray,
-  };
 }
 
 function isGroundPrimitive(
@@ -158,7 +104,9 @@ function isGroundPrimitive(
 }
 
 function GroundPrimitive({ primitive }: { primitive: SceneShapePrimitive }) {
-  const style = floorStyle(primitive);
+  // Те же правила ролей, что у плоской карты (`surfaceStyle`): door/hazard
+  // пунктирны, decor обводится своим цветом, wall уважает custom dash.
+  const style = surfaceStyle(primitive);
   const paint = {
     fill: style.fill,
     ...(style.stroke === undefined ? {} : { stroke: style.stroke }),
@@ -201,63 +149,6 @@ function GroundPrimitive({ primitive }: { primitive: SceneShapePrimitive }) {
       {shape}
     </g>
   );
-}
-
-interface DioramaLabel {
-  key: string;
-  text: string;
-  x: number;
-  y: number;
-  fontSize: number;
-  fontWeight: number;
-  letterSpacing?: number;
-  fill: string;
-  opacity: number;
-  kind: 'label' | 'zone';
-}
-
-function collectLabels(scene: SceneRenderModel): DioramaLabel[] {
-  const labels: DioramaLabel[] = [];
-  for (const primitive of scene.primitives) {
-    if (primitive.kind === 'label') {
-      const anchor = dioramaLabelAnchor(primitive);
-      if (!anchor) continue;
-      labels.push({
-        key: `label-${primitive.id}`,
-        text: primitive.text,
-        x: anchor.x,
-        y: anchor.y,
-        fontSize: LABEL_SIZE * (primitive.size ?? 1),
-        fontWeight: 700,
-        letterSpacing: CELL * 0.04 * (primitive.size ?? 1),
-        fill: SCENE_PALETTE.markerLabel,
-        opacity: primitive.opacity,
-        kind: 'label',
-      });
-      continue;
-    }
-    if (
-      !primitive.label ||
-      primitive.role === 'wall' ||
-      primitive.role === 'door'
-    ) {
-      continue;
-    }
-    const anchor = dioramaLabelAnchor(primitive);
-    if (!anchor) continue;
-    labels.push({
-      key: `zone-${primitive.id}`,
-      text: primitive.label,
-      x: anchor.x,
-      y: anchor.y,
-      fontSize: ZONE_LABEL_SIZE,
-      fontWeight: 600,
-      fill: SCENE_PALETTE.zoneLabel,
-      opacity: 1,
-      kind: 'zone',
-    });
-  }
-  return labels;
 }
 
 function WallObject({ wall }: { wall: DioramaWallObject }) {
@@ -416,7 +307,7 @@ function DioramaSvgComponent({
         ? SCENE_PALETTE.paperBase
         : SCENE_PALETTE.mapBase;
   const gridColor = isPaper ? SCENE_PALETTE.gridOnPaper : SCENE_PALETTE.grid;
-  const labels = collectLabels(scene);
+  const labels = dioramaLabels(scene);
   const objects = dioramaObjects(scene);
   const tokenLabels = objects.filter(
     (object): object is DioramaTokenObject => object.kind === 'token',
@@ -507,6 +398,11 @@ function DioramaSvgComponent({
             strokeWidth={round(CELL * 0.06)}
             paintOrder="stroke"
             textAnchor="middle"
+            // Подпись лежит в отдельном верхнем слое, а не в группе стендика:
+            // без явной opacity полупрозрачный токен терял бы прозрачность
+            // подписи, в отличие от плоской карты. При единице атрибут не
+            // выводим, чтобы не менять разметку обычных токенов.
+            opacity={object.token.opacity}
           >
             {object.token.label}
           </text>

@@ -12,6 +12,8 @@ export const enDisplay = {
   'display.legendWall': 'stone',
   'display.legendWater': 'water',
   'display.legendHazard': 'hazard',
+  'display.legendDoor': 'door',
+  'display.legendDecor': 'decor',
   'display.kindPc': 'player',
   'display.kindNpc': 'NPC',
   'display.kindEnemy': 'enemy',

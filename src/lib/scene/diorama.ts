@@ -1,7 +1,11 @@
 import type { ScenePoint, ScenePrimitive } from './model';
 import { primitiveBounds } from './ops/edit';
-import { SCENE_CELL_PX } from './palette';
-import type { SceneRenderModel, SceneRenderToken } from './render-model';
+import { SCENE_CELL_PX, SCENE_PALETTE } from './palette';
+import {
+  estimateLabelWidth,
+  type SceneRenderModel,
+  type SceneRenderToken,
+} from './render-model';
 
 /**
  * ─── LANDMARK: DIORAMA PROJECTION ─────────────────────────────────────────
@@ -23,6 +27,11 @@ const SIN30 = 0.5;
 /** Высота стен в v1 — одна клетка (D15). */
 const WALL_HEIGHT = 1;
 const TOKEN_LABEL_FONT = DIORAMA_CELL_PX * 0.42;
+const LABEL_FONT = DIORAMA_CELL_PX * 0.3;
+const ZONE_LABEL_FONT = DIORAMA_CELL_PX * 0.26;
+const LABEL_LETTER_SPACING = DIORAMA_CELL_PX * 0.04;
+/** Запас на обводку/сглаживание вокруг оценённой ширины текста. */
+const LABEL_TEXT_PAD = DIORAMA_CELL_PX * 0.1;
 
 export interface DioramaPoint {
   x: number;
@@ -385,41 +394,39 @@ function addPoint(bounds: Bounds, point: DioramaPoint): void {
   bounds.maxY = Math.max(bounds.maxY, point.y);
 }
 
-function addLabelBox(bounds: Bounds, point: DioramaPoint): void {
-  // Именно две угловые точки: изменять общий bounds на ±margin на каждой
-  // подписи нельзя — поля складывались бы и кадр распухал от числа меток.
-  addPoint(bounds, { x: point.x - LABEL_MARGIN, y: point.y - LABEL_MARGIN });
-  addPoint(bounds, { x: point.x + LABEL_MARGIN, y: point.y + LABEL_MARGIN });
+function addTextBox(
+  bounds: Bounds,
+  anchor: DioramaPoint,
+  textWidth: number,
+): void {
+  // По вертикали остаётся прежний запас LABEL_MARGIN (кегль до 36 px в него
+  // помещается), по горизонтали он расширяется до половины оценённой ширины
+  // текста: длинная подпись у края иначе обрезается viewBox'ом. Именно две
+  // угловые точки: изменять общий bounds на ±margin на каждой подписи нельзя
+  // — поля складывались бы и кадр распухал от числа меток.
+  const halfWidth = Math.max(LABEL_MARGIN, textWidth / 2 + LABEL_TEXT_PAD);
+  addPoint(bounds, {
+    x: anchor.x - halfWidth,
+    y: anchor.y - LABEL_MARGIN,
+  });
+  addPoint(bounds, {
+    x: anchor.x + halfWidth,
+    y: anchor.y + LABEL_MARGIN,
+  });
 }
 
 function addPrimitiveBounds(bounds: Bounds, primitive: ScenePrimitive): void {
-  if (primitive.kind === 'label') {
-    addLabelBox(bounds, projectCell(primitive));
-    return;
-  }
+  // Подписи (метки и зоны) добавляет `dioramaLabels`: им нужна ширина текста,
+  // а не фиксированный квадрат. Здесь только геометрия.
+  if (primitive.kind === 'label') return;
   // Полилиния-стена экструдируется: её верх и торцы добавят объекты.
   if (primitive.role === 'wall' && primitive.kind === 'polyline') return;
-  if (primitive.role === 'wall' || primitive.role === 'door') {
-    for (const point of dioramaPrimitivePoints(primitive)) {
-      addPoint(bounds, point);
-    }
-    if (primitive.kind === 'polygon' && primitive.holes) {
-      for (const hole of primitive.holes) {
-        for (const point of hole) addPoint(bounds, projectCell(point));
-      }
-    }
-    return;
-  }
   for (const point of dioramaPrimitivePoints(primitive))
     addPoint(bounds, point);
   if (primitive.kind === 'polygon' && primitive.holes) {
     for (const hole of primitive.holes) {
       for (const point of hole) addPoint(bounds, projectCell(point));
     }
-  }
-  if (primitive.label) {
-    const box = primitiveBounds(primitive);
-    addLabelBox(bounds, isoProject(box.x + box.w / 2, box.y + box.h / 2));
   }
 }
 
@@ -437,7 +444,11 @@ function addObjectBounds(bounds: Bounds, object: DioramaObject): void {
   }
   addPoint(bounds, { x: card.x, y: card.y });
   addPoint(bounds, { x: card.x + card.width, y: card.y + card.height });
-  addLabelBox(bounds, { x: label.x, y: label.y });
+  addTextBox(
+    bounds,
+    { x: label.x, y: label.y },
+    estimateLabelWidth(object.token.label, label.fontSize),
+  );
 }
 
 /**
@@ -466,6 +477,13 @@ export function dioramaViewBox(scene: SceneRenderModel): string {
   }
   for (const object of dioramaObjects(scene)) {
     addObjectBounds(bounds, object);
+  }
+  for (const label of dioramaLabels(scene)) {
+    addTextBox(
+      bounds,
+      { x: label.x, y: label.y },
+      estimateLabelWidth(label.text, label.fontSize, label.letterSpacing ?? 0),
+    );
   }
   const round = (value: number) => Math.round(value * 100) / 100;
   const x = round(bounds.minX - VIEW_MARGIN);
@@ -497,13 +515,72 @@ export function dioramaHpArcPath(ring: DioramaRing, ratio: number): string {
   return commands.join(' ');
 }
 
-/** Подпись-«билборд» всегда поверх геометрии (D14). */
+/**
+ * Подпись-«билборд» всегда поверх геометрии (D14). Якорь — центр bounds
+ * фигуры в проекции, как у плоской карты; это касается и стен с дверями:
+ * flat-рендер рисует подпись у любой фигуры, и диорама не должна её терять.
+ */
 export function dioramaLabelAnchor(
   primitive: ScenePrimitive,
 ): DioramaPoint | null {
   if (primitive.kind === 'label') return projectCell(primitive);
   if (!primitive.label) return null;
-  if (primitive.role === 'wall' || primitive.role === 'door') return null;
   const box = primitiveBounds(primitive);
   return isoProject(box.x + box.w / 2, box.y + box.h / 2);
+}
+
+export interface DioramaLabel {
+  key: string;
+  text: string;
+  x: number;
+  y: number;
+  fontSize: number;
+  fontWeight: number;
+  letterSpacing?: number;
+  fill: string;
+  opacity: number;
+  kind: 'label' | 'zone';
+}
+
+/**
+ * Подписи верхнего слоя: текстовые метки и подписи зон (включая стены и
+ * двери). Один список для `DioramaSvg` и `dioramaViewBox`, чтобы кадр и
+ * разметка не разошлись в том, какие подписи существуют.
+ */
+export function dioramaLabels(scene: SceneRenderModel): DioramaLabel[] {
+  const labels: DioramaLabel[] = [];
+  for (const primitive of scene.primitives) {
+    if (primitive.kind === 'label') {
+      const anchor = dioramaLabelAnchor(primitive);
+      if (!anchor) continue;
+      labels.push({
+        key: `label-${primitive.id}`,
+        text: primitive.text,
+        x: anchor.x,
+        y: anchor.y,
+        fontSize: LABEL_FONT * (primitive.size ?? 1),
+        fontWeight: 700,
+        letterSpacing: LABEL_LETTER_SPACING * (primitive.size ?? 1),
+        fill: SCENE_PALETTE.markerLabel,
+        opacity: primitive.opacity,
+        kind: 'label',
+      });
+      continue;
+    }
+    if (!primitive.label) continue;
+    const anchor = dioramaLabelAnchor(primitive);
+    if (!anchor) continue;
+    labels.push({
+      key: `zone-${primitive.id}`,
+      text: primitive.label,
+      x: anchor.x,
+      y: anchor.y,
+      fontSize: ZONE_LABEL_FONT,
+      fontWeight: 600,
+      fill: SCENE_PALETTE.zoneLabel,
+      opacity: 1,
+      kind: 'zone',
+    });
+  }
+  return labels;
 }
