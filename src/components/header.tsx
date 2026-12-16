@@ -112,12 +112,6 @@ interface HeaderProps {
    */
   back?: string | false;
   /**
-   * Разрешить целью главную. Ставится экраном стола: из дашборда «назад»
-   * должна вести к списку игр, хотя для остальных экранов такая цель
-   * дублировала бы логотип и потому скрыта.
-   */
-  backAllowHome?: boolean;
-  /**
    * Ширина внутреннего контейнера: `shell` — `--shell-max` для ядра,
    * `full` — `--content-max` для листов и `/share` (текущий контракт).
    */
@@ -143,7 +137,6 @@ export function Header({
   title,
   subtitle,
   back,
-  backAllowHome = false,
   width = 'shell',
   readOnly = false,
 }: HeaderProps) {
@@ -181,7 +174,7 @@ export function Header({
 
   // Цель стрелки выводится из трейла вкладки, а не задаётся страницей:
   // страницы передают только редкий override.
-  const backTarget = useSmartBack(back, { allowHome: backAllowHome });
+  const backTarget = useSmartBack(back);
 
   // На гостевой странице id в адресе — это токен, а не лист: override важнее
   // поиска по контексту. На обычном листе override не задан.

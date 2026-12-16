@@ -335,6 +335,10 @@ test.describe('общие страницы', () => {
       await expect(page.getByTestId('party-card')).toHaveCount(2);
       await expect(page.getByText('The Glass Canyon')).toBeVisible();
       await expect(page.getByText('The Sunken Cathedral')).toBeVisible();
+      // P0-008: у карточки «Мои столы» в шапке только «Все столы»;
+      // join остаётся в пустом состоянии и на странице «Все столы».
+      await expect(page.getByTestId('all-tables-link')).toBeVisible();
+      await expect(page.getByTestId('dashboard-join')).toHaveCount(0);
       await expect(page.getByTestId('tables-filter-all')).toContainText(
         'All 2',
       );

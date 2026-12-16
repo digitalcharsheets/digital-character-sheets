@@ -40,11 +40,12 @@ test.describe('столы: список', () => {
     // Архив вынесен из списка: секции `tables-archive` нет, badge ведёт во
     // вкладку «Столы» в /archive.
     await expect(page.getByTestId('tables-archive')).toHaveCount(0);
-    // P0-008: в шапке «Моих столов» нет дублирующей кнопки join — она
-    // остаётся только в пустом состоянии и на «Все столы».
+    // P0-008: на «Все столы» кнопка join в шапке остаётся; дубль убран с
+    // шапки карточки «Мои столы» на дашборде (проверяется в pages.spec).
     await expect(
       page.getByRole('button', { name: 'Join by code', exact: true }),
-    ).toHaveCount(0);
+    ).toHaveCount(1);
+    await expect(page.getByTestId('tables-join')).toBeVisible();
     const archiveBadge = page.getByTestId('tables-archive-badge');
     await expect(archiveBadge).toBeVisible();
     await expect(archiveBadge).toHaveText(/Archive \(2\)/);
@@ -76,6 +77,10 @@ test.describe('столы: список', () => {
     await expect(page.getByTestId('tables-empty')).toBeVisible();
     await expect(page.getByText('No tables yet')).toBeVisible();
     await expect(page.getByTestId('party-card')).toHaveCount(0);
+    // P0-008: в пустом состоянии join только в блоке создания, не дублем в шапке.
+    await expect(
+      page.getByRole('button', { name: 'Join by code', exact: true }),
+    ).toHaveCount(1);
     await expect(page.getByTestId('tables-archive-badge')).toHaveCount(0);
     await screenshotPage(page, 'tables-empty-en.png');
   });
@@ -651,7 +656,7 @@ test.describe('стол мастера', { tag: '@desktop' }, () => {
       await expect(page).not.toHaveURL(/tab=/);
 
       // Дублирующей кнопки «К столам» в контенте больше нет: навигацию
-      // держит одна смарт-стрелка в шапке.
+      // держит одна стрелка в шапке; она фиксированно ведёт в /tables.
       await expect(page.getByTestId('table-back')).toHaveCount(0);
       await expect(
         page.getByRole('link', { name: 'Back', exact: true }),
@@ -660,6 +665,27 @@ test.describe('стол мастера', { tag: '@desktop' }, () => {
       // Неизвестная вкладка — обзор, а не пустой экран.
       await openApp(page, `/tables/${parties!.gmId}?tab=nope`);
       await expect(page.getByTestId('latest-session-card')).toBeVisible();
+    },
+  );
+
+  test(
+    'P0-010: стрелка стола из дашборда ведёт в /tables',
+    { tag: '@fast' },
+    async ({ page, context }) => {
+      await prepare(context);
+      await openApp(page, '/');
+      const cards = page.getByTestId('party-card');
+      await expect(cards.first()).toBeVisible();
+      await cards.first().locator('a').first().click();
+      await expect(page).toHaveURL(/\/tables\/[^/?]+/);
+
+      const back = page.getByRole('link', { name: 'Back', exact: true });
+      await expect(back).toHaveAttribute('href', '/tables');
+      await back.click();
+      await expect(page).toHaveURL(/\/tables$/);
+      await expect(
+        page.getByRole('heading', { name: 'My Tables', level: 1 }),
+      ).toBeVisible();
     },
   );
 

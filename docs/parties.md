@@ -30,7 +30,7 @@ invites, documents) is described in [api.md](api.md) and
 | Route | Purpose |
 | --- | --- |
 | `/` | "My Games": tables above characters, role filter, first-run tracks |
-| `/tables` | Table list: active tables by default; `?archived=1` is the read-only archived list. The header has only **Create table**; **Join by code** stays in the empty state and on the dashboard, so the same action is not offered twice on one screen |
+| `/tables` | Table list: active tables by default; `?archived=1` is the read-only archived list. The header has **Create table** and, when active tables exist, **Join by code**; the dashboard **My tables** card header keeps only **All tables**. Join remains in the empty states |
 | `/tables/new` | Game → edition → details; the edition is fixed on creation. Steps live in the URL (`?game=…`, then `&edition=…`): reload and deep links open the same step, browser history follows the steps, and **Back** returns to the previous step's canonical URL |
 | `/tables/[id]` | Table screen, role-aware |
 | `/tables/[id]/character/[memberId]/[characterId]` | Read-only sheet through a grant |
@@ -241,10 +241,10 @@ notes tab, not even through a direct link). Switching tabs rewrites the address
 with `replaceState`: it does not add browser-history steps, so **Back** returns
 to the previous page, not to the previous tab.
 
-The header has one back arrow derived from the navigation trail: a cold entry
-(direct URL, reload) leads to `/tables`, a table opened from the dashboard leads
-to the dashboard, and a table opened from the archive returns to the archive.
-The content area has no second "Back to tables" button.
+The header has one back arrow on table screens; it always leads to `/tables`,
+including after opening a table from the dashboard or the archive. Wizard steps
+use their own URL-based Back; the browser history follows the steps. The content
+area has no second "Back to tables" button.
 
 The tab set depends on the role:
 

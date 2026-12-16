@@ -231,7 +231,7 @@ export default function TablePage() {
     : undefined;
 
   return (
-    <AppFrame width="standard" header={{ backAllowHome: true }}>
+    <AppFrame width="standard" header={{ back: '/tables' }}>
       <TableHeader
         joined={page.joined}
         canAttach={canAttach}

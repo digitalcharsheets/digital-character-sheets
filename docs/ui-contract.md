@@ -394,9 +394,10 @@ The two creation wizards — a character (`/new`) and a table (`/tables/new`) �
 share one pattern: a `CreateStepHeader` with the step title, its explanation and
 the **Back** button on the right, then the content card. The table wizard's
 steps are addressable (`?game=…`, `&edition=…`), so **Back**, browser history
-and reload all land on the same step; the table list header keeps only
-**Create table**, while **Join by code** lives in its empty state and on the
-dashboard. The primary submit
+and reload all land on the same step; the table list header keeps **Create
+table** and **Join by code** when active tables exist, while the dashboard
+**My tables** card header keeps only **All tables**; join remains available in
+the empty states. The primary submit
 (`Create character` / `Create table`) sits bottom-right in `CardFooter`, with an
 optional **Cancel** to its left as an `outline` button; the wizard never puts a
 second back button next to the submit. This keeps the two flows learnable: a

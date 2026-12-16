@@ -89,15 +89,6 @@ export function DashboardTables({
               <ArrowRight aria-hidden className="ml-1 h-4 w-4" />
             </Link>
           </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setJoinOpen(true)}
-            data-testid="dashboard-join"
-          >
-            <Link2 aria-hidden className="mr-1.5 h-4 w-4" />
-            {t('dashboard.joinTitle')}
-          </Button>
         </div>
       </CardHeader>
       <CardContent>
