@@ -4,15 +4,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
 import { DioramaSvg } from '@/components/scene/diorama-svg';
-import { toRenderModelFromRecord } from '@/lib/scene';
+import { toRenderModelFromRecord, type SceneRenderModel } from '@/lib/scene';
 
 import { makeTestScene } from '@tests/support/scene-fixtures';
-
-function render(scene = makeTestScene()): string {
-  return renderToStaticMarkup(
-    createElement(DioramaSvg, { scene: toRenderModelFromRecord(scene) }),
-  );
-}
 
 function richScene() {
   return makeTestScene({
@@ -94,10 +88,12 @@ function richScene() {
         id: 'sp_wall',
         kind: 'polyline',
         role: 'wall',
+        width: 0.4,
         opacity: 1,
         points: [
           { x: 12, y: 8 },
           { x: 20, y: 8 },
+          { x: 20, y: 10 },
         ],
       },
       {
@@ -106,8 +102,8 @@ function richScene() {
         role: 'door',
         opacity: 1,
         points: [
-          { x: 20, y: 8 },
-          { x: 22, y: 10 },
+          { x: 20, y: 10 },
+          { x: 22, y: 12 },
         ],
       },
     ],
@@ -137,56 +133,145 @@ function richScene() {
   });
 }
 
-describe('DioramaSvg — этап 1: пол, сетка, зоны и подписи', () => {
-  it('рисует пол, сетку и подписи, не рисуя стены, двери и токены', () => {
-    const markup = render(richScene());
+function richModel(): SceneRenderModel {
+  const model = toRenderModelFromRecord(richScene());
+  return {
+    ...model,
+    tokens: model.tokens.map((token) =>
+      token.id === 'tk_visible'
+        ? {
+            ...token,
+            presentation: {
+              ...token.presentation,
+              hp: { ratio: 0.5, tone: 'mid' as const },
+            },
+          }
+        : token,
+    ),
+  };
+}
+
+function render(
+  model: SceneRenderModel = richModel(),
+  turnTokenId?: string | null,
+): string {
+  return renderToStaticMarkup(
+    createElement(DioramaSvg, { scene: model, turnTokenId }),
+  );
+}
+
+describe('DioramaSvg — этап 2: стены, стендики, кольца и глубина', () => {
+  it('рисует пол, плоские двери, экструдированные стены и стендики', () => {
+    const markup = render(richModel(), 'tk_visible');
     expect(markup).toContain('data-testid="diorama-svg"');
     expect(markup).toContain('data-view="diorama"');
     expect(markup).toContain('aria-label="Затопленный зал"');
     expect(markup).toContain('data-layer="base"');
     expect(markup).toContain('data-layer="floor"');
+    expect(markup).toContain('data-layer="objects"');
     expect(markup).toContain('data-layer="labels"');
-    expect(markup).toContain('data-testid="diorama-grid"');
 
-    // Пол/вода/опасность/декор/полигон с дыркой — на месте.
+    // Пол/вода/опасность/декор/полигон с дыркой и плоская дверь.
     for (const id of [
       'sp_floor',
       'sp_water',
       'sp_hazard',
       'sp_decor',
       'sp_hole',
+      'sp_door',
     ]) {
       expect(markup).toContain(`data-primitive-id="${id}"`);
     }
     expect(markup).toContain('fill-rule="evenodd"');
     expect(markup).toContain('stroke-dasharray="7.2 5.6"');
 
-    // Стены и двери — этап 2; их нет даже в разметке.
+    // Полилиния-стена не остаётся плоской: она в objects, с верхом и боками.
     expect(markup).not.toContain('data-primitive-id="sp_wall"');
-    expect(markup).not.toContain('data-primitive-id="sp_door"');
+    expect(markup).toContain('data-testid="diorama-wall"');
+    expect(markup).toContain('data-wall-id="sp_wall:s0"');
+    expect(markup).toContain('data-wall-id="sp_wall:s1"');
+    expect(markup).toContain('data-wall-face="top"');
+    expect(markup).toContain('data-object-kind="wall"');
 
-    // Подписи — верхний слой, текст экранирован React.
+    // Видимый стендик: база, HP-кольцо, кольцо хода, карточка и подпись.
+    expect(markup).toContain('data-testid="diorama-token"');
+    expect(markup).toContain('data-token-id="tk_visible"');
+    expect(markup).toContain('data-token-kind="pc"');
+    expect(markup).toContain('data-token-active="true"');
+    expect(markup).toContain('data-testid="diorama-token-hp-ring"');
+    expect(markup).toContain('data-testid="diorama-token-turn-ring"');
+    expect(markup).toContain('data-testid="diorama-token-card"');
+    expect(markup).toContain('data-testid="diorama-token-label"');
+    expect(markup).toContain('>Mira Voss</text>');
+    expect(markup).toContain('>MV</text>');
+
+    // Подписи зон/меток — верхний слой, текст экранирован React.
     expect(markup).toContain('>Hall</text>');
     expect(markup).toContain('>Trap</text>');
     expect(markup).toContain('>Drowned hall &amp; &lt;reed&gt;</text>');
+    expect(markup.indexOf('data-layer="labels"')).toBeGreaterThan(
+      markup.indexOf('data-layer="objects"'),
+    );
   });
 
-  it('не раскрывает скрытые и видимые токены: их данных в диораме нет', () => {
-    const markup = render(richScene());
+  it('скрытый токен не попадает в разметку и не меняет кадр', () => {
+    const markup = render(richModel(), 'tk_visible');
     expect(markup).not.toContain('tk_hidden');
-    expect(markup).not.toContain('tk_visible');
     expect(markup).not.toContain('Secret cultist');
-    expect(markup).not.toContain('Mira Voss');
-    expect(markup).not.toContain('data-token-id');
-    expect(markup).not.toContain('data-token-kind');
+    expect(markup).not.toContain('data-token-id="tk_hidden"');
+    expect(markup).toContain('data-token-id="tk_visible"');
+
+    const withoutHidden = richModel();
+    const viewBoxOf = (value: string) =>
+      /viewBox="([^"]+)"/.exec(value)?.[1] ?? '';
+    const visibleOnly = render(
+      {
+        ...withoutHidden,
+        tokens: withoutHidden.tokens.filter((token) => token.visible),
+      },
+      null,
+    );
+    expect(viewBoxOf(markup)).toBe(viewBoxOf(visibleOnly));
+  });
+
+  it('кольцо хода рисуется только у активного токена; без HP кольца нет', () => {
+    const model = richModel();
+    const noActive = render(model, null);
+    expect(noActive).not.toContain('data-testid="diorama-token-turn-ring"');
+    expect(noActive).toContain('data-testid="diorama-token-hp-ring"');
+    expect(noActive).toContain('data-token-active="false"');
+
+    const noHp = render(
+      {
+        ...model,
+        tokens: model.tokens.map((token) => ({
+          ...token,
+          showHp: false,
+        })),
+      },
+      'tk_visible',
+    );
+    expect(noHp).not.toContain('data-testid="diorama-token-hp-ring"');
+    expect(noHp).toContain('data-testid="diorama-token-turn-ring"');
+  });
+
+  it('снимок SVG детерминирован для контрольной сцены', () => {
+    const markup = render(richModel(), 'tk_visible');
+    expect(markup).toMatchSnapshot();
+    expect(render(richModel(), 'tk_visible')).toBe(markup);
   });
 
   it('пустая сцена даёт валидный SVG с сеткой и без NaN', () => {
-    const markup = render();
+    const markup = render(
+      { ...toRenderModelFromRecord(makeTestScene()), tokens: [] },
+      null,
+    );
     expect(markup).toContain('data-testid="diorama-svg"');
     expect(markup).toContain('data-testid="diorama-base"');
     expect(markup).not.toContain('NaN');
-    expect(markup).toContain('viewBox="');
-    expect(render()).toBe(markup);
+    expect(markup).not.toContain('data-testid="diorama-token"');
+    expect(
+      render({ ...toRenderModelFromRecord(makeTestScene()), tokens: [] }),
+    ).toBe(markup);
   });
 });
