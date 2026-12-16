@@ -26,6 +26,72 @@ the scene fixes it announced were not actually applied; they are corrected in
 0.42.3.
 
 
+## [0.53.0] - 2026-12-16
+
+GM-RUN release: a separate run screen where the map is read-only and tokens are
+live, manual transitions between scenes of one location, and a fix for scene
+saving that affected 0.51.0 and 0.52.0.
+
+### Added
+
+- **GM Run screen.** GMs get **Run game** in the table header, which opens
+  `/tables/<id>/run`: a full-bleed view of the active scene with read-only
+  geometry (no shape/role tools, no primitive selection or edits) and live
+  tokens. Tokens can be selected, shifted-selected and dragged with cell
+  snapping; their visibility, `showHp`, manual HP, position and the scene's
+  initiative tracker are editable. **Add player** puts a PC token from the
+  roster on the map (or selects the existing token for that sheet); enemies and
+  NPCs are only manipulated. Changes autosave to the same scene document with
+  undo/redo and the conflict dialog; there is no separate Save button. The
+  screen follows the active scene, shows TV status, links to the editor for the
+  current scene and back to the table, and is read-only on a phone.
+- **Transitions (portals).** A scene in a location can contain up to 20
+  transitions: a target scene of the same location, a cell point and an optional
+  label. The GM authors them in the editor's Scene tab; in the run screen a
+  click switches the active scene through the existing active-scene endpoint,
+  so the TV updates. Tokens, HP and initiative stay in their own scenes and are
+  never moved automatically. Deleting a scene or taking it out of its location
+  removes the affected transitions in the same compensated transaction.
+- **Scene schema v5, portable 5.2 and API 1.8.0.** Scenes gain `portals`;
+  portable tables carry them as `targetSceneIndex` and imports restore them on
+  the new scene ids (warning `portal_restore_failed` on a conflict, without
+  losing scenes). The offline upgrade gains a scene 4 → 5 step, so 0.52 data
+  upgrades in place; the data baseline is now scene 5 / party 3 / export 5.2.
+  Portals are GM-only: they do not enter the display payload or the player
+  allowlist, and the TV still shows only the active scene.
+
+### Fixed
+
+- **Scene saving works again (regression in 0.51.0 and 0.52.0).** The editor's
+  save adapter sent PATCH to `/api/parties/{id}/scenes/{controller-id}` where the
+  controller id was the placeholder `scene` created before the scene loaded, so
+  every save from the editor failed with 404 (“Could not save”). The PATCH URL
+  now comes from the loaded scene id. A new end-to-end visual test
+  (`scene-save.spec.ts`) edits a scene, saves, reloads and saves again, so this
+  path is covered; it failed with the old build.
+- **Deleting a token cleans initiative.** Removing a token that had an entry or
+  was the current turn left a stale initiative reference, and the next save was
+  rejected as “initiative entry references an unknown token”. `removeToken(s)`
+  now drops the token's entries and clears the current turn; single and
+  multi-token deletion use it, and a regression test covers both.
+- **Scene PATCH cannot break the location layout.** A scene inside a location
+  cannot change its shared unit/size or background through the scene PATCH;
+  overlaps or mismatches answer `409 layout_conflict` with a code. Shared values
+  change through the location update with explicit `applyToScenes`.
+
+### Changed
+
+- **Editor and scene tools.** The editor has a Transitions section on the Scene
+  tab; double-click selection no longer starts a native drag that broke marquee
+  selection; the run canvas reuses the editor's geometry/gesture helpers.
+- **Data baseline and upgrade.** `npm run data:upgrade` accepts 0.48, 0.51 and
+  0.52 data and converts scenes to v5 (0.52 → 0.53 only needs the scene step);
+  the party stays v3. The preflight requires scene 5 and party 3.
+- **Docs and tests.** New pages/sections for GM Run and transitions, updated
+  data-storage/ADR/decisions (D60), OpenAPI and export-format docs; new unit,
+  API, migration, portable, i18n and visual coverage (desktop/tablet/mobile),
+  including the save round-trip and the GM Run screen.
+
 ## [0.52.0] - 2026-12-16
 
 LOCATIONS release: scenes are organised into chapters and locations, a
