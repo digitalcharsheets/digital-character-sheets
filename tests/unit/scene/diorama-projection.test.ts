@@ -127,24 +127,26 @@ describe('проекция диорамы', () => {
       expect(point.y).toBeGreaterThanOrEqual(vy);
       expect(point.y).toBeLessThanOrEqual(vy + vh);
     }
-    const withLabel = viewBox(
-      dioramaViewBox(
-        model({
-          primitives: [
-            {
-              id: 'sp_label',
-              kind: 'label',
-              x: 24,
-              y: 16,
-              text: 'Дальняя метка',
-              opacity: 1,
-            },
-          ],
-        }),
-      ),
-    );
-    expect(withLabel[2]).toBeGreaterThan(vw);
-    expect(withLabel[3]).toBeGreaterThan(vh);
+    const labelAt = (x: number, y: number) =>
+      viewBox(
+        dioramaViewBox(
+          model({
+            primitives: [
+              {
+                id: 'sp_label',
+                kind: 'label',
+                x,
+                y,
+                text: 'Дальняя метка',
+                opacity: 1,
+              },
+            ],
+          }),
+        ),
+      );
+    // Метка в дальнем углу расширяет кадр вниз, у правого края — вправо.
+    expect(labelAt(24, 16)[3]).toBeGreaterThan(vh);
+    expect(labelAt(24, 0)[2]).toBeGreaterThan(vw);
   });
 
   it('подпись зоны берётся из центра фигуры, метка — из своей точки', () => {

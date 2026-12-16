@@ -107,11 +107,10 @@ function addPoint(bounds: Bounds, point: DioramaPoint): void {
 }
 
 function addLabelBox(bounds: Bounds, point: DioramaPoint): void {
-  addPoint(bounds, point);
-  bounds.minX -= LABEL_MARGIN;
-  bounds.maxX += LABEL_MARGIN;
-  bounds.minY -= LABEL_MARGIN;
-  bounds.maxY += LABEL_MARGIN;
+  // Именно две угловые точки: изменять общий bounds на ±margin на каждой
+  // подписи нельзя — поля складывались бы и кадр распухал от числа меток.
+  addPoint(bounds, { x: point.x - LABEL_MARGIN, y: point.y - LABEL_MARGIN });
+  addPoint(bounds, { x: point.x + LABEL_MARGIN, y: point.y + LABEL_MARGIN });
 }
 
 function addPrimitiveBounds(bounds: Bounds, primitive: ScenePrimitive): void {
