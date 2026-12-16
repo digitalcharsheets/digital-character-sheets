@@ -257,7 +257,10 @@ part of the JSON API.
 | `POST` | `/api/parties/{id}/archive` | cookie | Owner-GM only: archive the party (`archivedAt`). Members keep read access; writes answer `403 party_archived`. Already archived → `409 party_already_archived`. |
 | `POST` | `/api/parties/{id}/restore` | cookie | Owner-GM only: clear `archivedAt`/`archivedBy`; grants, notes and invites stay intact. Active party → `409 party_not_archived`. |
 | `GET` | `/api/parties/trash` | cookie | Owner only: deleted parties from `.trash/parties` (up to 14 days), with `deletedAt`/`expiresAt`. Other owners' entries are not returned. |
+| `DELETE` | `/api/parties/trash` | cookie | Owner only: purge every trashed party of the caller permanently, without waiting for the retention period; foreign entries stay untouched. |
+| `DELETE` | `/api/parties/trash/{id}` | cookie | Owner only: purge one trashed party immediately; a foreign, expired or already removed id answers `404`. |
 | `POST` | `/api/parties/trash/{id}/restore` | cookie | Owner only: move the trashed party back to `data/parties/{id}` and remove its trash metadata. `409 party_exists` if the id is taken; expired/foreign → `404`. |
+| `DELETE` | `/api/parties/archive` | cookie | Move every archived party owned by the caller to the 14-day trash; active parties, foreign parties and archived parties where the caller is only a player stay in place. |
 | `POST` | `/api/parties/{id}/invite` | cookie | GM only: issue or rotate the common invite code. Optional `{days, maxUses}`; empty body uses 7 days / 50 uses. Archived → `403 party_archived`. |
 | `GET` | `/api/parties/{id}/invite` | cookie | GM only: invite status (`active`, `expiresAt`, `uses`, `maxUses`). The common code is derived from the party id, issue time and invite key, so an active code comes back as `{displayable: true, code}`; when the stored hash does not match the re-derived code (for example the invite key changed), the status answers `displayable: false` without `code` and the GM reissues it. A non-derived old random code does not join. Still readable while archived. |
 | `POST` | `/api/parties/{id}/invites` | cookie | GM only: create a named one-time invite `{label, days?, maxUses?}`. Defaults: 1 use, 7 days; label 1–40 characters; at most 20 active named invites (`409 invite_limit`). The code is returned once; the file stores only its HMAC. Archived → `403 party_archived`. |
@@ -333,8 +336,11 @@ answer `403 party_archived`, and the public `/api/display/{token}` answers `404`
 while the table is archived (the hash is kept, so restore brings the same link
 back). Deleting is a separate
 action: `DELETE` moves the directory to
-`.trash/parties/<id>-<timestamp>` with metadata for 14 days, and only the
-operator restores it.
+`.trash/parties/<id>-<timestamp>` with metadata for 14 days. The owner restores
+it from the Trash tab of `/archive` until the entry expires, purges one entry or
+the whole trash with the `DELETE` endpoints above, and can move the whole owned
+archive to trash with `DELETE /api/parties/archive`; the lazy 14-day cleanup and
+operator tooling remain the safety net.
 
 ### Export
 

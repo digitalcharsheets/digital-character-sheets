@@ -15,6 +15,7 @@ import {
   GET as partyGet,
   PATCH as partyPatch,
 } from '@/app/api/parties/[id]/route';
+import { DELETE as archiveClearRoute } from '@/app/api/parties/archive/route';
 import { GET as partiesGet } from '@/app/api/parties/route';
 import { createParty, readPartyRecord } from '@/lib/parties';
 import { getPartyDir, getPartyTrashDir } from '@/lib/storage';
@@ -22,7 +23,10 @@ import { getPartyDir, getPartyTrashDir } from '@/lib/storage';
 import { removeDir, useTempDataDir } from '@tests/support';
 import { cookieFor, register } from '@tests/support/character-flows';
 import { jsonRequest, req } from '@tests/support/http';
-import { PARTY_TEST_SYSTEM } from '@tests/support/party-fixtures';
+import {
+  createPartyWithPlayer,
+  PARTY_TEST_SYSTEM,
+} from '@tests/support/party-fixtures';
 import {
   archiveAs,
   deleteAs,
@@ -189,6 +193,60 @@ describe('POST /api/parties/[id]/archive', () => {
     );
     expect(patch.status).toBe(403);
     expect(await patch.json()).toMatchObject({ reason: 'party_archived' });
+  });
+});
+
+describe('DELETE /api/parties/archive', () => {
+  it('очищает только свои архивные столы и уводит их в корзину', async () => {
+    const gm = await register('clear-gm');
+    const player = await register('clear-player');
+    const gmCookie = cookieFor(gm.uid).cookie;
+    const playerCookie = cookieFor(player.uid).cookie;
+
+    const ownArchived = await createPartyWithPlayer({
+      ownerUid: gm.uid,
+      playerUid: player.uid,
+      name: 'Мой архив',
+    });
+    const active = await createParty({
+      name: 'Активный стол',
+      systemId: PARTY_TEST_SYSTEM,
+      ownerUid: gm.uid,
+      ownerDisplayName: gm.displayName,
+    });
+    // Чужой архив, где gm — только игрок: очистка не должна его трогать.
+    const foreignArchived = await createPartyWithPlayer({
+      ownerUid: player.uid,
+      playerUid: gm.uid,
+      name: 'Чужой архив',
+    });
+    expect((await archiveAs(gmCookie, ownArchived.id)).status).toBe(200);
+    expect((await archiveAs(playerCookie, foreignArchived.id)).status).toBe(
+      200,
+    );
+
+    const response = await archiveClearRoute(
+      req(`${PARTY_API}/archive`, 'DELETE', { cookie: gmCookie }),
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ success: true, removed: 1 });
+
+    expect(await readPartyRecord(ownArchived.id)).toBeNull();
+    expect(partyTrashEntries(ownArchived.id)).toHaveLength(1);
+    expect(await readPartyRecord(active.id)).not.toBeNull();
+
+    const foreign = await readPartyRecord(foreignArchived.id);
+    expect(foreign?.archivedAt).toBeTypeOf('string');
+    expect(await listIds(gmCookie, '?archived=1')).toEqual([
+      foreignArchived.id,
+    ]);
+  });
+
+  it('анонимная очистка получает 401', async () => {
+    const response = await archiveClearRoute(
+      req(`${PARTY_API}/archive`, 'DELETE'),
+    );
+    expect(response.status).toBe(401);
   });
 });
 

@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { Crown, UserRound } from 'lucide-react';
 
 import { EditionBadge } from '@/components/edition-badge';
+import { EntityCard } from '@/components/entity-card';
 import { Badge } from '@/components/ui/badge';
 import { useTranslation } from '@/context/language-context';
 import { getGameDefinition } from '@/games/games';
@@ -21,9 +22,10 @@ import { formatPartyArchivedDate, formatPartySessionDate } from './format';
 /**
  * ─── LANDMARK: PARTY CARD ───────────────────────────────────────────────────
  * Карточка стола на дашборде и в `/tables`: роль спрашивающего, редакция,
- * состав и дата последней сессии. Роль — свойство членства, а не аккаунта,
- * поэтому один и тот же пользователь видит «Мастер» на одном столе и «Игрок»
- * на другом.
+ * состав и дата последней сессии. Рамка и слоты — общий `EntityCard`, поэтому
+ * карточка стола и листа не расходятся по оболочке. Роль — свойство членства,
+ * а не аккаунта, поэтому один и тот же пользователь видит «Мастер» на одном
+ * столе и «Игрок» на другом.
  *
  * Ссылка растянута на карточку отдельным слоем (`absolute inset-0`), а не
  * оборачивает содержимое: у стола есть свои действия (приглашение, меню), и
@@ -89,25 +91,24 @@ export function PartyCard({
     : t('parties.noSessions');
 
   return (
-    <div
+    <EntityCard
       data-testid="party-card"
       data-party-id={party.id}
-      data-card-surface={surface}
-      data-card-accent={accent ? party.systemId : undefined}
+      surface={surface}
+      accent={accent ? party.systemId : null}
       className={cn(
-        'bg-card group relative flex h-full min-w-0 flex-col rounded-lg border p-4 transition-colors',
-        'hover:border-primary focus-within:ring-ring focus-within:ring-2',
-        accent && 'border-l-4 border-l-[hsl(var(--card-accent))]',
+        'hover:border-primary p-4 transition-colors',
+        'focus-within:ring-ring focus-within:ring-2',
       )}
-    >
-      <Link
-        href={tablePath(party.id)}
-        aria-label={`${t('dashboard.openTable')}: ${party.name}`}
-        className="absolute inset-0 rounded-lg focus-visible:outline-none"
-      />
-
-      <div className="pointer-events-none relative flex flex-1 flex-col">
-        <div className="flex flex-wrap items-center gap-2">
+      overlay={
+        <Link
+          href={tablePath(party.id)}
+          aria-label={`${t('dashboard.openTable')}: ${party.name}`}
+          className="absolute inset-0 rounded-lg focus-visible:outline-none"
+        />
+      }
+      badges={
+        <>
           <Badge variant={isGm ? 'default' : 'secondary'} className="gap-1">
             <RoleIcon aria-hidden className="h-3 w-3" />
             {roleLabel}
@@ -115,48 +116,16 @@ export function PartyCard({
           {party.archivedAt && (
             <Badge variant="secondary">{t('parties.archived')}</Badge>
           )}
-        </div>
-
-        <h3 className="mt-3 text-base font-semibold break-words">
-          {party.name}
-        </h3>
-
-        {(gameLabel || editionLabel) && (
-          <EditionBadge
-            game={gameLabel}
-            edition={editionLabel}
-            fallback={party.systemId}
-            accent={accent}
-            variant="secondary"
-            className="mt-3 w-fit text-xs"
-          />
-        )}
-
-        <p className="text-muted-foreground mt-3 text-sm">
-          {tPlural('parties.memberCount', party.memberCount)} ·{' '}
-          {tPlural('parties.characterCount', party.grantCount)}
-        </p>
-        {party.archivedAt ? (
-          <p
-            className="text-muted-foreground mt-1 text-sm"
-            data-testid="party-archived-at"
-          >
-            {t('common.partyArchivedAt', {
-              date: formatPartyArchivedDate(party.archivedAt, language),
-            })}
-          </p>
-        ) : (
-          <p className="text-muted-foreground mt-1 text-sm">
-            {t('parties.lastSession')}: {sessionLabel}
-          </p>
-        )}
-
-        <div
-          className={cn(
-            'mt-auto flex items-end gap-2 pt-3',
-            showOpenHint ? 'justify-between' : 'justify-end',
-          )}
-        >
+        </>
+      }
+      title={party.name}
+      titleClassName="mt-3"
+      footerClassName={cn(
+        'items-end gap-2 pt-3 pointer-events-none',
+        showOpenHint ? 'justify-between' : 'justify-end',
+      )}
+      footer={
+        <>
           {showOpenHint && (
             /* На карточке `text-primary` в тёмной теме не дотягивает до 4.5:1
                (синий на почти чёрном); мягкий primary-foreground читается во
@@ -172,8 +141,38 @@ export function PartyCard({
               {actions}
             </div>
           )}
-        </div>
-      </div>
-    </div>
+        </>
+      }
+    >
+      {(gameLabel || editionLabel) && (
+        <EditionBadge
+          game={gameLabel}
+          edition={editionLabel}
+          fallback={party.systemId}
+          accent={accent}
+          variant="secondary"
+          className="mt-3 w-fit text-xs"
+        />
+      )}
+
+      <p className="text-muted-foreground mt-3 text-sm">
+        {tPlural('parties.memberCount', party.memberCount)} ·{' '}
+        {tPlural('parties.characterCount', party.grantCount)}
+      </p>
+      {party.archivedAt ? (
+        <p
+          className="text-muted-foreground mt-1 text-sm"
+          data-testid="party-archived-at"
+        >
+          {t('common.partyArchivedAt', {
+            date: formatPartyArchivedDate(party.archivedAt, language),
+          })}
+        </p>
+      ) : (
+        <p className="text-muted-foreground mt-1 text-sm">
+          {t('parties.lastSession')}: {sessionLabel}
+        </p>
+      )}
+    </EntityCard>
   );
 }

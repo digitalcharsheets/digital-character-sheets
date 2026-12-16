@@ -717,8 +717,11 @@ deleted automatically — it can be the remains of a manual recovery. The
 archive (`archivedAt`) is a separate, indefinite read-only state and lives in
 `data/parties`, so cleanup never touches it.
 
-Restoration is operator tooling, because a party is shared and the deleted
-owner cannot decide for the remaining members:
+Restoration and permanent purge are available to the owner from the Trash tab
+of `/archive` (`POST /api/parties/trash/{id}/restore`, `DELETE
+/api/parties/trash/{id}`, `DELETE /api/parties/trash`), because the owner and
+the other participants lose access together and the owner makes that call until
+the entry expires. Operator tooling remains as a recovery path:
 
 ```bash
 npm run trash -- list-parties
@@ -730,8 +733,9 @@ npm run trash -- restore-party <party-id|directory>
 characters), refuses to overwrite an existing `parties/<party-id>`, moves the
 directory back with the same EXDEV-safe copy/rename, and removes the service
 `meta.json`. `rev`, `archivedAt` and every document come back with the
-directory; members regain access on their next request. `purge` still covers
-accounts only — party trash expires through the normal cleanup.
+directory; members regain access on their next request. The operator `purge`
+still covers accounts only — party trash expires through the normal cleanup and
+can be purged earlier by its owner through the API.
 
 Deleting an account also cascades into parties (`src/lib/parties/cascade.ts`):
 parties owned by the deleted uid move to `.trash/parties` with the

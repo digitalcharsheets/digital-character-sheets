@@ -12,13 +12,13 @@ import {
 } from '@/components/ui/alert-dialog';
 import { useTranslation } from '@/context/language-context';
 
-import type { CharacterTab } from './archive-model';
+import type { Tab } from './archive-model';
 
 /**
- * Подтверждение очистки вкладки. Очистка архива необратима — листы уезжают в
- * корзину и живут там ограниченный срок, — поэтому действие спрашивает
- * подтверждение. Диалог управляется снаружи: его открывает кнопка вкладки,
- * а закрывает само действие.
+ * Подтверждение очистки вкладки. Очистка архива уводит записи в корзину на
+ * ограниченный срок, очистка корзины удаляет их навсегда, — поэтому действие
+ * спрашивает подтверждение. Диалог управляется снаружи: его открывает кнопка
+ * вкладки, а закрывает само действие.
  */
 export function ArchiveClearDialog({
   target,
@@ -26,9 +26,9 @@ export function ArchiveClearDialog({
   onConfirm,
 }: {
   /** `null` — диалог закрыт; иначе очищаем эту вкладку. */
-  target: CharacterTab | null;
+  target: Tab | null;
   onClose: () => void;
-  onConfirm: (which: CharacterTab) => Promise<void>;
+  onConfirm: (which: Tab) => Promise<void>;
 }) {
   const { t } = useTranslation();
 

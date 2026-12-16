@@ -207,5 +207,43 @@ export async function restoreTrashedParty(
   });
 }
 
+/**
+ * Удалить один стол из корзины навсегда. Смотрим только записи владельца:
+ * чужой или уже очищенный `partyId` отвечает «не найдено», а не раскрывает
+ * существование записи. Повторные копии одного id (после гонки удалений)
+ * убираются все, чтобы стол не воскрес из оставшейся тени.
+ */
+export async function purgeTrashedParty(
+  partyId: string,
+  actorUid: string,
+): Promise<boolean> {
+  if (!isPartyId(partyId)) return false;
+  return withDataLock(async () => {
+    const candidates = (await readCandidates(actorUid)).filter(
+      (candidate) => candidate.entry.partyId === partyId,
+    );
+    for (const candidate of candidates) {
+      await fs.rm(candidate.dir, { recursive: true, force: true });
+    }
+    return candidates.length > 0;
+  });
+}
+
+/**
+ * Очистить всю корзину владельца, не дожидаясь срока. Возвращаем число
+ * удалённых записей, а не столов: так видно, что очищены и дубли.
+ */
+export async function purgeTrashedParties(actorUid: string): Promise<number> {
+  return withDataLock(async () => {
+    const candidates = await readCandidates(actorUid);
+    let removed = 0;
+    for (const candidate of candidates) {
+      await fs.rm(candidate.dir, { recursive: true, force: true });
+      removed += 1;
+    }
+    return removed;
+  });
+}
+
 /** Сколько дней стол живёт в корзине — для UI архива. */
 export const PARTY_TRASH_RETENTION_DAYS = TRASH_RETENTION_DAYS;

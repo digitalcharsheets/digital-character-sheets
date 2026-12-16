@@ -57,6 +57,19 @@ export const tablesPaths = {
       },
     },
   },
+  '/api/parties/archive': {
+    delete: {
+      tags: ['Parties'],
+      operationId: 'clearPartyArchive',
+      summary: 'Move the owner archive to trash',
+      description:
+        'Moves every archived party owned by the caller to the 14-day trash. Active parties, foreign parties and archived parties where the caller is only a player stay in place. The trash is cleared separately.',
+      responses: {
+        200: jsonResponse('Archive moved to trash.', ref('SimpleSuccess')),
+        401: { $ref: '#/components/responses/Unauthorized' },
+      },
+    },
+  },
   '/api/parties/{id}': {
     get: {
       tags: ['Parties'],
@@ -124,6 +137,33 @@ export const tablesPaths = {
         401: { $ref: '#/components/responses/Unauthorized' },
       },
     },
+    delete: {
+      tags: ['Parties'],
+      operationId: 'purgePartyTrash',
+      summary: "Purge the owner's party trash permanently",
+      description:
+        'Deletes every trashed party owned by the caller, its directory and its metadata, without waiting for the retention period. Foreign trash entries stay untouched.',
+      responses: {
+        200: jsonResponse('Party trash purged.', ref('SimpleSuccess')),
+        401: { $ref: '#/components/responses/Unauthorized' },
+      },
+    },
+  },
+  '/api/parties/trash/{id}': {
+    delete: {
+      tags: ['Parties'],
+      operationId: 'purgePartyTrashEntry',
+      summary: 'Purge one trashed party permanently',
+      description:
+        "Deletes the caller's trashed party entry immediately. A foreign, expired or already removed id answers 404.",
+      parameters: [paramRef('PartyId')],
+      responses: {
+        200: jsonResponse('Party trash entry purged.', ref('SimpleSuccess')),
+        400: { $ref: '#/components/responses/BadRequest' },
+        401: { $ref: '#/components/responses/Unauthorized' },
+        404: { $ref: '#/components/responses/NotFound' },
+      },
+    },
   },
   '/api/parties/trash/{id}/restore': {
     post: {
@@ -175,7 +215,7 @@ export const tablesPaths = {
       operationId: 'restoreParty',
       summary: 'Restore a party from the archive',
       description:
-        'Owner only. Clears `archivedAt` and the server-only `archivedBy`; grants, notes and invites stay intact and become writable again. The restore bumps `rev` like any write. Not the trash restore: a deleted party directory is restored by the operator.',
+        'Owner only. Clears `archivedAt` and the server-only `archivedBy`; grants, notes and invites stay intact and become writable again. The restore bumps `rev` like any write. Not the trash restore: a deleted party directory is restored by its owner with `POST /api/parties/trash/{id}/restore` while the entry is live.',
       parameters: [paramRef('PartyId')],
       responses: {
         200: jsonResponse('Party restored.', ref('PartyResponse')),

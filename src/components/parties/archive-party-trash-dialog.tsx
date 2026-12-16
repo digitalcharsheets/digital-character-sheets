@@ -52,7 +52,7 @@ export function ArchivePartyTrashDialog({
             onClick={() => target && void onConfirm(target)}
             data-testid="archive-table-trash-confirm"
           >
-            {t('common.archiveTableMoveToTrash')}
+            {t('common.moveToTrash')}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

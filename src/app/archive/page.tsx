@@ -1,7 +1,10 @@
 'use client';
 
+import { useState } from 'react';
+
 import { Loader2 } from 'lucide-react';
 
+import { ArchiveSection } from '@/components/archive/archive-section';
 import { AppFrame } from '@/components/layout/app-frame';
 import { PageHeader } from '@/components/layout/page-header';
 import { ArchivePartyTrashCard } from '@/components/parties/archive-party-trash-card';
@@ -10,15 +13,10 @@ import { ArchiveTablesPanel } from '@/components/parties/archive-tables-panel';
 import { useArchiveTables } from '@/components/parties/use-archive-tables';
 import { ArchiveCharacterPanel } from '@/components/sheets/archive/archive-character-panel';
 import { ArchiveClearDialog } from '@/components/sheets/archive/archive-clear-dialog';
+import type { Tab } from '@/components/sheets/archive/archive-model';
 import { ArchiveTabBar } from '@/components/sheets/archive/archive-tab-bar';
 import { useArchivePage } from '@/components/sheets/archive/use-archive-page';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { useTranslation } from '@/context/language-context';
 
 /**
@@ -26,21 +24,23 @@ import { useTranslation } from '@/context/language-context';
  * Три вкладки в порядке «Персонажи → Столы → Корзина»: «Персонажи» — листы,
  * убранные владельцем (хранятся бессрочно, пока не очистят), «Столы» —
  * архивные столы, «Корзина» — удалённые листы и столы (живут
- * TRASH_RETENTION_DAYS). Восстановление возвращает
- * лист или стол в активный список; очистка листов необратима и
- * подтверждается, а стол из архива удаляется в корзину отдельным действием.
+ * TRASH_RETENTION_DAYS). Восстановление возвращает лист или стол в активный
+ * список; очистка архива переносит записи в корзину, очистка корзины
+ * необратима и подтверждается. Стол из архива удаляется в корзину отдельным
+ * действием.
+ *
+ * Очистка общая для обеих систем: кнопка на вкладке «Корзина» чистит и листы,
+ * и столы, а кнопка на «Столах» — только архив владельца. Целевое состояние
+ * хранится здесь, потому что действие затрагивает оба хука.
  *
  * Активную вкладку задаёт `?tab=archive|trash|tables`, и это единственный
  * источник deep link: страница клиентская, поэтому query читается в эффекте
  * из `window.location`, а переключение синхронизирует адрес через
  * `history.replaceState` — без RSC-навигации ради одного флага.
- *
- * Архив листов и архивные столы приходят разными системами
- * (`useArchivePage` и `useArchiveTables`) и грузятся параллельно: вкладки не
- * должны ждать друг друга, а счётчики — появляться после переключения.
  */
 export default function ArchivePage() {
   const { t } = useTranslation();
+  const [clearTarget, setClearTarget] = useState<Tab | null>(null);
   const {
     tab,
     data,
@@ -48,14 +48,12 @@ export default function ArchivePage() {
     loading,
     error,
     busyId,
-    confirm,
     selectTab,
-    requestClear,
-    closeClear,
     restore,
     trash,
     purge,
-    clear,
+    clearArchive: clearCharacterArchive,
+    clearTrash: clearCharacterTrash,
   } = useArchivePage();
   const {
     parties,
@@ -71,7 +69,31 @@ export default function ArchivePage() {
     restoreParty,
     trashParty,
     restoreTrashParty,
+    purgeTrashParty,
+    clearArchive: clearTableArchive,
+    clearTrash: clearTableTrash,
   } = useArchiveTables();
+
+  const hasItems =
+    tab === 'archive'
+      ? items.length > 0
+      : tab === 'tables'
+        ? archivedParties.some((party) => party.role === 'gm')
+        : items.length > 0 || partyTrash.length > 0;
+
+  const clear = async (target: Tab) => {
+    try {
+      if (target === 'archive') {
+        await clearCharacterArchive();
+      } else if (target === 'tables') {
+        await clearTableArchive();
+      } else {
+        await Promise.all([clearCharacterTrash(), clearTableTrash()]);
+      }
+    } finally {
+      setClearTarget(null);
+    }
+  };
 
   return (
     <AppFrame width="wide" header={{}}>
@@ -87,9 +109,9 @@ export default function ArchivePage() {
           archiveCount={data?.archive.length ?? 0}
           tablesCount={archivedParties.length}
           trashCount={(data?.trash.length ?? 0) + partyTrash.length}
-          hasItems={items.length > 0}
+          hasItems={hasItems}
           onSelect={selectTab}
-          onClearRequest={requestClear}
+          onClearRequest={setClearTarget}
         />
 
         {error && (
@@ -119,45 +141,50 @@ export default function ArchivePage() {
             <Loader2 className="text-muted-foreground h-6 w-6 animate-spin" />
             <span className="sr-only">{t('common.loading')}</span>
           </div>
-        ) : items.length === 0 &&
-          !(tab === 'trash' && partyTrash.length > 0) ? (
-          <Card data-testid="archive-empty">
-            <CardHeader>
-              <CardTitle className="text-base">
-                {tab === 'archive'
-                  ? t('common.archiveEmpty')
-                  : t('common.trashEmpty')}
-              </CardTitle>
-              <CardDescription>
-                {tab === 'archive'
-                  ? t('common.archiveEmptyDesc')
-                  : t('common.trashEmptyDesc')}
-              </CardDescription>
-            </CardHeader>
-          </Card>
-        ) : (
+        ) : tab === 'archive' ? (
           <ArchiveCharacterPanel
-            tab={tab}
+            tab="archive"
             items={items}
             busyId={busyId}
             onRestore={restore}
             onTrash={trash}
             onPurge={purge}
           />
+        ) : items.length > 0 || partyTrash.length > 0 ? (
+          <>
+            {items.length > 0 && (
+              <ArchiveCharacterPanel
+                tab="trash"
+                items={items}
+                busyId={busyId}
+                onRestore={restore}
+                onTrash={trash}
+                onPurge={purge}
+              />
+            )}
+            {partyTrash.length > 0 && (
+              <ArchivePartyTrashCard
+                entries={partyTrash}
+                busyId={busyTrashPartyId}
+                onRestore={restoreTrashParty}
+                onPurge={purgeTrashParty}
+              />
+            )}
+          </>
+        ) : (
+          <ArchiveSection
+            testId="archive-empty"
+            title={t('common.trashEmpty')}
+            description={t('common.trashEmptyDesc')}
+          >
+            {null}
+          </ArchiveSection>
         )}
-
-        {tab === 'trash' && partyTrash.length > 0 ? (
-          <ArchivePartyTrashCard
-            entries={partyTrash}
-            busyId={busyTrashPartyId}
-            onRestore={restoreTrashParty}
-          />
-        ) : null}
       </div>
 
       <ArchiveClearDialog
-        target={confirm}
-        onClose={closeClear}
+        target={clearTarget}
+        onClose={() => setClearTarget(null)}
         onConfirm={clear}
       />
 

@@ -5,12 +5,13 @@ import { Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/context/language-context';
 
-import type { CharacterTab, Tab } from './archive-model';
+import type { Tab } from './archive-model';
 
 /**
  * Вкладки архива и кнопка очистки текущей вкладки. Счётчики приходят снаружи:
  * их складывают архив листов, архив столов и корзина столов, а компонент не
- * должен знать, откуда эти данные взялись.
+ * должен знать, откуда эти данные взялись. Кнопка видна на всех трёх
+ * вкладках — «Столы» чистит свой архив, «Корзина» убирает и листы, и столы.
  */
 export function ArchiveTabBar({
   tab,
@@ -28,7 +29,7 @@ export function ArchiveTabBar({
   /** На текущей вкладке есть что очищать. */
   hasItems: boolean;
   onSelect: (next: Tab) => void;
-  onClearRequest: (next: CharacterTab) => void;
+  onClearRequest: (next: Tab) => void;
 }) {
   const { t } = useTranslation();
 
@@ -70,18 +71,16 @@ export function ArchiveTabBar({
         </Button>
       </div>
 
-      {tab !== 'tables' && hasItems && (
+      {hasItems && (
         <Button
           type="button"
           variant="destructive"
           size="sm"
           onClick={() => onClearRequest(tab)}
-          data-testid={tab === 'archive' ? 'clear-archive' : 'clear-trash'}
+          data-testid={tab === 'trash' ? 'clear-trash' : 'clear-archive'}
         >
           <Trash2 className="mr-2 h-4 w-4" />
-          {tab === 'archive'
-            ? t('common.clearArchive')
-            : t('common.clearTrash')}
+          {tab === 'trash' ? t('common.clearTrash') : t('common.clearArchive')}
         </Button>
       )}
     </div>

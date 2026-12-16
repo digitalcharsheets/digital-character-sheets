@@ -376,11 +376,17 @@ state and a retry on a load error. A card shows the caller's role, the edition,
 the archive date and the member/character counts. The owner gets **Restore** and
 a separate **Move to trash** action with its own confirmation: the second one
 removes the table for everyone and keeps the directory in `.trash/parties` for
-14 days. The owner then sees the table in the **Trash** tab and can restore it
-until the entry expires; permanent cleanup is automatic/operator. A player gets
-**Open read-only** and the note that the GM restores the table; no management
-action is rendered. The tab also states the rule in words: an archive is not
-trash — it stays indefinitely, while the trash has a timer.
+14 days. The owner then sees the table in the **Trash** tab, can restore it
+until the entry expires, or purge it permanently (individually or with **Clear
+trash**, which clears sheets and tables together); the automatic 14-day cleanup
+remains the fallback. A player gets **Open read-only** and the note that the GM
+restores the table; no management action is rendered. The tab also states the
+rule in words: an archive is not trash — it stays indefinitely, while the trash
+has a timer. Like the character tabs, the archive and trash sections use the
+same shared card and section layout; the card shows role/edition/date and the
+same restore and destructive actions as the character cards. **Clear archive**
+on the Tables tab moves the owner's archived tables to the trash; archived
+tables where the caller is only a player stay in place.
 
 `/tables?archived=1` is a read-only deep-link view of the same list for users who
 bookmark it: cards, an empty state and a **Back to active tables** action, but no
@@ -410,8 +416,8 @@ card, the roster and the read-only sheet through a grant.
 Only the owner restores or deletes an archived table; both actions live on the
 "Tables" tab of [`/archive`](../src/app/archive/page.tsx). Restoring clears the
 mark and returns the screen to editing; deleting is a separate action that moves
-the directory to `.trash/parties` for 14 days; the owner restores it from the
-Trash tab while the entry is live — an archive is not trash. The
+the directory to `.trash/parties` for 14 days; the owner restores or purges it
+from the Trash tab while the entry is live — an archive is not trash. The
 table display endpoint (`/api/parties/<id>/display`) keeps the stored link
 record while a table is archived, but the public screen answers `404` until the
 table is restored; restoring brings the same link back (D39/D44).

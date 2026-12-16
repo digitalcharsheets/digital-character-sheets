@@ -28,7 +28,7 @@ export const ruCommon = {
   'common.archive': 'Архив',
   'common.archiveTitle': 'Архив',
   'common.archiveDescription':
-    'Убранные с глаз персонажи и столы. Восстановить можно в любой момент.',
+    'Убранные с глаз персонажи и столы. Из архива можно вернуть в любой момент, из корзины — пока не истёк срок хранения.',
   'common.archiveTabCharacters': 'Персонажи',
   'common.archiveTabTables': 'Столы',
   'common.archiveCharacter': 'В архив',
@@ -48,10 +48,10 @@ export const ruCommon = {
   'common.clearTrash': 'Очистить корзину',
   'common.clearArchiveConfirmTitle': 'Очистить архив?',
   'common.clearArchiveConfirmDesc':
-    'Все архивные листы будут перемещены в корзину на 14 дней; история сохранится.',
+    'Все ваши архивные записи будут перемещены в корзину на 14 дней; данные сохранятся.',
   'common.clearTrashConfirmTitle': 'Очистить корзину?',
   'common.clearTrashConfirmDesc':
-    'Все удалённые листы и их история будут удалены безвозвратно.',
+    'Все удалённые листы и столы вместе с историей будут удалены безвозвратно.',
   'common.clearArchiveFailed': 'Не удалось очистить архив.',
   'common.clearTrashFailed': 'Не удалось очистить корзину.',
   'common.trashFailed': 'Не удалось переместить персонажа в корзину.',
@@ -63,25 +63,33 @@ export const ruCommon = {
   'common.characterRestored': 'Персонаж восстановлен',
   'common.trashTablesTitle': 'Столы в корзине',
   'common.trashTablesDesc':
-    'Только владелец. Восстановите стол, пока не истёк срок хранения.',
-  'common.trashHint':
-    'Удалённые персонажи и столы хранятся 14 дней, затем удаляются автоматически.',
+    'Только владелец. Вернуть или удалить навсегда можно, пока не истёк срок хранения.',
+  'common.trashCharactersTitle': 'Персонажи в корзине',
+  'common.trashCharactersDesc':
+    'Хранятся 14 дней, затем удаляются автоматически. Вернуть или удалить навсегда можно, пока не истёк срок.',
+  'common.archiveCharactersTitle': 'Персонажи в архиве',
+  'common.archiveCharactersDesc':
+    'Бессрочно. Лист скрыт с главной, пока вы не восстановите его.',
+  'common.archiveBadge': 'В архиве',
+  'common.trashBadge': 'В корзине',
+  'common.moveToTrash': 'Удалить в корзину',
+  'common.tablePurged': 'Стол удалён навсегда',
   'common.archiveTablesTitle': 'Столы в архиве',
   'common.archiveTablesDesc':
     'Бессрочно. Игроки видят стол только для чтения, пока мастер не восстановит его.',
   'common.archiveTablesEmpty': 'В архиве нет столов',
   'common.archiveTablesEmptyDesc': 'Сюда попадают столы, убранные мастером.',
   'common.archiveTablesLoadError': 'Не удалось загрузить архивные столы.',
-  'common.archiveTablesNoteLead': 'Архив — не корзина.',
-  'common.archiveTablesNoteText':
-    'В архиве стол лежит бессрочно, в корзину он попадает только после удаления и хранится 14 дней. Корзину чистит оператор, архив — вы сами.',
-  'common.archiveTableRestore': 'Восстановить',
+  'common.archiveNoteLead': 'Архив — не корзина.',
+  'common.archiveNoteText':
+    'В архиве {subject} лежит бессрочно, в корзину попадает только после удаления и хранится 14 дней. Очистить архив и корзину можно самим; очистка корзины безвозвратна.',
+  'common.archiveNoteSubjectSheet': 'лист',
+  'common.archiveNoteSubjectTable': 'стол',
   'common.archiveTableRestored': 'Стол восстановлен',
   'common.archiveTableRestoreFailed': 'Не удалось восстановить стол.',
-  'common.archiveTableMoveToTrash': 'Удалить в корзину',
   'common.archiveTableDeleteTitle': 'Удалить стол в корзину?',
   'common.archiveTableDeleteDesc':
-    'Стол будет удалён для всех и пролежит в корзине 14 дней. Восстановить его оттуда может только оператор.',
+    'Стол будет удалён для всех и пролежит в корзине 14 дней. Восстановить его оттуда можно, пока не истёк срок.',
   'common.archiveTableDeleted': 'Стол удалён в корзину',
   'common.archiveTableDeleteFailed': 'Не удалось переместить стол в корзину.',
   'common.archiveTableOpenReadOnly': 'Открыть только чтение',

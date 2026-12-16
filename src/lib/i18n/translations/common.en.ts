@@ -28,7 +28,7 @@ export const enCommon = {
   'common.archive': 'Archive',
   'common.archiveTitle': 'Archive',
   'common.archiveDescription':
-    'Hidden characters and tables. You can restore them at any time.',
+    'Characters and tables hidden from view. Restore them from the archive at any time, or from the trash while the retention period lasts.',
   'common.archiveTabCharacters': 'Characters',
   'common.archiveTabTables': 'Tables',
   'common.archiveCharacter': 'Move to archive',
@@ -49,10 +49,10 @@ export const enCommon = {
   'common.clearTrash': 'Clear trash',
   'common.clearArchiveConfirmTitle': 'Clear the archive?',
   'common.clearArchiveConfirmDesc':
-    'All archived sheets will be moved to the trash for 14 days; their history is kept.',
+    'All your archive entries will be moved to the trash for 14 days; their data is kept.',
   'common.clearTrashConfirmTitle': 'Clear the trash?',
   'common.clearTrashConfirmDesc':
-    'All deleted sheets and their history will be deleted permanently.',
+    'All deleted sheets and tables will be deleted permanently together with their history.',
   'common.clearArchiveFailed': 'Failed to clear the archive.',
   'common.clearTrashFailed': 'Failed to clear the trash.',
   'common.trashFailed': 'Could not move the character to the trash.',
@@ -64,25 +64,33 @@ export const enCommon = {
   'common.characterRestored': 'Character restored',
   'common.trashTablesTitle': 'Tables in trash',
   'common.trashTablesDesc':
-    'Owner-only. Restore the table before the retention period ends.',
-  'common.trashHint':
-    'Deleted characters and tables are kept for 14 days, then removed automatically.',
+    'Owner-only. Restore or delete permanently while the retention period lasts.',
+  'common.trashCharactersTitle': 'Characters in trash',
+  'common.trashCharactersDesc':
+    'Kept for 14 days, then removed automatically. Restore or delete permanently while the entry is still alive.',
+  'common.archiveCharactersTitle': 'Characters in archive',
+  'common.archiveCharactersDesc':
+    'Indefinitely. A sheet stays hidden from the dashboard until you restore it.',
+  'common.archiveBadge': 'Archived',
+  'common.trashBadge': 'In trash',
+  'common.moveToTrash': 'Move to trash',
+  'common.tablePurged': 'Table deleted permanently',
   'common.archiveTablesTitle': 'Archived tables',
   'common.archiveTablesDesc':
     'Indefinitely. Players see a table read-only until the GM restores it.',
   'common.archiveTablesEmpty': 'No archived tables',
   'common.archiveTablesEmptyDesc': 'Tables you archive appear here.',
   'common.archiveTablesLoadError': 'Could not load archived tables.',
-  'common.archiveTablesNoteLead': 'Archive is not trash.',
-  'common.archiveTablesNoteText':
-    'An archived table stays here indefinitely; it goes to trash only after deletion and is kept for 14 days. The operator clears trash, you clear the archive.',
-  'common.archiveTableRestore': 'Restore',
+  'common.archiveNoteLead': 'Archive is not trash.',
+  'common.archiveNoteText':
+    'In the archive, {subject} stays indefinitely; it goes to the trash only after deletion and is kept for 14 days. You can clear both the archive and the trash yourself; clearing the trash is permanent.',
+  'common.archiveNoteSubjectSheet': 'a sheet',
+  'common.archiveNoteSubjectTable': 'a table',
   'common.archiveTableRestored': 'Table restored',
   'common.archiveTableRestoreFailed': 'Could not restore the table.',
-  'common.archiveTableMoveToTrash': 'Move to trash',
   'common.archiveTableDeleteTitle': 'Move the table to trash?',
   'common.archiveTableDeleteDesc':
-    'The table will be deleted for everyone and kept in the trash for 14 days. Only the operator can restore it from there.',
+    'The table will be deleted for everyone and kept in the trash for 14 days. It can be restored from there while the entry is still alive.',
   'common.archiveTableDeleted': 'Table moved to trash',
   'common.archiveTableDeleteFailed': 'Could not move the table to the trash.',
   'common.archiveTableOpenReadOnly': 'Open read-only',

@@ -972,7 +972,7 @@ article baseline even when no component code changed:
 | `character-order.spec.ts` | Drag-and-drop card order with the keyboard, `PUT /api/characters/order`, persistence after reload; restores the original order afterwards |
 | `a11y-touch.spec.ts` | Touch target sizes of the compact shell, the `/connect` address link/home button and sheets below 768 px |
 | `admin-mail.spec.ts` | `/admin/mail`: settings, queue and delivery states |
-| `archive.spec.ts` | `/archive`: archived sheets, restore and delete; the **Tables** tab (owner and player cards, tab counts, restore, move to trash, `?tab=` deep links) and the read-only `/tables?archived=1` view |
+| `archive.spec.ts` | `/archive`: archived sheets, restore, delete and trash purge; the **Tables** tab (owner and player cards, tab counts, restore, move to trash, clear archive, clear trash, `?tab=` deep links) and the read-only `/tables?archived=1` view |
 | `table-archive.spec.ts` | owner archives an active table from `/tables` through the confirmation and restores it from `/archive` (end-to-end); the archived table screen is read-only with the banner and no invite action, desktop and mobile |
 | `docs.spec.ts` | Public `/docs`: the root map, one long article (`/docs/architecture`) with sidebar, table of contents, code blocks and its own scroll container, and the `docs-back-to-top` button. The four PNG baselines (`docs-en.png`, `docs-architecture-en.png` in desktop and mobile) are rendered from `docs/*.md`, so a documentation edit can change them — update them in a separate `test(visual)` commit (see *Docs baselines* below) |
 | `email.spec.ts` | Email sign-in, verification and the second-factor screen |

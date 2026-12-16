@@ -91,11 +91,18 @@ provides.
 
 The same attribute has a muted mode for the archive:
 `data-card-surface="muted"` paints the card with `--muted`, so an archived
-table does not look like a working one. The archive tab of `/archive` and the
-read-only `/tables?archived=1` list opt in; the colour still comes from the
-theme, and the component takes the mode as a prop instead of hard-coding a
-colour. There is no muted dialog: a modal is either the default surface or it
-does not exist.
+table does not look like a working one. Archive and trash cards on `/archive`
+(shared by sheets and tables) and the read-only `/tables?archived=1` list opt
+in; the colour still comes from the theme, and the component takes the mode as
+a prop instead of hard-coding a colour. There is no muted dialog: a modal is
+either the default surface or it does not exist.
+
+`CharacterCard` and `PartyCard` are compositions of the shared `EntityCard`
+shell (`src/components/entity-card.tsx`): the frame, surface, accent,
+drag-handle, corner action, overlay link and the badge/title/description/footer
+slots live there, while each card keeps its own role, edition, counts and
+actions. Archive and trash entries use the same shell with `surface="muted"`,
+so the card layout is not re-implemented per list.
 
 ## Status families
 

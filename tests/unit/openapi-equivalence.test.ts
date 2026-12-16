@@ -37,9 +37,11 @@ describe('openapi: документ не изменился после split п�
     const hash = documentHash(openApiDocument);
     // Хэш обновлён вместе с намеренными изменениями контракта: сцена v5 и
     // порталы (`ScenePortal`, `portals` в SceneView/PATCH), API 1.8.0;
-    // 1.9.0 — `view` в DisplayPayload и /display-view.
+    // 1.9.0 — `view` в DisplayPayload и /display-view; очистка архива и
+    // корзины столов владельцем (`/api/parties/archive`, `DELETE
+    // /api/parties/trash` и `/api/parties/trash/{id}`).
     expect(hash).toBe(
-      '3bd1df1867def8f2b759ce521a201482cd8f6f89b80065ffb4c21a8a03254f96',
+      '31c2b07e09aa49b8a767fc95cbba0cfd62e4abdae49873b28f5d3df65eee5296',
     );
   });
 });

@@ -13,7 +13,7 @@ import { createPartyTrashMeta } from '@/lib/trash';
 
 import { getPartyForMember, requireGm } from './access';
 import { parsePartySettings, PartyValidationError } from './record';
-import { PartyStoreError, updateParty } from './store';
+import { listPartyRecords, PartyStoreError, updateParty } from './store';
 import type { PartyView } from './types';
 import { toPartyView } from './views';
 
@@ -26,8 +26,8 @@ import { toPartyView } from './views';
  *
  * Удаление — не `rm -rf`: каталог уезжает в `<data-dir>/.trash/parties/
  * <id>-<ts>/` с `meta.json` на 14 дней, как корзина аккаунтов и листов.
- * Восстановление — операторское (P3); участники теряют доступ сразу, потому
- * что каталога в `data/parties` больше нет.
+ * Владелец восстанавливает стол из корзины сам, пока не истёк срок; участники
+ * теряют доступ сразу, потому что каталога в `data/parties` больше нет.
  */
 
 export interface PartyDetailsInput {
@@ -285,71 +285,98 @@ function trashTarget(partyId: string, stamp: string): string {
 }
 
 /**
- * Удалить стол в корзину. Owner-only; участники и инвайты исчезают вместе с
- * каталогом. `deletedAt` возвращается, чтобы API показал срок восстановления.
+ * Общая часть удаления для одиночного DELETE и очистки архива: вызывающий уже
+ * держит глобальный лок, поэтому перенос каталога и метаданных не гоняется с
+ * восстановлением и очисткой корзины.
  */
+async function deletePartyUnderLock(
+  partyId: string,
+  actorUid: string,
+): Promise<DeletePartyOutcome> {
+  const membership = await getPartyForMember(partyId, actorUid);
+  if (!membership) {
+    return {
+      ok: false,
+      status: 404,
+      reason: 'not_found',
+      error: 'Party not found.',
+    };
+  }
+  if (!requireGm(membership.party, actorUid)) {
+    return {
+      ok: false,
+      status: 403,
+      reason: 'gm_required',
+      error: 'Only the owner can delete the party.',
+    };
+  }
+
+  const dir = getPartyDir(partyId);
+  const file = getPartyFile(partyId);
+  if (!dir || !file) {
+    return {
+      ok: false,
+      status: 404,
+      reason: 'not_found',
+      error: 'Party not found.',
+    };
+  }
+
+  const now = new Date();
+  const deletedAt = now.toISOString();
+  const stamp = deletedAt.replace(/[:.]/g, '-');
+
+  // movePath создаёт каталог назначения и EXDEV-безопасен; EEXIST/ENOTEMPTY
+  // пробрасываются, поэтому при совпадении имени берём новый суффикс.
+  let target = trashTarget(partyId, stamp);
+  try {
+    await movePath(dir, target);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException)?.code;
+    if (code !== 'EEXIST' && code !== 'ENOTEMPTY') throw error;
+    target = trashTarget(
+      partyId,
+      `${stamp}-${Math.random().toString(36).slice(2, 6)}`,
+    );
+    await movePath(dir, target);
+  }
+  invalidateCachedFile(file);
+
+  // Метаданные общие с очисткой корзины: форма метки и срок хранения живут
+  // в одном месте, иначе партия могла бы пережить собственный expiresAt.
+  const meta = createPartyTrashMeta(partyId, {
+    now: now.getTime(),
+    name: membership.party.name,
+    ownerUid: membership.party.ownerUid,
+  });
+  await writeJsonAtomic(path.join(target, 'meta.json'), meta);
+  return { ok: true, deletedAt: meta.deletedAt };
+}
+
+/** Удалить стол в корзину. Owner-only; участники и инвайты исчезают вместе с
+ * каталогом. `deletedAt` возвращается, чтобы API показал срок восстановления. */
 export async function deleteParty(
   partyId: string,
   actorUid: string,
 ): Promise<DeletePartyOutcome> {
+  return withDataLock(() => deletePartyUnderLock(partyId, actorUid));
+}
+
+/**
+ * Очистить архив владельца: каждый его архивный стол уезжает в корзину на
+ * общий срок. Чужие столы и активные столы не трогаем — архив многопользова-
+ * тельский, а «очистить архив» относится к тому, чем человек владеет.
+ */
+export async function trashArchivedParties(actorUid: string): Promise<number> {
   return withDataLock(async () => {
-    const membership = await getPartyForMember(partyId, actorUid);
-    if (!membership) {
-      return {
-        ok: false,
-        status: 404,
-        reason: 'not_found',
-        error: 'Party not found.',
-      };
+    const archived = (await listPartyRecords()).filter(
+      (party) => party.ownerUid === actorUid && party.archivedAt,
+    );
+    let removed = 0;
+    for (const party of archived) {
+      const outcome = await deletePartyUnderLock(party.id, actorUid);
+      if (outcome.ok) removed += 1;
     }
-    if (!requireGm(membership.party, actorUid)) {
-      return {
-        ok: false,
-        status: 403,
-        reason: 'gm_required',
-        error: 'Only the owner can delete the party.',
-      };
-    }
-
-    const dir = getPartyDir(partyId);
-    const file = getPartyFile(partyId);
-    if (!dir || !file) {
-      return {
-        ok: false,
-        status: 404,
-        reason: 'not_found',
-        error: 'Party not found.',
-      };
-    }
-
-    const now = new Date();
-    const deletedAt = now.toISOString();
-    const stamp = deletedAt.replace(/[:.]/g, '-');
-
-    // movePath создаёт каталог назначения и EXDEV-безопасен; EEXIST/ENOTEMPTY
-    // пробрасываются, поэтому при совпадении имени берём новый суффикс.
-    let target = trashTarget(partyId, stamp);
-    try {
-      await movePath(dir, target);
-    } catch (error) {
-      const code = (error as NodeJS.ErrnoException)?.code;
-      if (code !== 'EEXIST' && code !== 'ENOTEMPTY') throw error;
-      target = trashTarget(
-        partyId,
-        `${stamp}-${Math.random().toString(36).slice(2, 6)}`,
-      );
-      await movePath(dir, target);
-    }
-    invalidateCachedFile(file);
-
-    // Метаданные общие с очисткой корзины: форма метки и срок хранения живут
-    // в одном месте, иначе партия могла бы пережить собственный expiresAt.
-    const meta = createPartyTrashMeta(partyId, {
-      now: now.getTime(),
-      name: membership.party.name,
-      ownerUid: membership.party.ownerUid,
-    });
-    await writeJsonAtomic(path.join(target, 'meta.json'), meta);
-    return { ok: true, deletedAt: meta.deletedAt };
+    return removed;
   });
 }

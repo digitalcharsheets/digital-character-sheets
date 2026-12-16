@@ -49,6 +49,7 @@ test.describe('архив и корзина', () => {
       await prepare(context);
       const account = await registerAccount(page, 'archive', 'archive');
       const { archivedId, deletedId } = await seedArchive(page);
+      await createTrashedParty(page, 'Trashed Table');
 
       await signInViaUI(page, account);
       await openApp(page, '/archive');
@@ -97,6 +98,106 @@ test.describe('архив и корзина', () => {
     },
   );
 
+  test(
+    'очистка архива столов уводит их в корзину',
+    { tag: ['@fast', '@desktop'] },
+    async ({ page, context }) => {
+      await prepare(context);
+      const account = await registerAccount(
+        page,
+        'archive-clear',
+        'archive-clear',
+      );
+      const partyId = await createArchivedParty(page, 'Clear Archive');
+      await signInViaUI(page, account);
+      await openApp(page, '/archive?tab=tables');
+
+      await expect(page.getByTestId(`archive-table-${partyId}`)).toBeVisible();
+      await page.getByTestId('clear-archive').click();
+      const dialog = page.getByRole('alertdialog');
+      await expect(dialog).toBeVisible();
+      await dialog.getByTestId('confirm-clear').click();
+
+      await expect(page.getByTestId(`archive-table-${partyId}`)).toHaveCount(0);
+      await expect(page.getByTestId('tables-tab')).toContainText('(0)');
+      await page.getByTestId('trash-tab').click();
+      await expect(
+        page.getByTestId(`archive-party-trash-${partyId}`),
+      ).toBeVisible();
+    },
+  );
+
+  test(
+    'окончательное удаление стола из корзины',
+    { tag: ['@fast', '@desktop'] },
+    async ({ page, context }) => {
+      await prepare(context);
+      const account = await registerAccount(
+        page,
+        'archive-purge',
+        'archive-purge',
+      );
+      const partyId = await createArchivedParty(page, 'Purge Me');
+      const deleted = await page.request.delete(
+        `/api/parties/${encodeURIComponent(partyId)}`,
+      );
+      expect(deleted.status(), 'перенос стола в корзину').toBe(200);
+
+      await signInViaUI(page, account);
+      await openApp(page, '/archive?tab=trash');
+
+      const card = page.getByTestId(`archive-party-trash-${partyId}`);
+      await expect(card).toBeVisible();
+      await page.getByTestId(`archive-party-trash-purge-${partyId}`).click();
+      await expect(card).toHaveCount(0);
+      const trash = await page.request.get('/api/parties/trash');
+      expect(((await trash.json()) as { parties: unknown[] }).parties).toEqual(
+        [],
+      );
+    },
+  );
+
+  test(
+    'очистка корзины убирает листы и столы вместе',
+    { tag: ['@fast', '@desktop'] },
+    async ({ page, context }) => {
+      await prepare(context);
+      const account = await registerAccount(
+        page,
+        'archive-clear-trash',
+        'archive-clear-trash',
+      );
+      const { deletedId } = await seedArchive(page);
+      const partyId = await createArchivedParty(page, 'Trash Together');
+      const deletedParty = await page.request.delete(
+        `/api/parties/${encodeURIComponent(partyId)}`,
+      );
+      expect(deletedParty.status(), 'перенос стола в корзину').toBe(200);
+
+      await signInViaUI(page, account);
+      await openApp(page, '/archive?tab=trash');
+      await expect(page.getByTestId(`archive-item-${deletedId}`)).toBeVisible();
+      await expect(
+        page.getByTestId(`archive-party-trash-${partyId}`),
+      ).toBeVisible();
+      await expect(page.getByTestId('trash-tab')).toContainText('(2)');
+
+      await page.getByTestId('clear-trash').click();
+      const dialog = page.getByRole('alertdialog');
+      await expect(dialog).toBeVisible();
+      await dialog.getByTestId('confirm-clear').click();
+
+      await expect(page.getByTestId(`archive-item-${deletedId}`)).toHaveCount(
+        0,
+      );
+      await expect(
+        page.getByTestId(`archive-party-trash-${partyId}`),
+      ).toHaveCount(0);
+      await expect(page.getByTestId('trash-tab')).toContainText('(0)');
+      await expect(page.getByTestId('archive-empty')).toBeVisible();
+    },
+  );
+
   test('mobile: архив (en)', { tag: '@mobile' }, async ({ page, context }) => {
     await prepare(context);
     const account = await registerAccount(
@@ -134,6 +235,19 @@ async function createArchivedParty(
     `/api/parties/${encodeURIComponent(partyId)}/archive`,
   );
   expect(archived.status(), 'перенос стола в архив').toBe(200);
+  return partyId;
+}
+
+/** Стол сразу в корзине: нужен для снимка, где рядом лист и стол. */
+async function createTrashedParty(
+  page: import('@playwright/test').Page,
+  name: string,
+): Promise<string> {
+  const partyId = await createArchivedParty(page, name);
+  const deleted = await page.request.delete(
+    `/api/parties/${encodeURIComponent(partyId)}`,
+  );
+  expect(deleted.status(), 'перенос стола в корзину').toBe(200);
   return partyId;
 }
 

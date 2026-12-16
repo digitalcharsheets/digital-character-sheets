@@ -1,7 +1,11 @@
 import { NextResponse } from 'next/server';
 
 import { NO_STORE, unauthorized } from '@/lib/api/respond';
-import { listTrashedParties, PARTY_TRASH_RETENTION_DAYS } from '@/lib/parties';
+import {
+  listTrashedParties,
+  PARTY_TRASH_RETENTION_DAYS,
+  purgeTrashedParties,
+} from '@/lib/parties';
 import { getSessionUid } from '@/lib/session';
 
 /**
@@ -22,4 +26,17 @@ export async function GET(request: Request) {
     },
     { headers: NO_STORE },
   );
+}
+
+/**
+ * Очистить корзину столов владельца навсегда, не дожидаясь срока хранения.
+ * Удаляются только записи с его `ownerUid`; таблица «Корзина» очищает этим
+ * же действием и листы, и столы.
+ */
+export async function DELETE(request: Request) {
+  const uid = await getSessionUid(request);
+  if (!uid) return unauthorized();
+
+  const removed = await purgeTrashedParties(uid);
+  return NextResponse.json({ success: true, removed }, { headers: NO_STORE });
 }

@@ -13,14 +13,13 @@ import {
   tabUrl,
   type ArchiveEntry,
   type ArchiveResponse,
-  type CharacterTab,
   type Tab,
 } from './archive-model';
 
 /**
  * ─── LANDMARK: ARCHIVE PAGE STATE ───────────────────────────────────────────
- * Состояние листов на странице архива: загрузка архива и корзины, действия
- * восстановления/удаления и подтверждения. Вынесено из страницы целиком,
+ * Состояние листов на странице архива: загрузка архива и корзины и действия
+ * восстановления/удаления. Вынесено из страницы целиком,
  * чтобы разметка осталась в компонентах, а состояние было одно: иначе
  * счётчики вкладок и списки расходятся.
  *
@@ -36,14 +35,12 @@ export interface ArchivePageState {
   /** Листы текущей вкладки: архив или корзина. */
   items: ArchiveEntry[];
   busyId: string | null;
-  confirm: CharacterTab | null;
   selectTab: (next: Tab) => void;
-  requestClear: (next: CharacterTab) => void;
-  closeClear: () => void;
   restore: (entry: ArchiveEntry) => Promise<void>;
   trash: (entry: ArchiveEntry) => Promise<void>;
   purge: (entry: ArchiveEntry) => Promise<void>;
-  clear: (which: CharacterTab) => Promise<void>;
+  clearArchive: () => Promise<void>;
+  clearTrash: () => Promise<void>;
 }
 
 export function useArchivePage(): ArchivePageState {
@@ -57,7 +54,6 @@ export function useArchivePage(): ArchivePageState {
   const [error, setError] = useState('');
   const [tab, setTab] = useState<Tab>('archive');
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [confirm, setConfirm] = useState<CharacterTab | null>(null);
 
   useEffect(() => {
     setTab(parseTab(new URLSearchParams(window.location.search).get('tab')));
@@ -202,14 +198,11 @@ export function useArchivePage(): ArchivePageState {
     }
   };
 
-  const clear = async (which: CharacterTab) => {
+  const clearArchive = async () => {
     try {
-      const response = await fetch(
-        which === 'archive'
-          ? '/api/characters/archive'
-          : '/api/characters/trash',
-        { method: 'DELETE' },
-      );
+      const response = await fetch('/api/characters/archive', {
+        method: 'DELETE',
+      });
       if (!response.ok) throw new Error(`clear_failed_${response.status}`);
       // Архив переезжает в корзину, поэтому перечитываем обе вкладки:
       // счётчики и срок 14 дней должны появиться без перезагрузки.
@@ -221,25 +214,30 @@ export function useArchivePage(): ArchivePageState {
         return;
       }
       setData((previous) =>
-        previous
-          ? {
-              ...previous,
-              archive: which === 'archive' ? [] : previous.archive,
-              trash: which === 'trash' ? [] : previous.trash,
-            }
-          : previous,
+        previous ? { ...previous, archive: [] } : previous,
       );
     } catch {
       toast({
         variant: 'destructive',
         title: t('common.error'),
-        description:
-          which === 'archive'
-            ? t('common.clearArchiveFailed')
-            : t('common.clearTrashFailed'),
+        description: t('common.clearArchiveFailed'),
       });
-    } finally {
-      setConfirm(null);
+    }
+  };
+
+  const clearTrash = async () => {
+    try {
+      const response = await fetch('/api/characters/trash', {
+        method: 'DELETE',
+      });
+      if (!response.ok) throw new Error(`clear_failed_${response.status}`);
+      setData((previous) => (previous ? { ...previous, trash: [] } : previous));
+    } catch {
+      toast({
+        variant: 'destructive',
+        title: t('common.error'),
+        description: t('common.clearTrashFailed'),
+      });
     }
   };
 
@@ -250,13 +248,11 @@ export function useArchivePage(): ArchivePageState {
     error,
     items,
     busyId,
-    confirm,
     selectTab,
-    requestClear: (next) => setConfirm(next),
-    closeClear: () => setConfirm(null),
     restore,
     trash,
     purge,
-    clear,
+    clearArchive,
+    clearTrash,
   };
 }

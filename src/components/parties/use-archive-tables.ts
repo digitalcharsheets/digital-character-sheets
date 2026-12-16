@@ -31,6 +31,9 @@ export interface ArchiveTablesState {
   restoreParty: (party: PartyView) => Promise<void>;
   trashParty: (party: PartyView) => Promise<void>;
   restoreTrashParty: (entry: PartyTrashEntry) => Promise<void>;
+  purgeTrashParty: (entry: PartyTrashEntry) => Promise<void>;
+  clearArchive: () => Promise<void>;
+  clearTrash: () => Promise<void>;
   refreshTrash: () => Promise<void>;
 }
 
@@ -155,6 +158,69 @@ export function useArchiveTables(): ArchiveTablesState {
     }
   };
 
+  const purgeTrashParty = async (entry: PartyTrashEntry) => {
+    if (busyTrashPartyId) return;
+    setBusyTrashPartyId(entry.partyId);
+    try {
+      const response = await fetch(
+        `/api/parties/trash/${encodeURIComponent(entry.partyId)}`,
+        { method: 'DELETE' },
+      );
+      if (!response.ok) throw new Error(`party_purge_${response.status}`);
+      setPartyTrash((previous) =>
+        previous.filter((item) => item.partyId !== entry.partyId),
+      );
+      toast({ title: t('common.tablePurged'), description: entry.name });
+    } catch {
+      toast({
+        variant: 'destructive',
+        title: t('common.error'),
+        description: t('common.clearTrashFailed'),
+      });
+    } finally {
+      setBusyTrashPartyId(null);
+    }
+  };
+
+  const clearArchive = async () => {
+    // Убираем только свои архивные столы: вкладка показывает и чужие, но
+    // сервер очистит лишь те, где человек владелец.
+    const ownedIds = archivedParties
+      .filter((party) => party.role === 'gm')
+      .map((party) => party.id);
+    try {
+      const response = await fetch('/api/parties/archive', {
+        method: 'DELETE',
+      });
+      if (!response.ok)
+        throw new Error(`party_archive_clear_${response.status}`);
+      setRemovedPartyIds((previous) => [
+        ...new Set([...previous, ...ownedIds]),
+      ]);
+      await readTrash();
+    } catch {
+      toast({
+        variant: 'destructive',
+        title: t('common.error'),
+        description: t('common.clearArchiveFailed'),
+      });
+    }
+  };
+
+  const clearTrash = async () => {
+    try {
+      const response = await fetch('/api/parties/trash', { method: 'DELETE' });
+      if (!response.ok) throw new Error(`party_trash_clear_${response.status}`);
+      setPartyTrash([]);
+    } catch {
+      toast({
+        variant: 'destructive',
+        title: t('common.error'),
+        description: t('common.clearTrashFailed'),
+      });
+    }
+  };
+
   // Корзина грузится параллельно с листами: вкладки не должны ждать друг
   // друга, а сбой столов не ломает вкладку листов.
   useEffect(() => {
@@ -191,6 +257,9 @@ export function useArchiveTables(): ArchiveTablesState {
     restoreParty,
     trashParty,
     restoreTrashParty,
+    purgeTrashParty,
+    clearArchive,
+    clearTrash,
     refreshTrash: readTrash,
   };
 }

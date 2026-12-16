@@ -26,6 +26,7 @@ export function DeleteCharacterDialog({
   onDelete,
   size = 'icon',
   triggerVariant = 'destructive',
+  triggerLabel,
 }: {
   name: string;
   onDelete: () => void;
@@ -33,9 +34,15 @@ export function DeleteCharacterDialog({
    * Размер иконки-триггера. Карточка сама решает, плотная она или тач-цель;
    * диалог не угадывает это по булеву флагу.
    */
-  size?: 'icon' | 'dense-icon' | 'touch-icon';
+  size?: 'icon' | 'dense-icon' | 'touch-icon' | 'sm';
   /** В архиве хватает тихой иконки: красная заливка слишком акцентна. */
-  triggerVariant?: 'destructive' | 'ghost';
+  triggerVariant?: 'destructive' | 'ghost' | 'outline';
+  /**
+   * Текстовая подпись вместо иконки. В архиве действие «Удалить в корзину»
+   * должно читаться как у столов, хотя на карточке листа остаётся той же
+   * триггер-кнопкой с подтверждением.
+   */
+  triggerLabel?: string;
 }) {
   const { t } = useTranslation();
 
@@ -49,11 +56,14 @@ export function DeleteCharacterDialog({
             'shrink-0',
             triggerVariant === 'ghost' && 'text-destructive-soft-foreground',
           )}
-          title={t('common.delete')}
-          aria-label={t('common.delete')}
+          title={triggerLabel ?? t('common.delete')}
+          aria-label={triggerLabel ?? t('common.delete')}
           data-testid="delete-character"
         >
-          <Trash2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+          <Trash2
+            className={cn('h-3.5 w-3.5 sm:h-4 sm:w-4', triggerLabel && 'mr-2')}
+          />
+          {triggerLabel}
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent

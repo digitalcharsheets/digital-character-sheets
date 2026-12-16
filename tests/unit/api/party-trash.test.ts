@@ -5,7 +5,11 @@ import {
   GET as partyGet,
 } from '@/app/api/parties/[id]/route';
 import { POST as trashRestore } from '@/app/api/parties/trash/[id]/restore/route';
-import { GET as trashGet } from '@/app/api/parties/trash/route';
+import { DELETE as trashPurgeEntry } from '@/app/api/parties/trash/[id]/route';
+import {
+  DELETE as trashDelete,
+  GET as trashGet,
+} from '@/app/api/parties/trash/route';
 import { createParty, PARTY_LIMITS, type PartyRecordV1 } from '@/lib/parties';
 
 import { removeDir, useTempDataDir } from '@tests/support';
@@ -172,5 +176,68 @@ describe('квоты при восстановлении из корзины', (
     expect(await restored.json()).toMatchObject({
       reason: 'party_limit',
     });
+  });
+});
+
+describe('очистка корзины столов', () => {
+  it('одиночное удаление убирает только запись владельца', async () => {
+    const { gm, player, party } = await seed();
+    expect((await trash(party.id, gm.uid)).status).toBe(200);
+
+    // Игрок не владелец: чужую запись он не видит и удалить не может.
+    const foreign = await trashPurgeEntry(
+      req(`${API}/trash/${party.id}`, 'DELETE', cookieFor(player.uid)),
+      paramsFor(party.id),
+    );
+    expect(foreign.status).toBe(404);
+
+    const purged = await trashPurgeEntry(
+      req(`${API}/trash/${party.id}`, 'DELETE', cookieFor(gm.uid)),
+      paramsFor(party.id),
+    );
+    expect(purged.status).toBe(200);
+    expect(await purged.json()).toMatchObject({ success: true, removed: true });
+
+    const again = await trashPurgeEntry(
+      req(`${API}/trash/${party.id}`, 'DELETE', cookieFor(gm.uid)),
+      paramsFor(party.id),
+    );
+    expect(again.status).toBe(404);
+    const list = await trashGet(req(`${API}/trash`, 'GET', cookieFor(gm.uid)));
+    expect((await list.json()).parties).toHaveLength(0);
+  });
+
+  it('очищает всю корзину владельца, не задевая чужие записи', async () => {
+    const first = await seed();
+    expect((await trash(first.party.id, first.gm.uid)).status).toBe(200);
+
+    const secondGm = await register('trash-owner-two');
+    const secondParty = await createParty({
+      name: 'Чужая корзина',
+      systemId: SYSTEM,
+      ownerUid: secondGm.uid,
+      ownerDisplayName: 'Second GM',
+    });
+    expect((await trash(secondParty.id, secondGm.uid)).status).toBe(200);
+
+    const cleared = await trashDelete(
+      req(`${API}/trash`, 'DELETE', cookieFor(first.gm.uid)),
+    );
+    expect(cleared.status).toBe(200);
+    expect(await cleared.json()).toMatchObject({ success: true, removed: 1 });
+
+    const owned = await trashGet(
+      req(`${API}/trash`, 'GET', cookieFor(first.gm.uid)),
+    );
+    expect((await owned.json()).parties).toHaveLength(0);
+    const foreign = await trashGet(
+      req(`${API}/trash`, 'GET', cookieFor(secondGm.uid)),
+    );
+    expect((await foreign.json()).parties).toHaveLength(1);
+  });
+
+  it('анонимная очистка получает 401', async () => {
+    const response = await trashDelete(req(`${API}/trash`, 'DELETE'));
+    expect(response.status).toBe(401);
   });
 });
