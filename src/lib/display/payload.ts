@@ -13,6 +13,8 @@ import {
 } from '@/lib/parties';
 import type { SceneRecord } from '@/lib/scene';
 
+import { getDisplayViewOverride } from './view-override';
+
 /**
  * ─── LANDMARK: DISPLAY PAYLOAD ────────────────────────────────────────────
  * Публичный ответ экрана игроков. Здесь именно allowlist, а не «взять партию
@@ -207,5 +209,6 @@ export async function buildDisplayPayload(
     scene: bundle?.scene ?? null,
     partyCards,
     initiative: buildInitiative(bundle?.source ?? null, bundle?.scene ?? null),
+    view: getDisplayViewOverride(party.id),
   };
 }

@@ -301,7 +301,7 @@ export const enTables = {
   'tables.creating': 'Creating…',
   'tables.defaultAccessLabel': 'Default access',
   'tables.defaultAccessHint':
-    'What the GM will see when a player attaches a sheet to this table. It can be changed later in Characters and access.',
+    'Your preference for which sections of players’ sheets you want to see when they attach a character. It is not a requirement for the player and not a permission on your own sheet; players can change their access after joining.',
   'tables.createFailed': 'Could not create the table.',
   'tables.createdTitle': 'Table created',
   'tables.createdDesc':

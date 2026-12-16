@@ -40,6 +40,11 @@ test.describe('столы: список', () => {
     // Архив вынесен из списка: секции `tables-archive` нет, badge ведёт во
     // вкладку «Столы» в /archive.
     await expect(page.getByTestId('tables-archive')).toHaveCount(0);
+    // P0-008: в шапке «Моих столов» нет дублирующей кнопки join — она
+    // остаётся только в пустом состоянии и на «Все столы».
+    await expect(
+      page.getByRole('button', { name: 'Join by code', exact: true }),
+    ).toHaveCount(0);
     const archiveBadge = page.getByTestId('tables-archive-badge');
     await expect(archiveBadge).toBeVisible();
     await expect(archiveBadge).toHaveText(/Archive \(2\)/);
@@ -939,20 +944,96 @@ test.describe('создание стола и приглашение', { tag: '@
       await expect(page.getByTestId('tables-back-tables')).toBeVisible();
       await screenshotPage(page, 'tables-new-game-en.png');
 
+      // P0-010: шаги мастера живут в URL и переживают F5.
       await page.locator('[data-testid^="tables-game-"]').first().click();
+      await expect(page).toHaveURL(/\/tables\/new\?game=/);
       await expect(page.getByTestId('tables-step-edition')).toBeVisible();
       await expect(page.getByTestId('tables-back-games')).toBeVisible();
+      await page.reload();
+      await expect(page.getByTestId('tables-step-edition')).toBeVisible();
       await screenshotPage(page, 'tables-new-edition-en.png');
 
       await page.locator('[data-testid^="tables-edition-"]').first().click();
+      await expect(page).toHaveURL(/\/tables\/new\?game=.*&edition=/);
       await expect(page.getByTestId('tables-step-details')).toBeVisible();
       await expect(page.getByTestId('tables-back-editions')).toBeVisible();
+      await page.reload();
+      await expect(page.getByTestId('tables-step-details')).toBeVisible();
       await expect(
         page.getByTestId('tables-step-details').getByRole('link', {
           name: 'Cancel',
           exact: true,
         }),
       ).toBeVisible();
+
+      // Назад ведёт на предыдущий шаг каноническим URL; затем снова в детали.
+      await page.getByTestId('tables-back-editions').click();
+      await expect(page).toHaveURL(/\/tables\/new\?game=/);
+      await expect(page).not.toHaveURL(/edition=/);
+      await expect(page.getByTestId('tables-step-edition')).toBeVisible();
+      await page.getByTestId('tables-back-games').click();
+      await expect(page).toHaveURL(/\/tables\/new$/);
+      await expect(page.getByTestId('tables-step-game')).toBeVisible();
+      await page.locator('[data-testid^="tables-game-"]').first().click();
+      await page.locator('[data-testid^="tables-edition-"]').first().click();
+      await expect(page.getByTestId('tables-step-details')).toBeVisible();
+
+      // P0-009: старт — лист, все четыре раздела сняты, ручной режим;
+      // пресеты меняют набор одним кликом, подсказка объясняет «пожелание».
+      await expect(page.getByTestId('table-default-notes-new')).toHaveAttribute(
+        'data-state',
+        'unchecked',
+      );
+      await expect(
+        page.getByTestId('table-default-sheetNotes-new'),
+      ).toHaveAttribute('data-state', 'unchecked');
+      await expect(
+        page.getByTestId('table-default-backstory-new'),
+      ).toHaveAttribute('data-state', 'unchecked');
+      await expect(
+        page.getByTestId('table-default-quests-new'),
+      ).toHaveAttribute('data-state', 'unchecked');
+      await expect(
+        page.getByTestId('table-default-preset-manual'),
+      ).toBeVisible();
+      await expect(page.getByTestId('table-default-access')).toContainText(
+        'not a requirement for the player',
+      );
+
+      await page.getByTestId('table-default-preset-full').click();
+      for (const key of ['notes', 'sheetNotes', 'backstory', 'quests']) {
+        await expect(
+          page.getByTestId(`table-default-${key}-new`),
+        ).toHaveAttribute('data-state', 'checked');
+      }
+      await expect(page.getByTestId('table-default-preset-manual')).toHaveCount(
+        0,
+      );
+      await page.getByTestId('table-default-preset-visitingCard').click();
+      await expect(page.getByTestId('table-default-mode-new')).toContainText(
+        'Summary only',
+      );
+      await page.getByTestId('table-default-preset-noPersonal').click();
+      await expect(page.getByTestId('table-default-notes-new')).toHaveAttribute(
+        'data-state',
+        'unchecked',
+      );
+      await expect(
+        page.getByTestId('table-default-backstory-new'),
+      ).toHaveAttribute('data-state', 'unchecked');
+      await expect(
+        page.getByTestId('table-default-sheetNotes-new'),
+      ).toHaveAttribute('data-state', 'checked');
+      await expect(
+        page.getByTestId('table-default-quests-new'),
+      ).toHaveAttribute('data-state', 'checked');
+      // Ручная настройка: снимаем оставшиеся два раздела — снова «Вручную».
+      await page.getByTestId('table-default-sheetNotes-new').click();
+      await page.getByTestId('table-default-quests-new').click();
+      await expect(
+        page.getByTestId('table-default-preset-manual'),
+      ).toBeVisible();
+
       await page.getByTestId('table-name-input').fill('Visual Campaign');
       await page
         .getByTestId('table-description-input')

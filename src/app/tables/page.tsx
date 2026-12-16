@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
-import { Archive, Download, Link2, PlusCircle, UserPlus } from 'lucide-react';
+import { Archive, Download, PlusCircle, UserPlus } from 'lucide-react';
 
 import { AppFrame } from '@/components/layout/app-frame';
 import { PageHeader } from '@/components/layout/page-header';
@@ -192,14 +192,6 @@ export default function TablesPage() {
                     </Link>
                   </Button>
                 )}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setJoinOpen(true)}
-                >
-                  <Link2 aria-hidden className="mr-2 h-4 w-4" />
-                  {t('dashboard.joinTitle')}
-                </Button>
                 <Button size="sm" asChild>
                   <Link href={newTablePath()} data-testid="tables-new">
                     <PlusCircle aria-hidden className="mr-2 h-4 w-4" />

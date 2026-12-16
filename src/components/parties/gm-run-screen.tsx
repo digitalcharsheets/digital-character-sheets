@@ -36,6 +36,7 @@ import { GmRunTokenPanel } from './gm-run-token-panel';
 import { tokenDotColor } from './gm-run-tokens';
 import { SceneConflictDialog } from './scene-conflict-dialog';
 import { useGmRun } from './use-gm-run';
+import { useTvViewOverride, type TvViewSetting } from './use-tv-view';
 
 /**
  * ─── LANDMARK: GM RUN SCREEN (/tables/[id]/run) ───────────────────────────
@@ -205,10 +206,25 @@ function GmRunWorkspace({ partyId }: { partyId: string }) {
   // переключения сцен. Планшет и десктоп — полный экран ведения.
   const readOnly = isSmallScreen;
   const run = useGmRun({ partyId, readOnly });
+  const tv = useTvViewOverride(partyId, !readOnly);
   const [addOpen, setAddOpen] = useState(false);
   const { scene, list } = run;
   const context = sceneContext(list, scene);
   const mapFill = !readOnly;
+
+  const handleTvViewChange = (value: TvViewSetting) => {
+    const next = value === 'auto' ? null : value;
+    void tv.pushTvView(next).then((ok) => {
+      toast(
+        ok
+          ? { title: t('scenes.runTvViewSaved') }
+          : {
+              variant: 'destructive',
+              title: t('scenes.runTvViewFailed'),
+            },
+      );
+    });
+  };
 
   const handlePickPc = (entry: Parameters<typeof run.addPlayerToken>[0]) => {
     const outcome = run.addPlayerToken(entry);
@@ -311,6 +327,9 @@ function GmRunWorkspace({ partyId }: { partyId: string }) {
         onEditScene={() => void run.goToEditor()}
         onBack={() => void run.goBack()}
         onActivate={() => void run.activateCurrent()}
+        tvView={tv.tvView ?? 'auto'}
+        tvViewBusy={tv.tvViewBusy}
+        onTvViewChange={handleTvViewChange}
       />
 
       {body ? (

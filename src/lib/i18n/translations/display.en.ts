@@ -36,6 +36,8 @@ export const enDisplay = {
   'display.language': 'Screen language',
   'display.view': 'Screen view',
   'display.viewDiorama': 'Diorama',
+  'display.viewSkew': 'Skew',
+  'display.viewByGm': 'Chosen by the GM',
   'display.viewFlat': 'Flat map',
   'display.unavailableTitle': 'Screen unavailable',
   'display.unavailableDesc':

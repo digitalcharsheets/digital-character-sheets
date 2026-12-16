@@ -35,6 +35,22 @@ export const GRANT_PRESETS: Record<GrantPresetId, PartyDefaultGrant> = {
   visitingCard: { mode: 'summary', permissions: { ...ALL } },
 };
 
+/**
+ * Дефолт нового стола: полный лист, но все четыре раздела сняты. Это не один
+ * из пресетов, а ручное состояние (matchGrantPreset → null): мастер сам
+ * отмечает, что хочет видеть у будущих игроков. Такой же дефолт получают
+ * старые записи без поля `defaultGrant`.
+ */
+export const DEFAULT_PARTY_GRANT: PartyDefaultGrant = {
+  mode: 'sheet',
+  permissions: {
+    notes: false,
+    sheetNotes: false,
+    backstory: false,
+    quests: false,
+  },
+};
+
 function samePermissions(
   left: SharePermissions,
   right: SharePermissions,

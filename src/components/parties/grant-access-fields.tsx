@@ -80,7 +80,7 @@ export function GrantAccessFields({
   };
 
   return (
-    <div className={compact ? 'space-y-2' : 'mt-2 space-y-2 border-t pt-2'}>
+    <div className={compact ? 'space-y-2' : 'mt-2 space-y-2'}>
       <div className="flex flex-wrap items-center gap-2">
         <Label htmlFor={modeId} className="text-muted-foreground text-xs">
           {t('parties.accessMode')}

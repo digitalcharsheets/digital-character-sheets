@@ -172,7 +172,7 @@ function dioramaTokenGeometry(token: SceneRenderToken): DioramaTokenGeometry {
   return {
     base: ring(baseRadius, DIORAMA_CELL_PX * 0.03),
     hp: ring(baseRadius + DIORAMA_CELL_PX * 0.08, DIORAMA_CELL_PX * 0.12),
-    turn: ring(baseRadius + DIORAMA_CELL_PX * 0.03, DIORAMA_CELL_PX * 0.06),
+    turn: ring(baseRadius + DIORAMA_CELL_PX * 0.03, DIORAMA_CELL_PX * 0.08),
     card: {
       x: center.x - cardWidth / 2,
       y: cardBottom - cardHeight,
@@ -473,6 +473,28 @@ export function dioramaViewBox(scene: SceneRenderModel): string {
   const width = round(bounds.maxX - bounds.minX + VIEW_MARGIN * 2);
   const height = round(bounds.maxY - bounds.minY + VIEW_MARGIN * 2);
   return `${x} ${y} ${width} ${height}`;
+}
+
+/**
+ * Дуга HP для кольца стендика: начинается сверху и идёт по часовой стрелке
+ * на долю `ratio`. Раньше прогресс рисовался `strokeDasharray` + `pathLength`
+ * на `<ellipse>`; браузеры по-разному трактуют `pathLength` у эллипса, из-за
+ * чего дуга выходила короче и «рогами» вместо кольца. Явный path в экранных
+ * координатах даёт одинаковую дугу во всех браузерах; полный круг рисует
+ * вызывающий код обычным `<ellipse>`.
+ */
+export function dioramaHpArcPath(ring: DioramaRing, ratio: number): string {
+  const clamped = Math.max(0, Math.min(1, ratio));
+  const round = (value: number) => Math.round(value * 100) / 100;
+  const steps = Math.max(8, Math.ceil(48 * clamped));
+  const commands: string[] = [];
+  for (let index = 0; index <= steps; index += 1) {
+    const angle = -Math.PI / 2 + Math.PI * 2 * clamped * (index / steps);
+    const x = ring.cx + ring.rx * Math.cos(angle);
+    const y = ring.cy + ring.ry * Math.sin(angle);
+    commands.push(`${index === 0 ? 'M' : 'L'} ${round(x)} ${round(y)}`);
+  }
+  return commands.join(' ');
 }
 
 /** Подпись-«билборд» всегда поверх геометрии (D14). */

@@ -223,6 +223,19 @@ describe('настройки видимости', () => {
       playersSeeHandouts: true,
       playersSeeJournal: true,
     });
+    // P0-009: запись без поля defaultGrant получает безопасный «всё снято»,
+    // а не полный доступ.
+    const noGrant = JSON.parse(JSON.stringify(created));
+    delete noGrant.settings.defaultGrant;
+    expect(normalizePartyRecord(noGrant)!.settings.defaultGrant).toEqual({
+      mode: 'sheet',
+      permissions: {
+        notes: false,
+        sheetNotes: false,
+        backstory: false,
+        quests: false,
+      },
+    });
   });
 
   it('строгий разбор тела PATCH отклоняет не-булевы значения', () => {

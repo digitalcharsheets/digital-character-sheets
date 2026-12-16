@@ -500,4 +500,11 @@ export const ruScenes = {
   'scenes.runPosition': 'Позиция',
   'scenes.runPositionX': 'Позиция X',
   'scenes.runPositionY': 'Позиция Y',
+  'scenes.runTvView': 'Вид ТВ',
+  'scenes.runTvViewAuto': 'Как на ТВ',
+  'scenes.runTvViewFlat': 'Плоская карта',
+  'scenes.runTvViewSkew': 'Скос',
+  'scenes.runTvViewDiorama': 'Диорама',
+  'scenes.runTvViewSaved': 'Вид ТВ обновлён',
+  'scenes.runTvViewFailed': 'Не удалось сменить вид ТВ',
 } satisfies Record<string, string>;

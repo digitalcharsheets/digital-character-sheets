@@ -5,7 +5,7 @@ description: "ADR: the scene engine with pure layers, one render model and two r
 
 # ADR 0009: the scene engine as a system with one render model and two renderers
 
-- **Status:** accepted, amended 2026-12-16 (DIORAMA, D61)
+- **Status:** accepted, amended 2026-12-16 (DIORAMA D61; TV views and GM push D62)
 - **Date:** 2026-12-13
 - **Deciders:** project owner, implementation
 - **Supersedes:** none (implements [ADR 0008](0008-systems-boundaries.md) for the scene)
@@ -67,8 +67,12 @@ either source, or the display contract leaks back into the table.
    `SceneRenderModel` from the allowlist adapter; there is no third input
    adapter and no `SceneRecord` access on the TV. `SceneSvg` remains the renderer
    for the editor, gallery and players' viewer, so their flat geometry and
-   visual baselines do not change. The TV at ≥1300 px defaults to the diorama
-   with the flat map as a local fallback; tablet/phone stay flat (D12). The
+   visual baselines do not change. The TV at ≥1300 px defaults to the diorama,
+   offers a 30° skew through the optional `SceneSvg view="skew"` (the same flat
+   renderer under `SKEW_MATRIX`, no extruded walls) and a flat map as fallback
+   (D62); the GM can push any of the three from the run screen for the run
+   session (`view` in the payload/ETag, in-memory override); tablet/phone stay
+   flat (D12). The
    render model, display payload and scene schema v5 are unchanged; walls get a
    constant one-cell height (no `height` field). Hidden tokens are filtered by
    the allowlist server-side and the diorama also skips `visible:false` tokens,
@@ -80,7 +84,7 @@ either source, or the display contract leaks back into the table.
 
 - The display screen, the gallery and the player's viewer share one render
   model; the gallery/editor/player share `SceneSvg`, while the TV has the
-  additional `DioramaSvg` (D61). A new token field is added in the model, the
+  additional `DioramaSvg` (D61) and the skew projection of `SceneSvg` (D62). A new token field is added in the model, the
   render model and the adapters, and both renderers/visual specs catch a
   regression once.
 - The table and the public screen can change independently as long as the

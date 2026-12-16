@@ -319,10 +319,19 @@ export interface DisplayPartyView {
   lastSessionAt: string | null;
 }
 
+/** Вид ТВ-экрана: плоская карта, «скос» или изометрическая диорама. */
+export type DisplayViewMode = 'flat' | 'skew' | 'diorama';
+
 /** Полный публичный ответ `GET /api/display/<token>`. */
 export interface DisplayPayload {
   party: DisplayPartyView;
   scene: DisplaySceneView | null;
   partyCards: DisplayPartyCardView[];
   initiative: DisplayInitiativeView | null;
+  /**
+   * Переопределение вида ТВ от ГМ на текущую сессию ведения (`null` — ТВ
+   * решает само). Не хранится в данных стола; сбрасывается ГМ, рестартом или
+   * TTL; изменение входит в ETag, поэтому ТВ получает его опросом.
+   */
+  view: DisplayViewMode | null;
 }

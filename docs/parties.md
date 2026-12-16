@@ -30,13 +30,13 @@ invites, documents) is described in [api.md](api.md) and
 | Route | Purpose |
 | --- | --- |
 | `/` | "My Games": tables above characters, role filter, first-run tracks |
-| `/tables` | Table list: active tables by default; `?archived=1` is the read-only archived list |
-| `/tables/new` | Game → edition → details; the edition is fixed on creation |
+| `/tables` | Table list: active tables by default; `?archived=1` is the read-only archived list. The header has only **Create table**; **Join by code** stays in the empty state and on the dashboard, so the same action is not offered twice on one screen |
+| `/tables/new` | Game → edition → details; the edition is fixed on creation. Steps live in the URL (`?game=…`, then `&edition=…`): reload and deep links open the same step, browser history follows the steps, and **Back** returns to the previous step's canonical URL |
 | `/tables/[id]` | Table screen, role-aware |
 | `/tables/[id]/character/[memberId]/[characterId]` | Read-only sheet through a grant |
 | `/join/[code]` | Join confirmation: `GET ?code=` previews the table (name, edition, default access, `alreadyMember`) without mutating; membership is created only by `POST` |
 | `/archive` | Archive page in the order **Characters → Tables → Trash**; `?tab=archive\|tables\|trash` selects it |
-| `/display/[token]` | Public read-only screen for a TV/tablet (bearer token, no sign-in): active scene, party vitals, visible NPC/enemies and initiative; polls `/api/display/{token}` every 2.5 s with `ETag`, revokes and archives answer `404` |
+| `/display/[token]` | Public read-only screen for a TV/tablet (bearer token, no sign-in): active scene, party vitals, visible NPC/enemies and initiative; polls `/api/display/{token}` every 2.5 s with `ETag`, revokes and archives answer `404`. On a TV the scene has three views — flat map, skew and diorama (default); the GM can push a view from the run screen for the current session |
 
 The **Tables (N)** popover in a sheet header can also start **Join by code**:
 the code opens the same `/join/<code>` confirmation, and the sheet can be
@@ -198,12 +198,20 @@ immediately (including links already shared), **Revoke** removes it; both ask
 for confirmation, and the dialog does not close after either action. The dialog
 also lists who already joined.
 
-The default access for new members is one of three presets, saved through
-`PATCH /api/parties/{id}` as `settings.defaultGrant`: **Full sheet** (sheet plus
-all sections), **Without personal** (sheet without the GM notes and backstory)
-and **Visiting card** (summary only). A preset applies to new grants only —
-already issued grants keep their mode and sections. A hand-picked combination
-is not forced into a preset; the tiles simply show none selected.
+The default access for new members is the GM's preference for which sections
+of players' sheets to see, saved through `PATCH /api/parties/{id}` as
+`settings.defaultGrant`; it is not a requirement for the player and not a
+permission on the GM's own sheet. A new table starts in the **manual** state:
+a full sheet with all four sections off (`notes`, `sheetNotes`, `backstory`,
+`quests`). Three presets are offered on top: **Full sheet** (sheet plus all
+sections), **Without personal** (sheet without the GM notes and backstory) and
+**Visiting card** (summary only). A preset applies to new grants only — already
+issued grants keep their mode and sections. A hand-picked combination is not
+forced into a preset; the tiles simply show none selected, and all-off is
+shown as **Custom**. `POST /api/parties` without `settings` writes the all-off
+default; old `party.json` files without `defaultGrant` read as all-off too.
+Explicit partial `permissions` keep the existing strict fill-up (missing flags
+are `true`), so older clients stay valid.
 
 Named invites live in `parties/<id>/invites.json` (v1), separate from
 `party.json` so its schema does not change. The GM creates one with a label
@@ -340,6 +348,7 @@ default access for new grants:
 | `playersSeeOtherCharacters` | `false` | Other players' PC cards are shown read-only (card and vitals, no full sheet). Requires the roster to be visible. |
 | `playersSeeHandouts` | `true` | The handouts tab is visible and `GET /shared` is open to players. |
 | `playersSeeJournal` | `true` | The journal tab is visible and `GET /journal` is open to players. |
+| `defaultGrant` | sheet, all four sections off | The GM's preference for future grants; presets and manual sections, see above. |
 
 The server enforces the same switches: with `playersSeeHandouts` or
 `playersSeeJournal` off a player gets `403 handouts_disabled` /

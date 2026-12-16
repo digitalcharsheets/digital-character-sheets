@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   DIORAMA_CELL_PX,
+  dioramaHpArcPath,
   dioramaObjects,
   dioramaViewBox,
   isoProject,
@@ -143,6 +144,35 @@ describe('объекты диорамы: стены и стендики', () => 
     );
     expect(tokenGeometry.label.y).toBeGreaterThan(tokenGeometry.base.cy);
     expect(tokenGeometry.label.fontSize).toBeCloseTo(CELL * 0.42, 6);
+  });
+
+  it('HP-дуга: явный path от верхней точки, длина растёт с долей HP', () => {
+    const scene = model({
+      tokens: [
+        {
+          id: 'tk_1',
+          kind: 'pc',
+          label: 'Mira Voss',
+          x: 2,
+          y: 3,
+          size: 1,
+          visible: true,
+          showHp: true,
+        },
+      ],
+    });
+    const token = dioramaObjects(scene).find((item) => item.kind === 'token');
+    if (!token || token.kind !== 'token') throw new Error('нет стендика');
+    const ring = token.geometry.hp;
+    const half = dioramaHpArcPath(ring, 0.5);
+    const start = /^M ([\d.-]+) ([\d.-]+)/.exec(half);
+    expect(start).not.toBeNull();
+    expect(Number(start![1])).toBeCloseTo(ring.cx, 2);
+    expect(Number(start![2])).toBeCloseTo(ring.cy - ring.ry, 2);
+    expect(half.match(/ L /g)).toHaveLength(24);
+    const full = dioramaHpArcPath(ring, 1);
+    expect(full.match(/ L /g)).toHaveLength(48);
+    expect(dioramaHpArcPath(ring, 0)).not.toContain('NaN');
   });
 
   it('сортировка: глубина x+y, при равенстве — id; скрытые не в объектах', () => {

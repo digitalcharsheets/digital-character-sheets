@@ -861,6 +861,109 @@ test.describe('экран ведения', () => {
       await page.unroute(`**/api/parties/${partyId}/scenes/${hallId}`);
     },
   );
+  test(
+    'desktop: ГМ пушит вид ТВ; ТВ выбирает вручную, ГМ переопределяет',
+    { tag: ['@fast', '@desktop'] },
+    async ({ page, context }) => {
+      const run = getRunParty();
+      test.skip(!run, 'нет посеянного стола ведения (нужен data-dir)');
+      const partyId = run!.id;
+      await openGmRun(page, context, partyId);
+      await expect(page.getByTestId('gm-run')).toBeVisible();
+      // Повтор после падения не должен унаследовать чужое переопределение.
+      await page.request.put(`/api/parties/${partyId}/display-view`, {
+        data: { view: null },
+      });
+
+      const tv = await context.newPage();
+      await tv.setViewportSize({ width: 1920, height: 1080 });
+      await openApp(tv, `/display/${run!.token}`);
+      await expect(tv.getByTestId('diorama-svg')).toBeVisible();
+      await expect(tv.getByTestId('display-view-group')).toBeVisible();
+
+      // ТВ сам выбирает все три представления, пока ГМ не переопределил.
+      await tv.getByTestId('display-view-flat').click();
+      await expect(tv.getByTestId('display-scene')).toHaveAttribute(
+        'data-view',
+        'flat',
+      );
+      await tv.getByTestId('display-view-skew').click();
+      await expect(tv.getByTestId('display-scene')).toHaveAttribute(
+        'data-view',
+        'skew',
+      );
+      await tv.getByTestId('display-view-diorama').click();
+      await expect(tv.getByTestId('diorama-svg')).toBeVisible();
+
+      // ГМ пушит плоскую карту; ТВ получает её опросом, его кнопки заблокированы.
+      const gmSelect = page.getByTestId('gm-run-tv-view');
+      await expect(gmSelect).toContainText('As on TV');
+      await gmSelect.click();
+      await page.getByRole('option', { name: 'Flat map' }).click();
+      await expect(tv.getByTestId('display-screen')).toHaveAttribute(
+        'data-map-view',
+        'flat',
+        { timeout: 15_000 },
+      );
+      await expect(tv.getByTestId('display-scene')).toHaveAttribute(
+        'data-view',
+        'flat',
+      );
+      await expect(tv.getByTestId('display-view-flat')).toBeDisabled();
+      await expect(tv.getByTestId('display-view-by-gm')).toContainText(
+        'Chosen by the GM',
+      );
+
+      // ГМ переопределяет на скос и на диораму в любой момент.
+      await gmSelect.click();
+      await page.getByRole('option', { name: 'Skew' }).click();
+      await expect(tv.getByTestId('display-screen')).toHaveAttribute(
+        'data-map-view',
+        'skew',
+        { timeout: 15_000 },
+      );
+      await gmSelect.click();
+      await page.getByRole('option', { name: 'Diorama' }).click();
+      await expect(tv.getByTestId('diorama-svg')).toBeVisible({
+        timeout: 15_000,
+      });
+
+      // «Как на ТВ» снимает переопределение: ТВ возвращается к своему выбору
+      // (последний локальный был «диорама»), кнопки снова активны.
+      await gmSelect.click();
+      await page.getByRole('option', { name: 'As on TV' }).click();
+      await expect(tv.getByTestId('display-view-by-gm')).toHaveCount(0);
+      await expect(tv.getByTestId('display-view-flat')).toBeEnabled();
+      await expect(tv.getByTestId('diorama-svg')).toBeVisible();
+
+      // ТВ вручную выбирает скос; ГМ снова переопределяет на плоскую карту;
+      // снятие переопределения возвращает ТВ его локальный скос.
+      await tv.getByTestId('display-view-skew').click();
+      await expect(tv.getByTestId('display-scene')).toHaveAttribute(
+        'data-view',
+        'skew',
+      );
+      await gmSelect.click();
+      await page.getByRole('option', { name: 'Flat map' }).click();
+      await expect(tv.getByTestId('display-screen')).toHaveAttribute(
+        'data-map-view',
+        'flat',
+        { timeout: 15_000 },
+      );
+      await gmSelect.click();
+      await page.getByRole('option', { name: 'As on TV' }).click();
+      await expect(tv.getByTestId('display-screen')).toHaveAttribute(
+        'data-map-view',
+        'skew',
+        { timeout: 15_000 },
+      );
+      await expect(tv.getByTestId('display-scene')).toHaveAttribute(
+        'data-view',
+        'skew',
+      );
+      await tv.close();
+    },
+  );
 });
 
 test.describe('экран ведения (телефон)', () => {

@@ -439,17 +439,18 @@ fixtures take the first installed plugin, `PARTY_TEST_SYSTEM`):
 | `tests/unit/scene-edit*.test.ts`, `scene-boolean.test.ts` | editor operations: move/resize/rotate, labels, tokens, initiative, line widths/dashes, one-shot polygon booleans |
 | `tests/unit/scene-context-menu*.test.ts`, `scene-audit-fixes.test.ts` | context menu (empty canvas, common/element actions, submenus, focus/Escape/keyboard), ellipse 1×1, duplicate at grid edge, token opacity clamp |
 | `tests/unit/scene-save-body.test.ts`, `scene-draft-storage.test.ts`, `scene-remove-token-initiative.test.ts` | `If-Match` helpers, saved revision reconciliation, sessionStorage draft restore/clear; removing a token clears its initiative row/current turn so the next PATCH stays valid |
-| `tests/unit/scene/diorama-projection.test.ts`, `diorama-objects.test.ts`, `diorama-svg.test.ts` | isometric projection/bounds/grid/labels; wall prisms+cubes, standee geometry, depth sort with id tie-break; `DioramaSvg` floor/walls/tokens/rings/labels, hidden-token allowlist, top-layer labels, SVG snapshot |
-| `tests/unit/display/display-view.test.ts`, `diorama-memo.test.ts`, `display-controls-view.test.ts` | TV/tablet view mode and local persistence (D11/D12/D17), `DioramaSvg` memoization under unchanged props / rebuild on scene or turn change, view toggle visibility and labels |
+| `tests/unit/scene/diorama-projection.test.ts`, `diorama-objects.test.ts`, `diorama-svg.test.ts`, `skew-view.test.ts` | isometric projection/bounds/grid/labels; wall prisms+cubes, standee geometry, depth sort with id tie-break; explicit HP arc (start/top, length, full circle), visible track, turn ring, `DioramaSvg` floor/walls/tokens/rings/labels, hidden-token allowlist, top-layer labels, SVG snapshot; skew matrix/viewBox and skewed `SceneSvg` |
+| `tests/unit/display/display-view.test.ts`, `diorama-memo.test.ts`, `display-controls-view.test.ts` | TV/tablet three-view mode (flat/skew/diorama, default diorama on TV) and local persistence; GM override precedence and clearing; `DioramaSvg` memoization under unchanged props / rebuild on scene or turn change; three-button view group visibility, labels and disabled state under override |
 | `tests/unit/scene-view.test.ts` | gallery/viewer model: scene → SVG view keeps hidden tokens for the GM and drops scene metadata |
 | `tests/unit/scene-selection.test.ts` | marquee selection of shapes and tokens, Shift-click toggling, group bounds and clamped group move |
 | `tests/visual/scene-editor.spec.ts`, `scene-editor.tablet.spec.ts`, `scene-save.spec.ts` | library/overview, read-only viewer, full-screen editor, Transitions panel, context menu and element submenus, long-press touch, polygon/line Done and completion paths, panel widths 360/340 and tabs, token panel, on-map shape panel, marquee group, tablet slide-over properties, Russian menu and dark/warm themes; axe serious/critical on the editor and viewer; full save round-trip after deleting a token that was in initiative |
-| `tests/visual/gm-run.spec.ts`, `gm-run.tablet.spec.ts`, `gm-run-helpers.ts` | GM Run screen: GM-only access, read-only geometry, token select/drag/HP/visibility, add PC from roster, initiative, portal transition switching the active scene/TV, edit-scene entry, phone read-only; desktop, tablet and mobile |
-| `tests/visual/display.spec.ts` | TV 1920 active scene as a diorama in three themes and RU, flat-map fallback toggle, 304-poll stability, token labels ≥12 px, hidden tokens absent, 32×32 controls; tablet 810 and phone stay flat |
+| `tests/visual/gm-run.spec.ts`, `gm-run.tablet.spec.ts`, `gm-run-helpers.ts` | GM Run screen: GM-only access, read-only geometry, token select/drag/HP/visibility, add PC from roster, initiative, portal transition switching the active scene/TV, GM TV-view push (flat/skew/diorama/As on TV) with TV manual choice and override precedence, edit-scene entry, phone read-only; desktop, tablet and mobile |
+| `tests/visual/display.spec.ts` | TV 1920 active scene as a diorama in three themes and RU; flat, skew and diorama manual views; 304-poll stability; token labels ≥12 px; hidden tokens absent; 32×32 controls and three-button view group; tablet 810 and phone stay flat |
 | `tests/unit/api/display-payload.test.ts` | public display allowlist: active scene, hidden tokens and `showHp:false` vitals filtered, NPC visibility, initiative rows |
 | `tests/unit/api/display-screen.test.ts` | display screen access: `ETag`/`304`, revoke/archive/unknown token `404`, rate limit |
 | `tests/unit/api/party-display.test.ts` | display link lifecycle: issue/rotate/revoke, only the hash is stored, expiry, archived status `active:false` |
 | `tests/unit/api/display-visible.test.ts` | member-visible link path and `active:false` after revoke |
+| `tests/unit/api/display-view.test.ts` | GM TV-view override: `GET`/`PUT` and clearing, GM-only and archived refusal, `view` in payload and ETag, invalid value `400`, in-memory TTL; the override is not written to the party |
 | `tests/unit/display-view.test.ts` | helpers for the TV screen: token initials, HP parsing/ratio/tone from plugin vitals |
 | `tests/unit/export/portable-table-scenes.test.ts`, `portable-table-portals.test.ts` | export 5.2 scenes (`characterId`, tokens, active scene, portals as `targetSceneIndex`, `broken_portal`, parse validation), GM-note and unknown-field warnings |
 | `tests/unit/api/import-archived.test.ts`, `import-portals.test.ts` | archived sheets in the backup restore as active with the `archived_restored` warning; 5.2 portals restore on new scene ids, a conflict gives `portal_restore_failed` without losing scenes, legacy 5.1 stays importable |
@@ -590,7 +591,7 @@ The unified edit mode and autosave have their own layer:
 
 ## Visual regression
 
-The public display screen (diorama on TV + flat fallback, flat tablet/phone) and the scene editor are covered by
+The public display screen (diorama/skew/flat on TV, flat tablet/phone, GM view push) and the scene editor are covered by
 `tests/visual/display.spec.ts`, `scene-editor.spec.ts` and
 `scene-editor.tablet.spec.ts`; the editor specs exercise the context menu,
 touch long-press, polygon/line completion and panel widths in addition to the

@@ -15,6 +15,7 @@ import {
   newPartyId,
 } from '@/lib/storage/shared';
 
+import { DEFAULT_PARTY_GRANT } from './grant-presets';
 import {
   isInviteHash,
   isInviteMaxUses,
@@ -169,8 +170,8 @@ const DEFAULT_PARTY_SETTINGS: PartySettings = {
   playersSeeHandouts: true,
   playersSeeJournal: true,
   defaultGrant: {
-    mode: 'sheet',
-    permissions: { ...DEFAULT_SHARE_PERMISSIONS },
+    mode: DEFAULT_PARTY_GRANT.mode,
+    permissions: { ...DEFAULT_PARTY_GRANT.permissions },
   },
 };
 
@@ -197,20 +198,22 @@ function normalizeSettings(value: unknown): PartySettings {
       playersSeeJournal: DEFAULT_PARTY_SETTINGS.playersSeeJournal,
       defaultGrant: {
         mode: DEFAULT_PARTY_SETTINGS.defaultGrant.mode,
-        permissions: { ...DEFAULT_SHARE_PERMISSIONS },
+        permissions: { ...DEFAULT_PARTY_GRANT.permissions },
       },
     };
   }
 
-  const rawGrant = isRecord(value.defaultGrant) ? value.defaultGrant : {};
+  const rawGrant = isRecord(value.defaultGrant) ? value.defaultGrant : null;
   return {
     playersSeeRoster: value.playersSeeRoster !== false,
     playersSeeOtherCharacters: value.playersSeeOtherCharacters === true,
     playersSeeHandouts: value.playersSeeHandouts !== false,
     playersSeeJournal: value.playersSeeJournal !== false,
     defaultGrant: {
-      mode: isGrantMode(rawGrant.mode) ? rawGrant.mode : 'sheet',
-      permissions: normalizeSharePermissions(rawGrant.permissions),
+      mode: rawGrant && isGrantMode(rawGrant.mode) ? rawGrant.mode : 'sheet',
+      permissions: rawGrant
+        ? normalizeSharePermissions(rawGrant.permissions)
+        : { ...DEFAULT_PARTY_GRANT.permissions },
     },
   };
 }

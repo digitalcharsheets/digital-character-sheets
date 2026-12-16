@@ -36,9 +36,10 @@ describe('openapi: документ не изменился после split п�
   it('канонический хэш совпадает с монолитным эталоном', () => {
     const hash = documentHash(openApiDocument);
     // Хэш обновлён вместе с намеренными изменениями контракта: сцена v5 и
-    // порталы (`ScenePortal`, `portals` в SceneView/PATCH), API 1.8.0.
+    // порталы (`ScenePortal`, `portals` в SceneView/PATCH), API 1.8.0;
+    // 1.9.0 — `view` в DisplayPayload и /display-view.
     expect(hash).toBe(
-      '608b0989c611579954cb91e1990155ec6d468d7b243022d581f05cd2939742bb',
+      '3bd1df1867def8f2b759ce521a201482cd8f6f89b80065ffb4c21a8a03254f96',
     );
   });
 });

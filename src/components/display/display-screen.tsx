@@ -220,7 +220,8 @@ export function DisplayScreen({
     token,
     initialPayload,
   );
-  const { viewMode, canChooseView, toggleView } = useDisplayViewMode();
+  const { viewMode, canChooseView, overridden, selectView } =
+    useDisplayViewMode(payload.view ?? null);
   const scene = payload.scene;
   // Модель рендера мемоизируется по ссылке сцены: ответ 304 не меняет payload,
   // поэтому DioramaSvg (React.memo) не пересобирает проекцию на каждом пульсе.
@@ -267,6 +268,7 @@ export function DisplayScreen({
     <div
       data-testid="display-screen"
       data-map-view={viewMode}
+      data-map-overridden={overridden ? 'true' : 'false'}
       className="bg-background text-foreground flex h-dvh flex-col overflow-y-auto lg:overflow-hidden"
     >
       <header className="border-border flex flex-wrap items-center gap-4 border-b px-6 py-3">
@@ -325,7 +327,8 @@ export function DisplayScreen({
         <DisplayControls
           viewMode={viewMode}
           canChooseView={canChooseView}
-          onToggleView={toggleView}
+          overridden={overridden}
+          onSelectView={selectView}
         />
       </header>
 
@@ -361,6 +364,7 @@ export function DisplayScreen({
                 <SceneSvg
                   scene={renderScene}
                   turnTokenId={turnTokenId}
+                  view={viewMode === 'skew' ? 'skew' : 'flat'}
                   className="absolute inset-0"
                 />
               )

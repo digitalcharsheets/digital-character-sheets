@@ -94,6 +94,13 @@ describe('createParty', () => {
     expect(party.grantsRev).toBe(1);
     expect(party.settings.playersSeeRoster).toBe(true);
     expect(party.settings.defaultGrant.mode).toBe('sheet');
+    // P0-009: реальный defaultGrant нового стола — все четыре раздела сняты.
+    expect(party.settings.defaultGrant.permissions).toEqual({
+      notes: false,
+      sheetNotes: false,
+      backstory: false,
+      quests: false,
+    });
     expect(party.grants).toEqual([]);
     expect(party.invite).toBeNull();
     expect(party.members).toHaveLength(1);

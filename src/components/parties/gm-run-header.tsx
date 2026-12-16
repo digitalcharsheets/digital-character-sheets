@@ -1,14 +1,29 @@
 'use client';
 
-import { ChevronLeft, MonitorPlay, Pencil, Redo2, Undo2 } from 'lucide-react';
+import {
+  ChevronLeft,
+  Monitor,
+  MonitorPlay,
+  Pencil,
+  Redo2,
+  Undo2,
+} from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { useTranslation } from '@/context/language-context';
 import type { SceneRecord } from '@/lib/scene';
 import { cn } from '@/lib/utils';
 
 import { GmRunTvStatus } from './gm-run-tv-status';
+import type { TvViewSetting } from './use-tv-view';
 
 /**
  * ─── LANDMARK: GM RUN HEADER ──────────────────────────────────────────────
@@ -35,6 +50,9 @@ export function GmRunHeader({
   onEditScene,
   onBack,
   onActivate,
+  tvView,
+  tvViewBusy,
+  onTvViewChange,
 }: {
   partyId: string;
   scene: SceneRecord | null;
@@ -53,6 +71,9 @@ export function GmRunHeader({
   onEditScene: () => void;
   onBack: () => void;
   onActivate: () => void;
+  tvView: TvViewSetting;
+  tvViewBusy: boolean;
+  onTvViewChange: (value: TvViewSetting) => void;
 }) {
   const { t } = useTranslation();
   const showSaveState = Boolean(scene) && !readOnly;
@@ -196,6 +217,42 @@ export function GmRunHeader({
         ) : null}
 
         <GmRunTvStatus partyId={partyId} />
+
+        {!readOnly ? (
+          <div className="hidden items-center gap-1 md:flex">
+            <Monitor
+              aria-hidden
+              className="text-muted-foreground hidden h-4 w-4 lg:block"
+            />
+            <Select
+              value={tvView}
+              onValueChange={(value) => onTvViewChange(value as TvViewSetting)}
+              disabled={tvViewBusy}
+            >
+              <SelectTrigger
+                className="h-8 w-[142px] text-xs"
+                aria-label={t('scenes.runTvView')}
+                data-testid="gm-run-tv-view"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="auto">
+                  {t('scenes.runTvViewAuto')}
+                </SelectItem>
+                <SelectItem value="flat">
+                  {t('scenes.runTvViewFlat')}
+                </SelectItem>
+                <SelectItem value="skew">
+                  {t('scenes.runTvViewSkew')}
+                </SelectItem>
+                <SelectItem value="diorama">
+                  {t('scenes.runTvViewDiorama')}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        ) : null}
 
         {scene && !readOnly ? (
           <Button

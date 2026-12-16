@@ -15,11 +15,25 @@ The URL is the credential: a bearer link can be typed on a TV remote or opened o
 
 Theme, language, fullscreen and the map view are device-local choices, not table state. Polling keeps the TV awake and current: the client re-requests the payload every 2.5 s with `If-None-Match` and re-acquires the screen wake lock.
 
-## View modes (DIORAMA, D61)
+## View modes (DIORAMA D61, GM push D62)
 
-On a TV width (`>= 1300 px`) the screen shows the active scene as an isometric **diorama** by default: `DioramaSvg` draws the floor, grid, water/hazard/decor, extruded walls (constant one-cell height, no schema field), token standees with HP/turn rings and top-layer labels from the same `SceneRenderModel` as `SceneSvg`. The flat map remains available through the view toggle in `DisplayControls`; the choice is stored only in the device's `localStorage` (`dcs-display-view`) and never goes to the API, the table or the allowlist. Tablet and phone widths are always flat and do not show the toggle (D12); the first server/client paint is flat (the fallback), and the TV switches to the diorama after hydration unless the device previously chose flat. On the TV the token label is at least 12 px in the 1920 layout (D18).
+On a TV width (`>= 1300 px`) the screen offers **three** presentations of the active scene:
 
-`DioramaSvg` is a second renderer over one render model (ADR 0009 amendment): the editor, gallery and players' viewer keep `SceneSvg` and stay flat. The allowlist is unchanged — the server filters hidden tokens before the payload, and the diorama additionally skips `visible: false` tokens, so they appear neither in its DOM nor in its viewBox. The scene schema (v5) and payload shape are untouched. The display model is memoized by scene reference and `DioramaSvg` is memoized with `React.memo`, so a `304` poll or the live pulse does not rebuild the projection; a dense limit scene is benchmarked in `tests/bench/diorama.bench.ts`.
+| View | Renderer | What it shows |
+| --- | --- | --- |
+| `diorama` (default) | `DioramaSvg` | Isometric floor, grid, water/hazard/decor, extruded walls (constant one-cell height, no schema field), token standees with HP/turn rings and top-layer labels |
+| `skew` | `SceneSvg` with `view="skew"` | The whole flat map under one 30° matrix (`SKEW_MATRIX`), with a skewed `viewBox` — no extruded walls or standees |
+| `flat` | `SceneSvg` | The flat map as in the editor/gallery; always the fallback and the tablet/phone view (D12) |
+
+All three use the same `SceneRenderModel` (ADR 0009: one render model, two renderers plus the skew projection of the flat renderer); the allowlist, scene schema (v5) and hidden-token filtering are unchanged. `SKEW_MATRIX`/`skewViewBox` live in `src/lib/scene/skew.ts`; the editor, gallery and players' viewer keep the default flat `SceneSvg` and are visually unchanged. `DioramaSvg` is memoized with `React.memo` and the display model is memoized by scene reference, so a `304` poll or the live pulse does not rebuild the projection; a dense limit scene is benchmarked in `tests/bench/diorama.bench.ts`.
+
+The TV controls (`DisplayControls`) show a three-button view group (flat/skew/diorama); the choice is stored only in the device's `localStorage` (`dcs-display-view`) and never goes to the API, the table or the allowlist. Tablet and phone widths are always flat and do not show the group (D12). The first server/client paint is flat (the fallback); after hydration the TV applies the GM override, else the device preference, else diorama. On the TV the token label is at least 12 px in the 1920 layout (D18). `DioramaSvg` additionally skips `visible: false` tokens, so they appear neither in its DOM nor in its viewBox.
+
+### GM push override (D62)
+
+The GM can override the TV view from the run screen at any time during the session: the `Display View` selector offers **As on TV**, **Flat map**, **Skew** and **Diorama**. It calls `GET`/`PUT /api/parties/{id}/display-view` (GM only; archived tables read-only; API 1.9.0). The override is **in-memory only** (`src/lib/display/view-override.ts`): keyed by party id on `globalThis` so route and page bundles share one map, TTL 12 h without refresh, capped at 500 entries; it is never written to `party.json`, scenes or portable tables and disappears on a server restart. `view` is added to the public payload (`view: 'flat' | 'skew' | 'diorama' | null`) and therefore into the ETag, so the TV learns about the push on its next 2.5 s poll; `null` (`As on TV`) returns control to the TV.
+
+Precedence: while the override is active, the TV shows the GM's view and its three view buttons are disabled with a **Chosen by the GM** badge; the device-local preference is preserved. When the override is cleared, the TV returns to its local preference (or diorama by default). On tablet/phone the view stays flat regardless of the override (D12). The override does not change the active scene, tokens, initiative, allowlist or 304 handling; portals remain GM-only and never enter the payload.
 
 ## Current files
 
@@ -31,11 +45,12 @@ The system is `src/lib/display/` with a single public entry:
 | [`payload.ts`](../../src/lib/display/payload.ts) | 211 | Allowlist payload and `buildPublicSceneView()` |
 | [`policy.ts`](../../src/lib/display/policy.ts) | 23 | Token format (`16` Crockford chars, 4-char groups) and expiry bounds |
 | [`view.ts`](../../src/lib/display/view.ts) | 32 | Shared helpers: `Retry-After`; HP/initials re-exported from the kernel `vitals` |
+| [`view-override.ts`](../../src/lib/display/view-override.ts) | 105 | GM TV-view override: validation, in-memory `globalThis` map, TTL/cap |
 | [`index.ts`](../../src/lib/display/index.ts) | 11 | The only public entry of the system |
 
-The screen UI is under `src/components/display/`: `display-screen.tsx` with polling, the TV layout and the diorama/flat switch, `display-panels.tsx` for party, stage and initiative, `display-controls.tsx` for language, themes, fullscreen and the TV view toggle, `display-view.ts` for the device-local view mode, and `display-unavailable.tsx` for the single unavailable view. The scene adapter moved into the scene engine: `toRenderModelFromDisplayScene()` in `src/lib/scene/render-model.ts` turns the server allowlist view into the `SceneRenderModel` for both `SceneSvg` and `DioramaSvg`; the projection and standee geometry live in `src/lib/scene/diorama.ts` and `DioramaSvg` in `src/components/scene/diorama-svg.tsx`, so neither the screen nor the gallery imports the other system's UI. `SummarySubtitle` lives in the UI kit (it only joins translated facts), and `DisplayLinkBox` stays in `src/components/parties/`, because managing the link is part of the table screen rather than the public screen.
+The screen UI is under `src/components/display/`: `display-screen.tsx` with polling, the TV layout and the three-view switch, `display-panels.tsx` for party, stage and initiative, `display-controls.tsx` for language, themes, fullscreen and the three-button view group, `display-view.ts` for the device-local view mode and override precedence, and `display-unavailable.tsx` for the single unavailable view. The run-screen selector is `use-tv-view.ts` + the header of `gm-run-screen.tsx`. The scene adapter moved into the scene engine: `toRenderModelFromDisplayScene()` in `src/lib/scene/render-model.ts` turns the server allowlist view into the `SceneRenderModel` for both `SceneSvg` and `DioramaSvg`; the projection, standee geometry and explicit HP arc live in `src/lib/scene/diorama.ts`, the skew matrix in `src/lib/scene/skew.ts`, and `DioramaSvg` in `src/components/scene/diorama-svg.tsx`, so neither the screen nor the gallery imports the other system's UI. `SummarySubtitle` lives in the UI kit (it only joins translated facts), and `DisplayLinkBox` stays in `src/components/parties/`, because managing the link is part of the table screen rather than the public screen.
 
-The routes are thin: `src/app/display/[token]/page.tsx` (53) and `not-found.tsx` (10) serve the page; `src/app/api/display/[token]/route.ts` (93) serves the payload; `src/app/api/parties/[id]/display/route.ts` (96) and `.../display/visible/route.ts` (21) manage and expose the link.
+The routes are thin: `src/app/display/[token]/page.tsx` (53) and `not-found.tsx` (10) serve the page; `src/app/api/display/[token]/route.ts` (93) serves the payload; `src/app/api/parties/[id]/display/route.ts` (96) and `.../display/visible/route.ts` (21) manage and expose the link; `.../display-view/route.ts` (~80) stores the GM override.
 
 ## Public entry
 
@@ -57,7 +72,7 @@ Any member of the table may read the derived path through `GET /api/parties/{id}
 
 ## Payload allowlist
 
-The payload is built from an allowlist, not by copying a party record and deleting fields. The top level has only `party` (`name`, `systemId`, `lastSessionAt`), `scene` (the active scene or `null`), `partyCards` and `initiative` (or `null`).
+The payload is built from an allowlist, not by copying a party record and deleting fields. The top level has only `party` (`name`, `systemId`, `lastSessionAt`), `scene` (the active scene or `null`), `partyCards`, `initiative` (or `null`) and `view` (the GM override or `null`).
 
 It never carries participant `uid` or email, `ownerUid`, GM notes, `gmNotes`, handouts, journal, documents, full character sheets or the display token hash. The unit test asserts that the serialized body contains none of them, including every seeded uid and the stored hash.
 
@@ -71,24 +86,24 @@ Initiative is `null` when the tracker is disabled, the table has no active scene
 - The API is limited to 120 requests per minute per IP; the page is limited to 30 loads per minute per IP in the proxy, because a page load walks the table directory. Both answer `429` with `Retry-After`.
 - The `ETag` is a hash of the response body. Polling with `If-None-Match` receives `304` without a body while the data is unchanged; the screen polls every 2.5 s, pauses in a hidden tab, stops on `404` and pauses on `429`.
 - The screen is read-only in both directions: no mutation endpoint accepts the display token, and the page needs no session and writes no table data.
-- The TV view toggle is device-local (`localStorage`) and appears only at `>= 1300 px`; the flat map is always the fallback and the tablet/phone view (D12). The diorama never changes the payload, active-scene flow or 304 handling.
+- The TV view group is device-local (`localStorage`) and appears only at `>= 1300 px`; the flat map is always the fallback and the tablet/phone view (D12). The GM override is in-memory, never table data; it enters the payload only as `view` (and the ETag), and never changes the active-scene flow or 304 handling.
 - An archived table, a blocked owner, an expired link and a revoked link are indistinguishable from an unknown token: all `404`, both for the page and for the API.
 
 ## Consumers
 
-- A TV browser opens `/display/<token>` without signing in and shows the active scene as a diorama with a flat-map toggle; a tablet or phone opens the same link and gets the flat map. For a table this is the only surface that needs no account.
+- A TV browser opens `/display/<token>` without signing in and shows the active scene as a diorama, skew or flat map (manual choice, or the GM's push); a tablet or phone opens the same link and gets the flat map. For a table this is the only surface that needs no account.
 - The GM's Scenes tab on the table screen uses `DisplayLinkBox` to issue, reissue, revoke and inspect the link and its state.
 - The players' Scenes tab uses the same `DisplayLinkBox` in its open-and-copy mode, fed by the `visible` endpoint, and `PlayerSceneView` for read-only scenes.
 - The scene system supplies `SceneSvg`, `DioramaSvg` and a server-filtered scene view; `display-panels.tsx`, `SceneSvg` and `DioramaSvg` share the HP helpers from the kernel `vitals` and the display `view.ts` helpers.
 
 ## Gates
 
-- Unit files: `tests/unit/api/display-payload.test.ts`, `api/display-screen.test.ts`, `api/display-visible.test.ts`, `api/parties-display.test.ts`, `tests/unit/display-page.test.ts`, `display-view.test.ts`, `tests/unit/display/{display-view,diorama-memo,display-controls-view}.test.ts`, and the diorama scene tests (`tests/unit/scene/diorama-{projection,objects,svg}.test.ts`). They cover the allowlist, `ETag`/`304`, revoke/archive/`404`, the 120-request limit, issue/rotate/revoke with only the hash on disk, the member-visible path, page metadata, the TV/tablet view mode and its local persistence, `DioramaSvg` memoization under unchanged props, the view toggle and the diorama geometry/allowlist/snapshot.
-- `tests/visual/display.spec.ts` covers the TV diorama in three themes and RU, the flat fallback toggle, the 304-poll stability, ≥12 px token labels, the 32×32 controls, and the flat tablet/phone screens.
+- Unit files: `tests/unit/api/display-payload.test.ts`, `api/display-screen.test.ts`, `api/display-visible.test.ts`, `api/parties-display.test.ts`, `api/display-view.test.ts`, `tests/unit/display-page.test.ts`, `tests/unit/display/{display-view,diorama-memo,display-controls-view}.test.ts`, and the scene tests (`tests/unit/scene/diorama-{projection,objects,svg}.test.ts`, `skew-view.test.ts`). They cover the allowlist, `ETag`/`304`, revoke/archive/`404`, the 120-request limit, issue/rotate/revoke with only the hash on disk, the member-visible path, page metadata, the TV/tablet view modes and local persistence, the GM override API/ETag/TTL, `DioramaSvg` memoization under unchanged props, the three-view controls, skew projection and the diorama geometry/allowlist/snapshot.
+- `tests/visual/display.spec.ts` covers the TV diorama in three themes and RU, flat and skew views, the 304-poll stability, ≥12 px token labels, the 32×32 controls, and the flat tablet/phone screens; `tests/visual/gm-run.spec.ts` covers the GM push, TV manual choice, override precedence and clearing.
 - `tests/bench/diorama.bench.ts` measures the dense limit scene (projection and static SVG build).
 - `npm run systems:check` marks `src/lib/display/` + `src/components/display/` as the `display` system: it may depend on kernel, scene, parties (read-only), the plugin contract and the UI kit, and its public entries are `src/lib/display/index.ts` and the component folder. The screen reads parties only through `@/lib/parties` (or `@/lib/parties/shared` in client code), so the display system has no deep imports and no allowlist entries; the former `parties → display` edge and the display/parties cycle are gone.
 - `tests/unit/proxy-maintenance.test.ts` covers the 30-loads-per-minute page limit in the proxy; `tests/unit/openapi.test.ts` keeps the documented route in sync with `src/app/api/**/route.ts`.
-- `tests/visual/display.spec.ts` is the browser gate and a smoke of the real route: it opens a seeded `/display/<token>`, asserts the first frame (scene, stage cards, party card, initiative), runs axe, checks no raw i18n keys and no horizontal overflow, and screenshots TV 1920×1080 in three themes plus RU, the 810×1080 tablet and the phone layout, with baselines under `tests/visual/__screenshots__`.
+- `tests/visual/display.spec.ts` is the browser gate and a smoke of the real route: it opens a seeded `/display/<token>`, asserts the first frame (scene, stage cards, party card, initiative), runs axe, checks no raw i18n keys and no horizontal overflow, and screenshots TV 1920×1080 in three themes plus RU, flat and skew views, the 810×1080 tablet and the phone layout, with baselines under `tests/visual/__screenshots__`.
 
 ## Known debt
 

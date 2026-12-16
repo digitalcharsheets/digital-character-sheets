@@ -101,6 +101,51 @@ export const displayPaths = {
       },
     },
   },
+  '/api/parties/{id}/display-view': {
+    get: {
+      tags: ['Parties'],
+      operationId: 'getPartyDisplayView',
+      summary: 'GM TV-view override',
+      description:
+        'GM only. Returns the current in-memory TV-view override for the running session (`flat`, `skew`, `diorama`, or `null` when the TV decides). It is not stored in table data and is cleared by the GM, a restart or its TTL.',
+      parameters: [paramRef('PartyId')],
+      responses: {
+        200: jsonResponse(
+          'Current TV-view override.',
+          ref('DisplayViewOverrideResponse'),
+        ),
+        400: errorResponse('`invalid_id`.'),
+        401: { $ref: '#/components/responses/Unauthorized' },
+        403: errorResponse('`gm_required` or `party_archived`.'),
+        404: { $ref: '#/components/responses/NotFound' },
+      },
+    },
+    put: {
+      tags: ['Parties'],
+      operationId: 'setPartyDisplayView',
+      summary: 'Push or clear the TV view for the run session',
+      description:
+        'GM only. Pushes `flat`, `skew` or `diorama` to the TV; `null` returns control to the TV (`As on TV`). The TV receives the value in the display payload (`view`) on its next poll; the value is in-memory only, belongs to the run session and is never written to `party.json`, scenes or portable tables. Archived parties are read-only.',
+      parameters: [paramRef('PartyId')],
+      requestBody: {
+        required: true,
+        content: {
+          'application/json': { schema: ref('DisplayViewOverrideRequest') },
+        },
+      },
+      responses: {
+        200: jsonResponse(
+          'Override updated; `view: null` means the TV decides.',
+          ref('DisplayViewOverrideResponse'),
+        ),
+        400: errorResponse('`invalid_id` or `invalid_payload`.'),
+        401: { $ref: '#/components/responses/Unauthorized' },
+        403: errorResponse('`gm_required` or `party_archived`.'),
+        404: { $ref: '#/components/responses/NotFound' },
+        413: errorResponse('The request body is over 8 MiB.'),
+      },
+    },
+  },
 };
 
 export const displaySchemas = {
@@ -388,7 +433,7 @@ export const displaySchemas = {
     type: 'object',
     description:
       'Public read-only allowlist: no uid, email, GM notes, documents, full sheets, hidden tokens or `showHp: false` vitals.',
-    required: ['party', 'scene', 'partyCards', 'initiative'],
+    required: ['party', 'scene', 'partyCards', 'initiative', 'view'],
     properties: {
       party: ref('DisplayPartyView'),
       scene: {
@@ -401,6 +446,11 @@ export const displaySchemas = {
       initiative: {
         oneOf: [ref('DisplayInitiativeView'), { type: 'null' }],
       },
+      view: {
+        oneOf: [ref('DisplayViewMode'), { type: 'null' }],
+        description:
+          'GM override pushed from the run screen; `null` lets the TV choose (local preference/default). Included in the ETag.',
+      },
     },
     additionalProperties: false,
   },
@@ -410,6 +460,35 @@ export const displaySchemas = {
     properties: {
       success: { type: 'boolean' },
       display: ref('DisplayPayload'),
+    },
+    additionalProperties: false,
+  },
+  DisplayViewMode: {
+    type: 'string',
+    enum: ['flat', 'skew', 'diorama'],
+    description:
+      'TV scene presentation: flat map, skewed flat map (no extruded walls) or isometric diorama.',
+  },
+  DisplayViewOverrideRequest: {
+    type: 'object',
+    required: ['view'],
+    properties: {
+      view: {
+        oneOf: [ref('DisplayViewMode'), { type: 'null' }],
+        description:
+          '`flat`, `skew`, `diorama`, or `null` to return control to the TV.',
+      },
+    },
+    additionalProperties: false,
+  },
+  DisplayViewOverrideResponse: {
+    type: 'object',
+    required: ['success', 'view'],
+    properties: {
+      success: { type: 'boolean' },
+      view: {
+        oneOf: [ref('DisplayViewMode'), { type: 'null' }],
+      },
     },
     additionalProperties: false,
   },

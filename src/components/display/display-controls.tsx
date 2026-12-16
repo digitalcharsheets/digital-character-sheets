@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   Boxes,
   Coffee,
+  Layers,
   Map,
   Maximize,
   Minimize,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useTheme } from 'next-themes';
 
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/context/language-context';
 import { SCENE_PALETTE } from '@/lib/scene';
@@ -39,13 +41,25 @@ const THEMES = [
 interface DisplayControlsProps {
   viewMode?: DisplayViewMode;
   canChooseView?: boolean;
-  onToggleView?: () => void;
+  overridden?: boolean;
+  onSelectView?: (mode: DisplayViewMode) => void;
 }
+
+const VIEW_OPTIONS: readonly {
+  id: DisplayViewMode;
+  icon: typeof Map;
+  label: 'display.viewFlat' | 'display.viewSkew' | 'display.viewDiorama';
+}[] = [
+  { id: 'flat', icon: Map, label: 'display.viewFlat' },
+  { id: 'skew', icon: Layers, label: 'display.viewSkew' },
+  { id: 'diorama', icon: Boxes, label: 'display.viewDiorama' },
+];
 
 export function DisplayControls({
   viewMode = 'flat',
   canChooseView = false,
-  onToggleView,
+  overridden = false,
+  onSelectView,
 }: DisplayControlsProps = {}) {
   const { language, setLanguage, t } = useTranslation();
   const { theme, setTheme } = useTheme();
@@ -102,31 +116,41 @@ export function DisplayControls({
           </Button>
         ))}
       </div>
-      {canChooseView && onToggleView ? (
-        <Button
-          type="button"
-          variant="outline"
-          size="icon-md"
-          className="shrink-0"
-          onClick={onToggleView}
-          aria-label={
-            viewMode === 'diorama'
-              ? t('display.viewFlat')
-              : t('display.viewDiorama')
-          }
-          title={
-            viewMode === 'diorama'
-              ? t('display.viewFlat')
-              : t('display.viewDiorama')
-          }
-          data-testid="display-view-toggle"
-        >
-          {viewMode === 'diorama' ? (
-            <Map className="h-4 w-4" aria-hidden />
-          ) : (
-            <Boxes className="h-4 w-4" aria-hidden />
-          )}
-        </Button>
+      {canChooseView && onSelectView ? (
+        <div className="flex shrink-0 items-center gap-1">
+          <div
+            role="group"
+            aria-label={t('display.view')}
+            className="border-border flex h-8 shrink-0 items-center gap-0.5 rounded-md border p-0.5"
+            data-testid="display-view-group"
+          >
+            {VIEW_OPTIONS.map(({ id, icon: Icon, label }) => (
+              <Button
+                key={id}
+                type="button"
+                variant={viewMode === id ? 'secondary' : 'ghost'}
+                size="icon-sm"
+                aria-pressed={viewMode === id}
+                aria-label={t(label)}
+                title={t(label)}
+                disabled={overridden}
+                onClick={() => onSelectView(id)}
+                data-testid={`display-view-${id}`}
+              >
+                <Icon className="h-4 w-4" aria-hidden />
+              </Button>
+            ))}
+          </div>
+          {overridden ? (
+            <Badge
+              variant="outline"
+              className="hidden text-[10px] sm:inline-flex"
+              data-testid="display-view-by-gm"
+            >
+              {t('display.viewByGm')}
+            </Badge>
+          ) : null}
+        </div>
       ) : null}
       <Button
         type="button"

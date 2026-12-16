@@ -37,7 +37,7 @@ test.describe('экран игроков', () => {
   }
 
   test(
-    'ТВ 1920×1080: активная сцена, инициатива, три темы и RU',
+    'ТВ 1920×1080: диорама, скос, плоская карта, три темы и RU',
     { tag: ['@fast', '@desktop'] },
     async ({ page, context }) => {
       await openTv(page, context);
@@ -84,18 +84,39 @@ test.describe('экран игроков', () => {
         'экран игроков: axe serious/critical',
       ).toEqual([]);
 
-      // Плоская карта остаётся доступной как fallback (D11/D17).
-      const viewToggle = page.getByTestId('display-view-toggle');
-      await expect(viewToggle).toHaveAttribute('aria-label', 'Flat map');
-      await viewToggle.click();
+      // Три представления: плоская карта (fallback), скос и диорама.
+      const viewGroup = page.getByTestId('display-view-group');
+      await expect(viewGroup).toBeVisible();
+      await expect(page.getByTestId('display-view-diorama')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await page.getByTestId('display-view-flat').click();
       await expect(page.getByTestId('display-scene')).toBeVisible();
+      await expect(page.getByTestId('display-scene')).toHaveAttribute(
+        'data-view',
+        'flat',
+      );
       await expect(page.getByTestId('diorama-svg')).toHaveCount(0);
       await expect(page.getByTestId('display-screen')).toHaveAttribute(
         'data-map-view',
         'flat',
       );
-      await expect(viewToggle).toHaveAttribute('aria-label', 'Diorama');
-      await viewToggle.click();
+      await screenshotPage(page, 'display-tv-flat-dark-en.png');
+
+      await page.getByTestId('display-view-skew').click();
+      await expect(page.getByTestId('display-scene')).toHaveAttribute(
+        'data-view',
+        'skew',
+      );
+      await expect(page.getByTestId('diorama-svg')).toHaveCount(0);
+      await expect(page.getByTestId('display-screen')).toHaveAttribute(
+        'data-map-view',
+        'skew',
+      );
+      await screenshotPage(page, 'display-tv-skew-dark-en.png');
+
+      await page.getByTestId('display-view-diorama').click();
       await expect(page.getByTestId('diorama-svg')).toBeVisible();
       await expect(page.getByTestId('display-screen')).toHaveAttribute(
         'data-map-view',
@@ -137,6 +158,8 @@ test.describe('экран игроков', () => {
       await openApp(page, `/display/${display!.token}`);
       await expect(page.getByTestId('display-screen')).toBeVisible();
 
+      // Планшет остаётся плоским (D12), группы видов нет.
+      await expect(page.getByTestId('display-view-group')).toHaveCount(0);
       // Регресс: в md-диапазоне (768–1023) `md:aspect-auto` снимал пропорцию
       // карты до включения `lg:h-full`, и она схлопывалась в нулевую высоту.
       const map = page.getByTestId('display-scene');
@@ -164,6 +187,7 @@ test.describe('экран игроков', () => {
 
       await expect(page.getByTestId('display-screen')).toBeVisible();
       await expect(page.getByTestId('display-scene')).toBeVisible();
+      await expect(page.getByTestId('display-view-group')).toHaveCount(0);
 
       // На телефоне экран прокручивается, хотя на ТВ он фиксированный.
       const viewport = page.getByTestId('display-screen');
@@ -233,19 +257,21 @@ test.describe('экран игроков', () => {
         name: 'Screen language',
       });
       const fullscreen = page.getByRole('button', { name: 'Fullscreen' });
-      const viewToggle = page.getByTestId('display-view-toggle');
-      for (const control of [language, fullscreen, viewToggle]) {
+      for (const control of [language, fullscreen]) {
         const box = await control.boundingBox();
         expect(box?.height, 'высота кнопки').toBe(32);
         expect(box?.width, 'ширина кнопки').toBe(32);
       }
 
-      // Группа тем — та же внешняя высота; внутренние кнопки 28 px.
-      const themeGroup = page.getByRole('group', { name: 'Screen theme' });
-      const groupBox = await themeGroup.boundingBox();
-      expect(groupBox?.height).toBe(32);
-      for (const button of await themeGroup.getByRole('button').all()) {
-        expect((await button.boundingBox())?.height).toBe(28);
+      // Группы тем и видов — та же внешняя высота 32; внутренние кнопки 28.
+      for (const name of ['Screen theme', 'Screen view']) {
+        const group = page.getByRole('group', { name });
+        expect((await group.boundingBox())?.height, name).toBe(32);
+        const buttons = await group.getByRole('button').all();
+        expect(buttons.length, name).toBe(3);
+        for (const button of buttons) {
+          expect((await button.boundingBox())?.height, name).toBe(28);
+        }
       }
     },
   );

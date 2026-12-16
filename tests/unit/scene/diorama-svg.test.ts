@@ -199,6 +199,9 @@ describe('DioramaSvg — этап 2: стены, стендики, кольца 
     expect(markup).toContain('data-token-kind="pc"');
     expect(markup).toContain('data-token-active="true"');
     expect(markup).toContain('data-testid="diorama-token-hp-ring"');
+    expect(markup).toContain('data-testid="diorama-token-hp-track"');
+    expect(markup).toContain('data-testid="diorama-token-hp-arc"');
+    expect(markup).not.toContain('pathLength');
     expect(markup).toContain('data-testid="diorama-token-turn-ring"');
     expect(markup).toContain('data-testid="diorama-token-card"');
     expect(markup).toContain('data-testid="diorama-token-label"');
@@ -232,6 +235,31 @@ describe('DioramaSvg — этап 2: стены, стендики, кольца 
       null,
     );
     expect(viewBoxOf(markup)).toBe(viewBoxOf(visibleOnly));
+  });
+
+  it('полное HP даёт полный цветной круг, а не дугу', () => {
+    const model = richModel();
+    const full = render(
+      {
+        ...model,
+        tokens: model.tokens.map((token) =>
+          token.id === 'tk_visible'
+            ? {
+                ...token,
+                presentation: {
+                  ...token.presentation,
+                  hp: { ratio: 1, tone: 'high' as const },
+                },
+              }
+            : token,
+        ),
+      },
+      'tk_visible',
+    );
+    expect(full).toContain('data-testid="diorama-token-hp-arc"');
+    expect(full).toContain('stroke="#3f8f5f"');
+    expect(full).not.toContain('pathLength');
+    expect(full).not.toContain('<path data-testid="diorama-token-hp-arc"');
   });
 
   it('кольцо хода рисуется только у активного токена; без HP кольца нет', () => {

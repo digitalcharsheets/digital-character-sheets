@@ -36,6 +36,8 @@ export const ruDisplay = {
   'display.language': 'Язык экрана',
   'display.view': 'Вид экрана',
   'display.viewDiorama': 'Диорама',
+  'display.viewSkew': 'Скос',
+  'display.viewByGm': 'Выбрано мастером',
   'display.viewFlat': 'Плоская карта',
   'display.unavailableTitle': 'Экран недоступен',
   'display.unavailableDesc':

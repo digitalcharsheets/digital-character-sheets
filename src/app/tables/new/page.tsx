@@ -3,7 +3,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 
 import { Gamepad2, Layers, Loader2, ScrollText } from 'lucide-react';
 
@@ -15,6 +15,7 @@ import {
   GrantAccessFields,
   type GrantAccessValue,
 } from '@/components/parties/grant-access-fields';
+import { GrantPresetPicker } from '@/components/parties/grant-preset-picker';
 import {
   InvitePanel,
   requestInviteCode,
@@ -37,13 +38,9 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useTranslation } from '@/context/language-context';
 import { useLocalAuth } from '@/context/local-auth-context';
+import { useGameCatalog } from '@/hooks/use-game-catalog';
 import {
-  useGameCatalog,
-  type CatalogEdition,
-  type CatalogGame,
-} from '@/hooks/use-game-catalog';
-import {
-  GRANT_PRESETS,
+  DEFAULT_PARTY_GRANT,
   PARTY_LIMITS,
   type PartyView,
 } from '@/lib/parties/shared';
@@ -55,8 +52,9 @@ import { currentPathname, loginPath, tablePath } from '@/lib/routes';
  * создания не меняется: листы одного стола должны совпадать, иначе гранты и
  * ростер теряют смысл.
  *
- * Шаги живут в состоянии страницы, а не в query: это короткий линейный
- * сценарий без ссылок извне; кнопка «назад» возвращает на предыдущий шаг.
+ * Шаги живут в query: `/tables/new` → `?game=…` → `?game=…&edition=…`.
+ * Ссылка на шаг переживает F5 и deep link, а браузерная история идёт по
+ * шагам; кнопка «Назад» возвращает на предыдущий шаг каноническим URL.
  * Созданный стол показывает код приглашения сразу — сервер отдаёт его один
  * раз, и второй возможности увидеть тот же код не будет.
  */
@@ -68,12 +66,21 @@ export default function NewTablePage() {
   const router = useRouter();
 
   const games = useGameCatalog();
-  const [game, setGame] = useState<CatalogGame | null>(null);
-  const [edition, setEdition] = useState<CatalogEdition | null>(null);
+  const searchParams = useSearchParams();
+  const gameId = searchParams.get('game');
+  const editionId = searchParams.get('edition');
+  const game = gameId
+    ? (games?.find((catalogGame) => catalogGame.id === gameId) ?? null)
+    : null;
+  const edition =
+    game && editionId
+      ? (game.editions.find((item) => item.id === editionId) ?? null)
+      : null;
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [defaultGrant, setDefaultGrant] = useState<GrantAccessValue>(() => ({
-    ...GRANT_PRESETS.noPersonal,
+    mode: DEFAULT_PARTY_GRANT.mode,
+    permissions: { ...DEFAULT_PARTY_GRANT.permissions },
   }));
   const [submitting, setSubmitting] = useState(false);
   const [createFailed, setCreateFailed] = useState(false);
@@ -92,7 +99,27 @@ export default function NewTablePage() {
     }
   }, [isUserLoading, user, router]);
 
+  // Неизвестные id в deep link не оставляем в адресе: откатываемся на
+  // ближайший канонический шаг, чтобы F5 и «Назад» не повторяли ошибку.
+  useEffect(() => {
+    if (!games) return;
+    if (gameId && !game) {
+      router.replace('/tables/new');
+      return;
+    }
+    if (editionId && !edition) {
+      router.replace(
+        game
+          ? `/tables/new?game=${encodeURIComponent(game.id)}`
+          : '/tables/new',
+      );
+    }
+  }, [games, gameId, editionId, game, edition, router]);
+
   const step: Step = edition ? 'details' : game ? 'edition' : 'game';
+  const gameUrl = (id: string) => `/tables/new?game=${encodeURIComponent(id)}`;
+  const editionUrl = (catalogGameId: string, id: string) =>
+    `/tables/new?game=${encodeURIComponent(catalogGameId)}&edition=${encodeURIComponent(id)}`;
 
   if (isUserLoading || !user || !games) {
     return <PageLoader variant="tables" />;
@@ -256,7 +283,7 @@ export default function NewTablePage() {
                       .map((item) => tUnsafe(item.nameKey))
                       .join(' · ')}
                     testId={`tables-game-${catalogGame.id}`}
-                    onClick={() => setGame(catalogGame)}
+                    onClick={() => router.push(gameUrl(catalogGame.id))}
                   />
                 ))}
               </CardContent>
@@ -270,7 +297,7 @@ export default function NewTablePage() {
               title={t('tables.stepEditionTitle')}
               description={t('tables.stepEditionDesc')}
               backLabel={t('tables.back')}
-              onBack={() => setGame(null)}
+              onBack={() => router.replace('/tables/new')}
               testId="tables-back-games"
             />
             <Card data-testid="tables-step-edition">
@@ -281,7 +308,7 @@ export default function NewTablePage() {
                     title={tUnsafe(item.nameKey)}
                     description={tUnsafe(item.descriptionKey)}
                     testId={`tables-edition-${item.id}`}
-                    onClick={() => setEdition(item)}
+                    onClick={() => router.push(editionUrl(game.id, item.id))}
                   />
                 ))}
               </CardContent>
@@ -295,7 +322,7 @@ export default function NewTablePage() {
               title={t('tables.stepDetailsTitle')}
               description={t('tables.stepDetailsDesc')}
               backLabel={t('tables.back')}
-              onBack={() => setEdition(null)}
+              onBack={() => router.replace(gameUrl(game.id))}
               testId="tables-back-editions"
             />
             <Card data-testid="tables-step-details">
@@ -357,6 +384,11 @@ export default function NewTablePage() {
                     <p className="text-muted-foreground text-xs">
                       {t('tables.defaultAccessHint')}
                     </p>
+                    <GrantPresetPicker
+                      value={defaultGrant}
+                      onChange={setDefaultGrant}
+                      testIdPrefix="table-default"
+                    />
                     <GrantAccessFields
                       testIdPrefix="table-default"
                       suffix="new"

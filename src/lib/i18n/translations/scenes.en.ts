@@ -506,4 +506,11 @@ export const enScenes = {
   'scenes.runPosition': 'Position',
   'scenes.runPositionX': 'X position',
   'scenes.runPositionY': 'Y position',
+  'scenes.runTvView': 'TV view',
+  'scenes.runTvViewAuto': 'As on TV',
+  'scenes.runTvViewFlat': 'Flat map',
+  'scenes.runTvViewSkew': 'Skew',
+  'scenes.runTvViewDiorama': 'Diorama',
+  'scenes.runTvViewSaved': 'TV view updated',
+  'scenes.runTvViewFailed': 'Could not change the TV view',
 } satisfies Record<string, string>;

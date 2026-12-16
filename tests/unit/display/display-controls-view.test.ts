@@ -13,9 +13,10 @@ import { withChildren } from '@tests/support/sdk-dom';
 afterEach(() => cleanup());
 
 function wrap(props: {
-  viewMode?: 'flat' | 'diorama';
+  viewMode?: 'flat' | 'skew' | 'diorama';
   canChooseView?: boolean;
-  onToggleView?: () => void;
+  overridden?: boolean;
+  onSelectView?: (mode: 'flat' | 'skew' | 'diorama') => void;
 }) {
   return createElement(
     LanguageProvider,
@@ -32,44 +33,55 @@ function wrap(props: {
   );
 }
 
-function renderControls(props: {
-  viewMode?: 'flat' | 'diorama';
-  canChooseView?: boolean;
-  onToggleView?: () => void;
-}) {
-  return render(wrap(props));
-}
-
-describe('DisplayControls: переключатель вида карты', () => {
-  it('на планшете/телефоне кнопки вида нет', () => {
-    renderControls({ viewMode: 'flat', canChooseView: false });
-    expect(screen.queryByTestId('display-view-toggle')).toBeNull();
+describe('DisplayControls: выбор вида карты', () => {
+  it('на планшете/телефоне группы видов нет', () => {
+    render(wrap({ viewMode: 'flat', canChooseView: false }));
+    expect(screen.queryByTestId('display-view-group')).toBeNull();
     expect(
       screen.getByRole('button', { name: 'Screen language' }),
     ).toBeTruthy();
   });
 
-  it('на ТВ переключает диораму и плоскую карту с понятной подписью', () => {
-    const onToggleView = vi.fn();
-    const { rerender } = renderControls({
-      viewMode: 'diorama',
-      canChooseView: true,
-      onToggleView,
-    });
-    const toggle = screen.getByTestId('display-view-toggle');
-    expect(toggle.getAttribute('aria-label')).toBe('Flat map');
-    fireEvent.click(toggle);
-    expect(onToggleView).toHaveBeenCalledTimes(1);
+  it('на ТВ показывает три представления и сообщает выбор', () => {
+    const onSelectView = vi.fn();
+    render(
+      wrap({
+        viewMode: 'diorama',
+        canChooseView: true,
+        onSelectView,
+      }),
+    );
+    expect(screen.getByRole('group', { name: 'Screen view' })).toBeTruthy();
+    expect(
+      screen.getByTestId('display-view-diorama').getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(
+      screen.getByTestId('display-view-flat').getAttribute('aria-pressed'),
+    ).toBe('false');
+    expect(
+      screen.getByTestId('display-view-skew').getAttribute('aria-label'),
+    ).toBe('Skew');
+    fireEvent.click(screen.getByTestId('display-view-skew'));
+    expect(onSelectView).toHaveBeenCalledWith('skew');
+  });
 
-    rerender(
+  it('переопределение ГМ блокирует кнопки и показывает отметку', () => {
+    render(
       wrap({
         viewMode: 'flat',
         canChooseView: true,
-        onToggleView,
+        overridden: true,
+        onSelectView: vi.fn(),
       }),
     );
-    expect(
-      screen.getByTestId('display-view-toggle').getAttribute('aria-label'),
-    ).toBe('Diorama');
+    expect(screen.getByTestId('display-view-by-gm').textContent).toBe(
+      'Chosen by the GM',
+    );
+    for (const mode of ['flat', 'skew', 'diorama']) {
+      expect(
+        (screen.getByTestId(`display-view-${mode}`) as HTMLButtonElement)
+          .disabled,
+      ).toBe(true);
+    }
   });
 });

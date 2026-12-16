@@ -3,6 +3,7 @@ import { memo } from 'react';
 import {
   DIORAMA_CELL_PX,
   dioramaGridPath,
+  dioramaHpArcPath,
   dioramaLabelAnchor,
   dioramaObjects,
   dioramaPrimitivePoints,
@@ -32,7 +33,6 @@ import { cn } from '@/lib/utils';
 const CELL = DIORAMA_CELL_PX;
 const LABEL_SIZE = CELL * 0.3;
 const ZONE_LABEL_SIZE = CELL * 0.26;
-const HP_STROKE = 100;
 const HP_COLORS = {
   high: SCENE_PALETTE.hpHigh,
   mid: SCENE_PALETTE.hpMid,
@@ -313,28 +313,40 @@ function TokenStandee({
       />
       {hit ? (
         <g data-testid="diorama-token-hp-ring">
+          {/* Трек виден на тёмной базе/карте; прогресс — явная дуга от
+              верхней точки по часовой стрелке, а не pathLength у эллипса. */}
           <ellipse
+            data-testid="diorama-token-hp-track"
             cx={round(hp.cx)}
             cy={round(hp.cy)}
             rx={round(hp.rx)}
             ry={round(hp.ry)}
             fill="none"
-            stroke={SCENE_PALETTE.hpTrack}
+            stroke={SCENE_PALETTE.tokenLabelHalo}
+            strokeOpacity={0.78}
             strokeWidth={round(hp.strokeWidth)}
           />
-          <ellipse
-            cx={round(hp.cx)}
-            cy={round(hp.cy)}
-            rx={round(hp.rx)}
-            ry={round(hp.ry)}
-            fill="none"
-            pathLength={HP_STROKE}
-            stroke={HP_COLORS[hpValue!.tone]}
-            strokeWidth={round(hp.strokeWidth)}
-            strokeLinecap="round"
-            strokeDasharray={`${round(ratio * HP_STROKE)} ${HP_STROKE}`}
-            transform={`rotate(-90 ${round(hp.cx)} ${round(hp.cy)})`}
-          />
+          {ratio >= 0.999 ? (
+            <ellipse
+              data-testid="diorama-token-hp-arc"
+              cx={round(hp.cx)}
+              cy={round(hp.cy)}
+              rx={round(hp.rx)}
+              ry={round(hp.ry)}
+              fill="none"
+              stroke={HP_COLORS[hpValue!.tone]}
+              strokeWidth={round(hp.strokeWidth)}
+            />
+          ) : ratio > 0 ? (
+            <path
+              data-testid="diorama-token-hp-arc"
+              d={dioramaHpArcPath(hp, ratio)}
+              fill="none"
+              stroke={HP_COLORS[hpValue!.tone]}
+              strokeWidth={round(hp.strokeWidth)}
+              strokeLinecap="round"
+            />
+          ) : null}
         </g>
       ) : null}
       {active ? (

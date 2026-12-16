@@ -2,6 +2,8 @@ import {
   primitiveBounds,
   SCENE_CELL_PX,
   SCENE_PALETTE,
+  SKEW_MATRIX,
+  skewViewBox,
   type ScenePoint,
   type ScenePrimitive,
   type SceneRenderModel,
@@ -33,6 +35,12 @@ interface SceneSvgProps {
   selectedTokenIds?: string[];
   /** Углы масштаба выбранной фигуры (в клетках). */
   resizeHandles?: ScenePoint[];
+  /**
+   * `skew` — третье ТВ-представление: та же плоская карта под матрицей 30°,
+   * без экструзии стен и стендиков (DIORAMA §5.0, вариант B). Редактор и
+   * галерея используют плоский вид по умолчанию.
+   */
+  view?: 'flat' | 'skew';
   className?: string;
 }
 
@@ -304,10 +312,12 @@ export function SceneSvg({
   selectedPrimitiveIds,
   selectedTokenIds,
   resizeHandles,
+  view = 'flat',
   className,
 }: SceneSvgProps) {
   const width = scene.grid.cols * CELL;
   const height = scene.grid.rows * CELL;
+  const isSkew = view === 'skew';
   const gridId = `scene-grid-${scene.id}`;
   const isPaper = scene.background === 'paper';
   const baseFill =
@@ -320,11 +330,16 @@ export function SceneSvg({
 
   return (
     <svg
-      viewBox={`0 0 ${width} ${height}`}
+      viewBox={
+        isSkew
+          ? skewViewBox(width, height, CELL * 0.7)
+          : `0 0 ${width} ${height}`
+      }
       preserveAspectRatio="xMidYMid meet"
       role="img"
       aria-label={scene.name}
       data-testid="display-scene"
+      data-view={view}
       // Текст карты — контент, а не поле ввода: выделение мышью мешало
       // перетаскиванию токенов. Указатель обрабатывает обёртка канваса.
       className={cn(
@@ -348,79 +363,81 @@ export function SceneSvg({
           />
         </pattern>
       </defs>
-      <rect width={width} height={height} fill={baseFill} />
-      <rect width={width} height={height} fill={`url(#${gridId})`} />
-      {scene.primitives.map((primitive) => (
-        <g
-          key={primitive.id}
-          data-primitive-id={primitive.id}
-          data-primitive-kind={primitive.kind}
-        >
-          <ShapePrimitive primitive={primitive} />
-        </g>
-      ))}
-      {(selectedPrimitiveIds ?? []).map((selectedId) => {
-        const selected = scene.primitives.find(
-          (primitive) => primitive.id === selectedId,
-        );
-        if (!selected) return null;
-        const bounds = primitiveBounds(selected);
-        const pad = CELL * 0.12;
-        return (
+      <g transform={isSkew ? SKEW_MATRIX : undefined}>
+        <rect width={width} height={height} fill={baseFill} />
+        <rect width={width} height={height} fill={`url(#${gridId})`} />
+        {scene.primitives.map((primitive) => (
+          <g
+            key={primitive.id}
+            data-primitive-id={primitive.id}
+            data-primitive-kind={primitive.kind}
+          >
+            <ShapePrimitive primitive={primitive} />
+          </g>
+        ))}
+        {(selectedPrimitiveIds ?? []).map((selectedId) => {
+          const selected = scene.primitives.find(
+            (primitive) => primitive.id === selectedId,
+          );
+          if (!selected) return null;
+          const bounds = primitiveBounds(selected);
+          const pad = CELL * 0.12;
+          return (
+            <rect
+              key={selectedId}
+              data-testid="primitive-selection"
+              x={bounds.x * CELL - pad}
+              y={bounds.y * CELL - pad}
+              width={Math.max(CELL * 0.2, bounds.w * CELL + pad * 2)}
+              height={Math.max(CELL * 0.2, bounds.h * CELL + pad * 2)}
+              fill="none"
+              stroke={SCENE_PALETTE.markerLabel}
+              strokeWidth={CELL * 0.07}
+              strokeDasharray={`${CELL * 0.16} ${CELL * 0.1}`}
+            />
+          );
+        })}
+        {(resizeHandles ?? []).map((point, index) => (
           <rect
-            key={selectedId}
-            data-testid="primitive-selection"
-            x={bounds.x * CELL - pad}
-            y={bounds.y * CELL - pad}
-            width={Math.max(CELL * 0.2, bounds.w * CELL + pad * 2)}
-            height={Math.max(CELL * 0.2, bounds.h * CELL + pad * 2)}
-            fill="none"
+            key={`handle-${index}`}
+            data-testid="scene-resize-handle"
+            x={point.x * CELL - CELL * 0.11}
+            y={point.y * CELL - CELL * 0.11}
+            width={CELL * 0.22}
+            height={CELL * 0.22}
+            fill={SCENE_PALETTE.tokenLabelHalo}
             stroke={SCENE_PALETTE.markerLabel}
-            strokeWidth={CELL * 0.07}
-            strokeDasharray={`${CELL * 0.16} ${CELL * 0.1}`}
+            strokeWidth={CELL * 0.05}
           />
-        );
-      })}
-      {(resizeHandles ?? []).map((point, index) => (
-        <rect
-          key={`handle-${index}`}
-          data-testid="scene-resize-handle"
-          x={point.x * CELL - CELL * 0.11}
-          y={point.y * CELL - CELL * 0.11}
-          width={CELL * 0.22}
-          height={CELL * 0.22}
-          fill={SCENE_PALETTE.tokenLabelHalo}
-          stroke={SCENE_PALETTE.markerLabel}
-          strokeWidth={CELL * 0.05}
-        />
-      ))}
-      {scene.tokens.map((token) => (
-        <TokenGlyph
-          key={token.id}
-          token={token}
-          active={token.id === turnTokenId}
-        />
-      ))}
-      {(selectedTokenIds ?? []).map((tokenId) => {
-        const token = scene.tokens.find((item) => item.id === tokenId);
-        if (!token) return null;
-        const pad = CELL * 0.12;
-        return (
-          <rect
-            key={`token-selection-${tokenId}`}
-            data-testid="token-selection"
-            x={token.x * CELL - pad}
-            y={token.y * CELL - pad}
-            width={token.size * CELL + pad * 2}
-            height={token.size * CELL + pad * 2}
-            fill="none"
-            stroke={SCENE_PALETTE.markerLabel}
-            strokeWidth={CELL * 0.07}
-            strokeDasharray={`${CELL * 0.16} ${CELL * 0.1}`}
-            rx={CELL * 0.2}
+        ))}
+        {scene.tokens.map((token) => (
+          <TokenGlyph
+            key={token.id}
+            token={token}
+            active={token.id === turnTokenId}
           />
-        );
-      })}
+        ))}
+        {(selectedTokenIds ?? []).map((tokenId) => {
+          const token = scene.tokens.find((item) => item.id === tokenId);
+          if (!token) return null;
+          const pad = CELL * 0.12;
+          return (
+            <rect
+              key={`token-selection-${tokenId}`}
+              data-testid="token-selection"
+              x={token.x * CELL - pad}
+              y={token.y * CELL - pad}
+              width={token.size * CELL + pad * 2}
+              height={token.size * CELL + pad * 2}
+              fill="none"
+              stroke={SCENE_PALETTE.markerLabel}
+              strokeWidth={CELL * 0.07}
+              strokeDasharray={`${CELL * 0.16} ${CELL * 0.1}`}
+              rx={CELL * 0.2}
+            />
+          );
+        })}
+      </g>
     </svg>
   );
 }

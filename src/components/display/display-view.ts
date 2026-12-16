@@ -2,20 +2,28 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
+import type { DisplayViewMode } from '@/lib/parties/shared';
 import { DESKTOP_MIN } from '@/lib/viewport';
 
-/**
- * Режим карты на публичном экране: диорама по умолчанию на ТВ (>=1300 px) и
- * плоская карта на планшете/телефоне (D12). Выбор устройства хранится только
- * в localStorage — это настройка экрана, а не стола; в API и данные не уходит.
- * Плоская карта остаётся явным fallback-режимом на ТВ (D11/D17).
- */
-export type DisplayViewMode = 'flat' | 'diorama';
+export type { DisplayViewMode };
 
+/**
+ * Режим карты на публичном экране: на ТВ (>=1300 px) по умолчанию диорама,
+ * на планшете/телефоне — плоская карта (D12). На ТВ доступны три
+ * представления: плоское, «скос» и диорама; выбор устройства хранится только
+ * в localStorage. ГМ из экрана ведения может переопределить вид на сессию
+ * (`override` из payload): он побеждает локальный выбор, пока активен; снятие
+ * переопределения возвращает управление ТВ. В API/данные стола выбор ТВ не
+ * уходит.
+ */
 const DISPLAY_VIEW_STORAGE_KEY = 'dcs-display-view';
 
 function isDioramaViewport(width: number): boolean {
   return width >= DESKTOP_MIN;
+}
+
+function isDisplayViewMode(value: unknown): value is DisplayViewMode {
+  return value === 'flat' || value === 'skew' || value === 'diorama';
 }
 
 function resolveDisplayViewMode(
@@ -23,7 +31,7 @@ function resolveDisplayViewMode(
   stored: string | null | undefined,
 ): DisplayViewMode {
   if (!wide) return 'flat';
-  return stored === 'flat' ? 'flat' : 'diorama';
+  return isDisplayViewMode(stored) ? stored : 'diorama';
 }
 
 type ViewStorage = Pick<Storage, 'getItem' | 'setItem'>;
@@ -33,7 +41,7 @@ function readDisplayViewPreference(
 ): DisplayViewMode | null {
   try {
     const value = storage?.getItem(DISPLAY_VIEW_STORAGE_KEY);
-    return value === 'flat' || value === 'diorama' ? value : null;
+    return isDisplayViewMode(value) ? value : null;
   } catch {
     return null;
   }
@@ -54,22 +62,26 @@ interface DisplayViewState {
   viewMode: DisplayViewMode;
   /** Показывать ли переключатель: только на ТВ-ширине (D12). */
   canChooseView: boolean;
-  toggleView: () => void;
+  /** Вид задан ГМ-переопределением; локальные кнопки заблокированы. */
+  overridden: boolean;
+  selectView: (mode: DisplayViewMode) => void;
 }
 
-export function useDisplayViewMode(): DisplayViewState {
+export function useDisplayViewMode(
+  override: DisplayViewMode | null = null,
+): DisplayViewState {
   // До гидратации не знаем ширину: рисуем плоскую карту (она же fallback),
-  // затем эффект выбирает диораму на ТВ или оставляет плоскость на планшете.
-  const [viewMode, setViewMode] = useState<DisplayViewMode>('flat');
-  const [canChooseView, setCanChooseView] = useState(false);
+  // затем эффект выбирает локальный вид/переопределение на ТВ.
+  const [localView, setLocalView] = useState<DisplayViewMode>('flat');
+  const [wide, setWide] = useState(false);
 
   useEffect(() => {
     const apply = () => {
-      const wide = isDioramaViewport(window.innerWidth);
-      setCanChooseView(wide);
-      setViewMode(
+      const nextWide = isDioramaViewport(window.innerWidth);
+      setWide(nextWide);
+      setLocalView(
         resolveDisplayViewMode(
-          wide,
+          nextWide,
           readDisplayViewPreference(window.localStorage),
         ),
       );
@@ -79,16 +91,21 @@ export function useDisplayViewMode(): DisplayViewState {
     return () => window.removeEventListener('resize', apply);
   }, []);
 
-  const toggleView = useCallback(() => {
-    setViewMode((current) => {
-      // Вне ТВ-ширины переключателя нет; вызов из старого обработчика не
-      // должен включать диораму на планшете/телефоне (D12).
-      if (!canChooseView) return current;
-      const next: DisplayViewMode = current === 'diorama' ? 'flat' : 'diorama';
-      writeDisplayViewPreference(next, window.localStorage);
-      return next;
-    });
-  }, [canChooseView]);
+  const selectView = useCallback(
+    (mode: DisplayViewMode) => {
+      // Пока ГМ переопределил вид, локальный выбор не спорит с ним; вне
+      // ТВ-ширины переключателя нет (D12).
+      if (!wide || override !== null) return;
+      writeDisplayViewPreference(mode, window.localStorage);
+      setLocalView(mode);
+    },
+    [wide, override],
+  );
 
-  return { viewMode, canChooseView, toggleView };
+  return {
+    viewMode: !wide ? 'flat' : (override ?? localView),
+    canChooseView: wide,
+    overridden: wide && override !== null,
+    selectView,
+  };
 }

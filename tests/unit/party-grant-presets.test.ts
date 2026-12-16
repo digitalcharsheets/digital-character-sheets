@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  DEFAULT_PARTY_GRANT,
   GRANT_PRESET_IDS,
   GRANT_PRESETS,
   matchGrantPreset,
@@ -35,6 +36,17 @@ describe('grant presets', () => {
       },
     };
     expect(matchGrantPreset(custom)).toBe('visitingCard');
+  });
+
+  it('дефолт нового стола — лист без всех четырёх разделов, не пресет', () => {
+    expect(DEFAULT_PARTY_GRANT.mode).toBe('sheet');
+    expect(DEFAULT_PARTY_GRANT.permissions).toEqual({
+      notes: false,
+      sheetNotes: false,
+      backstory: false,
+      quests: false,
+    });
+    expect(matchGrantPreset(DEFAULT_PARTY_GRANT)).toBeNull();
   });
 
   it('ручная комбинация пресетом не считается', () => {
