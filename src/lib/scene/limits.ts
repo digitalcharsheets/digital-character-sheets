@@ -5,7 +5,16 @@
  */
 export const SCENE_LIMITS = {
   /** Сцен на один стол. Активная — одна, остальные ждут переключения. */
-  scenesPerParty: 50,
+  scenesPerParty: 200,
+  /** Глав (объектов-контейнеров) на стол. */
+  chaptersPerParty: 50,
+  /** Локаций на стол. */
+  locationsPerParty: 30,
+  /** Сцен в одной локации: обзор не должен разрастаться. */
+  scenesPerLocation: 20,
+  /** Название главы/локации. */
+  chapterNameChars: 80,
+  locationNameChars: 80,
   /** Примитивов (фигуры и метки) в сцене. */
   primitivesPerScene: 300,
   /** Токенов (PC/NPC/враг) в сцене. */

@@ -29,7 +29,7 @@ export const scenePaths = {
       operationId: 'createPartyScene',
       summary: 'Create a scene',
       description:
-        'GM only. Defaults: 24×16 grid, 1 m cells, `stone-dark` background, empty primitives and tokens. The first scene — or one replacing a vanished active scene — becomes active. Limits: 50 scenes per table, 300 primitives, 64 tokens, 64 points per primitive, 600 points per scene, 1 MiB per scene file.',
+        'GM only. Defaults: 24×16 grid, 1 m cells, `stone-dark` background, empty primitives and tokens. The first scene — or one replacing a vanished active scene — becomes active. Limits: 200 scenes per table, 300 primitives, 64 tokens, 64 points per primitive, 600 points per scene, 1 MiB per scene file.',
       parameters: [paramRef('PartyId')],
       requestBody: jsonBody(ref('SceneCreateRequest')),
       responses: {
@@ -58,7 +58,7 @@ export const scenePaths = {
         properties: {
           ids: {
             type: 'array',
-            maxItems: 50,
+            maxItems: 200,
             items: {
               type: 'string',
               pattern: '^sc_[0-9A-HJKMNP-TV-Z]{10}$',

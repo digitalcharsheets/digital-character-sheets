@@ -21,7 +21,14 @@ import {
   isInviteUses,
   isValidIsoDate,
 } from './invite-fields';
+import {
+  normalizeChapter,
+  normalizeLocation,
+  type PartyChapterRecord,
+  type PartyLocationRecord,
+} from './layout';
 import { PARTY_LIMITS } from './limits';
+import { isRecord, isValidDate, toIso, trimmedText } from './record-helpers';
 import type {
   PartyGrantKind,
   PartyGrantMode,
@@ -113,6 +120,13 @@ export interface PartyDisplayRecord {
 /** Текущая схема записи стола; другие версии рантайм не принимает. */
 export const PARTY_SCHEMA_VERSION = 2;
 
+/**
+ * Следующая схема (LOCATIONS): к столу добавляются главы и локации. Рантайм
+ * переключается на неё вместе с миграцией; до этого нормализатор v3 живёт
+ * рядом с v2 (D21).
+ */
+export const PARTY_SCHEMA_VERSION_V3 = 3;
+
 export interface PartyRecordV1 {
   v: 2;
   id: string;
@@ -162,27 +176,6 @@ const DEFAULT_PARTY_SETTINGS: PartySettings = {
     permissions: { ...DEFAULT_SHARE_PERMISSIONS },
   },
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
-function trimmedText(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
-  return value.trim();
-}
-
-function isValidDate(value: unknown): value is string {
-  return (
-    typeof value === 'string' &&
-    value.trim() !== '' &&
-    Number.isFinite(Date.parse(value))
-  );
-}
-
-function toIso(value: string): string {
-  return new Date(value).toISOString();
-}
 
 function isPartyRole(value: unknown): value is PartyRole {
   return value === 'gm' || value === 'player';
@@ -351,14 +344,24 @@ function normalizeDisplay(value: unknown): PartyDisplayRecord | null {
   };
 }
 
+/** Стол v3: главы и локации в `party.json`; `folder` у сцен уходит. */
+export interface PartyRecordV3 extends Omit<PartyRecordV1, 'v'> {
+  v: 3;
+  chapters: PartyChapterRecord[];
+  locations: PartyLocationRecord[];
+}
+
 /**
  * Собрать запись из прочитанного JSON. `null` — файл не является партией
  * текущей схемы; вызывающий (store) решает, карантинить его или это более
  * новая версия, которую нельзя перезаписывать.
  */
-export function normalizePartyRecord(value: unknown): PartyRecordV1 | null {
+function normalizePartyAtVersion(
+  value: unknown,
+  version: 2 | 3,
+): PartyRecordV1 | PartyRecordV3 | null {
   if (!isRecord(value)) return null;
-  if (value.v !== PARTY_SCHEMA_VERSION) return null;
+  if (value.v !== version) return null;
   if (!isPartyId(value.id)) return null;
   if (!isUid(value.ownerUid)) return null;
 
@@ -465,7 +468,49 @@ export function normalizePartyRecord(value: unknown): PartyRecordV1 | null {
   if (typeof value.archivedBy === 'string' && isUid(value.archivedBy)) {
     record.archivedBy = value.archivedBy;
   }
+  if (version === 3) {
+    if (!Array.isArray(value.chapters) || !Array.isArray(value.locations)) {
+      return null;
+    }
+    const chapters: PartyChapterRecord[] = [];
+    const chapterIds = new Set<string>();
+    for (const raw of value.chapters) {
+      const chapter = normalizeChapter(raw);
+      if (!chapter || chapterIds.has(chapter.id)) continue;
+      chapterIds.add(chapter.id);
+      chapters.push(chapter);
+    }
+    const locations: PartyLocationRecord[] = [];
+    const locationIds = new Set<string>();
+    for (const raw of value.locations) {
+      const location = normalizeLocation(raw);
+      if (!location || locationIds.has(location.id)) continue;
+      locationIds.add(location.id);
+      locations.push(location);
+    }
+    return { ...record, v: 3, chapters, locations };
+  }
   return record;
+}
+
+/**
+ * Собрать запись v2 из прочитанного JSON. `null` — файл не является партией
+ * текущей схемы; вызывающий (store) решает, карантинить его или это более
+ * новая версия, которую нельзя перезаписывать.
+ */
+export function normalizePartyRecord(value: unknown): PartyRecordV1 | null {
+  return normalizePartyAtVersion(
+    value,
+    PARTY_SCHEMA_VERSION,
+  ) as PartyRecordV1 | null;
+}
+
+/** Собрать запись v3 (главы/локации) для будущего переключения рантайма. */
+export function normalizePartyRecordV3(value: unknown): PartyRecordV3 | null {
+  return normalizePartyAtVersion(
+    value,
+    PARTY_SCHEMA_VERSION_V3,
+  ) as PartyRecordV3 | null;
 }
 
 export interface CreatePartyRecordInput {

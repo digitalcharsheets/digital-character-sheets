@@ -28,6 +28,8 @@ const INVITE_ID_RE = new RegExp(`^i_${CROCKFORD_BODY}$`);
 const SCENE_ID_RE = new RegExp(`^sc_${CROCKFORD_BODY}$`);
 const PRIMITIVE_ID_RE = new RegExp(`^sp_${CROCKFORD_BODY}$`);
 const SCENE_TOKEN_ID_RE = new RegExp(`^tk_${CROCKFORD_BODY}$`);
+const CHAPTER_ID_RE = new RegExp(`^ch_${CROCKFORD_BODY}$`);
+const LOCATION_ID_RE = new RegExp(`^loc_${CROCKFORD_BODY}$`);
 
 /**
  * Случайное тело Crockford base32 заданной длины. Общее для id и кодов
@@ -125,6 +127,26 @@ export function newSessionId(): string {
 /** Формат id сессии журнала. */
 export function isSessionId(value: unknown): value is string {
   return typeof value === 'string' && SHARED_ID_RE.test(value);
+}
+
+/** Новый id главы: `ch_` + 10 символов; живёт в `party.json`. */
+export function newChapterId(): string {
+  return `ch_${randomBody()}`;
+}
+
+/** Формат id главы. */
+export function isChapterId(value: unknown): value is string {
+  return typeof value === 'string' && CHAPTER_ID_RE.test(value);
+}
+
+/** Новый id локации: `loc_` + 10 символов; живёт в `party.json`. */
+export function newLocationId(): string {
+  return `loc_${randomBody()}`;
+}
+
+/** Формат id локации. */
+export function isLocationId(value: unknown): value is string {
+  return typeof value === 'string' && LOCATION_ID_RE.test(value);
 }
 
 /** Новый id сцены: `sc_` + 10 символов; имя файла `scenes/<id>.json`. */

@@ -24,3 +24,4 @@ export * from './ops/boolean';
 export * from './ops/selection';
 export * from './ops/groups';
 export * from './validation';
+export * from './validation/v4';

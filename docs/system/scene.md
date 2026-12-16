@@ -21,7 +21,7 @@ A scene lives in its own file, `parties/<id>/scenes/<sceneId>.json`; the scene i
 
 `SCENE_SCHEMA_VERSION = 3` lives in [`model/index.ts`](../../src/lib/scene/model/index.ts); the reader accepts only v3. A file with an older version (v1, v2), or a file that cannot be parsed, is copied to quarantine and skipped in the list; a file with a newer schema version is left untouched — neither rewritten nor quarantined. Startup preflight checks scenes before any read and stops the server on a below-baseline scene, so an old file is normally reported rather than quarantined; only the offline `data:upgrade` converts v1 and v2 ([data-storage.md](../data-storage.md#data-baseline-and-the-offline-upgrade)).
 
-`SCENE_LIMITS` ([`limits.ts`](../../src/lib/scene/limits.ts)) bounds the document: 50 scenes per table, 300 primitives, 64 tokens, 64 points per contour and 600 points across the scene, a 4..24 column and row grid (default 24×16 with 1 m cells), 80-character names and labels, opacity 0.05..1, a cell size of 1..100 in the chosen unit and a 1 MiB scene file.
+`SCENE_LIMITS` ([`limits.ts`](../../src/lib/scene/limits.ts)) bounds the document: 200 scenes per table, 300 primitives, 64 tokens, 64 points per contour and 600 points across the scene, a 4..24 column and row grid (default 24×16 with 1 m cells), 80-character names and labels, opacity 0.05..1, a cell size of 1..100 in the chosen unit and a 1 MiB scene file.
 
 ## Current files
 

@@ -33,7 +33,7 @@ import {
 } from '../model';
 
 /** Внутренний сигнал «поле не прошло проверку»; наружу уходит как 400. */
-class ScenePayloadError extends Error {}
+export class ScenePayloadError extends Error {}
 
 export const DEFAULT_GRID: SceneGrid = {
   cols: 24,

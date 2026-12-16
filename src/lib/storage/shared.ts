@@ -39,8 +39,10 @@ export {
 
 export {
   crockfordFromDigest,
+  isChapterId,
   isGrantId,
   isInviteId,
+  isLocationId,
   isMemberId,
   isNoteId,
   isPartyId,
@@ -49,8 +51,10 @@ export {
   isSceneTokenId,
   isSessionId,
   isSharedId,
+  newChapterId,
   newGrantId,
   newInviteId,
+  newLocationId,
   newMemberId,
   newNoteId,
   newPartyId,
