@@ -2,13 +2,23 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
-import { Coffee, Maximize, Minimize, Moon, Sun } from 'lucide-react';
+import {
+  Boxes,
+  Coffee,
+  Map,
+  Maximize,
+  Minimize,
+  Moon,
+  Sun,
+} from 'lucide-react';
 import { useTheme } from 'next-themes';
 
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/context/language-context';
 import { SCENE_PALETTE } from '@/lib/scene';
 import { cn } from '@/lib/utils';
+
+import type { DisplayViewMode } from './display-view';
 
 const THEMES = [
   { id: 'dark', icon: Moon, label: 'common.themeDark' },
@@ -23,9 +33,20 @@ const THEMES = [
  * пишет выбор в тот же `next-themes` ключ, поэтому устройство запоминает его
  * для всех страниц. Язык меняет только это устройство (`setLanguage` пишет
  * cookie), в стол ничего не сохраняется. `mounted` гасит расхождение
- * гидратации: сервер не знает выбранную тему.
+ * гидратации: сервер не знает выбранную тему. Переключатель вида карты
+ * показывается только на ТВ-ширине и тоже живёт в localStorage устройства.
  */
-export function DisplayControls() {
+interface DisplayControlsProps {
+  viewMode?: DisplayViewMode;
+  canChooseView?: boolean;
+  onToggleView?: () => void;
+}
+
+export function DisplayControls({
+  viewMode = 'flat',
+  canChooseView = false,
+  onToggleView,
+}: DisplayControlsProps = {}) {
   const { language, setLanguage, t } = useTranslation();
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
@@ -81,6 +102,32 @@ export function DisplayControls() {
           </Button>
         ))}
       </div>
+      {canChooseView && onToggleView ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="icon-md"
+          className="shrink-0"
+          onClick={onToggleView}
+          aria-label={
+            viewMode === 'diorama'
+              ? t('display.viewFlat')
+              : t('display.viewDiorama')
+          }
+          title={
+            viewMode === 'diorama'
+              ? t('display.viewFlat')
+              : t('display.viewDiorama')
+          }
+          data-testid="display-view-toggle"
+        >
+          {viewMode === 'diorama' ? (
+            <Map className="h-4 w-4" aria-hidden />
+          ) : (
+            <Boxes className="h-4 w-4" aria-hidden />
+          )}
+        </Button>
+      ) : null}
       <Button
         type="button"
         variant="outline"

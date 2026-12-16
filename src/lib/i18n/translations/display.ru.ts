@@ -34,6 +34,9 @@ export const ruDisplay = {
   'display.exitFullscreen': 'Выйти из полного экрана',
   'display.theme': 'Тема экрана',
   'display.language': 'Язык экрана',
+  'display.view': 'Вид экрана',
+  'display.viewDiorama': 'Диорама',
+  'display.viewFlat': 'Плоская карта',
   'display.unavailableTitle': 'Экран недоступен',
   'display.unavailableDesc':
     'Ссылка отозвана, истекла или стол архивирован. Попросите мастера выпустить новую ссылку.',

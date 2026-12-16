@@ -1,3 +1,5 @@
+import { memo } from 'react';
+
 import {
   DIORAMA_CELL_PX,
   dioramaGridPath,
@@ -389,7 +391,11 @@ function SceneObject({
   );
 }
 
-export function DioramaSvg({ scene, turnTokenId, className }: DioramaSvgProps) {
+function DioramaSvgComponent({
+  scene,
+  turnTokenId,
+  className,
+}: DioramaSvgProps) {
   const isPaper = scene.background === 'paper';
   const baseFill =
     scene.background === 'none'
@@ -497,3 +503,11 @@ export function DioramaSvg({ scene, turnTokenId, className }: DioramaSvgProps) {
     </svg>
   );
 }
+
+/**
+ * Мемоизация: экран опрашивает payload каждые 2,5 с; ответ 304 и пульс «В
+ * эфире» не должны пересобирать проекцию. Модель сцены на экране тоже
+ * мемоизируется по ссылке `scene`, поэтому при 304 пропсы стабильны.
+ */
+export const DioramaSvg = memo(DioramaSvgComponent);
+DioramaSvg.displayName = 'DioramaSvg';

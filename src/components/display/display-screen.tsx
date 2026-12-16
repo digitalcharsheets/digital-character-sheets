@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 
 import { BrandMark } from '@/components/brand-mark';
@@ -14,6 +14,8 @@ import {
   DisplayStagePanel,
 } from '@/components/display/display-panels';
 import { DisplayUnavailable } from '@/components/display/display-unavailable';
+import { useDisplayViewMode } from '@/components/display/display-view';
+import { DioramaSvg } from '@/components/scene/diorama-svg';
 import { SceneSvg } from '@/components/scene/scene-svg';
 import { useTranslation } from '@/context/language-context';
 import { getGameMark } from '@/games/favicons';
@@ -218,6 +220,14 @@ export function DisplayScreen({
     token,
     initialPayload,
   );
+  const { viewMode, canChooseView, toggleView } = useDisplayViewMode();
+  const scene = payload.scene;
+  // Модель рендера мемоизируется по ссылке сцены: ответ 304 не меняет payload,
+  // поэтому DioramaSvg (React.memo) не пересобирает проекцию на каждом пульсе.
+  const renderScene = useMemo(
+    () => (scene ? toRenderModelFromDisplayScene(scene) : null),
+    [scene],
+  );
   useKeepAwake();
   // Некоторые ТВ-браузеры отклоняют Wake Lock без жеста и не повторяют
   // запрос сами: после первого касания/клавиши пробуем снова.
@@ -233,7 +243,6 @@ export function DisplayScreen({
 
   if (connection === 'gone') return <DisplayUnavailable />;
 
-  const scene = payload.scene;
   const tokens = scene?.tokens ?? [];
   const initiative = payload.initiative;
   const turnTokenId = initiative?.turnTokenId ?? null;
@@ -257,6 +266,7 @@ export function DisplayScreen({
   return (
     <div
       data-testid="display-screen"
+      data-map-view={viewMode}
       className="bg-background text-foreground flex h-dvh flex-col overflow-y-auto lg:overflow-hidden"
     >
       <header className="border-border flex flex-wrap items-center gap-4 border-b px-6 py-3">
@@ -312,7 +322,11 @@ export function DisplayScreen({
           ) : null}
         </div>
 
-        <DisplayControls />
+        <DisplayControls
+          viewMode={viewMode}
+          canChooseView={canChooseView}
+          onToggleView={toggleView}
+        />
       </header>
 
       <main className="grid grid-cols-1 gap-4 p-4 md:grid-cols-2 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(220px,20%)_minmax(0,1fr)_minmax(220px,20%)]">
@@ -336,12 +350,20 @@ export function DisplayScreen({
                 : undefined,
             }}
           >
-            {scene ? (
-              <SceneSvg
-                scene={toRenderModelFromDisplayScene(scene)}
-                turnTokenId={turnTokenId}
-                className="absolute inset-0"
-              />
+            {scene && renderScene ? (
+              viewMode === 'diorama' ? (
+                <DioramaSvg
+                  scene={renderScene}
+                  turnTokenId={turnTokenId}
+                  className="absolute inset-0"
+                />
+              ) : (
+                <SceneSvg
+                  scene={renderScene}
+                  turnTokenId={turnTokenId}
+                  className="absolute inset-0"
+                />
+              )
             ) : (
               <div className="flex h-full min-h-60 flex-col items-center justify-center gap-2 px-6 text-center">
                 <p className="text-lg font-semibold">

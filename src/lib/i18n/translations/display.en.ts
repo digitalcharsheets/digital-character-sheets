@@ -34,6 +34,9 @@ export const enDisplay = {
   'display.exitFullscreen': 'Exit fullscreen',
   'display.theme': 'Screen theme',
   'display.language': 'Screen language',
+  'display.view': 'Screen view',
+  'display.viewDiorama': 'Diorama',
+  'display.viewFlat': 'Flat map',
   'display.unavailableTitle': 'Screen unavailable',
   'display.unavailableDesc':
     'The link was revoked, expired, or the table is archived. Ask the game master for a new link.',
