@@ -26,6 +26,22 @@ the scene fixes it announced were not actually applied; they are corrected in
 0.42.3.
 
 
+## [0.55.1-rc.1] - 2026-12-16
+
+Correct the PLAN 0 header/navigation fixes from 0.55.0. No API, schema or data
+changes.
+
+### Fixed
+
+- **Join by code placement.** The duplicate button is removed from the
+  **My tables** card header on the dashboard; the **Join by code** button is
+  restored on the **My tables** page header (`/tables`) when active tables
+  exist. Joining remains in the empty states.
+- **Back from a table.** The header back arrow on a table screen now always
+  leads to `/tables`, including when the table was opened from the dashboard or
+  the archive. Wizard steps keep their URL-based history. The related docs and
+  visual baselines are updated.
+
 ## [0.55.0] - 2026-12-16
 
 GM-RUN TV view (step 4, owner-corrected): the GM pushes a TV view from the run
