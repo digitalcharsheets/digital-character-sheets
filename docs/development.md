@@ -28,16 +28,16 @@ hand, run `npm run plugins:generate`.
 
 Open <http://localhost:3000>. The first server start creates the data directory
 and runs the startup **preflight**: profiles, sheets, scenes and parties must be
-on the current baseline versions (profile 9; sheets 4/11/9/5; scene 3; party 2).
+on the current baseline versions (profile 9; sheets 4/11/9/5; scene 4; party 3).
 A data directory with older files does not start — the server prints the files
 and the `npm run data:upgrade -- --dry-run` command; convert the data offline
 first. On a clean or baseline data directory the startup fills missing profile
 fields, rebuilds the login index and, if there is no active administrator,
 creates the bootstrap admin — watch the server console or
 `data/.initial-admin.txt` (see [admin.md](admin.md)). Upgrading an existing
-0.48 data directory: stop the server, back it up, run
+0.48 or 0.51 data directory: stop the server, back it up, run
 `npm run data:upgrade -- --dry-run`, then `npm run data:upgrade -- --apply`, then
-start 0.49.0 (see [deployment.md](deployment.md)).
+start 0.52.0 (see [deployment.md](deployment.md)).
 
 To keep development data out of the repository, point the app at another
 directory:
@@ -54,7 +54,7 @@ npm start
 ```
 
 `npm start` runs `prestart` (`plugins:check`) and then the server startup with
-the data-baseline preflight; before starting 0.49.0 on 0.48 data, run
+the data-baseline preflight; before starting 0.52.0 on data from 0.48 or 0.51, run
 `data:upgrade` with the server stopped. Deployment details, reverse proxy and
 environment variables: [deployment.md](deployment.md).
 
@@ -461,16 +461,17 @@ The Plugin API follows a freeze-and-deprecate policy (2.x):
   fails on any public-surface change; an intentional addition updates
   `tests/unit/fixtures/plugin-sdk-surface.json` in the same commit. The schema
   and boundaries SHA-256 values are part of that snapshot.
-- **The data baseline is separate from the Plugin API.** SDK 2.0, manifest 3,
-  export 5.0 and the baseline schema versions ship together in 0.49.0, but they
-  are independent axes afterwards: a new `data:upgrade` step or an export minor
-  does not silently move `PLUGIN_API_VERSION`, and a future 2.1 SDK addition
-  does not renumber sheets.
+- **The data baseline is separate from the Plugin API.** SDK 2.0 and manifest 3
+  ship together in 0.49.0; export 5.1 and the scene 4 / party 3 schema versions
+  ship with 0.52.0, but they are independent axes: a new `data:upgrade` step or
+  an export minor does not silently move `PLUGIN_API_VERSION`, and a future 2.1
+  SDK addition does not renumber sheets.
 
-The 0.49.0 data baseline (profile 9; sheets 4/11/9/5; scene 3; party 2; export
-5.0) replaces the old runtime chains: profiles and sheets from 0.48 are
-converted by `npm run data:upgrade` while the server is stopped, and the startup
-preflight refuses to start on older files instead of migrating them on read.
+The 0.52.0 data baseline (profile 9; sheets 4/11/9/5; scene 4; party 3; export
+5.1) replaces the old runtime chains: profiles and sheets from 0.48 and
+tables/scenes from 0.48 or 0.51 are converted by `npm run data:upgrade` while
+the server is stopped, and the startup preflight refuses to start on older
+files instead of migrating them on read.
 `data:upgrade -- --dry-run` is the read-only check; `--apply` makes a full
 backup first. The baseline values live in one place (`src/lib/data-baseline/versions.ts`
 reads the manifests and schema constants), so the next bump cannot leave the

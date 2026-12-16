@@ -22,6 +22,7 @@ export * from './invite-crypto';
 export * from './invite-fields';
 export * from './invites';
 export * from './layout';
+export * from './layout-service';
 export * from './limits';
 export * from './manage';
 export * from './membership';

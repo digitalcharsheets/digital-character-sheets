@@ -11,17 +11,18 @@ import type { Character } from './types';
  * принятия политики (`/api/auth/pre-consent`). Next не даёт вызывать
  * клиентскую функцию из route handler: именно на этом падал экспорт.
  *
- * Формат — 5.0: конверт `character | table | backup`; у стола сцены,
- * `activeSceneIndex` и все четыре флага видимости, отсутствующие поля
- * настроек получают серверные дефолты. Импорт читает только major 5: файлы
- * прежних версий и старое имя приложения отклоняются с просьбой
- * переэкспортировать данные (`export-parse.ts`). Сборку стола см.
- * `portable-table.ts`: он же отвечает за отсутствие uid, участников,
- * `memberId` и invite hash в файле.
+ * Формат — 5.1: конверт `character | table | backup`; у стола сцены,
+ * `activeSceneIndex`, главы (`chapters`), локации с расстановкой (`locations`)
+ * и все четыре флага видимости, отсутствующие поля настроек получают серверные
+ * дефолты. Импорт читает major 5 и принимает 5.0 и 5.1: `folder` из 5.0
+ * превращается в главы, иерархия 5.1 переносится как есть, а старые версии и
+ * старое имя приложения отклоняются с просьбой переэкспортировать данные
+ * (`export-parse.ts`). Сборку стола см. `portable-table.ts`: он же отвечает за
+ * отсутствие uid, участников, `memberId` и invite hash в файле.
  */
 export const EXPORT_APP_NAME = 'Digital Character Sheets';
 export const EXPORT_FORMAT = 'dcs-export';
-export const EXPORT_FORMAT_VERSION = '5.0';
+export const EXPORT_FORMAT_VERSION = '5.1';
 
 /** Конфиг секций экспорта; тип живёт в контракте модулей. */
 export type ExportConfig = GameExportConfig;

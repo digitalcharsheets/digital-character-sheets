@@ -91,7 +91,7 @@ describe('createPartyRecord', () => {
 
   it('начинает версии с единицы и создаёт владельца-gm', () => {
     const party = rawRecord();
-    expect(party.v).toBe(2);
+    expect(party.v).toBe(3);
     expect(party.rev).toBe(1);
     expect(party.grantsRev).toBe(1);
     expect(party.members).toHaveLength(1);
@@ -181,7 +181,7 @@ describe('normalizePartyRecord', () => {
     expect(normalizePartyRecord(previous)).toBeNull();
 
     const future = JSON.parse(JSON.stringify(created));
-    future.v = 3;
+    future.v = 4;
     expect(normalizePartyRecord(future)).toBeNull();
   });
 

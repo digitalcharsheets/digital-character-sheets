@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
+  createChapter,
+  createLocation,
   getPartyScene,
   listPartyScenes,
+  placeScene,
   reorderPartyScenes,
   updatePartyScene,
   type PartyRecordV1,
@@ -56,34 +59,25 @@ describe('порядок и папки сцен', () => {
     expect(list.scenes.map((scene) => scene.name)).toEqual(['C', 'A', 'B']);
   });
 
-  it('хранит папку в сцене и умеет её очищать', async () => {
+  it('не хранит folder и не даёт PATCH-ом назначить родителя', async () => {
     const created = await createScene(party, gmUid);
-    const withFolder = await updatePartyScene(
+    const patched = await updatePartyScene(
       created.party,
       gmUid,
       created.scene.id,
-      { folder: '  Глава 1  ' },
+      { folder: '  Глава 1  ', chapterId: 'ch_0000000001' },
       1,
     );
-    expect(withFolder.folder).toBe('Глава 1');
-    expect(
-      (await getPartyScene(created.party, gmUid, created.scene.id)).folder,
-    ).toBe('Глава 1');
+    expect(patched).not.toHaveProperty('folder');
+    expect(patched).not.toHaveProperty('chapterId');
+    expect(patched).not.toHaveProperty('locationId');
 
     const list = await listPartyScenes(
       await reloadParty(created.party.id),
       gmUid,
     );
-    expect(list.scenes[0]?.folder).toBe('Глава 1');
-
-    const cleared = await updatePartyScene(
-      created.party,
-      gmUid,
-      created.scene.id,
-      { folder: null },
-      2,
-    );
-    expect(cleared.folder).toBeUndefined();
+    expect(list.scenes[0]).not.toHaveProperty('folder');
+    expect(list.scenes[0]).not.toHaveProperty('chapterId');
   });
 
   it('отклоняет чужой/неполный набор id при перестановке', async () => {
@@ -94,5 +88,48 @@ describe('порядок и папки сцен', () => {
         'sc_AAAAAAAAAA',
       ]),
     ).rejects.toMatchObject({ status: 409 });
+  });
+
+  it('не даёт PATCH сцены в локации сломать общую сетку/фон', async () => {
+    const chapter = await createChapter(party, gmUid, { name: 'Глава' });
+    const location = await createLocation(await reloadParty(party.id), gmUid, {
+      chapterId: chapter.chapter.id,
+      name: 'Локация',
+    });
+    const created = await createScene(
+      await reloadParty(party.id),
+      gmUid,
+      'Мост',
+    );
+    const placed = await placeScene(
+      await reloadParty(party.id),
+      gmUid,
+      created.scene.id,
+      { kind: 'location', locationId: location.location.id, x: 0, y: 0 },
+    );
+
+    await expect(
+      updatePartyScene(
+        await reloadParty(party.id),
+        gmUid,
+        created.scene.id,
+        { background: 'paper' },
+        placed.scene.rev,
+      ),
+    ).rejects.toMatchObject({
+      status: 409,
+      reason: 'layout_conflict',
+      extra: { code: 'background_mismatch' },
+    });
+
+    const renamed = await updatePartyScene(
+      await reloadParty(party.id),
+      gmUid,
+      created.scene.id,
+      { name: 'Мост (новый)' },
+      placed.scene.rev,
+    );
+    expect(renamed.name).toBe('Мост (новый)');
+    expect(renamed.background).toBe('stone-dark');
   });
 });

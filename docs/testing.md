@@ -434,7 +434,7 @@ fixtures take the first installed plugin, `PARTY_TEST_SYSTEM`):
 | `tests/unit/api/party-archive.test.ts` | owner-only archive/restore, `?archived=1` list split, `409 party_already_archived`/`party_not_archived`, `archivedBy` absent from every response, delete still moves to `.trash/parties` |
 | `tests/unit/api/party-archive-readonly.test.ts` | archived read-only matrix: `PATCH`, invite, grants, notes/handouts and journal writes answer `403 party_archived`; card, archive list, roster and the sheet through a grant stay readable for both roles; the owner still deletes to trash |
 | `tests/unit/api/party-archive-invite.test.ts` | an archived party cannot issue or revoke an invite (`403 party_archived`); the status read stays allowed and never returns the code |
-| `tests/unit/parties-scenes.test.ts`, `parties-scenes-lifecycle.test.ts`, `parties-scenes-order.test.ts` | scene schema v3, ids/paths, create/update/delete under the party lock, reorder, active scene, quarantined files, limits |
+| `tests/unit/parties-scenes.test.ts`, `parties-scenes-lifecycle.test.ts`, `parties-scenes-order.test.ts` | scene schema v4, ids/paths, create/update/delete under the party lock, reorder, active scene, quarantined files, limits |
 | `tests/unit/parties-scenes-migration.test.ts` | runtime scene versions: v1/v2 files are quarantined and not opened through `getPartyScene`, v3 is read, a newer schema is left untouched |
 | `tests/unit/scene-edit*.test.ts`, `scene-boolean.test.ts` | editor operations: move/resize/rotate, labels, tokens, initiative, line widths/dashes, one-shot polygon booleans |
 | `tests/unit/scene-context-menu*.test.ts`, `scene-audit-fixes.test.ts` | context menu (empty canvas, common/element actions, submenus, focus/Escape/keyboard), ellipse 1×1, duplicate at grid edge, token opacity clamp |
@@ -447,7 +447,7 @@ fixtures take the first installed plugin, `PARTY_TEST_SYSTEM`):
 | `tests/unit/api/party-display.test.ts` | display link lifecycle: issue/rotate/revoke, only the hash is stored, expiry, archived status `active:false` |
 | `tests/unit/api/display-visible.test.ts` | member-visible link path and `active:false` after revoke |
 | `tests/unit/display-view.test.ts` | helpers for the TV screen: token initials, HP parsing/ratio/tone from plugin vitals |
-| `tests/unit/export/portable-table-scenes.test.ts` | export 5.0 scenes (`characterId`, tokens, active scene), GM-note and unknown-field warnings |
+| `tests/unit/export/portable-table-scenes.test.ts` | export 5.1 scenes (`characterId`, tokens, active scene), GM-note and unknown-field warnings |
 | `tests/unit/api/import-archived.test.ts` | archived sheets in the backup restore as active with the `archived_restored` warning |
 | `tests/unit/legal-tables.test.ts` | policy and terms name tables, recipients and retention in both locales; old false claim is gone |
 | `tests/unit/parties-trash.test.ts` | `PartyTrashMeta` (version/kind/`partyId`/retention), delete → `.trash/parties` + `.bak`, expired entry removed by cleanup, archive never auto-deleted, operator-restore fixture |

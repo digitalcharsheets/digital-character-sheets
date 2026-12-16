@@ -57,14 +57,12 @@ describe('тело сохранения сцены', () => {
   });
 });
 
-describe('папка сцены и If-Match', () => {
-  it('очищает папку явным null, иначе сервер оставит старое значение', () => {
-    expect(sceneSaveBody(makeTestScene())).toHaveProperty('folder', null);
-  });
-
-  it('сохраняет имя папки как есть', () => {
-    const body = sceneSaveBody(makeTestScene({ folder: 'Акт I' }));
-    expect(body.folder).toBe('Акт I');
+describe('родитель сцены и If-Match', () => {
+  it('не отправляет folder и не управляет родителем через PATCH', () => {
+    const body = sceneSaveBody(makeTestScene());
+    expect(body).not.toHaveProperty('folder');
+    expect(body).not.toHaveProperty('chapterId');
+    expect(body).not.toHaveProperty('locationId');
   });
 
   it('собирает ETag в кавычках — формат, который понимает сервер', () => {

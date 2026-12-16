@@ -24,7 +24,6 @@ import {
   removePrimitive,
   removeToken,
   reorderPrimitives,
-  sceneIfMatch,
   sceneWithinLimits,
   subtractPrimitives,
   tokenIdsOf,
@@ -34,10 +33,8 @@ import {
 } from '@/lib/scene';
 
 import {
-  createSceneRequest,
   deleteSceneRequest,
   fetchSceneRecord,
-  patchSceneFolder,
   setActiveSceneRequest,
 } from './scene-client';
 import { useSceneData } from './use-scene-data';
@@ -47,7 +44,7 @@ import { useSceneShortcuts } from './use-scene-shortcuts';
  * ─── LANDMARK: SCENE EDITOR CONTROLLER ───────────────────────────────────
  * Состояние и обработчики вкладки «Сцены»: сцена и сохрание, история
  * undo/redo, выделение и инструменты, горячие клавиши (в
- * `use-scene-shortcuts`), действия карточки. Список, папки и ростер — в
+ * `use-scene-shortcuts`), действия карточки. Список и ростер — в
  * `use-scene-data`; JSX и панели остаются у компонента `SceneEditor`.
  */
 export function useSceneEditorController({
@@ -67,9 +64,6 @@ export function useSceneEditorController({
   const [editorOpen, setEditorOpen] = useState(false);
   const [viewerId, setViewerId] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
-  const [createFolder, setCreateFolder] = useState<string | undefined>(
-    undefined,
-  );
   const [panelOpen, setPanelOpen] = useState(false);
   const [panelTab, setPanelTab] = useState<
     'properties' | 'scene' | 'initiative'
@@ -90,9 +84,7 @@ export function useSceneEditorController({
     memberColors,
     applyList,
     loadList,
-    persistSceneOrder,
     reorderScenes,
-    moveSceneToFolder,
   } = useSceneData(partyId);
 
   const [scene, setScene] = useState<SceneRecord | null>(null);
@@ -108,42 +100,42 @@ export function useSceneEditorController({
   const [undo, setUndo] = useState<SceneRecord[]>([]);
   const [redo, setRedo] = useState<SceneRecord[]>([]);
 
-  const handleSaved = useCallback((saved: SceneRecord) => {
-    setConflictRemote(null);
-    setScene((current) =>
-      current && current.id === saved.id
-        ? { ...current, rev: saved.rev, updatedAt: saved.updatedAt }
-        : current,
-    );
-    setList((current) =>
-      current
-        ? {
-            ...current,
-            scenes: current.scenes.map((item) =>
-              item.id === saved.id
-                ? {
-                    ...item,
-                    name: saved.name,
-                    grid: saved.grid,
-                    background: saved.background,
-                    rev: saved.rev,
-                    updatedAt: saved.updatedAt,
-                    primitiveCount: saved.primitives.length,
-                    tokenCount: saved.tokens.length,
-                    visibleTokenCount: saved.tokens.filter(
-                      (token) => token.visible,
-                    ).length,
-                    visibleToPlayers: saved.visibleToPlayers,
-                    ...(saved.folder === undefined
-                      ? { folder: undefined }
-                      : { folder: saved.folder }),
-                  }
-                : item,
-            ),
-          }
-        : current,
-    );
-  }, []);
+  const handleSaved = useCallback(
+    (saved: SceneRecord) => {
+      setConflictRemote(null);
+      setScene((current) =>
+        current && current.id === saved.id
+          ? { ...current, rev: saved.rev, updatedAt: saved.updatedAt }
+          : current,
+      );
+      setList((current) =>
+        current
+          ? {
+              ...current,
+              scenes: current.scenes.map((item) =>
+                item.id === saved.id
+                  ? {
+                      ...item,
+                      name: saved.name,
+                      grid: saved.grid,
+                      background: saved.background,
+                      rev: saved.rev,
+                      updatedAt: saved.updatedAt,
+                      primitiveCount: saved.primitives.length,
+                      tokenCount: saved.tokens.length,
+                      visibleTokenCount: saved.tokens.filter(
+                        (token) => token.visible,
+                      ).length,
+                      visibleToPlayers: saved.visibleToPlayers,
+                    }
+                  : item,
+              ),
+            }
+          : current,
+      );
+    },
+    [setList],
+  );
 
   const handleConflict = useCallback((remote: SceneRecord) => {
     setConflictRemote(remote);
@@ -184,40 +176,51 @@ export function useSceneEditorController({
     [isTabletScreen],
   );
 
-  const openViewer = useCallback((id: string) => {
-    setSelectedId(id);
-    setViewerId(id);
-  }, []);
+  const openViewer = useCallback(
+    (id: string) => {
+      setSelectedId(id);
+      setViewerId(id);
+    },
+    [setSelectedId],
+  );
 
-  const openEditor = useCallback((id: string) => {
-    focusBeforeEditor.current =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-    focusSceneIdRef.current = id;
-    setSelectedId(id);
-    setEditorOpen(true);
-  }, []);
+  const openEditor = useCallback(
+    (id: string) => {
+      focusBeforeEditor.current =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
+      focusSceneIdRef.current = id;
+      setSelectedId(id);
+      setEditorOpen(true);
+    },
+    [setSelectedId],
+  );
 
   const backToGallery = useCallback(async (): Promise<void> => {
     if (!readOnly && saveController.dirty) {
       const saved = await saveController.saveNow();
       if (!saved) return;
     }
+    // Сохранение сцены двигает `scenesRev`, а библиотека и обзор шлют его в
+    // `If-Match` следующей мутации раскладки. Перечитываем список до
+    // возврата, иначе первое же перетаскивание получило бы `rev_mismatch`.
+    await loadList();
     setEditorOpen(false);
     window.setTimeout(() => {
-      // Галерея размонтируется на время редактора, поэтому прежний DOM-узел
-      // уже мёртв: возвращаем фокус на карточку той же сцены в новой разметке.
+      // Библиотека/обзор размонтируются на время редактора, поэтому прежний
+      // DOM-узел уже мёртв: возвращаем фокус на ту же сцену в новой разметке.
+      // В библиотеке это карточка, в обзоре локации — кнопка правки строки.
       const sceneId = focusSceneIdRef.current;
       const card =
         sceneId === null
           ? null
           : document.querySelector<HTMLElement>(
-              `[data-scene-id="${sceneId}"] [data-testid="scene-gallery-open"]`,
+              `[data-scene-id="${sceneId}"] [data-testid="scene-gallery-open"], [data-testid="location-scene-row"][data-scene-id="${sceneId}"] [data-testid="location-scene-edit"]`,
             );
       (card ?? focusBeforeEditor.current)?.focus();
     }, 0);
-  }, [readOnly, saveController]);
+  }, [loadList, readOnly, saveController]);
 
   // Полноэкранный редактор: блокируем прокрутку страницы и закрываем по Esc
   // с тем же сохранением, что и кнопка «Готово».
@@ -524,39 +527,6 @@ export function useSceneEditorController({
     setSelection,
   });
 
-  const createScene = async (
-    name: string,
-    folder?: string,
-  ): Promise<boolean> => {
-    try {
-      let created = await createSceneRequest(partyId, name);
-      // Папка не входит в POST (контракт создания) и сохраняется отдельным
-      // PATCH. Если он упал, сцена уже создана: не теряем её и открываем
-      // редактор, где папку можно выставить ещё раз.
-      if (folder) {
-        try {
-          const moved = await patchSceneFolder(
-            partyId,
-            created.id,
-            created.rev,
-            folder,
-          );
-          if (moved) created = moved;
-        } catch {
-          toast({ variant: 'destructive', title: t('scenes.saveError') });
-        }
-      }
-      await loadList();
-      setSelectedId(created.id);
-      setEditorOpen(true);
-      return true;
-    } catch {
-      toast({ variant: 'destructive', title: t('scenes.saveError') });
-      await loadList();
-      return false;
-    }
-  };
-
   const deleteScene = async (id: string) => {
     try {
       await deleteSceneRequest(partyId, id);
@@ -581,7 +551,18 @@ export function useSceneEditorController({
       current ? { ...current, activeSceneId: id } : current,
     );
     try {
-      await setActiveSceneRequest(partyId, id);
+      const state = await setActiveSceneRequest(partyId, id);
+      // `active-scene` двигает `scenesRev`: без свежей ревизии следующая
+      // мутация раскладки получила бы `rev_mismatch`.
+      setList((current) =>
+        current
+          ? {
+              ...current,
+              activeSceneId: state.activeSceneId,
+              scenesRev: state.scenesRev,
+            }
+          : current,
+      );
     } catch {
       setList((current) =>
         current ? { ...current, activeSceneId: previous } : current,
@@ -630,9 +611,7 @@ export function useSceneEditorController({
     memberColors,
     applyList,
     loadList,
-    persistSceneOrder,
     reorderScenes,
-    moveSceneToFolder,
     scene,
     setScene,
     sceneLoading,
@@ -642,8 +621,6 @@ export function useSceneEditorController({
     setViewerId,
     createOpen,
     setCreateOpen,
-    createFolder,
-    setCreateFolder,
     panelOpen,
     setPanelOpen,
     panelTab,
@@ -684,7 +661,6 @@ export function useSceneEditorController({
     pasteClipboard,
     duplicateSelection,
     applyBoolean,
-    createScene,
     deleteScene,
     showActive,
     active,

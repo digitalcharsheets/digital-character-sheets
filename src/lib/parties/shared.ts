@@ -14,5 +14,5 @@ export * from './grant-selection';
 export * from './table-tab';
 export * from './scene-view';
 export type { PartyDetailView } from './views';
-export type { PartyRecordV1, PartyRecordV3 } from './record';
+export type { PartyRecordV1 } from './record';
 export type { NamedInviteStatus, NamedInviteView } from './named-invites';

@@ -8,6 +8,7 @@ import type { ImportWarningCode } from '@/lib/transfer';
  */
 export const IMPORT_WARNING_I18N_KEYS: Record<ImportWarningCode, string> = {
   unknown_field: 'io.importWarningUnknownField',
+  folder_ignored: 'io.importWarningFolderIgnored',
   scenes_unsupported: 'io.importWarningScenes',
   character_count_mismatch: 'io.importWarningCharacterCount',
   table_count_mismatch: 'io.importWarningTableCount',
@@ -28,6 +29,10 @@ export const IMPORT_WARNING_I18N_KEYS: Record<ImportWarningCode, string> = {
   journal_restore_failed: 'io.importWarningJournal',
   archive_restore_failed: 'io.importWarningArchive',
   scene_restore_failed: 'io.importWarningScene',
+  chapter_restore_failed: 'io.importWarningChapter',
+  location_restore_failed: 'io.importWarningLocation',
+  location_scene_skipped: 'io.importWarningLocationScene',
+  scene_place_failed: 'io.importWarningScenePlace',
   archived_restored: 'io.importWarningArchivedRestored',
   copy_on_repeat: 'io.importWarningCopy',
 };

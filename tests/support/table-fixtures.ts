@@ -59,6 +59,9 @@ export function makePortableTable(
         xp: 100,
       },
     ],
+    // 5.1 пишет главы и локации всегда; пустые массивы — «структуры нет».
+    chapters: [],
+    locations: [],
     ...overrides,
   };
 }

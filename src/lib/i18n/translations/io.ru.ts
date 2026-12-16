@@ -45,6 +45,8 @@ export const ruIo = {
     'Стол #{table}: неизвестное поле «{field}» отброшено.',
   'io.importWarningScenes':
     'Стол #{table}: сцены не импортируются до фазы показа, поле отброшено.',
+  'io.importWarningFolderIgnored':
+    'Стол #{table}: папка «{folder}» сцены #{scene} из прежней версии отброшена — в файле уже есть главы.',
   'io.importWarningCharacterCount':
     'В metadata указано {declared} персонажей, в файле {actual}.',
   'io.importWarningTableCount':
@@ -80,7 +82,15 @@ export const ruIo = {
   'io.importWarningArchive': 'Стол «{name}»: архивный статус не восстановлен.',
   'io.importWarningArchivedRestored':
     'Лист «{name}» восстановлен из архива как активный.',
-  'io.importWarningScene': 'Стол «{name}»: сцена «{name}» не восстановлена.',
+  'io.importWarningScene': 'Стол «{table}»: сцена «{scene}» не восстановлена.',
+  'io.importWarningChapter':
+    'Стол «{table}»: глава «{title}» не восстановлена, её сцены остались без главы.',
+  'io.importWarningLocation':
+    'Стол «{table}»: локация «{title}» не восстановлена, её сцены восстановлены вне локации.',
+  'io.importWarningLocationScene':
+    'Стол «{table}»: сцена «{scene}» не подходит локации «{location}» (сетка, фон или позиция); восстановлена вне локации.',
+  'io.importWarningScenePlace':
+    'Стол «{table}»: сцена «{scene}» восстановлена без главы и локации.',
   'io.importWarningCopy':
     'Импорт всегда создаёт новые копии: повторный импорт того же файла добавит ещё один набор.',
   'io.exportJSON': 'Выгрузить JSON-файл',

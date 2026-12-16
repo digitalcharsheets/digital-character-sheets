@@ -1,6 +1,5 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
@@ -17,34 +16,68 @@ import {
   partyPath,
   readJsonFile,
   runUpgradeJson,
-  setupUpgradeWorkspace,
-  snapshotTree,
-  upgradeArgs,
-  writeJsonFile,
 } from '@tests/support/data-upgrade-fixtures';
+import { setupUpgradeHarness } from '@tests/support/data-upgrade-harness';
 
 /**
- * Стол 1 → 2: `initiative` удаляется, производные invite/display (по
- * re-деривации от ключа инстанса) сохраняются, старые случайные и битые
- * очищаются; `rev+1`, `updatedAt`, `.bak`; v2 — no-op; более новые версии —
- * ошибка. Результат проходит normalizePartyRecord.
+ * Стол 1/2 → 3 без сцен: `initiative` удаляется у v1, производные
+ * invite/display (по re-деривации от ключа инстанса) сохраняются, старые
+ * случайные и битые очищаются; у v2 записи invite/display не пересчитываются;
+ * `chapters`/`locations` добавляются (без сцен — пустые), `rev+1`, `updatedAt`,
+ * `.bak`. Результат проходит normalizePartyRecord. Главы из папок сцен — в
+ * `data-upgrade-chapters.test.ts`, v3 no-op и валидация входа — в
+ * `data-upgrade-parties-validation.test.ts`.
  */
 
-const { workspace } = setupUpgradeWorkspace();
-const args = (mode: '--apply' | '--dry-run', key = true) =>
-  upgradeArgs(workspace.dataDir, mode, { key });
+const { workspace, args, seedParty } = setupUpgradeHarness();
 
-function seedParty(
-  party: Record<string, unknown>,
-  partyId = party.id as string,
-): string {
-  const file = partyPath(workspace.dataDir, partyId);
-  writeJsonFile(file, party);
-  return file;
+/** Общие проверки стола, мигрированного без сцен: главы и локации пусты. */
+function expectEmptyChaptersParty(
+  file: string,
+  original: Record<string, any>,
+): Record<string, any> {
+  const stored = readJsonFile<Record<string, any>>(file);
+  expect(stored.v).toBe(3);
+  expect(stored.rev).toBe(8);
+  expect(stored.chapters).toEqual([]);
+  expect(stored.locations).toEqual([]);
+  expect(stored.invite).toEqual(original.invite);
+  expect(stored.display).toEqual(original.display);
+  expect(Date.parse(stored.updatedAt)).toBeGreaterThan(
+    Date.parse(original.updatedAt),
+  );
+  return stored;
 }
 
+/** Сид v1/v2-стола и apply без ключа: для записей, не требующих ключа. */
+function seedAndRunWithoutKey(party: Record<string, unknown>) {
+  const file = seedParty(party);
+  const original = readJsonFile<Record<string, any>>(file);
+  const run = runUpgradeJson(args('--apply', false));
+  const change = run.json.changes.find(
+    (item: { kind: string }) => item.kind === 'party',
+  );
+  return { file, original, run, change };
+}
+
+const CHANGED_PARTY_FIELDS = [
+  'id',
+  'name',
+  'description',
+  'systemId',
+  'ownerUid',
+  'createdAt',
+  'grantsRev',
+  'scenesRev',
+  'activeSceneId',
+  'sceneOrder',
+  'members',
+  'grants',
+  'settings',
+];
+
 describe('производные invite/display сохраняются', () => {
-  it('apply: v1 → v2, initiative удалён, записи и остальные поля сохранены', async () => {
+  it('apply: v1 → v3, initiative удалён, главы пусты, записи и остальные поля сохранены', async () => {
     const ownerUid = newUid();
     const playerUid = newUid();
     const party = makePartyV1({
@@ -66,7 +99,7 @@ describe('производные invite/display сохраняются', () => {
       kind: 'party',
       path: `parties/${PARTY_ID}/party.json`,
       fromVersion: 1,
-      toVersion: 2,
+      toVersion: 3,
       applied: true,
       trash: false,
     });
@@ -76,45 +109,27 @@ describe('производные invite/display сохраняются', () => {
       display: 'kept',
       revFrom: 7,
       revTo: 8,
+      chaptersCreated: 0,
+      chaptersTotal: 0,
       backup: `parties/${PARTY_ID}/party.json.bak`,
     });
 
-    const stored = readJsonFile<Record<string, any>>(file);
-    expect(stored.v).toBe(2);
-    expect(stored.rev).toBe(8);
+    const stored = expectEmptyChaptersParty(file, original);
     expect(stored.initiative).toBeUndefined();
-    expect(stored.invite).toEqual(original.invite);
-    expect(stored.display).toEqual(original.display);
-    expect(Date.parse(stored.updatedAt)).toBeGreaterThan(
-      Date.parse(original.updatedAt),
-    );
-    for (const key of [
-      'id',
-      'name',
-      'description',
-      'systemId',
-      'ownerUid',
-      'createdAt',
-      'grantsRev',
-      'scenesRev',
-      'activeSceneId',
-      'sceneOrder',
-      'members',
-      'grants',
-      'settings',
-      'customFutureField',
-    ]) {
+    for (const key of [...CHANGED_PARTY_FIELDS, 'customFutureField']) {
       expect(stored[key]).toEqual(original[key]);
     }
 
     // Результат валиден для рантайма.
     const parsed = normalizePartyRecord(stored);
     expect(parsed).not.toBeNull();
-    expect(parsed?.v).toBe(2);
+    expect(parsed?.v).toBe(3);
     expect(parsed?.invite).toEqual(original.invite);
     expect(parsed?.display).toEqual(original.display);
     expect(parsed?.members).toHaveLength(2);
     expect(parsed?.grants).toHaveLength(1);
+    expect(parsed?.chapters).toEqual([]);
+    expect(parsed?.locations).toEqual([]);
 
     // .bak — исходный v1; отчёт не печатает хэши/содержимое.
     expect(readJsonFile(`${file}.bak`)).toEqual(original);
@@ -165,6 +180,10 @@ describe('не-производные invite/display очищаются', () => 
     const change = run.json.changes.find(
       (item: { kind: string }) => item.kind === 'party',
     );
+    expect(change).toMatchObject({
+      fromVersion: 1,
+      toVersion: 3,
+    });
     expect(change.details).toMatchObject({
       removedFields: ['initiative'],
       invite: 'cleared',
@@ -183,11 +202,13 @@ describe('не-производные invite/display очищаются', () => 
     ).toBe(true);
 
     const stored = readJsonFile<Record<string, any>>(file);
-    expect(stored.v).toBe(2);
+    expect(stored.v).toBe(3);
     expect(stored.rev).toBe(8);
     expect(stored.initiative).toBeUndefined();
     expect(stored.invite).toBeNull();
     expect(stored.display).toBeUndefined();
+    expect(stored.chapters).toEqual([]);
+    expect(stored.locations).toEqual([]);
     const raw = fs.readFileSync(file, 'utf8');
     expect(raw).not.toContain(oldInviteHash);
     expect(raw).not.toContain(oldDisplayHash);
@@ -249,14 +270,14 @@ describe('не-производные invite/display очищаются', () => 
     );
     expect(first.invite).toEqual(derivedInviteOnly.invite);
     expect(first.display).toBeUndefined();
-    expect(first.v).toBe(2);
+    expect(first.v).toBe(3);
 
     const second = readJsonFile<Record<string, any>>(
       partyPath(workspace.dataDir, 'p_0000000004'),
     );
     expect(second.invite).toBeNull();
     expect(second.display).toEqual(derivedDisplayOnly.display);
-    expect(second.v).toBe(2);
+    expect(second.v).toBe(3);
   });
 
   it('битые записи очищаются без ключа (они не могут быть производными)', () => {
@@ -267,15 +288,9 @@ describe('не-производные invite/display очищаются', () => 
       display: 'malformed',
       init: false,
     });
-    const file = seedParty(party);
-    const original = readJsonFile<Record<string, any>>(file);
-
-    const run = runUpgradeJson(args('--apply', false));
+    const { file, original, run, change } = seedAndRunWithoutKey(party);
     expect(run.status).toBe(0);
     expect(run.json.inviteKey.source).toBe('none');
-    const change = run.json.changes.find(
-      (item: { kind: string }) => item.kind === 'party',
-    );
     expect(change.details).toMatchObject({
       invite: 'cleared',
       display: 'cleared',
@@ -283,7 +298,7 @@ describe('не-производные invite/display очищаются', () => 
       revTo: 8,
     });
     const stored = readJsonFile<Record<string, any>>(file);
-    expect(stored.v).toBe(2);
+    expect(stored.v).toBe(3);
     expect(stored.invite).toBeNull();
     expect(stored.display).toBeUndefined();
     expect(normalizePartyRecord(stored)).not.toBeNull();
@@ -291,72 +306,40 @@ describe('не-производные invite/display очищаются', () => 
   });
 });
 
-describe('v2 no-op и ошибки', () => {
-  it('стол v2 — no-op: файл не меняется, очистка не выполняется, .bak не создаётся', () => {
+describe('v2 → v3 без сцен', () => {
+  it('v2 → v3: главы/локации добавляются, invite/display не пересчитываются, ключ не нужен', () => {
     const ownerUid = newUid();
     const party = makePartyV2({
       ownerUid,
       invite: 'random',
       display: 'random',
     });
-    const file = seedParty(party);
-    const before = snapshotTree(workspace.root);
-
-    const dry = runUpgradeJson(args('--dry-run'));
-    expect(dry.status).toBe(0);
-    expect(dry.json.changes).toEqual([]);
-    expect(dry.json.counts.parties).toMatchObject({
-      scanned: 1,
-      changed: 0,
-      unchanged: 1,
+    const { file, original, run, change } = seedAndRunWithoutKey(party);
+    expect(run.status).toBe(0);
+    expect(run.json.inviteKey.source).toBe('none');
+    expect(change).toMatchObject({
+      kind: 'party',
+      fromVersion: 2,
+      toVersion: 3,
+      applied: true,
     });
-    expect(snapshotTree(workspace.root)).toEqual(before);
+    expect(change.details).toMatchObject({
+      removedFields: [],
+      invite: 'untouched',
+      display: 'untouched',
+      revFrom: 7,
+      revTo: 8,
+      chaptersCreated: 0,
+      chaptersTotal: 0,
+      backup: `parties/${PARTY_ID}/party.json.bak`,
+    });
 
-    const applied = runUpgradeJson(args('--apply'));
-    expect(applied.status).toBe(0);
-    expect(applied.json.changes).toEqual([]);
-    expect(applied.json.backup).toBeNull();
-    expect(snapshotTree(workspace.root)).toEqual(before);
-    expect(fs.existsSync(`${file}.bak`)).toBe(false);
-  });
-
-  it('v3 и v0/без версии — ошибки без перезаписи', () => {
-    const ownerUid = newUid();
-    const base = makePartyV1({ ownerUid, invite: 'none', display: 'none' });
-    const cases: Array<[Record<string, unknown>, string]> = [
-      [{ ...base, v: 3 }, 'новее поддерживаемой'],
-      [{ ...base, v: 0 }, 'ниже входной'],
-      [{ ...base, v: undefined }, 'отсутствует или нечисловая'],
-    ];
-    for (const [party, expected] of cases) {
-      const file = seedParty(party);
-      const before = snapshotTree(workspace.root);
-      const run = runUpgradeJson(args('--apply'));
-      expect(run.status).toBe(1);
-      expect(run.json.errors[0].message).toContain(expected);
-      expect(snapshotTree(workspace.root)).toEqual(before);
-      expect(readJsonFile(file).v).toBe(party.v);
+    // v2 — уже baseline-формат: записи не очищаются и не пересчитываются.
+    const stored = expectEmptyChaptersParty(file, original);
+    for (const key of CHANGED_PARTY_FIELDS) {
+      expect(stored[key]).toEqual(original[key]);
     }
-  });
-
-  it('невалидный v1 (владелец не gm) — ошибка, файл не трогается', () => {
-    const ownerUid = newUid();
-    const party = makePartyV1({ ownerUid, invite: 'none', display: 'none' });
-    party.members = [
-      {
-        id: 'm_0000000001',
-        uid: ownerUid,
-        role: 'player',
-        displayName: 'GM',
-        joinedAt: '2026-01-01T00:00:00.000Z',
-      },
-    ];
-    const file = seedParty(party);
-    const before = snapshotTree(workspace.root);
-    const run = runUpgradeJson(args('--apply'));
-    expect(run.status).toBe(1);
-    expect(run.json.errors[0].message).toContain('владелец не является gm');
-    expect(snapshotTree(workspace.root)).toEqual(before);
-    expect(path.basename(file)).toBe('party.json');
+    expect(normalizePartyRecord(stored)).not.toBeNull();
+    expect(readJsonFile(`${file}.bak`)).toEqual(original);
   });
 });

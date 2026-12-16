@@ -50,13 +50,16 @@ import {
 
 /**
  * ─── LANDMARK: SCENE SETTINGS PANEL ──────────────────────────────────────
- * Вкладка «Scene»: имя, папка, сетка, фон, видимость для игроков и действия
- * над сценой (показать на экране, удалить). Сетка проверяется клэмпом, чтобы
- * уменьшение не оставило токены за краем.
+ * Вкладка «Scene»: имя, сетка, фон, видимость для игроков и действия над
+ * сценой (показать на экране, удалить). Сетка проверяется клэмпом, чтобы
+ * уменьшение не оставило токены за краем. У сцены в локации размер клетки и
+ * фон принадлежат локации: поля заблокированы с подсказкой, где их менять,
+ * иначе сцена разошлась бы со своей локацией.
  */
 export function SceneSettingsPanel({
   scene,
   readOnly,
+  locationName,
   active,
   onSceneChange,
   onShowActive,
@@ -64,12 +67,15 @@ export function SceneSettingsPanel({
 }: {
   scene: SceneRecord;
   readOnly: boolean;
+  /** Название локации сцены; задано — сетка/фон принадлежат локации. */
+  locationName?: string;
   active: boolean;
   onSceneChange: (scene: SceneRecord) => void;
   onShowActive: () => void;
   onDeleteScene: () => void;
 }) {
   const { t } = useTranslation();
+  const locationLocked = locationName !== undefined;
   const [deleteSceneOpen, setDeleteSceneOpen] = useState(false);
   const [clearMapOpen, setClearMapOpen] = useState(false);
 
@@ -113,26 +119,6 @@ export function SceneSettingsPanel({
           ) : null}
         </div>
         <div className="mt-2 space-y-2">
-          <div className="space-y-1">
-            <Label htmlFor="scene-folder">{t('scenes.folder')}</Label>
-            <Input
-              id="scene-folder"
-              value={scene.folder ?? ''}
-              maxLength={40}
-              disabled={readOnly}
-              placeholder={t('scenes.folderPlaceholder')}
-              onChange={(event) =>
-                onSceneChange({
-                  ...scene,
-                  folder:
-                    event.target.value.trim() === ''
-                      ? undefined
-                      : event.target.value,
-                })
-              }
-            />
-          </div>
-
           <div className="space-y-1">
             <Label htmlFor="scene-name">{t('scenes.sceneName')}</Label>
             <Input
@@ -179,7 +165,7 @@ export function SceneSettingsPanel({
               <Label>{t('scenes.gridUnit')}</Label>
               <Select
                 value={scene.grid.unit}
-                disabled={readOnly}
+                disabled={readOnly || locationLocked}
                 onValueChange={(value) =>
                   setGrid({ unit: value as SceneGridUnit })
                 }
@@ -201,7 +187,7 @@ export function SceneSettingsPanel({
                 min={SCENE_LIMITS.cellSizeMin}
                 max={SCENE_LIMITS.cellSizeMax}
                 value={scene.grid.size}
-                disabled={readOnly}
+                disabled={readOnly || locationLocked}
                 onChange={(event) =>
                   setGrid({ size: Number(event.target.value) })
                 }
@@ -213,7 +199,7 @@ export function SceneSettingsPanel({
             <Label>{t('scenes.background')}</Label>
             <Select
               value={scene.background}
-              disabled={readOnly}
+              disabled={readOnly || locationLocked}
               onValueChange={(value) =>
                 onSceneChange({
                   ...scene,
@@ -237,6 +223,15 @@ export function SceneSettingsPanel({
               </SelectContent>
             </Select>
           </div>
+
+          {locationLocked ? (
+            <p
+              className="text-muted-foreground text-xs"
+              data-testid="scene-location-grid-hint"
+            >
+              {t('scenes.locationOwnsGrid', { name: locationName })}
+            </p>
+          ) : null}
 
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">

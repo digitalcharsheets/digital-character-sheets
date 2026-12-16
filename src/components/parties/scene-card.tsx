@@ -1,11 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
-import { Folder, MonitorPlay, Pencil, Trash2 } from 'lucide-react';
+import { ArrowRightLeft, MonitorPlay, Pencil, Trash2 } from 'lucide-react';
 
-import { fetchScenePreview } from '@/components/scene/scene-client';
-import { SceneSvg } from '@/components/scene/scene-svg';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -19,42 +17,30 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslation } from '@/context/language-context';
-import {
-  toDisplaySceneView,
-  type DisplaySceneView,
-} from '@/lib/parties/shared';
-import {
-  SCENE_PALETTE,
-  toRenderModelFromDisplayScene,
-  type SceneRecord,
-  type SceneSummaryView,
-} from '@/lib/scene';
+import { SCENE_PALETTE, type SceneSummaryView } from '@/lib/scene';
 import { cn } from '@/lib/utils';
+
+import { ScenePreview } from './scene-preview';
 
 /**
  * Что нужно карточке от сводки сцены. Мастер присылает `SceneSummaryView`,
  * игрок — `PlayerSceneSummaryView`: здесь только общие поля, иначе карточка
- * знала бы о разнице ролей больше, чем ей нужно.
+ * знала бы о разнице ролей больше, чем ей нужно. `rev` есть только у
+ * мастера; по нему превью перезапрашивается после сохранения сцены.
  */
 export type GallerySceneView = Pick<
   SceneSummaryView,
-  | 'id'
-  | 'name'
-  | 'grid'
-  | 'background'
-  | 'primitiveCount'
-  | 'tokenCount'
-  | 'folder'
->;
+  'id' | 'name' | 'grid' | 'background' | 'primitiveCount' | 'tokenCount'
+> & { rev?: number };
 
 /**
  * ─── LANDMARK: SCENE CARD ─────────────────────────────────────────────────
  * Карточка витрины сцен: превью, название и счётчики. У мастера поверх
  * превью живут два быстрых действия — карандаш (полноэкранный редактор) и
- * круг активации (сцена на экране ТВ); удаление с подтверждением стоит в
- * нижнем ряду рядом с «Открыть». Игрок видит ту же карточку без действий.
+ * круг активации (сцена на экране ТВ); перенос в главу/локацию и удаление с
+ * подтверждением стоят в нижнем ряду рядом с «Открыть». Игрок видит ту же
+ * карточку без действий.
  *
  * Кнопки вынесены из кнопки-превью отдельными элементами: вложенные
  * интерактивные элементы ломают доступность и перехватывают клик.
@@ -69,6 +55,7 @@ export function SceneCard({
   onOpen,
   onEdit,
   onActivate,
+  onMove,
   onDelete,
 }: {
   partyId: string;
@@ -81,10 +68,13 @@ export function SceneCard({
   onOpen: () => void;
   onEdit?: () => void;
   onActivate?: () => void;
+  /** Открыть выбор главы/локации для переноса сцены. */
+  onMove?: () => void;
   onDelete?: () => void;
 }) {
   const { t } = useTranslation();
-  const canManage = !readOnly && Boolean(onEdit || onActivate || onDelete);
+  const canManage =
+    !readOnly && Boolean(onEdit || onActivate || onMove || onDelete);
 
   return (
     <article
@@ -113,9 +103,10 @@ export function SceneCard({
                   : SCENE_PALETTE.mapBase,
             }}
           >
-            <SceneThumbnail
+            <ScenePreview
               partyId={partyId}
               sceneId={scene.id}
+              rev={scene.rev}
               audience={audience}
             />
             <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-transparent opacity-0 transition-opacity group-hover:opacity-100" />
@@ -213,17 +204,25 @@ export function SceneCard({
           >
             {t('scenes.openScene')}
           </Button>
+          {!readOnly && onMove ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-md"
+              className="shrink-0"
+              aria-label={t('scenes.moveSceneNamed', { name: scene.name })}
+              title={t('scenes.moveScene')}
+              onClick={onMove}
+              data-testid="scene-gallery-move"
+            >
+              <ArrowRightLeft className="h-4 w-4" aria-hidden />
+            </Button>
+          ) : null}
           {!readOnly && onDelete ? (
             <SceneDeleteDialog name={scene.name} onConfirm={onDelete} />
           ) : null}
         </div>
         <div className="text-muted-foreground flex items-center gap-2 text-[11px]">
-          {scene.folder?.trim() ? (
-            <span className="inline-flex min-w-0 items-center gap-1">
-              <Folder className="h-3 w-3 shrink-0" aria-hidden />
-              <span className="truncate">{scene.folder.trim()}</span>
-            </span>
-          ) : null}
           <span className="ml-auto shrink-0">
             {scene.grid.cols}×{scene.grid.rows}
           </span>
@@ -277,83 +276,5 @@ function SceneDeleteDialog({
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
-  );
-}
-
-function SceneThumbnail({
-  partyId,
-  sceneId,
-  audience,
-}: {
-  partyId: string;
-  sceneId: string;
-  audience: 'gm' | 'player';
-}) {
-  const { t } = useTranslation();
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const [preview, setPreview] = useState<DisplaySceneView | null>(null);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    if (preview || failed) return;
-    const target = containerRef.current;
-    if (!target) return;
-    let cancelled = false;
-    const load = async () => {
-      try {
-        const raw = await fetchScenePreview(partyId, sceneId, audience);
-        // Мастер получает запись сцены (у неё есть `v`), игрок — allowlist-вид:
-        // для превью нужна только общая display-форма.
-        const next = (
-          'v' in raw ? toDisplaySceneView(raw as unknown as SceneRecord) : raw
-        ) as DisplaySceneView;
-        if (!cancelled) setPreview(next);
-      } catch {
-        if (!cancelled) setFailed(true);
-      }
-    };
-    if (typeof IntersectionObserver === 'undefined') {
-      void load();
-      return () => {
-        cancelled = true;
-      };
-    }
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          observer.disconnect();
-          void load();
-        }
-      },
-      { rootMargin: '200px' },
-    );
-    observer.observe(target);
-    return () => {
-      cancelled = true;
-      observer.disconnect();
-    };
-  }, [audience, failed, partyId, preview, sceneId]);
-
-  if (failed) {
-    return (
-      <div
-        ref={containerRef}
-        className="text-muted-foreground flex h-full items-center justify-center text-xs"
-      >
-        {t('scenes.thumbFailed')}
-      </div>
-    );
-  }
-  if (!preview) {
-    return (
-      <div ref={containerRef} className="h-full w-full">
-        <Skeleton className="h-full w-full rounded-none" />
-      </div>
-    );
-  }
-  return (
-    <div ref={containerRef} className="h-full w-full">
-      <SceneSvg scene={toRenderModelFromDisplayScene(preview)} />
-    </div>
   );
 }

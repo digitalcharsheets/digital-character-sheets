@@ -224,7 +224,8 @@ that runs from an archive:
    `SHA256SUMS.sig` is present) `ssh-keygen -Y verify`, and unpack it beside
    the current version, for example `/opt/dcs/releases/dcs-X.Y.Z/`.
 3. Stop the service.
-4. If the release changes the data baseline (for example 0.48 → 0.49), convert
+4. If the release changes the data baseline (for example 0.51 → 0.52, or 0.48
+   directly to 0.52), convert
    the data directory **before** starting the new build. Run the script from
    the new archive, where it ships as `ops/data-upgrade.mjs` (the same file is
    `scripts/data-upgrade.mjs` in the repository, from the repository):
@@ -767,7 +768,7 @@ put HTML into a reverse-proxy `proxy_cache`; caching `/_next/static` is fine.
 ## Upgrades
 
 The runtime reads only the current data baseline versions: profile 9, sheets
-4/11/9/5, scene 3 and party 2 ([ADR 0013](adr/0013-data-baseline.md)). Older
+4/11/9/5, scene 4 and party 3 ([ADR 0013](adr/0013-data-baseline.md)). Older
 files are not migrated on read or at startup: the startup preflight refuses to
 start and points to the offline upgrade. A newer version of a file is also
 refused and left untouched for a newer build. The full details of what the
@@ -826,12 +827,37 @@ convert data, and the new build will refuse to start on a 0.48 directory.
    steps (`npm run data:upgrade` is the checkout form). The preflight never
    migrates or quarantines old data itself.
 
+### Upgrading 0.51 → 0.52 (LOCATIONS)
+
+The 0.52 baseline is scene 4 / party 3 / export 5.1: the upgrade turns every
+scene `folder` into a chapter, removes `folder`, adds `chapters`/`locations` to
+`party.json` and rewrites the export format. The 0.51 build cannot read the
+converted data, so treat this as a one-way baseline change.
+
+1. Stop the 0.51 server and take an operator backup (the same way as in the
+   0.48 → 0.49 steps above).
+2. Run the upgrade from the 0.52 release:
+   ```bash
+   node ops/data-upgrade.mjs --dry-run
+   node ops/data-upgrade.mjs --apply
+   ```
+   The script accepts 0.51 (scene 3 / party 2) and 0.48 (scene 1/2 / party 1)
+   data, chains them to scene 4 / party 3, writes `party.json` before its
+   scenes and creates a `.bak`/tar backup. A retry after a partial write
+   matches folders to the existing chapters; a missing or ambiguous chapter
+   stops the run. The 0.51 export format 5.0 is still importable by 0.52:
+   `folder` becomes chapters and a file without hierarchy yields empty
+   chapters/locations; new exports are 5.1.
+3. Start the 0.52 build and check `/api/version`, `/api/health` and the logs.
+   The preflight does not migrate; it refuses to start on scene 3 / party 2
+   files and prints both upgrade commands.
+
 ### Rollback
 
-After the baseline conversion the old 0.48 binary cannot read the new data
-directory. To roll back, stop the 0.49 server, restore the data directory from
-the operator backup taken in step 2 (or from the script's tar backup), and
-start the previous binary. A binary downgrade alone is not enough.
+After the baseline conversion the old 0.51 (or earlier) binary cannot read the
+new data directory. To roll back, stop the 0.52 server, restore the data
+directory from the operator backup taken in step 2 (or from the script's tar
+backup), and start the previous binary. A binary downgrade alone is not enough.
 
 ### Archive installations
 

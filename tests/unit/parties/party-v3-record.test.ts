@@ -3,9 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createPartyRecord,
   normalizePartyRecord,
-  normalizePartyRecordV3,
   PARTY_SCHEMA_VERSION,
-  PARTY_SCHEMA_VERSION_V3,
   type PartyChapterRecord,
   type PartyLocationRecord,
 } from '@/lib/parties';
@@ -42,7 +40,6 @@ function baseParty() {
 function partyV3(overrides: Record<string, unknown> = {}) {
   return {
     ...baseParty(),
-    v: 3,
     chapters: [CHAPTER],
     locations: [LOCATION],
     ...overrides,
@@ -50,11 +47,10 @@ function partyV3(overrides: Record<string, unknown> = {}) {
 }
 
 describe('PartyRecord v3: главы и локации', () => {
-  it('читает v3 и сохраняет главы/локации; v2-рантайм остаётся', () => {
-    expect(PARTY_SCHEMA_VERSION).toBe(2);
-    expect(PARTY_SCHEMA_VERSION_V3).toBe(3);
+  it('читает v3 и сохраняет главы/локации; v2 отклоняется', () => {
+    expect(PARTY_SCHEMA_VERSION).toBe(3);
 
-    const v3 = normalizePartyRecordV3(partyV3());
+    const v3 = normalizePartyRecord(partyV3());
     expect(v3).not.toBeNull();
     expect(v3).toMatchObject({
       v: 3,
@@ -62,14 +58,12 @@ describe('PartyRecord v3: главы и локации', () => {
       locations: [LOCATION],
     });
     expect(v3).not.toHaveProperty('folder');
-
-    expect(normalizePartyRecord(partyV3())).toBeNull();
-    expect(normalizePartyRecordV3(baseParty())).toBeNull();
+    expect(normalizePartyRecord({ ...baseParty(), v: 2 })).toBeNull();
     expect(normalizePartyRecord(baseParty())).not.toBeNull();
   });
 
   it('отбрасывает битые записи глав/локаций и дубли id', () => {
-    const v3 = normalizePartyRecordV3(
+    const v3 = normalizePartyRecord(
       partyV3({
         chapters: [
           CHAPTER,
@@ -92,16 +86,16 @@ describe('PartyRecord v3: главы и локации', () => {
   });
 
   it('требует массивы глав/локаций в v3', () => {
-    expect(normalizePartyRecordV3(partyV3({ chapters: undefined }))).toBeNull();
-    expect(normalizePartyRecordV3(partyV3({ locations: 'nope' }))).toBeNull();
-    expect(normalizePartyRecordV3(partyV3({ chapters: [] }))).toMatchObject({
+    expect(normalizePartyRecord(partyV3({ chapters: undefined }))).toBeNull();
+    expect(normalizePartyRecord(partyV3({ locations: 'nope' }))).toBeNull();
+    expect(normalizePartyRecord(partyV3({ chapters: [] }))).toMatchObject({
       chapters: [],
       locations: [LOCATION],
     });
   });
 
   it('allowlist: лишние поля главы/локации не сохраняются', () => {
-    const v3 = normalizePartyRecordV3(
+    const v3 = normalizePartyRecord(
       partyV3({
         chapters: [{ ...CHAPTER, secret: 'x' }],
         locations: [{ ...LOCATION, extra: true }],

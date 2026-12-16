@@ -35,10 +35,10 @@ function documentHash(document: unknown): string {
 describe('openapi: документ не изменился после split по доменам', () => {
   it('канонический хэш совпадает с монолитным эталоном', () => {
     const hash = documentHash(openApiDocument);
-    // Хэш обновлён вместе с намеренными изменениями контракта: сцена v3,
-    // 16-символьный display-токен, производный invite-код.
+    // Хэш обновлён вместе с намеренными изменениями контракта: сцена v4,
+    // главы/локации, 16-символьный display-токен, производный invite-код.
     expect(hash).toBe(
-      'bf651db1f80342b2784c2d7991a493c3d5cbd4af889cdc01a1cf3c01979dbe73',
+      '5fa708210ff7b61fcb92097eee95d7254775df6562f90e58d0524edeb8420038',
     );
   });
 });

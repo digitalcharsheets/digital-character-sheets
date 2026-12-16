@@ -49,7 +49,7 @@ export type { ExportParseErrorReason, ParseExportResult } from './export-parse';
  *     "metadata": {
  *       "appName": "Digital Character Sheets",
  *       "format": "dcs-export",
- *       "version": "5.0",              // версия ФОРМАТА, не приложения
+ *       "version": "5.1",              // версия ФОРМАТА, не приложения
  *       "kind": "character" | "table" | "backup",
  *       "exportDate": "2026-11-08T…Z",
  *       "characterCount": 1,
@@ -63,10 +63,11 @@ export type { ExportParseErrorReason, ParseExportResult } from './export-parse';
  *     "tables": [ … ]                  // kind=backup
  *   }
  *
- * Экспорт пишет 5.0: в персонаже `systemId` (id плагина) и текущий
- * `schemaVersion`; поля прежних версий (`gameSystem`, `advancedPath`/
- * `alternatePath`, `migratedFrom*`, `originalFirebaseId`, `Document ID`,
- * `_key`, `email`) в файл не попадают. Импорт принимает только major 5:
+ * Экспорт пишет 5.1: в персонаже `systemId` (id плагина) и текущий
+ * `schemaVersion`, в столе — главы, локации и расстановку; поля прежних
+ * версий (`gameSystem`, `advancedPath`/`alternatePath`, `migratedFrom*`,
+ * `originalFirebaseId`, `Document ID`, `_key`, `email`) в файл не попадают.
+ * Импорт принимает major 5 (5.1 и 5.0, где `folder` превращается в главы):
  * файлы 2.0–4.1 и старое имя приложения отклоняются понятной ошибкой
  * «переэкспортируйте данные»; конвертера старых форматов нет.
  */
@@ -231,7 +232,7 @@ export function buildBackupExport(
  * ─── LANDMARK: EXPORT FIELD SELECTION ─────────────────────────────────────
  * Состав JSON-полей задаёт адаптер модуля; ядро добавляет только идентичность
  * конверта (`id`, `systemId`, `schemaVersion`). Поля данных прежних версий
- * вырезаются и у адаптера, и у fallback удалённого плагина: файл 5.0 не
+ * вырезаются и у адаптера, и у fallback удалённого плагина: файл 5.1 не
  * должен нести legacy даже из непереэкспортированного листа.
  */
 export const filterCharacterForExport = (

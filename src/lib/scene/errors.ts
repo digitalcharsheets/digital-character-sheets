@@ -10,7 +10,10 @@ export type PartySceneReason =
   | 'gm_required'
   | 'party_archived'
   | 'quota_exceeded'
-  | 'rev_mismatch';
+  | 'rev_mismatch'
+  | 'layout_conflict'
+  | 'broken_reference'
+  | 'chapter_not_empty';
 
 export class PartySceneError extends Error {
   readonly status: 400 | 403 | 404 | 409;

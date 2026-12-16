@@ -2,22 +2,20 @@ import { describe, expect, it } from 'vitest';
 
 import {
   normalizeSceneRecord,
-  normalizeSceneRecordV4,
-  parseSceneValueV4,
+  parseSceneValue,
   SCENE_LIMITS,
   SCENE_SCHEMA_VERSION,
-  SCENE_SCHEMA_VERSION_V4,
+  type SceneRecord,
 } from '@/lib/scene';
 
-import { makeTestScene, TEST_SCENE_GRID } from '@tests/support/scene-fixtures';
+import { makeTestScene } from '@tests/support/scene-fixtures';
 
 const CHAPTER_ID = 'ch_0000000001';
 const LOCATION_ID = 'loc_0000000001';
 
-function sceneV4(overrides: Record<string, unknown> = {}) {
+function sceneV4(overrides: Partial<SceneRecord> = {}): SceneRecord {
   return {
     ...makeTestScene(),
-    v: 4,
     chapterId: CHAPTER_ID,
     ...overrides,
   };
@@ -25,7 +23,7 @@ function sceneV4(overrides: Record<string, unknown> = {}) {
 
 describe('сцена v4: родитель и совместимость', () => {
   it('принимает одиночную сцену в главе и сцену в локации', () => {
-    const inChapter = parseSceneValueV4(sceneV4(), null, false);
+    const inChapter = parseSceneValue(sceneV4(), null, false);
     expect(inChapter).toMatchObject({
       v: 4,
       id: 'sc_AAAAAAAAAA',
@@ -34,7 +32,7 @@ describe('сцена v4: родитель и совместимость', () => 
     expect(inChapter).not.toHaveProperty('folder');
     expect(inChapter).not.toHaveProperty('locationId');
 
-    const inLocation = parseSceneValueV4(
+    const inLocation = parseSceneValue(
       sceneV4({ chapterId: undefined, locationId: LOCATION_ID }),
       null,
       false,
@@ -44,7 +42,7 @@ describe('сцена v4: родитель и совместимость', () => 
   });
 
   it('допускает сцену без родителя', () => {
-    const scene = parseSceneValueV4(
+    const scene = parseSceneValue(
       sceneV4({ chapterId: undefined }),
       null,
       false,
@@ -54,29 +52,35 @@ describe('сцена v4: родитель и совместимость', () => 
   });
 
   it('запрещает folder и одновременных родителей', () => {
-    expect(normalizeSceneRecordV4(sceneV4({ folder: 'Chapter 1' }))).toBeNull();
     expect(
-      normalizeSceneRecordV4(
+      normalizeSceneRecord(
+        sceneV4({ folder: 'Chapter 1' } as unknown as Partial<SceneRecord>),
+      ),
+    ).toBeNull();
+    expect(
+      normalizeSceneRecord(
         sceneV4({ locationId: LOCATION_ID, chapterId: CHAPTER_ID }),
       ),
     ).toBeNull();
   });
 
   it('проверяет формат id родителя', () => {
-    expect(normalizeSceneRecordV4(sceneV4({ chapterId: 'bad' }))).toBeNull();
+    expect(normalizeSceneRecord(sceneV4({ chapterId: 'bad' }))).toBeNull();
     expect(
-      normalizeSceneRecordV4(sceneV4({ locationId: 'ch_0000000001' })),
+      normalizeSceneRecord(sceneV4({ locationId: 'ch_0000000001' })),
     ).toBeNull();
     expect(
-      normalizeSceneRecordV4(sceneV4({ chapterId: 'loc_0000000001' })),
+      normalizeSceneRecord(sceneV4({ chapterId: 'loc_0000000001' })),
     ).toBeNull();
   });
 
   it('не принимает v3 и не пропускает битое ядро сцены', () => {
-    expect(normalizeSceneRecordV4(makeTestScene())).toBeNull();
+    expect(
+      normalizeSceneRecord({ ...sceneV4(), v: 3 } as unknown as SceneRecord),
+    ).toBeNull();
     // Ядро v3 всё ещё проверяет геометрию/токены: битый токен не пройдёт.
     expect(
-      normalizeSceneRecordV4(
+      normalizeSceneRecord(
         sceneV4({
           tokens: [
             {
@@ -95,11 +99,10 @@ describe('сцена v4: родитель и совместимость', () => 
     ).toBeNull();
   });
 
-  it('рантайм пока остаётся на v3', () => {
-    expect(SCENE_SCHEMA_VERSION).toBe(3);
-    expect(SCENE_SCHEMA_VERSION_V4).toBe(4);
+  it('рантайм читает v4', () => {
+    expect(SCENE_SCHEMA_VERSION).toBe(4);
     expect(normalizeSceneRecord(makeTestScene())).not.toBeNull();
-    expect(normalizeSceneRecord(sceneV4())).toBeNull();
+    expect(normalizeSceneRecord(sceneV4())).not.toBeNull();
   });
 });
 
@@ -111,6 +114,5 @@ describe('лимиты LOCATIONS в SCENE_LIMITS', () => {
     expect(SCENE_LIMITS.scenesPerLocation).toBe(20);
     expect(SCENE_LIMITS.chapterNameChars).toBe(80);
     expect(SCENE_LIMITS.locationNameChars).toBe(80);
-    expect(TEST_SCENE_GRID.cols).toBe(24);
   });
 });

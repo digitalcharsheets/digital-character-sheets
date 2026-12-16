@@ -39,11 +39,15 @@ function sceneListJson(list: {
   scenes: unknown;
   activeSceneId: string | null;
   scenesRev: number;
+  chapters?: unknown;
+  locations?: unknown;
 }): NextResponse {
   return NextResponse.json(
     {
       success: true,
       scenes: list.scenes,
+      ...(list.chapters === undefined ? {} : { chapters: list.chapters }),
+      ...(list.locations === undefined ? {} : { locations: list.locations }),
       activeSceneId: list.activeSceneId,
       scenesRev: list.scenesRev,
     },
@@ -63,6 +67,8 @@ export async function handleSceneList(
           scenes: unknown;
           activeSceneId: string | null;
           scenesRev: number;
+          chapters?: unknown;
+          locations?: unknown;
         },
       );
     } catch (error) {
@@ -259,6 +265,63 @@ export async function handleActiveSceneSet(
           scenesRev: state.scenesRev,
         },
         { headers: NO_STORE },
+      );
+    } catch (error) {
+      const response = sceneFailure(error);
+      if (response) return response;
+      throw error;
+    }
+  });
+}
+
+/**
+ * Общая обвязка layout-мутаций: `If-Match` несёт `scenesRev`, тело — JSON
+ * объект (кроме DELETE), ответ — `{success:true, ...}`. Ошибки сервиса
+ * раскладки уже размечены `PartySceneError`, поэтому конверт тот же, что у
+ * сцен; роуты остаются тонкими.
+ */
+export async function handleLayoutMutation<P extends { id: string }>(
+  request: Request,
+  params: Promise<P>,
+  options: {
+    /** DELETE не читает тело; create/PATCH/PUT читают. */
+    readBody?: boolean;
+    /** 201 для создания главы/локации; по умолчанию 200. */
+    status?: number;
+    run: (
+      context: PartyRouteContext,
+      input: {
+        body: Record<string, unknown>;
+        rev: number | 'any';
+        params: P;
+        expected: { expectedScenesRev?: number };
+      },
+    ) => Promise<object>;
+  },
+): Promise<Response> {
+  return withPartyContext(request, params, async (context) => {
+    const ifMatch = parseSceneIfMatch(request);
+    if (!ifMatch.ok) return ifMatch.response;
+    let body: Record<string, unknown> = {};
+    if (options.readBody !== false) {
+      const parsed = await readJsonObject(request, MAX_PARTY_BODY_BYTES);
+      if (!parsed.ok) {
+        return jsonError(parsed.status, parsed.error, parsed.reason);
+      }
+      body = parsed.body;
+    }
+    try {
+      const resolved = await params;
+      const result = await options.run(context, {
+        body,
+        rev: ifMatch.rev,
+        params: resolved,
+        expected:
+          ifMatch.rev === 'any' ? {} : { expectedScenesRev: ifMatch.rev },
+      });
+      return NextResponse.json(
+        { success: true, ...result },
+        { status: options.status ?? 200, headers: NO_STORE },
       );
     } catch (error) {
       const response = sceneFailure(error);

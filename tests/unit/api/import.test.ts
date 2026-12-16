@@ -1,13 +1,14 @@
 /**
- * POST /api/import: полный round-trip 5.0 — новые id, карта старых id для
- * грантов, восстановление документов/журнала, повторный импорт = копия,
- * per-table без листов даёт warning. Отказ старым версиям и legacy-полям —
- * в `import-legacy.test.ts`.
+ * POST /api/import: полный round-trip 5.1 — новые id, карта старых id для
+ * грантов, восстановление документов/журнала, глав/локаций/расстановки,
+ * повторный импорт = копия, per-table без листов даёт warning. Отказ старым
+ * версиям и legacy-полям — в `import-legacy.test.ts`, главы/локации и
+ * конфликты — в `import-layout.test.ts`, legacy 5.0 с `folder` — в
+ * `import-legacy-folder.test.ts`.
  */
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { GET as exportGet } from '@/app/api/export/route';
 import { POST as importPost } from '@/app/api/import/route';
 import { resetWriteSeqGuard, saveCharacterToServer } from '@/lib/characters';
 import { buildBackupExport, buildTableExport } from '@/lib/export-utils';
@@ -20,6 +21,7 @@ import {
   createShared,
   getPartyScene,
   listPartyScenes,
+  placeScene,
   readPartyRecord,
   updateParty,
   updatePartyScene,
@@ -30,13 +32,13 @@ import { DEFAULT_SHARE_PERMISSIONS } from '@/lib/share-permissions';
 import { makeCharacter, removeDir, useTempDataDir } from '@tests/support';
 import { registerAs } from '@tests/support/api-auth';
 import {
-  EXPORT_URL,
   exportAs,
   IMPORT_TEST_DATE,
   IMPORT_URL,
   importAs,
 } from '@tests/support/export-import-api';
-import { jsonRequest, req } from '@tests/support/http';
+import { jsonRequest } from '@tests/support/http';
+import { createChapterLocation } from '@tests/support/import-layout-fixtures';
 import { PARTY_TEST_SYSTEM } from '@tests/support/party-fixtures';
 import { makeShape, makeToken } from '@tests/support/party-scenes';
 import { makePortableTable } from '@tests/support/table-fixtures';
@@ -280,10 +282,11 @@ describe('каталог редакций при импорте стола', () 
   });
 });
 
-describe('сцены в полном бэкапе', () => {
-  it('переносит сцены, папку, активную и мапит NPC-токен на новый лист', async () => {
+describe('сцены в полном бэкапе 5.1', () => {
+  it('переносит главы, локации и расстановку, активную и мапит NPC-токен', async () => {
     const owner = await registerAs('imp-scenes');
     const party = await seedOwnerData(owner.uid);
+    const { location } = await createChapterLocation(party, owner.uid);
     const scene = await createPartyScene(party, owner.uid, {
       name: 'Мост',
       grid: { cols: 24, rows: 16, unit: 'ft', size: 5 },
@@ -304,14 +307,33 @@ describe('сцены в полном бэкапе', () => {
           },
         ],
         visibleToPlayers: true,
-        folder: 'Акт I',
       },
       scene.rev,
     );
+    await placeScene(party, owner.uid, scene.id, {
+      kind: 'location',
+      locationId: location.id,
+      x: 2,
+      y: 3,
+    });
 
     const character = await exportAs(owner.cookie, '?characterId=char-a');
     const table = await exportAs(owner.cookie, `?tableId=${party.id}`);
     expect(table.scenes).toHaveLength(1);
+    expect(table.chapters).toEqual([
+      { ref: 'chapter1', name: 'Акт I', order: 0 },
+    ]);
+    expect(table.locations).toMatchObject([
+      {
+        ref: 'location1',
+        chapterRef: 'chapter1',
+        name: 'Замок',
+        grid: { unit: 'ft', size: 5 },
+        background: 'stone-dark',
+        scenes: [{ sceneIndex: 0, x: 2, y: 3 }],
+      },
+    ]);
+    expect(table.scenes[0]).not.toHaveProperty('folder');
     const backup = buildBackupExport([character], {
       tables: [table],
       now: date,
@@ -324,6 +346,17 @@ describe('сцены в полном бэкапе', () => {
     const list = await listPartyScenes(importedParty, second.uid);
     expect(list.scenes).toHaveLength(1);
     expect(importedParty.activeSceneId).toBe(list.scenes[0].id);
+    expect(importedParty.chapters).toMatchObject([{ name: 'Акт I', order: 0 }]);
+    expect(importedParty.locations).toMatchObject([
+      {
+        chapterId: importedParty.chapters[0].id,
+        name: 'Замок',
+        order: 0,
+        grid: { unit: 'ft', size: 5 },
+        background: 'stone-dark',
+        scenes: [{ sceneId: list.scenes[0].id, x: 2, y: 3 }],
+      },
+    ]);
 
     const detail = await getPartyScene(
       importedParty,
@@ -332,7 +365,8 @@ describe('сцены в полном бэкапе', () => {
     );
     expect(detail.primitives).toHaveLength(1);
     expect(detail.visibleToPlayers).toBe(true);
-    expect(detail.folder).toBe('Акт I');
+    expect(detail.locationId).toBe(importedParty.locations[0].id);
+    expect(detail.chapterId).toBeUndefined();
     expect(detail.tokens[0]).toMatchObject({
       kind: 'npc',
       characterId: body.characters[0].id,

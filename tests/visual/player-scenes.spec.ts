@@ -25,8 +25,9 @@ test.describe('сцены игрока', () => {
       test.skip(!display, 'нет посеянной сцены (нужен data-dir)');
 
       await openPlayerScenesTab(page, context, display!.id);
-      // Витрина та же, что у мастера: карточка, превью, счётчики, папка и
-      // бейдж «на экране» (активная сцена открыта игрокам).
+      // Витрина та же, что у мастера: карточка, превью, счётчики и бейдж
+      // «на экране» (активная сцена открыта игрокам). Главы и локации —
+      // оболочка мастера, поэтому у игрока список плоский.
       const panel = page.getByTestId('player-scenes');
       await expect(panel.getByTestId('scenes-gallery')).toBeVisible();
       await expect(panel.getByTestId('scene-gallery-card')).toHaveCount(1);
@@ -43,6 +44,10 @@ test.describe('сцены игрока', () => {
       await expect(panel.getByTestId('scene-create-tile')).toHaveCount(0);
       await expect(panel.getByTestId('scene-editor')).toHaveCount(0);
       await expect(panel.getByTestId('scene-editor-overlay')).toHaveCount(0);
+      await expect(panel.getByTestId('scenes-library')).toHaveCount(0);
+      await expect(panel.getByTestId('location-card')).toHaveCount(0);
+      await expect(panel.getByTestId('chapter-list')).toHaveCount(0);
+      await expect(card.locator('[data-preview-state="ready"]')).toBeVisible();
       await expect(
         panel.getByRole('button', { name: 'Edit', exact: true }),
       ).toHaveCount(0);
@@ -121,6 +126,13 @@ test.describe('сцены игрока', () => {
       await expect(panel.getByTestId('scene-gallery-delete')).toHaveCount(0);
       await expect(panel.getByTestId('scene-create-tile')).toHaveCount(0);
       await expect(panel.getByTestId('scene-editor')).toHaveCount(0);
+      await expect(panel.getByTestId('scenes-library')).toHaveCount(0);
+      await expect(panel.getByTestId('location-card')).toHaveCount(0);
+      await expect(
+        panel
+          .getByTestId('scene-gallery-card')
+          .locator('[data-preview-state="ready"]'),
+      ).toBeVisible();
       await expectNoHorizontalOverflow(page);
       expect(
         await blockingViolations(page),

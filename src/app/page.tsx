@@ -12,7 +12,6 @@ import {
   PointerSensor,
   useSensor,
   useSensors,
-  type Announcements,
   type DragEndEvent,
 } from '@dnd-kit/core';
 import {
@@ -33,6 +32,7 @@ import { PageHeader } from '@/components/layout/page-header';
 import { PrivateInstanceNotice } from '@/components/layout/private-instance-notice';
 import { PageLoader } from '@/components/loader';
 import { DashboardTables } from '@/components/parties/dashboard-tables';
+import { buildReorderAnnouncements } from '@/components/parties/reorder-announcements';
 import { WelcomeTracks } from '@/components/parties/welcome-tracks';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -133,16 +133,7 @@ export default function DashboardPage() {
   const nameById = new Map(
     characters.map((character) => [character.id, character.name]),
   );
-  const announcements: Announcements = {
-    onDragStart: ({ active }) =>
-      t('common.reorderPicked', {
-        name: nameById.get(String(active.id)) ?? '',
-      }),
-    onDragOver: ({ over }) =>
-      t('common.reorderOver', { name: nameById.get(String(over?.id)) ?? '' }),
-    onDragEnd: () => t('common.reorderDropped'),
-    onDragCancel: () => t('common.reorderCancelled'),
-  };
+  const announcements = buildReorderAnnouncements(t, nameById);
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
     if (!over || active.id === over.id) return;

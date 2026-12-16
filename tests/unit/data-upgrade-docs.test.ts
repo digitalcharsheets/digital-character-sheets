@@ -9,7 +9,7 @@ import {
   createUpgradeWorkspace,
   makeDocsFile,
   makeInvitesFile,
-  makePartyV2,
+  makePartyV3,
   makeSharesFile,
   PARTY_ID,
   partyPath,
@@ -32,7 +32,7 @@ beforeEach(() => {
   workspace = createUpgradeWorkspace();
   writeJsonFile(
     partyPath(workspace.dataDir, PARTY_ID),
-    makePartyV2({ ownerUid: newUid(), invite: 'none', display: 'none' }),
+    makePartyV3({ ownerUid: newUid() }),
   );
 });
 

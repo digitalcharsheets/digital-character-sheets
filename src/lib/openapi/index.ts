@@ -7,6 +7,7 @@ import { charactersPaths, charactersSchemas } from './characters';
 import { commonParameters, commonPaths, commonSchemas } from './common';
 import { displayPaths, displaySchemas } from './display';
 import { errorResponse, GAME_TITLES, jsonContent, ref } from './helpers';
+import { layoutPaths, layoutSchemas } from './layout';
 import { scenePaths, sceneSchemas } from './scene';
 import { tablesPaths } from './tables-paths';
 import { tablesSchemas } from './tables-schemas';
@@ -110,6 +111,7 @@ export const openApiDocument = {
       ...charactersSchemas,
       ...tablesSchemas,
       ...sceneSchemas,
+      ...layoutSchemas,
       ...displaySchemas,
       ...adminSchemas,
       ...transferSchemas,
@@ -121,6 +123,7 @@ export const openApiDocument = {
     ...charactersPaths,
     ...tablesPaths,
     ...scenePaths,
+    ...layoutPaths,
     ...displayPaths,
     ...adminPaths,
     ...transferPaths,

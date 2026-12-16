@@ -277,7 +277,7 @@ per-game save handlers out of the page.
 | `createDemo()` | Demo character for `/demo` (no `id`). |
 | `components.loadCreateForm` / `loadSheet` | Lazy UI entry points; the host wraps the sheet in `Suspense` + `ErrorBoundary` and passes a typed `ref: SheetHandle` (`saveAll()`). |
 | `ui` | Optional UI slots (stage 3): `HeaderActions`, `HeaderSubtitle`, `CompactNav`, `BulkEditor`, `CardSummary`, `HouseRulesDialog`. The host renders a neutral fallback when a slot is missing. The tab icon is not a slot: it is generated from `assets/favicon.svg` (see [plugin-layout.md](plugin-layout.md#icons)). |
-| `export.toPortableJson` | JSON field selection for export 5.0. |
+| `export.toPortableJson` | JSON field selection for export 5.1. |
 | `export.buildExcelSections` | Localized Excel sections. |
 | `normalize(raw, options?)` | **Required.** Normalization of the current sheet: coerces types and (with `applyDefaults`) fills missing structures. The core has no per-game branches. |
 | `merge(target, source, config)` | **Required.** Import merge; the host checks only that both sides are the same edition. |

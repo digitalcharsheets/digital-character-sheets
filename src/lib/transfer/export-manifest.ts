@@ -1,6 +1,6 @@
 /**
  * ─── LANDMARK: EXPORT MANIFEST ────────────────────────────────────────────
- * Parity-манифест экспорта 5.0: какие сущности и поля обязаны попадать в файл
+ * Parity-манифест экспорта 5.1: какие сущности и поля обязаны попадать в файл
  * (`dcs-export`), что явно исключено и почему. Это единственный источник для
  * `tests/unit/export-completeness.test.ts`: новый ключ в конверте/столе/сцене
  * без записи здесь роняет тест, а исключения проверяются выборочным обходом
@@ -39,7 +39,7 @@ export interface ExportExclusion {
   policyRef: string;
 }
 
-export const EXPORT_FORMAT_VERSION = '5.0';
+export const EXPORT_FORMAT_VERSION = '5.1';
 
 export const EXPORT_MANIFEST: readonly ExportManifestEntry[] = [
   {
@@ -73,7 +73,15 @@ export const EXPORT_MANIFEST: readonly ExportManifestEntry[] = [
     title: 'Переносимый стол',
     document: 'table',
     shape: {
-      required: ['name', 'description', 'systemId', 'settings', 'grants'],
+      required: [
+        'name',
+        'description',
+        'systemId',
+        'settings',
+        'grants',
+        'chapters',
+        'locations',
+      ],
       optional: [
         'notes',
         'shared',
@@ -83,7 +91,7 @@ export const EXPORT_MANIFEST: readonly ExportManifestEntry[] = [
         'archivedAt',
       ],
     },
-    note: 'Гранты — только владельца; чужие и участники не экспортируются.',
+    note: 'Гранты — только владельца; чужие и участники не экспортируются. Главы и локации 5.1 пишет всегда (пустые массивы, если структуры нет).',
   },
   {
     id: 'table.settings',
@@ -147,8 +155,55 @@ export const EXPORT_MANIFEST: readonly ExportManifestEntry[] = [
         'tokens',
         'visibleToPlayers',
       ],
-      optional: ['folder', 'initiative'],
+      optional: ['chapterRef', 'initiative'],
     },
+  },
+  {
+    id: 'table.chapter',
+    title: 'Глава в экспорте',
+    document: 'table',
+    shape: {
+      required: ['ref', 'name', 'order'],
+      optional: [],
+    },
+    note: 'ref — короткая ссылка внутри файла; внутренний ch_… выдаёт импорт.',
+  },
+  {
+    id: 'table.location',
+    title: 'Локация в экспорте',
+    document: 'table',
+    shape: {
+      required: [
+        'ref',
+        'chapterRef',
+        'name',
+        'order',
+        'grid',
+        'background',
+        'scenes',
+      ],
+      optional: [],
+    },
+    note: 'ref — ссылка внутри файла; chapterRef указывает на главу из chapters, scenes — расстановка по индексам scenes.',
+  },
+  {
+    id: 'table.locationGrid',
+    title: 'Сетка локации',
+    document: 'table',
+    shape: {
+      required: ['unit', 'size'],
+      optional: [],
+    },
+  },
+  {
+    id: 'table.locationScene',
+    title: 'Позиция сцены в локации',
+    document: 'table',
+    shape: {
+      required: ['sceneIndex', 'x', 'y'],
+      optional: [],
+    },
+    note: 'sceneIndex — индекс в общем массиве scenes; сцена не может быть одновременно в главе и в локации.',
   },
   {
     id: 'table.sceneToken',
@@ -236,9 +291,10 @@ export const EXPORT_EXCLUSIONS: readonly ExportExclusion[] = [
       'Document ID',
       '_key',
       'email',
+      'folder',
     ],
     reason:
-      'Формат 5.0 хранит только актуальные поля; прежние версии не импортируются, а их поля не должны возвращаться в файл через непереэкспортированный лист, удалённый плагин или почтовый контакт.',
+      'Формат 5.1 хранит только актуальные поля; прежние версии не импортируются, а их поля (включая папку сцены, заменённую главами) не должны возвращаться в файл через непереэкспортированный лист, удалённый плагин или почтовый контакт.',
     policyRef: 'docs/export-format.md; src/lib/export-legacy.ts',
   },
 ];

@@ -1,9 +1,9 @@
 ---
-title: "ADR 0013: data baseline, export 5.0 and offline data:upgrade"
-description: "ADR: the data baseline versions, export 5.0, the offline data:upgrade and preflight, and the removal of legacy tooling"
+title: "ADR 0013: data baseline, export 5.1 and offline data:upgrade"
+description: "ADR: the data baseline versions, export 5.1, the offline data:upgrade and preflight, and the removal of legacy tooling"
 ---
 
-# ADR 0013: data baseline, export 5.0 and offline data:upgrade
+# ADR 0013: data baseline, export 5.1 and offline data:upgrade
 
 - **Status:** accepted
 - **Date:** 2026-12-14
@@ -52,13 +52,15 @@ old fields, personal data and guessing rules alive.
    | Dark Heresy 1e sheet | 11 |
    | Dark Heresy 2e sheet | 9 |
    | sandbox sheet | 5 |
-   | scene | 3 |
-   | `party.json` | 2 |
-   | export | 5.0 |
+   | scene | 4 |
+   | `party.json` | 3 |
+   | export | 5.1 |
    | manifest | `manifestVersion: 3`, `pluginApi: ^2.0.0` |
 
    Party documents, named invites and `shares.json` stay at version 1; the
-   scene v1 reader is not part of the runtime.
+   scene v1 reader is not part of the runtime. The 0.49–0.51 baseline was
+   scene 3 / party 2 / export 5.0; the LOCATIONS update below explains the
+   move to scene 4 / party 3 / export 5.1.
 
 2. **Empty migration chains are the baseline.** A manifest declares
    `migrations: []` for a baseline version; a non-empty chain starts at
@@ -110,11 +112,16 @@ old fields, personal data and guessing rules alive.
    active/archive/trash and `.trash` shadows, tables (record, documents,
    scenes, invites) and `shares.json`; it skips `.bak`, history, quarantine,
    mail, tokens, sessions, secrets, indexes, settings, state, `*.meta.json`,
-   `*.tmp` and docs/named invites/shares (checked only). Input is limited to the
-   0.48 versions; a sheet without `systemId`, a file below or above the
-   supported version, an unreadable file or a malformed record stops the run
-   instead of being guessed or overwritten. The only exception is the frozen
-   scene v1 converter that lives in the script. A changed profile updates
+   `*.tmp` and docs/named invites/shares (checked only). Input accepts the 0.48
+   versions and the 0.51 versions (scene 3, party 2) and chains them to the
+   current target (scene 4, party 3); tables and scenes are planned together,
+   the party is written first with chapters built from the scenes' trimmed
+   `folder` names, then the scenes. A retry after a partial write matches
+   folders to existing chapters; a missing/ambiguous chapter or an inconsistent
+   mix stops the run fail-closed. A sheet without `systemId`, a file below or
+   above the supported version, an unreadable file or a malformed record stops
+   the run instead of being guessed or overwritten. The only exception is the
+   frozen scene v1 converter that lives in the script. A changed profile updates
    `updatedAt`; a changed sheet keeps a `.bak`, bumps `rev` and appends a
    history `migration` marker; a changed scene or party keeps a `.bak`, bumps
    `rev` and `updatedAt`; a file already on the baseline is a no-op. Invite and
@@ -142,16 +149,20 @@ old fields, personal data and guessing rules alive.
    named invites are not checked. An empty/new data directory passes. There is
    no root marker file; `data:upgrade --dry-run` itself is the read-only check
    and the preflight only detects and reports.
-8. **Export format 5.0 is the only exchange format.** Exports write 5.0 with
-   the current schema versions and without legacy fields, legacy provenance or
-   the old application name. Import and the right-of-access backup work only
-   with 5.x; 2.0–4.1 files are rejected with a clear "re-export" message and
-   `reason: unsupported_version`, the old application name with `legacy_app`,
-   another application with `foreign_app`, and a 5.x envelope carrying a
-   non-baseline sheet with `invalid_character`. There is no converter for old
-   exports: they must be re-exported before the baseline is applied. The export
-   parity manifest and the Excel workbook follow 5.0 and forbid the removed
-   fields. Right-of-access and pre-consent exports write 5.0.
+8. **Export format 5.1 is the only exchange format.** Exports write 5.1 with
+   the current schema versions, chapters/locations/placements and without
+   legacy fields, legacy provenance or the old application name. Import and
+   the right-of-access backup work only with 5.x; 2.0–4.1 files are rejected
+   with a clear "re-export" message and `reason: unsupported_version`, the old
+   application name with `legacy_app`, another application with `foreign_app`,
+   and a 5.x envelope carrying a non-baseline sheet with `invalid_character`.
+   There is no converter for pre-5.0 exports: they must be re-exported before
+   the baseline is applied. A 5.0 table is still accepted: its `folder` values
+   become chapters and a 5.0 envelope without hierarchy yields empty
+   `chapters`/`locations`; an older 0.51 importer accepts a 5.1 file as major 5
+   but ignores the hierarchy with an `unknown_field` warning. The export parity
+   manifest and the Excel workbook follow 5.1 and forbid the removed fields.
+   Right-of-access and pre-consent exports write 5.1.
 9. **Old offline tooling and its ADRs are removed.** `scripts/legacy-migration/`
    (scripts, fixtures, README), `scripts/legal/backfill-divinations.mjs` with
    `scripts/legal/lib/divination-texts.mjs` and the `legal:backfill` npm
@@ -164,6 +175,27 @@ old fields, personal data and guessing rules alive.
     scene and party minimums are constants in their systems; the sheet baseline
     is the plugin's `schemaVersion` with `migrations: []`; the manifest format
     is 3. A data version is not tied to the application version.
+
+
+### Update 0.52: LOCATIONS
+
+- **Schema v4 / party v3 / export 5.1.** Chapters (50) and locations (30,
+  at most 20 scenes each) live in `party.json`; a scene has `chapterId` XOR
+  `locationId` and no `folder`. A location owns shared `grid.unit`/`grid.size`
+  and `background`; positions are integer cells and rectangles do not overlap.
+  Export 5.1 carries chapters, locations and placements; legacy 5.0 `folder`
+  is converted on import.
+- **Upgrade input widens, target rises.** `data:upgrade` accepts 0.48 and 0.51
+  data and converts to the 0.52 baseline; the party is written before its
+  scenes, chapter ids are deterministic, and a retry after a partial write
+  matches existing chapters. `preflight` automatically demands scene 4 /
+  party 3 from the constants, so old data never reaches the quarantine.
+- **Durable data is not rewritten on read.** The runtime still reads only
+  current versions; the offline script is the only place that knows v1–v3
+  scenes, v1/v2 parties and `folder`.
+- **Backup compatibility.** A 5.1 backup restores chapters/locations; a 5.0
+  backup loses no scenes and regains chapters from `folder`. A backup with a
+  broken layout reference fails closed instead of silently dropping a scene.
 
 ## Consequences
 
@@ -179,8 +211,9 @@ old fields, personal data and guessing rules alive.
 - The runtime, tests and docs lose the migration tables, alias resolver,
   legacy converters and old-field plumbing; the remaining compatibility is the
   explicit short list in decision 4.
-- Old exports cannot be imported by the new version. Their owners must
-  re-export from 0.48 before the baseline; the error message says so.
+- Exports 2.0–4.1 cannot be imported by the new version. Their owners must
+  re-export before the baseline; the error message says so. 5.0 backups are
+  still accepted and converted (`folder` → chapters).
 - Old common invite codes and 43-character display links stop working; the
   upgrade clears their records and the owner reissues a link or an invite.
   Named invites and normal share links are unaffected.

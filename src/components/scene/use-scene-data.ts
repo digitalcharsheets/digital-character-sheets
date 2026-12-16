@@ -9,7 +9,6 @@ import type { SceneSummaryView } from '@/lib/scene';
 import {
   fetchRoster,
   fetchSceneList,
-  patchSceneFolder,
   reorderScenesRequest,
   type SceneListData,
 } from './scene-client';
@@ -19,8 +18,8 @@ export type { SceneListData } from './scene-client';
 
 /**
  * ─── LANDMARK: SCENE DATA ─────────────────────────────────────────────────
- * Загрузка списка сцен, порядка, папок и ростера для редактора: сетевые
- * запросы и список/выбранная сцена. Сцена-документ, история и UI остаются у
+ * Загрузка списка сцен, порядка и ростера для редактора: сетевые запросы и
+ * список/выбранная сцена. Сцена-документ, история и UI остаются у
  * контроллера редактора; хук отвечает только за список и ростер.
  */
 export function useSceneData(partyId: string) {
@@ -79,74 +78,27 @@ export function useSceneData(partyId: string) {
     }
   }, [applyList, partyId]);
 
-  const persistSceneOrder = useCallback(
-    async (ids: string[]) => {
-      await reorderScenesRequest(partyId, ids);
-    },
-    [partyId],
-  );
-
   const reorderScenes = useCallback(
     async (ids: string[]) => {
-      if (!list) return;
-      const byId = new Map(list.scenes.map((item) => [item.id, item]));
-      const scenes = ids
-        .map((id) => byId.get(id))
-        .filter((item): item is SceneSummaryView => item !== undefined);
-      setList({ ...list, scenes });
+      // Оптимистично переставляем сцены, а ответ сервера приносит свежие
+      // `scenesRev`, главы и локации: следующая мутация раскладки не уйдёт
+      // с устаревшим `If-Match` после перетаскивания.
+      setList((current) => {
+        if (!current) return current;
+        const byId = new Map(current.scenes.map((item) => [item.id, item]));
+        const scenes = ids
+          .map((id) => byId.get(id))
+          .filter((item): item is SceneSummaryView => item !== undefined);
+        return { ...current, scenes };
+      });
       try {
-        await persistSceneOrder(ids);
+        applyList(await reorderScenesRequest(partyId, ids));
       } catch {
         toast({ variant: 'destructive', title: t('scenes.saveError') });
         await loadList();
       }
     },
-    [list, loadList, persistSceneOrder, t, toast],
-  );
-
-  const moveSceneToFolder = useCallback(
-    async (id: string, folder: string | undefined, beforeId?: string) => {
-      if (!list) return;
-      const source = list.scenes.find((scene) => scene.id === id);
-      if (!source) return;
-      const ids = list.scenes
-        .map((scene) => scene.id)
-        .filter((sceneId) => sceneId !== id);
-      const targetIndex = beforeId ? ids.indexOf(beforeId) : -1;
-      if (targetIndex >= 0) ids.splice(targetIndex, 0, id);
-      else ids.push(id);
-      const byId = new Map(list.scenes.map((scene) => [scene.id, scene]));
-      const optimistic = ids
-        .map((sceneId) => {
-          const item = byId.get(sceneId);
-          if (!item) return undefined;
-          return sceneId === id ? { ...item, folder } : item;
-        })
-        .filter((item): item is SceneSummaryView => item !== undefined);
-      setList({ ...list, scenes: optimistic });
-      let nextRev = source.rev;
-      try {
-        if ((source.folder?.trim() || undefined) !== folder) {
-          const saved = await patchSceneFolder(partyId, id, source.rev, folder);
-          if (typeof saved?.rev === 'number') nextRev = saved.rev;
-        }
-        await persistSceneOrder(ids);
-        setList((current) =>
-          current
-            ? {
-                ...current,
-                scenes: current.scenes.map((item) =>
-                  item.id === id ? { ...item, rev: nextRev } : item,
-                ),
-              }
-            : current,
-        );
-      } catch {
-        toast({ variant: 'destructive', title: t('scenes.saveError') });
-        await loadList();
-      }
-    },
-    [list, loadList, partyId, persistSceneOrder, t, toast],
+    [applyList, loadList, partyId, t, toast],
   );
 
   useEffect(() => {
@@ -181,8 +133,6 @@ export function useSceneData(partyId: string) {
     memberColors,
     applyList,
     loadList,
-    persistSceneOrder,
     reorderScenes,
-    moveSceneToFolder,
   };
 }

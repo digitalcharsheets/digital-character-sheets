@@ -1,8 +1,8 @@
 /**
  * Фикстуры и обвязка тестов `scripts/data-upgrade.mjs`: временный data-dir с
- * данными 0.48 (профили v8, листы входных версий, сцены v1/v2, стол v1,
- * docs/invites/shares v1, `.trash`-тени), детерминированные ключи
- * invite/display и запуск скрипта дочерним процессом.
+ * данными 0.48/0.51 (профили v8, листы входных версий, сцены v1/v2/v3,
+ * столы v1/v2, цели v4/v3, docs/invites/shares v1, `.trash`-тени),
+ * детерминированные ключи invite/display и запуск скрипта дочерним процессом.
  *
  * Редакции не называются по именам: тест находит плагин по текущей версии
  * схемы (baseline), а входную версию 0.48 считает как `target − 1`. Так
@@ -174,6 +174,19 @@ export function derivedDisplayHash(
   const body = crockfordFromDigest(digest, 16);
   const token = body.match(/.{4}/g)!.join('-');
   return crypto.createHash('sha256').update(token, 'utf8').digest('hex');
+}
+
+/**
+ * Детерминированный id главы из папки сцены — та же формула, что в
+ * `scripts/data-upgrade.mjs`: `ch_` + 10 Crockford-символов
+ * SHA-256(`partyId + "\0" + folder`).
+ */
+export function chapterIdForFolder(partyId: string, folder: string): string {
+  const digest = crypto
+    .createHash('sha256')
+    .update(`${partyId}\u0000${folder}`, 'utf8')
+    .digest();
+  return `ch_${crockfordFromDigest(digest, 10)}`;
 }
 
 // ── запуск скрипта ──────────────────────────────────────────────────────────
@@ -738,7 +751,7 @@ export function makeSceneV2(
   });
 }
 
-/** Сцена уже на целевой версии 3. */
+/** Сцена v3 (вход 0.51): `folder` ещё есть, родителя главы/локации нет. */
 export function makeSceneV3(
   overrides: Record<string, unknown> = {},
 ): Record<string, unknown> {
@@ -748,6 +761,23 @@ export function makeSceneV3(
     ...overrides,
   });
   return { ...rest, v: 3 };
+}
+
+/**
+ * Сцена уже на целевой версии 4: `folder` удалён, родителя по умолчанию нет
+ * (одиночная сцена без главы допустима). `folder` из overrides отбрасывается:
+ * для проверки ошибки «лишний folder» его добавляют явным spread после вызова.
+ */
+export function makeSceneV4(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  const scene = makeSceneV3({
+    id: BASELINE_SCENE_ID,
+    rev: 5,
+    ...overrides,
+  });
+  const { v: _v, folder: _folder, ...rest } = scene;
+  return { ...rest, v: 4 };
 }
 
 // ── столы ───────────────────────────────────────────────────────────────────
@@ -775,6 +805,11 @@ export interface PartyFixtureOptions extends KeyOptions {
   readonly createdAt?: string;
   readonly scenesRev?: number;
   readonly activeSceneId?: string;
+  /** Явный порядок сцен; по умолчанию — одна активная сцена. */
+  readonly sceneOrder?: string[];
+  /** Главы/локации v3 (для makePartyV3; по умолчанию пустые). */
+  readonly chapters?: unknown[];
+  readonly locations?: unknown[];
 }
 
 function legacyPartyRecord(
@@ -896,7 +931,7 @@ export function makePartyV1(
     grantsRev: 4,
     scenesRev: options.scenesRev ?? 2,
     activeSceneId: options.activeSceneId ?? PARTY_SCENE_ID,
-    sceneOrder: [options.activeSceneId ?? PARTY_SCENE_ID],
+    sceneOrder: options.sceneOrder ?? [options.activeSceneId ?? PARTY_SCENE_ID],
     members,
     grants,
     invite,
@@ -918,7 +953,7 @@ export function makePartyV1(
   return base;
 }
 
-/** Стол v2 (baseline): тот же формат без `initiative`. */
+/** Стол v2 (вход 0.51): тот же формат без `initiative`. */
 export function makePartyV2(
   options: PartyFixtureOptions,
 ): Record<string, unknown> {
@@ -929,6 +964,44 @@ export function makePartyV2(
     init: false,
   });
   return { ...party, v: 2 };
+}
+
+/**
+ * Глава v3 для фикстур: id по умолчанию детерминирован из имени папки (как
+ * строит миграция), но тест может задать свой id через overrides.
+ */
+export function makeChapter(
+  name: string,
+  order = 0,
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  const partyId =
+    typeof overrides.partyId === 'string' ? overrides.partyId : PARTY_ID;
+  const { partyId: _partyId, id: overrideId, ...rest } = overrides;
+  return {
+    id:
+      typeof overrideId === 'string'
+        ? overrideId
+        : chapterIdForFolder(partyId, name),
+    name,
+    order,
+    createdAt: FIXED_CREATED,
+    updatedAt: FIXED_UPDATED,
+    ...rest,
+  };
+}
+
+/** Стол v3 (цель): `chapters`/`locations` обязательны; по умолчанию пустые. */
+export function makePartyV3(
+  options: PartyFixtureOptions,
+): Record<string, unknown> {
+  const party = makePartyV2(options);
+  return {
+    ...party,
+    v: 3,
+    chapters: options.chapters ?? [],
+    locations: options.locations ?? [],
+  };
 }
 
 // ── docs / named invites / shares ──────────────────────────────────────────
@@ -998,9 +1071,9 @@ export interface SeedOptions {
 /**
  * Полная 0.48-фикстура: два профиля (email-логин и scrypt-креды), четыре
  * legacy-листа (active/archive/trash + DH1-выборы), стол v1 с производными
- * invite/display, сцена v1, docs/invites/shares v1, `.session-secret`,
- * `.initial-admin.txt` и `.state/` (для пропусков). Возвращает id и пути,
- * которые нужны ассертам.
+ * invite/display и сцена v1 с папкой (даёт главу при миграции),
+ * docs/invites/shares v1, `.session-secret`, `.initial-admin.txt` и `.state/`
+ * (для пропусков). Возвращает id и пути, которые нужны ассертам.
  */
 export function seedUpgradeFixture(
   workspace: UpgradeWorkspace,
@@ -1060,7 +1133,7 @@ export function seedUpgradeFixture(
   );
   writeJsonFile(
     scenePath(workspace.dataDir, partyId, sceneV1Id),
-    makeSceneV1({ id: sceneV1Id }),
+    makeSceneV1({ id: sceneV1Id, folder: 'Глава 1' }),
   );
   for (const file of ['notes.json', 'shared.json', 'journal.json']) {
     writeJsonFile(partyPath(workspace.dataDir, partyId, file), makeDocsFile());

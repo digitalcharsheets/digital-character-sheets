@@ -137,7 +137,7 @@ src/games/<id>/
   schema-version.ts    one version literal shared by module and defaults
   defaults.ts          createDefaults() (no id)
   demo.ts              createDemo() (no id)
-  export.ts            toPortableJson() fields for export 5.0
+  export.ts            toPortableJson() fields for export 5.1
   excel.ts             buildExcelSections()
   normalize.ts         normalize/validate the current sheet → your type, required
   merge.ts             import merge (partial patch over an existing sheet), required

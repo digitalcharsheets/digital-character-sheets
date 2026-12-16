@@ -18,44 +18,39 @@ import { SCENE_LIMITS } from '@/lib/scene';
 
 /**
  * ─── LANDMARK: SCENE CREATE DIALOG ────────────────────────────────────────
- * Создание сцены в стиле дашборда: имя и папка сразу в одном окне. Папка —
- * свободный текст с подсказкой существующих: отдельной сущности «папка» в
- * данных нет, папка живёт строкой в сцене, и новая заводится первым же
- * сохранением. Пустая папка означает «без папки».
+ * Создание сцены в стиле дашборда: имя в одном окне. Родитель выбирается не
+ * здесь, а там, откуда диалог открыт: в библиотеке это выбранная глава, в
+ * обзоре локации — сама локация. От контекста зависят только подсказка и
+ * наследование сетки/фона, которые выполняет контроллер.
  */
 export function SceneCreateDialog({
   open,
   onOpenChange,
-  folders,
-  initialFolder,
   onCreate,
+  chapterName,
+  locationName,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Существующие папки стола — подсказки для поля, не закрытый список. */
-  folders: readonly string[];
-  /** Папка, из которой нажали плитку создания. */
-  initialFolder?: string;
   /** `true` — сцена создана; диалог закрывается сам. */
-  onCreate: (name: string, folder?: string) => Promise<boolean>;
+  onCreate: (name: string) => Promise<boolean>;
+  /** Глава, в которой появится одиночная сцена (если не в локации). */
+  chapterName?: string;
+  /** Локация, в которую войдёт новая сцена; сетка и фон наследуются. */
+  locationName?: string;
 }) {
   const { t } = useTranslation();
   const [name, setName] = useState('');
-  const [folder, setFolder] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  // Плитка в папке подставляет её название: мастер чаще создаёт сцену там,
-  // где нажал, а поле остаётся свободным для другой папки.
   useEffect(() => {
     if (!open) return;
     setName('');
-    setFolder(initialFolder ?? '');
     setSubmitting(false);
-  }, [initialFolder, open]);
+  }, [open]);
 
   const reset = () => {
     setName('');
-    setFolder('');
     setSubmitting(false);
   };
 
@@ -63,10 +58,7 @@ export function SceneCreateDialog({
     const trimmedName = name.trim();
     if (!trimmedName || submitting) return;
     setSubmitting(true);
-    const created = await onCreate(
-      trimmedName,
-      folder.trim() === '' ? undefined : folder.trim(),
-    );
+    const created = await onCreate(trimmedName);
     if (created) {
       reset();
       onOpenChange(false);
@@ -86,7 +78,13 @@ export function SceneCreateDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t('scenes.newTitle')}</DialogTitle>
-          <DialogDescription>{t('scenes.newDescription')}</DialogDescription>
+          <DialogDescription>
+            {locationName
+              ? t('scenes.newInLocationDesc', { location: locationName })
+              : chapterName
+                ? t('scenes.newInChapterDesc', { chapter: chapterName })
+                : t('scenes.newDescription')}
+          </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1.5">
@@ -102,28 +100,6 @@ export function SceneCreateDialog({
               }}
               autoFocus
             />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="new-scene-folder">{t('scenes.folder')}</Label>
-            <Input
-              id="new-scene-folder"
-              value={folder}
-              maxLength={40}
-              list="scene-folder-options"
-              placeholder={t('scenes.folderPlaceholder')}
-              onChange={(event) => setFolder(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') void submit();
-              }}
-            />
-            <datalist id="scene-folder-options">
-              {folders.map((item) => (
-                <option key={item} value={item} />
-              ))}
-            </datalist>
-            <p className="text-muted-foreground text-xs">
-              {t('scenes.folderHint')}
-            </p>
           </div>
         </div>
         <DialogFooter>

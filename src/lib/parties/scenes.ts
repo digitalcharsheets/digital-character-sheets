@@ -50,8 +50,6 @@ import {
 } from '@/lib/storage/shared';
 
 import { requireGm } from './access';
-import { jsonByteLength, SCENE_LIMITS } from './limits';
-import type { PartyRecordV1 } from './record';
 /**
  * ─── LANDMARK: PARTY SCENES ───────────────────────────────────────────────
  * Сцена — векторный JSON (`scenes/<id>.json`), а не картинка: у бэкапа нет
@@ -72,6 +70,11 @@ import type { PartyRecordV1 } from './record';
  * новой версии не перезаписывается и не считается битым.
  */
 
+import { validateSceneLayout } from './layout';
+import { getPartyLayout } from './layout-service';
+import { jsonByteLength, SCENE_LIMITS } from './limits';
+import type { PartyRecordV1 } from './record';
+import type { PartySceneList } from './scene-view';
 import { assertGm, assertWritable, memberIdsOf } from './scenes-policy';
 import {
   listSceneFiles,
@@ -93,15 +96,17 @@ export { normalizeSceneRecord } from '@/lib/scene';
 export async function listPartyScenes(
   party: PartyRecordV1,
   actorUid: string,
-): Promise<SceneList> {
-  assertGm(party, actorUid);
-  const records = sortBySceneOrder(
-    await readScenes(party.id, memberIdsOf(party)),
-    party.sceneOrder,
-  );
-  const activeSceneId = party.activeSceneId ?? null;
+): Promise<PartySceneList> {
+  // Раскладка читается сервисом: он же проверяет целостность ссылок и
+  // отвечает fail closed на битую пару «сцена ↔ локация».
+  const layout = await getPartyLayout(party, actorUid);
+  const fresh = await readPartyRecord(party.id);
+  if (!fresh) {
+    throw new PartySceneError(404, 'not_found', 'Party not found.');
+  }
+  const activeSceneId = fresh.activeSceneId ?? null;
   return {
-    scenes: records.map((record) => ({
+    scenes: layout.scenes.map((record) => ({
       id: record.id,
       name: record.name,
       grid: record.grid,
@@ -114,10 +119,17 @@ export async function listPartyScenes(
       visibleTokenCount: record.tokens.filter((token) => token.visible).length,
       active: record.id === activeSceneId,
       visibleToPlayers: record.visibleToPlayers,
-      ...(record.folder === undefined ? {} : { folder: record.folder }),
+      ...(record.chapterId === undefined
+        ? {}
+        : { chapterId: record.chapterId }),
+      ...(record.locationId === undefined
+        ? {}
+        : { locationId: record.locationId }),
     })),
+    chapters: layout.chapters,
+    locations: layout.locations,
     activeSceneId,
-    scenesRev: party.scenesRev,
+    scenesRev: fresh.scenesRev,
   };
 }
 
@@ -145,7 +157,6 @@ export async function listPlayerVisibleScenes(
       updatedAt: record.updatedAt,
       primitiveCount: record.primitives.length,
       tokenCount: record.tokens.filter((token) => token.visible).length,
-      ...(record.folder === undefined ? {} : { folder: record.folder }),
     }));
   return {
     scenes,
@@ -352,11 +363,6 @@ export async function updatePartyScene(
       ...(patch.visibleToPlayers === undefined
         ? {}
         : { visibleToPlayers: patch.visibleToPlayers }),
-      ...(patch.folder === undefined
-        ? {}
-        : patch.folder === null
-          ? { folder: undefined }
-          : { folder: patch.folder }),
       ...(patch.initiative === undefined
         ? {}
         : { initiative: patch.initiative }),
@@ -366,6 +372,46 @@ export async function updatePartyScene(
     // Единый разбор кандидата: правка не может протащить то, что не пройдёт
     // проверку при следующем чтении с диска.
     const record = asPayload(() => parseSceneValue(candidate, memberIds, true));
+    if (existing.locationId !== undefined) {
+      // Сцена в локации делит сетку/фон и клетки с соседями: PATCH не должен
+      // обойти layout-инварианты (иначе следующее чтение уйдёт в fail closed).
+      // Смена общих unit/size/фона — только через updateLocation/applyToScenes.
+      const layout = await getPartyLayout(current, actorUid);
+      const problem = validateSceneLayout({
+        chapters: current.chapters,
+        locations: current.locations,
+        scenes: layout.scenes.map((scene) => {
+          const item = scene.id === record.id ? record : scene;
+          return {
+            id: item.id,
+            grid: item.grid,
+            background: item.background,
+            ...(item.chapterId === undefined
+              ? {}
+              : { chapterId: item.chapterId }),
+            ...(item.locationId === undefined
+              ? {}
+              : { locationId: item.locationId }),
+          };
+        }),
+      });
+      if (problem) {
+        throw new PartySceneError(
+          409,
+          'layout_conflict',
+          `Scene change breaks the location layout: ${problem.message}`,
+          {
+            code: problem.code,
+            ...(problem.locationId === undefined
+              ? {}
+              : { locationId: problem.locationId }),
+            ...(problem.sceneId === undefined
+              ? {}
+              : { sceneId: problem.sceneId }),
+          },
+        );
+      }
+    }
     await writeSceneFile(party.id, record);
 
     const updated = await updateParty(
@@ -414,6 +460,18 @@ export async function deletePartyScene(
         if (next.sceneOrder) {
           next.sceneOrder = next.sceneOrder.filter((id) => id !== sceneId);
         }
+        if (
+          next.locations.some((location) =>
+            location.scenes.some((placement) => placement.sceneId === sceneId),
+          )
+        ) {
+          next.locations = next.locations.map((location) => ({
+            ...location,
+            scenes: location.scenes.filter(
+              (placement) => placement.sceneId !== sceneId,
+            ),
+          }));
+        }
         if (nextActive === null) delete next.activeSceneId;
         else next.activeSceneId = nextActive;
         return next;
@@ -436,7 +494,7 @@ export async function reorderPartyScenes(
   actorUid: string,
   ids: unknown,
   options: { nowMs?: number } = {},
-): Promise<SceneList> {
+): Promise<PartySceneList> {
   assertGm(party, actorUid);
   assertWritable(party);
   if (

@@ -118,17 +118,10 @@ export interface PartyDisplayRecord {
 }
 
 /** Текущая схема записи стола; другие версии рантайм не принимает. */
-export const PARTY_SCHEMA_VERSION = 2;
-
-/**
- * Следующая схема (LOCATIONS): к столу добавляются главы и локации. Рантайм
- * переключается на неё вместе с миграцией; до этого нормализатор v3 живёт
- * рядом с v2 (D21).
- */
-export const PARTY_SCHEMA_VERSION_V3 = 3;
+export const PARTY_SCHEMA_VERSION = 3;
 
 export interface PartyRecordV1 {
-  v: 2;
+  v: 3;
   id: string;
   name: string;
   description: string;
@@ -159,6 +152,10 @@ export interface PartyRecordV1 {
   archivedAt?: string;
   /** uid владельца, который архивировал; только сервер. */
   archivedBy?: string;
+  /** Главы — контейнеры верхнего уровня; порядок — по `order`. */
+  chapters: PartyChapterRecord[];
+  /** Локации — мозаики сцен внутри глав; порядок — по `order`. */
+  locations: PartyLocationRecord[];
   members: PartyMemberRecord[];
   grants: PartyGrantRecord[];
   invite: PartyInviteRecord | null;
@@ -344,24 +341,10 @@ function normalizeDisplay(value: unknown): PartyDisplayRecord | null {
   };
 }
 
-/** Стол v3: главы и локации в `party.json`; `folder` у сцен уходит. */
-export interface PartyRecordV3 extends Omit<PartyRecordV1, 'v'> {
-  v: 3;
-  chapters: PartyChapterRecord[];
-  locations: PartyLocationRecord[];
-}
-
-/**
- * Собрать запись из прочитанного JSON. `null` — файл не является партией
- * текущей схемы; вызывающий (store) решает, карантинить его или это более
- * новая версия, которую нельзя перезаписывать.
- */
-function normalizePartyAtVersion(
-  value: unknown,
-  version: 2 | 3,
-): PartyRecordV1 | PartyRecordV3 | null {
+/** Собрать запись v3 из прочитанного JSON; `null` — файл не партия схемы. */
+export function normalizePartyRecord(value: unknown): PartyRecordV1 | null {
   if (!isRecord(value)) return null;
-  if (value.v !== version) return null;
+  if (value.v !== PARTY_SCHEMA_VERSION) return null;
   if (!isPartyId(value.id)) return null;
   if (!isUid(value.ownerUid)) return null;
 
@@ -449,6 +432,8 @@ function normalizePartyAtVersion(
     rev: value.rev,
     grantsRev: value.grantsRev,
     scenesRev: typeof value.scenesRev === 'number' ? value.scenesRev : 0,
+    chapters: [],
+    locations: [],
     members,
     grants,
     invite: normalizeInvite(value.invite),
@@ -468,49 +453,26 @@ function normalizePartyAtVersion(
   if (typeof value.archivedBy === 'string' && isUid(value.archivedBy)) {
     record.archivedBy = value.archivedBy;
   }
-  if (version === 3) {
-    if (!Array.isArray(value.chapters) || !Array.isArray(value.locations)) {
-      return null;
-    }
-    const chapters: PartyChapterRecord[] = [];
-    const chapterIds = new Set<string>();
-    for (const raw of value.chapters) {
-      const chapter = normalizeChapter(raw);
-      if (!chapter || chapterIds.has(chapter.id)) continue;
-      chapterIds.add(chapter.id);
-      chapters.push(chapter);
-    }
-    const locations: PartyLocationRecord[] = [];
-    const locationIds = new Set<string>();
-    for (const raw of value.locations) {
-      const location = normalizeLocation(raw);
-      if (!location || locationIds.has(location.id)) continue;
-      locationIds.add(location.id);
-      locations.push(location);
-    }
-    return { ...record, v: 3, chapters, locations };
+  if (!Array.isArray(value.chapters) || !Array.isArray(value.locations)) {
+    return null;
   }
-  return record;
-}
-
-/**
- * Собрать запись v2 из прочитанного JSON. `null` — файл не является партией
- * текущей схемы; вызывающий (store) решает, карантинить его или это более
- * новая версия, которую нельзя перезаписывать.
- */
-export function normalizePartyRecord(value: unknown): PartyRecordV1 | null {
-  return normalizePartyAtVersion(
-    value,
-    PARTY_SCHEMA_VERSION,
-  ) as PartyRecordV1 | null;
-}
-
-/** Собрать запись v3 (главы/локации) для будущего переключения рантайма. */
-export function normalizePartyRecordV3(value: unknown): PartyRecordV3 | null {
-  return normalizePartyAtVersion(
-    value,
-    PARTY_SCHEMA_VERSION_V3,
-  ) as PartyRecordV3 | null;
+  const chapters: PartyChapterRecord[] = [];
+  const chapterIds = new Set<string>();
+  for (const raw of value.chapters) {
+    const chapter = normalizeChapter(raw);
+    if (!chapter || chapterIds.has(chapter.id)) continue;
+    chapterIds.add(chapter.id);
+    chapters.push(chapter);
+  }
+  const locations: PartyLocationRecord[] = [];
+  const locationIds = new Set<string>();
+  for (const raw of value.locations) {
+    const location = normalizeLocation(raw);
+    if (!location || locationIds.has(location.id)) continue;
+    locationIds.add(location.id);
+    locations.push(location);
+  }
+  return { ...record, chapters, locations };
 }
 
 export interface CreatePartyRecordInput {
@@ -571,6 +533,8 @@ export function createPartyRecord(
     rev: 1,
     grantsRev: 1,
     scenesRev: 0,
+    chapters: [],
+    locations: [],
     members: [
       {
         id: newMemberId(),

@@ -12,6 +12,7 @@ import { getDataBaselineVersions } from '@/lib/data-baseline/versions';
 import { runStartupMaintenance } from '@/lib/startup';
 
 import { removeDir, useTempDataDir } from '@tests/support';
+import { preflightReport as preflight } from '@tests/support/data-baseline';
 import {
   snapshotDataDir,
   TEST_PARTY_ID,
@@ -22,20 +23,6 @@ import {
 
 let dataDir = '';
 let write: (relativePath: string, content: unknown) => string;
-
-type DataBaselineReport = Awaited<ReturnType<typeof assertDataBaseline>>;
-
-/** Отчёт preflight без исключения (см. `assertDataBaseline`). */
-async function preflight(
-  options: Parameters<typeof assertDataBaseline>[0] = {},
-): Promise<DataBaselineReport> {
-  try {
-    return await assertDataBaseline(options);
-  } catch (error) {
-    if (error instanceof DataBaselineError) return error.report;
-    throw error;
-  }
-}
 
 const manifests = listPluginManifests();
 const baseline = getDataBaselineVersions();

@@ -98,7 +98,6 @@ beforeEach(async () => {
       primitives: PRIMITIVES,
       tokens: TOKENS,
       visibleToPlayers: true,
-      folder: 'Акт 1',
     },
     1,
   );
@@ -152,7 +151,6 @@ describe('GET /api/parties/[id]/scenes/visible', () => {
           primitiveCount: 1,
           // Скрытый культист не считается: игрок не должен угадывать его число.
           tokenCount: 1,
-          folder: 'Акт 1',
         },
       ],
     });

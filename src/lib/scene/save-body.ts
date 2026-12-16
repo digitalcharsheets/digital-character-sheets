@@ -10,8 +10,6 @@ export interface SceneSaveBody {
   primitives: SceneRecord['primitives'];
   tokens: SceneRecord['tokens'];
   visibleToPlayers: boolean;
-  /** `null` очищает папку; отсутствие поля сервер трактует как «не менять». */
-  folder: string | null;
   initiative?: SceneRecord['initiative'];
 }
 
@@ -34,9 +32,6 @@ export function sceneSaveBody(scene: SceneRecord): SceneSaveBody {
       return rest;
     }),
     visibleToPlayers: scene.visibleToPlayers,
-    // `undefined` в теле означает «оставить как есть», поэтому очистка папки
-    // обязана уходить явным `null`: иначе поле не перезаписывается.
-    folder: scene.folder ?? null,
     ...(scene.initiative === undefined ? {} : { initiative: scene.initiative }),
   };
 }

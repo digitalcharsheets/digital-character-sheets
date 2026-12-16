@@ -21,6 +21,7 @@ export function SceneInspector({
   readOnly,
   active,
   roster,
+  locationName,
   onSceneChange,
   onDeleteSelection,
   onShowActive,
@@ -42,6 +43,8 @@ export function SceneInspector({
   readOnly: boolean;
   active: boolean;
   roster: SceneRosterEntry[];
+  /** Название локации сцены: её сетка и фон принадлежат локации. */
+  locationName?: string;
   onSceneChange: (scene: SceneRecord) => void;
   onDeleteSelection: () => void;
   onShowActive: () => void;
@@ -64,6 +67,7 @@ export function SceneInspector({
         <SceneSettingsPanel
           scene={scene}
           readOnly={readOnly}
+          locationName={locationName}
           active={active}
           onSceneChange={onSceneChange}
           onShowActive={onShowActive}

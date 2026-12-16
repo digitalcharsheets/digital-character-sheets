@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import { blockingViolations } from './axe';
 import {
+  expectDisplayLibrary,
   openSceneEditorTab,
   openScenesTab,
   sceneCanvasTools,
@@ -30,10 +31,18 @@ test.describe('редактор сцен', () => {
       test.skip(!display, 'нет посеянной сцены (нужен data-dir)');
 
       await openScenesTab(page, context, display!.id);
-      await expect(page.getByTestId('scene-gallery-card')).toHaveCount(2);
+      // Библиотека: глава, локация с мозаикой сцен, одиночная сцена и
+      // «Без главы» для сцены без родителя. Плоской галереи и папок нет.
+      await expectDisplayLibrary(page);
       await expect(page.getByTestId('display-link-box')).toContainText(
         'The link is active.',
       );
+      await expectNoRawI18nKeys(page, 'библиотека сцен (en)');
+      await expectNoHorizontalOverflow(page);
+      expect(
+        await blockingViolations(page),
+        'библиотека сцен: axe serious/critical',
+      ).toEqual([]);
       await screenshotPage(page, 'scenes-gallery-desktop-en.png', {
         mask: [page.getByTestId('display-link-url')],
         maskColor: '#e2e2e6',
@@ -80,13 +89,15 @@ test.describe('редактор сцен', () => {
       await page.getByRole('button', { name: 'Cancel' }).click();
       await expect(page.getByTestId('scene-gallery-card')).toHaveCount(2);
 
-      // Плитка создания в стиле дашборда открывает диалог с именем и папкой.
+      // Плитка создания в стиле дашборда открывает диалог с именем и
+      // контекстом выбранной главы: новая сцена станет одиночной в ней.
       await page.getByTestId('scene-create-tile').click();
       const createDialog = page.getByRole('dialog');
       await expect(createDialog).toContainText('New scene');
-      await expect(createDialog.getByLabel('Folder')).toBeVisible();
-      // Плитка живёт в последней папке — её название уже подставлено.
-      await expect(createDialog.getByLabel('Folder')).toHaveValue('Chapter 1');
+      await expect(createDialog).toContainText(
+        'The scene joins “Chapter 1” as a standalone scene.',
+      );
+      await expect(createDialog.getByLabel('Scene name')).toBeVisible();
       await createDialog.getByRole('button', { name: 'Cancel' }).click();
 
       // Редактирование: карандаш на карточке открывает тот же полноэкранный
@@ -198,7 +209,7 @@ test.describe('редактор сцен', () => {
       // «Готово» сохраняет черновик и возвращает в галерею.
       await page.getByTestId('scene-editor-done').click();
       await expect(page.getByTestId('scene-editor-overlay')).toHaveCount(0);
-      await expect(page.getByTestId('scenes-gallery')).toBeVisible();
+      await expect(page.getByTestId('scenes-gallery').first()).toBeVisible();
       await expect(
         page.getByTestId('scene-gallery-open').first(),
       ).toBeFocused();
@@ -705,7 +716,7 @@ test.describe('редактор сцен', () => {
 
         await prepare(context, { account: 'display', language: 'en', theme });
         await openApp(page, `/tables/${display!.id}?tab=scenes`);
-        await expect(page.getByTestId('scenes-gallery')).toBeVisible();
+        await expect(page.getByTestId('scenes-gallery').first()).toBeVisible();
         await page.getByTestId('scene-gallery-edit').first().click();
         await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
         await expect(page.getByTestId('scene-canvas')).toBeVisible();
@@ -726,12 +737,26 @@ test.describe('редактор сцен', () => {
 
       await openScenesTab(page, context, display!.id);
       await expect(
-        page.getByText('The scene editor is available on desktop', {
+        page.getByText('Editing scenes and locations is available on desktop', {
           exact: false,
         }),
       ).toBeVisible();
       await expect(page.getByTestId('scene-gallery-edit')).toHaveCount(0);
       await expect(page.getByTestId('scene-create-tile')).toHaveCount(0);
+      await expect(page.getByTestId('location-create-tile')).toHaveCount(0);
+      await expect(page.getByTestId('location-menu')).toHaveCount(0);
+      await expect(page.getByTestId('chapter-create')).toHaveCount(0);
+      // Библиотека на телефоне остаётся читаемой: глава, локация и
+      // одиночная сцена видны, но действий правки нет.
+      await expect(page.getByTestId('location-card')).toHaveCount(1);
+      await expect(page.getByTestId('scene-gallery-card')).toHaveCount(2);
+      await page.getByTestId('location-card').scrollIntoViewIfNeeded();
+      await expect(
+        page
+          .getByTestId('location-card')
+          .locator('[data-preview-state="ready"]'),
+      ).toHaveCount(3);
+      await expectNoHorizontalOverflow(page);
       await screenshotPage(page, 'scenes-gallery-mobile-en.png', {
         mask: [page.getByTestId('display-link-url')],
         maskColor: '#e2e2e6',

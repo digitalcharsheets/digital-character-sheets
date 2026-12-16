@@ -14,7 +14,7 @@ export const scenePaths = {
       operationId: 'listPartyScenes',
       summary: 'Scenes of a table',
       description:
-        'GM only. Returns summaries (no primitives/tokens) ordered by `sceneOrder` (creation time for the rest) plus `activeSceneId` and `scenesRev`. A broken scene file or a file of another schema version is quarantined and skipped; a newer version is left untouched. Archived parties stay readable.',
+        'GM only. Returns summaries (no primitives/tokens) ordered by `sceneOrder` (creation time for the rest), the chapter/location tree (`chapters`, `locations`), `activeSceneId` and `scenesRev`. Scene summaries carry `chapterId`/`locationId` for their parent. A broken layout reference or a file of another schema version fails closed. A broken scene file or a file of another schema version is quarantined and skipped; a newer version is left untouched. Archived parties stay readable.',
       parameters: [paramRef('PartyId')],
       responses: {
         200: jsonResponse('Scenes.', ref('SceneListResponse')),
@@ -97,7 +97,7 @@ export const scenePaths = {
       operationId: 'updatePartyScene',
       summary: 'Update a scene',
       description:
-        'GM only. Requires `If-Match: <scene.rev>`; a mismatch answers `409 rev_mismatch` with the current revision. Omitted fields keep their values, `primitives`/`tokens` replace the whole list, and the merged scene is validated as a whole (a smaller grid cannot leave tokens outside).',
+        'GM only. Requires `If-Match: <scene.rev>`; a mismatch answers `409 rev_mismatch` with the current revision. Omitted fields keep their values, `primitives`/`tokens` replace the whole list, and the merged scene is validated as a whole (a smaller grid cannot leave tokens outside). Parent (`chapterId`/`locationId`) is changed only through `PUT /scenes/{sceneId}/placement`.',
       parameters: [paramRef('PartyId'), paramRef('SceneId')],
       requestBody: jsonBody(ref('ScenePatchRequest')),
       responses: {
@@ -136,7 +136,7 @@ export const scenePaths = {
       operationId: 'listPlayerVisibleScenes',
       summary: 'Scenes the GM opened to players',
       description:
-        'Any party member. Returns only scenes with `visibleToPlayers: true`, with the folder, the counts of visible shapes/tokens and the active scene id when the on-screen scene is opened; hidden tokens are neither returned nor counted — the players’ Scenes tab is a read-only gallery, not the GM editor.',
+        'Any party member. Returns only scenes with `visibleToPlayers: true`, with the counts of visible shapes/tokens and the active scene id when the on-screen scene is opened; hidden tokens are neither returned nor counted — the players’ Scenes tab is a read-only gallery, not the GM editor.',
       parameters: [paramRef('PartyId')],
       responses: {
         200: jsonResponse('Visible scenes.', ref('PlayerSceneListResponse')),
@@ -429,7 +429,7 @@ export const sceneSchemas = {
       'updatedAt',
     ],
     properties: {
-      v: { type: 'integer', enum: [3] },
+      v: { type: 'integer', enum: [4] },
       id: { type: 'string', pattern: '^sc_[0-9A-HJKMNP-TV-Z]{10}$' },
       name: { type: 'string', minLength: 1, maxLength: 80 },
       grid: ref('SceneGrid'),
@@ -452,10 +452,16 @@ export const sceneSchemas = {
         description:
           'Whether the players’ Scenes tab lists this scene (default false).',
       },
-      folder: {
+      chapterId: {
         type: 'string',
-        maxLength: 40,
-        description: 'Optional folder for grouping scenes in the GM list.',
+        pattern: '^ch_[0-9A-HJKMNP-TV-Z]{10}$',
+        description:
+          'Chapter of a single scene; absent for location scenes and parentless scenes.',
+      },
+      locationId: {
+        type: 'string',
+        pattern: '^loc_[0-9A-HJKMNP-TV-Z]{10}$',
+        description: 'Location of the scene; absent for single scenes.',
       },
       initiative: ref('SceneInitiative'),
       rev: { type: 'integer', minimum: 1 },
@@ -502,20 +508,34 @@ export const sceneSchemas = {
         type: 'boolean',
         description: 'The scene is listed in the players’ Scenes tab.',
       },
-      folder: {
+      chapterId: {
         type: 'string',
-        maxLength: 40,
-        description: 'Optional folder for grouping in the GM list.',
+        pattern: '^ch_[0-9A-HJKMNP-TV-Z]{10}$',
+        description: 'Chapter of a single scene.',
+      },
+      locationId: {
+        type: 'string',
+        pattern: '^loc_[0-9A-HJKMNP-TV-Z]{10}$',
+        description: 'Location of the scene.',
       },
     },
     additionalProperties: false,
   },
   SceneListResponse: {
     type: 'object',
-    required: ['success', 'scenes', 'activeSceneId', 'scenesRev'],
+    required: [
+      'success',
+      'scenes',
+      'chapters',
+      'locations',
+      'activeSceneId',
+      'scenesRev',
+    ],
     properties: {
       success: { type: 'boolean' },
       scenes: { type: 'array', items: ref('SceneSummaryView') },
+      chapters: { type: 'array', items: ref('ChapterView') },
+      locations: { type: 'array', items: ref('LocationView') },
       activeSceneId: {
         oneOf: [
           { type: 'string', pattern: '^sc_[0-9A-HJKMNP-TV-Z]{10}$' },
@@ -570,10 +590,6 @@ export const sceneSchemas = {
         items: ref('SceneToken'),
       },
       visibleToPlayers: { type: 'boolean' },
-      folder: {
-        oneOf: [{ type: 'string', maxLength: 40 }, { type: 'null' }],
-        description: '`null` or an empty string clears the folder.',
-      },
       initiative: ref('SceneInitiative'),
     },
     additionalProperties: false,

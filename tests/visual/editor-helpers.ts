@@ -1,6 +1,14 @@
 import { expect, type BrowserContext, type Page } from '@playwright/test';
 
-import { openApp, prepare } from './helpers';
+import type { SceneBackground, SceneGrid } from '@/lib/scene';
+
+import {
+  firstSystemId,
+  openApp,
+  prepare,
+  registerAccount,
+  signInViaUI,
+} from './helpers';
 
 /**
  * Открыть вкладку «Сцены» стола мастера из аккаунта `visual-display`.
@@ -17,7 +25,7 @@ export async function openScenesTab(
   await prepare(context, { account: 'display', language: 'en' });
   await openApp(page, `/tables/${partyId}?tab=scenes`);
   await expect(page.getByTestId('scene-editor')).toBeVisible();
-  await expect(page.getByTestId('scenes-gallery')).toBeVisible();
+  await expect(page.getByTestId('scenes-gallery').first()).toBeVisible();
 }
 
 /**
@@ -72,4 +80,278 @@ export async function sceneCanvasTools(page: Page) {
     polygonCount: () => count('polygon'),
     lineCount: () => count('polyline'),
   };
+}
+
+/** Сцена для сида временного стола: глава/локация задаются индексами. */
+export interface ScratchSceneSeed {
+  name: string;
+  /** Индекс главы для одиночной сцены; не задан — сцена без главы. */
+  chapter?: number | null;
+  grid?: Partial<SceneGrid>;
+  background?: SceneBackground;
+}
+
+/** Локация для сида временного стола с расставленными сценами. */
+export interface ScratchLocationSeed {
+  chapter: number;
+  name: string;
+  grid?: { unit: 'ft' | 'm'; size: number };
+  background?: SceneBackground;
+  scenes?: Array<{
+    name: string;
+    grid?: Partial<SceneGrid>;
+    background?: SceneBackground;
+    x: number;
+    y: number;
+  }>;
+}
+
+export interface ScratchParty {
+  partyId: string;
+  chapterIds: string[];
+  locationIds: string[];
+  /** id сцен по имени: сцены в локациях и одиночные — в одном словаре. */
+  sceneIds: Record<string, string>;
+}
+
+/**
+ * Временный стол мастера для сценариев библиотеки и обзора: свой аккаунт и
+ * стол, поэтому создание/переименование/перенос не задевают демо-стол
+ * `visual-display`, который параллельно читают другие спеки.
+ *
+ * Наполнение идёт через публичный API с `If-Match: *`: проверяется тот же
+ * путь, которым пользуется UI, а точные ревизии в сиде не нужны.
+ */
+export async function seedScratchParty(
+  page: Page,
+  context: BrowserContext,
+  options: {
+    name?: string;
+    chapters?: string[];
+    locations?: ScratchLocationSeed[];
+    standalone?: ScratchSceneSeed[];
+  } = {},
+): Promise<ScratchParty> {
+  const {
+    name = 'Locations scratch',
+    chapters = ['Chapter One'],
+    locations = [],
+    standalone = [],
+  } = options;
+  await prepare(context, { authenticated: false, language: 'en' });
+  const account = await registerAccount(page, 'loc-ui', 'Locations UI');
+  await signInViaUI(page, account);
+  const systemId = await firstSystemId(page);
+  const created = await page.request.post('/api/parties', {
+    data: { name, systemId },
+  });
+  expect(created.status(), 'создание временного стола').toBe(201);
+  const { party } = (await created.json()) as { party: { id: string } };
+  const partyId = party.id;
+  const ifMatch = { 'If-Match': '*' };
+
+  const chapterIds: string[] = [];
+  for (const chapterName of chapters) {
+    const response = await page.request.post(
+      `/api/parties/${partyId}/chapters`,
+      { data: { name: chapterName }, headers: ifMatch },
+    );
+    expect(response.status(), `создание главы «${chapterName}»`).toBe(201);
+    const body = (await response.json()) as { chapter: { id: string } };
+    chapterIds.push(body.chapter.id);
+  }
+
+  const locationIds: string[] = [];
+  const sceneIds: Record<string, string> = {};
+  const createScene = async (
+    sceneName: string,
+    grid: SceneGrid,
+    background: SceneBackground,
+  ): Promise<string> => {
+    const response = await page.request.post(`/api/parties/${partyId}/scenes`, {
+      data: { name: sceneName, grid, background },
+    });
+    expect(response.status(), `создание сцены «${sceneName}»`).toBe(201);
+    const body = (await response.json()) as { scene: { id: string } };
+    sceneIds[sceneName] = body.scene.id;
+    return body.scene.id;
+  };
+  const place = async (
+    sceneId: string,
+    target:
+      | { kind: 'chapter'; chapterId: string }
+      | { kind: 'location'; locationId: string; x: number; y: number },
+  ) => {
+    const response = await page.request.put(
+      `/api/parties/${partyId}/scenes/${sceneId}/placement`,
+      { data: target, headers: ifMatch },
+    );
+    expect(response.status(), 'расстановка сцены').toBe(200);
+  };
+
+  for (const location of locations) {
+    const grid = location.grid ?? { unit: 'ft' as const, size: 5 };
+    const background = location.background ?? 'stone-dark';
+    const chapterId = chapterIds[location.chapter];
+    expect(chapterId, `глава ${location.chapter} для локации`).toBeTruthy();
+    const response = await page.request.post(
+      `/api/parties/${partyId}/locations`,
+      {
+        data: { chapterId, name: location.name, grid, background },
+        headers: ifMatch,
+      },
+    );
+    expect(response.status(), `создание локации «${location.name}»`).toBe(201);
+    const body = (await response.json()) as { location: { id: string } };
+    const locationId = body.location.id;
+    locationIds.push(locationId);
+    for (const scene of location.scenes ?? []) {
+      const sceneId = await createScene(
+        scene.name,
+        {
+          cols: scene.grid?.cols ?? 24,
+          rows: scene.grid?.rows ?? 16,
+          unit: scene.grid?.unit ?? grid.unit,
+          size: scene.grid?.size ?? grid.size,
+        },
+        scene.background ?? background,
+      );
+      await place(sceneId, {
+        kind: 'location',
+        locationId,
+        x: scene.x,
+        y: scene.y,
+      });
+    }
+  }
+
+  for (const scene of standalone) {
+    const sceneId = await createScene(
+      scene.name,
+      {
+        cols: scene.grid?.cols ?? 24,
+        rows: scene.grid?.rows ?? 16,
+        unit: scene.grid?.unit ?? 'ft',
+        size: scene.grid?.size ?? 5,
+      },
+      scene.background ?? 'stone-dark',
+    );
+    if (scene.chapter !== undefined && scene.chapter !== null) {
+      const chapterId = chapterIds[scene.chapter];
+      expect(chapterId, `глава ${scene.chapter} для сцены`).toBeTruthy();
+      await place(sceneId, { kind: 'chapter', chapterId });
+    }
+  }
+
+  return { partyId, chapterIds, locationIds, sceneIds };
+}
+
+/** Открыть вкладку «Сцены» временного стола мастера. */
+export async function openScratchScenesTab(
+  page: Page,
+  partyId: string,
+): Promise<void> {
+  await openApp(page, `/tables/${partyId}?tab=scenes`);
+  await expect(page.getByTestId('scene-editor')).toBeVisible();
+  await expect(page.getByTestId('scenes-library')).toBeVisible();
+}
+
+/** Открыть обзор локации из библиотеки по её названию. */
+export async function openLocationOverview(
+  page: Page,
+  name: string,
+): Promise<void> {
+  const card = page
+    .getByTestId('location-card')
+    .filter({ hasText: name })
+    .first();
+  await expect(card).toBeVisible();
+  await card.getByTestId('location-open-button').click();
+  await expect(page.getByTestId('location-overview')).toBeVisible();
+  // Обзор открывается с шапки и карты: на телефоне библиотека могла быть
+  // прокручена к карточке локации, и без сброса карта осталась бы за кадром
+  // (а ленивые превью — незагруженными).
+  await page.evaluate(() => {
+    document.querySelector('main')?.scrollTo({ top: 0 });
+    window.scrollTo(0, 0);
+  });
+}
+
+/** Дождаться загрузки всех превью карты локации (для детерминированных снимков). */
+export async function expectMapPreviewsReady(
+  page: Page,
+  count: number,
+): Promise<void> {
+  await expect(
+    page.getByTestId('location-map').locator('[data-preview-state="ready"]'),
+  ).toHaveCount(count, { timeout: 15_000 });
+}
+
+/**
+ * Демо-библиотека мастера: одна глава с локацией из трёх превью, одиночная
+ * активная сцена и сцена «Без главы». Общая проверка для спек редактора и
+ * библиотеки, чтобы структура демо-стола не разъезжалась между ними.
+ */
+export async function expectDisplayLibrary(page: Page): Promise<void> {
+  // Две карточки: одиночная сцена главы и сцена «Без главы».
+  await expect(page.getByTestId('scene-gallery-card')).toHaveCount(2);
+  await expect(page.getByTestId('location-card')).toHaveCount(1);
+  await expect(page.getByTestId('location-card')).toContainText(
+    'Flooded crypt',
+  );
+  await expect(
+    page.getByTestId('location-card').getByTestId('location-map-tile'),
+  ).toHaveCount(3);
+  await expect(
+    page
+      .getByTestId('scene-gallery-card')
+      .filter({ hasText: 'Bridge over the canyon' }),
+  ).toHaveCount(1);
+  await expect(page.getByTestId('no-chapter-section')).toContainText(
+    'Camp by the river',
+  );
+  await expect(page.getByText('Folder')).toHaveCount(0);
+  await expectMapPreviewsReady(page, 3);
+}
+
+/**
+ * Временный стол для сценариев обзора: «Flooded crypt» из двух сцен в одной
+ * главе. Дополнительно — пустая «Upper hall» для переноса между локациями и
+ * несовместимая по фону одиночная сцена «Camp».
+ */
+export async function seedCryptParty(
+  page: Page,
+  context: BrowserContext,
+  options: { withUpperHall?: boolean; withCamp?: boolean } = {},
+): Promise<ScratchParty> {
+  const { withUpperHall = false, withCamp = false } = options;
+  return seedScratchParty(page, context, {
+    chapters: ['Chapter One'],
+    locations: [
+      {
+        chapter: 0,
+        name: 'Flooded crypt',
+        scenes: [
+          { name: 'Hall', grid: { cols: 16, rows: 10 }, x: 0, y: 0 },
+          { name: 'East chamber', grid: { cols: 12, rows: 8 }, x: 16, y: 0 },
+        ],
+      },
+      ...(withUpperHall
+        ? [{ chapter: 0, name: 'Upper hall', scenes: [] }]
+        : []),
+    ],
+    standalone: [
+      { name: 'Bridge', chapter: 0, grid: { cols: 16, rows: 10 } },
+      ...(withCamp
+        ? [
+            {
+              name: 'Camp',
+              chapter: 0,
+              grid: { cols: 12, rows: 8 },
+              background: 'paper' as const,
+            },
+          ]
+        : []),
+    ],
+  });
 }

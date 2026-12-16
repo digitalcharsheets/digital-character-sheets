@@ -865,7 +865,7 @@ await check(
       `pre-consent export: format = ${payload?.metadata?.format}`,
     );
     assert(
-      payload?.metadata?.version === '5.0',
+      payload?.metadata?.version === '5.1',
       `pre-consent export: version = ${payload?.metadata?.version}`,
     );
     assert(

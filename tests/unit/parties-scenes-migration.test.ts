@@ -123,12 +123,19 @@ describe('версии сцены в рантайме', () => {
     expectSceneQuarantined();
   });
 
-  it('сцену v3 с плоской геометрией читает как есть', async () => {
+  it('сцену v3 с плоской геометрией не читает и отправляет в карантин', async () => {
     writeSceneFile(sceneFile(3, [FLAT_FLOOR]));
+
+    expect(await readScene()).toEqual({ status: 404 });
+    expectSceneQuarantined();
+  });
+
+  it('сцену v4 с плоской геометрией читает как есть', async () => {
+    writeSceneFile(sceneFile(4, [FLAT_FLOOR]));
     const scene = (await readScene()) as Record<string, unknown>;
     const primitives = scene.primitives as Array<Record<string, unknown>>;
 
-    expect(scene.v).toBe(3);
+    expect(scene.v).toBe(4);
     expect(primitives[0]).toMatchObject({
       id: 'sp_0123456789',
       kind: 'polygon',
@@ -137,9 +144,9 @@ describe('версии сцены в рантайме', () => {
     expect(primitives[0]).toHaveProperty('points', SQUARE);
   });
 
-  it('прежний тип примитива не принимается даже в файле v3', async () => {
+  it('прежний тип примитива не принимается даже в файле v4', async () => {
     writeSceneFile(
-      sceneFile(3, [{ id: 'sp_0123456789', type: 'floor', points: SQUARE }]),
+      sceneFile(4, [{ id: 'sp_0123456789', type: 'floor', points: SQUARE }]),
     );
 
     expect(await readScene()).toEqual({ status: 404 });
@@ -147,7 +154,7 @@ describe('версии сцены в рантайме', () => {
   });
 
   it('более новую схему не переписывает и не карантинит', async () => {
-    const value = sceneFile(4, []);
+    const value = sceneFile(5, []);
     const raw = JSON.stringify(value);
     writeSceneFile(value);
 

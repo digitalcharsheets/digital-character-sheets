@@ -1,0 +1,638 @@
+'use client';
+
+import {
+  fetchSceneList,
+  type SceneListData,
+} from '@/components/scene/scene-client';
+import type { TranslationKey } from '@/lib/i18n';
+import {
+  findFreePlacement,
+  type LayoutScene,
+  type PartyChapterRecord,
+  type PartyLocationRecord,
+  type PlacementPoint,
+} from '@/lib/parties/shared';
+import {
+  DEFAULT_GRID,
+  SCENE_LIMITS,
+  sceneIfMatch,
+  type SceneBackground,
+  type SceneGrid,
+  type SceneRecord,
+  type SceneSummaryView,
+} from '@/lib/scene';
+
+/**
+ * ─── LANDMARK: LAYOUT CLIENT ──────────────────────────────────────────────
+ * Клиентский слой глав, локаций и расстановки: URL, `If-Match` по
+ * `scenesRev` и один конверт ошибок. Компоненты библиотеки и обзора не
+ * собирают запросы сами, а серверные причины (`rev_mismatch`,
+ * `layout_conflict` с кодом) превращаются в понятные ключи словаря здесь, а
+ * не в каждом обработчике.
+ *
+ * Модуль живёт в `components/parties`, а не в `components/scene`: раскладка —
+ * знание системы столов, и обратное направление зависимости запрещено
+ * границами систем.
+ */
+
+/** Ошибка layout-мутации с машинной причиной и кодом конфликта. */
+export class LayoutRequestError extends Error {
+  readonly status: number;
+  readonly reason: string;
+  readonly code?: string;
+  readonly scenesRev?: number;
+  /** Сцена, которая мешает поставить перемещаемую (локальная проверка). */
+  readonly blockerSceneId?: string;
+  /** Клетка, в которую не удалось поставить сцену. */
+  readonly position?: PlacementPoint;
+
+  constructor(
+    status: number,
+    reason: string,
+    message: string,
+    extra: {
+      code?: string;
+      scenesRev?: number;
+      blockerSceneId?: string;
+      position?: PlacementPoint;
+    } = {},
+  ) {
+    super(message);
+    this.name = 'LayoutRequestError';
+    this.status = status;
+    this.reason = reason;
+    this.code = extra.code;
+    this.scenesRev = extra.scenesRev;
+    this.blockerSceneId = extra.blockerSceneId;
+    this.position = extra.position;
+  }
+}
+
+/** Куда поставить сцену; совпадает с телом `PUT /scenes/{id}/placement`. */
+export type LayoutTarget =
+  | { kind: 'chapter'; chapterId: string }
+  | { kind: 'location'; locationId: string; x: number; y: number }
+  | { kind: 'none' };
+
+/** Готовая для показа ошибка раскладки: ключ словаря и подстановки. */
+export interface LayoutNotice {
+  key: TranslationKey;
+  vars?: Record<string, string | number>;
+}
+
+export interface LocationCreateInput {
+  chapterId: string;
+  name: string;
+  grid: PartyLocationRecord['grid'];
+  background: SceneBackground;
+}
+
+export interface LocationUpdateInput {
+  name?: string;
+  grid?: PartyLocationRecord['grid'];
+  background?: SceneBackground;
+  applyToScenes?: boolean;
+}
+
+export interface SceneCreateInput {
+  name: string;
+  grid?: SceneGrid;
+  background?: SceneBackground;
+}
+
+// ─── ЗАПРОСЫ ──────────────────────────────────────────────────────────────
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+async function readError(response: Response): Promise<LayoutRequestError> {
+  let body: Record<string, unknown> | null = null;
+  try {
+    const raw: unknown = await response.json();
+    if (isRecord(raw)) body = raw;
+  } catch {
+    body = null;
+  }
+  const reason =
+    typeof body?.reason === 'string' ? body.reason : `http_${response.status}`;
+  const message =
+    typeof body?.error === 'string'
+      ? body.error
+      : `Layout request failed (${response.status}).`;
+  return new LayoutRequestError(response.status, reason, message, {
+    ...(typeof body?.code === 'string' ? { code: body.code } : {}),
+    ...(typeof body?.scenesRev === 'number'
+      ? { scenesRev: body.scenesRev }
+      : {}),
+  });
+}
+
+async function send<T>(
+  url: string,
+  init: RequestInit,
+  ifMatch?: number,
+): Promise<T> {
+  const headers = new Headers(init.headers);
+  if (init.body !== undefined) headers.set('Content-Type', 'application/json');
+  if (ifMatch !== undefined) headers.set('If-Match', sceneIfMatch(ifMatch));
+  const response = await fetch(url, {
+    cache: 'no-store',
+    ...init,
+    headers,
+  });
+  if (!response.ok) throw await readError(response);
+  return (await response.json()) as T;
+}
+
+function layoutUrl(partyId: string, suffix: string): string {
+  return `/api/parties/${partyId}${suffix}`;
+}
+
+// ─── ГЛАВЫ ────────────────────────────────────────────────────────────────
+
+export function createChapterRequest(
+  partyId: string,
+  scenesRev: number,
+  name: string,
+): Promise<{ chapter: PartyChapterRecord; scenesRev: number }> {
+  return send(
+    layoutUrl(partyId, '/chapters'),
+    { method: 'POST', body: JSON.stringify({ name }) },
+    scenesRev,
+  );
+}
+
+export function renameChapterRequest(
+  partyId: string,
+  scenesRev: number,
+  chapterId: string,
+  name: string,
+): Promise<{ chapter: PartyChapterRecord; scenesRev: number }> {
+  return send(
+    layoutUrl(partyId, `/chapters/${encodeURIComponent(chapterId)}`),
+    { method: 'PATCH', body: JSON.stringify({ name }) },
+    scenesRev,
+  );
+}
+
+export function deleteChapterRequest(
+  partyId: string,
+  scenesRev: number,
+  chapterId: string,
+): Promise<{ scenesRev: number }> {
+  return send(
+    layoutUrl(partyId, `/chapters/${encodeURIComponent(chapterId)}`),
+    { method: 'DELETE' },
+    scenesRev,
+  );
+}
+
+export function reorderChaptersRequest(
+  partyId: string,
+  scenesRev: number,
+  ids: string[],
+): Promise<{ chapters: PartyChapterRecord[]; scenesRev: number }> {
+  return send(
+    layoutUrl(partyId, '/chapters/order'),
+    { method: 'PUT', body: JSON.stringify({ ids }) },
+    scenesRev,
+  );
+}
+
+// ─── ЛОКАЦИИ ──────────────────────────────────────────────────────────────
+
+export function createLocationRequest(
+  partyId: string,
+  scenesRev: number,
+  input: LocationCreateInput,
+): Promise<{ location: PartyLocationRecord; scenesRev: number }> {
+  return send(
+    layoutUrl(partyId, '/locations'),
+    { method: 'POST', body: JSON.stringify(input) },
+    scenesRev,
+  );
+}
+
+export function updateLocationRequest(
+  partyId: string,
+  scenesRev: number,
+  locationId: string,
+  input: LocationUpdateInput,
+): Promise<{
+  location: PartyLocationRecord;
+  scenes?: SceneRecord[];
+  scenesRev: number;
+}> {
+  return send(
+    layoutUrl(partyId, `/locations/${encodeURIComponent(locationId)}`),
+    { method: 'PATCH', body: JSON.stringify(input) },
+    scenesRev,
+  );
+}
+
+export function deleteLocationRequest(
+  partyId: string,
+  scenesRev: number,
+  locationId: string,
+): Promise<{ scenesRev: number; detachedSceneIds: string[] }> {
+  return send(
+    layoutUrl(partyId, `/locations/${encodeURIComponent(locationId)}`),
+    { method: 'DELETE' },
+    scenesRev,
+  );
+}
+
+export function reorderLocationsRequest(
+  partyId: string,
+  scenesRev: number,
+  ids: string[],
+): Promise<{ locations: PartyLocationRecord[]; scenesRev: number }> {
+  return send(
+    layoutUrl(partyId, '/locations/order'),
+    { method: 'PUT', body: JSON.stringify({ ids }) },
+    scenesRev,
+  );
+}
+
+// ─── СЦЕНЫ: СОЗДАНИЕ, РОДИТЕЛЬ, ВНЕШНИЙ ВИД ───────────────────────────────
+
+export async function createSceneForLayoutRequest(
+  partyId: string,
+  input: SceneCreateInput,
+): Promise<SceneRecord> {
+  const body = await send<{ scene?: SceneRecord }>(
+    layoutUrl(partyId, '/scenes'),
+    { method: 'POST', body: JSON.stringify(input) },
+  );
+  if (!body.scene) {
+    throw new LayoutRequestError(
+      500,
+      'invalid_response',
+      'Scene creation returned no scene.',
+    );
+  }
+  return body.scene;
+}
+
+export function placeSceneRequest(
+  partyId: string,
+  scenesRev: number,
+  sceneId: string,
+  target: LayoutTarget,
+): Promise<{ scene: SceneRecord; scenesRev: number }> {
+  return send(
+    layoutUrl(partyId, `/scenes/${encodeURIComponent(sceneId)}/placement`),
+    { method: 'PUT', body: JSON.stringify(target) },
+    scenesRev,
+  );
+}
+
+/**
+ * Правка только сетки/фона сцены (без фигур и токенов) для явного
+ * преобразования под локацию. `PATCH` сцены двигает `scenesRev`, поэтому
+ * после него список перечитывается до расстановки.
+ */
+export async function patchSceneAppearanceRequest(
+  partyId: string,
+  sceneId: string,
+  sceneRev: number,
+  patch: { grid: SceneGrid; background: SceneBackground },
+): Promise<SceneRecord> {
+  const body = await send<{ scene?: SceneRecord }>(
+    layoutUrl(partyId, `/scenes/${encodeURIComponent(sceneId)}`),
+    { method: 'PATCH', body: JSON.stringify(patch) },
+    sceneRev,
+  );
+  if (!body.scene) {
+    throw new LayoutRequestError(
+      500,
+      'invalid_response',
+      'Scene update returned no scene.',
+    );
+  }
+  return body.scene;
+}
+
+// ─── ЧИСТЫЕ ПОМОЩНИКИ РАСКЛАДКИ ───────────────────────────────────────────
+
+/** Прямоугольник сцены в клетках локации: левый верхний угол и размеры. */
+export interface PlacementRect {
+  x: number;
+  y: number;
+  cols: number;
+  rows: number;
+}
+
+/** Пересечение прямоугольников: сцены вплотную (край к краю) не пересекаются. */
+export function rectsOverlap(a: PlacementRect, b: PlacementRect): boolean {
+  return (
+    a.x < b.x + b.cols &&
+    b.x < a.x + a.cols &&
+    a.y < b.y + b.rows &&
+    b.y < a.y + a.rows
+  );
+}
+
+/**
+ * Найти сцену, которая пересечётся с перемещаемой. `null` — клетка свободна.
+ * Проверка нужна до запроса: сервер откажет тем же кодом, но без имени
+ * мешающей сцены, а мастеру важно видеть, кого именно задевает перенос.
+ */
+export function findPlacementOverlap(
+  placements: readonly { sceneId: string; x: number; y: number }[],
+  sceneById: ReadonlyMap<string, { grid: Pick<SceneGrid, 'cols' | 'rows'> }>,
+  moving: { sceneId: string; x: number; y: number; cols: number; rows: number },
+): string | null {
+  for (const placement of placements) {
+    if (placement.sceneId === moving.sceneId) continue;
+    const scene = sceneById.get(placement.sceneId);
+    if (!scene) continue;
+    if (
+      rectsOverlap(
+        { x: moving.x, y: moving.y, cols: moving.cols, rows: moving.rows },
+        {
+          x: placement.x,
+          y: placement.y,
+          cols: scene.grid.cols,
+          rows: scene.grid.rows,
+        },
+      )
+    ) {
+      return placement.sceneId;
+    }
+  }
+  return null;
+}
+
+/** Сцены списка в форме, которую ждёт `findFreePlacement`/валидатор. */
+export function layoutScenesOf(list: SceneListData): LayoutScene[] {
+  return list.scenes.map((scene) => {
+    const entry: LayoutScene = {
+      id: scene.id,
+      grid: scene.grid,
+      background: scene.background,
+    };
+    if (scene.chapterId !== undefined) entry.chapterId = scene.chapterId;
+    if (scene.locationId !== undefined) entry.locationId = scene.locationId;
+    return entry;
+  });
+}
+
+/** Свободная позиция для сцены заданного размера в локации; `null` — нет места. */
+export function freePlacementFor(
+  list: SceneListData,
+  locationId: string,
+  size: Pick<SceneGrid, 'cols' | 'rows'>,
+): PlacementPoint | null {
+  const location = list.locations.find((item) => item.id === locationId);
+  if (!location) return null;
+  return findFreePlacement(location, layoutScenesOf(list), size);
+}
+
+/** Совпадают ли сетка и фон сцены с параметрами локации. */
+export interface LocationCompatibility {
+  gridOk: boolean;
+  backgroundOk: boolean;
+  compatible: boolean;
+}
+
+export function sceneLocationCompatibility(
+  scene: {
+    grid: Pick<SceneGrid, 'unit' | 'size'>;
+    background: SceneBackground;
+  },
+  location: {
+    grid: Pick<SceneGrid, 'unit' | 'size'>;
+    background: SceneBackground;
+  },
+): LocationCompatibility {
+  const gridOk =
+    scene.grid.unit === location.grid.unit &&
+    scene.grid.size === location.grid.size;
+  const backgroundOk = scene.background === location.background;
+  return { gridOk, backgroundOk, compatible: gridOk && backgroundOk };
+}
+
+/**
+ * Переставить подмножество внутри общего порядка, не двигая остальные
+ * элементы. Сервер принимает порядок глав/локаций/сцен только целиком,
+ * поэтому перетаскивание карточек одной главы раскладывается по тем местам,
+ * которые эти элементы уже занимали.
+ */
+export function mergeSubsetOrder(
+  allIds: readonly string[],
+  subsetIds: readonly string[],
+  nextSubsetOrder: readonly string[],
+): string[] {
+  const subset = new Set(subsetIds);
+  let cursor = 0;
+  return allIds.map((id) =>
+    subset.has(id) ? (nextSubsetOrder[cursor++] ?? id) : id,
+  );
+}
+
+/**
+ * Сетка новой сцены в локации: размеры по умолчанию, а размер клетки и
+ * единица — от локации, чтобы сцена сразу ей подходила.
+ */
+export function defaultLocationSceneGrid(
+  location: Pick<PartyLocationRecord, 'grid'>,
+): SceneGrid {
+  return {
+    cols: DEFAULT_GRID.cols,
+    rows: DEFAULT_GRID.rows,
+    unit: location.grid.unit,
+    size: location.grid.size,
+  };
+}
+
+/**
+ * Применить ответ расстановки к локальному списку: обновить родителя и
+ * счётчики сцены, убрать её из старой локации и поставить в целевую.
+ * `scenesRev` берётся из ответа: следующая мутация отправит актуальный
+ * `If-Match`.
+ */
+export function applyPlacementResult(
+  list: SceneListData,
+  result: { scene: SceneRecord; scenesRev: number },
+  target: LayoutTarget,
+): SceneListData {
+  const saved = result.scene;
+  const scenes = list.scenes.map((item) => {
+    if (item.id !== saved.id) return item;
+    const { chapterId: _chapter, locationId: _location, ...rest } = item;
+    return {
+      ...rest,
+      name: saved.name,
+      grid: saved.grid,
+      background: saved.background,
+      rev: saved.rev,
+      updatedAt: saved.updatedAt,
+      primitiveCount: saved.primitives.length,
+      tokenCount: saved.tokens.length,
+      visibleTokenCount: saved.tokens.filter((token) => token.visible).length,
+      visibleToPlayers: saved.visibleToPlayers,
+      ...(target.kind === 'chapter' ? { chapterId: target.chapterId } : {}),
+      ...(target.kind === 'location' ? { locationId: target.locationId } : {}),
+    };
+  });
+  const locations = list.locations.map((location) => {
+    const hadScene = location.scenes.some(
+      (placement) => placement.sceneId === saved.id,
+    );
+    if (target.kind === 'location' && location.id === target.locationId) {
+      return {
+        ...location,
+        scenes: [
+          ...location.scenes.filter(
+            (placement) => placement.sceneId !== saved.id,
+          ),
+          { sceneId: saved.id, x: target.x, y: target.y },
+        ],
+      };
+    }
+    if (!hadScene) return location;
+    return {
+      ...location,
+      scenes: location.scenes.filter(
+        (placement) => placement.sceneId !== saved.id,
+      ),
+    };
+  });
+  return { ...list, scenes, locations, scenesRev: result.scenesRev };
+}
+
+/**
+ * Оптимистично переставить сцену внутри той же локации: обзор не ждёт
+ * ответа сервера, а `scenesRev` догонит его после подтверждения.
+ */
+export function applyLocalPlacement(
+  list: SceneListData,
+  sceneId: string,
+  locationId: string,
+  x: number,
+  y: number,
+): SceneListData {
+  return {
+    ...list,
+    locations: list.locations.map((location) =>
+      location.id === locationId
+        ? {
+            ...location,
+            scenes: location.scenes.map((placement) =>
+              placement.sceneId === sceneId
+                ? { ...placement, x, y }
+                : placement,
+            ),
+          }
+        : location,
+    ),
+  };
+}
+
+// ─── ОШИБКИ ДЛЯ UI ────────────────────────────────────────────────────────
+
+function conflictNotice(code: string | undefined): LayoutNotice | null {
+  switch (code) {
+    case 'placement_overlap':
+      return { key: 'scenes.layoutErrorOverlap' };
+    case 'grid_mismatch':
+      return { key: 'scenes.layoutErrorGrid' };
+    case 'background_mismatch':
+      return { key: 'scenes.layoutErrorBackground' };
+    case 'too_many_scenes_in_location':
+      return {
+        key: 'scenes.layoutErrorLocationLimit',
+        vars: { limit: SCENE_LIMITS.scenesPerLocation },
+      };
+    case 'too_many_locations':
+      return {
+        key: 'scenes.layoutErrorLocationsLimit',
+        vars: { limit: SCENE_LIMITS.locationsPerParty },
+      };
+    case 'too_many_chapters':
+      return {
+        key: 'scenes.layoutErrorChaptersLimit',
+        vars: { limit: SCENE_LIMITS.chaptersPerParty },
+      };
+    case 'invalid_order':
+      return { key: 'scenes.layoutErrorRevMismatch' };
+    case 'invalid_name':
+      return {
+        key: 'scenes.layoutErrorName',
+        vars: { limit: SCENE_LIMITS.nameChars },
+      };
+    default:
+      return null;
+  }
+}
+
+/**
+ * Ошибка запроса → ключ словаря. Пересечение с известной мешающей сценой
+ * получает точный текст с её именем и клеткой; остальные коды — общие
+ * формулировки, чтобы мастер понимал, что чинить.
+ */
+export function layoutErrorNotice(
+  error: unknown,
+  sceneNames?: ReadonlyMap<string, string>,
+): LayoutNotice {
+  if (!(error instanceof LayoutRequestError)) {
+    return { key: 'scenes.layoutErrorGeneric' };
+  }
+  if (
+    error.code === 'placement_overlap' &&
+    error.blockerSceneId &&
+    error.position
+  ) {
+    return {
+      key: 'scenes.positionOverlap',
+      vars: {
+        x: error.position.x,
+        y: error.position.y,
+        name: sceneNames?.get(error.blockerSceneId) ?? '',
+      },
+    };
+  }
+  if (error.reason === 'layout_conflict') {
+    const notice = conflictNotice(error.code);
+    if (notice) return notice;
+  }
+  switch (error.reason) {
+    case 'rev_mismatch':
+      return { key: 'scenes.layoutErrorRevMismatch' };
+    case 'broken_reference':
+      return { key: 'scenes.layoutErrorBroken' };
+    case 'chapter_not_empty':
+      return { key: 'scenes.layoutErrorChapterNotEmpty' };
+    case 'not_found':
+      return { key: 'scenes.layoutErrorNotFound' };
+    case 'quota_exceeded':
+      return {
+        key: 'scenes.layoutErrorScenesLimit',
+        vars: { limit: SCENE_LIMITS.scenesPerParty },
+      };
+    case 'invalid_name':
+      return {
+        key: 'scenes.layoutErrorName',
+        vars: { limit: SCENE_LIMITS.nameChars },
+      };
+    default:
+      return { key: 'scenes.layoutErrorGeneric' };
+  }
+}
+
+/** Ошибка устаревшего списка: после неё нужно перечитать раскладку. */
+export function isStaleLayoutError(error: unknown): boolean {
+  return (
+    error instanceof LayoutRequestError &&
+    (error.reason === 'rev_mismatch' ||
+      error.reason === 'not_found' ||
+      error.reason === 'broken_reference')
+  );
+}
+
+/** Перечитать список сцен с сервера (используется после устаревших мутаций). */
+export function reloadSceneList(partyId: string): Promise<SceneListData> {
+  return fetchSceneList(partyId);
+}

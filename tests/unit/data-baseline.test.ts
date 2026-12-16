@@ -4,32 +4,19 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { listPluginManifests } from '@/games/plugin-manifests';
-import {
-  assertDataBaseline,
-  DataBaselineError,
-} from '@/lib/data-baseline/preflight';
+import { assertDataBaseline } from '@/lib/data-baseline/preflight';
 import { getDataBaselineVersions } from '@/lib/data-baseline/versions';
 
 import { removeDir, useTempDataDir } from '@tests/support';
+import {
+  preflightReport as preflight,
+  type DataBaselineReport,
+  type DataBaselineViolation,
+} from '@tests/support/data-baseline';
 import { writeDataFile } from '@tests/support/preflight-fixtures';
 
 let dataDir = '';
 let write: (relativePath: string, content: unknown) => string;
-
-type DataBaselineReport = Awaited<ReturnType<typeof assertDataBaseline>>;
-type DataBaselineViolation = DataBaselineReport['violations'][number];
-
-/** Отчёт preflight без исключения (см. `assertDataBaseline`). */
-async function preflight(
-  options: Parameters<typeof assertDataBaseline>[0] = {},
-): Promise<DataBaselineReport> {
-  try {
-    return await assertDataBaseline(options);
-  } catch (error) {
-    if (error instanceof DataBaselineError) return error.report;
-    throw error;
-  }
-}
 
 const manifests = listPluginManifests();
 const baseline = getDataBaselineVersions();
@@ -58,8 +45,8 @@ function byPath(
 describe('data baseline: версии и обход', () => {
   it('берёт версии листов из манифестов, остальное — из схем', () => {
     expect(baseline.profile).toBe(9);
-    expect(baseline.scene).toBe(3);
-    expect(baseline.party).toBe(2);
+    expect(baseline.scene).toBe(4);
+    expect(baseline.party).toBe(3);
     expect(manifests.length).toBeGreaterThan(0);
     expect(baseline.characters).toEqual(
       Object.fromEntries(

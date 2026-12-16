@@ -6,8 +6,10 @@ import { describe, expect, it } from 'vitest';
 import { normalizeCharacterRecord } from '@/lib/character-version';
 import { newUid } from '@/lib/ids';
 import { normalizePartyRecord } from '@/lib/parties/record';
+import { normalizeSceneRecord } from '@/lib/scene';
 
 import {
+  chapterIdForFolder,
   makeDocsFile,
   makeInvitesFile,
   makeLegacySheet,
@@ -92,11 +94,18 @@ describe('.trash/parties: теневые столы', () => {
     const party = readJsonFile<Record<string, any>>(
       path.join(shadowParty, 'party.json'),
     );
-    expect(party.v).toBe(2);
+    expect(party.v).toBe(3);
     expect(party.rev).toBe(8);
     expect(party.initiative).toBeUndefined();
     expect(party.invite.hash).toBeTruthy();
     expect(party.display).toBeUndefined();
+    expect(party.chapters).toHaveLength(1);
+    expect(party.chapters[0]).toMatchObject({
+      name: 'Подземелье',
+      order: 0,
+      id: chapterIdForFolder(PARTY_ID, 'Подземелье'),
+    });
+    expect(party.locations).toEqual([]);
     expect(normalizePartyRecord(party)).not.toBeNull();
     expect(fs.existsSync(path.join(shadowParty, 'party.json.bak'))).toBe(true);
 
@@ -106,12 +115,18 @@ describe('.trash/parties: теневые столы', () => {
     const sceneV2 = readJsonFile<Record<string, any>>(
       path.join(shadowParty, 'scenes', `${SECOND_SCENE_ID}.json`),
     );
-    expect(sceneV1.v).toBe(3);
+    expect(sceneV1.v).toBe(4);
     expect(sceneV1.rev).toBe(4);
     expect(sceneV1.primitives[0].kind).toBe('polygon');
-    expect(sceneV2.v).toBe(3);
+    expect(sceneV1.folder).toBeUndefined();
+    expect(sceneV1.chapterId).toBeUndefined();
+    expect(normalizeSceneRecord(sceneV1)?.v).toBe(4);
+    expect(sceneV2.v).toBe(4);
     expect(sceneV2.rev).toBe(4);
     expect(sceneV2.initiative).toBeTruthy();
+    expect(sceneV2.folder).toBeUndefined();
+    expect(sceneV2.chapterId).toBe(chapterIdForFolder(PARTY_ID, 'Подземелье'));
+    expect(normalizeSceneRecord(sceneV2)?.v).toBe(4);
     expect(
       fs.existsSync(
         path.join(shadowParty, 'scenes', `${PARTY_SCENE_ID}.json.bak`),

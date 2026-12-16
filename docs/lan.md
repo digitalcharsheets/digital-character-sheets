@@ -442,9 +442,9 @@ sessions, mail queue, `consents.jsonl` when used, and the secrets
 ## Data baseline and upgrades
 
 The runtime reads only the current data baseline versions (profile 9; sheets
-4/11/9/5; scene 3; party 2). A data directory written by 0.48 is not migrated
+4/11/9/5; scene 4; party 3). A data directory written by 0.48 or 0.51 is not migrated
 on startup: the preflight refuses to start and lists the old files. Convert it
-offline before the first start of 0.49, with the server stopped:
+offline before the first start of 0.52, with the server stopped:
 
 ```bash
 # in the archive: dry-run first, then apply
@@ -503,7 +503,7 @@ archive, same as the public archive installation.
    stay outside; the new archive does not touch them.
 4. **Stop** the server.
 5. **Convert the data** only when the release changes the data baseline (for
-   example 0.48 → 0.49): run `node ops/data-upgrade.mjs --dry-run` then
+   example 0.51 → 0.52 or 0.48 → 0.52): run `node ops/data-upgrade.mjs --dry-run` then
    `--apply` from the new archive before starting it (see the previous
    section). A normal release that keeps the baseline needs no conversion.
 6. **Start** the new version (switch `WorkingDirectory`/symlink or start

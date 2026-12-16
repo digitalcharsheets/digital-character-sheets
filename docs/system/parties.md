@@ -43,7 +43,7 @@ files / 7 488 lines, and `src/app/api/parties` 30 route files / 48 handlers.
 
 ## Storage
 
-- `data/parties/<id>/party.json` — server record (schema 2): `id`, `name`,
+- `data/parties/<id>/party.json` — server record (schema 3): `id`, `name`,
   `description`, fixed `systemId`, `ownerUid`, `rev`, `grantsRev`, `scenesRev`,
   optional `activeSceneId`/`sceneOrder`/`display`/`archivedAt`,
   members/grants/invite; there is no `initiative` field. Settings and uids stay
@@ -64,21 +64,32 @@ Full schemas and trash lifecycle: [data-storage.md](../data-storage.md).
 types, grant presets, invite-code format, table tab, scene view adapters);
 every server consumer imports `@/lib/parties`, client components import
 `@/lib/parties/shared`, and the module files behind them are internal (`store`, `access`, grants, invites, docs, journal,
-scene persistence, archive/trash). The HTTP wrapper and the types module are
+scene persistence, layout, archive/trash). The HTTP wrapper and the types module are
 re-exported from the entry, so route handlers stay thin adapters without naming
 internal files.
 
 Scene persistence is split: `scenes.ts` keeps the public service (list, read,
-create, update, delete, reorder, active scene — 548 lines), `scenes-store.ts`
-owns the file layer (read/write/quarantine, 178) and `scenes-policy.ts` owns
-GM/archived/member checks (32); the engine itself is `src/lib/scene`.
+create, update, delete, reorder, active scene), `scenes-store.ts`
+owns the file layer (read/write/quarantine) and `scenes-policy.ts` owns
+GM/archived/member checks; the engine itself is `src/lib/scene`.
+
+Chapters, locations and scene placement live in `party.json` (schema 3) and are
+changed by `layout-service.ts` (a thin façade over `layout-service-ops.ts` and
+`layout-service-core.ts`): `createChapter`/`updateChapter`/`reorderChapters`/
+`deleteChapter`, `createLocation`/`updateLocation`/`reorderLocations`/
+`deleteLocation`, `placeScene` and the fail-closed `getPartyLayout`. The pure
+model is `layout.ts` (types, allowlist normalizers, `validateSceneLayout`,
+sorting and free-placement helpers). All mutations run under
+`withSheetLock('party:<id>')`, require `If-Match: <scenesRev>` and bump
+`scenesRev`; two-sided links are compensated on failure (D24/D59). The scenes
+list route returns `chapters`/`locations` together with the summaries.
 
 Client data for the scenes tab lives in one layer:
 [`scene-client.ts`](../../src/components/scene/scene-client.ts) (list, one
-scene, preview, roster, create, folder PATCH with `If-Match`, order, delete,
-active scene) plus the hooks `use-scene-data` (list/folders/roster),
-`use-scene-save` (PATCH queue) and the controller; `scene-editor.tsx` and the
-gallery contain no direct `fetch`.
+scene, preview, roster, create, order, delete, active scene, plus chapter,
+location and placement calls) and the hooks/controllers under
+`src/components/scene/`; `scene-editor.tsx`, the library and the location
+overview contain no direct `fetch`.
 
 ## Invariants
 
@@ -90,8 +101,15 @@ gallery contain no direct `fetch`.
 - Responses carry member ids, never uid: views and the display payload are
   allowlists over the server record, which keeps `ownerUid` and member uids.
 - A scene edit moves `scenesRev`, not the party `rev` (`keepRevision`);
-  `scenesRev`, `activeSceneId` and `sceneOrder` live in `party.json`. Scene
-  writes use `withSheetLock('party:<id>')` and a per-scene `If-Match` (D40).
+  `scenesRev`, `activeSceneId`, `sceneOrder`, `chapters` and `locations` live
+  in `party.json`. Scene writes use `withSheetLock('party:<id>')` and a
+  per-scene `If-Match` (D40); layout writes use the same lock and
+  `If-Match: <scenesRev>` (D24/D59).
+- Layout references are validated on read and write: every `chapterId`,
+  `locationId` and `sceneId` must exist, `location.scenes` must agree with
+  `scene.locationId`, a scene cannot be both in a chapter and a location, and
+  scene rectangles in a location must not overlap. A broken reference fails
+  closed (`409 broken_reference`).
 - An invite is 8 Crockford characters (no I, L, O, U), stored only as
   HMAC-SHA256; the common code is derived from the party id, issue time and
   invite key, and only a code whose re-derivation matches the stored hash is

@@ -8,7 +8,7 @@ export const transferPaths = {
       operationId: 'exportCharacters',
       summary: 'Export sheets or tables in the portable format',
       description:
-        'Writes the current portable format (`5.0`) without legacy fields: sheets, one portable table or the owner tables.',
+        'Writes the current portable format (`5.1`) without legacy fields: sheets, one portable table or the owner tables.',
       parameters: [
         paramRef('CharacterIdQuery'),
         paramRef('TableIdQuery'),

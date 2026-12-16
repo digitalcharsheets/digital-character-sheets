@@ -45,6 +45,8 @@ export const enIo = {
     'Table #{table}: unknown field «{field}» was dropped.',
   'io.importWarningScenes':
     'Table #{table}: scenes are not imported until the display phase; the field was dropped.',
+  'io.importWarningFolderIgnored':
+    'Table #{table}: legacy folder «{folder}» of scene #{scene} was ignored — the file already defines chapters.',
   'io.importWarningCharacterCount':
     'Metadata says {declared} characters, the file has {actual}.',
   'io.importWarningTableCount':
@@ -79,7 +81,15 @@ export const enIo = {
     'Table «{name}»: session «{title}» was not restored.',
   'io.importWarningArchivedRestored':
     'Sheet "{name}" was restored from the archive as an active sheet.',
-  'io.importWarningScene': 'Table "{name}": scene "{name}" was not restored.',
+  'io.importWarningScene': 'Table «{table}»: scene «{scene}» was not restored.',
+  'io.importWarningChapter':
+    'Table «{table}»: chapter «{title}» was not restored; its scenes have no chapter.',
+  'io.importWarningLocation':
+    'Table «{table}»: location «{title}» was not restored; its scenes were restored outside the location.',
+  'io.importWarningLocationScene':
+    'Table «{table}»: scene «{scene}» does not fit location «{location}» (grid, background or position conflict); restored outside the location.',
+  'io.importWarningScenePlace':
+    'Table «{table}»: scene «{scene}» was restored without a chapter or location.',
   'io.importWarningArchive':
     'Table «{name}»: the archived state was not restored.',
   'io.importWarningCopy':

@@ -420,11 +420,6 @@ export const commonSchemas = {
         description:
           'Visible tokens only: hidden tokens are never counted for players.',
       },
-      folder: {
-        type: 'string',
-        maxLength: 40,
-        description: 'Optional folder for grouping in the players’ gallery.',
-      },
     },
     additionalProperties: false,
   },
@@ -557,6 +552,22 @@ export const commonParameters = {
       type: 'string',
       pattern: '^[0-9A-HJKMNP-TV-Z]{4}(?:-[0-9A-HJKMNP-TV-Z]{4}){3}$',
     },
+  },
+  ChapterId: {
+    name: 'chapterId',
+    in: 'path',
+    required: true,
+    description:
+      'Chapter id (`ch_` plus 10 Crockford base32 characters). Checked before use.',
+    schema: { type: 'string', pattern: '^ch_[0-9A-HJKMNP-TV-Z]{10}$' },
+  },
+  LocationId: {
+    name: 'locationId',
+    in: 'path',
+    required: true,
+    description:
+      'Location id (`loc_` plus 10 Crockford base32 characters). Checked before use.',
+    schema: { type: 'string', pattern: '^loc_[0-9A-HJKMNP-TV-Z]{10}$' },
   },
   SceneId: {
     name: 'sceneId',

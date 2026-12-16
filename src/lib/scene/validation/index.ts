@@ -5,6 +5,8 @@
  * и валидатор читались и правились раздельно.
  */
 import {
+  isChapterId,
+  isLocationId,
   isMemberId,
   isSafeId,
   isSceneId,
@@ -12,6 +14,7 @@ import {
   isSceneTokenId,
 } from '@/lib/storage/shared';
 
+import { DEFAULT_BACKGROUND, DEFAULT_GRID } from '../defaults';
 import { PartySceneError } from '../errors';
 import { SCENE_LIMITS } from '../limits';
 import {
@@ -34,15 +37,6 @@ import {
 
 /** Внутренний сигнал «поле не прошло проверку»; наружу уходит как 400. */
 export class ScenePayloadError extends Error {}
-
-export const DEFAULT_GRID: SceneGrid = {
-  cols: 24,
-  rows: 16,
-  unit: 'm',
-  size: 1,
-};
-
-export const DEFAULT_BACKGROUND: SceneBackground = 'stone-dark';
 
 const SHAPE_ROLES: ReadonlySet<string> = new Set([
   'floor',
@@ -408,15 +402,6 @@ function normalizePrimitive(value: unknown, grid: SceneGrid): ScenePrimitive {
  * (токен остаётся с подписью), а не превращает весь файл в карантин.
  */
 /** Папка сцены: до 40 символов, пустая строка = без папки. */
-function normalizeFolder(value: unknown): string | undefined {
-  if (value === undefined || value === null) return undefined;
-  if (typeof value !== 'string') invalid('scene.folder must be a string');
-  const trimmed = value.trim();
-  if (trimmed === '') return undefined;
-  if ([...trimmed].length > 40) invalid('scene.folder is too long');
-  return trimmed;
-}
-
 function normalizeToken(
   value: unknown,
   grid: SceneGrid,
@@ -676,7 +661,20 @@ export function parseSceneValue(
   ) {
     invalid('scene.visibleToPlayers must be a boolean');
   }
-  const folder = normalizeFolder(value.folder);
+  const chapterId = value.chapterId;
+  if (chapterId !== undefined && !isChapterId(chapterId)) {
+    invalid('scene chapterId is invalid');
+  }
+  const locationId = value.locationId;
+  if (locationId !== undefined && !isLocationId(locationId)) {
+    invalid('scene locationId is invalid');
+  }
+  if (chapterId !== undefined && locationId !== undefined) {
+    invalid('scene chapterId and locationId are mutually exclusive');
+  }
+  if (value.folder !== undefined) {
+    invalid('folder is not supported in scene v4');
+  }
   const allTokenIds = new Set(tokens.map((token) => token.id));
   const initiative =
     value.initiative === undefined
@@ -692,7 +690,8 @@ export function parseSceneValue(
     primitives,
     tokens,
     visibleToPlayers: value.visibleToPlayers === true,
-    ...(folder === undefined ? {} : { folder }),
+    ...(chapterId === undefined ? {} : { chapterId }),
+    ...(locationId === undefined ? {} : { locationId }),
     ...(initiative === undefined ? {} : { initiative }),
     rev: value.rev,
     createdAt: toIso(value.createdAt),
@@ -734,9 +733,6 @@ export function parseScenePatch(
   }
   if (input.tokens !== undefined) {
     patch.tokens = parseTokens(input.tokens, patch.grid ?? grid);
-  }
-  if (input.folder !== undefined) {
-    patch.folder = normalizeFolder(input.folder) ?? null;
   }
   if (input.visibleToPlayers !== undefined) {
     if (typeof input.visibleToPlayers !== 'boolean') {

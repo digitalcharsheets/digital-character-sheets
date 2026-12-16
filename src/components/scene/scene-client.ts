@@ -1,7 +1,8 @@
-import {
-  sceneIfMatch,
-  type SceneRecord,
-  type SceneSummaryView,
+import type {
+  SceneBackground,
+  SceneGridUnit,
+  SceneRecord,
+  SceneSummaryView,
 } from '@/lib/scene';
 
 import type { SceneRosterEntry } from './scene-roster';
@@ -9,13 +10,42 @@ import type { SceneRosterEntry } from './scene-roster';
 /**
  * ─── LANDMARK: SCENE CLIENT ──────────────────────────────────────────────
  * Клиентский слой вкладки «Сцены»: один модуль на сетевые вызовы списка,
- * сцены, папки, порядка, активной сцены, удаления и ростера. Компоненты и
+ * сцены, порядка, активной сцены, удаления и ростера. Компоненты и
  * хуки не собирают URL и заголовки сами; `If-Match` живёт рядом с PATCH.
  * Ошибки — исключения с кодом ответа; 404 сцены возвращается как `null`.
  */
 
+/**
+ * Структурные типы раскладки для клиента сцен: `scene` не может зависеть от
+ * `parties` (границы систем), а держать здесь полные серверные типы значило
+ * бы нарушить направление зависимостей. Поля совпадают с `PartyChapterRecord`
+ * / `PartyLocationRecord` из `@/lib/parties/shared`; библиотека ГМ-а в
+ * `components/parties` получает их через этот контракт.
+ */
+export interface SceneListChapter {
+  id: string;
+  name: string;
+  order: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SceneListLocation {
+  id: string;
+  chapterId: string;
+  name: string;
+  order: number;
+  grid: { unit: SceneGridUnit; size: number };
+  background: SceneBackground;
+  scenes: Array<{ sceneId: string; x: number; y: number }>;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface SceneListData {
   scenes: SceneSummaryView[];
+  chapters: SceneListChapter[];
+  locations: SceneListLocation[];
   activeSceneId: string | null;
   scenesRev: number;
 }
@@ -29,6 +59,8 @@ export async function fetchSceneList(partyId: string): Promise<SceneListData> {
   const body = (await response.json()) as SceneListData;
   return {
     scenes: body.scenes,
+    chapters: body.chapters ?? [],
+    locations: body.locations ?? [],
     activeSceneId: body.activeSceneId,
     scenesRev: body.scenesRev,
   };
@@ -80,75 +112,82 @@ export async function fetchRoster(
   return body.characters ?? null;
 }
 
-/** Новая сцена; папка не входит в POST и сохраняется отдельным PATCH. */
-export async function createSceneRequest(
-  partyId: string,
-  name: string,
-): Promise<SceneRecord> {
-  const response = await fetch(`/api/parties/${partyId}/scenes`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name }),
-  });
-  if (!response.ok) throw new Error(`create scene ${response.status}`);
-  const body = (await response.json()) as { scene?: SceneRecord };
-  if (!body.scene) throw new Error('create scene: empty response');
-  return body.scene;
+function normalizeList(body: Partial<SceneListData>): SceneListData {
+  return {
+    scenes: body.scenes ?? [],
+    chapters: body.chapters ?? [],
+    locations: body.locations ?? [],
+    activeSceneId: body.activeSceneId ?? null,
+    scenesRev: body.scenesRev ?? 0,
+  };
 }
 
-/** PATCH сцены (папка) с `If-Match`; возвращает сохранённую сцену или null. */
-export async function patchSceneFolder(
-  partyId: string,
-  sceneId: string,
-  rev: number,
-  folder: string | undefined,
-): Promise<SceneRecord | null> {
-  const response = await fetch(`/api/parties/${partyId}/scenes/${sceneId}`, {
-    method: 'PATCH',
-    headers: {
-      'Content-Type': 'application/json',
-      'If-Match': sceneIfMatch(rev),
-    },
-    body: JSON.stringify({ folder: folder ?? null }),
-  });
-  if (!response.ok) throw new Error(`scene patch ${response.status}`);
-  const body = (await response.json()) as { scene?: SceneRecord };
-  return body.scene ?? null;
-}
-
-/** Новый порядок сцен (перетаскивание карточек). */
+/**
+ * Новый порядок сцен (перетаскивание карточек). Сервер возвращает список
+ * целиком вместе с `scenesRev`: раскладка и активная сцена не должны
+ * разойтись с локальным состоянием после перестановки.
+ */
 export async function reorderScenesRequest(
   partyId: string,
   ids: string[],
-): Promise<void> {
+): Promise<SceneListData> {
   const response = await fetch(`/api/parties/${partyId}/scenes/order`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ids }),
   });
   if (!response.ok) throw new Error(`scenes order ${response.status}`);
+  return normalizeList((await response.json()) as Partial<SceneListData>);
+}
+
+/** Состояние активной сцены и ревизия после удаления/переключения. */
+export interface SceneActiveState {
+  activeSceneId: string | null;
+  scenesRev: number;
+}
+
+function activeStateOf(body: {
+  activeSceneId?: string | null;
+  scenesRev?: number;
+}): SceneActiveState {
+  return {
+    activeSceneId: body.activeSceneId ?? null,
+    scenesRev: body.scenesRev ?? 0,
+  };
 }
 
 /** Удаление сцены. */
 export async function deleteSceneRequest(
   partyId: string,
   sceneId: string,
-): Promise<void> {
+): Promise<SceneActiveState> {
   const response = await fetch(`/api/parties/${partyId}/scenes/${sceneId}`, {
     method: 'DELETE',
   });
   if (!response.ok) throw new Error(`delete scene ${response.status}`);
+  return activeStateOf(
+    (await response.json()) as {
+      activeSceneId?: string | null;
+      scenesRev?: number;
+    },
+  );
 }
 
-/** Сделать сцену активной на экране. */
+/** Сделать сцену активной на экране; возвращает новую ревизию раскладки. */
 export async function setActiveSceneRequest(
   partyId: string,
   sceneId: string,
-): Promise<void> {
+): Promise<SceneActiveState> {
   const response = await fetch(`/api/parties/${partyId}/active-scene`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ sceneId }),
   });
   if (!response.ok) throw new Error(`active scene ${response.status}`);
+  return activeStateOf(
+    (await response.json()) as {
+      activeSceneId?: string | null;
+      scenesRev?: number;
+    },
+  );
 }

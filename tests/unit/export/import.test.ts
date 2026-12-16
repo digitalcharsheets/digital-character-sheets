@@ -1,5 +1,6 @@
 /**
- * parseExportPayload: принимает конверт 5.x (лист, стол, бэкап), чистит
+ * parseExportPayload: принимает конверт 5.x (лист, стол, бэкап), включая 5.1 с
+ * главами/локациями и legacy 5.0 с папками, чистит
  * служебные и legacy-поля, отклоняет старые версии, старое имя приложения и
  * чужие форматы. Сам импорт (создание данных) — POST /api/import, см.
  * api/import.test.ts.
@@ -16,6 +17,10 @@ import {
 
 import { makeCharacter } from '@tests/support';
 import { meta } from '@tests/support/export-fixtures';
+import {
+  makeLayoutFields,
+  makeLayoutScene as scene,
+} from '@tests/support/portable-layout-fixtures';
 import { makePortableTable } from '@tests/support/table-fixtures';
 
 const parse = (content: unknown) => parseExportPayload(content);
@@ -84,7 +89,7 @@ describe('parseExportPayload (dcs-export 5.x)', () => {
     expect(parsed.tables).toEqual([]);
   });
 
-  it('принимает одиночный стол 5.0', () => {
+  it('принимает одиночный стол 5.1', () => {
     const table = makePortableTable();
     const parsed = parse({ metadata: meta('table'), table });
 
@@ -96,7 +101,64 @@ describe('parseExportPayload (dcs-export 5.x)', () => {
     expect(parsed.warnings).toEqual([]);
   });
 
-  it('принимает бэкап 5.0 с листами и столами', () => {
+  it('принимает 5.1 с главами/локациями и прокидывает warning с номером стола', () => {
+    const table = makePortableTable({
+      ...makeLayoutFields(),
+      activeSceneIndex: 0,
+    });
+    const raw = JSON.parse(JSON.stringify(table));
+    raw.ownerUid = 'user-x';
+    const parsed = parse({
+      metadata: meta('table', { version: '5.1' }),
+      table: raw,
+    });
+
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.warnings).toEqual([
+      { code: 'unknown_field', params: { field: 'ownerUid', table: 1 } },
+    ]);
+    expect(parsed.tables[0].chapters).toEqual(table.chapters);
+    expect(parsed.tables[0].locations).toEqual(table.locations);
+    expect(parsed.tables[0].scenes![0].chapterRef).toBe('chapter1');
+  });
+
+  it('принимает legacy 5.0: folder сцен превращается в главы', () => {
+    const raw = {
+      ...makePortableTable({
+        chapters: undefined,
+        locations: undefined,
+        scenes: [
+          scene('Мост', { folder: ' Акт I ' }),
+          scene('Зал', { folder: 'Акт II' }),
+          scene('Двор', { folder: 'Акт I' }),
+          scene('Поле'),
+        ],
+        activeSceneIndex: 0,
+      }),
+    };
+    const parsed = parse({
+      metadata: meta('table', { version: '5.0' }),
+      table: JSON.parse(JSON.stringify(raw)),
+    });
+
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.tables[0].chapters).toEqual([
+      { ref: 'chapter1', name: 'Акт I', order: 0 },
+      { ref: 'chapter2', name: 'Акт II', order: 1 },
+    ]);
+    expect(parsed.tables[0].locations).toEqual([]);
+    expect(parsed.tables[0].scenes!.map((item) => item.chapterRef)).toEqual([
+      'chapter1',
+      'chapter2',
+      'chapter1',
+      undefined,
+    ]);
+    expect(JSON.stringify(parsed.tables[0])).not.toContain('folder');
+  });
+
+  it('принимает бэкап 5.1 с листами и столами', () => {
     const parsed = parse({
       metadata: meta('backup', { account: 'petya', tableCount: 1 }),
       characters: [makeCharacter(generatedPluginManifests[0].id, { id: 'a' })],
@@ -109,7 +171,7 @@ describe('parseExportPayload (dcs-export 5.x)', () => {
     expect(parsed.tables[0].name).toBe('Стол мастера');
   });
 
-  it('принимает бэкап 5.0 из одних столов', () => {
+  it('принимает бэкап 5.1 из одних столов', () => {
     const parsed = parse({
       metadata: meta('backup', { characterCount: 0, tableCount: 1 }),
       characters: [],
@@ -210,7 +272,7 @@ describe('parseExportPayload (dcs-export 5.x)', () => {
     },
   );
 
-  it('отклоняет конверт 5.0 со старой версией схемы листа', () => {
+  it('отклоняет конверт 5.1 со старой версией схемы листа', () => {
     const parsed = parse({
       metadata: meta('character'),
       character: makeCharacter(SYSTEM_ID, { schemaVersion: 3 }),

@@ -5,17 +5,26 @@
  * ============================================================================
  *
  *  Операторский инструмент перехода на baseline: приводит профили, листы,
- *  сцены и столы, записанные 0.48, к целевым версиям 0.49:
+ *  сцены и столы, записанные 0.48/0.51, к целевым версиям:
  *
  *    user.json      8 → 9   (email → username, удаление legacy-полей,
  *                            plaintext recovery-фраза → scrypt)
  *    листы          3/10/8/4 → 4/11/9/5 (legacy-поля, DH1 rankChoices,
  *                            .bak, rev+1, маркер migration в history)
- *    сцены          1/2 → 3 (v1 — замороженный migratePrimitiveV1;
- *                            только v, rev+1, updatedAt)
- *    party.json     1 → 2   (удалить initiative; очистить не-производные
- *                            invite/display по re-деривации; rev+1)
+ *    сцены          1/2/3 → 4 (v1 — замороженный migratePrimitiveV1;
+ *                            v3 `folder` → глава `chapterId`, `folder`
+ *                            удаляется; rev+1, updatedAt)
+ *    party.json     1/2 → 3 (v1: удалить initiative и очистить
+ *                            не-производные invite/display по re-деривации;
+ *                            главы строятся из папок сцен, `locations: []`;
+ *                            rev+1)
  *    docs/invites/shares v1 — только проверка, не переписываются.
+ *
+ *  Стол и его сцены планируются вместе: главы из `folder` получают
+ *  детерминированные id (`ch_` + SHA-256(partyId + "\\0" + folder)), а
+ *  `party.json` пишется раньше сцен. Поэтому повтор после сбоя видит party v3
+ *  и добирает сцены по именам глав, не создавая дублей. Более новые версии
+ *  (сцена > 4, стол > 3) не трогаются.
  *
  *  Скрипт автономный: только `node:*`, без зависимостей проекта. По
  *  умолчанию работает как dry-run; запись — только с `--apply`, и перед
@@ -44,9 +53,16 @@ import path from 'node:path';
 
 const PROFILE_INPUT_VERSION = 8;
 const PROFILE_TARGET_VERSION = 9;
-const SCENE_TARGET_VERSION = 3;
-const PARTY_INPUT_VERSION = 1;
-const PARTY_TARGET_VERSION = 2;
+
+/** Сцена v3 — вход 0.51; v4 — цель с главами/локациями вместо `folder`. */
+const SCENE_V3_VERSION = 3;
+const SCENE_TARGET_VERSION = 4;
+
+/** Вход стола: v1 — 0.48, v2 — 0.51; v3 — цель с главами и локациями. */
+const PARTY_INPUT_VERSIONS = [1, 2];
+const PARTY_V3_VERSION = 3;
+const PARTY_TARGET_VERSION = 3;
+
 const DOCS_FILE_VERSION = 1;
 const INVITES_FILE_VERSION = 1;
 const SHARES_FILE_VERSION = 1;
@@ -388,7 +404,7 @@ class CliError extends Error {}
 class UpgradeError extends Error {}
 
 function usage() {
-  return `data:upgrade — офлайн-перевод данных Digital Character Sheets (0.48 → baseline 0.49)
+  return `data:upgrade — офлайн-перевод данных Digital Character Sheets (0.48/0.51 → baseline: сцены v4, столы v3)
 
 Использование:
   node ops/data-upgrade.mjs [флаги]      # в распакованном архиве
@@ -416,12 +432,15 @@ function usage() {
     passwordHash и scrypt-фразы не трогаются; updatedAt;
   • листы 3/10/8/4 → 4/11/9/5: удаление legacy-полей, DH1 advancedPath/
     alternatePath → rankChoices, rev+1, .bak, маркер migration в history;
-  • сцены 1/2 → 3: v1 — замороженный migratePrimitiveV1, v2 — только версия;
-    rev+1, updatedAt;
-  • столы 1 → 2: удаление initiative, очистка не-производных invite/display;
-    rev+1, updatedAt;
+  • сцены 1/2/3 → 4: v1 — замороженный migratePrimitiveV1; v3 folder →
+    глава chapterId (folder удаляется); rev+1, updatedAt;
+  • столы 1/2 → 3: v1 — удаление initiative и очистка не-производных
+    invite/display; главы строятся из папок сцен (порядок сцен — sceneOrder,
+    затем createdAt/id), locations: []; rev+1, updatedAt;
   • .trash-тени — те же правила; meta.json не трогается;
   • docs/named invites/shares.json v1 — только проверка, файлы не меняются.
+  • порядок записи: party.json раньше сцен; повторный запуск идемпотентен и
+    после сбоя добирает сцены по именам уже созданных глав.
 
 Не трогаются (строки отчёта): *.bak, history/ (кроме маркера), .quarantine/,
 mail/, sessions.json, email-tokens.json, tokens.json, security/, index/,
@@ -550,6 +569,8 @@ const GRANT_ID_RE = new RegExp(`^g_${CROCKFORD_BODY}$`);
 const SCENE_ID_RE = new RegExp(`^sc_${CROCKFORD_BODY}$`);
 const SCENE_PRIMITIVE_ID_RE = new RegExp(`^sp_${CROCKFORD_BODY}$`);
 const SCENE_TOKEN_ID_RE = new RegExp(`^tk_${CROCKFORD_BODY}$`);
+const CHAPTER_ID_RE = new RegExp(`^ch_${CROCKFORD_BODY}$`);
+const LOCATION_ID_RE = new RegExp(`^loc_${CROCKFORD_BODY}$`);
 const HEX64_RE = /^[0-9a-f]{64}$/;
 
 function isPartyId(value) {
@@ -569,6 +590,12 @@ function isScenePrimitiveId(value) {
 }
 function isSceneTokenId(value) {
   return typeof value === 'string' && SCENE_TOKEN_ID_RE.test(value);
+}
+function isChapterId(value) {
+  return typeof value === 'string' && CHAPTER_ID_RE.test(value);
+}
+function isLocationId(value) {
+  return typeof value === 'string' && LOCATION_ID_RE.test(value);
 }
 function readRevisionField(record) {
   if (!isRecord(record)) return 0;
@@ -628,6 +655,19 @@ function crockfordFromDigest(digest, length) {
     body += CROCKFORD_ALPHABET[digest[index] % CROCKFORD_ALPHABET.length];
   }
   return body;
+}
+
+/**
+ * Детерминированный id главы из папки сцены: `ch_` + 10 Crockford-символов
+ * SHA-256(`partyId + "\0" + folder`). Хэш, а не случайность, чтобы dry-run,
+ * apply и повтор после сбоя давали один и тот же id и не плодили дублей глав.
+ */
+function chapterIdForFolder(partyId, folder) {
+  const digest = crypto
+    .createHash('sha256')
+    .update(`${partyId}\u0000${folder}`, 'utf8')
+    .digest();
+  return `ch_${crockfordFromDigest(digest, 10)}`;
 }
 
 /** `crockfordFromDigest(...).match(/.{4}/g).join('-')` из display/link.ts. */
@@ -746,12 +786,18 @@ function hashRecoveryPhrase(phrase) {
   ].join('$');
 }
 
-// ── замороженный конвертер сцены v1 и проверка v3 ────────────────────────────
+// ── замороженный конвертер сцены v1, проверки v3/v4 ──────────────────────────
 //
 // Взято из 0.48 (src/lib/scene/validation/index.ts) и заморожено: после
 // baseline рантайм читает только v3, а v1 умеет переводить только скрипт.
 
 const SCENE_LIMITS = {
+  scenesPerParty: 200,
+  chaptersPerParty: 50,
+  locationsPerParty: 30,
+  scenesPerLocation: 20,
+  chapterNameChars: 80,
+  locationNameChars: 80,
   primitivesPerScene: 300,
   tokensPerScene: 64,
   pointsPerPrimitive: 64,
@@ -869,7 +915,7 @@ function migratePrimitiveV1(value) {
 function validateSceneV3(value) {
   try {
     if (!isRecord(value)) return 'сцена не объект';
-    if (value.v !== SCENE_TARGET_VERSION) return 'v != 3';
+    if (value.v !== SCENE_V3_VERSION) return 'v != 3';
     if (!isSceneId(value.id)) return 'id сцены невалиден';
     if (typeof value.name !== 'string' || value.name.trim() === '') {
       return 'name обязателен';
@@ -1218,6 +1264,48 @@ function validateSceneV3(value) {
   }
 }
 
+/**
+ * Сцена v4: родитель — глава или локация (XOR), `folder` удалён. Остальные
+ * поля заморожены в `validateSceneV3`, поэтому проверяем их на v3-копии без
+ * родителей: v4 не ослабляет и не дублирует проверки.
+ */
+function validateSceneV4(value) {
+  try {
+    if (!isRecord(value)) return 'сцена не объект';
+    if (value.v !== SCENE_TARGET_VERSION) return 'v != 4';
+    if (value.folder !== undefined) return 'folder не поддерживается в v4';
+    const hasChapter = value.chapterId !== undefined;
+    const hasLocation = value.locationId !== undefined;
+    if (hasChapter && hasLocation) {
+      return 'chapterId и locationId взаимоисключающие';
+    }
+    if (hasChapter && !isChapterId(value.chapterId)) {
+      return 'chapterId невалиден';
+    }
+    if (hasLocation && !isLocationId(value.locationId)) {
+      return 'locationId невалиден';
+    }
+    const v3Copy = { ...value, v: SCENE_V3_VERSION };
+    delete v3Copy.chapterId;
+    delete v3Copy.locationId;
+    return validateSceneV3(v3Copy);
+  } catch (error) {
+    return `внутренняя ошибка проверки сцены v4 (${error?.name ?? 'Error'})`;
+  }
+}
+
+/**
+ * Папка сцены v3 после trim: пустая или пробельная — сцены без главы.
+ * Вызывается после `validateSceneV3`, поэтому тип и длина уже проверены.
+ */
+function sceneFolderOf(value) {
+  if (!isRecord(value)) return undefined;
+  const raw = value.folder;
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  return trimmed === '' ? undefined : trimmed;
+}
+
 // ── профиль: 8 → 9 ──────────────────────────────────────────────────────────
 
 function convertProfile(raw, context) {
@@ -1509,7 +1597,7 @@ function convertSheet(raw, context) {
   };
 }
 
-// ── столы: 1 → 2, очистка invite/display ────────────────────────────────────
+// ── столы: 1/2 → 3, главы и очистка invite/display ──────────────────────────
 
 function isValidInviteRecord(value) {
   return (
@@ -1563,6 +1651,15 @@ function validatePartyBase(raw) {
   if (!isNonNegativeInt(raw.grantsRev)) return 'grantsRev невалиден';
   if (raw.scenesRev !== undefined && !isNonNegativeInt(raw.scenesRev)) {
     return 'scenesRev невалиден';
+  }
+  if (raw.activeSceneId !== undefined && !isSceneId(raw.activeSceneId)) {
+    return 'activeSceneId невалиден';
+  }
+  if (raw.sceneOrder !== undefined) {
+    if (!Array.isArray(raw.sceneOrder)) return 'sceneOrder не массив';
+    for (const id of raw.sceneOrder) {
+      if (!isSceneId(id)) return 'sceneOrder содержит невалидный id';
+    }
   }
   if (!Array.isArray(raw.members) || raw.members.length === 0) {
     return 'members пуст или не массив';
@@ -1619,125 +1716,267 @@ function validatePartyBase(raw) {
   return null;
 }
 
+/** Вход v2/v3: invite/display уже baseline-формата, битые записи — ошибка. */
+function validatePartyInviteDisplay(raw) {
+  if (
+    raw.invite !== undefined &&
+    raw.invite !== null &&
+    !isValidInviteRecord(raw.invite)
+  ) {
+    return 'invite невалиден';
+  }
+  if (
+    raw.display !== undefined &&
+    raw.display !== null &&
+    !isValidDisplayRecord(raw.display)
+  ) {
+    return 'display невалиден';
+  }
+  return null;
+}
+
+/**
+ * Стол v3: базовые поля, главы и локации. Локации проверяются структурно:
+ * пустой список — штатный результат миграции, но и непустой валидный layout
+ * (глава существует, сетка/фон/позиции корректны) не должен отвергаться,
+ * иначе `data:upgrade` перестанет быть no-op для данных следующих этапов.
+ */
+function validatePartyV3(raw) {
+  if (!isRecord(raw)) return 'не объект';
+  if (raw.v !== PARTY_V3_VERSION) return 'v != 3';
+  const baseProblem = validatePartyBase(raw);
+  if (baseProblem) return baseProblem;
+  const extrasProblem = validatePartyInviteDisplay(raw);
+  if (extrasProblem) return extrasProblem;
+
+  if (!Array.isArray(raw.chapters)) return 'chapters не массив';
+  if (raw.chapters.length > SCENE_LIMITS.chaptersPerParty) {
+    return `глав больше лимита ${SCENE_LIMITS.chaptersPerParty}`;
+  }
+  const chapterIds = new Set();
+  for (const [index, chapter] of raw.chapters.entries()) {
+    const where = `глава #${index + 1}`;
+    if (!isRecord(chapter)) return `${where}: не объект`;
+    if (!isChapterId(chapter.id)) return `${where}: id невалиден`;
+    if (chapterIds.has(chapter.id)) return `${where}: дублирующийся id`;
+    chapterIds.add(chapter.id);
+    if (typeof chapter.name !== 'string' || !chapter.name.trim()) {
+      return `${where}: name обязателен`;
+    }
+    if (chapter.name.trim().length > SCENE_LIMITS.chapterNameChars) {
+      return `${where}: name длиннее лимита`;
+    }
+    if (!isNonNegativeInt(chapter.order)) return `${where}: order невалиден`;
+    if (!isValidDate(chapter.createdAt) || !isValidDate(chapter.updatedAt)) {
+      return `${where}: даты невалидны`;
+    }
+  }
+
+  if (!Array.isArray(raw.locations)) return 'locations не массив';
+  if (raw.locations.length > SCENE_LIMITS.locationsPerParty) {
+    return `локаций больше лимита ${SCENE_LIMITS.locationsPerParty}`;
+  }
+  const locationIds = new Set();
+  for (const [index, location] of raw.locations.entries()) {
+    const where = `локация #${index + 1}`;
+    if (!isRecord(location)) return `${where}: не объект`;
+    if (!isLocationId(location.id)) return `${where}: id невалиден`;
+    if (locationIds.has(location.id)) return `${where}: дублирующийся id`;
+    locationIds.add(location.id);
+    if (!isChapterId(location.chapterId)) {
+      return `${where}: chapterId невалиден`;
+    }
+    if (!chapterIds.has(location.chapterId)) {
+      return `${where}: chapterId не найден среди глав`;
+    }
+    if (typeof location.name !== 'string' || !location.name.trim()) {
+      return `${where}: name обязателен`;
+    }
+    if (location.name.trim().length > SCENE_LIMITS.locationNameChars) {
+      return `${where}: name длиннее лимита`;
+    }
+    if (!isNonNegativeInt(location.order)) return `${where}: order невалиден`;
+    const grid = location.grid;
+    if (!isRecord(grid)) return `${where}: grid не объект`;
+    if (!SCENE_UNITS.has(grid.unit)) {
+      return `${where}: grid.unit не поддерживается`;
+    }
+    if (
+      !Number.isInteger(grid.size) ||
+      grid.size < SCENE_LIMITS.cellSizeMin ||
+      grid.size > SCENE_LIMITS.cellSizeMax
+    ) {
+      return `${where}: grid.size вне диапазона`;
+    }
+    if (!SCENE_BACKGROUNDS.has(location.background)) {
+      return `${where}: background не поддерживается`;
+    }
+    if (!Array.isArray(location.scenes)) return `${where}: scenes не массив`;
+    if (location.scenes.length > SCENE_LIMITS.scenesPerLocation) {
+      return `${where}: сцен больше лимита ${SCENE_LIMITS.scenesPerLocation}`;
+    }
+    const placedSceneIds = new Set();
+    for (const [placementIndex, placement] of location.scenes.entries()) {
+      const pwhere = `${where}, расстановка #${placementIndex + 1}`;
+      if (!isRecord(placement)) return `${pwhere}: не объект`;
+      if (!isSceneId(placement.sceneId)) return `${pwhere}: sceneId невалиден`;
+      if (placedSceneIds.has(placement.sceneId)) {
+        return `${pwhere}: дублирующийся sceneId`;
+      }
+      placedSceneIds.add(placement.sceneId);
+      if (!isNonNegativeInt(placement.x) || !isNonNegativeInt(placement.y)) {
+        return `${pwhere}: x/y невалидны`;
+      }
+    }
+    if (!isValidDate(location.createdAt) || !isValidDate(location.updatedAt)) {
+      return `${where}: даты невалидны`;
+    }
+  }
+  return null;
+}
+
+/** Проверка версии стола до разбора: 1/2 — вход, 3 — цель, прочее — ошибка. */
+function partyVersionProblem(version) {
+  if (typeof version !== 'number' || !Number.isInteger(version)) {
+    return 'версия стола отсутствует или нечисловая';
+  }
+  if (version < PARTY_INPUT_VERSIONS[0]) {
+    return `версия стола ${version} ниже входной 0.48 (${PARTY_INPUT_VERSIONS[0]})`;
+  }
+  if (version > PARTY_TARGET_VERSION) {
+    return `версия стола ${version} новее поддерживаемой ${PARTY_TARGET_VERSION}`;
+  }
+  if (version !== PARTY_V3_VERSION && !PARTY_INPUT_VERSIONS.includes(version)) {
+    return `версия стола ${version} не поддерживается`;
+  }
+  return null;
+}
+
 function convertParty(raw, context) {
   if (!isRecord(raw)) throw new UpgradeError('party.json не объект');
   const version = raw.v;
   if (version === PARTY_TARGET_VERSION) return { type: 'noop', version };
-  if (typeof version !== 'number' || !Number.isInteger(version)) {
-    throw new UpgradeError('версия стола отсутствует или нечисловая');
-  }
-  if (version < PARTY_INPUT_VERSION) {
-    throw new UpgradeError(
-      `версия стола ${version} ниже входной 0.48 (${PARTY_INPUT_VERSION})`,
-    );
-  }
-  if (version > PARTY_TARGET_VERSION) {
-    throw new UpgradeError(
-      `версия стола ${version} новее поддерживаемой ${PARTY_TARGET_VERSION}`,
-    );
-  }
-  if (version !== PARTY_INPUT_VERSION) {
-    throw new UpgradeError(
-      `версия стола ${version} не является входной 0.48 (${PARTY_INPUT_VERSION})`,
-    );
-  }
+  const versionProblem = partyVersionProblem(version);
+  if (versionProblem) throw new UpgradeError(versionProblem);
 
   const baseProblem = validatePartyBase(raw);
   if (baseProblem) {
-    throw new UpgradeError(`party.json v1 невалиден: ${baseProblem}`);
+    throw new UpgradeError(`party.json v${version} невалиден: ${baseProblem}`);
   }
 
-  // Классификация invite/display: производные от ключа инстанса сохраняются,
-  // остальные (старые случайные/битые) очищаются. Без ключа не угадываем.
-  const needsKey = [];
-  const rawInvite = raw.invite;
-  if (isValidInviteRecord(rawInvite)) needsKey.push('invite');
-  const rawDisplay = raw.display;
-  if (isValidDisplayRecord(rawDisplay)) needsKey.push('display');
-  if (
-    needsKey.length > 0 &&
-    (!context.keys.inviteKey || !context.keys.displayKey)
-  ) {
-    throw new UpgradeError(
-      `${NO_KEY_MESSAGE}${context.keys.readError ? ` (чтение .session-secret: ${context.keys.readError})` : ''}`,
-    );
-  }
+  // Главы строятся из папок сцен до конвертации: для v1/v2 это новые главы
+  // в порядке сцен; для v3 (частичный повтор) — уже существующие.
+  const chapters = Array.isArray(context.chapters) ? context.chapters : [];
+  let next = { ...raw };
+  let removedFields = [];
+  let inviteStatus = 'untouched';
+  let displayStatus = 'untouched';
 
-  let inviteStatus = 'none';
-  if (rawInvite !== undefined && rawInvite !== null) {
-    if (isValidInviteRecord(rawInvite)) {
-      const expected = derivedInviteHash(
-        context.keys.inviteKey,
-        raw.id,
-        rawInvite.createdAt,
+  if (version === 1) {
+    // Классификация invite/display: производные от ключа инстанса сохраняются,
+    // остальные (старые случайные/битые) очищаются. Без ключа не угадываем.
+    const needsKey = [];
+    const rawInvite = raw.invite;
+    if (isValidInviteRecord(rawInvite)) needsKey.push('invite');
+    const rawDisplay = raw.display;
+    if (isValidDisplayRecord(rawDisplay)) needsKey.push('display');
+    if (
+      needsKey.length > 0 &&
+      (!context.keys.inviteKey || !context.keys.displayKey)
+    ) {
+      throw new UpgradeError(
+        `${NO_KEY_MESSAGE}${context.keys.readError ? ` (чтение .session-secret: ${context.keys.readError})` : ''}`,
       );
-      inviteStatus = expected === rawInvite.hash ? 'kept' : 'cleared';
-    } else {
-      inviteStatus = 'cleared';
     }
-  }
 
-  let displayStatus = 'none';
-  if (rawDisplay !== undefined && rawDisplay !== null) {
-    if (isValidDisplayRecord(rawDisplay)) {
-      const expected = derivedDisplayHash(
-        context.keys.displayKey,
-        raw.id,
-        rawDisplay.createdAt,
+    inviteStatus = 'none';
+    if (rawInvite !== undefined && rawInvite !== null) {
+      if (isValidInviteRecord(rawInvite)) {
+        const expected = derivedInviteHash(
+          context.keys.inviteKey,
+          raw.id,
+          rawInvite.createdAt,
+        );
+        inviteStatus = expected === rawInvite.hash ? 'kept' : 'cleared';
+      } else {
+        inviteStatus = 'cleared';
+      }
+    }
+
+    displayStatus = 'none';
+    if (rawDisplay !== undefined && rawDisplay !== null) {
+      if (isValidDisplayRecord(rawDisplay)) {
+        const expected = derivedDisplayHash(
+          context.keys.displayKey,
+          raw.id,
+          rawDisplay.createdAt,
+        );
+        displayStatus = expected === rawDisplay.hash ? 'kept' : 'cleared';
+      } else {
+        displayStatus = 'cleared';
+      }
+    }
+
+    if (
+      needsKey.length > 0 &&
+      inviteStatus !== 'kept' &&
+      displayStatus !== 'kept'
+    ) {
+      // Ключ мог не совпасть (смена секрета) или все записи старые: отличить
+      // одно от другого по хэшу нельзя, поэтому честно предупреждаем оператора.
+      context.addWarning(
+        context.relPath,
+        'ключ не подтверждён: ни одна invite/display-запись не совпала с производной; ' +
+          'не-производные записи очищены — проверьте --invite-key/DCS_INVITE_KEY/.session-secret',
       );
-      displayStatus = expected === rawDisplay.hash ? 'kept' : 'cleared';
-    } else {
-      displayStatus = 'cleared';
     }
-  }
 
-  if (
-    needsKey.length > 0 &&
-    inviteStatus !== 'kept' &&
-    displayStatus !== 'kept'
-  ) {
-    // Ключ мог не совпасть (смена секрета) или все записи старые: отличить
-    // одно от другого по хэшу нельзя, поэтому честно предупреждаем оператора.
-    context.addWarning(
-      context.relPath,
-      'ключ не подтверждён: ни одна invite/display-запись не совпала с производной; ' +
-        'не-производные записи очищены — проверьте --invite-key/DCS_INVITE_KEY/.session-secret',
-    );
-  }
-
-  const next = { ...raw };
-  const removedFields = [];
-  if (Object.prototype.hasOwnProperty.call(next, 'initiative')) {
-    delete next.initiative;
-    removedFields.push('initiative');
-  }
-  next.v = PARTY_TARGET_VERSION;
-  next.invite = inviteStatus === 'kept' ? rawInvite : null;
-  if (displayStatus === 'kept') {
-    next.display = rawDisplay;
+    if (Object.prototype.hasOwnProperty.call(next, 'initiative')) {
+      delete next.initiative;
+      removedFields.push('initiative');
+    }
+    next.invite = inviteStatus === 'kept' ? rawInvite : null;
+    if (displayStatus === 'kept') {
+      next.display = rawDisplay;
+    } else {
+      delete next.display;
+    }
   } else {
-    delete next.display;
+    // v2: записи invite/display уже baseline-формата и не пересчитываются.
+    const extrasProblem = validatePartyInviteDisplay(raw);
+    if (extrasProblem) {
+      throw new UpgradeError(`party.json v2 невалиден: ${extrasProblem}`);
+    }
+    if (next.invite === undefined) next.invite = null;
   }
+
+  next.v = PARTY_TARGET_VERSION;
+  next.chapters = chapters;
+  next.locations = [];
   const revFrom = readRevisionField(raw);
   const revTo = revFrom + 1;
   next.rev = revTo;
   next.updatedAt = context.nowIso;
 
-  const resultProblem = validatePartyBase(next);
+  const resultProblem = validatePartyV3(next);
   if (resultProblem) {
-    throw new UpgradeError(`результат party v2 невалиден: ${resultProblem}`);
+    throw new UpgradeError(`результат party v3 невалиден: ${resultProblem}`);
   }
   if (next.invite !== null && !isValidInviteRecord(next.invite)) {
-    throw new UpgradeError('результат party v2: invite невалиден');
+    throw new UpgradeError('результат party v3: invite невалиден');
   }
-  if (next.display !== undefined && !isValidDisplayRecord(next.display)) {
-    throw new UpgradeError('результат party v2: display невалиден');
+  if (
+    next.display !== undefined &&
+    next.display !== null &&
+    !isValidDisplayRecord(next.display)
+  ) {
+    throw new UpgradeError('результат party v3: display невалиден');
   }
 
   return {
     type: 'change',
     data: next,
-    fromVersion: PARTY_INPUT_VERSION,
+    fromVersion: version,
     toVersion: PARTY_TARGET_VERSION,
     details: {
       removedFields,
@@ -1745,6 +1984,8 @@ function convertParty(raw, context) {
       display: displayStatus,
       revFrom,
       revTo,
+      chaptersCreated: chapters.length,
+      chaptersTotal: chapters.length,
       backup: `${context.relPath}.bak`,
     },
   };
@@ -1996,52 +2237,67 @@ async function planCharacter(context, absPath, meta) {
   }
 }
 
-async function planScene(context, absPath) {
-  countScanned(context, 'scenes');
-  const loaded = await loadJson(context, absPath);
-  if (!loaded) return;
-  const { value, relPath } = loaded;
-  if (!isRecord(value)) {
-    addError(context, relPath, 'сцена не объект');
-    return;
-  }
+// ── планирование сцены и глав (чистые шаги, без записи) ─────────────────────
+
+function scenePreplanError(message) {
+  return { kind: 'error', message };
+}
+
+/**
+ * Проверить вход сцены и собрать будущую v4-запись без `chapterId`: глава
+ * назначается отдельно, после планирования глав по всем сценам стола.
+ */
+function preplanScene(value, nowIso) {
   const version = value.v;
-  if (version === SCENE_TARGET_VERSION) {
-    addNoop(context, 'scene', relPath, version);
-    return;
+  if (typeof version !== 'number' || !Number.isInteger(version)) {
+    return scenePreplanError('версия сцены отсутствует или нечисловая');
   }
-  try {
-    if (typeof version !== 'number' || !Number.isInteger(version)) {
-      throw new UpgradeError('версия сцены отсутствует или нечисловая');
-    }
-    if (version > SCENE_TARGET_VERSION) {
-      throw new UpgradeError(
-        `версия сцены ${version} новее поддерживаемой ${SCENE_TARGET_VERSION}`,
-      );
-    }
-    if (version < 1) {
-      throw new UpgradeError(
-        `версия сцены ${version} ниже входной (поддерживаются v1/v2 как вход 0.48 и v3)`,
-      );
-    }
-    if (version !== 1 && version !== 2) {
-      throw new UpgradeError(`версия сцены ${version} не поддерживается`);
-    }
+  if (version > SCENE_TARGET_VERSION) {
+    return scenePreplanError(
+      `версия сцены ${version} новее поддерживаемой ${SCENE_TARGET_VERSION}`,
+    );
+  }
+  if (version < 1) {
+    return scenePreplanError(
+      `версия сцены ${version} ниже входной (поддерживаются v1/v2/v3 как вход и v4)`,
+    );
+  }
+  if (version === SCENE_TARGET_VERSION) {
+    const problem = validateSceneV4(value);
+    if (problem) return scenePreplanError(`сцена v4 невалидна: ${problem}`);
+    return { kind: 'noop', version };
+  }
+  if (version !== 1 && version !== 2 && version !== 3) {
+    return scenePreplanError(`версия сцены ${version} не поддерживается`);
+  }
+  if (value.chapterId !== undefined || value.locationId !== undefined) {
+    return scenePreplanError(
+      `сцена v${version} уже содержит chapterId/locationId — несогласованное состояние`,
+    );
+  }
+  if (version === 3) {
+    const problem = validateSceneV3(value);
+    if (problem) return scenePreplanError(`сцена v3 невалидна: ${problem}`);
+  } else {
     if (!isValidDate(value.createdAt) || !isValidDate(value.updatedAt)) {
-      throw new UpgradeError('даты сцены отсутствуют или невалидны');
+      return scenePreplanError('даты сцены отсутствуют или невалидны');
     }
     if (!Number.isInteger(value.rev) || value.rev < 1) {
-      throw new UpgradeError('rev сцены отсутствует или невалиден');
+      return scenePreplanError('rev сцены отсутствует или невалиден');
     }
-    const revFrom = value.rev;
-    const revTo = revFrom + 1;
-    let next;
-    let primitivesConverted = 0;
-    if (version === 1) {
-      if (!Array.isArray(value.primitives)) {
-        throw new UpgradeError('primitives не массив');
-      }
-      const primitives = value.primitives.map((primitive, index) => {
+  }
+
+  const revFrom = value.rev;
+  const revTo = revFrom + 1;
+  let v3copy;
+  let primitivesConverted = 0;
+  if (version === 1) {
+    if (!Array.isArray(value.primitives)) {
+      return scenePreplanError('primitives не массив');
+    }
+    let primitives;
+    try {
+      primitives = value.primitives.map((primitive, index) => {
         try {
           return migratePrimitiveV1(primitive);
         } catch (error) {
@@ -2050,80 +2306,212 @@ async function planScene(context, absPath) {
           );
         }
       });
-      primitivesConverted = primitives.length;
-      next = {
-        ...value,
-        primitives,
-        v: SCENE_TARGET_VERSION,
-        rev: revTo,
-        updatedAt: context.nowIso,
-      };
-    } else {
-      next = {
-        ...value,
-        v: SCENE_TARGET_VERSION,
-        rev: revTo,
-        updatedAt: context.nowIso,
-      };
+    } catch (error) {
+      return scenePreplanError(error?.message ?? 'примитив v1 не преобразован');
     }
-    const problem = validateSceneV3(next);
-    if (problem) {
-      throw new UpgradeError(`сцена не проходит проверку v3: ${problem}`);
-    }
-    addChange(context, {
-      kind: 'scene',
-      path: relPath,
-      absPath,
-      data: next,
-      fromVersion: version,
-      toVersion: SCENE_TARGET_VERSION,
-      details: {
-        fromVersion: version,
-        primitivesConverted,
-        revFrom,
-        revTo,
-        backup: `${relPath}.bak`,
-      },
-      applied: false,
-    });
-  } catch (error) {
-    addError(context, relPath, error?.message ?? 'сцена не преобразована');
+    primitivesConverted = primitives.length;
+    v3copy = {
+      ...value,
+      primitives,
+      v: SCENE_V3_VERSION,
+      rev: revTo,
+      updatedAt: nowIso,
+    };
+  } else if (version === 2) {
+    v3copy = {
+      ...value,
+      v: SCENE_V3_VERSION,
+      rev: revTo,
+      updatedAt: nowIso,
+    };
+  } else {
+    v3copy = { ...value, rev: revTo, updatedAt: nowIso };
   }
+  const v3Problem = validateSceneV3(v3copy);
+  if (v3Problem) {
+    return scenePreplanError(`сцена не проходит проверку v3: ${v3Problem}`);
+  }
+  const folder = sceneFolderOf(v3copy);
+  const { folder: _folder, ...withoutFolder } = v3copy;
+  return {
+    kind: 'change',
+    fromVersion: version,
+    folder,
+    revFrom,
+    revTo,
+    primitivesConverted,
+    base: { ...withoutFolder, v: SCENE_TARGET_VERSION },
+  };
 }
 
-async function planParty(context, absPath) {
-  countScanned(context, 'parties');
-  const loaded = await loadJson(context, absPath);
-  if (!loaded) return;
-  const { value, relPath } = loaded;
-  if (!isRecord(value)) {
-    addError(context, relPath, 'party.json не объект');
+/** Порядок сцен для глав: `sceneOrder`, затем `createdAt`, затем id. */
+function sceneOrderIds(partyRaw) {
+  if (!isRecord(partyRaw) || !Array.isArray(partyRaw.sceneOrder)) return [];
+  return partyRaw.sceneOrder.filter((id) => isSceneId(id));
+}
+
+function compareSceneFallback(left, right) {
+  const leftId = isSceneId(left.value.id) ? left.value.id : '';
+  const rightId = isSceneId(right.value.id) ? right.value.id : '';
+  const leftAt =
+    typeof left.value.createdAt === 'string'
+      ? Date.parse(left.value.createdAt)
+      : NaN;
+  const rightAt =
+    typeof right.value.createdAt === 'string'
+      ? Date.parse(right.value.createdAt)
+      : NaN;
+  const leftValid = Number.isFinite(leftAt);
+  const rightValid = Number.isFinite(rightAt);
+  if (leftValid && rightValid && leftAt !== rightAt) return leftAt - rightAt;
+  if (leftValid !== rightValid) return leftValid ? -1 : 1;
+  if (leftId !== rightId) return leftId < rightId ? -1 : 1;
+  return left.relPath < right.relPath
+    ? -1
+    : left.relPath > right.relPath
+      ? 1
+      : 0;
+}
+
+/**
+ * Уникальные папки сцен в порядке появления: сначала `sceneOrder` стола,
+ * остальные сцены — по `createdAt`/id. Пустые и пробельные папки пропущены.
+ */
+function orderedSceneFolders(partyRaw, sceneItems, preplans) {
+  const orderIndex = new Map();
+  for (const [index, id] of sceneOrderIds(partyRaw).entries()) {
+    if (!orderIndex.has(id)) orderIndex.set(id, index);
+  }
+  const entries = [];
+  for (const [index, item] of sceneItems.entries()) {
+    const preplan = preplans[index];
+    if (preplan.kind !== 'change' || preplan.folder === undefined) continue;
+    const id = isSceneId(item.value.id) ? item.value.id : null;
+    entries.push({ item, preplan, id });
+  }
+  entries.sort((left, right) => {
+    const leftIndex =
+      left.id !== null && orderIndex.has(left.id)
+        ? orderIndex.get(left.id)
+        : null;
+    const rightIndex =
+      right.id !== null && orderIndex.has(right.id)
+        ? orderIndex.get(right.id)
+        : null;
+    if (leftIndex !== null && rightIndex !== null && leftIndex !== rightIndex) {
+      return leftIndex - rightIndex;
+    }
+    if (leftIndex !== null && rightIndex === null) return -1;
+    if (leftIndex === null && rightIndex !== null) return 1;
+    return compareSceneFallback(left.item, right.item);
+  });
+  const folders = [];
+  const seen = new Set();
+  for (const entry of entries) {
+    if (!seen.has(entry.preplan.folder)) {
+      seen.add(entry.preplan.folder);
+      folders.push(entry.preplan.folder);
+    }
+  }
+  return folders;
+}
+
+/** Новые главы из папок: порядок — по первому появлению, id детерминированы. */
+function planChaptersFromFolders(partyId, folders, nowIso) {
+  if (folders.length > SCENE_LIMITS.chaptersPerParty) {
+    return {
+      error: `глав больше лимита ${SCENE_LIMITS.chaptersPerParty} (уникальных папок сцен: ${folders.length})`,
+    };
+  }
+  const chapters = [];
+  const byFolder = new Map();
+  const folderById = new Map();
+  for (const [index, folder] of folders.entries()) {
+    const id = chapterIdForFolder(partyId, folder);
+    if (!isChapterId(id)) return { error: 'не удалось построить id главы' };
+    const existingFolder = folderById.get(id);
+    if (existingFolder !== undefined && existingFolder !== folder) {
+      return {
+        error: `коллизия id глав для разных папок (папка #${index + 1})`,
+      };
+    }
+    folderById.set(id, folder);
+    chapters.push({
+      id,
+      name: folder,
+      order: index,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    });
+    byFolder.set(folder, { id, matched: false });
+  }
+  return { chapters, byFolder, created: chapters.length };
+}
+
+/**
+ * Сопоставить папки с уже существующими главами party v3 по имени (trim,
+ * точное сравнение). Новые главы не создаются: их отсутствие — признак
+ * несогласованного состояния, и угадывать здесь опаснее, чем остановиться.
+ */
+function planChaptersFromExisting(existingChapters, folders) {
+  const byName = new Map();
+  const ambiguousNames = new Set();
+  for (const chapter of existingChapters) {
+    const name = chapter.name.trim();
+    if (byName.has(name)) ambiguousNames.add(name);
+    else byName.set(name, chapter);
+  }
+  const byFolder = new Map();
+  let matched = 0;
+  for (const folder of folders) {
+    if (ambiguousNames.has(folder)) {
+      byFolder.set(folder, { error: 'ambiguous' });
+      continue;
+    }
+    const chapter = byName.get(folder);
+    if (!chapter) {
+      byFolder.set(folder, { error: 'missing' });
+      continue;
+    }
+    byFolder.set(folder, { id: chapter.id, matched: true });
+    matched += 1;
+  }
+  return { chapters: [], byFolder, created: 0, matched };
+}
+
+/** Собрать финальную v4-запись сцены с главой (если папка была) и отчёт. */
+function addSceneChange(context, item, preplan, chapterId) {
+  const data =
+    chapterId === undefined
+      ? { ...preplan.base }
+      : { ...preplan.base, chapterId };
+  const problem = validateSceneV4(data);
+  if (problem) {
+    addError(
+      context,
+      item.relPath,
+      `сцена не проходит проверку v4: ${problem}`,
+    );
     return;
   }
-  try {
-    const result = convertParty(value, {
-      relPath,
-      keys: context.keys,
-      nowIso: context.nowIso,
-      addWarning: (rel, message) => addWarning(context, rel, message),
-    });
-    if (result.type === 'noop') {
-      addNoop(context, 'party', relPath, result.version);
-      return;
-    }
-    addChange(context, {
-      kind: 'party',
-      path: relPath,
-      absPath,
-      data: result.data,
-      fromVersion: result.fromVersion,
-      toVersion: result.toVersion,
-      details: result.details,
-      applied: false,
-    });
-  } catch (error) {
-    addError(context, relPath, error?.message ?? 'стол не преобразован');
-  }
+  addChange(context, {
+    kind: 'scene',
+    path: item.relPath,
+    absPath: item.absPath,
+    data,
+    fromVersion: preplan.fromVersion,
+    toVersion: SCENE_TARGET_VERSION,
+    details: {
+      fromVersion: preplan.fromVersion,
+      primitivesConverted: preplan.primitivesConverted,
+      folderConverted: preplan.folder !== undefined,
+      ...(chapterId === undefined ? {} : { chapterId }),
+      revFrom: preplan.revFrom,
+      revTo: preplan.revTo,
+      backup: `${item.relPath}.bak`,
+    },
+    applied: false,
+  });
 }
 
 async function checkDocsFile(context, absPath, fileName) {
@@ -2396,7 +2784,9 @@ async function scanUsersRoot(context, usersDir, meta) {
   }
 }
 
-async function scanScenesDir(context, scenesDir) {
+/** Прочитать сцены каталога стола; ошибки и пропуски — в отчёт, без записи. */
+async function loadPartyScenes(context, scenesDir) {
+  const items = [];
   let entries;
   try {
     entries = await readdirSorted(scenesDir);
@@ -2406,7 +2796,7 @@ async function scanScenesDir(context, scenesDir) {
       relPathOf(context, scenesDir),
       `не удалось прочитать каталог${error?.code ? ` (${error.code})` : ''}`,
     );
-    return;
+    return items;
   }
   for (const entry of entries) {
     const absPath = path.join(scenesDir, entry.name);
@@ -2423,10 +2813,24 @@ async function scanScenesDir(context, scenesDir) {
       addSkip(context, relPath, 'не JSON — пропущено');
       continue;
     }
-    await planScene(context, absPath);
+    countScanned(context, 'scenes');
+    const loaded = await loadJson(context, absPath);
+    if (!loaded) continue;
+    if (!isRecord(loaded.value)) {
+      addError(context, relPath, 'сцена не объект');
+      continue;
+    }
+    items.push({ absPath, relPath, value: loaded.value });
   }
+  return items;
 }
 
+/**
+ * Стол и его сцены планируются вместе: главы из `folder` нужны и party.json,
+ * и сценам, а `sceneOrder` стола задаёт порядок глав. В `changes` стол идёт
+ * раньше сцен — при сбое записи повтор увидит party v3 и доберёт сцены по
+ * именам существующих глав.
+ */
 async function scanPartyDir(context, partyDir) {
   let entries;
   try {
@@ -2439,7 +2843,8 @@ async function scanPartyDir(context, partyDir) {
     );
     return;
   }
-  let sawParty = false;
+  let partyEntry = null;
+  let scenesDir = null;
   for (const entry of entries) {
     const absPath = path.join(partyDir, entry.name);
     const relPath = relPathOf(context, absPath);
@@ -2452,12 +2857,11 @@ async function scanPartyDir(context, partyDir) {
         addError(context, relPath, 'party.json не файл');
         continue;
       }
-      sawParty = true;
-      await planParty(context, absPath);
+      partyEntry = { absPath, relPath };
       continue;
     }
     if (entry.isDirectory() && entry.name === 'scenes') {
-      await scanScenesDir(context, absPath);
+      scenesDir = absPath;
       continue;
     }
     if (
@@ -2481,12 +2885,206 @@ async function scanPartyDir(context, partyDir) {
         : 'файл вне схемы стола — пропущено',
     );
   }
-  if (!sawParty) {
+
+  // party.json читается раньше сцен: ошибки стола попадают в отчёт первыми.
+  let partyLoaded = null;
+  if (partyEntry) {
+    countScanned(context, 'parties');
+    partyLoaded = await loadJson(context, partyEntry.absPath);
+    if (partyLoaded && !isRecord(partyLoaded.value)) {
+      addError(context, partyEntry.relPath, 'party.json не объект');
+      partyLoaded = null;
+    }
+  }
+  const sceneItems = scenesDir ? await loadPartyScenes(context, scenesDir) : [];
+  if (!partyEntry) {
     addWarning(
       context,
       relPathOf(context, partyDir),
       'нет party.json — стол не проверен',
     );
+  }
+
+  const partyRaw = partyLoaded?.value ?? null;
+  const partyRel =
+    partyLoaded?.relPath ??
+    relPathOf(context, path.join(partyDir, 'party.json'));
+  let partyInfo = { kind: 'missing' };
+  if (partyLoaded) {
+    const version = partyRaw.v;
+    const versionProblem = partyVersionProblem(version);
+    if (versionProblem) {
+      addError(context, partyRel, versionProblem);
+      partyInfo = { kind: 'error' };
+    } else if (version === PARTY_V3_VERSION) {
+      const problem = validatePartyV3(partyRaw);
+      if (problem) {
+        addError(context, partyRel, `party.json v3 невалиден: ${problem}`);
+        partyInfo = { kind: 'error' };
+      } else {
+        partyInfo = { kind: 'valid', version };
+      }
+    } else {
+      const baseProblem = validatePartyBase(partyRaw);
+      if (baseProblem) {
+        addError(
+          context,
+          partyRel,
+          `party.json v${version} невалиден: ${baseProblem}`,
+        );
+        partyInfo = { kind: 'error' };
+      } else if (version === 2) {
+        const extrasProblem = validatePartyInviteDisplay(partyRaw);
+        if (extrasProblem) {
+          addError(
+            context,
+            partyRel,
+            `party.json v2 невалиден: ${extrasProblem}`,
+          );
+          partyInfo = { kind: 'error' };
+        } else {
+          partyInfo = { kind: 'valid', version };
+        }
+      } else {
+        partyInfo = { kind: 'valid', version };
+      }
+    }
+  }
+
+  // Сцена v4 при столе v1/v2 — след ручной правки или обрыва в обратном
+  // порядке: глав в таком столе ещё нет, поэтому продолжать нельзя.
+  if (
+    partyInfo.kind === 'valid' &&
+    partyInfo.version !== PARTY_V3_VERSION &&
+    sceneItems.some((item) => item.value.v === SCENE_TARGET_VERSION)
+  ) {
+    addError(
+      context,
+      partyRel,
+      `несогласованное состояние: party.json v${partyInfo.version}, но есть сцены v4 — сначала должен быть записан party.json v3`,
+    );
+    return;
+  }
+
+  // Локации у стола v3 и сцены старых версий: миграция умеет только главы и
+  // не встраивает сцены в `location.scenes`, поэтому продолжать нельзя —
+  // иначе `locationId`/`chapterId` разойдутся с расстановкой.
+  if (
+    partyInfo.kind === 'valid' &&
+    partyInfo.version === PARTY_V3_VERSION &&
+    partyRaw.locations.length > 0 &&
+    sceneItems.some(
+      (item) =>
+        typeof item.value.v === 'number' &&
+        Number.isInteger(item.value.v) &&
+        item.value.v >= 1 &&
+        item.value.v < SCENE_TARGET_VERSION,
+    )
+  ) {
+    addError(
+      context,
+      partyRel,
+      'несогласованное состояние: party.json v3 содержит локации, но есть сцены старых версий — миграция не встраивает сцены в локации (fail-closed)',
+    );
+    return;
+  }
+
+  const preplans = sceneItems.map((item) =>
+    preplanScene(item.value, context.nowIso),
+  );
+  const folders = orderedSceneFolders(partyRaw, sceneItems, preplans);
+
+  let chapterPlan = null;
+  if (partyInfo.kind === 'valid') {
+    if (partyInfo.version === PARTY_V3_VERSION) {
+      chapterPlan = planChaptersFromExisting(partyRaw.chapters, folders);
+    } else {
+      const draft = planChaptersFromFolders(
+        partyRaw.id,
+        folders,
+        context.nowIso,
+      );
+      if (draft.error) addError(context, partyRel, draft.error);
+      else chapterPlan = draft;
+    }
+  }
+
+  // Сначала стол: в changes он должен идти раньше своих сцен.
+  if (partyInfo.kind === 'valid') {
+    if (partyInfo.version === PARTY_V3_VERSION) {
+      addNoop(context, 'party', partyRel, PARTY_V3_VERSION);
+    } else if (chapterPlan) {
+      try {
+        const result = convertParty(partyRaw, {
+          relPath: partyRel,
+          keys: context.keys,
+          nowIso: context.nowIso,
+          chapters: chapterPlan.chapters,
+          addWarning: (rel, message) => addWarning(context, rel, message),
+        });
+        addChange(context, {
+          kind: 'party',
+          path: partyRel,
+          absPath: partyEntry.absPath,
+          data: result.data,
+          fromVersion: result.fromVersion,
+          toVersion: result.toVersion,
+          details: result.details,
+          applied: false,
+        });
+      } catch (error) {
+        addError(context, partyRel, error?.message ?? 'стол не преобразован');
+      }
+    }
+  }
+
+  for (const [index, preplan] of preplans.entries()) {
+    if (preplan.kind === 'error') {
+      addError(context, sceneItems[index].relPath, preplan.message);
+    }
+  }
+
+  for (const [index, preplan] of preplans.entries()) {
+    const item = sceneItems[index];
+    if (preplan.kind === 'noop') {
+      addNoop(context, 'scene', item.relPath, preplan.version);
+      continue;
+    }
+    if (preplan.kind === 'error') continue;
+    let chapterId;
+    if (preplan.folder !== undefined) {
+      if (!chapterPlan) {
+        // Для валидного стола ошибка лимита/коллизии уже записана на party;
+        // для отсутствующего/битого — объясняем, почему сцена не готова.
+        if (partyInfo.kind !== 'valid') {
+          addError(
+            context,
+            item.relPath,
+            'папка сцены не преобразована: party.json отсутствует или невалиден — главу некуда назначить',
+          );
+        }
+        continue;
+      }
+      const resolved = chapterPlan.byFolder.get(preplan.folder);
+      if (!resolved || resolved.error === 'missing') {
+        addError(
+          context,
+          item.relPath,
+          'для папки сцены не найдена глава в party.json v3 — миграция остановлена (fail-closed)',
+        );
+        continue;
+      }
+      if (resolved.error === 'ambiguous') {
+        addError(
+          context,
+          item.relPath,
+          'в party.json v3 несколько глав с одинаковым именем — сопоставление папки неоднозначно (fail-closed)',
+        );
+        continue;
+      }
+      chapterId = resolved.id;
+    }
+    addSceneChange(context, item, preplan, chapterId);
   }
 }
 
@@ -2951,7 +3549,8 @@ function buildReport(context, mode) {
       }
     : null;
   // Сводка по преобразованиям: сколько legacy-полей удалено, выборов развилок
-  // перенесено и записей invite/display очищено (в отчёт — только числа).
+  // перенесено, глав создано, сцен мигрировано и записей invite/display
+  // очищено (в отчёт — только числа).
   const totals = {
     legacyFieldsRemoved: 0,
     rankChoicesTransferred: 0,
@@ -2959,6 +3558,8 @@ function buildReport(context, mode) {
     displaysCleared: 0,
     invitesKept: 0,
     displaysKept: 0,
+    chaptersCreated: 0,
+    scenesMigrated: 0,
   };
   for (const change of context.changes) {
     const details = change.details ?? {};
@@ -2972,6 +3573,10 @@ function buildReport(context, mode) {
     else if (details.invite === 'kept') totals.invitesKept += 1;
     if (details.display === 'cleared') totals.displaysCleared += 1;
     else if (details.display === 'kept') totals.displaysKept += 1;
+    if (typeof details.chaptersCreated === 'number') {
+      totals.chaptersCreated += details.chaptersCreated;
+    }
+    if (change.kind === 'scene') totals.scenesMigrated += 1;
   }
   const report = {
     tool: 'data:upgrade',
@@ -3036,12 +3641,22 @@ function describeChange(change) {
     if (d.primitivesConverted > 0) {
       parts.push(`v1: примитивов преобразовано ${d.primitivesConverted}`);
     }
+    if (d.chapterId) {
+      parts.push(`папка → глава ${d.chapterId}`);
+    } else if (d.folderConverted === false) {
+      parts.push('без главы');
+    }
     parts.push(`rev ${d.revFrom} → ${d.revTo}`);
   } else if (change.kind === 'party') {
     if (d.removedFields.length > 0) {
       parts.push(`удалить поля: ${d.removedFields.join(', ')}`);
     }
-    parts.push(`invite: ${d.invite}`, `display: ${d.display}`);
+    if (d.invite !== 'untouched') {
+      parts.push(`invite: ${d.invite}`, `display: ${d.display}`);
+    }
+    if (typeof d.chaptersCreated === 'number') {
+      parts.push(`глав создано ${d.chaptersCreated}`);
+    }
     parts.push(`rev ${d.revFrom} → ${d.revTo}`);
   }
   if (d.backup) parts.push(`.bak: ${d.backup}`);
@@ -3085,6 +3700,8 @@ function renderHuman(context, mode) {
     lines.push(
       `преобразования: legacy-полей удалено ${counts.legacyFieldsRemoved}; ` +
         `rankChoices перенесено ${counts.rankChoicesTransferred}; ` +
+        `глав создано ${counts.chaptersCreated}; ` +
+        `сцен мигрировано ${counts.scenesMigrated}; ` +
         `invite очищено ${counts.invitesCleared} (сохранено ${counts.invitesKept}); ` +
         `display очищено ${counts.displaysCleared} (сохранено ${counts.displaysKept})`,
     );

@@ -52,8 +52,6 @@ export const ruScenes = {
     'У мастера есть активный экран; попросите перевыпустить ссылку.',
   'scenes.dashed': 'Пунктирная линия',
   'scenes.dashSpacing': 'Интервал пунктира (в толщинах)',
-  'scenes.folder': 'Папка',
-  'scenes.folderPlaceholder': 'Например, Глава 1',
   'scenes.sceneName': 'Название сцены',
   'scenes.visibleToPlayers': 'Показывать игрокам',
   'scenes.visibleToPlayersHint':
@@ -110,9 +108,6 @@ export const ruScenes = {
   'scenes.panelScene': 'Сцена',
   'scenes.panelInitiative': 'Ходы',
   'scenes.backToScenes': 'К сценам',
-  'scenes.galleryHint':
-    'Откройте сцену на весь экран; карандаш — редактор, кружок — показ на экране ТВ.',
-  'scenes.galleryHintViewOnly': 'Откройте сцену на весь экран.',
   'scenes.openScene': 'Открыть',
   'scenes.openSceneNamed': 'Открыть сцену «{name}»',
   'scenes.openEditor': 'Редактировать',
@@ -124,26 +119,26 @@ export const ruScenes = {
   'scenes.new': 'Новая сцена',
   'scenes.newTitle': 'Новая сцена',
   'scenes.newDescription':
-    'Назовите локацию; сетку и фон можно поменять в инспекторе.',
+    'Назовите сцену; сетку и фон можно поменять в инспекторе.',
   'scenes.namePlaceholder': 'Мост через каньон',
   'scenes.create': 'Создать',
   'scenes.creating': 'Создаём…',
-  'scenes.createTileDesc': 'Локация со своей картой',
-  'scenes.folderHint': 'Выберите существующую папку или введите новую.',
+  'scenes.createTileDesc': 'Одиночная сцена в этой главе',
   'scenes.editNamed': 'Редактировать сцену «{name}»',
   'scenes.activateNamed': 'Показать сцену «{name}» на экране',
   'scenes.activeNamed': 'Сцена «{name}» уже на экране',
   'scenes.deleteNamed': 'Удалить сцену «{name}»',
   'scenes.deleteNamedTitle': 'Удалить сцену «{name}»?',
-  'scenes.empty': 'Сцен пока нет',
-  'scenes.emptyHint': 'Создайте первую локацию стола.',
+  'scenes.empty': 'Здесь пока нет одиночных сцен',
+  'scenes.emptyHint':
+    'Создайте сцену или добавьте существующую в локацию из обзора локации.',
   'scenes.onScreen': 'На экране',
   'scenes.deleteTitle': 'Удалить сцену?',
   'scenes.deleteDesc':
     'Сцена и её токены исчезнут со стола. Отменить это нельзя.',
   'scenes.archived': 'Стол архивный: сцены только для чтения.',
   'scenes.mobileReadOnly':
-    'Редактор сцен доступен на компьютере. На телефоне сцены можно только смотреть.',
+    'Редактор сцен и локаций доступен на компьютере и планшете. На телефоне их можно только смотреть.',
   'scenes.loading': 'Загружаем сцену…',
   'scenes.loadError': 'Не удалось загрузить сцену.',
   'scenes.retry': 'Повторить',
@@ -251,4 +246,190 @@ export const ruScenes = {
   'scenes.opacityValue': '{percent}% непрозрачности',
   'scenes.panelTabs': 'Вкладки панели сцены',
   'scenes.actionLimit': 'Действие превысит лимиты сцены.',
+  'scenes.libraryHint':
+    'Главы объединяют локации и одиночные сцены. Экран стола по-прежнему показывает одну активную сцену.',
+  'scenes.chapters': 'Главы',
+  'scenes.chapterName': 'Название главы',
+  'scenes.chapterNamePlaceholder': 'Глава 1',
+  'scenes.createChapter': 'Создать главу',
+  'scenes.chapterMeta': 'Локации: {locations} · одиночные: {standalone}',
+  'scenes.chapterEmpty': 'Пусто',
+  'scenes.chapterSelect': 'Открыть главу «{name}»',
+  'scenes.chapterActions': 'Действия с главой',
+  'scenes.newChapter': 'Новая глава',
+  'scenes.newChapterTitle': 'Новая глава',
+  'scenes.newChapterDesc':
+    'Глава объединяет локации и одиночные сцены. Удалить можно только пустую главу.',
+  'scenes.renameChapter': 'Переименовать главу',
+  'scenes.renameChapterNamed': 'Переименовать главу «{name}»',
+  'scenes.deleteChapter': 'Удалить главу',
+  'scenes.deleteChapterNamed': 'Удалить главу «{name}»',
+  'scenes.deleteChapterTitle': 'Удалить главу «{name}»?',
+  'scenes.deleteChapterDesc':
+    'Пустая глава будет удалена. Локации и сцены не затрагиваются.',
+  'scenes.deleteChapterNotEmpty':
+    'Удалить можно только пустую главу: сначала перенесите или удалите её локации и одиночные сцены.',
+  'scenes.chapterOrderUp': 'Поднять главу',
+  'scenes.chapterOrderDown': 'Опустить главу',
+  'scenes.noChaptersTitle': 'Глав пока нет',
+  'scenes.noChaptersDesc':
+    'Создайте главу, чтобы объединить локации и одиночные сцены. Сцены без главы остаются видны ниже.',
+  'scenes.locations': 'Локации',
+  'scenes.newLocation': 'Новая локация',
+  'scenes.newLocationDesc': 'Соберите одну карту из нескольких сцен',
+  'scenes.newLocationTitle': 'Новая локация',
+  'scenes.newLocationInChapter': 'Новая локация в главе «{chapter}»',
+  'scenes.newLocationChapterRequired':
+    'Сначала создайте главу: локация всегда принадлежит главе.',
+  'scenes.editLocation': 'Редактировать локацию',
+  'scenes.editLocationNamed': 'Редактировать локацию «{name}»',
+  'scenes.locationName': 'Название локации',
+  'scenes.locationNamePlaceholder': 'Затопленный склеп',
+  'scenes.locationGridHint':
+    'Все сцены локации используют общий размер клетки и фон. Размеры сцен могут различаться.',
+  'scenes.locationMeta': 'Сцен: {scenes} · {cols}×{rows} клеток',
+  'scenes.openLocation': 'Открыть локацию',
+  'scenes.openLocationNamed': 'Открыть локацию «{name}»',
+  'scenes.locationActions': 'Действия с локацией',
+  'scenes.locationOrderUp': 'Поднять локацию',
+  'scenes.locationOrderDown': 'Опустить локацию',
+  'scenes.locationEmpty': 'В локации пока нет сцен',
+  'scenes.locationEmptyHint':
+    'Добавьте сцены из этой главы или создайте новую сцену в локации.',
+  'scenes.locationScenesLimit': 'В локации может быть не больше {limit} сцен.',
+  'scenes.locationsLimit': 'Достигнут лимит локаций ({limit})',
+  'scenes.chaptersLimit': 'Достигнут лимит глав ({limit})',
+  'scenes.standaloneScenes': 'Одиночные сцены',
+  'scenes.noChapter': 'Без главы',
+  'scenes.noChapterHint':
+    'Сцены без главы и локации — например, после миграции. Перенесите их в главу, чтобы упорядочить.',
+  'scenes.moveScene': 'Переместить сцену…',
+  'scenes.moveSceneNamed': 'Переместить сцену «{name}»…',
+  'scenes.moveSceneTitle': 'Переместить сцену «{name}»',
+  'scenes.moveSceneDesc':
+    'Сцена может быть одиночной в главе или стоять в одной из её локаций.',
+  'scenes.moveToLocation': 'Локации главы «{chapter}»',
+  'scenes.moveTargetChapter': 'Одиночная в главе «{chapter}»',
+  'scenes.moveTargetChapterHint': 'Сцена станет одиночной в главе.',
+  'scenes.moveNoChapterTarget': 'Без главы',
+  'scenes.moveNoChapterHint': 'Сцена перейдёт в раздел «Без главы».',
+  'scenes.moveTargetLocationHint': 'Сцена встанет на карту локации.',
+  'scenes.moveCurrent': 'Текущее',
+  'scenes.moveCurrentLocation': 'Текущая локация',
+  'scenes.moveNoLocations': 'В этой главе пока нет локаций.',
+  'scenes.moveAssignChapterFirst':
+    'Сначала назначьте сцену главе, чтобы добавить её в локацию.',
+  'scenes.moveHere': 'Перенести сюда',
+  'scenes.makeStandalone': 'Сделать одиночной',
+  'scenes.moveToTargetNamed': 'Переместить сцену в «{name}»',
+  'scenes.moveToLocationNamed': 'Переместить сцену в локацию «{name}»',
+  'scenes.moveToChapterNamed': 'Сделать сцену одиночной в главе «{name}»',
+  'scenes.moveConfirm': 'Переместить сцену',
+  'scenes.moveResetLocationTitle': 'Переместить сцену в «{location}»?',
+  'scenes.moveResetLocationDesc':
+    'Сейчас сцена стоит в «{from}». В новой локации её позиция сбросится в 0,0.',
+  'scenes.moveResetStandaloneTitle': 'Убрать сцену из «{location}»?',
+  'scenes.moveResetStandaloneDesc':
+    'Сцена станет одиночной в главе «{chapter}»; её позиция в локации будет потеряна.',
+  'scenes.moveResetNoChapterDesc':
+    'Сцена останется без главы; её позиция в «{location}» будет потеряна.',
+  'scenes.moveTargetOccupied':
+    'Клетка 0,0 в «{location}» занята сценой «{scene}». Сначала освободите её.',
+  'scenes.mismatchGrid':
+    'Сетка не совпадает: у сцены {sceneGrid}, у локации {locationGrid}.',
+  'scenes.mismatchBackground':
+    'Фон не совпадает: у сцены «{sceneBackground}», у локации «{locationBackground}».',
+  'scenes.mismatchBlocked':
+    'Измените сетку и фон сцены в редакторе или подстройте её под локацию.',
+  'scenes.mismatchInLocation':
+    'Сцена стоит в «{location}». Сначала уберите её из этой локации, затем подстройте сетку и фон.',
+  'scenes.matchLocation': 'Подстроить под локацию',
+  'scenes.matchLocationHint':
+    'Сцена получит сетку и фон локации и встанет в свободную клетку.',
+  'scenes.show': 'Показать',
+  'scenes.showNamed': 'Показать сцену «{name}» на экране стола',
+  'scenes.onTv': 'На ТВ',
+  'scenes.onTvNamed': 'На ТВ: {name}',
+  'scenes.onTvScene': 'На ТВ · {name}',
+  'scenes.notOnTv': 'Не на ТВ',
+  'scenes.editLayout': 'Расставить сцены',
+  'scenes.finishLayout': 'Завершить расстановку',
+  'scenes.layoutHint':
+    'Перетаскивайте сцены по клеткам или используйте стрелки. Позиции сохраняются сразу; сцены не могут перекрываться.',
+  'scenes.mapLabel': 'Карта локации «{name}»',
+  'scenes.mapTileLabel': 'Сцена «{name}» в клетке {x},{y}',
+  'scenes.mapTileOnTv': 'Сцена «{name}» в клетке {x},{y}, на ТВ',
+  'scenes.mapShowHint': 'Нажмите на сцену, чтобы показать её на экране стола',
+  'scenes.scenePosition': 'x: {x} · y: {y}',
+  'scenes.positionXFor': 'Позиция X сцены «{name}»',
+  'scenes.positionYFor': 'Позиция Y сцены «{name}»',
+  'scenes.positionInvalid': 'Введите целое число клеток: 0 или больше.',
+  'scenes.positionOverlap':
+    'Клетка {x},{y} занята сценой «{name}». Выберите свободную клетку.',
+  'scenes.locationScenes': 'Сцены в локации',
+  'scenes.addScene': 'Добавить сцену',
+  'scenes.addSceneTitle': 'Добавить сцену в «{location}»',
+  'scenes.addSceneDesc':
+    'Одиночные сцены главы «{chapter}» и сцены из других локаций этой главы.',
+  'scenes.addSceneStandalone': 'Одиночные в главе «{chapter}»',
+  'scenes.addSceneFromLocation': 'Из локации «{location}»',
+  'scenes.addSceneNone':
+    'Добавлять нечего: создайте новую сцену в локации или сначала сделайте сцену одиночной в главе.',
+  'scenes.addSceneNamed': 'Добавить сцену «{name}» в локацию',
+  'scenes.addSceneMoveNamed': 'Перенести сцену «{name}» сюда',
+  'scenes.matchSceneNamed': 'Подстроить сцену «{name}» под локацию',
+  'scenes.addSceneAction': 'Добавить',
+  'scenes.addSceneMoveAction': 'Перенести сюда',
+  'scenes.addSceneMoveTitle': 'Перенести сцену из «{location}»?',
+  'scenes.addSceneMoveDesc':
+    'Сцена переедет в «{target}». Её позиция в «{location}» будет потеряна и сбросится в 0,0.',
+  'scenes.addSceneLimit': 'В локации уже {limit} сцен — достигнут лимит.',
+  'scenes.tableScreenNoteTitle': 'Экран стола',
+  'scenes.tableScreenNote':
+    'Карта локации — для мастера. Экран стола показывает только активную сцену.',
+  'scenes.locationDialogTitleEdit': 'Настройки локации',
+  'scenes.locationSettingsDesc':
+    'Локация задаёт общие сетку и фон. Их изменение может обновить все размещённые сцены.',
+  'scenes.applyToScenesTitle':
+    'Применить новые сетку и фон к сценам ({count})?',
+  'scenes.applyToScenesDesc':
+    'Все сцены локации «{location}» получат новый размер клетки и фон. Карты и объекты сохранятся; версии сцен вырастут.',
+  'scenes.applyToScenesConfirm': 'Применить к сценам',
+  'scenes.applyToScenesHint': 'Будут обновлены размещённые сцены: {count}.',
+  'scenes.locationOwnsGrid':
+    'Сетка и фон принадлежат локации «{name}». Измените их в настройках локации.',
+  'scenes.deleteLocation': 'Удалить локацию',
+  'scenes.deleteLocationNamed': 'Удалить локацию «{name}»',
+  'scenes.deleteLocationTitle': 'Удалить локацию «{name}»?',
+  'scenes.deleteLocationDesc':
+    'Сцены сохранятся: {count} станут одиночными в главе «{chapter}». Удалится только карта локации.',
+  'scenes.deleteLocationEmptyDesc':
+    'Пустая локация будет удалена. Сцены не затрагиваются.',
+  'scenes.locationSave': 'Сохранить локацию',
+  'scenes.locationCreate': 'Создать локацию',
+  'scenes.layoutErrorOverlap':
+    'Сцены перекрываются. Выберите свободную клетку.',
+  'scenes.layoutErrorGrid':
+    'Сетка сцены не совпадает с сеткой локации. Сначала обновите сцену или локацию.',
+  'scenes.layoutErrorBackground':
+    'Фон сцены не совпадает с фоном локации. Сначала обновите сцену или локацию.',
+  'scenes.layoutErrorLocationLimit':
+    'В локации не может быть больше {limit} сцен.',
+  'scenes.layoutErrorLocationsLimit': 'Достигнут лимит стола: {limit} локаций.',
+  'scenes.layoutErrorChaptersLimit': 'Достигнут лимит стола: {limit} глав.',
+  'scenes.layoutErrorScenesLimit': 'Достигнут лимит стола: {limit} сцен.',
+  'scenes.layoutErrorChapterNotEmpty':
+    'Глава не пуста: сначала перенесите или удалите её локации и одиночные сцены.',
+  'scenes.layoutErrorRevMismatch':
+    'Раскладка изменилась в другом окне. Список обновлён — повторите действие.',
+  'scenes.layoutErrorBroken':
+    'Раскладка стола повреждена. Обновите страницу или обратитесь к администратору.',
+  'scenes.layoutErrorNotFound':
+    'Элемент не найден: возможно, его удалили в другом окне. Список обновлён.',
+  'scenes.layoutErrorName': 'Введите название не длиннее {limit} символов.',
+  'scenes.layoutErrorGeneric':
+    'Не удалось сохранить изменения. Повторите попытку.',
+  'scenes.newInChapterDesc': 'Сцена войдёт в главу «{chapter}» как одиночная.',
+  'scenes.newInLocationDesc':
+    'Сцена войдёт в локацию «{location}» и унаследует её сетку и фон. После сохранения её можно поставить на карту.',
 } satisfies Record<string, string>;

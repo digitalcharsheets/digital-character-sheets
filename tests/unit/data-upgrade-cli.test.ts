@@ -277,6 +277,8 @@ describe('apply и отчёт', () => {
       displaysKept: 1,
       invitesCleared: 0,
       displaysCleared: 0,
+      chaptersCreated: 1,
+      scenesMigrated: 1,
     });
 
     const afterApply = snapshotTree(workspace.dataDir);

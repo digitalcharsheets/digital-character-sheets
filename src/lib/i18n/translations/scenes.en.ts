@@ -52,8 +52,6 @@ export const enScenes = {
     'The GM has an active screen; ask them to reissue the link.',
   'scenes.dashed': 'Dashed line',
   'scenes.dashSpacing': 'Dash spacing (line widths)',
-  'scenes.folder': 'Folder',
-  'scenes.folderPlaceholder': 'e.g. Chapter 1',
   'scenes.sceneName': 'Scene name',
   'scenes.visibleToPlayers': 'Show to players',
   'scenes.visibleToPlayersHint':
@@ -110,9 +108,6 @@ export const enScenes = {
   'scenes.panelScene': 'Scene',
   'scenes.panelInitiative': 'Turns',
   'scenes.backToScenes': 'Back to scenes',
-  'scenes.galleryHint':
-    'Open a scene full screen; the pencil edits it, the circle puts it on the table screen.',
-  'scenes.galleryHintViewOnly': 'Open a scene full screen.',
   'scenes.openScene': 'Open',
   'scenes.openSceneNamed': 'Open scene “{name}”',
   'scenes.openEditor': 'Edit',
@@ -124,26 +119,26 @@ export const enScenes = {
   'scenes.new': 'New scene',
   'scenes.newTitle': 'New scene',
   'scenes.newDescription':
-    'Name the location; the grid and the background can be changed in the inspector.',
+    'Name the scene; the grid and the background can be changed in the inspector.',
   'scenes.namePlaceholder': 'Bridge over the canyon',
   'scenes.create': 'Create',
   'scenes.creating': 'Creating…',
-  'scenes.createTileDesc': 'A location with its own map',
-  'scenes.folderHint': 'Pick an existing folder or type a new one.',
+  'scenes.createTileDesc': 'A standalone scene in this chapter',
   'scenes.editNamed': 'Edit scene “{name}”',
   'scenes.activateNamed': 'Show scene “{name}” on the table screen',
   'scenes.activeNamed': 'Scene “{name}” is already on the table screen',
   'scenes.deleteNamed': 'Delete scene “{name}”',
   'scenes.deleteNamedTitle': 'Delete the scene “{name}”?',
-  'scenes.empty': 'No scenes yet',
-  'scenes.emptyHint': 'Create the first location of the table.',
+  'scenes.empty': 'No standalone scenes here yet',
+  'scenes.emptyHint':
+    'Create a scene or add an existing one to a location from the location overview.',
   'scenes.onScreen': 'On screen',
   'scenes.deleteTitle': 'Delete the scene?',
   'scenes.deleteDesc':
     'The scene and its tokens are removed from the table. This cannot be undone.',
   'scenes.archived': 'The table is archived: scenes are read-only.',
   'scenes.mobileReadOnly':
-    'The scene editor is available on desktop. On a phone you can only view scenes.',
+    'Editing scenes and locations is available on desktop and tablet. On a phone you can only view them.',
   'scenes.loading': 'Loading the scene…',
   'scenes.loadError': 'Could not load the scene.',
   'scenes.retry': 'Retry',
@@ -250,4 +245,194 @@ export const enScenes = {
   'scenes.opacityValue': '{percent}% opacity',
   'scenes.panelTabs': 'Scene panel tabs',
   'scenes.actionLimit': 'The action would exceed the scene limits.',
+  'scenes.libraryHint':
+    'Chapters hold locations and standalone scenes. The table screen still shows one active scene.',
+  'scenes.chapters': 'Chapters',
+  'scenes.chapterName': 'Chapter name',
+  'scenes.chapterNamePlaceholder': 'Chapter 1',
+  'scenes.createChapter': 'Create chapter',
+  'scenes.chapterMeta': 'Locations: {locations} · standalone: {standalone}',
+  'scenes.chapterEmpty': 'Empty',
+  'scenes.chapterSelect': 'Show chapter “{name}”',
+  'scenes.chapterActions': 'Chapter actions',
+  'scenes.newChapter': 'New chapter',
+  'scenes.newChapterTitle': 'New chapter',
+  'scenes.newChapterDesc':
+    'A chapter groups locations and standalone scenes. Only an empty chapter can be deleted.',
+  'scenes.renameChapter': 'Rename chapter',
+  'scenes.renameChapterNamed': 'Rename chapter “{name}”',
+  'scenes.deleteChapter': 'Delete chapter',
+  'scenes.deleteChapterNamed': 'Delete chapter “{name}”',
+  'scenes.deleteChapterTitle': 'Delete the chapter “{name}”?',
+  'scenes.deleteChapterDesc':
+    'The empty chapter will be removed. Locations and scenes are not affected.',
+  'scenes.deleteChapterNotEmpty':
+    'Only an empty chapter can be deleted: move or delete its locations and standalone scenes first.',
+  'scenes.chapterOrderUp': 'Move chapter up',
+  'scenes.chapterOrderDown': 'Move chapter down',
+  'scenes.noChaptersTitle': 'No chapters yet',
+  'scenes.noChaptersDesc':
+    'Create a chapter to group locations and standalone scenes. Scenes without a chapter stay visible below.',
+  'scenes.locations': 'Locations',
+  'scenes.newLocation': 'New location',
+  'scenes.newLocationDesc': 'Compose one map from several scenes',
+  'scenes.newLocationTitle': 'New location',
+  'scenes.newLocationInChapter': 'New location in “{chapter}”',
+  'scenes.newLocationChapterRequired':
+    'Create a chapter first: a location always belongs to a chapter.',
+  'scenes.editLocation': 'Edit location',
+  'scenes.editLocationNamed': 'Edit location “{name}”',
+  'scenes.locationName': 'Location name',
+  'scenes.locationNamePlaceholder': 'Flooded crypt',
+  'scenes.locationGridHint':
+    'All scenes in the location share the cell size and background. Scene sizes may differ.',
+  'scenes.locationMeta': 'Scenes: {scenes} · {cols}×{rows} cells',
+  'scenes.openLocation': 'Open location',
+  'scenes.openLocationNamed': 'Open location “{name}”',
+  'scenes.locationActions': 'Location actions',
+  'scenes.locationOrderUp': 'Move location up',
+  'scenes.locationOrderDown': 'Move location down',
+  'scenes.locationEmpty': 'No scenes in this location yet',
+  'scenes.locationEmptyHint':
+    'Add scenes from this chapter or create a new scene in the location.',
+  'scenes.locationScenesLimit': 'A location holds at most {limit} scenes.',
+  'scenes.locationsLimit': 'Location limit reached ({limit})',
+  'scenes.chaptersLimit': 'Chapter limit reached ({limit})',
+  'scenes.standaloneScenes': 'Standalone scenes',
+  'scenes.noChapter': 'No chapter',
+  'scenes.noChapterHint':
+    'Scenes without a chapter or location — for example, after migration. Move them into a chapter to organise them.',
+  'scenes.moveScene': 'Move scene…',
+  'scenes.moveSceneNamed': 'Move scene “{name}”…',
+  'scenes.moveSceneTitle': 'Move scene “{name}”',
+  'scenes.moveSceneDesc':
+    'A scene can be standalone in a chapter or placed in one of its locations.',
+  'scenes.moveToLocation': 'Locations in “{chapter}”',
+  'scenes.moveTargetChapter': 'Standalone in “{chapter}”',
+  'scenes.moveTargetChapterHint':
+    'The scene becomes standalone in the chapter.',
+  'scenes.moveNoChapterTarget': 'No chapter',
+  'scenes.moveNoChapterHint': 'The scene moves to the “No chapter” section.',
+  'scenes.moveTargetLocationHint': 'The scene is placed on the location map.',
+  'scenes.moveCurrent': 'Current',
+  'scenes.moveCurrentLocation': 'Current location',
+  'scenes.moveNoLocations': 'This chapter has no locations yet.',
+  'scenes.moveAssignChapterFirst':
+    'Assign the scene to a chapter first to add it to a location.',
+  'scenes.moveHere': 'Move here',
+  'scenes.makeStandalone': 'Make standalone',
+  'scenes.moveToTargetNamed': 'Move scene to “{name}”',
+  'scenes.moveToLocationNamed': 'Move scene to location “{name}”',
+  'scenes.moveToChapterNamed': 'Make the scene standalone in “{name}”',
+  'scenes.moveConfirm': 'Move scene',
+  'scenes.moveResetLocationTitle': 'Move scene to “{location}”?',
+  'scenes.moveResetLocationDesc':
+    'The scene currently stands in “{from}”. Its position resets to 0,0 in the new location.',
+  'scenes.moveResetStandaloneTitle': 'Move scene out of “{location}”?',
+  'scenes.moveResetStandaloneDesc':
+    'The scene becomes standalone in “{chapter}”; its position in the location will be lost.',
+  'scenes.moveResetNoChapterDesc':
+    'The scene becomes unassigned; its position in “{location}” will be lost.',
+  'scenes.moveTargetOccupied':
+    'Cell 0,0 in “{location}” is occupied by “{scene}”. Free the cell first.',
+  'scenes.mismatchGrid':
+    'Grid differs: the scene uses {sceneGrid}, the location uses {locationGrid}.',
+  'scenes.mismatchBackground':
+    'Background differs: the scene uses “{sceneBackground}”, the location uses “{locationBackground}”.',
+  'scenes.mismatchBlocked':
+    'Change the scene’s grid and background in its editor, or match it to the location.',
+  'scenes.mismatchInLocation':
+    'The scene sits in “{location}”. Move it out of that location first, then match its grid and background.',
+  'scenes.matchLocation': 'Match location',
+  'scenes.matchLocationHint':
+    'The scene takes the location’s grid and background and is placed in a free cell.',
+  'scenes.show': 'Show',
+  'scenes.showNamed': 'Show scene “{name}” on the table screen',
+  'scenes.onTv': 'On TV',
+  'scenes.onTvNamed': 'On TV: {name}',
+  'scenes.onTvScene': 'On TV · {name}',
+  'scenes.notOnTv': 'Not on TV',
+  'scenes.editLayout': 'Edit layout',
+  'scenes.finishLayout': 'Finish layout',
+  'scenes.layoutHint':
+    'Drag scenes by cells or use the arrow keys. Positions are saved automatically; scenes cannot overlap.',
+  'scenes.mapLabel': 'Map of “{name}”',
+  'scenes.mapTileLabel': 'Scene “{name}” at {x},{y}',
+  'scenes.mapTileOnTv': 'Scene “{name}” at {x},{y}, on TV',
+  'scenes.mapShowHint': 'Click a scene to show it on the table screen',
+  'scenes.scenePosition': 'x {x} · y {y}',
+  'scenes.positionXFor': 'X position of “{name}”',
+  'scenes.positionYFor': 'Y position of “{name}”',
+  'scenes.positionInvalid': 'Enter a whole number of cells: 0 or more.',
+  'scenes.positionOverlap':
+    'Cell {x},{y} is occupied by “{name}”. Choose a free cell.',
+  'scenes.locationScenes': 'Scenes in this location',
+  'scenes.addScene': 'Add scene',
+  'scenes.addSceneTitle': 'Add scene to “{location}”',
+  'scenes.addSceneDesc':
+    'Standalone scenes from “{chapter}” and scenes from other locations of the chapter.',
+  'scenes.addSceneStandalone': 'Standalone in “{chapter}”',
+  'scenes.addSceneFromLocation': 'From “{location}”',
+  'scenes.addSceneNone':
+    'Nothing to add: create a new scene in this location or make a scene standalone in the chapter first.',
+  'scenes.addSceneNamed': 'Add scene “{name}” to the location',
+  'scenes.addSceneMoveNamed': 'Move scene “{name}” here',
+  'scenes.matchSceneNamed': 'Match scene “{name}” to the location',
+  'scenes.addSceneAction': 'Add',
+  'scenes.addSceneMoveAction': 'Move here',
+  'scenes.addSceneMoveTitle': 'Move the scene from “{location}”?',
+  'scenes.addSceneMoveDesc':
+    'The scene moves to “{target}”. Its position in “{location}” is lost and resets to 0,0.',
+  'scenes.addSceneLimit':
+    'The location already has {limit} scenes — the limit.',
+  'scenes.tableScreenNoteTitle': 'Table screen',
+  'scenes.tableScreenNote':
+    'The location map is for the GM. The table screen shows only the active scene.',
+  'scenes.locationDialogTitleEdit': 'Location settings',
+  'scenes.locationSettingsDesc':
+    'The location owns the shared grid and background. Changing them can update all placed scenes.',
+  'scenes.applyToScenesTitle':
+    'Apply the new grid and background to {count} scenes?',
+  'scenes.applyToScenesDesc':
+    'All scenes in “{location}” get the new cell size and background. Their maps and objects stay; scene versions will increase.',
+  'scenes.applyToScenesConfirm': 'Apply to scenes',
+  'scenes.applyToScenesHint': 'Placed scenes will be updated: {count}.',
+  'scenes.locationOwnsGrid':
+    'The grid and background belong to the location “{name}”. Change them in the location settings.',
+  'scenes.deleteLocation': 'Delete location',
+  'scenes.deleteLocationNamed': 'Delete location “{name}”',
+  'scenes.deleteLocationTitle': 'Delete the location “{name}”?',
+  'scenes.deleteLocationDesc':
+    'Scenes are kept: {count} will become standalone in “{chapter}”. Only the location map is removed.',
+  'scenes.deleteLocationEmptyDesc':
+    'The empty location will be removed. Scenes are not affected.',
+  'scenes.locationSave': 'Save location',
+  'scenes.locationCreate': 'Create location',
+  'scenes.layoutErrorOverlap': 'The scenes overlap. Choose a free cell.',
+  'scenes.layoutErrorGrid':
+    'The scene’s grid does not match the location’s. Update the scene or the location first.',
+  'scenes.layoutErrorBackground':
+    'The scene’s background does not match the location’s. Update the scene or the location first.',
+  'scenes.layoutErrorLocationLimit':
+    'The location cannot hold more than {limit} scenes.',
+  'scenes.layoutErrorLocationsLimit':
+    'The table has reached its limit of {limit} locations.',
+  'scenes.layoutErrorChaptersLimit':
+    'The table has reached its limit of {limit} chapters.',
+  'scenes.layoutErrorScenesLimit':
+    'The table has reached its limit of {limit} scenes.',
+  'scenes.layoutErrorChapterNotEmpty':
+    'The chapter is not empty: move or delete its locations and standalone scenes first.',
+  'scenes.layoutErrorRevMismatch':
+    'The layout changed in another window. The list has been refreshed — try again.',
+  'scenes.layoutErrorBroken':
+    'The table layout is inconsistent. Reload the page or contact the administrator.',
+  'scenes.layoutErrorNotFound':
+    'The item was not found: it may have been deleted in another window. The list has been refreshed.',
+  'scenes.layoutErrorName': 'Enter a name up to {limit} characters.',
+  'scenes.layoutErrorGeneric': 'Could not save the changes. Try again.',
+  'scenes.newInChapterDesc':
+    'The scene joins “{chapter}” as a standalone scene.',
+  'scenes.newInLocationDesc':
+    'The scene joins “{location}” and inherits its grid and background. You can place it on the map after saving.',
 } satisfies Record<string, string>;

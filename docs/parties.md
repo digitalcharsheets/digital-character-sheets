@@ -46,24 +46,44 @@ The dashboard, `/tables`, `/tables/[id]` and `/settings` use the standard conten
 width; the creation wizard uses the wide column and the join confirmation the
 auth column ([architecture.md](architecture.md#page-shell-and-widths)).
 
-For the GM the table’s **Scenes** tab is a single dashboard-style **gallery**:
-one card per scene with a server-sanitized SVG preview (the same renderer as the
-editor), folder, shape and token counts, and an “on screen” badge. The GM card
-carries a pencil (opens the full-screen editor), a circular activation control
-(puts the scene on the table screen; the active scene shows a pulsing green
-indicator and the control is disabled), and **Open** plus a delete action with
-confirmation. Dragging a card by its handle reorders the scene and moves it
-between folders. A **New scene** tile at the end opens a dialog with a name and
-a folder — an existing one from the datalist or a new one typed in — matching
-the create tiles on the dashboard. A player’s read-only Scenes tab uses the
-same gallery: the same previews, folders, counts and “on screen” badge, and a
-card opens the same full-screen viewer, but with no pencil, activation, delete,
-create or drag controls. The counts and the badge come from
-`/scenes/visible`, which counts visible objects only and reports the active
-scene id only while that scene is opened to players. Both the list and the
-opened scene are polled every 4 s with the visibility pause used by the rest of
-the table, so a scene the GM opens or hides during a game appears without a
-reload; a failed list shows a retry button.
+For the GM the table’s **Scenes** tab is a **library** built around chapters and
+locations. The left panel lists chapters in their manual order (drag and drop,
+or the up/down actions in the chapter menu); the selected chapter shows its
+locations as cards with a mosaic preview, and its standalone scenes as scene
+cards. Scenes without a chapter or location (for example, scenes that had no
+folder before the upgrade) appear under **No chapter**, so migration data stays
+reachable. A location card opens the **location overview**: its scenes are drawn
+as previews at integer `x`/`y` cells on the shared grid, the active scene is
+outlined and marked `ON TV`, and **Show** (or a click) makes a scene active on
+the existing table display. The overview has a «Lay out scenes» mode: drag
+with cell snapping, arrow keys on a tile, or the X/Y fields; overlaps are
+blocked before the request and the server repeats the check. Tokens, HP and
+initiative stay in the editor and active scene and are not drawn in the
+overview (D15). On a phone the library and overview are read-only; a tablet and
+desktop can edit.
+
+The GM can create, rename, reorder and delete chapters and locations; a chapter
+can be deleted only when it is empty, and deleting a location keeps its scenes,
+turning them into standalone scenes of that chapter. A scene can be created in
+the selected chapter, added to a location from the same chapter, moved between
+chapters/locations or left without a parent; moving into another location
+resets its position to `0,0` after confirmation. A standalone scene whose grid
+or background differs from the target location can be matched explicitly; a
+scene already in a location does not expose shared grid/background fields in
+the editor (the location owns them). Errors and limits are shown in place:
+overlap names the blocking scene and cell, grid/background conflicts explain
+which location owns the values, and the 50/30/20/200 limits are explained.
+A **New scene** tile opens the name dialog; a scene created inside a location
+inherits its shared grid/background and takes a free cell. The player’s
+read-only Scenes tab remains a flat gallery: the same previews, visible-object
+counts and “on screen” badge, and a card opens the same full-screen viewer, but
+with no pencil, activation, delete, create, layout or drag controls. The
+counts and the badge come from `/scenes/visible`, which counts visible objects
+only and reports the active scene id only while that scene is opened to
+players. Both the list and the opened scene are polled every 4 s with the
+visibility pause used by the rest of the table, so a scene the GM opens or
+hides during a game appears without a reload; a failed list shows a retry
+button.
 
 The read-only viewer zooms with the mouse wheel as well as the `−`/`+`/fit
 controls, and the GM can jump straight into the editor from its header. The
@@ -72,8 +92,9 @@ becomes a slide-over opened from the header, and the editor’s controls get 40 
 touch targets; a phone still only gets the gallery and the read-only viewer.
 The editor header carries the save state, undo/redo, Save and Done, and the
 right panel has three tabs:
-**Properties** (the selected shape or token), **Scene** (name, folder, grid,
-background, player visibility and the display link) and **Turns**
+**Properties** (the selected shape or token), **Scene** (name, grid, background,
+player visibility and the display link; shared grid/background of a scene in a
+location is read-only and owned by the location) and **Turns**
 (initiative). Closing the editor via Done or `Esc` saves a dirty draft first
 (conflict/error keeps the editor open) and returns to the gallery. Phone and
 archived tables stay read-only.
@@ -103,7 +124,7 @@ Save button / `Ctrl+S` plus a 60-second safety autosave and a conflict dialog on
 `409`; a scene edit never moves the party `rev`. Unsaved edits are kept when the
 GM switches scenes (a save/discard dialog appears) or leaves the Scenes tab (the
 draft is restored from `sessionStorage` when the same scene revision is opened
-again), and clearing the folder field saves an explicit empty folder. Each scene has a
+again). Each scene has a
 `visibleToPlayers` switch (default off): players get a read-only Scenes gallery
 of only the scenes the GM opened, with hidden tokens and `showHp: false`
 vitals filtered by the server. Negative HP is preserved rather than clamped:
@@ -409,13 +430,16 @@ persisted inside the table (`scenes.ts`), while the scene engine itself is the
 separate `@/lib/scene` system; the table keeps the route wrapper, the active
 scene service and the player/read adapters.
 
-Client data for the Scenes tab is one module,
-[`src/components/scene/scene-client.ts`](../src/components/scene/scene-client.ts):
-list, one scene, gallery preview, roster, create, folder `PATCH` with
-`If-Match`, order, delete and active scene. The editor and the gallery do not
-call the API themselves; they use that client through `use-scene-data`,
-`use-scene-save` and the editor controller. `DisplayLinkBox` stays here: the
-link is table settings, not part of the public screen.
+Client data for the Scenes tab is split by ownership:
+[`scene-client.ts`](../src/components/scene/scene-client.ts) covers the scene
+side (list with chapters/locations, one scene, gallery preview, roster, create,
+scene `PATCH` with `If-Match`, order, delete, active scene), while
+`components/parties/layout-client.ts` covers chapters, locations and placement
+with `If-Match: <scenesRev>` and maps server reasons/codes to i18n keys. The
+editor, library and overview do not call the API themselves; they use these
+clients through `use-scene-data`, the scene controller, `use-scene-library` and
+the placement actions. `DisplayLinkBox` stays here: the link is table settings,
+not part of the public screen.
 
 ## Related
 

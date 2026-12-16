@@ -1160,7 +1160,7 @@ const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const HOST_PARTY_PROJECTS = new Set(['desktop', 'mobile', 'tablet']);
 
 function seedId(
-  prefix: 'p' | 'm' | 'g' | 's' | 'n' | 'sc' | 'sp' | 'tk',
+  prefix: 'p' | 'm' | 'g' | 's' | 'n' | 'sc' | 'sp' | 'tk' | 'ch' | 'loc',
   value: number,
 ): string {
   let body = '';
@@ -1500,7 +1500,7 @@ function seedPartyFixtures(
     partyFiles(
       dataDir,
       {
-        v: 2,
+        v: 3,
         id: gmPartyId,
         name: 'The Glass Canyon',
         description: '',
@@ -1510,6 +1510,8 @@ function seedPartyFixtures(
         updatedAt: daysAgoIso(0, 1),
         rev: 2,
         grantsRev: 2,
+        chapters: [],
+        locations: [],
         members: [
           member(
             gmMemberId,
@@ -1611,7 +1613,7 @@ function seedPartyFixtures(
     partyFiles(
       dataDir,
       {
-        v: 2,
+        v: 3,
         id: playerPartyId,
         name: 'The Sunken Cathedral',
         description: '',
@@ -1621,6 +1623,8 @@ function seedPartyFixtures(
         updatedAt: daysAgoIso(0, 2),
         rev: 2,
         grantsRev: 2,
+        chapters: [],
+        locations: [],
         members: [
           member(gmOwnerMemberId, gmOwnerUid, 'gm', 'Vlad K.', daysAgoIso(50)),
           member(
@@ -1676,7 +1680,7 @@ function seedPartyFixtures(
     partyFiles(
       dataDir,
       {
-        v: 2,
+        v: 3,
         id: archivedGmPartyId,
         name: 'The Hollow Crown',
         description: '',
@@ -1686,6 +1690,8 @@ function seedPartyFixtures(
         updatedAt: daysAgoIso(12),
         rev: 3,
         grantsRev: 2,
+        chapters: [],
+        locations: [],
         archivedAt: daysAgoIso(12),
         archivedBy: worker.user.uid,
         members: [
@@ -1721,7 +1727,7 @@ function seedPartyFixtures(
     partyFiles(
       dataDir,
       {
-        v: 2,
+        v: 3,
         id: archivedPlayerPartyId,
         name: 'Tomb of Annihilation',
         description: '',
@@ -1731,6 +1737,8 @@ function seedPartyFixtures(
         updatedAt: daysAgoIso(21),
         rev: 2,
         grantsRev: 2,
+        chapters: [],
+        locations: [],
         archivedAt: daysAgoIso(21),
         archivedBy: gmOwnerUid,
         members: [
@@ -1788,8 +1796,14 @@ const DISPLAY_GM_MEMBER = seedId('m', 9001);
 const DISPLAY_PLAYER_MEMBER = seedId('m', 9002);
 const DISPLAY_PC_CHARACTER = 'visualdisplaypc';
 const DISPLAY_NPC_CHARACTER = 'visualdisplaynpc';
+const DISPLAY_CHAPTER_ID = seedId('ch', 9001);
+const DISPLAY_CHAPTER_TWO_ID = seedId('ch', 9002);
+const DISPLAY_LOCATION_ID = seedId('loc', 9001);
 const DISPLAY_SCENE_ID = seedId('sc', 9001);
 const DISPLAY_SCENE_TWO_ID = seedId('sc', 9002);
+const DISPLAY_LOCATION_HALL_ID = seedId('sc', 9003);
+const DISPLAY_LOCATION_CORRIDOR_ID = seedId('sc', 9004);
+const DISPLAY_LOCATION_EAST_ID = seedId('sc', 9005);
 const DISPLAY_TOKEN_PC = seedId('tk', 9001);
 const DISPLAY_TOKEN_ENEMY = seedId('tk', 9002);
 const DISPLAY_TOKEN_ENEMY_TWO = seedId('tk', 9003);
@@ -1882,7 +1896,7 @@ async function seedDisplayFixtures(
   partyFiles(
     dataDir,
     {
-      v: 2,
+      v: 3,
       id: DISPLAY_PARTY_ID,
       name: 'The Glass Canyon',
       description: '',
@@ -1892,7 +1906,47 @@ async function seedDisplayFixtures(
       updatedAt: daysAgoIso(0, 1),
       rev: 2,
       grantsRev: 2,
-      scenesRev: 3,
+      scenesRev: 9,
+      chapters: [
+        {
+          id: DISPLAY_CHAPTER_ID,
+          name: 'Chapter 1',
+          order: 0,
+          createdAt,
+          updatedAt: daysAgoIso(0, 1),
+        },
+        {
+          id: DISPLAY_CHAPTER_TWO_ID,
+          name: 'Chapter 2',
+          order: 1,
+          createdAt: daysAgoIso(30),
+          updatedAt: daysAgoIso(30),
+        },
+      ],
+      locations: [
+        {
+          id: DISPLAY_LOCATION_ID,
+          chapterId: DISPLAY_CHAPTER_ID,
+          name: 'Flooded crypt',
+          order: 0,
+          grid: { unit: 'ft', size: 5 },
+          background: 'stone-dark',
+          scenes: [
+            { sceneId: DISPLAY_LOCATION_HALL_ID, x: 0, y: 0 },
+            { sceneId: DISPLAY_LOCATION_CORRIDOR_ID, x: 24, y: 0 },
+            { sceneId: DISPLAY_LOCATION_EAST_ID, x: 24, y: 8 },
+          ],
+          createdAt,
+          updatedAt: daysAgoIso(0, 1),
+        },
+      ],
+      sceneOrder: [
+        DISPLAY_SCENE_ID,
+        DISPLAY_SCENE_TWO_ID,
+        DISPLAY_LOCATION_HALL_ID,
+        DISPLAY_LOCATION_CORRIDOR_ID,
+        DISPLAY_LOCATION_EAST_ID,
+      ],
       activeSceneId: DISPLAY_SCENE_ID,
       members: [
         {
@@ -1952,12 +2006,13 @@ async function seedDisplayFixtures(
   );
 
   const scene = {
-    v: 3,
+    v: 4,
     id: DISPLAY_SCENE_ID,
     name: 'Bridge over the canyon',
     grid: { cols: 24, rows: 16, unit: 'ft', size: 5 },
     background: 'stone-dark',
     visibleToPlayers: true,
+    chapterId: DISPLAY_CHAPTER_ID,
     primitives: [
       {
         id: seedId('sp', 9201),
@@ -2106,16 +2161,15 @@ async function seedDisplayFixtures(
     'utf8',
   );
 
-  // Вторая сцена в папке и скрытая от игроков: даёт витрине группу и
-  // проверку перетаскивания между папками, не меняя счётчики игрока.
+  // Сцена без главы и локации, скрытая от игроков: показывает раздел
+  // «Без главы» и не меняет счётчики игрока.
   const secondScene = {
-    v: 3,
+    v: 4,
     id: DISPLAY_SCENE_TWO_ID,
     name: 'Camp by the river',
     grid: { cols: 20, rows: 12, unit: 'ft', size: 5 },
     background: 'paper',
     visibleToPlayers: false,
-    folder: 'Chapter 1',
     primitives: [
       {
         id: seedId('sp', 9301),
@@ -2139,6 +2193,172 @@ async function seedDisplayFixtures(
     JSON.stringify(secondScene, null, 2),
     'utf8',
   );
+
+  // Три сцены локации на общей сетке: разные размеры, один фон и клетка.
+  // В «Зале» есть токен — обзор локации его не рисует, а редактор показывает.
+  const locationScenes = [
+    {
+      v: 4,
+      id: DISPLAY_LOCATION_HALL_ID,
+      name: 'Hall of the drowned',
+      grid: { cols: 24, rows: 16, unit: 'ft', size: 5 },
+      background: 'stone-dark',
+      visibleToPlayers: false,
+      locationId: DISPLAY_LOCATION_ID,
+      primitives: [
+        {
+          id: seedId('sp', 9401),
+          kind: 'rect',
+          role: 'floor',
+          opacity: 1,
+          x: 1,
+          y: 1,
+          w: 22,
+          h: 14,
+          label: 'Hall',
+        },
+        {
+          id: seedId('sp', 9402),
+          kind: 'rect',
+          role: 'water',
+          opacity: 0.9,
+          x: 0,
+          y: 12,
+          w: 24,
+          h: 4,
+        },
+        {
+          id: seedId('sp', 9403),
+          kind: 'ellipse',
+          role: 'decor',
+          opacity: 0.8,
+          cx: 8,
+          cy: 6,
+          rx: 2.5,
+          ry: 1.8,
+        },
+        {
+          id: seedId('sp', 9404),
+          kind: 'label',
+          x: 5,
+          y: 4,
+          text: 'Drowned hall',
+          opacity: 1,
+        },
+      ],
+      tokens: [
+        {
+          id: seedId('tk', 9401),
+          kind: 'enemy',
+          label: 'Drowned guard',
+          x: 13,
+          y: 8,
+          size: 1,
+          visible: true,
+          showHp: true,
+          manualVitals: { current: 9, max: 18 },
+        },
+      ],
+      rev: 2,
+      createdAt,
+      updatedAt: nowIso,
+    },
+    {
+      v: 4,
+      id: DISPLAY_LOCATION_CORRIDOR_ID,
+      name: 'Collapsed corridor',
+      grid: { cols: 16, rows: 8, unit: 'ft', size: 5 },
+      background: 'stone-dark',
+      visibleToPlayers: false,
+      locationId: DISPLAY_LOCATION_ID,
+      primitives: [
+        {
+          id: seedId('sp', 9411),
+          kind: 'rect',
+          role: 'floor',
+          opacity: 1,
+          x: 0,
+          y: 2,
+          w: 16,
+          h: 4,
+          label: 'Corridor',
+        },
+        {
+          id: seedId('sp', 9412),
+          kind: 'rect',
+          role: 'door',
+          opacity: 1,
+          x: 7,
+          y: 2,
+          w: 2,
+          h: 4,
+        },
+        {
+          id: seedId('sp', 9413),
+          kind: 'label',
+          x: 3,
+          y: 6,
+          text: 'Rubble',
+          opacity: 1,
+        },
+      ],
+      tokens: [],
+      rev: 1,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+    {
+      v: 4,
+      id: DISPLAY_LOCATION_EAST_ID,
+      name: 'East chamber',
+      grid: { cols: 16, rows: 12, unit: 'ft', size: 5 },
+      background: 'stone-dark',
+      visibleToPlayers: false,
+      locationId: DISPLAY_LOCATION_ID,
+      primitives: [
+        {
+          id: seedId('sp', 9421),
+          kind: 'rect',
+          role: 'floor',
+          opacity: 1,
+          x: 1,
+          y: 1,
+          w: 14,
+          h: 10,
+          label: 'Chamber',
+        },
+        {
+          id: seedId('sp', 9422),
+          kind: 'ellipse',
+          role: 'water',
+          opacity: 0.85,
+          cx: 8,
+          cy: 6,
+          rx: 3,
+          ry: 2,
+        },
+        {
+          id: seedId('sp', 9423),
+          kind: 'label',
+          x: 8,
+          y: 2.5,
+          text: 'Shrine',
+          opacity: 1,
+        },
+      ],
+      tokens: [],
+      rev: 1,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+  ];
+  for (const locationScene of locationScenes) {
+    fs.writeFileSync(
+      path.join(scenesDir, `${locationScene.id}.json`),
+      JSON.stringify(locationScene, null, 2),
+      'utf8',
+    );
+  }
 
   return { account, player, partyId: DISPLAY_PARTY_ID, token };
 }

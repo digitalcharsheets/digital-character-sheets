@@ -1,19 +1,11 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 
 import {
   closestCenter,
   DndContext,
   DragOverlay,
-  KeyboardSensor,
-  PointerSensor,
-  pointerWithin,
-  useDroppable,
-  useSensor,
-  useSensors,
-  type Announcements,
-  type CollisionDetection,
   type DragEndEvent,
   type DragStartEvent,
 } from '@dnd-kit/core';
@@ -21,20 +13,18 @@ import {
   arrayMove,
   rectSortingStrategy,
   SortableContext,
-  sortableKeyboardCoordinates,
   useSortable,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Folder, GripVertical, Shapes } from 'lucide-react';
+import { GripVertical, Shapes } from 'lucide-react';
 
 import { CreateCardTile } from '@/components/create-card-tile';
 import { useTranslation } from '@/context/language-context';
-import { groupScenesByFolder, SCENE_LIMITS } from '@/lib/scene';
-import { cn } from '@/lib/utils';
+import { SCENE_LIMITS } from '@/lib/scene';
 
+import { buildReorderAnnouncements } from './reorder-announcements';
 import { SceneCard, type GallerySceneView } from './scene-card';
-
-type SceneFolderName = string | undefined;
+import { useReorderSensors } from './use-reorder-sensors';
 
 // Колонок столько, сколько помещается при минимальной ширине карточки 16rem,
 // как у compact-карточек на дашборде: фиксированная лестница на 1440 давала
@@ -43,38 +33,16 @@ type SceneFolderName = string | undefined;
 const CARD_GRID =
   'grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(16rem,1fr))]';
 
-function normalizeFolder(folder: string | undefined): SceneFolderName {
-  return folder?.trim() || undefined;
-}
-
-/**
- * При перетаскивании карточки над папкой под курсором оказываются и карточка,
- * и секция-контейнер. Сначала отдаём приоритет карточке: иначе сцена
- * «прыгала» бы в конец папки вместо позиции под курсором. Пустая папка
- * остаётся доступной целью, потому что карточек в ней нет.
- */
-const sceneAwareCollision: CollisionDetection = (args) => {
-  const pointerHits = pointerWithin(args);
-  const pool = pointerHits.length > 0 ? pointerHits : closestCenter(args);
-  const sceneHit = pool.find((hit) => {
-    const container = args.droppableContainers.find(
-      (item) => item.id === hit.id,
-    );
-    return container?.data.current?.type === 'scene';
-  });
-  return sceneHit ? [sceneHit] : pool.slice(0, 1);
-};
-
 /**
  * ─── LANDMARK: SCENES GALLERY ──────────────────────────────────────────────
- * Витрина сцен — единственный режим вкладки: карточка на сцену, превью тем же
- * SVG-рендером, что и редактор, папки/счётчики/«на экране». У мастера карточка
- * несёт быстрые действия (карандаш и кружок активации), а перетаскивание за
- * ручку меняет порядок и переносит сцену между папками — как карточки столов
- * и персонажей на главной. Превью запрашивается лениво, когда карточка
- * появляется в кадре: у стола до 50 сцен, и грузить их все сразу незачем.
- * `audience` меняет только источник превью: у игрока нет доступа к
- * GM-эндпоинту сцены.
+ * Плоская витрина сцен: карточка на сцену, превью тем же SVG-рендером, что и
+ * редактор, счётчики и «на экране». У мастера карточка несёт быстрые действия
+ * (карандаш и кружок активации), а перетаскивание за ручку меняет порядок.
+ * Группировка по главам/локациям живёт в библиотеке мастера; игрок видит
+ * плоский список видимых сцен, поэтому папок здесь нет. Превью запрашивается
+ * лениво, когда карточка появляется в кадре: у стола до 200 сцен, и грузить
+ * их все сразу незачем. `audience` меняет только источник превью: у игрока
+ * нет доступа к GM-эндпоинту сцены.
  */
 export function ScenesGallery({
   partyId,
@@ -86,9 +54,10 @@ export function ScenesGallery({
   onEdit,
   onActivate,
   onDelete,
+  onMove,
+  totalScenes,
   onCreate,
   onReorder,
-  onMoveScene,
 }: {
   partyId: string;
   scenes: GallerySceneView[];
@@ -100,118 +69,56 @@ export function ScenesGallery({
   onEdit?: (id: string) => void;
   onActivate?: (id: string) => void;
   onDelete?: (id: string) => void;
-  /** Открыть диалог создания сцены; папка подставляется из группы плитки. */
-  onCreate?: (folder?: string) => void;
+  /** Открыть выбор главы/локации для переноса сцены. */
+  onMove?: (id: string) => void;
+  /** Всего сцен на столе: лимит считается по столу, а не по разделу. */
+  totalScenes?: number;
+  /** Открыть диалог создания сцены. */
+  onCreate?: () => void;
   /** Новый порядок id после перетаскивания. */
   onReorder?: (ids: string[]) => void;
-  /** Перетащили в другую папку: id, папка (undefined — без папки), перед кем. */
-  onMoveScene?: (
-    id: string,
-    folder: SceneFolderName,
-    beforeId?: string,
-  ) => void;
 }) {
   const { t } = useTranslation();
   const [activeId, setActiveId] = useState<string | null>(null);
-  const groups = groupScenesByFolder(scenes);
-  const canDrag = !readOnly && Boolean(onReorder || onMoveScene);
+  const canDrag = !readOnly && Boolean(onReorder);
   const canManage =
-    !readOnly && Boolean(onCreate || onEdit || onActivate || onDelete);
-  const atLimit = scenes.length >= SCENE_LIMITS.scenesPerParty;
-
-  // Порядок в витрине — порядок групп, а не сырой порядок файлов: папки
-  // показываются подряд, и перестановка должна сохранять именно то, что
-  // видит мастер.
-  const orderedIds = groups.flatMap((group) =>
-    group.scenes.map((scene) => scene.id),
-  );
+    !readOnly &&
+    Boolean(onCreate || onEdit || onActivate || onMove || onDelete);
+  const atLimit = (totalScenes ?? scenes.length) >= SCENE_LIMITS.scenesPerParty;
+  const orderedIds = scenes.map((scene) => scene.id);
   const nameById = new Map(scenes.map((scene) => [scene.id, scene.name]));
-  const folderById = new Map(
-    scenes.map((scene) => [scene.id, normalizeFolder(scene.folder)]),
-  );
   const activeScene =
     activeId === null
       ? null
       : (scenes.find((scene) => scene.id === activeId) ?? null);
 
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-    }),
-  );
-  const announcements: Announcements = {
-    onDragStart: ({ active }) =>
-      t('common.reorderPicked', {
-        name: nameById.get(String(active.id)) ?? '',
-      }),
-    onDragOver: ({ over }) =>
-      t('common.reorderOver', {
-        name: nameById.get(String(over?.id)) ?? '',
-      }),
-    onDragEnd: () => t('common.reorderDropped'),
-    onDragCancel: () => t('common.reorderCancelled'),
-  };
-
-  const moveToFolderEnd = (id: string, folder: SceneFolderName) => {
-    if (!onReorder) return;
-    const ids = orderedIds.filter((sceneId) => sceneId !== id);
-    let insertAt = ids.length;
-    for (let index = ids.length - 1; index >= 0; index -= 1) {
-      if (folderById.get(ids[index]) === folder) {
-        insertAt = index + 1;
-        break;
-      }
-    }
-    ids.splice(insertAt, 0, id);
-    onReorder(ids);
-  };
+  const sensors = useReorderSensors();
+  const announcements = buildReorderAnnouncements(t, nameById);
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
     setActiveId(null);
-    if (!over) return;
-    const draggedId = String(active.id);
-    const sourceFolder = folderById.get(draggedId);
-
-    const overScene = scenes.find((scene) => scene.id === over.id);
-    if (overScene) {
-      const targetFolder = normalizeFolder(overScene.folder);
-      if (targetFolder === sourceFolder) {
-        const from = orderedIds.indexOf(draggedId);
-        const to = orderedIds.indexOf(overScene.id);
-        if (from >= 0 && to >= 0) onReorder?.(arrayMove(orderedIds, from, to));
-      } else {
-        onMoveScene?.(draggedId, targetFolder, overScene.id);
-      }
-      return;
-    }
-
-    const folder = over.data.current?.folder as SceneFolderName;
-    if (over.data.current?.type !== 'folder') return;
-    if (folder === sourceFolder) {
-      moveToFolderEnd(draggedId, folder);
-    } else {
-      onMoveScene?.(draggedId, folder);
+    if (!over || !onReorder) return;
+    const from = orderedIds.indexOf(String(active.id));
+    const to = orderedIds.indexOf(String(over.id));
+    if (from >= 0 && to >= 0 && from !== to) {
+      onReorder(arrayMove(orderedIds, from, to));
     }
   };
 
-  const renderCreateTile = (folder?: string) =>
-    onCreate ? (
-      <CreateCardTile
-        label={t('scenes.new')}
-        description={t('scenes.createTileDesc')}
-        testId="scene-create-tile"
-        onClick={() => onCreate(folder)}
-        disabled={atLimit}
-        title={
-          atLimit
-            ? t('scenes.limitReached', {
-                limit: SCENE_LIMITS.scenesPerParty,
-              })
-            : undefined
-        }
-      />
-    ) : null;
+  const createTile = onCreate ? (
+    <CreateCardTile
+      label={t('scenes.new')}
+      description={t('scenes.createTileDesc')}
+      testId="scene-create-tile"
+      onClick={onCreate}
+      disabled={atLimit}
+      title={
+        atLimit
+          ? t('scenes.limitReached', { limit: SCENE_LIMITS.scenesPerParty })
+          : undefined
+      }
+    />
+  ) : null;
 
   if (scenes.length === 0) {
     return (
@@ -227,27 +134,17 @@ export function ScenesGallery({
               {t('scenes.emptyHint')}
             </p>
           </div>
-          {canManage ? renderCreateTile() : null}
+          {canManage ? createTile : null}
         </div>
       </div>
     );
   }
 
   const content = (
-    <div className="space-y-6" data-testid="scenes-gallery">
-      {groups.map((group, index) => (
-        <SceneFolder
-          key={group.folder ?? '__none'}
-          folder={group.folder}
-          items={group.scenes.map((scene) => scene.id)}
-          canDrag={canDrag}
-          trailing={
-            canManage && index === groups.length - 1
-              ? renderCreateTile(group.folder)
-              : null
-          }
-        >
-          {group.scenes.map((scene) => (
+    <div data-testid="scenes-gallery">
+      <SortableContext items={orderedIds} strategy={rectSortingStrategy}>
+        <div className={CARD_GRID}>
+          {scenes.map((scene) => (
             <SortableScene
               key={scene.id}
               partyId={partyId}
@@ -260,11 +157,13 @@ export function ScenesGallery({
               onOpen={() => onOpen(scene.id)}
               onEdit={onEdit ? () => onEdit(scene.id) : undefined}
               onActivate={onActivate ? () => onActivate(scene.id) : undefined}
+              onMove={onMove ? () => onMove(scene.id) : undefined}
               onDelete={onDelete ? () => onDelete(scene.id) : undefined}
             />
           ))}
-        </SceneFolder>
-      ))}
+          {canManage ? createTile : null}
+        </div>
+      </SortableContext>
     </div>
   );
 
@@ -273,7 +172,7 @@ export function ScenesGallery({
   return (
     <DndContext
       sensors={sensors}
-      collisionDetection={sceneAwareCollision}
+      collisionDetection={closestCenter}
       onDragStart={({ active }: DragStartEvent) =>
         setActiveId(String(active.id))
       }
@@ -295,61 +194,10 @@ export function ScenesGallery({
             <span className="truncate text-sm font-semibold">
               {activeScene.name}
             </span>
-            {normalizeFolder(activeScene.folder) ? (
-              <span className="text-muted-foreground ml-auto truncate text-[11px]">
-                {activeScene.folder?.trim()}
-              </span>
-            ) : null}
           </div>
         ) : null}
       </DragOverlay>
     </DndContext>
-  );
-}
-
-function SceneFolder({
-  folder,
-  items,
-  canDrag,
-  trailing,
-  children,
-}: {
-  folder: SceneFolderName;
-  items: string[];
-  canDrag: boolean;
-  /** Плитка создания в конце последней папки — как на дашборде. */
-  trailing?: ReactNode;
-  children: ReactNode;
-}) {
-  const { setNodeRef, isOver } = useDroppable({
-    id: `scene-folder:${folder ?? '__none'}`,
-    data: { type: 'folder', folder },
-    disabled: !canDrag,
-  });
-
-  return (
-    <section
-      ref={setNodeRef}
-      data-testid="scene-folder"
-      data-folder={folder ?? ''}
-      className={cn(
-        'rounded-xl transition-colors',
-        isOver && 'bg-primary/5 ring-primary/30 ring-2',
-      )}
-    >
-      {folder ? (
-        <h3 className="text-muted-foreground mb-2 flex items-center gap-1.5 px-1 text-xs font-semibold tracking-wide uppercase">
-          <Folder className="h-3.5 w-3.5" aria-hidden />
-          {folder}
-        </h3>
-      ) : null}
-      <SortableContext items={items} strategy={rectSortingStrategy}>
-        <div className={CARD_GRID}>
-          {children}
-          {trailing}
-        </div>
-      </SortableContext>
-    </section>
   );
 }
 
@@ -364,6 +212,7 @@ function SortableScene({
   onOpen,
   onEdit,
   onActivate,
+  onMove,
   onDelete,
 }: {
   partyId: string;
@@ -376,6 +225,7 @@ function SortableScene({
   onOpen: () => void;
   onEdit?: () => void;
   onActivate?: () => void;
+  onMove?: () => void;
   onDelete?: () => void;
 }) {
   const { t } = useTranslation();
@@ -409,6 +259,7 @@ function SortableScene({
         onOpen={onOpen}
         onEdit={canManage ? onEdit : undefined}
         onActivate={canManage ? onActivate : undefined}
+        onMove={canManage ? onMove : undefined}
         onDelete={canManage ? onDelete : undefined}
         dragHandle={
           canDrag ? (

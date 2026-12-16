@@ -1,6 +1,10 @@
 import { expect, test } from '@playwright/test';
 
-import { openSceneEditorTab, sceneCanvasTools } from './editor-helpers';
+import {
+  openSceneEditorTab,
+  openScenesTab,
+  sceneCanvasTools,
+} from './editor-helpers';
 import {
   expectNoHorizontalOverflow,
   getDisplayParty,
@@ -19,7 +23,15 @@ test.describe('редактор сцен (планшет)', () => {
     const display = getDisplayParty();
     test.skip(!display, 'нет посеянной сцены (нужен data-dir)');
 
-    await openSceneEditorTab(page, context, display!.id);
+    // Планшет — полный редактор: сначала библиотека с локацией и одиночной
+    // сценой, затем тот же полноэкранный редактор без бокового инспектора.
+    await openScenesTab(page, context, display!.id);
+    await expect(page.getByTestId('location-card')).toHaveCount(1);
+    // Две карточки: одиночная сцена главы и сцена «Без главы».
+    await expect(page.getByTestId('scene-gallery-card')).toHaveCount(2);
+    await expectNoHorizontalOverflow(page);
+    await page.getByTestId('scene-gallery-edit').first().click();
+    await expect(page.getByTestId('scene-canvas')).toBeVisible();
     await screenshotPage(page, 'scene-editor-tablet-en.png', {
       maskAvatar: false,
       maxDiffPixelRatio: 0.02,

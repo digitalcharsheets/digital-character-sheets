@@ -13,6 +13,7 @@
  * публичный API, который сужается по мере разрезки UI и parties.
  */
 export * from './model';
+export * from './defaults';
 export * from './limits';
 export * from './palette';
 export * from './errors';
@@ -22,6 +23,4 @@ export * from './ops/edit';
 export * from './ops/duplicate';
 export * from './ops/boolean';
 export * from './ops/selection';
-export * from './ops/groups';
 export * from './validation';
-export * from './validation/v4';

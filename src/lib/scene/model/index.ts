@@ -139,17 +139,10 @@ export interface SceneInitiative {
 }
 
 /** Текущая схема сцены; другие версии рантайм не принимает. */
-export const SCENE_SCHEMA_VERSION = 3;
-
-/**
- * Следующая схема (LOCATIONS): сцена получает родителя в главе или локации
- * вместо свободной строки `folder`. Рантайм переключается на неё вместе с
- * миграцией; до этого типа/валидатор живут рядом с v3.
- */
-export const SCENE_SCHEMA_VERSION_V4 = 4;
+export const SCENE_SCHEMA_VERSION = 4;
 
 export interface SceneRecord {
-  v: 3;
+  v: 4;
   id: string;
   name: string;
   grid: SceneGrid;
@@ -161,22 +154,15 @@ export interface SceneRecord {
    * игрок видит только то, что мастер разрешил явно.
    */
   visibleToPlayers: boolean;
-  /** Папка/тема для группировки в списке мастера; отсутствует — без папки. */
-  folder?: string;
+  /** Одиночная сцена в главе; с `locationId` несовместим (XOR). */
+  chapterId?: string;
+  /** Сцена внутри локации; глава наследуется через локацию. */
+  locationId?: string;
   /** Трекер инициативы этой сцены; отсутствует, если бой не заводили. */
   initiative?: SceneInitiative;
   rev: number;
   createdAt: string;
   updatedAt: string;
-}
-
-/** Сцена v4: родитель — глава (одиночная) или локация; `folder` удалён. */
-export interface SceneRecordV4 extends Omit<SceneRecord, 'v' | 'folder'> {
-  v: 4;
-  /** Одиночная сцена в главе; с `locationId` несовместим. */
-  chapterId?: string;
-  /** Сцена внутри локации; глава наследуется через локацию. */
-  locationId?: string;
 }
 
 /** Что видит список сцен: без тел примитивов и токенов. */
@@ -195,8 +181,10 @@ export interface SceneSummaryView {
   active: boolean;
   /** Сцена разрешена игрокам во вкладке «Сцены». */
   visibleToPlayers: boolean;
-  /** Папка в списке мастера. */
-  folder?: string;
+  /** Глава одиночной сцены; у сцены в локации отсутствует. */
+  chapterId?: string;
+  /** Локация сцены; у одиночной сцены отсутствует. */
+  locationId?: string;
 }
 
 /**
@@ -215,8 +203,6 @@ export interface PlayerSceneSummaryView {
   primitiveCount: number;
   /** Только видимые игрокам токены: скрытые сервер не считает. */
   tokenCount: number;
-  /** Папка/тема для группировки в витрине; отсутствует — без папки. */
-  folder?: string;
 }
 
 /**
@@ -248,6 +234,5 @@ export interface ScenePatch {
   primitives?: ScenePrimitive[];
   tokens?: SceneToken[];
   visibleToPlayers?: boolean;
-  folder?: string | null;
   initiative?: SceneInitiative;
 }

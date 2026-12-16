@@ -1,11 +1,19 @@
 import {
   SCENE_SCHEMA_VERSION,
   type PlayerSceneSummaryView,
+  type SceneList,
   type SceneRecord,
   type SceneToken,
 } from '@/lib/scene';
 
+import type { PartyChapterRecord, PartyLocationRecord } from './layout';
 import type { DisplaySceneView, DisplayTokenView } from './types';
+
+/** Список мастера с раскладкой: главы и локации приходят вместе со сценами. */
+export interface PartySceneList extends SceneList {
+  chapters: PartyChapterRecord[];
+  locations: PartyLocationRecord[];
+}
 
 /**
  * ─── LANDMARK: SCENE VIEW MODEL ───────────────────────────────────────────
