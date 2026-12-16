@@ -449,8 +449,10 @@ The app version follows the owner's rules, not "features vs fixes":
 - **MINOR** — only on the owner's instruction, when a batch of changes has
   accumulated; that release gets a dated `CHANGELOG.md` section. An agent
   never raises MINOR on its own.
-- **PATCH** — free to bump for ordinary fixes; a PATCH does not need a
-  CHANGELOG entry (the change is described in the commit message).
+- **PATCH** — the default and free to bump for ordinary fixes. The release
+  still needs a dated `CHANGELOG.md` section, because the release workflow
+  takes the GitHub notes from it; keep the section short when nothing is
+  player-facing.
 - With the owner's go-ahead, `0.x → 0.y` is an ordinary MINOR; no extra
   ceremony beyond the release note.
 
