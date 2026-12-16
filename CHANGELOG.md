@@ -26,6 +26,79 @@ the scene fixes it announced were not actually applied; they are corrected in
 0.42.3.
 
 
+## [0.52.0] - 2026-12-16
+
+LOCATIONS release: scenes are organised into chapters and locations, a
+location can be composed as a mosaic of scenes on one shared grid, and the
+whole layout is migrated from the old `folder` strings and carried in portable
+exports. The TV screen still shows only the active scene and the display
+allowlist is unchanged.
+
+### Added
+
+- **Chapters and locations.** A table has up to 50 chapters and 30 locations;
+  a location belongs to one chapter, owns its shared `grid` cell unit/size and
+  `background`, and holds up to 20 scenes at integer cell positions. A scene
+  belongs either to a chapter (a standalone scene) or to a location, never
+  both. Limits rise to 200 scenes per table.
+- **GM Scenes library.** The Scenes tab now shows chapters, location cards and
+  standalone scenes (plus a “No chapter” section for parentless scenes).
+  Chapters and locations can be created, renamed, reordered (drag and drop,
+  with keyboard/button alternatives) and deleted; a chapter is deleted only
+  when empty, while deleting a location keeps its scenes as standalone scenes
+  of that chapter. Scenes can be created in a chapter, added to a location from
+  the same chapter, moved between chapters/locations or detached. The old
+  folder field is gone from the UI.
+- **Location overview.** A location opens as a mosaic of scene previews at
+  their cell positions; the active scene is outlined and marked “ON TV”, and a
+  click or **Show** switches the existing table display. The overview has a
+  layout mode with cell snapping, arrow keys and X/Y fields; overlaps and
+  conflicts are rejected before the request and checked again on the server.
+  Tokens, HP and initiative stay in the scene editor and are not drawn in the
+  overview. A new scene inside a location inherits the location's shared grid
+  and background and takes a free cell.
+- **Layout API and contract.** New GM-only endpoints for chapters, locations,
+  their order, scene placement and location updates; scene list responses carry
+  the chapter/location tree and each scene's parent. Layout writes use
+  `If-Match: <scenesRev>`; the OpenAPI document and `API_VERSION` (1.7.0)
+  describe the new paths, fields and limits.
+- **Offline data upgrade.** `data:upgrade` accepts 0.48 and 0.51 data and
+  converts it to scene v4 / party v3: every scene folder becomes a chapter
+  (deterministic ids, first-appearance order), `folder` is removed, and scenes
+  get `chapterId`. The table is written before its scenes, so a retry after a
+  partial failure only completes the remaining scenes; a missing or ambiguous
+  chapter fails closed.
+- **Portable format 5.1.** Table exports carry chapters, locations and scene
+  placements; imports restore them (with clear warnings when a single entity
+  cannot be restored). Legacy 5.0 files remain importable: their scene
+  `folder` values become chapters, and a 5.0 table without folders yields empty
+  chapters/locations. A broken layout reference fails closed on export instead
+  of silently dropping a scene.
+- **Players stay flat.** The players' Scenes tab remains a flat list of scenes
+  visible to players (`visibleToPlayers`), without chapters or locations; TV
+  and display payloads are unchanged.
+
+### Changed
+
+- **Scene schema v4 and party schema v3.** Scenes store `chapterId` or
+  `locationId` instead of `folder`; `party.json` stores `chapters` and
+  `locations`. The runtime reads and writes only the new versions; old data
+  must be converted with `data:upgrade` before starting 0.52. Existing scene
+  ids, `activeSceneId`, `sceneOrder` and `scenesRev` survive the upgrade.
+- **Export format 5.1.** New exports are 5.1; import accepts 5.1 and legacy
+  5.0. A 0.51 importer can read a 5.1 envelope as major 5 but ignores the
+  layout with an `unknown_field` warning.
+- **Scene edits respect the layout.** A scene inside a location cannot change
+  its shared unit/size or background through the scene PATCH; use the location
+  update with explicit `applyToScenes` confirmation. Changing a scene's grid
+  can no longer break a location silently; overlap/grid/background conflicts
+  answer `409 layout_conflict`.
+- **Limits and docs.** The scene limit is 200 (was 50); the docs, OpenAPI and
+  tests describe chapters, locations, the upgrade and format 5.1. The data
+  baseline is now profile 9, sheets 4/11/9/5, scene 4, party 3, export 5.1.
+- **Scene deletion** also removes the scene from its location's placement list;
+  deleting a location updates the scenes' parent links deterministically.
+
 ## [0.51.0] - 2026-12-16
 
 Scene editor release: quick actions through a context menu, a touch-friendly
