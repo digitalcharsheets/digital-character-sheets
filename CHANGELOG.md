@@ -26,6 +26,79 @@ the scene fixes it announced were not actually applied; they are corrected in
 0.42.3.
 
 
+## [0.55.0] - 2026-12-16
+
+GM-RUN TV view (step 4, owner-corrected): the GM pushes a TV view from the run
+screen, the TV keeps its own manual choice, and three presentations are
+available — flat map, skew (flat map tilted by 30° with no extruded walls) and
+diorama. The DIORAMA HP/turn rings are fixed, and the PLAN 0 audit closes the
+three skipped items: header join removal, default access, and wizard step URLs.
+No data schema or export change; API 1.9.0 (additive).
+
+### Added
+
+- **GM push for the TV view.** The run screen header has a **TV view** selector
+  (`As on TV`, `Flat map`, `Skew`, `Diorama`). The GM's choice is stored in
+  memory for the run session only (`GET`/`PUT /api/parties/{id}/display-view`,
+  GM only; archived tables read-only; TTL 12 h; capped at 500 entries; never in
+  `party.json`, scenes or portable tables). `view` is now part of the display
+  payload and its ETag, so the TV applies the push on its next 2.5 s poll;
+  `As on TV` (`view: null`) returns control to the TV.
+- **Three TV presentations.** The TV view group offers **Flat map**, **Skew**
+  and **Diorama** (default on TV). Skew is the flat map under a 30° matrix with
+  a skewed viewBox: walls stay flat, no extruded geometry or standees. Manual TV
+  choice is stored in `dcs-display-view`; while the GM override is active the
+  TV buttons are disabled with a **Chosen by the GM** badge and the local
+  preference is kept for when the override is cleared. Tablet and phone remain
+  flat (D12).
+- **Default access presets and manual state.** The create-table access block
+  now offers **Full sheet**, **Without personal**, **Visiting card** and a
+  **Custom** badge for hand-picked combinations.
+- **Wizard steps in the URL.** `/tables/new` uses `?game=…` and
+  `&edition=…`: reload and deep links open the step, browser history follows
+  the steps, and **Back** returns to the previous canonical URL.
+
+### Changed
+
+- **A new table starts with all four sections off.** `defaultGrant` is a full
+  sheet with `notes`, `sheetNotes`, `backstory` and `quests` off, shown as the
+  manual/Custom state rather than a preset. Old records without `defaultGrant`
+  normalize to the same all-off default; explicit partial `permissions` keep
+  the strict fill-up. The helper text explains that this is the GM's preference
+  for future grants, not a requirement for the player and not a permission on
+  the GM's sheet; the divider above the fields is gone.
+- **Table list header.** The duplicate **Join by code** button is removed from
+  the `/tables` header; joining remains in the empty state and on the dashboard.
+- **API 1.9.0 / OpenAPI.** Adds `view` to `DisplayPayload` and the
+  `/api/parties/{id}/display-view` `GET`/`PUT` pair; the display `ETag` changes
+  when the override changes.
+- **Docs and decisions.** `docs/system/display.md`, `docs/api.md`,
+  `docs/parties.md`, `docs/ui-contract.md`, `docs/decisions.md` (D62, D63),
+  `TESTING`/diagram notes and the plans/roadmap/journals are updated.
+
+### Fixed
+
+- **Diorama HP and turn rings.** The HP progress is drawn as an explicit path
+  from the top clockwise instead of `strokeDasharray` + `pathLength` on an
+  `<ellipse>` (browsers treated the ellipse length differently, so the arc came
+  out shorter and looked like two side horns). The track is now visible, full
+  HP is a full colour circle, and the gold turn ring is thicker; the Diorama
+  tests and TV screenshots cover partial and full HP.
+- **PLAN 0 audit.** P0-001 (scene/location comments), P0-008 (header join),
+  P0-009 (default access), P0-010 (wizard URLs) and the re-opened P0-011 stage 4
+  are verified and recorded in `locations-diorama/_PLAN0_INBOX.md`.
+- Descriptions/decisions for the owner's 2026-12-16 correction: option 3 (GM
+  push + TV manual choice) supersedes the accidental «absorbed by DIORAMA»
+  closure.
+
+### Notes
+
+- No migration: data baseline stays party 3 / scene 5 / portable 5.2. The TV
+  override is volatile by design; a server restart or its TTL clears it.
+- No deployment was performed; the owner's tag and the GitHub Release remain
+  the gate. The target-TV readability measurement and 30-cycle run are still
+  the owner's manual check and are recorded in the DIORAMA plan.
+
 ## [0.54.0] - 2026-12-16
 
 DIORAMA release: the public TV screen draws the active scene as an isometric
