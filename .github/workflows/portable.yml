@@ -4,10 +4,17 @@ name: Portable kits
 # payload у них общий, платформенный только рантайм Node.js. Smoke каждой ОС
 # запускает свой комплект через runtime из него же, а не через npm/verify:
 # verify и visual — bash-скрипты и требуют Linux.
+# Комплекты дорогие (smoke на трёх ОС и скачивание рантаймов), поэтому
+# собираются на PR, stable-тегах, ночью и вручную — не на каждый push.
+# Pre-release-теги (v*-rc.*) этот workflow пропускают: у них только исходники.
 on:
   pull_request:
   push:
-    branches: [main, thfree-dev]
+    tags:
+      - 'v*'
+      - '!v*-*'
+  schedule:
+    - cron: '0 4 * * *'
   workflow_dispatch:
 
 permissions:

@@ -48,8 +48,10 @@ combined file. Intel Macs are the second wave: `dcs-<version>-mac-x64.zip` is
 not built by this release. The runtime is downloaded from nodejs.org into
 `.cache/runtime` (or `RUNTIME_CACHE`) and checked against the pinned SHA-256;
 packaging a kit needs `python3` (or `zip`) and `tar` on the build host, not
-on the user's machine. The release workflow attaches the Node archive, the
-three kits and `SHA256SUMS`/`SHA256SUMS.sig` to the GitHub Release. Without
+on the user's machine. For a stable tag the release workflow attaches the Node
+archive, the three kits and `SHA256SUMS`/`SHA256SUMS.sig` to the GitHub
+Release; a pre-release tag (`vX.Y.Z-rc.N`) is published as a GitHub
+pre-release with the source archives only, without building or signing. Without
 `--kits` the output is the Node pair only, as before. Unpacking, starting and
 updating a kit is described in [lan.md](lan.md#bundled-l1-kit); the CI matrix
 that runs each kit on its own OS is in

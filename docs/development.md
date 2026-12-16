@@ -424,6 +424,24 @@ lockfile for the app, `plugin.json` for a game. Changelog text is not a test
 target: `npm run verify` still runs for the release, but no check parses these
 files.
 
+App releases run on two channels, selected by the tag:
+
+- A pre-release tag `vX.Y.Z-rc.N` is unsigned. `package.json` and the changelog
+  use the same `X.Y.Z-rc.N` version. CI publishes a GitHub pre-release with the
+  changelog section as notes; it does not build, sign or attach archives, so
+  the release carries only the GitHub-generated source archives. Pre-releases
+  never become the latest release.
+- A stable tag `vX.Y.Z` is signed by the owner. The release commit drops the
+  `-rc.N` suffix and renames the changelog section to a dated `X.Y.Z`; the code
+  is unchanged. CI builds the Node archives and the three portable kits, signs
+  `SHA256SUMS`, publishes the GitHub Release and marks it latest. Only this tag
+  is fast-forwarded into the `stable` branch that production deploys.
+
+The tag is the contract: the release workflow fails when `package.json` does
+not match the tag, when a stable tag is unsigned, or when the changelog has no
+section for the version. A stable retry also refuses to promote a release that
+is already marked pre-release.
+
 The app version follows the owner's rules, not "features vs fixes":
 
 - **MAJOR** — releases only, and only with the owner's explicit approval.

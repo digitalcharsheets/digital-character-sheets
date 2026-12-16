@@ -1292,11 +1292,14 @@ workflow, `.github/workflows/portable.yml`.
   `smoke-logs/`; on failure the job uploads the `kit-smoke-<target>` artifact.
   Job timeout is 25 minutes (15 per smoke step) so a hung server cannot block
   the matrix.
-- **Triggers:** `pull_request`, `push` to `main`/`thfree-dev` and
-  `workflow_dispatch`; `permissions: contents: read`; concurrency cancels a
-  superseded run on the same ref. `release.yml` separately rebuilds with
-  `node scripts/release.mjs --kits` on a tag and attaches the three kits,
-  `SHA256SUMS` and `SHA256SUMS.sig` to the GitHub Release.
+- **Triggers:** `pull_request`, `push` to stable tags (`v*`, excluding
+  `v*-*`), nightly `schedule` and `workflow_dispatch`;
+  `permissions: contents: read`; concurrency cancels a superseded run on the
+  same ref. Pre-release tags (`vX.Y.Z-rc.N`) and branch pushes do not run this
+  workflow. `release.yml` separately rebuilds with
+  `node scripts/release.mjs --kits` on a stable tag and attaches the three
+  kits, `SHA256SUMS` and `SHA256SUMS.sig` to the GitHub Release; a pre-release
+  tag only publishes a GitHub pre-release with the source archives.
 
 ### What kit-smoke checks
 

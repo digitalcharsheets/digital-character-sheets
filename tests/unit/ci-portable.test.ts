@@ -63,11 +63,13 @@ const KIT_FILES = [
 ] as const;
 
 describe('portable.yml: триггеры, права и параллельность', () => {
-  it('запускается на pull_request, push в main/thfree-dev и workflow_dispatch', () => {
+  it('запускается на PR, stable-тегах, ночью и вручную, но не на push веток', () => {
     expect(portable).toMatch(/^on:\n/m);
     expect(portable).toContain('  pull_request:');
-    expect(portable).toMatch(/push:\n\s+branches: \[main, thfree-dev\]/);
+    expect(portable).toMatch(/push:\n\s+tags:\n\s+- 'v\*'\n\s+- '!v\*-\*'/);
+    expect(portable).toMatch(/schedule:\n\s+- cron: '0 4 \* \* \*'/);
     expect(portable).toContain('  workflow_dispatch:');
+    expect(portable).not.toContain('branches: [main, thfree-dev]');
   });
 
   it('только чтение содержимого, без секретов; отменяет устаревший запуск', () => {
@@ -232,7 +234,28 @@ describe('release.yml: тег-релиз собирает и прикладыв�
       'gh release upload "$TAG" "${assets[@]}" --clobber',
     );
     expect(releaseJob).toContain('gh release create "$TAG" "${assets[@]}"');
-    expect(releaseJob).toContain('--notes-file dist/RELEASE_NOTES.md');
+    expect(releaseJob).toContain('--notes-file "$notes"');
+  });
+
+  it('канал выбирается по суффиксу тега: pre-release без сборки и без Latest', () => {
+    expect(releaseJob).toContain('case "$version" in');
+    expect(releaseJob).toContain('*-*) prerelease=true');
+    expect(releaseJob).toContain(
+      'gh release create "$TAG" --title "$TAG" --notes-file "$notes" --prerelease',
+    );
+    expect(releaseJob).toContain(
+      'gh release edit "$TAG" --notes-file "$notes" --prerelease=true',
+    );
+    expect(releaseJob).toContain(
+      "if: steps.channel.outputs.prerelease != 'true'",
+    );
+  });
+
+  it('стабильный путь проверяет версию, подпись тега и не повышает старый pre-release', () => {
+    expect(releaseJob).toContain('does not match package.json version $pkg');
+    expect(releaseJob).toContain('tag -v "$TAG"');
+    expect(releaseJob).toContain('isPrerelease');
+    expect(releaseJob).toContain('refusing to promote it to stable');
   });
 });
 
