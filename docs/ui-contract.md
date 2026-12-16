@@ -248,10 +248,13 @@ one-off class: [theme-palette.html](/ui/theme-palette.html).
 
 ## Scene map content palette
 
-The scene map (the public TV screen and the editor canvas) is content, not
-interface: it is drawn from `src/lib/scene/palette.ts` with
-fixed colours, so the light and warm themes change the panels around the map
-but not the drawn "stone", matching the agreed mockup. This is the same kind of
+The scene map (the public TV screen, including its isometric diorama, and the
+editor canvas) is content, not interface: it is drawn from
+`src/lib/scene/palette.ts` with fixed colours, so the light and warm themes
+change the panels around the map but not the drawn "stone", matching the agreed
+mockup. The TV's diorama/flat view toggle is an ordinary 32×32 `Button` in the
+display controls and uses the normal tokens; it adds no map colours and no
+theme. This is the same kind of
 exception as the avatar identity palette: every literal carries an explicit
 `ui-kit: allow — карта: …` marker, so the colour gate sees it as intentional.
 Map text keeps a dark halo (`tokenLabelHalo`), so token labels stay readable on

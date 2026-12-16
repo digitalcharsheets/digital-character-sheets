@@ -33,7 +33,9 @@ the active scene, party vitals and visible enemies.
 - **Scenes and a shared TV screen:** vector maps with tokens, per-scene
   initiative and a full-screen editor; a public read-only display link shows the
   active scene, party vitals and visible enemies on a TV or tablet without an
-  account. See [docs/parties.md](docs/parties.md).
+  account. On a TV the active scene is drawn as an isometric SVG diorama
+  (extruded walls, token standees with HP/turn rings); the flat map remains a
+  one-click fallback, and tablets/phones stay flat. See [docs/parties.md](docs/parties.md).
 - **Play on your own Wi-Fi:** run the app on a laptop at the table and let
   players join from phones or tablets on the same trusted local network — no
   internet connection and nothing to install on their devices. LAN mode is an

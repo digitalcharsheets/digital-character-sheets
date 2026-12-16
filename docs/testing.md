@@ -439,10 +439,13 @@ fixtures take the first installed plugin, `PARTY_TEST_SYSTEM`):
 | `tests/unit/scene-edit*.test.ts`, `scene-boolean.test.ts` | editor operations: move/resize/rotate, labels, tokens, initiative, line widths/dashes, one-shot polygon booleans |
 | `tests/unit/scene-context-menu*.test.ts`, `scene-audit-fixes.test.ts` | context menu (empty canvas, common/element actions, submenus, focus/Escape/keyboard), ellipse 1×1, duplicate at grid edge, token opacity clamp |
 | `tests/unit/scene-save-body.test.ts`, `scene-draft-storage.test.ts`, `scene-remove-token-initiative.test.ts` | `If-Match` helpers, saved revision reconciliation, sessionStorage draft restore/clear; removing a token clears its initiative row/current turn so the next PATCH stays valid |
+| `tests/unit/scene/diorama-projection.test.ts`, `diorama-objects.test.ts`, `diorama-svg.test.ts` | isometric projection/bounds/grid/labels; wall prisms+cubes, standee geometry, depth sort with id tie-break; `DioramaSvg` floor/walls/tokens/rings/labels, hidden-token allowlist, top-layer labels, SVG snapshot |
+| `tests/unit/display/display-view.test.ts`, `diorama-memo.test.ts`, `display-controls-view.test.ts` | TV/tablet view mode and local persistence (D11/D12/D17), `DioramaSvg` memoization under unchanged props / rebuild on scene or turn change, view toggle visibility and labels |
 | `tests/unit/scene-view.test.ts` | gallery/viewer model: scene → SVG view keeps hidden tokens for the GM and drops scene metadata |
 | `tests/unit/scene-selection.test.ts` | marquee selection of shapes and tokens, Shift-click toggling, group bounds and clamped group move |
 | `tests/visual/scene-editor.spec.ts`, `scene-editor.tablet.spec.ts`, `scene-save.spec.ts` | library/overview, read-only viewer, full-screen editor, Transitions panel, context menu and element submenus, long-press touch, polygon/line Done and completion paths, panel widths 360/340 and tabs, token panel, on-map shape panel, marquee group, tablet slide-over properties, Russian menu and dark/warm themes; axe serious/critical on the editor and viewer; full save round-trip after deleting a token that was in initiative |
 | `tests/visual/gm-run.spec.ts`, `gm-run.tablet.spec.ts`, `gm-run-helpers.ts` | GM Run screen: GM-only access, read-only geometry, token select/drag/HP/visibility, add PC from roster, initiative, portal transition switching the active scene/TV, edit-scene entry, phone read-only; desktop, tablet and mobile |
+| `tests/visual/display.spec.ts` | TV 1920 active scene as a diorama in three themes and RU, flat-map fallback toggle, 304-poll stability, token labels ≥12 px, hidden tokens absent, 32×32 controls; tablet 810 and phone stay flat |
 | `tests/unit/api/display-payload.test.ts` | public display allowlist: active scene, hidden tokens and `showHp:false` vitals filtered, NPC visibility, initiative rows |
 | `tests/unit/api/display-screen.test.ts` | display screen access: `ETag`/`304`, revoke/archive/unknown token `404`, rate limit |
 | `tests/unit/api/party-display.test.ts` | display link lifecycle: issue/rotate/revoke, only the hash is stored, expiry, archived status `active:false` |
@@ -587,7 +590,7 @@ The unified edit mode and autosave have their own layer:
 
 ## Visual regression
 
-The public display screen and the scene editor are covered by
+The public display screen (diorama on TV + flat fallback, flat tablet/phone) and the scene editor are covered by
 `tests/visual/display.spec.ts`, `scene-editor.spec.ts` and
 `scene-editor.tablet.spec.ts`; the editor specs exercise the context menu,
 touch long-press, polygon/line completion and panel widths in addition to the
@@ -999,7 +1002,7 @@ These run by hand against a built server and are not part of `npm run verify`:
   `/demo` 2,76 MB = факт + 10 %), INP листа ≤ 200 мс, immutable-вендор и
   Excel worker; артефакты в `.perf-results/<stamp>/` (`perf-web.json`,
   `summary.json`, `perf-web.log`), `--assert` для гейта;
-- `npm run bench` — Vitest benchmarks of normalize/derive/Excel/storage;
+- `npm run bench` — Vitest benchmarks of normalize/derive/Excel/storage and the dense diorama (`tests/bench/diorama.bench.ts`);
 - `npm run test:load` — autocannon scenarios (read list, save, parallel save,
   mixed, login storm, share page); report-only unless `--assert` is passed;
 - `npm run test:race` — four HTTP race scenarios (parallel registration,
@@ -1408,6 +1411,10 @@ Baseline bench (стенд §2.1, 4 vCPU Xeon, ext4, 2026-12-10, Node 24; Hz med
 `writeJsonAtomic` 100 КБ+fsync **1 437 Hz**, `appendHistory` 2 МиБ
 **26,5 Hz** (~38 мс), `readHistory` 2 МиБ **35,4 Hz** (~28 мс),
 `isSessionActive` на 100/1000/10000 записях **15 857 / 3 489 / 276 Hz**.
+Diorama dense scene (300 primitives / 64 tokens; 1301 polygons, 2248 nodes,
+285 KiB): projection+viewBox **1 095 Hz** (mean 1.73 ms), static SVG build
+**43.5 Hz** (mean 23.8 ms) — Node 24, local; the target-TV/browser measurement
+is owned by the owner and lives in the DIORAMA plan journal.
 
 `npm run verify` пишет полный лог в `test-results/verify/verify-<stamp>.log`
 (последние 10 прогонов), поэтому «см. вывод выше» не теряет цифры; в CI лог

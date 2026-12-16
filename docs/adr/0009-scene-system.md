@@ -1,11 +1,11 @@
 ---
-title: "ADR 0009: the scene engine as a system with one renderer and two adapters"
-description: "ADR: the scene engine with pure layers, one renderer and two adapters; persistence stays with the table"
+title: "ADR 0009: the scene engine as a system with one render model and two renderers"
+description: "ADR: the scene engine with pure layers, one render model and two renderers; persistence stays with the table"
 ---
 
-# ADR 0009: the scene engine as a system with one renderer and two adapters
+# ADR 0009: the scene engine as a system with one render model and two renderers
 
-- **Status:** accepted
+- **Status:** accepted, amended 2026-12-16 (DIORAMA, D61)
 - **Date:** 2026-12-13
 - **Deciders:** project owner, implementation
 - **Supersedes:** none (implements [ADR 0008](0008-systems-boundaries.md) for the scene)
@@ -61,12 +61,28 @@ either source, or the display contract leaks back into the table.
    `scenes-store.ts` (file layer) and `scenes-policy.ts`; the engine is pure
    and shared with the display view. This keeps one writer for `party.json` and
    no `node:fs` in the engine.
+6. **One render model, two renderers (amendment, D61).** The TV screen may draw
+   the active scene isometrically through `DioramaSvg` (`src/lib/scene/diorama.ts`
+   + `src/components/scene/diorama-svg.tsx`). It consumes the *same*
+   `SceneRenderModel` from the allowlist adapter; there is no third input
+   adapter and no `SceneRecord` access on the TV. `SceneSvg` remains the renderer
+   for the editor, gallery and players' viewer, so their flat geometry and
+   visual baselines do not change. The TV at ≥1300 px defaults to the diorama
+   with the flat map as a local fallback; tablet/phone stay flat (D12). The
+   render model, display payload and scene schema v5 are unchanged; walls get a
+   constant one-cell height (no `height` field). Hidden tokens are filtered by
+   the allowlist server-side and the diorama also skips `visible:false` tokens,
+   so they cannot appear in its DOM or frame. Projection is memoized with the
+   scene reference and `DioramaSvg` is `React.memo`, so a 304 poll pulse does
+   not rebuild it.
 
 ## Consequences
 
-- The display screen, the gallery and the player's viewer share one renderer;
-  a new token field is added in the model, the render model and the adapters,
-  and the visual specs catch a regression once.
+- The display screen, the gallery and the player's viewer share one render
+  model; the gallery/editor/player share `SceneSvg`, while the TV has the
+  additional `DioramaSvg` (D61). A new token field is added in the model, the
+  render model and the adapters, and both renderers/visual specs catch a
+  regression once.
 - The table and the public screen can change independently as long as the
   render model and the structural adapter inputs stay compatible.
 - The engine's pure layers are unit-testable without the table; the scene

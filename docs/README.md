@@ -45,7 +45,7 @@ deploying lives here, one topic per page.
 | [adr/0005-scrypt-parameters.md](adr/0005-scrypt-parameters.md) | ADR: scrypt `N=2^15` and transparent rehashing of old hashes |
 | [adr/0007-two-step-sign-in.md](adr/0007-two-step-sign-in.md) | ADR: a five-minute signed challenge between the password and the session, plus a hashed six-digit code by mail that can stand alone as the second factor |
 | [adr/0008-systems-boundaries.md](adr/0008-systems-boundaries.md) | ADR: systems with public entries, a dependency gate and file budgets in verify; structural contracts pinned by equivalence tests |
-| [adr/0009-scene-system.md](adr/0009-scene-system.md) | ADR: the scene engine with pure layers, one renderer and two adapters; persistence stays with the table |
+| [adr/0009-scene-system.md](adr/0009-scene-system.md) | ADR: the scene engine with pure layers, one render model and two renderers; persistence stays with the table |
 | [adr/0010-wave-3-boundaries.md](adr/0010-wave-3-boundaries.md) | ADR: five public entries, the kernel edges removed and one table data layer in wave 3 |
 | [adr/0011-storage.md](adr/0011-storage.md) | ADR: storage as the bottom system, one client save engine and the additive section SDK |
 | [adr/0012-plugin-sdk-2.md](adr/0012-plugin-sdk-2.md) | ADR: Plugin SDK 2.0 with one edit mode and autosave, the frozen public surface and the 2.x versioning policy |
