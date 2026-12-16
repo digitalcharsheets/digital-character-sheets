@@ -26,6 +26,57 @@ the scene fixes it announced were not actually applied; they are corrected in
 0.42.3.
 
 
+## [0.54.0] - 2026-12-16
+
+DIORAMA release: the public TV screen draws the active scene as an isometric
+SVG diorama, with a flat-map fallback; tablets and phones stay flat. No data
+schema, export/API version or allowlist changes.
+
+### Added
+
+- **TV diorama.** At TV widths (>= 1300 px) `/display/<token>` shows the active
+  scene in a fixed 30° isometric projection: projected floor, grid,
+  water/hazard/decor and zones; walls extruded from polyline strokes to a
+  constant one-cell height (with corner/end cubes); tokens as vertical
+  standees on elliptical bases with HP and turn rings, initials cards and
+  top-layer names; labels are never hidden by geometry. The scene is drawn by
+  `DioramaSvg` from the same `SceneRenderModel` as the flat map — the editor,
+  gallery and players' viewer keep `SceneSvg` and remain flat.
+- **Flat fallback and device-local choice.** The display controls gain a 32×32
+  view toggle (shown only on TV widths). The flat map stays one click away, the
+  choice is stored in the device's `localStorage` only, and tablet/phone widths
+  are always flat (D12).
+- **Readability and visibility.** Token names are at least 12 px in the 1920 TV
+  layout (D18); hidden tokens never reach the display payload and the diorama
+  additionally skips `visible: false` tokens — they affect neither its DOM nor
+  its frame. The active scene, empty/unavailable states, polling and `304`
+  handling are unchanged.
+
+### Changed
+
+- **One render model, two renderers.** [ADR 0009](docs/adr/0009-scene-system.md)
+  is amended: `DioramaSvg` is a second renderer over the existing allowlist
+  render model, not a third input adapter; `SceneSvg` and its editor/gallery
+  baselines do not change. The projection and standee geometry live in
+  `src/lib/scene/diorama.ts`; `DioramaSvg` is memoized and the display model is
+  memoized by scene reference, so a `304` poll pulse does not rebuild the
+  projection.
+- **Docs and tests.** `docs/system/display.md`, `docs/ui-contract.md`,
+  `docs/testing.md`, `docs/decisions.md` (D61), README and the scene ADR
+  describe the TV modes and fallback; new unit tests cover projection, wall/
+  standee geometry, depth sort, allowlist, SVG snapshot, view mode/local
+  persistence, toggle and memoization; `tests/visual/display.spec.ts` covers
+  the TV diorama in three themes and RU, the fallback toggle, `304` stability,
+  >=12 px labels and the flat tablet/phone screens.
+
+### Performance
+
+- Dense limit scene (300 primitives, 64 tokens; 1301 polygons, 2248 SVG nodes,
+  285 KiB): projection + viewBox **1 095 Hz** (mean 1.73 ms) and static SVG
+  build **43.5 Hz** (mean 23.8 ms) in Node 24 on the local runner
+  (`tests/bench/diorama.bench.ts`). The target-TV/stick measurement and the
+  30-poll run are recorded in the DIORAMA tracker by the owner.
+
 ## [0.53.0] - 2026-12-16
 
 GM-RUN release: a separate run screen where the map is read-only and tokens are
