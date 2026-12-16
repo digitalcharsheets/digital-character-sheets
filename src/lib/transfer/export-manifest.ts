@@ -1,6 +1,6 @@
 /**
  * ─── LANDMARK: EXPORT MANIFEST ────────────────────────────────────────────
- * Parity-манифест экспорта 5.1: какие сущности и поля обязаны попадать в файл
+ * Parity-манифест экспорта 5.2: какие сущности и поля обязаны попадать в файл
  * (`dcs-export`), что явно исключено и почему. Это единственный источник для
  * `tests/unit/export-completeness.test.ts`: новый ключ в конверте/столе/сцене
  * без записи здесь роняет тест, а исключения проверяются выборочным обходом
@@ -39,7 +39,7 @@ export interface ExportExclusion {
   policyRef: string;
 }
 
-export const EXPORT_FORMAT_VERSION = '5.1';
+export const EXPORT_FORMAT_VERSION = '5.2';
 
 export const EXPORT_MANIFEST: readonly ExportManifestEntry[] = [
   {
@@ -91,7 +91,7 @@ export const EXPORT_MANIFEST: readonly ExportManifestEntry[] = [
         'archivedAt',
       ],
     },
-    note: 'Гранты — только владельца; чужие и участники не экспортируются. Главы и локации 5.1 пишет всегда (пустые массивы, если структуры нет).',
+    note: 'Гранты — только владельца; чужие и участники не экспортируются. Главы и локации 5.2 пишет всегда (пустые массивы, если структуры нет).',
   },
   {
     id: 'table.settings',
@@ -155,8 +155,19 @@ export const EXPORT_MANIFEST: readonly ExportManifestEntry[] = [
         'tokens',
         'visibleToPlayers',
       ],
-      optional: ['chapterRef', 'initiative'],
+      optional: ['chapterRef', 'portals', 'initiative'],
     },
+    note: 'portals (5.2) — переходы сцены в той же локации; цель задаётся индексом scenes, id портала не переносится.',
+  },
+  {
+    id: 'table.portal',
+    title: 'Переход сцены в экспорте',
+    document: 'table',
+    shape: {
+      required: ['targetSceneIndex', 'x', 'y'],
+      optional: ['label'],
+    },
+    note: 'targetSceneIndex — индекс сцены той же локации в scenes; серверный po_… и sc_… в файл не попадают, импорт выдаёт новые id.',
   },
   {
     id: 'table.chapter',

@@ -9,6 +9,8 @@ import {
   makeSceneV2,
   makeSceneV3,
   makeSceneV4,
+  makeSceneV5,
+  PARTY_ID,
   PARTY_SCENE_ID,
   readJsonFile,
   runUpgradeJson,
@@ -17,18 +19,46 @@ import {
 } from '@tests/support/data-upgrade-fixtures';
 import {
   expectRejectedApply,
+  LOCATED_SCENE_LOCATION_ID,
+  seedLocatedSceneParty,
   setupSceneMigrationHarness,
 } from '@tests/support/data-upgrade-harness';
 
 /**
- * Сцены: ошибки версий (ниже/выше/без версии), `folder` в v4, невалидные
- * родители, родитель в v3, битая структура v2/v3 и нечитаемый JSON — ошибка
- * без записи и без частичных изменений. Успешные конвертации — в
- * `data-upgrade-scenes.test.ts`.
+ * Сцены: ошибки версий (ниже/выше/без версии), `folder` в v4/v5, порталы в
+ * v4 и невалидные порталы v5 (форма, координаты, подпись, цель, локация,
+ * кросс-файловая целостность), невалидные родители, родитель в v3, битая
+ * структура v2/v3 и нечитаемый JSON — ошибка без записи и без частичных
+ * изменений. Успешные конвертации — в `data-upgrade-scenes.test.ts`.
  */
 
-const { workspace, args, sceneFile, seedScene, chapterForDungeon } =
+const { workspace, args, sceneFile, seedParty, seedScene, chapterForDungeon } =
   setupSceneMigrationHarness();
+
+const LOCATION_ID = LOCATED_SCENE_LOCATION_ID;
+
+function portal(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    id: 'po_0000000001',
+    targetSceneId: SECOND_SCENE_ID,
+    x: 2,
+    y: 2,
+    label: 'Выход',
+    ...overrides,
+  };
+}
+
+/** Проверить, что apply отклонён без записи, и вернуть отчёт. */
+function rejectedApply(expectedMessage: string, expectedPath?: string) {
+  const before = snapshotTree(workspace.root);
+  const applied = expectRejectedApply(args('--apply'), workspace.root, before);
+  const error = applied.json.errors[0] as { path: string; message: string };
+  expect(error.message).toContain(expectedMessage);
+  if (expectedPath) expect(error.path).toBe(expectedPath);
+  return { applied, before, error };
+}
 
 describe('версии и структура сцены', () => {
   it('v0/отрицательная версия — ошибка «ниже входной»', () => {
@@ -38,16 +68,14 @@ describe('версии и структура сцены', () => {
     expect(run.json.errors[0].message).toContain('ниже входной');
   });
 
-  it('v5 — ошибка «новее поддерживаемой», файл не перезаписывается', () => {
-    const file = seedScene({ ...makeSceneV4(), v: 5 }, BASELINE_SCENE_ID);
-    const before = snapshotTree(workspace.root);
-    const applied = expectRejectedApply(
-      args('--apply'),
-      workspace.root,
-      before,
+  it('v6 — ошибка «новее поддерживаемой», файл не перезаписывается', () => {
+    const file = seedScene({ ...makeSceneV5(), v: 6 }, BASELINE_SCENE_ID);
+    const { applied } = rejectedApply(
+      'новее поддерживаемой',
+      `parties/${PARTY_ID}/scenes/${BASELINE_SCENE_ID}.json`,
     );
-    expect(applied.json.errors[0].message).toContain('новее поддерживаемой');
-    expect(readJsonFile(file).v).toBe(5);
+    expect(readJsonFile(file).v).toBe(6);
+    expect(applied.json.counts.applied).toBe(0);
   });
 
   it('отсутствующая/нечисловая версия — ошибка', () => {
@@ -64,17 +92,21 @@ describe('версии и структура сцены', () => {
       { ...makeSceneV4(), folder: 'Подземелье' },
       BASELINE_SCENE_ID,
     );
-    const before = snapshotTree(workspace.root);
-    const applied = expectRejectedApply(
-      args('--apply'),
-      workspace.root,
-      before,
-    );
-    expect(applied.json.errors[0].message).toContain('сцена v4 невалидна');
-    expect(applied.json.errors[0].message).toContain(
+    rejectedApply(
       'folder не поддерживается в v4',
+      `parties/${PARTY_ID}/scenes/${BASELINE_SCENE_ID}.json`,
     );
     expect(readJsonFile(file).folder).toBe('Подземелье');
+  });
+
+  it('v4 с порталами — ошибка fail-closed: v4 их не знает', () => {
+    const file = seedScene(
+      { ...makeSceneV4({ locationId: LOCATION_ID }), portals: [portal()] },
+      BASELINE_SCENE_ID,
+    );
+    rejectedApply('portals не поддерживаются в v4');
+    expect(readJsonFile(file).v).toBe(4);
+    expect(readJsonFile(file).portals).toHaveLength(1);
   });
 
   it('v4 с chapterId и locationId одновременно или битым id — ошибка', () => {
@@ -83,7 +115,7 @@ describe('версии и структура сцены', () => {
         {
           ...makeSceneV4(),
           chapterId: chapterForDungeon(),
-          locationId: 'loc_0000000001',
+          locationId: LOCATION_ID,
         },
         'взаимоисключающие',
       ],
@@ -92,14 +124,10 @@ describe('версии и структура сцены', () => {
     ];
     for (const [scene, expected] of cases) {
       const file = seedScene(scene, BASELINE_SCENE_ID);
-      const before = snapshotTree(workspace.root);
-      const applied = expectRejectedApply(
-        args('--apply'),
-        workspace.root,
-        before,
+      rejectedApply(
+        expected,
+        `parties/${PARTY_ID}/scenes/${BASELINE_SCENE_ID}.json`,
       );
-      expect(applied.json.errors[0].message).toContain('сцена v4 невалидна');
-      expect(applied.json.errors[0].message).toContain(expected);
       expect(readJsonFile(file).v).toBe(4);
     }
   });
@@ -107,30 +135,25 @@ describe('версии и структура сцены', () => {
   it('v3 с родителем главы/локации — несогласованное состояние, файл не трогается', () => {
     const scene = { ...makeSceneV3(), chapterId: chapterForDungeon() };
     const file = seedScene(scene, BASELINE_SCENE_ID);
-    const before = snapshotTree(workspace.root);
-    const applied = expectRejectedApply(
-      args('--apply'),
-      workspace.root,
-      before,
-    );
-    expect(applied.json.errors[0].message).toContain(
-      'несогласованное состояние',
-    );
+    rejectedApply('несогласованное состояние');
     expect(readJsonFile(file).v).toBe(3);
   });
 
-  it('структурно битая v2 (grid вне лимитов) не превращается в v4 и не пишется', () => {
+  it('v3 с portals — несогласованное состояние, файл не трогается', () => {
+    const file = seedScene(
+      { ...makeSceneV3(), portals: [portal()] },
+      BASELINE_SCENE_ID,
+    );
+    rejectedApply('содержит portals');
+    expect(readJsonFile(file).v).toBe(3);
+  });
+
+  it('структурно битая v2 (grid вне лимитов) не превращается в v5 и не пишется', () => {
     const scene = makeSceneV2({
       grid: { cols: 999, rows: 16, unit: 'ft', size: 5 },
     });
     const file = seedScene(scene, SECOND_SCENE_ID);
-    const before = snapshotTree(workspace.root);
-    const applied = expectRejectedApply(
-      args('--apply'),
-      workspace.root,
-      before,
-    );
-    expect(applied.json.errors[0].message).toContain('не проходит проверку v3');
+    rejectedApply('не проходит проверку v3');
     expect(readJsonFile(file).v).toBe(2);
   });
 
@@ -139,13 +162,7 @@ describe('версии и структура сцены', () => {
       grid: { cols: 999, rows: 16, unit: 'ft', size: 5 },
     });
     const file = seedScene(scene, BASELINE_SCENE_ID);
-    const before = snapshotTree(workspace.root);
-    const applied = expectRejectedApply(
-      args('--apply'),
-      workspace.root,
-      before,
-    );
-    expect(applied.json.errors[0].message).toContain('сцена v3 невалидна');
+    rejectedApply('сцена v3 невалидна');
     expect(readJsonFile(file).v).toBe(3);
   });
 
@@ -157,5 +174,185 @@ describe('версии и структура сцены', () => {
     expect(run.status).toBe(1);
     expect(run.json.errors[0].message).toContain('валидным JSON');
     expect(fs.readFileSync(file, 'utf8')).toBe('{oops');
+  });
+});
+
+describe('сцена v5: локальные инварианты порталов', () => {
+  it('v5 с лишним folder — ошибка fail-closed', () => {
+    const file = seedScene(
+      { ...makeSceneV5(), folder: 'Подземелье' },
+      BASELINE_SCENE_ID,
+    );
+    rejectedApply(
+      'folder не поддерживается в v5',
+      `parties/${PARTY_ID}/scenes/${BASELINE_SCENE_ID}.json`,
+    );
+    expect(readJsonFile(file).folder).toBe('Подземелье');
+  });
+
+  it('порталы у сцены без locationId — ошибка', () => {
+    seedScene(
+      makeSceneV5({ id: BASELINE_SCENE_ID, portals: [portal()] }),
+      BASELINE_SCENE_ID,
+    );
+    rejectedApply('portals допустимы только у сцены с locationId');
+  });
+
+  const invalidPortals: Array<{
+    name: string;
+    portals: unknown;
+    expected: string;
+  }> = [
+    { name: 'не массив', portals: 'oops', expected: 'portals не массив' },
+    {
+      name: 'больше лимита 20',
+      portals: Array.from({ length: 21 }, (_, index) =>
+        portal({ id: `po_${String(index + 1).padStart(10, '0')}` }),
+      ),
+      expected: 'portals больше лимита 20',
+    },
+    {
+      name: 'битый id',
+      portals: [portal({ id: 'po_bad' })],
+      expected: 'portals[0].id невалиден',
+    },
+    {
+      name: 'дублирующийся id',
+      portals: [portal(), portal({ targetSceneId: PARTY_SCENE_ID })],
+      expected: 'дублирующийся id портала',
+    },
+    {
+      name: 'битая цель',
+      portals: [portal({ targetSceneId: 'bad' })],
+      expected: 'portals[0].targetSceneId невалиден',
+    },
+    {
+      name: 'цель — сама сцена',
+      portals: [portal({ targetSceneId: BASELINE_SCENE_ID })],
+      expected: 'портал ведёт в саму сцену',
+    },
+    {
+      name: 'x вне сетки',
+      portals: [portal({ x: 25 })],
+      expected: 'portals[0].x вне сетки',
+    },
+    {
+      name: 'x не по шагу 0.5',
+      portals: [portal({ x: 1.3 })],
+      expected: 'portals[0].x вне сетки',
+    },
+    {
+      name: 'y отрицательный',
+      portals: [portal({ y: -1 })],
+      expected: 'portals[0].y вне сетки',
+    },
+    {
+      name: 'пустая подпись',
+      portals: [portal({ label: '   ' })],
+      expected: 'portals[0].label пуст',
+    },
+    {
+      name: 'подпись длиннее 80',
+      portals: [portal({ label: 'x'.repeat(81) })],
+      expected: 'portals[0].label пуст или длиннее лимита',
+    },
+    {
+      name: 'подпись не строка',
+      portals: [portal({ label: 42 })],
+      expected: 'portals[0].label не строка',
+    },
+  ];
+
+  it.each(invalidPortals)(
+    'невалидный портал ($name) — ошибка, файл не меняется',
+    ({ portals, expected }) => {
+      const file = seedScene(
+        makeSceneV5({
+          id: BASELINE_SCENE_ID,
+          locationId: LOCATION_ID,
+          portals,
+        }),
+        BASELINE_SCENE_ID,
+      );
+      const before = snapshotTree(workspace.root);
+      const applied = expectRejectedApply(
+        args('--apply'),
+        workspace.root,
+        before,
+      );
+      expect(applied.json.errors[0].message).toContain('сцена v5 невалидна');
+      expect(applied.json.errors[0].message).toContain(expected);
+      expect(readJsonFile(file).v).toBe(5);
+    },
+  );
+});
+
+describe('сцена v5: кросс-файловая проверка порталов', () => {
+  it('цель не существует среди сцен стола — ошибка', () => {
+    seedLocatedSceneParty(seedParty);
+    seedScene(
+      makeSceneV5({
+        id: PARTY_SCENE_ID,
+        locationId: LOCATION_ID,
+        portals: [portal({ targetSceneId: 'sc_0000000009' })],
+      }),
+      PARTY_SCENE_ID,
+    );
+    seedScene(
+      makeSceneV5({ id: SECOND_SCENE_ID, locationId: LOCATION_ID }),
+      SECOND_SCENE_ID,
+    );
+    rejectedApply('не найдена среди сцен стола');
+  });
+
+  it('цель в другой локации — ошибка', () => {
+    seedLocatedSceneParty(seedParty);
+    seedScene(
+      makeSceneV5({
+        id: PARTY_SCENE_ID,
+        locationId: LOCATION_ID,
+        portals: [portal()],
+      }),
+      PARTY_SCENE_ID,
+    );
+    seedScene(
+      makeSceneV5({ id: SECOND_SCENE_ID, locationId: 'loc_0000000002' }),
+      SECOND_SCENE_ID,
+    );
+    rejectedApply('не в той же локации');
+  });
+
+  it('цель без локации (сцена в главе) — ошибка «не в той же локации»', () => {
+    seedLocatedSceneParty(seedParty);
+    seedScene(
+      makeSceneV5({
+        id: PARTY_SCENE_ID,
+        locationId: LOCATION_ID,
+        portals: [portal()],
+      }),
+      PARTY_SCENE_ID,
+    );
+    seedScene(
+      makeSceneV5({ id: SECOND_SCENE_ID, chapterId: chapterForDungeon() }),
+      SECOND_SCENE_ID,
+    );
+    rejectedApply('не в той же локации');
+  });
+
+  it('локация источника не найдена в party.json v3 — ошибка', () => {
+    seedLocatedSceneParty(seedParty);
+    seedScene(
+      makeSceneV5({
+        id: PARTY_SCENE_ID,
+        locationId: 'loc_0000000009',
+        portals: [portal()],
+      }),
+      PARTY_SCENE_ID,
+    );
+    seedScene(
+      makeSceneV5({ id: SECOND_SCENE_ID, locationId: 'loc_0000000009' }),
+      SECOND_SCENE_ID,
+    );
+    rejectedApply('локация сцены с порталами не найдена');
   });
 });

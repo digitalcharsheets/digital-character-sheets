@@ -13,6 +13,7 @@ import {
   makeSceneV2,
   makeSceneV3,
   makeSceneV4,
+  makeSceneV5,
   PARTY_ID,
   PARTY_SCENE_ID,
   readJsonFile,
@@ -24,6 +25,7 @@ import {
   expectNoopApply,
   expectNoopDryRun,
   expectRejectedApply,
+  expectSceneMigrationDryRun,
   setupUpgradeHarness,
 } from '@tests/support/data-upgrade-harness';
 
@@ -31,7 +33,8 @@ import {
  * Частичный сбой и повтор: стол пишется раньше сцен, поэтому при обрыве
  * повтор видит party v3 и добирает сцены по именам существующих глав, не
  * создавая дублей; id/active/order и `.bak` сохраняются. Целевой стол v3 с
- * локацией и сценой v4 — no-op; локации + сцены старых версий — fail-closed.
+ * локацией и сценой v5 — no-op; сцена v4 в такой локации мигрирует шагом
+ * 4→5 (родитель и локация сохраняются); локации + сцены v1–v3 — fail-closed.
  */
 
 const { workspace, args, partyFile, sceneFile, seedParty, seedScene } =
@@ -83,15 +86,12 @@ describe('частичный сбой и повтор', () => {
       sceneFile(SECOND_SCENE_ID),
     );
 
-    const dry = runUpgradeJson(args('--dry-run'));
-    expect(dry.status).toBe(2);
-    expect(dry.json.changes).toHaveLength(1);
-    expect(dry.json.changes[0]).toMatchObject({
-      kind: 'scene',
-      path: `parties/${PARTY_ID}/scenes/${SECOND_SCENE_ID}.json`,
-      fromVersion: 3,
-      toVersion: 4,
-    });
+    const dry = expectSceneMigrationDryRun(
+      args('--dry-run'),
+      workspace.root,
+      SECOND_SCENE_ID,
+      3,
+    );
     // id существующей главы, а не пересчитанный детерминированный.
     expect(dry.json.changes[0].details.chapterId).toBe('ch_0000000001');
     expect(fs.readFileSync(partyFile(), 'utf8')).toBe(partyBefore);
@@ -109,7 +109,7 @@ describe('частичный сбой и повтор', () => {
     expect(fs.existsSync(`${partyFile()}.bak`)).toBe(false);
 
     const scene = readJsonFile<Record<string, any>>(sceneFile(SECOND_SCENE_ID));
-    expect(scene.v).toBe(4);
+    expect(scene.v).toBe(5);
     expect(scene.rev).toBe(originalScene.rev + 1);
     expect(scene.folder).toBeUndefined();
     expect(scene.chapterId).toBe('ch_0000000001');
@@ -175,7 +175,7 @@ describe('частичный сбой и повтор', () => {
     ]);
     expect(readJsonFile(`${partyFile()}.bak`)).toEqual(originalParty);
     expect(readJsonFile<Record<string, any>>(sceneFile(PARTY_SCENE_ID)).v).toBe(
-      4,
+      5,
     );
     expect(
       readJsonFile<Record<string, any>>(sceneFile(PARTY_SCENE_ID)).chapterId,
@@ -190,15 +190,12 @@ describe('частичный сбой и повтор', () => {
       force: true,
     });
     const partyBeforeRetry = fs.readFileSync(partyFile(), 'utf8');
-    const dry = runUpgradeJson(args('--dry-run'));
-    expect(dry.status).toBe(2);
-    expect(dry.json.changes).toHaveLength(1);
-    expect(dry.json.changes[0]).toMatchObject({
-      kind: 'scene',
-      path: `parties/${PARTY_ID}/scenes/${SECOND_SCENE_ID}.json`,
-      fromVersion: 2,
-      toVersion: 4,
-    });
+    const dry = expectSceneMigrationDryRun(
+      args('--dry-run'),
+      workspace.root,
+      SECOND_SCENE_ID,
+      2,
+    );
     expect(dry.json.changes[0].details.chapterId).toBe(
       chapterIdForFolder(PARTY_ID, 'Глава B'),
     );
@@ -213,7 +210,7 @@ describe('частичный сбой и повтор', () => {
     const secondScene = readJsonFile<Record<string, any>>(
       sceneFile(SECOND_SCENE_ID),
     );
-    expect(secondScene.v).toBe(4);
+    expect(secondScene.v).toBe(5);
     expect(secondScene.rev).toBe(originalSecond.rev + 1);
     expect(secondScene.folder).toBeUndefined();
     expect(secondScene.chapterId).toBe(chapterIdForFolder(PARTY_ID, 'Глава B'));
@@ -231,9 +228,9 @@ describe('частичный сбой и повтор', () => {
 });
 
 describe('целевой стол v3 с локациями (совместимость)', () => {
-  it('party v3 с валидной локацией и сцена v4 с locationId — no-op, без записи', () => {
+  it('party v3 с валидной локацией и сцена v5 — no-op, без записи', () => {
     seedLocationParty(
-      makeSceneV4({ id: SECOND_SCENE_ID, locationId: 'loc_0000000001' }),
+      makeSceneV5({ id: SECOND_SCENE_ID, locationId: 'loc_0000000001' }),
     );
     const before = snapshotTree(workspace.root);
 
@@ -242,6 +239,49 @@ describe('целевой стол v3 с локациями (совместимо
       scenes: { scanned: 1, changed: 0, unchanged: 1 },
     });
     expectNoopApply(args('--apply'), workspace.root, before);
+  });
+
+  it('party v3 с локацией и сцена v4 — мигрирует 4→5, локация и rev сохраняются', () => {
+    seedLocationParty(
+      makeSceneV4({ id: SECOND_SCENE_ID, locationId: 'loc_0000000001' }),
+    );
+    const original = readJsonFile<Record<string, any>>(
+      sceneFile(SECOND_SCENE_ID),
+    );
+    const partyBefore = fs.readFileSync(partyFile(), 'utf8');
+
+    const dry = expectSceneMigrationDryRun(
+      args('--dry-run'),
+      workspace.root,
+      SECOND_SCENE_ID,
+      4,
+    );
+    expect(dry.json.changes[0].details).toMatchObject({
+      folderConverted: false,
+      primitivesConverted: 0,
+      revFrom: original.rev,
+      revTo: original.rev + 1,
+    });
+    expect(dry.json.changes[0].details.chapterId).toBeUndefined();
+
+    const applied = runUpgradeJson(args('--apply'));
+    expect(applied.status).toBe(0);
+    expect(applied.json.counts).toMatchObject({
+      parties: { scanned: 1, changed: 0, unchanged: 1 },
+      scenes: { scanned: 1, changed: 1, unchanged: 0 },
+    });
+    expect(fs.readFileSync(partyFile(), 'utf8')).toBe(partyBefore);
+    const scene = readJsonFile<Record<string, any>>(sceneFile(SECOND_SCENE_ID));
+    expect(scene.v).toBe(5);
+    expect(scene.rev).toBe(original.rev + 1);
+    expect(scene.locationId).toBe('loc_0000000001');
+    expect(scene.chapterId).toBeUndefined();
+    expect(scene.portals).toBeUndefined();
+    expect(readJsonFile(`${sceneFile(SECOND_SCENE_ID)}.bak`)).toEqual(original);
+
+    const again = runUpgradeJson(args('--apply'));
+    expect(again.status).toBe(0);
+    expect(again.json.changes).toEqual([]);
   });
 
   it('party v3 с локацией и сценой v3 — несогласованное состояние, без записи', () => {

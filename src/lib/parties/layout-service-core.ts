@@ -114,21 +114,33 @@ export function invalidId(label: string): PartySceneError {
   return new PartySceneError(400, 'invalid_id', `Invalid ${label} id.`);
 }
 
+type LayoutRefs = {
+  sceneId?: string;
+  chapterId?: string;
+  locationId?: string;
+  portalId?: string;
+  targetSceneId?: string;
+};
+
 function layoutExtra(
   code: LayoutProblemCode,
-  refs: { sceneId?: string; chapterId?: string; locationId?: string },
+  refs: LayoutRefs,
 ): Record<string, unknown> {
   const extra: Record<string, unknown> = { code };
   if (refs.sceneId !== undefined) extra.sceneId = refs.sceneId;
   if (refs.chapterId !== undefined) extra.chapterId = refs.chapterId;
   if (refs.locationId !== undefined) extra.locationId = refs.locationId;
+  if (refs.portalId !== undefined) extra.portalId = refs.portalId;
+  if (refs.targetSceneId !== undefined) {
+    extra.targetSceneId = refs.targetSceneId;
+  }
   return extra;
 }
 
 export function conflict(
   code: LayoutProblemCode,
   message: string,
-  refs: { sceneId?: string; chapterId?: string; locationId?: string } = {},
+  refs: LayoutRefs = {},
 ): PartySceneError {
   return new PartySceneError(
     409,
@@ -161,6 +173,11 @@ function layoutError(
 
 export function brokenReference(problem: LayoutProblem): PartySceneError {
   return layoutError(problem, 'broken_reference');
+}
+
+/** Проблема нового изменения (например, портал не в ту сцену) → 409 layout_conflict. */
+export function layoutConflict(problem: LayoutProblem): PartySceneError {
+  return layoutError(problem, 'layout_conflict');
 }
 
 export function parseBody(
@@ -339,7 +356,7 @@ export function assertOrderCovers(
 
 // ─── ПРОВЕРКА РАСКЛАДКИ ────────────────────────────────────────────────────
 
-/** Для валидатора сцена — только id, сетка, фон и родитель. */
+/** Для валидатора сцена — id, сетка, фон, родитель и порталы. */
 function layoutScenesOf(scenes: readonly SceneRecord[]): LayoutScene[] {
   return scenes.map((scene) => ({
     id: scene.id,
@@ -347,14 +364,16 @@ function layoutScenesOf(scenes: readonly SceneRecord[]): LayoutScene[] {
     background: scene.background,
     ...(scene.chapterId === undefined ? {} : { chapterId: scene.chapterId }),
     ...(scene.locationId === undefined ? {} : { locationId: scene.locationId }),
+    ...(scene.portals === undefined ? {} : { portals: scene.portals }),
   }));
 }
 
 /**
  * Коды, которые означают нарушенную ссылочную целостность: висячую ссылку,
- * дубль или чужого родителя. Только они блокируют мутацию до её сборки;
- * конфликты сетки/фона/пересечения/лимитов разбирает итоговая проверка,
- * чтобы явное преобразование (`applyToScenes`) могло их починить.
+ * дубль, чужого родителя или портал не в ту сцену. Только они блокируют
+ * мутацию до её сборки; конфликты сетки/фона/пересечения/лимитов разбирает
+ * итоговая проверка, чтобы явное преобразование (`applyToScenes`) могло их
+ * починить.
  */
 const REFERENCE_PROBLEM_CODES: ReadonlySet<LayoutProblemCode> = new Set([
   'unknown_chapter',
@@ -363,6 +382,10 @@ const REFERENCE_PROBLEM_CODES: ReadonlySet<LayoutProblemCode> = new Set([
   'duplicate_id',
   'duplicate_scene',
   'scene_parent_mismatch',
+  'portal_on_non_location',
+  'portal_target_self',
+  'portal_target_unknown',
+  'portal_target_mismatch',
 ]);
 
 export function checkLayout(
@@ -580,6 +603,44 @@ export function sceneWithParent(
   delete next.locationId;
   if (parent.chapterId !== undefined) next.chapterId = parent.chapterId;
   if (parent.locationId !== undefined) next.locationId = parent.locationId;
+  return next;
+}
+
+/**
+ * Убрать из остальных сцен входящие порталы на сцену `removedId`, сохранив
+ * их остальные переходы. Меняются только затронутые сцены: `rev+1`, свежий
+ * `updatedAt`; пустой список порталов не хранится. Возвращает записи для
+ * `commitLayoutChange` (компенсация при сбое) и итоговый набор сцен.
+ */
+export function stripIncomingPortals(
+  scenes: readonly SceneRecord[],
+  removedId: string,
+  now: string,
+): { scenes: SceneRecord[]; writes: SceneWrite[] } {
+  const writes: SceneWrite[] = [];
+  const nextScenes = scenes.map((scene) => {
+    if (scene.id === removedId || scene.portals === undefined) return scene;
+    const remaining = scene.portals.filter(
+      (portal) => portal.targetSceneId !== removedId,
+    );
+    if (remaining.length === scene.portals.length) return scene;
+    const next: SceneRecord = { ...scene, rev: scene.rev + 1, updatedAt: now };
+    if (remaining.length === 0) delete next.portals;
+    else next.portals = remaining;
+    writes.push({ previous: scene, next });
+    return next;
+  });
+  return { scenes: nextScenes, writes };
+}
+
+/**
+ * Сцена без собственных порталов (та же ревизия): нужна при уходе сцены из
+ * локации, когда `rev`/`updatedAt` уже двигает `sceneWithParent`.
+ */
+export function withoutPortals(scene: SceneRecord): SceneRecord {
+  if (scene.portals === undefined) return scene;
+  const next = { ...scene };
+  delete next.portals;
   return next;
 }
 

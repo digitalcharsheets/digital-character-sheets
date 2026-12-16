@@ -9,6 +9,12 @@ export interface SceneSaveBody {
   background: SceneRecord['background'];
   primitives: SceneRecord['primitives'];
   tokens: SceneRecord['tokens'];
+  /**
+   * Переходы сцены. Поле передаётся всегда, когда оно есть у черновика, в том
+   * числе пустым массивом: `[]` — явная очистка порталов при PATCH, а
+   * отсутствие поля оставило бы старые переходы на сервере.
+   */
+  portals?: SceneRecord['portals'];
   visibleToPlayers: boolean;
   initiative?: SceneRecord['initiative'];
 }
@@ -31,6 +37,9 @@ export function sceneSaveBody(scene: SceneRecord): SceneSaveBody {
       const { memberId: _unused, ...rest } = token;
       return rest;
     }),
+    ...(scene.portals === undefined
+      ? {}
+      : { portals: scene.portals.map((portal) => ({ ...portal })) }),
     visibleToPlayers: scene.visibleToPlayers,
     ...(scene.initiative === undefined ? {} : { initiative: scene.initiative }),
   };

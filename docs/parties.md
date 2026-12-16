@@ -85,6 +85,23 @@ visibility pause used by the rest of the table, so a scene the GM opens or
 hides during a game appears without a reload; a failed list shows a retry
 button.
 
+The GM also gets a separate **Run game** screen at `/tables/<id>/run` (button
+in the table header): full-bleed map with the active scene where geometry and
+primitives are read-only, while tokens are live — select/shift-select, drag with
+cell snapping, visibility, `showHp`, HP/manual vitals, position and the scene's
+initiative tracker. `Add player` puts a PC token from the roster (or selects
+the existing one), enemies/NPCs are only manipulated. Changes are autosaved to
+the same `SceneRecord` with `If-Match`, with undo/redo and the usual conflict
+dialog; there is no Save button. The run screen lists the location's scenes,
+shows TV status, links to the editor for the current scene and back to the
+table; on a phone it is read-only. Scenes can contain **transitions**
+(`ScenePortal`: target scene in the same location, cell point, optional label).
+The GM authors them in the editor's Scene tab (Transitions section) and clicks
+a portal marker in the run screen to make the target scene active; tokens, HP
+and initiative stay in their own scenes and are never moved automatically.
+Portals are GM-only: they are not rendered on the TV or in the players'
+gallery, and the display/player allowlists do not change.
+
 The read-only viewer zooms with the mouse wheel as well as the `−`/`+`/fit
 controls, and the GM can jump straight into the editor from its header. The
 editor opens over the whole app. On a tablet (768–1299 px) the properties panel
@@ -93,8 +110,8 @@ touch targets; a phone still only gets the gallery and the read-only viewer.
 The editor header carries the save state, undo/redo, Save and Done, and the
 right panel has three tabs:
 **Properties** (the selected shape or token), **Scene** (name, grid, background,
-player visibility and the display link; shared grid/background of a scene in a
-location is read-only and owned by the location) and **Turns**
+player visibility, transitions, and the display link; shared grid/background of
+a scene in a location is read-only and owned by the location) and **Turns**
 (initiative). Closing the editor via Done or `Esc` saves a dirty draft first
 (conflict/error keeps the editor open) and returns to the gallery. Phone and
 archived tables stay read-only.

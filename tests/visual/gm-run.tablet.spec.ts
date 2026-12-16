@@ -1,0 +1,226 @@
+import { expect, test } from '@playwright/test';
+
+import { blockingViolations } from './axe';
+import {
+  clickCanvasToken,
+  dragCanvasTokenByCells,
+  expectRunSaved,
+  expectSceneState,
+  fetchRunScene,
+  openGmRun,
+  portalMarker,
+  runSceneList,
+} from './gm-run-helpers';
+import {
+  expectNoHorizontalOverflow,
+  expectNoRawI18nKeys,
+  getRunParty,
+  screenshotPage,
+} from './helpers';
+
+/**
+ * Планшетный экран ведения (1024×768) — основное устройство по D14: список
+ * сцен полосой сверху, карта и панель токенов 340 px рядом, полный набор
+ * live-действий (выбор, HP, undo, drag, PC из ростера, портал) и переход в
+ * редактор. У проекта `tablet` свой стол `visual-run`, поэтому мутации и
+ * снимки не пересекаются с desktop/mobile.
+ */
+test.describe('экран ведения (планшет)', () => {
+  test('tablet: полный экран ведения', async ({ page, context }) => {
+    const run = getRunParty();
+    test.skip(!run, 'нет посеянного стола ведения (нужен data-dir)');
+    const partyId = run!.id;
+
+    await openGmRun(page, context, partyId);
+    await expect(page.getByTestId('gm-run')).toHaveAttribute(
+      'data-layout',
+      'tablet',
+    );
+    await expect(page.getByTestId('scene-canvas')).toBeVisible();
+
+    // Планшет: полоса сцен вместо боковой колонки, панель токенов 340 px.
+    const strip = page.locator(
+      '[data-testid="gm-run-scenes"][data-variant="strip"]',
+    );
+    await expect(strip).toBeVisible();
+    await expect(
+      page.locator('[data-testid="gm-run-scenes"][data-variant="sidebar"]'),
+    ).toHaveCount(0);
+    await expect(page.getByTestId('gm-run-scene-item')).toHaveCount(4);
+    await expect(strip.getByTestId('gm-run-scene-group')).toHaveCount(2);
+    await expect(
+      strip
+        .getByTestId('gm-run-scene-item')
+        .filter({ hasText: 'Hall of the drowned' }),
+    ).toHaveAttribute('data-active', 'true');
+    const panel = page.getByTestId('gm-run-token-panel');
+    await expect(panel).toBeVisible();
+    await expect.poll(async () => (await panel.boundingBox())?.width).toBe(340);
+    await expect(page.getByTestId('gm-run-save-state')).toHaveAttribute(
+      'data-state',
+      'saved',
+    );
+    await expect(page.getByTestId('gm-run-tv-status')).toHaveAttribute(
+      'data-state',
+      'live',
+    );
+
+    // Геометрия read-only, маркеры переходов — поверх карты.
+    await expect(
+      page.getByRole('button', { name: 'Rectangle', exact: true }),
+    ).toHaveCount(0);
+    await expect(page.getByTestId('scene-properties-panel')).toHaveCount(0);
+    await expect(page.getByTestId('scene-portal-marker')).toHaveCount(2);
+
+    await expectNoRawI18nKeys(page, 'ведение на планшете (en)');
+    await expectNoHorizontalOverflow(page);
+    expect(
+      await blockingViolations(page),
+      'ведение на планшете: axe serious/critical',
+    ).toEqual([]);
+    await screenshotPage(page, 'gm-run-tablet-en.png', { maskAvatar: false });
+
+    const list = await runSceneList(page, partyId);
+    const hallId = list.scenes.find(
+      (s) => s.name === 'Hall of the drowned',
+    )!.id;
+    const corridorId = list.scenes.find(
+      (s) => s.name === 'Collapsed corridor',
+    )!.id;
+
+    // Выбор токена на карте и HP: автосохранение без кнопки Save.
+    await clickCanvasToken(page, 'Drowned guard');
+    await expect(page.getByTestId('gm-run-token-editor')).toContainText(
+      'Drowned guard',
+    );
+    await expect(page.getByTestId('token-selection')).toHaveCount(1);
+    await page.getByTestId('run-vitals-current').fill('7');
+    await expectSceneState(
+      page,
+      partyId,
+      hallId,
+      (scene) =>
+        scene.tokens.find((t) => t.label === 'Drowned guard')?.manualVitals
+          ?.current === 7,
+      'HP токена не сохранился',
+    );
+    await expectRunSaved(page);
+    await screenshotPage(page, 'gm-run-tablet-token-en.png', {
+      maskAvatar: false,
+    });
+
+    // Показ HP и undo кнопкой в шапке (на планшете она видна).
+    await page.getByTestId('gm-run-show-hp').click();
+    await expectSceneState(
+      page,
+      partyId,
+      hallId,
+      (scene) =>
+        scene.tokens.find((t) => t.label === 'Drowned guard')?.showHp === false,
+      'showHp=false не сохранился',
+    );
+    await expectRunSaved(page);
+    await expect(page.getByTestId('gm-run-undo')).toBeEnabled();
+    await page.getByTestId('gm-run-undo').click();
+    await expectSceneState(
+      page,
+      partyId,
+      hallId,
+      (scene) =>
+        scene.tokens.find((t) => t.label === 'Drowned guard')?.showHp === true,
+      'undo не вернул showHp=true',
+    );
+    await expectRunSaved(page);
+
+    // Перетаскивание с привязкой к сетке.
+    await dragCanvasTokenByCells(page, 'Drowned guard', -2, 0);
+    await expectSceneState(
+      page,
+      partyId,
+      hallId,
+      (scene) => {
+        const token = scene.tokens.find((t) => t.label === 'Drowned guard');
+        return Boolean(token && token.x < 13 && token.x >= 10 && token.y === 8);
+      },
+      'перетаскивание токена не сохранилось',
+    );
+    await expectRunSaved(page);
+
+    // PC из ростера: Каэль добавляется, токен встаёт на свободную клетку.
+    await page.getByTestId('gm-run-add-player').click();
+    const dialog = page.getByTestId('gm-run-add-player-dialog');
+    await expect(dialog).toBeVisible();
+    await dialog
+      .getByTestId('gm-run-pc-option')
+      .filter({ hasText: 'Kael Rourke' })
+      .click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByTestId('gm-run-token-row')).toHaveCount(5);
+    await expect(page.getByTestId('gm-run-token-editor')).toContainText(
+      'Kael Rourke',
+    );
+    await expectSceneState(
+      page,
+      partyId,
+      hallId,
+      (scene) =>
+        scene.tokens.length === 5 &&
+        scene.tokens.some(
+          (token) =>
+            token.label === 'Kael Rourke' &&
+            token.kind === 'pc' &&
+            Boolean(token.characterId),
+        ),
+      'PC-токен Каэля не сохранился',
+    );
+    await expectRunSaved(page);
+
+    // Портал: активная сцена и ТВ переключаются на коридор; токены зала
+    // остаются в зале, в коридор ничего не переносится.
+    const hallTokens = JSON.stringify(
+      (await fetchRunScene(page, partyId, hallId)).tokens,
+    );
+    await portalMarker(page, 'To the corridor').click();
+    await expect(page.getByTestId('gm-run-scene-name')).toHaveText(
+      'Collapsed corridor',
+    );
+    await expect(
+      strip
+        .getByTestId('gm-run-scene-item')
+        .filter({ hasText: 'Collapsed corridor' }),
+    ).toHaveAttribute('data-active', 'true');
+    await expect(
+      strip
+        .getByTestId('gm-run-scene-item')
+        .filter({ hasText: 'Hall of the drowned' }),
+    ).toHaveAttribute('data-active', 'false');
+    await expect(page.getByTestId('gm-run-token-row')).toHaveCount(1);
+    await expect(page.getByTestId('gm-run-token-row')).toContainText(
+      'Rubble lurker',
+    );
+    await expect
+      .poll(async () => (await runSceneList(page, partyId)).activeSceneId, {
+        message: 'активная сцена не переключилась',
+      })
+      .toBe(corridorId);
+    expect(
+      JSON.stringify((await fetchRunScene(page, partyId, hallId)).tokens),
+      'токены зала не должны меняться при переходе',
+    ).toBe(hallTokens);
+    expect(
+      (await fetchRunScene(page, partyId, corridorId)).tokens.map(
+        (token) => token.label,
+      ),
+    ).toEqual(['Rubble lurker']);
+
+    // «Редактировать сцену» открывает overlay редактора на текущей сцене.
+    await page.getByTestId('gm-run-edit-scene').click();
+    const overlay = page.getByTestId('scene-editor-overlay');
+    await expect(overlay).toBeVisible();
+    await expect(overlay).toContainText('Collapsed corridor');
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get('tab'))
+      .toBe('scenes');
+    await expectNoHorizontalOverflow(page);
+  });
+});

@@ -1,7 +1,7 @@
 /**
  * Фикстуры и обвязка тестов `scripts/data-upgrade.mjs`: временный data-dir с
- * данными 0.48/0.51 (профили v8, листы входных версий, сцены v1/v2/v3,
- * столы v1/v2, цели v4/v3, docs/invites/shares v1, `.trash`-тени),
+ * данными 0.48/0.51/0.52 (профили v8, листы входных версий, сцены v1/v2/v3/v4,
+ * столы v1/v2, цели v5/v3, docs/invites/shares v1, `.trash`-тени),
  * детерминированные ключи invite/display и запуск скрипта дочерним процессом.
  *
  * Редакции не называются по именам: тест находит плагин по текущей версии
@@ -764,9 +764,9 @@ export function makeSceneV3(
 }
 
 /**
- * Сцена уже на целевой версии 4: `folder` удалён, родителя по умолчанию нет
- * (одиночная сцена без главы допустима). `folder` из overrides отбрасывается:
- * для проверки ошибки «лишний folder» его добавляют явным spread после вызова.
+ * Сцена v4 (вход 0.52): `folder` удалён, родитель — глава или локация
+ * (XOR), родителя по умолчанию нет. `folder` из overrides отбрасывается: для
+ * проверки ошибки «лишний folder» его добавляют явным spread после вызова.
  */
 export function makeSceneV4(
   overrides: Record<string, unknown> = {},
@@ -778,6 +778,23 @@ export function makeSceneV4(
   });
   const { v: _v, folder: _folder, ...rest } = scene;
   return { ...rest, v: 4 };
+}
+
+/**
+ * Сцена уже на целевой версии 5: поля v4 плюс порталы (по умолчанию их нет).
+ * `portals` из overrides передаётся как есть; `folder` отбрасывается, как и в
+ * `makeSceneV4`.
+ */
+export function makeSceneV5(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  const scene = makeSceneV3({
+    id: BASELINE_SCENE_ID,
+    rev: 5,
+    ...overrides,
+  });
+  const { v: _v, folder: _folder, ...rest } = scene;
+  return { ...rest, v: 5 };
 }
 
 // ── столы ───────────────────────────────────────────────────────────────────

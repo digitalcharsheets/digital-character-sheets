@@ -1,15 +1,19 @@
 'use client';
 
+import Link from 'next/link';
+
 import {
   Archive,
   CalendarPlus,
   Crown,
   Pencil,
+  Play,
   UserPlus,
   UserRound,
 } from 'lucide-react';
 
 import { PageHeader } from '@/components/layout/page-header';
+import { tableRunPath } from '@/components/parties/gm-run-routes';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -93,6 +97,15 @@ export function TableHeader({
         actions={
           canEdit ? (
             <div className="flex flex-wrap items-center gap-2">
+              {/* Ведение — отдельный экран: геометрия там заблокирована, а
+                  токены и инициатива live. Кнопка живёт в шапке, чтобы мастер
+                  мог войти в бой с любой вкладки стола. */}
+              <Button variant="outline" asChild>
+                <Link href={tableRunPath(party.id)} data-testid="table-run">
+                  <Play aria-hidden className="mr-2 h-4 w-4" />
+                  {t('scenes.runTitle')}
+                </Link>
+              </Button>
               <Button
                 variant="outline"
                 onClick={onRecordSession}

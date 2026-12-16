@@ -1,5 +1,5 @@
 /**
- * POST /api/import: главы, локации и расстановка 5.1, конфликты сетки/фона и
+ * POST /api/import: главы, локации и расстановка 5.2, конфликты сетки/фона и
  * пересечения. Успешный базовый round-trip — в `import.test.ts`, сбои
  * глав/локаций/сцен — в `import-layout-failures.test.ts`, legacy 5.0 с
  * `folder` — в `import-legacy-folder.test.ts`.
@@ -23,7 +23,7 @@ import {
 // Конфликт фона и пересечение ожидаемы: импорт логирует отказ размещения.
 setupImportLayoutEnv({ muteImportErrors: true });
 
-describe('POST /api/import: главы и локации 5.1', () => {
+describe('POST /api/import: главы и локации 5.2', () => {
   it('переносит порядок, плотные номера и расстановку всех сцен', async () => {
     const owner = await registerAs('imp-layout-order');
     const party = await newParty(owner.uid);

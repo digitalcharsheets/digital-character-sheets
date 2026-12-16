@@ -1,5 +1,5 @@
 /**
- * POST /api/import: полный round-trip 5.1 — новые id, карта старых id для
+ * POST /api/import: полный round-trip 5.2 — новые id, карта старых id для
  * грантов, восстановление документов/журнала, глав/локаций/расстановки,
  * повторный импорт = копия, per-table без листов даёт warning. Отказ старым
  * версиям и legacy-полям — в `import-legacy.test.ts`, главы/локации и
@@ -282,7 +282,7 @@ describe('каталог редакций при импорте стола', () 
   });
 });
 
-describe('сцены в полном бэкапе 5.1', () => {
+describe('сцены в полном бэкапе 5.2', () => {
   it('переносит главы, локации и расстановку, активную и мапит NPC-токен', async () => {
     const owner = await registerAs('imp-scenes');
     const party = await seedOwnerData(owner.uid);

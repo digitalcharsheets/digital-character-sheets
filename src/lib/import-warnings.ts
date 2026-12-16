@@ -33,6 +33,7 @@ export const IMPORT_WARNING_I18N_KEYS: Record<ImportWarningCode, string> = {
   location_restore_failed: 'io.importWarningLocation',
   location_scene_skipped: 'io.importWarningLocationScene',
   scene_place_failed: 'io.importWarningScenePlace',
+  portal_restore_failed: 'io.importWarningPortal',
   archived_restored: 'io.importWarningArchivedRestored',
   copy_on_repeat: 'io.importWarningCopy',
 };

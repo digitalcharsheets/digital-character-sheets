@@ -348,7 +348,7 @@ describe('parsePortableTable', () => {
   });
 });
 
-describe('настройки стола в файле 5.1', () => {
+describe('настройки стола в файле 5.2', () => {
   it('переносит все четыре флага и не расширяет видимость при импорте', () => {
     const table = toPortableTable(
       source({

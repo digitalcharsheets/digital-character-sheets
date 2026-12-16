@@ -130,31 +130,79 @@ describe('версии сцены в рантайме', () => {
     expectSceneQuarantined();
   });
 
-  it('сцену v4 с плоской геометрией читает как есть', async () => {
+  it('сцену v4 (0.52) не читает и отправляет в карантин: порталы требуют v5', async () => {
     writeSceneFile(sceneFile(4, [FLAT_FLOOR]));
+
+    expect(await readScene()).toEqual({ status: 404 });
+    expectSceneQuarantined();
+  });
+
+  it('сцену v5 с плоской геометрией читает как есть', async () => {
+    writeSceneFile(sceneFile(5, [FLAT_FLOOR]));
     const scene = (await readScene()) as Record<string, unknown>;
     const primitives = scene.primitives as Array<Record<string, unknown>>;
 
-    expect(scene.v).toBe(4);
+    expect(scene.v).toBe(5);
     expect(primitives[0]).toMatchObject({
       id: 'sp_0123456789',
       kind: 'polygon',
       role: 'floor',
     });
     expect(primitives[0]).toHaveProperty('points', SQUARE);
+    expect(scene.portals).toBeUndefined();
   });
 
-  it('прежний тип примитива не принимается даже в файле v4', async () => {
+  it('сцену v5 с валидным порталом в локации читает вместе с порталами', async () => {
+    const target = sceneFile(5, [FLAT_FLOOR], {
+      id: 'sc_9876543210',
+      locationId: 'loc_0123456789',
+      name: 'Цель',
+    });
+    const source = sceneFile(5, [FLAT_FLOOR], {
+      locationId: 'loc_0123456789',
+      portals: [
+        {
+          id: 'po_0123456789',
+          targetSceneId: 'sc_9876543210',
+          x: 2,
+          y: 2,
+          label: 'Выход',
+        },
+      ],
+    });
+    fs.mkdirSync(path.dirname(scenePath(party.id, 'sc_9876543210')), {
+      recursive: true,
+    });
+    fs.writeFileSync(
+      scenePath(party.id, 'sc_9876543210'),
+      JSON.stringify(target),
+    );
+    writeSceneFile(source);
+
+    const scene = (await readScene()) as Record<string, unknown>;
+    expect(scene).toMatchObject({ v: 5, locationId: 'loc_0123456789' });
+    expect(scene.portals).toEqual([
+      {
+        id: 'po_0123456789',
+        targetSceneId: 'sc_9876543210',
+        x: 2,
+        y: 2,
+        label: 'Выход',
+      },
+    ]);
+  });
+
+  it('прежний тип примитива не принимается даже в файле v5', async () => {
     writeSceneFile(
-      sceneFile(4, [{ id: 'sp_0123456789', type: 'floor', points: SQUARE }]),
+      sceneFile(5, [{ id: 'sp_0123456789', type: 'floor', points: SQUARE }]),
     );
 
     expect(await readScene()).toEqual({ status: 404 });
     expectSceneQuarantined();
   });
 
-  it('более новую схему не переписывает и не карантинит', async () => {
-    const value = sceneFile(5, []);
+  it('более новую схему (v6) не переписывает и не карантинит', async () => {
+    const value = sceneFile(6, []);
     const raw = JSON.stringify(value);
     writeSceneFile(value);
 

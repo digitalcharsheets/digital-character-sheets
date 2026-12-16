@@ -1,31 +1,32 @@
 ---
 title: "Export format"
-description: "Portable JSON/Excel export envelope (format 5.1), tables, layout and import rules"
+description: "Portable JSON/Excel export envelope (format 5.2), tables, layout, portals and import rules"
 ---
 
 # Export format
 
 Digital Character Sheets uses one portable envelope for single-character,
 single-table and full-backup JSON exports. The user-facing import accepts only
-this format; the current version is **5.1**, additive to major 5, and the import
-also accepts **5.0** (see [api.md](api.md) and
+this format; the current version is **5.2**, additive to major 5, and the import
+also accepts **5.1** and **5.0** (see [api.md](api.md) and
 [deployment.md](deployment.md#upgrades)).
 
 ## JSON envelope
 
-All JSON exports share the same envelope. Version **5.1** writes the baseline
+All JSON exports share the same envelope. Version **5.2** writes the baseline
 sheet, scene and party versions and none of the removed fields; a table carries
 `scenes`, `activeSceneIndex`, the chapters (`chapters`), the locations with
-their scene placements (`locations`), `settings` carries the four visibility
-flags, and a backup carries `archivedCharacters`. Version 5.0 files without the
-layout fields remain importable.
+their scene placements (`locations`), scene `portals` (5.2), `settings` carries
+the four visibility flags, and a backup carries `archivedCharacters`. Version
+5.1 files (layout without portals) and 5.0 files without the layout fields remain
+importable.
 
 ```json
 {
   "metadata": {
     "appName": "Digital Character Sheets",
     "format": "dcs-export",
-    "version": "5.1",
+    "version": "5.2",
     "kind": "character",
     "exportDate": "2026-11-08T21:32:41.717Z",
     "characterCount": 1,
@@ -50,7 +51,7 @@ layout fields remain importable.
   archived sheets.
 
 Exports always write the `Digital Character Sheets` application name and
-format version `5.1`. Import accepts major 5: both 5.1 and legacy 5.0. The old
+format version `5.2`. Import accepts major 5: 5.2, 5.1 and legacy 5.0. The old
 pre-rename name (`DigitalCharsheets-qwen`) and older format versions (2.0–4.1)
 are rejected on import with a machine `reason` (see
 [Import rules](#import-rules)).
@@ -77,18 +78,26 @@ exporter: tables where the user is a player are never exported.
   `locations` are always written (empty arrays when the table has none).
 - `scenes` with vector primitives and tokens, `activeSceneIndex` (index in the
   array, validated against the scenes array) and, per scene, `visibleToPlayers`,
-  `chapterRef` and the initiative tracker. Tokens keep `characterId` but never
-  `memberId`: member ids are not portable, so an import drops the link to a
-  sheet that was not exported.
+  `chapterRef`, optional `portals` and the initiative tracker. Tokens keep
+  `characterId` but never `memberId`: member ids are not portable, so an import
+  drops the link to a sheet that was not exported.
+- `portals` (5.2): `[{ targetSceneIndex, x, y, label? }]`, at most 20 per scene,
+  `x`/`y` on the 0.5 grid inside the scene, `label` 1–80 trimmed. The target is
+  an index in the table's `scenes` array and must be another scene of the same
+  location (the source scene must be placed in a location). The server `po_…`
+  ids are not portable: import generates new ones and maps the index to the
+  newly created `sc_…`; a legacy 5.1 file has no portals.
 
 A location owns `grid` and `background`; scenes keep `cols`/`rows`, so the sizes
 of scenes in one location may differ. `folder` is not written: it is the 5.0
 scene folder, converted on import into chapters. The export is fail-closed: if
 the stored layout violates the invariants (a dangling reference, a scene in two
-places, a grid or background mismatch, an overlap), the table export is refused
-with `broken_layout` instead of writing a partially consistent hierarchy. A
-full backup (`?tables=1`, pre-consent) that includes such a table is refused as
-a whole rather than silently dropping the table.
+places, a grid or background mismatch, an overlap, a portal whose target is
+missing or outside the location), the table export is refused with
+`broken_layout` — or `broken_portal` for an invalid portal — instead of writing a
+partially consistent hierarchy. A full backup (`?tables=1`, pre-consent) that
+includes such a table is refused as a whole rather than silently dropping the
+table.
 
 Never exported: `folder` (legacy 5.0 hierarchy), account uids (`uid`,
 `ownerUid`, `archivedBy`), party members
@@ -117,7 +126,7 @@ Excel remains character-only; tables are JSON only. The sheet follows the same
 base name and starts with the same technical block before the human-readable
 sections:
 
-`App`, `Format`, `Format version` (`5.1`), `Kind`, `Export date`,
+`App`, `Format`, `Format version` (`5.2`), `Kind`, `Export date`,
 `Character ID`, `Character`, `Game system`.
 
 The human-readable section titles and row labels live in the module adapter
@@ -131,15 +140,16 @@ The sheet is named after the character.
 ## Import rules
 
 The user-facing import (`POST /api/import`, and the dialog client-side)
-accepts only the `dcs-export` format of major version 5 (5.1 and 5.0) and
-validates `appName`, `format`, version, `kind`, the payload fields, the layout
-structure and the counts. Every refusal returns a machine `reason`; the UI
+accepts only the `dcs-export` format of major version 5 (5.2, 5.1 and 5.0)
+and validates `appName`, `format`, version, `kind`, the payload fields, the
+layout structure, portal references and the counts. Every refusal returns a machine `reason`; the UI
 translates it through `io.importError*`. There is no converter for old exports
 (2.0–4.1).
 
 | File | `reason` | Result |
 | --- | --- | --- |
-| `dcs-export` **5.1** with baseline sheets, a table or a backup | — | Imported: characters first, then owner tables with grants mapped to the new sheet ids; chapters, locations and placements are recreated with new internal ids. |
+| `dcs-export` **5.2** with baseline sheets, a table or a backup | — | Imported: characters first, then owner tables with grants mapped to the new sheet ids; chapters, locations, placements and scene portals are recreated with new internal ids (portal target index → new `sc_…`, new `po_…`). |
+| `dcs-export` **5.1** with baseline sheets, a table or a backup | — | Imported the same way; 5.1 has no portals. |
 | `dcs-export` **5.0** with baseline sheets, a table or a backup | — | Imported the same way; scenes with `folder` get a chapter per unique trimmed folder in first-appearance order, and a 5.0 table without structure yields empty `chapters`/`locations`. |
 | `dcs-export` **2.0–4.1** with the current app name | `unsupported_version` | Rejected with a "re-export" message: the owner re-exports from the older build before the baseline. |
 | Any version with the old app name `DigitalCharsheets-qwen` | `legacy_app` | Rejected with a "re-export" message. |
@@ -149,10 +159,11 @@ translates it through `io.importError*`. There is no converter for old exports
 | No `version` / another major / unknown `kind` | `no_version` / `unsupported_version` / `no_kind` | Rejected with a machine `reason`. |
 | A **5.x** envelope whose sheet is not on the current `schemaVersion` (or has an unknown `systemId`) | `invalid_character` | Rejected: a baseline envelope must carry baseline sheets; re-export from the current build. |
 | A table whose `chapters`/`locations` break the layout contract (duplicate `ref`, unknown `chapterRef`, `sceneIndex` out of bounds or duplicated, a scene both in a chapter and in a location, bad grid/background/position, limit exceeded, `activeSceneIndex` out of bounds) | `invalid_table` | Rejected as a whole; the error names the offending field. |
+| A table whose `portals` break the contract (not an array, more than 20, bad `targetSceneIndex` — out of bounds, the scene itself or another location, source outside a location, bad `x`/`y`, empty/too long `label`) | `invalid_table` | Rejected as a whole; the error names the offending portal field. |
 | Empty payload or missing/wrong `character`/`characters`/`table` | `missing_character` / `missing_characters` / `missing_table` / `invalid_table` / `empty` | Rejected. |
 
 - **5.x** natively: character, table and backup, including scenes, chapters,
-  locations and placements, and archived sheets. The baseline data versions are
+  locations, placements, portals and archived sheets. The baseline data versions are
   `schemaVersion` 4 for `dnd5e`, 11 for `dh1`, 9 for `dh2` and 5 for `sandbox`;
   the import runs the same current version rules as the runtime and rejects an
   older sheet version.
@@ -162,7 +173,7 @@ translates it through `io.importError*`. There is no converter for old exports
   those fields back: the legacy-field filter removes them on every boundary
   (JSON, backup, Excel, right of access, import and the fallback of a removed
   plugin), and the export manifest treats them as forbidden keys (including
-  `folder`, which 5.1 does not write).
+  `folder`, which 5.2 does not write).
 
 A table file is validated by the same parser the import uses. Unknown fields
 are reported as warnings instead of being dropped silently; scenes are
@@ -181,14 +192,19 @@ when possible — with a `location_scene_skipped` warning. A failed chapter or
 location reports `chapter_restore_failed` / `location_restore_failed` and its
 scenes are restored without that parent; a scene that fails to be created
 reports `scene_restore_failed`; a failed parent assignment reports
-`scene_place_failed`. `activeSceneIndex` selects the scene with the same
-original index even when another scene failed. A legacy `folder` on a file that
-already has `chapters`/`locations` is ignored with a `folder_ignored` warning.
+`scene_place_failed`; a portal that cannot be restored (source or target not
+placed in the same location, missing target, service rejection) reports
+`portal_restore_failed`, keeps the scenes and leaves the source without that
+portal. `activeSceneIndex` selects the scene with the same original index even
+when another scene failed. A legacy `folder` on a file that already has
+`chapters`/`locations` is ignored with a `folder_ignored` warning.
 
-An older 0.51 importer still accepts a 5.1 file because it only checks the
-major version, but it drops the unknown `chapters`/`locations` fields with
-`unknown_field` warnings, so the scenes are imported without their hierarchy.
-Re-import the file with the current build to restore the layout.
+An older 0.52 importer still accepts a 5.2 file because it only checks the
+major version, but it ignores the `portals` field (no warning is guaranteed), so
+the transitions are lost; an older 0.51 importer accepts 5.1/5.2 and drops the
+unknown `chapters`/`locations` fields with `unknown_field` warnings, so the
+scenes are imported without their hierarchy. Re-import the file with the current
+build to restore the layout and portals.
 
 The import takes at most **8 MiB** for a table file and **20 MiB** for a full
 backup; a larger file is rejected with `payload_too_large`, not truncated.
@@ -202,7 +218,7 @@ The server-owned `rev` counter of a sheet is not exported and is ignored on
 import: the revision belongs to one file on one server, and a sheet written
 into another account starts its own count.
 
-Exports always use format **5.1**. Each character has a machine `systemId`
+Exports always use format **5.2**. Each character has a machine `systemId`
 (`dnd5e`, `dh1`, `dh2`), the module `schemaVersion` (`4` for `dnd5e`, `11` for
 `dh1`, `9` for `dh2`) and no legacy `gameSystem` mirror. Dark Heresy divination
 fields are stable IDs (`"divination": "mutationWithout"`,
@@ -230,7 +246,7 @@ stored DH1 path choice.
 
 ## Right of access
 
-`POST /api/auth/pre-consent` returns a 5.1 backup envelope with the account's
+`POST /api/auth/pre-consent` returns a 5.2 backup envelope with the account's
 sheets, archived sheets and owner tables before the privacy policy is
 accepted. The right of
 access does not depend on consent, so the export is available without it. The
@@ -275,19 +291,20 @@ own origin, so the CSP (`script-src 'self'`) needs no exception. Measured on
   — the server import: creates characters, then owner tables with mapped
   grants, and reports warnings.
 - [`src/lib/portable-table.ts`](../src/lib/portable-table.ts) — portable table
-  shape (including chapters, locations and placements), owner-only sanitizer
-  and fail-closed layout export; imported through `@/lib/transfer/shared`.
+  shape (including chapters, locations, placements and portals), owner-only
+  sanitizer and fail-closed layout/portal export; imported through
+  `@/lib/transfer/shared`.
 - [`src/lib/transfer/portable-parse.ts`](../src/lib/transfer/portable-parse.ts),
   [`portable-parse-fields.ts`](../src/lib/transfer/portable-parse-fields.ts) and
   [`portable-layout-parse.ts`](../src/lib/transfer/portable-layout-parse.ts) —
-  the table parser: field readers, layout/reference validation, legacy `folder`
+  the table parser: field readers, layout/portal validation, legacy `folder`
   conversion and `folder_ignored` warning.
 - [`src/lib/transfer/import-layout.ts`](../src/lib/transfer/import-layout.ts) —
-  fail-soft restoration of chapters, locations, scenes and placements.
+  fail-soft restoration of chapters, locations, scenes, placements and portals.
 - [`src/lib/transfer/export-manifest.ts`](../src/lib/transfer/export-manifest.ts)
-  — parity manifest of the 5.1 format: entities and fields that must be in the
+  — parity manifest of the 5.2 format: entities and fields that must be in the
   file (`backup`, `table`, `settings`, `grant`, `doc`, `session`, `chapter`,
-  `location`, `locationGrid`, `locationScene`, `scene`, `sceneToken`,
+  `location`, `locationGrid`, `locationScene`, `scene`, `portal`, `sceneToken`,
   `character`) and the explicit exclusions (account uid, member ids, invites,
   display token, credentials, and the `legacy-fields` exclusion for
   `gameSystem`, `advancedPath`, `alternatePath`, migration provenance, the old
@@ -322,5 +339,5 @@ own origin, so the CSP (`script-src 'self'`) needs no exception. Measured on
 - [deployment.md](deployment.md#upgrades) — converting a 0.48 data directory
   before the upgrade
 - [ADR 0013](adr/0013-data-baseline.md) — export 5.0 baseline and the rejected
-  legacy formats; 5.1 adds the layout additively
+  legacy formats; 5.1 adds the layout and 5.2 the scene portals additively
 - [parties.md](parties.md) — tables, grants and documents

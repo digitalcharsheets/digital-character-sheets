@@ -10,6 +10,7 @@ import {
   makeSceneV2,
   makeSceneV3,
   makeSceneV4,
+  makeSceneV5,
   PARTY_ID,
   PARTY_SCENE_ID,
   readJsonFile,
@@ -24,8 +25,8 @@ import {
 } from '@tests/support/data-upgrade-harness';
 
 /**
- * Несогласованное состояние и fail-closed: сцены v4 при столе v1/v2, сцена
- * v3 без главы или с неоднозначным именем, лимит глав, лишний `folder` в v4 —
+ * Несогласованное состояние и fail-closed: сцены v4/v5 при столе v1/v2, сцена
+ * v3 без главы или с неоднозначным именем, лимит глав, лишний `folder` в v4/v5 —
  * ошибка без планирования, записи и `.bak`.
  */
 
@@ -33,7 +34,7 @@ const { workspace, args, sceneFile, seedParty, seedScene } =
   setupUpgradeHarness();
 
 describe('несогласованное состояние и fail-closed', () => {
-  it('party v1/v2 + сцена v4 — ошибка, ничего не планируется и не пишется', () => {
+  it('party v1/v2 + сцена v4/v5 — ошибка, ничего не планируется и не пишется', () => {
     seedParty(
       makePartyV2({
         id: PARTY_ID,
@@ -53,7 +54,7 @@ describe('несогласованное состояние и fail-closed', () 
     );
     seedScene(makeSceneV4({ id: PARTY_SCENE_ID }), PARTY_SCENE_ID, PARTY_ID);
     seedScene(
-      makeSceneV4({ id: PARTY_SCENE_ID }),
+      makeSceneV5({ id: PARTY_SCENE_ID }),
       PARTY_SCENE_ID,
       TRASH_PARTY_ID,
     );
@@ -72,7 +73,7 @@ describe('несогласованное состояние и fail-closed', () 
     ]);
     for (const error of dry.json.errors as Array<{ message: string }>) {
       expect(error.message).toContain('несогласованное состояние');
-      expect(error.message).toContain('сцены v4');
+      expect(error.message).toContain('сцены v4/v5');
     }
 
     expectRejectedApply(args('--apply'), workspace.root, before);
@@ -162,7 +163,7 @@ describe('несогласованное состояние и fail-closed', () 
     expect(applied.json.errors[0].message).toContain('глав больше лимита 50');
   });
 
-  it('party v3 + сцена v4 + лишний folder — ошибка, файл не переписывается', () => {
+  it('party v3 + сцена v5 + лишний folder — ошибка, файл не переписывается', () => {
     seedParty(
       makePartyV3({
         ownerUid: newUid(),
@@ -171,7 +172,7 @@ describe('несогласованное состояние и fail-closed', () 
       }),
     );
     seedScene(
-      { ...makeSceneV4({ id: SECOND_SCENE_ID }), folder: 'Подземелье' },
+      { ...makeSceneV5({ id: SECOND_SCENE_ID }), folder: 'Подземелье' },
       SECOND_SCENE_ID,
     );
     const before = snapshotTree(workspace.root);

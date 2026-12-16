@@ -5,26 +5,28 @@
  * ============================================================================
  *
  *  Операторский инструмент перехода на baseline: приводит профили, листы,
- *  сцены и столы, записанные 0.48/0.51, к целевым версиям:
+ *  сцены и столы, записанные 0.48/0.51/0.52, к целевым версиям:
  *
  *    user.json      8 → 9   (email → username, удаление legacy-полей,
  *                            plaintext recovery-фраза → scrypt)
  *    листы          3/10/8/4 → 4/11/9/5 (legacy-поля, DH1 rankChoices,
  *                            .bak, rev+1, маркер migration в history)
- *    сцены          1/2/3 → 4 (v1 — замороженный migratePrimitiveV1;
+ *    сцены          1/2/3 → 5 (v1 — замороженный migratePrimitiveV1;
  *                            v3 `folder` → глава `chapterId`, `folder`
- *                            удаляется; rev+1, updatedAt)
+ *                            удаляется; v4 → 5: `rev+1`, `updatedAt`, порталы
+ *                            отсутствуют; v5 — no-op)
  *    party.json     1/2 → 3 (v1: удалить initiative и очистить
  *                            не-производные invite/display по re-деривации;
  *                            главы строятся из папок сцен, `locations: []`;
- *                            rev+1)
+ *                            rev+1; v3 — no-op)
  *    docs/invites/shares v1 — только проверка, не переписываются.
  *
  *  Стол и его сцены планируются вместе: главы из `folder` получают
  *  детерминированные id (`ch_` + SHA-256(partyId + "\\0" + folder)), а
  *  `party.json` пишется раньше сцен. Поэтому повтор после сбоя видит party v3
  *  и добирает сцены по именам глав, не создавая дублей. Более новые версии
- *  (сцена > 4, стол > 3) не трогаются.
+ *  (сцена > 5, стол > 3) не трогаются. Сцены v5 с порталами проверяются
+ *  кросс-файлово: цель существует, не сама сцена и лежит в той же локации.
  *
  *  Скрипт автономный: только `node:*`, без зависимостей проекта. По
  *  умолчанию работает как dry-run; запись — только с `--apply`, и перед
@@ -54,9 +56,14 @@ import path from 'node:path';
 const PROFILE_INPUT_VERSION = 8;
 const PROFILE_TARGET_VERSION = 9;
 
-/** Сцена v3 — вход 0.51; v4 — цель с главами/локациями вместо `folder`. */
+/**
+ * Сцена v3 — вход 0.51; v4 — вход 0.52 (главы/локации вместо `folder`);
+ * v5 — цель с порталами (`portals?`, только у сцены в локации).
+ */
 const SCENE_V3_VERSION = 3;
-const SCENE_TARGET_VERSION = 4;
+const SCENE_V4_VERSION = 4;
+const SCENE_V5_VERSION = 5;
+const SCENE_TARGET_VERSION = 5;
 
 /** Вход стола: v1 — 0.48, v2 — 0.51; v3 — цель с главами и локациями. */
 const PARTY_INPUT_VERSIONS = [1, 2];
@@ -404,7 +411,7 @@ class CliError extends Error {}
 class UpgradeError extends Error {}
 
 function usage() {
-  return `data:upgrade — офлайн-перевод данных Digital Character Sheets (0.48/0.51 → baseline: сцены v4, столы v3)
+  return `data:upgrade — офлайн-перевод данных Digital Character Sheets (0.48/0.51/0.52 → baseline: сцены v5, столы v3)
 
 Использование:
   node ops/data-upgrade.mjs [флаги]      # в распакованном архиве
@@ -432,15 +439,17 @@ function usage() {
     passwordHash и scrypt-фразы не трогаются; updatedAt;
   • листы 3/10/8/4 → 4/11/9/5: удаление legacy-полей, DH1 advancedPath/
     alternatePath → rankChoices, rev+1, .bak, маркер migration в history;
-  • сцены 1/2/3 → 4: v1 — замороженный migratePrimitiveV1; v3 folder →
-    глава chapterId (folder удаляется); rev+1, updatedAt;
+  • сцены 1/2/3/4 → 5: v1 — замороженный migratePrimitiveV1; v3 folder →
+    глава chapterId (folder удаляется); v4 → 5: rev+1, updatedAt, родитель
+    сохраняется, порталы не появляются; v5 — no-op (порталы проверяются);
   • столы 1/2 → 3: v1 — удаление initiative и очистка не-производных
     invite/display; главы строятся из папок сцен (порядок сцен — sceneOrder,
     затем createdAt/id), locations: []; rev+1, updatedAt;
   • .trash-тени — те же правила; meta.json не трогается;
   • docs/named invites/shares.json v1 — только проверка, файлы не меняются.
   • порядок записи: party.json раньше сцен; повторный запуск идемпотентен и
-    после сбоя добирает сцены по именам уже созданных глав.
+    после сбоя добирает сцены по именам уже созданных глав; сцены v5 с
+    порталами проверяются кросс-файлово (цель существует и в той же локации).
 
 Не трогаются (строки отчёта): *.bak, history/ (кроме маркера), .quarantine/,
 mail/, sessions.json, email-tokens.json, tokens.json, security/, index/,
@@ -569,6 +578,7 @@ const GRANT_ID_RE = new RegExp(`^g_${CROCKFORD_BODY}$`);
 const SCENE_ID_RE = new RegExp(`^sc_${CROCKFORD_BODY}$`);
 const SCENE_PRIMITIVE_ID_RE = new RegExp(`^sp_${CROCKFORD_BODY}$`);
 const SCENE_TOKEN_ID_RE = new RegExp(`^tk_${CROCKFORD_BODY}$`);
+const PORTAL_ID_RE = new RegExp(`^po_${CROCKFORD_BODY}$`);
 const CHAPTER_ID_RE = new RegExp(`^ch_${CROCKFORD_BODY}$`);
 const LOCATION_ID_RE = new RegExp(`^loc_${CROCKFORD_BODY}$`);
 const HEX64_RE = /^[0-9a-f]{64}$/;
@@ -590,6 +600,9 @@ function isScenePrimitiveId(value) {
 }
 function isSceneTokenId(value) {
   return typeof value === 'string' && SCENE_TOKEN_ID_RE.test(value);
+}
+function isPortalId(value) {
+  return typeof value === 'string' && PORTAL_ID_RE.test(value);
 }
 function isChapterId(value) {
   return typeof value === 'string' && CHAPTER_ID_RE.test(value);
@@ -820,6 +833,7 @@ const SCENE_LIMITS = {
   strokeWidthMin: 0.1,
   strokeWidthMax: 2,
   manualVitalsMax: 9999,
+  portalsPerScene: 20,
 };
 
 const SCENE_SHAPE_ROLES = new Set([
@@ -1265,33 +1279,158 @@ function validateSceneV3(value) {
 }
 
 /**
- * Сцена v4: родитель — глава или локация (XOR), `folder` удалён. Остальные
- * поля заморожены в `validateSceneV3`, поэтому проверяем их на v3-копии без
- * родителей: v4 не ослабляет и не дублирует проверки.
+ * Общие поля сцен с родителем: версия, запрет `folder`, XOR
+ * `chapterId`/`locationId` и формат id. Остальные поля заморожены в
+ * `validateSceneV3` и проверяются на v3-копии без родителей.
  */
+function validateSceneParentFields(value, version) {
+  if (!isRecord(value)) return 'сцена не объект';
+  if (value.v !== version) return `v != ${version}`;
+  if (value.folder !== undefined) {
+    return `folder не поддерживается в v${version}`;
+  }
+  if (version === SCENE_V4_VERSION && value.portals !== undefined) {
+    return 'portals не поддерживаются в v4';
+  }
+  const hasChapter = value.chapterId !== undefined;
+  const hasLocation = value.locationId !== undefined;
+  if (hasChapter && hasLocation) {
+    return 'chapterId и locationId взаимоисключающие';
+  }
+  if (hasChapter && !isChapterId(value.chapterId)) {
+    return 'chapterId невалиден';
+  }
+  if (hasLocation && !isLocationId(value.locationId)) {
+    return 'locationId невалиден';
+  }
+  return null;
+}
+
+/** Сцена v4 (вход 0.52): родитель — глава или локация, `folder` удалён. */
 function validateSceneV4(value) {
   try {
-    if (!isRecord(value)) return 'сцена не объект';
-    if (value.v !== SCENE_TARGET_VERSION) return 'v != 4';
-    if (value.folder !== undefined) return 'folder не поддерживается в v4';
-    const hasChapter = value.chapterId !== undefined;
-    const hasLocation = value.locationId !== undefined;
-    if (hasChapter && hasLocation) {
-      return 'chapterId и locationId взаимоисключающие';
-    }
-    if (hasChapter && !isChapterId(value.chapterId)) {
-      return 'chapterId невалиден';
-    }
-    if (hasLocation && !isLocationId(value.locationId)) {
-      return 'locationId невалиден';
-    }
+    const parentProblem = validateSceneParentFields(value, SCENE_V4_VERSION);
+    if (parentProblem) return parentProblem;
     const v3Copy = { ...value, v: SCENE_V3_VERSION };
     delete v3Copy.chapterId;
     delete v3Copy.locationId;
+    delete v3Copy.portals;
     return validateSceneV3(v3Copy);
   } catch (error) {
     return `внутренняя ошибка проверки сцены v4 (${error?.name ?? 'Error'})`;
   }
+}
+
+/**
+ * Порталы сцены v5 (локальные инварианты): массив до 20, id `po_…` уникальны,
+ * цель `sc_…` не сама сцена, точка с шагом 0.5 в пределах сетки, подпись
+ * 1…80 после trim; порталы допустимы только у сцены с `locationId`.
+ * Существование цели и совпадение локации проверяет `scanPartyDir` — сцена
+ * не знает соседей.
+ */
+function validateMigrationPortals(value) {
+  if (value.portals === undefined) return null;
+  if (!Array.isArray(value.portals)) return 'portals не массив';
+  if (value.portals.length > SCENE_LIMITS.portalsPerScene) {
+    return `portals больше лимита ${SCENE_LIMITS.portalsPerScene}`;
+  }
+  if (value.portals.length > 0 && value.locationId === undefined) {
+    return 'portals допустимы только у сцены с locationId';
+  }
+  const grid = value.grid;
+  if (!isRecord(grid)) return 'grid не объект';
+  const ids = new Set();
+  for (const [index, portal] of value.portals.entries()) {
+    const where = `portals[${index}]`;
+    if (!isRecord(portal)) return `${where} не объект`;
+    if (!isPortalId(portal.id)) return `${where}.id невалиден`;
+    if (ids.has(portal.id)) return `${where}: дублирующийся id портала`;
+    ids.add(portal.id);
+    if (!isSceneId(portal.targetSceneId)) {
+      return `${where}.targetSceneId невалиден`;
+    }
+    if (portal.targetSceneId === value.id) {
+      return `${where}: портал ведёт в саму сцену`;
+    }
+    // Шаг 0.5 проверяем точно: `isSnappedCoordinate` заморожен под ядро и
+    // округляет, а портал не должен принимать 1.3 за 1.5.
+    if (
+      typeof portal.x !== 'number' ||
+      !Number.isFinite(portal.x) ||
+      portal.x < 0 ||
+      portal.x > grid.cols ||
+      !Number.isInteger(portal.x * 2)
+    ) {
+      return `${where}.x вне сетки или не по шагу 0.5`;
+    }
+    if (
+      typeof portal.y !== 'number' ||
+      !Number.isFinite(portal.y) ||
+      portal.y < 0 ||
+      portal.y > grid.rows ||
+      !Number.isInteger(portal.y * 2)
+    ) {
+      return `${where}.y вне сетки или не по шагу 0.5`;
+    }
+    if (portal.label !== undefined) {
+      if (typeof portal.label !== 'string') return `${where}.label не строка`;
+      const trimmed = portal.label.trim();
+      if (trimmed === '' || [...trimmed].length > SCENE_LIMITS.labelChars) {
+        return `${where}.label пуст или длиннее лимита`;
+      }
+    }
+  }
+  return null;
+}
+
+/** Сцена v5 (цель): поля v4 плюс валидные порталы; `folder` запрещён. */
+function validateSceneV5(value) {
+  try {
+    const parentProblem = validateSceneParentFields(value, SCENE_V5_VERSION);
+    if (parentProblem) return parentProblem;
+    const v3Copy = { ...value, v: SCENE_V3_VERSION };
+    delete v3Copy.chapterId;
+    delete v3Copy.locationId;
+    delete v3Copy.portals;
+    const baseProblem = validateSceneV3(v3Copy);
+    if (baseProblem) return baseProblem;
+    return validateMigrationPortals(value);
+  } catch (error) {
+    return `внутренняя ошибка проверки сцены v5 (${error?.name ?? 'Error'})`;
+  }
+}
+
+/**
+ * Кросс-файловая проверка порталов v5 в столе: локация источника существует
+ * в `party.json` v3, цель есть среди сцен стола и лежит в той же локации, не
+ * совпадает с источником. Возвращает первое нарушение или `null`.
+ */
+function validateV5PortalsInParty(value, sceneLocations, partyLocations) {
+  if (
+    value.v !== SCENE_V5_VERSION ||
+    !Array.isArray(value.portals) ||
+    value.portals.length === 0
+  ) {
+    return null;
+  }
+  if (
+    typeof value.locationId !== 'string' ||
+    !partyLocations.has(value.locationId)
+  ) {
+    return 'локация сцены с порталами не найдена в party.json v3';
+  }
+  for (const [index, portal] of value.portals.entries()) {
+    if (portal.targetSceneId === value.id) {
+      return `portals[${index}]: портал ведёт в саму сцену`;
+    }
+    if (!sceneLocations.has(portal.targetSceneId)) {
+      return `portals[${index}]: цель ${portal.targetSceneId} не найдена среди сцен стола`;
+    }
+    if (sceneLocations.get(portal.targetSceneId) !== value.locationId) {
+      return `portals[${index}]: цель ${portal.targetSceneId} не в той же локации`;
+    }
+  }
+  return null;
 }
 
 /**
@@ -2244,7 +2383,7 @@ function scenePreplanError(message) {
 }
 
 /**
- * Проверить вход сцены и собрать будущую v4-запись без `chapterId`: глава
+ * Проверить вход сцены и собрать будущую v5-запись без `chapterId`: глава
  * назначается отдельно, после планирования глав по всем сценам стола.
  */
 function preplanScene(value, nowIso) {
@@ -2259,16 +2398,40 @@ function preplanScene(value, nowIso) {
   }
   if (version < 1) {
     return scenePreplanError(
-      `версия сцены ${version} ниже входной (поддерживаются v1/v2/v3 как вход и v4)`,
+      `версия сцены ${version} ниже входной (поддерживаются v1/v2/v3/v4 как вход и v5)`,
     );
   }
   if (version === SCENE_TARGET_VERSION) {
+    const problem = validateSceneV5(value);
+    if (problem) return scenePreplanError(`сцена v5 невалидна: ${problem}`);
+    return { kind: 'noop', version };
+  }
+  if (version === SCENE_V4_VERSION) {
     const problem = validateSceneV4(value);
     if (problem) return scenePreplanError(`сцена v4 невалидна: ${problem}`);
-    return { kind: 'noop', version };
+    const revFrom = value.rev;
+    const revTo = revFrom + 1;
+    return {
+      kind: 'change',
+      fromVersion: version,
+      revFrom,
+      revTo,
+      primitivesConverted: 0,
+      base: {
+        ...value,
+        v: SCENE_V5_VERSION,
+        rev: revTo,
+        updatedAt: nowIso,
+      },
+    };
   }
   if (version !== 1 && version !== 2 && version !== 3) {
     return scenePreplanError(`версия сцены ${version} не поддерживается`);
+  }
+  if (value.portals !== undefined) {
+    return scenePreplanError(
+      `сцена v${version} содержит portals — несогласованное состояние`,
+    );
   }
   if (value.chapterId !== undefined || value.locationId !== undefined) {
     return scenePreplanError(
@@ -2479,18 +2642,18 @@ function planChaptersFromExisting(existingChapters, folders) {
   return { chapters: [], byFolder, created: 0, matched };
 }
 
-/** Собрать финальную v4-запись сцены с главой (если папка была) и отчёт. */
+/** Собрать финальную v5-запись сцены с главой (если папка была) и отчёт. */
 function addSceneChange(context, item, preplan, chapterId) {
   const data =
     chapterId === undefined
       ? { ...preplan.base }
       : { ...preplan.base, chapterId };
-  const problem = validateSceneV4(data);
+  const problem = validateSceneV5(data);
   if (problem) {
     addError(
       context,
       item.relPath,
-      `сцена не проходит проверку v4: ${problem}`,
+      `сцена не проходит проверку v5: ${problem}`,
     );
     return;
   }
@@ -2951,24 +3114,29 @@ async function scanPartyDir(context, partyDir) {
     }
   }
 
-  // Сцена v4 при столе v1/v2 — след ручной правки или обрыва в обратном
-  // порядке: глав в таком столе ещё нет, поэтому продолжать нельзя.
+  // Сцена v4/v5 при столе v1/v2 — след ручной правки или обрыва в обратном
+  // порядке: глав/локаций в таком столе ещё нет, поэтому продолжать нельзя.
+  // v4 в столе v3 — нормальный вход 0.52: мигрирует шагом 4→5.
   if (
     partyInfo.kind === 'valid' &&
     partyInfo.version !== PARTY_V3_VERSION &&
-    sceneItems.some((item) => item.value.v === SCENE_TARGET_VERSION)
+    sceneItems.some(
+      (item) =>
+        item.value.v === SCENE_V4_VERSION || item.value.v === SCENE_V5_VERSION,
+    )
   ) {
     addError(
       context,
       partyRel,
-      `несогласованное состояние: party.json v${partyInfo.version}, но есть сцены v4 — сначала должен быть записан party.json v3`,
+      `несогласованное состояние: party.json v${partyInfo.version}, но есть сцены v4/v5 — сначала должен быть записан party.json v3`,
     );
     return;
   }
 
-  // Локации у стола v3 и сцены старых версий: миграция умеет только главы и
-  // не встраивает сцены в `location.scenes`, поэтому продолжать нельзя —
-  // иначе `locationId`/`chapterId` разойдутся с расстановкой.
+  // Локации у стола v3 и сцены старых версий (v1–v3): миграция умеет только
+  // главы и не встраивает сцены в `location.scenes`, поэтому продолжать
+  // нельзя — иначе `locationId`/`chapterId` разойдутся с расстановкой. Сцены
+  // v4/v5 уже знают родителя и локации, их шаг 4→5 расстановку не меняет.
   if (
     partyInfo.kind === 'valid' &&
     partyInfo.version === PARTY_V3_VERSION &&
@@ -2978,7 +3146,7 @@ async function scanPartyDir(context, partyDir) {
         typeof item.value.v === 'number' &&
         Number.isInteger(item.value.v) &&
         item.value.v >= 1 &&
-        item.value.v < SCENE_TARGET_VERSION,
+        item.value.v <= SCENE_V3_VERSION,
     )
   ) {
     addError(
@@ -2992,6 +3160,42 @@ async function scanPartyDir(context, partyDir) {
   const preplans = sceneItems.map((item) =>
     preplanScene(item.value, context.nowIso),
   );
+
+  // Порталы v5: цель должна существовать среди сцен стола и лежать в той же
+  // локации. Сцена сама этого не знает, а миграция не должна оставлять
+  // «валидные по форме» переходы в никуда.
+  if (partyInfo.kind === 'valid' && partyInfo.version === PARTY_V3_VERSION) {
+    const sceneLocations = new Map();
+    for (const item of sceneItems) {
+      const value = item.value;
+      if (
+        (value.v === SCENE_V4_VERSION || value.v === SCENE_V5_VERSION) &&
+        isSceneId(value.id)
+      ) {
+        sceneLocations.set(
+          value.id,
+          typeof value.locationId === 'string' ? value.locationId : undefined,
+        );
+      }
+    }
+    const partyLocations = new Set(
+      partyRaw.locations
+        .filter((location) => isRecord(location) && isLocationId(location.id))
+        .map((location) => location.id),
+    );
+    for (const [index, item] of sceneItems.entries()) {
+      if (preplans[index].kind !== 'noop') continue;
+      const problem = validateV5PortalsInParty(
+        item.value,
+        sceneLocations,
+        partyLocations,
+      );
+      if (problem) {
+        preplans[index] = scenePreplanError(`сцена v5 невалидна: ${problem}`);
+      }
+    }
+  }
+
   const folders = orderedSceneFolders(partyRaw, sceneItems, preplans);
 
   let chapterPlan = null;

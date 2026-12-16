@@ -179,7 +179,7 @@ async function requireImportedTable(cookie: string, payload: unknown) {
   return { body, party: (await readPartyRecord(body.tables[0].id))! };
 }
 
-/** Импорт 5.1-стола: конверт собирается тем же `buildTableExport`, что и в UI. */
+/** Импорт 5.2-стола: конверт собирается тем же `buildTableExport`, что и в UI. */
 export function importPortableTable(cookie: string, table: PortableTable) {
   return requireImportedTable(
     cookie,

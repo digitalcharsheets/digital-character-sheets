@@ -35,10 +35,10 @@ function documentHash(document: unknown): string {
 describe('openapi: документ не изменился после split по доменам', () => {
   it('канонический хэш совпадает с монолитным эталоном', () => {
     const hash = documentHash(openApiDocument);
-    // Хэш обновлён вместе с намеренными изменениями контракта: сцена v4,
-    // главы/локации, 16-символьный display-токен, производный invite-код.
+    // Хэш обновлён вместе с намеренными изменениями контракта: сцена v5 и
+    // порталы (`ScenePortal`, `portals` в SceneView/PATCH), API 1.8.0.
     expect(hash).toBe(
-      '5fa708210ff7b61fcb92097eee95d7254775df6562f90e58d0524edeb8420038',
+      '608b0989c611579954cb91e1990155ec6d468d7b243022d581f05cd2939742bb',
     );
   });
 });

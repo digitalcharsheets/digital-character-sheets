@@ -1160,7 +1160,8 @@ const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const HOST_PARTY_PROJECTS = new Set(['desktop', 'mobile', 'tablet']);
 
 function seedId(
-  prefix: 'p' | 'm' | 'g' | 's' | 'n' | 'sc' | 'sp' | 'tk' | 'ch' | 'loc',
+  prefix:
+    'p' | 'm' | 'g' | 's' | 'n' | 'sc' | 'sp' | 'tk' | 'po' | 'ch' | 'loc',
   value: number,
 ): string {
   let body = '';
@@ -1818,6 +1819,39 @@ interface DisplayFixtures {
 }
 
 /**
+ * Токен и hash дисплейной ссылки. Времена выпуска фиксированы, а
+ * scripts/visual.sh задаёт общий DCS_INVITE_KEY: HMAC-адрес не меняется от
+ * прогона к прогону, и эталоны редактора/ТВ не «плывут». Без ключа (сервер
+ * поднят вручную) ссылка случайна — снимки ТВ тогда не сравниваются.
+ */
+function displayTokenFor(
+  partyId: string,
+  createdAt: string,
+): { token: string; hash: string } {
+  const inviteKey = process.env.DCS_INVITE_KEY?.trim();
+  let token: string;
+  if (inviteKey) {
+    const displayKey = crypto
+      .createHmac('sha256', Buffer.from(inviteKey, 'base64'))
+      .update('display:key')
+      .digest();
+    const digest = crypto
+      .createHmac('sha256', displayKey)
+      .update(`display:token:${partyId}:${createdAt}`)
+      .digest();
+    const alphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+    const body = Array.from(digest.subarray(0, 16))
+      .map((byte) => alphabet[byte % alphabet.length])
+      .join('');
+    token = body.match(/.{4}/g)!.join('-');
+  } else {
+    token = crypto.randomBytes(32).toString('base64url');
+  }
+  const hash = crypto.createHash('sha256').update(token, 'utf8').digest('hex');
+  return { token, hash };
+}
+
+/**
  * ─── LANDMARK: DISPLAY FIXTURES ───────────────────────────────────────────
  * Отдельный стол для снимков ТВ-экрана и редактора сцен: свой аккаунт
  * `visual-display`, поэтому его партия не появляется в снимках `/tables` и
@@ -1868,30 +1902,9 @@ async function seedDisplayFixtures(
 
   const nowIso = daysAgoIso(0);
   const createdAt = daysAgoIso(40);
-  // Времена выпуска ссылки фиксированы, а scripts/visual.sh задаёт общий
-  // DCS_INVITE_KEY: иначе HMAC-адрес менялся бы на каждом прогоне и эталон
-  // редактора «плыл» бы.
+  // Времена выпуска ссылки фиксированы (см. `displayTokenFor`).
   const displayCreatedAt = '2026-01-01T00:00:00.000Z';
-  const inviteKey = process.env.DCS_INVITE_KEY?.trim();
-  let token: string;
-  if (inviteKey) {
-    const displayKey = crypto
-      .createHmac('sha256', Buffer.from(inviteKey, 'base64'))
-      .update('display:key')
-      .digest();
-    const digest = crypto
-      .createHmac('sha256', displayKey)
-      .update(`display:token:${DISPLAY_PARTY_ID}:${displayCreatedAt}`)
-      .digest();
-    const alphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
-    const body = Array.from(digest.subarray(0, 16))
-      .map((byte) => alphabet[byte % alphabet.length])
-      .join('');
-    token = body.match(/.{4}/g)!.join('-');
-  } else {
-    token = crypto.randomBytes(32).toString('base64url');
-  }
-  const hash = crypto.createHash('sha256').update(token, 'utf8').digest('hex');
+  const { token, hash } = displayTokenFor(DISPLAY_PARTY_ID, displayCreatedAt);
 
   partyFiles(
     dataDir,
@@ -2006,7 +2019,7 @@ async function seedDisplayFixtures(
   );
 
   const scene = {
-    v: 4,
+    v: 5,
     id: DISPLAY_SCENE_ID,
     name: 'Bridge over the canyon',
     grid: { cols: 24, rows: 16, unit: 'ft', size: 5 },
@@ -2164,7 +2177,7 @@ async function seedDisplayFixtures(
   // Сцена без главы и локации, скрытая от игроков: показывает раздел
   // «Без главы» и не меняет счётчики игрока.
   const secondScene = {
-    v: 4,
+    v: 5,
     id: DISPLAY_SCENE_TWO_ID,
     name: 'Camp by the river',
     grid: { cols: 20, rows: 12, unit: 'ft', size: 5 },
@@ -2198,7 +2211,7 @@ async function seedDisplayFixtures(
   // В «Зале» есть токен — обзор локации его не рисует, а редактор показывает.
   const locationScenes = [
     {
-      v: 4,
+      v: 5,
       id: DISPLAY_LOCATION_HALL_ID,
       name: 'Hall of the drowned',
       grid: { cols: 24, rows: 16, unit: 'ft', size: 5 },
@@ -2259,12 +2272,23 @@ async function seedDisplayFixtures(
           manualVitals: { current: 9, max: 18 },
         },
       ],
+      // Переход в соседнюю сцену той же локации: виден в редакторе и на
+      // экране ведения, но не в превью, на ТВ и у игроков.
+      portals: [
+        {
+          id: seedId('po', 9001),
+          targetSceneId: DISPLAY_LOCATION_CORRIDOR_ID,
+          x: 2,
+          y: 13.5,
+          label: 'To the corridor',
+        },
+      ],
       rev: 2,
       createdAt,
       updatedAt: nowIso,
     },
     {
-      v: 4,
+      v: 5,
       id: DISPLAY_LOCATION_CORRIDOR_ID,
       name: 'Collapsed corridor',
       grid: { cols: 16, rows: 8, unit: 'ft', size: 5 },
@@ -2303,12 +2327,21 @@ async function seedDisplayFixtures(
         },
       ],
       tokens: [],
+      portals: [
+        {
+          id: seedId('po', 9002),
+          targetSceneId: DISPLAY_LOCATION_HALL_ID,
+          x: 2,
+          y: 6.5,
+          label: 'Back to the hall',
+        },
+      ],
       rev: 1,
       createdAt: nowIso,
       updatedAt: nowIso,
     },
     {
-      v: 4,
+      v: 5,
       id: DISPLAY_LOCATION_EAST_ID,
       name: 'East chamber',
       grid: { cols: 16, rows: 12, unit: 'ft', size: 5 },
@@ -2361,6 +2394,563 @@ async function seedDisplayFixtures(
   }
 
   return { account, player, partyId: DISPLAY_PARTY_ID, token };
+}
+
+/** Листы PC для ростера: id уникальны в пределах пользователя, а он у каждого проекта свой. */
+const RUN_PC_ONE = 'visualrunpc1';
+const RUN_PC_TWO = 'visualrunpc2';
+
+interface RunIds {
+  party: string;
+  gmMember: string;
+  playerMember: string;
+  chapter: string;
+  location: string;
+  hall: string;
+  corridor: string;
+  east: string;
+  camp: string;
+  tokenPc: string;
+  tokenGuard: string;
+  tokenShaman: string;
+  tokenGuide: string;
+  tokenLurker: string;
+  tokenBandit: string;
+  portalHallCorridor: string;
+  portalHallEast: string;
+  portalCorridorHall: string;
+  portalCorridorEast: string;
+  portalEastCorridor: string;
+  grantPcOne: string;
+  grantPcTwo: string;
+}
+
+/** id стола/сцен/токенов/переходов для проекта: у каждого проекта свой стол. */
+function runIds(base: number): RunIds {
+  return {
+    party: seedId('p', base + 1),
+    gmMember: seedId('m', base + 1),
+    playerMember: seedId('m', base + 2),
+    chapter: seedId('ch', base + 1),
+    location: seedId('loc', base + 1),
+    hall: seedId('sc', base + 1),
+    corridor: seedId('sc', base + 2),
+    east: seedId('sc', base + 3),
+    camp: seedId('sc', base + 4),
+    tokenPc: seedId('tk', base + 1),
+    tokenGuard: seedId('tk', base + 2),
+    tokenShaman: seedId('tk', base + 3),
+    tokenGuide: seedId('tk', base + 4),
+    tokenLurker: seedId('tk', base + 5),
+    tokenBandit: seedId('tk', base + 6),
+    portalHallCorridor: seedId('po', base + 1),
+    portalHallEast: seedId('po', base + 2),
+    portalCorridorHall: seedId('po', base + 3),
+    portalCorridorEast: seedId('po', base + 4),
+    portalEastCorridor: seedId('po', base + 5),
+    grantPcOne: seedId('g', base + 1),
+    grantPcTwo: seedId('g', base + 2),
+  };
+}
+
+interface RunProjectFixtures {
+  account: VisualAccount;
+  player: VisualAccount;
+  partyId: string;
+  token: string;
+}
+
+/**
+ * ─── LANDMARK: GM RUN FIXTURES ────────────────────────────────────────────
+ * Отдельный стол для экрана ведения на каждый host-проект (`desktop`,
+ * `mobile`, `tablet`): свои аккаунт мастера, игрок (проверка отказа «только
+ * мастеру»), локация из трёх сцен с переходами, PC-токен из ростера, враги с
+ * ручными виталиями, скрытый токен и включённая инициатива. Отдельный от
+ * `visual-display`, потому что ведение переключает активную сцену и сохраняет
+ * live-правки: на общем столе это гонялось бы со снимками редактора, ТВ и
+ * игрока, а проекты Playwright идут параллельно.
+ *
+ * Сцены пишутся в data-dir напрямую (как у display): id сцен и переходов
+ * известны только сиду, а ТВ-ссылка должна быть настоящей — её токен
+ * выводится тем же HMAC, что и у display, и проверяется публичной страницей.
+ */
+async function seedRunFixtures(
+  baseURL: string,
+  fixtures: GameVisualFixture[],
+  projects: string[],
+): Promise<Record<string, RunProjectFixtures> | null> {
+  const dataDir = process.env.DCS_VISUAL_DATA_DIR;
+  if (!dataDir) {
+    console.log(
+      '[visual] /tables/<id>/run: DCS_VISUAL_DATA_DIR не задан — сценарии ведения пропущены',
+    );
+    return null;
+  }
+  const fixture =
+    fixtures.find((item) => item.defaultStatus !== 'test') ?? fixtures[0];
+  if (!fixture) return null;
+  const hostProjects = projects.filter((name) =>
+    ['desktop', 'mobile', 'tablet'].includes(name),
+  );
+  if (hostProjects.length === 0) return null;
+
+  const systemId = fixture.pluginId;
+  const template = fixture.character;
+  const nowIso = daysAgoIso(0);
+  const createdAt = daysAgoIso(40);
+  const displayCreatedAt = '2026-01-01T00:00:00.000Z';
+  const result: Record<string, RunProjectFixtures> = {};
+
+  for (const [index, projectName] of hostProjects.entries()) {
+    const ids = runIds(9100 + index * 100);
+    const account = await seedAccount(baseURL, `visual-run-${projectName}`, {
+      withCharacters: false,
+      fixtures,
+    });
+    const player = await seedAccount(
+      baseURL,
+      `visual-run-${projectName}-player`,
+      { withCharacters: false, fixtures },
+    );
+    seedSyntheticCharacter(dataDir, player.user.uid, {
+      id: RUN_PC_ONE,
+      name: 'Mira Voss',
+      systemId,
+      character: template,
+    });
+    seedSyntheticCharacter(dataDir, player.user.uid, {
+      id: RUN_PC_TWO,
+      name: 'Kael Rourke',
+      systemId,
+      character: template,
+    });
+    const { token, hash } = displayTokenFor(ids.party, displayCreatedAt);
+
+    partyFiles(
+      dataDir,
+      {
+        v: 3,
+        id: ids.party,
+        name: 'The Sunken Vault',
+        description: '',
+        systemId,
+        ownerUid: account.user.uid,
+        createdAt,
+        updatedAt: daysAgoIso(0, 1),
+        rev: 2,
+        grantsRev: 2,
+        scenesRev: 9,
+        chapters: [
+          {
+            id: ids.chapter,
+            name: 'Chapter 1',
+            order: 0,
+            createdAt,
+            updatedAt: daysAgoIso(0, 1),
+          },
+        ],
+        locations: [
+          {
+            id: ids.location,
+            chapterId: ids.chapter,
+            name: 'Flooded crypt',
+            order: 0,
+            grid: { unit: 'ft', size: 5 },
+            background: 'stone-dark',
+            scenes: [
+              { sceneId: ids.hall, x: 0, y: 0 },
+              { sceneId: ids.corridor, x: 24, y: 0 },
+              { sceneId: ids.east, x: 24, y: 8 },
+            ],
+            createdAt,
+            updatedAt: daysAgoIso(0, 1),
+          },
+        ],
+        sceneOrder: [ids.hall, ids.corridor, ids.east, ids.camp],
+        activeSceneId: ids.hall,
+        members: [
+          {
+            id: ids.gmMember,
+            uid: account.user.uid,
+            role: 'gm',
+            displayName: 'Visual Tester',
+            joinedAt: createdAt,
+          },
+          {
+            id: ids.playerMember,
+            uid: player.user.uid,
+            role: 'player',
+            displayName: 'Anya Petrova',
+            joinedAt: daysAgoIso(35),
+          },
+        ],
+        grants: [
+          {
+            id: ids.grantPcOne,
+            memberId: ids.playerMember,
+            characterId: RUN_PC_ONE,
+            mode: 'sheet',
+            permissions: PARTY_PERMISSIONS,
+            kind: 'pc',
+            active: true,
+            visibleToPlayers: false,
+            updatedAt: daysAgoIso(35),
+          },
+          {
+            id: ids.grantPcTwo,
+            memberId: ids.playerMember,
+            characterId: RUN_PC_TWO,
+            mode: 'sheet',
+            permissions: PARTY_PERMISSIONS,
+            kind: 'pc',
+            active: true,
+            visibleToPlayers: false,
+            updatedAt: daysAgoIso(35),
+          },
+        ],
+        invite: null,
+        settings: {
+          playersSeeRoster: true,
+          playersSeeOtherCharacters: true,
+          playersSeeHandouts: true,
+          playersSeeJournal: true,
+          defaultGrant: { mode: 'sheet', permissions: PARTY_PERMISSIONS },
+        },
+        display: {
+          hash,
+          createdAt: displayCreatedAt,
+          expiresAt: null,
+        },
+      },
+      { sessions: [] },
+    );
+
+    const scenesDir = path.join(dataDir, 'parties', ids.party, 'scenes');
+    fs.mkdirSync(scenesDir, { recursive: true });
+
+    const hall = {
+      v: 5,
+      id: ids.hall,
+      name: 'Hall of the drowned',
+      grid: { cols: 24, rows: 16, unit: 'ft', size: 5 },
+      background: 'stone-dark',
+      visibleToPlayers: false,
+      locationId: ids.location,
+      primitives: [
+        {
+          id: seedId('sp', 9501),
+          kind: 'rect',
+          role: 'floor',
+          opacity: 1,
+          x: 1,
+          y: 1,
+          w: 22,
+          h: 14,
+          label: 'Hall',
+        },
+        {
+          id: seedId('sp', 9502),
+          kind: 'rect',
+          role: 'water',
+          opacity: 0.9,
+          x: 0,
+          y: 12,
+          w: 24,
+          h: 4,
+        },
+        {
+          id: seedId('sp', 9503),
+          kind: 'ellipse',
+          role: 'decor',
+          opacity: 0.8,
+          cx: 8,
+          cy: 6,
+          rx: 2.5,
+          ry: 1.8,
+        },
+        {
+          id: seedId('sp', 9504),
+          kind: 'label',
+          x: 5,
+          y: 4,
+          text: 'Drowned hall',
+          opacity: 1,
+        },
+        {
+          id: seedId('sp', 9505),
+          kind: 'polyline',
+          role: 'wall',
+          opacity: 1,
+          width: 0.35,
+          points: [
+            { x: 15, y: 4 },
+            { x: 21, y: 4 },
+            { x: 22, y: 5.5 },
+          ],
+        },
+      ],
+      tokens: [
+        {
+          id: ids.tokenPc,
+          kind: 'pc',
+          memberId: ids.playerMember,
+          characterId: RUN_PC_ONE,
+          label: 'Mira Voss',
+          x: 6,
+          y: 8,
+          size: 1,
+          visible: true,
+          showHp: true,
+        },
+        {
+          id: ids.tokenGuard,
+          kind: 'enemy',
+          label: 'Drowned guard',
+          x: 13,
+          y: 8,
+          size: 1,
+          visible: true,
+          showHp: true,
+          manualVitals: { current: 9, max: 18 },
+        },
+        {
+          id: ids.tokenShaman,
+          kind: 'enemy',
+          label: 'Shaman',
+          x: 20,
+          y: 2,
+          size: 1,
+          visible: false,
+          showHp: true,
+          manualVitals: { current: 12, max: 30 },
+        },
+        {
+          id: ids.tokenGuide,
+          kind: 'npc',
+          label: 'Guide',
+          x: 3,
+          y: 5,
+          size: 1,
+          visible: true,
+          showHp: true,
+          manualVitals: { current: 7, max: 10 },
+        },
+      ],
+      portals: [
+        {
+          id: ids.portalHallCorridor,
+          targetSceneId: ids.corridor,
+          x: 2,
+          y: 13.5,
+          label: 'To the corridor',
+        },
+        {
+          id: ids.portalHallEast,
+          targetSceneId: ids.east,
+          x: 20,
+          y: 13.5,
+          label: 'To the east chamber',
+        },
+      ],
+      initiative: {
+        enabled: true,
+        round: 2,
+        turnTokenId: ids.tokenPc,
+        entries: [
+          { tokenId: ids.tokenPc, value: 21 },
+          { tokenId: ids.tokenGuard, value: 15 },
+          { tokenId: ids.tokenGuide, value: 12 },
+        ],
+      },
+      rev: 3,
+      createdAt,
+      updatedAt: nowIso,
+    };
+
+    const corridor = {
+      v: 5,
+      id: ids.corridor,
+      name: 'Collapsed corridor',
+      grid: { cols: 16, rows: 8, unit: 'ft', size: 5 },
+      background: 'stone-dark',
+      visibleToPlayers: false,
+      locationId: ids.location,
+      primitives: [
+        {
+          id: seedId('sp', 9511),
+          kind: 'rect',
+          role: 'floor',
+          opacity: 1,
+          x: 0,
+          y: 2,
+          w: 16,
+          h: 4,
+          label: 'Corridor',
+        },
+        {
+          id: seedId('sp', 9512),
+          kind: 'rect',
+          role: 'door',
+          opacity: 1,
+          x: 7,
+          y: 2,
+          w: 2,
+          h: 4,
+        },
+        {
+          id: seedId('sp', 9513),
+          kind: 'label',
+          x: 3,
+          y: 6,
+          text: 'Rubble',
+          opacity: 1,
+        },
+      ],
+      tokens: [
+        {
+          id: ids.tokenLurker,
+          kind: 'enemy',
+          label: 'Rubble lurker',
+          x: 9,
+          y: 3,
+          size: 1,
+          visible: true,
+          showHp: true,
+          manualVitals: { current: 5, max: 12 },
+        },
+      ],
+      portals: [
+        {
+          id: ids.portalCorridorHall,
+          targetSceneId: ids.hall,
+          x: 2,
+          y: 6.5,
+          label: 'Back to the hall',
+        },
+        {
+          id: ids.portalCorridorEast,
+          targetSceneId: ids.east,
+          x: 12,
+          y: 6.5,
+          label: 'To the east chamber',
+        },
+      ],
+      rev: 2,
+      createdAt,
+      updatedAt: nowIso,
+    };
+
+    const east = {
+      v: 5,
+      id: ids.east,
+      name: 'East chamber',
+      grid: { cols: 16, rows: 12, unit: 'ft', size: 5 },
+      background: 'stone-dark',
+      visibleToPlayers: false,
+      locationId: ids.location,
+      primitives: [
+        {
+          id: seedId('sp', 9521),
+          kind: 'rect',
+          role: 'floor',
+          opacity: 1,
+          x: 1,
+          y: 1,
+          w: 14,
+          h: 10,
+          label: 'Chamber',
+        },
+        {
+          id: seedId('sp', 9522),
+          kind: 'ellipse',
+          role: 'water',
+          opacity: 0.85,
+          cx: 8,
+          cy: 6,
+          rx: 3,
+          ry: 2,
+        },
+        {
+          id: seedId('sp', 9523),
+          kind: 'label',
+          x: 8,
+          y: 2.5,
+          text: 'Shrine',
+          opacity: 1,
+        },
+      ],
+      tokens: [],
+      portals: [
+        {
+          id: ids.portalEastCorridor,
+          targetSceneId: ids.corridor,
+          x: 2,
+          y: 10.5,
+          label: 'Back to the corridor',
+        },
+      ],
+      rev: 1,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+
+    // Одиночная сцена главы без локации: в списке ведения у неё нет переходов,
+    // а портал в неё из локации запрещён (другая локация/её отсутствие).
+    const camp = {
+      v: 5,
+      id: ids.camp,
+      name: 'Camp by the river',
+      grid: { cols: 20, rows: 12, unit: 'ft', size: 5 },
+      background: 'paper',
+      visibleToPlayers: false,
+      chapterId: ids.chapter,
+      primitives: [
+        {
+          id: seedId('sp', 9531),
+          kind: 'rect',
+          role: 'floor',
+          opacity: 1,
+          x: 2,
+          y: 2,
+          w: 16,
+          h: 8,
+          label: 'Camp',
+        },
+      ],
+      tokens: [
+        {
+          id: ids.tokenBandit,
+          kind: 'enemy',
+          label: 'River bandit',
+          x: 10,
+          y: 6,
+          size: 1,
+          visible: true,
+          showHp: true,
+          manualVitals: { current: 11, max: 20 },
+        },
+      ],
+      rev: 1,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+
+    for (const scene of [hall, corridor, east, camp]) {
+      fs.writeFileSync(
+        path.join(scenesDir, `${scene.id}.json`),
+        JSON.stringify(scene, null, 2),
+        'utf8',
+      );
+    }
+    result[projectName] = {
+      account,
+      player,
+      partyId: ids.party,
+      token,
+    };
+  }
+
+  return result;
 }
 
 export default async function globalSetup(config: FullConfig): Promise<void> {
@@ -2436,6 +3026,7 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
     fixtures,
   );
   const displayFixtures = await seedDisplayFixtures(baseURL, fixtures);
+  const runFixtures = await seedRunFixtures(baseURL, fixtures, projects);
 
   const adminFixtures = await seedAdminFixtures(baseURL, fixtures);
 
@@ -2459,6 +3050,7 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
           },
         }
       : {}),
+    ...(runFixtures ? { runs: runFixtures } : {}),
     ...(adminFixtures?.admin ? { admin: adminFixtures.admin } : {}),
     ...(adminFixtures?.sandboxAdmin
       ? { sandboxAdmin: adminFixtures.sandboxAdmin }

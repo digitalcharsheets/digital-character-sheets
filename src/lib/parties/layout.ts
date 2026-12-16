@@ -4,10 +4,18 @@ import {
   type SceneBackground,
   type SceneGrid,
   type SceneGridUnit,
+  type ScenePortal,
 } from '@/lib/scene';
 import { isChapterId, isLocationId, isSceneId } from '@/lib/storage/shared';
 
+import { validateScenePortals } from './layout-portals';
 import { isRecord, isValidDate, toIso, trimmedText } from './record-helpers';
+
+export {
+  isPortalProblemCode,
+  validateScenePortals,
+  type PortalLayoutScene,
+} from './layout-portals';
 
 /**
  * ─── LANDMARK: PARTY LAYOUT MODEL ─────────────────────────────────────────
@@ -83,6 +91,11 @@ export interface LayoutScene {
   chapterId?: string;
   /** Сцена внутри локации; глава наследуется через неё. */
   locationId?: string;
+  /**
+   * Переходы сцены: нужны проверке «цель существует и в той же локации».
+   * Сцена без локации порталов иметь не может.
+   */
+  portals?: readonly ScenePortal[];
 }
 
 /**
@@ -102,7 +115,16 @@ export interface LayoutScene {
  * - `invalid_position` — `x`/`y` не целые неотрицательные;
  * - `placement_overlap` — прямоугольники сцен в локации пересекаются;
  * - `invalid_name` — пустое имя или длиннее лимита;
- * - `invalid_order` — `order` не целое неотрицательное.
+ * - `invalid_order` — `order` не целое неотрицательное;
+ * - `portal_on_non_location` — у сцены без локации есть порталы;
+ * - `portal_target_self` — портал ведёт в саму сцену;
+ * - `portal_target_unknown` — цель портала не существует;
+ * - `portal_target_mismatch` — цель портала не в той же локации, что источник
+ *   (включая цель без локации).
+ *
+ * Коды `portal_*` — нарушения ссылочной целостности: при чтении сохранённой
+ * раскладки они дают `409 broken_reference`, при попытке записать такой
+ * портал — `409 layout_conflict`.
  */
 export type LayoutProblemCode =
   | 'duplicate_id'
@@ -119,7 +141,11 @@ export type LayoutProblemCode =
   | 'invalid_position'
   | 'placement_overlap'
   | 'invalid_name'
-  | 'invalid_order';
+  | 'invalid_order'
+  | 'portal_on_non_location'
+  | 'portal_target_self'
+  | 'portal_target_unknown'
+  | 'portal_target_mismatch';
 
 /**
  * Одна проблема раскладки. Поля-ссылки заполнены, только если проблема к ним
@@ -132,6 +158,10 @@ export interface LayoutProblem {
   sceneId?: string;
   chapterId?: string;
   locationId?: string;
+  /** Проблемный портал (для кодов `portal_*`). */
+  portalId?: string;
+  /** Цель проблемного портала (для кодов `portal_*`). */
+  targetSceneId?: string;
 }
 
 /** Вход проверки раскладки: уже нормализованные записи и сцены. */
@@ -267,7 +297,10 @@ export function normalizeLocation(value: unknown): PartyLocationRecord | null {
   };
 }
 
-type ProblemRefs = Pick<LayoutProblem, 'sceneId' | 'chapterId' | 'locationId'>;
+type ProblemRefs = Pick<
+  LayoutProblem,
+  'sceneId' | 'chapterId' | 'locationId' | 'portalId' | 'targetSceneId'
+>;
 
 function problem(
   code: LayoutProblemCode,
@@ -278,6 +311,10 @@ function problem(
   if (refs.sceneId !== undefined) result.sceneId = refs.sceneId;
   if (refs.chapterId !== undefined) result.chapterId = refs.chapterId;
   if (refs.locationId !== undefined) result.locationId = refs.locationId;
+  if (refs.portalId !== undefined) result.portalId = refs.portalId;
+  if (refs.targetSceneId !== undefined) {
+    result.targetSceneId = refs.targetSceneId;
+  }
   return result;
 }
 
@@ -308,12 +345,13 @@ function rectsOverlap(a: GridRect, b: GridRect): boolean {
  *
  * Порядок проверок: лимиты и поля глав → лимиты и ссылки локаций → id сцен →
  * ссылки, дубли и позиции расстановки → родитель, сетка и фон сцен →
- * пересечения. Пересечения идут последними: прямоугольник сцены можно
- * посчитать только после того, как найдены сцена, её сетка и валидная
- * позиция, а согласованность родителей уже доказана.
+ * порталы → пересечения. Пересечения идут последними: прямоугольник сцены
+ * можно посчитать только после того, как найдены сцена, её сетка и валидная
+ * позиция, а согласованность родителей уже доказана. Порталы проверяются
+ * после родителей: тогда `locationId` цели уже подтверждён.
  *
  * На вход подаются уже нормализованные записи: битые формы отсекают
- * `normalizeChapter`/`normalizeLocation` и разбор сцены v4.
+ * `normalizeChapter`/`normalizeLocation` и разбор сцены v5.
  */
 export function validateSceneLayout(
   input: SceneLayoutInput,
@@ -523,6 +561,13 @@ export function validateSceneLayout(
         { sceneId: scene.id, locationId: placedAt },
       );
     }
+  }
+
+  // Порталы: цель существует, не сама сцена и лежит в той же локации.
+  // Проверяем после родителей — тогда `locationId` целей уже подтверждён.
+  for (const scene of scenes) {
+    const portalProblem = validateScenePortals(scene, sceneById);
+    if (portalProblem) return portalProblem;
   }
 
   // Пересечения считаем по локациям: чужие сцены и другая сетка уже

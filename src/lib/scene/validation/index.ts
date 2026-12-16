@@ -1,6 +1,6 @@
 /**
  * ─── LANDMARK: SCENE VALIDATION ───────────────────────────────────────────
- * Разбор и нормализация сцены: схема v3, лимиты и патч.
+ * Разбор и нормализация сцены: схема v5, лимиты и патч.
  * Вынесено из `scenes.ts`, чтобы сервис (файлы, версии, активная сцена)
  * и валидатор читались и правились раздельно.
  */
@@ -34,9 +34,10 @@ import {
   type SceneTokenKind,
   type SceneTokenSize,
 } from '../model';
+import { invalid, isRecord, ScenePayloadError, text } from './fields';
+import { normalizePortals, parsePortals } from './portals';
 
-/** Внутренний сигнал «поле не прошло проверку»; наружу уходит как 400. */
-export class ScenePayloadError extends Error {}
+export { ScenePayloadError, isRecord, text } from './fields';
 
 const SHAPE_ROLES: ReadonlySet<string> = new Set([
   'floor',
@@ -63,14 +64,6 @@ const BACKGROUNDS: ReadonlySet<string> = new Set([
   'paper',
   'none',
 ]);
-
-function invalid(message: string): never {
-  throw new ScenePayloadError(message);
-}
-
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
 
 function isValidDate(value: unknown): value is string {
   return (
@@ -102,22 +95,6 @@ function isSnappedCoordinate(value: unknown, max: number): boolean {
     value <= max &&
     Number.isInteger(Math.round(value * 2))
   );
-}
-
-export function text(
-  value: unknown,
-  options: { required: boolean; max: number; label: string },
-): string {
-  if (value === undefined && !options.required) return '';
-  if (typeof value !== 'string') invalid(`${options.label} must be a string`);
-  const trimmed = value.trim();
-  if (options.required && trimmed === '') {
-    invalid(`${options.label} is required`);
-  }
-  if (trimmed.length > options.max) {
-    invalid(`${options.label} is longer than ${options.max} characters`);
-  }
-  return trimmed;
 }
 
 export function normalizeGrid(value: unknown): SceneGrid {
@@ -673,7 +650,11 @@ export function parseSceneValue(
     invalid('scene chapterId and locationId are mutually exclusive');
   }
   if (value.folder !== undefined) {
-    invalid('folder is not supported in scene v4');
+    invalid('folder is not supported in scene v5');
+  }
+  const portals = normalizePortals(value.portals, grid, value.id);
+  if (portals !== undefined && portals.length > 0 && locationId === undefined) {
+    invalid('portals are allowed only for scenes in a location');
   }
   const allTokenIds = new Set(tokens.map((token) => token.id));
   const initiative =
@@ -692,6 +673,7 @@ export function parseSceneValue(
     visibleToPlayers: value.visibleToPlayers === true,
     ...(chapterId === undefined ? {} : { chapterId }),
     ...(locationId === undefined ? {} : { locationId }),
+    ...(portals === undefined || portals.length === 0 ? {} : { portals }),
     ...(initiative === undefined ? {} : { initiative }),
     rev: value.rev,
     createdAt: toIso(value.createdAt),
@@ -733,6 +715,10 @@ export function parseScenePatch(
   }
   if (input.tokens !== undefined) {
     patch.tokens = parseTokens(input.tokens, patch.grid ?? grid);
+  }
+  if (input.portals !== undefined) {
+    // Пустой массив — явная очистка порталов, а не «поле не передано».
+    patch.portals = parsePortals(input.portals, patch.grid ?? grid);
   }
   if (input.visibleToPlayers !== undefined) {
     if (typeof input.visibleToPlayers !== 'boolean') {

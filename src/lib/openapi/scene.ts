@@ -82,7 +82,7 @@ export const scenePaths = {
       operationId: 'getPartyScene',
       summary: 'One scene, for the GM editor',
       description:
-        'GM only. Returns the full scene, including hidden tokens: the display payload is a separate server-side allowlist and never reuses this response.',
+        'GM only. Returns the full scene (schema v5), including hidden tokens and `portals`: the display payload is a separate server-side allowlist and never reuses this response (portals are GM-only and never appear in the display payload or the player allowlist).',
       parameters: [paramRef('PartyId'), paramRef('SceneId')],
       responses: {
         200: jsonResponse('Scene.', ref('SceneResponse')),
@@ -97,7 +97,7 @@ export const scenePaths = {
       operationId: 'updatePartyScene',
       summary: 'Update a scene',
       description:
-        'GM only. Requires `If-Match: <scene.rev>`; a mismatch answers `409 rev_mismatch` with the current revision. Omitted fields keep their values, `primitives`/`tokens` replace the whole list, and the merged scene is validated as a whole (a smaller grid cannot leave tokens outside). Parent (`chapterId`/`locationId`) is changed only through `PUT /scenes/{sceneId}/placement`.',
+        'GM only. Requires `If-Match: <scene.rev>`; a mismatch answers `409 rev_mismatch` with the current revision. Omitted fields keep their values, `primitives`/`tokens`/`portals` replace the whole list, and the merged scene is validated as a whole (a smaller grid cannot leave tokens or portals outside). Parent (`chapterId`/`locationId`) is changed only through `PUT /scenes/{sceneId}/placement`. Portals are accepted only while the scene is in a location; every `targetSceneId` must exist, not be the scene itself and be in the same location — otherwise `409 layout_conflict` with `code` (`portal_on_non_location` | `portal_target_self` | `portal_target_unknown` | `portal_target_mismatch`).',
       parameters: [paramRef('PartyId'), paramRef('SceneId')],
       requestBody: jsonBody(ref('ScenePatchRequest')),
       responses: {
@@ -106,7 +106,9 @@ export const scenePaths = {
         401: { $ref: '#/components/responses/Unauthorized' },
         403: errorResponse('`gm_required` or `party_archived`.'),
         404: { $ref: '#/components/responses/NotFound' },
-        409: errorResponse('`rev_mismatch` or `quota_exceeded`.'),
+        409: errorResponse(
+          '`rev_mismatch`, `quota_exceeded` or `layout_conflict` (`code`: portal/layout problem).',
+        ),
         413: errorResponse('The request body is over 8 MiB.'),
         428: errorResponse('`if_match_required`.'),
       },
@@ -116,7 +118,7 @@ export const scenePaths = {
       operationId: 'deletePartyScene',
       summary: 'Delete a scene',
       description:
-        'GM only. Removing the active scene moves the display to the oldest remaining scene, or clears it when none is left.',
+        'GM only. Removes incoming portals to the deleted scene from the other scenes of its location in the same operation; the rest of their portals are kept. Removing the active scene moves the display to the oldest remaining scene, or clears it when none is left.',
       parameters: [paramRef('PartyId'), paramRef('SceneId')],
       responses: {
         200: jsonResponse(
@@ -413,6 +415,27 @@ export const sceneSchemas = {
     },
     additionalProperties: false,
   },
+  ScenePortal: {
+    type: 'object',
+    required: ['id', 'targetSceneId', 'x', 'y'],
+    description:
+      'A manual transition (portal) from this scene to another scene of the same location. GM-only: rendered in the editor and GM run screen, never in the display payload or the player allowlist. `x`/`y` snap to 0.5 inside the scene grid; `label` is trimmed to 1–80 characters. Up to 20 portals per scene. Only location scenes (`locationId`) may have portals; the target must exist, differ from the scene and be in the same location (enforced by the layout service).',
+    properties: {
+      id: {
+        type: 'string',
+        pattern: '^po_[0-9A-HJKMNP-TV-Z]{10}$',
+      },
+      targetSceneId: {
+        type: 'string',
+        pattern: '^sc_[0-9A-HJKMNP-TV-Z]{10}$',
+        description: 'Target scene in the same location; not the scene itself.',
+      },
+      x: { type: 'number', minimum: 0 },
+      y: { type: 'number', minimum: 0 },
+      label: { type: 'string', minLength: 1, maxLength: 80 },
+    },
+    additionalProperties: false,
+  },
   SceneView: {
     type: 'object',
     required: [
@@ -429,7 +452,7 @@ export const sceneSchemas = {
       'updatedAt',
     ],
     properties: {
-      v: { type: 'integer', enum: [4] },
+      v: { type: 'integer', enum: [5] },
       id: { type: 'string', pattern: '^sc_[0-9A-HJKMNP-TV-Z]{10}$' },
       name: { type: 'string', minLength: 1, maxLength: 80 },
       grid: ref('SceneGrid'),
@@ -462,6 +485,13 @@ export const sceneSchemas = {
         type: 'string',
         pattern: '^loc_[0-9A-HJKMNP-TV-Z]{10}$',
         description: 'Location of the scene; absent for single scenes.',
+      },
+      portals: {
+        type: 'array',
+        maxItems: 20,
+        items: ref('ScenePortal'),
+        description:
+          'Manual transitions to other scenes of the same location (GM only). Absent when empty; only location scenes may carry portals.',
       },
       initiative: ref('SceneInitiative'),
       rev: { type: 'integer', minimum: 1 },
@@ -558,6 +588,8 @@ export const sceneSchemas = {
   SceneCreateRequest: {
     type: 'object',
     required: ['name'],
+    description:
+      'A new scene starts empty and without a parent or portals. Portals are set with `PATCH /scenes/{sceneId}` after the scene is placed in a location; `portals` in the create body answers `400 invalid_payload`.',
     properties: {
       name: { type: 'string', minLength: 1, maxLength: 80 },
       grid: ref('SceneGrid'),
@@ -571,7 +603,7 @@ export const sceneSchemas = {
   ScenePatchRequest: {
     type: 'object',
     description:
-      'Omitted fields keep their values; `primitives` and `tokens` replace the whole list. Requires `If-Match: <scene.rev>`.',
+      'Omitted fields keep their values; `primitives`, `tokens` and `portals` replace the whole list (`portals: []` clears them). Requires `If-Match: <scene.rev>`.',
     properties: {
       name: { type: 'string', minLength: 1, maxLength: 80 },
       grid: ref('SceneGrid'),
@@ -588,6 +620,13 @@ export const sceneSchemas = {
         type: 'array',
         maxItems: 64,
         items: ref('SceneToken'),
+      },
+      portals: {
+        type: 'array',
+        maxItems: 20,
+        items: ref('ScenePortal'),
+        description:
+          'Replaces all portals; empty array clears them. Only for scenes with `locationId`; targets must exist in the same location.',
       },
       visibleToPlayers: { type: 'boolean' },
       initiative: ref('SceneInitiative'),

@@ -17,9 +17,10 @@ files are served from a process-local cache (see
 - Override: `DCS_DATA_DIR=/absolute/or/relative/path`.
 - The directory must be writable by the server process.
 - The data directory is **not** committed; `data/*` is gitignored.
-- The versions below are the **0.52.0 data baseline**: the runtime reads and
-  writes only these versions, and data directories written by 0.48 or 0.51 are
-  converted offline before the new build starts (see
+- The versions below are the **current data baseline** (0.52.0 plus the
+  GM-RUN scene v5 / export 5.2 step): the runtime reads and writes only these
+  versions, and data directories written by 0.48, 0.51 or 0.52 are converted
+  offline before the new build starts (see
   [Data baseline](#data-baseline) and
   [Data baseline and the offline upgrade](#data-baseline-and-the-offline-upgrade)).
 
@@ -49,7 +50,7 @@ files are served from a process-local cache (see
       shared.json               notes/handouts with `visibility`
       journal.json              sessions; `gmNotes` is GM-only
       scenes/
-        <scene-id>.json         vector scene (schema v4): grid, primitives, tokens, parent
+        <scene-id>.json         vector scene (schema v5): grid, primitives, tokens, parent, portals
         <scene-id>.json.bak     previous scene version (one copy)
   settings/
     game-catalog.json           runtime visibility/statuses + site title
@@ -287,9 +288,9 @@ The runtime reads and writes only the current versions:
 | `dh1` sheet | 11 |
 | `dh2` sheet | 9 |
 | `sandbox` sheet | 5 |
-| scene | 4 |
+| scene | 5 |
 | `party.json` | 3 |
-| export envelope | 5.1 |
+| export envelope | 5.2 |
 | manifest | `manifestVersion: 3`, `pluginApi: ^2.0.0` |
 
 Party documents, named invites and `shares.json` stay at version 1. A file
@@ -617,7 +618,7 @@ filters before sending. `journal.json` holds sessions; `gmNotes` is removed
 from the player payload. Each document carries its own `rev` for `If-Match`,
 and each file carries a `rev`/`updatedAt`.
 
-`scenes/<scene-id>.json` is a vector scene (schema v4), not an image: the grid
+`scenes/<scene-id>.json` is a vector scene (schema v5), not an image: the grid
 (`cols`, `rows`, `unit: ft|m`, `size`), a `background`, up to 300 primitives
 (geometry `rect|ellipse|polygon|polyline` + surface `role`
 `floor|wall|door|water|hazard|decor` + `opacity`, or a `label` point) and up to
@@ -630,9 +631,15 @@ players’ Scenes tab, and the optional `initiative` block (`enabled`, `round`,
 that also covers `holes`. A scene has at most one parent: `chapterId` (a single
 scene in a chapter) or `locationId` (a scene in a location; the chapter is
 inherited through the location); both absent means no parent. The old `folder`
-string is gone. The runtime reads and writes v4 only: scene v1–v3 files are not
-migrated on read; the offline `data:upgrade` converts them (v1 through a frozen
-converter in the script; v3 `folder` becomes a chapter), and a newer schema is
+string is gone. A location scene may carry optional `portals` (v5, D60):
+`{ id: 'po_…', targetSceneId: 'sc_…', x, y, label? }`, at most 20 per scene,
+the point on the 0.5 grid inside the scene, `label` 1–80 trimmed, the target
+another scene of the same location and never the scene itself. A portal is a
+GM-only object: it never enters the display payload, the player allowlist or
+the scene summary. The runtime reads and writes v5 only: scene v1–v4 files are
+not migrated on read; the offline `data:upgrade` converts them (v1 through a
+frozen converter in the script; v3 `folder` becomes a chapter; v4 → v5 keeps
+the parent, bumps `rev`/`updatedAt` and adds no portals), and a newer schema is
 left untouched. The file carries its own `rev` for
 `If-Match`, `createdAt`/`updatedAt`, never a uid. A scene write is one file
 plus the `scenesRev`/`activeSceneId` fields of `party.json`, performed under
@@ -663,7 +670,7 @@ Limits are checked on the server before a write, count and bytes together:
 party, 10 active grants per sheet, 100 documents per file (200 sessions in the
 journal), 50 000 characters per document body, 2 MiB per notes/shared/journal
 file, 20 MiB per party directory, 8 MiB for a party request body, and for
-scenes: 200 per table, 300 primitives, 64 tokens, 64 points per contour, 600
+scenes: 200 per table, 300 primitives, 64 tokens, 20 portals, 64 points per contour, 600
 points across the scene, opacity 0.05–1, 80 characters per name/label, a grid up to 24×24 (default 24×16, 1 m cells)
 cell grid, and 1 MiB per scene file. Layout adds 50 chapters, 30 locations and
 20 scenes per location; chapter/location names are 80 characters.
@@ -678,11 +685,19 @@ must match its `grid.unit`/`grid.size` and `background`. Reads and writes
 validate this layout (`validateSceneLayout`); a broken reference fails closed
 (`409 broken_reference`). Mutations run under `withSheetLock('party:<id>')`,
 require `If-Match: <scenesRev>` and bump `scenesRev` (not `rev`); scene-file
-changes are compensated if the party write fails. Deleting a location detaches
-its scenes into the location's chapter (D14); deleting a chapter is allowed
-only when it is empty. The display payload is unchanged: TV shows only the
-active scene and receives no chapters/locations; players get a flat list of
-visible scenes (D13).
+changes are compensated if the party write fails. Portals are cross-file
+links: a PATCH with `portals` checks that the source is in a location and every
+target exists, is not the scene itself and is in the same location, answering
+`409 layout_conflict` with `code` (`portal_on_non_location`,
+`portal_target_self`, `portal_target_unknown`, `portal_target_mismatch`); a
+corrupted stored portal fails closed with `409 broken_reference`. Leaving a
+location removes the scene's own portals and incoming portals from its old
+neighbours; deleting a scene removes incoming portals; deleting a location
+removes the portals of all its scenes; `applyToScenes` keeps them (D60).
+Deleting a location detaches its scenes into the location's chapter (D14);
+deleting a chapter is allowed only when it is empty. The display payload is
+unchanged: TV shows only the active scene and receives no chapters/locations
+or portals; players get a flat list of visible scenes (D13).
 
 Writes use the same rules as sheets: `writeJsonAtomic` with `.bak`, the global
 `withDataLock` for create/join/delete, and `withSheetLock('party:<id>')` for a
@@ -1004,10 +1019,12 @@ migration tooling (`scripts/legacy-migration/`), the legacy-import converters
 and ADR 0002/0004 were removed; the pre-baseline schemas are not described here
 anymore ([ADR 0013](adr/0013-data-baseline.md), D52–D55 and D59 in
 [decisions.md](decisions.md)). The only place that still knows them is the
-offline upgrade script, which converts data directories written by 0.48 or
-0.51 to the current baseline before the 0.52 build starts. The 0.51 baseline
-(scene 3, party 2) is converted in place: `folder` becomes chapters and scenes
-become v4 with `chapterId`; 0.48 data goes through the old chain first.
+offline upgrade script, which converts data directories written by 0.48,
+0.51 or 0.52 to the current baseline before the new build starts. A 0.52 data
+directory (scene 4, party 3) goes through the 4 → 5 scene step and keeps the
+party; a 0.51 directory (scene 3, party 2) is converted in place: `folder`
+becomes chapters and scenes move through v4 to v5; 0.48 data goes through the
+old chain first.
 
 ### `data:upgrade` command and flags
 
@@ -1070,13 +1087,13 @@ Skipped and listed with a reason in the report: `*.bak`, `history/` (only a
 `shares.json` are verified as version 1 and never rewritten.
 
 Input accepts the 0.48 versions (profile 8, sheets 3/10/8/4, scene 2 or 1,
-party 1) and the 0.51 versions (scene 3, party 2), plus documents/named
-invites/shares 1; the target is scene 4 / party 3. A file on the baseline is a
-no-op; a lower version, a newer version, a missing or non-numeric version, a
-sheet without `systemId` or an unreadable file is reported as an error and
-nothing is written (exit `1`). The only exception is scene v1: its small frozen
-converter (`migratePrimitiveV1`) lives in the script, so the runtime never
-reads v1. Files are only written when at least one change is planned; a second
+party 1), the 0.51 versions (scene 3, party 2) and the 0.52 versions (scene 4,
+party 3), plus documents/named invites/shares 1; the target is scene 5 /
+party 3. A file on the baseline is a no-op; a lower version, a newer version
+(scene v6, party v4), a missing or non-numeric version, a sheet without
+`systemId` or an unreadable file is reported as an error and nothing is
+written (exit `1`). The only exception is scene v1: its small frozen converter
+(`migratePrimitiveV1`) lives in the script, so the runtime never reads v1. Files are only written when at least one change is planned; a second
 run on the baseline reports no changes and exits `0`.
 
 ### Conversions
@@ -1090,12 +1107,19 @@ run on the baseline reports no changes and exits `0`.
   `Document ID`, `_key`), moves DH1 `advancedPath`/`alternatePath` into
   `rankChoices` when the map is absent, keeps plugin fields, bumps `rev`, writes
   a `.bak` and appends a `migration` marker to `history/<id>.jsonl`.
-- **Scenes 1/2/3 → 4:** scene v1 primitives go through the frozen converter;
-  scenes v1/v2 become v3 and then v4, while a v3 scene keeps its content and
+- **Scenes 1/2/3/4 → 5:** scene v1 primitives go through the frozen converter;
+  scenes v1/v2 become v3 and then v5, while a v3 scene keeps its content and
   gets `chapterId` from its `folder` (unique trimmed folders in scene order,
-  then `createdAt`/id); `folder` is removed. The result is validated as a v4
-  scene before writing, `rev` is bumped and `updatedAt` is set, with a `.bak`.
-  A scene without a folder stays without a parent.
+  then `createdAt`/id); `folder` is removed. A v4 scene keeps its parent
+  (`chapterId`/`locationId`), bumps `rev` and gets a fresh `updatedAt` with no
+  portals added. The result is validated as a v5 scene before writing (local
+  portal invariants included), with a `.bak`. A scene without a folder stays
+  without a parent. A v5 scene is a no-op; its portals are checked against the
+  table (the location exists, the target scene exists and is in the same
+  location, not the scene itself), and an invalid or inconsistent v5 scene
+  stops the run fail-closed. A scene of an older version that carries
+  `portals`, `chapterId` or `locationId` is an inconsistent state; v4 + `folder`
+  is an error.
 - **Parties 1/2 → 3:** a v1 record first loses `initiative` and gets its
   invite/display records re-derived (a derived record is kept; an old random
   invite or a 43-character display link is removed so the owner reissues it),

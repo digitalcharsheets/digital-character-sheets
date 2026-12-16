@@ -19,6 +19,8 @@ export const SCENE_LIMITS = {
   primitivesPerScene: 300,
   /** Токенов (PC/NPC/враг) в сцене. */
   tokensPerScene: 64,
+  /** Переходов (порталов) в сцене: больше — обзор переходов не помещается. */
+  portalsPerScene: 20,
   /** Точек в контуре одного полигона/линии. */
   pointsPerPrimitive: 64,
   /** Меньше двух точек — не линия и не полигон. */

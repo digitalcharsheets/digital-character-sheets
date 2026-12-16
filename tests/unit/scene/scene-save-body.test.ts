@@ -55,6 +55,38 @@ describe('тело сохранения сцены', () => {
   it('не выдумывает инициативу, если её нет', () => {
     expect(sceneSaveBody(makeTestScene())).not.toHaveProperty('initiative');
   });
+
+  it('включает порталы, чтобы редактор их сохранял', () => {
+    const portals = [
+      {
+        id: 'po_0000000001',
+        targetSceneId: 'sc_BBBBBBBBBB',
+        x: 2,
+        y: 3,
+        label: 'Выход',
+      },
+      { id: 'po_0000000002', targetSceneId: 'sc_CCCCCCCCCC', x: 0, y: 0.5 },
+    ];
+    const scene = makeTestScene({ locationId: 'loc_0000000001', portals });
+    const body = sceneSaveBody(scene);
+    expect(body.portals).toEqual(portals);
+    // Копии, а не те же объекты: черновик не должен мутировать через тело.
+    expect(body.portals?.[0]).not.toBe(portals[0]);
+    expect(body).not.toHaveProperty('chapterId');
+    expect(body).not.toHaveProperty('locationId');
+  });
+
+  it('отправляет пустой portals как явную очистку, но не выдумывает поле', () => {
+    // Сцена без поля portals — PATCH не трогает порталы на сервере.
+    expect(sceneSaveBody(makeTestScene())).not.toHaveProperty('portals');
+    // Черновик после удаления последнего перехода хранит [] — иначе сервер
+    // оставил бы старые порталы (PATCH без поля их не очищает).
+    expect(
+      sceneSaveBody(
+        makeTestScene({ locationId: 'loc_0000000001', portals: [] }),
+      ).portals,
+    ).toEqual([]);
+  });
 });
 
 describe('родитель сцены и If-Match', () => {

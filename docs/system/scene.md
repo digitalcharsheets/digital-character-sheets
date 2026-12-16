@@ -11,40 +11,42 @@ The scene system owns a table's vector map: one JSON document per location, rend
 
 A scene is a vector JSON document, not an image: there is no media pipeline, backups stay predictable and the same tokens work across the three UI themes. A table holds a set of scenes; exactly one of them is active, and that active scene is what the public display shows.
 
-A scene contains a `grid` (columns, rows, `ft` or `m` unit, cell size), primitives, tokens, a `visibleToPlayers` flag, an optional parent (`chapterId` or `locationId`, never both), and an optional initiative tracker. Chapters and locations are party storage: a scene placed inside a location is shown on that location's mosaic but still renders as its own document. A primitive is either a shape — `rect`, `ellipse`, `polygon` or `polyline` — with a surface `role` (`floor`, `wall`, `door`, `water`, `hazard`, `decor`) and `opacity`, or a `label` with text. A token is `pc`, `npc` or `enemy`, occupies 1×1, 2×2 or 3×3 cells and carries `visible`, `showHp`, optional manual vitals and an optional link to a character sheet. The scene-level initiative block holds `enabled`, `round`, `turnTokenId` and `entries` of `{ tokenId, value }`.
+A scene contains a `grid` (columns, rows, `ft` or `m` unit, cell size), primitives, tokens, a `visibleToPlayers` flag, an optional parent (`chapterId` or `locationId`, never both), optional `portals` (manual transitions to other scenes of the same location, only on a location scene; D60) and an optional initiative tracker. Chapters and locations are party storage: a scene placed inside a location is shown on that location's mosaic but still renders as its own document. A primitive is either a shape — `rect`, `ellipse`, `polygon` or `polyline` — with a surface `role` (`floor`, `wall`, `door`, `water`, `hazard`, `decor`) and `opacity`, or a `label` with text. A token is `pc`, `npc` or `enemy`, occupies 1×1, 2×2 or 3×3 cells and carries `visible`, `showHp`, optional manual vitals and an optional link to a character sheet. The scene-level initiative block holds `enabled`, `round`, `turnTokenId` and `entries` of `{ tokenId, value }`.
 
-Schema v4 separates geometry (`kind`) from surface meaning (`role`) and carries the parent instead of the old `folder` string, so a boolean operation can change a contour without losing what it depicts and the library can nest scenes in chapters and locations. It is the baseline the runtime reads and writes; files of older versions are not migrated on read (the offline `data:upgrade` converts v1–v3, with a frozen v1 converter in the script and `folder` → chapter, D52/D53/D59 in [decisions.md](../decisions.md)).
+Schema v5 keeps the separation of geometry (`kind`) from surface meaning (`role`), the parent instead of the old `folder` string and adds `portals?: ScenePortal[]`: `{ id: 'po_…', targetSceneId: 'sc_…', x, y, label? }`, at most 20 per scene, snapped to 0.5 inside the scene grid, target another scene of the same location and never the scene itself. A portal is a separate GM-only object, not a surface: it is rendered in the editor and the GM run screen and never enters the display payload or the player allowlist (D60). The runtime reads and writes v5 only; files of older versions are not migrated on read (the offline `data:upgrade` converts v1–v4, with a frozen v1 converter in the script, `folder` → chapter and v4 → v5 `rev+1` without portals, D52/D53/D59/D60 in [decisions.md](../decisions.md)).
 
 ## Document model
 
 A scene lives in its own file, `parties/<id>/scenes/<sceneId>.json`; the scene index fields `sceneOrder`, `scenesRev` and `activeSceneId` live in `party.json` ([data-storage.md](../data-storage.md)). Each scene carries `v`, `id` (`sc_…`), `rev`, `createdAt` and `updatedAt`.
 
-`SCENE_SCHEMA_VERSION = 4` lives in [`model/index.ts`](../../src/lib/scene/model/index.ts); the reader accepts only v4. A file with an older version (v1–v3), or a file that cannot be parsed, is copied to quarantine and skipped in the list; a file with a newer schema version is left untouched — neither rewritten nor quarantined. Startup preflight checks scenes before any read and stops the server on a below-baseline scene, so an old file is normally reported rather than quarantined; only the offline `data:upgrade` converts v1–v3, and `folder` becomes a chapter in v4 ([data-storage.md](../data-storage.md#data-baseline-and-the-offline-upgrade)).
+`SCENE_SCHEMA_VERSION = 5` lives in [`model/index.ts`](../../src/lib/scene/model/index.ts); the reader accepts only v5. A file with an older version (v1–v4), or a file that cannot be parsed, is copied to quarantine and skipped in the list; a file with a newer schema version is left untouched — neither rewritten nor quarantined. Startup preflight checks scenes before any read and stops the server on a below-baseline scene, so an old file is normally reported rather than quarantined; only the offline `data:upgrade` converts v1–v4, and `folder` becomes a chapter ([data-storage.md](../data-storage.md#data-baseline-and-the-offline-upgrade)).
 
-`SCENE_LIMITS` ([`limits.ts`](../../src/lib/scene/limits.ts)) bounds the document: 200 scenes per table, 300 primitives, 64 tokens, 64 points per contour and 600 points across the scene, a 4..24 column and row grid (default 24×16 with 1 m cells), 80-character names and labels, opacity 0.05..1, a cell size of 1..100 in the chosen unit and a 1 MiB scene file. The same table carries the layout limits: 50 chapters, 30 locations and 20 scenes per location; the location model and validation live in `src/lib/parties/layout.ts` (D59).
+`SCENE_LIMITS` ([`limits.ts`](../../src/lib/scene/limits.ts)) bounds the document: 200 scenes per table, 300 primitives, 64 tokens, 20 portals per scene, 64 points per contour and 600 points across the scene, a 4..24 column and row grid (default 24×16 with 1 m cells), 80-character names and labels, opacity 0.05..1, a cell size of 1..100 in the chosen unit and a 1 MiB scene file. The same table carries the layout limits: 50 chapters, 30 locations and 20 scenes per location; the location model and validation live in `src/lib/parties/layout.ts` (D59).
 
 ## Current files
 
-The scene engine is a system under `src/lib/scene/` (3 173 lines) with a single public entry, plus persistence in [`scenes.ts`](../../src/lib/parties/scenes.ts) (548 lines):
+The scene engine is a system under `src/lib/scene/` (3 360 lines) with a single public entry, plus persistence in [`scenes.ts`](../../src/lib/parties/scenes.ts) (661 lines):
 
 | File | Lines | Responsibility |
 | --- | --- | --- |
-| [`model/index.ts`](../../src/lib/scene/model/index.ts) | 248 | Document types, tokens, initiative, parent and `SCENE_SCHEMA_VERSION` |
-| [`limits.ts`](../../src/lib/scene/limits.ts) | 46 | `SCENE_LIMITS` shared by the server and the editor |
-| [`validation/index.ts`](../../src/lib/scene/validation/index.ts) | 792 | Parse/normalize of the current schema, parent XOR, patch, membership and limits |
-| [`ops/edit.ts`](../../src/lib/scene/ops/edit.ts) | 1 117 | Pure editor operations on the document |
+| [`model/index.ts`](../../src/lib/scene/model/index.ts) | 266 | Document types, tokens, portals, initiative, parent and `SCENE_SCHEMA_VERSION` |
+| [`limits.ts`](../../src/lib/scene/limits.ts) | 57 | `SCENE_LIMITS` shared by the server and the editor |
+| [`validation/index.ts`](../../src/lib/scene/validation/index.ts) | 778 | Parse/normalize of the current schema, parent XOR, patch, membership and limits |
+| [`validation/fields.ts`](../../src/lib/scene/validation/fields.ts) | 32 | Shared payload error, `isRecord` and trimmed text field |
+| [`validation/portals.ts`](../../src/lib/scene/validation/portals.ts) | 104 | Local portal shape, coordinates, labels and the 20-portal limit |
+| [`ops/edit.ts`](../../src/lib/scene/ops/edit.ts) | 1 146 | Pure editor operations on the document |
 | [`ops/duplicate.ts`](../../src/lib/scene/ops/duplicate.ts) | 108 | Duplicate/paste copies kept inside the grid |
 | [`ops/boolean.ts`](../../src/lib/scene/ops/boolean.ts) | 274 | One-shot merge/subtract through `polygon-clipping` |
 | [`ops/selection.ts`](../../src/lib/scene/ops/selection.ts) | 208 | Editor selection model and group move |
-| [`save-body.ts`](../../src/lib/scene/save-body.ts) | 72 | PATCH body and `If-Match` helpers |
-| [`errors.ts`](../../src/lib/scene/errors.ts) | 32 | HTTP status and machine-readable `reason` |
+| [`save-body.ts`](../../src/lib/scene/save-body.ts) | 78 | PATCH body (including `portals`) and `If-Match` helpers |
+| [`errors.ts`](../../src/lib/scene/errors.ts) | 35 | HTTP status and machine-readable `reason` |
 | [`render-model.ts`](../../src/lib/scene/render-model.ts) | 200 | `SceneRenderModel`, `toRenderModel(doc, presentation)` — the render boundary |
 | [`palette.ts`](../../src/lib/scene/palette.ts) | 39 | Scene colours shared by the renderer and the editor |
 | [`index.ts`](../../src/lib/scene/index.ts) | 26 | The only public entry of the system |
 
 Persistence and HTTP stay with the data owner: [`scenes.ts`](../../src/lib/parties/scenes.ts)
-(548) writes files under the `party:<id>` lock, and
-[`scene-http.ts`](../../src/lib/parties/scene-http.ts) (269) is the route wrapper
+(661) writes files under the `party:<id>` lock, and
+[`scene-http.ts`](../../src/lib/parties/scene-http.ts) (332) is the route wrapper
 that parses the body and the `If-Match` header. The SVG view adapter
 [`scene-view.ts`](../../src/lib/parties/scene-view.ts) also lives in parties, next
 to the `DisplaySceneView` it builds from a record.
@@ -67,7 +69,7 @@ panel switcher (102 lines). The controller is
 [`use-scene-editor.ts`](../../src/components/scene/use-scene-editor.ts) (696)
 and every panel is below the 800-line default budget.
 
-Persistence writes atomically with a `.bak` copy under the `party:<id>` lock and bumps `scenesRev`. The renderer lives in `src/components/scene/`: [`scene-svg.tsx`](../../src/components/scene/scene-svg.tsx) is the only SVG renderer, [`scene-canvas.tsx`](../../src/components/scene/scene-canvas.tsx) the interactive wrapper, palette constants are in [`src/lib/scene/palette.ts`](../../src/lib/scene/palette.ts). The table keeps the panel switcher, the gallery (`scenes-gallery.tsx` / `scene-card.tsx`), the dialogs and `player-scene-view.tsx`.
+Persistence writes atomically with a `.bak` copy under the `party:<id>` lock and bumps `scenesRev`. Portals are cross-file links, so the service checks them beyond the scene parser: a PATCH with `portals` verifies that the source is in a location, the target exists, is not the scene and is in the same location, answering `409 layout_conflict` with `code` (`portal_on_non_location`, `portal_target_self`, `portal_target_unknown`, `portal_target_mismatch`); a corrupted stored layout fails closed with `409 broken_reference` in `getPartyLayout`/`listPartyScenes`. `placeScene` leaving a location removes the moved scene's portals and incoming portals from its old neighbours, `deletePartyScene` removes incoming portals, `deleteLocation` removes portals from all detached scenes, and every such multi-file change is compensated on failure; `updateLocation applyToScenes` preserves portals. `POST /scenes` never creates portals. The renderer lives in `src/components/scene/`: [`scene-svg.tsx`](../../src/components/scene/scene-svg.tsx) is the only SVG renderer, [`scene-canvas.tsx`](../../src/components/scene/scene-canvas.tsx) the interactive wrapper, palette constants are in [`src/lib/scene/palette.ts`](../../src/lib/scene/palette.ts). The table keeps the panel switcher, the gallery (`scenes-gallery.tsx` / `scene-card.tsx`), the dialogs and `player-scene-view.tsx`.
 
 ## Public entry
 
@@ -135,6 +137,7 @@ cell, a duplicate stays inside the grid, and token opacity is clamped to
 - Exactly one scene per table is active. The first scene becomes active, deleting the active scene switches to the first remaining scene, and a dangling `activeSceneId` resolves to an empty display.
 - `visibleToPlayers` defaults to `false`. Hidden tokens and vitals behind `showHp: false` are removed by the server for players and the TV, never by CSS.
 - A scene file with an older version or a broken one is quarantined and skipped; a file with a newer schema version is never overwritten.
+- Portals are GM-only and never reach the display payload, the player allowlist or scene summaries; the target of a portal is always a scene of the same location and never the scene itself.
 
 ## Consumers
 
@@ -146,19 +149,19 @@ cell, a duplicate stays inside the grid, and token opacity is clamped to
 
 ## Gates
 
-- 17 unit files: thirteen `tests/unit/scene/*.test.ts` files (booleans, context menu and its element actions, draft storage, edit and transforms, initiative, lines and tokens, save body, selection, view, render model, audit fixes) and four `tests/unit/parties-scenes*.test.ts` files (schema, runtime version refusal and quarantine, lifecycle and locks, order and active scene).
+- 18 unit files: fourteen `tests/unit/scene/*.test.ts` files (booleans, context menu and its element actions, draft storage, edit and transforms, initiative, lines and tokens, save body, selection, view, render model, audit fixes, v5 portals) and four `tests/unit/parties-scenes*.test.ts` files (schema, runtime version refusal and quarantine, lifecycle and locks, order and active scene) plus `tests/unit/parties-scenes-portals.test.ts` (portal PATCH, cross-file checks, cleanup and compensation).
 - `tests/unit/scene/render-model.test.ts` proves the render boundary: geometry and presentation are copied, a missing presentation throws, and the two adapters (record and display view) produce the colour/initials/HP the renderer draws.
 - Three visual specs — `tests/visual/scene-editor.spec.ts`, `scene-editor.tablet.spec.ts`, `player-scenes.spec.ts` — with PNG baselines in `tests/visual/__screenshots__` and axe checks on the editor and viewer. The editor scenarios also cover the context menu, long-press touch gestures, polygon/line completion, panel widths at 768/1024/1300/1440 and the Russian menu.
-- `npm run systems:check` marks `src/lib/scene/` and `src/components/scene/` as the `scene` system: the engine may depend on the kernel (and storage), the UI may also use the UI kit, and the public entries are `src/lib/scene/index.ts` plus the component folder. The allowlist is empty; the editor view, inspector wrapper, all panels, the menu model/hook and the client layer are inside the default 800-line budget, and the scene service is split into `scenes.ts` (548), `scenes-store.ts` (178) and `scenes-policy.ts` (32). Only the engine's `ops/edit.ts` (1 117) and `scene-canvas.tsx` (909) keep a ratchet ceiling.
+- `npm run systems:check` marks `src/lib/scene/` and `src/components/scene/` as the `scene` system: the engine may depend on the kernel (and storage), the UI may also use the UI kit, and the public entries are `src/lib/scene/index.ts` plus the component folder. The allowlist is empty; the editor view, inspector wrapper, all panels, the menu model/hook and the client layer are inside the default 800-line budget, and the scene service is split into `scenes.ts` (661), `scenes-store.ts` (178) and `scenes-policy.ts` (32). Only the engine's `ops/edit.ts` (1 146) and `scene-canvas.tsx` (909) keep a ratchet ceiling.
 - `tests/unit/openapi.test.ts` compares the documented paths and methods with every `src/app/api/**/route.ts`, so a new scene endpoint without a spec fails the unit suite.
 - The page is registered in the docs map: `npm run docs:check` gates the map and meta sync, and `tests/unit/docs-integrity.test.ts` gates frontmatter, title parity and internal links.
 
 ## Known debt
 
-- The canvas (`scene-canvas.tsx`, 909) and the engine's `ops/edit.ts` (1 117) are above the 800-line default budget and keep a ratchet ceiling; they may only shrink.
+- The canvas (`scene-canvas.tsx`, 909) and the engine's `ops/edit.ts` (1 146) are above the 800-line default budget and keep a ratchet ceiling; they may only shrink.
 - Surface roles remain visual. `polyline` with `door`/`hazard` is solid while other shapes are dashed, `dashSpacing` applies only to the custom `dash` flag, `decor` dash uses the floor colour and boolean operations drop `dash`/`dashSpacing`/`width`; a single role-style decision is still open.
 - The player viewer rebuilds a record from the allowlist view and therefore does not draw HP rings or the same PC colour as the TV; the master preview and the player preview also differ in presentation.
-- Hidden tokens have no marker on the editor canvas, and `showHp`/`manualVitals`/turn rings are drawn only on the TV. Empty required text fields are rejected by the server rather than before Save, and the server's 0.5-step check (`Math.round(value * 2)`) is effectively always true.
+- Hidden tokens have no marker on the editor canvas, and `showHp`/`manualVitals`/turn rings are drawn only on the TV. Empty required text fields are rejected by the server rather than before Save; the server's 0.5-step check for primitives/tokens (`Math.round(value * 2)`) is effectively always true, while portal coordinates use an exact `x * 2` integer check.
 - Hotkeys are suspended while an inline shape/label editor is open; `overLimits` disables the Save button but not Ctrl+S or autosave. The total-points (600) guard on the client is left to the over-limit warning, while the per-contour limit (64) is enforced.
 - Vertex editing for polygon/polyline and group resize are not implemented; chapters, locations and their overview live in the `parties` system (D59).
 - Scene client data lives in `scene-client.ts` plus `use-scene-data`/`use-scene-save`/controller, while table panels use the shared `components/tables/data/` layer; the remaining panel hooks still name their own URLs.

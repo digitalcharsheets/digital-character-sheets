@@ -23,7 +23,7 @@ its own file, and the display link is the TV-screen token whose policy belongs
 to the display system. Archived tables stay readable in `data/parties`; deleted
 ones move to the trash for 14 days.
 
-`src/lib/parties` is 34 files / 7 209 lines, `src/components/parties` 35
+`src/lib/parties` is 40 files / 9 766 lines, `src/components/parties` 35
 files / 7 488 lines, and `src/app/api/parties` 30 route files / 48 handlers.
 
 ## Current files
@@ -79,10 +79,21 @@ changed by `layout-service.ts` (a thin façade over `layout-service-ops.ts` and
 `deleteChapter`, `createLocation`/`updateLocation`/`reorderLocations`/
 `deleteLocation`, `placeScene` and the fail-closed `getPartyLayout`. The pure
 model is `layout.ts` (types, allowlist normalizers, `validateSceneLayout`,
-sorting and free-placement helpers). All mutations run under
+sorting and free-placement helpers); portal checks live in `layout-portals.ts`. All mutations run under
 `withSheetLock('party:<id>')`, require `If-Match: <scenesRev>` and bump
-`scenesRev`; two-sided links are compensated on failure (D24/D59). The scenes
+`scenesRev`; two-sided links are compensated on failure (D24/D59/D60). The scenes
 list route returns `chapters`/`locations` together with the summaries.
+
+Scene portals (v5) are cross-file links inside one location: the scene parser
+checks their local shape, while the layout model/service verifies that the
+target exists, is not the scene itself and is in the same location. A PATCH
+with invalid portals answers `409 layout_conflict` with `code`
+(`portal_on_non_location`, `portal_target_self`, `portal_target_unknown`,
+`portal_target_mismatch`); a corrupted stored layout fails closed with
+`409 broken_reference`. Leaving a location (`placeScene`), `deletePartyScene`
+and `deleteLocation` clean up the moved scene's portals and incoming portals in
+the same compensated transaction, and `updateLocation applyToScenes` preserves
+them (D60).
 
 Client data for the scenes tab lives in one layer:
 [`scene-client.ts`](../../src/components/scene/scene-client.ts) (list, one
@@ -107,8 +118,9 @@ overview contain no direct `fetch`.
   `If-Match: <scenesRev>` (D24/D59).
 - Layout references are validated on read and write: every `chapterId`,
   `locationId` and `sceneId` must exist, `location.scenes` must agree with
-  `scene.locationId`, a scene cannot be both in a chapter and a location, and
-  scene rectangles in a location must not overlap. A broken reference fails
+  `scene.locationId`, a scene cannot be both in a chapter and a location, a
+  portal target must exist, differ from the scene and be in the same location,
+  and scene rectangles in a location must not overlap. A broken reference fails
   closed (`409 broken_reference`).
 - An invite is 8 Crockford characters (no I, L, O, U), stored only as
   HMAC-SHA256; the common code is derived from the party id, issue time and

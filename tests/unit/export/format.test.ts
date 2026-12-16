@@ -1,5 +1,5 @@
 /**
- * Формат dcs-export 5.1: имена файлов, конверты character/table/backup,
+ * Формат dcs-export 5.2: имена файлов, конверты character/table/backup,
  * round-trip build → parse, отказ старых версий и старого имени приложения.
  */
 
@@ -60,7 +60,7 @@ describe('export format', () => {
     );
   });
 
-  it('buildCharacterExport: конверт 5.1 с metadata и без служебных полей', () => {
+  it('buildCharacterExport: конверт 5.2 с metadata и без служебных полей', () => {
     const payload = buildCharacterExport(
       makeCharacter('dnd5e', { name: 'Ragnar Testborn' }) as any,
       DEFAULT_EXPORT_CONFIG,
@@ -75,7 +75,7 @@ describe('export format', () => {
       exportDate: date.toISOString(),
       characterCount: 1,
     });
-    expect(payload.metadata.version).toBe('5.1');
+    expect(payload.metadata.version).toBe('5.2');
     expect(payload.metadata.tableCount).toBeUndefined();
     expect(payload.metadata.config).toEqual(DEFAULT_EXPORT_CONFIG);
     const character = payload.character as Record<string, unknown>;
@@ -198,7 +198,7 @@ describe('export format', () => {
     expect(parsed.reason).toBe('unsupported_version');
   });
 
-  it('будущий мажор 6.0 отклоняется, а минор 5.1 принимается', () => {
+  it('будущий мажор 6.0 отклоняется, а прежний минор 5.1 принимается', () => {
     const payload = buildBackupExport(
       [makeCharacter(generatedPlugins[0].manifest.id, { id: 'a' })],
       { account: 'petya', now: date },
@@ -229,7 +229,7 @@ describe('export format', () => {
 
   it('экспортирует лист удалённого плагина без legacy-полей', () => {
     // Плагин не установлен: JSON-экспорт должен работать, а не падать, но
-    // поля данных прежних версий в файл 5.1 не попадают.
+    // поля данных прежних версий в файл 5.2 не попадают.
     const payload = buildCharacterExport(
       {
         systemId: 'gone',

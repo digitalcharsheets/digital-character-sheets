@@ -15,7 +15,7 @@ export function makeTestScene(
   overrides: Partial<SceneRecord> = {},
 ): SceneRecord {
   return {
-    v: 4,
+    v: 5,
     id: 'sc_AAAAAAAAAA',
     name: 'Тест',
     grid: TEST_SCENE_GRID,

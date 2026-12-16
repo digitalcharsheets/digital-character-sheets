@@ -22,27 +22,13 @@ import {
   reorderToken,
   SCENE_LIMITS,
   updateToken,
-  updateTokenManualVitals,
   type SceneRecord,
   type SceneToken,
   type SceneTokenKind,
 } from '@/lib/scene';
 
-/**
- * ─── LANDMARK: SCENE TOKEN PROPERTIES ────────────────────────────────────
- * Свойства выбранного токена: подпись, вид, размер, прозрачность, привязка к
- * листу и ручные виталии. Вынесено из транзитного монолита инспектора, чтобы
- * вкладка Properties не росла снова.
- */
-
 import { fieldsetKey, OpacityField, rosterOptions } from './fields';
-
-/**
-
-import type { SceneToken } from '@/lib/scene';
-
-import { OpacityField, fieldsetKey, rosterOptions } from './fields';
-import type { SceneRecord, SceneToken, SceneTokenKind } from '@/lib/scene';
+import { TokenVitalsFields } from './token-vitals';
 
 /**
  * ─── LANDMARK: SCENE TOKEN PROPERTIES ────────────────────────────────────
@@ -157,70 +143,13 @@ export function SceneTokenPropertiesPanel({
       />
 
       {selectedToken.characterId ? null : (
-        <div className="space-y-1">
-          <Label htmlFor="token-vitals-current">
-            {t('scenes.vitalsLabel')}
-          </Label>
-          <div className="grid grid-cols-2 gap-2">
-            <Input
-              id="token-vitals-current"
-              type="number"
-              min={0}
-              max={9999}
-              value={selectedToken.manualVitals?.current ?? 0}
-              disabled={readOnly}
-              aria-label={t('scenes.vitalsCurrent')}
-              onChange={(event) =>
-                onSceneChange(
-                  updateTokenManualVitals(scene, selectedToken.id, {
-                    current: Number(event.target.value),
-                  }),
-                )
-              }
-            />
-            <Input
-              type="number"
-              min={1}
-              max={9999}
-              value={selectedToken.manualVitals?.max ?? 1}
-              disabled={readOnly}
-              aria-label={t('scenes.vitalsMax')}
-              onChange={(event) =>
-                onSceneChange(
-                  updateTokenManualVitals(scene, selectedToken.id, {
-                    max: Number(event.target.value),
-                  }),
-                )
-              }
-            />
-          </div>
-          <p className="text-muted-foreground text-xs">
-            {t('scenes.manualVitalsHint')}
-          </p>
-          {(() => {
-            const current = selectedToken.manualVitals?.current ?? 0;
-            const max = Math.max(1, selectedToken.manualVitals?.max ?? 1);
-            const percent = Math.max(
-              0,
-              Math.min(100, Math.round((current / max) * 100)),
-            );
-            return (
-              <div
-                className="bg-muted h-2 overflow-hidden rounded-full"
-                role="progressbar"
-                aria-valuemin={0}
-                aria-valuemax={max}
-                aria-valuenow={current}
-                aria-label={t('scenes.vitalsLabel')}
-              >
-                <span
-                  className="bg-primary block h-full rounded-full transition-[width]"
-                  style={{ width: `${percent}%` }}
-                />
-              </div>
-            );
-          })()}
-        </div>
+        <TokenVitalsFields
+          scene={scene}
+          token={selectedToken}
+          readOnly={readOnly}
+          idPrefix="token-vitals"
+          onSceneChange={onSceneChange}
+        />
       )}
 
       {selectedToken.characterId ? (

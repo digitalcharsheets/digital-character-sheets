@@ -21,7 +21,7 @@ import {
 
 setupImportLayoutEnv();
 
-/** Превратить 5.1-стол в legacy 5.0: без структуры, с папками у сцен. */
+/** Превратить 5.2-стол (с layout) в legacy 5.0: без структуры, с папками у сцен. */
 function toLegacyTable(
   table: PortableTable,
   folders: Record<number, string | undefined>,

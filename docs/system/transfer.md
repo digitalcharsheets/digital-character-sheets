@@ -1,6 +1,6 @@
 ---
 title: "Transfer"
-description: "Portable export and import as a system: the 5.1 envelope, layout, the parity manifest, tables, Excel and limits"
+description: "Portable export and import as a system: the 5.2 envelope, layout, portals, the parity manifest, tables, Excel and limits"
 ---
 
 # Transfer
@@ -18,12 +18,13 @@ Every JSON export shares one envelope: `metadata` (`appName`, `format`
 `dcs-export`, `version`, `kind`, `exportDate`, counts and the exported section
 config) plus the payload — `character`, `table`, or `characters` /
 `archivedCharacters` / `tables` and an optional `account` for a backup. The
-current version is **5.1**: it writes the baseline sheet, scene and party
+current version is **5.2**: it writes the baseline sheet, scene and party
 versions and none of the removed legacy fields; a table carries `scenes`,
 `activeSceneIndex`, `chapters`, `locations` with scene placements, `settings`
-carries the four visibility flags, and a backup carries `archivedCharacters`.
-Import accepts major 5 — both 5.1 and legacy 5.0, whose scene `folder` becomes a
-chapter — and rejects 2.0–4.1 and the old application name.
+carries the four visibility flags, a scene may carry `portals` (target scene as
+an index in `scenes`), and a backup carries `archivedCharacters`. Import accepts
+major 5 — 5.2, 5.1 and legacy 5.0, whose scene `folder` becomes a chapter — and
+rejects 2.0–4.1 and the old application name.
 
 On the way out, the owner is the exporter: a sheet loses its owner id, legacy
 provenance and the server `rev`; a table loses member ids, other
@@ -40,9 +41,9 @@ assigns fresh revisions.
 | Entry | [`src/lib/transfer/index.ts`](../../src/lib/transfer/index.ts) (36) and the client-safe [`src/lib/transfer/shared.ts`](../../src/lib/transfer/shared.ts) (13) | Two entries: the server entry adds the import service, the manifest and the owner-table export; `shared.ts` is the envelope, portable shapes and the client-side assembly. |
 | Envelope | [`src/lib/export-shared.ts`](../../src/lib/export-shared.ts) (134), [`src/lib/export-request.ts`](../../src/lib/export-request.ts) (30), [`src/lib/export-limits.ts`](../../src/lib/export-limits.ts) (19) | Envelope constants and builders shared by the client and the server, the export request helper and the import size limits. |
 | Envelope assembly | [`src/lib/export-utils.ts`](../../src/lib/export-utils.ts) (537), [`src/lib/export-legacy.ts`](../../src/lib/export-legacy.ts) | Client export assembly, file names, the Excel workbook writer and the legacy-field filter applied at every boundary. |
-| Import | [`src/lib/transfer/import-service.ts`](../../src/lib/transfer/import-service.ts) (496), [`src/lib/transfer/import-layout.ts`](../../src/lib/transfer/import-layout.ts) (330), [`src/lib/export-parse.ts`](../../src/lib/export-parse.ts) (469) | Import orchestration (create characters/tables, warnings), fail-soft restoration of chapters/locations/scenes/placements, and the strict envelope parser with machine `reason` codes. |
-| Portable table | [`src/lib/portable-table.ts`](../../src/lib/portable-table.ts) (438), [`src/lib/transfer/portable-parse.ts`](../../src/lib/transfer/portable-parse.ts) (387), [`src/lib/transfer/portable-parse-fields.ts`](../../src/lib/transfer/portable-parse-fields.ts) (402), [`src/lib/transfer/portable-layout-parse.ts`](../../src/lib/transfer/portable-layout-parse.ts) (370), [`src/lib/transfer/party-export.ts`](../../src/lib/transfer/party-export.ts) (105) | The portable table shape, the owner-only sanitizer and fail-closed layout export; field readers, layout/reference validation and legacy `folder` conversion in the parser; the owner-table export. |
-| Manifest | [`src/lib/transfer/export-manifest.ts`](../../src/lib/transfer/export-manifest.ts) (309) | Parity manifest of 5.1: entities and fields that must be present (`backup`, `table`, `settings`, `grant`, `doc`, `session`, `chapter`, `location`, `locationGrid`, `locationScene`, `scene`, `sceneToken`, `character`) and the explicit exclusions (private ids, invites, display token, credentials, removed legacy fields including `folder`) with reasons and policy references. |
+| Import | [`src/lib/transfer/import-service.ts`](../../src/lib/transfer/import-service.ts) (497), [`src/lib/transfer/import-layout.ts`](../../src/lib/transfer/import-layout.ts) (403), [`src/lib/export-parse.ts`](../../src/lib/export-parse.ts) (469) | Import orchestration (create characters/tables, warnings), fail-soft restoration of chapters/locations/scenes/placements/portals, and the strict envelope parser with machine `reason` codes. |
+| Portable table | [`src/lib/portable-table.ts`](../../src/lib/portable-table.ts) (503), [`src/lib/transfer/portable-parse.ts`](../../src/lib/transfer/portable-parse.ts) (497), [`src/lib/transfer/portable-parse-fields.ts`](../../src/lib/transfer/portable-parse-fields.ts) (402), [`src/lib/transfer/portable-layout-parse.ts`](../../src/lib/transfer/portable-layout-parse.ts) (370), [`src/lib/transfer/party-export.ts`](../../src/lib/transfer/party-export.ts) (105) | The portable table shape (including `PortablePortal`), the owner-only sanitizer and fail-closed layout/portal export; field readers, layout/portal validation and legacy `folder` conversion in the parser; the owner-table export. |
+| Manifest | [`src/lib/transfer/export-manifest.ts`](../../src/lib/transfer/export-manifest.ts) (320) | Parity manifest of 5.2: entities and fields that must be present (`backup`, `table`, `settings`, `grant`, `doc`, `session`, `chapter`, `location`, `locationGrid`, `locationScene`, `scene`, `portal`, `sceneToken`, `character`) and the explicit exclusions (private ids, invites, display token, credentials, removed legacy fields including `folder`) with reasons and policy references. |
 | UI | [`src/components/transfer/table-export-dialog.tsx`](../../src/components/transfer/table-export-dialog.tsx) (110), [`src/components/import-character-dialog.tsx`](../../src/components/import-character-dialog.tsx) (391) | Table export dialog and the import dialog. |
 | Routes | `src/app/api/export/route.ts`, `src/app/api/import/route.ts`, `src/app/api/auth/pre-consent/route.ts` | Export (sheets, archived sheets, owner tables), import, and the right-of-access backup. |
 
@@ -57,8 +58,8 @@ now lives inside `src/lib/transfer/`.
 
 ## Invariants
 
-- One envelope for every JSON export. Exports always write format **5.1**;
-  import accepts major 5 — 5.1 and legacy 5.0 — and rejects 2.0–4.1, the old
+- One envelope for every JSON export. Exports always write format **5.2**;
+  import accepts major 5 — 5.2, 5.1 and legacy 5.0 — and rejects 2.0–4.1, the old
   application name, a foreign envelope or a newer-major file with a machine
   `reason`. Old exports are re-exported before the baseline; there is no
   converter.
@@ -68,8 +69,18 @@ now lives inside `src/lib/transfer/`.
   `locations[].scenes`; never both). `ref` values are short, unique, file-local
   identifiers; import assigns new `ch_…`/`loc_…` ids and dense `order` values in
   the file's order. The export is fail-closed: a broken stored layout refuses
-  the export with `broken_layout` instead of writing an inconsistent hierarchy.
-- `folder` is legacy 5.0 only: export 5.1 never writes it. Import converts a
+  the export with `broken_layout` instead of writing an inconsistent hierarchy;
+  a broken portal target refuses it with `broken_portal`.
+- Portals (5.2) are portable transitions: `portals: [{ targetSceneIndex, x, y, label? }]`
+  with the target as an index in `scenes` (a scene of the same location, never the
+  scene itself). Export translates `sc_…` to the index and never writes `po_…`;
+  import maps the index to the newly created scene id and generates a new `po_…`
+  after the scenes are placed. A conflict at restore time (missing or unplaced
+  target, source outside a location, service rejection) keeps the scenes and
+  drops the portal with a `portal_restore_failed` warning. Legacy 5.0/5.1 files
+  have no portals, and an older 0.52 importer accepts a 5.2 file as major 5 but
+  ignores the portals.
+- `folder` is legacy 5.0 only: export 5.2 never writes it. Import converts a
   5.0 scene's `folder` into a chapter (unique trimmed names in first-appearance
   order); a 5.0 table without folders yields empty `chapters`/`locations`; a
   `folder` in a file that already has `chapters`/`locations` is ignored with a
@@ -86,14 +97,17 @@ now lives inside `src/lib/transfer/`.
   a player are never exported.
 - Import validates the app name, format, version, kind, fields, layout
   references (`chapterRef`, `sceneIndex` bounds/uniqueness, grid, background,
-  positions, `activeSceneIndex` bounds) and counts. Unknown fields become
+  positions, `activeSceneIndex` bounds) and counts. Portal references are checked
+  at parse time too: `targetSceneIndex` in bounds, not the scene itself, the
+  source and the target in the same location, at most 20 portals per scene. Unknown fields become
   warnings, a scene is validated by the scene service, and an archived sheet is
   restored as active with a warning. Layout restoration is fail-soft: a failed
   chapter/location gives `chapter_restore_failed`/`location_restore_failed`; a
   scene that does not fit its location (grid/background mismatch, overlap or
   service rejection) is still created and restored outside the location (in its
   chapter when possible) with `location_scene_skipped`; a failed scene gives
-  `scene_restore_failed`; a failed parent assignment gives `scene_place_failed`.
+  `scene_restore_failed`; a failed parent assignment gives `scene_place_failed`;
+  a portal that cannot be restored gives `portal_restore_failed`.
   `activeSceneIndex` maps by the original file index, not by the count of
   successfully created scenes.
 - Size limits belong to import only: 8 MiB for a table file, 20 MiB for a full
@@ -122,17 +136,17 @@ party types through the client-safe `@/lib/parties/shared` entry.
 
 - `npm run systems:check` lists transfer as `enforced`: imports only within the
   allowed list, no deep imports into its folder, new files at most 800 lines.
-  `portable-table.ts` (438) is below the default budget and has no exception;
+  `portable-table.ts` (503) is below the default budget and has no exception;
   the parser lives in `src/lib/transfer/`.
 - Unit tests: `tests/unit/export/` (`excel`, `format`, `import`, `merge`,
-  `portable-table`, `portable-table-scenes`, `portable-table-layout`,
-  `portable-table-layout-validation`, `portable-table-layout-export`,
-  `sanitize-filter`) and `tests/unit/export-completeness.test.ts`, which
-  enforces the manifest, plus `tests/unit/docs-manifest-examples.test.ts` for
-  the documented examples. API import is covered by
-  `tests/unit/api/import.test.ts`, `import-layout.test.ts`,
+  `portable-table`, `portable-table-scenes`, `portable-table-portals`,
+  `portable-table-layout`, `portable-table-layout-validation`,
+  `portable-table-layout-export`, `sanitize-filter`) and
+  `tests/unit/export-completeness.test.ts`, which enforces the manifest, plus
+  `tests/unit/docs-manifest-examples.test.ts` for the documented examples. API
+  import is covered by `tests/unit/api/import.test.ts`, `import-layout.test.ts`,
   `import-layout-failures.test.ts`, `import-legacy-folder.test.ts`,
-  `import-archived.test.ts` and `import-legacy.test.ts`.
+  `import-archived.test.ts`, `import-portals.test.ts` and `import-legacy.test.ts`.
 - Visual specs cover the export and import dialogs.
 - The smoke suite checks `/api/export` and `/api/import` guards and the
   OpenAPI document that describes them.
@@ -141,7 +155,7 @@ party types through the client-safe `@/lib/parties/shared` entry.
 
 - `export-utils.ts` (537) assembles the client envelope and builds the Excel
   workbook; the worker split is the next step if the file grows.
-- `portable-parse-fields.ts` (402) and `portable-parse.ts` (387) are one parser
+- `portable-parse-fields.ts` (402) and `portable-parse.ts` (497) are one parser
   split by responsibility; a further split is only worth it if field readers
   grow beyond the default budget.
 - The client dialogs still import `@/lib/transfer/shared` rather than a hook

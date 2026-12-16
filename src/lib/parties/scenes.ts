@@ -70,8 +70,14 @@ import { requireGm } from './access';
  * новой версии не перезаписывается и не считается битым.
  */
 
-import { validateSceneLayout } from './layout';
+import { validateSceneLayout, validateScenePortals } from './layout';
 import { getPartyLayout } from './layout-service';
+import {
+  commitLayoutChange,
+  layoutConflict,
+  readLayoutScenes,
+  stripIncomingPortals,
+} from './layout-service-core';
 import { jsonByteLength, SCENE_LIMITS } from './limits';
 import type { PartyRecordV1 } from './record';
 import type { PartySceneList } from './scene-view';
@@ -241,6 +247,15 @@ export async function createPartyScene(
       'Scene must be an object.',
     );
   }
+  // Порталы ставятся только после создания сцены: цель должна существовать
+  // в той же локации, а новая сцена ещё не размещена и не имеет id-цели.
+  if (input.portals !== undefined) {
+    throw new PartySceneError(
+      400,
+      'invalid_payload',
+      'Portals are set with PATCH after the scene is created.',
+    );
+  }
 
   const nowMs = options.nowMs ?? Date.now();
   const now = new Date(nowMs).toISOString();
@@ -360,6 +375,7 @@ export async function updatePartyScene(
         ? {}
         : { primitives: patch.primitives }),
       ...(patch.tokens === undefined ? {} : { tokens: patch.tokens }),
+      ...(patch.portals === undefined ? {} : { portals: patch.portals }),
       ...(patch.visibleToPlayers === undefined
         ? {}
         : { visibleToPlayers: patch.visibleToPlayers }),
@@ -369,6 +385,35 @@ export async function updatePartyScene(
       rev: existing.rev + 1,
       updatedAt: new Date(nowMs).toISOString(),
     };
+
+    // Порталы: сцена не знает соседей и `party.json`, поэтому цель («та же
+    // локация», «не сама сцена») проверяет сервис. Делаем это до строгого
+    // разбора кандидата, чтобы ошибка была `409 layout_conflict` с кодом, а
+    // не `400 invalid_payload`. Раскладка читается один раз и переиспользуется
+    // итоговой проверкой ниже.
+    let cachedLayoutScenes: SceneRecord[] | null = null;
+    if (patch.portals !== undefined) {
+      const sceneLocations = new Map<
+        string,
+        { id: string; locationId?: string }
+      >();
+      if (existing.locationId !== undefined) {
+        cachedLayoutScenes = (await getPartyLayout(current, actorUid)).scenes;
+        for (const scene of cachedLayoutScenes) {
+          sceneLocations.set(scene.id, {
+            id: scene.id,
+            locationId: scene.locationId,
+          });
+        }
+      }
+      sceneLocations.set(candidate.id, {
+        id: candidate.id,
+        locationId: candidate.locationId,
+      });
+      const portalProblem = validateScenePortals(candidate, sceneLocations);
+      if (portalProblem) throw layoutConflict(portalProblem);
+    }
+
     // Единый разбор кандидата: правка не может протащить то, что не пройдёт
     // проверку при следующем чтении с диска.
     const record = asPayload(() => parseSceneValue(candidate, memberIds, true));
@@ -376,11 +421,12 @@ export async function updatePartyScene(
       // Сцена в локации делит сетку/фон и клетки с соседями: PATCH не должен
       // обойти layout-инварианты (иначе следующее чтение уйдёт в fail closed).
       // Смена общих unit/size/фона — только через updateLocation/applyToScenes.
-      const layout = await getPartyLayout(current, actorUid);
+      const layoutScenes =
+        cachedLayoutScenes ?? (await getPartyLayout(current, actorUid)).scenes;
       const problem = validateSceneLayout({
         chapters: current.chapters,
         locations: current.locations,
-        scenes: layout.scenes.map((scene) => {
+        scenes: layoutScenes.map((scene) => {
           const item = scene.id === record.id ? record : scene;
           return {
             id: item.id,
@@ -392,25 +438,11 @@ export async function updatePartyScene(
             ...(item.locationId === undefined
               ? {}
               : { locationId: item.locationId }),
+            ...(item.portals === undefined ? {} : { portals: item.portals }),
           };
         }),
       });
-      if (problem) {
-        throw new PartySceneError(
-          409,
-          'layout_conflict',
-          `Scene change breaks the location layout: ${problem.message}`,
-          {
-            code: problem.code,
-            ...(problem.locationId === undefined
-              ? {}
-              : { locationId: problem.locationId }),
-            ...(problem.sceneId === undefined
-              ? {}
-              : { sceneId: problem.sceneId }),
-          },
-        );
-      }
+      if (problem) throw layoutConflict(problem);
     }
     await writeSceneFile(party.id, record);
 
@@ -445,41 +477,64 @@ export async function deletePartyScene(
     if (!existing) {
       throw new PartySceneError(404, 'not_found', 'Scene not found.');
     }
-    await removeSceneFile(party.id, sceneId);
+    const nowMs = options.nowMs ?? Date.now();
+    const now = new Date(nowMs).toISOString();
 
-    const remaining = await readScenes(party.id, memberIds);
+    // Входящие порталы на удаляемую сцену снимаются той же операцией: иначе
+    // сохранённая раскладка стала бы битой (цель исчезла). Сцены читаются до
+    // удаления файла, а `readLayoutScenes` подтверждает, что существующие
+    // ссылки целы, — иначе удаление могло бы «починить» чужую порчу молча.
+    const scenes = await readLayoutScenes(current);
+    const remaining = scenes.filter((scene) => scene.id !== sceneId);
+    const cleaned = stripIncomingPortals(remaining, sceneId, now);
     const nextActive =
       current.activeSceneId === sceneId
-        ? (remaining[0]?.id ?? null)
+        ? (cleaned.scenes[0]?.id ?? null)
         : (current.activeSceneId ?? null);
 
-    const updated = await updateParty(
-      party.id,
-      (fresh) => {
-        const next = { ...fresh, scenesRev: fresh.scenesRev + 1 };
-        if (next.sceneOrder) {
-          next.sceneOrder = next.sceneOrder.filter((id) => id !== sceneId);
-        }
-        if (
-          next.locations.some((location) =>
-            location.scenes.some((placement) => placement.sceneId === sceneId),
-          )
-        ) {
-          next.locations = next.locations.map((location) => ({
-            ...location,
-            scenes: location.scenes.filter(
-              (placement) => placement.sceneId !== sceneId,
-            ),
-          }));
-        }
-        if (nextActive === null) delete next.activeSceneId;
-        else next.activeSceneId = nextActive;
-        return next;
-      },
-      { locked: true, keepRevision: true, nowMs: options.nowMs },
-    );
-    if (!updated) {
-      throw new PartySceneError(404, 'not_found', 'Party not found.');
+    await removeSceneFile(party.id, sceneId);
+    let updated: PartyRecordV1;
+    try {
+      updated = await commitLayoutChange(
+        party.id,
+        cleaned.writes,
+        (fresh) => {
+          const next = { ...fresh, scenesRev: fresh.scenesRev + 1 };
+          if (next.sceneOrder) {
+            next.sceneOrder = next.sceneOrder.filter((id) => id !== sceneId);
+          }
+          if (
+            next.locations.some((location) =>
+              location.scenes.some(
+                (placement) => placement.sceneId === sceneId,
+              ),
+            )
+          ) {
+            next.locations = next.locations.map((location) => ({
+              ...location,
+              scenes: location.scenes.filter(
+                (placement) => placement.sceneId !== sceneId,
+              ),
+            }));
+          }
+          if (nextActive === null) delete next.activeSceneId;
+          else next.activeSceneId = nextActive;
+          return next;
+        },
+        nowMs,
+      );
+    } catch (error) {
+      // Возвращаем удалённый файл: иначе откат затронутых сцен оставил бы
+      // раскладку без цели порталов, а чтение ушло бы в broken_reference.
+      try {
+        await writeSceneFile(party.id, existing);
+      } catch (restoreError) {
+        console.error(
+          `Failed to restore scene ${sceneId} in party ${party.id}:`,
+          restoreError,
+        );
+      }
+      throw error;
     }
     return {
       activeSceneId: updated.activeSceneId ?? null,

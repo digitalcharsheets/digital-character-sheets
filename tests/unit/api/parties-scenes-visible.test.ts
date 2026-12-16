@@ -3,7 +3,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GET as visibleScene } from '@/app/api/parties/[id]/scenes/visible/[sceneId]/route';
 import { GET as visibleList } from '@/app/api/parties/[id]/scenes/visible/route';
 import {
+  createChapter,
+  createLocation,
   createPartyScene,
+  getPartyScene,
+  placeScene,
   setPartyActiveScene,
   updatePartyScene,
   type PartyRecordV1,
@@ -225,5 +229,64 @@ describe('GET /api/parties/[id]/scenes/visible/[sceneId]', () => {
       sceneParams(party.id, openSceneId),
     );
     expect(anonymous.status).toBe(401);
+  });
+});
+
+describe('порталы не попадают в player allowlist', () => {
+  it('ни в открытую сцену, ни в витрину: портал и его цель — только для ГМ', async () => {
+    const chapter = await createChapter(party, gm.uid, { name: 'Акт' });
+    const location = await createLocation(party, gm.uid, {
+      chapterId: chapter.chapter.id,
+      name: 'Зал',
+    });
+    await placeScene(party, gm.uid, openSceneId, {
+      kind: 'location',
+      locationId: location.location.id,
+      x: 0,
+      y: 0,
+    });
+    await placeScene(party, gm.uid, hiddenSceneId, {
+      kind: 'location',
+      locationId: location.location.id,
+      x: 24,
+      y: 0,
+    });
+    const open = await getPartyScene(party, gm.uid, openSceneId);
+    await updatePartyScene(
+      party,
+      gm.uid,
+      openSceneId,
+      {
+        portals: [
+          {
+            id: 'po_0000000001',
+            targetSceneId: hiddenSceneId,
+            x: 1,
+            y: 1,
+            label: 'Тайный ход',
+          },
+        ],
+      },
+      open.rev,
+    );
+
+    // ГМ видит портал в полной сцене.
+    const masterScene = await getPartyScene(party, gm.uid, openSceneId);
+    expect(masterScene.portals).toHaveLength(1);
+
+    const sceneResponse = await readVisibleScene(playerCookie, openSceneId);
+    expect(sceneResponse.status).toBe(200);
+    const sceneJson = JSON.stringify(await sceneResponse.json());
+    expect(sceneJson).not.toContain('portals');
+    expect(sceneJson).not.toContain('po_0000000001');
+    expect(sceneJson).not.toContain(hiddenSceneId);
+    expect(sceneJson).not.toContain('Тайный ход');
+
+    const listResponse = await readVisibleList(playerCookie);
+    expect(listResponse.status).toBe(200);
+    const listJson = JSON.stringify(await listResponse.json());
+    expect(listJson).not.toContain('portals');
+    expect(listJson).not.toContain('po_0000000001');
+    expect(listJson).not.toContain('Тайный ход');
   });
 });

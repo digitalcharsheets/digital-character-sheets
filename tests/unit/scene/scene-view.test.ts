@@ -11,7 +11,7 @@ import type { SceneRecord } from '@/lib/scene';
  */
 
 const scene = {
-  v: 4,
+  v: 5,
   id: 'sc_TESTSCENE01',
   name: 'Bridge',
   grid: { cols: 24, rows: 16, unit: 'ft', cellSize: 5 },
@@ -52,6 +52,16 @@ const scene = {
     },
   ],
   visibleToPlayers: false,
+  locationId: 'loc_0000000001',
+  portals: [
+    {
+      id: 'po_AAAAAAAAAA',
+      targetSceneId: 'sc_BBBBBBBBBB',
+      x: 1,
+      y: 1,
+      label: 'Выход',
+    },
+  ],
   createdAt: '2026-05-01T00:00:00.000Z',
   updatedAt: '2026-05-01T00:00:00.000Z',
   rev: 3,
@@ -89,5 +99,9 @@ describe('toDisplaySceneView', () => {
     expect(view.visibleToPlayers).toBeUndefined();
     expect(view.createdAt).toBeUndefined();
     expect(view.updatedAt).toBeUndefined();
+    // Порталы — только ГМ-объект: в вид для рендера/превью и display-payload
+    // они не попадают (allowlist/ТВ не расширяем).
+    expect(view.portals).toBeUndefined();
+    expect(view.locationId).toBeUndefined();
   });
 });

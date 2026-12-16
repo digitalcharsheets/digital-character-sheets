@@ -92,6 +92,7 @@ export type ImportWarningCode =
   | 'location_restore_failed'
   | 'location_scene_skipped'
   | 'scene_place_failed'
+  | 'portal_restore_failed'
   | 'archived_restored'
   | 'copy_on_repeat';
 

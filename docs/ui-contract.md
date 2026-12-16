@@ -256,7 +256,7 @@ exception as the avatar identity palette: every literal carries an explicit
 `ui-kit: allow — карта: …` marker, so the colour gate sees it as intentional.
 Map text keeps a dark halo (`tokenLabelHalo`), so token labels stay readable on
 any background. The palette covers the surface roles
-(`floor|wall|door|water|hazard|decor`, schema v4) plus token/initiative colours;
+(`floor|wall|door|water|hazard|decor`, schema v5) plus token/initiative/portal colours;
 geometry (`rect|ellipse|polygon|polyline|label`) and opacity are data, not new
 tokens. The editor canvas disables SVG pointer events and text selection, so
 dragging a token never selects its label; the read-only players’ Scenes tab

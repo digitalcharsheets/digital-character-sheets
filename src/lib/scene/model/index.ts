@@ -1,5 +1,5 @@
 /**
- * Модель векторной сцены (схема v3) — без fs и Next: её читают и серверный
+ * Модель векторной сцены (схема v5) — без fs и Next: её читают и серверный
  * слой, и клиентские компоненты экрана/редактора. Отдельный файл нужен,
  * чтобы `types.ts` (публичные типы API) мог ссылаться на сцену, не втягивая
  * `scenes.ts` с файловыми операциями в клиентский бандл.
@@ -138,11 +138,32 @@ export interface SceneInitiative {
   entries: SceneInitiativeEntry[];
 }
 
+/**
+ * Портал/переход между сценами одной локации (v5). Отдельный объект, не
+ * поверхность: рисуется только мастеру (редактор и GM-RUN), в display-payload
+ * и player allowlist не попадает (D16/D18). `targetSceneId` — сцена **той же**
+ * локации, не сама сцена; существование цели и совпадение локации проверяет
+ * сервис раскладки (сцена не знает о соседях и `party.json`).
+ *
+ * `x`/`y` — точка в клетках с шагом 0.5 в пределах сетки сцены; `label` —
+ * необязательная подпись 1…80 символов после trim. Направление/поворот не
+ * храним: переход всегда ручной, из GM-RUN.
+ */
+export interface ScenePortal {
+  /** `po_` + 10 Crockford base32; уникален в пределах сцены. */
+  id: string;
+  /** Сцена-цель той же локации; `sc_…`, не равна id самой сцены. */
+  targetSceneId: string;
+  x: number;
+  y: number;
+  label?: string;
+}
+
 /** Текущая схема сцены; другие версии рантайм не принимает. */
-export const SCENE_SCHEMA_VERSION = 4;
+export const SCENE_SCHEMA_VERSION = 5;
 
 export interface SceneRecord {
-  v: 4;
+  v: 5;
   id: string;
   name: string;
   grid: SceneGrid;
@@ -158,6 +179,11 @@ export interface SceneRecord {
   chapterId?: string;
   /** Сцена внутри локации; глава наследуется через локацию. */
   locationId?: string;
+  /**
+   * Переходы в сцены той же локации; только у сцены с `locationId`.
+   * Отсутствует, если порталов нет: пустой массив не хранится.
+   */
+  portals?: ScenePortal[];
   /** Трекер инициативы этой сцены; отсутствует, если бой не заводили. */
   initiative?: SceneInitiative;
   rev: number;
@@ -233,6 +259,8 @@ export interface ScenePatch {
   background?: SceneBackground;
   primitives?: ScenePrimitive[];
   tokens?: SceneToken[];
+  /** Заменяет список переходов целиком; пустой массив очищает порталы. */
+  portals?: ScenePortal[];
   visibleToPlayers?: boolean;
   initiative?: SceneInitiative;
 }

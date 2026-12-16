@@ -983,8 +983,37 @@ export function updateToken(
   };
 }
 
+/**
+ * Удалить один или несколько токенов, не оставляя инициативу со ссылками на
+ * них: строка с исчезнувшим токеном или текущий ход на нём делают сцену
+ * невалидной при следующем сохранении (`initiative entry references an
+ * unknown token`), и PATCH отвечает 400. Поэтому записи инициативы и
+ * `turnTokenId` очищаются здесь же; сам трекер (enabled/round) сохраняем.
+ */
+export function removeTokens(
+  scene: SceneRecord,
+  ids: readonly string[],
+): SceneRecord {
+  const removed = new Set(ids);
+  const tokens = scene.tokens.filter((token) => !removed.has(token.id));
+  if (!scene.initiative) return { ...scene, tokens };
+  const entries = scene.initiative.entries.filter(
+    (entry) => !removed.has(entry.tokenId),
+  );
+  const turnTokenId =
+    scene.initiative.turnTokenId !== null &&
+    removed.has(scene.initiative.turnTokenId)
+      ? null
+      : scene.initiative.turnTokenId;
+  return {
+    ...scene,
+    tokens,
+    initiative: { ...scene.initiative, entries, turnTokenId },
+  };
+}
+
 export function removeToken(scene: SceneRecord, id: string): SceneRecord {
-  return { ...scene, tokens: scene.tokens.filter((token) => token.id !== id) };
+  return removeTokens(scene, [id]);
 }
 
 export function moveToken(

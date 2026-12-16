@@ -11,6 +11,11 @@ import {
   type SceneTool,
   type SceneView,
 } from '@/components/scene/scene-editor-types';
+import { applySavedSceneToList } from '@/components/scene/scene-list-update';
+import {
+  sceneSaveErrorKey,
+  type SceneSaveErrorInfo,
+} from '@/components/scene/scene-save-errors';
 import { useSceneSave } from '@/components/scene/use-scene-save';
 import { useTranslation } from '@/context/language-context';
 import { useToast } from '@/hooks/use-toast';
@@ -22,7 +27,7 @@ import {
   mergePrimitives,
   primitiveIdsOf,
   removePrimitive,
-  removeToken,
+  removeTokens,
   reorderPrimitives,
   sceneWithinLimits,
   subtractPrimitives,
@@ -109,29 +114,7 @@ export function useSceneEditorController({
           : current,
       );
       setList((current) =>
-        current
-          ? {
-              ...current,
-              scenes: current.scenes.map((item) =>
-                item.id === saved.id
-                  ? {
-                      ...item,
-                      name: saved.name,
-                      grid: saved.grid,
-                      background: saved.background,
-                      rev: saved.rev,
-                      updatedAt: saved.updatedAt,
-                      primitiveCount: saved.primitives.length,
-                      tokenCount: saved.tokens.length,
-                      visibleTokenCount: saved.tokens.filter(
-                        (token) => token.visible,
-                      ).length,
-                      visibleToPlayers: saved.visibleToPlayers,
-                    }
-                  : item,
-              ),
-            }
-          : current,
+        current ? applySavedSceneToList(current, saved) : current,
       );
     },
     [setList],
@@ -141,9 +124,12 @@ export function useSceneEditorController({
     setConflictRemote(remote);
   }, []);
 
-  const handleSaveError = useCallback(() => {
-    toast({ variant: 'destructive', title: t('scenes.saveError') });
-  }, [t, toast]);
+  const handleSaveError = useCallback(
+    (info?: SceneSaveErrorInfo) => {
+      toast({ variant: 'destructive', title: t(sceneSaveErrorKey(info)) });
+    },
+    [t, toast],
+  );
 
   const saveController = useSceneSave({
     partyId,
@@ -393,17 +379,18 @@ export function useSceneEditorController({
     const tokenIds = tokenIdsOf(selection);
     if (primitiveIds.length === 1 && tokenIds.length === 0) {
       mutate(removePrimitive(scene, primitiveIds[0]));
-    } else if (tokenIds.length === 1 && primitiveIds.length === 0) {
-      mutate(removeToken(scene, tokenIds[0]));
+    } else if (primitiveIds.length === 0 && tokenIds.length > 0) {
+      // Удаление токена чистит и его строки/текущий ход в инициативе: иначе
+      // следующее сохранение отклоняется как ссылка на неизвестный токен.
+      mutate(removeTokens(scene, tokenIds));
     } else {
       const primitives = new Set(primitiveIds);
-      const tokens = new Set(tokenIds);
+      const withoutTokens = removeTokens(scene, tokenIds);
       mutate({
-        ...scene,
-        primitives: scene.primitives.filter(
+        ...withoutTokens,
+        primitives: withoutTokens.primitives.filter(
           (primitive) => !primitives.has(primitive.id),
         ),
-        tokens: scene.tokens.filter((token) => !tokens.has(token.id)),
       });
     }
     setSelection(null);

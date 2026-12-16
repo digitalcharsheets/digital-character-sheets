@@ -140,7 +140,7 @@ export const layoutPaths = {
       operationId: 'updatePartyLocation',
       summary: 'Update a location',
       description:
-        'GM only. Requires `If-Match: <scenesRev>`. Changes name, shared grid and/or background. Changing grid/background while scenes are placed needs `applyToScenes: true`; otherwise `409 layout_conflict` with `grid_mismatch`/`background_mismatch`. With `applyToScenes`, matching scene files are rewritten synchronously. Bumps `scenesRev`.',
+        'GM only. Requires `If-Match: <scenesRev>`. Changes name, shared grid and/or background. Changing grid/background while scenes are placed needs `applyToScenes: true`; otherwise `409 layout_conflict` with `grid_mismatch`/`background_mismatch`. With `applyToScenes`, matching scene files are rewritten synchronously and their portals are preserved (only `unit`/`size` and background change). Bumps `scenesRev`.',
       parameters: [paramRef('PartyId'), paramRef('LocationId')],
       requestBody: jsonBody(ref('LocationUpdateRequest')),
       responses: {
@@ -153,7 +153,7 @@ export const layoutPaths = {
       operationId: 'deletePartyLocation',
       summary: 'Delete a location, keeping its scenes',
       description:
-        'GM only. Requires `If-Match: <scenesRev>`. Scenes of the location become single scenes in its chapter (`locationId` removed, `chapterId` set); deletion never deletes scenes (D14). Bumps `scenesRev`.',
+        'GM only. Requires `If-Match: <scenesRev>`. Scenes of the location become single scenes in its chapter (`locationId` removed, `chapterId` set) and lose their portals (portals exist only between scenes of one location); deletion never deletes scenes. Bumps `scenesRev`.',
       parameters: [paramRef('PartyId'), paramRef('LocationId')],
       responses: {
         200: jsonResponse(
@@ -170,7 +170,7 @@ export const layoutPaths = {
       operationId: 'placePartyScene',
       summary: 'Place a scene in a chapter or location',
       description:
-        'GM only. Requires `If-Match: <scenesRev>`. `chapter` makes it a single scene in a chapter, `location` places it at integer cell `x`,`y` (scene grid unit/size and background must match the location), `none` leaves it without a parent. A scene cannot be in a chapter and a location at once. Moving into another location uses the supplied position; overlapping rectangles answer `409 layout_conflict` (`placement_overlap`). Bumps `scenesRev`.',
+        "GM only. Requires `If-Match: <scenesRev>`. `chapter` makes it a single scene in a chapter, `location` places it at integer cell `x`,`y` (scene grid unit/size and background must match the location), `none` leaves it without a parent. A scene cannot be in a chapter and a location at once. Moving into another location uses the supplied position; overlapping rectangles answer `409 layout_conflict` (`placement_overlap`). Leaving a location (to a chapter, to `none` or to another location) removes the moved scene's own portals and the incoming portals to it from its old location neighbours in the same operation; moving within the same location keeps portals. Bumps `scenesRev`.",
       parameters: [paramRef('PartyId'), paramRef('SceneId')],
       requestBody: jsonBody(ref('PlacementRequest')),
       responses: {

@@ -5,6 +5,20 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MoreHorizontal } from 'lucide-react';
 
 import {
+  beginPan,
+  useSpacePan,
+} from '@/components/scene/scene-canvas-gestures';
+import {
+  CANVAS_PADDING,
+  canvasMetrics,
+  cellPointFromClient,
+  clampPan,
+  clientFromCellPoint,
+  portalMarkerPosition,
+  useCanvasMetrics,
+  zoomAtClient,
+} from '@/components/scene/scene-canvas-math';
+import {
   SceneCanvasHint,
   SceneLabelEditor,
   SceneShapeEditor,
@@ -12,14 +26,16 @@ import {
   type ShapeEditing,
 } from '@/components/scene/scene-canvas-overlays';
 import { SceneContextMenu } from '@/components/scene/scene-context-menu';
-import {
-  SCENE_ZOOM_MAX,
-  SCENE_ZOOM_MIN,
-  type SceneSelection,
-  type SceneTool,
-  type SceneView,
+import type {
+  SceneDragState,
+  SceneSelection,
+  SceneTool,
+  SceneView,
 } from '@/components/scene/scene-editor-types';
+import { ScenePortalMarkers } from '@/components/scene/scene-portal-markers';
+import { SceneRunCanvas } from '@/components/scene/scene-run-canvas';
 import { SceneSvg } from '@/components/scene/scene-svg';
+import { pressToken } from '@/components/scene/scene-token-drag';
 import { useSceneContextMenu } from '@/components/scene/use-scene-context-menu';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/context/language-context';
@@ -45,7 +61,6 @@ import {
   SCENE_PALETTE,
   selectionCount,
   togglePrimitiveInSelection,
-  toggleTokenInSelection,
   tokenAtPoint,
   tokenIdsOf,
   toRenderModelFromRecord,
@@ -53,6 +68,7 @@ import {
   updateLabelText,
   type ResizeCorner,
   type ScenePoint,
+  type ScenePortal,
   type ScenePrimitiveRole,
   type SceneRecord,
 } from '@/lib/scene';
@@ -79,11 +95,22 @@ import { cn } from '@/lib/utils';
 
 interface SceneCanvasProps {
   scene: SceneRecord;
-  tool: SceneTool;
-  role: ScenePrimitiveRole;
+  /** Инструмент редактора; в run-режиме не используется. */
+  tool?: SceneTool;
+  /** Роль поверхности для рисования; в run-режиме не используется. */
+  role?: ScenePrimitiveRole;
   selection: SceneSelection;
   view: SceneView;
   readOnly?: boolean;
+  /**
+   * Режим ведения: геометрия и примитивы заблокированы, интерактивны только
+   * токены и переходы. Не путать с `readOnly` — тот выключает всё.
+   */
+  runMode?: boolean;
+  /** run-режим: id сцены → название для подписей переходов. */
+  portalTargetNames?: Record<string, string>;
+  /** run-режим: клик по маркеру перехода. */
+  onPortalActivate?: (portal: ScenePortal) => void;
   /**
    * Разрешить зум колесом в read-only просмотре. Превью в карточке и макет
    * экрана колесо не перехватывают, а полноэкранный просмотрщик — да: там
@@ -108,53 +135,12 @@ interface SceneCanvasProps {
   onFitView?: () => void;
 }
 
-type DragState =
-  | {
-      kind: 'token';
-      preview: SceneRecord;
-      tokenId: string;
-      start: ScenePoint;
-      tokenX: number;
-      tokenY: number;
-    }
-  | {
-      kind: 'move';
-      preview: SceneRecord;
-      selection: SceneSelection;
-      start: ScenePoint;
-    }
-  | {
-      kind: 'marquee';
-      start: ScenePoint;
-      current: ScenePoint;
-    }
-  | { kind: 'draw'; preview: SceneRecord; start: ScenePoint }
-  | {
-      kind: 'resize';
-      preview: SceneRecord;
-      primitiveId: string;
-      corner: ResizeCorner;
-    }
-  | {
-      kind: 'pan';
-      startClientX: number;
-      startClientY: number;
-      panX: number;
-      panY: number;
-    };
-
 const HANDLE_TOLERANCE = 0.45;
-/** Поле вокруг сетки: крайние ручки не прилипают к границе контейнера. */
-const CANVAS_PADDING = 14;
 
-function clampZoom(zoom: number): number {
-  return Math.min(SCENE_ZOOM_MAX, Math.max(SCENE_ZOOM_MIN, zoom));
-}
-
-export function SceneCanvas({
+function SceneEditCanvas({
   scene,
-  tool,
-  role,
+  tool = 'select',
+  role = 'floor',
   selection,
   view,
   readOnly = false,
@@ -170,88 +156,43 @@ export function SceneCanvas({
   onOpenPanel,
   onClearSelection,
   onFitView,
+  portalTargetNames,
 }: SceneCanvasProps) {
   const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
-  const [drag, setDrag] = useState<DragState | null>(null);
+  const [drag, setDrag] = useState<SceneDragState | null>(null);
   const [previewScene, setPreviewScene] = useState<SceneRecord | null>(null);
   const [labelEditing, setLabelEditing] = useState<LabelEditing | null>(null);
   const [shapeEditing, setShapeEditing] = useState<ShapeEditing | null>(null);
   const [polyPoints, setPolyPoints] = useState<ScenePoint[]>([]);
   const [hoverPoint, setHoverPoint] = useState<ScenePoint | null>(null);
-  const [spacePressed, setSpacePressed] = useState(false);
+  const spacePressed = useSpacePan();
 
-  const metrics = useCallback(() => {
-    const element = containerRef.current;
-    if (!element) return null;
-    const rect = element.getBoundingClientRect();
-    const width = scene.grid.cols * SCENE_CELL_PX;
-    const height = scene.grid.rows * SCENE_CELL_PX;
-    const innerWidth = rect.width - CANVAS_PADDING * 2;
-    const innerHeight = rect.height - CANVAS_PADDING * 2;
-    const fit = Math.min(innerWidth / width, innerHeight / height);
-    if (!Number.isFinite(fit) || fit <= 0) return null;
-    return {
-      rect,
-      fit,
-      offsetX: CANVAS_PADDING + (innerWidth - width * fit) / 2,
-      offsetY: CANVAS_PADDING + (innerHeight - height * fit) / 2,
-      cx: rect.width / 2,
-      cy: rect.height / 2,
-    };
-  }, [scene.grid.cols, scene.grid.rows]);
-
-  /**
-   * Не даём утащить карту за край: минимум 40 px сцены остаётся в кадре.
-   * Иначе после панорамирования или зума «поле пропадает» и мастер думает,
-   * что сцена потерялась.
-   */
-  const clampPan = useCallback(
-    (next: SceneView): SceneView => {
-      const m = metrics();
-      if (!m) return next;
-      const mapWidth = scene.grid.cols * SCENE_CELL_PX * m.fit * next.zoom;
-      const mapHeight = scene.grid.rows * SCENE_CELL_PX * m.fit * next.zoom;
-      const margin = 40;
-      const maxX = Math.max(0, (m.rect.width + mapWidth) / 2 - margin);
-      const maxY = Math.max(0, (m.rect.height + mapHeight) / 2 - margin);
-      return {
-        ...next,
-        panX: Math.min(maxX, Math.max(-maxX, next.panX)),
-        panY: Math.min(maxY, Math.max(-maxY, next.panY)),
-      };
-    },
-    [metrics, scene.grid.cols, scene.grid.rows],
+  // Геометрия канваса вынесена в `scene-canvas-math`: те же формулы нужны
+  // run-канвасу, и расхождение координат сдвигало бы токен мимо курсора.
+  const metrics = useCallback(
+    () => canvasMetrics(containerRef.current, scene.grid),
+    [scene.grid],
   );
+  // Метрики для оверлея переходов: маркеры позиционируются в координатах
+  // контейнера, поэтому не обрезаются о край карты и не плывут при зуме.
+  const overlayMetrics = useCanvasMetrics(containerRef, scene.grid);
 
   const pointFromEvent = useCallback(
-    (event: { clientX: number; clientY: number }): ScenePoint | null => {
-      const m = metrics();
-      if (!m) return null;
-      const localX =
-        m.cx + (event.clientX - m.rect.left - m.cx - view.panX) / view.zoom;
-      const localY =
-        m.cy + (event.clientY - m.rect.top - m.cy - view.panY) / view.zoom;
-      return {
-        x: (localX - m.offsetX) / m.fit / SCENE_CELL_PX,
-        y: (localY - m.offsetY) / m.fit / SCENE_CELL_PX,
-      };
-    },
+    (event: { clientX: number; clientY: number }): ScenePoint | null =>
+      cellPointFromClient(event, metrics(), view),
     [metrics, view],
   );
 
   const clientFromCell = useCallback(
-    (point: ScenePoint): { left: number; top: number } => {
-      const m = metrics();
-      if (!m) return { left: 0, top: 0 };
-      const localX = m.offsetX + point.x * SCENE_CELL_PX * m.fit;
-      const localY = m.offsetY + point.y * SCENE_CELL_PX * m.fit;
-      return {
-        left: m.cx + (localX - m.cx) * view.zoom + view.panX,
-        top: m.cy + (localY - m.cy) * view.zoom + view.panY,
-      };
-    },
+    (point: ScenePoint): { left: number; top: number } =>
+      clientFromCellPoint(point, metrics(), view),
     [metrics, view],
+  );
+
+  const clampPanView = useCallback(
+    (next: SceneView): SceneView => clampPan(next, metrics(), scene.grid),
+    [metrics, scene.grid],
   );
 
   const contextMenu = useSceneContextMenu({
@@ -279,42 +220,11 @@ export function SceneCanvas({
       event.preventDefault();
       const m = metrics();
       if (!m) return;
-      const localX =
-        m.cx + (event.clientX - m.rect.left - m.cx - view.panX) / view.zoom;
-      const localY =
-        m.cy + (event.clientY - m.rect.top - m.cy - view.panY) / view.zoom;
-      const zoom = clampZoom(view.zoom * (event.deltaY < 0 ? 1.15 : 1 / 1.15));
-      onViewChange(
-        clampPan({
-          zoom,
-          panX: event.clientX - m.rect.left - m.cx - (localX - m.cx) * zoom,
-          panY: event.clientY - m.rect.top - m.cy - (localY - m.cy) * zoom,
-        }),
-      );
+      onViewChange(zoomAtClient(event, m, view, scene.grid));
     };
     element.addEventListener('wheel', onWheel, { passive: false });
     return () => element.removeEventListener('wheel', onWheel);
-  }, [clampPan, metrics, onViewChange, readOnly, view, wheelZoom]);
-
-  // Space включает панорамирование, но только когда фокус не в поле ввода:
-  // иначе пробел в названии сцены/метки перестал бы печататься.
-  useEffect(() => {
-    const isTyping = (target: EventTarget | null) => target !== document.body;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.code !== 'Space' || isTyping(event.target)) return;
-      event.preventDefault();
-      setSpacePressed(true);
-    };
-    const onKeyUp = (event: KeyboardEvent) => {
-      if (event.code === 'Space') setSpacePressed(false);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('keyup', onKeyUp);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('keyup', onKeyUp);
-    };
-  }, []);
+  }, [metrics, onViewChange, readOnly, scene.grid, view, wheelZoom]);
 
   const selectedIds = primitiveIdsOf(selection);
   const selectedTokenIds = tokenIdsOf(selection);
@@ -416,15 +326,7 @@ export function SceneCanvas({
       event.button === 1 ||
       (event.button === 0 && (spacePressed || tool === 'hand'))
     ) {
-      event.preventDefault();
-      event.currentTarget.setPointerCapture(event.pointerId);
-      setDrag({
-        kind: 'pan',
-        startClientX: event.clientX,
-        startClientY: event.clientY,
-        panX: view.panX,
-        panY: view.panY,
-      });
+      setDrag(beginPan(event, view));
       return;
     }
     const point = pointFromEvent(event);
@@ -455,38 +357,17 @@ export function SceneCanvas({
 
       const token = tokenAtPoint(scene, point);
       if (token) {
-        if (event.shiftKey) {
-          onSelect(toggleTokenInSelection(selection, token.id));
-          return;
-        }
-        const inGroup =
-          selection !== null &&
-          selectionCount(selection) > 1 &&
-          selectedTokenIds.includes(token.id);
-        const nextSelection: SceneSelection = inGroup
-          ? selection
-          : { kind: 'token', id: token.id };
-        onSelect(nextSelection);
-        event.currentTarget.setPointerCapture(event.pointerId);
-        if (inGroup) {
-          setDrag({
-            kind: 'move',
-            preview: scene,
-            selection: nextSelection,
-            start: snapped,
-          });
-        } else {
-          setDrag({
-            kind: 'token',
-            preview: scene,
-            tokenId: token.id,
-            start: snapped,
-            tokenX: token.x,
-            tokenY: token.y,
-          });
-        }
-        setPreviewScene(scene);
-        contextMenu.armLongPress(event, 'selection');
+        pressToken({
+          event,
+          scene,
+          selection,
+          token,
+          snapped,
+          onSelect,
+          setDrag,
+          setPreviewScene,
+          onLongPress: () => contextMenu.armLongPress(event, 'selection'),
+        });
         return;
       }
 
@@ -573,7 +454,7 @@ export function SceneCanvas({
   const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     if (drag?.kind === 'pan') {
       onViewChange(
-        clampPan({
+        clampPanView({
           zoom: view.zoom,
           panX: drag.panX + (event.clientX - drag.startClientX),
           panY: drag.panY + (event.clientY - drag.startClientY),
@@ -801,6 +682,15 @@ export function SceneCanvas({
       onAuxClick={(event) => event.preventDefault()}
       onContextMenu={contextMenu.handleContextMenu}
       onDoubleClick={handleDoubleClick}
+      onDragStart={(event) => {
+        // Двойной клик по карте может выделить текст (подпись, мини-панель
+        // фигуры); следующий drag превращался бы в нативный drag текста и
+        // отменял указатель (pointercancel), ломая рамку выделения. В полях
+        // ввода выделение и перетаскивание текста оставляем как есть.
+        if (!(event.target as HTMLElement).closest('input, textarea')) {
+          event.preventDefault();
+        }
+      }}
     >
       <div
         className="absolute"
@@ -834,6 +724,21 @@ export function SceneCanvas({
             })()
           : null}
       </div>
+      {!readOnly && overlayMetrics ? (
+        <div className="pointer-events-none absolute inset-0 z-10">
+          <ScenePortalMarkers
+            portals={scene.portals}
+            targetNames={portalTargetNames ?? {}}
+            positionOf={(portal) =>
+              portalMarkerPosition(
+                { x: portal.x, y: portal.y },
+                overlayMetrics,
+                view,
+              )
+            }
+          />
+        </div>
+      ) : null}
       {contextMenu.triggerPosition ? (
         <Button
           type="button"
@@ -905,5 +810,20 @@ export function SceneCanvas({
         />
       ) : null}
     </div>
+  );
+}
+
+/**
+ * ─── LANDMARK: SCENE CANVAS ENTRY ─────────────────────────────────────────
+ * `SceneCanvas` — единственная точка входа для карты: `runMode` делегирует в
+ * `SceneRunCanvas` (геометрия заблокирована, токены и переходы live), иначе
+ * работает редактор. Просмотрщик и превью по-прежнему получают `readOnly`,
+ * а не run-режим.
+ */
+export function SceneCanvas(props: SceneCanvasProps) {
+  return props.runMode ? (
+    <SceneRunCanvas {...props} />
+  ) : (
+    <SceneEditCanvas {...props} />
   );
 }

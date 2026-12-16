@@ -435,4 +435,75 @@ export const enScenes = {
     'The scene joins “{chapter}” as a standalone scene.',
   'scenes.newInLocationDesc':
     'The scene joins “{location}” and inherits its grid and background. You can place it on the map after saving.',
+  'scenes.portalsTitle': 'Transitions',
+  'scenes.portalsHint':
+    'Connect scenes of the same location. The GM triggers a transition manually from the run screen; the TV never shows portals.',
+  'scenes.portalsOnlyInLocation':
+    'Transitions are available only for a scene inside a location.',
+  'scenes.portalTarget': 'Target scene',
+  'scenes.portalTargetPlaceholder': 'Pick a scene',
+  'scenes.portalLabel': 'Portal label',
+  'scenes.portalLabelPlaceholder': 'For example, “To the corridor”',
+  'scenes.portalX': 'Portal X',
+  'scenes.portalY': 'Portal Y',
+  'scenes.portalAdd': 'Add transition',
+  'scenes.portalRemove': 'Remove transition',
+  'scenes.portalRemoveNamed': 'Remove transition to “{name}”',
+  'scenes.portalListEmpty': 'No transitions yet.',
+  'scenes.portalNoTargets':
+    'There are no other scenes in this location to link to.',
+  'scenes.portalLimit': 'At most {limit} transitions per scene.',
+  'scenes.portalTargetMissing': 'The transition target is missing.',
+  'scenes.portalTargetMismatch':
+    'The transition leads to a scene of another location.',
+  'scenes.portalTargetSelf': 'The transition leads to the same scene.',
+  'scenes.portalOnNonLocation':
+    'Transitions are allowed only on a scene inside a location.',
+  'scenes.portalGoTo': 'Go to “{name}”',
+  'scenes.portalUnnamed': 'Transition',
+  'scenes.runTitle': 'Run game',
+  'scenes.runBackToTable': 'Back to table',
+  'scenes.runEditScene': 'Edit scene',
+  'scenes.runMap': 'Run map',
+  'scenes.runCanvasHint':
+    'Drag tokens to move them. Space or the middle button pans, the wheel zooms; shapes are locked.',
+  'scenes.runMobileReadOnly':
+    'On a phone the run screen is view-only: manage tokens on a tablet or desktop.',
+  'scenes.runEmptyTitle': 'No scenes to run yet',
+  'scenes.runEmptyDesc':
+    'Create a scene in the editor and it will appear here ready to run.',
+  'scenes.runGoToScenes': 'Open scenes',
+  'scenes.runForbiddenTitle': 'GM only',
+  'scenes.runForbiddenDesc':
+    'Running the game is available only to the table’s GM.',
+  'scenes.runArchivedTitle': 'The table is archived',
+  'scenes.runArchivedDesc':
+    'An archived table cannot be run. Restore the table to continue.',
+  'scenes.runTvLive': 'TV is live',
+  'scenes.runTvOff': 'TV is off',
+  'scenes.runTvChecking': 'Checking TV…',
+  'scenes.runActivateError': 'Could not switch the active scene.',
+  'scenes.runSceneError': 'Could not load the scene for running.',
+  'scenes.runSceneMissing': 'The scene was deleted or is unavailable.',
+  'scenes.runSelectTokenHint':
+    'Pick a token on the map or in the list to manage it.',
+  'scenes.runTokensTitle': 'Tokens',
+  'scenes.runNoTokens': 'No tokens on this scene yet.',
+  'scenes.runTokenPanel': 'Token panel',
+  'scenes.runScenesList': 'Scenes of the table',
+  'scenes.runAddPlayer': 'Add player',
+  'scenes.runAddPlayerTitle': 'Add a player token',
+  'scenes.runAddPlayerDesc':
+    'Pick a player sheet from the roster. The token is linked to the sheet and placed on a free cell.',
+  'scenes.runAddPlayerEmpty': 'The roster has no available player sheets.',
+  'scenes.runAddPlayerLimit':
+    'The token limit is reached: there is no room for another token.',
+  'scenes.runAddPlayerExisting':
+    'This sheet already has a token on the scene — selected it.',
+  'scenes.runAddPlayerAdded': 'Player token added to the scene.',
+  'scenes.runOnScene': 'On scene',
+  'scenes.runCurrentTurn': 'Current turn',
+  'scenes.runPosition': 'Position',
+  'scenes.runPositionX': 'X position',
+  'scenes.runPositionY': 'Y position',
 } satisfies Record<string, string>;

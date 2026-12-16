@@ -4,6 +4,7 @@ import {
   fetchSceneList,
   type SceneListData,
 } from '@/components/scene/scene-client';
+import { sceneSummaryFromRecord } from '@/components/scene/scene-list-update';
 import type { TranslationKey } from '@/lib/i18n';
 import {
   findFreePlacement,
@@ -19,7 +20,6 @@ import {
   type SceneBackground,
   type SceneGrid,
   type SceneRecord,
-  type SceneSummaryView,
 } from '@/lib/scene';
 
 /**
@@ -461,18 +461,15 @@ export function applyPlacementResult(
   const saved = result.scene;
   const scenes = list.scenes.map((item) => {
     if (item.id !== saved.id) return item;
-    const { chapterId: _chapter, locationId: _location, ...rest } = item;
+    // Сводку сцены после PATCH собирает общий помощник; размещение в
+    // локации/главе меняет только родителя и остаётся здесь.
+    const {
+      chapterId: _chapter,
+      locationId: _location,
+      ...rest
+    } = sceneSummaryFromRecord(item, saved);
     return {
       ...rest,
-      name: saved.name,
-      grid: saved.grid,
-      background: saved.background,
-      rev: saved.rev,
-      updatedAt: saved.updatedAt,
-      primitiveCount: saved.primitives.length,
-      tokenCount: saved.tokens.length,
-      visibleTokenCount: saved.tokens.filter((token) => token.visible).length,
-      visibleToPlayers: saved.visibleToPlayers,
       ...(target.kind === 'chapter' ? { chapterId: target.chapterId } : {}),
       ...(target.kind === 'location' ? { locationId: target.locationId } : {}),
     };

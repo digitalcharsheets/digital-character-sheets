@@ -13,7 +13,7 @@ import { createPartyWithPlayer } from '@tests/support/party-fixtures';
 import { makeTestScene } from '@tests/support/scene-fixtures';
 
 /**
- * Сцены в переносимом столе 5.1: без `memberId`, с порядком активной сцены,
+ * Сцены в переносимом столе 5.2: без `memberId`, с порядком активной сцены,
  * главами/локациями и полным round-trip через парсер.
  */
 
@@ -73,7 +73,7 @@ async function source(
   };
 }
 
-describe('сцены в переносимом столе 5.1', () => {
+describe('сцены в переносимом столе 5.2', () => {
   it('выгружает сцены без memberId, без folder и сохраняет активную', async () => {
     const scene = makeTestScene({
       id: 'sc_AAAAAAAAAA',

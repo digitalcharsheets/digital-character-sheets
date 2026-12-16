@@ -28,6 +28,7 @@ const INVITE_ID_RE = new RegExp(`^i_${CROCKFORD_BODY}$`);
 const SCENE_ID_RE = new RegExp(`^sc_${CROCKFORD_BODY}$`);
 const PRIMITIVE_ID_RE = new RegExp(`^sp_${CROCKFORD_BODY}$`);
 const SCENE_TOKEN_ID_RE = new RegExp(`^tk_${CROCKFORD_BODY}$`);
+const PORTAL_ID_RE = new RegExp(`^po_${CROCKFORD_BODY}$`);
 const CHAPTER_ID_RE = new RegExp(`^ch_${CROCKFORD_BODY}$`);
 const LOCATION_ID_RE = new RegExp(`^loc_${CROCKFORD_BODY}$`);
 
@@ -167,6 +168,19 @@ export function isScenePrimitiveId(value: unknown): value is string {
 /** Формат id токена сцены. */
 export function isSceneTokenId(value: unknown): value is string {
   return typeof value === 'string' && SCENE_TOKEN_ID_RE.test(value);
+}
+
+/**
+ * Новый id портала/перехода сцены: `po_` + 10 Crockford. Как и токены,
+ * портал получает id на клиенте до сохранения, поэтому Web Crypto.
+ */
+export function newPortalId(): string {
+  return `po_${randomCrockfordBody(BODY_LENGTH)}`;
+}
+
+/** Формат id портала сцены. */
+export function isPortalId(value: unknown): value is string {
+  return typeof value === 'string' && PORTAL_ID_RE.test(value);
 }
 
 /**

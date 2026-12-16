@@ -21,6 +21,9 @@ import {
   readDisplayPlayerState,
   readDisplayState,
   readEmptyState,
+  readRunParty,
+  readRunPlayerState,
+  readRunState,
   readSandboxAdminState,
   readState,
   readTablesState,
@@ -44,6 +47,11 @@ import {
 /** Партия и токен экрана для снимков `/display/<token>` и редактора сцен. */
 export function getDisplayParty(): { id: string; token: string } | null {
   return readDisplayParty();
+}
+
+/** Стол и токен экрана для сценариев ведения (`/tables/<id>/run`). */
+export function getRunParty(): { id: string; token: string } | null {
+  return readRunParty(test.info().project.name);
 }
 
 /** Абсолютный адрес временного сервера: `context.addCookies` ждёт URL. */
@@ -88,7 +96,9 @@ export interface PrepareOptions {
     | 'empty'
     | 'tables'
     | 'display'
-    | 'displayPlayer';
+    | 'displayPlayer'
+    | 'run'
+    | 'runPlayer';
   /**
    * `compact` — кладёт в storage предпочтение «плотный вид листа» до загрузки
    * страницы. Нужен снимкам плотного вида: клик по кнопке оставляет в кадре
@@ -153,7 +163,11 @@ export async function prepare(
                 ? readDisplayState()
                 : account === 'displayPlayer'
                   ? readDisplayPlayerState()
-                  : getState();
+                  : account === 'run'
+                    ? readRunState(test.info().project.name)
+                    : account === 'runPlayer'
+                      ? readRunPlayerState(test.info().project.name)
+                      : getState();
 
   if (!state) {
     throw new Error(

@@ -1,9 +1,9 @@
 ---
-title: "ADR 0013: data baseline, export 5.1 and offline data:upgrade"
-description: "ADR: the data baseline versions, export 5.1, the offline data:upgrade and preflight, and the removal of legacy tooling"
+title: "ADR 0013: data baseline, export 5.2 and offline data:upgrade"
+description: "ADR: the data baseline versions, export 5.2, the offline data:upgrade and preflight, and the removal of legacy tooling"
 ---
 
-# ADR 0013: data baseline, export 5.1 and offline data:upgrade
+# ADR 0013: data baseline, export 5.2 and offline data:upgrade
 
 - **Status:** accepted
 - **Date:** 2026-12-14
@@ -52,15 +52,16 @@ old fields, personal data and guessing rules alive.
    | Dark Heresy 1e sheet | 11 |
    | Dark Heresy 2e sheet | 9 |
    | sandbox sheet | 5 |
-   | scene | 4 |
+   | scene | 5 |
    | `party.json` | 3 |
-   | export | 5.1 |
+   | export | 5.2 |
    | manifest | `manifestVersion: 3`, `pluginApi: ^2.0.0` |
 
    Party documents, named invites and `shares.json` stay at version 1; the
    scene v1 reader is not part of the runtime. The 0.49–0.51 baseline was
    scene 3 / party 2 / export 5.0; the LOCATIONS update below explains the
-   move to scene 4 / party 3 / export 5.1.
+   move to scene 4 / party 3 / export 5.1, and the GM-RUN update moves it to
+   scene 5 / party 3 / export 5.2.
 
 2. **Empty migration chains are the baseline.** A manifest declares
    `migrations: []` for a baseline version; a non-empty chain starts at
@@ -75,7 +76,7 @@ old fields, personal data and guessing rules alive.
    context type, legacy fields in types/schemas/defaults/demo/UI/export
    (`gameSystem`, DH1 `advancedPath`/`alternatePath` after moving into
    `rankChoices`, `migratedFrom*`, `originalFirebaseId`, the old `email`),
-   scene v1 in the runtime, `party.initiative`, legacy invite and display
+   scenes v1–v4 in the runtime, `party.initiative`, legacy invite and display
    checks, and import of exports 2.0–4.1 and of the old application name.
    `normalizeAllCharacters` keeps a startup pass only for current versions
    (validation, repair, derived values) and never rewrites an older version
@@ -113,8 +114,10 @@ old fields, personal data and guessing rules alive.
    scenes, invites) and `shares.json`; it skips `.bak`, history, quarantine,
    mail, tokens, sessions, secrets, indexes, settings, state, `*.meta.json`,
    `*.tmp` and docs/named invites/shares (checked only). Input accepts the 0.48
-   versions and the 0.51 versions (scene 3, party 2) and chains them to the
-   current target (scene 4, party 3); tables and scenes are planned together,
+   versions, the 0.51 versions (scene 3, party 2) and the 0.52 versions (scene 4,
+   party 3) and chains them to the current target (scene 5, party 3); v4 scenes
+   get `rev+1` with their parent kept and no portals, v5 scenes are a no-op and
+   their portals are checked against the table; tables and scenes are planned together,
    the party is written first with chapters built from the scenes' trimmed
    `folder` names, then the scenes. A retry after a partial write matches
    folders to existing chapters; a missing/ambiguous chapter or an inconsistent
@@ -149,20 +152,24 @@ old fields, personal data and guessing rules alive.
    named invites are not checked. An empty/new data directory passes. There is
    no root marker file; `data:upgrade --dry-run` itself is the read-only check
    and the preflight only detects and reports.
-8. **Export format 5.1 is the only exchange format.** Exports write 5.1 with
-   the current schema versions, chapters/locations/placements and without
-   legacy fields, legacy provenance or the old application name. Import and
-   the right-of-access backup work only with 5.x; 2.0–4.1 files are rejected
+8. **Export format 5.2 is the only exchange format.** Exports write 5.2 with
+   the current schema versions, chapters/locations/placements, scene portals
+   (`portals` with `targetSceneIndex`, 5.2) and without legacy fields, legacy
+   provenance or the old application name. Import and the right-of-access
+   backup work only with 5.x: 5.2 restores portals after the scenes are created
+   (new `po_`/`sc_` ids; a conflict becomes a `portal_restore_failed` warning
+   without losing scenes), 5.1 has no portals; 2.0–4.1 files are rejected
    with a clear "re-export" message and `reason: unsupported_version`, the old
    application name with `legacy_app`, another application with `foreign_app`,
    and a 5.x envelope carrying a non-baseline sheet with `invalid_character`.
    There is no converter for pre-5.0 exports: they must be re-exported before
    the baseline is applied. A 5.0 table is still accepted: its `folder` values
    become chapters and a 5.0 envelope without hierarchy yields empty
-   `chapters`/`locations`; an older 0.51 importer accepts a 5.1 file as major 5
+   `chapters`/`locations`; an older 0.52 importer accepts a 5.2 file as major 5
+   but ignores the portals, and an older 0.51 importer accepts a 5.1/5.2 file
    but ignores the hierarchy with an `unknown_field` warning. The export parity
-   manifest and the Excel workbook follow 5.1 and forbid the removed fields.
-   Right-of-access and pre-consent exports write 5.1.
+   manifest and the Excel workbook follow 5.2 and forbid the removed fields.
+   Right-of-access and pre-consent exports write 5.2.
 9. **Old offline tooling and its ADRs are removed.** `scripts/legacy-migration/`
    (scripts, fixtures, README), `scripts/legal/backfill-divinations.mjs` with
    `scripts/legal/lib/divination-texts.mjs` and the `legal:backfill` npm
@@ -197,6 +204,33 @@ old fields, personal data and guessing rules alive.
   backup loses no scenes and regains chapters from `folder`. A backup with a
   broken layout reference fails closed instead of silently dropping a scene.
 
+### Update after 0.52: GM-RUN scene v5 and portals
+
+- **Schema v5 / party v3 / export 5.2.** A location scene may carry `portals`:
+  `{ id: 'po_…', targetSceneId: 'sc_…', x, y, label? }`, at most 20 per scene,
+  snapped to 0.5 inside the scene grid, target another scene of the same
+  location and not the scene itself. Portals are a separate GM-only object, not
+  a surface: they never enter the display payload, the player allowlist or the
+  scene summary (D60). A v4 file cannot carry them, so the version is raised
+  rather than letting a 0.52 runtime drop them silently.
+- **Cross-file checks and cleanup.** The scene parser validates local
+  invariants; the layout model/service checks target existence and location,
+  answering `409 layout_conflict` with `code` (`portal_on_non_location`,
+  `portal_target_self`, `portal_target_unknown`, `portal_target_mismatch`) on a
+  bad PATCH and `409 broken_reference` when stored data is already corrupted.
+  `placeScene` leaving a location, `deletePartyScene` and `deleteLocation`
+  remove the affected portals in the same compensated transaction;
+  `updateLocation applyToScenes` keeps them.
+- **Upgrade input widens, target rises.** `data:upgrade` accepts 0.48, 0.51 and
+  0.52 data; v4 scenes migrate 4 → 5 (`rev+1`, fresh `updatedAt`, parent kept,
+  no portals), v5 scenes are a no-op, v6 stops the run. A v3 party with
+  locations plus v4/v5 scenes is a valid 0.52 state (v4 migrates, v5 is a
+  no-op); v1–v3 scenes in a location party stay fail-closed. `preflight`
+  automatically demands scene 5 from the constants.
+- **Backup compatibility.** A 5.2 backup restores portals; a 5.1 backup restores
+  chapters/locations with no portals; a 5.0 backup regains chapters from
+  `folder`. A broken portal fails the export closed (`broken_portal`).
+
 ## Consequences
 
 - A 0.49 binary cannot read a 0.48 data directory directly. The operator
@@ -205,7 +239,8 @@ old fields, personal data and guessing rules alive.
   build; the preflight refuses the start until that is done.
 - Rollback after the upgrade is a binary rollback plus restoring the data
   backup, not an in-place downgrade; the old binary does not understand the
-  new versions.
+  new versions. In particular a 0.52 binary refuses scene v5 files, so rollback
+  from a v5 data directory also needs the pre-upgrade backup.
 - No file is migrated silently on read or at startup: what is on disk is what
   the current version wrote, and an unexpected old file fails loudly.
 - The runtime, tests and docs lose the migration tables, alias resolver,

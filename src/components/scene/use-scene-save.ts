@@ -19,6 +19,8 @@ import {
   type SaveStatus,
 } from '@/lib/storage/client';
 
+import type { SceneSaveErrorInfo } from './scene-save-errors';
+
 /**
  * ─── LANDMARK: SCENE SAVE PIPELINE ────────────────────────────────────────
  * Сохранение сцены как в редакторах: ручное (`Ctrl+S`/кнопка) — основной
@@ -62,7 +64,22 @@ export interface UseSceneSaveOptions {
   readOnly: boolean;
   onSaved: (saved: SceneRecord) => void;
   onConflict: (remote: SceneRecord) => void;
-  onError: () => void;
+  /** `info` заполнен, когда сервер назвал машинную причину отказа. */
+  onError: (info?: SceneSaveErrorInfo) => void;
+  /**
+   * Период автосохранения после правки. По умолчанию — страховочные 60 с
+   * редактора; экран ведения сохраняет live-состояние сам, без кнопки Save,
+   * поэтому ему нужен короткий дебаунс.
+   */
+  autosaveMs?: number;
+  /**
+   * Тело PATCH. По умолчанию — вся сцена (`sceneSaveBody`); ведение отправляет
+   * только живое состояние (токены и инициативу), чтобы не трогать геометрию
+   * и переходы, авторство которых остаётся в редакторе.
+   */
+  saveBody?: (scene: SceneRecord) => unknown;
+  /** Писать ли черновик в `sessionStorage`; у ведения он свой и не нужен. */
+  persistDraft?: boolean;
 }
 
 /** Статус контроллера — статус экрана: конфликт показывается как «грязно». */
@@ -98,7 +115,11 @@ export function useSceneSave({
   onSaved,
   onConflict,
   onError,
+  autosaveMs,
+  saveBody,
+  persistDraft = true,
 }: UseSceneSaveOptions): SceneSaveController {
+  const saveBodyFn = saveBody ?? sceneSaveBody;
   const [status, setStatus] = useState<SceneSaveStatus>('clean');
   const statusRef = useRef<SceneSaveStatus>('clean');
   const callbacksRef = useRef({ onSaved, onConflict, onError });
@@ -130,7 +151,7 @@ export function useSceneSave({
       id: scene?.id ?? 'scene',
       policy: 'autosave',
       initial: scene,
-      autosaveMs: SAFETY_AUTOSAVE_MS,
+      autosaveMs: autosaveMs ?? SAFETY_AUTOSAVE_MS,
       canSave: () => !readOnly,
       onStatus: (next) => setStatus(toSceneStatus(next)),
       applySaved: (current, sent, result) => {
@@ -139,28 +160,48 @@ export function useSceneSave({
         return applySavedRevision(current ?? null, sent, saved) ?? undefined;
       },
       adapter: {
-        save: (async ({
-          id,
-          data,
-          ifMatch,
-          keepalive,
-        }): Promise<SaveResult> => {
-          const response = await fetch(`/api/parties/${partyId}/scenes/${id}`, {
-            method: 'PATCH',
-            headers: {
-              'Content-Type': 'application/json',
-              'If-Match': ifMatch,
+        save: (async ({ data, ifMatch, keepalive }): Promise<SaveResult> => {
+          // id документа берём из самой сцены, а не из контроллера: он
+          // создаётся ещё до загрузки сцены (когда id неизвестен), а PATCH
+          // должен уйти на настоящий `/scenes/<sceneId>`.
+          const sceneId = data.id;
+          const response = await fetch(
+            `/api/parties/${partyId}/scenes/${sceneId}`,
+            {
+              method: 'PATCH',
+              headers: {
+                'Content-Type': 'application/json',
+                'If-Match': ifMatch,
+              },
+              body: JSON.stringify(saveBodyFn(data)),
+              ...(keepalive ? { keepalive: true } : {}),
             },
-            body: JSON.stringify(sceneSaveBody(data)),
-            ...(keepalive ? { keepalive: true } : {}),
-          });
+          );
 
           if (response.status === 409) {
+            // 409 бывает двух родов: `rev_mismatch` — чужая правка (диалог
+            // конфликта), и `layout_conflict` с кодом портала — неверная цель
+            // перехода. Второй случай не лечится перезагрузкой и показывается
+            // как ошибка сохранения, а не «сцену изменили в другом окне».
+            const conflictBody = (await response.json().catch(() => null)) as {
+              reason?: string;
+              code?: string;
+            } | null;
+            if (
+              conflictBody?.reason &&
+              conflictBody.reason !== 'rev_mismatch'
+            ) {
+              callbacksRef.current.onError({
+                reason: conflictBody.reason,
+                ...(conflictBody.code ? { code: conflictBody.code } : {}),
+              });
+              return { status: 409 };
+            }
             // Пока шёл PATCH, мастер мог уйти на другую сцену: тогда конфликт
             // уже не про текущий экран, и диалог поверх новой сцены не нужен.
-            if (controller.getData()?.id !== id) return { status: 200 };
+            if (controller.getData()?.id !== sceneId) return { status: 200 };
             const remote =
-              (await fetchScene(partyId, id)) ??
+              (await fetchScene(partyId, sceneId)) ??
               ({ ...data, rev: data.rev + 1 } as SceneRecord);
             callbacksRef.current.onConflict(remote);
             return { status: 409, conflict: true };
@@ -170,7 +211,7 @@ export function useSceneSave({
           }
           const body = (await response.json()) as { scene?: SceneRecord };
           if (!body.scene) return { status: null };
-          clearSceneDraft(partyId, id);
+          if (persistDraft) clearSceneDraft(partyId, sceneId);
           callbacksRef.current.onSaved(body.scene);
           return {
             status: response.status,
@@ -220,21 +261,25 @@ export function useSceneSave({
 
   // Размонтирование редактора (переход на другую вкладку стола) не должно
   // стоить черновика: отдаём его sessionStorage, восстановим при возврате.
+  // У ведения черновика нет: там live-правка досылается сразу, иначе уход
+  // по браузерной «назад» терял бы последние секунды боя.
   useEffect(() => {
     if (readOnly) return;
     return () => {
       const draft = controller.getData();
       if (
-        draft &&
-        (statusRef.current === 'dirty' || statusRef.current === 'error')
+        !draft ||
+        (statusRef.current !== 'dirty' && statusRef.current !== 'error')
       ) {
-        saveSceneDraft(partyId, draft);
+        return;
       }
+      if (persistDraft) saveSceneDraft(partyId, draft);
+      else void controller.saveNow({ keepalive: true });
     };
-  }, [controller, partyId, readOnly]);
+  }, [controller, partyId, persistDraft, readOnly]);
 
   // Уход со страницы: предупреждение и последняя попытка сохранить.
-  // Страховочный 60-секундный автосейв ведёт сам контроллер.
+  // Страховочный автосейв ведёт сам контроллер (в ведении — короткий дебаунс).
   useEffect(() => {
     if (readOnly) return;
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -246,7 +291,7 @@ export function useSceneSave({
       if (document.visibilityState !== 'hidden') return;
       if (status !== 'dirty') return;
       const draft = controller.getData();
-      if (draft) saveSceneDraft(partyId, draft);
+      if (draft && persistDraft) saveSceneDraft(partyId, draft);
       void controller.saveNow({ keepalive: true });
     };
     window.addEventListener('beforeunload', onBeforeUnload);
@@ -255,7 +300,7 @@ export function useSceneSave({
       window.removeEventListener('beforeunload', onBeforeUnload);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [controller, partyId, readOnly, status]);
+  }, [controller, partyId, persistDraft, readOnly, status]);
 
   return {
     status,

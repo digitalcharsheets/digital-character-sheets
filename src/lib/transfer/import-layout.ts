@@ -2,12 +2,14 @@ import {
   createChapter,
   createLocation,
   createPartyScene,
+  getPartyScene,
   placeScene,
   setPartyActiveScene,
   updatePartyScene,
   type PartyRecordV1,
 } from '@/lib/parties';
-import type { SceneRecord, SceneToken } from '@/lib/scene';
+import type { ScenePortal, SceneRecord, SceneToken } from '@/lib/scene';
+import { newPortalId } from '@/lib/storage/shared';
 
 import type {
   PortableChapter,
@@ -27,7 +29,11 @@ import type { ImportWarning } from './import-service';
  *   3. сцены в порядке `scenes`: сцена локации создаётся с сеткой и фоном
  *      локации (конфликт в файле не размещается — сцена остаётся одиночной),
  *      затем `placeScene` ставит её в главу/локацию;
- *   4. активная сцена — по исходному индексу в `scenes`, а не по позиции
+ *   4. порталы 5.2 — после расстановки сцен: цель задана индексом, поэтому
+ *      новые id целей уже известны. Порталы ставятся только между сценами
+ *      одной локации; конфликт (сцена/цель не размещены, сбой PATCH) даёт
+ *      warning `portal_restore_failed`, но сцены не теряются;
+ *   5. активная сцена — по исходному индексу в `scenes`, а не по позиции
  *      среди успешно созданных: сбой одной сцены не должен переключать экран
  *      на соседнюю.
  *
@@ -199,6 +205,8 @@ export async function restoreTableLayout(
   }
 
   const createdByIndex = new Map<number, SceneRecord>();
+  /** Индекс сцены → созданная локация: только для реально размещённых сцен. */
+  const placedLocationByIndex = new Map<number, string>();
   const list = scenes ?? [];
   for (let index = 0; index < list.length; index += 1) {
     const scene = list[index];
@@ -278,6 +286,7 @@ export async function restoreTableLayout(
             x: placement!.x,
             y: placement!.y,
           });
+          placedLocationByIndex.set(index, restoredLocation.id);
           continue;
         } catch (error) {
           warnings.push({
@@ -314,7 +323,71 @@ export async function restoreTableLayout(
     }
   }
 
-  // 4. Активная сцена — по индексу в файле: сбой другой сцены не сдвигает
+  // 4. Порталы 5.2: цель задана индексом сцены, а id и `sc_…` выданы заново.
+  // Ставим после расстановки: сервис проверяет, что цель существует и лежит
+  // в той же локации. Частичный сбой не теряет сцены — только порталы.
+  for (let index = 0; index < list.length; index += 1) {
+    const scene = list[index];
+    const portals = scene.portals;
+    if (!portals || portals.length === 0) continue;
+    const record = createdByIndex.get(index);
+    const sourceLocation = placedLocationByIndex.get(index);
+    if (!record || sourceLocation === undefined) {
+      warnings.push({
+        code: 'portal_restore_failed',
+        params: { table: tableName, scene: scene.name },
+      });
+      continue;
+    }
+    const restored: ScenePortal[] = [];
+    let skipped = 0;
+    for (const portal of portals) {
+      const target = createdByIndex.get(portal.targetSceneIndex);
+      const targetLocation = placedLocationByIndex.get(portal.targetSceneIndex);
+      if (
+        !target ||
+        target.id === record.id ||
+        targetLocation !== sourceLocation
+      ) {
+        skipped += 1;
+        continue;
+      }
+      restored.push({
+        id: newPortalId(),
+        targetSceneId: target.id,
+        x: portal.x,
+        y: portal.y,
+        ...(portal.label === undefined ? {} : { label: portal.label }),
+      });
+    }
+    if (skipped > 0) {
+      warnings.push({
+        code: 'portal_restore_failed',
+        params: { table: tableName, scene: scene.name },
+      });
+    }
+    if (restored.length === 0) continue;
+    try {
+      // `placeScene` мог поднять `rev` сцены; берём актуальную ревизию для
+      // `If-Match`, чтобы PATCH порталов не упал на устаревшем значении.
+      const fresh = await getPartyScene(party, actorUid, record.id);
+      await updatePartyScene(
+        party,
+        actorUid,
+        record.id,
+        { portals: restored },
+        fresh.rev,
+      );
+    } catch (error) {
+      warnings.push({
+        code: 'portal_restore_failed',
+        params: { table: tableName, scene: scene.name },
+      });
+      console.error('Import: portal restore failed', error);
+    }
+  }
+
+  // 5. Активная сцена — по индексу в файле: сбой другой сцены не сдвигает
   // выбор на соседнюю.
   const active =
     activeSceneIndex === undefined

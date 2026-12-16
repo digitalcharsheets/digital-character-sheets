@@ -4,7 +4,7 @@
  * расходились в форме.
  */
 
-import type { PortableTable } from '@/lib/portable-table';
+import type { PortablePortal, PortableTable } from '@/lib/portable-table';
 import {
   DEFAULT_SHARE_PERMISSIONS,
   type SharePermissions,
@@ -59,9 +59,16 @@ export function makePortableTable(
         xp: 100,
       },
     ],
-    // 5.1 пишет главы и локации всегда; пустые массивы — «структуры нет».
+    // 5.2 пишет главы и локации всегда; пустые массивы — «структуры нет».
     chapters: [],
     locations: [],
     ...overrides,
   };
+}
+
+/** Валидный портал переносимой сцены 5.2: цель — индекс в `scenes`. */
+export function makePortablePortal(
+  overrides: Partial<PortablePortal> = {},
+): PortablePortal {
+  return { targetSceneIndex: 1, x: 2, y: 2, label: 'Выход', ...overrides };
 }

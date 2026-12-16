@@ -11,6 +11,8 @@ import { newUid } from '@/lib/ids';
 import {
   BASELINE_SCENE_ID,
   chapterIdForFolder,
+  FIXED_CREATED,
+  FIXED_UPDATED,
   makeChapter,
   makePartyV3,
   PARTY_ID,
@@ -70,6 +72,45 @@ export interface SceneMigrationHarness extends UpgradeTestHarness {
   chapterForDungeon(): string;
 }
 
+/** Локация «Зал» в столе v3: база для сцен v4/v5 и порталов. */
+export const LOCATED_SCENE_LOCATION_ID = 'loc_0000000001';
+
+/**
+ * Стол v3 с главой и локацией, в которой стоят `sceneIds` (по умолчанию две
+ * сцены миграционного харнесса). Сцены в локацию кладёт сам тест.
+ */
+export function seedLocatedSceneParty(
+  seedParty: UpgradeTestHarness['seedParty'],
+  sceneIds: string[] = [PARTY_SCENE_ID, SECOND_SCENE_ID],
+): void {
+  const chapter = makeChapter('Подземелье', 0);
+  seedParty(
+    makePartyV3({
+      ownerUid: newUid(),
+      chapters: [chapter],
+      locations: [
+        {
+          id: LOCATED_SCENE_LOCATION_ID,
+          chapterId: chapter.id,
+          name: 'Зал',
+          order: 0,
+          grid: { unit: 'ft', size: 5 },
+          background: 'stone-dark',
+          scenes: sceneIds.map((sceneId, index) => ({
+            sceneId,
+            x: index * 24,
+            y: 0,
+          })),
+          createdAt: FIXED_CREATED,
+          updatedAt: FIXED_UPDATED,
+        },
+      ],
+      sceneOrder: sceneIds,
+      activeSceneId: sceneIds[0],
+    }),
+  );
+}
+
 /** Сцены миграционных тестов: в каждом тесте уже есть стол v3 с главой. */
 export function setupSceneMigrationHarness(): SceneMigrationHarness {
   const harness = setupUpgradeHarness();
@@ -86,6 +127,47 @@ export function setupSceneMigrationHarness(): SceneMigrationHarness {
     ...harness,
     chapterForDungeon: () => chapterIdForFolder(PARTY_ID, 'Подземелье'),
   };
+}
+
+/** Apply прошёл (exit 0) и вернул единственное изменение сцены с нужным путём. */
+export function applyAndGetSceneChange(
+  args: string[],
+  sceneId: string,
+): { run: UpgradeJsonRun; change: Record<string, any> } {
+  const run = runUpgradeJson(args);
+  expect(run.status).toBe(0);
+  const change = run.json.changes.find(
+    (item: { kind: string }) => item.kind === 'scene',
+  ) as Record<string, any> | undefined;
+  expect(change).toMatchObject({
+    kind: 'scene',
+    path: `parties/${PARTY_ID}/scenes/${sceneId}.json`,
+  });
+  return { run, change: change! };
+}
+
+/**
+ * Dry-run нашёл ровно одно изменение сцены: exit 2, снимок не изменился.
+ * Возвращает отчёт для проверки `details`/`toVersion`.
+ */
+export function expectSceneMigrationDryRun(
+  args: string[],
+  root: string,
+  sceneId: string,
+  fromVersion: number,
+): UpgradeJsonRun {
+  const before = snapshotTree(root);
+  const dry = runUpgradeJson(args);
+  expect(dry.status).toBe(2);
+  expect(dry.json.changes).toHaveLength(1);
+  expect(dry.json.changes[0]).toMatchObject({
+    kind: 'scene',
+    path: `parties/${PARTY_ID}/scenes/${sceneId}.json`,
+    fromVersion,
+    toVersion: 5,
+  });
+  expect(snapshotTree(root)).toEqual(before);
+  return dry;
 }
 
 /** Dry-run не нашёл изменений: exit 0, пустой changes, снимок цел. */

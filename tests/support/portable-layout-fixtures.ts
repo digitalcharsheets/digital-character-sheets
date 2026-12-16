@@ -1,5 +1,5 @@
 /**
- * Фикстуры раскладки portable 5.1: сцена, глава/локация и базовый стол для
+ * Фикстуры раскладки portable 5.2: сцена, глава/локация, порталы и базовый стол для
  * парсер-тестов и конверт-тестов. Общая форма держит `folder` legacy 5.0 и
  * `chapterRef` в одном месте, чтобы тесты не копировали литерал.
  */
@@ -39,7 +39,7 @@ export type LayoutTableFields = Pick<
   'chapters' | 'locations' | 'scenes' | 'activeSceneIndex'
 >;
 
-/** Валидная структура 5.1: глава, локация с одной сценой и сцена в главе. */
+/** Валидная структура 5.2: глава, локация с одной сценой и сцена в главе. */
 export function makeLayoutFields(): LayoutTableFields {
   return {
     chapters: [{ ref: 'chapter1', name: 'Акт I', order: 0 }],

@@ -90,6 +90,8 @@ export const enIo = {
     'Table «{table}»: scene «{scene}» does not fit location «{location}» (grid, background or position conflict); restored outside the location.',
   'io.importWarningScenePlace':
     'Table «{table}»: scene «{scene}» was restored without a chapter or location.',
+  'io.importWarningPortal':
+    'Table «{table}»: portals of scene «{scene}» were not restored.',
   'io.importWarningArchive':
     'Table «{name}»: the archived state was not restored.',
   'io.importWarningCopy':

@@ -93,6 +93,9 @@ compares counts exactly: adding a site or leaving a stale entry fails.
 | `src/components/import-character-dialog.tsx` | 1 | скрытый нативный file input | не снимается: input[type=file] нельзя заменить |
 | `src/components/sheets/narrative-markdown.tsx` | 1 | GFM-чекбокс рендерит react-markdown | не снимается: часть markdown-рендера |
 | `src/components/boot/boot-screen.tsx` | 1 | экран запуска рисуется без CSS-чанков: Button живёт на Tailwind-классах | не снимается: требование к первому кадру |
+| `src/components/parties/gm-run-scenes.tsx` | 2 | строка списка сцен и чип полосы: кнопка-строка с бейджем «На экране», aria-current и вложенными подписями; Button не даёт разметку строки | пересмотреть, если в ките появится вариант кнопки-строки списка навигации |
+| `src/components/parties/gm-run-token-panel.tsx` | 1 | строка токена в панели ведения: кнопка с цветной точкой, подписью и бейджами хода/скрытости | пересмотреть, если в ките появится вариант кнопки-строки списка токенов |
+| `src/components/scene/scene-portal-markers.tsx` | 1 | маркер перехода позиционируется в клетках поверх карты и масштабируется вместе с ней; Button не несёт absolute-геометрию | не снимается: маркер живёт в системе координат сцены, а не в сетке кита |
 
 ## Plugins
 

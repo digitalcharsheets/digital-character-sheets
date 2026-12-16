@@ -432,4 +432,72 @@ export const ruScenes = {
   'scenes.newInChapterDesc': 'Сцена войдёт в главу «{chapter}» как одиночная.',
   'scenes.newInLocationDesc':
     'Сцена войдёт в локацию «{location}» и унаследует её сетку и фон. После сохранения её можно поставить на карту.',
+  'scenes.portalsTitle': 'Переходы',
+  'scenes.portalsHint':
+    'Связывают сцены одной локации. Мастер запускает переход вручную на экране ведения; на ТВ порталы не показываются.',
+  'scenes.portalsOnlyInLocation':
+    'Переходы доступны только для сцены внутри локации.',
+  'scenes.portalTarget': 'Целевая сцена',
+  'scenes.portalTargetPlaceholder': 'Выберите сцену',
+  'scenes.portalLabel': 'Подпись перехода',
+  'scenes.portalLabelPlaceholder': 'Например, «В коридор»',
+  'scenes.portalX': 'Координата X перехода',
+  'scenes.portalY': 'Координата Y перехода',
+  'scenes.portalAdd': 'Добавить переход',
+  'scenes.portalRemove': 'Удалить переход',
+  'scenes.portalRemoveNamed': 'Удалить переход в «{name}»',
+  'scenes.portalListEmpty': 'Переходов пока нет.',
+  'scenes.portalNoTargets': 'В этой локации нет других сцен для перехода.',
+  'scenes.portalLimit': 'Не больше {limit} переходов на сцену.',
+  'scenes.portalTargetMissing': 'Целевая сцена перехода не найдена.',
+  'scenes.portalTargetMismatch': 'Переход ведёт в сцену другой локации.',
+  'scenes.portalTargetSelf': 'Переход ведёт в ту же сцену.',
+  'scenes.portalOnNonLocation':
+    'Переходы допустимы только у сцены внутри локации.',
+  'scenes.portalGoTo': 'Перейти в «{name}»',
+  'scenes.portalUnnamed': 'Переход',
+  'scenes.runTitle': 'Ведение игры',
+  'scenes.runBackToTable': 'Назад в стол',
+  'scenes.runEditScene': 'Редактировать сцену',
+  'scenes.runMap': 'Карта ведения',
+  'scenes.runCanvasHint':
+    'Токены перетаскиваются. Пробел или средняя кнопка — панорама, колесо — масштаб; геометрия заблокирована.',
+  'scenes.runMobileReadOnly':
+    'На телефоне экран ведения только для просмотра: управляйте токенами на планшете или компьютере.',
+  'scenes.runEmptyTitle': 'Пока нечего вести',
+  'scenes.runEmptyDesc':
+    'Создайте сцену в редакторе — она появится здесь и будет готова к ведению.',
+  'scenes.runGoToScenes': 'Открыть сцены',
+  'scenes.runForbiddenTitle': 'Только для мастера',
+  'scenes.runForbiddenDesc': 'Ведение игры доступно только мастеру стола.',
+  'scenes.runArchivedTitle': 'Стол в архиве',
+  'scenes.runArchivedDesc':
+    'Архивный стол нельзя вести. Восстановите стол, чтобы продолжить.',
+  'scenes.runTvLive': 'ТВ в эфире',
+  'scenes.runTvOff': 'ТВ не подключён',
+  'scenes.runTvChecking': 'Проверяем ТВ…',
+  'scenes.runActivateError': 'Не удалось переключить активную сцену.',
+  'scenes.runSceneError': 'Не удалось загрузить сцену для ведения.',
+  'scenes.runSceneMissing': 'Сцена удалена или недоступна.',
+  'scenes.runSelectTokenHint':
+    'Выберите токен на карте или в списке, чтобы управлять им.',
+  'scenes.runTokensTitle': 'Токены',
+  'scenes.runNoTokens': 'На сцене пока нет токенов.',
+  'scenes.runTokenPanel': 'Панель токенов',
+  'scenes.runScenesList': 'Сцены стола',
+  'scenes.runAddPlayer': 'Добавить игрока',
+  'scenes.runAddPlayerTitle': 'Добавить токен игрока',
+  'scenes.runAddPlayerDesc':
+    'Выберите лист игрока из ростера. Токен привяжется к листу и встанет на свободную клетку.',
+  'scenes.runAddPlayerEmpty': 'В ростере нет доступных листов игроков.',
+  'scenes.runAddPlayerLimit':
+    'Достигнут лимит токенов: новый токен не поместится.',
+  'scenes.runAddPlayerExisting':
+    'У этого листа уже есть токен на сцене — он выбран.',
+  'scenes.runAddPlayerAdded': 'Токен игрока добавлен на сцену.',
+  'scenes.runOnScene': 'На сцене',
+  'scenes.runCurrentTurn': 'Текущий ход',
+  'scenes.runPosition': 'Позиция',
+  'scenes.runPositionX': 'Позиция X',
+  'scenes.runPositionY': 'Позиция Y',
 } satisfies Record<string, string>;

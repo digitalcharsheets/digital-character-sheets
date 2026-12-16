@@ -1,6 +1,7 @@
 // src/lib/portable-table.ts
 
 import {
+  isPortalProblemCode,
   sortChapters,
   sortLocations,
   validateSceneLayout,
@@ -26,12 +27,15 @@ import type { SharePermissions } from './share-permissions';
 
 /**
  * ─── LANDMARK: PORTABLE TABLE ───────────────────────────────────────────────
- * Переносимый стол для `dcs-export` 5.1: только личные данные владельца.
+ * Переносимый стол для `dcs-export` 5.2: только личные данные владельца.
  *
  * Что попадает в файл: имя, описание, редакция, настройки, гранты владельца,
  * заметки мастера, общие документы, журнал, архивность, а также главы, локации
  * и расстановка сцен. Сцена в главе ссылается на неё `chapterRef`; сцена в
  * локации лежит в `locations[].scenes` с индексом в общем списке сцен.
+ * Переходы сцены (`portals?`, 5.2) хранят цель индексом в `scenes`, а не
+ * серверным `sc_…`: импорт выдаёт сценам новые id и переназначает ссылки.
+ * Внутренний `po_…` тоже не переносится — импорт генерирует новые id.
  *
  * Что НЕ попадает никогда: `uid`/`ownerUid`/`archivedBy`, участники и их
  * `m_…`-идентификаторы, чужие гранты, `invite.hash` и display-токены.
@@ -130,6 +134,20 @@ export interface PortableLocation {
   scenes: PortableLocationScene[];
 }
 
+/**
+ * Переход сцены в файле: цель — индекс в общем массиве `scenes`, а не
+ * серверный `sc_…`. `id` не переносится: импорт генерирует новый `po_…`.
+ * Цель обязана быть сценой той же локации и не самой сценой; это проверяют
+ * разбор файла и сервис при импорте.
+ */
+export interface PortablePortal {
+  /** Индекс сцены-цели в `PortableTable.scenes`. */
+  targetSceneIndex: number;
+  x: number;
+  y: number;
+  label?: string;
+}
+
 /** Сцена в переносимом столе: id/rev/время выдаёт сервер при импорте. */
 export interface PortableScene {
   name: string;
@@ -142,9 +160,11 @@ export interface PortableScene {
   chapterRef?: string;
   /**
    * Только legacy-вход 5.0: разбор превращает его в главу и `chapterRef`.
-   * Экспорт 5.1 это поле не пишет.
+   * Экспорт 5.2 это поле не пишет.
    */
   folder?: string;
+  /** Переходы сцены (5.2); только у сцены в локации; отсутствуют, если пусты. */
+  portals?: PortablePortal[];
   initiative?: SceneInitiative;
 }
 
@@ -193,18 +213,21 @@ export interface PortableTableSource {
   scenes?: SceneRecord[];
 }
 
-export type PortableTableExportErrorCode = 'owner_only' | 'broken_layout';
+export type PortableTableExportErrorCode =
+  'owner_only' | 'broken_layout' | 'broken_portal';
 
 export class PortableTableExportError extends Error {
   readonly code: PortableTableExportErrorCode;
-  /** Код проблемы раскладки для `broken_layout` (для лога, не для UI). */
+  /** Код проблемы раскладки/портала (для лога, не для UI). */
   readonly detail?: string;
 
   constructor(code: PortableTableExportErrorCode, detail?: string) {
     super(
       code === 'owner_only'
         ? 'Only the table owner can export this table.'
-        : `The table layout is broken, export cancelled${detail ? `: ${detail}` : '.'}`,
+        : code === 'broken_portal'
+          ? `The scene portals are broken, export cancelled${detail ? `: ${detail}` : '.'}`
+          : `The table layout is broken, export cancelled${detail ? `: ${detail}` : '.'}`,
     );
     this.name = 'PortableTableExportError';
     this.code = code;
@@ -241,8 +264,16 @@ function portableDoc(
   return result;
 }
 
-/** Сцена без id/rev/времени, без `memberId` у токенов и без legacy `folder`. */
-function portableScene(scene: SceneRecord): PortableScene {
+/**
+ * Сцена без id/rev/времени, без `memberId` у токенов и без legacy `folder`.
+ * Порталы переводятся в индексы сцен; битая цель — `broken_portal`, а не
+ * потеря перехода при экспорте (fail closed).
+ */
+function portableScene(
+  scene: SceneRecord,
+  sceneIndexById: ReadonlyMap<string, number>,
+  sceneById: ReadonlyMap<string, SceneRecord>,
+): PortableScene {
   const result: PortableScene = {
     name: scene.name,
     grid: { ...scene.grid },
@@ -261,6 +292,35 @@ function portableScene(scene: SceneRecord): PortableScene {
       turnTokenId: scene.initiative.turnTokenId,
       entries: scene.initiative.entries.map((entry) => ({ ...entry })),
     };
+  }
+  if (scene.portals !== undefined && scene.portals.length > 0) {
+    if (scene.locationId === undefined) {
+      throw new PortableTableExportError(
+        'broken_portal',
+        `scene ${scene.id} has portals outside a location`,
+      );
+    }
+    result.portals = scene.portals.map((portal) => {
+      const target = sceneById.get(portal.targetSceneId);
+      const targetIndex = sceneIndexById.get(portal.targetSceneId);
+      if (
+        target === undefined ||
+        targetIndex === undefined ||
+        target.id === scene.id ||
+        target.locationId !== scene.locationId
+      ) {
+        throw new PortableTableExportError(
+          'broken_portal',
+          `scene ${scene.id} portal ${portal.id} has an invalid target`,
+        );
+      }
+      return {
+        targetSceneIndex: targetIndex,
+        x: portal.x,
+        y: portal.y,
+        ...(portal.label === undefined ? {} : { label: portal.label }),
+      };
+    });
   }
   return result;
 }
@@ -342,8 +402,9 @@ export function toPortableTable(source: PortableTableSource): PortableTable {
     scenes,
   });
   if (problem) {
+    // Битая цель портала — отдельный код: оператор понимает, что чинить.
     throw new PortableTableExportError(
-      'broken_layout',
+      isPortalProblemCode(problem.code) ? 'broken_portal' : 'broken_layout',
       `${problem.code}: ${problem.message}`,
     );
   }
@@ -387,8 +448,12 @@ export function toPortableTable(source: PortableTableSource): PortableTable {
   });
 
   if (scenes.length > 0) {
+    const sceneIndexById = new Map(
+      scenes.map((scene, index) => [scene.id, index]),
+    );
+    const sceneById = new Map(scenes.map((scene) => [scene.id, scene]));
     table.scenes = scenes.map((scene, index) => {
-      const portable = portableScene(scene);
+      const portable = portableScene(scene, sceneIndexById, sceneById);
       if (scene.chapterId !== undefined) {
         portable.chapterRef = chapterRefById.get(scene.chapterId) ?? '';
       } else if (scene.locationId !== undefined) {

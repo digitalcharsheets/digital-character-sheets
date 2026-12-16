@@ -17,11 +17,14 @@ import {
 } from '@/lib/transfer/export-manifest';
 
 import { makeCharacter } from '@tests/support/fixtures';
-import { makePortableTable } from '@tests/support/table-fixtures';
+import {
+  makePortablePortal,
+  makePortableTable,
+} from '@tests/support/table-fixtures';
 
 /**
  * ─── LANDMARK: EXPORT COMPLETENESS ────────────────────────────────────────
- * Parity-гейт экспорта 5.1: манифест (`src/lib/transfer/export-manifest.ts`)
+ * Parity-гейт экспорта 5.2: манифест (`src/lib/transfer/export-manifest.ts`)
  * перечисляет сущности/поля, которые обязаны быть в файле, и явные исключения
  * (uid, участники, инвайты, токены, секреты, поля прежних версий). Тест
  * собирает реалистичный бэкап и проверяет:
@@ -30,14 +33,14 @@ import { makePortableTable } from '@tests/support/table-fixtures';
  *   • новых ключей нет — иначе сущность попала в экспорт без записи в манифест
  *     (храповик полноты);
  *   • запрещённые ключи не встречаются нигде, даже рекурсивно;
- *   • формат остаётся 5.1, а legacy-поля (включая папку сцены) вырезаются из
+ *   • формат остаётся 5.2, а legacy-поля (включая папку сцены) вырезаются из
  *     любого экспорта, включая fallback удалённого плагина.
  *
  * Отдельно проверяются импорт/архив/сцены: существующие тесты
  * `tests/unit/export/*` и `portable-table-scenes` не заменяются этим файлом.
  */
 
-// Лист берём через реальный экспорт 5.1: манифест проверяет то, что уходит
+// Лист берём через реальный экспорт 5.2: манифест проверяет то, что уходит
 // в файл, вместе со служебными и legacy-ключами.
 const CHARACTER = buildCharacterExport(
   makeCharacter('dnd5e') as never,
@@ -74,7 +77,18 @@ const LOCATION = {
   order: 0,
   grid: { unit: 'ft' as const, size: 5 },
   background: 'stone-dark' as const,
-  scenes: [{ sceneIndex: 1, x: 2, y: 3 }],
+  scenes: [
+    { sceneIndex: 1, x: 2, y: 3 },
+    { sceneIndex: 2, x: 26, y: 3 },
+  ],
+};
+
+/** Сцена в локации с переходом на соседнюю сцену той же локации (5.2). */
+const PORTAL_SCENE = {
+  ...SCENE,
+  name: 'Зал 2',
+  chapterRef: undefined,
+  portals: [makePortablePortal({ x: 1.5 })],
 };
 
 const TABLE = makePortableTable({
@@ -85,7 +99,11 @@ const TABLE = makePortableTable({
   ],
   chapters: [CHAPTER],
   locations: [LOCATION],
-  scenes: [SCENE, { ...SCENE, name: 'Зал' }],
+  scenes: [
+    SCENE,
+    { ...SCENE, name: 'Зал', chapterRef: undefined },
+    PORTAL_SCENE,
+  ],
   activeSceneIndex: 0,
 });
 
@@ -140,9 +158,9 @@ function collectKeys(
   return out;
 }
 
-describe('export 5.1: манифест и конверт', () => {
-  it('формат 5.1', () => {
-    expect(EXPORT_FORMAT_VERSION).toBe('5.1');
+describe('export 5.2: манифест и конверт', () => {
+  it('формат 5.2', () => {
+    expect(EXPORT_FORMAT_VERSION).toBe('5.2');
     expect(BACKUP.metadata.version).toBe(EXPORT_FORMAT_VERSION);
   });
 
@@ -177,7 +195,7 @@ describe('export 5.1: манифест и конверт', () => {
   });
 });
 
-describe('export 5.1: стол, заметки, журнал и сцены', () => {
+describe('export 5.2: стол, заметки, журнал и сцены', () => {
   it('переносимый стол покрыт манифестом', () => {
     const table = BACKUP.tables[0]!;
     assertKeysCovered(keysOf(table), shapeFor('table'), 'table');
@@ -241,9 +259,29 @@ describe('export 5.1: стол, заметки, журнал и сцены', () 
     // Папка сцены — legacy-поле 5.0; новая иерархия живёт в chapters/locations.
     expect(JSON.stringify(BACKUP)).not.toContain('"folder"');
   });
+
+  it('переходы сцены покрыты манифестом: цель — индекс, без po_/sc_', () => {
+    const table = BACKUP.tables[0]!;
+    const withPortals = (table.scenes ?? []).filter(
+      (scene) => scene.portals !== undefined,
+    );
+    expect(withPortals).toHaveLength(1);
+    for (const scene of (table.scenes ?? []).filter(
+      (item) => item.name === 'Зал 2',
+    )) {
+      for (const portal of scene.portals ?? []) {
+        assertKeysCovered(keysOf(portal), shapeFor('table.portal'), 'portal');
+      }
+    }
+    expect(withPortals[0]!.portals).toEqual([
+      { targetSceneIndex: 1, x: 1.5, y: 2, label: 'Выход' },
+    ]);
+    const json = JSON.stringify(BACKUP);
+    expect(json).not.toMatch(/"po_[0-9A-HJKMNP-TV-Z]{10}"/);
+  });
 });
 
-describe('export 5.1: исключения и храповик', () => {
+describe('export 5.2: исключения и храповик', () => {
   it('запрещённые ключи не встречаются нигде в экспорте', () => {
     const keys = collectKeys(BACKUP);
     for (const exclusion of EXPORT_EXCLUSIONS) {

@@ -1,5 +1,6 @@
 'use client';
 
+import type { ScenePortalTarget } from '@/components/scene/properties/portals-panel';
 import { ScenePropertiesPanel } from '@/components/scene/properties/properties-panel';
 import { SceneSettingsPanel } from '@/components/scene/properties/scene-panel';
 import { SceneTurnsPanel } from '@/components/scene/properties/turns-panel';
@@ -22,6 +23,7 @@ export function SceneInspector({
   active,
   roster,
   locationName,
+  portalTargets,
   onSceneChange,
   onDeleteSelection,
   onShowActive,
@@ -45,6 +47,8 @@ export function SceneInspector({
   roster: SceneRosterEntry[];
   /** Название локации сцены: её сетка и фон принадлежат локации. */
   locationName?: string;
+  /** Сцены той же локации для секции «Переходы» (без самой сцены). */
+  portalTargets?: ScenePortalTarget[];
   onSceneChange: (scene: SceneRecord) => void;
   onDeleteSelection: () => void;
   onShowActive: () => void;
@@ -68,6 +72,7 @@ export function SceneInspector({
           scene={scene}
           readOnly={readOnly}
           locationName={locationName}
+          portalTargets={portalTargets}
           active={active}
           onSceneChange={onSceneChange}
           onShowActive={onShowActive}

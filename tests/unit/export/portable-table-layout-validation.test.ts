@@ -1,5 +1,5 @@
 /**
- * Portable 5.1: форма полей глав/локаций/расстановки и лимиты 50/30/200/20.
+ * Portable 5.2: форма полей глав/локаций/расстановки/порталов и лимиты 50/30/200/20.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -11,7 +11,7 @@ import {
   makeLayoutScene as scene,
 } from '@tests/support/portable-layout-fixtures';
 
-describe('parsePortableTable: форма и лимиты 5.1', () => {
+describe('parsePortableTable: форма и лимиты 5.2', () => {
   it('проверяет форму полей, имена, порядок и сетку', () => {
     const cases: Array<[string, unknown, string]> = [
       [

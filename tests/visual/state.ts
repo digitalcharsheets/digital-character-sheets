@@ -126,11 +126,31 @@ export interface VisualStateFile {
   /** Партия и токен экрана, посеянные для аккаунта `display`. */
   displayParty?: { id: string; token: string };
   /**
+   * Столы экрана ведения (`/tables/<id>/run`) по host-проектам: свой мастер,
+   * игрок, локация из трёх сцен с переходами, PC-токен и дисплейная ссылка.
+   * Отдельные от `display`, чтобы переключение активной сцены и live-правки
+   * не задевали снимки редактора и ТВ.
+   */
+  runs?: Record<string, RunProjectVisualState>;
+  /**
    * Служебный администратор временного сервера. Появляется, только когда
    * global-setup знает DCS_DATA_DIR (запуск через scripts/visual.sh). Без
    * него админские снимки честно пропускаются.
    */
   admin?: VisualAccount;
+}
+
+/**
+ * Стол экрана ведения для одного host-проекта: мастер, игрок (проверка
+ * отказа), партия и токен ТВ. Проекты Playwright идут параллельно, поэтому
+ * у каждого свой стол — live-правки и переключение активной сцены не
+ * пересекаются.
+ */
+export interface RunProjectVisualState {
+  account: VisualAccount;
+  player: VisualAccount;
+  partyId: string;
+  token: string;
 }
 
 export const STATE_FILE =
@@ -201,6 +221,20 @@ function readStateFile(): VisualStateFile {
       ? { displayPlayer: normalizeAccount(parsed.displayPlayer) }
       : {}),
     ...(parsed.displayParty ? { displayParty: parsed.displayParty } : {}),
+    ...(parsed.runs
+      ? {
+          runs: Object.fromEntries(
+            Object.entries(parsed.runs).map(([project, entry]) => [
+              project,
+              {
+                ...entry,
+                account: normalizeAccount(entry.account),
+                player: normalizeAccount(entry.player),
+              },
+            ]),
+          ),
+        }
+      : {}),
   };
 }
 
@@ -316,6 +350,35 @@ export function readDisplayParty(): { id: string; token: string } | null {
   if (!fs.existsSync(STATE_FILE)) return null;
   const file = readStateFile();
   return file.displayParty ?? null;
+}
+
+/** Мастер экрана ведения для проекта; `null` — сид не готов. */
+export function readRunState(project: string | undefined): VisualState | null {
+  if (!fs.existsSync(STATE_FILE)) return null;
+  const file = readStateFile();
+  const entry = project ? file.runs?.[project] : undefined;
+  if (!entry) return null;
+  return { baseURL: file.baseURL, ...entry.account };
+}
+
+/** Игрок стола ведения для проекта: проверка отказа на экране ведения. */
+export function readRunPlayerState(
+  project: string | undefined,
+): VisualState | null {
+  if (!fs.existsSync(STATE_FILE)) return null;
+  const file = readStateFile();
+  const entry = project ? file.runs?.[project] : undefined;
+  if (!entry) return null;
+  return { baseURL: file.baseURL, ...entry.player };
+}
+
+/** Партия и токен экрана для сценариев ведения и ТВ. */
+export function readRunParty(
+  project: string | undefined,
+): { id: string; token: string } | null {
+  if (!fs.existsSync(STATE_FILE)) return null;
+  const entry = project ? readStateFile().runs?.[project] : undefined;
+  return entry ? { id: entry.partyId, token: entry.token } : null;
 }
 
 /** Пустой аккаунт первого входа; `null` — global-setup не смог его завести. */

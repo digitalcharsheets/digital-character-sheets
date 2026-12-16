@@ -1,6 +1,12 @@
 /** Состояние редактора сцены, общее для панелей и канваса. */
 
-import type { ScenePrimitiveRole } from '@/lib/scene';
+import type {
+  ResizeCorner,
+  ScenePoint,
+  ScenePrimitiveRole,
+  SceneRecord,
+  SceneSelection,
+} from '@/lib/scene';
 
 /** Геометрические инструменты: роль поверхности выбирается отдельно. */
 export type SceneTool =
@@ -34,3 +40,43 @@ export interface SceneView {
 export const SCENE_VIEW_DEFAULT: SceneView = { zoom: 1, panX: 0, panY: 0 };
 export const SCENE_ZOOM_MIN = 0.5;
 export const SCENE_ZOOM_MAX = 4;
+
+/**
+ * Жест указателя в редакторе: `preview` — локальная копия сцены на время
+ * жеста, `onChange` вызывается один раз по завершении. Run-режим живёт в
+ * отдельном канвасе и этот тип не использует.
+ */
+export type SceneDragState =
+  | {
+      kind: 'token';
+      preview: SceneRecord;
+      tokenId: string;
+      start: ScenePoint;
+      tokenX: number;
+      tokenY: number;
+    }
+  | {
+      kind: 'move';
+      preview: SceneRecord;
+      selection: SceneSelection;
+      start: ScenePoint;
+    }
+  | {
+      kind: 'marquee';
+      start: ScenePoint;
+      current: ScenePoint;
+    }
+  | { kind: 'draw'; preview: SceneRecord; start: ScenePoint }
+  | {
+      kind: 'resize';
+      preview: SceneRecord;
+      primitiveId: string;
+      corner: ResizeCorner;
+    }
+  | {
+      kind: 'pan';
+      startClientX: number;
+      startClientY: number;
+      panX: number;
+      panY: number;
+    };

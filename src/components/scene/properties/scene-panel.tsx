@@ -36,6 +36,8 @@ import {
   type SceneRecord,
 } from '@/lib/scene';
 
+import { ScenePortalsPanel, type ScenePortalTarget } from './portals-panel';
+
 /**
  * ─── LANDMARK: SCENE INSPECTOR ────────────────────────────────────────────
  * Правая панель редактора: свойства сцены и выбранного объекта. Сетка
@@ -60,6 +62,7 @@ export function SceneSettingsPanel({
   scene,
   readOnly,
   locationName,
+  portalTargets,
   active,
   onSceneChange,
   onShowActive,
@@ -69,6 +72,8 @@ export function SceneSettingsPanel({
   readOnly: boolean;
   /** Название локации сцены; задано — сетка/фон принадлежат локации. */
   locationName?: string;
+  /** Сцены той же локации для выбора цели перехода (без самой сцены). */
+  portalTargets?: ScenePortalTarget[];
   active: boolean;
   onSceneChange: (scene: SceneRecord) => void;
   onShowActive: () => void;
@@ -285,6 +290,26 @@ export function SceneSettingsPanel({
           </div>
         </div>
       </section>
+
+      {scene.locationId ? (
+        <ScenePortalsPanel
+          key={scene.id}
+          scene={scene}
+          readOnly={readOnly}
+          targets={portalTargets ?? []}
+          onSceneChange={onSceneChange}
+        />
+      ) : (
+        <section
+          data-testid="scene-portals-panel"
+          className="border-border bg-background rounded-lg border p-3"
+        >
+          <h3 className="text-sm font-semibold">{t('scenes.portalsTitle')}</h3>
+          <p className="text-muted-foreground mt-1 text-xs">
+            {t('scenes.portalsOnlyInLocation')}
+          </p>
+        </section>
+      )}
 
       <AlertDialog open={clearMapOpen} onOpenChange={setClearMapOpen}>
         <AlertDialogContent>

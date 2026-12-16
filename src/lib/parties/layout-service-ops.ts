@@ -48,7 +48,9 @@ import {
   readLayoutScenes,
   requirePlacedScene,
   sceneWithParent,
+  stripIncomingPortals,
   withLayoutLock,
+  withoutPortals,
   writeTiming,
   type ChapterMutationResult,
   type ChaptersResult,
@@ -504,6 +506,9 @@ export async function deleteLocation(
         updatedAt: now,
       };
       delete next.locationId;
+      // Вне локации порталы запрещены: у сцены-одиночки их быть не может,
+      // а все цели остаются в удаляемой локации.
+      delete next.portals;
       writes.push({ previous, next });
       updatedById.set(previous.id, next);
       detachedSceneIds.push(previous.id);
@@ -549,6 +554,12 @@ export async function deleteLocation(
  * Если сцена уже в целевом родителе и позиции, операция — no-op: файлы не
  * пишутся, `scenesRev` и `rev` сцены не растут, возвращается текущая сцена и
  * актуальный `scenesRev` стола.
+ *
+ * Порталы: при уходе сцены из локации (в главу, без родителя или в другую
+ * локацию) её собственные порталы и входящие порталы на неё из соседей по
+ * старой локации снимаются в той же операции (`rev+1`, свежий `updatedAt` у
+ * затронутых сцен); сбой записи откатывает все сцены. Перенос позиции внутри
+ * той же локации порталы не трогает.
  */
 export async function placeScene(
   party: PartyRecordV1,
@@ -639,20 +650,32 @@ export async function placeScene(
     // Позиция внутри той же локации — правка `party.json`, а не сцены: файл
     // сцены и её `rev` не трогаем, иначе редактор карты получал бы ложный
     // конфликт версий от перетаскивания в обзоре.
+    // Уход из локации (в главу, без родителя или в другую локацию) уносит
+    // порталы сцены: цели остались в старой локации. Позиция внутри той же
+    // локации порталы сохраняет.
     const nextScene: SceneRecord = staysInSameLocation
       ? existing
-      : sceneWithParent(
-          existing,
-          now,
-          parsedTarget.kind === 'chapter'
-            ? { chapterId: parsedTarget.chapterId }
-            : parsedTarget.kind === 'location'
-              ? { locationId: parsedTarget.locationId }
-              : {},
+      : withoutPortals(
+          sceneWithParent(
+            existing,
+            now,
+            parsedTarget.kind === 'chapter'
+              ? { chapterId: parsedTarget.chapterId }
+              : parsedTarget.kind === 'location'
+                ? { locationId: parsedTarget.locationId }
+                : {},
+          ),
         );
-    const nextScenes = staysInSameLocation
+    const movedScenes = staysInSameLocation
       ? scenes
       : scenes.map((scene) => (scene.id === sceneId ? nextScene : scene));
+    // Входящие порталы на перемещённую сцену из соседей по старой локации
+    // снимаются той же операцией: иначе сохранённая раскладка стала бы
+    // битой (`portal_target_mismatch`/`portal_target_unknown`).
+    const cleaned = staysInSameLocation
+      ? { scenes: movedScenes, writes: [] as SceneWrite[] }
+      : stripIncomingPortals(movedScenes, sceneId, now);
+    const nextScenes = cleaned.scenes;
     const nextLocations = staysInSameLocation
       ? movePlacementInLocation(
           current.locations,
@@ -665,7 +688,7 @@ export async function placeScene(
     assertCandidateLayout(current.chapters, nextLocations, nextScenes);
     const writes: SceneWrite[] = staysInSameLocation
       ? []
-      : [{ previous: existing, next: nextScene }];
+      : [{ previous: existing, next: nextScene }, ...cleaned.writes];
     const updated = await commitLayoutChange(
       current.id,
       writes,

@@ -768,7 +768,7 @@ put HTML into a reverse-proxy `proxy_cache`; caching `/_next/static` is fine.
 ## Upgrades
 
 The runtime reads only the current data baseline versions: profile 9, sheets
-4/11/9/5, scene 4 and party 3 ([ADR 0013](adr/0013-data-baseline.md)). Older
+4/11/9/5, scene 5 and party 3 ([ADR 0013](adr/0013-data-baseline.md)). Older
 files are not migrated on read or at startup: the startup preflight refuses to
 start and points to the offline upgrade. A newer version of a file is also
 refused and left untouched for a newer build. The full details of what the
@@ -829,7 +829,7 @@ convert data, and the new build will refuse to start on a 0.48 directory.
 
 ### Upgrading 0.51 → 0.52 (LOCATIONS)
 
-The 0.52 baseline is scene 4 / party 3 / export 5.1: the upgrade turns every
+The 0.52 baseline was scene 4 / party 3 / export 5.1: the upgrade turns every
 scene `folder` into a chapter, removes `folder`, adds `chapters`/`locations` to
 `party.json` and rewrites the export format. The 0.51 build cannot read the
 converted data, so treat this as a one-way baseline change.
@@ -841,21 +841,24 @@ converted data, so treat this as a one-way baseline change.
    node ops/data-upgrade.mjs --dry-run
    node ops/data-upgrade.mjs --apply
    ```
-   The script accepts 0.51 (scene 3 / party 2) and 0.48 (scene 1/2 / party 1)
-   data, chains them to scene 4 / party 3, writes `party.json` before its
-   scenes and creates a `.bak`/tar backup. A retry after a partial write
-   matches folders to the existing chapters; a missing or ambiguous chapter
-   stops the run. The 0.51 export format 5.0 is still importable by 0.52:
-   `folder` becomes chapters and a file without hierarchy yields empty
-   chapters/locations; new exports are 5.1.
+   The script accepts 0.51 (scene 3 / party 2), 0.52 (scene 4 / party 3) and 0.48
+   (scene 1/2 / party 1) data, chains them to scene 5 / party 3, writes
+   `party.json` before its scenes and creates a `.bak`/tar backup. A retry after
+   a partial write matches folders to the existing chapters; a missing or
+   ambiguous chapter stops the run. A 0.52 directory (scene 4) is converted by
+   the 4 → 5 scene step with the party untouched; a v5 scene is a no-op and its
+   portals are checked against the table. The 0.51 export format 5.0 is still
+   importable: `folder` becomes chapters and a file without hierarchy yields
+   empty chapters/locations; new exports are 5.2 and carry scene portals.
 3. Start the 0.52 build and check `/api/version`, `/api/health` and the logs.
-   The preflight does not migrate; it refuses to start on scene 3 / party 2
+   The preflight does not migrate; it refuses to start on scene 5 / party 3
    files and prints both upgrade commands.
 
 ### Rollback
 
-After the baseline conversion the old 0.51 (or earlier) binary cannot read the
-new data directory. To roll back, stop the 0.52 server, restore the data
+After the baseline conversion the old 0.51/0.52 (or earlier) binary cannot
+read the new data directory: a 0.52 build refuses scene v5 files and a 0.51
+build refuses scene 4/5. To roll back, stop the new server, restore the data
 directory from the operator backup taken in step 2 (or from the script's tar
 backup), and start the previous binary. A binary downgrade alone is not enough.
 

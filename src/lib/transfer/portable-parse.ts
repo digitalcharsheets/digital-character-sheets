@@ -11,6 +11,7 @@ import type {
   PortableChapter,
   PortableDoc,
   PortableLocation,
+  PortablePortal,
   PortableScene,
   PortableSceneToken,
   PortableSession,
@@ -40,7 +41,7 @@ import {
 
 /**
  * ─── LANDMARK: PORTABLE PARSE ───────────────────────────────────────────────
- * Разбор и проверка переносимого стола (`dcs-export` 5.1). Вынесено из
+ * Разбор и проверка переносимого стола (`dcs-export` 5.2). Вынесено из
  * `portable-table.ts`: там осталась форма и сборка, здесь — allowlist-чтение
  * файла, сцены и сборка канонического результата. Чтение полей — в
  * `portable-parse-fields.ts`, главы/локации/расстановка — в
@@ -52,6 +53,9 @@ import {
  * появления) становится главой, а сцена получает `chapterRef`; `folder` в
  * результат не попадает. Если структура в файле уже есть, `folder` — лишнее
  * поле и даёт warning `folder_ignored`, а не тихую потерю.
+ *
+ * Порталы 5.2: цель — индекс в `scenes` в границах, не сама сцена и сцена
+ * той же локации; `id` и серверные `sc_…` в файле не хранятся.
  *
  * Здесь проверяется форма и ссылки; непересечение, общую сетку/фон и
  * ограничения сервиса окончательно проверяет `createPartyScene`/`placeScene`
@@ -78,6 +82,16 @@ const TABLE_KEYS = new Set([
 
 interface ParsedSceneEntry extends LayoutSceneEntry {
   scene: PortableScene;
+}
+
+/** Координата портала: число >= 0 с точным шагом 0.5; верхнюю границу сетки сверит сервис. */
+function isPortalCoordinate(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isFinite(value) &&
+    value >= 0 &&
+    Number.isInteger(value * 2)
+  );
 }
 
 /**
@@ -134,6 +148,62 @@ function parseScene(
       errors,
     );
   }
+  // Порталы 5.2: форма и координаты; ссылки на индексы сцен (границы, та же
+  // локация, не сама сцена) проверяются в `parsePortableTable`, когда известны
+  // все сцены и расстановка.
+  let portals: PortablePortal[] | undefined;
+  if (raw.portals !== undefined) {
+    if (!Array.isArray(raw.portals)) {
+      errors.push(`${label}.portals: ожидался массив.`);
+    } else if (raw.portals.length > SCENE_LIMITS.portalsPerScene) {
+      errors.push(
+        `${label}.portals: больше ${SCENE_LIMITS.portalsPerScene} переходов.`,
+      );
+    } else {
+      portals = [];
+      raw.portals.forEach((rawPortal, portalIndex) => {
+        const at = `${label}.portals[${portalIndex}]`;
+        if (!isRecord(rawPortal)) {
+          errors.push(`${at}: ожидался объект.`);
+          return;
+        }
+        const portalStarted = errors.length;
+        const targetSceneIndex = rawPortal.targetSceneIndex;
+        if (
+          typeof targetSceneIndex !== 'number' ||
+          !Number.isInteger(targetSceneIndex) ||
+          targetSceneIndex < 0
+        ) {
+          errors.push(
+            `${at}.targetSceneIndex: ожидался неотрицательный индекс сцены.`,
+          );
+        }
+        if (!isPortalCoordinate(rawPortal.x)) {
+          errors.push(`${at}.x: ожидалось число >= 0 с шагом 0.5.`);
+        }
+        if (!isPortalCoordinate(rawPortal.y)) {
+          errors.push(`${at}.y: ожидалось число >= 0 с шагом 0.5.`);
+        }
+        let portalLabel: string | undefined;
+        if (rawPortal.label !== undefined) {
+          portalLabel = readText(
+            rawPortal.label,
+            `${at}.label`,
+            SCENE_LIMITS.labelChars,
+            errors,
+            { required: true },
+          );
+        }
+        if (errors.length > portalStarted) return;
+        portals!.push({
+          targetSceneIndex: targetSceneIndex as number,
+          x: rawPortal.x as number,
+          y: rawPortal.y as number,
+          ...(portalLabel === undefined ? {} : { label: portalLabel }),
+        });
+      });
+    }
+  }
   if (errors.length > started) return null;
 
   const tokens = (raw.tokens as unknown[]).flatMap((token) => {
@@ -153,6 +223,7 @@ function parseScene(
     primitives: raw.primitives as ScenePrimitive[],
     tokens,
     visibleToPlayers: raw.visibleToPlayers === true,
+    ...(portals === undefined || portals.length === 0 ? {} : { portals }),
     ...(raw.initiative === undefined
       ? {}
       : { initiative: raw.initiative as SceneInitiative }),
@@ -329,7 +400,7 @@ export function parsePortableTable(
       finalChapters.push(...resolveLegacyChapters(entries, label, errors));
     }
   }
-  validateLayoutRefs({
+  const placedBySceneIndex = validateLayoutRefs({
     entries: entries ?? [],
     locations,
     chapterRefs: new Set(finalChapters.map((chapter) => chapter.ref)),
@@ -337,6 +408,45 @@ export function parsePortableTable(
     label,
     errors,
   });
+
+  // Порталы 5.2: цель в границах, не сама сцена и сцена той же локации.
+  // Проверяем после расстановки: только она знает, к какой локации относится
+  // сцена. Битые ссылки — ошибка файла, а не тихая потеря перехода.
+  if (entries) {
+    entries.forEach((entry, sceneIndex) => {
+      const portals = entry.scene.portals;
+      if (!portals || portals.length === 0) return;
+      const at = `${label}.scenes[${sceneIndex}].portals`;
+      const sourceLocation = placedBySceneIndex.get(sceneIndex);
+      if (sourceLocation === undefined) {
+        errors.push(
+          `${at}: переходы допустимы только у сцены в локации (сцена #${sceneIndex + 1} не размещена).`,
+        );
+        return;
+      }
+      portals.forEach((portal, portalIndex) => {
+        const pAt = `${at}[${portalIndex}]`;
+        if (portal.targetSceneIndex >= entries.length) {
+          errors.push(
+            `${pAt}.targetSceneIndex: сцена #${portal.targetSceneIndex + 1} вне диапазона (сцен: ${entries.length}).`,
+          );
+          return;
+        }
+        if (portal.targetSceneIndex === sceneIndex) {
+          errors.push(
+            `${pAt}.targetSceneIndex: цель не может быть самой сценой.`,
+          );
+          return;
+        }
+        const targetLocation = placedBySceneIndex.get(portal.targetSceneIndex);
+        if (targetLocation !== sourceLocation) {
+          errors.push(
+            `${pAt}.targetSceneIndex: цель должна быть сценой той же локации «${sourceLocation}».`,
+          );
+        }
+      });
+    });
+  }
 
   let activeSceneIndex: number | undefined;
   if (raw.activeSceneIndex !== undefined) {

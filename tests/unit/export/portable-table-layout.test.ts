@@ -1,5 +1,5 @@
 /**
- * Portable 5.1: разбор глав, локаций и расстановки. `folder` legacy 5.0
+ * Portable 5.2: разбор глав, локаций, расстановки и порталов. `folder` legacy 5.0
  * превращается в главы без потерь; структурированный файл с `folder` даёт
  * warning; битые ссылки, дубли и конфликт родителей отклоняются.
  */
@@ -13,7 +13,7 @@ import {
   makeLayoutScene as scene,
 } from '@tests/support/portable-layout-fixtures';
 
-describe('parsePortableTable: структура 5.1', () => {
+describe('parsePortableTable: структура 5.2', () => {
   it('принимает главы, локации и расстановку как есть', () => {
     const parsed = parsePortableTable(baseTable());
     expect(parsed.ok).toBe(true);

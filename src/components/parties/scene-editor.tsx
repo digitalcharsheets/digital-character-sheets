@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useSearchParams } from 'next/navigation';
 
 import { SceneCanvas } from '@/components/scene/scene-canvas';
 import { clearSceneDraft } from '@/components/scene/scene-draft-storage';
@@ -124,6 +125,25 @@ export function SceneEditor({
   });
   const [focusLocationId, setFocusLocationId] = useState<string | null>(null);
 
+  // Глубокий вход в редактор: `?tab=scenes&scene=<id>` открывает нужную сцену
+  // (например, из экрана ведения). Адрес чистим сразу после открытия, чтобы
+  // закрытие редактора и F5 не открывали его заново; неизвестный id просто
+  // отбрасываем — список уже загружен.
+  const searchParams = useSearchParams();
+  const requestedSceneId = searchParams.get('scene');
+  const handledSceneRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!requestedSceneId || list === null) return;
+    if (handledSceneRef.current === requestedSceneId) return;
+    handledSceneRef.current = requestedSceneId;
+    const url = new URL(window.location.href);
+    url.searchParams.delete('scene');
+    window.history.replaceState(window.history.state, '', url);
+    if (list.scenes.some((item) => item.id === requestedSceneId)) {
+      openEditor(requestedSceneId);
+    }
+  }, [list, openEditor, requestedSceneId]);
+
   if (listError) {
     return (
       <Alert variant="destructive">
@@ -244,6 +264,22 @@ export function SceneEditor({
       locationName={createLocationName}
     />
   );
+
+  // Переходы: маркеры на карте подписываются названием цели (если у портала
+  // нет своей подписи), а секция «Переходы» предлагает только сцены той же
+  // локации. Карта получает все сцены стола, чтобы не терять подпись даже у
+  // цели, которой уже нет в списке.
+  const portalTargetNames = Object.fromEntries(
+    list.scenes.map((item) => [item.id, item.name]),
+  );
+  const portalTargets = scene?.locationId
+    ? list.scenes
+        .filter(
+          (item) =>
+            item.locationId === scene.locationId && item.id !== scene.id,
+        )
+        .map((item) => ({ id: item.id, name: item.name }))
+    : [];
 
   if (editorOpen) {
     if (typeof document === 'undefined') return null;
@@ -373,6 +409,7 @@ export function SceneEditor({
                   onOpenPanel={openPanel}
                   onClearSelection={() => setSelection(null)}
                   onFitView={() => applyView(SCENE_VIEW_DEFAULT)}
+                  portalTargetNames={portalTargetNames}
                 />
               )}
             </div>
@@ -499,6 +536,7 @@ export function SceneEditor({
                   locationName={
                     scene.locationId ? (locationOfScene?.name ?? '') : undefined
                   }
+                  portalTargets={portalTargets}
                   onSave={() => void saveController.saveNow()}
                   onSceneChange={mutate}
                   onDeleteSelection={deleteSelection}
