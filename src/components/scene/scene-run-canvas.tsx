@@ -21,16 +21,17 @@ import type {
 } from '@/components/scene/scene-editor-types';
 import { ScenePortalMarkers } from '@/components/scene/scene-portal-markers';
 import { SceneSvg } from '@/components/scene/scene-svg';
+import { sameSceneContent } from '@/components/scene/scene-token-drag';
+import { useTokenStackGesture } from '@/components/scene/scene-token-stack';
 import {
-  pressToken,
-  sameSceneContent,
-} from '@/components/scene/scene-token-drag';
+  useOcclusionMode,
+  type OcclusionMode,
+} from '@/components/scene/use-occlusion-mode';
 import { useTranslation } from '@/context/language-context';
 import {
   clampScenePoint,
   moveToken,
   SCENE_PALETTE,
-  tokenAtPoint,
   tokenIdsOf,
   toRenderModelFromRecord,
   translateSelectionInGrid,
@@ -62,6 +63,8 @@ export interface SceneRunCanvasProps {
   onSelect: (selection: SceneSelection) => void;
   onViewChange: (view: SceneView) => void;
   memberColors?: Record<string, string>;
+  /** Режим перекрытий устройства; без пропа читается общий localStorage. */
+  occlusionMode?: OcclusionMode;
   /** id сцены → название для подписи перехода без собственного label. */
   portalTargetNames?: Record<string, string>;
   onPortalActivate?: (portal: ScenePortal) => void;
@@ -99,6 +102,7 @@ export function SceneRunCanvas({
   onSelect,
   onViewChange,
   memberColors,
+  occlusionMode: explicitOcclusionMode,
   portalTargetNames,
   onPortalActivate,
 }: SceneRunCanvasProps) {
@@ -107,6 +111,17 @@ export function SceneRunCanvas({
   const [drag, setDrag] = useState<RunDrag | null>(null);
   const [previewScene, setPreviewScene] = useState<SceneRecord | null>(null);
   const spacePressed = useSpacePan(!readOnly);
+  const { mode: localOcclusionMode } = useOcclusionMode();
+  const occlusionMode = explicitOcclusionMode ?? localOcclusionMode;
+  // Hover верхнего токена и перебор стопки на чистом клике; drag тянет
+  // выбранный токен, если он в стопке, и не перебирает её.
+  const stack = useTokenStackGesture({
+    scene,
+    selection,
+    onSelect,
+    setDrag,
+    setPreviewScene,
+  });
 
   const metrics = useCallback(
     () => canvasMetrics(containerRef.current, scene.grid),
@@ -143,6 +158,7 @@ export function SceneRunCanvas({
     if ((event.target as HTMLElement).closest('button, [data-portal-marker]')) {
       return;
     }
+    stack.beginGesture();
     if (event.button === 1 || (event.button === 0 && spacePressed)) {
       setDrag(beginPan(event, view));
       return;
@@ -150,21 +166,7 @@ export function SceneRunCanvas({
     const point = pointFromEvent(event);
     if (!point) return;
     const snapped = clampScenePoint(point, scene.grid);
-    const token = tokenAtPoint(scene, point);
-
-    if (token) {
-      pressToken({
-        event,
-        scene,
-        selection,
-        token,
-        snapped,
-        onSelect,
-        setDrag,
-        setPreviewScene,
-      });
-      return;
-    }
+    if (stack.pressAt(event, point, snapped)) return;
 
     // Пустое место: снимаем выделение и панорамируем карту тем же жестом.
     // На планшете это основной способ подвинуть поле без средней кнопки.
@@ -180,7 +182,12 @@ export function SceneRunCanvas({
   };
 
   const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (!drag) return;
+    if (!drag) {
+      // Hover — только когда нет жеста: во время drag/pan подсветка не нужна,
+      // а read-only канвас не должен реагировать на наведение.
+      if (!readOnly) stack.hoverAt(pointFromEvent(event));
+      return;
+    }
     if (drag.kind === 'pan') {
       onViewChange(
         clampPan(
@@ -198,6 +205,7 @@ export function SceneRunCanvas({
     const point = pointFromEvent(event);
     if (!point) return;
     const target = clampScenePoint(point, scene.grid);
+    stack.noteMove(target);
     if (drag.kind === 'token') {
       // Тянем токен за точку захвата, а не за левый верхний угол: иначе
       // токен «прыгает» под курсор при первом же движении.
@@ -222,14 +230,18 @@ export function SceneRunCanvas({
   const finishDrag = () => {
     if (!drag) return;
     if (drag.kind === 'pan') {
+      stack.cancelClick();
       setDrag(null);
       return;
     }
     const next = previewScene;
+    const moved = Boolean(
+      next && next !== drag.preview && !sameSceneContent(drag.preview, next),
+    );
     setDrag(null);
     setPreviewScene(null);
-    if (next && next !== drag.preview && !sameSceneContent(drag.preview, next))
-      onChange(next);
+    if (moved && next) onChange(next);
+    else if (!moved) stack.finish(false);
   };
 
   const rendered = previewScene ?? scene;
@@ -244,6 +256,7 @@ export function SceneRunCanvas({
       ref={containerRef}
       data-testid="scene-canvas"
       data-run-mode="true"
+      data-occlusion-mode={occlusionMode}
       role="application"
       aria-label={`${t('scenes.runMap')}: ${scene.name}`}
       style={{
@@ -263,8 +276,13 @@ export function SceneRunCanvas({
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={finishDrag}
-      onPointerCancel={finishDrag}
+      onPointerCancel={() => {
+        stack.cancelClick();
+        finishDrag();
+      }}
       onPointerLeave={(event) => {
+        stack.cancelClick();
+        stack.clearHover();
         if (event.buttons === 0) finishDrag();
       }}
       onAuxClick={(event) => event.preventDefault()}
@@ -283,6 +301,8 @@ export function SceneRunCanvas({
           scene={renderScene}
           selectedTokenIds={selectedTokenIds}
           turnTokenId={rendered.initiative?.turnTokenId ?? null}
+          hoveredTokenId={stack.hoveredTokenId}
+          occlusionMode={occlusionMode}
         />
       </div>
       {overlayMetrics ? (

@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { PlayerSceneView } from '@/components/parties/player-scene-view';
+import { OCCLUSION_STORAGE_KEY } from '@/components/scene/use-occlusion-mode';
 import type { DisplaySceneView } from '@/lib/parties/shared';
 import type { SceneRecord, SceneRenderModel } from '@/lib/scene';
 
@@ -103,15 +104,21 @@ vi.mock('@/components/scene/scene-viewer', async () => {
     SceneViewer: ({
       scene,
       renderModel,
+      occlusionMode,
     }: {
       scene: SceneRecord;
       renderModel?: SceneRenderModel;
+      occlusionMode?: string;
     }) => {
       const token = renderModel?.tokens[0];
       const extra = Object.keys(scene.tokens[0]).sort().join(',');
       return h(
         'div',
-        { 'data-testid': 'viewer-mock', 'data-scene-id': scene.id },
+        {
+          'data-testid': 'viewer-mock',
+          'data-scene-id': scene.id,
+          'data-occlusion-mode': occlusionMode ?? '',
+        },
         h('span', { 'data-testid': 'viewer-color' }, token?.presentation.color),
         h(
           'span',
@@ -128,7 +135,10 @@ vi.mock('@/components/scene/scene-viewer', async () => {
 
 const VIEW = viewerView as DisplaySceneView;
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  window.localStorage.clear();
+});
 
 /**
  * ─── LANDMARK: PLAYER SCENE VIEWER ────────────────────────────────────────
@@ -151,6 +161,20 @@ describe('PlayerSceneView: просмотрщик игрока', () => {
     expect(screen.getByTestId('viewer-token-keys').textContent).toBe(
       'id,kind,label,memberId,showHp,size,visible,x,y',
     );
+    // По умолчанию игрок получает тактический режим устройства.
+    expect(
+      screen.getByTestId('viewer-mock').getAttribute('data-occlusion-mode'),
+    ).toBe('tactical');
     expect(VIEW.tokens[0].vitals).toBeDefined();
+  });
+
+  it('читает общий локальный режим устройства и передаёт его в просмотрщик', () => {
+    window.localStorage.setItem(OCCLUSION_STORAGE_KEY, 'cinematic');
+    render(createElement(PlayerSceneView, { partyId: 'p_TEST' }));
+    fireEvent.click(screen.getByTestId('open-scene'));
+
+    expect(
+      screen.getByTestId('viewer-mock').getAttribute('data-occlusion-mode'),
+    ).toBe('cinematic');
   });
 });

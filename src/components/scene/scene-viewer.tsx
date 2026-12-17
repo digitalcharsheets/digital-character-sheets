@@ -12,6 +12,10 @@ import {
   SCENE_ZOOM_MIN,
   type SceneView,
 } from '@/components/scene/scene-editor-types';
+import {
+  useOcclusionMode,
+  type OcclusionMode,
+} from '@/components/scene/use-occlusion-mode';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/context/language-context';
 import type {
@@ -35,6 +39,7 @@ export function SceneViewer({
   scene,
   memberColors,
   renderModel,
+  occlusionMode: explicitOcclusionMode,
   onClose,
   onEdit,
 }: {
@@ -46,11 +51,15 @@ export function SceneViewer({
    * его карта собирается из записи и `memberColors`.
    */
   renderModel?: SceneRenderModel;
+  /** Режим перекрытий устройства; без пропа читается общий localStorage. */
+  occlusionMode?: OcclusionMode;
   onClose: () => void;
   /** Мастеру — переход в редактор прямо из просмотра; у игрока его нет. */
   onEdit?: () => void;
 }) {
   const { t } = useTranslation();
+  const { mode: localOcclusionMode } = useOcclusionMode();
+  const occlusionMode = explicitOcclusionMode ?? localOcclusionMode;
   const [view, setView] = useState<SceneView>(SCENE_VIEW_DEFAULT);
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -109,6 +118,7 @@ export function SceneViewer({
       aria-label={t('scenes.viewerTitle', { name: scene.name })}
       className="fixed inset-0 z-50 flex flex-col"
       data-testid="scene-viewer"
+      data-occlusion-mode={occlusionMode}
       style={{ backgroundColor: VIEWER_SHELL }}
     >
       <header className="flex h-14 flex-none items-center gap-3 border-b border-white/10 px-4 text-white">
@@ -167,6 +177,7 @@ export function SceneViewer({
             onViewChange={setView}
             memberColors={memberColors}
             renderModel={renderModel}
+            occlusionMode={occlusionMode}
           />
         </div>
       </div>

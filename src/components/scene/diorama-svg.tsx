@@ -1,21 +1,26 @@
 import { memo } from 'react';
 
 import {
+  computeDioramaOcclusion,
+  DEFAULT_OCCLUSION_MODE,
   DIORAMA_CELL_PX,
   dioramaGridPath,
   dioramaHpArcPath,
-  dioramaLabels,
+  dioramaLabelLayout,
   dioramaObjects,
   dioramaPrimitivePoints,
   dioramaViewBox,
   isoProject,
+  OCCLUSION,
   SCENE_PALETTE,
   surfaceStyle,
+  viewBoxToFrame,
   type DioramaObject,
   type DioramaPoint,
   type DioramaTokenObject,
   type DioramaWallFaceKind,
   type DioramaWallObject,
+  type OcclusionMode,
   type ScenePrimitive,
   type SceneRenderModel,
   type SceneShapePrimitive,
@@ -28,8 +33,12 @@ import { cn } from '@/lib/utils';
  * wall-форм, токены-стендики с HP/ход-кольцами и подписи поверх геометрии.
  * Компонент чистый и получает только `SceneRenderModel` из allowlist-вида
  * (скрытые токены отфильтрованы сервером и дополнительно не рисуются).
- * `SceneSvg` редактора и галереи остаётся нетронутым; карта — контент, цвета
- * из `SCENE_PALETTE`.
+ *
+ * Перекрытия (D68): в tactical стены, закрывающие карточку токена, срезаются,
+ * а токен получает полупрозрачного призрака поверх объектов; в cinematic
+ * авто-логика выключена и работает только фокус (выбранный/под курсором
+ * токен): его стены почти исчезают, он поднимается наверх, а передние
+ * перекрывающие токены тускнеют. Карта — контент, цвета из `SCENE_PALETTE`.
  */
 
 const CELL = DIORAMA_CELL_PX;
@@ -39,10 +48,16 @@ const HP_COLORS = {
   low: SCENE_PALETTE.hpLow,
 } as const;
 
-interface DioramaSvgProps {
+export interface DioramaSvgProps {
   scene: SceneRenderModel;
   /** Токен, чей сейчас ход: золотое кольцо на базе. */
   turnTokenId?: string | null;
+  /** Под курсором (редактор/GM-RUN): поднимается наверх как focused. */
+  hoveredTokenId?: string | null;
+  /** Выбранные токены: focused-токены поднимаются и срезают стены. */
+  focusTokenIds?: readonly string[];
+  /** tactical — авто-cutaway/призраки; cinematic — только focused-логика. */
+  occlusionMode?: OcclusionMode;
   className?: string;
 }
 
@@ -150,13 +165,23 @@ function GroundPrimitive({ primitive }: { primitive: SceneShapePrimitive }) {
   );
 }
 
-function WallObject({ wall }: { wall: DioramaWallObject }) {
+function WallObject({
+  wall,
+  cutaway,
+  opacity,
+}: {
+  wall: DioramaWallObject;
+  cutaway: 'auto' | 'focus' | null;
+  opacity: number;
+}) {
   return (
     <g
       data-testid="diorama-wall"
       data-wall-id={wall.id}
+      data-cutaway={cutaway ? 'true' : undefined}
+      data-cutaway-kind={cutaway ?? undefined}
       data-object-kind="wall"
-      opacity={wall.opacity}
+      opacity={round(opacity)}
     >
       {wall.faces.map((face, index) => (
         <polygon
@@ -170,29 +195,54 @@ function WallObject({ wall }: { wall: DioramaWallObject }) {
   );
 }
 
+/**
+ * Стендик токена. `variant="ghost"` — призрак перекрытого токена: те же
+ * база/карточка/инициалы/HP/ход, но свои testid (`diorama-ghost-*`) и без
+ * `data-token-id`, чтобы не ломать подсчёты обычных токенов и не плодить
+ * дубли id.
+ */
 function TokenStandee({
   object,
   active,
+  variant,
+  focused = false,
+  dimmed = false,
+  occludedReason,
+  opacity,
 }: {
   object: DioramaTokenObject;
   active: boolean;
+  variant: 'token' | 'ghost';
+  focused?: boolean;
+  dimmed?: boolean;
+  occludedReason?: 'wall' | 'token' | 'wall+token' | null;
+  opacity: number;
 }) {
   const { token, geometry } = object;
   const { base, hp, turn, card, initials } = geometry;
   const hpValue = token.presentation.hp;
   const hit = Boolean(token.showHp && hpValue);
   const ratio = hit ? Math.max(0, Math.min(1, hpValue!.ratio)) : 0;
+  const testId = (suffix: string) =>
+    `${variant === 'ghost' ? 'diorama-ghost' : 'diorama-token'}-${suffix}`;
+  const ghost = variant === 'ghost';
 
   return (
     <g
-      data-testid="diorama-token"
-      data-token-id={token.id}
+      data-testid={ghost ? 'diorama-token-ghost' : 'diorama-token'}
+      data-token-id={ghost ? undefined : token.id}
+      data-token-label={ghost ? undefined : token.label}
+      data-ghost-token-id={ghost ? token.id : undefined}
+      data-ghost-reason={ghost ? (occludedReason ?? 'wall') : undefined}
       data-token-kind={token.kind}
       data-token-active={active ? 'true' : 'false'}
-      opacity={token.opacity ?? 1}
+      data-focused={focused ? 'true' : undefined}
+      data-dimmed={dimmed ? 'true' : undefined}
+      data-occluded={ghost ? undefined : (occludedReason ?? undefined)}
+      opacity={round(opacity)}
     >
       <ellipse
-        data-testid="diorama-token-base"
+        data-testid={testId('base')}
         cx={round(base.cx)}
         cy={round(base.cy)}
         rx={round(base.rx)}
@@ -202,11 +252,11 @@ function TokenStandee({
         strokeWidth={round(base.strokeWidth)}
       />
       {hit ? (
-        <g data-testid="diorama-token-hp-ring">
+        <g data-testid={testId('hp-ring')}>
           {/* Трек виден на тёмной базе/карте; прогресс — явная дуга от
               верхней точки по часовой стрелке, а не pathLength у эллипса. */}
           <ellipse
-            data-testid="diorama-token-hp-track"
+            data-testid={testId('hp-track')}
             cx={round(hp.cx)}
             cy={round(hp.cy)}
             rx={round(hp.rx)}
@@ -218,7 +268,7 @@ function TokenStandee({
           />
           {ratio >= 0.999 ? (
             <ellipse
-              data-testid="diorama-token-hp-arc"
+              data-testid={testId('hp-arc')}
               cx={round(hp.cx)}
               cy={round(hp.cy)}
               rx={round(hp.rx)}
@@ -229,7 +279,7 @@ function TokenStandee({
             />
           ) : ratio > 0 ? (
             <path
-              data-testid="diorama-token-hp-arc"
+              data-testid={testId('hp-arc')}
               d={dioramaHpArcPath(hp, ratio)}
               fill="none"
               stroke={HP_COLORS[hpValue!.tone]}
@@ -241,7 +291,7 @@ function TokenStandee({
       ) : null}
       {active ? (
         <ellipse
-          data-testid="diorama-token-turn-ring"
+          data-testid={testId('turn-ring')}
           cx={round(turn.cx)}
           cy={round(turn.cy)}
           rx={round(turn.rx)}
@@ -252,7 +302,7 @@ function TokenStandee({
         />
       ) : null}
       <rect
-        data-testid="diorama-token-card"
+        data-testid={testId('card')}
         x={round(card.x)}
         y={round(card.y)}
         width={round(card.width)}
@@ -280,22 +330,95 @@ function TokenStandee({
 function SceneObject({
   object,
   turnTokenId,
+  occlusion,
 }: {
   object: DioramaObject;
   turnTokenId: string | null | undefined;
+  occlusion: ReturnType<typeof computeDioramaOcclusion>;
 }) {
-  if (object.kind === 'wall') return <WallObject wall={object} />;
+  if (object.kind === 'wall') {
+    const wall = occlusion.walls[object.id];
+    return (
+      <WallObject
+        wall={object}
+        cutaway={wall?.cutaway ?? null}
+        opacity={wall?.opacity ?? object.opacity}
+      />
+    );
+  }
+  const state = occlusion.tokens[object.id];
+  const baseOpacity = object.token.opacity ?? 1;
   return (
     <TokenStandee
       object={object}
       active={Boolean(turnTokenId && object.id === turnTokenId)}
+      variant="token"
+      dimmed={state?.dimmed ?? false}
+      occludedReason={state?.ghost ? state.reason : null}
+      opacity={state?.dimmed ? baseOpacity * OCCLUSION.dimOpacity : baseOpacity}
     />
+  );
+}
+
+function SceneLabel({
+  label,
+}: {
+  label: ReturnType<typeof dioramaLabelLayout>[number];
+}) {
+  if (label.kind === 'token') {
+    return (
+      <text
+        data-testid="diorama-token-label"
+        data-token-label-for={label.tokenId}
+        data-label-moved={label.moved ? 'true' : undefined}
+        x={round(label.x)}
+        y={round(label.y)}
+        fontSize={round(label.fontSize)}
+        fontWeight={label.fontWeight}
+        fill={label.fill}
+        stroke={SCENE_PALETTE.tokenLabelHalo}
+        strokeWidth={round(CELL * 0.06)}
+        paintOrder="stroke"
+        textAnchor="middle"
+        // Подпись лежит в отдельном верхнем слое, а не в группе стендика:
+        // без явной opacity полупрозрачный токен терял бы прозрачность
+        // подписи, в отличие от плоской карты. При единице атрибут не
+        // выводим, чтобы не менять разметку обычных токенов.
+        opacity={label.opacity}
+      >
+        {label.text}
+      </text>
+    );
+  }
+  return (
+    <text
+      data-label-kind={label.kind}
+      data-label-moved={label.moved ? 'true' : undefined}
+      x={round(label.x)}
+      y={round(label.y)}
+      fontSize={round(label.fontSize)}
+      fontWeight={label.fontWeight}
+      letterSpacing={
+        label.letterSpacing === undefined
+          ? undefined
+          : round(label.letterSpacing)
+      }
+      fill={label.fill}
+      opacity={label.opacity}
+      textAnchor="middle"
+      dominantBaseline="middle"
+    >
+      {label.text}
+    </text>
   );
 }
 
 function DioramaSvgComponent({
   scene,
   turnTokenId,
+  hoveredTokenId,
+  focusTokenIds,
+  occlusionMode = DEFAULT_OCCLUSION_MODE,
   className,
 }: DioramaSvgProps) {
   const isPaper = scene.background === 'paper';
@@ -306,11 +429,34 @@ function DioramaSvgComponent({
         ? SCENE_PALETTE.paperBase
         : SCENE_PALETTE.mapBase;
   const gridColor = isPaper ? SCENE_PALETTE.gridOnPaper : SCENE_PALETTE.grid;
-  const labels = dioramaLabels(scene);
+  const viewBox = dioramaViewBox(scene);
+  // `dioramaObjects` вызывается ровно один раз за рендер: по нему видно факт
+  // пересборки проекции в тесте мемоизации, а `dioramaViewBox` внутри зовёт
+  // локальную (не замоканную) копию.
   const objects = dioramaObjects(scene);
-  const tokenLabels = objects.filter(
-    (object): object is DioramaTokenObject => object.kind === 'token',
+  const occlusion = computeDioramaOcclusion(objects, {
+    focusTokenIds,
+    hoveredTokenId,
+    mode: occlusionMode,
+  });
+  const labels = dioramaLabelLayout(scene, objects, {
+    focusedTokenIds: occlusion.focusedTokenIds,
+    frame: viewBoxToFrame(viewBox),
+  });
+  const tokenObjects = new Map<string, DioramaTokenObject>();
+  for (const object of objects) {
+    if (object.kind === 'token') tokenObjects.set(object.id, object);
+  }
+  const focusedSet = new Set(occlusion.focusedTokenIds);
+  const standingObjects = objects.filter(
+    (object) => !(object.kind === 'token' && focusedSet.has(object.id)),
   );
+  const ghostObjects = occlusion.ghostedTokenIds
+    .map((id) => tokenObjects.get(id))
+    .filter((object): object is DioramaTokenObject => object !== undefined);
+  const focusedObjects = occlusion.raisedTokenIds
+    .map((id) => tokenObjects.get(id))
+    .filter((object): object is DioramaTokenObject => object !== undefined);
   const mapCorners = [
     isoProject(0, 0),
     isoProject(scene.grid.cols, 0),
@@ -320,13 +466,19 @@ function DioramaSvgComponent({
 
   return (
     <svg
-      viewBox={dioramaViewBox(scene)}
+      viewBox={viewBox}
       preserveAspectRatio="xMidYMid meet"
       role="img"
       aria-label={scene.name}
       data-testid="diorama-svg"
       data-view="diorama"
       data-scene-id={scene.id}
+      data-occlusion-mode={occlusion.mode}
+      data-focused-token-ids={
+        occlusion.focusedTokenIds.length > 0
+          ? occlusion.focusedTokenIds.join(',')
+          : undefined
+      }
       className={cn(
         'pointer-events-none block h-full w-full select-none',
         className,
@@ -353,58 +505,66 @@ function DioramaSvgComponent({
         ))}
       </g>
       <g data-layer="objects">
-        {objects.map((object) => (
+        {standingObjects.map((object) => (
           <SceneObject
             key={`${object.kind}-${object.id}`}
             object={object}
             turnTokenId={turnTokenId}
+            occlusion={occlusion}
+          />
+        ))}
+      </g>
+      <g data-layer="ghosts">
+        {ghostObjects.map((object) => {
+          const state = occlusion.tokens[object.id];
+          return (
+            <TokenStandee
+              key={`ghost-${object.id}`}
+              object={object}
+              active={Boolean(turnTokenId && object.id === turnTokenId)}
+              variant="ghost"
+              occludedReason={state?.reason ?? null}
+              opacity={OCCLUSION.ghostOpacity * (object.token.opacity ?? 1)}
+            />
+          );
+        })}
+      </g>
+      <g data-layer="focused">
+        {focusedObjects.map((object) => (
+          <TokenStandee
+            key={`focused-${object.id}`}
+            object={object}
+            active={Boolean(turnTokenId && object.id === turnTokenId)}
+            variant="token"
+            focused
+            opacity={object.token.opacity ?? 1}
           />
         ))}
       </g>
       <g data-layer="labels">
+        {labels
+          .filter((label) => label.leader !== null)
+          .map((label) => (
+            <line
+              key={`leader-${label.key}`}
+              data-testid="diorama-label-leader"
+              data-leader-for={label.tokenId ?? label.key}
+              x1={round(label.leader!.x1)}
+              y1={round(label.leader!.y1)}
+              x2={round(label.leader!.x2)}
+              y2={round(label.leader!.y2)}
+              stroke={
+                label.kind === 'token'
+                  ? SCENE_PALETTE.tokenLabel
+                  : SCENE_PALETTE.zoneLabel
+              }
+              strokeOpacity={0.7}
+              strokeWidth={round(CELL * 0.05)}
+              strokeLinecap="round"
+            />
+          ))}
         {labels.map((label) => (
-          <text
-            key={label.key}
-            data-label-kind={label.kind}
-            x={round(label.x)}
-            y={round(label.y)}
-            fontSize={round(label.fontSize)}
-            fontWeight={label.fontWeight}
-            letterSpacing={
-              label.letterSpacing === undefined
-                ? undefined
-                : round(label.letterSpacing)
-            }
-            fill={label.fill}
-            opacity={label.opacity}
-            textAnchor="middle"
-            dominantBaseline="middle"
-          >
-            {label.text}
-          </text>
-        ))}
-        {tokenLabels.map((object) => (
-          <text
-            key={`token-label-${object.id}`}
-            data-testid="diorama-token-label"
-            data-token-label-for={object.id}
-            x={round(object.geometry.label.x)}
-            y={round(object.geometry.label.y)}
-            fontSize={round(object.geometry.label.fontSize)}
-            fontWeight={600}
-            fill={SCENE_PALETTE.tokenLabel}
-            stroke={SCENE_PALETTE.tokenLabelHalo}
-            strokeWidth={round(CELL * 0.06)}
-            paintOrder="stroke"
-            textAnchor="middle"
-            // Подпись лежит в отдельном верхнем слое, а не в группе стендика:
-            // без явной opacity полупрозрачный токен терял бы прозрачность
-            // подписи, в отличие от плоской карты. При единице атрибут не
-            // выводим, чтобы не менять разметку обычных токенов.
-            opacity={object.token.opacity}
-          >
-            {object.token.label}
-          </text>
+          <SceneLabel key={label.key} label={label} />
         ))}
       </g>
     </svg>

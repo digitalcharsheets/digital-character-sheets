@@ -91,6 +91,19 @@ pipeline and the scene core. No scene schema, API or export-format change.
 - **Per-scene camera memory.** The scene editor stores each scene's pan/zoom
   (`dcs:scene-view:<partyId>:<sceneId>`) and restores and clamps it after
   returning, reloading or switching tabs; the viewer keeps its own camera.
+- **Fallout-style token visibility (D68).** In the diorama, walls covering a
+  token are cut away and the token appears as a ghost above the geometry;
+  overlapping tokens sort by depth, the focused token rises and overlapping
+  front tokens dim. Flat/skew sort by footprint base, raise the focus and ghost
+  overlapped back tokens. Labels always stay visible and collide-resolve with
+  leader lines. The device-local `tactical`/`cinematic` mode is toggled on the
+  TV (`display-occlusion-toggle`) and in GM-RUN (`gm-run-occlusion-toggle`) and
+  read by the editor and player viewer; clicks cycle a token stack
+  (`Alt`+click selects the next). No schema, API or allowlist change.
+- **Occlusion fixture and visual spec.** A permanent overlay scene (a token
+  behind a wall, two overlapping tokens, labels, HP and a hidden token) and
+  `scene-occlusion` visual scenario cover the TV tactical/cinematic toggle,
+  flat overlap ghost and GM-RUN hover/cycle; baselines are captured.
 - **Richer visual fixtures.** TV, GM-run, player, editor and locations seeds
   now contain coherent rooms, walls, doors, water, hazards, decor, labels,
   tokens with HP, hidden tokens and initiative; the Flooded crypt location

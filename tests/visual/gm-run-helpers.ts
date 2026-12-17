@@ -127,9 +127,12 @@ export async function expectSceneState(
 
 /** Токен на карте (SVG-группа по подписи), а не строка списка в панели. */
 export function canvasToken(page: Page, label: string) {
+  // Подпись токена с D68 живёт в верхнем слое, а не внутри группы токена:
+  // ищем по data-token-label, а не по тексту внутри [data-token-id].
   return page
-    .locator('[data-testid="scene-canvas"] [data-token-id]')
-    .filter({ hasText: label })
+    .locator(
+      `[data-testid="scene-canvas"] [data-token-label=${JSON.stringify(label)}]`,
+    )
     .first();
 }
 

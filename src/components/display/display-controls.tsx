@@ -5,6 +5,8 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   Boxes,
   Coffee,
+  Eye,
+  EyeOff,
   Layers,
   Map,
   Maximize,
@@ -14,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useTheme } from 'next-themes';
 
+import type { OcclusionMode } from '@/components/scene/use-occlusion-mode';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/context/language-context';
@@ -35,14 +38,17 @@ const THEMES = [
  * пишет выбор в тот же `next-themes` ключ, поэтому устройство запоминает его
  * для всех страниц. Язык меняет только это устройство (`setLanguage` пишет
  * cookie), в стол ничего не сохраняется. `mounted` гасит расхождение
- * гидратации: сервер не знает выбранную тему. Переключатель вида карты
- * показывается только на ТВ-ширине и тоже живёт в localStorage устройства.
+ * гидратации: сервер не знает выбранную тему. Переключатели вида карты и
+ * рентген-режима показываются только на ТВ-ширине и тоже живут в localStorage
+ * устройства.
  */
 interface DisplayControlsProps {
   viewMode?: DisplayViewMode;
   canChooseView?: boolean;
   overridden?: boolean;
   onSelectView?: (mode: DisplayViewMode) => void;
+  occlusionMode?: OcclusionMode;
+  onToggleOcclusion?: () => void;
 }
 
 const VIEW_OPTIONS: readonly {
@@ -60,6 +66,8 @@ export function DisplayControls({
   canChooseView = false,
   overridden = false,
   onSelectView,
+  occlusionMode = 'tactical',
+  onToggleOcclusion,
 }: DisplayControlsProps = {}) {
   const { language, setLanguage, t } = useTranslation();
   const { theme, setTheme } = useTheme();
@@ -151,6 +159,33 @@ export function DisplayControls({
             </Badge>
           ) : null}
         </div>
+      ) : null}
+      {canChooseView && onToggleOcclusion ? (
+        // Рентген-режим — настройка ТВ, как и группа видов: на планшете и
+        // телефоне диорамы нет, поэтому кнопка там не нужна. Иконка и
+        // aria-pressed показывают, включён ли тактический срез (Eye) или
+        // кинематографичный режим без срезов (EyeOff).
+        <Button
+          type="button"
+          variant={occlusionMode === 'cinematic' ? 'secondary' : 'outline'}
+          size="icon-md"
+          className="shrink-0"
+          aria-pressed={occlusionMode === 'cinematic'}
+          aria-label={t('display.occlusionToggle')}
+          title={t(
+            occlusionMode === 'cinematic'
+              ? 'display.occlusionCinematicHint'
+              : 'display.occlusionTacticalHint',
+          )}
+          onClick={onToggleOcclusion}
+          data-testid="display-occlusion-toggle"
+        >
+          {occlusionMode === 'cinematic' ? (
+            <EyeOff className="h-4 w-4" aria-hidden />
+          ) : (
+            <Eye className="h-4 w-4" aria-hidden />
+          )}
+        </Button>
       ) : null}
       <Button
         type="button"

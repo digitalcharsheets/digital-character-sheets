@@ -1,6 +1,9 @@
 import { memo, useId } from 'react';
 
 import {
+  computeFlatOcclusion,
+  declutterLabels,
+  DEFAULT_OCCLUSION_MODE,
   estimateLabelWidth,
   primitiveBounds,
   SCENE_CELL_PX,
@@ -8,12 +11,17 @@ import {
   SKEW_MATRIX,
   skewViewBox,
   surfaceStyle,
+  type LabelCandidate,
+  type LabelPlacement,
+  type OcclusionMode,
   type ScenePoint,
   type ScenePrimitive,
   type SceneRenderModel,
   type SceneRenderToken,
 } from '@/lib/scene';
 import { cn } from '@/lib/utils';
+
+import { TokenGhost, TokenGlyph, tokenRadius } from './scene-token-layer';
 
 /**
  * ─── LANDMARK: SCENE SVG ──────────────────────────────────────────────────
@@ -25,17 +33,26 @@ import { cn } from '@/lib/utils';
  * может быть прямоугольником, эллипсом, полигоном или линией. Карта — контент:
  * цвета берутся из `SCENE_PALETTE`, а не из токенов темы, чтобы светлая тема
  * не превращала «тёмный камень» в белую доску.
+ *
+ * Перекрытия (D68): токены рисуются по базе (`y+size`, затем `x+size/2`, id);
+ * focused (выделение ∪ hover) поднимается наверх и тушит перекрывающих его
+ * передних; в tactical задний перекрытый токен получает призрака поверх
+ * токенов; подписи живут отдельным верхним слоем и разводятся выносками.
  */
 
 const CELL = SCENE_CELL_PX;
 
-interface SceneSvgProps {
+export interface SceneSvgProps {
   scene: SceneRenderModel;
   /** Токен, чей сейчас ход: рисуется кольцом. */
   turnTokenId?: string | null;
+  /** Токен под курсором (редактор/GM-RUN): поднимается как focused. */
+  hoveredTokenId?: string | null;
+  /** tactical — призраки перекрытых; cinematic — только focused-логика. */
+  occlusionMode?: OcclusionMode;
   /** Выбранные в редакторе примитивы: показываются пунктирной рамкой. */
   selectedPrimitiveIds?: string[];
-  /** Выбранные токены: рамка вокруг клетки токена. */
+  /** Выбранные токены: focused + рамка вокруг клетки токена. */
   selectedTokenIds?: string[];
   /** Углы масштаба выбранной фигуры (в клетках). */
   resizeHandles?: ScenePoint[];
@@ -50,12 +67,6 @@ interface SceneSvgProps {
 
 function toPoints(points: { x: number; y: number }[]): string {
   return points.map((point) => `${point.x * CELL},${point.y * CELL}`).join(' ');
-}
-
-function tokenRadius(size: number): number {
-  if (size >= 3) return CELL * 1.15;
-  if (size === 2) return CELL * 0.8;
-  return CELL * 0.4;
 }
 
 const LABEL_EDGE_PAD = CELL * 0.08;
@@ -113,79 +124,8 @@ function tokenLabelY(
   );
 }
 
-function PrimitiveLabel({
-  primitive,
-  frameWidth,
-  frameHeight,
-}: {
-  primitive: ScenePrimitive;
-  frameWidth: number;
-  frameHeight: number;
-}) {
+function ShapePrimitive({ primitive }: { primitive: ScenePrimitive }) {
   if (primitive.kind === 'label') return null;
-  if (!primitive.label) return null;
-  const bounds = primitiveBounds(primitive);
-  const x = fitLabelCenterX(
-    (bounds.x + bounds.w / 2) * CELL,
-    frameWidth,
-    primitive.label,
-    ZONE_LABEL_FONT,
-  );
-  const y = fitLabelCenterY(
-    (bounds.y + bounds.h / 2) * CELL,
-    frameHeight,
-    ZONE_LABEL_FONT,
-  );
-  return (
-    <text
-      x={x}
-      y={y}
-      fontSize={ZONE_LABEL_FONT}
-      fontWeight={600}
-      fill={SCENE_PALETTE.zoneLabel}
-      textAnchor="middle"
-      dominantBaseline="middle"
-    >
-      {primitive.label}
-    </text>
-  );
-}
-
-function ShapePrimitive({
-  primitive,
-  frameWidth,
-  frameHeight,
-}: {
-  primitive: ScenePrimitive;
-  frameWidth: number;
-  frameHeight: number;
-}) {
-  if (primitive.kind === 'label') {
-    const fontSize = CELL * 0.3 * (primitive.size ?? 1);
-    const letterSpacing = CELL * 0.04 * (primitive.size ?? 1);
-    return (
-      <text
-        x={fitLabelCenterX(
-          primitive.x * CELL,
-          frameWidth,
-          primitive.text,
-          fontSize,
-          letterSpacing,
-        )}
-        y={fitLabelCenterY(primitive.y * CELL, frameHeight, fontSize)}
-        fontSize={fontSize}
-        fontWeight={700}
-        letterSpacing={letterSpacing}
-        fill={SCENE_PALETTE.markerLabel}
-        textAnchor="middle"
-        dominantBaseline="middle"
-        opacity={primitive.opacity}
-      >
-        {primitive.text}
-      </text>
-    );
-  }
-
   // Стиль роли — из общего модуля: flat и диорама не расходятся в пунктире
   // и цветах (door/hazard пунктирны везде, decor обводится своим цветом).
   const style = surfaceStyle(primitive);
@@ -205,39 +145,25 @@ function ShapePrimitive({
 
   if (primitive.kind === 'rect') {
     return (
-      <g>
-        <rect
-          x={primitive.x * CELL}
-          y={primitive.y * CELL}
-          width={primitive.w * CELL}
-          height={primitive.h * CELL}
-          {...paint}
-        />
-        <PrimitiveLabel
-          primitive={primitive}
-          frameWidth={frameWidth}
-          frameHeight={frameHeight}
-        />
-      </g>
+      <rect
+        x={primitive.x * CELL}
+        y={primitive.y * CELL}
+        width={primitive.w * CELL}
+        height={primitive.h * CELL}
+        {...paint}
+      />
     );
   }
 
   if (primitive.kind === 'ellipse') {
     return (
-      <g>
-        <ellipse
-          cx={primitive.cx * CELL}
-          cy={primitive.cy * CELL}
-          rx={primitive.rx * CELL}
-          ry={primitive.ry * CELL}
-          {...paint}
-        />
-        <PrimitiveLabel
-          primitive={primitive}
-          frameWidth={frameWidth}
-          frameHeight={frameHeight}
-        />
-      </g>
+      <ellipse
+        cx={primitive.cx * CELL}
+        cy={primitive.cy * CELL}
+        rx={primitive.rx * CELL}
+        ry={primitive.ry * CELL}
+        {...paint}
+      />
     );
   }
 
@@ -247,195 +173,144 @@ function ShapePrimitive({
       const path = [primitive.points, ...primitive.holes]
         .map((ring) => `M ${toPoints(ring).replaceAll(' ', ' L ')} Z`)
         .join(' ');
-      return (
-        <g>
-          <path d={path} fillRule="evenodd" {...paint} />
-          <PrimitiveLabel
-            primitive={primitive}
-            frameWidth={frameWidth}
-            frameHeight={frameHeight}
-          />
-        </g>
-      );
+      return <path d={path} fillRule="evenodd" {...paint} />;
     }
-    return (
-      <g>
-        <polygon points={points} {...paint} />
-        <PrimitiveLabel
-          primitive={primitive}
-          frameWidth={frameWidth}
-          frameHeight={frameHeight}
-        />
-      </g>
-    );
+    return <polygon points={points} {...paint} />;
   }
 
-  return (
-    <g>
-      <polyline points={points} {...paint} />
-      <PrimitiveLabel
-        primitive={primitive}
-        frameWidth={frameWidth}
-        frameHeight={frameHeight}
-      />
-    </g>
-  );
+  return <polyline points={points} {...paint} />;
 }
 
-function TokenGlyph({
-  token,
-  active,
+interface FlatLabelBase {
+  candidate: LabelCandidate;
+  kind: 'label' | 'zone' | 'token';
+  primitiveId?: string;
+  token?: SceneRenderToken;
+  fontWeight: number;
+  fill: string;
+  opacity?: number;
+}
+
+interface FlatLabelEntry extends FlatLabelBase {
+  placement: LabelPlacement;
+}
+
+/**
+ * Все подписи плоской карты: метки, подписи зон и подписи токенов. Сначала
+ * считаются базовые позиции (с прижатием к краям карты), затем общая
+ * разводка по вертикали: focused-подписи важнее токенов, токены — зон.
+ */
+function buildFlatLabels({
+  scene,
+  orderedTokens,
+  focusedTokenIds,
   frameWidth,
   frameHeight,
 }: {
-  token: SceneRenderToken;
-  active: boolean;
+  scene: SceneRenderModel;
+  orderedTokens: SceneRenderToken[];
+  focusedTokenIds: readonly string[];
   frameWidth: number;
   frameHeight: number;
-}) {
-  const radius = tokenRadius(token.size);
-  const cx = (token.x + token.size / 2) * CELL;
-  const cy = (token.y + token.size / 2) * CELL;
-  // Подпись не должна обрезаться краем карты: по X центр прижимается к
-  // границам по оценённой ширине, по Y у нижнего ряда переезжает над токеном.
-  const labelX = fitLabelCenterX(cx, frameWidth, token.label, TOKEN_LABEL_FONT);
-  const labelY = tokenLabelY(cy, radius, frameHeight, TOKEN_LABEL_FONT);
-  const { color, initials } = token.presentation;
-  // Кольцо HP — только при открытом `showHp`: payload с виталиями без флага
-  // не должен раскрывать здоровье через рендер (DioramaSvg проверяет так же).
-  const hp = token.showHp ? token.presentation.hp : undefined;
-  const hpRatio =
-    hp && Number.isFinite(hp.ratio) ? Math.max(0, Math.min(1, hp.ratio)) : 0;
-  // HP — кольцо вокруг кружка, а не полоска под ним: на карте полоса
-  // перекрывала подпись и плохо читалась на ТВ, кольцо же видно со всех сторон.
-  const ringRadius = radius + CELL * 0.12;
-  const ringCircumference = 2 * Math.PI * ringRadius;
-  const hpStrokeWidth = CELL * 0.14;
-  // Кольцо хода живёт между кружком токена и кольцом HP: снаружи его
-  // перекрывал толстый HP-ободок, и подсветка «чей ход» пропадала ровно у
-  // тех токенов, у которых есть здоровье.
-  const turnRingRadius = radius + CELL * 0.06;
-  const turnStrokeWidth = CELL * 0.07;
-  const opacity = token.opacity ?? 1;
-  // Скрытый токен видит только мастер (редактор, GM-превью, GM-RUN): на ТВ и
-  // у игрока таких токенов нет в allowlist-виде. Маркер — пунктирное кольцо
-  // снаружи HP/хода и слэш поверх кружка; подложка держит его читаемым и на
-  // камне, и на бумаге. HP, кольцо хода и рамка выделения остаются на месте.
-  const hidden = token.visible === false;
-  const hiddenRingRadius = radius + CELL * 0.26;
-  const slash = radius * 0.72;
+}): FlatLabelEntry[] {
+  const focused = new Set(focusedTokenIds);
+  const bases: FlatLabelBase[] = [];
+  for (const primitive of scene.primitives) {
+    if (primitive.kind === 'label') {
+      const fontSize = CELL * 0.3 * (primitive.size ?? 1);
+      const letterSpacing = CELL * 0.04 * (primitive.size ?? 1);
+      bases.push({
+        candidate: {
+          key: `label-${primitive.id}`,
+          text: primitive.text,
+          x: fitLabelCenterX(
+            primitive.x * CELL,
+            frameWidth,
+            primitive.text,
+            fontSize,
+            letterSpacing,
+          ),
+          y: fitLabelCenterY(primitive.y * CELL, frameHeight, fontSize),
+          fontSize,
+          letterSpacing,
+          priority: 2,
+          baseline: 'middle',
+        },
+        kind: 'label',
+        primitiveId: primitive.id,
+        fontWeight: 700,
+        fill: SCENE_PALETTE.markerLabel,
+        opacity: primitive.opacity,
+      });
+      continue;
+    }
+    if (!primitive.label) continue;
+    const bounds = primitiveBounds(primitive);
+    bases.push({
+      candidate: {
+        key: `zone-${primitive.id}`,
+        text: primitive.label,
+        x: fitLabelCenterX(
+          (bounds.x + bounds.w / 2) * CELL,
+          frameWidth,
+          primitive.label,
+          ZONE_LABEL_FONT,
+        ),
+        y: fitLabelCenterY(
+          (bounds.y + bounds.h / 2) * CELL,
+          frameHeight,
+          ZONE_LABEL_FONT,
+        ),
+        fontSize: ZONE_LABEL_FONT,
+        priority: 2,
+        baseline: 'middle',
+      },
+      kind: 'zone',
+      primitiveId: primitive.id,
+      fontWeight: 600,
+      fill: SCENE_PALETTE.zoneLabel,
+    });
+  }
+  for (const token of orderedTokens) {
+    const radius = tokenRadius(token.size);
+    const cx = (token.x + token.size / 2) * CELL;
+    const cy = (token.y + token.size / 2) * CELL;
+    bases.push({
+      candidate: {
+        key: `token-label-${token.id}`,
+        text: token.label,
+        x: fitLabelCenterX(cx, frameWidth, token.label, TOKEN_LABEL_FONT),
+        y: tokenLabelY(cy, radius, frameHeight, TOKEN_LABEL_FONT),
+        fontSize: TOKEN_LABEL_FONT,
+        priority: focused.has(token.id) ? 0 : 1,
+        baseline: 'alphabetic',
+      },
+      kind: 'token',
+      token,
+      fontWeight: 600,
+      fill: SCENE_PALETTE.tokenLabel,
+      opacity: token.opacity,
+    });
+  }
+  const placements = declutterLabels(
+    bases.map((base) => base.candidate),
+    { minX: 0, minY: 0, maxX: frameWidth, maxY: frameHeight },
+  );
+  return bases.map((base, index) => ({
+    ...base,
+    placement: placements[index],
+  }));
+}
 
-  return (
-    <g data-token-id={token.id} data-token-kind={token.kind} opacity={opacity}>
-      <circle
-        cx={cx}
-        cy={cy}
-        r={radius}
-        fill={color}
-        stroke={SCENE_PALETTE.tokenLabelHalo}
-        strokeWidth={CELL * 0.04}
-      />
-      <text
-        x={cx}
-        y={cy}
-        fontSize={Math.min(radius * 0.9, CELL * 0.8)}
-        fontWeight={700}
-        fill={SCENE_PALETTE.tokenText}
-        textAnchor="middle"
-        dominantBaseline="central"
-      >
-        {initials}
-      </text>
-      {hp ? (
-        <g data-testid="token-hp-ring">
-          <circle
-            data-testid="token-hp-track"
-            cx={cx}
-            cy={cy}
-            r={ringRadius}
-            fill="none"
-            stroke={SCENE_PALETTE.hpTrack}
-            strokeWidth={hpStrokeWidth}
-          />
-          {/* Нулевая доля — только трек: dasharray «0 …» с round-окончанием
-              рисует точку и создаёт ложное «немного HP» на нуле. */}
-          {hpRatio > 0 ? (
-            <circle
-              data-testid="token-hp-arc"
-              cx={cx}
-              cy={cy}
-              r={ringRadius}
-              fill="none"
-              stroke={
-                hp.tone === 'low'
-                  ? SCENE_PALETTE.hpLow
-                  : hp.tone === 'mid'
-                    ? SCENE_PALETTE.hpMid
-                    : SCENE_PALETTE.hpHigh
-              }
-              strokeWidth={hpStrokeWidth}
-              strokeLinecap="round"
-              strokeDasharray={`${ringCircumference * hpRatio} ${ringCircumference}`}
-              transform={`rotate(-90 ${cx} ${cy})`}
-            />
-          ) : null}
-        </g>
-      ) : null}
-      {active ? (
-        <circle
-          data-testid="token-turn-ring"
-          cx={cx}
-          cy={cy}
-          r={turnRingRadius}
-          fill="none"
-          stroke={SCENE_PALETTE.turnRing}
-          strokeWidth={turnStrokeWidth}
-        />
-      ) : null}
-      {hidden ? (
-        <g data-testid="token-hidden-marker">
-          <circle
-            cx={cx}
-            cy={cy}
-            r={hiddenRingRadius}
-            fill="none"
-            stroke={SCENE_PALETTE.tokenLabelHalo}
-            strokeWidth={CELL * 0.12}
-            strokeOpacity={0.8}
-          />
-          <circle
-            cx={cx}
-            cy={cy}
-            r={hiddenRingRadius}
-            fill="none"
-            stroke={SCENE_PALETTE.hiddenMarker}
-            strokeWidth={CELL * 0.065}
-            strokeDasharray={`${CELL * 0.13} ${CELL * 0.1}`}
-          />
-          <line
-            x1={cx - slash}
-            y1={cy - slash}
-            x2={cx + slash}
-            y2={cy + slash}
-            stroke={SCENE_PALETTE.tokenLabelHalo}
-            strokeWidth={CELL * 0.16}
-            strokeLinecap="round"
-          />
-          <line
-            x1={cx - slash}
-            y1={cy - slash}
-            x2={cx + slash}
-            y2={cy + slash}
-            stroke={SCENE_PALETTE.hiddenMarker}
-            strokeWidth={CELL * 0.085}
-            strokeLinecap="round"
-          />
-        </g>
-      ) : null}
+function FlatLabel({ entry }: { entry: FlatLabelEntry }) {
+  const { placement } = entry;
+  if (entry.kind === 'token' && entry.token) {
+    const token = entry.token;
+    return (
       <text
         data-testid="token-label"
-        x={labelX}
-        y={labelY}
+        x={placement.x}
+        y={placement.y}
         fontSize={TOKEN_LABEL_FONT}
         fontWeight={600}
         fill={SCENE_PALETTE.tokenLabel}
@@ -443,16 +318,94 @@ function TokenGlyph({
         strokeWidth={CELL * 0.06}
         paintOrder="stroke"
         textAnchor="middle"
+        data-token-label-for={token.id}
+        data-label-moved={placement.moved ? 'true' : undefined}
+        opacity={entry.opacity}
       >
         {token.label}
       </text>
-    </g>
+    );
+  }
+  const fontSize = entry.candidate.fontSize;
+  const text = entry.candidate.text;
+  if (entry.kind === 'label') {
+    return (
+      <g data-primitive-id={entry.primitiveId} data-primitive-kind="label">
+        <text
+          x={placement.x}
+          y={placement.y}
+          fontSize={fontSize}
+          fontWeight={entry.fontWeight}
+          letterSpacing={entry.candidate.letterSpacing}
+          fill={entry.fill}
+          textAnchor="middle"
+          dominantBaseline="middle"
+          opacity={entry.opacity}
+          data-label-kind="label"
+          data-label-moved={placement.moved ? 'true' : undefined}
+        >
+          {text}
+        </text>
+      </g>
+    );
+  }
+  return (
+    <text
+      x={placement.x}
+      y={placement.y}
+      fontSize={fontSize}
+      fontWeight={entry.fontWeight}
+      fill={entry.fill}
+      textAnchor="middle"
+      dominantBaseline="middle"
+      data-label-kind="zone"
+      data-label-moved={placement.moved ? 'true' : undefined}
+    >
+      {text}
+    </text>
+  );
+}
+
+function FlatLabelLeader({ entry }: { entry: FlatLabelEntry }) {
+  const leader = entry.placement.leader;
+  if (!leader) return null;
+  if (entry.kind === 'token' && entry.token) {
+    return (
+      <line
+        data-testid="token-label-leader"
+        data-token-label-for={entry.token.id}
+        x1={leader.x1}
+        y1={leader.y1}
+        x2={leader.x2}
+        y2={leader.y2}
+        stroke={SCENE_PALETTE.tokenLabel}
+        strokeOpacity={0.7}
+        strokeWidth={CELL * 0.04}
+        strokeLinecap="round"
+      />
+    );
+  }
+  return (
+    <line
+      data-testid="zone-label-leader"
+      data-label-for={entry.primitiveId}
+      x1={leader.x1}
+      y1={leader.y1}
+      x2={leader.x2}
+      y2={leader.y2}
+      stroke={SCENE_PALETTE.zoneLabel}
+      strokeOpacity={0.7}
+      strokeWidth={CELL * 0.04}
+      strokeLinecap="round"
+    />
   );
 }
 
 function SceneSvgComponent({
   scene,
   turnTokenId,
+  hoveredTokenId,
+  occlusionMode = DEFAULT_OCCLUSION_MODE,
   selectedPrimitiveIds,
   selectedTokenIds,
   resizeHandles,
@@ -477,6 +430,36 @@ function SceneSvgComponent({
         : SCENE_PALETTE.mapBase;
   const gridColor = isPaper ? SCENE_PALETTE.gridOnPaper : SCENE_PALETTE.grid;
 
+  const occlusion = computeFlatOcclusion(scene.tokens, {
+    selectedTokenIds,
+    hoveredTokenId,
+    mode: occlusionMode,
+  });
+  const focusedSet = new Set(occlusion.focusedTokenIds);
+  const tokenById = new Map(scene.tokens.map((token) => [token.id, token]));
+  const orderedTokens = occlusion.order
+    .map((id) => tokenById.get(id))
+    .filter((token): token is SceneRenderToken => token !== undefined);
+  const regularTokens = orderedTokens.filter(
+    (token) => !focusedSet.has(token.id),
+  );
+  const focusedTokens = orderedTokens.filter((token) =>
+    focusedSet.has(token.id),
+  );
+  const ghostTokens = occlusion.ghostedTokenIds
+    .map((id) => tokenById.get(id))
+    .filter((token): token is SceneRenderToken => token !== undefined);
+  const flatLabels = buildFlatLabels({
+    scene,
+    orderedTokens,
+    focusedTokenIds: occlusion.focusedTokenIds,
+    frameWidth: width,
+    frameHeight: height,
+  });
+  const shapePrimitives = scene.primitives.filter(
+    (primitive) => primitive.kind !== 'label',
+  );
+
   return (
     <svg
       viewBox={
@@ -489,6 +472,12 @@ function SceneSvgComponent({
       aria-label={scene.name}
       data-testid="display-scene"
       data-view={view}
+      data-occlusion-mode={occlusion.mode}
+      data-focused-token-ids={
+        occlusion.focusedTokenIds.length > 0
+          ? occlusion.focusedTokenIds.join(',')
+          : undefined
+      }
       // Текст карты — контент, а не поле ввода: выделение мышью мешало
       // перетаскиванию токенов. Указатель обрабатывает обёртка канваса.
       className={cn(
@@ -515,17 +504,13 @@ function SceneSvgComponent({
       <g transform={isSkew ? SKEW_MATRIX : undefined}>
         <rect width={width} height={height} fill={baseFill} />
         <rect width={width} height={height} fill={`url(#${gridId})`} />
-        {scene.primitives.map((primitive) => (
+        {shapePrimitives.map((primitive) => (
           <g
             key={primitive.id}
             data-primitive-id={primitive.id}
             data-primitive-kind={primitive.kind}
           >
-            <ShapePrimitive
-              primitive={primitive}
-              frameWidth={width}
-              frameHeight={height}
-            />
+            <ShapePrimitive primitive={primitive} />
           </g>
         ))}
         {(selectedPrimitiveIds ?? []).map((selectedId) => {
@@ -563,15 +548,52 @@ function SceneSvgComponent({
             strokeWidth={CELL * 0.05}
           />
         ))}
-        {scene.tokens.map((token) => (
-          <TokenGlyph
-            key={token.id}
-            token={token}
-            active={token.id === turnTokenId}
-            frameWidth={width}
-            frameHeight={height}
-          />
-        ))}
+        <g data-layer="tokens">
+          {regularTokens.map((token) => (
+            <TokenGlyph
+              key={token.id}
+              token={token}
+              active={token.id === turnTokenId}
+              focused={false}
+              dimmed={occlusion.tokens[token.id]?.dimmed ?? false}
+              overlapped={occlusion.tokens[token.id]?.ghost ?? false}
+            />
+          ))}
+        </g>
+        <g data-layer="ghosts">
+          {ghostTokens.map((token) => (
+            <TokenGhost
+              key={`ghost-${token.id}`}
+              token={token}
+              active={token.id === turnTokenId}
+            />
+          ))}
+        </g>
+        <g data-layer="focused">
+          {focusedTokens.map((token) => (
+            <TokenGlyph
+              key={token.id}
+              token={token}
+              active={token.id === turnTokenId}
+              focused
+              dimmed={false}
+              overlapped={false}
+            />
+          ))}
+        </g>
+        <g data-layer="labels">
+          {flatLabels
+            .filter((entry) => entry.placement.leader !== null)
+            .map((entry) => (
+              <FlatLabelLeader
+                key={`leader-${entry.candidate.key}`}
+                entry={entry}
+              />
+            ))}
+          {flatLabels.map((entry) => (
+            <FlatLabel key={entry.candidate.key} entry={entry} />
+          ))}
+        </g>
         {(selectedTokenIds ?? []).map((tokenId) => {
           const token = scene.tokens.find((item) => item.id === tokenId);
           if (!token) return null;

@@ -41,6 +41,13 @@ export const ruDisplay = {
   'display.viewSkew': 'Скос',
   'display.viewByGm': 'Выбрано мастером',
   'display.viewFlat': 'Плоская карта',
+  'display.occlusionTactical': 'Тактический',
+  'display.occlusionCinematic': 'Кинематографичный',
+  'display.occlusionToggle': 'Рентген: тактический / кинематографичный',
+  'display.occlusionTacticalHint':
+    'Рентген включён: стены срезаются, токены за ними просвечивают.',
+  'display.occlusionCinematicHint':
+    'Рентген выключен: стены сплошные, вперёд выходит только выбранный токен.',
   'display.unavailableTitle': 'Экран недоступен',
   'display.unavailableDesc':
     'Ссылка отозвана, истекла или стол архивирован. Попросите мастера выпустить новую ссылку.',

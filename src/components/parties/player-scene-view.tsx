@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useState } from 'react';
 
 import { SceneViewer } from '@/components/scene/scene-viewer';
+import { useOcclusionMode } from '@/components/scene/use-occlusion-mode';
 import { useTableResource } from '@/components/tables/data/use-table-resource';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -44,6 +45,9 @@ import { ScenesGallery } from './scenes-gallery';
  */
 export function PlayerSceneView({ partyId }: { partyId: string }) {
   const { t } = useTranslation();
+  // Тот же локальный режим устройства, что у ТВ и редактора: у игрока
+  // переключателя нет, по умолчанию тактический.
+  const { mode: occlusionMode } = useOcclusionMode();
   // Сцена, открытая в просмотрщике. Отдельно от `activeSceneId`: бейдж
   // «на экране» показывает ТВ, а не выбор игрока.
   const [viewerId, setViewerId] = useState<string | null>(null);
@@ -139,6 +143,7 @@ export function PlayerSceneView({ partyId }: { partyId: string }) {
         <SceneViewer
           scene={viewerScene}
           renderModel={viewerRenderModel ?? undefined}
+          occlusionMode={occlusionMode}
           onClose={closeViewer}
         />
       ) : null}

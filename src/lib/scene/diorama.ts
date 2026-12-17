@@ -1,4 +1,9 @@
 import type { ScenePoint, ScenePrimitive, SceneShapePrimitive } from './model';
+import {
+  declutterLabels,
+  type LabelCandidate,
+  type OcclusionFrame,
+} from './occlusion-labels';
 import { primitiveBounds } from './ops/edit';
 import { SCENE_CELL_PX, SCENE_PALETTE } from './palette';
 import {
@@ -604,8 +609,24 @@ export interface DioramaLabel {
   fontWeight: number;
   letterSpacing?: number;
   fill: string;
-  opacity: number;
-  kind: 'label' | 'zone';
+  /** У подписи токена наследует `token.opacity`; у зон/меток — всегда число. */
+  opacity: number | undefined;
+  kind: 'label' | 'zone' | 'token';
+}
+
+export interface DioramaLabelLeader {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
+/** Подпись после разводки: сдвиг по вертикали и выноска к исходному якорю. */
+export interface DioramaPlacedLabel extends DioramaLabel {
+  tokenId?: string;
+  moved: boolean;
+  from: DioramaPoint;
+  leader: DioramaLabelLeader | null;
 }
 
 /**
@@ -649,4 +670,74 @@ export function dioramaLabels(scene: SceneRenderModel): DioramaLabel[] {
     });
   }
   return labels;
+}
+
+/**
+ * Подписи диорамы после разводки: подписи зон/меток и подписи видимых
+ * токенов одним списком. Приоритет — focused-токены, затем остальные токены,
+ * затем зоны; если подпись сдвинута, к её исходному якорю рисуется выноска.
+ * Кадр (`frame`) — границы `viewBox`: сдвиг не выводит подпись за кадр, а
+ * `dioramaViewBox` считает кадр по исходным позициям, поэтому разводка его
+ * не меняет.
+ */
+export function dioramaLabelLayout(
+  scene: SceneRenderModel,
+  objects: readonly DioramaObject[],
+  options: {
+    focusedTokenIds?: readonly string[] | null;
+    frame?: OcclusionFrame | null;
+  } = {},
+): DioramaPlacedLabel[] {
+  const focused = new Set(options.focusedTokenIds ?? []);
+  const sources: Array<{
+    base: DioramaLabel;
+    tokenId?: string;
+    priority: number;
+  }> = [];
+  for (const label of dioramaLabels(scene)) {
+    sources.push({ base: label, priority: 2 });
+  }
+  for (const object of objects) {
+    if (object.kind !== 'token') continue;
+    sources.push({
+      base: {
+        key: `token-label-${object.id}`,
+        text: object.token.label,
+        x: object.geometry.label.x,
+        y: object.geometry.label.y,
+        fontSize: object.geometry.label.fontSize,
+        fontWeight: 600,
+        fill: SCENE_PALETTE.tokenLabel,
+        opacity: object.token.opacity,
+        kind: 'token',
+      },
+      tokenId: object.id,
+      priority: focused.has(object.id) ? 0 : 1,
+    });
+  }
+  const candidates: LabelCandidate[] = sources.map((source) => ({
+    key: source.base.key,
+    text: source.base.text,
+    x: source.base.x,
+    y: source.base.y,
+    fontSize: source.base.fontSize,
+    ...(source.base.letterSpacing === undefined
+      ? {}
+      : { letterSpacing: source.base.letterSpacing }),
+    priority: source.priority,
+    baseline: 'middle',
+  }));
+  const placements = declutterLabels(candidates, options.frame ?? null);
+  return sources.map((source, index) => {
+    const placement = placements[index];
+    return {
+      ...source.base,
+      x: placement.x,
+      y: placement.y,
+      ...(source.tokenId === undefined ? {} : { tokenId: source.tokenId }),
+      moved: placement.moved,
+      from: placement.from,
+      leader: placement.leader,
+    };
+  });
 }

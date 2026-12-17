@@ -35,10 +35,12 @@ import type {
 import { ScenePortalMarkers } from '@/components/scene/scene-portal-markers';
 import { SceneRunCanvas } from '@/components/scene/scene-run-canvas';
 import { SceneSvg } from '@/components/scene/scene-svg';
+import { sameSceneContent } from '@/components/scene/scene-token-drag';
+import { useTokenStackGesture } from '@/components/scene/scene-token-stack';
 import {
-  pressToken,
-  sameSceneContent,
-} from '@/components/scene/scene-token-drag';
+  useOcclusionMode,
+  type OcclusionMode,
+} from '@/components/scene/use-occlusion-mode';
 import { useSceneContextMenu } from '@/components/scene/use-scene-context-menu';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/context/language-context';
@@ -64,7 +66,6 @@ import {
   SCENE_PALETTE,
   selectionCount,
   togglePrimitiveInSelection,
-  tokenAtPoint,
   tokenIdsOf,
   toRenderModelFromRecord,
   translateSelectionInGrid,
@@ -126,6 +127,8 @@ interface SceneCanvasProps {
   onViewChange: (view: SceneView) => void;
   /** memberId → цвет профиля (PC-токены в редакторе). */
   memberColors?: Record<string, string>;
+  /** Режим перекрытий устройства; без пропа читается общий localStorage. */
+  occlusionMode?: OcclusionMode;
   /**
    * Готовая render-модель для read-only просмотра (allowlist-вид с цветом PC
    * и HP-кольцами). В редакторе игнорируется: там карта строится из записи и
@@ -159,6 +162,7 @@ function SceneEditCanvas({
   onSelect,
   onViewChange,
   memberColors,
+  occlusionMode: explicitOcclusionMode,
   renderModel,
   onDuplicateSelection,
   onDeleteSelection,
@@ -178,6 +182,18 @@ function SceneEditCanvas({
   const [polyPoints, setPolyPoints] = useState<ScenePoint[]>([]);
   const [hoverPoint, setHoverPoint] = useState<ScenePoint | null>(null);
   const spacePressed = useSpacePan();
+  const { mode: localOcclusionMode } = useOcclusionMode();
+  const occlusionMode = explicitOcclusionMode ?? localOcclusionMode;
+  // Hover верхнего токена и перебор стопки на чистом клике; drag тянет
+  // выбранный токен, если он в стопке, и не перебирает её.
+  const stack = useTokenStackGesture({
+    scene,
+    selection,
+    onSelect,
+    setDrag,
+    setPreviewScene,
+  });
+  const { clearHover } = stack;
 
   // Геометрия канваса вынесена в `scene-canvas-math`: те же формулы нужны
   // run-канвасу, и расхождение координат сдвигало бы токен мимо курсора.
@@ -233,6 +249,7 @@ function SceneEditCanvas({
     getPointFromEvent: pointFromEvent,
     getClientFromCell: clientFromCell,
     onLongPress: () => {
+      stack.cancelClick();
       setDrag(null);
       setPreviewScene(null);
     },
@@ -305,7 +322,8 @@ function SceneEditCanvas({
   useEffect(() => {
     setPolyPoints([]);
     setHoverPoint(null);
-  }, [tool]);
+    clearHover();
+  }, [clearHover, tool]);
 
   useEffect(() => {
     if (polyPoints.length === 0) return;
@@ -359,6 +377,7 @@ function SceneEditCanvas({
     ) {
       return;
     }
+    stack.beginGesture();
     if (
       event.button === 1 ||
       (event.button === 0 && (spacePressed || tool === 'hand'))
@@ -392,19 +411,11 @@ function SceneEditCanvas({
         }
       }
 
-      const token = tokenAtPoint(scene, point);
-      if (token) {
-        pressToken({
-          event,
-          scene,
-          selection,
-          token,
-          snapped,
-          onSelect,
-          setDrag,
-          setPreviewScene,
-          onLongPress: () => contextMenu.armLongPress(event, 'selection'),
-        });
+      if (
+        stack.pressAt(event, point, snapped, () =>
+          contextMenu.armLongPress(event, 'selection'),
+        )
+      ) {
         return;
       }
 
@@ -511,12 +522,16 @@ function SceneEditCanvas({
     if (polyPoints.length > 0) {
       setHoverPoint(clampScenePoint(point, scene.grid));
     }
-    if (!drag) return;
+    if (!drag) {
+      if (!readOnly && tool === 'select') stack.hoverAt(point);
+      return;
+    }
 
     if (drag.kind === 'token') {
       // Тянем токен за точку захвата, а не за левый верхний угол: иначе
       // токен «прыгает» под курсор при первом же движении.
       const target = clampScenePoint(point, scene.grid);
+      stack.noteMove(target);
       setPreviewScene(
         moveToken(drag.preview, drag.tokenId, {
           x: drag.tokenX + (target.x - drag.start.x),
@@ -533,6 +548,7 @@ function SceneEditCanvas({
 
     if (drag.kind === 'move') {
       const target = clampScenePoint(point, scene.grid);
+      stack.noteMove(target);
       setPreviewScene(
         translateSelectionInGrid(
           drag.preview,
@@ -569,6 +585,7 @@ function SceneEditCanvas({
     contextMenu.cancelLongPress();
     if (!drag) return;
     if (drag.kind === 'pan') {
+      stack.cancelClick();
       setDrag(null);
       return;
     }
@@ -579,10 +596,15 @@ function SceneEditCanvas({
       return;
     }
     const next = previewScene;
+    const moved = Boolean(
+      next && next !== drag.preview && !sameSceneContent(drag.preview, next),
+    );
     setDrag(null);
     setPreviewScene(null);
-    if (next && next !== drag.preview && !sameSceneContent(drag.preview, next))
-      onChange(next);
+    if (moved && next) onChange(next);
+    // Клик без сдвига по сетке перебирает стопку под курсором; у фигур и
+    // рисования кандидата нет, поэтому finish для них ничего не делает.
+    else if (!moved) stack.finish(false);
   };
 
   const handleDoubleClick = (event: React.MouseEvent<HTMLDivElement>) => {
@@ -699,6 +721,7 @@ function SceneEditCanvas({
       ref={containerRef}
       data-testid="scene-canvas"
       data-polygon-active={polyPoints.length > 0 ? 'true' : undefined}
+      data-occlusion-mode={occlusionMode}
       role="application"
       style={{
         backgroundColor:
@@ -718,9 +741,14 @@ function SceneEditCanvas({
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={finishDrag}
-      onPointerCancel={finishDrag}
+      onPointerCancel={() => {
+        stack.cancelClick();
+        finishDrag();
+      }}
       onPointerLeave={(event) => {
         contextMenu.cancelLongPress();
+        stack.cancelClick();
+        clearHover();
         if (event.buttons === 0) finishDrag();
       }}
       onAuxClick={(event) => event.preventDefault()}
@@ -749,6 +777,8 @@ function SceneEditCanvas({
           selectedPrimitiveIds={selectedIds}
           selectedTokenIds={selectedTokenIds}
           resizeHandles={readOnly ? undefined : resizeHandlePoints}
+          hoveredTokenId={readOnly ? null : stack.hoveredTokenId}
+          occlusionMode={occlusionMode}
         />
         {drag?.kind === 'marquee'
           ? (() => {

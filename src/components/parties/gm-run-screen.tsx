@@ -9,6 +9,7 @@ import { AlertTriangle, Maximize, ZoomIn, ZoomOut } from 'lucide-react';
 import { PageLoader } from '@/components/loader';
 import { SceneCanvas } from '@/components/scene/scene-canvas';
 import type { SceneListData } from '@/components/scene/scene-client';
+import { useOcclusionMode } from '@/components/scene/use-occlusion-mode';
 import type { PartyDetailResponse } from '@/components/tables/data/use-table-data';
 import { useTableResource } from '@/components/tables/data/use-table-resource';
 import { Badge } from '@/components/ui/badge';
@@ -207,6 +208,9 @@ function GmRunWorkspace({ partyId }: { partyId: string }) {
   const readOnly = isSmallScreen;
   const run = useGmRun({ partyId, readOnly });
   const tv = useTvViewOverride(partyId, !readOnly);
+  // Режим перекрытий — настройка устройства мастера, а не стола: ТВ читает
+  // свой localStorage и остаётся на собственном выборе.
+  const { mode: occlusionMode, toggle: toggleOcclusion } = useOcclusionMode();
   const [addOpen, setAddOpen] = useState(false);
   const { scene, list } = run;
   const context = sceneContext(list, scene);
@@ -308,6 +312,7 @@ function GmRunWorkspace({ partyId }: { partyId: string }) {
       data-layout={
         readOnly ? 'readonly' : isTabletScreen ? 'tablet' : 'desktop'
       }
+      data-occlusion-mode={occlusionMode}
       className="bg-muted/30 flex h-dvh flex-col overflow-hidden"
     >
       <GmRunHeader
@@ -330,6 +335,8 @@ function GmRunWorkspace({ partyId }: { partyId: string }) {
         tvView={tv.tvView ?? 'auto'}
         tvViewBusy={tv.tvViewBusy}
         onTvViewChange={handleTvViewChange}
+        occlusionMode={occlusionMode}
+        onToggleOcclusion={toggleOcclusion}
       />
 
       {body ? (
@@ -399,6 +406,7 @@ function GmRunWorkspace({ partyId }: { partyId: string }) {
                         onViewChange={run.applyView}
                         memberColors={run.memberColors}
                         portalTargetNames={run.portalTargetNames}
+                        occlusionMode={occlusionMode}
                         onPortalActivate={(portal) =>
                           void run.transitionPortal(portal)
                         }

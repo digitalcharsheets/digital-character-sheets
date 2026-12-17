@@ -80,19 +80,28 @@ describe('маркер скрытого токена в плоском ренд�
       turnTokenId: 'tk_hidden',
       selectedTokenIds: ['tk_hidden'],
     });
+    // Выбранный токен — focused: он поднят в верхний слой `focused`, а не
+    // остаётся в общем слое токенов, поэтому границу блока берём по слою
+    // подписей, который идёт следом, а не по соседнему токену.
     const hiddenStart = markup.indexOf('data-token-id="tk_hidden"');
+    const labelsStart = markup.indexOf('data-layer="labels"');
     const visibleStart = markup.indexOf('data-token-id="tk_visible"');
-    const hiddenBlock = markup.slice(hiddenStart, visibleStart);
+    expect(hiddenStart).toBeGreaterThan(visibleStart);
+    expect(labelsStart).toBeGreaterThan(hiddenStart);
+    const hiddenBlock = markup.slice(hiddenStart, labelsStart);
 
     // manualVitals 12/30 + showHp → кольцо HP (тон mid) остаётся на месте.
     expect(hiddenBlock).toContain('data-testid="token-hp-ring"');
     expect(hiddenBlock).toContain(`stroke="${SCENE_PALETTE.hpMid}"`);
     expect(hiddenBlock).toContain('data-testid="token-turn-ring"');
-    // Рамка выделения рисуется после токенов и тоже присутствует.
+    // Рамка выделения рисуется после токенов и подписей.
     expect(markup.match(/data-testid="token-selection"/g)).toHaveLength(1);
     expect(markup.indexOf('data-testid="token-selection"')).toBeGreaterThan(
-      visibleStart,
+      labelsStart,
     );
+    expect(
+      markup.indexOf('data-focused-token-ids="tk_hidden"'),
+    ).toBeGreaterThan(-1);
   });
 
   it('у видимого токена маркера нет; явный visible:true тоже без маркера', () => {

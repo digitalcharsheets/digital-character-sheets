@@ -17,6 +17,8 @@ function wrap(props: {
   canChooseView?: boolean;
   overridden?: boolean;
   onSelectView?: (mode: 'flat' | 'skew' | 'diorama') => void;
+  occlusionMode?: 'tactical' | 'cinematic';
+  onToggleOcclusion?: () => void;
 }) {
   return createElement(
     LanguageProvider,
@@ -63,6 +65,62 @@ describe('DisplayControls: выбор вида карты', () => {
     ).toBe('Skew');
     fireEvent.click(screen.getByTestId('display-view-skew'));
     expect(onSelectView).toHaveBeenCalledWith('skew');
+  });
+
+  it('на ТВ показывает переключатель рентгена: tactical → Eye, cinematic → EyeOff', () => {
+    const onToggleOcclusion = vi.fn();
+    const { rerender } = render(
+      wrap({
+        viewMode: 'diorama',
+        canChooseView: true,
+        occlusionMode: 'tactical',
+        onToggleOcclusion,
+      }),
+    );
+    const toggle = screen.getByTestId('display-occlusion-toggle');
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    expect(toggle.getAttribute('aria-label')).toBe(
+      'X-ray: tactical / cinematic',
+    );
+    expect(toggle.getAttribute('title')).toContain('X-ray on');
+    // 32×32, как язык и полный экран: размер задаёт вариант icon-md.
+    expect(toggle.className).toContain('h-8');
+    expect(toggle.className).toContain('w-8');
+    expect(toggle.querySelector('svg')?.getAttribute('class')).toContain(
+      'lucide-eye',
+    );
+    expect(toggle.querySelector('svg')?.getAttribute('class')).not.toContain(
+      'lucide-eye-off',
+    );
+    fireEvent.click(toggle);
+    expect(onToggleOcclusion).toHaveBeenCalledTimes(1);
+
+    rerender(
+      wrap({
+        viewMode: 'diorama',
+        canChooseView: true,
+        occlusionMode: 'cinematic',
+        onToggleOcclusion,
+      }),
+    );
+    const cinematic = screen.getByTestId('display-occlusion-toggle');
+    expect(cinematic.getAttribute('aria-pressed')).toBe('true');
+    expect(cinematic.getAttribute('title')).toContain('X-ray off');
+    expect(cinematic.querySelector('svg')?.getAttribute('class')).toContain(
+      'lucide-eye-off',
+    );
+  });
+
+  it('на планшете и телефоне переключателя рентгена нет', () => {
+    render(
+      wrap({
+        viewMode: 'flat',
+        canChooseView: false,
+        occlusionMode: 'tactical',
+        onToggleOcclusion: vi.fn(),
+      }),
+    );
+    expect(screen.queryByTestId('display-occlusion-toggle')).toBeNull();
   });
 
   it('переопределение ГМ блокирует кнопки и показывает отметку', () => {

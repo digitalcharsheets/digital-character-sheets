@@ -15,6 +15,7 @@ import type {
   SceneTokenKind,
   SceneTokenSize,
 } from '../model';
+import { flatTokenOrder } from '../occlusion';
 import { SCENE_SNAP, snapCell, snapShiftIntoRange } from './grid';
 
 /**
@@ -1046,22 +1047,33 @@ export function moveToken(
   return updateToken(scene, id, point);
 }
 
+/**
+ * Все токены под точкой в порядке «сверху вниз» (top-first) для flat:
+ * обратный порядок отрисовки (база `y+size`, затем `x+size/2`, затем id).
+ * Края включительно — как у `tokenAtPoint`, иначе клик по крайнему пикселю
+ * проваливался бы в пустое место.
+ */
+export function tokensAtPoint(
+  scene: SceneRecord,
+  point: ScenePoint,
+): SceneToken[] {
+  return flatTokenOrder(
+    scene.tokens.filter(
+      (token) =>
+        point.x >= token.x &&
+        point.x <= token.x + token.size &&
+        point.y >= token.y &&
+        point.y <= token.y + token.size,
+    ),
+  ).reverse();
+}
+
+/** Верхний токен под точкой; совместим с прежним выбором по клику. */
 export function tokenAtPoint(
   scene: SceneRecord,
   point: ScenePoint,
 ): SceneToken | null {
-  for (let index = scene.tokens.length - 1; index >= 0; index -= 1) {
-    const token = scene.tokens[index];
-    if (
-      point.x >= token.x &&
-      point.x <= token.x + token.size &&
-      point.y >= token.y &&
-      point.y <= token.y + token.size
-    ) {
-      return token;
-    }
-  }
-  return null;
+  return tokensAtPoint(scene, point)[0] ?? null;
 }
 
 /** Переместить несколько фигур одним жестом: общий клэмп по их габаритам. */

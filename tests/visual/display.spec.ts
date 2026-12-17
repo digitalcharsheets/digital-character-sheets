@@ -321,7 +321,10 @@ test.describe('экран игроков', () => {
         name: 'Screen language',
       });
       const fullscreen = page.getByRole('button', { name: 'Fullscreen' });
-      for (const control of [language, fullscreen]) {
+      // Переключатель рентген-режима — такая же кнопка 32×32, как язык и
+      // полный экран; на ТВ он есть рядом с группой видов.
+      const occlusion = page.getByTestId('display-occlusion-toggle');
+      for (const control of [language, fullscreen, occlusion]) {
         const box = await control.boundingBox();
         expect(box?.height, 'высота кнопки').toBe(32);
         expect(box?.width, 'ширина кнопки').toBe(32);

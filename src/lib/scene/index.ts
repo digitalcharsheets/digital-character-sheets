@@ -20,6 +20,8 @@ export * from './errors';
 export * from './save-body';
 export * from './render-model';
 export * from './surface-style';
+export * from './occlusion';
+export * from './occlusion-labels';
 export * from './diorama';
 export * from './skew';
 export * from './ops/edit';

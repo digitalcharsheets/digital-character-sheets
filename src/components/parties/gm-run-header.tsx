@@ -2,6 +2,8 @@
 
 import {
   ChevronLeft,
+  Eye,
+  EyeOff,
   Monitor,
   MonitorPlay,
   Pencil,
@@ -9,6 +11,7 @@ import {
   Undo2,
 } from 'lucide-react';
 
+import type { OcclusionMode } from '@/components/scene/use-occlusion-mode';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -53,6 +56,8 @@ export function GmRunHeader({
   tvView,
   tvViewBusy,
   onTvViewChange,
+  occlusionMode,
+  onToggleOcclusion,
 }: {
   partyId: string;
   scene: SceneRecord | null;
@@ -74,6 +79,9 @@ export function GmRunHeader({
   tvView: TvViewSetting;
   tvViewBusy: boolean;
   onTvViewChange: (value: TvViewSetting) => void;
+  /** Локальный режим перекрытий этого устройства (ТВ его не трогает). */
+  occlusionMode: OcclusionMode;
+  onToggleOcclusion: () => void;
 }) {
   const { t } = useTranslation();
   const showSaveState = Boolean(scene) && !readOnly;
@@ -251,6 +259,36 @@ export function GmRunHeader({
                 </SelectItem>
               </SelectContent>
             </Select>
+            <Button
+              type="button"
+              variant={occlusionMode === 'cinematic' ? 'secondary' : 'outline'}
+              size="sm"
+              onClick={onToggleOcclusion}
+              aria-pressed={occlusionMode === 'cinematic'}
+              aria-label={t('display.occlusionToggle')}
+              title={t(
+                occlusionMode === 'cinematic'
+                  ? 'display.occlusionCinematicHint'
+                  : 'display.occlusionTacticalHint',
+              )}
+              data-testid="gm-run-occlusion-toggle"
+              // Подпись режима видна на широком десктопе; на планшете
+              // остаётся иконка с title, чтобы шапка не переносилась.
+              className="h-8 shrink-0 px-2 text-xs"
+            >
+              {occlusionMode === 'cinematic' ? (
+                <EyeOff aria-hidden className="h-4 w-4" />
+              ) : (
+                <Eye aria-hidden className="h-4 w-4" />
+              )}
+              <span className="hidden xl:inline">
+                {t(
+                  occlusionMode === 'cinematic'
+                    ? 'display.occlusionCinematic'
+                    : 'display.occlusionTactical',
+                )}
+              </span>
+            </Button>
           </div>
         ) : null}
 

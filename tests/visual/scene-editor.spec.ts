@@ -421,8 +421,8 @@ test.describe('редактор сцен', () => {
 
       // HP-подменю у токена с ручными виталиями: быстрый урон и возврат.
       const harpyB = await page
-        .locator('[data-token-id]')
-        .filter({ hasText: 'Harpy B' })
+        .locator('[data-testid="scene-canvas"] [data-token-label="Harpy B"]')
+        .first()
         .boundingBox();
       expect(harpyB).not.toBeNull();
       await page.mouse.click(

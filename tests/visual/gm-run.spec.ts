@@ -1068,8 +1068,9 @@ test.describe('экран ведения (телефон)', () => {
       )!.id;
       const before = await fetchRunScene(page, partyId, hallId);
       const box = await page
-        .locator('[data-testid="scene-canvas"] [data-token-id]')
-        .filter({ hasText: 'Drowned guard' })
+        .locator(
+          '[data-testid="scene-canvas"] [data-token-label="Drowned guard"]',
+        )
         .first()
         .locator('circle')
         .first()

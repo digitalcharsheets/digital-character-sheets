@@ -10,6 +10,7 @@ import { SCENE_VIEW_DEFAULT } from '@/components/scene/scene-editor-types';
 import { SceneMemberColorsProvider } from '@/components/scene/scene-member-colors';
 import { SceneToolbar } from '@/components/scene/scene-toolbar';
 import { SceneViewer } from '@/components/scene/scene-viewer';
+import { useOcclusionMode } from '@/components/scene/use-occlusion-mode';
 import { useSceneEditorController } from '@/components/scene/use-scene-editor';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -117,6 +118,9 @@ export function SceneEditor({
     applyView,
     zoomBy,
   } = useSceneEditorController({ partyId, archived });
+  // Редактор и просмотрщик читают тот же локальный режим устройства, что ТВ
+  // и игрок: отдельной кнопки в редакторе нет, по умолчанию он тактический.
+  const { mode: occlusionMode } = useOcclusionMode();
 
   const library = useSceneLibrary({
     partyId,
@@ -446,6 +450,7 @@ export function SceneEditor({
                   onSelect={setSelection}
                   onViewChange={applyView}
                   memberColors={memberColors}
+                  occlusionMode={occlusionMode}
                   onDuplicateSelection={duplicateSelection}
                   onDeleteSelection={deleteSelection}
                   onMoveSelectionLayer={moveSelectionLayer}
@@ -679,6 +684,7 @@ export function SceneEditor({
           <SceneViewer
             scene={scene}
             memberColors={memberColors}
+            occlusionMode={occlusionMode}
             onClose={() => setViewerId(null)}
             onEdit={
               readOnly

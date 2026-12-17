@@ -17,6 +17,7 @@ import { DisplayUnavailable } from '@/components/display/display-unavailable';
 import { useDisplayViewMode } from '@/components/display/display-view';
 import { DioramaSvg } from '@/components/scene/diorama-svg';
 import { SceneSvg } from '@/components/scene/scene-svg';
+import { useOcclusionMode } from '@/components/scene/use-occlusion-mode';
 import { useTranslation } from '@/context/language-context';
 import { getGameMark } from '@/games/favicons';
 import { pluginEditionLabel } from '@/games/plugin-api';
@@ -222,6 +223,7 @@ export function DisplayScreen({
   );
   const { viewMode, canChooseView, overridden, selectView } =
     useDisplayViewMode(payload.view ?? null);
+  const { mode: occlusionMode, toggle: toggleOcclusion } = useOcclusionMode();
   const scene = payload.scene;
   // Модель рендера мемоизируется по ссылке сцены: ответ 304 не меняет payload,
   // поэтому DioramaSvg (React.memo) не пересобирает проекцию на каждом пульсе.
@@ -269,6 +271,7 @@ export function DisplayScreen({
       data-testid="display-screen"
       data-map-view={viewMode}
       data-map-overridden={overridden ? 'true' : 'false'}
+      data-occlusion-mode={occlusionMode}
       className="bg-background text-foreground flex h-dvh flex-col overflow-y-auto lg:overflow-hidden"
     >
       <header className="border-border flex flex-wrap items-center gap-4 border-b px-6 py-3">
@@ -329,6 +332,8 @@ export function DisplayScreen({
           canChooseView={canChooseView}
           overridden={overridden}
           onSelectView={selectView}
+          occlusionMode={occlusionMode}
+          onToggleOcclusion={toggleOcclusion}
         />
       </header>
 
@@ -358,6 +363,7 @@ export function DisplayScreen({
                 <DioramaSvg
                   scene={renderScene}
                   turnTokenId={turnTokenId}
+                  occlusionMode={occlusionMode}
                   className="absolute inset-0"
                 />
               ) : (
@@ -365,6 +371,7 @@ export function DisplayScreen({
                   scene={renderScene}
                   turnTokenId={turnTokenId}
                   view={viewMode === 'skew' ? 'skew' : 'flat'}
+                  occlusionMode={occlusionMode}
                   className="absolute inset-0"
                 />
               )

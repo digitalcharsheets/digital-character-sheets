@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { SceneViewer } from '@/components/scene/scene-viewer';
+import { OCCLUSION_STORAGE_KEY } from '@/components/scene/use-occlusion-mode';
 import {
   toRenderModelFromRecord,
   type SceneRecord,
@@ -24,10 +25,12 @@ vi.mock('@/components/scene/scene-canvas', async () => {
       scene,
       renderModel,
       memberColors,
+      occlusionMode,
     }: {
       scene: SceneRecord;
       renderModel?: SceneRenderModel;
       memberColors?: Record<string, string>;
+      occlusionMode?: string;
     }) =>
       h('div', {
         'data-testid': 'canvas-mock',
@@ -35,11 +38,15 @@ vi.mock('@/components/scene/scene-canvas', async () => {
         'data-has-model': renderModel ? 'yes' : 'no',
         'data-model-color': renderModel?.tokens[0]?.presentation.color ?? '',
         'data-has-member-colors': memberColors ? 'yes' : 'no',
+        'data-occlusion-mode': occlusionMode ?? '',
       }),
   };
 });
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  window.localStorage.clear();
+});
 
 /**
  * ─── LANDMARK: SCENE VIEWER ───────────────────────────────────────────────
@@ -103,5 +110,44 @@ describe('SceneViewer: проброс render-модели', () => {
     render(createElement(SceneViewer, { scene, onClose }));
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  describe('режим перекрытий', () => {
+    it('по умолчанию тактический: режим на корне и в канвасе', () => {
+      render(createElement(SceneViewer, { scene, onClose: () => {} }));
+      expect(
+        screen.getByTestId('scene-viewer').getAttribute('data-occlusion-mode'),
+      ).toBe('tactical');
+      expect(
+        screen.getByTestId('canvas-mock').getAttribute('data-occlusion-mode'),
+      ).toBe('tactical');
+    });
+
+    it('переданный cinematic доходит до корня и канваса', () => {
+      render(
+        createElement(SceneViewer, {
+          scene,
+          occlusionMode: 'cinematic',
+          onClose: () => {},
+        }),
+      );
+      expect(
+        screen.getByTestId('scene-viewer').getAttribute('data-occlusion-mode'),
+      ).toBe('cinematic');
+      expect(
+        screen.getByTestId('canvas-mock').getAttribute('data-occlusion-mode'),
+      ).toBe('cinematic');
+    });
+
+    it('без пропа читает локальный режим устройства', () => {
+      window.localStorage.setItem(OCCLUSION_STORAGE_KEY, 'cinematic');
+      render(createElement(SceneViewer, { scene, onClose: () => {} }));
+      expect(
+        screen.getByTestId('scene-viewer').getAttribute('data-occlusion-mode'),
+      ).toBe('cinematic');
+      expect(
+        screen.getByTestId('canvas-mock').getAttribute('data-occlusion-mode'),
+      ).toBe('cinematic');
+    });
   });
 });

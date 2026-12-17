@@ -41,6 +41,13 @@ export const enDisplay = {
   'display.viewSkew': 'Skew',
   'display.viewByGm': 'Chosen by the GM',
   'display.viewFlat': 'Flat map',
+  'display.occlusionTactical': 'Tactical',
+  'display.occlusionCinematic': 'Cinematic',
+  'display.occlusionToggle': 'X-ray: tactical / cinematic',
+  'display.occlusionTacticalHint':
+    'X-ray on: walls cut away and tokens behind them show through.',
+  'display.occlusionCinematicHint':
+    'X-ray off: walls stay solid; only the focused token comes forward.',
   'display.unavailableTitle': 'Screen unavailable',
   'display.unavailableDesc':
     'The link was revoked, expired, or the table is archived. Ask the game master for a new link.',

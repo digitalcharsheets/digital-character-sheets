@@ -5,7 +5,7 @@ description: "ADR: the scene engine with pure layers, one render model and two r
 
 # ADR 0009: the scene engine as a system with one render model and two renderers
 
-- **Status:** accepted, amended 2026-12-17 (DIORAMA D61; TV views and GM push D62; hardening D64; role style, preview parity and import snap D65; location canvas and assembly D66; all-shape walls, camera memory and fixtures D67)
+- **Status:** accepted, amended 2026-12-17 (DIORAMA D61; TV views and GM push D62; hardening D64; role style, preview parity and import snap D65; location canvas and assembly D66; all-shape walls, camera memory and fixtures D67; Fallout-style visibility D68)
 - **Date:** 2026-12-13
 - **Deciders:** project owner, implementation
 - **Supersedes:** none (implements [ADR 0008](0008-systems-boundaries.md) for the scene)
@@ -131,6 +131,22 @@ either source, or the display contract leaks back into the table.
     The display, GM-run, player, editor and locations fixtures are enriched
     (rooms, walls, doors, water, hazards, decor, labels, tokens, HP, hidden
     and initiative), with a 48×32 Flooded crypt in 2D.
+
+11. **Fallout-style token visibility (amendment, D68).**
+    Diorama visibility is presentation, not schema: later walls whose projected
+    faces cover ≥0.12 of a token card are cut away (×0.3) and the token gets a
+    ghost (×0.38) above geometry in the default `tactical` mode; a focused
+    token (selected/hovered) is raised once on top, its walls cut to ×0.12 and
+    overlapping front tokens dim to ×0.55. `cinematic` keeps only focus
+    behaviour, so a TV with no focus stays solid. Flat/skew sort tokens by
+    footprint base, raise the focus, dim overlapping front tokens and ghost
+    overlapped back tokens in tactical. Labels always remain visible; colliding
+    labels shift vertically with leader lines. The device-local mode
+    `dcs-diorama-occlusion` is toggled on the TV and in GM-RUN, read by the
+    editor and player viewer, never sent to the API. Clicking a stack cycles
+    overlapping tokens; `Alt`+click selects the next. Ghosts never duplicate
+    `data-token-id`, so allowlist/HP/turn/hidden/selection contracts stay
+    intact. Thresholds live in `OCCLUSION`.
 
 
 ## Consequences
