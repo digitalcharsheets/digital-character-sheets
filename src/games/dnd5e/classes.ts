@@ -1,3 +1,5 @@
+import { isChosenMulticlass } from './progression-rules';
+
 /**
  * ─── LANDMARK: DND5E CLASS DATA ────────────────────────────────────────────
  * Кость хитов по классу — данные редакции в одном месте. До этого карта
@@ -53,8 +55,9 @@ export interface HitDiceSource {
  * Строка костей хитов листа: `5d10`, для мультикласса — `3d10+2d6`.
  *
  * Основной уровень при мультиклассе — суммарный минус активные уровни веток
- * (та же арифметика, что в `progression-section`); ветки с `isDisabled`
- * не считаются. `hitDiceUsed` при этом ведётся по классам отдельно.
+ * (та же арифметика, что в `progression-section`); ветки с `isDisabled` и
+ * пустым классом (нетронутый Add) не считаются. `hitDiceUsed` при этом
+ * ведётся по классам отдельно.
  */
 export function hitDiceForCharacter(source: HitDiceSource): string {
   const rawLevel = Number.isFinite(source.level)
@@ -62,7 +65,8 @@ export function hitDiceForCharacter(source: HitDiceSource): string {
     : MIN_LEVEL;
   const level = Math.min(Math.max(rawLevel, MIN_LEVEL), MAX_LEVEL);
   const active = (source.multiclasses ?? []).filter(
-    (entry) => !entry.isDisabled && entry.level > 0,
+    (entry) =>
+      !entry.isDisabled && entry.level > 0 && isChosenMulticlass(entry),
   );
   if (source.isMulticlass && active.length > 0) {
     const activeLevel = active.reduce((sum, entry) => sum + entry.level, 0);

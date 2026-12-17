@@ -132,6 +132,19 @@ describe('dnd5e: формулы правил', () => {
         ],
       }),
     ).toBe('5d10+2d6');
+    // Нетронутый Add (пустой класс) не даёт кости d8 и не отнимает уровень
+    // у основного класса.
+    expect(
+      hitDiceForCharacter({
+        level: 5,
+        characterClass: 'Fighter',
+        isMulticlass: true,
+        multiclasses: [
+          { class: 'Wizard', level: 1 },
+          { class: '', level: 1 },
+        ],
+      }),
+    ).toBe('4d10+1d6');
     const base = {
       ...createDnd5eDefaults({ name: 'Кость' }),
       id: 'derive-hit-dice',

@@ -392,10 +392,13 @@ not block an unrelated save. The shared bounds live
 in [`src/games/shared/limits.ts`](../src/games/shared/limits.ts); each edition
 adds its own context (characteristics 0–100, level 1–20, ability scores 1–30,
 money and experience ranges). D&D 5e's `validate` rejects a multiclass whose
-class levels leave no level for the primary class, two entries of the same
-class, `isMulticlass` without classes or with classes but the flag off, and
-expertise on a skill without proficiency. More than three attuned items stay a
-UI warning: the sheet must not drop the user's rows.
+active class levels leave no level for the primary class, two entries of the
+same class, classes listed while `isMulticlass` is off, and expertise on a skill
+without proficiency. `isMulticlass` without a chosen class (including a branch
+with `class: ''`) is valid: the toggle can be on and a branch added before the
+class is picked, and a paused multiclass (all branches `isDisabled`) stays
+saveable. More than three attuned items stay a UI warning: the sheet must not
+drop the user's rows.
 
 The creation forms use the same bounds in their react-hook-form schemas and also
 set `min`/`max`/`step`/`maxLength` on the inputs, so a person sees the limit

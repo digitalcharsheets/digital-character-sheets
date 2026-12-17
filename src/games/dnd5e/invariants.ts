@@ -1,4 +1,5 @@
 import type { CharacterInvariantIssue } from '../types';
+import { isChosenMulticlass } from './progression-rules';
 import type { DnD5eCharacter } from './types';
 
 /**
@@ -9,8 +10,10 @@ import type { DnD5eCharacter } from './types';
  * сохраняться, пока патч его не ухудшает.
  *
  * Что проверяем (PHB):
- *   • мультикласс: есть активные классы, суммарные уровни оставляют хотя бы
- *     один уровень основному классу, нет двух записей одного класса;
+ *   • мультикласс: суммарные уровни активных веток оставляют хотя бы один
+ *     уровень основному классу, нет двух записей одного класса; включённый
+ *     флаг без выбранных классов допустим (класс выбирают позже), а
+ *     выключенный флаг со списком веток — нет;
  *   • экспертиза возможна только при владении навыком.
  *
  * Лимит настройки 3 остаётся предупреждением UI: удалять предметы нельзя.
@@ -22,19 +25,15 @@ export function validateDnd5e(
   const multiclasses = character.multiclasses ?? [];
 
   if (character.isMulticlass) {
-    const active = multiclasses.filter((entry) => !entry.isDisabled);
-    if (active.length === 0) {
-      // Все ветки отключены — это «приостановленный» мультикласс: опыт
-      // опустил уровень ниже суммы веток. Такой лист должен сохраняться,
-      // иначе снижение опыта (и возврат к нему) невозможно, а введённый XP
-      // теряется. Совсем пустой список при включённом флаге — ошибка.
-      if (multiclasses.length === 0) {
-        issues.push({
-          path: 'multiclasses',
-          message: 'Multiclassing is on but no class is listed',
-        });
-      }
-    } else {
+    // Пустой список и ветка без класса (`class: ''`) — промежуточное
+    // состояние формы: флаг можно включить до выбора класса, а нетронутый
+    // Add не занимает уровни. Ветки с `isDisabled` — «приостановленный»
+    // мультикласс: опыт опустил уровень ниже суммы веток, и лист должен
+    // сохраняться, чтобы введённый XP и возврат к прежнему уровню не терялись.
+    const active = multiclasses.filter(
+      (entry) => !entry.isDisabled && isChosenMulticlass(entry),
+    );
+    if (active.length > 0) {
       const multiclassLevels = active.reduce(
         (sum, entry) => sum + entry.level,
         0,
@@ -47,9 +46,8 @@ export function validateDnd5e(
       }
       const seen = new Set<string>();
       multiclasses.forEach((entry, index) => {
-        if (entry.isDisabled) return;
+        if (entry.isDisabled || !isChosenMulticlass(entry)) return;
         const key = entry.class.trim().toLocaleLowerCase('en');
-        if (!key) return;
         if (seen.has(key)) {
           issues.push({
             path: `multiclasses.${index}.class`,

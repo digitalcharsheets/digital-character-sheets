@@ -34,6 +34,7 @@ import { cn } from '@/lib/utils';
 import { DND_CLASS_NAMES, hitDieForClass } from '../classes';
 import { abilityModifier, spellAttackBonus, spellSaveDc } from '../derive';
 import { clampInt, formatSpeed } from '../form-values';
+import { isChosenMulticlass } from '../progression-rules';
 import { longRestPatch } from '../rest';
 import {
   DAMAGE_TYPE_LABEL_KEYS,
@@ -451,7 +452,8 @@ export function DndCombatSection({
 
   const activeMcLevelSum = progressionData.isMulticlass
     ? progressionData.multiclasses?.reduce(
-        (sum, mc) => sum + (mc.isDisabled ? 0 : mc.level),
+        (sum, mc) =>
+          sum + (mc.isDisabled || !isChosenMulticlass(mc) ? 0 : mc.level),
         0,
       ) || 0
     : 0;
@@ -477,7 +479,7 @@ export function DndCombatSection({
     });
     if (progressionData.isMulticlass && progressionData.multiclasses) {
       for (const mc of progressionData.multiclasses) {
-        if (!mc.isDisabled) {
+        if (!mc.isDisabled && isChosenMulticlass(mc)) {
           entries.push({
             className: mc.class,
             level: mc.level,

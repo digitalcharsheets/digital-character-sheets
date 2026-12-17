@@ -9,6 +9,27 @@ plugin. The format follows
 when the stored character format changes; the version is the minimum readable
 baseline, and old sheets are converted by the host's `data:upgrade`.
 
+## [Unreleased]
+
+### Changed
+
+- Multiclassing is available at any level and with any ability scores: only
+  read-only (share) view disables the toggle, and turning it on no longer
+  chooses a class for the character.
+- The multiclass class picker shows each class's PHB ability prerequisites in
+  the option (`Strength 13 and Charisma 13`, `Strength 13 or Dexterity 13`, …)
+  instead of a bare `13+`; classes with unmet prerequisites stay disabled.
+- Add Class creates an empty branch with a `Select a class` placeholder and
+  level 1; the class is never preselected. A saved branch may have `class: ''`
+  while the user has not picked a class yet.
+
+### Fixed
+
+- Turning multiclassing on and saving before choosing a class no longer fails
+  with `400 invalid_invariant`: `isMulticlass` with an empty class list is a
+  valid state. The level-budget, duplicate-class and flag-off checks are
+  unchanged, and a paused multiclass (all branches disabled by XP) stays valid.
+
 ## [1.27.0] - 2026-12-14
 
 ### Changed

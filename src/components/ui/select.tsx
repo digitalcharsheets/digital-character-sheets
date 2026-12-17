@@ -119,27 +119,65 @@ const SelectLabel = React.forwardRef<
 ));
 SelectLabel.displayName = SelectPrimitive.Label.displayName;
 
+export interface SelectItemProps extends React.ComponentPropsWithoutRef<
+  typeof SelectPrimitive.Item
+> {
+  /**
+   * Подсказка справа от названия: видна только в списке, в `SelectValue` не
+   * попадает, поэтому выбранное значение остаётся коротким.
+   */
+  hint?: React.ReactNode;
+}
+
 const SelectItem = React.forwardRef<
   React.ElementRef<typeof SelectPrimitive.Item>,
-  React.ComponentPropsWithoutRef<typeof SelectPrimitive.Item>
->(({ className, children, ...props }, ref) => (
-  <SelectPrimitive.Item
-    ref={ref}
-    className={cn(
-      'focus:bg-accent focus:text-accent-foreground relative flex w-full cursor-default items-center rounded-sm py-1.5 pr-2 pl-8 text-sm outline-none select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+  SelectItemProps
+>(
+  (
+    {
       className,
-    )}
-    {...props}
-  >
-    <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
-      <SelectPrimitive.ItemIndicator>
-        <Check className="h-4 w-4" />
-      </SelectPrimitive.ItemIndicator>
-    </span>
+      children,
+      hint,
+      'aria-describedby': ariaDescribedBy,
+      ...props
+    },
+    ref,
+  ) => {
+    // Подсказка не входит в `ItemText` (иначе попала бы в `SelectValue`),
+    // поэтому связываем её с опцией через `aria-describedby`: скринридер
+    // прочитает требование вместе с названием класса.
+    const hintId = React.useId();
+    const describedBy =
+      hint !== undefined && hint !== null
+        ? [ariaDescribedBy, hintId].filter(Boolean).join(' ')
+        : ariaDescribedBy;
 
-    <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
-  </SelectPrimitive.Item>
-));
+    return (
+      <SelectPrimitive.Item
+        ref={ref}
+        className={cn(
+          'focus:bg-accent focus:text-accent-foreground relative flex w-full cursor-default items-center rounded-sm py-1.5 pr-2 pl-8 text-sm outline-none select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+          className,
+        )}
+        aria-describedby={describedBy || undefined}
+        {...props}
+      >
+        <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
+          <SelectPrimitive.ItemIndicator>
+            <Check className="h-4 w-4" />
+          </SelectPrimitive.ItemIndicator>
+        </span>
+
+        <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
+        {hint !== undefined && hint !== null && (
+          <span id={hintId} className="ml-auto shrink-0 pl-2">
+            {hint}
+          </span>
+        )}
+      </SelectPrimitive.Item>
+    );
+  },
+);
 SelectItem.displayName = SelectPrimitive.Item.displayName;
 
 const SelectSeparator = React.forwardRef<

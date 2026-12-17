@@ -29,14 +29,17 @@ import { DND_CLASS_NAMES } from '../classes';
 import { calculateLevelFromExp } from '../experience';
 import {
   activeMulticlassLevel,
+  addMulticlassEntry,
   clampMulticlassLevel,
-  firstAvailableMulticlass,
-  MULTICLASS_REQUIREMENTS,
+  describeMulticlassRequirement,
+  isChosenMulticlass,
+  meetsMulticlassRequirements,
   syncMulticlassDisabled,
   toggleMulticlass,
   type MulticlassStats,
   type ProgressionData,
 } from '../progression-rules';
+import type { DnDAbility } from '../types';
 
 // Внутренние имена классов английские (они же в данных листа); для UI
 // нужен ключ словаря, поэтому перевод идёт через отдельную карту.
@@ -54,6 +57,17 @@ const CLASS_TRANSLATION_KEYS: Record<string, string> = {
   Sorcerer: 'dnd.classSorcerer',
   Warlock: 'dnd.classWarlock',
   Wizard: 'dnd.classWizard',
+};
+
+// Названия характеристик для требований мультикласса: в списке классов
+// показываем те же слова, что и в блоке характеристик, а не голое «13+».
+const ABILITY_TRANSLATION_KEYS: Record<DnDAbility, string> = {
+  strength: 'dnd.saveStrength',
+  dexterity: 'dnd.saveDexterity',
+  constitution: 'dnd.saveConstitution',
+  intelligence: 'dnd.saveIntelligence',
+  wisdom: 'dnd.saveWisdom',
+  charisma: 'dnd.saveCharisma',
 };
 
 interface ProgressionSectionProps {
@@ -135,26 +149,26 @@ export function DndProgressionSection({
     ? Math.max(1, data.level - activeMcLevelSum)
     : data.level;
 
-  // Включить мультикласс нельзя, если уровень ещё первый (нет второго
-  // уровня, которым берут второй класс) или ни один класс не проходит
-  // проверку характеристик: сервер отклонил бы такой лист.
-  const multiclassLocked =
-    !data.isMulticlass &&
-    (data.level < 2 || firstAvailableMulticlass(data, stats) === undefined);
-  const multiclassLockedReason =
-    data.level < 2
-      ? t('dnd.multiclassNeedsLevel2')
-      : t('dnd.multiclassNoClassAvailable');
+  const describeRequirement = (className: string) =>
+    describeMulticlassRequirement(className, {
+      abilities: {
+        strength: t(ABILITY_TRANSLATION_KEYS.strength),
+        dexterity: t(ABILITY_TRANSLATION_KEYS.dexterity),
+        constitution: t(ABILITY_TRANSLATION_KEYS.constitution),
+        intelligence: t(ABILITY_TRANSLATION_KEYS.intelligence),
+        wisdom: t(ABILITY_TRANSLATION_KEYS.wisdom),
+        charisma: t(ABILITY_TRANSLATION_KEYS.charisma),
+      },
+      and: t('dnd.multiclassAnd'),
+      or: t('dnd.multiclassOr'),
+    });
 
-  const renderClassSelectItems = (
-    currentClass: string,
-    currentIndex: number = -1,
-  ) => {
+  const renderClassSelectItems = (currentIndex: number = -1) => {
     const isMulticlassSelect = currentIndex >= 0;
 
     return DND_CLASS_NAMES.map((c) => {
       const meetsRequirements = isMulticlassSelect
-        ? (MULTICLASS_REQUIREMENTS[c]?.(stats) ?? true)
+        ? meetsMulticlassRequirements(c, stats)
         : true;
 
       const isAlreadyUsed =
@@ -165,25 +179,35 @@ export function DndProgressionSection({
               (m, i) => m.class === c && i !== currentIndex,
             );
 
+      const requirement = isMulticlassSelect ? describeRequirement(c) : '';
+
       return (
         <SelectItem
           key={c}
           value={c}
           disabled={!meetsRequirements || isAlreadyUsed}
-          className={
-            !meetsRequirements
-              ? 'text-muted-foreground/60 cursor-not-allowed'
-              : ''
+          className={cn(
+            // На узкой строке длинное требование переносится на вторую
+            // строку, а не обрезается вместе с названием класса.
+            'flex-wrap',
+            !meetsRequirements && 'text-muted-foreground/60 cursor-not-allowed',
+          )}
+          hint={
+            requirement ? (
+              <span
+                className={cn(
+                  'text-10px text-right font-semibold',
+                  meetsRequirements
+                    ? 'text-muted-foreground'
+                    : 'text-destructive-soft-foreground',
+                )}
+              >
+                {requirement}
+              </span>
+            ) : undefined
           }
         >
-          <div className="flex w-full items-center justify-between">
-            <span>{t(CLASS_TRANSLATION_KEYS[c])}</span>
-            {!meetsRequirements && (
-              <span className="text-destructive-soft-foreground text-10px ml-2 font-semibold">
-                13+
-              </span>
-            )}
-          </div>
+          {t(CLASS_TRANSLATION_KEYS[c])}
         </SelectItem>
       );
     });
@@ -220,28 +244,14 @@ export function DndProgressionSection({
     );
   };
 
-  // Add класса виден и в просмотре; нельзя добавить пустой класс (его не
-  // примет инвариант), поэтому берём первый доступный и оставляем в черновике.
+  // «Добавить класс» создаёт пустую ветку: класс и уровень выбирает
+  // пользователь, автоподстановки нет. Характеристики и текущий уровень не
+  // блокируют добавление — неподходящие классы отключены в самом списке.
   const handleAddClass = () => {
     if (readOnly) return;
-    const used = [
-      data.characterClass,
-      ...data.multiclasses.map((m) => m.class),
-    ];
-    const avail = DND_CLASS_NAMES.filter(
-      (c) => !used.includes(c) && (MULTICLASS_REQUIREMENTS[c]?.(stats) ?? true),
-    );
-    if (!(avail.length > 0 && data.level < 20)) return;
+    if (data.level >= 20 || data.multiclasses.length >= 12) return;
     if (!editMode) setEditMode(true);
-    setProgressionData(
-      syncMulticlassDisabled({
-        ...data,
-        multiclasses: [
-          ...data.multiclasses,
-          { class: avail[0], level: 1, isDisabled: false },
-        ],
-      }),
-    );
+    setProgressionData(syncMulticlassDisabled(addMulticlassEntry(data)));
     setIsMulticlassOpen(true);
   };
 
@@ -280,9 +290,7 @@ export function DndProgressionSection({
                       <SelectTrigger className="h-8 text-xs">
                         <SelectValue />
                       </SelectTrigger>
-                      <SelectContent>
-                        {renderClassSelectItems(data.characterClass)}
-                      </SelectContent>
+                      <SelectContent>{renderClassSelectItems()}</SelectContent>
                     </Select>
                   ) : (
                     <span className="truncate text-base font-bold">
@@ -328,8 +336,9 @@ export function DndProgressionSection({
                         <span className="text-muted-foreground text-9px ml-1.5 normal-case">
                           (
                           {
-                            data.multiclasses.filter((m) => !m.isDisabled)
-                              .length
+                            data.multiclasses.filter(
+                              (m) => !m.isDisabled && isChosenMulticlass(m),
+                            ).length
                           }{' '}
                           {t('dnd.active')})
                         </span>
@@ -338,21 +347,17 @@ export function DndProgressionSection({
                   </div>
 
                   {/* LANDMARK: MULTICLASS_TOGGLE */}
-                  {/* Тумблер виден и вне режима редактирования: в просмотре
-                      включается сразу, в правке меняет черновик. */}
+                  {/* Тумблер виден и вне режима редактирования и не зависит
+                      от уровня и характеристик: в просмотре включается сразу,
+                      в правке меняет черновик. Класс выбирают в списке ниже. */}
                   <Checkbox
                     aria-label={t('dnd.multiclass')}
                     checked={data.isMulticlass}
-                    disabled={multiclassLocked || readOnly}
-                    title={
-                      multiclassLocked ? multiclassLockedReason : undefined
-                    }
+                    disabled={readOnly}
                     onCheckedChange={(v) => {
                       if (readOnly) return;
                       const isChecked = !!v;
-                      const next = toggleMulticlass(data, isChecked, stats);
-                      if (next === data) return;
-                      persist(next);
+                      persist(toggleMulticlass(data, isChecked));
                       if (isChecked) setIsMulticlassOpen(true);
                     }}
                     onClick={(e) => e.stopPropagation()}
@@ -376,10 +381,12 @@ export function DndProgressionSection({
                                 }
                               >
                                 <SelectTrigger className="h-8 flex-1 text-xs">
-                                  <SelectValue />
+                                  <SelectValue
+                                    placeholder={t('dnd.selectClass')}
+                                  />
                                 </SelectTrigger>
                                 <SelectContent>
-                                  {renderClassSelectItems(mc.class, idx)}
+                                  {renderClassSelectItems(idx)}
                                 </SelectContent>
                               </Select>
                               <Input
@@ -408,9 +415,12 @@ export function DndProgressionSection({
                               className={`flex w-full flex-1 items-center justify-between ${mc.isDisabled ? 'opacity-60' : ''}`}
                             >
                               <span className="text-xs font-semibold">
-                                {t(
-                                  CLASS_TRANSLATION_KEYS[mc.class] || mc.class,
-                                )}{' '}
+                                {mc.class.trim()
+                                  ? t(
+                                      CLASS_TRANSLATION_KEYS[mc.class] ||
+                                        mc.class,
+                                    )
+                                  : t('dnd.classNotSelected')}{' '}
                                 ({t('dnd.lvl')} {mc.level})
                               </span>
                               {mc.isDisabled && (

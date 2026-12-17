@@ -151,6 +151,10 @@ with Bezier paths, flat groups, the knife/curve tools, portable 5.4 and API
   tokens with HP, hidden tokens and initiative; the Flooded crypt location
   uses a 48×32 canvas with three scenes in 2D and six portals. The arena fixture
   remains the dense all-roles case.
+- **Rich option hints.** `SelectItem` accepts an optional `hint` shown at the
+  right edge of the option list and linked with `aria-describedby`; it is not
+  rendered in `SelectValue`, so the selected value stays short. The D&D 5e
+  multiclass picker uses it for ability prerequisites.
 
 ### Changed
 

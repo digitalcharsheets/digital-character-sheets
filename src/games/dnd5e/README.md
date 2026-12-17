@@ -33,12 +33,21 @@ boons and narrative.
   bonus, saving throws, skills, spell save DC and the attack bonus/DC of each
   spellcasting entry ([`derive.ts`](derive.ts)); the manifest lists the derived
   fields.
+- **Multiclass picker** — the toggle is available at any level and with any
+  ability scores (only read-only view disables it); turning it on or pressing
+  Add Class never preselects a class, so a new branch starts empty with the
+  `Select a class` placeholder. The class list shows each class's PHB ability
+  prerequisites (`Strength 13 and Charisma 13`, `Strength 13 or Dexterity 13`,
+  …) instead of a bare `13+` and keeps classes with unmet prerequisites
+  disabled. Rows over the level budget are paused (`isDisabled`).
 - **Rules invariants** — the optional `validate` hook
   ([`invariants.ts`](invariants.ts)) rejects impossible sheets with
-  `invalid_invariant`: a multiclass whose class levels leave no level for the
-  primary class, a duplicate class, `isMulticlass` inconsistent with the class
-  list, and expertise on a skill without proficiency. More than three attuned
-  items stay a UI warning — the sheet never drops the user's rows.
+  `invalid_invariant`: a multiclass whose active class levels leave no level
+  for the primary class, a duplicate class, classes listed while `isMulticlass`
+  is off, and expertise on a skill without proficiency. `isMulticlass` with no
+  chosen class (or a branch with `class: ''`) is valid; a paused multiclass
+  (all branches disabled) stays saveable. More than three attuned items stay a
+  UI warning — the sheet never drops the user's rows.
 - **UI slots** — all six slots (header actions and subtitle, compact nav, card
   summary, house rules dialog, bulk editor) are assembled in [`ui.ts`](ui.ts);
   the edition theme tokens and the plugin font are declared in the manifest.
@@ -80,7 +89,10 @@ with `npm run test:plugin -- dnd5e` (or the whole `npm test`):
   `/stats-editor`;
 - `derive.test.ts` — PHB formulas: modifiers, proficiency bonus, experience,
   expertise, saves, spell DC/attack, hit dice;
-- `progression-rules.test.ts` — multiclass toggle and level rules;
+- `progression-rules.test.ts` — PHB multiclass prerequisites, toggle and level
+  rules;
+- `progression-section.test.ts` — the toggle stays available with low stats and
+  level 1, Add Class leaves the class empty, and the picker shows prerequisites;
 - `rest.test.ts` — long-rest effects and the half Hit Dice allowance;
 - `invariants.test.ts` — the `validate` hook (multiclass, expertise);
 - `normalize.test.ts` — start/save normalization does not invent new fields;

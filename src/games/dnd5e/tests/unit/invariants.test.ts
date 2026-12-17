@@ -54,17 +54,71 @@ describe('dnd5e: серверные инварианты', () => {
     ]);
   });
 
-  it('мультикласс без включённого флага и без классов', () => {
+  it('флаг включён без классов — допустимо: класс выбирают позже', () => {
+    expect(validateDnd5e(sheet({ isMulticlass: true }))).toEqual([]);
+    expect(
+      validateDnd5e(sheet({ isMulticlass: true, multiclasses: [] })),
+    ).toEqual([]);
+  });
+
+  it('ветка без выбранного класса не занимает уровни и не мешает сохранению', () => {
+    // Add создаёт строку с пустым `class`; пока пользователь не выбрал класс,
+    // лист всё равно должен сохраняться, в том числе на 1-м уровне.
+    for (const level of [1, 2]) {
+      expect(
+        validateDnd5e(
+          sheet({
+            level,
+            isMulticlass: true,
+            multiclasses: [{ class: '', level: 1, isDisabled: false }],
+          }),
+        ),
+        `level ${level}`,
+      ).toEqual([]);
+    }
+    expect(
+      validateDnd5e(
+        sheet({
+          level: 2,
+          isMulticlass: true,
+          multiclasses: [
+            { class: '', level: 1, isDisabled: false },
+            { class: '   ', level: 1, isDisabled: false },
+          ],
+        }),
+      ),
+    ).toEqual([]);
+    expect(
+      validateDnd5e(
+        sheet({
+          level: 3,
+          isMulticlass: true,
+          multiclasses: [
+            mc('Rogue', 2),
+            { class: '', level: 1, isDisabled: false },
+          ],
+        }),
+      ),
+    ).toEqual([]);
+  });
+
+  it('выбранный класс на 1-м уровне не оставляет уровень основному', () => {
+    const issues = validateDnd5e(
+      sheet({
+        level: 1,
+        isMulticlass: true,
+        multiclasses: [mc('Rogue', 1)],
+      }),
+    );
+    expect(issues).toHaveLength(1);
+    expect(issues[0].path).toBe('multiclasses');
+  });
+
+  it('классы при выключенном флаге по-прежнему отклоняются', () => {
     expect(validateDnd5e(sheet({ multiclasses: [mc('Wizard', 1)] }))).toEqual([
       {
         path: 'isMulticlass',
         message: 'Classes are listed but multiclassing is off',
-      },
-    ]);
-    expect(validateDnd5e(sheet({ isMulticlass: true }))).toEqual([
-      {
-        path: 'multiclasses',
-        message: 'Multiclassing is on but no class is listed',
       },
     ]);
   });

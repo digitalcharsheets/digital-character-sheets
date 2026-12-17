@@ -173,6 +173,7 @@
   "dnd.classFighter": "Fighter",
   "dnd.classLevel": "Class Lvl",
   "dnd.classMonk": "Monk",
+  "dnd.classNotSelected": "No class selected",
   "dnd.classPaladin": "Paladin",
   "dnd.classRanger": "Ranger",
   "dnd.classRogue": "Rogue",
@@ -328,6 +329,8 @@
   "dnd.money": "Money",
   "dnd.moreThanOneInspiration": "More than 1 Inspiration",
   "dnd.multiclass": "Multiclass",
+  "dnd.multiclassAnd": "and",
+  "dnd.multiclassOr": "or",
   "dnd.narrativeSection": "Narrative",
   "dnd.newAttack": "New Attack",
   "dnd.newCompanion": "New Companion",
@@ -479,8 +482,6 @@
   "dnd5e.systemName": "Dungeons & Dragons",
   "games.dnd5e.description": "The current D&D edition: d20, advantage and three pillars of play.",
   "games.dnd5e.name": "5th Edition",
-  "dnd.multiclassNeedsLevel2": "Multiclassing is available from level 2.",
-  "dnd.multiclassNoClassAvailable": "No class matches your ability scores yet.",
   "dnd.calculatedFromSpellAbility": "Calculated from the spellcasting ability",
   "dnd.feetShort": "ft"
 }
