@@ -9,7 +9,7 @@ reference plugin. The format follows
 when the stored character format changes; the version is the minimum readable
 baseline, and old sheets are converted by the host's `data:upgrade`.
 
-## [Unreleased]
+## [1.17.0] - 2026-12-17
 
 ### Changed
 

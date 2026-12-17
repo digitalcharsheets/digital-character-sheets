@@ -26,7 +26,7 @@ the scene fixes it announced were not actually applied; they are corrected in
 0.42.3.
 
 
-## [Unreleased]
+## [0.55.1-rc.2] - 2026-12-17
 
 Scene engine audit and editor development: correctness fixes in the SVG
 renderers, the editor/save pipeline and the scene core; location canvas and
