@@ -121,8 +121,12 @@ describe('BooleanPreview', () => {
     expect(within(preview).queryByTestId('token-selection')).toBeNull();
     expect(within(preview).queryByTestId('scene-resize-handle')).toBeNull();
     expect(within(preview).queryByRole('button')).toBeNull();
-    // Объединённая фигура и чужой прямоугольник — без рамок выделения.
-    expect(preview.querySelectorAll('[data-primitive-id]')).toHaveLength(2);
+    // Превью показывает только изменяемый элемент (новый полигон), а не
+    // чужой прямоугольник и не всю сцену; рамок выделения нет.
+    expect(preview.querySelectorAll('[data-primitive-id]')).toHaveLength(1);
+    const svg = within(preview).getByTestId('display-scene');
+    expect(svg.getAttribute('viewBox')).not.toBe('0 0 960 640');
+    expect(svg.getAttribute('viewBox')).toBe('176 16 448 448');
   });
 
   it('пустой результат показывает сообщение и data-empty', () => {

@@ -8,6 +8,7 @@ import {
   type CSSProperties,
   type KeyboardEvent,
   type PointerEvent,
+  type MouseEvent as ReactMouseEvent,
 } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -34,6 +35,7 @@ import {
   LocationMapEmpty,
   LocationMapGrid,
   LocationMapGuides,
+  LocationMapPortalHandles,
   LocationMapPortals,
 } from './location-map-overlays';
 import { ScenePreview } from './scene-preview';
@@ -103,6 +105,22 @@ export interface LocationMapProps {
   selectedSceneId?: string | null;
   /** Переходы сцен локации (GM-записи): стрелки и маркеры на карте. */
   portalsByScene?: ReadonlyMap<string, readonly ScenePortal[]>;
+  /**
+   * Перетаскивание маркеров переходов (координаты локальные для исходной
+   * сцены, 0…cols / 0…rows, шаг 0.5). Без пропа ручки не показываются:
+   * просмотрщик и read-only режим остаются только со стрелками.
+   */
+  onPortalMove?: (
+    sourceSceneId: string,
+    portalId: string,
+    x: number,
+    y: number,
+  ) => void;
+  /**
+   * Просмотрщик: панорама начинается и на плитке сцены, а не только на фоне.
+   * В обзоре плитка остаётся кликом/перетаскиванием сцены.
+   */
+  panAnywhere?: boolean;
   onSelect?: (sceneId: string) => void;
   onMove?: (sceneId: string, x: number, y: number) => void;
   onNudge?: (sceneId: string, dx: number, dy: number) => void;
@@ -126,6 +144,8 @@ export function LocationMap({
   layout = false,
   selectedSceneId = null,
   portalsByScene,
+  onPortalMove,
+  panAnywhere = false,
   onSelect,
   onMove,
   onNudge,
@@ -158,8 +178,18 @@ export function LocationMap({
   const isEmpty = placements.length === 0;
 
   const resetKey = `${location.id}:${canvas.cols}x${canvas.rows}`;
-  const { view, panning, canPan, zoomBy, fit, startPan, movePan, finishPan } =
-    useLocationMapView({ mapRef, interactive, resetKey });
+  const {
+    view,
+    panning,
+    canPan,
+    zoomBy,
+    fit,
+    startPan,
+    movePan,
+    finishPan,
+    consumePanClick,
+    resetPanClick,
+  } = useLocationMapView({ mapRef, interactive, resetKey, panAnywhere });
 
   // Смена холста/локации сбрасывает и перетаскивание: координаты плитки в
   // старом холсте к новому не относятся.
@@ -315,6 +345,14 @@ export function LocationMap({
     onNudge(scene.id, delta[0], delta[1]);
   };
 
+  const handleClickCapture = (event: ReactMouseEvent<HTMLDivElement>) => {
+    // Панорама сдвинулась: click после неё не должен открыть сцену под
+    // курсором (в просмотрщике плитка открывает SceneViewer).
+    if (!consumePanClick()) return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
   // ─── ПРОИЗВОДНЫЕ ДЛЯ РЕНДЕРА ──────────────────────────────────────────────
 
   const effectivePlacements = useMemo(
@@ -327,20 +365,26 @@ export function LocationMap({
     [drag, placements],
   );
 
+  const mapScenes = useMemo(
+    () =>
+      scenes.map((scene) => ({
+        id: scene.id,
+        name: scene.name,
+        grid: scene.grid,
+      })),
+    [scenes],
+  );
+
   const links = useMemo<PortalLink[]>(
     () =>
       portalsByScene && portalsByScene.size > 0
         ? buildPortalLinks({
             placements: effectivePlacements,
-            scenes: scenes.map((scene) => ({
-              id: scene.id,
-              name: scene.name,
-              grid: scene.grid,
-            })),
+            scenes: mapScenes,
             portalsByScene,
           })
         : [],
-    [effectivePlacements, portalsByScene, scenes],
+    [effectivePlacements, mapScenes, portalsByScene],
   );
 
   const touchingIds = useMemo(
@@ -359,6 +403,7 @@ export function LocationMap({
       data-cols={canvas.cols}
       data-rows={canvas.rows}
       data-zoom={view.zoom.toFixed(2)}
+      data-pan={`${view.panX.toFixed(2)},${view.panY.toFixed(2)}`}
       data-layout={layout ? 'true' : undefined}
       role="group"
       aria-label={t('scenes.mapLabel', { name: location.name })}
@@ -374,6 +419,9 @@ export function LocationMap({
         backgroundColor,
         ...style,
       }}
+      onClickCapture={handleClickCapture}
+      onPointerDownCapture={resetPanClick}
+      onKeyDownCapture={resetPanClick}
       onPointerDown={startPan}
       onPointerMove={movePan}
       onPointerUp={finishPan}
@@ -502,7 +550,9 @@ export function LocationMap({
                     aria-pressed={isSelected}
                     className={cn(
                       'absolute inset-0 block! h-full! w-full! rounded-none! border-0! bg-transparent! p-0! text-transparent hover:bg-transparent! focus-visible:ring-offset-0! focus-visible:ring-inset',
-                      !layout && 'cursor-pointer',
+                      panAnywhere && panEnabled
+                        ? 'cursor-grab active:cursor-grabbing'
+                        : !layout && 'cursor-pointer',
                       canDrag &&
                         'cursor-grab touch-none select-none active:cursor-grabbing',
                     )}
@@ -558,6 +608,19 @@ export function LocationMap({
           selectedSceneId={selectedSceneId}
           targetNames={sceneNames}
         />
+        {onPortalMove ? (
+          <LocationMapPortalHandles
+            key={resetKey}
+            mapRef={mapRef}
+            view={view}
+            placements={effectivePlacements}
+            scenes={mapScenes}
+            links={links}
+            canvas={canvas}
+            targetNames={sceneNames}
+            onMove={onPortalMove}
+          />
+        ) : null}
         <LocationMapGuides
           canvas={canvas}
           guideX={drag?.guideX ?? null}

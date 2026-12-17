@@ -33,8 +33,35 @@ renderers, the editor/save pipeline and the scene core; location canvas and
 assembly (D66), extruded walls/camera memory (D67), Fallout-style visibility
 (D68), editor Stage 1 with focus aura and boolean previews (D69), and scene v6
 with Bezier paths, flat groups, the knife/curve tools, portable 5.4 and API
-1.11.0 (D70), and a custom location canvas plus a full-screen location viewer
-(D71).
+1.11.0 (D70), a custom location canvas plus a full-screen location viewer (D71), and
+scene-resize auto-fit, cropped boolean previews, draggable portals, viewer
+panning and Scenes-tab URL memory (D72).
+
+### Added (D72)
+
+- **Scene resize auto-fits its location.** Changing a scene's grid inside a
+  location no longer fails with “save failed”: the canvas grows up to the
+  150-per-side editor limit (or the current legacy side) and overlapping
+  neighbours are pushed to the nearest free cells (the resized scene itself
+  moves when it is at the limit); the layout and scene are saved together.
+  An impossible fit answers a clear `resize_no_space` error.
+- **Boolean previews show only the changed element.** Merge/Subtract previews
+  render just the new result polygons, cropped to their bounding box with a
+  small margin — not the whole scene with tokens and untouched shapes.
+- **Portals are draggable and visible in the location viewer.** In the
+  location overview, portal markers can be dragged on the map (snapped to 0.5
+  inside the source scene, also with arrow keys) and saved immediately;
+  creation/editing/deletion stays in the overview. The read-only location
+  viewer draws the portals as arrows.
+- **Location viewer panning.** At zoom >1 the map can be dragged anywhere,
+  including over scene tiles; a short click still opens the scene.
+- **Scenes tab remembers where you were.** Chapter, open location overview and
+  open location viewer are kept in URL parameters and restored after reload;
+  closing the viewer returns to the same chapter, and `?scene=` deep links
+  still work.
+- **Tests:** layout resize-fit unit/service suites, boolean preview crop,
+  portal drag/pan/viewer unit suites, reload persistence and portal drag visual
+  scenarios.
 
 ### Added (D71)
 

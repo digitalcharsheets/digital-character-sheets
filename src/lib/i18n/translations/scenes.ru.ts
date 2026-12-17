@@ -336,7 +336,7 @@ export const ruScenes = {
   'scenes.previewLocationNamed': 'Просмотреть локацию «{name}»',
   'scenes.locationViewerTitle': 'Локация «{name}»',
   'scenes.locationViewerHint':
-    'Просмотр без редактирования · клик по сцене — открыть сцену · Esc — закрыть',
+    'Просмотр без редактирования · карту можно перетаскивать · клик по сцене — открыть сцену · Esc — закрыть',
   'scenes.locationViewerClose': 'Закрыть локацию',
   'scenes.locationViewerOverview': 'Открыть обзор',
   'scenes.locationActions': 'Действия с локацией',
@@ -599,6 +599,9 @@ export const ruScenes = {
     'Сцена «{name}» не помещается в холст {cols}×{rows}. Сначала сдвиньте её внутрь холста или увеличьте холст.',
   'scenes.layoutErrorSceneOutOfCanvasGeneric':
     'Сцена не помещается в холст локации. Сначала сдвиньте её внутрь холста или увеличьте холст.',
+  'scenes.layoutErrorResizeNoSpace':
+    'Не удалось раздвинуть сцены: на холсте до 150×150 не хватает места. Уменьшите сцену или сдвиньте соседей вручную.',
+  'scenes.portalDragLabel': 'Перетащить переход «{from} → {to}»',
 
   // ─── Карта: выбор, зум и переходы ────────────────────────────────────────
   'scenes.mapZoomHint':
@@ -608,7 +611,7 @@ export const ruScenes = {
   'scenes.locationNoSelection':
     'Нажмите на сцену на карте, чтобы выбрать её. На ТВ показывается только активная сцена.',
   'scenes.locationPortalsHint':
-    'Переходы нарисованы на карте стрелками. На ТВ они не показываются; мастер запускает их на экране ведения.',
+    'Переходы нарисованы на карте стрелками; маркер можно перетаскивать мышкой. На ТВ они не показываются; мастер запускает их на экране ведения.',
   'scenes.portalsLoading': 'Загружаем переходы…',
   'scenes.portalsLoadError': 'Не удалось загрузить переходы.',
   'scenes.portalRoute': '{from} → {to}',

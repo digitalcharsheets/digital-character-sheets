@@ -8,9 +8,13 @@ import {
 /**
  * ─── LANDMARK: SCENE SAVE ERRORS ──────────────────────────────────────────
  * Машинные коды отказа PATCH сцены → ключи словаря. `rev_mismatch` остаётся
- * диалогом конфликта, а `layout_conflict` с кодом портала (цель исчезла,
- * чужая локация, сама сцена, сцена без локации) — обычная ошибка сохранения:
+ * диалогом конфликта, а `layout_conflict` (порталы, авто-фит размера,
+ * выход за холст, пересечение, сетка/фон) — обычная ошибка сохранения:
  * показывать «сцену изменили в другом окне» здесь значило бы врать.
+ *
+ * Ключи раскладки подобраны без `{vars}`: `handleSaveError` показывает только
+ * заголовок тоста, поэтому `scene_out_of_canvas` идёт общей формулировкой без
+ * имени сцены и размеров холста.
  */
 export interface SceneSaveErrorInfo {
   reason?: string;
@@ -22,6 +26,21 @@ const PORTAL_ERROR_KEYS: Record<string, TranslationKey> = {
   portal_target_mismatch: 'scenes.portalTargetMismatch',
   portal_target_self: 'scenes.portalTargetSelf',
   portal_on_non_location: 'scenes.portalOnNonLocation',
+};
+
+/**
+ * Коды раскладки из `409 layout_conflict` (и `broken_reference` с тем же
+ * нарушением в сохранённых данных): сообщение по коду понятнее общей ошибки.
+ * `no_free_space` сервер сцены пока не шлёт, но код уже есть в клиентских
+ * операциях раскладки — пусть и здесь читается одинаково.
+ */
+const LAYOUT_ERROR_KEYS: Record<string, TranslationKey> = {
+  resize_no_space: 'scenes.layoutErrorResizeNoSpace',
+  scene_out_of_canvas: 'scenes.layoutErrorSceneOutOfCanvasGeneric',
+  placement_overlap: 'scenes.layoutErrorOverlap',
+  no_free_space: 'scenes.layoutErrorNoSpace',
+  grid_mismatch: 'scenes.layoutErrorGrid',
+  background_mismatch: 'scenes.layoutErrorBackground',
 };
 
 /**
@@ -71,8 +90,11 @@ export function sceneSaveBlockReason(
 
 /** Ключ тоста для отказа сохранения; по умолчанию — общая ошибка сцены. */
 export function sceneSaveErrorKey(info?: SceneSaveErrorInfo): TranslationKey {
-  if (info?.code && info.code in PORTAL_ERROR_KEYS) {
-    return PORTAL_ERROR_KEYS[info.code];
+  if (info?.code) {
+    const portalKey = PORTAL_ERROR_KEYS[info.code];
+    if (portalKey) return portalKey;
+    const layoutKey = LAYOUT_ERROR_KEYS[info.code];
+    if (layoutKey) return layoutKey;
   }
   if (info?.reason === 'over_limits' || info?.reason === 'quota_exceeded') {
     return 'scenes.overLimits';

@@ -5,7 +5,7 @@ description: "ADR: the scene engine with pure layers, one render model and two r
 
 # ADR 0009: the scene engine as a system with one render model and two renderers
 
-- **Status:** accepted, amended 2026-12-17 (DIORAMA D61; TV views and GM push D62; hardening D64; role style, preview parity and import snap D65; location canvas and assembly D66; all-shape walls, camera memory and fixtures D67; Fallout-style visibility D68; editor Stage 1 and focus aura D69; scene v6 path/groups, knife and curve D70; custom location canvas and location viewer D71)
+- **Status:** accepted, amended 2026-12-17 (DIORAMA D61; TV views and GM push D62; hardening D64; role style, preview parity and import snap D65; location canvas and assembly D66; all-shape walls, camera memory and fixtures D67; Fallout-style visibility D68; editor Stage 1 and focus aura D69; scene v6 path/groups, knife and curve D70; custom location canvas and location viewer D71; resize auto-fit, cropped boolean previews, draggable portals, viewer pan and URL memory D72)
 - **Date:** 2026-12-13
 - **Deciders:** project owner, implementation
 - **Supersedes:** none (implements [ADR 0008](0008-systems-boundaries.md) for the scene)

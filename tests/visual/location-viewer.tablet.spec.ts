@@ -35,6 +35,9 @@ test.describe('просмотр локации (планшет)', () => {
     const map = viewer.getByTestId('location-map');
     await expect(map).toHaveAttribute('data-cols', '48');
     await expect(map.getByTestId('location-map-tile')).toHaveCount(3);
+    // Переходы локации в просмотрщике только для чтения: 6 стрелок, ручек нет.
+    await expect(map.getByTestId('location-portal-link')).toHaveCount(6);
+    await expect(map.getByTestId('location-portal-handle')).toHaveCount(0);
     const box = await map.boundingBox();
     expect(box, 'карта просмотра видна').not.toBeNull();
     const viewport = page.viewportSize();
@@ -53,8 +56,40 @@ test.describe('просмотр локации (планшет)', () => {
     // Зум и «вписать» — те же контролы LocationMap, что в обзоре.
     await map.getByTestId('location-map-zoom-in').click();
     await expect(map).toHaveAttribute('data-zoom', '1.25');
+    await expect(map).toHaveAttribute('data-pan', '0.00,0.00');
+
+    // Панорама тянется с плитки сцены: drag не открывает SceneViewer,
+    // короткий клик по плитке — открывает.
+    const tile = viewer.getByRole('button', {
+      name: /^Scene “Hall of the drowned” at 0,0$/,
+    });
+    const tileBox = await tile.boundingBox();
+    expect(tileBox, 'плитка сцены видна').not.toBeNull();
+    await page.mouse.move(
+      tileBox!.x + tileBox!.width / 2,
+      tileBox!.y + tileBox!.height / 2,
+    );
+    await page.mouse.down();
+    await page.mouse.move(
+      tileBox!.x + tileBox!.width / 2 + 50,
+      tileBox!.y + tileBox!.height / 2 + 25,
+      { steps: 8 },
+    );
+    await page.mouse.up();
+    await expect(map).toHaveAttribute('data-zoom', '1.25');
+    await expect(map).not.toHaveAttribute('data-pan', '0.00,0.00');
+    await expect(page.getByTestId('scene-viewer')).toHaveCount(0);
+
+    await tile.click();
+    const sceneViewer = page.getByTestId('scene-viewer');
+    await expect(sceneViewer).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(sceneViewer).toHaveCount(0);
+    await expect(viewer).toBeVisible();
+
     await map.getByTestId('location-map-zoom-out').click();
     await expect(map).toHaveAttribute('data-zoom', '1.00');
+    await expect(map).toHaveAttribute('data-pan', '0.00,0.00');
 
     await expectNoHorizontalOverflow(page);
     expect(

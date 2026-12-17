@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 
 import { blockingViolations } from './axe';
 import {
@@ -591,6 +591,7 @@ test.describe('обзор локации', () => {
       await openScratchScenesTab(page, scratch.partyId);
       await openLocationOverview(page, 'Flooded crypt');
       await expectMapPreviewsReady(page, 2);
+      const map = page.getByTestId('location-map');
       const sceneOf = async (sceneId: string) => {
         const response = await page.request.get(
           `/api/parties/${scratch.partyId}/scenes/${sceneId}`,
@@ -608,6 +609,30 @@ test.describe('обзор локации', () => {
           };
         };
         return body.scene;
+      };
+      // Тянем ручку перехода к точке в клетках холста 48×32: карта сама
+      // переведёт её в локальные координаты исходной сцены, зажмёт и округлит.
+      const dragPortalHandle = async (
+        locator: Locator,
+        mapBox: { x: number; y: number; width: number; height: number },
+        cellX: number,
+        cellY: number,
+      ) => {
+        const box = await locator.boundingBox();
+        expect(box, 'ручка перехода видна').not.toBeNull();
+        await page.mouse.move(
+          box!.x + box!.width / 2,
+          box!.y + box!.height / 2,
+        );
+        await page.mouse.down();
+        await page.mouse.move(
+          mapBox.x + (cellX / 48) * mapBox.width,
+          mapBox.y + (cellY / 32) * mapBox.height,
+          { steps: 10 },
+        );
+        await expect(locator).toHaveAttribute('data-dragging', 'true');
+        await page.mouse.up();
+        await expect(locator).not.toHaveAttribute('data-dragging', 'true');
       };
       // Переходов ещё нет: пустое состояние и ни одной стрелки.
       await expect(page.getByTestId('location-portals-empty')).toBeVisible();
@@ -666,6 +691,59 @@ test.describe('обзор локации', () => {
           label: 'To the hall',
         },
       ]);
+
+      // Ручка перехода: маркер в точке портала, drag мышкой сохраняет
+      // локальные координаты East chamber (16,0 на холсте 48×32).
+      const handle = page.locator(
+        `[data-testid="location-portal-handle"][data-portal-id="${portalId}"]`,
+      );
+      await expect(handle).toHaveCount(1);
+      await expect(handle).toHaveAttribute('data-source-scene-id', eastId);
+      await expect(handle).toHaveAttribute(
+        'aria-label',
+        'Drag portal “East chamber → Hall”',
+      );
+      await expect(handle).toHaveAttribute('data-x', '2');
+      await expect(handle).toHaveAttribute('data-y', '4');
+      const mapForDrag = await map.boundingBox();
+      expect(mapForDrag).not.toBeNull();
+      // Цель — локальная точка (5, 6.5): canvas (21, 6.5). Шаг 0.5 и clamp
+      // по сетке 12×8 делает сама карта.
+      await dragPortalHandle(handle, mapForDrag!, 21, 6.5);
+      await expect(handle).toHaveAttribute('data-x', '5');
+      await expect(handle).toHaveAttribute('data-y', '6.5');
+      await expect(page.getByTestId('location-selected-name')).toHaveText(
+        'East chamber',
+      );
+      await expect
+        .poll(async () => (await sceneOf(eastId)).portals)
+        .toEqual([
+          {
+            id: portalId!,
+            targetSceneId: hallId,
+            x: 5,
+            y: 6.5,
+            label: 'To the hall',
+          },
+        ]);
+      // Стрелка и подпись остались на месте, плитки не сдвинулись.
+      await expect(page.getByTestId('location-portal-link')).toHaveCount(1);
+      await expect(page.getByTestId('location-portal-label')).toHaveText(
+        'To the hall',
+      );
+
+      // Клавиатура: стрелки на ручке сдвигают на 0.5 и сохраняют.
+      await handle.focus();
+      await page.keyboard.press('ArrowRight');
+      await expect(handle).toHaveAttribute('data-x', '5.5');
+      await expect
+        .poll(async () => (await sceneOf(eastId)).portals?.[0]?.x)
+        .toBe(5.5);
+      await page.keyboard.press('ArrowDown');
+      await expect(handle).toHaveAttribute('data-y', '7');
+      await expect
+        .poll(async () => (await sceneOf(eastId)).portals?.[0]?.y)
+        .toBe(7);
 
       // Правка: источник зафиксирован, меняются подпись и точка.
       await rows.first().getByTestId('location-portal-edit').click();
@@ -733,6 +811,48 @@ test.describe('обзор локации', () => {
         y: 5,
         label: 'To the east',
       });
+
+      // В режиме расстановки ручки тоже тянутся и не запускают drag плитки:
+      // Hall→East переезжает с (10,5) на (4,7.5), сцены остаются на местах.
+      const hallPortalId = await hallRow.getAttribute('data-portal-id');
+      expect(hallPortalId).toBeTruthy();
+      await page.getByTestId('location-edit-layout').click();
+      await expect(page.getByTestId('location-layout-hint')).toBeVisible();
+      const layoutHandle = page.locator(
+        `[data-testid="location-portal-handle"][data-portal-id="${hallPortalId}"]`,
+      );
+      await expect(layoutHandle).toHaveCount(1);
+      const layoutMapBox = await map.boundingBox();
+      expect(layoutMapBox).not.toBeNull();
+      await dragPortalHandle(layoutHandle, layoutMapBox!, 4, 7.5);
+      await expect(layoutHandle).toHaveAttribute('data-x', '4');
+      await expect(layoutHandle).toHaveAttribute('data-y', '7.5');
+      await expect
+        .poll(async () => (await sceneOf(hallId)).portals?.[0])
+        .toMatchObject({
+          id: hallPortalId!,
+          targetSceneId: eastId,
+          x: 4,
+          y: 7.5,
+          label: 'To the east',
+        });
+      const afterLayoutDrag = (await (
+        await page.request.get(`/api/parties/${scratch.partyId}/scenes`)
+      ).json()) as {
+        locations: Array<{
+          name: string;
+          scenes: Array<{ sceneId: string; x: number; y: number }>;
+        }>;
+      };
+      expect(
+        afterLayoutDrag.locations.find((item) => item.name === 'Flooded crypt')
+          ?.scenes,
+      ).toEqual([
+        { sceneId: hallId, x: 0, y: 0 },
+        { sceneId: eastId, x: 16, y: 0 },
+      ]);
+      await page.getByTestId('location-edit-layout').click();
+      await expect(page.getByTestId('location-layout-hint')).toHaveCount(0);
 
       // Удаление перехода Hall→East и затем East→Hall.
       await hallRow.getByTestId('location-portal-delete').click();

@@ -1,13 +1,21 @@
 // @vitest-environment jsdom
 import { createElement } from 'react';
 
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LocationViewer } from '@/components/parties/location-viewer';
 import type { SceneSummaryView } from '@/lib/scene';
 
 import { location as makeLocation } from '@tests/support/layout-fixtures';
+
+const { fetchSceneRecord } = vi.hoisted(() => ({ fetchSceneRecord: vi.fn() }));
 
 vi.mock('@/context/language-context', () => ({
   useTranslation: () => ({
@@ -15,6 +23,8 @@ vi.mock('@/context/language-context', () => ({
       vars?.name ? `${key}:${String(vars.name)}` : key,
   }),
 }));
+
+vi.mock('@/components/scene/scene-client', () => ({ fetchSceneRecord }));
 
 vi.mock('@/components/parties/location-map', async () => {
   const { createElement: h } = await import('react');
@@ -26,6 +36,14 @@ vi.mock('@/components/parties/location-map', async () => {
       activeSceneId: string | null;
       interactive?: boolean;
       layout?: boolean;
+      panAnywhere?: boolean;
+      portalsByScene?: ReadonlyMap<string, readonly { id: string }[]>;
+      onPortalMove?: (
+        sourceSceneId: string,
+        portalId: string,
+        x: number,
+        y: number,
+      ) => void;
       onSelect?: (sceneId: string) => void;
     }) =>
       h(
@@ -38,6 +56,16 @@ vi.mock('@/components/parties/location-map', async () => {
           'data-active-scene': props.activeSceneId ?? '',
           'data-interactive': String(Boolean(props.interactive)),
           'data-layout': String(Boolean(props.layout)),
+          'data-pan-anywhere': String(Boolean(props.panAnywhere)),
+          'data-on-portal-move': String(Boolean(props.onPortalMove)),
+          'data-portals': props.portalsByScene
+            ? [...props.portalsByScene.entries()]
+                .map(
+                  ([sceneId, portals]) =>
+                    `${sceneId}:${portals.map((portal) => portal.id).join('|')}`,
+                )
+                .join(',')
+            : '',
         },
         h(
           'button',
@@ -92,6 +120,13 @@ function renderViewer(overrides: Record<string, unknown> = {}) {
   return { ...view, onOpenScene, onOpenOverview, onClose };
 }
 
+beforeEach(() => {
+  fetchSceneRecord.mockReset();
+  // По умолчанию запрос порталов не завершается: тесты без порталов не
+  // должны получать state-обновление после unmount.
+  fetchSceneRecord.mockReturnValue(new Promise(() => {}));
+});
+
 afterEach(() => {
   cleanup();
   document.body.style.overflow = '';
@@ -132,6 +167,10 @@ describe('LocationViewer', () => {
     expect(map.getAttribute('data-active-scene')).toBe('sc_hall');
     expect(map.getAttribute('data-interactive')).toBe('true');
     expect(map.getAttribute('data-layout')).toBe('false');
+    // Просмотрщик тянет карту с любого места и не даёт редактировать переходы.
+    expect(map.getAttribute('data-pan-anywhere')).toBe('true');
+    expect(map.getAttribute('data-on-portal-move')).toBe('false');
+    expect(map.getAttribute('data-portals')).toBe('');
 
     fireEvent.click(screen.getByTestId('location-map-tile-mock'));
     expect(onOpenScene).toHaveBeenCalledWith('sc_hall');
@@ -139,6 +178,62 @@ describe('LocationViewer', () => {
     expect(onOpenOverview).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByTestId('location-viewer-close'));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('загружает переходы только сцен локации и показывает их без drag', async () => {
+    const corridor: SceneSummaryView = {
+      ...sceneSummary,
+      id: 'sc_corridor',
+      name: 'Collapsed corridor',
+    };
+    const other: SceneSummaryView = {
+      ...sceneSummary,
+      id: 'sc_other',
+      name: 'Elsewhere',
+    };
+    const locationWithTwo = makeLocation({
+      id: 'loc_AAAAAAAAAA',
+      name: 'Flooded crypt',
+      scenes: [
+        { sceneId: 'sc_hall', x: 0, y: 0 },
+        { sceneId: 'sc_corridor', x: 16, y: 0 },
+      ],
+    });
+    fetchSceneRecord.mockImplementation(
+      async (_partyId: string, sceneId: string) => ({
+        portals:
+          sceneId === 'sc_hall'
+            ? [{ id: 'po_hall', targetSceneId: 'sc_corridor', x: 2, y: 3 }]
+            : [{ id: 'po_corridor', targetSceneId: 'sc_hall', x: 1, y: 1 }],
+      }),
+    );
+    renderViewer({
+      location: locationWithTwo,
+      scenes: [sceneSummary, corridor, other],
+    });
+    const map = screen.getByTestId('location-map-mock');
+    await waitFor(() =>
+      expect(map.getAttribute('data-portals')).toBe(
+        'sc_hall:po_hall,sc_corridor:po_corridor',
+      ),
+    );
+    expect(map.getAttribute('data-on-portal-move')).toBe('false');
+    const asked = fetchSceneRecord.mock.calls.map((call) => call[1]);
+    expect(asked.sort()).toEqual(['sc_corridor', 'sc_hall']);
+    expect(asked).not.toContain('sc_other');
+  });
+
+  it('ошибка загрузки переходов не ломает просмотр карты', async () => {
+    fetchSceneRecord.mockRejectedValue(new Error('network down'));
+    const { onOpenScene } = renderViewer();
+    const map = screen.getByTestId('location-map-mock');
+    await waitFor(() =>
+      expect(fetchSceneRecord).toHaveBeenCalledWith('party_1', 'sc_hall'),
+    );
+    expect(screen.getByTestId('location-viewer')).toBeTruthy();
+    expect(map.getAttribute('data-portals')).toBe('');
+    fireEvent.click(screen.getByTestId('location-map-tile-mock'));
+    expect(onOpenScene).toHaveBeenCalledWith('sc_hall');
   });
 
   it('Esc закрывает просмотр, только когда поверх нет сцены', () => {

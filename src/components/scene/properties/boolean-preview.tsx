@@ -3,6 +3,8 @@
 import { useTranslation } from '@/context/language-context';
 import {
   mergePrimitives,
+  primitiveBounds,
+  SCENE_CELL_PX,
   subtractFromPrimitives,
   toRenderModelFromRecord,
   type SceneRecord,
@@ -46,6 +48,43 @@ export function computeBooleanResult(
 }
 
 /**
+ * Только новые полигоны результата: превью показывает границу изменяемого
+ * элемента, а не всю сцену с токенами и чужими фигурами. Пустой список —
+ * операция ничего не оставила (или взаимно поглотила выбранные фигуры).
+ */
+export function booleanResultPrimitives(
+  scene: SceneRecord,
+  result: SceneRecord | null,
+) {
+  if (!result) return [];
+  const before = new Set(scene.primitives.map((primitive) => primitive.id));
+  return result.primitives.filter((primitive) => !before.has(primitive.id));
+}
+
+/** ViewBox в пикселях вокруг новых фигур результата с небольшим запасом. */
+export function booleanPreviewViewBox(
+  result: SceneRecord | null,
+): string | null {
+  if (!result || result.primitives.length === 0) return null;
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const primitive of result.primitives) {
+    const bounds = primitiveBounds(primitive);
+    minX = Math.min(minX, bounds.x);
+    minY = Math.min(minY, bounds.y);
+    maxX = Math.max(maxX, bounds.x + bounds.w);
+    maxY = Math.max(maxY, bounds.y + bounds.h);
+  }
+  if (!Number.isFinite(minX) || !Number.isFinite(minY)) return null;
+  const pad = 0.6;
+  const width = Math.max(0.5, maxX - minX + pad * 2);
+  const height = Math.max(0.5, maxY - minY + pad * 2);
+  return `${(minX - pad) * SCENE_CELL_PX} ${(minY - pad) * SCENE_CELL_PX} ${width * SCENE_CELL_PX} ${height * SCENE_CELL_PX}`;
+}
+
+/**
  * Пустой ли булев результат. Запись может остаться непустой из-за чужих
  * фигур сцены, поэтому смотрим, появились ли новые полигоны: если нет,
  * выбранные фигуры взаимно поглотились и применять нечего.
@@ -76,7 +115,12 @@ export function BooleanPreview({
 }: BooleanPreviewProps) {
   const { t } = useTranslation();
   const result = computeBooleanResult(scene, kind, baseId, selectedIds);
-  const empty = isEmptyBooleanResult(scene, result);
+  const created = booleanResultPrimitives(scene, result);
+  const empty = created.length === 0;
+  // Превью — только результат операции в обрезке по его границам: чужие
+  // фигуры и токены сцены не отвлекают и не уменьшают изменяемый элемент.
+  const previewScene = result ? { ...result, primitives: created } : null;
+  const viewBox = booleanPreviewViewBox(previewScene);
   const label = t(PREVIEW_LABEL_KEYS[kind]);
   const emptyLabel = t('scenes.booleanPreviewEmpty');
 
@@ -93,12 +137,15 @@ export function BooleanPreview({
         {label}
       </figcaption>
       <div className="bg-muted/40 flex aspect-[16/10] w-full items-center justify-center overflow-hidden rounded-md border">
-        {empty || !result ? (
+        {empty || !result || !viewBox ? (
           <p className="text-muted-foreground px-2 text-center text-xs">
             {emptyLabel}
           </p>
         ) : (
-          <SceneSvg scene={toRenderModelFromRecord(result)} />
+          <SceneSvg
+            scene={toRenderModelFromRecord(previewScene ?? result)}
+            cropViewBox={viewBox}
+          />
         )}
       </div>
     </figure>

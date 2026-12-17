@@ -1,0 +1,314 @@
+// @vitest-environment jsdom
+import { createElement } from 'react';
+
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { LocationOverview } from '@/components/parties/location-overview';
+import type { SceneLibraryController } from '@/components/parties/use-scene-library';
+import type { ScenePortal, SceneSummaryView } from '@/lib/scene';
+
+import {
+  chapter as makeChapter,
+  location as makeLocation,
+} from '@tests/support/layout-fixtures';
+
+/**
+ * Перенос порталов из обзора: карта отдаёт локальные координаты, обзор
+ * собирает новый массив `portals` и сохраняет его PATCH-ем сцены. Здесь
+ * проверяем оптимистичную точку, композицию быстрых сдвигов и откат при
+ * ошибке (карта возвращается к `portalsByScene`, ложной точки не остаётся).
+ */
+
+const state = vi.hoisted(() => ({
+  portalsByScene: new Map<string, ScenePortal[]>(),
+  setScenePortals: vi.fn(),
+  reload: vi.fn(),
+  onPortalMove: undefined as
+    | undefined
+    | ((sourceSceneId: string, portalId: string, x: number, y: number) => void),
+}));
+
+vi.mock('@/context/language-context', () => ({
+  useTranslation: () => ({ language: 'en', t: (key: string) => key }),
+}));
+
+vi.mock('@/components/parties/use-location-portals', () => ({
+  useLocationPortals: () => ({
+    portalsByScene: state.portalsByScene,
+    loading: false,
+    failed: false,
+    setScenePortals: state.setScenePortals,
+    reload: state.reload,
+  }),
+}));
+
+vi.mock('@/components/parties/location-map', async () => {
+  const { createElement: h } = await import('react');
+  return {
+    LocationMap: (props: {
+      portalsByScene?: ReadonlyMap<
+        string,
+        readonly { id: string; x: number; y: number }[]
+      >;
+      selectedSceneId?: string | null;
+      onPortalMove?: (
+        sourceSceneId: string,
+        portalId: string,
+        x: number,
+        y: number,
+      ) => void;
+    }) => {
+      state.onPortalMove = props.onPortalMove;
+      const portals = props.portalsByScene
+        ? [...props.portalsByScene.entries()]
+            .map(
+              ([sceneId, list]) =>
+                `${sceneId}:${list
+                  .map((portal) => `${portal.id}@${portal.x},${portal.y}`)
+                  .join('|')}`,
+            )
+            .join(',')
+        : '';
+      return h('div', {
+        'data-testid': 'location-map-mock',
+        'data-portals': portals,
+        'data-selected': props.selectedSceneId ?? '',
+      });
+    },
+  };
+});
+
+vi.mock('@/components/parties/add-scene-dialog', () => ({
+  AddSceneDialog: () => null,
+}));
+vi.mock('@/components/parties/confirm-dialog', () => ({
+  ConfirmDialog: () => null,
+}));
+vi.mock('@/components/parties/location-dialog', () => ({
+  LocationDialog: () => null,
+}));
+vi.mock('@/components/parties/location-portal-dialog', () => ({
+  LocationPortalDialog: () => null,
+}));
+vi.mock('@/components/parties/location-portals-section', () => ({
+  LocationPortalsSection: () => null,
+}));
+vi.mock('@/components/parties/location-scene-row', () => ({
+  LocationSceneRow: () => null,
+}));
+vi.mock('@/components/parties/location-selected-scene', () => ({
+  LocationSelectedScene: () => null,
+}));
+vi.mock('@/components/parties/place-scene-dialog', () => ({
+  PlaceSceneDialog: () => null,
+}));
+
+const HALL: SceneSummaryView = {
+  id: 'sc_hall',
+  name: 'Hall',
+  grid: { cols: 16, rows: 10, unit: 'ft', size: 5 },
+  background: 'stone-dark',
+  rev: 1,
+  createdAt: '2026-12-17T00:00:00.000Z',
+  updatedAt: '2026-12-17T00:00:00.000Z',
+  primitiveCount: 0,
+  tokenCount: 0,
+  visibleTokenCount: 0,
+  active: false,
+  visibleToPlayers: true,
+};
+
+const EAST: SceneSummaryView = {
+  ...HALL,
+  id: 'sc_east',
+  name: 'East chamber',
+  grid: { cols: 12, rows: 8, unit: 'ft', size: 5 },
+};
+
+const PORTAL: ScenePortal = {
+  id: 'po_1',
+  targetSceneId: 'sc_east',
+  x: 2,
+  y: 3,
+  label: 'To the east',
+};
+
+type SavePortals = (
+  sceneId: string,
+  portals: ScenePortal[],
+) => Promise<{ portals: ScenePortal[] }>;
+
+function renderOverview(
+  overrides: {
+    saveScenePortals?: SavePortals;
+    reportError?: (error: unknown, context?: unknown) => { key: string };
+  } = {},
+) {
+  const saveScenePortals =
+    overrides.saveScenePortals ??
+    vi.fn(async (_sceneId: string, portals: ScenePortal[]) => ({ portals }));
+  const reportError =
+    overrides.reportError ??
+    vi.fn(() => ({ key: 'scenes.layoutErrorGeneric' }));
+  const library = {
+    saveScenePortals,
+    reportError,
+  } as unknown as SceneLibraryController;
+  const view = render(
+    createElement(LocationOverview, {
+      partyId: 'party_1',
+      list: {
+        scenes: [HALL, EAST],
+        chapters: [],
+        locations: [],
+        activeSceneId: null,
+        scenesRev: 1,
+      },
+      location: makeLocation({
+        id: 'loc_AAAAAAAAAA',
+        name: 'Flooded crypt',
+        cols: 48,
+        rows: 32,
+        scenes: [
+          { sceneId: 'sc_hall', x: 0, y: 0 },
+          { sceneId: 'sc_east', x: 16, y: 0 },
+        ],
+      }),
+      chapter: makeChapter(),
+      readOnly: false,
+      library,
+      onBack: vi.fn(),
+      onOpenEditor: vi.fn(),
+      onShowActive: vi.fn(),
+      onCreateScene: vi.fn(),
+    }),
+  );
+  return { ...view, saveScenePortals, reportError };
+}
+
+beforeEach(() => {
+  state.portalsByScene = new Map([['sc_hall', [{ ...PORTAL }]]]);
+  state.setScenePortals.mockReset();
+  state.setScenePortals.mockImplementation(
+    (sceneId: string, portals: ScenePortal[]) => {
+      const next = new Map(state.portalsByScene);
+      next.set(
+        sceneId,
+        portals.map((portal) => ({ ...portal })),
+      );
+      state.portalsByScene = next;
+    },
+  );
+  state.reload.mockReset();
+  state.onPortalMove = undefined;
+});
+
+afterEach(() => {
+  cleanup();
+});
+
+describe('перенос портала в обзоре', () => {
+  it('показывает ожидаемую точку, сохраняет её и выбирает исходную сцену', async () => {
+    let resolveSave: (() => void) | null = null;
+    const saveScenePortals = vi.fn<SavePortals>(
+      (_sceneId, portals) =>
+        new Promise((resolve) => {
+          resolveSave = () => resolve({ portals });
+        }),
+    );
+    renderOverview({ saveScenePortals });
+    const map = () => screen.getByTestId('location-map-mock');
+    expect(map().getAttribute('data-portals')).toBe('sc_hall:po_1@2,3');
+    expect(state.onPortalMove).toBeTypeOf('function');
+
+    await act(async () => {
+      void state.onPortalMove!('sc_hall', 'po_1', 5, 6.5);
+    });
+    // Пока PATCH в пути, карта уже показывает ожидаемую точку и выбор.
+    expect(map().getAttribute('data-portals')).toBe('sc_hall:po_1@5,6.5');
+    expect(map().getAttribute('data-selected')).toBe('sc_hall');
+    expect(saveScenePortals).toHaveBeenCalledWith('sc_hall', [
+      { ...PORTAL, x: 5, y: 6.5 },
+    ]);
+
+    await act(async () => {
+      resolveSave?.();
+    });
+    await waitFor(() =>
+      expect(state.setScenePortals).toHaveBeenCalledWith('sc_hall', [
+        { ...PORTAL, x: 5, y: 6.5 },
+      ]),
+    );
+    expect(map().getAttribute('data-portals')).toBe('sc_hall:po_1@5,6.5');
+    expect(screen.queryByTestId('layout-error')).toBeNull();
+  });
+
+  it('при ошибке показывает уведомление и возвращает карту к portalsByScene', async () => {
+    const error = new Error('boom');
+    const saveScenePortals = vi.fn<SavePortals>(async () => {
+      throw error;
+    });
+    const reportError = vi.fn(() => ({ key: 'scenes.layoutErrorGeneric' }));
+    renderOverview({ saveScenePortals, reportError });
+    const map = () => screen.getByTestId('location-map-mock');
+
+    await act(async () => {
+      await state.onPortalMove!('sc_hall', 'po_1', 5, 6.5);
+    });
+
+    expect(saveScenePortals).toHaveBeenCalledTimes(1);
+    expect(reportError).toHaveBeenCalledWith(error, {
+      canvas: { cols: 48, rows: 32 },
+      locationName: 'Flooded crypt',
+    });
+    expect(state.setScenePortals).not.toHaveBeenCalled();
+    expect(map().getAttribute('data-portals')).toBe('sc_hall:po_1@2,3');
+    expect(screen.getByTestId('layout-error').textContent).toContain(
+      'scenes.layoutErrorGeneric',
+    );
+  });
+
+  it('быстрые сдвиги складываются поверх ожидающей позиции', async () => {
+    const resolvers: Array<() => void> = [];
+    const saveScenePortals = vi.fn<SavePortals>(
+      (_sceneId, portals) =>
+        new Promise((resolve) => {
+          resolvers.push(() => resolve({ portals }));
+        }),
+    );
+    renderOverview({ saveScenePortals });
+    const map = () => screen.getByTestId('location-map-mock');
+
+    await act(async () => {
+      void state.onPortalMove!('sc_hall', 'po_1', 5, 6.5);
+    });
+    await act(async () => {
+      void state.onPortalMove!('sc_hall', 'po_1', 5.5, 6.5);
+    });
+    expect(saveScenePortals).toHaveBeenCalledTimes(2);
+    expect(saveScenePortals.mock.calls[0][1]).toEqual([
+      { ...PORTAL, x: 5, y: 6.5 },
+    ]);
+    expect(saveScenePortals.mock.calls[1][1]).toEqual([
+      { ...PORTAL, x: 5.5, y: 6.5 },
+    ]);
+    expect(map().getAttribute('data-portals')).toBe('sc_hall:po_1@5.5,6.5');
+
+    // Первый PATCH завершился: новый сдвиг ещё в очереди и остаётся на карте.
+    await act(async () => {
+      resolvers[0]();
+    });
+    await waitFor(() => expect(state.setScenePortals).toHaveBeenCalledTimes(1));
+    expect(map().getAttribute('data-portals')).toBe('sc_hall:po_1@5.5,6.5');
+
+    await act(async () => {
+      resolvers[1]();
+    });
+    await waitFor(() => expect(state.setScenePortals).toHaveBeenCalledTimes(2));
+    expect(state.setScenePortals).toHaveBeenLastCalledWith('sc_hall', [
+      { ...PORTAL, x: 5.5, y: 6.5 },
+    ]);
+    expect(map().getAttribute('data-portals')).toBe('sc_hall:po_1@5.5,6.5');
+  });
+});

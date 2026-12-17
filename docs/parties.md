@@ -62,13 +62,21 @@ location card’s image opens a full-screen read-only **location viewer** (D71):
 all its scenes are drawn as one composite map at their integer `x`/`y` cells on
 the canvas with zoom/pan, the active scene is outlined; clicking a scene tile
 opens that scene in the full-screen scene viewer on top, and «Open overview» or
-the card’s **Open location** button opens the **location overview**. In the
+the card’s **Open location** button opens the **location overview**. The viewer
+shows the location's portals read-only, and at zoom >1 the map can be panned by
+dragging anywhere, including over scene tiles (a short click still opens the
+scene); the selected chapter, overview and viewer survive a reload through URL
+parameters (D72). In the
 overview, **Show** (or a click) makes a scene active on the existing table
 display. The overview has a «Lay out
 scenes» mode with zoom/pan, a cell grid, edge snaps to neighbours and the
 canvas, collision highlighting, guides, X/Y fields and automatic row/column/grid
 packing. Overlaps and scenes that leave the canvas (`scene_out_of_canvas`) are
-blocked before the request, and the server repeats both checks. The composite
+blocked before the request, and the server repeats both checks. Changing a
+scene's grid inside a location is auto-fitted on save (D72): the canvas grows
+up to 150×150 (per-side, or the current legacy side above 150) and overlapping
+neighbours are pushed to the nearest free cells; if no room can be found the
+save fails with a clear message. The composite
 map and the location viewer use the GM scene preview (tokens, HP and hidden
 markers are visible to the GM, D66/D71); the TV still shows only the active
 scene. On a phone the library and overview are read-only; a tablet and desktop

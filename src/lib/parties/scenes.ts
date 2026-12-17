@@ -70,7 +70,12 @@ import { requireGm } from './access';
  * новой версии не перезаписывается и не считается битым.
  */
 
-import { validateSceneLayout, validateScenePortals } from './layout';
+import {
+  validateSceneLayout,
+  validateScenePortals,
+  type PartyLocationRecord,
+} from './layout';
+import { autoFitSceneResize } from './layout-resize-fit';
 import { getPartyLayout } from './layout-service';
 import {
   commitLayoutChange,
@@ -437,15 +442,61 @@ export async function updatePartyScene(
     const record = asPayload(() =>
       parseSceneValue(candidate, memberIds, true, { legacy: existing }),
     );
+    // Авто-фит меняет только `party.json` (холст и позиции) и пишется вместе
+    // со сценой: если сцена в локации сменила `grid.cols/rows`, раскладку
+    // подгоняем под новый размер, а не отвечаем `409 layout_conflict`.
+    let fittedLocation: PartyLocationRecord | null = null;
     if (existing.locationId !== undefined) {
+      const layoutScenes =
+        cachedLayoutScenes ?? (await getPartyLayout(current, actorUid)).scenes;
       // Сцена в локации делит сетку/фон и клетки с соседями: PATCH не должен
       // обойти layout-инварианты (иначе следующее чтение уйдёт в fail closed).
       // Смена общих unit/size/фона — только через updateLocation/applyToScenes.
-      const layoutScenes =
-        cachedLayoutScenes ?? (await getPartyLayout(current, actorUid)).scenes;
+      let locations = current.locations;
+      const gridResized =
+        patch.grid !== undefined &&
+        (patch.grid.cols !== existing.grid.cols ||
+          patch.grid.rows !== existing.grid.rows);
+      if (gridResized) {
+        const location = current.locations.find(
+          (item) => item.id === existing.locationId,
+        );
+        // Пропавшую локацию не чиним: ссылку уже проверил getPartyLayout,
+        // остальное поймает validateSceneLayout ниже.
+        if (location) {
+          const outcome = autoFitSceneResize({
+            location: { cols: location.cols, rows: location.rows },
+            placements: location.scenes,
+            scenes: layoutScenes,
+            resizedSceneId: record.id,
+            nextGrid: record.grid,
+          });
+          if (outcome !== null && outcome.fit === null) {
+            throw layoutConflict({
+              code: 'resize_no_space',
+              message: `Resized scene ${record.id} does not fit location ${location.id} within the auto-fit limit.`,
+              sceneId: record.id,
+              locationId: location.id,
+            });
+          }
+          if (outcome !== null && outcome.fit.changed) {
+            const nextLocation: PartyLocationRecord = {
+              ...location,
+              cols: outcome.fit.location.cols,
+              rows: outcome.fit.location.rows,
+              scenes: outcome.fit.location.placements,
+              updatedAt: record.updatedAt,
+            };
+            fittedLocation = nextLocation;
+            locations = current.locations.map((item) =>
+              item.id === nextLocation.id ? nextLocation : item,
+            );
+          }
+        }
+      }
       const problem = validateSceneLayout({
         chapters: current.chapters,
-        locations: current.locations,
+        locations,
         scenes: layoutScenes.map((scene) => {
           const item = scene.id === record.id ? record : scene;
           return {
@@ -468,7 +519,16 @@ export async function updatePartyScene(
     try {
       const updated = await updateParty(
         party.id,
-        (fresh) => ({ ...fresh, scenesRev: fresh.scenesRev + 1 }),
+        (fresh) => {
+          const next = { ...fresh, scenesRev: fresh.scenesRev + 1 };
+          if (fittedLocation) {
+            // `fresh` прочитан под тем же локом: локация та же, что в фите.
+            next.locations = fresh.locations.map((location) =>
+              location.id === fittedLocation.id ? fittedLocation : location,
+            );
+          }
+          return next;
+        },
         { locked: true, keepRevision: true, nowMs },
       );
       if (!updated) {
@@ -476,7 +536,8 @@ export async function updatePartyScene(
       }
     } catch (error) {
       // Сцена уже перезаписана: возвращаем прежнюю версию, иначе PATCH без
-      // роста scenesRev оставил бы на диске новую ревизию.
+      // роста scenesRev оставил бы на диске новую ревизию. `party.json` при
+      // сбое не менялся, поэтому холст и расстановка отката не требуют.
       try {
         await writeSceneFile(party.id, existing);
       } catch (restoreError) {

@@ -81,7 +81,11 @@ changed by `layout-service.ts` (a thin façade over `layout-service-ops.ts` and
 `deleteChapter`, `createLocation`/`updateLocation`/`reorderLocations`/
 `deleteLocation`, `placeScene` and the fail-closed `getPartyLayout`. The pure
 model is `layout.ts` (types, allowlist normalizers, `validateSceneLayout`,
-sorting and free-placement helpers); portal checks live in `layout-portals.ts`. All mutations run under
+sorting and free-placement helpers); portal checks live in `layout-portals.ts`.
+A scene-grid PATCH inside a location runs the pure `layout-resize-fit.ts`
+auto-fit (grow the canvas to the per-side 150 limit, relocate overlapping
+neighbours / the resized scene at the limit) and applies the layout together
+with the scene write (D72); inability to fit answers `resize_no_space`. All mutations run under
 `withSheetLock('party:<id>')`, require `If-Match: <scenesRev>` and bump
 `scenesRev`; two-sided links are compensated on failure (D24/D59/D60). The scenes
 list route returns `chapters`/`locations` together with the summaries.

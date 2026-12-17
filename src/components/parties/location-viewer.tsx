@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 
 import { Map as MapIcon, X } from 'lucide-react';
@@ -11,6 +11,7 @@ import type { PartyLocationRecord } from '@/lib/parties/shared';
 import type { SceneSummaryView } from '@/lib/scene';
 
 import { LocationMap } from './location-map';
+import { useLocationPortals } from './use-location-portals';
 
 const VIEWER_SHELL = '#15171d'; // ui-kit: allow — фон read-only просмотра, вне палитры темы
 
@@ -18,10 +19,12 @@ const VIEWER_SHELL = '#15171d'; // ui-kit: allow — фон read-only просм
  * ─── LANDMARK: LOCATION VIEWER ────────────────────────────────────────────
  * Полноэкранный read-only просмотр локации по клику на её картинку: та же
  * композитная GM-карта, что в обзоре (зум/панорама, токены и скрытые), но без
- * списков и инструментов. Клик по плитке сцены открывает SceneViewer поверх;
- * Esc/крестик закрывают только верхний слой, а «Открыть обзор» уводит в
- * редактор локации. Блокировка прокрутки, focus trap и возврат фокуса на
- * карточку — как у SceneViewer.
+ * списков и инструментов. Переходы локации показываются только для чтения:
+ * стрелки и подписи без ручек перетаскивания. Панораму можно тянуть с любого
+ * места карты, включая плитку сцены; короткий клик по ней по-прежнему открывает
+ * SceneViewer поверх. Esc/крестик закрывают только верхний слой, а «Открыть
+ * обзор» уводит в редактор локации. Блокировка прокрутки, focus trap и возврат
+ * фокуса на карточку — как у SceneViewer.
  *
  * Сцена поверх локации ведёт Esc/Tab сама: пока её портал есть в DOM, этот
  * слой не обрабатывает клавиши, иначе закрылся бы вместе с ней или перетянул
@@ -50,6 +53,20 @@ export function LocationViewer({
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const previousFocus = useRef<Element | null>(null);
   const onCloseRef = useRef(onClose);
+
+  // Сцены именно этой локации и их порталы: у `SceneSummaryView` есть `rev`,
+  // поэтому `useLocationPortals` перезагружает стрелки после правок в обзоре
+  // или редакторе. Ошибка загрузки не мешает карте — стрелок просто не будет.
+  const locationScenes = useMemo(() => {
+    const sceneById = new Map(scenes.map((scene) => [scene.id, scene]));
+    return location.scenes
+      .map((placement) => sceneById.get(placement.sceneId))
+      .filter((scene): scene is SceneSummaryView => scene !== undefined);
+  }, [location.scenes, scenes]);
+  const { portalsByScene } = useLocationPortals({
+    partyId,
+    scenes: locationScenes,
+  });
 
   // Обработчик клавиш ставится один раз на открытие: смена колбэка родителем
   // (например, при открытии сцены поверх) не должна перезапускать эффект и
@@ -180,6 +197,8 @@ export function LocationViewer({
             activeSceneId={activeSceneId}
             interactive
             layout={false}
+            portalsByScene={portalsByScene}
+            panAnywhere
             onSelect={(sceneId) => onOpenScene?.(sceneId)}
             className="border-white/15 shadow-2xl"
           />

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useSearchParams } from 'next/navigation';
 
@@ -38,6 +38,7 @@ import { SceneCreateDialog } from './scene-create-dialog';
 import { SceneInspector } from './scene-inspector';
 import { ScenesLibrary } from './scenes-library';
 import { useSceneLibrary } from './use-scene-library';
+import { useSceneLibraryUrl } from './use-scene-library-url';
 
 const PANEL_TABS = [
   ['properties', 'scenes.panelProperties'],
@@ -154,29 +155,6 @@ export function SceneEditor({
     reorderScenes,
   });
   const [focusLocationId, setFocusLocationId] = useState<string | null>(null);
-  // Просмотр локации — отдельный слой над библиотекой; сцена из него
-  // открывается поверх, поэтому id просмотра сцены и локации живут раздельно.
-  const [locationViewerId, setLocationViewerId] = useState<string | null>(null);
-  const viewerLocation =
-    list && locationViewerId
-      ? (list.locations.find((item) => item.id === locationViewerId) ?? null)
-      : null;
-  const openLocationViewer = useCallback(
-    (locationId: string) => {
-      // Если сцена ещё висит в состоянии (грузится/закрывается), карточка
-      // локации не должна открывать просмотр под ней: сбрасываем сцену.
-      setViewerId(null);
-      setLocationViewerId(locationId);
-    },
-    [setViewerId],
-  );
-  const closeLocationViewer = useCallback(() => setLocationViewerId(null), []);
-  const openViewerLocationOverview = useCallback(() => {
-    if (!viewerLocation) return;
-    const id = viewerLocation.id;
-    setLocationViewerId(null);
-    library.selectLocation(id);
-  }, [library, viewerLocation]);
 
   // Глубокий вход в редактор: `?tab=scenes&scene=<id>` открывает нужную сцену
   // (например, из экрана ведения). Адрес чистим сразу после открытия, чтобы
@@ -196,6 +174,16 @@ export function SceneEditor({
       openEditor(requestedSceneId);
     }
   }, [list, openEditor, requestedSceneId]);
+
+  // Просмотр локации — отдельный слой над библиотекой; сцена из него
+  // открывается поверх, поэтому id просмотра сцены и локации живут раздельно.
+  // Хук также держит навигацию вкладки (глава/обзор/просмотр) в адресе.
+  const {
+    viewerLocation,
+    openLocationViewer,
+    closeLocationViewer,
+    openViewerLocationOverview,
+  } = useSceneLibraryUrl({ list, library, setViewerId });
 
   if (listError) {
     return (
@@ -787,7 +775,7 @@ export function SceneEditor({
                     // Редактор — отдельный полноэкранный режим: просмотр
                     // локации под ним не сохраняем, иначе он всплыл бы после
                     // закрытия редактора.
-                    setLocationViewerId(null);
+                    closeLocationViewer();
                     openEditor(id);
                   }
             }

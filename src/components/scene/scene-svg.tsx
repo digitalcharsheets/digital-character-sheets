@@ -63,6 +63,12 @@ export interface SceneSvgProps {
    * галерея используют плоский вид по умолчанию.
    */
   view?: 'flat' | 'skew';
+  /**
+   * Явный viewBox в пикселях для обрезанного превью (например, булевых
+   * операций): позволяет показать только изменяемый элемент, а не всю сцену.
+   * Не влияет на плоский/скос-рендер, если не передан.
+   */
+  cropViewBox?: string;
   className?: string;
 }
 
@@ -417,6 +423,7 @@ function SceneSvgComponent({
   selectedTokenIds,
   resizeHandles,
   view = 'flat',
+  cropViewBox,
   className,
 }: SceneSvgProps) {
   const width = scene.grid.cols * CELL;
@@ -470,9 +477,10 @@ function SceneSvgComponent({
   return (
     <svg
       viewBox={
-        isSkew
+        cropViewBox ??
+        (isSkew
           ? skewViewBox(width, height, CELL * 0.7)
-          : `0 0 ${width} ${height}`
+          : `0 0 ${width} ${height}`)
       }
       preserveAspectRatio="xMidYMid meet"
       role="img"

@@ -691,7 +691,12 @@ crosses `location.cols`/`location.rows`). Reads and writes validate this layout
 (`validateSceneLayout`); a broken reference fails closed
 (`409 broken_reference`). Resizing a location canvas is a plain PATCH and does
 not rewrite scene files; shrinking it below a placed scene answers
-`409 layout_conflict` with `code: scene_out_of_canvas`. Mutations run under
+`409 layout_conflict` with `code: scene_out_of_canvas`. Changing a scene's
+`grid` while it is in a location is auto-fitted in the same PATCH (D72): the
+canvas may grow to `min(480, max(150, current side))` per side and overlapping
+scenes are relocated to the nearest free integer cells (the resized scene
+itself when it is at the limit); the location and scene are written atomically,
+and an impossible fit answers `409 layout_conflict` with `code: resize_no_space`. Mutations run under
 `withSheetLock('party:<id>')`,
 require `If-Match: <scenesRev>` and bump `scenesRev` (not `rev`); scene-file
 changes are compensated if the party write fails. Portals are cross-file

@@ -334,7 +334,7 @@ export const enScenes = {
   'scenes.previewLocationNamed': 'View location “{name}”',
   'scenes.locationViewerTitle': 'Location “{name}”',
   'scenes.locationViewerHint':
-    'Read-only view · click a scene to open it · Esc to close',
+    'Read-only view · drag to pan · click a scene to open it · Esc to close',
   'scenes.locationViewerClose': 'Close location',
   'scenes.locationViewerOverview': 'Open overview',
   'scenes.locationActions': 'Location actions',
@@ -604,6 +604,9 @@ export const enScenes = {
     'Scene “{name}” does not fit the {cols}×{rows} canvas. Move it inside the canvas or enlarge the canvas first.',
   'scenes.layoutErrorSceneOutOfCanvasGeneric':
     'A scene does not fit the location canvas. Move it inside the canvas or enlarge the canvas first.',
+  'scenes.layoutErrorResizeNoSpace':
+    'Could not make room: the canvas up to 150×150 is too small. Shrink the scene or move its neighbours manually.',
+  'scenes.portalDragLabel': 'Drag portal “{from} → {to}”',
 
   // Map selection, zoom and transitions
   'scenes.mapZoomHint':
@@ -613,7 +616,7 @@ export const enScenes = {
   'scenes.locationNoSelection':
     'Click a scene on the map to select it. The TV shows only the active scene.',
   'scenes.locationPortalsHint':
-    'Transitions are drawn on the map as arrows. The TV never shows them; the GM triggers them from the run screen.',
+    'Transitions are drawn on the map as arrows; drag a marker to move it. The TV never shows them; the GM triggers them from the run screen.',
   'scenes.portalsLoading': 'Loading transitions…',
   'scenes.portalsLoadError': 'Could not load the transitions.',
   'scenes.portalRoute': '{from} → {to}',

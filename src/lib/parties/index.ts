@@ -23,6 +23,7 @@ export * from './invite-fields';
 export * from './invites';
 export * from './layout';
 export * from './location-canvas';
+export * from './layout-resize-fit';
 export * from './layout-service';
 export * from './limits';
 export * from './manage';

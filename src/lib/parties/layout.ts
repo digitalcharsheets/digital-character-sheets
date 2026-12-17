@@ -128,6 +128,9 @@ export interface LayoutScene {
  * - `scene_out_of_canvas` — сцена выходит за холст локации
  *   (`x + cols > location.cols` или `y + rows > location.rows`);
  * - `placement_overlap` — прямоугольники сцен в локации пересекаются;
+ * - `resize_no_space` — авто-подгонка PATCH сцены (новый `grid`) не нашла
+ *   места на холсте в допустимом пределе роста; валидатор этот код не
+ *   возвращает, его отдаёт сервис сцены (`layout-resize-fit`);
  * - `invalid_name` — пустое имя или длиннее лимита;
  * - `invalid_order` — `order` не целое неотрицательное;
  * - `portal_on_non_location` — у сцены без локации есть порталы;
@@ -156,6 +159,7 @@ export type LayoutProblemCode =
   | 'invalid_position'
   | 'scene_out_of_canvas'
   | 'placement_overlap'
+  | 'resize_no_space'
   | 'invalid_name'
   | 'invalid_order'
   | 'portal_on_non_location'

@@ -12,13 +12,20 @@ import {
 /**
  * ─── LANDMARK: LOCATION MAP VIEW ──────────────────────────────────────────
  * Камера композитной карты локации: зум колесом и кнопками (1×…4×) и
- * панорама перетаскиванием фона. Точка под курсором при зуме остаётся на
- * месте, панорама ограничена краями увеличенного холста, а на 1× фон не
+ * панорама перетаскиванием. Точка под курсором при зуме остаётся на месте,
+ * панорама ограничена краями увеличенного холста, а на 1× фон не
  * перехватывает прокрутку страницы.
+ *
+ * В просмотрщике (`panAnywhere`) панораму можно тянуть и с плитки сцены:
+ * клик по ней открывает сцену, поэтому панорама начинается только после
+ * смещения больше порога, а последующий click подавляется через
+ * `consumePanClick`. Иначе плитка остаётся кликабельной на увеличенной карте.
  */
 export const MAP_MIN_ZOOM = 1;
 export const MAP_MAX_ZOOM = 4;
 export const MAP_ZOOM_STEP = 1.25;
+/** Смещение указателя, после которого жест считается панорамой, а не кликом. */
+const MAP_PAN_CLICK_THRESHOLD = 4;
 
 export interface MapViewState {
   zoom: number;
@@ -52,6 +59,13 @@ interface PanInfo {
   startY: number;
   originX: number;
   originY: number;
+  /**
+   * Элемент, на котором захвачен указатель. Захват на цели, а не на корне:
+   * иначе pointerup уходит корню, и click после простого нажатия на плитку
+   * уже не открывает сцену.
+   */
+  captureTarget: Element;
+  moved: boolean;
 }
 
 export interface LocationMapView {
@@ -64,26 +78,35 @@ export interface LocationMapView {
   startPan: (event: ReactPointerEvent<HTMLDivElement>) => void;
   movePan: (event: ReactPointerEvent<HTMLDivElement>) => void;
   finishPan: (event: ReactPointerEvent<HTMLDivElement>) => void;
+  /** Погасить click, завершающий панораму: плитка не должна открыть сцену. */
+  consumePanClick: () => boolean;
+  /** Сбросить гашение click перед новым жестом/клавиатурой. */
+  resetPanClick: () => void;
 }
 
 export function useLocationMapView({
   mapRef,
   interactive,
   resetKey,
+  panAnywhere = false,
 }: {
   mapRef: RefObject<HTMLDivElement | null>;
   /** Только интерактивная карта мастера зумится и панорамируется. */
   interactive: boolean;
   /** Смена холста/локации сбрасывает камеру к «вписать». */
   resetKey: string;
+  /** Просмотрщик: панорама начинается и на плитке сцены, не только на фоне. */
+  panAnywhere?: boolean;
 }): LocationMapView {
   const [view, setView] = useState<MapViewState>(MAP_FIT_VIEW);
   const [panning, setPanning] = useState(false);
   const panRef = useRef<PanInfo | null>(null);
+  const suppressClickRef = useRef(false);
 
   useEffect(() => {
     setView(MAP_FIT_VIEW);
     panRef.current = null;
+    suppressClickRef.current = false;
     setPanning(false);
   }, [resetKey]);
 
@@ -139,38 +162,63 @@ export function useLocationMapView({
   const startPan = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
       if (!interactive || event.button !== 0) return;
-      const target = event.target as Element | null;
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest('[data-map-control], a, input, textarea, select')) {
+        return;
+      }
+      // Ручка портала ведёт себя как отдельный drag, а не панорама.
+      if (target?.closest('[data-testid="location-portal-handle"]')) return;
       if (
-        target?.closest(
-          '[data-testid="location-map-tile"], button, a, input, [data-map-control]',
-        )
+        !panAnywhere &&
+        target?.closest('[data-testid="location-map-tile"], button')
       ) {
         return;
       }
-      // На 1× панорамировать нечего: фон не перехватывает прокрутку страницы.
+      if (
+        panAnywhere &&
+        target?.closest('button:not([data-testid="location-map-tile"])')
+      ) {
+        return;
+      }
+      // На 1× панорамировать нечего: карта вписана, а фон не перехватывает
+      // прокрутку страницы.
       if (view.zoom <= MAP_MIN_ZOOM) return;
+      const map = mapRef.current;
+      if (!map) return;
+      const captureTarget =
+        target && map.contains(target) ? target : event.currentTarget;
       panRef.current = {
         pointerId: event.pointerId,
         startX: event.clientX,
         startY: event.clientY,
         originX: view.panX,
         originY: view.panY,
+        captureTarget,
+        moved: false,
       };
-      event.currentTarget.setPointerCapture(event.pointerId);
+      captureTarget.setPointerCapture(event.pointerId);
       setPanning(true);
     },
-    [interactive, view],
+    [interactive, mapRef, panAnywhere, view],
   );
 
   const movePan = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
     const info = panRef.current;
     if (!info || info.pointerId !== event.pointerId) return;
+    const dx = event.clientX - info.startX;
+    const dy = event.clientY - info.startY;
+    if (!info.moved) {
+      // До порога карта стоит на месте: дрожание при клике по плитке не
+      // должно считаться панорамой и гасить открытие сцены.
+      if (Math.hypot(dx, dy) <= MAP_PAN_CLICK_THRESHOLD) return;
+      info.moved = true;
+    }
     const rect = event.currentTarget.getBoundingClientRect();
     setView((current) => {
       if (current.zoom <= MAP_MIN_ZOOM) return current;
       const pan = clampPan(
-        info.originX + (event.clientX - info.startX),
-        info.originY + (event.clientY - info.startY),
+        info.originX + dx,
+        info.originY + dy,
         current.zoom,
         rect,
       );
@@ -183,9 +231,23 @@ export function useLocationMapView({
     if (!info || info.pointerId !== event.pointerId) return;
     panRef.current = null;
     setPanning(false);
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
+    if (info.moved) suppressClickRef.current = true;
+    if (
+      typeof info.captureTarget.hasPointerCapture !== 'function' ||
+      info.captureTarget.hasPointerCapture(event.pointerId)
+    ) {
+      info.captureTarget.releasePointerCapture?.(event.pointerId);
     }
+  }, []);
+
+  const consumePanClick = useCallback(() => {
+    if (!suppressClickRef.current) return false;
+    suppressClickRef.current = false;
+    return true;
+  }, []);
+
+  const resetPanClick = useCallback(() => {
+    suppressClickRef.current = false;
   }, []);
 
   return {
@@ -197,5 +259,7 @@ export function useLocationMapView({
     startPan,
     movePan,
     finishPan,
+    consumePanClick,
+    resetPanClick,
   };
 }

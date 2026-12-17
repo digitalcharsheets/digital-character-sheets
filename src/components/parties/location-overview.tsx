@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 
 import { ChevronLeft, Pencil, Plus } from 'lucide-react';
 
@@ -37,6 +37,12 @@ type PortalDialogState =
   | { mode: 'create' }
   | { mode: 'edit'; sourceSceneId: string; portal: ScenePortal }
   | null;
+
+/** Оптимистично сдвинутый портал: `seq` отделяет свежую правку от устаревшей. */
+interface PendingPortalMove {
+  seq: number;
+  portals: ScenePortal[];
+}
 
 /**
  * ─── LANDMARK: LOCATION OVERVIEW ──────────────────────────────────────────
@@ -91,6 +97,12 @@ export function LocationOverview({
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [moveSceneId, setMoveSceneId] = useState<string | null>(null);
   const [portalDialog, setPortalDialog] = useState<PortalDialogState>(null);
+  const [pendingPortals, setPendingPortals] = useState<
+    ReadonlyMap<string, PendingPortalMove>
+  >(new Map());
+  const pendingPortalsRef =
+    useRef<ReadonlyMap<string, PendingPortalMove>>(pendingPortals);
+  const portalMoveSeqRef = useRef(0);
 
   const canEdit = !readOnly;
   const { cols, rows } = location;
@@ -135,14 +147,25 @@ export function LocationOverview({
     setScenePortals,
     reload: reloadPortals,
   } = useLocationPortals({ partyId, scenes: locationScenes });
+  // Перетаскивание портала сохраняется PATCH-ем сцены: пока ответ в пути,
+  // карта и список показывают ожидаемую точку, а при ошибке слой снимается и
+  // всё возвращается к `portalsByScene` с сервера.
+  const effectivePortalsByScene = useMemo(() => {
+    if (pendingPortals.size === 0) return portalsByScene;
+    const merged = new Map(portalsByScene);
+    for (const [sceneId, entry] of pendingPortals) {
+      merged.set(sceneId, entry.portals);
+    }
+    return merged;
+  }, [pendingPortals, portalsByScene]);
   const portalEntries = useMemo(
     () =>
       listLocationPortals({
         placements: location.scenes,
         scenes: locationScenes,
-        portalsByScene,
+        portalsByScene: effectivePortalsByScene,
       }),
-    [location.scenes, locationScenes, portalsByScene],
+    [location.scenes, locationScenes, effectivePortalsByScene],
   );
 
   const errorContext = useMemo(
@@ -199,7 +222,7 @@ export function LocationOverview({
   };
 
   const savePortal = async (sourceSceneId: string, portal: ScenePortal) => {
-    const current = portalsByScene.get(sourceSceneId) ?? [];
+    const current = effectivePortalsByScene.get(sourceSceneId) ?? [];
     const exists = current.some((item) => item.id === portal.id);
     const next = exists
       ? current.map((item) => (item.id === portal.id ? portal : item))
@@ -212,11 +235,61 @@ export function LocationOverview({
   const deletePortal = async (sourceSceneId: string, portalId: string) => {
     setNotice(null);
     try {
-      const current = portalsByScene.get(sourceSceneId) ?? [];
+      const current = effectivePortalsByScene.get(sourceSceneId) ?? [];
       const next = current.filter((item) => item.id !== portalId);
       const saved = await library.saveScenePortals(sourceSceneId, next);
       setScenePortals(sourceSceneId, saved.portals ?? []);
     } catch (error) {
+      setNotice(library.reportError(error, errorContext));
+    }
+  };
+
+  const setPendingPortalMove = (
+    sourceSceneId: string,
+    entry: PendingPortalMove | null,
+  ) => {
+    const next = new Map(pendingPortalsRef.current);
+    if (entry) next.set(sourceSceneId, entry);
+    else next.delete(sourceSceneId);
+    pendingPortalsRef.current = next;
+    setPendingPortals(next);
+  };
+
+  /**
+   * Перенос маркера перехода: координаты приходят локальными для исходной
+   * сцены и уже зажаты/округлены картой. Серия быстрых сдвигов (стрелки)
+   * складывается поверх последней ожидающей позиции, а не поверх устаревшей
+   * `portalsByScene`: PATCH-и сцены идут последовательной очередью.
+   */
+  const movePortal = async (
+    sourceSceneId: string,
+    portalId: string,
+    x: number,
+    y: number,
+  ) => {
+    setNotice(null);
+    const seq = portalMoveSeqRef.current + 1;
+    portalMoveSeqRef.current = seq;
+    const pending = pendingPortalsRef.current.get(sourceSceneId);
+    const current = pending?.portals ?? portalsByScene.get(sourceSceneId) ?? [];
+    if (!current.some((item) => item.id === portalId)) return;
+    const next = current.map((item) =>
+      item.id === portalId ? { ...item, x, y } : item,
+    );
+    setPendingPortalMove(sourceSceneId, { seq, portals: next });
+    setSelectedSceneId(sourceSceneId);
+    try {
+      const saved = await library.saveScenePortals(sourceSceneId, next);
+      setScenePortals(sourceSceneId, saved.portals ?? []);
+      if (pendingPortalsRef.current.get(sourceSceneId)?.seq === seq) {
+        setPendingPortalMove(sourceSceneId, null);
+        setNotice(null);
+      }
+    } catch (error) {
+      if (pendingPortalsRef.current.get(sourceSceneId)?.seq === seq) {
+        // Слоя ожидания больше нет: карта возвращается к `portalsByScene`.
+        setPendingPortalMove(sourceSceneId, null);
+      }
       setNotice(library.reportError(error, errorContext));
     }
   };
@@ -382,7 +455,8 @@ export function LocationOverview({
                 interactive={canEdit}
                 layout={layout}
                 selectedSceneId={selectedSceneId}
-                portalsByScene={portalsByScene}
+                portalsByScene={effectivePortalsByScene}
+                onPortalMove={canEdit ? movePortal : undefined}
                 onSelect={setSelectedSceneId}
                 onMove={(sceneId, x, y) => {
                   void placeAt(sceneId, x, y).catch(() => undefined);
@@ -607,7 +681,7 @@ export function LocationOverview({
         }}
         mode={portalDialog?.mode ?? 'create'}
         scenes={inputScenes}
-        portalsByScene={portalsByScene}
+        portalsByScene={effectivePortalsByScene}
         defaultSourceSceneId={defaultPortalSource}
         editing={
           portalDialog?.mode === 'edit'

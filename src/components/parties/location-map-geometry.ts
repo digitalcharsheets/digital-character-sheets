@@ -626,6 +626,52 @@ export interface PortalLink {
   arrow: [PortalLinkPoint, PortalLinkPoint, PortalLinkPoint];
 }
 
+/**
+ * Курсор → клетки холста с учётом зума и панорамы. Мир карты масштабируется
+ * вокруг центра (`transformOrigin: center`), поэтому обратное преобразование:
+ * `p = center + (offset - center - pan) / zoom`.
+ */
+export function mapClientPointToCanvas(
+  point: { clientX: number; clientY: number },
+  rect: { left: number; top: number; width: number; height: number },
+  view: { zoom: number; panX: number; panY: number },
+  canvas: CanvasSize,
+): PortalLinkPoint {
+  if (rect.width <= 0 || rect.height <= 0 || view.zoom <= 0)
+    return { x: 0, y: 0 };
+  const x =
+    rect.width / 2 +
+    (point.clientX - rect.left - rect.width / 2 - view.panX) / view.zoom;
+  const y =
+    rect.height / 2 +
+    (point.clientY - rect.top - rect.height / 2 - view.panY) / view.zoom;
+  return {
+    x: (x / rect.width) * canvas.cols,
+    y: (y / rect.height) * canvas.rows,
+  };
+}
+
+/** Точка портала зажата в сетку исходной сцены: 0…cols / 0…rows. */
+export function clampPortalLocalPoint(
+  x: number,
+  y: number,
+  grid: { cols: number; rows: number },
+): PortalLinkPoint {
+  return {
+    x: Math.min(Math.max(0, x), grid.cols),
+    y: Math.min(Math.max(0, y), grid.rows),
+  };
+}
+
+/** Шаг портала — 0.5 клетки: как хранит `ScenePortal` и ждёт PATCH сцены. */
+export function snapPortalPoint(x: number, y: number): PortalLinkPoint {
+  const snap = (value: number) => {
+    const rounded = Math.round(value * 2) / 2;
+    return rounded === 0 ? 0 : rounded;
+  };
+  return { x: snap(x), y: snap(y) };
+}
+
 function quadPoint(
   from: PortalLinkPoint,
   control: PortalLinkPoint,

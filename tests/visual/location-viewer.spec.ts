@@ -68,7 +68,7 @@ test.describe('просмотр локации', () => {
       const meta = viewer.getByTestId('location-viewer-meta');
       await expect(meta).toContainText('Scenes: 3 · 48×32 cells');
       await expect(meta).toContainText(
-        'Read-only view · click a scene to open it · Esc to close',
+        'Read-only view · drag to pan · click a scene to open it · Esc to close',
       );
       await expect(viewer.getByTestId('location-viewer-close')).toHaveAttribute(
         'aria-label',
@@ -92,12 +92,20 @@ test.describe('просмотр локации', () => {
         )
         .toBeGreaterThan(0);
 
+      // Переходы локации видны в просмотрщике только для чтения: 6 стрелок и
+      // подписей демо-«Flooded crypt», ручек перетаскивания нет.
+      await expect(map.getByTestId('location-map-portals')).toBeVisible();
+      await expect(map.getByTestId('location-portal-link')).toHaveCount(6);
+      await expect(map.getByTestId('location-portal-label')).toHaveCount(6);
+      await expect(map.getByTestId('location-portal-handle')).toHaveCount(0);
+
       // Зум и «вписать» — штатные контролы LocationMap.
       await map.getByTestId('location-map-zoom-in').click();
       await expect(map).toHaveAttribute('data-zoom', '1.25');
       await expect(map.getByTestId('location-map-zoom')).toHaveText('125%');
       await map.getByTestId('location-map-zoom-fit').click();
       await expect(map).toHaveAttribute('data-zoom', '1.00');
+      await expect(map).toHaveAttribute('data-pan', '0.00,0.00');
 
       await expectNoRawI18nKeys(page, 'просмотр локации (en)');
       await expectNoHorizontalOverflow(page);
@@ -109,10 +117,39 @@ test.describe('просмотр локации', () => {
         maskAvatar: false,
       });
 
-      // Клик по плитке сцены открывает SceneViewer поверх просмотра локации.
       const tile = viewer.getByRole('button', {
         name: /^Scene “Hall of the drowned” at 0,0$/,
       });
+
+      // Панорама тянется и с плитки сцены: drag по ней меняет pan, но не
+      // открывает SceneViewer.
+      await map.getByTestId('location-map-zoom-in').click();
+      await expect(map).toHaveAttribute('data-zoom', '1.25');
+      const tileBox = await tile.boundingBox();
+      expect(tileBox, 'плитка сцены видна').not.toBeNull();
+      await page.mouse.move(
+        tileBox!.x + tileBox!.width / 2,
+        tileBox!.y + tileBox!.height / 2,
+      );
+      await page.mouse.down();
+      await page.mouse.move(
+        tileBox!.x + tileBox!.width / 2 + 60,
+        tileBox!.y + tileBox!.height / 2 + 30,
+        { steps: 8 },
+      );
+      await page.mouse.up();
+      await expect(page.getByTestId('scene-viewer')).toHaveCount(0);
+      await expect(map).toHaveAttribute('data-zoom', '1.25');
+      await expect(map).not.toHaveAttribute('data-pan', '0.00,0.00');
+      const tileAfterPan = await tile.boundingBox();
+      expect(
+        Math.abs((tileAfterPan?.x ?? 0) - tileBox!.x) +
+          Math.abs((tileAfterPan?.y ?? 0) - tileBox!.y),
+        'плитка сдвинулась вместе с панорамой',
+      ).toBeGreaterThan(10);
+
+      // Короткий клик по плитке (без сдвига) открывает SceneViewer поверх
+      // просмотра локации.
       await tile.click();
       const sceneViewer = page.getByTestId('scene-viewer');
       await expect(sceneViewer).toBeVisible();
