@@ -46,8 +46,13 @@ import { finitePoint, toFailure } from './validate';
 
 export interface BoundaryPiece {
   segment: CurveSegment;
-  /** 0 — операнд A, 1 — операнд B, 2 — дополнительный кандидат (отрезок прямой). */
-  operand: 0 | 1 | 2;
+  /**
+   * Метка источника: 0…N−1 — индекс операнда в порядке сцены (для пары это
+   * 0 — A и 1 — B); 2 у `splitPiecesByLine` — дополнительный кандидат
+   * (отрезок прямой), а не операнд. Порядок метки решает, чей совпадающий
+   * кусок выиграет дедупликацию, поэтому меньший номер всегда главнее.
+   */
+  operand: number;
 }
 
 interface OrderedPiece {
@@ -120,13 +125,40 @@ function splitByParams(segments: CurveSegment[]): CurveSegment[][] {
   );
 }
 
-function contourSegments(contours: CurveContour[]): CurveSegment[] {
-  return contours.flatMap((contour) => contour.segments);
+/**
+ * Режет сегменты всех операндов в узлах и возвращает куски с меткой
+ * источника. Пул общий: один проход `collectSplitParams` ловит и
+ * самопересечения каждого сегмента, и пересечения сегментов одного операнда
+ * (контуры дырки/части), и пересечения разных операндов. Иначе общий участок
+ * границы двух операндов не разложился бы на одинаковые куски, и
+ * дедупликация совпадающих рёбер не сработала бы.
+ *
+ * Порядок кусков детерминирован: операнды по индексу, внутри операнда —
+ * контуры и сегменты как пришли, куски сегмента — по параметру. На этот
+ * порядок опираются `splitOperandPair` и `orderPieces` (метка → индекс).
+ */
+export function splitOperandSet(operands: CurveContour[][]): BoundaryPiece[] {
+  const tagged: { segment: CurveSegment; operand: number }[] = [];
+  for (let operand = 0; operand < operands.length; operand += 1) {
+    for (const contour of operands[operand]) {
+      for (const segment of contour.segments) {
+        tagged.push({ segment, operand });
+      }
+    }
+  }
+  if (tagged.length === 0) return [];
+  const parts = splitByParams(tagged.map((item) => item.segment));
+  const pieces: BoundaryPiece[] = [];
+  for (let index = 0; index < tagged.length; index += 1) {
+    const operand = tagged[index].operand;
+    for (const segment of parts[index]) pieces.push({ segment, operand });
+  }
+  return pieces;
 }
 
 /** Разбивает сегменты всех контуров в точках взаимных пересечений и самопересечений. */
 export function splitContours(contours: CurveContour[]): CurveSegment[] {
-  return splitByParams(contourSegments(contours)).flat();
+  return splitOperandSet([contours]).map((piece) => piece.segment);
 }
 
 /** То же для пары операндов: пересечения внутри A, внутри B и между A и B. */
@@ -134,14 +166,16 @@ export function splitOperandPair(
   a: CurveContour[],
   b: CurveContour[],
 ): { a: CurveSegment[]; b: CurveSegment[] } {
-  const aSegments = contourSegments(a);
-  const bSegments = contourSegments(b);
-  // Один общий проход по объединённому списку ловит все три вида пересечений:
-  // внутри A, внутри B и между A и B.
-  const parts = splitByParams([...aSegments, ...bSegments]);
+  // Общий пул [A, B] даёт ровно те же куски и порядок, что и прежний
+  // раздельный проход: сначала все куски A, затем все куски B.
+  const pieces = splitOperandSet([a, b]);
   return {
-    a: parts.slice(0, aSegments.length).flat(),
-    b: parts.slice(aSegments.length).flat(),
+    a: pieces
+      .filter((piece) => piece.operand === 0)
+      .map((piece) => piece.segment),
+    b: pieces
+      .filter((piece) => piece.operand === 1)
+      .map((piece) => piece.segment),
   };
 }
 
@@ -288,9 +322,10 @@ class CoincidentIndex {
 }
 
 /**
- * Детерминированный порядок: сначала operand (0 → 1 → 2), затем исходный
- * порядок кусков. Из совпадающих фрагментов остаётся первый, поэтому
- * границы операндов выигрывают у дополнительных кандидатов.
+ * Детерминированный порядок: сначала метка операнда по возрастанию, затем
+ * исходный порядок кусков. Из совпадающих фрагментов остаётся первый, поэтому
+ * куски операнда с меньшим номером (база вычитания, границы региона) и
+ * дополнительные кандидаты прямой не перебивают друг друга случайно.
  */
 function orderPieces(pieces: BoundaryPiece[]): OrderedPiece[] {
   return pieces

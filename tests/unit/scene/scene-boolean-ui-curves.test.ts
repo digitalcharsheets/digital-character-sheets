@@ -1,20 +1,26 @@
 // @vitest-environment jsdom
 import { createElement } from 'react';
 
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ScenePropertiesPanel } from '@/components/scene/properties/properties-panel';
+import { makeEllipse } from '@/lib/scene';
 
 import { arc, lPath, point, rect } from '@tests/support/curve-ops-shapes';
-import { makeTestScene } from '@tests/support/scene-fixtures';
+import {
+  TEST_SCENE_GRID as GRID,
+  makeTestScene,
+} from '@tests/support/scene-fixtures';
 import { panelProps, selection } from '@tests/support/scene-properties-props';
 
 /**
  * ─── LANDMARK: BOOLEAN UI (v7 CURVES) ─────────────────────────────────────
- * Инспектор v7: временный Boolean с `arc`/`path` показывает превью `path`
- * (evenodd) и подписывает базу как «Дуга»; одиночный выбор `arc`/`path`
- * читает `contours`/`width` и не падает на отсутствии `points`/`closed`.
+ * Инспектор v7: превью точного Boolean с `arc`/`path` показывает strict
+ * `arc`/`ellipse`/`path` (evenodd) и режет кадр по точным границам
+ * результата; база подписана видом фигуры («Дуга», «Эллипс»). Одиночный
+ * выбор `arc`/`path` читает `contours`/`width` и не падает на отсутствии
+ * `points`/`closed`.
  */
 
 vi.mock('@/context/language-context', () => ({
@@ -35,8 +41,8 @@ const HALF = arc({
 });
 const INNER = rect(6, 8, 4, 3, 'floor');
 
-describe('ScenePropertiesPanel: временный Boolean с arc', () => {
-  it('превью arc + rect рисует path с evenodd, база подписана как «Дуга»', () => {
+describe('ScenePropertiesPanel: Boolean с arc на точном CSG', () => {
+  it('превью arc + rect: merge — arc, subtract — path с evenodd, crop по дуге', () => {
     const tempScene = makeTestScene({ primitives: [HALF, INNER] });
     render(
       createElement(
@@ -52,15 +58,18 @@ describe('ScenePropertiesPanel: временный Boolean с arc', () => {
     expect(options[0]).toHaveTextContent(
       '1. scenes.kindArc · scenes.roleWater',
     );
-    // Оба результата — временный path: заливка evenodd, контуры L.
+    // Объединение полукруга с прямоугольником внутри — та же дуга: маппинг
+    // отдаёт строгий `arc`, а не `path` из L.
     const merge = screen.getByTestId('boolean-preview-merge');
     expect(merge).not.toHaveAttribute('data-empty', 'true');
+    expect(merge.querySelector('[data-primitive-kind="arc"]')).not.toBeNull();
+    expect(merge.querySelector('[data-primitive-kind="path"]')).toBeNull();
+    // Crop по точным границам дуги: x 4…12, y 8…12 плюс 0.6 клетки запаса.
     expect(
-      merge.querySelector(
-        '[data-primitive-kind="path"] path[fill-rule="evenodd"]',
-      ),
-    ).not.toBeNull();
-    // Вычитание внутреннего прямоугольника даёт дырку, а не пустоту.
+      within(merge).getByTestId('display-scene').getAttribute('viewBox'),
+    ).toBe('136 296 368 208');
+    // Вычитание внутреннего прямоугольника открывает выемку к хорде:
+    // граница с дугой → `path` с `A`, заливка evenodd.
     const subtract = screen.getByTestId('boolean-preview-subtract');
     expect(subtract).not.toHaveAttribute('data-empty', 'true');
     expect(
@@ -70,6 +79,47 @@ describe('ScenePropertiesPanel: временный Boolean с arc', () => {
     ).not.toBeNull();
     expect(screen.getByTestId('boolean-apply-merge')).toBeEnabled();
     expect(screen.getByTestId('boolean-apply-subtract')).toBeEnabled();
+  });
+
+  it('превью ellipse + rect: merge — ellipse, subtract — path с A, crop по эллипсу', () => {
+    const ellipse = makeEllipse(GRID, point(4, 4), point(12, 12), 'water')!;
+    const cut = rect(6, 6, 2, 2, 'floor');
+    const scene = makeTestScene({ primitives: [ellipse, cut] });
+    render(
+      createElement(
+        ScenePropertiesPanel,
+        panelProps({
+          targetScene: scene,
+          value: selection(ellipse.id, cut.id),
+        }),
+      ),
+    );
+    const options = screen.getAllByTestId('boolean-base-option');
+    expect(options[0]).toHaveTextContent(
+      '1. scenes.toolEllipse · scenes.roleWater',
+    );
+    // Круг r=4 с внутренним квадратом: объединение — круг, bbox на 0.5 →
+    // строгий `ellipse`; crop 4…12 × 4…12 плюс 0.6 клетки запаса.
+    const merge = screen.getByTestId('boolean-preview-merge');
+    expect(merge).not.toHaveAttribute('data-empty', 'true');
+    expect(
+      merge.querySelector('[data-primitive-kind="ellipse"]'),
+    ).not.toBeNull();
+    const mergeView = within(merge)
+      .getByTestId('display-scene')
+      .getAttribute('viewBox');
+    expect(mergeView).toBe('136 136 368 368');
+    // Круг минус внутренний квадрат: дырка + дуги → `path` с evenodd.
+    const subtract = screen.getByTestId('boolean-preview-subtract');
+    expect(subtract).not.toHaveAttribute('data-empty', 'true');
+    expect(
+      subtract.querySelector(
+        '[data-primitive-kind="path"] path[fill-rule="evenodd"]',
+      ),
+    ).not.toBeNull();
+    expect(
+      within(subtract).getByTestId('display-scene').getAttribute('viewBox'),
+    ).toBe('136 136 368 368');
   });
 });
 

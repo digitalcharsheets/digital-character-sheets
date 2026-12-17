@@ -87,6 +87,7 @@ export {
   classifyBoundary,
   splitContours,
   splitOperandPair,
+  splitOperandSet,
   splitPiecesByLine,
   type BoundaryPiece,
 } from './boundary';

@@ -32,5 +32,6 @@ export * from './ops/duplicate';
 export * from './ops/group';
 export * from './ops/knife';
 export * from './ops/boolean';
+export * from './ops/csg';
 export * from './ops/selection';
 export * from './validation';

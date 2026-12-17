@@ -9,12 +9,16 @@ import {
 } from '@/lib/scene';
 
 import {
+  hasArcGeometry,
+  shapeArea,
+} from '@tests/support/boolean-result-shapes';
+import {
   arc,
-  expectPathResult,
   expectValidScene,
   pathArea,
   paths,
   point,
+  polygonShapeArea,
   rect,
   sceneWith,
   singlePathResult,
@@ -23,14 +27,16 @@ import {
 import { TEST_SCENE_GRID as GRID } from '@tests/support/scene-fixtures';
 
 /**
- * Временный Boolean с `arc` и смешанными операндами: круг-дуга не
- * превращается в 32-угольник, результат — off-grid `path` из `L`-контуров
- * (части — отдельные `path`), дырки — внутренние контуры. Лимиты
- * (256 сегментов/32 контура/600 бюджета) проверяются с упрощением.
+ * Boolean с `arc` и смешанными операндами: точный CSG (L/A). Дуги остаются
+ * строгими (`arc`/`ellipse` или `A` внутри `path`), 32-угольников и L-подмены
+ * нет: полукруг с внутренним прямоугольником схлопывается обратно в `arc`,
+ * круг с внутренней дугой — в `ellipse`, а прямоугольник−дуга даёт `polygon`,
+ * когда граница вырождается в прямые на 0.5. Временный путь остаётся только
+ * у `path` с кубиками (последний тест).
  */
 
-describe('временный Boolean: arc', () => {
-  it('объединяет closed arc с прямоугольником внутри в один path', () => {
+describe('Boolean: arc на точном CSG', () => {
+  it('объединяет closed arc с прямоугольником внутри: остаётся arc', () => {
     // Нижняя половина круга r=4: x 4…12, y 8…12; прямоугольник 7…9 × 8.5…10
     // целиком внутри неё.
     const half = arc({
@@ -51,22 +57,30 @@ describe('временный Boolean: arc', () => {
     ])!;
     expect(merged).not.toBeNull();
     expect(merged.primitives).toHaveLength(1);
-    const result = expectPathResult(merged.primitives[0]);
+    const result = merged.primitives[0];
     // Заливка — с верхнего операнда (прямоугольник), подписи у него нет.
-    expect(result.role).toBe('floor');
+    // Полукруг целиком содержит прямоугольник, поэтому маппинг сохраняет
+    // исходную дугу строгим `arc`, а не `path` из L.
+    expect(result.kind).toBe('arc');
+    if (result.kind !== 'arc') return;
+    expect(result).toMatchObject({
+      role: 'floor',
+      closed: true,
+      cx: 8,
+      cy: 8,
+      rx: 4,
+      ry: 4,
+    });
+    expect(result.start).toBeCloseTo(0, 6);
+    expect(result.end).toBeCloseTo(180, 6);
     expect(result.label).toBeUndefined();
-    expect(result.contours).toHaveLength(1);
-    // Полукруг π·4²/2 ≈ 25.13; уплотнение снимает доли клетки.
-    expect(pathArea(result)).toBeGreaterThan(24.8);
-    expect(pathArea(result)).toBeLessThan(25.3);
-    // Дуга уплотнена, а не 32-угольник: вершин на полуокружности больше 16.
-    expect(result.contours[0].segments.length).toBeGreaterThan(16);
+    expect(shapeArea(result)).toBeCloseTo(8 * Math.PI, 6);
     expectValidScene(merged);
   });
 
-  it('объединяет closed arc с касающимся прямоугольником', () => {
+  it('объединяет closed arc с касающимся прямоугольником: path с A', () => {
     // Верхняя половина круга r=4 (y 4…8) и прямоугольник 6…10 × 8…12
-    // касаются по отрезку y=8 — объединение связно.
+    // касаются по отрезку y=8 — объединение связно, граница изогнутая.
     const half = arc({
       cx: 8,
       cy: 8,
@@ -81,19 +95,22 @@ describe('временный Boolean: arc', () => {
       half.id,
       below.id,
     ])!;
-    expect(paths(merged)).toHaveLength(1);
-    const result = expectPathResult(paths(merged)[0]);
+    const parts = paths(merged);
+    expect(parts).toHaveLength(1);
+    const result = parts[0];
+    expect(result).toMatchObject({ role: 'wall', fillRule: 'evenodd' });
     expect(result.contours).toHaveLength(1);
+    expect(hasArcGeometry(result)).toBe(true);
     // π·16/2 ≈ 25.13 + 16 ≈ 41.13.
-    expect(pathArea(result)).toBeGreaterThan(40.6);
-    expect(pathArea(result)).toBeLessThan(41.4);
+    expect(pathArea(result)).toBeCloseTo(16 + 8 * Math.PI, 5);
     expectValidScene(merged);
   });
 
-  it('вычитает closed arc из прямоугольника: стиль и подпись с верхней дуги', () => {
+  it('вычитает closed arc из прямоугольника: остаётся polygon на 0.5', () => {
     // Круг r=3 в (14,4), нижняя половина y 4…7; прямоугольник 12…16 × 2…6.
     // Нижняя половина прямоугольника (y 4…6) целиком внутри дуги → остаётся
-    // верхняя полоса 12…16 × 2…4 площадью 8.
+    // верхняя полоса 12…16 × 2…4 площадью 8: границы прямые и на 0.5, поэтому
+    // маппинг отдаёт компактный `polygon`, а не `path`.
     const base = rect(12, 2, 4, 4, 'floor');
     const clip = arc({
       cx: 14,
@@ -108,14 +125,15 @@ describe('временный Boolean: arc', () => {
       dash: true,
     });
     const result = subtractFromBase(base, clip)!;
-    const shape = singlePathResult(result);
+    expect(result.primitives).toHaveLength(1);
+    const shape = result.primitives[0];
     expect(shape).toMatchObject({
+      kind: 'polygon',
       role: 'water',
       label: 'Дуга',
       dash: true,
     });
-    expect(shape.contours).toHaveLength(1);
-    expect(pathArea(shape)).toBeCloseTo(8, 3);
+    expect(polygonShapeArea(shape)).toBeCloseTo(8, 6);
     expectValidScene(result);
   });
 
@@ -137,17 +155,20 @@ describe('временный Boolean: arc', () => {
       label: 'Колодец',
     };
     const result = subtractFromBase(base, clip)!;
-    const shape = singlePathResult(result);
+    const parts = paths(result);
+    expect(parts).toHaveLength(1);
+    const shape = parts[0];
     expect(shape).toMatchObject({ role: 'hazard', label: 'Колодец' });
     expect(shape.contours).toHaveLength(2);
-    expect(pathArea(shape)).toBeGreaterThan(20.7);
-    expect(pathArea(shape)).toBeLessThan(21.3);
+    expect(hasArcGeometry(shape)).toBe(true);
+    // Полукруг 8π минус квадрат 4.
+    expect(pathArea(shape)).toBeCloseTo(8 * Math.PI - 4, 5);
     expectValidScene(result);
   });
 
-  it('в смешанной операции старый эллипс тоже уплотняется адаптивно', () => {
-    // Эллипс r=4 (old ellipse) + маленькая closed arc внутри: результат — не
-    // 32-угольник, а адаптивное уплотнение (больше 32 вершин).
+  it('в смешанной операции круг с внутренней дугой схлопывается в ellipse', () => {
+    // Круг r=4 (old ellipse) + маленькая closed arc внутри: объединение равно
+    // кругу, а его bbox на 0.5 — строгий `ellipse` (не 32-угольник и не path).
     const ellipse = makeEllipse(GRID, point(4, 4), point(12, 12), 'water')!;
     const drop = arc({
       cx: 8,
@@ -164,14 +185,19 @@ describe('временный Boolean: arc', () => {
       ellipse.id,
       drop.id,
     ])!;
-    const shape = singlePathResult(merged);
-    expect(shape).toMatchObject({ role: 'hazard', label: 'Капля' });
-    expect(shape.contours).toHaveLength(1);
-    // Полный круг r=4: 38 вершин адаптивного уплотнения против 32 у старого.
-    expect(shape.contours[0].segments.length).toBeGreaterThanOrEqual(35);
-    // Площадь π·4² ≈ 50.27 с небольшой стрелкой уплотнения.
-    expect(pathArea(shape)).toBeGreaterThan(49.9);
-    expect(pathArea(shape)).toBeLessThan(50.6);
+    expect(merged.primitives).toHaveLength(1);
+    const shape = merged.primitives[0];
+    expect(shape.kind).toBe('ellipse');
+    if (shape.kind !== 'ellipse') return;
+    expect(shape).toMatchObject({
+      role: 'hazard',
+      label: 'Капля',
+      cx: 8,
+      cy: 8,
+      rx: 4,
+      ry: 4,
+    });
+    expect(shapeArea(shape)).toBeCloseTo(16 * Math.PI, 6);
     expectValidScene(merged);
   });
 
@@ -203,8 +229,9 @@ describe('временный Boolean: arc', () => {
     ).toBeNull();
   });
 
-  it('пустой результат вычитания дуги даёт null', () => {
-    // Нижняя половина круга r=3 (x 5…11, y 8…11) целиком в прямоугольнике.
+  it('пустой результат вычитания дуги даёт сцену без операндов', () => {
+    // Нижняя половина круга r=3 (x 5…11, y 8…11) целиком в прямоугольнике:
+    // пустой результат легален — операнды удалены, новых фигур нет.
     const inner = arc({
       cx: 8,
       cy: 8,
@@ -217,13 +244,19 @@ describe('временный Boolean: arc', () => {
     const cover = rect(4, 8, 8, 6, 'floor');
     const source = sceneWith(inner, cover);
     expect(canBoolean(source, [inner.id, cover.id])).toBe(true);
-    expect(
-      subtractFromPrimitives(source, inner.id, [inner.id, cover.id]),
-    ).toBeNull();
+    const result = subtractFromPrimitives(source, inner.id, [
+      inner.id,
+      cover.id,
+    ]);
+    expect(result).not.toBeNull();
+    expect(result!.primitives).toHaveLength(0);
+    expectValidScene(result!);
     expect(source.primitives).toHaveLength(2);
   });
 
-  it('v7 path с кубиками уплотняется в L-контуры, а не остаётся C', () => {
+  it('path с кубиками по-прежнему идёт временным путём: L-контуры', () => {
+    // Кубические сегменты точный CSG пока не разбирает: операнд уплотняется,
+    // результат — off-grid `path` только из L, а не C.
     const curve = makePath(
       GRID,
       [point(2, 2), point(8, 2), point(8, 8), point(2, 8)],

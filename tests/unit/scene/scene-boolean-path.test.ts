@@ -13,27 +13,24 @@ import {
 } from '@/lib/scene';
 
 import {
-  expectPathResult,
   expectValidScene,
   lPath,
   nextPrimitiveId,
   pathArea,
   paths,
   point,
+  polygonShapeArea,
   rect,
   sceneWith,
-  singlePathResult,
   subtractFromBase,
-  totalPathArea,
 } from '@tests/support/curve-ops-shapes';
 import { TEST_SCENE_GRID as GRID } from '@tests/support/scene-fixtures';
 
 /**
- * Временный Boolean для v7-`path`: операнд с `path` уплотняется ядром
- * кривых, evenodd-контуры складываются через `xor`, результат — off-grid
- * `path` из замкнутых `L`-контуров: одна связная часть — один `path`, дырки —
- * внутренние контуры. Старые операнды (rect/ellipse/polygon) идут прежним
- * путём и проверяются в `scene-boolean*.test.ts`.
+ * Boolean с v7-`path` без кубиков: L-контуры идут точным CSG. Вершины на 0.5
+ * → компактный `polygon` с `holes`; off-grid вершины → `path` из L (без
+ * снапа и прореживания). `path` с C-сегментами остаётся на временном пути и
+ * проверяется в `scene-boolean-curves.test.ts`.
  */
 
 const SQUARE: ScenePoint[] = [
@@ -69,7 +66,7 @@ describe('булевы операции: v7 path', () => {
     expect(canBoolean(sceneWith(closed, RECT), [closed.id])).toBe(false);
   });
 
-  it('объединяет замкнутый path с прямоугольником в один path', () => {
+  it('объединяет замкнутый L-path с прямоугольником в один polygon', () => {
     const PATH = lPath([SQUARE], { role: 'water', label: 'Озеро' });
     const RECT = {
       ...rect(5, 5, 6, 6, 'hazard'),
@@ -78,7 +75,10 @@ describe('булевы операции: v7 path', () => {
     const merged = mergePrimitives(sceneWith(PATH, RECT), [PATH.id, RECT.id])!;
     expect(merged).not.toBeNull();
     expect(merged.primitives).toHaveLength(1);
-    const result = expectPathResult(merged.primitives[0]);
+    const result = merged.primitives[0];
+    // Все вершины и пересечения на 0.5 (2, 5, 8, 11) → компактный `polygon`.
+    expect(result.kind).toBe('polygon');
+    if (result.kind !== 'polygon') return;
     // Стиль и подпись — с верхней фигуры (RECT), как у старых операндов.
     expect(result).toMatchObject({
       role: 'hazard',
@@ -87,11 +87,11 @@ describe('булевы операции: v7 path', () => {
     expect(result.id).not.toBe(PATH.id);
     expect(result.id).not.toBe(RECT.id);
     // 6×6 + 6×6 − 3×3 = 63.
-    expect(pathArea(result)).toBeCloseTo(63, 6);
+    expect(polygonShapeArea(result)).toBeCloseTo(63, 6);
     expectValidScene(merged);
   });
 
-  it('объединяет две замкнутые кривые и сохраняет их форму', () => {
+  it('объединяет две замкнутые L-кривые в один polygon', () => {
     const first = lPath([SQUARE], { role: 'water' });
     const second = lPath(
       [[point(6, 6), point(12, 6), point(12, 12), point(6, 12)]],
@@ -101,22 +101,29 @@ describe('булевы операции: v7 path', () => {
       first.id,
       second.id,
     ])!;
-    expect(paths(merged)).toHaveLength(1);
-    // 36 + 36 − 2×2 = 68.
-    expect(totalPathArea(merged)).toBeCloseTo(68, 6);
+    expect(merged.primitives).toHaveLength(1);
+    expect(paths(merged)).toHaveLength(0);
+    const shape = merged.primitives[0];
+    expect(shape.kind).toBe('polygon');
+    if (shape.kind !== 'polygon') return;
+    // 36 + 36 − 2×2 = 68; стиль верхней (floor).
+    expect(polygonShapeArea(shape)).toBeCloseTo(68, 6);
+    expect(shape.role).toBe('floor');
     expectValidScene(merged);
   });
 
-  it('вычитает path из path: дырка становится внутренним контуром', () => {
+  it('вычитает path из path: дырка становится holes полигона', () => {
     const base = lPath([SQUARE], { role: 'water', label: 'Озеро' });
     const clip = rect(5, 5, 2, 2, 'hazard');
     const result = subtractFromBase(base, clip)!;
-    const shape = singlePathResult(result);
-    expect(shape.contours).toHaveLength(2);
-    expect(shape.role).toBe('hazard');
+    expect(result.primitives).toHaveLength(1);
+    const shape = result.primitives[0];
+    expect(shape).toMatchObject({ kind: 'polygon', role: 'hazard' });
+    if (shape.kind !== 'polygon') return;
+    expect(shape.holes).toHaveLength(1);
     expect(shape.label).toBeUndefined();
     // Квадрат 6×6 минус вырез 2×2 внутри = 32.
-    expect(pathArea(shape)).toBeCloseTo(32, 6);
+    expect(polygonShapeArea(shape)).toBeCloseTo(32, 6);
     expectValidScene(result);
   });
 
@@ -129,15 +136,18 @@ describe('булевы операции: v7 path', () => {
       dashSpacing: 3,
     });
     const result = subtractFromBase(base, clip)!;
-    const shape = singlePathResult(result);
+    expect(result.primitives).toHaveLength(1);
+    const shape = result.primitives[0];
     expect(shape).toMatchObject({
+      kind: 'polygon',
       role: 'water',
       label: 'Озеро',
       dash: true,
       dashSpacing: 3,
     });
-    expect(shape.contours).toHaveLength(2);
-    expect(pathArea(shape)).toBeCloseTo(60, 6);
+    if (shape.kind !== 'polygon') return;
+    expect(shape.holes).toHaveLength(1);
+    expect(polygonShapeArea(shape)).toBeCloseTo(60, 6);
     expectValidScene(result);
   });
 
@@ -148,10 +158,18 @@ describe('булевы операции: v7 path', () => {
       clip.id,
       base.id,
     ])!;
-    const shape = expectPathResult(result.primitives[0]);
-    expect(shape).toMatchObject({ role: 'hazard', label: 'Зал' });
+    expect(result.primitives).toHaveLength(1);
+    const shape = result.primitives[0];
+    expect(shape).toMatchObject({
+      kind: 'polygon',
+      role: 'hazard',
+      label: 'Зал',
+    });
+    if (shape.kind !== 'polygon') return;
+    expect(shape.holes).toHaveLength(1);
     // База 6×6, вырез 2×2 внутри → 32.
-    expect(pathArea(shape)).toBeCloseTo(32, 6);
+    expect(polygonShapeArea(shape)).toBeCloseTo(32, 6);
+    expectValidScene(result);
     // Неверная база (открытая кривая) — null.
     const open = makePath(GRID, [point(1, 1), point(5, 5)], {
       role: 'wall',
@@ -192,26 +210,36 @@ describe('булевы операции: v7 path', () => {
       (primitive) => primitive.id === base.id,
     )!.groupId!;
     const mergedTriple = mergePrimitives(triple, [base.id, clip.id])!;
-    expect(paths(mergedTriple)[0].groupId).toBe(groupId);
+    const mergedShape = mergedTriple.primitives.find(
+      (primitive) => primitive.id !== third.id,
+    )!;
+    expect(mergedShape.kind).toBe('polygon');
+    expect(mergedShape.groupId).toBe(groupId);
   });
 
-  it('пустой результат вычитания и сбой геометрии дают null', () => {
+  it('пустой результат даёт сцену без операндов, сбой геометрии — null', () => {
     const inner = lPath(
       [[point(5, 5), point(7, 5), point(7, 7), point(5, 7)]],
       { role: 'water' },
     );
     const cover = rect(2, 2, 10, 10, 'floor');
     const source = sceneWith(inner, cover);
-    // База целиком внутри вырезающего прямоугольника: пусто → null и тост.
+    // База целиком внутри вырезающего прямоугольника: пустой результат
+    // легален — операнды удалены, новых фигур нет, сцена валидна.
     expect(canBoolean(source, [inner.id, cover.id])).toBe(true);
-    expect(subtractPrimitives(source, [inner.id, cover.id])).toBeNull();
-    expect(
-      subtractFromPrimitives(source, inner.id, [inner.id, cover.id]),
-    ).toBeNull();
+    const empty = subtractPrimitives(source, [inner.id, cover.id]);
+    expect(empty).not.toBeNull();
+    expect(empty!.primitives).toHaveLength(0);
+    expectValidScene(empty!);
+    const emptyFromBase = subtractFromPrimitives(source, inner.id, [
+      inner.id,
+      cover.id,
+    ]);
+    expect(emptyFromBase?.primitives).toHaveLength(0);
     // Исходная сцена не тронута.
     expect(source.primitives).toHaveLength(2);
 
-    // Вырожденная дуга внутри замкнутого контура: кольца нет → сбой → null.
+    // Вырожденная дуга внутри замкнутого контура: региона нет → отказ → null.
     const broken: ScenePathPrimitive = {
       id: nextPrimitiveId(),
       kind: 'path',
@@ -242,5 +270,30 @@ describe('булевы операции: v7 path', () => {
     expect(
       mergePrimitives(sceneWith(broken, other), [broken.id, other.id]),
     ).toBeNull();
+  });
+
+  it('off-grid L-path не снапится в polygon: остаётся path из L', () => {
+    const off = lPath(
+      [[point(2.2, 2), point(7.8, 2), point(7.8, 7), point(2.2, 7)]],
+      { role: 'water' },
+    );
+    const block = rect(5, 4, 4, 4, 'hazard');
+    const merged = mergePrimitives(sceneWith(off, block), [off.id, block.id])!;
+    expect(merged.primitives).toHaveLength(1);
+    const shape = merged.primitives[0];
+    expect(shape.kind).toBe('path');
+    if (shape.kind !== 'path') return;
+    expect(shape).toMatchObject({ role: 'hazard', fillRule: 'evenodd' });
+    const segments = shape.contours.flatMap((contour) => contour.segments);
+    expect(segments.every((segment) => segment.type === 'L')).toBe(true);
+    // 5.6×5 + 4×4 − 2.8×3 = 35.6; вершины off-grid (2.2, 7.8) не округлены.
+    expect(pathArea(shape)).toBeCloseTo(35.6, 6);
+    const xs = segments.flatMap((segment) =>
+      segment.type === 'L' ? [segment.x] : [],
+    );
+    expect(
+      xs.some((value) => Math.abs(value * 2 - Math.round(value * 2)) > 1e-9),
+    ).toBe(true);
+    expectValidScene(merged);
   });
 });

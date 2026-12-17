@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { mergePrimitives, subtractFromPrimitives } from '@/lib/scene';
 
+import { totalShapeArea } from '@tests/support/boolean-result-shapes';
 import {
   expectPathResult,
   expectValidScene,
@@ -9,18 +10,20 @@ import {
   pathArea,
   paths,
   point,
+  polygonShapeArea,
   rect,
   sceneWith,
   totalPathArea,
 } from '@tests/support/curve-ops-shapes';
 
 /**
- * Временный Boolean для v7-`path`: части и дырки. Одна связная часть — один
- * `path` (off-grid `L`-контуры), дырки — внутренние контуры, подпись — только
- * у крупнейшей части; z-order и стиль — как у старых операндов.
+ * Точный Boolean для v7-`path` без C: off-grid L-контуры дают `path` из L
+ * (одна связная часть — один примитив, подпись у крупнейшей), а L-контуры на
+ * 0.5 — компактный `polygon` с `holes`. Evenodd-дырка операнда сохраняется,
+ * вырез у стенки открывает её наружу.
  */
 
-describe('временный Boolean: части и дырки v7 path', () => {
+describe('Boolean: части и дырки v7 path', () => {
   it('несколько частей — отдельные path; подпись у крупнейшей, off-grid L', () => {
     const base = rect(2, 2, 12, 8, 'floor');
     // Полоса 5.2…6.4 насквозь: режет базу на левую (3.2×8) и правую (7.6×8).
@@ -55,7 +58,7 @@ describe('временный Boolean: части и дырки v7 path', () => {
     // Подпись — только у крупнейшей части.
     expect(largest.label).toBe('Щель');
     expect(smaller.label).toBeUndefined();
-    // Результат off-grid: координаты не кратны 0.5.
+    // Результат off-grid: координаты не кратны 0.5 (снапа нет).
     const coordinates = parts
       .flatMap((part) =>
         part.contours.flatMap((contour) =>
@@ -73,22 +76,28 @@ describe('временный Boolean: части и дырки v7 path', () => {
     expectValidScene(result);
   });
 
-  it('evenodd-дырка в операнде сохраняется при объединении и вычитании', () => {
+  it('evenodd-дырка L-кольца на 0.5 сохраняется как polygon с holes', () => {
     const outer = [point(2, 2), point(10, 2), point(10, 10), point(2, 10)];
     const hole = [point(4, 4), point(8, 4), point(8, 8), point(4, 8)];
     const ring = lPath([outer, hole], { role: 'water', label: 'Озеро' });
-    // Кольцо 8×8 − 4×4 = 48; отдельный квадрат 2×2 = 4.
+    // Кольцо 8×8 − 4×4 = 48; отдельный квадрат 2×2 = 4. Вершины на 0.5 →
+    // оба компонента маппятся в компактные `polygon`.
     const RECT = rect(12, 2, 2, 2, 'floor');
     const merged = mergePrimitives(sceneWith(RECT, ring), [RECT.id, ring.id])!;
-    const mergedParts = paths(merged).map(expectPathResult);
-    expect(mergedParts).toHaveLength(2);
-    expect(totalPathArea(merged)).toBeCloseTo(52, 6);
-    // Крупнейшая часть — кольцо: внешний контур + дырка; подпись у неё.
-    const mergedRing = mergedParts[0];
-    expect(mergedRing.contours).toHaveLength(2);
-    expect(pathArea(mergedRing)).toBeCloseTo(48, 6);
-    expect(mergedRing.label).toBe('Озеро');
-    expect(mergedParts[1].label).toBeUndefined();
+    expect(merged.primitives).toHaveLength(2);
+    // Крупнейшая часть (кольцо) первой; стиль/подпись — с верхнего path.
+    const [mergedRing, mergedRect] = merged.primitives;
+    expect(mergedRing.kind).toBe('polygon');
+    if (mergedRing.kind === 'polygon') {
+      expect(mergedRing.holes).toHaveLength(1);
+    }
+    expect(mergedRing).toMatchObject({ role: 'water', label: 'Озеро' });
+    expect(polygonShapeArea(mergedRing)).toBeCloseTo(48, 6);
+    expect(mergedRect.kind).toBe('polygon');
+    expect(mergedRect).toMatchObject({ role: 'water' });
+    expect(mergedRect).not.toHaveProperty('label');
+    expect(polygonShapeArea(mergedRect)).toBeCloseTo(4, 6);
+    expect(totalShapeArea(merged)).toBeCloseTo(52, 6);
     expectValidScene(merged);
 
     // Вычитание прямоугольника внутри дырки ничего не меняет: 48.
@@ -98,21 +107,30 @@ describe('временный Boolean: части и дырки v7 path', () => {
       ring.id,
       [ring.id, insideHole.id],
     )!;
-    const untouchedParts = paths(untouched).map(expectPathResult);
-    expect(untouchedParts).toHaveLength(1);
-    expect(untouchedParts[0].contours).toHaveLength(2);
-    expect(pathArea(untouchedParts[0])).toBeCloseTo(48, 6);
+    expect(untouched.primitives).toHaveLength(1);
+    const untouchedShape = untouched.primitives[0];
+    expect(untouchedShape.kind).toBe('polygon');
+    if (untouchedShape.kind !== 'polygon') return;
+    expect(untouchedShape.holes).toHaveLength(1);
+    expect(untouchedShape.label).toBeUndefined();
+    expect(untouchedShape.role).toBe('floor');
+    expect(polygonShapeArea(untouchedShape)).toBeCloseTo(48, 6);
+    expectValidScene(untouched);
 
-    // Вырез у правой стенки открывает дырку наружу: 48 − 2×2 = 44, один контур.
+    // Вырез у правой стенки открывает дырку наружу: 48 − 2×2 = 44, один
+    // контур (10 вершин, дырок нет).
     const cut = rect(8, 4, 2, 2, 'floor');
     const opened = subtractFromPrimitives(sceneWith(ring, cut), ring.id, [
       ring.id,
       cut.id,
     ])!;
-    const openedParts = paths(opened).map(expectPathResult);
-    expect(openedParts).toHaveLength(1);
-    expect(openedParts[0].contours).toHaveLength(1);
-    expect(pathArea(openedParts[0])).toBeCloseTo(44, 6);
+    expect(opened.primitives).toHaveLength(1);
+    const openedShape = opened.primitives[0];
+    expect(openedShape.kind).toBe('polygon');
+    if (openedShape.kind !== 'polygon') return;
+    expect(openedShape.holes ?? []).toHaveLength(0);
+    expect(openedShape.points).toHaveLength(10);
+    expect(polygonShapeArea(openedShape)).toBeCloseTo(44, 6);
     expectValidScene(opened);
   });
 });

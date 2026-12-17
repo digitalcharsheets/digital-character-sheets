@@ -8,28 +8,32 @@ import {
 } from '@/lib/scene';
 
 import {
+  hasArcGeometry,
+  shapeArea,
+} from '@tests/support/boolean-result-shapes';
+import {
   arc,
-  expectPathResult,
   expectValidScene,
   pathArea,
   paths,
   rect,
   sceneWith,
-  singlePathResult,
   subtractFromBase,
 } from '@tests/support/curve-ops-shapes';
 import { makeTestScene as scene } from '@tests/support/scene-fixtures';
 
 /**
- * Временный Boolean с `arc`: части, ровная дуга вместо 32-угольной «пилы» и
- * упрощение при переполнении бюджета 600. Результат — off-grid `path` из
- * `L`-контуров (одна связная часть — один `path`).
+ * Точный Boolean с `arc`: части, строгая дуга вместо 32-угольной «пилы» и
+ * бюджет 600. Дуга остаётся `A` (или `arc`), части — отдельные `path` с
+ * off-grid вершинами; прореживания/упрощения при превышении бюджета нет —
+ * результат обязан уложиться в лимиты как есть, иначе отказ.
  */
 
-describe('временный Boolean: части, ровная дуга, лимиты', () => {
+describe('Boolean: части, строгая дуга, лимиты', () => {
   it('вычитает дугу из прямоугольника на две части: подпись у крупнейшей', () => {
     // Дуга-линза rx=1.2, ry=8 в (8,8), sweep 200°: пересекает прямоугольник
-    // 2…14 × 2…14 сверху донизу и делит его на левую и правую части.
+    // 2…14 × 2…14 сверху донизу и делит его на две части. Левая часть
+    // ограничена хордой (L-контур off-grid), правая — дугой (A).
     const base = rect(2, 2, 12, 12, 'floor');
     const slit = arc({
       cx: 8,
@@ -43,14 +47,24 @@ describe('временный Boolean: части, ровная дуга, лим�
       label: 'Разлом',
     });
     const result = subtractFromBase(base, slit)!;
-    const parts = paths(result).map(expectPathResult);
+    const parts = paths(result);
     expect(parts).toHaveLength(2);
     for (const part of parts) {
-      expect(part.role).toBe('water');
+      expect(part).toMatchObject({
+        kind: 'path',
+        role: 'water',
+        fillRule: 'evenodd',
+      });
       expect(part.contours).toHaveLength(1);
     }
+    expect(hasArcGeometry(parts[0])).toBe(false);
+    expect(hasArcGeometry(parts[1])).toBe(true);
+    // Левая часть — off-grid прямоугольник по хорде: (7.7916−2)×12 ≈ 69.50;
+    // правая — с дугой: ≈ 59.10.
+    expect(pathArea(parts[0])).toBeCloseTo(69.499466, 3);
+    expect(pathArea(parts[1])).toBeCloseTo(59.096252, 3);
     const total = parts.reduce((sum, part) => sum + pathArea(part), 0);
-    // 12×12 = 144 минус площадь разреза (≈13.8).
+    // 12×12 = 144 минус площадь разреза (≈15.4).
     expect(total).toBeGreaterThan(125);
     expect(total).toBeLessThan(144);
     // Левая часть шире правой: подпись остаётся у крупнейшей.
@@ -60,9 +74,9 @@ describe('временный Boolean: части, ровная дуга, лим�
     expectValidScene(result);
   });
 
-  it('круг-дуга не превращается в 32-угольник', () => {
-    // Почти полный круг r=8 (sweep 350°) и квадрат внутри него: результат
-    // обязан идти по дуге часто и ровно, а не 32-угольной «пилой».
+  it('круг-дуга не превращается в 32-угольник: остаётся strict arc', () => {
+    // Почти полный круг r=8 (sweep 350°, хорда 10°) и квадрат внутри него:
+    // объединение равно дуге, маппинг отдаёт `arc`, а не 32-угольный path.
     const circle = arc({
       cx: 10,
       cy: 8,
@@ -77,35 +91,29 @@ describe('временный Boolean: части, ровная дуга, лим�
       circle.id,
       inside.id,
     ])!;
-    const shape = singlePathResult(merged);
-    expect(shape.contours).toHaveLength(1);
-    const vertices = [
-      shape.contours[0].start,
-      ...shape.contours[0].segments.map((segment) =>
-        segment.type === 'L' ? { x: segment.x, y: segment.y } : { x: 0, y: 0 },
-      ),
-    ];
-    // Все вершины — на окружности r=8 (квадрат целиком внутри).
-    for (const vertex of vertices) {
-      expect(Math.hypot(vertex.x - 10, vertex.y - 8)).toBeCloseTo(8, 3);
-    }
-    // 32-угольник дал бы 32 вершины и площадь ≈199.77; здесь больше 45 вершин
-    // и площадь ближе к π·8² ≈ 201.06.
-    expect(vertices.length).toBeGreaterThan(45);
-    expect(pathArea(shape)).toBeGreaterThan(200.2);
-    expect(pathArea(shape)).toBeLessThan(201.2);
-    // Координаты off-grid: у 45°-точки окружности нет полуклеточного шага.
-    expect(
-      vertices.some(
-        (vertex) =>
-          Math.abs(vertex.x * 2 - Math.round(vertex.x * 2)) > 1e-9 ||
-          Math.abs(vertex.y * 2 - Math.round(vertex.y * 2)) > 1e-9,
-      ),
-    ).toBe(true);
+    expect(merged.primitives).toHaveLength(1);
+    const shape = merged.primitives[0];
+    expect(shape.kind).toBe('arc');
+    if (shape.kind !== 'arc') return;
+    expect(shape).toMatchObject({
+      role: 'floor',
+      cx: 10,
+      cy: 8,
+      rx: 8,
+      ry: 8,
+      closed: true,
+    });
+    expect(shape.start).toBeCloseTo(0, 6);
+    expect(shape.end).toBeCloseTo(350, 6);
+    // Дуга 350° + хорда: 0.5·r²·(θ − sin θ) ≈ 201.03 (π·8² ≈ 201.06).
+    const sweep = (350 * Math.PI) / 180;
+    expect(shapeArea(shape)).toBeCloseTo(32 * (sweep - Math.sin(sweep)), 4);
+    expect(shapeArea(shape)).toBeGreaterThan(200.2);
+    expect(shapeArea(shape)).toBeLessThan(201.2);
     expectValidScene(merged);
   });
 
-  it('при переполнении бюджета 600 результат упрощается и остаётся валидным', () => {
+  it('при переполнении бюджета 600 результат укладывается без упрощения', () => {
     // 145 прямоугольников = 580 точек бюджета; на результат остаётся 20.
     let source = scene();
     for (let index = 0; index < 145; index += 1) {
@@ -124,17 +132,23 @@ describe('временный Boolean: части, ровная дуга, лим�
     source = addPrimitive(addPrimitive(source, half), block);
     const merged = mergePrimitives(source, [half.id, block.id])!;
     expect(merged).not.toBeNull();
-    const shape = singlePathResult(merged);
-    const points = shape.contours.reduce(
-      (sum, contour) => sum + 1 + contour.segments.length,
-      0,
-    );
-    expect(points).toBeLessThanOrEqual(20);
+    expect(merged.primitives).toHaveLength(146);
+    const results = paths(merged);
+    expect(results).toHaveLength(1);
+    const shape = results[0];
+    expect(shape.contours).toHaveLength(1);
+    expect(hasArcGeometry(shape)).toBe(true);
+    // Точный результат: дуга + 4 L, 7 точек бюджета (≤ оставшихся 20) — без
+    // прореживания и снапа.
+    expect(countScenePoints([shape])).toBeLessThanOrEqual(20);
     expect(sceneWithinLimits(merged)).toBe(true);
     expect(countScenePoints(merged.primitives)).toBeLessThanOrEqual(600);
-    // Форма не развалилась: союз ≈ 36.9 (квадрат 8×4 + левый серп полукруга).
-    expect(pathArea(shape)).toBeGreaterThan(33);
-    expect(pathArea(shape)).toBeLessThan(38);
+    // Союз: прямоугольник 8×4 = 32 + левый сегмент полукруга до x=14:
+    // 8π/3 − 2√3 ≈ 4.9135 → 36.9135.
+    expect(pathArea(shape)).toBeCloseTo(
+      32 + (8 * Math.PI) / 3 - 2 * Math.sqrt(3),
+      4,
+    );
     expectValidScene(merged);
   });
 });

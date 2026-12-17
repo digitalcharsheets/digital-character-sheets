@@ -151,12 +151,20 @@ describe('ScenePropertiesPanel: булевы операции с явной ба
     const subtract = screen.getByTestId('boolean-preview-subtract');
     expect(subtract).toHaveAttribute('data-base-id', square.id);
     expect(subtract).not.toHaveAttribute('data-empty', 'true');
-    // Квадрат минус круг: дырка рисуется evenodd-путём.
+    // Квадрат минус круг: дырка остаётся дугами `A`, поэтому результат —
+    // strict `path` с evenodd (а не 32-угольный polygon с holes).
     expect(
       subtract.querySelector(
-        '[data-primitive-kind="polygon"] path[fill-rule="evenodd"]',
+        '[data-primitive-kind="path"] path[fill-rule="evenodd"]',
       ),
     ).not.toBeNull();
+    expect(
+      subtract.querySelector('[data-primitive-kind="polygon"]'),
+    ).toBeNull();
+    // Crop превью — по точным границам результата (квадрат 5…15 × 1…11
+    // плюс 0.6 клетки запаса), дырка их не расширяет.
+    const subtractSvg = within(subtract).getByTestId('display-scene');
+    expect(subtractSvg.getAttribute('viewBox')).toBe('176 16 448 448');
 
     expect(screen.getByTestId('boolean-apply-merge')).toBeEnabled();
     expect(screen.getByTestId('boolean-apply-subtract')).toBeEnabled();
