@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  addPrimitive,
   closedPrimitiveIdsCrossedBySegment,
-  isKnifeEligible,
   knifePrimitiveIdsCrossedBySegment,
   makeEllipse,
   makeLabel,
@@ -11,30 +9,26 @@ import {
   makePolyline,
   makeRect,
   type ScenePathPrimitive,
-  type ScenePoint,
-  type ScenePrimitive,
-  type SceneRecord,
   type SceneShapePrimitive,
 } from '@/lib/scene';
 
-import {
-  TEST_SCENE_GRID as GRID,
-  makeTestScene as scene,
-} from '@tests/support/scene-fixtures';
+import { TEST_SCENE_GRID as GRID } from '@tests/support/scene-fixtures';
+import { point, sceneWith } from '@tests/support/scene-knife-curves';
 
 /**
- * Нож без выделения: `closedPrimitiveIdsCrossedBySegment` находит замкнутые
- * фигуры, которые пересекает отрезок a–b (внешний контур, конец внутри,
- * касание ребра). Открытые линии/кривые и метки не участвуют; дырки не
- * уточняют пересечение — считается внешний контур.
+ * Таргетинг ножа без выделения. `closedPrimitiveIdsCrossedBySegment` находит
+ * замкнутые фигуры, которые пересекает отрезок a–b: старые формы — по
+ * внешнему контуру (конец внутри, пересечение/касание ребра, дырки не
+ * уточняют); `arc`/`path` — по замкнутым контурам ядра L/A/C. Открытые
+ * линии/кривые и метки не участвуют.
  *
- * Новый выбор цели `knifePrimitiveIdsCrossedBySegment` учитывает стены:
- * split — замкнутые фигуры по старому правилу плюс открытые стены, которые
- * отрезок пересекает/задевает; window — только стены по пересечению контура.
- * `isKnifeEligible` — что вообще можно резать в каждом режиме.
+ * `knifePrimitiveIdsCrossedBySegment`: Split — замкнутые фигуры по правилу
+ * выше плюс открытые стены, которые отрезок пересекает/задевает; Window —
+ * стены по пересечению контура и заливки (замкнутые фигуры с ролью не
+ * `wall`/`door`), если отрезок пересекает область/контур или лежит внутри.
+ * `isKnifeEligible` — что вообще можно резать в каждом режиме. Дуги/`path` и
+ * Window-заливки подробнее — в `scene-knife-targeting.test.ts`.
  */
-
-const point = (x: number, y: number): ScenePoint => ({ x, y });
 
 const SQUARE: SceneShapePrimitive = {
   ...makeRect(GRID, point(2, 2), point(10, 10), 'floor')!,
@@ -44,22 +38,21 @@ const CIRCLE: SceneShapePrimitive = {
   ...makeEllipse(GRID, point(5, 5), point(11, 11), 'water')!,
   id: 'sp_0000000003',
 };
-const CLOSED_PATH: ScenePathPrimitive = makePath(
-  GRID,
-  [point(3, 12), point(7, 12), point(5, 15)],
-  { role: 'water', closed: true },
-);
-const OPEN_PATH = makePath(GRID, [point(14, 12), point(20, 12)], {
-  role: 'wall',
-  closed: false,
-});
+const CLOSED_PATH: ScenePathPrimitive = {
+  ...makePath(GRID, [point(3, 12), point(7, 12), point(5, 15)], {
+    role: 'water',
+    closed: true,
+  }),
+  id: 'sp_0000000004',
+};
+const OPEN_PATH: ScenePathPrimitive = {
+  ...makePath(GRID, [point(14, 12), point(20, 12)], {
+    role: 'wall',
+    closed: false,
+  }),
+  id: 'sp_0000000005',
+};
 const LINE = makeLabel(GRID, point(16, 14), 'Метка');
-
-function sceneWith(...primitives: ScenePrimitive[]): SceneRecord {
-  let next = scene();
-  for (const primitive of primitives) next = addPrimitive(next, primitive);
-  return next;
-}
 
 describe('closedPrimitiveIdsCrossedBySegment', () => {
   const source = sceneWith(SQUARE, CIRCLE, CLOSED_PATH, OPEN_PATH, LINE);
@@ -101,7 +94,7 @@ describe('closedPrimitiveIdsCrossedBySegment', () => {
       ),
     ).toEqual([SQUARE.id]);
 
-    // Замкнутая кривая ловится по сэмплам, открытая — никогда.
+    // Замкнутая кривая (v7 path) ловится по ядру, открытая — никогда.
     expect(
       closedPrimitiveIdsCrossedBySegment(
         sceneWith(CLOSED_PATH),
@@ -145,7 +138,7 @@ describe('closedPrimitiveIdsCrossedBySegment', () => {
 
   it('дырки не уточняют пересечение: считается внешний контур', () => {
     const donut: SceneShapePrimitive = {
-      id: 'sp_0000000004',
+      id: 'sp_0000000006',
       kind: 'polygon',
       role: 'water',
       opacity: 1,
@@ -197,41 +190,8 @@ const WALL_CLOSED_PATH: ScenePathPrimitive = {
   ),
   id: 'sp_0000000016',
 };
-const OPEN_DECOR_PATH: ScenePathPrimitive = makePath(
-  GRID,
-  [point(2, 14), point(8, 14)],
-  { role: 'decor', closed: false },
-);
 
-describe('isKnifeEligible: что режется в каждом режиме', () => {
-  it('split — замкнутые фигуры и любые стены; window — только стены', () => {
-    const cases: Array<[string, ScenePrimitive, boolean, boolean]> = [
-      ['замкнутый пол', SQUARE, true, false],
-      ['замкнутая вода-эллипс', CIRCLE, true, false],
-      ['замкнутая вода-кривая', CLOSED_PATH, true, false],
-      ['замкнутая стена-прямоугольник', WALL_RECT, true, true],
-      ['замкнутая стена-эллипс', WALL_ELLIPSE, true, true],
-      ['замкнутая стена-кривая', WALL_CLOSED_PATH, true, true],
-      ['открытая стена-полилиния', OPEN_WALL, true, true],
-      ['открытая стена-кривая', OPEN_PATH, true, true],
-      ['открытая не-стена-полилиния', OPEN_DECOR, false, false],
-      ['открытая не-стена-кривая', OPEN_DECOR_PATH, false, false],
-      ['метка', LINE, false, false],
-    ];
-    for (const [name, primitive, split, window] of cases) {
-      expect(isKnifeEligible(primitive, 'split'), `${name}: split`).toBe(split);
-      expect(isKnifeEligible(primitive, 'window'), `${name}: window`).toBe(
-        window,
-      );
-    }
-    // Режим по умолчанию — split.
-    expect(isKnifeEligible(SQUARE)).toBe(true);
-    expect(isKnifeEligible(OPEN_WALL)).toBe(true);
-    expect(isKnifeEligible(OPEN_DECOR)).toBe(false);
-  });
-});
-
-describe('knifePrimitiveIdsCrossedBySegment', () => {
+describe('knifePrimitiveIdsCrossedBySegment: старые формы', () => {
   // Порядок сцены намеренно не совпадает с порядком ответа: открытая стена
   // стоит первой, а замкнутый пол — второй.
   const source = sceneWith(
@@ -244,15 +204,12 @@ describe('knifePrimitiveIdsCrossedBySegment', () => {
     LINE,
   );
 
-  it('split: замкнутые не-стены по старому правилу плюс стены', () => {
+  it('split: замкнутые фигуры по правилу фигур плюс стены', () => {
     // Горизонталь y=5: пол, прямоугольная стена и эллипс-стена; открытые
     // стены/не-стены и метка не задеты.
-    const horizontal = knifePrimitiveIdsCrossedBySegment(
-      source,
-      point(0, 5),
-      point(24, 5),
-    );
-    expect(horizontal).toEqual([FLOOR_RECT.id, WALL_RECT.id, WALL_ELLIPSE.id]);
+    expect(
+      knifePrimitiveIdsCrossedBySegment(source, point(0, 5), point(24, 5)),
+    ).toEqual([FLOOR_RECT.id, WALL_RECT.id, WALL_ELLIPSE.id]);
 
     // Вертикаль x=4: открытая стена (y=10) и пол; открытая не-стена (y=12)
     // игнорируется. Порядок — как в сцене.
@@ -298,20 +255,20 @@ describe('knifePrimitiveIdsCrossedBySegment', () => {
     );
   });
 
-  it('window: только стены, чей контур пересекает отрезок', () => {
-    // Горизонталь y=5: стены-прямоугольник и эллипс; пол игнорируется.
+  it('window: стены по контуру плюс заливки по области/контуру', () => {
+    // Горизонталь y=5: прямоугольная стена, эллипс-стена и пол-заливка.
     expect(
       knifePrimitiveIdsCrossedBySegment(source, point(0, 5), point(24, 5), {
         mode: 'window',
       }),
-    ).toEqual([WALL_RECT.id, WALL_ELLIPSE.id]);
+    ).toEqual([FLOOR_RECT.id, WALL_RECT.id, WALL_ELLIPSE.id]);
 
-    // Вертикаль x=4: только открытая стена; не-стены не в счёт.
+    // Вертикаль x=4: открытая стена и пол-заливка; не-стены не в счёт.
     expect(
       knifePrimitiveIdsCrossedBySegment(source, point(4, 0), point(4, 14), {
         mode: 'window',
       }),
-    ).toEqual([OPEN_WALL.id]);
+    ).toEqual([OPEN_WALL.id, FLOOR_RECT.id]);
 
     // Пересечение с замкнутой кривой-стеной и открытой стеной.
     expect(
@@ -325,24 +282,26 @@ describe('knifePrimitiveIdsCrossedBySegment', () => {
       }),
     ).toEqual([OPEN_WALL.id, WALL_CLOSED_PATH.id]);
 
-    // Отрезок целиком внутри замкнутой стены контур не пересекает — окно
-    // не создаётся (в отличие от split).
+    // Отрезок целиком внутри замкнутой СТЕНЫ контур не пересекает — окно по
+    // ней не создаётся (в отличие от split).
     expect(
       knifePrimitiveIdsCrossedBySegment(source, point(11, 5), point(12, 6), {
         mode: 'window',
       }),
     ).toEqual([]);
+    // Внутри эллипса-СТЕНЫ — тоже не цель «Окна».
     expect(
       knifePrimitiveIdsCrossedBySegment(source, point(19, 5), point(20, 6), {
         mode: 'window',
       }),
     ).toEqual([]);
-    // Пол и открытая не-стена не выбираются, даже если их пересечь.
+    // А внутри заливки (пола) отрезок — цель: щель может быть и внутри.
     expect(
       knifePrimitiveIdsCrossedBySegment(source, point(4, 4), point(5, 5), {
         mode: 'window',
       }),
-    ).toEqual([]);
+    ).toEqual([FLOOR_RECT.id]);
+    // Открытая не-стена и метка не выбираются, даже если их пересечь.
     expect(
       knifePrimitiveIdsCrossedBySegment(source, point(0, 15), point(1, 15), {
         mode: 'window',

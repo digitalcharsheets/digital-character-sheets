@@ -4,275 +4,199 @@ import {
   normalizeSceneRecord,
   parseScenePatch,
   parseSceneValue,
-  SCENE_LIMITS,
-  SCENE_SCHEMA_VERSION,
-  scenePointCount,
-  type ScenePrimitive,
-  type SceneRecord,
-  type SceneToken,
+  upgradeSceneV6,
+  type ScenePathPrimitive,
 } from '@/lib/scene';
 
+import {
+  GROUP_ID,
+  line,
+  LOCATION_ID,
+  openContour,
+  PATH_ID,
+  pt,
+  rawV6,
+  testInitiative,
+  testLabel,
+  testPathWith,
+  testPortal,
+  testToken,
+  TOKEN_ID,
+  v6Path,
+  withPrimitives,
+  withTokens,
+} from '@tests/support/curve-validation-shapes';
 import { makeTestScene } from '@tests/support/scene-fixtures';
 
 /**
- * Схема v6: `path` (кривая Безье) и `groupId` на примитивах. Здесь строгий
- * разбор записи/патча: лимиты и сетка точек, `closed`/`width`, формат группы,
- * запрет группы у токенов и учёт опорных точек кривой в общем бюджете.
- * Мягкое чтение v5 проверяется в `scene-v5-validation.test.ts`.
+ * Миграция v6 → v7: v6-путь (`points`/`closed`) становится одним контуром
+ * C-сегментов Catmull-Rom 1/6 без потери формы; остальные примитивы, группы,
+ * порталы, токены, инициатива и поля записи сохраняются. Строгий разбор v7,
+ * ленивое чтение и бюджет — в `scene-v7-*.test.ts`; здесь подробности формы,
+ * групп и границ v6-пути.
  */
 
-const PATH_ID = 'sp_0123456789';
-const GROUP_ID = 'grp_0123456789';
+/** Минимальный v7-путь для проверок групп: один открытый L-сегмент. */
+const v7Path = (overrides: Record<string, unknown> = {}) =>
+  testPathWith(openContour([line(4, 2)]), overrides);
 
-function path(overrides: Record<string, unknown> = {}) {
-  return {
-    id: PATH_ID,
-    kind: 'path',
-    role: 'wall',
-    opacity: 1,
-    points: [
-      { x: 1, y: 1 },
-      { x: 4, y: 2 },
-      { x: 7, y: 1 },
-    ],
-    closed: false,
-    ...overrides,
-  };
-}
-
-function scene(overrides: Partial<SceneRecord> = {}): SceneRecord {
-  return makeTestScene(overrides);
-}
-
-function withPrimitives(...primitives: unknown[]): SceneRecord {
-  return scene({ primitives: primitives as ScenePrimitive[] });
-}
-
-function withTokens(...tokens: unknown[]): SceneRecord {
-  return scene({ tokens: tokens as SceneToken[] });
-}
-
-function label(overrides: Record<string, unknown> = {}) {
-  return {
-    id: 'sp_ABCDEFGHJK',
-    kind: 'label',
-    x: 2,
-    y: 2,
-    text: 'Метка',
-    opacity: 1,
-    ...overrides,
-  };
-}
-
-describe('сцена v6: path — форма и лимиты', () => {
-  it('принимает открытую и замкнутую кривую, сохраняя поля', () => {
-    const open = parseSceneValue(
-      withPrimitives(
-        path({ width: 0.5, dash: true, dashSpacing: 3, label: 'Стена' }),
-      ),
-      null,
-      true,
-    );
-    expect(open.v).toBe(SCENE_SCHEMA_VERSION);
-    expect(open.primitives[0]).toEqual({
+describe('v6 → v7: конверсия path', () => {
+  it('open: n−1 C-сегментов по формуле Catmull-Rom 1/6, width и стиль целы', () => {
+    const parsed = normalizeSceneRecord(
+      rawV6([
+        v6Path({
+          width: 0.5,
+          dash: true,
+          dashSpacing: 3,
+          label: 'Стена',
+          groupId: GROUP_ID,
+          extra: 'drop-me',
+        }),
+      ]),
+    )!;
+    expect(parsed.v).toBe(7);
+    const migrated = parsed.primitives[0] as ScenePathPrimitive;
+    expect(migrated).toMatchObject({
       id: PATH_ID,
       kind: 'path',
       role: 'wall',
-      opacity: 1,
-      label: 'Стена',
-      points: [
-        { x: 1, y: 1 },
-        { x: 4, y: 2 },
-        { x: 7, y: 1 },
-      ],
-      closed: false,
+      fillRule: 'evenodd',
       width: 0.5,
       dash: true,
       dashSpacing: 3,
+      label: 'Стена',
+      groupId: GROUP_ID,
     });
+    expect(migrated).not.toHaveProperty('points');
+    expect(migrated).not.toHaveProperty('closed');
+    expect(migrated).not.toHaveProperty('extra');
+    const [contour] = migrated.contours;
+    expect(contour.closed).toBe(false);
+    expect(contour.start).toEqual(pt(1, 1));
+    expect(contour.segments).toHaveLength(2);
+    // P0 дублирует P1 на старте, P3 дублирует Pn на конце:
+    // c1 = P1 + (P2 − P0)/6, c2 = P2 − (P3 − P1)/6.
+    const [first, second] = contour.segments;
+    if (first.type !== 'C' || second.type !== 'C') {
+      throw new Error('expected C segments');
+    }
+    expect(first.c1x).toBeCloseTo(1.5, 12);
+    expect(first.c1y).toBeCloseTo(7 / 6, 12);
+    expect(first.c2x).toBeCloseTo(3, 12);
+    expect(first.c2y).toBeCloseTo(2, 12);
+    expect([first.x, first.y]).toEqual([4, 2]);
+    expect(second.c1x).toBeCloseTo(5, 12);
+    expect(second.c1y).toBeCloseTo(2, 12);
+    expect(second.c2x).toBeCloseTo(6.5, 12);
+    expect(second.c2y).toBeCloseTo(7 / 6, 12);
+    expect([second.x, second.y]).toEqual([7, 1]);
+  });
 
-    const closed = parseSceneValue(
-      withPrimitives(
-        path({
-          role: 'water',
-          closed: true,
-          points: [
-            { x: 1, y: 1 },
-            { x: 6, y: 1 },
-            { x: 4, y: 5 },
-          ],
-        }),
-      ),
-      null,
-      true,
-    );
-    expect(closed.primitives[0]).toMatchObject({
-      kind: 'path',
-      closed: true,
+  it('closed: n C-сегментов, соседи по кругу, последний конец = start', () => {
+    const points = [pt(1, 1), pt(4, 2), pt(7, 1), pt(9, 3)];
+    const parsed = normalizeSceneRecord(
+      rawV6([v6Path({ points, closed: true })]),
+    )!;
+    const migrated = parsed.primitives[0] as ScenePathPrimitive;
+    expect(migrated).not.toHaveProperty('width');
+    const [contour] = migrated.contours;
+    expect(contour.closed).toBe(true);
+    expect(contour.start).toEqual(points[0]);
+    expect(contour.segments).toHaveLength(4);
+    expect(contour.segments[3]).toMatchObject(pt(1, 1));
+    const first = contour.segments[0];
+    if (first.type !== 'C') throw new Error('expected C segment');
+    // Соседи по кругу: P0 = последняя точка, P3 = вторая.
+    expect(first.c1x).toBeCloseTo(1 + (4 - 9) / 6, 12);
+    expect(first.c1y).toBeCloseTo(1 + (2 - 3) / 6, 12);
+    expect(first.c2x).toBeCloseTo(4 - (7 - 1) / 6, 12);
+    expect(first.c2y).toBeCloseTo(2 - (1 - 1) / 6, 12);
+  });
+
+  it('остальные примитивы переносятся без изменений', () => {
+    const rect = {
+      id: 'sp_0000000001',
+      kind: 'rect',
+      role: 'floor',
+      x: 1,
+      y: 1,
+      w: 2,
+      h: 2,
+    };
+    const ellipse = {
+      id: 'sp_0000000002',
+      kind: 'ellipse',
       role: 'water',
-    });
-    expect(closed.primitives[0]).not.toHaveProperty('width');
-    // Неизвестные поля кривой отбрасываются, как у остальных фигур.
-    const trimmed = parseSceneValue(
-      withPrimitives(path({ extra: 'drop-me', holes: undefined })),
-      null,
-      true,
-    );
-    expect(trimmed.primitives[0]).not.toHaveProperty('extra');
+      cx: 8,
+      cy: 6,
+      rx: 2.5,
+      ry: 1.5,
+    };
+    const polygon = {
+      id: 'sp_0000000003',
+      kind: 'polygon',
+      role: 'floor',
+      points: [pt(1, 1), pt(4, 1), pt(4, 4)],
+    };
+    const polyline = {
+      id: 'sp_0000000004',
+      kind: 'polyline',
+      role: 'wall',
+      points: [pt(1, 1), pt(4, 4)],
+      width: 0.4,
+    };
+    const parsed = normalizeSceneRecord(
+      rawV6([rect, ellipse, polygon, polyline, testLabel()]),
+    )!;
+    expect(parsed.v).toBe(7);
+    expect(parsed.primitives).toMatchObject([
+      rect,
+      ellipse,
+      polygon,
+      polyline,
+      testLabel(),
+    ]);
   });
 
   it.each([
     [
-      'замкнутая из двух точек',
+      '65 опорных точек',
+      { points: Array.from({ length: 65 }, (_, i) => pt(i % 24, 0)) },
+    ],
+    ['одна опорная точка', { points: [pt(1, 1)] }],
+    ['замкнутый из двух точек', { points: [pt(1, 1), pt(4, 1)], closed: true }],
+    ['closed + width', { closed: true, width: 0.4 }],
+    [
+      'contours в v6',
       {
-        closed: true,
-        points: [
-          { x: 1, y: 1 },
-          { x: 4, y: 1 },
-        ],
+        points: undefined,
+        closed: undefined,
+        contours: [],
+        fillRule: 'evenodd',
       },
-      'geometry.points must be 3…64',
     ],
-    [
-      'открытая из одной точки',
-      { closed: false, points: [{ x: 1, y: 1 }] },
-      'geometry.points must be 2…64',
-    ],
-    [
-      'больше 64 точек',
-      {
-        closed: false,
-        points: Array.from({ length: 65 }, (_, index) => ({
-          x: index % 24,
-          y: 0,
-        })),
-      },
-      'geometry.points must be 2…64',
-    ],
-    ['closed не boolean', { closed: 'yes' }, 'path.closed must be a boolean'],
-    [
-      'closed отсутствует',
-      { closed: undefined },
-      'path.closed must be a boolean',
-    ],
-    [
-      'точка вне шага 0.5',
-      {
-        points: [
-          { x: 1.3, y: 1 },
-          { x: 4, y: 1 },
-        ],
-      },
-      'point.x must be snapped',
-    ],
-    [
-      'точка вне сетки',
-      {
-        points: [
-          { x: 1, y: 1 },
-          { x: 25, y: 1 },
-        ],
-      },
-      'point.x must be snapped',
-    ],
-    [
-      'ширина меньше 0.1',
-      { closed: false, width: 0.05 },
-      'path.width must be 0.1…2',
-    ],
-    [
-      'ширина больше 2',
-      { closed: false, width: 2.5 },
-      'path.width must be 0.1…2',
-    ],
-    [
-      'ширина у замкнутой',
-      { closed: true, width: 0.4 },
-      'width is allowed for open paths only',
-    ],
-    [
-      'дырки у кривой',
-      {
-        closed: true,
-        holes: [
-          [
-            { x: 1, y: 1 },
-            { x: 2, y: 1 },
-            { x: 2, y: 2 },
-          ],
-        ],
-      },
-      'holes are allowed for polygons only',
-    ],
-  ])('отклоняет path: %s', (_name, change, message) => {
-    expect(() =>
-      parseSceneValue(withPrimitives(path(change)), null, true),
-    ).toThrow(message);
+    ['без closed', { closed: undefined }],
+  ])('отклоняет v6-путь: %s', (_name, change) => {
+    expect(normalizeSceneRecord(rawV6([v6Path(change)]))).toBeNull();
+    expect(upgradeSceneV6(rawV6([v6Path(change)]))).toBeNull();
   });
 
-  it('отклоняет битые точки и в PATCH', () => {
-    const grid = makeTestScene().grid;
-    expect(() =>
-      parseScenePatch({ primitives: [path({ extra: 1 })] }, grid),
-    ).not.toThrow();
-    expect(() =>
-      parseScenePatch(
-        {
-          primitives: [
-            path({
-              points: [
-                { x: 1, y: 1 },
-                { x: 4, y: 1.3 },
-              ],
-            }),
-          ],
-        },
-        grid,
-      ),
-    ).toThrow('point.y must be snapped');
-    expect(() =>
-      parseScenePatch({ primitives: [path({ closed: true })] }, grid),
-    ).not.toThrow();
-  });
-
-  it('учитывает опорные точки кривой в общем лимите точек сцены', () => {
-    const anchors = Array.from({ length: 64 }, (_, index) => ({
-      x: index % 24,
-      y: Math.floor(index / 24),
-    }));
-    const paths = Array.from({ length: 10 }, (_, index) =>
-      path({
-        id: `sp_${String(index + 1).padStart(10, '0')}`,
-        points: anchors,
-      }),
-    );
-    expect(() => parseSceneValue(withPrimitives(...paths), null, true)).toThrow(
-      `scene.points is longer than ${SCENE_LIMITS.totalPointsPerScene}`,
-    );
-
-    // 9×64 + 24 = 600 — ровно предел, проходит.
-    const polygon = {
-      id: 'sp_ABCDEFGHJK',
-      kind: 'polygon',
-      role: 'floor',
-      opacity: 1,
-      points: Array.from({ length: 24 }, (_, index) => ({
-        x: index % 24,
-        y: 0,
-      })),
-    };
-    const within = withPrimitives(...paths.slice(0, 9), polygon);
-    expect(scenePointCount(within)).toBe(SCENE_LIMITS.totalPointsPerScene);
-    expect(() => parseSceneValue(within, null, true)).not.toThrow();
+  it('upgradeSceneV6 принимает только v6 и идемпотентен', () => {
+    expect(upgradeSceneV6(rawV6())).toMatchObject({ v: 7 });
+    expect(upgradeSceneV6(makeTestScene())).toBeNull();
+    expect(upgradeSceneV6({ ...rawV6(), v: 5 })).toBeNull();
+    expect(upgradeSceneV6(null)).toBeNull();
+    const upgraded = upgradeSceneV6(rawV6([v6Path()]))!;
+    expect(upgradeSceneV6(upgraded)).toBeNull();
   });
 });
 
-describe('сцена v6: groupId', () => {
-  it('принимает группу у формы, кривой и метки', () => {
+describe('v7: groupId', () => {
+  it('принимает группу у формы, v7-пути и метки', () => {
     const parsed = parseSceneValue(
       withPrimitives(
-        path({ groupId: GROUP_ID }),
-        label({ groupId: GROUP_ID }),
+        v7Path({ groupId: GROUP_ID }),
+        testLabel({ groupId: GROUP_ID }),
         {
           id: 'sp_BBBBBBBBBB',
           kind: 'rect',
@@ -293,12 +217,8 @@ describe('сцена v6: groupId', () => {
       GROUP_ID,
       'grp_AAAAAAAAAA',
     ]);
-    // Группа плоская: id — просто поле, отдельного списка групп нет.
     expect(parsed.primitives[0]).toMatchObject({ kind: 'path' });
-    expect(parsed.primitives[1]).toMatchObject({
-      kind: 'label',
-      text: 'Метка',
-    });
+    expect(parsed.primitives[1]).toMatchObject({ kind: 'label' });
   });
 
   it.each([
@@ -311,25 +231,15 @@ describe('сцена v6: groupId', () => {
     'grp_0123456789 ',
   ])('отклоняет невалидный groupId: %s', (groupId) => {
     expect(() =>
-      parseSceneValue(withPrimitives(path({ groupId })), null, true),
+      parseSceneValue(withPrimitives(v7Path({ groupId })), null, true),
     ).toThrow('primitive.groupId is invalid');
     expect(() =>
-      parseSceneValue(withPrimitives(label({ groupId })), null, true),
+      parseSceneValue(withPrimitives(testLabel({ groupId })), null, true),
     ).toThrow('primitive.groupId is invalid');
   });
 
   it('не принимает groupId у токенов — ни в записи, ни в PATCH', () => {
-    const token = {
-      id: 'tk_0123456789',
-      kind: 'enemy',
-      label: 'Гоблин',
-      x: 1,
-      y: 1,
-      size: 1,
-      visible: true,
-      showHp: false,
-      groupId: GROUP_ID,
-    };
+    const token = testToken({ groupId: GROUP_ID });
     expect(() => parseSceneValue(withTokens(token), null, true)).toThrow(
       'groupId is not allowed for tokens',
     );
@@ -338,11 +248,14 @@ describe('сцена v6: groupId', () => {
     ).toThrow('groupId is not allowed for tokens');
   });
 
-  it('принимает groupId в PATCH и в мягком чтении v6', () => {
+  it('принимает groupId в PATCH и сохраняет при ленивом чтении v6', () => {
     const grid = makeTestScene().grid;
     const patch = parseScenePatch(
       {
-        primitives: [path({ groupId: GROUP_ID }), label({ groupId: GROUP_ID })],
+        primitives: [
+          v7Path({ groupId: GROUP_ID }),
+          testLabel({ groupId: GROUP_ID }),
+        ],
       },
       grid,
     );
@@ -351,31 +264,70 @@ describe('сцена v6: groupId', () => {
       GROUP_ID,
     ]);
     expect(
-      normalizeSceneRecord(withPrimitives(path({ groupId: GROUP_ID })))
-        ?.primitives[0],
-    ).toMatchObject({ kind: 'path', groupId: GROUP_ID });
+      normalizeSceneRecord(
+        rawV6([
+          v6Path({ groupId: GROUP_ID }),
+          testLabel({ groupId: GROUP_ID }),
+        ]),
+      )?.primitives.map((primitive) => primitive.groupId),
+    ).toEqual([GROUP_ID, GROUP_ID]);
   });
 });
 
-describe('сцена v6: версия в PATCH и строгом разборе', () => {
-  it('PATCH без v и с v:6 принимается, с v:5 — отклоняется', () => {
-    const grid = makeTestScene().grid;
-    expect(parseScenePatch({ name: 'Зал' }, grid)).toEqual({ name: 'Зал' });
-    expect(parseScenePatch({ v: 6, name: 'Зал' }, grid)).toEqual({
-      name: 'Зал',
-    });
-    expect(() => parseScenePatch({ v: 5, name: 'Зал' }, grid)).toThrow(
-      'scene version is not supported',
+describe('v6 → v7: сохранность полей сцены', () => {
+  it('порталы, токены, инициатива, родитель, rev, даты и фон целы', () => {
+    const portal = testPortal();
+    const token = testToken();
+    const initiative = testInitiative(2, TOKEN_ID, 15);
+    const parsed = normalizeSceneRecord(
+      rawV6([v6Path({ groupId: GROUP_ID })], {
+        background: 'paper',
+        locationId: LOCATION_ID,
+        portals: [portal],
+        tokens: [token],
+        initiative,
+        visibleToPlayers: true,
+        rev: 3,
+        createdAt: '2026-12-01T00:00:00.000Z',
+        updatedAt: '2026-12-02T00:00:00.000Z',
+      }),
     );
+    expect(parsed).toMatchObject({
+      v: 7,
+      id: 'sc_AAAAAAAAAA',
+      background: 'paper',
+      locationId: LOCATION_ID,
+      visibleToPlayers: true,
+      rev: 3,
+      createdAt: '2026-12-01T00:00:00.000Z',
+      updatedAt: '2026-12-02T00:00:00.000Z',
+    });
+    expect(parsed).not.toHaveProperty('chapterId');
+    expect(parsed!.portals).toEqual([portal]);
+    expect(parsed!.tokens).toEqual([token]);
+    expect(parsed!.initiative).toEqual(initiative);
+    expect(parsed!.primitives[0]).toMatchObject({
+      kind: 'path',
+      fillRule: 'evenodd',
+      groupId: GROUP_ID,
+    });
   });
 
-  it('строгий разбор принимает только v6', () => {
-    expect(SCENE_SCHEMA_VERSION).toBe(6);
-    expect(() =>
-      parseSceneValue({ ...makeTestScene(), v: 5 }, null, true),
-    ).toThrow('scene version is not supported');
-    expect(() =>
-      parseSceneValue({ ...makeTestScene(), v: 7 }, null, true),
-    ).toThrow('scene version is not supported');
+  it('v6 с off-grid legacy-геометрией читается, но остаётся v7-записью', () => {
+    const legacy = rawV6([
+      {
+        id: 'sp_0000000001',
+        kind: 'rect',
+        role: 'floor',
+        opacity: 1,
+        x: 1.3,
+        y: 1,
+        w: 2,
+        h: 2,
+      },
+    ]);
+    const parsed = normalizeSceneRecord(legacy)!;
+    expect(parsed.v).toBe(7);
+    expect(parsed.primitives[0]).toMatchObject({ x: 1.3 });
   });
 });

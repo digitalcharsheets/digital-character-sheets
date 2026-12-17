@@ -1,279 +1,294 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  addPrimitive,
-  isKnifeEligible,
   makeEllipse,
-  makeRect,
-  parseSceneValue,
-  pathToSvgD,
   primitiveBounds,
   splitClosedPrimitivesByLine,
-  type ScenePathPrimitive,
-  type ScenePoint,
-  type ScenePrimitive,
-  type SceneRecord,
   type SceneShapePrimitive,
-  type SplitClosedPrimitivesResult,
 } from '@/lib/scene';
 
+import { TEST_SCENE_GRID as GRID } from '@tests/support/scene-fixtures';
 import {
-  TEST_SCENE_GRID as GRID,
-  makeTestScene as scene,
-} from '@tests/support/scene-fixtures';
+  arcLengthOf,
+  arcPoint,
+  createdArcs,
+  splitWallAt as cut,
+  expectBoundsClose,
+  expectValidScene,
+  KNIFE_WATER_ELLIPSE as FILLED,
+  point,
+  sceneWith,
+} from '@tests/support/scene-knife-curves';
 
 /**
- * ─── LANDMARK: SCENE KNIFE: FILLED ELLIPSE ────────────────────────────────
- * Заполненный эллипс (не-стена) режется на две ЗАМКНУТЫЕ `path`-половины:
- * плавная дуга (Catmull-Rom по опорным точкам на сетке 0.5) + прямая хорда с
- * промежуточными точками. 32-угольной лестницы и polygon-блоков нет.
+ * ─── LANDMARK: SCENE KNIFE: FILLED ELLIPSE → ARCS ────────────────────────
+ * Заполненный эллипс (не-стена) режется бесконечной прямой на две ЗАКРЫТЫЕ
+ * `arc` (дуга + хорда): углы — из аналитического пересечения с эллипсом,
+ * концы точные (off-grid), 32-угольника и `polygon`-блоков нет. Первой идёт
+ * положительная сторона прямой; подпись — у большей половины, при равенстве
+ * у первой. Касание/промах/вырожденный вход — `null` (no-op).
  */
 
-const point = (x: number, y: number): ScenePoint => ({ x, y });
 const GROUP = 'grp_0000000002';
-
-function sceneWith(...primitives: ScenePrimitive[]): SceneRecord {
-  let next = scene();
-  for (const primitive of primitives) next = addPrimitive(next, primitive);
-  return next;
-}
-
-function expectValid(record: SceneRecord): void {
-  expect(() => parseSceneValue(record, null, true)).not.toThrow();
-}
-
-function expectClose(actual: number, expected: number, tolerance = 0.15): void {
-  expect(Math.abs(actual - expected)).toBeLessThanOrEqual(tolerance);
-}
-
-function createdPaths(
-  result: SplitClosedPrimitivesResult,
-): ScenePathPrimitive[] {
-  const created = new Set(result.createdIds);
-  return result.scene.primitives.filter(
-    (primitive): primitive is ScenePathPrimitive =>
-      primitive.kind === 'path' && created.has(primitive.id),
-  );
-}
-
-const FILLED: SceneShapePrimitive = {
-  ...makeEllipse(GRID, point(5, 5), point(11, 11), 'water')!,
-  id: 'sp_0000000001',
-  label: 'Озеро',
-  opacity: 0.7,
-  dash: true,
-  dashSpacing: 3,
-  groupId: GROUP,
-};
 const KEEPER: SceneShapePrimitive = {
-  ...makeRect(GRID, point(16, 2), point(20, 4), 'floor')!,
+  ...makeEllipse(GRID, point(16, 2), point(20, 4), 'floor')!,
   id: 'sp_0000000009',
   groupId: GROUP,
 };
 
-describe('split: заполненный эллипс → плавные замкнутые половины', () => {
-  it('режет круг по горизонтали на две closed path с дугой и хордой', () => {
+describe('split: заполненный круг → две closed arc', () => {
+  it('горизонтальный разрез: ровные полукруги с точными углами, стиль и подпись сохранены', () => {
+    const result = cut(FILLED, point(0, 8), point(16, 8))!;
+    expect(result).not.toBeNull();
+    expect(result.cutIds).toEqual([FILLED.id]);
+    const arcs = createdArcs(result);
+    expect(arcs).toHaveLength(2);
+    expect(result.createdIds).toEqual(arcs.map((arc) => arc.id));
+    expect(
+      result.scene.primitives.some((primitive) => primitive.kind === 'polygon'),
+    ).toBe(false);
+    const [bottom, top] = arcs;
+    // Положительная сторона прямой y=8 — низ (y > 8), она первая.
+    expect(bottom).toMatchObject({
+      kind: 'arc',
+      role: 'water',
+      opacity: 0.7,
+      dash: true,
+      dashSpacing: 3,
+      groupId: GROUP,
+      label: 'Озеро',
+      cx: 8,
+      cy: 8,
+      rx: 3,
+      ry: 3,
+      closed: true,
+      start: 0,
+      end: 180,
+    });
+    expect(top).toMatchObject({
+      kind: 'arc',
+      role: 'water',
+      opacity: 0.7,
+      dash: true,
+      groupId: GROUP,
+      cx: 8,
+      cy: 8,
+      rx: 3,
+      ry: 3,
+      closed: true,
+      start: 180,
+      end: 360,
+    });
+    expect(top.label).toBeUndefined();
+    expect(bottom).not.toHaveProperty('width');
+    expect(top).not.toHaveProperty('width');
+    // Замкнутая дуга — дуга + хорда: габариты ровных полукругов.
+    expect(primitiveBounds(bottom)).toEqual({ x: 5, y: 8, w: 6, h: 3 });
+    expect(primitiveBounds(top)).toEqual({ x: 5, y: 5, w: 6, h: 3 });
+    // Углы точные, длины полукругов равны половине окружности.
+    expect(arcLengthOf(bottom)).toBeCloseTo(Math.PI * 3, 9);
+    expect(arcLengthOf(top)).toBeCloseTo(Math.PI * 3, 9);
+    expectValidScene(result.scene);
+  });
+
+  it('вертикальный разрез: левая (положительная) половина первая', () => {
+    const result = cut(FILLED, point(8, 0), point(8, 16))!;
+    const arcs = createdArcs(result);
+    expect(arcs).toHaveLength(2);
+    const [left, right] = arcs;
+    expect(left).toMatchObject({ start: 90, end: 270, closed: true });
+    expect(right).toMatchObject({ start: 270, end: 450, closed: true });
+    expectBoundsClose(primitiveBounds(left), { x: 5, y: 5, w: 3, h: 6 });
+    expectBoundsClose(primitiveBounds(right), { x: 8, y: 5, w: 3, h: 6 });
+    expect(arcPoint(left, 180).x).toBeCloseTo(5, 9);
+    expect(arcPoint(left, 180).y).toBeCloseTo(8, 9);
+    expect(arcLengthOf(left)).toBeCloseTo(Math.PI * 3, 9);
+    expectValidScene(result.scene);
+  });
+
+  it('диагональный разрез 45°: углы пересечения точные, а не привязанные к 0.5', () => {
+    // Прямая y=x через центр (8,8): пересечения на 45° и 225°.
+    const result = cut(FILLED, point(4, 4), point(12, 12))!;
+    const arcs = createdArcs(result);
+    expect(arcs).toHaveLength(2);
+    const [positive, negative] = arcs;
+    expect(positive.start).toBeCloseTo(45, 9);
+    expect(positive.end).toBeCloseTo(225, 9);
+    expect(negative.start).toBeCloseTo(225, 9);
+    expect(negative.end).toBeCloseTo(405, 9);
+    // Обе половины — ровные полукруги: сумма дуг равна окружности.
+    expect(arcLengthOf(positive)).toBeCloseTo(Math.PI * 3, 9);
+    expect(arcLengthOf(negative)).toBeCloseTo(Math.PI * 3, 9);
+    expect(arcLengthOf(positive) + arcLengthOf(negative)).toBeCloseTo(
+      2 * Math.PI * 3,
+      9,
+    );
+    // Концы дуг — точные точки на окружности и на прямой y=x (off-grid).
+    for (const arc of arcs) {
+      for (const end of [arc.start, arc.end]) {
+        const contact = arcPoint(arc, end);
+        expect(Math.hypot(contact.x - 8, contact.y - 8)).toBeCloseTo(3, 9);
+        expect(contact.x).toBeCloseTo(contact.y, 9);
+      }
+    }
+    // Диагональные точки — не на сетке 0.5, но в пределах карты.
+    const hit = arcPoint(positive, 45);
+    expect(Number.isInteger(hit.x * 2)).toBe(false);
+    expectValidScene(result.scene);
+    // Равные половины — подпись у первой.
+    expect(positive.label).toBe('Озеро');
+    expect(negative.label).toBeUndefined();
+  });
+
+  it('внецентровый разрез: положительная (большая) половина первая, подпись у неё', () => {
+    // y=7: круг (8,8), r=3 пересекается на 199.47° и 340.53°; низ больше.
+    const result = cut(FILLED, point(0, 7), point(16, 7))!;
+    const arcs = createdArcs(result);
+    expect(arcs).toHaveLength(2);
+    const [big, small] = arcs;
+    const delta = (Math.asin(1 / 3) * 180) / Math.PI;
+    expect(small.start).toBeCloseTo(180 + delta, 9);
+    expect(small.end).toBeCloseTo(360 - delta, 9);
+    expect(big.start).toBeCloseTo(360 - delta, 9);
+    expect(big.end).toBeCloseTo(540 + delta, 9);
+    expect(big.label).toBe('Озеро');
+    expect(small.label).toBeUndefined();
+    // Концы лежат на прямой y=7 точно; x off-grid (не 0.5).
+    for (const arc of arcs) {
+      for (const end of [arc.start, arc.end]) {
+        const contact = arcPoint(arc, end);
+        expect(contact.y).toBeCloseTo(7, 9);
+      }
+    }
+    expect(arcPoint(small, small.start).x).toBeCloseTo(
+      8 - 3 * Math.sqrt(8 / 9),
+      9,
+    );
+    expect(Number.isInteger(arcPoint(small, small.start).x * 2)).toBe(false);
+    // Габариты: у малой (верхней) дуги крайние точки — на пересечениях, а
+    // не в осях, потому что ось X (180°) в её дугу не входит.
+    const top = primitiveBounds(small);
+    expect(top.y).toBeCloseTo(5, 9);
+    expect(top.x).toBeCloseTo(8 - 3 * Math.sqrt(8 / 9), 9);
+    expect(top.x + top.w).toBeCloseTo(8 + 3 * Math.sqrt(8 / 9), 9);
+    expect(big.label).toBe('Озеро');
+    expectValidScene(result.scene);
+  });
+
+  it('почти касательная прямая: остаются две дуги, подпись у большой', () => {
+    const result = cut(FILLED, point(5.01, 0), point(5.01, 16))!;
+    expect(result).not.toBeNull();
+    const arcs = createdArcs(result);
+    expect(arcs).toHaveLength(2);
+    const [small, big] = arcs;
+    const delta = (Math.acos(2.99 / 3) * 180) / Math.PI;
+    expect(small.start).toBeCloseTo(180 - delta, 8);
+    expect(small.end).toBeCloseTo(180 + delta, 8);
+    expect(small.label).toBeUndefined();
+    expect(big.label).toBe('Озеро');
+    expect(big.start).toBeCloseTo(180 + delta, 8);
+    expect(big.end).toBeCloseTo(540 - delta, 8);
+    expectValidScene(result.scene);
+  });
+});
+
+describe('split: заполненный эллипс (rx ≠ ry)', () => {
+  // Центр (8,8), полуоси 4 и 2: makeEllipse(4,6)-(12,10).
+  const OVAL: SceneShapePrimitive = {
+    ...makeEllipse(GRID, point(4, 6), point(12, 10), 'hazard')!,
+    id: 'sp_0000000002',
+  };
+
+  it('горизонтальный разрез сохраняет rx/ry и даёт ровные половины', () => {
+    const result = cut(OVAL, point(0, 8), point(16, 8))!;
+    const arcs = createdArcs(result);
+    expect(arcs).toHaveLength(2);
+    const [bottom, top] = arcs;
+    expect(bottom).toMatchObject({
+      cx: 8,
+      cy: 8,
+      rx: 4,
+      ry: 2,
+      start: 0,
+      end: 180,
+      closed: true,
+      role: 'hazard',
+    });
+    expect(top).toMatchObject({ start: 180, end: 360 });
+    expect(primitiveBounds(bottom)).toEqual({ x: 4, y: 8, w: 8, h: 2 });
+    expect(primitiveBounds(top)).toEqual({ x: 4, y: 6, w: 8, h: 2 });
+    // Симметричные половины: длины дуг равны, сумма — периметр эллипса
+    // (приближение Рамануджана для полуосей 4 и 2).
+    const perimeter =
+      Math.PI * (3 * (4 + 2) - Math.sqrt((3 * 4 + 2) * (4 + 3 * 2)));
+    expect(arcLengthOf(bottom)).toBeCloseTo(arcLengthOf(top), 9);
+    expect(arcLengthOf(bottom) + arcLengthOf(top)).toBeCloseTo(perimeter, 2);
+    expectValidScene(result.scene);
+  });
+
+  it('диагональный разрез: углы из пересечения y=x с эллипсом, дуги строгие', () => {
+    const result = cut(OVAL, point(4, 4), point(12, 12))!;
+    const arcs = createdArcs(result);
+    expect(arcs).toHaveLength(2);
+    const [positive, negative] = arcs;
+    const theta = (Math.atan(2) * 180) / Math.PI;
+    expect(positive.start).toBeCloseTo(theta, 9);
+    expect(positive.end).toBeCloseTo(theta + 180, 9);
+    expect(negative.start).toBeCloseTo(theta + 180, 9);
+    expect(negative.end).toBeCloseTo(theta + 360, 9);
+    // Габариты положительной половины: оси внутри дуги + точки пересечения.
+    const bounds = primitiveBounds(positive);
+    expect(bounds.x).toBeCloseTo(4, 9);
+    expect(bounds.y).toBeCloseTo(8 - 2 * Math.sqrt(0.8), 9);
+    expect(bounds.x + bounds.w).toBeCloseTo(8 + 4 * Math.sqrt(0.2), 9);
+    expect(bounds.y + bounds.h).toBeCloseTo(10, 9);
+    // Концы — на эллипсе и на y=x: (8 ± 4/√5, 8 ± 2/√5).
+    for (const arc of arcs) {
+      for (const end of [arc.start, arc.end]) {
+        const contact = arcPoint(arc, end);
+        expect(contact.x).toBeCloseTo(contact.y, 9);
+        const normalized =
+          ((contact.x - 8) / 4) ** 2 + ((contact.y - 8) / 2) ** 2;
+        expect(normalized).toBeCloseTo(1, 9);
+      }
+    }
+    expectValidScene(result.scene);
+  });
+});
+
+describe('split: касание, промах и вырожденные входы', () => {
+  it('касание и промах не режут заполненный эллипс', () => {
+    // y=5 — касание сверху; x=0 — мимо.
+    expect(cut(FILLED, point(0, 5), point(16, 5))).toBeNull();
+    expect(cut(FILLED, point(0, 0), point(0, 16))).toBeNull();
+    expect(cut(FILLED, point(0, 12), point(16, 12))).toBeNull();
+    // Совпавшие концы и NaN не задают прямую.
+    expect(cut(FILLED, point(8, 8), point(8, 8))).toBeNull();
+    expect(cut(FILLED, point(Number.NaN, 0), point(8, 16))).toBeNull();
+    // Пустые ids.
+    expect(
+      splitClosedPrimitivesByLine(
+        sceneWith(FILLED),
+        [],
+        point(0, 8),
+        point(16, 8),
+      ),
+    ).toBeNull();
+  });
+
+  it('вход и сосед по группе не мутируются', () => {
     const source = sceneWith(FILLED, KEEPER);
+    const before = JSON.stringify(source);
     const result = splitClosedPrimitivesByLine(
       source,
       [FILLED.id],
       point(0, 8),
       point(16, 8),
     )!;
-    expect(result.cutIds).toEqual([FILLED.id]);
-    const parts = createdPaths(result);
-    expect(parts).toHaveLength(2);
-    expect(result.createdIds).toEqual(parts.map((part) => part.id));
-    expect(
-      result.scene.primitives.some((primitive) => primitive.kind === 'polygon'),
-    ).toBe(false);
-    for (const part of parts) {
-      expect(part.closed).toBe(true);
-      expect(part.role).toBe('water');
-      expect(part.opacity).toBe(0.7);
-      expect(part.dash).toBe(true);
-      expect(part.dashSpacing).toBe(3);
-      expect(part.groupId).toBe(GROUP);
-      expect(part).not.toHaveProperty('width');
-      expect(part.points.length).toBeGreaterThanOrEqual(14);
-      expect(part.points.length).toBeLessThanOrEqual(64);
-      // Плавная кривая: Catmull-Rom даёт кубические Безье, а не ломаную.
-      expect(pathToSvgD(part)).toContain(' C ');
-      // Все опорные точки на сетке 0.5 и без подряд идущих дублей.
-      for (let index = 0; index < part.points.length; index += 1) {
-        const vertex = part.points[index];
-        expect(Number.isInteger(vertex.x * 2)).toBe(true);
-        expect(Number.isInteger(vertex.y * 2)).toBe(true);
-        if (index > 0) {
-          expect(vertex).not.toEqual(part.points[index - 1]);
-        }
-      }
-      // Хорда на y=8: несколько точек на прямой от x=5 до x=11.
-      const chord = part.points.filter(
-        (anchor) => Math.abs(anchor.y - 8) < 1e-9,
-      );
-      expect(chord.length).toBeGreaterThanOrEqual(4);
-      expect(Math.min(...chord.map((anchor) => anchor.x))).toBeCloseTo(5, 1);
-      expect(Math.max(...chord.map((anchor) => anchor.x))).toBeCloseTo(11, 1);
-      // Точки дуги лежат около окружности радиуса 3, а не ступенькой.
-      const arc = part.points.filter((anchor) => Math.abs(anchor.y - 8) >= 0.5);
-      expect(arc.length).toBeGreaterThanOrEqual(12);
-      for (const anchor of arc) {
-        expect(Math.hypot(anchor.x - 8, anchor.y - 8)).toBeGreaterThan(2.5);
-        expect(Math.hypot(anchor.x - 8, anchor.y - 8)).toBeLessThan(3.3);
-      }
-    }
-    // Прямая y=8: положительная сторона (низ) первая; области равны —
-    // подпись у первой.
-    const [bottom, top] = parts.map(primitiveBounds);
-    expect(bottom.y).toBeGreaterThan(7.9);
-    expect(bottom.y + bottom.h).toBeLessThan(11.2);
-    expectClose(bottom.y + bottom.h / 2, 9.5);
-    expect(top.y).toBeGreaterThan(4.8);
-    expect(top.y + top.h).toBeLessThan(8.15);
-    expectClose(top.y + top.h / 2, 6.5);
-    expect(parts[0].label).toBe('Озеро');
-    expect(parts[1].label).toBeUndefined();
-    expectValid(result.scene);
-    // Вход не мутирован.
-    expect(source.primitives).toEqual([FILLED, KEEPER]);
-  });
-
-  it('режет круг по вертикали: положительная (левая) половина первая', () => {
-    const result = splitClosedPrimitivesByLine(
-      sceneWith(FILLED, KEEPER),
-      [FILLED.id],
-      point(8, 0),
-      point(8, 16),
-    )!;
-    const parts = createdPaths(result);
-    expect(parts).toHaveLength(2);
-    const [left, right] = parts.map(primitiveBounds);
-    expectClose(left.x + left.w / 2, 6.5, 0.2);
-    expectClose(right.x + right.w / 2, 9.5, 0.2);
-    expectClose(left.y + left.h / 2, 8, 0.2);
-    expectClose(right.y + right.h / 2, 8, 0.2);
-    expect(left.x).toBeCloseTo(5, 1);
-    expect(right.x + right.w).toBeCloseTo(11, 1);
-    // Хорда вертикальная: точки x=8 от y=5 до y=11.
-    for (const part of parts) {
-      const chord = part.points.filter(
-        (anchor) => Math.abs(anchor.x - 8) < 1e-9,
-      );
-      expect(chord.length).toBeGreaterThanOrEqual(4);
-      expect(Math.min(...chord.map((anchor) => anchor.y))).toBeCloseTo(5, 1);
-      expect(Math.max(...chord.map((anchor) => anchor.y))).toBeCloseTo(11, 1);
-    }
-    expect(parts[0].label).toBe('Озеро');
-    expect(parts[1].label).toBeUndefined();
-    expectValid(result.scene);
-  });
-
-  it('режет по диагонали: половины по сторонам прямой, хорда вдоль неё', () => {
-    const result = splitClosedPrimitivesByLine(
-      sceneWith(FILLED, KEEPER),
-      [FILLED.id],
-      point(4, 4),
-      point(12, 12),
-    )!;
-    const parts = createdPaths(result);
-    expect(parts).toHaveLength(2);
-    // Прямая y=x: положительная сторона — где y > x.
-    const side = (part: ScenePathPrimitive): number =>
-      part.points.reduce((sum, anchor) => sum + (anchor.y - anchor.x), 0);
-    expect(side(parts[0])).toBeGreaterThan(0);
-    expect(side(parts[1])).toBeLessThan(0);
-    // Пересечения y=x с окружностью привязаны к (10,10) и (6,6).
-    for (const part of parts) {
-      expect(
-        part.points.some((anchor) => anchor.x === 10 && anchor.y === 10),
-      ).toBe(true);
-      expect(
-        part.points.some((anchor) => anchor.x === 6 && anchor.y === 6),
-      ).toBe(true);
-    }
-    expect(parts[0].label).toBe('Озеро');
-    expect(parts[1].label).toBeUndefined();
-    expectValid(result.scene);
-  });
-
-  it('касание/промах не режут заполненный эллипс; окно его не трогает', () => {
-    const source = sceneWith(FILLED, KEEPER);
-    // y=5 — касание сверху.
-    expect(
-      splitClosedPrimitivesByLine(
-        source,
-        [FILLED.id],
-        point(0, 5),
-        point(16, 5),
-      ),
-    ).toBeNull();
-    expect(
-      splitClosedPrimitivesByLine(
-        source,
-        [FILLED.id],
-        point(0, 0),
-        point(0, 16),
-      ),
-    ).toBeNull();
-    expect(
-      splitClosedPrimitivesByLine(
-        source,
-        [FILLED.id],
-        point(8, 8),
-        point(8, 8),
-      ),
-    ).toBeNull();
-    expect(
-      splitClosedPrimitivesByLine(
-        source,
-        [FILLED.id],
-        point(Number.NaN, 0),
-        point(8, 16),
-      ),
-    ).toBeNull();
-    // Режим «Окно» режет только стены: заполненный эллипс не трогается.
-    expect(
-      splitClosedPrimitivesByLine(
-        source,
-        [FILLED.id],
-        point(0, 8),
-        point(16, 8),
-        { mode: 'window', windowSize: 2 },
-      ),
-    ).toBeNull();
-    expect(isKnifeEligible(FILLED, 'split')).toBe(true);
-    expect(isKnifeEligible(FILLED, 'window')).toBe(false);
-  });
-
-  it('почти касательная прямая: одна половина схлопнулась — одна closed path', () => {
-    // x=5.01: точки пересечения привязались к (5,8), малая половина
-    // выродилась; остаётся почти целый эллипс одной замкнутой кривой.
-    const result = splitClosedPrimitivesByLine(
-      sceneWith(FILLED, KEEPER),
-      [FILLED.id],
-      point(5.01, 0),
-      point(5.01, 16),
-    )!;
     expect(result).not.toBeNull();
-    const parts = createdPaths(result);
-    expect(parts).toHaveLength(1);
-    const [part] = parts;
-    expect(part.closed).toBe(true);
-    expect(part.label).toBe('Озеро');
-    expect(part.groupId).toBe(GROUP);
-    // Дублей концов нет: иначе нулевой сегмент Catmull-Rom дал бы петлю.
-    expect(part.points[0]).toEqual(point(5, 8));
-    expect(part.points[part.points.length - 1]).not.toEqual(point(5, 8));
-    for (let index = 1; index < part.points.length; index += 1) {
-      expect(part.points[index]).not.toEqual(part.points[index - 1]);
-    }
-    const bounds = primitiveBounds(part);
-    expectClose(bounds.x, 4.96, 0.15);
-    expectClose(bounds.y, 4.96, 0.15);
-    expectClose(bounds.w, 6.07, 0.2);
-    expectClose(bounds.h, 6.07, 0.2);
-    expect(pathToSvgD(part)).toContain(' C ');
-    expectValid(result.scene);
+    expect(JSON.stringify(source)).toBe(before);
+    expect(
+      result.scene.primitives.find((primitive) => primitive.id === KEEPER.id),
+    ).toEqual(KEEPER);
   });
 });

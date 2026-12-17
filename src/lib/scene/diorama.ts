@@ -1,3 +1,4 @@
+import { dioramaCurveContours } from './diorama-curves';
 import type { ScenePoint, ScenePrimitive, SceneShapePrimitive } from './model';
 import {
   declutterLabels,
@@ -6,7 +7,6 @@ import {
 } from './occlusion-labels';
 import { primitiveBounds } from './ops/edit';
 import { SCENE_CELL_PX, SCENE_PALETTE } from './palette';
-import { pathToPolyline } from './path-geometry';
 import {
   estimateLabelWidth,
   type SceneRenderModel,
@@ -35,8 +35,8 @@ const SIN30 = 0.5;
 /** Высота стен в v1 — одна клетка (D15). */
 const WALL_HEIGHT = 1;
 /**
- * Толщина стены по умолчанию в клетках. В схеме `width` есть у `polyline`
- * и открытой `path`, поэтому `wall`-rect/ellipse/polygon/closed path
+ * Толщина стены по умолчанию в клетках. В схеме `width` есть у `polyline`,
+ * `arc` (только open) и `path` v7, поэтому `wall`-rect/ellipse/polygon
  * получают ту же толщину, что и линия без явного `width`.
  */
 const DEFAULT_WALL_WIDTH = 0.24;
@@ -104,10 +104,13 @@ function shapeContour(primitive: SceneShapePrimitive): ScenePoint[] {
     case 'polygon':
     case 'polyline':
       return primitive.points;
+    case 'arc':
     case 'path':
-      // Кривая в диораме идёт по сэмплам: изометрия линейна, но экструзия
-      // строит призмы по рёбрам контура, а не по контрольным точкам Безье.
-      return pathToPolyline(primitive);
+      // Кривые v7 идут по сэмплам ядра: изометрия линейна, но экструзия
+      // строит призмы по рёбрам контура, а не по контрольным точкам.
+      return (dioramaCurveContours(primitive) ?? []).flatMap(
+        (contour) => contour.points,
+      );
   }
 }
 
@@ -117,6 +120,42 @@ export function dioramaPrimitivePoints(
 ): DioramaPoint[] {
   if (primitive.kind === 'label') return [];
   return shapeContour(primitive).map((point) => projectCell(point));
+}
+
+/** Контур диорамы в экранных координатах: точки и замкнутость. */
+export interface DioramaContour {
+  points: DioramaPoint[];
+  closed: boolean;
+}
+
+/**
+ * Контуры фигуры в проекции: замкнутые — заливка/дырки (evenodd) или стены,
+ * открытые — линии. Старые фигуры: rect/ellipse — кольцо, polygon — кольцо и
+ * дырки, polyline — ломаная; для рендера пола и стен.
+ */
+export function dioramaPrimitiveContours(
+  primitive: ScenePrimitive,
+): DioramaContour[] {
+  if (primitive.kind === 'label') return [];
+  if (primitive.kind === 'arc' || primitive.kind === 'path') {
+    return (dioramaCurveContours(primitive) ?? []).map((contour) => ({
+      points: contour.points.map((point) => projectCell(point)),
+      closed: contour.closed,
+    }));
+  }
+  if (primitive.kind === 'polygon') {
+    const rings = [primitive.points, ...(primitive.holes ?? [])];
+    return rings.map((points) => ({
+      points: points.map((point) => projectCell(point)),
+      closed: true,
+    }));
+  }
+  return [
+    {
+      points: shapeContour(primitive).map((point) => projectCell(point)),
+      closed: primitive.kind !== 'polyline',
+    },
+  ];
 }
 
 /** Сетка пола в изометрии: все линии от края до края, один path. */
@@ -268,25 +307,29 @@ interface WallContour {
   points: ScenePoint[];
   /** Замкнутый контур: последнее ребро возвращается в первую точку. */
   closed: boolean;
-  /** Префикс id рёбер: `s` у внешнего контура, `h<N>s` у дырки. */
+  /** Префикс id рёбер: `s` у первого контура, `h<N>s` у дырки полигона, `c<N>s` у прочих контуров `path`. */
   segmentPrefix: string;
 }
 
 /**
- * Контуры стены. У `polyline` и открытой `path` — открытая ломаная; у
- * `rect`/`ellipse`/`polygon`/замкнутой `path` — замкнутый обход по рёбрам.
- * Дырки полигона тоже обходятся замкнутыми контурами: стена идёт по всем
- * границам фигуры, а не только по внешней, иначе «Вычесть» оставлял бы
- * внутреннюю границу без стены.
+ * Контуры стены. У `polyline` и открытых контуров `arc`/`path` — открытая
+ * ломаная; у `rect`/`ellipse`/`polygon`/замкнутых контуров — замкнутый обход
+ * по рёбрам. Дырки полигона и дополнительные контуры `path` тоже обходятся:
+ * стена идёт по всем границам фигуры, а не только по внешней, иначе
+ * «Вычесть» оставлял бы внутреннюю границу без стены.
  */
 function wallContours(primitive: SceneShapePrimitive): WallContour[] {
+  if (primitive.kind === 'arc' || primitive.kind === 'path') {
+    // `s` у первого контура — как у остальных фигур; дальше `c<N>s`, чтобы
+    // id рёбер дырок/частей/открытых ломаных не сталкивались.
+    return (dioramaCurveContours(primitive) ?? []).map((contour, index) => ({
+      points: contour.points,
+      closed: contour.closed,
+      segmentPrefix: index === 0 ? 's' : `c${index}s`,
+    }));
+  }
   if (primitive.kind === 'polyline') {
     return [{ points: primitive.points, closed: false, segmentPrefix: 's' }];
-  }
-  if (primitive.kind === 'path' && !primitive.closed) {
-    return [
-      { points: pathToPolyline(primitive), closed: false, segmentPrefix: 's' },
-    ];
   }
   if (primitive.kind === 'polygon') {
     return [
@@ -307,7 +350,7 @@ function wallContours(primitive: SceneShapePrimitive): WallContour[] {
  * Коробки стен: по призме на ребро контура плюс куб в каждой вершине.
  * Кубы закрывают стыки/торцы (в том числе на углах замкнутого контура) и
  * дают детерминированные объекты для сортировки. Высота одна —
- * `WALL_HEIGHT`, толщина — `width` полилинии/открытой кривой или
+ * `WALL_HEIGHT`, толщина — `width` полилинии/`arc`/`path` или
  * `DEFAULT_WALL_WIDTH` у фигур, которым схема `width` не даёт. Пунктир
  * здесь не участвует: у объёмной стены нет обводки, по которой его можно
  * провести.
@@ -318,7 +361,9 @@ function wallBoxes(scene: SceneRenderModel): WallBox[] {
   for (const primitive of scene.primitives) {
     if (primitive.kind === 'label' || primitive.role !== 'wall') continue;
     const width =
-      primitive.kind === 'polyline' || primitive.kind === 'path'
+      primitive.kind === 'polyline' ||
+      primitive.kind === 'arc' ||
+      primitive.kind === 'path'
         ? (primitive.width ?? DEFAULT_WALL_WIDTH)
         : DEFAULT_WALL_WIDTH;
     const opacity = primitive.opacity ?? 1;

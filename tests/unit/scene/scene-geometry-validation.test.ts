@@ -9,6 +9,11 @@ import {
   type SceneToken,
 } from '@/lib/scene';
 
+import {
+  validationScene as scene,
+  withPrimitives,
+  withTokens,
+} from '@tests/support/curve-validation-shapes';
 import { makeTestScene } from '@tests/support/scene-fixtures';
 
 /**
@@ -65,18 +70,6 @@ function token(overrides: Record<string, unknown> = {}) {
     showHp: false,
     ...overrides,
   };
-}
-
-function scene(overrides: Partial<SceneRecord> = {}): SceneRecord {
-  return makeTestScene(overrides);
-}
-
-function withPrimitives(...primitives: unknown[]): SceneRecord {
-  return scene({ primitives: primitives as ScenePrimitive[] });
-}
-
-function withTokens(...tokens: unknown[]): SceneRecord {
-  return scene({ tokens: tokens as SceneToken[] });
 }
 
 /** Сцена, записанная мягким валидатором: координаты вне шага 0.5. */

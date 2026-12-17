@@ -30,6 +30,9 @@ const { knife, toastMock } = vi.hoisted(() => ({
   toastMock: vi.fn(),
 }));
 
+// Моки языка/тоста локальные: `@/`-импорты (use-scene-selection-actions)
+// вычисляются раньше `@tests`-хелперов, поэтому общий support-модуль здесь
+// не успел бы зарегистрировать vi.mock.
 vi.mock('@/context/language-context', () => ({
   useTranslation: () => ({ language: 'en', t: (key: string) => key }),
 }));
@@ -50,10 +53,11 @@ vi.mock('@/lib/scene', async (importOriginal) => {
  * ─── LANDMARK: SCENE KNIFE MODES ──────────────────────────────────────────
  * Режимы ножа на уровне контроллера: `applyKnife` передаёт ядру выбранный
  * режим и ширину проёма, а цели выбирает по `isKnifeEligible` — в «Разрезать»
- * это замкнутые фигуры и любые стены, в «Окно» только стены. Неподходящие
- * участники выделения (вода/пол при проёме) игнорируются; при пустом
- * выделении берутся пересечённые отрезком. Ядро замокано, чтобы отдельно
- * проверить аргументы, выбор целей и тост.
+ * это замкнутые фигуры и любые стены, в «Окно» — стены и заливки (замкнутые
+ * фигуры, кроме `door`). Неподходящие участники выделения (дверь, метка)
+ * игнорируются; при пустом выделении берутся пересечённые отрезком. Ядро
+ * замокано, чтобы отдельно проверить аргументы, выбор целей и тосты no-op;
+ * отмена при геометрическом сбое — в `scene-editor-canvas-knife-failure`.
  */
 
 const FLOOR: ScenePrimitive = {
@@ -83,6 +87,10 @@ const WALL_B: ScenePrimitive = {
 const LABEL: ScenePrimitive = {
   ...makeLabel(TEST_SCENE_GRID, { x: 2, y: 2 }, 'Note'),
   id: 'sp_LABEL00001',
+};
+const DOOR: ScenePrimitive = {
+  ...makeRect(TEST_SCENE_GRID, { x: 9, y: 2 }, { x: 12, y: 6 }, 'door')!,
+  id: 'sp_DOOR000001',
 };
 
 const A: ScenePoint = { x: 1, y: 5 };
@@ -118,36 +126,30 @@ beforeEach(() => {
   knife.crossed.mockReset();
   knife.split.mockReset();
   toastMock.mockReset();
-  // Семантика контракта: split — замкнутые фигуры и любые стены, window —
-  // только стены; открытые не-стены и метки не режутся.
+  // Семантика контракта: split — замкнутые фигуры и любые стены; window —
+  // стены и заливки (замкнутые фигуры, кроме `door`); открытые не-стены,
+  // двери и метки не режутся.
   knife.isKnifeEligible.mockImplementation(
     (primitive: ScenePrimitive, mode?: KnifeMode) => {
       if (primitive.kind === 'label') return false;
       if (primitive.role === 'wall') return true;
-      return mode !== 'window' && isClosedPrimitive(primitive);
+      const closed = isClosedPrimitive(primitive);
+      if (mode === 'window') return primitive.role !== 'door' && closed;
+      return closed;
     },
   );
   knife.crossed.mockReturnValue([]);
   knife.split.mockImplementation(
-    (
-      source: SceneRecord,
-      ids: string[],
-      _a: ScenePoint,
-      _b: ScenePoint,
-      _options?: { mode?: KnifeMode; windowSize?: number },
-    ) => {
-      const createdIds = ids.map((id) => `${id}_part`);
-      return {
-        scene: {
-          ...source,
-          primitives: source.primitives.filter(
-            (primitive) => !ids.includes(primitive.id),
-          ),
-        },
-        createdIds,
-        cutIds: ids,
-      };
-    },
+    (source: SceneRecord, ids: string[], _a: ScenePoint, _b: ScenePoint) => ({
+      scene: {
+        ...source,
+        primitives: source.primitives.filter(
+          (primitive) => !ids.includes(primitive.id),
+        ),
+      },
+      createdIds: ids.map((id) => `${id}_part`),
+      cutIds: ids,
+    }),
   );
 });
 
@@ -163,7 +165,6 @@ describe('нож: режим split', () => {
       ids: [FLOOR.id],
     });
     act(() => result.current.applyKnife(A, B));
-
     expect(knife.isKnifeEligible).toHaveBeenCalledWith(FLOOR, 'split');
     expect(knife.crossed).not.toHaveBeenCalled();
     expect(knife.split).toHaveBeenCalledWith(scene, [FLOOR.id], A, B, {
@@ -184,7 +185,6 @@ describe('нож: режим split', () => {
       ids: [WALL.id, WALL_B.id],
     });
     act(() => result.current.applyKnife(A, B));
-
     expect(knife.crossed).not.toHaveBeenCalled();
     expect(knife.split).toHaveBeenCalledWith(
       scene,
@@ -207,7 +207,6 @@ describe('нож: режим split', () => {
       id: 'tk_NONE000001',
     });
     act(() => result.current.applyKnife(A, B));
-
     expect(knife.crossed).toHaveBeenCalledWith(scene, A, B, {
       mode: 'split',
     });
@@ -225,7 +224,6 @@ describe('нож: режим split', () => {
       ids: [LABEL.id],
     });
     act(() => result.current.applyKnife(A, B));
-
     expect(knife.isKnifeEligible).toHaveBeenCalledWith(LABEL, 'split');
     expect(knife.crossed).toHaveBeenCalledWith(scene, A, B, {
       mode: 'split',
@@ -242,7 +240,6 @@ describe('нож: режим split', () => {
     knife.split.mockReturnValue(null);
     const { result, setSelection, mutate } = renderActions(scene, null);
     act(() => result.current.applyKnife(A, B));
-
     expect(toastMock).toHaveBeenCalledWith({ title: 'scenes.knifeNothing' });
     expect(mutate).not.toHaveBeenCalled();
     expect(setSelection).not.toHaveBeenCalled();
@@ -258,7 +255,6 @@ describe('нож: режим window', () => {
       { knifeMode: 'window', knifeWindowSize: 2 },
     );
     act(() => result.current.applyKnife(A, B));
-
     expect(knife.isKnifeEligible).toHaveBeenCalledWith(WALL, 'window');
     expect(knife.crossed).not.toHaveBeenCalled();
     expect(knife.split).toHaveBeenCalledWith(scene, [WALL.id], A, B, {
@@ -271,7 +267,7 @@ describe('нож: режим window', () => {
     });
   });
 
-  it('выделенный пол игнорируется: проём вырубается в пересечённой стене', () => {
+  it('выбранная заливка (пол) режется щелью: пересечённые не ищутся', () => {
     const scene = sceneWith(FLOOR, WALL);
     knife.crossed.mockReturnValue([WALL.id]);
     const { result } = renderActions(
@@ -280,18 +276,15 @@ describe('нож: режим window', () => {
       { knifeMode: 'window', knifeWindowSize: 3 },
     );
     act(() => result.current.applyKnife(A, B));
-
     expect(knife.isKnifeEligible).toHaveBeenCalledWith(FLOOR, 'window');
-    expect(knife.crossed).toHaveBeenCalledWith(scene, A, B, {
-      mode: 'window',
-    });
-    expect(knife.split).toHaveBeenCalledWith(scene, [WALL.id], A, B, {
+    expect(knife.crossed).not.toHaveBeenCalled();
+    expect(knife.split).toHaveBeenCalledWith(scene, [FLOOR.id], A, B, {
       mode: 'window',
       windowSize: 3,
     });
   });
 
-  it('при выбранных стене и поле цель только стена', () => {
+  it('при выбранных стене и заливке режутся обе цели', () => {
     const scene = sceneWith(FLOOR, WALL, WALL_B);
     const { result } = renderActions(
       scene,
@@ -299,11 +292,29 @@ describe('нож: режим window', () => {
       { knifeMode: 'window', knifeWindowSize: 1 },
     );
     act(() => result.current.applyKnife(A, B));
-
     expect(knife.crossed).not.toHaveBeenCalled();
-    expect(knife.split).toHaveBeenCalledWith(scene, [WALL.id], A, B, {
+    expect(knife.split).toHaveBeenCalledWith(scene, [FLOOR.id, WALL.id], A, B, {
       mode: 'window',
       windowSize: 1,
+    });
+  });
+
+  it('дверь не цель «Окна»: берутся пересечённые отрезком стены', () => {
+    const scene = sceneWith(DOOR, WALL);
+    knife.crossed.mockReturnValue([WALL.id]);
+    const { result } = renderActions(
+      scene,
+      { kind: 'primitive', ids: [DOOR.id] },
+      { knifeMode: 'window', knifeWindowSize: 2 },
+    );
+    act(() => result.current.applyKnife(A, B));
+    expect(knife.isKnifeEligible).toHaveBeenCalledWith(DOOR, 'window');
+    expect(knife.crossed).toHaveBeenCalledWith(scene, A, B, {
+      mode: 'window',
+    });
+    expect(knife.split).toHaveBeenCalledWith(scene, [WALL.id], A, B, {
+      mode: 'window',
+      windowSize: 2,
     });
   });
 
@@ -315,7 +326,6 @@ describe('нож: режим window', () => {
       knifeWindowSize: 2,
     });
     act(() => result.current.applyKnife(A, B));
-
     expect(knife.crossed).toHaveBeenCalledWith(scene, A, B, {
       mode: 'window',
     });
@@ -333,7 +343,6 @@ describe('нож: режим window', () => {
       knifeWindowSize: 1,
     });
     act(() => result.current.applyKnife(A, B));
-
     expect(toastMock).toHaveBeenCalledWith({ title: 'scenes.knifeNothing' });
     expect(mutate).not.toHaveBeenCalled();
     expect(setSelection).not.toHaveBeenCalled();
@@ -352,8 +361,33 @@ describe('нож: режим window', () => {
       knifeWindowSize: 1,
     });
     act(() => result.current.applyKnife(A, B));
-
     expect(mutate).toHaveBeenCalledTimes(1);
     expect(setSelection).toHaveBeenCalledWith(null);
+  });
+
+  it('failure: geometry даёт тост knifeGeometryFailed, сцена и выделение не меняются', () => {
+    const scene = sceneWith(FLOOR);
+    knife.split.mockReturnValue({
+      scene,
+      createdIds: [],
+      cutIds: [],
+      failure: 'geometry',
+    });
+    const { result, setSelection, mutate } = renderActions(
+      scene,
+      { kind: 'primitive', ids: [FLOOR.id] },
+      { knifeMode: 'window', knifeWindowSize: 2 },
+    );
+    act(() => result.current.applyKnife(A, B));
+    expect(toastMock).toHaveBeenCalledWith({
+      variant: 'destructive',
+      title: 'scenes.knifeGeometryFailed',
+    });
+    // Это не no-op: тост «ничего не пересечено» не показывается.
+    expect(toastMock).not.toHaveBeenCalledWith({
+      title: 'scenes.knifeNothing',
+    });
+    expect(mutate).not.toHaveBeenCalled();
+    expect(setSelection).not.toHaveBeenCalled();
   });
 });

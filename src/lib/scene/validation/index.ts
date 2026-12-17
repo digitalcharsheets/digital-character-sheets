@@ -1,9 +1,9 @@
 /**
  * ─── LANDMARK: SCENE VALIDATION ───────────────────────────────────────────
- * Разбор и нормализация сцены: схема v6, лимиты и патч. Запись строго v6;
- * чтение с диска мягко поднимает v5 (`upgradeSceneV5`), потому что поля v5
- * валидны в v6 и новых полей у старых сцен нет.
- * Вынесено из `scenes.ts`, чтобы сервис (файлы, версии, активная сцена)
+ * Разбор и нормализация сцены: схема v7, лимиты и патч. Запись и PATCH
+ * строго v7; чтение с диска лениво поднимает v6 (`upgradeSceneV6`: v6-путь →
+ * контур C-сегментов) и v5 (цепочка v5→v6→v7), чтобы старые файлы и
+ * portable-бэкапы не теряли геометрию. Вынесено из `scenes.ts`, чтобы сервис
  * и валидатор читались и правились раздельно.
  */
 import {
@@ -18,15 +18,14 @@ import {
 } from '@/lib/storage/shared';
 
 import { PartySceneError } from '../errors';
-import { SCENE_LIMITS } from '../limits';
+import { countScenePoints, SCENE_LIMITS } from '../limits';
 import {
   SCENE_SCHEMA_VERSION,
   type SceneBackground,
   type SceneGrid,
   type SceneGridUnit,
-  type SceneInitiative,
-  type SceneInitiativeEntry,
   type ScenePatch,
+  type ScenePoint,
   type ScenePrimitive,
   type ScenePrimitiveRole,
   type SceneRecord,
@@ -35,6 +34,8 @@ import {
   type SceneTokenKind,
   type SceneTokenSize,
 } from '../model';
+import { catmullRomBeziers } from '../path-geometry';
+import { normalizeArcGeometry, normalizeCurvePathGeometry } from './curves';
 import {
   invalid,
   isRecord,
@@ -43,7 +44,6 @@ import {
   text,
   toIso,
 } from './fields';
-import { normalizePathGeometry } from './path';
 import { normalizeHoles, normalizePoints } from './points';
 import { normalizePortals, parsePortals } from './portals';
 import {
@@ -56,7 +56,11 @@ import {
   type GeometryContext,
   type SceneParseOptions,
 } from './snap';
-import { assertUniqueLinkedPcTokens, normalizeManualVitals } from './tokens';
+import {
+  assertUniqueLinkedPcTokens,
+  normalizeInitiative,
+  normalizeManualVitals,
+} from './tokens';
 
 export { ScenePayloadError, isRecord, text } from './fields';
 export type { SceneParseOptions } from './snap';
@@ -76,6 +80,7 @@ const GEOMETRY_KINDS: ReadonlySet<string> = new Set([
   'polygon',
   'polyline',
   'path',
+  'arc',
 ]);
 
 const TOKEN_KINDS: ReadonlySet<string> = new Set(['pc', 'npc', 'enemy']);
@@ -220,8 +225,11 @@ function normalizeGeometry(
     if (cy - ry < 0 || cy + ry > grid.rows) invalid('ellipse exceeds grid');
     return { kind: 'ellipse', cx, cy, rx, ry };
   }
+  if (value.kind === 'arc') {
+    return normalizeArcGeometry(value, grid);
+  }
   if (value.kind === 'path') {
-    return normalizePathGeometry(value, grid, ctx);
+    return normalizeCurvePathGeometry(value, grid);
   }
   const points = normalizePoints(
     value.points,
@@ -436,75 +444,12 @@ function normalizeToken(
 }
 
 /**
- * Инициатива сцены. При чтении с диска `tokenIds` — полный набор токенов,
- * поэтому строка без токена делает сцену невалидной; в патче `tokenIds:null`
- * проверяет только форму, а состав сверяет финальный разбор сцены.
- */
-function normalizeInitiative(
-  value: unknown,
-  tokenIds: ReadonlySet<string> | null,
-): SceneInitiative {
-  if (!isRecord(value)) invalid('scene.initiative must be an object');
-  if (typeof value.enabled !== 'boolean') {
-    invalid('initiative.enabled must be a boolean');
-  }
-  if (
-    typeof value.round !== 'number' ||
-    !Number.isInteger(value.round) ||
-    value.round < 1 ||
-    value.round > 999
-  ) {
-    invalid('initiative.round must be an integer 1…999');
-  }
-  if (!Array.isArray(value.entries)) {
-    invalid('initiative.entries must be an array');
-  }
-  if (value.entries.length > SCENE_LIMITS.tokensPerScene) {
-    invalid('initiative.entries is too long');
-  }
-  const seen = new Set<string>();
-  const entries: SceneInitiativeEntry[] = value.entries.map((raw) => {
-    if (!isRecord(raw)) invalid('initiative entry must be an object');
-    if (!isSceneTokenId(raw.tokenId)) invalid('initiative tokenId is invalid');
-    if (tokenIds !== null && !tokenIds.has(raw.tokenId)) {
-      invalid('initiative entry references an unknown token');
-    }
-    if (seen.has(raw.tokenId)) invalid('duplicate initiative token');
-    seen.add(raw.tokenId);
-    if (
-      typeof raw.value !== 'number' ||
-      !Number.isInteger(raw.value) ||
-      raw.value < -999 ||
-      raw.value > 999
-    ) {
-      invalid('initiative.value must be an integer -999…999');
-    }
-    return { tokenId: raw.tokenId, value: raw.value };
-  });
-  const turnTokenId =
-    value.turnTokenId === null || value.turnTokenId === undefined
-      ? null
-      : value.turnTokenId;
-  if (turnTokenId !== null) {
-    if (!isSceneTokenId(turnTokenId))
-      invalid('initiative.turnTokenId is invalid');
-    if (!seen.has(turnTokenId)) {
-      invalid('initiative.turnTokenId must be in entries');
-    }
-  }
-  return {
-    enabled: value.enabled,
-    round: value.round,
-    turnTokenId,
-    entries,
-  };
-}
-
-/**
- * Строгий разбор одной сцены. Всё, что не прошло проверку, бросает
- * `ScenePayloadError`: для файла это значит «не сцена» (карантин), для тела
- * запроса — `400 invalid_payload`. `options.legacy` пропускает неизменённые
- * значения текущей записи, `options.lenientGeometry` — только чтение с диска.
+ * Строгий разбор одной сцены. Принимает только текущую схему v7: v6/v5 и
+ * прочие версии — ошибка версии (их читает лениво `normalizeSceneRecord`).
+ * Всё, что не прошло проверку, бросает `ScenePayloadError`: для файла это
+ * «не сцена» (карантин), для тела запроса — `400 invalid_payload`.
+ * `options.legacy` пропускает неизменённые значения текущей записи,
+ * `options.lenientGeometry` — только чтение с диска.
  */
 export function parseSceneValue(
   value: unknown,
@@ -537,23 +482,15 @@ export function parseSceneValue(
   }
   const primitiveIds = new Set<string>();
   const primitives: ScenePrimitive[] = [];
-  let totalPoints = 0;
   for (const raw of value.primitives) {
     const primitive = normalizePrimitive(raw, grid, ctx);
     if (primitiveIds.has(primitive.id)) invalid('duplicate primitive id');
     primitiveIds.add(primitive.id);
-    if (primitive.kind !== 'label') {
-      totalPoints += 'points' in primitive ? primitive.points.length : 4;
-      if (primitive.kind === 'polygon' && primitive.holes) {
-        totalPoints += primitive.holes.reduce(
-          (sum, ring) => sum + ring.length,
-          0,
-        );
-      }
-    }
     primitives.push(primitive);
   }
-  if (totalPoints > SCENE_LIMITS.totalPointsPerScene) {
+  // Бюджет точек — общий helper: им же считают `scenePointCount` и
+  // data:upgrade, поэтому сервер и клиент не расходятся в оценке.
+  if (countScenePoints(primitives) > SCENE_LIMITS.totalPointsPerScene) {
     invalid(`scene.points is longer than ${SCENE_LIMITS.totalPointsPerScene}`);
   }
 
@@ -601,7 +538,7 @@ export function parseSceneValue(
     invalid('scene chapterId and locationId are mutually exclusive');
   }
   if (value.folder !== undefined) {
-    invalid('folder is not supported in scene v6');
+    invalid('folder is not supported in scene v7');
   }
   const portals = normalizePortals(value.portals, grid, value.id);
   if (portals !== undefined && portals.length > 0 && locationId === undefined) {
@@ -633,19 +570,88 @@ export function parseSceneValue(
 }
 
 /**
- * Мягко поднять сцену v5 до v6: поля v5 валидны в v6, новых полей у старых
- * сцен нет, поэтому достаточно подменить версию и разобрать запись с той же
- * терпимостью к legacy-геометрии, что и чтение с диска. Не-v5 (включая v6)
- * возвращает `null`: это не апгрейд, а обычный разбор.
+ * v6-путь (`points` + `closed`) → v7-контур из C-сегментов Catmull-Rom 1/6:
+ * форма сохраняется до коэффициента, поэтому сэмплы v6 и v7 совпадают.
+ * Открытый путь из n опорных точек даёт n−1 сегментов, замкнутый — n
+ * (последний возвращается в `start`); `width` открытого сохраняется,
+ * `fillRule` — `evenodd`. `null` — форма не v6: `contours`/`fillRule`,
+ * `width` у замкнутого, неверное число точек или нечисловые координаты.
  */
-export function upgradeSceneV5(
+function convertV6Path(primitive: Record<string, unknown>): unknown | null {
+  if ('contours' in primitive || 'fillRule' in primitive) return null;
+  const { points, closed, ...rest } = primitive;
+  if (typeof closed !== 'boolean' || !Array.isArray(points)) return null;
+  const minPoints = closed
+    ? SCENE_LIMITS.minPointsPerClosedPrimitive
+    : SCENE_LIMITS.minPointsPerPrimitive;
+  if (
+    points.length < minPoints ||
+    points.length > SCENE_LIMITS.pointsPerPrimitive
+  ) {
+    return null;
+  }
+  if (closed && primitive.width !== undefined) return null;
+  const anchorsAreFinite = points.every(
+    (point) =>
+      isRecord(point) &&
+      typeof point.x === 'number' &&
+      Number.isFinite(point.x) &&
+      typeof point.y === 'number' &&
+      Number.isFinite(point.y),
+  );
+  if (!anchorsAreFinite) return null;
+  const anchors = points as ScenePoint[];
+  const start = anchors[0];
+  const beziers = catmullRomBeziers(anchors, closed);
+  return {
+    ...rest,
+    kind: 'path',
+    fillRule: 'evenodd',
+    contours: [
+      {
+        closed,
+        start: { x: start.x, y: start.y },
+        segments: beziers.map(({ c1, c2, end }) => ({
+          type: 'C',
+          c1x: c1.x,
+          c1y: c1.y,
+          c2x: c2.x,
+          c2y: c2.y,
+          x: end.x,
+          y: end.y,
+        })),
+      },
+    ],
+  };
+}
+
+/**
+ * Мягко поднять сцену v6 до v7: v6-путь конвертируется в контур C-сегментов,
+ * остальные примитивы и поля сцены (порталы, токены, инициатива, группа,
+ * родитель, `rev`, даты) сохраняются; запись разбирается с той же
+ * терпимостью к legacy-геометрии 0.5, что и чтение с диска. Не-v6, v7-форма
+ * пути в v6-записи, `arc` и битое содержимое дают `null` (без исключений).
+ */
+export function upgradeSceneV6(
   value: unknown,
   memberIds: ReadonlySet<string> = new Set(),
 ): SceneRecord | null {
-  if (!isRecord(value) || value.v !== 5) return null;
+  if (!isRecord(value) || value.v !== 6) return null;
+  if (!Array.isArray(value.primitives)) return null;
+  const primitives: unknown[] = [];
+  for (const raw of value.primitives) {
+    if (isRecord(raw) && raw.kind === 'path') {
+      const converted = convertV6Path(raw);
+      if (converted === null) return null;
+      primitives.push(converted);
+      continue;
+    }
+    if (isRecord(raw) && raw.kind === 'arc') return null;
+    primitives.push(raw);
+  }
   try {
     return parseSceneValue(
-      { ...value, v: SCENE_SCHEMA_VERSION },
+      { ...value, v: SCENE_SCHEMA_VERSION, primitives },
       memberIds,
       false,
       { lenientGeometry: true },
@@ -657,15 +663,31 @@ export function upgradeSceneV5(
 }
 
 /**
- * Сцена с диска или `null`; битый файл сцены не роняет список. Принимает
- * текущую v6 и мягко поднимает v5 (старые файлы и portable-бэкапы).
+ * Мягко поднять сцену v5 до v7 цепочкой v5→v6→v7: поля v5 валидны в v6,
+ * поэтому запись получает версию v6 и ту же конвертацию, что и ленивое
+ * чтение v6 (включая v6-путь в синтетической записи). Не-v5 → `null`.
+ */
+export function upgradeSceneV5(
+  value: unknown,
+  memberIds: ReadonlySet<string> = new Set(),
+): SceneRecord | null {
+  if (!isRecord(value) || value.v !== 5) return null;
+  return upgradeSceneV6({ ...value, v: 6 }, memberIds);
+}
+
+/**
+ * Сцена с диска или `null`; битый файл не роняет список. v7 читается строго
+ * по структуре, но мягко по legacy-геометрии 0.5; v6 поднимается лениво
+ * (`upgradeSceneV6`), v5 — цепочкой v5→v6→v7. v1–v4 и более новые версии
+ * дают `null`: старые мигрирует data:upgrade, новые эта сборка не читает.
  */
 export function normalizeSceneRecord(
   value: unknown,
   memberIds: ReadonlySet<string> = new Set(),
 ): SceneRecord | null {
-  if (isRecord(value) && value.v === 5) {
-    return upgradeSceneV5(value, memberIds);
+  if (isRecord(value)) {
+    if (value.v === 6) return upgradeSceneV6(value, memberIds);
+    if (value.v === 5) return upgradeSceneV5(value, memberIds);
   }
   try {
     return parseSceneValue(value, memberIds, false, { lenientGeometry: true });
@@ -681,8 +703,8 @@ export function parseScenePatch(
   options: SceneParseOptions = {},
 ): ScenePatch {
   const ctx = geometryContext({ legacy: options.legacy });
-  // PATCH работает в схеме v6: тело без `v` — норма, но явная старая версия
-  // не должна молча притворяться текущей.
+  // PATCH работает в схеме v7: тело без `v` — норма, но явная другая версия
+  // (в том числе v6) не должна молча притворяться текущей.
   if (input.v !== undefined && input.v !== SCENE_SCHEMA_VERSION) {
     invalid('scene version is not supported');
   }

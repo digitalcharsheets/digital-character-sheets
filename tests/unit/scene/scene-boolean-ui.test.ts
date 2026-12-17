@@ -16,21 +16,14 @@ import {
   isEmptyBooleanResult,
 } from '@/components/scene/properties/boolean-preview';
 import { ScenePropertiesPanel } from '@/components/scene/properties/properties-panel';
-import {
-  canBoolean as canBooleanOp,
-  makeEllipse,
-  makePolyline,
-  makeRect,
-  primitiveIdsOf,
-  type SceneRecord,
-  type SceneSelection,
-  type SceneShapePrimitive,
-} from '@/lib/scene';
+import { makeEllipse, makePolyline } from '@/lib/scene';
 
+import { rect } from '@tests/support/curve-ops-shapes';
 import {
   TEST_SCENE_GRID as GRID,
   makeTestScene,
 } from '@tests/support/scene-fixtures';
+import { panelProps, selection } from '@tests/support/scene-properties-props';
 
 /**
  * ─── LANDMARK: BOOLEAN UI ─────────────────────────────────────────────────
@@ -51,16 +44,6 @@ vi.mock('@/context/language-context', () => ({
 
 afterEach(cleanup);
 
-function rect(
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  role: 'floor' | 'wall' | 'water' = 'floor',
-): SceneShapePrimitive {
-  return makeRect(GRID, { x, y }, { x: x + w, y: y + h }, role)!;
-}
-
 // Квадрат 5…15, круг 6…14 строго внутри него и чужой прямоугольник 1…4.
 const square = rect(5, 1, 10, 10, 'floor');
 const circle = makeEllipse(GRID, { x: 6, y: 2 }, { x: 14, y: 10 }, 'water')!;
@@ -71,37 +54,6 @@ const reorderedScene = makeTestScene({
   id: 'sc_BBBBBBBBBB',
   primitives: [circle, square, extra],
 });
-
-function selection(...ids: string[]): SceneSelection {
-  return { kind: 'primitive', ids };
-}
-
-function panelProps({
-  targetScene = scene,
-  value,
-  readOnly = false,
-  onBoolean = vi.fn(),
-}: {
-  targetScene?: SceneRecord;
-  value: SceneSelection;
-  readOnly?: boolean;
-  onBoolean?: (kind: 'merge' | 'subtract', baseId?: string) => void;
-}) {
-  return {
-    scene: targetScene,
-    partyId: 'p_TEST',
-    selection: value,
-    readOnly,
-    roster: [],
-    onSceneChange: vi.fn(),
-    onDeleteSelection: vi.fn(),
-    onBoolean,
-    canBoolean: canBooleanOp(targetScene, primitiveIdsOf(value)),
-    onDuplicate: vi.fn(),
-    onApplyRole: vi.fn(),
-    onMoveLayer: vi.fn(),
-  };
-}
 
 describe('BooleanPreview', () => {
   it('рисует результат через SceneSvg и не показывает selection', () => {
@@ -172,7 +124,11 @@ describe('ScenePropertiesPanel: булевы операции с явной ба
     render(
       createElement(
         ScenePropertiesPanel,
-        panelProps({ value: selection(square.id, circle.id), onBoolean }),
+        panelProps({
+          targetScene: scene,
+          value: selection(square.id, circle.id),
+          onBoolean,
+        }),
       ),
     );
 
@@ -211,7 +167,11 @@ describe('ScenePropertiesPanel: булевы операции с явной ба
     render(
       createElement(
         ScenePropertiesPanel,
-        panelProps({ value: selection(square.id, circle.id), onBoolean }),
+        panelProps({
+          targetScene: scene,
+          value: selection(square.id, circle.id),
+          onBoolean,
+        }),
       ),
     );
     const options = screen.getAllByTestId('boolean-base-option');
@@ -255,7 +215,10 @@ describe('ScenePropertiesPanel: булевы операции с явной ба
     const { rerender } = render(
       createElement(
         ScenePropertiesPanel,
-        panelProps({ value: selection(square.id, circle.id) }),
+        panelProps({
+          targetScene: scene,
+          value: selection(square.id, circle.id),
+        }),
       ),
     );
     // Выбираем круг базой (не дефолт).
@@ -269,7 +232,10 @@ describe('ScenePropertiesPanel: булевы операции с явной ба
     rerender(
       createElement(
         ScenePropertiesPanel,
-        panelProps({ value: selection(square.id, circle.id, extra.id) }),
+        panelProps({
+          targetScene: scene,
+          value: selection(square.id, circle.id, extra.id),
+        }),
       ),
     );
     let options = screen.getAllByTestId('boolean-base-option');
@@ -306,7 +272,11 @@ describe('ScenePropertiesPanel: булевы операции с явной ба
     render(
       createElement(
         ScenePropertiesPanel,
-        panelProps({ value: selection(square.id, circle.id), readOnly: true }),
+        panelProps({
+          targetScene: scene,
+          value: selection(square.id, circle.id),
+          readOnly: true,
+        }),
       ),
     );
     for (const option of screen.getAllByTestId('boolean-base-option')) {

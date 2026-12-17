@@ -467,6 +467,84 @@ export function arcsShareEllipse(a: CurveArc, b: CurveArc): boolean {
   return sameEllipse(canonicalizeArc(a), canonicalizeArc(b), CURVE_EPS.point);
 }
 
+/**
+ * Переводит SVG-описание дуги (`A` из path/arc-сегмента: конец, радиусы,
+ * поворот осей в градусах, флаги largeArc/sweep) в центр-параметрическую дугу
+ * нашего ядра. Алгоритм SVG F.6.5/F.6.6: при слишком малых радиусах они
+ * масштабируются вверх, как в SVG. `null` — вырожденный случай (совпавшие
+ * концы или нулевые радиусы): дуга как сегмент не определена.
+ *
+ * Положительный sweep в SVG (`true`) — возрастание угла, то есть по часовой
+ * стрелке на экране; это совпадает с положительным `sweep` нашего `CurveArc`.
+ */
+export function svgArcCenter(
+  start: ScenePoint,
+  rxInput: number,
+  ryInput: number,
+  rotationDeg: number,
+  largeArc: boolean,
+  sweep: boolean,
+  end: ScenePoint,
+): CurveArc | null {
+  if (
+    ![start.x, start.y, end.x, end.y, rxInput, ryInput, rotationDeg].every(
+      (value) => Number.isFinite(value),
+    )
+  ) {
+    return null;
+  }
+  if (Math.hypot(end.x - start.x, end.y - start.y) <= CURVE_EPS.length) {
+    return null;
+  }
+  let rx = Math.abs(rxInput);
+  let ry = Math.abs(ryInput);
+  if (rx <= CURVE_EPS.length || ry <= CURVE_EPS.length) return null;
+  const phi = (rotationDeg * Math.PI) / 180;
+  const cosPhi = Math.cos(phi);
+  const sinPhi = Math.sin(phi);
+  const dx = (start.x - end.x) / 2;
+  const dy = (start.y - end.y) / 2;
+  const x1p = cosPhi * dx + sinPhi * dy;
+  const y1p = -sinPhi * dx + cosPhi * dy;
+  const lambda = (x1p * x1p) / (rx * rx) + (y1p * y1p) / (ry * ry);
+  if (lambda > 1) {
+    const scale = Math.sqrt(lambda);
+    rx *= scale;
+    ry *= scale;
+  }
+  const rx2 = rx * rx;
+  const ry2 = ry * ry;
+  const num = rx2 * ry2 - rx2 * y1p * y1p - ry2 * x1p * x1p;
+  const den = rx2 * y1p * y1p + ry2 * x1p * x1p;
+  const coef =
+    den <= 0
+      ? 0
+      : (largeArc === sweep ? -1 : 1) * Math.sqrt(Math.max(0, num / den));
+  const cxp = (coef * rx * y1p) / ry;
+  const cyp = (-coef * ry * x1p) / rx;
+  const cx = cosPhi * cxp - sinPhi * cyp + (start.x + end.x) / 2;
+  const cy = sinPhi * cxp + cosPhi * cyp + (start.y + end.y) / 2;
+  const ux = (x1p - cxp) / rx;
+  const uy = (y1p - cyp) / ry;
+  const vx = (-x1p - cxp) / rx;
+  const vy = (-y1p - cyp) / ry;
+  const theta1 = Math.atan2(uy, ux);
+  let delta = Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy);
+  if (!sweep && delta > 0) delta -= Math.PI * 2;
+  else if (sweep && delta < 0) delta += Math.PI * 2;
+  if (Math.abs(delta) <= CURVE_EPS.angle) return null;
+  return {
+    kind: 'A',
+    cx,
+    cy,
+    rx,
+    ry,
+    rotation: phi,
+    start: theta1,
+    end: theta1 + delta,
+  };
+}
+
 // ─── Границы ────────────────────────────────────────────────────────────────
 
 export function segmentBounds(seg: CurveSegment): CurveBounds {

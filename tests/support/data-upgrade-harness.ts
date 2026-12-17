@@ -14,6 +14,7 @@ import {
   makeChapter,
   makeLocation,
   makePartyV4,
+  makeSceneV7,
   PARTY_ID,
   PARTY_SCENE_ID,
   partyPath,
@@ -71,13 +72,13 @@ export interface SceneMigrationHarness extends UpgradeTestHarness {
   chapterForDungeon(): string;
 }
 
-/** Локация «Зал» в целевом столе v4: база для сцен v4–v6 и порталов. */
+/** Локация «Зал» в целевом столе v4: база для сцен v4–v7 и порталов. */
 export const LOCATED_SCENE_LOCATION_ID = 'loc_0000000001';
 
 /**
  * Целевой стол v4 с главой и локацией 48×32, в которой стоят `sceneIds` (по
  * умолчанию две сцены миграционного харнесса 24×16). Сцены в локацию кладёт
- * сам тест; холст и расстановка валидны для v6-no-op и шагов 4/5→6.
+ * сам тест; холст и расстановка валидны для v7-no-op и шагов 4/5/6→7.
  */
 export function seedLocatedSceneParty(
   seedParty: UpgradeTestHarness['seedParty'],
@@ -102,6 +103,45 @@ export function seedLocatedSceneParty(
       activeSceneId: sceneIds[0],
     }),
   );
+}
+
+/**
+ * Пара валидных v7-сцен в локации: источник с порталом на цель и цель без
+ * портала. Обе сцены v7 и стоят в локации `loc_0000000001`; портал источника
+ * проходит кросс-файловую проверку. Id можно переопределить, если тесту нужен
+ * другой набор сцен.
+ */
+export function seedLocatedV7Pair(
+  harness: Pick<UpgradeTestHarness, 'seedParty' | 'seedScene'>,
+  sourceId: string = PARTY_SCENE_ID,
+  targetId: string = SECOND_SCENE_ID,
+): { sourceFile: string; targetFile: string } {
+  seedLocatedSceneParty(harness.seedParty, [sourceId, targetId]);
+  const targetFile = harness.seedScene(
+    makeSceneV7({
+      id: targetId,
+      locationId: LOCATED_SCENE_LOCATION_ID,
+      portals: undefined,
+    }),
+    targetId,
+  );
+  const sourceFile = harness.seedScene(
+    makeSceneV7({
+      id: sourceId,
+      locationId: LOCATED_SCENE_LOCATION_ID,
+      portals: [
+        {
+          id: 'po_0000000001',
+          targetSceneId: targetId,
+          x: 2,
+          y: 2,
+          label: 'Выход',
+        },
+      ],
+    }),
+    sourceId,
+  );
+  return { sourceFile, targetFile };
 }
 
 /** Сцены миграционных тестов: в каждом тесте уже есть целевой стол v4 с главой. */
@@ -148,7 +188,7 @@ export function expectSceneMigrationDryRun(
   root: string,
   sceneId: string,
   fromVersion: number,
-  toVersion = 6,
+  toVersion = 7,
 ): UpgradeJsonRun {
   const before = snapshotTree(root);
   const dry = runUpgradeJson(args);

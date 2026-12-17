@@ -1,4 +1,9 @@
-import type { ScenePrimitiveRole, SceneShapePrimitive } from './model';
+import type {
+  SceneArcPrimitive,
+  ScenePathPrimitive,
+  ScenePrimitiveRole,
+  SceneShapePrimitive,
+} from './model';
 import { SCENE_CELL_PX, SCENE_PALETTE } from './palette';
 
 /**
@@ -14,9 +19,14 @@ import { SCENE_CELL_PX, SCENE_PALETTE } from './palette';
  *    не пола;
  *  - `dashSpacing` действует только при `dash: true`, иначе у роли свой шаг.
  *
- * Замкнутая кривая (`path`, `closed: true`) красится как полигон: заливка
- * ролью и обводка по правилам роли; открытая — как полилиния: только
- * обводка толщиной `width` (по умолчанию 0.24).
+ * Кривые v7 (`arc` и `path`): замкнутые контуры заливаются ролью (кроме
+ * `wall`/`door`, которые всегда только обводятся); открытые контуры — линии
+ * с обводкой. У `path` контуры бывают смешанными: замкнутые дают
+ * заливку/дырки, открытые — линии, поэтому для них есть `pathSurfaceLayers`
+ * (замкнутый и открытый слой отдельно), а `surfaceStyle` возвращает сводный
+ * стиль. `width` у `arc`/`path` задаёт толщину обводки (по умолчанию 0.24);
+ * у замкнутого не-wall/door контура без `dash` обводки нет, и `width` на
+ * картинку не влияет. У старых фигур правила прежние, включая тонкую дверь.
  *
  * Экструдированные `wall`-полилинии и открытые `wall`-кривые диорамы
  * рисуются отдельными гранями и остаются сплошными: выразить пунктир на
@@ -70,18 +80,165 @@ export interface SurfaceStyle {
 }
 
 /**
+ * Слои v7-`path` для рендера: у смешанного не-wall/door пути замкнутые и
+ * открытые контуры рисуются отдельно (иначе SVG залил бы открытые линии
+ * мнимой хордой). `whole` — один стиль на весь путь: wall/door или путь,
+ * у которого контуры только одного вида.
+ */
+export interface PathSurfaceLayers {
+  whole: SurfaceStyle | null;
+  closed: SurfaceStyle | null;
+  open: SurfaceStyle | null;
+}
+
+function isStrokeOnlyRole(role: ScenePrimitiveRole): boolean {
+  return role === 'wall' || role === 'door';
+}
+
+/** Толщина обводки `arc`/`path` в пикселях viewBox: `width` или 0.24 клетки. */
+function curveStrokeWidth(primitive: { width?: number }): number {
+  return round(CELL * (primitive.width ?? DEFAULT_STROKE_CELLS));
+}
+
+/** Пунктир по роли и флагу `dash`: шаг считается от толщины обводки. */
+function dashArrayFor(
+  primitive: { role: ScenePrimitiveRole; dash?: boolean; dashSpacing?: number },
+  strokeWidth: number,
+): string | undefined {
+  if (primitive.dash === true) {
+    const segment = round(
+      strokeWidth * (primitive.dashSpacing ?? DEFAULT_DASH_SPACING),
+    );
+    return `${segment} ${segment}`;
+  }
+  if (ROLE_DASHED.has(primitive.role)) {
+    return `${round(CELL * ROLE_DASH_STROKE)} ${round(CELL * ROLE_DASH_GAP)}`;
+  }
+  return undefined;
+}
+
+function withStroke(
+  base: SurfaceStyle,
+  stroke: string,
+  strokeWidth: number,
+  dashArray: string | undefined,
+): SurfaceStyle {
+  return {
+    ...base,
+    stroke,
+    strokeWidth,
+    ...(dashArray === undefined ? {} : { dashArray }),
+  };
+}
+
+/** Стиль открытой дуги и `arc`-примитива: линия ролью. */
+function arcStyle(primitive: SceneArcPrimitive): SurfaceStyle {
+  const { role } = primitive;
+  const strokeOnly = isStrokeOnlyRole(role);
+  const strokeWidth = curveStrokeWidth(
+    primitive.closed ? {} : { width: primitive.width },
+  );
+  const dashArray = dashArrayFor(primitive, strokeWidth);
+  if (!primitive.closed || strokeOnly) {
+    return withStroke(
+      { fill: 'none' },
+      STROKE_BY_ROLE[role],
+      strokeWidth,
+      dashArray,
+    );
+  }
+  // Замкнутая заливка: обводка только при пунктире (роль или флаг).
+  if (dashArray === undefined) return { fill: FILL_BY_ROLE[role] };
+  return withStroke(
+    { fill: FILL_BY_ROLE[role] },
+    STROKE_BY_ROLE[role],
+    strokeWidth,
+    dashArray,
+  );
+}
+
+function pathClosedStyle(primitive: ScenePathPrimitive): SurfaceStyle {
+  const { role } = primitive;
+  const strokeWidth = curveStrokeWidth(primitive);
+  const dashArray = dashArrayFor(primitive, strokeWidth);
+  if (isStrokeOnlyRole(role)) {
+    return withStroke(
+      { fill: 'none' },
+      STROKE_BY_ROLE[role],
+      strokeWidth,
+      dashArray,
+    );
+  }
+  const base: SurfaceStyle = { fill: FILL_BY_ROLE[role] };
+  if (dashArray === undefined) return base;
+  return withStroke(base, STROKE_BY_ROLE[role], strokeWidth, dashArray);
+}
+
+function pathOpenStyle(primitive: ScenePathPrimitive): SurfaceStyle {
+  const strokeWidth = curveStrokeWidth(primitive);
+  return withStroke(
+    { fill: 'none' },
+    STROKE_BY_ROLE[primitive.role],
+    strokeWidth,
+    dashArrayFor(primitive, strokeWidth),
+  );
+}
+
+/**
+ * Слои v7-`path`: `wall`/`door` — один stroke-only слой на все контуры;
+ * у остальных ролей замкнутые и открытые контуры разделяются, чтобы
+ * заливка не задевала открытые линии.
+ */
+export function pathSurfaceLayers(
+  primitive: ScenePathPrimitive,
+): PathSurfaceLayers {
+  if (isStrokeOnlyRole(primitive.role)) {
+    return { whole: pathClosedStyle(primitive), closed: null, open: null };
+  }
+  const hasClosed = primitive.contours.some((contour) => contour.closed);
+  const hasOpen = primitive.contours.some((contour) => !contour.closed);
+  if (hasClosed && hasOpen) {
+    return {
+      whole: null,
+      closed: pathClosedStyle(primitive),
+      open: pathOpenStyle(primitive),
+    };
+  }
+  // Чисто замкнутый — заливка; чисто открытый и вырожденный пустой — линия.
+  return {
+    whole: hasClosed ? pathClosedStyle(primitive) : pathOpenStyle(primitive),
+    closed: null,
+    open: null,
+  };
+}
+
+/**
  * Готовый стиль фигуры: цвета и толщина в пикселях viewBox, пунктир — строка
  * для `stroke-dasharray`. Рендереры только раскладывают его по атрибутам.
+ * Для смешанного `path` это сводный стиль (заливка + обводка); чтобы
+ * отрисовать слои раздельно, нужен `pathSurfaceLayers`.
  */
 export function surfaceStyle(primitive: SceneShapePrimitive): SurfaceStyle {
+  if (primitive.kind === 'arc') return arcStyle(primitive);
+  if (primitive.kind === 'path') {
+    const layers = pathSurfaceLayers(primitive);
+    if (layers.whole) return layers.whole;
+    const closed = layers.closed ?? { fill: 'none' };
+    const open = layers.open ?? { fill: 'none' };
+    return {
+      fill: closed.fill,
+      ...(open.stroke === undefined
+        ? {}
+        : { stroke: open.stroke, strokeWidth: open.strokeWidth }),
+      ...(open.dashArray === undefined ? {} : { dashArray: open.dashArray }),
+    };
+  }
   const { role } = primitive;
-  // Открытая линия: полилиния или незамкнутая кривая. Замкнутая кривая —
-  // заливка, как полигон.
-  const isLine =
-    primitive.kind === 'polyline' ||
-    (primitive.kind === 'path' && !primitive.closed);
+  // Открытая линия старого вида: только полилиния. Замкнутые фигуры —
+  // заливка, контурные роли (wall/door) — обводка.
+  const isLine = primitive.kind === 'polyline';
   // Стена и дверь — контурные роли: заливки нет, обводка нужна всегда.
-  const strokeOnly = role === 'wall' || role === 'door';
+  const strokeOnly = isStrokeOnlyRole(role);
   const roleDashed = ROLE_DASHED.has(role);
   const customDash = primitive.dash === true;
   const dashed = roleDashed || customDash;
@@ -89,10 +246,7 @@ export function surfaceStyle(primitive: SceneShapePrimitive): SurfaceStyle {
   // Сплошная заливка без обводки: ни контур, ни пунктир не нужны.
   if (!isLine && !strokeOnly && !dashed) return { fill };
 
-  const lineWidth =
-    primitive.kind === 'polyline' || primitive.kind === 'path'
-      ? primitive.width
-      : undefined;
+  const lineWidth = primitive.kind === 'polyline' ? primitive.width : undefined;
   const strokeWidth = round(
     CELL *
       (isLine

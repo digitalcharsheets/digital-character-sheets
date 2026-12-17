@@ -1,21 +1,40 @@
-import type { ScenePoint, ScenePrimitive } from '../../model';
-import { catmullRomBeziers } from '../../path-geometry';
+import type {
+  SceneArcPrimitive,
+  ScenePathContour,
+  ScenePoint,
+  ScenePrimitive,
+} from '../../model';
 import {
+  arcPointAtAngle,
+  segmentEnd,
+  segmentStart,
+  svgArcCenter,
+  type CurveArc,
   type CurveContour,
   type CurveRegion,
   type CurveSegment,
 } from './segments';
+import { CURVE_EPS } from './tolerances';
 
 /**
  * ─── LANDMARK: CURVE ADAPTERS ─────────────────────────────────────────────
  * Перевод примитивов сцены в мировые сегменты ядра. Ядро не знает о ролях,
  * стилях и группах: адаптер отдаёт только геометрию в координатах клеток.
  * Замкнутые фигуры дают замкнутые контуры (evenodd-заливка), открытые —
- * открытые (стены/линии). `arc` и `path` v7 добавятся сюда вместе с моделью.
+ * открытые (стены/линии).
  *
- * Catmull-Rom для старого `path` берётся из `path-geometry.ts` (натяжение
- * 1/6): v6-кривая обязана сохранить форму при переходе на ядро, поэтому
- * формула живёт в одном месте, а не копируется в двух.
+ * `path` v7 переносится один в один: старт + сегменты L/C/A; `A` строится
+ * через `svgArcCenter` (SVG F.6.5/F.6.6), поэтому дуга остаётся дугой на том
+ * же эллипсе. Замкнутый контур получает замыкающую прямую, если последний
+ * сегмент не пришёл в старт: ядро работает с кольцами, а SVG-`Z` — лишь
+ * сокращение. Открытые контуры ядру тоже видны (`toCurveContours`), но
+ * регионом не являются (`toCurveRegion`).
+ *
+ * `arc`-примитив: открытая дуга — один `A`; замкнутая — `A` и хорда `L`
+ * от конца дуги к началу (область «дуга + хорда»).
+ *
+ * Catmull-Rom старого v6-`path` живёт в `path-geometry.ts` (`catmullRomBeziers`)
+ * для миграции `upgradeSceneV6`; адаптер v6-форму не читает.
  */
 
 function line(a: ScenePoint, b: ScenePoint): CurveSegment {
@@ -33,20 +52,6 @@ function ringSegments(
     segments.push(line(points[index], points[(index + 1) % count]));
   }
   return segments;
-}
-
-/** Старый `path` v6: один контур из кубик Catmull-Rom (см. path-geometry). */
-function catmullRomSegments(
-  points: readonly ScenePoint[],
-  closed: boolean,
-): CurveSegment[] {
-  return catmullRomBeziers(points, closed).map((segment) => ({
-    kind: 'C',
-    p0: { ...segment.start },
-    c1: { ...segment.c1 },
-    c2: { ...segment.c2 },
-    p3: { ...segment.end },
-  }));
 }
 
 function ellipseContour(
@@ -75,10 +80,108 @@ function ellipseContour(
   };
 }
 
+/** Дуга `arc`-примитива в мировых сегментах: `A` и, у замкнутой, хорда. */
+function arcPrimitiveContour(primitive: SceneArcPrimitive): CurveContour {
+  const { cx, cy, rx, ry } = primitive;
+  if (
+    ![cx, cy, rx, ry, primitive.start, primitive.end].every(Number.isFinite) ||
+    !(rx > 0 && ry > 0)
+  ) {
+    // Валидатор такие дуги не пропускает; для ядра это просто пустая
+    // геометрия, а не исключение посреди рендера или булевой операции.
+    return { closed: primitive.closed, segments: [] };
+  }
+  const arc: CurveArc = {
+    kind: 'A',
+    cx,
+    cy,
+    rx,
+    ry,
+    rotation: 0,
+    start: (primitive.start * Math.PI) / 180,
+    end: (primitive.end * Math.PI) / 180,
+  };
+  const start = arcPointAtAngle(arc, arc.start);
+  const end = arcPointAtAngle(arc, arc.end);
+  const segments: CurveSegment[] = [arc];
+  if (primitive.closed) {
+    // Полный оборот (не хранится валидатором) дал бы нулевую хорду: её
+    // пропускаем, кольцо и так замкнуто дугой.
+    if (Math.hypot(end.x - start.x, end.y - start.y) > CURVE_EPS.point) {
+      segments.push(line(end, start));
+    }
+  }
+  return { closed: primitive.closed, segments };
+}
+
 /**
- * Контуры примитива в мировых сегментах. `arc` и `path` v7 обрабатываются
- * здесь же после расширения модели; для текущей схемы — rect, ellipse,
- * polygon (с дырками), polyline и v6-path.
+ * Контур v7-`path` в мировых сегментах. Текущая точка ведётся по реальным
+ * концам сегментов: у `A` это точка на построенной дуге, поэтому стыки
+ * следующего сегмента сходятся без зазора, даже если сохранённый `x,y`
+ * отличается от тригонометрии на 1e-13.
+ */
+function pathContourToCurve(contour: ScenePathContour): CurveContour {
+  const segments: CurveSegment[] = [];
+  let current: ScenePoint = { x: contour.start.x, y: contour.start.y };
+  for (const segment of contour.segments) {
+    const end: ScenePoint = { x: segment.x, y: segment.y };
+    if (segment.type === 'L') {
+      // Валидатор нулевые L не пропускает; если такой всё же пришёл, ядру
+      // он не нужен — точка просто остаётся на месте.
+      if (Math.hypot(end.x - current.x, end.y - current.y) > CURVE_EPS.point) {
+        segments.push(line(current, end));
+      }
+      current = end;
+      continue;
+    }
+    if (segment.type === 'C') {
+      segments.push({
+        kind: 'C',
+        p0: current,
+        c1: { x: segment.c1x, y: segment.c1y },
+        c2: { x: segment.c2x, y: segment.c2y },
+        p3: end,
+      });
+      current = end;
+      continue;
+    }
+    const arc = svgArcCenter(
+      current,
+      segment.rx,
+      segment.ry,
+      segment.rotation,
+      segment.largeArc,
+      segment.sweep,
+      end,
+    );
+    if (arc) {
+      segments.push(arc);
+      current = segmentEnd(arc);
+      continue;
+    }
+    // Вырожденная `A`: нулевые радиусы в SVG — это прямая, а совпавшие
+    // концы — пропуск сегмента (полный оборот в A-сегменте не хранится).
+    if (Math.hypot(end.x - current.x, end.y - current.y) > CURVE_EPS.point) {
+      segments.push(line(current, end));
+    }
+    current = end;
+  }
+  if (contour.closed && segments.length > 0) {
+    const ringStart = segmentStart(segments[0]);
+    if (
+      Math.hypot(current.x - ringStart.x, current.y - ringStart.y) >
+      CURVE_EPS.point
+    ) {
+      segments.push(line(current, ringStart));
+    }
+  }
+  return { closed: contour.closed, segments };
+}
+
+/**
+ * Контуры примитива в мировых сегментах. `path` v7 отдаёт контур на каждый
+ * свой контур (замкнутые и открытые), `arc` — один контур; старые фигуры —
+ * rect/ellipse/polygon (с дырками)/polyline.
  */
 export function toCurveContours(primitive: ScenePrimitive): CurveContour[] {
   switch (primitive.kind) {
@@ -116,13 +219,10 @@ export function toCurveContours(primitive: ScenePrimitive): CurveContour[] {
       return [
         { closed: false, segments: ringSegments(primitive.points, false) },
       ];
+    case 'arc':
+      return [arcPrimitiveContour(primitive)];
     case 'path':
-      return [
-        {
-          closed: primitive.closed,
-          segments: catmullRomSegments(primitive.points, primitive.closed),
-        },
-      ];
+      return primitive.contours.map(pathContourToCurve);
   }
 }
 
@@ -133,7 +233,8 @@ export function toCurveSegments(primitive: ScenePrimitive): CurveSegment[] {
 
 /**
  * Заливаемый регион примитива: только замкнутые контуры. `null` у метки,
- * полилинии и открытой кривой — они не участвуют в булевых операциях.
+ * полилинии, открытой дуги и `path` без замкнутых контуров — они не
+ * участвуют в булевых операциях.
  */
 export function toCurveRegion(primitive: ScenePrimitive): CurveRegion | null {
   const closed = toCurveContours(primitive).filter(

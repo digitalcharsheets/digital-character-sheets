@@ -11,6 +11,10 @@ import {
 } from '@/lib/scene';
 
 import {
+  expectPrimitiveOnHalfGrid,
+  expectTokenOnHalfGrid,
+} from '@tests/support/scene-fixtures';
+import {
   BRIDGE_PRIMITIVE_IDS as BP,
   BRIDGE_EXPECTED,
   BRIDGE_GRID,
@@ -125,8 +129,6 @@ const byId = (scene: SceneRecord, id: string): ScenePrimitive => {
   return found;
 };
 
-const half = (value: number) => Number.isInteger(value * 2);
-
 /** Все тексты, которые плоская карта рисует: метки, подписи зон и токены. */
 function sceneTexts(scene: SceneRecord): string[] {
   return [
@@ -191,42 +193,12 @@ describe('visual-сиды: сцены проходят строгий разбо
           /^po_[0-9A-HJKMNP-TV-Z]{10}$/,
         );
       }
-      // Все координаты — на шаге 0.5; эллипсы вписаны в рамку с углами на сетке.
-      for (const primitive of shapes(scene)) {
-        if (primitive.kind === 'rect') {
-          expect(
-            [primitive.x, primitive.y, primitive.w, primitive.h].every(half),
-            `${key}: rect ${primitive.id}`,
-          ).toBe(true);
-        } else if (primitive.kind === 'ellipse') {
-          expect(
-            [
-              primitive.cx - primitive.rx,
-              primitive.cx + primitive.rx,
-              primitive.cy - primitive.ry,
-              primitive.cy + primitive.ry,
-            ].every(half),
-            `${key}: ellipse ${primitive.id}`,
-          ).toBe(true);
-        } else {
-          for (const point of [
-            ...primitive.points,
-            ...(primitive.kind === 'polygon'
-              ? (primitive.holes ?? []).flat()
-              : []),
-          ]) {
-            expect(
-              half(point.x) && half(point.y),
-              `${key}: точка ${primitive.id}`,
-            ).toBe(true);
-          }
-        }
+      // Старые фигуры и метки — на шаге 0.5; точные arc/path — в сетке.
+      for (const primitive of scene.primitives) {
+        expectPrimitiveOnHalfGrid(primitive, scene.grid);
       }
       for (const token of scene.tokens) {
-        expect(
-          half(token.x) && half(token.y),
-          `${key}: токен ${token.label}`,
-        ).toBe(true);
+        expectTokenOnHalfGrid(token, scene.grid);
       }
     }
   });

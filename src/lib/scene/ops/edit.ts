@@ -1,7 +1,7 @@
 import { newScenePrimitiveId, newSceneTokenId } from '@/lib/storage/shared';
 
 import { distanceToSegment, pointInPolygon } from '../geometry';
-import { SCENE_LIMITS } from '../limits';
+import { countScenePoints, SCENE_LIMITS } from '../limits';
 import type {
   SceneGrid,
   SceneInitiative,
@@ -17,14 +17,21 @@ import type {
   SceneTokenSize,
 } from '../model';
 import { flatTokenOrder } from '../occlusion';
-import { pathContainsPoint, pathToPolyline } from '../path-geometry';
+import {
+  curvePrimitiveBounds,
+  curvePrimitiveContainsPoint,
+  curvePrimitiveMoveBounds,
+  fitCurvePrimitiveToGrid,
+  translateCurvePrimitive,
+  type PlaneBounds,
+} from './curve-edit';
 import { SCENE_SNAP, snapCell, snapShiftIntoRange } from './grid';
 import { pruneSingletonGroups } from './group-membership';
 import { labelStyle, type LabelStyleOptions } from './label-style';
 
 /**
  * ─── LANDMARK: SCENE EDITING ──────────────────────────────────────────────
- * Чистые операции редактора сцены (схема v6): привязка к половине клетки,
+ * Чистые операции редактора сцены (схема v7): привязка к половине клетки,
  * создание фигур из протяжки, клэмп при уменьшении сетки, неизменяемые
  * мутации, попадание курсора. Модуль без React и DOM, поэтому его проверяет
  * unit-тест, а компонент лишь вызывает функции.
@@ -35,6 +42,7 @@ import { labelStyle, type LabelStyleOptions } from './label-style';
  */
 
 export { SCENE_SNAP, snapCell } from './grid';
+export type { PlaneBounds } from './curve-edit';
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -182,13 +190,6 @@ export function makeToken(
   };
 }
 
-export interface PlaneBounds {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
 function labelBounds(primitive: SceneLabelPrimitive): PlaneBounds {
   const scale = primitive.size ?? 1;
   const width = Math.max(1.2, [...primitive.text].length * 0.22 + 0.4) * scale;
@@ -232,19 +233,25 @@ export function primitiveBounds(primitive: ScenePrimitive): PlaneBounds {
       h: primitive.ry * 2,
     };
   }
-  return pointsBounds(
-    primitive.kind === 'path' ? pathToPolyline(primitive) : primitive.points,
-  );
+  if (primitive.kind === 'arc' || primitive.kind === 'path') {
+    return curvePrimitiveBounds(primitive);
+  }
+  return pointsBounds(primitive.points);
 }
 
 /**
  * Габариты для перемещения и дубликата: у метки ограничиваем только её точку.
  * Текст метки может выходить за карту и у допустимой сцены, а привязка к
  * текстовым габаритам давала сдвиги не по сетке и уводила точку за край.
+ * У `arc`/v7 `path` это шире габаритов отрисовки: учитывается полный эллипс
+ * дуги, который валидация требует держать в сетке (см. `curve-edit.ts`).
  */
 export function primitiveMoveBounds(primitive: ScenePrimitive): PlaneBounds {
   if (primitive.kind === 'label') {
     return { x: primitive.x, y: primitive.y, w: 0, h: 0 };
+  }
+  if (primitive.kind === 'arc' || primitive.kind === 'path') {
+    return curvePrimitiveMoveBounds(primitive);
   }
   return primitiveBounds(primitive);
 }
@@ -267,8 +274,8 @@ export function primitiveContainsPoint(
       point.y <= bounds.y + bounds.h + tolerance
     );
   }
-  if (primitive.kind === 'path') {
-    return pathContainsPoint(primitive, point, tolerance);
+  if (primitive.kind === 'arc' || primitive.kind === 'path') {
+    return curvePrimitiveContainsPoint(primitive, point, tolerance);
   }
   if (primitive.kind === 'rect') {
     const bounds = primitiveBounds(primitive);
@@ -343,6 +350,9 @@ export function translatePrimitive(
   if (primitive.kind === 'ellipse') {
     return { ...primitive, cx: primitive.cx + dx, cy: primitive.cy + dy };
   }
+  if (primitive.kind === 'arc' || primitive.kind === 'path') {
+    return translateCurvePrimitive(primitive, dx, dy);
+  }
   return {
     ...primitive,
     points: primitive.points.map((point) => ({
@@ -394,6 +404,9 @@ export function clampSceneToGrid(scene: SceneRecord): SceneRecord {
           cy: clamp(snapCell(primitive.cy), ry, grid.rows - ry),
         };
       }
+      if (primitive.kind === 'arc' || primitive.kind === 'path') {
+        return fitCurvePrimitiveToGrid(primitive, grid);
+      }
       return {
         ...primitive,
         points: primitive.points.map(clampPoint),
@@ -410,21 +423,13 @@ export function clampSceneToGrid(scene: SceneRecord): SceneRecord {
   };
 }
 
-/** Сумма точек контуров и дырок — тот же счёт, что ведёт сервер. */
+/**
+ * Бюджет точек сцены: тот же расчёт, что у серверной валидации (`limits.ts`),
+ * включая `arc` = 1 и формулу v7 `path` (якоря + 2×A; контрольные `C` не
+ * считаются). Иначе редактор и сервер разошлись бы в оценке лимита 600.
+ */
 export function scenePointCount(scene: SceneRecord): number {
-  let total = 0;
-  for (const primitive of scene.primitives) {
-    if (primitive.kind === 'label') continue;
-    if ('points' in primitive) {
-      total += primitive.points.length;
-      if (primitive.kind === 'polygon' && primitive.holes) {
-        total += primitive.holes.reduce((sum, ring) => sum + ring.length, 0);
-      }
-    } else {
-      total += 4;
-    }
-  }
-  return total;
+  return countScenePoints(scene.primitives);
 }
 
 /** Укладывается ли сцена в серверные лимиты (для статуса и кнопки «Сохранить»). */
@@ -597,8 +602,10 @@ export function addPrimitive(
 }
 
 /**
- * Толщина линии в клетках: 0.1…2, шаг 0.05. Для полилиний и открытых
- * кривых редактора: у замкнутой кривой толщины нет (она заливается ролью).
+ * Толщина линии в клетках: 0.1…2, шаг 0.05. У v7 `path` толщина допустима
+ * для любого контура (замкнутая стена/дверь рисуется обводкой, заливка её
+ * игнорирует), у `arc` — только у открытой дуги: закрытой толщина запрещена
+ * моделью.
  */
 export function updatePolylineWidth(
   scene: SceneRecord,
@@ -612,7 +619,8 @@ export function updatePolylineWidth(
   );
   return updatePrimitiveById(scene, id, (primitive) =>
     primitive.kind === 'polyline' ||
-    (primitive.kind === 'path' && !primitive.closed)
+    primitive.kind === 'path' ||
+    (primitive.kind === 'arc' && !primitive.closed)
       ? { ...primitive, width: clamped }
       : primitive,
   );
@@ -1100,7 +1108,7 @@ export function resizePrimitiveInGrid(
   point: ScenePoint,
 ): SceneRecord {
   const primitive = scene.primitives.find((item) => item.id === id);
-  // Группу масштабируют целиком (пока не реализовано), а кривая/полигон
+  // Группу масштабируют целиком (пока не реализовано), а кривая/дуга/полигон
   // тянутся вершинами; ручки масштаба есть только у одиночных rect/ellipse/label.
   if (!primitive || primitive.groupId !== undefined) return scene;
   if (primitive.kind === 'label') {
@@ -1110,7 +1118,7 @@ export function resizePrimitiveInGrid(
     const nextSize = ((primitive.size ?? 1) * distance) / startDistance;
     return updateLabelSize(scene, id, nextSize);
   }
-  if (['polyline', 'polygon', 'path'].includes(primitive.kind)) {
+  if (['polyline', 'polygon', 'path', 'arc'].includes(primitive.kind)) {
     return scene;
   }
   const target = clampScenePoint(point, scene.grid);

@@ -14,9 +14,11 @@ import { removeDir, useTempDataDir } from '@tests/support';
 import { newSceneParty, scenePath } from '@tests/support/party-scenes';
 
 /**
- * Версии файла сцены в рантайме: читается и пишется только текущая схема.
- * Файлы других версий получают карантин и не открываются; конвертация сцен
- * прежних версий — задача скрипта обновления данных, а не сервера.
+ * Версии файла сцены в рантайме: читается и пишется только текущая схема v7.
+ * Файлы v5 и v6 лениво поднимаются при чтении (v6-`path` переводится в
+ * контуры) и не переписываются; v1–v4 конвертирует только `data:upgrade`,
+ * поэтому они получают карантин. Более новая схема не трогается и не
+ * карантинится.
  *
  * Проверяем через публичный `getPartyScene` с файлом на диске:
  * `normalizeSceneRecord` остаётся внутренней деталью.
@@ -24,6 +26,7 @@ import { newSceneParty, scenePath } from '@tests/support/party-scenes';
 
 const NOW = '2026-12-10T00:00:00.000Z';
 const SCENE_ID = 'sc_0123456789';
+const GROUP_ID = 'grp_0123456789';
 
 const SQUARE = [
   { x: 0, y: 0 },
@@ -60,6 +63,37 @@ const FLAT_FLOOR = {
   points: SQUARE,
 };
 
+/** Открытый v6-`path`: три опорные точки и толщина, которые дают два `C`. */
+const V6_OPEN_PATH = {
+  id: 'sp_ABCDEFGHJK',
+  kind: 'path',
+  role: 'wall',
+  opacity: 1,
+  closed: false,
+  width: 0.24,
+  points: [
+    { x: 2, y: 2 },
+    { x: 4, y: 2 },
+    { x: 6, y: 4 },
+  ],
+  label: 'Тропа',
+  groupId: GROUP_ID,
+};
+
+/** Замкнутый v6-`path`: три опорные точки дают три `C`, последний — в старт. */
+const V6_CLOSED_PATH = {
+  id: 'sp_0000000001',
+  kind: 'path',
+  role: 'floor',
+  opacity: 1,
+  closed: true,
+  points: [
+    { x: 1, y: 1 },
+    { x: 5, y: 1 },
+    { x: 5, y: 5 },
+  ],
+};
+
 let dataDir: string;
 let gmUid: string;
 let party: PartyRecordV1;
@@ -73,10 +107,12 @@ afterEach(() => {
   removeDir(dataDir);
 });
 
-function writeSceneFile(value: unknown): void {
+function writeSceneFile(value: unknown): string {
   const file = scenePath(party.id, SCENE_ID);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify(value));
+  const raw = JSON.stringify(value);
+  fs.writeFileSync(file, raw);
+  return raw;
 }
 
 /** Чтение через сервис: `SceneRecord` или HTTP-статус ошибки. */
@@ -137,12 +173,12 @@ describe('версии сцены в рантайме', () => {
     expectSceneQuarantined();
   });
 
-  it('сцену v5 с плоской геометрией читает и мягко поднимает до v6', async () => {
+  it('сцену v5 с плоской геометрией читает и мягко поднимает до v7', async () => {
     writeSceneFile(sceneFile(5, [FLAT_FLOOR]));
     const scene = (await readScene()) as Record<string, unknown>;
     const primitives = scene.primitives as Array<Record<string, unknown>>;
 
-    expect(scene.v).toBe(6);
+    expect(scene.v).toBe(7);
     expect(primitives[0]).toMatchObject({
       id: 'sp_0123456789',
       kind: 'polygon',
@@ -180,7 +216,7 @@ describe('версии сцены в рантайме', () => {
     writeSceneFile(source);
 
     const scene = (await readScene()) as Record<string, unknown>;
-    expect(scene).toMatchObject({ v: 6, locationId: 'loc_0123456789' });
+    expect(scene).toMatchObject({ v: 7, locationId: 'loc_0123456789' });
     expect(scene.portals).toEqual([
       {
         id: 'po_0123456789',
@@ -201,10 +237,106 @@ describe('версии сцены в рантайме', () => {
     expectSceneQuarantined();
   });
 
-  it('более новую схему (v7) не переписывает и не карантинит', async () => {
-    const value = sceneFile(7, []);
-    const raw = JSON.stringify(value);
-    writeSceneFile(value);
+  it('сцену v6 с path читает и переводит контур в C-сегменты без перезаписи файла', async () => {
+    const raw = writeSceneFile(
+      sceneFile(6, [FLAT_FLOOR, V6_OPEN_PATH, V6_CLOSED_PATH]),
+    );
+    const scene = (await readScene()) as Record<string, unknown>;
+    const primitives = scene.primitives as Array<Record<string, unknown>>;
+
+    expect(scene.v).toBe(7);
+    expect(primitives[0]).toMatchObject({ kind: 'polygon' });
+
+    const open = primitives[1];
+    expect(open).toMatchObject({
+      id: 'sp_ABCDEFGHJK',
+      kind: 'path',
+      role: 'wall',
+      opacity: 1,
+      fillRule: 'evenodd',
+      width: 0.24,
+      label: 'Тропа',
+      groupId: GROUP_ID,
+    });
+    expect(open).not.toHaveProperty('points');
+    expect(open).not.toHaveProperty('closed');
+    const openContours = open.contours as Array<Record<string, unknown>>;
+    expect(openContours).toHaveLength(1);
+    expect(openContours[0]).toMatchObject({
+      closed: false,
+      start: { x: 2, y: 2 },
+    });
+    const openSegments = openContours[0].segments as Array<
+      Record<string, unknown>
+    >;
+    expect(openSegments.map((segment) => segment.type)).toEqual(['C', 'C']);
+    expect(openSegments[1]).toMatchObject({ x: 6, y: 4 });
+
+    const closed = primitives[2];
+    expect(closed).toMatchObject({
+      id: 'sp_0000000001',
+      kind: 'path',
+      role: 'floor',
+      fillRule: 'evenodd',
+    });
+    expect(closed).not.toHaveProperty('width');
+    const closedContours = closed.contours as Array<Record<string, unknown>>;
+    expect(closedContours).toHaveLength(1);
+    expect(closedContours[0]).toMatchObject({
+      closed: true,
+      start: { x: 1, y: 1 },
+    });
+    const closedSegments = closedContours[0].segments as Array<
+      Record<string, unknown>
+    >;
+    expect(closedSegments.map((segment) => segment.type)).toEqual([
+      'C',
+      'C',
+      'C',
+    ]);
+    expect(closedSegments[2]).toMatchObject({ x: 1, y: 1 });
+
+    // Ленивое чтение не переписывает файл: он остаётся v6 до data:upgrade.
+    expect(fs.readFileSync(scenePath(party.id, SCENE_ID), 'utf8')).toBe(raw);
+  });
+
+  it('v6-сцену с path v7-формы (contours) не читает и отправляет в карантин', async () => {
+    writeSceneFile(
+      sceneFile(6, [
+        {
+          id: 'sp_0123456789',
+          kind: 'path',
+          role: 'wall',
+          opacity: 1,
+          fillRule: 'evenodd',
+          contours: [
+            {
+              closed: false,
+              start: { x: 1, y: 1 },
+              segments: [{ type: 'L', x: 3, y: 3 }],
+            },
+          ],
+        },
+      ]),
+    );
+
+    expect(await readScene()).toEqual({ status: 404 });
+    expectSceneQuarantined();
+  });
+
+  it('сцену v7 читает как есть и не переписывает', async () => {
+    const value = sceneFile(7, [FLAT_FLOOR]);
+    const raw = writeSceneFile(value);
+    const scene = (await readScene()) as Record<string, unknown>;
+
+    expect(scene).toMatchObject({ v: 7, id: SCENE_ID });
+    expect(scene.primitives).toEqual([FLAT_FLOOR]);
+    expect(fs.readFileSync(scenePath(party.id, SCENE_ID), 'utf8')).toBe(raw);
+  });
+
+  it('более новую схему (v8) не переписывает и не карантинит', async () => {
+    const value = sceneFile(8, []);
+    const raw = writeSceneFile(value);
 
     expect(await readScene()).toEqual({ status: 404 });
     // Файл остался на месте и не тронут: чужую версию не перезаписываем.

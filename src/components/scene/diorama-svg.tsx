@@ -9,22 +9,28 @@ import {
   dioramaHpArcPath,
   dioramaLabelLayout,
   dioramaObjects,
+  dioramaPrimitiveContours,
   dioramaPrimitivePoints,
   dioramaViewBox,
   isoProject,
   OCCLUSION,
+  pathSurfaceLayers,
   SCENE_PALETTE,
   surfaceStyle,
   viewBoxToFrame,
+  type DioramaContour,
   type DioramaObject,
   type DioramaPoint,
   type DioramaTokenObject,
   type DioramaWallFaceKind,
   type DioramaWallObject,
   type OcclusionMode,
+  type SceneArcPrimitive,
+  type ScenePathPrimitive,
   type ScenePrimitive,
   type SceneRenderModel,
   type SceneShapePrimitive,
+  type SurfaceStyle,
 } from '@/lib/scene';
 import { cn } from '@/lib/utils';
 
@@ -81,6 +87,92 @@ function pathString(points: DioramaPoint[], close: boolean): string {
       `${index === 0 ? 'M' : 'L'} ${round(point.x)} ${round(point.y)}`,
   );
   return `${commands.join(' ')}${close ? ' Z' : ''}`;
+}
+
+/** Атрибуты элемента пола из общего стиля роли и прозрачности примитива. */
+function paintFor(style: SurfaceStyle, opacity: number) {
+  return {
+    fill: style.fill,
+    ...(style.stroke === undefined ? {} : { stroke: style.stroke }),
+    ...(style.strokeWidth === undefined
+      ? {}
+      : { strokeWidth: style.strokeWidth }),
+    ...(style.dashArray === undefined
+      ? {}
+      : { strokeDasharray: style.dashArray }),
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+    opacity,
+  };
+}
+
+/** `d` по контурам диорамы: замкнутые закрываются `Z`, открытые — нет. */
+function contourPathD(contours: readonly DioramaContour[]): string {
+  return contours
+    .map((contour) => pathString(contour.points, contour.closed))
+    .join(' ');
+}
+
+/**
+ * Кривые v7 на полу диорамы. Открытая `arc` — линия по сэмплам, замкнутая —
+ * полигон (хорда получается замыканием); `path`: замкнутые контуры —
+ * заливка/дырки evenodd, открытые — линии. Смешанный не-wall/door путь
+ * рисуется двумя элементами, чтобы заливка не задела открытые подпути.
+ */
+function CurveGroundPrimitive({
+  primitive,
+}: {
+  primitive: SceneArcPrimitive | ScenePathPrimitive;
+}) {
+  const contours = dioramaPrimitiveContours(primitive);
+  let shape: React.ReactNode;
+  if (primitive.kind === 'arc') {
+    const points = pointString(contours[0]?.points ?? []);
+    const paint = paintFor(surfaceStyle(primitive), primitive.opacity);
+    shape = primitive.closed ? (
+      <polygon points={points} {...paint} />
+    ) : (
+      <polyline points={points} {...paint} />
+    );
+  } else {
+    const layers = pathSurfaceLayers(primitive);
+    if (layers.whole) {
+      shape = (
+        <path
+          d={contourPathD(contours)}
+          fillRule="evenodd"
+          {...paintFor(layers.whole, primitive.opacity)}
+        />
+      );
+    } else {
+      shape = (
+        <>
+          {layers.closed ? (
+            <path
+              d={contourPathD(contours.filter((contour) => contour.closed))}
+              fillRule="evenodd"
+              {...paintFor(layers.closed, primitive.opacity)}
+            />
+          ) : null}
+          {layers.open ? (
+            <path
+              d={contourPathD(contours.filter((contour) => !contour.closed))}
+              {...paintFor(layers.open, primitive.opacity)}
+            />
+          ) : null}
+        </>
+      );
+    }
+  }
+  return (
+    <g
+      data-primitive-id={primitive.id}
+      data-primitive-kind={primitive.kind}
+      data-primitive-role={primitive.role}
+    >
+      {shape}
+    </g>
+  );
 }
 
 /** Безопасный фрагмент SVG-id: id сцены и токена приходят из документа. */
@@ -206,32 +298,17 @@ function isGroundPrimitive(
 }
 
 function GroundPrimitive({ primitive }: { primitive: SceneShapePrimitive }) {
+  if (primitive.kind === 'arc' || primitive.kind === 'path') {
+    return <CurveGroundPrimitive primitive={primitive} />;
+  }
   // Те же правила ролей, что у плоской карты (`surfaceStyle`): door/hazard
   // пунктирны, decor обводится своим цветом. Wall сюда не попадает: все
   // wall-фигуры экструдируются, поэтому их dash не рисуется.
-  const style = surfaceStyle(primitive);
-  const paint = {
-    fill: style.fill,
-    ...(style.stroke === undefined ? {} : { stroke: style.stroke }),
-    ...(style.strokeWidth === undefined
-      ? {}
-      : { strokeWidth: style.strokeWidth }),
-    ...(style.dashArray === undefined
-      ? {}
-      : { strokeDasharray: style.dashArray }),
-    strokeLinecap: 'round' as const,
-    strokeLinejoin: 'round' as const,
-    opacity: primitive.opacity,
-  };
+  const paint = paintFor(surfaceStyle(primitive), primitive.opacity);
   const points = dioramaPrimitivePoints(primitive);
 
   let shape: React.ReactNode;
-  if (
-    primitive.kind === 'polyline' ||
-    (primitive.kind === 'path' && !primitive.closed)
-  ) {
-    // Открытая кривая в диораме — плоская линия по сэмплам, как полилиния:
-    // изометрия линейна, поэтому достаточно спроецировать сэмплы.
+  if (primitive.kind === 'polyline') {
     shape = <polyline points={pointString(points)} {...paint} />;
   } else if (primitive.kind === 'polygon' && primitive.holes?.length) {
     const d = [

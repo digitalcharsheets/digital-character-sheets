@@ -7,7 +7,6 @@ import { parseSceneValue } from '@/lib/scene';
 import {
   BASELINE_SCENE_ID,
   makeSceneV5,
-  makeSceneV6,
   PARTY_ID,
   PARTY_SCENE_ID,
   readJsonFile,
@@ -22,31 +21,28 @@ import {
   seedLocatedSceneParty,
   setupSceneMigrationHarness,
 } from '@tests/support/data-upgrade-harness';
+import {
+  expectLocatedScenesApplied,
+  expectLocatedScenesDryRun,
+  expectSceneApplyRejected,
+  expectSceneMigratedHeader,
+  expectSceneRefused,
+  scenePortal,
+} from '@tests/support/data-upgrade-scenes-helpers';
 
 /**
- * Сцена v5 → v6: `v: 6`, `rev+1`, свежий `updatedAt`, `.bak`; родитель,
- * порталы, примитивы и инициатива сохраняются, `path`/`groupId` не
- * добавляются. Сцена v6 — целевая: no-op, в том числе с `path` и `groupId`.
+ * Сцена v5 → v7: цепочка 5→6→7. `path`/`groupId` в v5 не существуют, поэтому
+ * меняются только `v: 7`, `rev+1` и свежий `updatedAt`; родитель, порталы,
+ * примитивы, токены и инициатива сохраняются, `.bak` — исходная v5. Целевая
+ * v7 — no-op (в `data-upgrade-scenes-v7.test.ts`).
  */
 
-const { workspace, args, seedParty, seedScene } = setupSceneMigrationHarness();
+const harness = setupSceneMigrationHarness();
+const { workspace, args, seedParty, seedScene } = harness;
 
 const LOCATION_ID = LOCATED_SCENE_LOCATION_ID;
 
-function portal(
-  overrides: Record<string, unknown> = {},
-): Record<string, unknown> {
-  return {
-    id: 'po_0000000001',
-    targetSceneId: SECOND_SCENE_ID,
-    x: 2,
-    y: 2,
-    label: 'Выход',
-    ...overrides,
-  };
-}
-
-describe('сцена v5 → v6', () => {
+describe('сцена v5 → v7', () => {
   it('поднимает версию, rev+1 и updatedAt; поля, инициатива и .bak сохраняются', () => {
     const file = seedScene(makeSceneV5(), BASELINE_SCENE_ID);
     const original = readJsonFile<Record<string, any>>(file);
@@ -54,16 +50,19 @@ describe('сцена v5 → v6', () => {
 
     const dry = runUpgradeJson(args('--dry-run'));
     expect(dry.status).toBe(2);
+    expect(dry.json.errors).toEqual([]);
     expect(dry.json.changes).toHaveLength(1);
     expect(dry.json.changes[0]).toMatchObject({
       kind: 'scene',
       path: `parties/${PARTY_ID}/scenes/${BASELINE_SCENE_ID}.json`,
       fromVersion: 5,
-      toVersion: 6,
+      toVersion: 7,
     });
     expect(dry.json.changes[0].details).toMatchObject({
       fromVersion: 5,
       primitivesConverted: 0,
+      pathsConverted: 0,
+      segmentsConverted: 0,
       folderConverted: false,
       revFrom: original.rev,
       revTo: original.rev + 1,
@@ -78,15 +77,12 @@ describe('сцена v5 → v6', () => {
 
     const applied = runUpgradeJson(args('--apply'));
     expect(applied.status).toBe(0);
+    expect(applied.json.errors).toEqual([]);
     expect(applied.json.changes[0]).toMatchObject({ applied: true });
+    expect(applied.json.counts.scenesMigrated).toBe(1);
 
     const stored = readJsonFile<Record<string, any>>(file);
-    expect(stored.v).toBe(6);
-    expect(stored.rev).toBe(original.rev + 1);
-    expect(Date.parse(stored.updatedAt)).toBeGreaterThan(
-      Date.parse(original.updatedAt as string),
-    );
-    expect(stored.createdAt).toBe(original.createdAt);
+    expectSceneMigratedHeader(stored, original);
     expect(stored.name).toBe(original.name);
     expect(stored.visibleToPlayers).toBe(original.visibleToPlayers);
     expect(stored.grid).toEqual(original.grid);
@@ -98,35 +94,36 @@ describe('сцена v5 → v6', () => {
     expect(stored.chapterId).toBeUndefined();
     expect(stored.locationId).toBeUndefined();
     expect(stored.portals).toBeUndefined();
-    // Шаг 5→6 новых полей не добавляет: набор ключей тот же.
+    // Шаг 5→7 новых полей не добавляет: набор ключей тот же, path/groupId нет.
     expect(Object.keys(stored).sort()).toEqual(Object.keys(original).sort());
     expect(JSON.stringify(stored)).not.toContain('groupId');
     expect(JSON.stringify(stored)).not.toContain('"path"');
 
     const parsed = parseSceneValue(stored, null, false);
-    expect(parsed.v).toBe(6);
+    expect(parsed.v).toBe(7);
     expect(parsed.primitives).toHaveLength(original.primitives.length);
     expect(parsed.tokens).toHaveLength(original.tokens.length);
     expect(parsed.initiative).toEqual(original.initiative);
 
     expect(readJsonFile(`${file}.bak`)).toEqual(original);
 
-    // Повторный запуск: сцена уже v6 — no-op, файл не переписывается.
+    // Повторный запуск: сцена уже v7 — no-op, файл не переписывается.
     const afterFirst = snapshotTree(workspace.root);
     expectNoopDryRun(args('--dry-run'), workspace.root, afterFirst, {
       parties: { scanned: 1, changed: 0, unchanged: 1 },
       scenes: { scanned: 1, changed: 0, unchanged: 1 },
     });
     expectNoopApply(args('--apply'), workspace.root, afterFirst);
+    expect(fs.existsSync(`${file}.bak`)).toBe(true);
   });
 
-  it('сцена v5 с порталами в локации: v6, порталы и локация сохраняются', () => {
+  it('сцена v5 с порталами в локации: v7, порталы и локация сохраняются', () => {
     seedLocatedSceneParty(seedParty);
     const first = seedScene(
       makeSceneV5({
         id: PARTY_SCENE_ID,
         locationId: LOCATION_ID,
-        portals: [portal()],
+        portals: [scenePortal()],
       }),
       PARTY_SCENE_ID,
     );
@@ -134,38 +131,23 @@ describe('сцена v5 → v6', () => {
       makeSceneV5({ id: SECOND_SCENE_ID, locationId: LOCATION_ID }),
       SECOND_SCENE_ID,
     );
-    const before = snapshotTree(workspace.root);
+    expectLocatedScenesDryRun(harness, [
+      { sceneId: PARTY_SCENE_ID, fromVersion: 5 },
+      { sceneId: SECOND_SCENE_ID, fromVersion: 5 },
+    ]);
 
-    const dry = runUpgradeJson(args('--dry-run'));
-    expect(dry.status).toBe(2);
-    expect(dry.json.changes).toHaveLength(2);
-    for (const change of dry.json.changes as Array<Record<string, any>>) {
-      expect(change).toMatchObject({
-        kind: 'scene',
-        fromVersion: 5,
-        toVersion: 6,
-      });
-    }
-    expect(snapshotTree(workspace.root)).toEqual(before);
-
-    const applied = runUpgradeJson(args('--apply'));
-    expect(applied.status).toBe(0);
-    expect(applied.json.counts).toMatchObject({
-      parties: { scanned: 1, changed: 0, unchanged: 1 },
-      scenes: { scanned: 2, changed: 2, unchanged: 0 },
-      scenesMigrated: 2,
-    });
+    expectLocatedScenesApplied(harness, 2);
     const firstStored = readJsonFile<Record<string, any>>(first);
     const secondStored = readJsonFile<Record<string, any>>(second);
-    expect(firstStored.v).toBe(6);
+    expect(firstStored.v).toBe(7);
     expect(firstStored.locationId).toBe(LOCATION_ID);
     expect(firstStored.chapterId).toBeUndefined();
-    expect(firstStored.portals).toEqual([portal()]);
-    expect(secondStored.v).toBe(6);
+    expect(firstStored.portals).toEqual([scenePortal()]);
+    expect(secondStored.v).toBe(7);
     expect(secondStored.locationId).toBe(LOCATION_ID);
     expect(secondStored.portals).toBeUndefined();
     expect(parseSceneValue(firstStored, null, false).portals).toEqual([
-      portal(),
+      scenePortal(),
     ]);
 
     const afterFirst = snapshotTree(workspace.root);
@@ -173,119 +155,109 @@ describe('сцена v5 → v6', () => {
   });
 });
 
-describe('сцена v6 — no-op', () => {
-  it('v6 без порталов: файл и .bak не создаются, отчёт помечает no-op', () => {
-    const file = seedScene(makeSceneV6(), BASELINE_SCENE_ID);
-    const before = snapshotTree(workspace.root);
-
-    const run = runUpgradeJson(args('--dry-run'));
-    expect(run.status).toBe(0);
-    expect(run.json.changes).toEqual([]);
-    expect(run.json.counts.scenes).toMatchObject({
-      scanned: 1,
-      changed: 0,
-      unchanged: 1,
-    });
-    expect(run.json.noops).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          kind: 'scene',
-          path: `parties/${PARTY_ID}/scenes/${BASELINE_SCENE_ID}.json`,
-          version: 6,
-        }),
-      ]),
-    );
-    expect(snapshotTree(workspace.root)).toEqual(before);
-
-    expectNoopApply(args('--apply'), workspace.root, before);
-    expect(fs.existsSync(`${file}.bak`)).toBe(false);
-  });
-
-  it('v6 с валидными порталами в локации: no-op, файлы не переписываются', () => {
-    seedLocatedSceneParty(seedParty);
-    const first = seedScene(
-      makeSceneV6({
-        id: PARTY_SCENE_ID,
-        locationId: LOCATION_ID,
-        portals: [portal()],
-      }),
-      PARTY_SCENE_ID,
-    );
-    const second = seedScene(
-      makeSceneV6({ id: SECOND_SCENE_ID, locationId: LOCATION_ID }),
-      SECOND_SCENE_ID,
-    );
-    const before = snapshotTree(workspace.root);
-
-    expectNoopDryRun(args('--dry-run'), workspace.root, before, {
-      parties: { scanned: 1, changed: 0, unchanged: 1 },
-      scenes: { scanned: 2, changed: 0, unchanged: 2 },
-    });
-    expectNoopApply(args('--apply'), workspace.root, before);
-    expect(readJsonFile(first).portals).toEqual([portal()]);
-    expect(readJsonFile(second).portals).toBeUndefined();
-  });
-
-  it('v6 с path и groupId — валидная целевая сцена: no-op', () => {
-    const base = makeSceneV6();
-    const pathPrimitive = {
-      id: 'sp_0000000016',
-      kind: 'path',
-      role: 'decor',
-      opacity: 1,
-      points: [
-        { x: 1, y: 1 },
-        { x: 3, y: 2 },
-        { x: 5, y: 1 },
-      ],
-      closed: false,
-      width: 0.4,
-      groupId: 'grp_0000000001',
-    };
-    const groupedRect = {
-      ...(base.primitives as Array<Record<string, unknown>>)[0],
-      groupId: 'grp_0000000001',
-    };
+describe('сцена v5: локальные инварианты порталов', () => {
+  it('v5 с лишним folder — ошибка fail-closed', () => {
     const file = seedScene(
-      {
-        ...base,
-        primitives: [
-          groupedRect,
-          ...(base.primitives as Array<Record<string, unknown>>).slice(1),
-          pathPrimitive,
-        ],
-      },
+      { ...makeSceneV5(), folder: 'Подземелье' },
       BASELINE_SCENE_ID,
     );
-    const before = snapshotTree(workspace.root);
-
-    const run = runUpgradeJson(args('--dry-run'));
-    expect(run.json.errors, JSON.stringify(run.json.errors)).toEqual([]);
-    expect(run.status).toBe(0);
-    expect(run.json.changes).toEqual([]);
-    expect(run.json.counts.scenes).toMatchObject({
-      scanned: 1,
-      changed: 0,
-      unchanged: 1,
-    });
-    expect(run.json.noops).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          kind: 'scene',
-          path: `parties/${PARTY_ID}/scenes/${BASELINE_SCENE_ID}.json`,
-          version: 6,
-        }),
-      ]),
+    expectSceneApplyRejected(
+      harness,
+      'folder не поддерживается в v5',
+      `parties/${PARTY_ID}/scenes/${BASELINE_SCENE_ID}.json`,
     );
-    expectNoopApply(args('--apply'), workspace.root, before);
-    expect(fs.existsSync(`${file}.bak`)).toBe(false);
-    expect(readJsonFile(file)).toEqual({
-      ...base,
-      primitives: [
-        groupedRect,
-        ...(base.primitives as Array<Record<string, unknown>>).slice(1),
-        pathPrimitive,
-      ],
-    });
+    expect(readJsonFile(file).folder).toBe('Подземелье');
   });
+
+  it('порталы у сцены без locationId — ошибка', () => {
+    seedScene(
+      makeSceneV5({ id: BASELINE_SCENE_ID, portals: [scenePortal()] }),
+      BASELINE_SCENE_ID,
+    );
+    expectSceneApplyRejected(
+      harness,
+      'portals допустимы только у сцены с locationId',
+    );
+  });
+
+  const invalidPortals: Array<{
+    name: string;
+    portals: unknown;
+    expected: string;
+  }> = [
+    { name: 'не массив', portals: 'oops', expected: 'portals не массив' },
+    {
+      name: 'больше лимита 20',
+      portals: Array.from({ length: 21 }, (_, index) =>
+        scenePortal({ id: `po_${String(index + 1).padStart(10, '0')}` }),
+      ),
+      expected: 'portals больше лимита 20',
+    },
+    {
+      name: 'битый id',
+      portals: [scenePortal({ id: 'po_bad' })],
+      expected: 'portals[0].id невалиден',
+    },
+    {
+      name: 'дублирующийся id',
+      portals: [scenePortal(), scenePortal({ targetSceneId: PARTY_SCENE_ID })],
+      expected: 'дублирующийся id портала',
+    },
+    {
+      name: 'битая цель',
+      portals: [scenePortal({ targetSceneId: 'bad' })],
+      expected: 'portals[0].targetSceneId невалиден',
+    },
+    {
+      name: 'цель — сама сцена',
+      portals: [scenePortal({ targetSceneId: BASELINE_SCENE_ID })],
+      expected: 'портал ведёт в саму сцену',
+    },
+    {
+      name: 'x вне сетки',
+      portals: [scenePortal({ x: 25 })],
+      expected: 'portals[0].x вне сетки',
+    },
+    {
+      name: 'x не по шагу 0.5',
+      portals: [scenePortal({ x: 1.3 })],
+      expected: 'portals[0].x вне сетки',
+    },
+    {
+      name: 'y отрицательный',
+      portals: [scenePortal({ y: -1 })],
+      expected: 'portals[0].y вне сетки',
+    },
+    {
+      name: 'пустая подпись',
+      portals: [scenePortal({ label: '   ' })],
+      expected: 'portals[0].label пуст',
+    },
+    {
+      name: 'подпись длиннее 80',
+      portals: [scenePortal({ label: 'x'.repeat(81) })],
+      expected: 'portals[0].label пуст или длиннее лимита',
+    },
+    {
+      name: 'подпись не строка',
+      portals: [scenePortal({ label: 42 })],
+      expected: 'portals[0].label не строка',
+    },
+  ];
+
+  it.each(invalidPortals)(
+    'невалидный портал ($name) — ошибка, файл не меняется',
+    ({ portals, expected }) => {
+      const applied = expectSceneRefused(
+        harness,
+        makeSceneV5({
+          id: BASELINE_SCENE_ID,
+          locationId: LOCATION_ID,
+          portals,
+        }),
+        'сцена v5 невалидна',
+      );
+      expect(applied.json.errors[0].message).toContain(expected);
+    },
+  );
 });

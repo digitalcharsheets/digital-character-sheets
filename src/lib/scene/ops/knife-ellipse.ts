@@ -3,43 +3,35 @@ import type { ScenePoint } from '../model';
 /**
  * ─── LANDMARK: KNIFE ELLIPSE ARCS ─────────────────────────────────────────
  * Аналитика эллипса для ножа: пересечения прямой/отрезка с эллипсом и
- * перевод длины дуги в угол. Нож режет круглые стены и заполненные эллипсы
- * плавными дугами, а не 32-угольником, поэтому точки пересечения берутся из
- * квадратного уравнения, а не из полигональной аппроксимации.
+ * разрез на две дуги. Углы пересечения берутся из квадратного уравнения
+ * (касание и промах — без разреза), поэтому дуги получаются точными.
  *
- * Длина дуги эллипса не выражается замкнутой формулой: строим таблицу
- * «угол → накопленная длина» с шагом порядка сотой клетки и линейно
- * интерполируем. Этого достаточно, чтобы проём окна заданной длины и выбор
- * большей половины не зависели от масштаба.
+ * Длины дуг и углы проёма «Окна» считает ядро L/A/C (`segmentLength` /
+ * `segmentParamAtLength`): у эллипса нет замкнутой формулы периметра, а
+ * таблица «угол → длина» давала бы заметную погрешность на длине проёма.
  */
 
 const TWO_PI = Math.PI * 2;
-const TABLE_MIN = 720;
-const TABLE_MAX = 2880;
 const EPSILON = 1e-9;
 
-export interface EllipseSpec {
+interface EllipseSpec {
   cx: number;
   cy: number;
   rx: number;
   ry: number;
 }
 
-export interface EllipseLineHit {
+interface EllipseLineHit {
   /** Угол параметра эллипса в [0, 2π): точка = (cx + rx cos θ, cy + ry sin θ). */
   angle: number;
   point: ScenePoint;
 }
 
 export interface EllipseGeometry {
-  spec: EllipseSpec;
-  perimeter: number;
-  /** Точка эллипса по углу (угол может быть любым, включая > 2π). */
+  readonly rx: number;
+  readonly ry: number;
+  /** Точка эллипса по углу (угол может быть любым). */
   pointAt(angle: number): ScenePoint;
-  /** Длина дуги от угла 0 до угла (с учётом полных оборотов). */
-  lengthAt(angle: number): number;
-  /** Угол по длине дуги от угла 0 (с учётом полных оборотов). */
-  angleAt(length: number): number;
   /** Пересечения бесконечной прямой (или отрезка при `segmentOnly`). */
   intersect(
     a: ScenePoint,
@@ -57,76 +49,13 @@ function normalizeAngle(angle: number): number {
   return normalized < 0 ? normalized + TWO_PI : normalized;
 }
 
-function ellipsePoint(spec: EllipseSpec, angle: number): ScenePoint {
-  return {
-    x: spec.cx + Math.cos(angle) * spec.rx,
-    y: spec.cy + Math.sin(angle) * spec.ry,
-  };
-}
-
-/** Периметр по приближению Рамануджана: нужен только для числа шагов таблицы. */
-function approximatePerimeter(rx: number, ry: number): number {
-  return Math.PI * (3 * (rx + ry) - Math.sqrt((3 * rx + ry) * (rx + 3 * ry)));
-}
-
 export function ellipseGeometry(spec: EllipseSpec): EllipseGeometry {
   const { cx, cy, rx, ry } = spec;
-  const segments = Math.min(
-    TABLE_MAX,
-    Math.max(TABLE_MIN, Math.ceil(approximatePerimeter(rx, ry) * 16)),
-  );
-  const angles: number[] = [0];
-  const lengths: number[] = [0];
-  let previous = ellipsePoint(spec, 0);
-  let total = 0;
-  for (let index = 1; index <= segments; index += 1) {
-    const angle = (index / segments) * TWO_PI;
-    const point = ellipsePoint(spec, angle);
-    total += Math.hypot(point.x - previous.x, point.y - previous.y);
-    angles.push(angle);
-    lengths.push(total);
-    previous = point;
-  }
-  const perimeter = total;
 
-  const tableLengthAt = (angle: number): number => {
-    // Аргумент уже приведён к [0, 2π).
-    let low = 0;
-    let high = segments;
-    while (low < high) {
-      const middle = (low + high + 1) >> 1;
-      if (angles[middle] <= angle) low = middle;
-      else high = middle - 1;
-    }
-    const index = Math.min(segments - 1, low);
-    const span = angles[index + 1] - angles[index];
-    const t = span > 0 ? clamp01((angle - angles[index]) / span) : 0;
-    return lengths[index] + (lengths[index + 1] - lengths[index]) * t;
-  };
-  const tableAngleAt = (length: number): number => {
-    let low = 0;
-    let high = segments;
-    while (low < high) {
-      const middle = (low + high + 1) >> 1;
-      if (lengths[middle] <= length) low = middle;
-      else high = middle - 1;
-    }
-    const index = Math.min(segments - 1, low);
-    const span = lengths[index + 1] - lengths[index];
-    const t = span > 0 ? clamp01((length - lengths[index]) / span) : 0;
-    return angles[index] + (angles[index + 1] - angles[index]) * t;
-  };
-
-  const angleAt = (length: number): number => {
-    const turns = Math.floor(length / perimeter);
-    const remainder = length - turns * perimeter;
-    return turns * TWO_PI + tableAngleAt(remainder);
-  };
-  const lengthAt = (angle: number): number => {
-    const turns = Math.floor(angle / TWO_PI);
-    const remainder = angle - turns * TWO_PI;
-    return turns * perimeter + tableLengthAt(remainder);
-  };
+  const pointAt = (angle: number): ScenePoint => ({
+    x: cx + Math.cos(angle) * rx,
+    y: cy + Math.sin(angle) * ry,
+  });
 
   const angleForPoint = (point: ScenePoint): number =>
     normalizeAngle(Math.atan2((point.y - cy) / ry, (point.x - cx) / rx));
@@ -189,54 +118,56 @@ export function ellipseGeometry(spec: EllipseSpec): EllipseGeometry {
     });
   };
 
-  return {
-    spec: { cx, cy, rx, ry },
-    perimeter,
-    pointAt: (angle: number) => ellipsePoint(spec, angle),
-    lengthAt,
-    angleAt,
-    intersect,
-  };
+  return { rx, ry, pointAt, intersect };
+}
+
+interface EllipseSplitArc {
+  /** Углы параметра эллипса; `end > start`, sweep < 2π. */
+  start: number;
+  end: number;
+  positive: boolean;
+  area: number;
 }
 
 /**
- * Опорные точки дуги эллипса от `startAngle` до `endAngle` (по возрастанию
- * угла; `endAngle` может быть больше 2π). Число интервалов растёт с длиной
- * дуги, но ограничено: точки результата привязываются к сетке 0.5, и
- * слишком плотные опорные точки после привязки дают дрожание.
+ * Разрез эллипса бесконечной прямой на две дуги: углы — из квадратного
+ * уравнения, площадь сегмента — аналитически (полуэллипс = половина
+ * площади). Порядок — положительная сторона прямой первой, как у старых
+ * полигонов; касание и промах — null.
  */
-export function ellipseArcPoints(
+export function splitEllipseByLine(
   geometry: EllipseGeometry,
-  startAngle: number,
-  endAngle: number,
-  maxIntervals: number,
-): ScenePoint[] {
-  const arcLength = Math.max(
-    0,
-    geometry.lengthAt(endAngle) - geometry.lengthAt(startAngle),
-  );
-  const span = endAngle - startAngle;
-  if (span <= EPSILON || arcLength <= EPSILON) return [];
-  const intervals = Math.min(
-    maxIntervals,
-    Math.max(6, Math.ceil(arcLength / 0.55)),
-  );
-  const points: ScenePoint[] = [];
-  for (let index = 0; index <= intervals; index += 1) {
-    const angle = startAngle + (span * index) / intervals;
-    points.push(geometry.pointAt(angle));
-  }
-  return points;
-}
-
-/** Углы двух концов дуги для интервала длин [start, end] на эллипсе. */
-export function ellipseAnglesForLengths(
-  geometry: EllipseGeometry,
-  startLength: number,
-  endLength: number,
-): { startAngle: number; endAngle: number } {
-  const startAngle = geometry.angleAt(startLength);
-  let endAngle = geometry.angleAt(endLength);
-  if (endAngle <= startAngle + EPSILON) endAngle += TWO_PI;
-  return { startAngle, endAngle };
+  a: ScenePoint,
+  b: ScenePoint,
+): EllipseSplitArc[] | null {
+  const hits = geometry.intersect(a, b, false);
+  if (hits.length < 2) return null;
+  const angles = hits
+    .map((hit) => hit.angle)
+    .sort((left, right) => left - right);
+  const theta1 = angles[0];
+  const theta2 = angles[1];
+  if (theta2 - theta1 <= EPSILON) return null;
+  const spans = [
+    { start: theta1, end: theta2 },
+    { start: theta2, end: theta1 + TWO_PI },
+  ];
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const sideOf = (point: ScenePoint): number =>
+    dx * (point.y - a.y) - dy * (point.x - a.x);
+  const segments = spans.map((span) => {
+    const sweep = span.end - span.start;
+    const middle = geometry.pointAt((span.start + span.end) / 2);
+    return {
+      start: span.start,
+      end: span.end,
+      positive: sideOf(middle) >= 0,
+      area: 0.5 * geometry.rx * geometry.ry * (sweep - Math.sin(sweep)),
+    };
+  });
+  return [
+    ...segments.filter((segment) => segment.positive),
+    ...segments.filter((segment) => !segment.positive),
+  ];
 }

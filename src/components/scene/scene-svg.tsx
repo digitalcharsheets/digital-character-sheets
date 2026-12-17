@@ -1,10 +1,13 @@
 import { memo, useId } from 'react';
 
 import {
+  arcPrimitiveToSvgD,
   computeFlatOcclusion,
   declutterLabels,
   DEFAULT_OCCLUSION_MODE,
   estimateLabelWidth,
+  pathPrimitiveToSvgD,
+  pathSurfaceLayers,
   pathToSvgD,
   primitiveBounds,
   SCENE_CELL_PX,
@@ -19,6 +22,7 @@ import {
   type ScenePrimitive,
   type SceneRenderModel,
   type SceneRenderToken,
+  type SurfaceStyle,
 } from '@/lib/scene';
 import { cn } from '@/lib/utils';
 
@@ -131,12 +135,9 @@ function tokenLabelY(
   );
 }
 
-function ShapePrimitive({ primitive }: { primitive: ScenePrimitive }) {
-  if (primitive.kind === 'label') return null;
-  // Стиль роли — из общего модуля: flat и диорама не расходятся в пунктире
-  // и цветах (door/hazard пунктирны везде, decor обводится своим цветом).
-  const style = surfaceStyle(primitive);
-  const paint = {
+/** Атрибуты SVG-элемента из общего стиля роли и прозрачности примитива. */
+function paintFor(style: SurfaceStyle, opacity: number) {
+  return {
     fill: style.fill,
     ...(style.stroke === undefined ? {} : { stroke: style.stroke }),
     ...(style.strokeWidth === undefined
@@ -147,8 +148,62 @@ function ShapePrimitive({ primitive }: { primitive: ScenePrimitive }) {
       : { strokeDasharray: style.dashArray }),
     strokeLinecap: 'round' as const,
     strokeLinejoin: 'round' as const,
-    opacity: primitive.opacity,
+    opacity,
   };
+}
+
+function ShapePrimitive({ primitive }: { primitive: ScenePrimitive }) {
+  if (primitive.kind === 'label') return null;
+
+  if (primitive.kind === 'arc') {
+    // Дуга — честная SVG-`A` без ломаной: при скосе аффинный образ эллипса
+    // остаётся эллипсом, поэтому внешняя матрица дугу не портит.
+    return (
+      <path
+        d={arcPrimitiveToSvgD(primitive)}
+        fillRule="evenodd"
+        {...paintFor(surfaceStyle(primitive), primitive.opacity)}
+      />
+    );
+  }
+
+  if (primitive.kind === 'path') {
+    // Замкнутые контуры — заливка/дырки (evenodd), открытые — линии.
+    // Смешанный путь рисуется двумя элементами: одним `<path>` заливка
+    // задела бы открытые подпути мнимой замыкающей хордой.
+    const layers = pathSurfaceLayers(primitive);
+    if (layers.whole) {
+      return (
+        <path
+          d={pathToSvgD(primitive)}
+          fillRule="evenodd"
+          {...paintFor(layers.whole, primitive.opacity)}
+        />
+      );
+    }
+    return (
+      <>
+        {layers.closed ? (
+          <path
+            d={pathPrimitiveToSvgD(primitive, 'closed')}
+            fillRule="evenodd"
+            {...paintFor(layers.closed, primitive.opacity)}
+          />
+        ) : null}
+        {layers.open ? (
+          <path
+            d={pathPrimitiveToSvgD(primitive, 'open')}
+            {...paintFor(layers.open, primitive.opacity)}
+          />
+        ) : null}
+      </>
+    );
+  }
+
+  // Старые фигуры: стиль роли — из общего модуля, чтобы flat и диорама не
+  // расходились в пунктире и цветах (door/hazard пунктирны везде, decor
+  // обводится своим цветом).
+  const paint = paintFor(surfaceStyle(primitive), primitive.opacity);
 
   if (primitive.kind === 'rect') {
     return (
@@ -172,12 +227,6 @@ function ShapePrimitive({ primitive }: { primitive: ScenePrimitive }) {
         {...paint}
       />
     );
-  }
-
-  if (primitive.kind === 'path') {
-    // Плавная кривая: `C`-команды Catmull-Rom → Безье; замкнутая
-    // заливается ролью, открытая рисуется обводкой (см. `surfaceStyle`).
-    return <path d={pathToSvgD(primitive)} {...paint} />;
   }
 
   const points = toPoints(primitive.points);

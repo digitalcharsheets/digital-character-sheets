@@ -798,9 +798,10 @@ export function makeSceneV5(
 }
 
 /**
- * Сцена v6 (цель): поля v5 плюс `path`-примитивы и `groupId`; по умолчанию
- * новых полей нет — так выглядит сцена после шага 5→6. `folder` отбрасывается,
- * как и в `makeSceneV5`.
+ * Сцена v6 (вход): поля v5 плюс `path` (`points`/`closed`/`width`) и
+ * `groupId`; по умолчанию новых полей нет — так выглядит сцена после шага
+ * 5→6. Форма `path` здесь именно v6, а не v7: `points`/`closed`, без
+ * `contours`/`fillRule`. `folder` отбрасывается, как и в `makeSceneV5`.
  */
 export function makeSceneV6(
   overrides: Record<string, unknown> = {},
@@ -812,6 +813,104 @@ export function makeSceneV6(
   });
   const { v: _v, folder: _folder, ...rest } = scene;
   return { ...rest, v: 6 };
+}
+
+/** Группа v7-фикстуры: `arc` и `path` делят один `groupId`. */
+export const V7_GROUP_ID = 'grp_0000000001';
+
+/**
+ * Сцена v7 (цель): `arc`, `path` с контурами L/C/A и `fillRule: 'evenodd'`,
+ * группа (`arc` + `path`), портал в локации `loc_0000000001` и токены с
+ * инициативой. По умолчанию валидна в столе, где есть локация
+ * `loc_0000000001` и сцена-цель `SECOND_SCENE_ID` в ней; для сцены без
+ * портала передайте `{ locationId: undefined, portals: undefined }`, для
+ * своей геометрии — `primitives` (заменяет набор целиком).
+ */
+export function makeSceneV7(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  const base = makeSceneV3({ id: BASELINE_SCENE_ID, rev: 5 });
+  const { v: _v, folder: _folder, ...rest } = base;
+  const primitives = [
+    ...(rest.primitives as Array<Record<string, unknown>>),
+    {
+      id: 'sp_0000000016',
+      kind: 'arc',
+      role: 'wall',
+      opacity: 1,
+      cx: 12,
+      cy: 8,
+      rx: 4,
+      ry: 3,
+      start: 20,
+      end: 200,
+      closed: false,
+      width: 0.5,
+      label: 'Арка',
+      groupId: V7_GROUP_ID,
+    },
+    {
+      id: 'sp_0000000017',
+      kind: 'path',
+      role: 'decor',
+      opacity: 1,
+      fillRule: 'evenodd',
+      width: 0.4,
+      groupId: V7_GROUP_ID,
+      contours: [
+        {
+          closed: false,
+          start: { x: 1.5, y: 12.25 },
+          segments: [
+            {
+              type: 'C',
+              c1x: 3.2,
+              c1y: 10.5,
+              c2x: 5.1,
+              c2y: 14.25,
+              x: 7.3,
+              y: 12.75,
+            },
+            { type: 'L', x: 9.5, y: 13.5 },
+            {
+              type: 'A',
+              rx: 1.1,
+              ry: 0.9,
+              rotation: 20,
+              largeArc: false,
+              sweep: true,
+              x: 11.7,
+              y: 13.5,
+            },
+          ],
+        },
+        {
+          closed: true,
+          start: { x: 14.5, y: 9.5 },
+          segments: [
+            { type: 'L', x: 18.5, y: 9.5 },
+            { type: 'L', x: 16.5, y: 13.25 },
+          ],
+        },
+      ],
+    },
+  ];
+  return {
+    ...rest,
+    v: 7,
+    locationId: 'loc_0000000001',
+    portals: [
+      {
+        id: 'po_0000000001',
+        targetSceneId: SECOND_SCENE_ID,
+        x: 2,
+        y: 2,
+        label: 'Выход',
+      },
+    ],
+    primitives,
+    ...overrides,
+  };
 }
 
 // ── столы ───────────────────────────────────────────────────────────────────

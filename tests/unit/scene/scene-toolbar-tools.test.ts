@@ -9,6 +9,7 @@ import {
   SceneToolbar,
   type SceneToolbarProps,
 } from '@/components/scene/scene-toolbar';
+import { translations } from '@/lib/i18n/translations';
 
 vi.mock('@/context/language-context', () => ({
   useTranslation: () => ({ language: 'en', t: (key: string) => key }),
@@ -328,5 +329,31 @@ describe('группировка во второй строке', () => {
     );
     expect(screen.queryByTestId('scene-group-selection')).toBeNull();
     expect(screen.queryByTestId('scene-ungroup-selection')).toBeNull();
+  });
+});
+
+describe('подсказки и тосты ножа: тексты обеих локалей', () => {
+  it('Window упоминает заливки/щель; есть отмена сбоя и подпись дуги', () => {
+    const en = translations.en;
+    const ru = translations.ru;
+    // EN-подсказка сохраняет фразу «cut an opening» и объясняет щель в заливке.
+    expect(en['scenes.knifeWindowHint']).toContain('cut an opening');
+    expect(en['scenes.knifeWindowHint']).toContain('fill');
+    expect(en['scenes.knifeWindowHint']).toContain('gap');
+    // RU-подсказка говорит про заливку и щель.
+    expect(ru['scenes.knifeWindowHint']).toContain('заливк');
+    expect(ru['scenes.knifeWindowHint']).toContain('щель');
+    // Тост отмены при геометрическом сбое — есть в обеих локалях.
+    expect(en['scenes.knifeGeometryFailed']).toMatch(/geometry|shape/);
+    expect(ru['scenes.knifeGeometryFailed']).toMatch(/геометр/);
+    for (const dictionary of [en, ru]) {
+      expect(dictionary['scenes.knifeGeometryFailed'].length).toBeGreaterThan(
+        20,
+      );
+      expect(dictionary['scenes.knifeNothing'].length).toBeGreaterThan(0);
+    }
+    // Подпись вида «Дуга»/«Arc» для панели свойств.
+    expect(en['scenes.kindArc']).toBe('Arc');
+    expect(ru['scenes.kindArc']).toBe('Дуга');
   });
 });

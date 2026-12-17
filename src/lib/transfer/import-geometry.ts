@@ -15,10 +15,12 @@ import type {
  *
  * Эллипс проверяется по углам габаритной рамки: законные четвертные
  * `cx/cy/rx/ry` (рамка уже на 0.5) сохраняются без изменений, а не-сеточная
- * рамка округляется к 0.5 и пересобирается в `cx/rx/cy/ry`. `path` (schema
- * v6) снапится по опорным точкам; `closed`, `width` и `groupId` остаются как
- * есть. Остальные поля (id, порядок, роли, opacity, dash, manualVitals,
- * initiative) не меняются.
+ * рамка округляется к 0.5 и пересобирается в `cx/rx/cy/ry`. Старый v6 `path`
+ * (до миграции в v7 ещё с `points`/`closed`) снапится по опорным точкам,
+ * `closed`, `width` и `groupId` остаются как есть. Точная геометрия v7 —
+ * `arc` и `path` с `contours` (сегменты L/C/A) — не снапится: это допустимые
+ * off-grid значения. Остальные поля (id, порядок, роли, opacity, dash,
+ * manualVitals, initiative) не меняются.
  */
 
 const STEP = 0.5;
@@ -65,6 +67,16 @@ function snapFrame(
     }
   }
   return { start, end };
+}
+
+/**
+ * Опорные точки старого v6 `path` (`points`/`closed`) из импортируемого файла;
+ * у v7-контура (`contours`) их нет — такая геометрия точная и не снапится.
+ */
+function legacyPathPoints(primitive: ScenePrimitive): ScenePoint[] | null {
+  if (primitive.kind !== 'path' || !('points' in primitive)) return null;
+  const points = (primitive as unknown as { points?: unknown }).points;
+  return Array.isArray(points) ? (points as ScenePoint[]) : null;
 }
 
 function normalizePrimitive(
@@ -133,13 +145,20 @@ function normalizePrimitive(
         ...primitive,
         points: primitive.points.map((point) => normalizePoint(point, grid)),
       };
-    case 'path':
-      // Опорные точки кривой — те же узлы сетки, что у ломаной; замкнутость,
-      // толщина и членство в группе не геометрия сетки и сохраняются как есть.
+    case 'arc':
+      // Дуга v7 параметрическая и точная: радиусы/углы/центр не снапятся.
+      return primitive;
+    case 'path': {
+      const points = legacyPathPoints(primitive);
+      // v7-контур (L/C/A) — точная геометрия; трогать её нельзя.
+      if (!points) return primitive;
+      // Старый v6-path: опорные точки — те же узлы сетки, что у ломаной;
+      // замкнутость, толщина и членство в группе сохраняются как есть.
       return {
         ...primitive,
-        points: primitive.points.map((point) => normalizePoint(point, grid)),
-      };
+        points: points.map((point) => normalizePoint(point, grid)),
+      } as unknown as ScenePrimitive;
+    }
   }
 }
 

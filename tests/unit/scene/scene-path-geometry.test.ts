@@ -1,77 +1,38 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  addPrimitive,
-  clampSceneToGrid,
-  duplicatePrimitives,
-  isClosedPrimitive,
+  catmullRomBeziers,
   makePath,
-  makeRect,
-  movePrimitivesInGrid,
   PATH_DEFAULT_WIDTH,
+  PATH_SAMPLES_PER_SEGMENT,
+  pathToContours,
   pathToPolyline,
   pathToSvgD,
-  primitiveAtPoint,
-  primitiveBounds,
-  primitiveContainsPoint,
-  resizePrimitiveInGrid,
-  SCENE_CELL_PX,
-  scenePointCount,
-  selectionBounds,
-  translateSelectionInGrid,
-  updatePolylineWidth,
-  updateShapeDash,
-  updateShapeDashSpacing,
-  updateShapeGeometry,
-  updateShapeLabel,
-  updateShapeOpacity,
-  updateShapeRole,
-  type ScenePathPrimitive,
-  type ScenePoint,
 } from '@/lib/scene';
 
 import {
-  TEST_SCENE_GRID as GRID,
-  makeTestScene as scene,
-} from '@tests/support/scene-fixtures';
+  arcSeg,
+  closedCurvePath as closedPath,
+  contourOf,
+  curvePathThrough as curveThrough,
+  lContour,
+  lPath,
+  openCurvePath as openPath,
+  point,
+  RING_OPEN,
+  RING_WITH_HOLE,
+  STRAIGHT_POINTS as STRAIGHT,
+} from '@tests/support/curve-render-shapes';
+import { TEST_SCENE_GRID as GRID } from '@tests/support/scene-fixtures';
 
 /**
- * Кривая `path`: Catmull-Rom → кубические Безье, сэмплы для bounds/hit-test,
- * SVG-`d`, создание из опорных точек и поведение в редакторских операциях.
+ * v7 `path`: создание «Кривой» из опорных точек (Catmull-Rom → C-сегменты),
+ * сэмплы контуров через ядро и SVG-`d` с M/L/C/A и Z. Габариты, hit-test и
+ * редакторские операции — в `scene-path-hit.test.ts` и `scene-path-editor.test.ts`.
  */
 
-const point = (x: number, y: number): ScenePoint => ({ x, y });
-
-function openPath(
-  overrides: Partial<ScenePathPrimitive> = {},
-): ScenePathPrimitive {
-  return {
-    id: 'sp_AAAAAAAAAA',
-    kind: 'path',
-    role: 'wall',
-    opacity: 1,
-    points: [point(1, 1), point(5, 1), point(9, 5)],
-    closed: false,
-    ...overrides,
-  };
-}
-
-function closedPath(
-  overrides: Partial<ScenePathPrimitive> = {},
-): ScenePathPrimitive {
-  return {
-    id: 'sp_BBBBBBBBBB',
-    kind: 'path',
-    role: 'water',
-    opacity: 1,
-    points: [point(1, 1), point(5, 1), point(5, 5), point(1, 5)],
-    closed: true,
-    ...overrides,
-  };
-}
-
 describe('makePath', () => {
-  it('снапит и клэмпит опорные точки, ставит id sp_ и дефолты', () => {
+  it('снапит и клэмпит опорные точки, строит v7-контур из C', () => {
     const primitive = makePath(GRID, [point(1.3, 1.2), point(24, -2)], {
       role: 'wall',
       closed: false,
@@ -80,24 +41,57 @@ describe('makePath', () => {
     expect(primitive).toMatchObject({
       kind: 'path',
       role: 'wall',
-      closed: false,
       opacity: 1,
+      fillRule: 'evenodd',
       width: PATH_DEFAULT_WIDTH,
-      points: [point(1.5, 1), point(24, 0)],
     });
+    expect(primitive).not.toHaveProperty('closed');
+    expect(primitive).not.toHaveProperty('points');
     expect(primitive).not.toHaveProperty('label');
     expect(primitive).not.toHaveProperty('groupId');
+    expect(primitive.contours).toHaveLength(1);
+    const [contour] = primitive.contours;
+    expect(contour.closed).toBe(false);
+    expect(contour.start).toEqual(point(1.5, 1));
+    expect(contour.segments).toHaveLength(1);
+    const [segment] = contour.segments;
+    expect(segment).toMatchObject({ type: 'C', x: 24, y: 0 });
+    // Контрольные точки — ровно формула Catmull-Rom 1/6.
+    const [expected] = catmullRomBeziers([point(1.5, 1), point(24, 0)], false);
+    expect(segment).toMatchObject({
+      c1x: expected.c1.x,
+      c1y: expected.c1.y,
+      c2x: expected.c2.x,
+      c2y: expected.c2.y,
+    });
   });
 
-  it('замкнутая кривая не получает width, даже если он передан', () => {
-    const primitive = makePath(GRID, closedPath().points, {
+  it('замкнутая кривая: contour.closed, без width, последний C приходит в start', () => {
+    const anchors = [point(1, 1), point(5, 1), point(5, 5), point(1, 5)];
+    const primitive = makePath(GRID, anchors, {
       role: 'floor',
       closed: true,
       width: 0.8,
     });
-    expect(primitive.closed).toBe(true);
     expect(primitive).not.toHaveProperty('width');
     expect(primitive).not.toHaveProperty('label');
+    expect(primitive.contours).toHaveLength(1);
+    const [contour] = primitive.contours;
+    expect(contour.closed).toBe(true);
+    expect(contour.start).toEqual(point(1, 1));
+    expect(contour.segments).toHaveLength(4);
+    expect(contour.segments.every((segment) => segment.type === 'C')).toBe(
+      true,
+    );
+    const beziers = catmullRomBeziers(anchors, true);
+    const controlPoints = contour.segments.map((segment) =>
+      segment.type === 'C' ? [segment.c1x, segment.c1y] : null,
+    );
+    expect(controlPoints).toEqual(
+      beziers.map((bezier) => [bezier.c1.x, bezier.c1.y]),
+    );
+    // Последний конец замкнутой кривой — ровно старт: неявной L не будет.
+    expect(contour.segments[3]).toMatchObject({ x: 1, y: 1 });
   });
 
   it('применяет opacity/label/width с клэмпом', () => {
@@ -130,22 +124,43 @@ describe('makePath', () => {
       }),
     ).not.toHaveProperty('label');
   });
+
+  it('вырожденный ввод: 0 точек — пусто, 1 точка — контур без сегментов', () => {
+    expect(makePath(GRID, [], { role: 'wall', closed: false })).toMatchObject({
+      contours: [],
+    });
+    const single = makePath(GRID, [point(3, 3)], {
+      role: 'wall',
+      closed: false,
+    });
+    expect(single.contours).toEqual([
+      { closed: false, start: point(3, 3), segments: [] },
+    ]);
+    expect(single.width).toBe(PATH_DEFAULT_WIDTH);
+    const closedSingle = makePath(GRID, [point(3, 3)], {
+      role: 'floor',
+      closed: true,
+    });
+    expect(closedSingle.contours).toEqual([
+      { closed: true, start: point(3, 3), segments: [] },
+    ]);
+  });
 });
 
-describe('pathToPolyline: сэмплы плавной кривой', () => {
-  it('открытая кривая идёт от первой опорной точки до последней', () => {
+describe('pathToPolyline: сэмплы контуров через ядро', () => {
+  it('открытая C-кривая идёт от первой опорной точки до последней', () => {
     const samples = pathToPolyline(openPath());
-    // 3 опорные точки = 2 сегмента × 8 сэмплов + стартовая точка.
+    // 3 опорные точки = 2 C-сегмента × 8 сэмплов + стартовая точка.
     expect(samples).toHaveLength(17);
     expect(samples[0]).toEqual(point(1, 1));
     expect(samples[8]).toEqual(point(5, 1));
     expect(samples[16]).toEqual(point(9, 5));
-    // Середина первого сегмента не лежит на хорде (y=1): это кривая, не ломаная.
+    // Середина первого сегмента не лежит на хорде (y=1): это кривая.
     expect(samples[4].y).toBeLessThan(0.95);
     expect(samples[4].y).toBeGreaterThan(0.5);
   });
 
-  it('замкнутая кривая возвращает кольцо без дубля первой точки', () => {
+  it('замкнутая C-кривая возвращает кольцо без дубля первой точки', () => {
     const samples = pathToPolyline(closedPath());
     expect(samples).toHaveLength(32);
     expect(samples[0]).toEqual(point(1, 1));
@@ -156,233 +171,112 @@ describe('pathToPolyline: сэмплы плавной кривой', () => {
   });
 
   it('уважает samplesPerSegment и не ломается на двух точках', () => {
+    expect(PATH_SAMPLES_PER_SEGMENT).toBe(8);
     expect(pathToPolyline(openPath(), 2)).toHaveLength(5);
     expect(pathToPolyline(openPath(), 2)[2]).toEqual(point(5, 1));
     expect(pathToPolyline(closedPath(), 2)).toHaveLength(8);
-    const straight = pathToPolyline(
-      openPath({ points: [point(1, 1), point(9, 1)] }),
-    );
+    const straight = pathToPolyline(curveThrough(STRAIGHT, false));
     expect(straight).toHaveLength(9);
     expect(straight.every((sample) => sample.y === 1)).toBe(true);
     expect(straight[0]).toEqual(point(1, 1));
     expect(straight[8]).toEqual(point(9, 1));
   });
-});
 
-describe('pathToSvgD: C-команды и пиксели viewBox', () => {
-  it('открытая кривая — M + C без Z', () => {
-    const d = pathToSvgD(openPath());
-    expect(d.startsWith(`M ${1 * SCENE_CELL_PX} ${1 * SCENE_CELL_PX} C `)).toBe(
-      true,
+  it('L даёт только концы, A — адаптивные сэмплы по дуге, а не хорду', () => {
+    const lShape = pathToPolyline(
+      lPath([lContour([point(1, 1), point(4, 1), point(4, 4)], false)]),
     );
-    expect(d).not.toMatch(/Z$/u);
-    // 2 сегмента → 2 C-команды; последняя точка — в пикселях.
-    expect(d.match(/C /gu)).toHaveLength(2);
-    expect(d.endsWith(`${9 * SCENE_CELL_PX} ${5 * SCENE_CELL_PX}`)).toBe(true);
+    expect(lShape).toEqual([point(1, 1), point(4, 1), point(4, 4)]);
+
+    const quarter = pathToPolyline(
+      lPath([contourOf(point(0, 0), [arcSeg(4, 4, { rx: 4, ry: 4 })])]),
+    );
+    expect(quarter.length).toBeGreaterThanOrEqual(9);
+    // Все сэмплы лежат на окружности радиуса 4 с центром (0;4).
+    for (const sample of quarter) {
+      expect(Math.hypot(sample.x, sample.y - 4)).toBeCloseTo(4, 9);
+    }
+    // Середина дуги ушла от хорды (x=y): это дуга, а не отрезок.
+    const mid = quarter[Math.floor(quarter.length / 2)];
+    expect(mid.x).not.toBeCloseTo(mid.y, 2);
   });
 
-  it('замкнутая кривая замыкается Z и содержит по C на сегмент', () => {
+  it('pathToContours: по кольцу на контур, дырка не смешивается с внешним', () => {
+    const contours = [...RING_WITH_HOLE, RING_OPEN];
+    const rings = pathToContours(lPath(contours));
+    expect(rings.map((ring) => ring.length)).toEqual([4, 4, 2]);
+    expect(rings[0][0]).toEqual(point(0, 0));
+    expect(rings[0][rings[0].length - 1]).not.toEqual(rings[0][0]);
+    expect(rings[2]).toEqual([point(12, 0), point(14, 2)]);
+    expect(pathToPolyline(lPath(contours))).toHaveLength(10);
+  });
+});
+
+describe('pathToSvgD: M/L/C/A и пиксели viewBox', () => {
+  it('открытая C-кривая — M + C без Z', () => {
+    const d = pathToSvgD(openPath());
+    expect(d.startsWith('M 40 40 C ')).toBe(true);
+    expect(d).not.toMatch(/Z$/u);
+    expect(d.match(/C /gu)).toHaveLength(2);
+    expect(d.endsWith('360 200')).toBe(true);
+  });
+
+  it('замкнутая C-кривая замыкается Z и содержит по C на сегмент', () => {
     const d = pathToSvgD(closedPath());
     expect(d.endsWith(' Z')).toBe(true);
     expect(d.match(/C /gu)).toHaveLength(4);
     expect(d).toMatch(/^M 40 40 C /u);
   });
 
-  it('две точки дают одну C-команду, одна — только M', () => {
+  it('две точки дают одну C-команду, одна — только M, пустая — пусто', () => {
+    expect(pathToSvgD(curveThrough([point(1, 1), point(3, 2)], false))).toMatch(
+      /^M 40 40 C [-\d.]+ [-\d.]+ [-\d.]+ [-\d.]+ 120 80$/u,
+    );
+    expect(pathToSvgD(curveThrough([point(2, 3)], false))).toBe('M 80 120');
     expect(
-      pathToSvgD(openPath({ points: [point(1, 1), point(3, 2)] })),
-    ).toMatch(/^M 40 40 C [-\d.]+ [-\d.]+ [-\d.]+ [-\d.]+ 120 80$/u);
-    expect(pathToSvgD(openPath({ points: [point(2, 3)] }))).toBe('M 80 120');
-    expect(pathToSvgD(openPath({ points: [] }))).toBe('');
-  });
-});
-
-describe('bounds и попадание курсора', () => {
-  it('bounds прямой кривой — по сэмплам, у замкнутой охватывают опорные точки', () => {
-    const straight = openPath({ points: [point(1, 1), point(5, 1)] });
-    expect(primitiveBounds(straight)).toEqual({ x: 1, y: 1, w: 4, h: 0 });
-
-    const closed = closedPath();
-    const bounds = primitiveBounds(closed);
-    expect(bounds.x).toBeLessThanOrEqual(1);
-    expect(bounds.y).toBeLessThanOrEqual(1);
-    expect(bounds.x + bounds.w).toBeGreaterThanOrEqual(5);
-    expect(bounds.y + bounds.h).toBeGreaterThanOrEqual(5);
-    // Замкнутая кривая с плавными углами выходит за опорный квадрат, но
-    // остаётся рядом с ним.
-    expect(bounds.w).toBeLessThan(6);
-    expect(bounds.h).toBeLessThan(6);
+      pathToSvgD(makePath(GRID, [], { role: 'wall', closed: false })),
+    ).toBe('');
   });
 
-  it('замкнутая кривая: point-in-polygon и допуск у контура', () => {
-    const closed = closedPath();
-    expect(primitiveContainsPoint(closed, point(3, 3))).toBe(true);
-    expect(primitiveContainsPoint(closed, point(10, 10))).toBe(false);
-    // Точка чуть снаружи у опорной вершины ловится допуском.
-    expect(primitiveContainsPoint(closed, point(0.9, 1))).toBe(true);
-    expect(primitiveContainsPoint(closed, point(0, 1), 0.1)).toBe(false);
-  });
-
-  it('открытая кривая: расстояние до кривой с учётом половины ширины', () => {
-    const straight = openPath({ points: [point(1, 1), point(9, 1)] });
-    expect(primitiveContainsPoint(straight, point(5, 1.3))).toBe(true);
-    expect(primitiveContainsPoint(straight, point(5, 1.6))).toBe(false);
-    // Ширина 0.4 (половина 0.2) расширяет зону попадания до 0.45.
-    const wide = { ...straight, width: 0.4 };
-    expect(primitiveContainsPoint(wide, point(5, 1.4))).toBe(true);
-    expect(primitiveContainsPoint(wide, point(5, 1.5))).toBe(false);
-    // Узкая кривая: половина 0.12 → 1.4 уже вне.
-    expect(
-      primitiveContainsPoint({ ...straight, width: 0.1 }, point(5, 1.4)),
-    ).toBe(false);
-  });
-
-  it('primitiveAtPoint выбирает верхнюю кривую', () => {
-    const bottom = closedPath({ id: 'sp_CCCCCCCCCC' });
-    const top = closedPath({ id: 'sp_DDDDDDDDDD', role: 'hazard' });
-    const source = addPrimitive(addPrimitive(scene(), bottom), top);
-    expect(primitiveAtPoint(source, point(3, 3))?.id).toBe(top.id);
-  });
-});
-
-describe('операции редактора с path', () => {
-  it('перемещает опорные точки и клэмпит сцену к сетке', () => {
-    const path = closedPath();
-    const source = addPrimitive(scene(), path);
-    const moved = movePrimitivesInGrid(source, [path.id], 1.5, 0.5);
-    expect(moved.primitives[0]).toMatchObject({
-      kind: 'path',
-      points: [
-        point(2.5, 1.5),
-        point(6.5, 1.5),
-        point(6.5, 5.5),
-        point(2.5, 5.5),
-      ],
-    });
-    expect(primitiveBounds(moved.primitives[0]).x).toBeCloseTo(
-      primitiveBounds(path).x + 1.5,
-      5,
-    );
-
-    const shifted = translateSelectionInGrid(
-      source,
-      { kind: 'primitive', ids: [path.id] },
-      1,
-      2,
-    );
-    expect((shifted.primitives[0] as ScenePathPrimitive).points[0]).toEqual(
-      point(2, 3),
-    );
-    const shiftedBounds = selectionBounds(shifted, {
-      kind: 'primitive',
-      ids: [path.id],
-    });
-    expect(shiftedBounds?.x).toBeCloseTo(primitiveBounds(path).x + 1, 5);
-    expect(shiftedBounds?.y).toBeCloseTo(primitiveBounds(path).y + 2, 5);
-
-    const clamped = clampSceneToGrid({
-      ...addPrimitive(
-        scene(),
-        openPath({ points: [point(23, 15), point(24, 16)] }),
+  it('A-сегменты идут в SVG как A с радиусами, поворотом и флагами', () => {
+    const rotated = lPath([
+      contourOf(
+        point(1, 1),
+        [
+          arcSeg(5, 3, {
+            rx: 2,
+            ry: 1,
+            rotation: 30,
+            largeArc: true,
+            sweep: false,
+          }),
+        ],
+        false,
       ),
-      grid: { ...GRID, cols: 12, rows: 8 },
-    });
-    expect(clamped.primitives[0]).toMatchObject({
-      kind: 'path',
-      points: [point(12, 8), point(12, 8)],
-    });
+    ]);
+    expect(pathToSvgD(rotated)).toBe('M 40 40 A 80 40 30 1 0 200 120');
   });
 
-  it('масштаб кривой и сгруппированных фигур не меняет сцену', () => {
-    const path = closedPath();
-    const grouped = makeRect(GRID, point(1, 1), point(4, 4), 'floor')!;
-    const source = addPrimitive(addPrimitive(scene(), path), {
-      ...grouped,
-      groupId: 'grp_0123456789',
-    });
-    expect(resizePrimitiveInGrid(source, path.id, 'se', point(8, 8))).toBe(
-      source,
+  it('замкнутый контур с явной/неявной замыкающей L и Z', () => {
+    // Последняя L пришла в start — дополнительной L нет.
+    const explicit = lPath([
+      lContour([point(0, 0), point(4, 0), point(4, 4), point(0, 0)], true),
+    ]);
+    expect(pathToSvgD(explicit)).toBe('M 0 0 L 160 0 L 160 160 L 0 0 Z');
+    // Контур не пришёл в start — хорда L перед Z.
+    const implicit = lPath([
+      lContour([point(0, 0), point(4, 0), point(4, 4), point(0, 4)], true),
+    ]);
+    expect(pathToSvgD(implicit)).toBe(
+      'M 0 0 L 160 0 L 160 160 L 0 160 L 0 0 Z',
     );
-    expect(resizePrimitiveInGrid(source, grouped.id, 'se', point(8, 8))).toBe(
-      source,
+    // Несколько контуров — по M на контур.
+    const multi = lPath([
+      lContour([point(0, 0), point(2, 0), point(2, 2), point(0, 0)], true),
+      lContour([point(3, 3), point(4, 4)], false),
+    ]);
+    expect(pathToSvgD(multi)).toBe(
+      'M 0 0 L 80 0 L 80 80 L 0 0 Z M 120 120 L 160 160',
     );
-    expect(updateShapeGeometry(source, path.id, { x: 2 })).toBe(source);
-  });
-
-  it('толщина, роль, пунктир, прозрачность и подпись кривой', () => {
-    const open = openPath();
-    let source = addPrimitive(scene(), open);
-    source = updatePolylineWidth(source, open.id, 0.37);
-    expect(source.primitives[0]).toMatchObject({ width: 0.35 });
-    source = updatePolylineWidth(source, open.id, 99);
-    expect(source.primitives[0]).toMatchObject({ width: 2 });
-
-    source = updateShapeRole(source, open.id, 'door');
-    source = updateShapeDash(source, open.id, true);
-    source = updateShapeDashSpacing(source, open.id, 4);
-    source = updateShapeOpacity(source, open.id, 0.4);
-    source = updateShapeLabel(source, open.id, 'Дверь');
-    expect(source.primitives[0]).toMatchObject({
-      kind: 'path',
-      role: 'door',
-      width: 2,
-      dash: true,
-      dashSpacing: 4,
-      opacity: 0.4,
-      label: 'Дверь',
-    });
-
-    const closed = closedPath();
-    const closedScene = updatePolylineWidth(
-      addPrimitive(scene(), closed),
-      closed.id,
-      0.5,
-    );
-    expect(closedScene.primitives[0]).not.toHaveProperty('width');
-  });
-
-  it('isClosedPrimitive различает closed path, открытую кривую и линии', () => {
-    expect(isClosedPrimitive(closedPath())).toBe(true);
-    expect(isClosedPrimitive(openPath())).toBe(false);
-    expect(
-      isClosedPrimitive({
-        id: 'sp_AAAAAAAAAA',
-        kind: 'polyline',
-        role: 'wall',
-        opacity: 1,
-        points: [point(1, 1), point(2, 2)],
-      }),
-    ).toBe(false);
-    expect(
-      isClosedPrimitive({
-        id: 'sp_AAAAAAAAAA',
-        kind: 'label',
-        x: 1,
-        y: 1,
-        text: 'Метка',
-        opacity: 1,
-      }),
-    ).toBe(false);
-  });
-
-  it('дубликат копирует кривую с новым id и сдвигом, точки считаются', () => {
-    const path = closedPath({ width: undefined, role: 'floor' });
-    const source = addPrimitive(scene(), path);
-    const { scene: next, ids } = duplicatePrimitives(source, [path.id]);
-    expect(ids).toHaveLength(1);
-    expect(ids[0]).not.toBe(path.id);
-    const copy = next.primitives[1] as ScenePathPrimitive;
-    expect(copy).toMatchObject({
-      kind: 'path',
-      closed: true,
-      role: 'floor',
-      points: [
-        point(1.5, 1.5),
-        point(5.5, 1.5),
-        point(5.5, 5.5),
-        point(1.5, 5.5),
-      ],
-    });
-    expect(scenePointCount(source)).toBe(4);
   });
 });

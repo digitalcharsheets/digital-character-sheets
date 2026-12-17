@@ -26,6 +26,63 @@ the scene fixes it announced were not actually applied; they are corrected in
 0.42.3.
 
 
+## [Unreleased]
+
+Scene engine: **scene v7** with parametric arcs and cubic paths over a new
+L/A/C curve core, a precise knife and Window over walls and fills, portable
+5.5, API 1.12.0 and `data:upgrade` target 7 (D74a).
+
+### Added (D74a)
+
+- **Scene v7 geometry.** A new `arc` primitive (ellipse arc in degrees, open or
+  closed with a chord) and a new `path` shape made of contours of line `L`,
+  cubic `C` and elliptic arc `A` segments with `fillRule: 'evenodd'` (holes and
+  several parts live in one path). Both are exact geometry: coordinates, angles
+  and control points are no longer snapped to the 0.5 grid; the 0.5 grid stays
+  for rect/ellipse/polygon/polyline, tokens, portals and labels. Limits: 256
+  segments and 32 contours per path; the 600-point scene budget counts anchors
+  plus two per arc segment (cubic control points do not count).
+- **Exact knife and Window.** Split cuts a filled circle or ellipse into two
+  closed arcs (no more wavy polygonal halves), a round wall into two open arcs,
+  and arcs, cubic paths and v7 paths keep their arc/cubic segments with exact
+  endpoints and preserved holes/parts; old rect/polygon shapes behave as
+  before. Window cuts an opening of 1/2/3 cells on walls (exact arc angle or
+  arc length along cubics) and now also works on fills: it subtracts a strip of
+  the opening width along the drag, so a floor/water shape can be split into
+  parts or get a slot hole (straight shapes via polygon clipping, curved L/A
+  shapes with strict arcs, cubic fills temporarily as a polygon path). A
+  geometric failure cancels the whole operation with a clear toast and leaves
+  the scene unchanged.
+- **Curve editor and rendering.** The Curve tool writes v7 paths (same smooth
+  shape), flat/skew and diorama render arcs and cubic paths, bounds/hit-test/
+  move/duplicate/clamp understand them, and Boolean Merge/Subtract accept the
+  new shapes (temporarily through adaptive flattening; result is an exact
+  off-grid path of line segments until the exact CSG lands).
+- **Migration and contracts.** `data:upgrade` target 7 converts v1–v6 scenes
+  (v6 paths become cubic contours with the same Catmull-Rom shape);
+  `data:upgrade` v7 is a no-op and v8+ is refused. Reading is lazy (v6/v5 are
+  upgraded on read); strict PATCH accepts v7 only. Portable format 5.5 writes
+  v7 and imports 5.0–5.5 (5.4/v6 and 5.0–5.3 are upgraded; arc/v7 paths are
+  never snapped); API 1.12.0 and OpenAPI describe v7.
+
+### Changed (D74a)
+
+- OpenAPI: `SceneView.v` and PATCH `v` are 7; the arc and multi-contour path
+  schemas live in `src/lib/openapi/scene-curves.ts`.
+- `data:upgrade` and preflight expect scenes at version 7; export format 5.5.
+- Diorama cubic walls follow the curve with adaptive sampling (more wall
+  faces than before); closed arc/path walls keep their wall thickness.
+- Boolean previews and the properties inspector show arcs/paths and their
+  stroke width; the layer-tool inspector labels the new `arc` shape.
+
+### Fixed (D74a)
+
+- Cutting round shapes with the knife no longer produces the wavy "blob"
+  edges caused by 0.5-grid snapping and Catmull-Rom interpolation.
+- Window on a round wall produces a clean open arc with a gap instead of a
+  block-like opening; Window no longer ignores non-wall fills.
+
+
 ## [0.55.1-rc.2] - 2026-12-17
 
 Scene engine audit and editor development: correctness fixes in the SVG

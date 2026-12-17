@@ -16,7 +16,7 @@ import {
   clientFromCellPoint,
 } from '@/components/scene/scene-canvas-math';
 import type { SceneView } from '@/components/scene/scene-editor-types';
-import type { SceneRecord } from '@/lib/scene';
+import type { ScenePathPrimitive, SceneRecord } from '@/lib/scene';
 
 import { makeTestScene, TEST_SCENE_GRID } from '@tests/support/scene-fixtures';
 
@@ -128,16 +128,27 @@ describe('кривая: опорные точки и завершение', () =
     expect(onChange).toHaveBeenCalledTimes(1);
     const next = onChange.mock.calls[0][0] as SceneRecord;
     expect(next.primitives).toHaveLength(1);
-    expect(next.primitives[0]).toMatchObject({
+    const closed = next.primitives[0] as ScenePathPrimitive;
+    expect(closed).toMatchObject({
       kind: 'path',
       role: 'wall',
-      closed: true,
-      points: [
-        { x: 3, y: 3 },
-        { x: 6, y: 3 },
-        { x: 6, y: 6 },
-      ],
+      fillRule: 'evenodd',
     });
+    expect(closed).not.toHaveProperty('closed');
+    expect(closed).not.toHaveProperty('points');
+    expect(closed).not.toHaveProperty('width');
+    expect(closed.contours).toHaveLength(1);
+    expect(closed.contours[0]).toMatchObject({
+      closed: true,
+      start: { x: 3, y: 3 },
+    });
+    expect(closed.contours[0].segments.map(({ type }) => type)).toEqual([
+      'C',
+      'C',
+      'C',
+    ]);
+    // Замкнутый Catmull-Rom возвращается в старт последним C-сегментом.
+    expect(closed.contours[0].segments[2]).toMatchObject({ x: 3, y: 3 });
     expect(onSelect).toHaveBeenCalledWith({
       kind: 'primitive',
       ids: [next.primitives[0].id],
@@ -163,13 +174,25 @@ describe('кривая: опорные точки и завершение', () =
     });
     expect(onChange).toHaveBeenCalledTimes(1);
     const next = onChange.mock.calls[0][0] as SceneRecord;
-    expect(next.primitives[0]).toMatchObject({
+    const open = next.primitives[0] as ScenePathPrimitive;
+    expect(open).toMatchObject({
       kind: 'path',
+      role: 'floor',
+      fillRule: 'evenodd',
+      width: 0.24,
+    });
+    expect(open).not.toHaveProperty('closed');
+    expect(open).not.toHaveProperty('points');
+    expect(open.contours).toHaveLength(1);
+    expect(open.contours[0]).toMatchObject({
       closed: false,
-      points: [
-        { x: 3, y: 3 },
-        { x: 7, y: 4 },
-      ],
+      start: { x: 3, y: 3 },
+    });
+    expect(open.contours[0].segments).toHaveLength(1);
+    expect(open.contours[0].segments[0]).toMatchObject({
+      type: 'C',
+      x: 7,
+      y: 4,
     });
     expect(onSelect).toHaveBeenCalledWith({
       kind: 'primitive',
@@ -186,9 +209,10 @@ describe('кривая: опорные точки и завершение', () =
     pointerDown(5, 5);
     fireEvent.doubleClick(canvas);
     expect(onChange).toHaveBeenCalledTimes(1);
-    expect(
-      (onChange.mock.calls[0][0] as SceneRecord).primitives[0],
-    ).toMatchObject({ kind: 'path', closed: true });
+    const doubleClicked = (onChange.mock.calls[0][0] as SceneRecord)
+      .primitives[0] as ScenePathPrimitive;
+    expect(doubleClicked).toMatchObject({ kind: 'path', fillRule: 'evenodd' });
+    expect(doubleClicked.contours[0].closed).toBe(true);
 
     pointerDown(2, 2);
     pointerDown(5, 2);
@@ -220,10 +244,10 @@ describe('кривая: опорные точки и завершение', () =
     pointerDown(2, 2);
     expect(onChange).toHaveBeenCalledTimes(2);
     const second = onChange.mock.calls[1][0] as SceneRecord;
-    expect(second.primitives[0]).toMatchObject({ kind: 'path', closed: true });
-    expect((second.primitives[0] as { points: unknown[] }).points).toHaveLength(
-      3,
-    );
+    const secondPath = second.primitives[0] as ScenePathPrimitive;
+    expect(secondPath).toMatchObject({ kind: 'path', fillRule: 'evenodd' });
+    expect(secondPath.contours[0]).toMatchObject({ closed: true });
+    expect(secondPath.contours[0].segments).toHaveLength(3);
   });
 
   it('смена инструмента сбрасывает начатый контур', () => {

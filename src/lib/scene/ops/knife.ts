@@ -7,12 +7,20 @@ import type {
   SceneRecord,
   SceneShapePrimitive,
 } from '../model';
+import { intersectSegments, pointInContour, toCurveContours } from './curve';
 import { pruneSingletonGroups } from './group-membership';
+import { curveLineSegment } from './knife-curves';
+import {
+  fillCrossedBySegment,
+  splitFillPrimitive,
+  windowFillPrimitive,
+} from './knife-fills';
 import {
   isWallPrimitive,
-  splitFilledEllipsePrimitive,
+  splitCurveWallPrimitive,
   splitWallPrimitive,
   wallCrossedBySegment,
+  windowCurveWallPrimitive,
   windowWallPrimitive,
 } from './knife-walls';
 import {
@@ -31,25 +39,30 @@ import {
  * частями на его месте в z-order.
  *
  * Режим `split` (по умолчанию) — бесконечная прямая через a–b:
- *  - замкнутые не-стены (rect/polygon/closed path) считаются `polygon-clipping`
- *    как пересечение с двумя полуплоскостями: дырки сохраняются, стиль и
- *    группа наследуются, вершины привязаны к сетке 0.5;
- *  - заполненный эллипс режется на две замкнутые `path`-половины с плавной
- *    дугой и прямой хордой (а не на 32-угольник);
- *  - стена (`role: 'wall'`) любой формы режется на ОТКРЫТЫЕ части: эллипс —
- *    на `path`-дуги, rect/polygon — на `polyline` без замыкания и крышек,
- *    замкнутая кривая — на открытые `path`, открытая линия — на два куска.
- *    Стена не превращается в polygon-блок: это контур, а не заливка.
+ *  - старые замкнутые не-стены (rect/polygon) считаются `polygon-clipping`
+ *    как пересечение с двумя полуплоскостями: дырки сохраняются, вершины
+ *    привязаны к сетке 0.5;
+ *  - заполненный эллипс делится на две закрытые `arc` (дуга + хорда) с
+ *    точными углами; закрытые `arc`/`path` — на замкнутые `path` (дырки и
+ *    части сохраняются, `C` — de Casteljau, `A` — по углу);
+ *  - стена (`role: 'wall'`) любой формы режется на ОТКРЫТЫЕ части:
+ *    эллипс — на открытые `arc`, rect/polygon — на `polyline` без крышек и
+ *    замыкания, `arc`/`path` — на открытые `arc`/`path`. Стена не
+ *    превращается в polygon-блок: это контур, а не заливка.
  *
- * Режим `window` — конечный отрезок a–b: в каждом пересечении со стеной
- * вырезается участок длиной `windowSize` клеток по длине контура, остаток
- * становится открытыми частями (замкнутая стена — дугой с проёмом). Не-стены
- * в этом режиме не трогаются.
+ * Режим `window` — конечный отрезок a–b:
+ *  - в стене в каждом пересечении вырезается участок длиной `windowSize`
+ *    клеток по длине контура (перекрытия объединяются); у кривых стен концы
+ *    точные (off-grid), у старых — привязка к 0.5;
+ *  - из заливки вычитается полоса (щель) ширины `windowSize` вдоль a–b с
+ *    квадратными торцами: rect/polygon — `polygon-clipping` (off-grid
+ *    вершины → `path` L), L/A-кривые — ядро (строгие дуги), `path` с `C` —
+ *    временное уплотнение до `path` L (до точного CSG).
  *
- * Линия/отрезок, не задевающие фигуру, её не меняют. Если после привязки к
- * сетке одна сторона схлопнулась, возвращается одна часть. Подпись остаётся
- * у большей/самой длинной части. `null` — ничего не разрезано (или `ids` пуст
- * / точки совпали / ошибка геометрии).
+ * `null` — ничего не разрезано (промах, касание, прямая вдоль ребра/хорды).
+ * Геометрический сбой ядра или вырожденный случай — отмена ВСЕЙ операции:
+ * сцена возвращается нетронутой, в результате `failure: 'geometry'`, чтобы
+ * UI показал отдельный тост, а не «ничего не пересечено».
  */
 
 const AREA_EPSILON = 1e-9;
@@ -60,9 +73,9 @@ const WINDOW_SIZE_DEFAULT = 1;
 export type KnifeMode = 'split' | 'window';
 
 export interface KnifeOptions {
-  /** `split` — разрез бесконечной прямой, `window` — проём вокруг отрезка. */
+  /** `split` — разрез бесконечной прямой, `window` — проём/щель вокруг отрезка. */
   mode?: KnifeMode;
-  /** Длина проёма в клетках для `window`: UI даёт 1/2/3, clamp 0.5…5. */
+  /** Длина проёма/ширина щели в клетках для `window`: clamp 0.5…5. */
   windowSize?: number;
 }
 
@@ -72,6 +85,11 @@ export interface SplitClosedPrimitivesResult {
   createdIds: string[];
   /** Исходные id, заменённые частями. */
   cutIds: string[];
+  /**
+   * `geometry` — операция отменена из-за геометрического сбоя/вырожденного
+   * случая: сцена идентична исходной, `createdIds`/`cutIds` пусты.
+   */
+  failure?: 'geometry';
 }
 
 interface CutPart {
@@ -95,6 +113,43 @@ function validSegment(a: ScenePoint, b: ScenePoint): boolean {
   if (a.x === b.x && a.y === b.y) return false;
   return [a.x, a.y, b.x, b.y].every((value) => Number.isFinite(value));
 }
+
+/** Кривая форма: геометрия считается ядром L/A/C, а не полигонами. */
+function isCurvePrimitive(primitive: SceneShapePrimitive): boolean {
+  return (
+    primitive.kind === 'ellipse' ||
+    primitive.kind === 'arc' ||
+    primitive.kind === 'path'
+  );
+}
+
+/**
+ * Замкнутая фигура: rect, эллипс, polygon (≥3 точек), closed `arc` или
+ * `path` с хотя бы одним замкнутым контуром. Полилиния и открытая кривая —
+ * не фигура (они режутся только как стена).
+ */
+function isClosedFigure(primitive: SceneShapePrimitive): boolean {
+  if (primitive.kind === 'rect' || primitive.kind === 'ellipse') return true;
+  if (primitive.kind === 'polygon') return primitive.points.length >= 3;
+  if (primitive.kind === 'arc') return primitive.closed;
+  if (primitive.kind === 'path') {
+    return primitive.contours.some(
+      (contour) => contour.closed && contour.segments.length > 0,
+    );
+  }
+  return false;
+}
+
+/**
+ * Заливка для «Окна»: замкнутая фигура с ролью не `wall`/`door`. Стены и
+ * двери в этом режиме обрабатываются как контуры, а не как области.
+ */
+function isWindowFill(primitive: SceneShapePrimitive): boolean {
+  if (primitive.role === 'wall' || primitive.role === 'door') return false;
+  return isClosedFigure(primitive);
+}
+
+// ─── Старые заливки (rect/polygon): привязка к 0.5 ──────────────────────────
 
 function toPoint(pair: [number, number]): ScenePoint {
   return { x: pair[0], y: pair[1] };
@@ -130,9 +185,7 @@ function polygonToPart(
 
 /**
  * Полуплоскость по одну сторону прямой a→b: `side: 1` — положительная
- * (куда смотрит нормаль (−dy, dx)), `side: -1` — отрицательная. Прямоугольник
- * тянется вдоль прямой и в сторону нормали на `reach`, с запасом больше
- * сцены, поэтому отсекает только нужную сторону.
+ * (куда смотрит нормаль (−dy, dx)), `side: -1` — отрицательная.
  */
 function halfPlane(
   a: ScenePoint,
@@ -177,6 +230,11 @@ function lineCrossesOuter(
   return false;
 }
 
+/**
+ * Старая замкнутая заливка (rect/polygon) на две полуплоскости
+ * `polygon-clipping`. Прямая, не задевающая фигуру (касание/вдоль ребра),
+ * разрезом не считается.
+ */
 function cutClosedPrimitive(
   primitive: SceneShapePrimitive,
   a: ScenePoint,
@@ -188,8 +246,6 @@ function cutClosedPrimitive(
   if (!polygon) return null;
   const outer = outerPoints(polygon);
   if (outer.length < 3) return null;
-  // Прямая, не задевающая фигуру (касание/вдоль ребра), разрезом не считается:
-  // иначе нож «пересоздавал» бы фигуру, не меняя её.
   if (!lineCrossesOuter(outer, a, b)) return null;
   const reach =
     Math.max(
@@ -233,7 +289,7 @@ function partToPolygon(
   };
 }
 
-/** Ошибка геометрии одной фигуры не должна ронять весь разрез. */
+/** Ошибка геометрии старой фигуры не должна ронять весь разрез. */
 function safeCut(cut: () => ScenePrimitive[] | null): ScenePrimitive[] | null {
   try {
     return cut();
@@ -244,30 +300,102 @@ function safeCut(cut: () => ScenePrimitive[] | null): ScenePrimitive[] | null {
 
 /**
  * Можно ли резать примитив этим режимом ножа.
- * `split` — любая замкнутая фигура или любая стена (замкнутая/открытая);
- * `window` — только стена (замкнутая/открытая). Метки и открытые не-стены
- * не режутся.
+ * `split` — любая замкнутая фигура (включая closed `arc`/`path`) или любая
+ * стена (замкнутая/открытая); `window` — любая стена или заливка
+ * (замкнутая фигура с ролью не `wall`/`door`). Метки и открытые не-стены не
+ * режутся.
  */
 export function isKnifeEligible(
   primitive: ScenePrimitive,
   mode: KnifeMode = 'split',
 ): boolean {
   if (primitive.kind === 'label') return false;
-  if (mode === 'window') return isWallPrimitive(primitive);
-  return isWallPrimitive(primitive) || isClosedPrimitive(primitive);
+  if (mode === 'window') {
+    return isWallPrimitive(primitive) || isWindowFill(primitive);
+  }
+  return isWallPrimitive(primitive) || isClosedFigure(primitive);
+}
+
+// ─── Диспетчер: один примитив → части или null ──────────────────────────────
+
+function cutPrimitive(
+  primitive: SceneShapePrimitive,
+  mode: KnifeMode,
+  a: ScenePoint,
+  b: ScenePoint,
+  windowSize: number,
+  scene: SceneRecord,
+): ScenePrimitive[] | null {
+  const wall = primitive.role === 'wall';
+  if (mode === 'window') {
+    if (wall) {
+      if (isCurvePrimitive(primitive)) {
+        return windowCurveWallPrimitive(
+          primitive,
+          a,
+          b,
+          windowSize,
+          scene.grid,
+        );
+      }
+      return safeCut(() =>
+        windowWallPrimitive(primitive, a, b, windowSize, scene.grid),
+      );
+    }
+    if (!isWindowFill(primitive)) return null;
+    return windowFillPrimitive(primitive, a, b, windowSize, scene.grid);
+  }
+  if (wall) {
+    if (isCurvePrimitive(primitive)) {
+      return splitCurveWallPrimitive(primitive, a, b, scene.grid);
+    }
+    return safeCut(() => splitWallPrimitive(primitive, a, b, scene.grid));
+  }
+  if (isCurvePrimitive(primitive)) {
+    if (primitive.kind === 'arc' && !primitive.closed) return null;
+    if (primitive.kind === 'path' && !isClosedFigure(primitive)) return null;
+    return splitFillPrimitive(primitive, a, b, scene.grid);
+  }
+  if (!isClosedPrimitive(primitive)) return null;
+  let parts: CutPart[] | null = null;
+  try {
+    parts = cutClosedPrimitive(
+      primitive,
+      a,
+      b,
+      scene.grid.cols,
+      scene.grid.rows,
+    );
+  } catch {
+    parts = null;
+  }
+  if (!parts || parts.length === 0) return null;
+  // Подпись — только у большей части; при равной площади — у первой.
+  let labelIndex = 0;
+  for (let index = 1; index < parts.length; index += 1) {
+    if (parts[index].area > parts[labelIndex].area) labelIndex = index;
+  }
+  return parts.map((part, index) =>
+    partToPolygon(
+      part,
+      primitive,
+      index === labelIndex ? primitive.label : undefined,
+    ),
+  );
+}
+
+function geometryFailure(scene: SceneRecord): SplitClosedPrimitivesResult {
+  return { scene, createdIds: [], cutIds: [], failure: 'geometry' };
 }
 
 /**
  * Разрезать выбранные примитивы по линии `a`–`b`.
  *
- * `split` (по умолчанию): не-стены — как раньше (`polygon` для
- * rect/polygon/closed path, плавные `path`-половины для эллипса); стены —
- * открытые части (`path`-дуги у эллипса, `polyline` у rect/polygon,
- * открытые `path`/`polyline` у кривых и линий). `window`: только стены,
- * вокруг пересечений отрезка вырезаются проёмы длиной `windowSize`.
- *
- * Части встают на место оригинала; стиль/группа наследуются, подпись
- * остаётся у большей/самой длинной части. `null`, если ничего не разрезано.
+ * Двухфазно: сначала считаются все части; если геометрия любой кривой
+ * фигуры дала сбой, возвращается `failure: 'geometry'` и сцена не меняется
+ * (никаких частичных разрезов). Части встают на место оригинала; стиль и
+ * группа наследуются, подпись — у большей/самой длинной части. `null` —
+ * ничего не разрезано (в том числе вырожденный отрезок/пустые ids).
  */
 export function splitClosedPrimitivesByLine(
   scene: SceneRecord,
@@ -281,101 +409,42 @@ export function splitClosedPrimitivesByLine(
   const mode = resolveMode(options);
   const windowSize = resolveWindowSize(options.windowSize);
   const wanted = new Set(ids);
+  const replacements = new Map<string, ScenePrimitive[]>();
+  for (const primitive of scene.primitives) {
+    if (!wanted.has(primitive.id) || primitive.kind === 'label') continue;
+    let created: ScenePrimitive[] | null = null;
+    try {
+      created = cutPrimitive(primitive, mode, a, b, windowSize, scene);
+    } catch {
+      // Сбой ядра/вырожденный случай: отменяем операцию целиком.
+      return geometryFailure(scene);
+    }
+    if (created && created.length > 0) {
+      replacements.set(primitive.id, created);
+    }
+  }
+  if (replacements.size === 0) return null;
   const cutIds: string[] = [];
   const createdIds: string[] = [];
   const primitives: ScenePrimitive[] = [];
   for (const primitive of scene.primitives) {
-    if (!wanted.has(primitive.id) || primitive.kind === 'label') {
+    const created = replacements.get(primitive.id);
+    if (!created) {
       primitives.push(primitive);
       continue;
     }
-    const wall = primitive.role === 'wall';
-    if (mode === 'window') {
-      if (!wall) {
-        primitives.push(primitive);
-        continue;
-      }
-      const created = safeCut(() =>
-        windowWallPrimitive(primitive, a, b, windowSize, scene.grid),
-      );
-      if (!created || created.length === 0) {
-        primitives.push(primitive);
-        continue;
-      }
-      cutIds.push(primitive.id);
-      createdIds.push(...created.map((item) => item.id));
-      primitives.push(...created);
-      continue;
-    }
-    if (wall) {
-      const created = safeCut(() =>
-        splitWallPrimitive(primitive, a, b, scene.grid),
-      );
-      if (!created || created.length === 0) {
-        primitives.push(primitive);
-        continue;
-      }
-      cutIds.push(primitive.id);
-      createdIds.push(...created.map((item) => item.id));
-      primitives.push(...created);
-      continue;
-    }
-    if (primitive.kind === 'ellipse') {
-      const created = safeCut(() =>
-        splitFilledEllipsePrimitive(primitive, a, b, scene.grid),
-      );
-      if (!created || created.length === 0) {
-        primitives.push(primitive);
-        continue;
-      }
-      cutIds.push(primitive.id);
-      createdIds.push(...created.map((item) => item.id));
-      primitives.push(...created);
-      continue;
-    }
-    if (!isClosedPrimitive(primitive)) {
-      primitives.push(primitive);
-      continue;
-    }
-    let parts: CutPart[] | null = null;
-    try {
-      parts = cutClosedPrimitive(
-        primitive,
-        a,
-        b,
-        scene.grid.cols,
-        scene.grid.rows,
-      );
-    } catch {
-      parts = null;
-    }
-    if (!parts || parts.length === 0) {
-      primitives.push(primitive);
-      continue;
-    }
-    // Подпись — только у большей части; при равной площади — у первой.
-    let labelIndex = 0;
-    for (let index = 1; index < parts.length; index += 1) {
-      if (parts[index].area > parts[labelIndex].area) labelIndex = index;
-    }
-    const created = parts.map((part, index) =>
-      partToPolygon(
-        part,
-        primitive,
-        index === labelIndex ? primitive.label : undefined,
-      ),
-    );
     cutIds.push(primitive.id);
     createdIds.push(...created.map((item) => item.id));
     primitives.push(...created);
   }
-  if (cutIds.length === 0) return null;
   return {
     scene: pruneSingletonGroups({ ...scene, primitives }),
     createdIds,
     cutIds,
   };
 }
+
+// ─── Таргетинг: что задето отрезком ─────────────────────────────────────────
 
 function segmentCrossesRing(
   a: ScenePoint,
@@ -390,10 +459,39 @@ function segmentCrossesRing(
 }
 
 /**
+ * Замкнутая кривая (`arc`/`path`) задета отрезком: конец внутри любого
+ * замкнутого контура (дырки не уточняют — как у старого внешнего контура)
+ * или отрезок пересекает контур. Открытые `arc`/`path` сюда не входят.
+ */
+function curveClosedCrossedBySegment(
+  primitive: SceneShapePrimitive,
+  a: ScenePoint,
+  b: ScenePoint,
+): boolean {
+  const contours = toCurveContours(primitive).filter(
+    (contour) => contour.closed && contour.segments.length > 0,
+  );
+  if (contours.length === 0) return false;
+  const line = curveLineSegment(a, b);
+  try {
+    for (const contour of contours) {
+      if (pointInContour(a, contour) || pointInContour(b, contour)) return true;
+      for (const segment of contour.segments) {
+        if (intersectSegments(segment, line).length > 0) return true;
+      }
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+/**
  * Замкнутые фигуры, которые пересекает отрезок `a`–`b`: нужен ножу, когда
- * ничего не выделено. Считается по внешнему контуру (дырки не уточняют:
- * фигура, через которую прошёл отрезок, режется целиком); конец отрезка
- * внутри контура тоже считается пересечением.
+ * ничего не выделено. Старые формы считаются по внешнему контуру (дырки не
+ * уточняют: фигура, через которую прошёл отрезок, режется целиком); для
+ * `arc`/`path` — по замкнутым контурам ядра (конец внутри или пересечение
+ * контура). Конец отрезка внутри контура тоже считается пересечением.
  */
 export function closedPrimitiveIdsCrossedBySegment(
   scene: SceneRecord,
@@ -403,6 +501,13 @@ export function closedPrimitiveIdsCrossedBySegment(
   if (!validSegment(a, b)) return [];
   const ids: string[] = [];
   for (const primitive of scene.primitives) {
+    if (primitive.kind === 'label') continue;
+    if (primitive.kind === 'arc' || primitive.kind === 'path') {
+      if (curveClosedCrossedBySegment(primitive, a, b)) {
+        ids.push(primitive.id);
+      }
+      continue;
+    }
     if (!isClosedPrimitive(primitive)) continue;
     const polygon = primitivePolygon(primitive);
     if (!polygon) continue;
@@ -431,13 +536,25 @@ function wallCrossedSafely(
   }
 }
 
+function fillCrossedSafely(
+  primitive: SceneShapePrimitive,
+  a: ScenePoint,
+  b: ScenePoint,
+): boolean {
+  try {
+    return fillCrossedBySegment(primitive, a, b);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Примитивы, которые нож заденет отрезком `a`–`b`, если ничего не выделено.
- * `split`: замкнутые не-стены, которые отрезок пересекает или накрывает
- * (как `closedPrimitiveIdsCrossedBySegment`), плюс стены — замкнутые по тому
- * же правилу и открытые, которые отрезок пересекает/задевает. `window`:
- * только стены, контур/ломаная которых пересекается отрезком.
- * Порядок — как в сцене, без дублей.
+ * `split`: замкнутые фигуры (старые — по внешнему контуру, `arc`/`path` —
+ * по контурам ядра) плюс стены; открытые стены — по пересечению контура.
+ * `window`: стены по пересечению контура и заливки (замкнутые фигуры с
+ * ролью не `wall`/`door`) — если отрезок пересекает область/контур или
+ * лежит внутри. Порядок — как в сцене, без дублей.
  */
 export function knifePrimitiveIdsCrossedBySegment(
   scene: SceneRecord,
@@ -450,17 +567,24 @@ export function knifePrimitiveIdsCrossedBySegment(
   const ids: string[] = [];
   if (mode === 'window') {
     for (const primitive of scene.primitives) {
-      if (!isWallPrimitive(primitive)) continue;
-      if (wallCrossedSafely(primitive, a, b)) ids.push(primitive.id);
+      if (primitive.kind === 'label') continue;
+      if (isWallPrimitive(primitive)) {
+        if (wallCrossedSafely(primitive, a, b)) ids.push(primitive.id);
+        continue;
+      }
+      if (isWindowFill(primitive) && fillCrossedSafely(primitive, a, b)) {
+        ids.push(primitive.id);
+      }
     }
     return ids;
   }
-  // Замкнутые (включая замкнутые стены) ищутся старым правилом: конец
-  // отрезка внутри контура тоже повод разрезать бесконечной прямой.
+  // Замкнутые (включая замкнутые стены) ищутся правилом замкнутых фигур:
+  // конец отрезка внутри контура тоже повод разрезать бесконечной прямой.
   const closedCrossed = new Set(
     closedPrimitiveIdsCrossedBySegment(scene, a, b),
   );
   for (const primitive of scene.primitives) {
+    if (primitive.kind === 'label') continue;
     if (closedCrossed.has(primitive.id)) {
       ids.push(primitive.id);
       continue;

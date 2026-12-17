@@ -5,46 +5,15 @@ import {
   canBoolean,
   makeEllipse,
   makePolygon,
-  makeRect,
   mergePrimitives,
   subtractPrimitives,
-  type ScenePrimitive,
-  type SceneShapePrimitive,
 } from '@/lib/scene';
 
+import { polygonShapeArea, rect } from '@tests/support/curve-ops-shapes';
 import {
   TEST_SCENE_GRID as GRID,
   makeTestScene as scene,
 } from '@tests/support/scene-fixtures';
-
-function ringArea(points: { x: number; y: number }[]): number {
-  let sum = 0;
-  for (let index = 0; index < points.length; index += 1) {
-    const current = points[index];
-    const next = points[(index + 1) % points.length];
-    sum += current.x * next.y - next.x * current.y;
-  }
-  return Math.abs(sum) / 2;
-}
-
-function shapeArea(primitive: ScenePrimitive): number {
-  if (primitive.kind !== 'polygon') throw new Error('expected polygon');
-  const holes = primitive.holes ?? [];
-  return (
-    ringArea(primitive.points) -
-    holes.reduce((sum, ring) => sum + ringArea(ring), 0)
-  );
-}
-
-function rect(
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  role: 'floor' | 'wall' | 'water' = 'floor',
-): SceneShapePrimitive {
-  return makeRect(GRID, { x, y }, { x: x + w, y: y + h }, role)!;
-}
 
 describe('булевы операции над сценой', () => {
   it('объединяет перекрывающиеся прямоугольники в один полигон', () => {
@@ -56,7 +25,7 @@ describe('булевы операции над сценой', () => {
     expect(merged!.primitives).toHaveLength(1);
     const result = merged!.primitives[0];
     expect(result.kind).toBe('polygon');
-    expect(shapeArea(result)).toBeCloseTo(7, 5);
+    expect(polygonShapeArea(result)).toBeCloseTo(7, 5);
     // Стиль берётся с верхней выбранной фигуры.
     expect(result).toMatchObject({ role: 'wall', opacity: 0.5 });
   });
@@ -67,7 +36,7 @@ describe('булевы операции над сценой', () => {
     const source = addPrimitive(addPrimitive(scene(), first), second);
     const merged = mergePrimitives(source, [first.id, second.id])!;
     expect(merged.primitives).toHaveLength(1);
-    expect(shapeArea(merged.primitives[0])).toBeCloseTo(8, 5);
+    expect(polygonShapeArea(merged.primitives[0])).toBeCloseTo(8, 5);
   });
 
   it('вычитает внутренний прямоугольник дыркой', () => {
@@ -80,7 +49,7 @@ describe('булевы операции над сценой', () => {
     expect(shape.kind).toBe('polygon');
     if (shape.kind !== 'polygon') return;
     expect(shape.holes).toHaveLength(1);
-    expect(shapeArea(shape)).toBeCloseTo(12, 5);
+    expect(polygonShapeArea(shape)).toBeCloseTo(12, 5);
 
     // Попадание в дырку не выбирает фигуру: это «вырезанная» область.
     expect(shape.holes?.[0].length).toBeGreaterThanOrEqual(3);
@@ -91,7 +60,7 @@ describe('булевы операции над сценой', () => {
     const far = rect(10, 10, 2, 2);
     const source = addPrimitive(addPrimitive(scene(), base), far);
     const untouched = subtractPrimitives(source, [base.id, far.id])!;
-    expect(shapeArea(untouched.primitives[0])).toBeCloseTo(9, 5);
+    expect(polygonShapeArea(untouched.primitives[0])).toBeCloseTo(9, 5);
 
     const cover = rect(1, 1, 3, 3);
     const covered = addPrimitive(addPrimitive(scene(), base), cover);
@@ -108,7 +77,7 @@ describe('булевы операции над сценой', () => {
     const shape = merged.primitives[0];
     if (shape.kind !== 'polygon') throw new Error('expected polygon');
     expect(shape.points.length).toBeLessThanOrEqual(64);
-    expect(shapeArea(shape)).toBeGreaterThan(12);
+    expect(polygonShapeArea(shape)).toBeGreaterThan(12);
     for (const point of shape.points) {
       expect(point.x).toBeGreaterThanOrEqual(0);
       expect(point.x).toBeLessThanOrEqual(GRID.cols);

@@ -9,6 +9,7 @@ import {
   DEFAULT_EXPORT_CONFIG,
   EXPORT_APP_NAME,
   EXPORT_FORMAT,
+  EXPORT_FORMAT_VERSION,
   type ExportConfig,
   type ExportKind,
   type ExportMetadata,
@@ -32,6 +33,15 @@ import type { Character } from './types';
  */
 
 const EXPORT_FORMAT_MAJOR = 5;
+/**
+ * Наибольший принимаемый минор major 5. Выводится из текущей версии формата:
+ * файл новее текущей сборки не читаем — иначе новые поля молча потерялись бы
+ * при импорте. 5.0–5.3 несут сцены v5, 5.4 — v6, 5.5 — v7.
+ */
+const EXPORT_FORMAT_MAX_MINOR = Number.parseInt(
+  EXPORT_FORMAT_VERSION.split('.')[1] ?? '0',
+  10,
+);
 /**
  * Имя приложения в файлах прежних версий. Импорт такие файлы не принимает;
  * имя распознаётся только чтобы объяснить отказ и попросить переэкспортировать
@@ -191,15 +201,16 @@ function withTableNumber(
 /**
  * Разобрать и проверить файл экспорта. Принимает только major 5
  * (character/table/backup): metadata (format/appName/version/kind) +
- * character | table | characters + tables. Внутри major 5 принимаются 5.4
- * (сцены v6: `path` и `groupId`), 5.3 (холст локации), 5.2 (порталы),
- * 5.1 (главы/локации/расстановка) и 5.0 (`folder` сцен превращается в главы;
- * локация без холста получает легаси-холст по bbox). Содержимое сцен
- * 5.0–5.3 — v5-формат; импорт поднимает его до v6 lenient-чтением
- * (`normalizeSceneRecord`), а не требует строгого v6 от старого файла. Файлы
- * прежних версий и старое имя приложения отклоняются с просьбой
- * переэкспортировать данные: конвертера старых форматов нет, а «угадывание»
- * по полям дало бы тихо неполный лист.
+ * character | table | characters + tables. Внутри major 5 принимаются 5.5
+ * (сцены v7: `arc`, `path`-контуры L/C/A, `fillRule`, `groupId`), 5.4 (сцены
+ * v6: `path` и `groupId`), 5.3 (холст локации), 5.2 (порталы), 5.1
+ * (главы/локации/расстановка) и 5.0 (`folder` сцен превращается в главы;
+ * локация без холста получает легаси-холст по bbox). Сцены 5.5 переносятся
+ * как есть, 5.4 поднимаются до v7 ленивым `upgradeSceneV6`, а содержимое сцен
+ * 5.0–5.3 (v5) — цепочкой v5→v6→v7; строгого v7 от старого файла не требуем.
+ * Файлы прежних версий, минор новее текущего и старое имя приложения
+ * отклоняются с просьбой переэкспортировать данные: конвертера старых
+ * форматов нет, а «угадывание» по полям дало бы тихо неполный лист.
  */
 export function parseExportPayload(
   raw: unknown,
@@ -248,19 +259,25 @@ export function parseExportPayload(
   }
 
   const version = String(metadata.version ?? '');
-  const major = Number.parseInt(version.split('.')[0], 10);
-  if (!version || !Number.isFinite(major)) {
+  const [majorPart, minorPart = '0'] = version.split('.');
+  const major = Number.parseInt(majorPart, 10);
+  const minor = Number.parseInt(minorPart, 10);
+  if (!version || !Number.isFinite(major) || !Number.isFinite(minor)) {
     return {
       ok: false,
       reason: 'no_version',
       error: 'В metadata не указана версия формата.',
     };
   }
-  if (major !== EXPORT_FORMAT_MAJOR) {
+  if (
+    major !== EXPORT_FORMAT_MAJOR ||
+    minor < 0 ||
+    minor > EXPORT_FORMAT_MAX_MINOR
+  ) {
     return {
       ok: false,
       reason: 'unsupported_version',
-      error: `Неподдерживаемая версия формата ${version}: импортируются только файлы ${EXPORT_FORMAT_MAJOR}.x. Переэкспортируйте данные текущей версией приложения.`,
+      error: `Неподдерживаемая версия формата ${version}: импортируются только файлы ${EXPORT_FORMAT_MAJOR}.x (${EXPORT_FORMAT_MAJOR}.0–${EXPORT_FORMAT_VERSION}). Переэкспортируйте данные текущей версией приложения.`,
     };
   }
 

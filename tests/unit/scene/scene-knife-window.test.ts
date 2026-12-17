@@ -1,231 +1,195 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  addPrimitive,
   makeEllipse,
-  makeRect,
-  parseSceneValue,
-  pathToSvgD,
+  primitiveBounds,
   splitClosedPrimitivesByLine,
-  type ScenePathPrimitive,
-  type ScenePoint,
-  type ScenePrimitive,
-  type SceneRecord,
   type SceneShapePrimitive,
-  type SplitClosedPrimitivesResult,
 } from '@/lib/scene';
 
+import { TEST_SCENE_GRID as GRID } from '@tests/support/scene-fixtures';
 import {
-  TEST_SCENE_GRID as GRID,
-  makeTestScene as scene,
-} from '@tests/support/scene-fixtures';
+  arcLengthOf,
+  arcPoint,
+  createdArcs,
+  createdPolylines as createdShapes,
+  expectBoundsClose,
+  expectValidResult as expectValidate,
+  expectValidScene,
+  point,
+  sceneWith,
+  KNIFE_WALL_ELLIPSE as WALL_ELLIPSE,
+  KNIFE_WALL_RECT as WALL_RECT,
+  windowWallAt as windowWall,
+} from '@tests/support/scene-knife-curves';
 
 /**
- * ─── LANDMARK: SCENE KNIFE: WINDOW ────────────────────────────────────────
- * Режим «Окно»: конечный отрезок a–b пересекает стену, в каждом пересечении
- * вырезается участок длиной `windowSize` клеток по длине контура, остаток
- * становится открытыми частями (замкнутая стена — C-образной дугой, а
- * отрезок через обе стороны — двумя дугами/кусками с двумя проёмами).
- * Открытые и кривые стены — в `scene-knife-window-open.test.ts`, лимиты,
- * дырки и не-стены — в `scene-knife-window-limits.test.ts`.
+ * ─── LANDMARK: SCENE KNIFE: WINDOW ON WALLS ───────────────────────────────
+ * Режим «Окно» для стен: конечный отрезок a–b пересекает стену, в каждом
+ * пересечении вырезается участок длиной `windowSize` клеток по длине контура
+ * (по половине в обе стороны; перекрытия объединяются), остаток становится
+ * открытыми частями.
+ *
+ * Круглая стена (`ellipse`) даёт ровную открытую `arc` (C-образную) с
+ * точными углами; отрезок через обе стороны — две дуги с двумя проёмами.
+ * Прямоугольная стена по-прежнему даёт открытые `polyline` с привязкой к
+ * 0.5. Открытые и кривые стены — в `scene-knife-window-open.test.ts`,
+ * заливки — в `scene-knife-window-fills*.test.ts`.
  */
 
-const point = (x: number, y: number): ScenePoint => ({ x, y });
 const WALL = 'wall' as const;
 
-type KnifeShape = SceneShapePrimitive & {
-  points: ScenePoint[];
-  width?: number;
-  closed?: boolean;
-};
+describe('window: круглая стена (ellipse) → открытая arc с проёмом', () => {
+  // Проём 2 клетки вокруг точки (5,8): на окружности r=3 это ±1/3 рад ≈ ±19.1°.
+  const GAP_DEG = (1 / 3) * (180 / Math.PI);
+  const PERIMETER = 2 * Math.PI * 3;
 
-function sceneWith(...primitives: ScenePrimitive[]): SceneRecord {
-  let next = scene();
-  for (const primitive of primitives) next = addPrimitive(next, primitive);
-  return next;
-}
-
-function expectValid(record: SceneRecord): void {
-  expect(() => parseSceneValue(record, null, true)).not.toThrow();
-}
-
-function expectClose(actual: number, expected: number, tolerance = 0.25): void {
-  expect(Math.abs(actual - expected)).toBeLessThanOrEqual(tolerance);
-}
-
-function length(points: readonly ScenePoint[]): number {
-  let total = 0;
-  for (let index = 1; index < points.length; index += 1) {
-    total += Math.hypot(
-      points[index].x - points[index - 1].x,
-      points[index].y - points[index - 1].y,
-    );
-  }
-  return total;
-}
-
-function distance(a: ScenePoint, b: ScenePoint): number {
-  return Math.hypot(a.x - b.x, a.y - b.y);
-}
-
-function createdShapes(result: SplitClosedPrimitivesResult): KnifeShape[] {
-  const created = new Set(result.createdIds);
-  return result.scene.primitives.filter(
-    (primitive): primitive is KnifeShape =>
-      primitive.kind !== 'label' &&
-      created.has(primitive.id) &&
-      'points' in primitive,
-  );
-}
-
-function paths(result: SplitClosedPrimitivesResult): ScenePathPrimitive[] {
-  return createdShapes(result).filter(
-    (primitive): primitive is ScenePathPrimitive => primitive.kind === 'path',
-  );
-}
-
-const WALL_ELLIPSE: SceneShapePrimitive = {
-  ...makeEllipse(GRID, point(5, 5), point(11, 11), WALL)!,
-  id: 'sp_0000000001',
-  label: 'Башня',
-  opacity: 0.8,
-  dash: true,
-  dashSpacing: 2,
-};
-const WALL_RECT: SceneShapePrimitive = {
-  ...makeRect(GRID, point(2, 2), point(10, 10), WALL)!,
-  id: 'sp_0000000002',
-  label: 'Комната',
-  opacity: 0.6,
-  dash: true,
-  dashSpacing: 3,
-};
-
-describe('window: круглая стена', () => {
-  it('вырезает проём в круглой стене: одна открытая дуга с проёмом', () => {
+  it('вырезает проём в круглой стене: одна открытая дуга без «волн»', () => {
     const source = sceneWith(WALL_ELLIPSE);
     // Отрезок снаружи (4,8) внутрь (8,8) пересекает контур один раз — в (5,8).
-    const result = splitClosedPrimitivesByLine(
-      source,
-      [WALL_ELLIPSE.id],
-      point(4, 8),
-      point(8, 8),
-      { mode: 'window', windowSize: 2 },
-    )!;
+    const result = windowWall(WALL_ELLIPSE, point(4, 8), point(8, 8), 2)!;
     expect(result).not.toBeNull();
     expect(result.cutIds).toEqual([WALL_ELLIPSE.id]);
-    const parts = paths(result);
-    expect(parts).toHaveLength(1);
-    const [part] = parts;
-    expect(part.closed).toBe(false);
-    expect(part.role).toBe(WALL);
-    expect(part.width).toBe(0.24);
-    expect(part.opacity).toBe(0.8);
-    expect(part.dash).toBe(true);
-    expect(part.dashSpacing).toBe(2);
-    expect(part.label).toBe('Башня');
-    expect(part.points.length).toBeGreaterThanOrEqual(16);
-    expect(pathToSvgD(part)).toContain(' C ');
-    // Концы дуги не смыкаются: проём вокруг (5,8) длиной 2.
-    const first = part.points[0];
-    const last = part.points[part.points.length - 1];
-    expect(first).toEqual(point(5, 7));
-    expect(last).toEqual(point(5, 9));
-    expect(distance(first, last)).toBeCloseTo(2, 5);
+    const arcs = createdArcs(result);
+    expect(arcs).toHaveLength(1);
+    const [arc] = arcs;
+    expect(arc).toMatchObject({
+      kind: 'arc',
+      role: WALL,
+      opacity: 0.8,
+      dash: true,
+      dashSpacing: 2,
+      cx: 8,
+      cy: 8,
+      rx: 3,
+      ry: 3,
+      closed: false,
+      width: 0.24,
+      label: 'Башня',
+    });
+    // Остаток окружности: от 180°+19.1° по часовой до 180°−19.1°+360°.
+    expect(arc.start).toBeCloseTo(180 + GAP_DEG, 9);
+    expect(arc.end).toBeCloseTo(540 - GAP_DEG, 9);
+    expect(arcLengthOf(arc)).toBeCloseTo(PERIMETER - 2, 6);
+    // Концы проёма — точные точки на окружности (off-grid), не на 0.5.
+    const from = arcPoint(arc, arc.start);
+    const to = arcPoint(arc, arc.end);
+    expect(from.x).toBeCloseTo(8 - 3 * Math.cos(1 / 3), 9);
+    expect(from.y).toBeCloseTo(8 - 3 * Math.sin(1 / 3), 9);
+    expect(to.x).toBeCloseTo(8 - 3 * Math.cos(1 / 3), 9);
+    expect(to.y).toBeCloseTo(8 + 3 * Math.sin(1 / 3), 9);
+    expect(Number.isInteger(from.x * 2)).toBe(false);
+    // Разрыв ровно 2 клетки по дуге: кратчайшая дуга между концами.
+    const gapDeg = 360 - (arc.end - arc.start);
+    expect(((gapDeg * Math.PI) / 180) * 3).toBeCloseTo(2, 6);
+    // Габариты: ось X (180°) в проём не входит, поэтому левый край — концы.
+    expectBoundsClose(primitiveBounds(arc), {
+      x: from.x,
+      y: 5,
+      w: 11 - from.x,
+      h: 6,
+    });
     expect(
       result.scene.primitives.some((primitive) => primitive.kind === 'polygon'),
     ).toBe(false);
-    expectValid(result.scene);
+    expectValidScene(result.scene);
     expect(source.primitives).toEqual([WALL_ELLIPSE]);
   });
 
   it('длина проёма растёт с windowSize 1/2/3', () => {
     const gaps: number[] = [];
     for (const windowSize of [1, 2, 3]) {
-      const result = splitClosedPrimitivesByLine(
-        sceneWith(WALL_ELLIPSE),
-        [WALL_ELLIPSE.id],
+      const result = windowWall(
+        WALL_ELLIPSE,
         point(4, 8),
         point(8, 8),
-        { mode: 'window', windowSize },
+        windowSize,
       )!;
-      const parts = paths(result);
-      expect(parts).toHaveLength(1);
-      const first = parts[0].points[0];
-      const last = parts[0].points[parts[0].points.length - 1];
-      // Проём симметричен относительно (5,8): концы на x=5 или x=5.5.
-      expectClose(distance(first, last), windowSize, 0.3);
-      gaps.push(distance(first, last));
-      expectValid(result.scene);
+      const arcs = createdArcs(result);
+      expect(arcs).toHaveLength(1);
+      const arc = arcs[0];
+      const gap = PERIMETER - arcLengthOf(arc);
+      expect(gap).toBeCloseTo(windowSize, 6);
+      const halfGap = (windowSize / 2) * GAP_DEG;
+      expect(arc.start).toBeCloseTo(180 + halfGap, 6);
+      expect(arc.end).toBeCloseTo(540 - halfGap, 6);
+      gaps.push(gap);
+      expectValidScene(result.scene);
     }
     expect(gaps[0]).toBeLessThan(gaps[1]);
     expect(gaps[1]).toBeLessThan(gaps[2]);
   });
 
   it('отрезок поперёк обеих сторон — две дуги и два проёма', () => {
-    const result = splitClosedPrimitivesByLine(
-      sceneWith(WALL_ELLIPSE),
-      [WALL_ELLIPSE.id],
-      point(2, 8),
-      point(14, 8),
-      { mode: 'window', windowSize: 2 },
-    )!;
-    const parts = paths(result);
-    expect(parts).toHaveLength(2);
-    for (const part of parts) {
-      expect(part.closed).toBe(false);
-      expect(part.role).toBe(WALL);
-      expect(part.width).toBe(0.24);
+    const result = windowWall(WALL_ELLIPSE, point(2, 8), point(14, 8), 2)!;
+    const arcs = createdArcs(result);
+    expect(arcs).toHaveLength(2);
+    for (const arc of arcs) {
+      expect(arc.closed).toBe(false);
+      expect(arc.role).toBe(WALL);
+      expect(arc.width).toBe(0.24);
+      expect(arcLengthOf(arc)).toBeCloseTo(PERIMETER / 2 - 2, 6);
     }
-    // Разрезы на (5,8) и (11,8): нижняя и верхняя дуги, каждая с концами
-    // на y=7/y=9; проёмы слева и справа длиной 2.
-    const first = parts[0].points;
-    const second = parts[1].points;
-    expect(first[0]).toEqual(point(11, 9));
-    expect(first[first.length - 1]).toEqual(point(5, 9));
-    expect(second[0]).toEqual(point(5, 7));
-    expect(second[second.length - 1]).toEqual(point(11, 7));
-    expectClose(distance(first[first.length - 1], second[0]), 2);
-    expectClose(distance(second[second.length - 1], first[0]), 2);
-    // Подпись — ровно у одной, самой длинной части.
-    expect(parts.filter((part) => part.label === 'Башня')).toHaveLength(1);
-    const longest = length(parts[0].points) >= length(parts[1].points) ? 0 : 1;
-    expect(parts[longest].label).toBe('Башня');
-    expectValid(result.scene);
+    // Проёмы вокруг (11,8) [0°] и (5,8) [180°]: нижняя и верхняя дуги.
+    const [bottom, top] = arcs;
+    expect(bottom.start).toBeCloseTo(GAP_DEG, 6);
+    expect(bottom.end).toBeCloseTo(180 - GAP_DEG, 6);
+    expect(top.start).toBeCloseTo(180 + GAP_DEG, 6);
+    expect(top.end).toBeCloseTo(360 - GAP_DEG, 6);
+    // Подпись — ровно у одной, самой длинной части (здесь равны — у первой).
+    expect(arcs.filter((arc) => arc.label === 'Башня')).toHaveLength(1);
+    expect(bottom.label).toBe('Башня');
+    expect(top.label).toBeUndefined();
+    expectValidScene(result.scene);
+  });
+
+  it('перекрывающиеся проёмы объединяются: узкий — две дуги, широкий — одна', () => {
+    // Малая круглая стена r=1: хорда y=8.5 пересекает окружность на 30° и 150°.
+    const small: SceneShapePrimitive = {
+      ...makeEllipse(GRID, point(7, 7), point(9, 9), WALL)!,
+      id: 'sp_0000000021',
+    };
+    const half = 1.5;
+    const posA = Math.PI / 6;
+    const posB = (5 * Math.PI) / 6;
+    // Проём 1: два разнесённых проёма — две дуги.
+    const narrow = windowWall(small, point(4, 8.5), point(12, 8.5), 1)!;
+    expect(createdArcs(narrow)).toHaveLength(2);
+    // Проём 3: проёмы вокруг 30° и 150° перекрываются и сливаются в один;
+    // остаётся одна дуга от posB+half до 2π+posA−half.
+    const wide = windowWall(small, point(4, 8.5), point(12, 8.5), 3)!;
+    const arcs = createdArcs(wide);
+    expect(arcs).toHaveLength(1);
+    const arc = arcs[0];
+    expect(arc.start).toBeCloseTo(((posB + half) * 180) / Math.PI, 6);
+    expect(arc.end).toBeCloseTo(
+      ((2 * Math.PI + posA - half) * 180) / Math.PI,
+      6,
+    );
+    // Длина остатка = периметр минус объединённый проём (1.1888 при r=1).
+    const remaining = 2 * Math.PI + posA - half - (posB + half);
+    expect(arcLengthOf(arc)).toBeCloseTo(remaining, 6);
+    expectValidScene(wide.scene);
   });
 
   it('отрезок внутри или мимо контура не режет круглую стену', () => {
     const source = sceneWith(WALL_ELLIPSE);
+    // Внутри эллипса контур не задет.
+    expect(windowWall(WALL_ELLIPSE, point(6, 6), point(7, 7), 1)).toBeNull();
+    expect(windowWall(WALL_ELLIPSE, point(0, 0), point(1, 1), 1)).toBeNull();
+    expect(windowWall(WALL_ELLIPSE, point(6, 6), point(6, 6), 1)).toBeNull();
     expect(
-      splitClosedPrimitivesByLine(
-        source,
-        [WALL_ELLIPSE.id],
-        point(6, 6),
-        point(7, 7),
-        { mode: 'window' },
-      ),
-    ).toBeNull();
-    expect(
-      splitClosedPrimitivesByLine(
-        source,
-        [WALL_ELLIPSE.id],
-        point(0, 0),
-        point(1, 1),
-        { mode: 'window' },
-      ),
+      splitClosedPrimitivesByLine(source, [], point(4, 8), point(8, 8), {
+        mode: 'window',
+        windowSize: 2,
+      }),
     ).toBeNull();
   });
 });
 
-describe('window: прямоугольная стена', () => {
+describe('window: прямоугольная стена (старое поведение, 0.5)', () => {
   it('вырезает проём в прямоугольной стене — открытый polyline', () => {
-    const result = splitClosedPrimitivesByLine(
-      sceneWith(WALL_RECT),
-      [WALL_RECT.id],
-      point(6, 0.5),
-      point(6, 4),
-      { mode: 'window', windowSize: 2 },
-    )!;
+    const result = windowWall(WALL_RECT, point(6, 0.5), point(6, 4), 2)!;
     expect(result.cutIds).toEqual([WALL_RECT.id]);
     const parts = createdShapes(result);
     expect(parts).toHaveLength(1);
@@ -247,18 +211,11 @@ describe('window: прямоугольная стена', () => {
       point(2, 2),
       point(5, 2),
     ]);
-    expect(32 - length(part.points)).toBeCloseTo(2, 5);
-    expectValid(result.scene);
+    expectValidate(result);
   });
 
   it('отрезок через обе стены — два открытых куска и два проёма', () => {
-    const result = splitClosedPrimitivesByLine(
-      sceneWith(WALL_RECT),
-      [WALL_RECT.id],
-      point(1, 6),
-      point(11, 6),
-      { mode: 'window', windowSize: 2 },
-    )!;
+    const result = windowWall(WALL_RECT, point(1, 6), point(11, 6), 2)!;
     const parts = createdShapes(result);
     expect(parts).toHaveLength(2);
     expect(parts[0].points).toEqual([
@@ -275,34 +232,11 @@ describe('window: прямоугольная стена', () => {
     ]);
     expect(parts[0].label).toBe('Комната');
     expect(parts[1].label).toBeUndefined();
-    expectClose(distance(parts[0].points[3], parts[1].points[0]), 2);
-    expectClose(distance(parts[1].points[3], parts[0].points[0]), 2);
-    expect(32 - length(parts[0].points) - length(parts[1].points)).toBeCloseTo(
-      4,
-      5,
-    );
-    expectValid(result.scene);
+    expectValidate(result);
   });
 
   it('отрезок внутри или мимо прямоугольной стены не режет её', () => {
-    const source = sceneWith(WALL_RECT);
-    expect(
-      splitClosedPrimitivesByLine(
-        source,
-        [WALL_RECT.id],
-        point(4, 4),
-        point(6, 6),
-        { mode: 'window' },
-      ),
-    ).toBeNull();
-    expect(
-      splitClosedPrimitivesByLine(
-        source,
-        [WALL_RECT.id],
-        point(0, 0),
-        point(1, 1),
-        { mode: 'window' },
-      ),
-    ).toBeNull();
+    expect(windowWall(WALL_RECT, point(4, 4), point(6, 6), 1)).toBeNull();
+    expect(windowWall(WALL_RECT, point(0, 0), point(1, 1), 1)).toBeNull();
   });
 });

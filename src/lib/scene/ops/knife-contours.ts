@@ -26,7 +26,7 @@ export interface PolylineContour {
   closed: boolean;
 }
 
-interface ContourLayout {
+export interface ContourLayout {
   points: ScenePoint[];
   closed: boolean;
   /** Длина дуги от первой вершины до каждой вершины (cumulative[0] = 0). */

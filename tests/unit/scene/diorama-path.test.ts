@@ -1,37 +1,34 @@
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-
 import { describe, expect, it } from 'vitest';
 
-import { DioramaSvg } from '@/components/scene/diorama-svg';
 import {
-  dioramaObjects,
+  dioramaPrimitiveContours,
   dioramaPrimitivePoints,
   dioramaViewBox,
   isoProject,
   makeLabel,
   makePath,
-  pathToPolyline,
-  toRenderModelFromRecord,
   type DioramaWallObject,
-  type ScenePoint,
   type ScenePrimitive,
   type SceneRenderModel,
 } from '@/lib/scene';
 
 import {
-  TEST_SCENE_GRID as GRID,
-  makeTestScene,
-} from '@tests/support/scene-fixtures';
+  dioramaMarkup,
+  groupBlock,
+  layerMarkup,
+  modelFor,
+  point,
+  primitiveBlock,
+  wallObjectsOf,
+} from '@tests/support/curve-render-shapes';
+import { TEST_SCENE_GRID as GRID } from '@tests/support/scene-fixtures';
 
 /**
- * Кривая в диораме: замкнутая — контур на полу либо экструзия стены (как
- * polygon), открытая — плоская линия по сэмплам (как polyline), wall —
- * экструзия ломаной по сэмплам. Подписи, viewBox, глубина и `groupId`
- * проверяются вместе с этим.
+ * Кривые v7 в диораме: `arc` и контуры `path` уплотняются ядром (L — напрямую,
+ * C — по плоскостности, A — по углу); замкнутые — контур на полу или
+ * экструзия стены, открытые — плоская линия/ломаная, `wall` — призмы рёбер.
+ * Подписи, viewBox, глубина и `groupId` проверяются вместе с этим.
  */
-
-const point = (x: number, y: number): ScenePoint => ({ x, y });
 
 const CLOSED_WALL = {
   ...makePath(GRID, [point(3, 3), point(7, 3), point(5, 7)], {
@@ -77,72 +74,57 @@ const PRIMITIVES: ScenePrimitive[] = [
 ];
 
 function model(primitives: ScenePrimitive[] = PRIMITIVES): SceneRenderModel {
-  return toRenderModelFromRecord(makeTestScene({ primitives }));
+  return modelFor(primitives);
 }
 
 function render(primitives: ScenePrimitive[] = PRIMITIVES): string {
-  return renderToStaticMarkup(
-    createElement(DioramaSvg, { scene: model(primitives) }),
-  );
+  return dioramaMarkup(primitives);
 }
 
 function wallObjects(scene: SceneRenderModel): DioramaWallObject[] {
-  return dioramaObjects(scene).filter(
-    (object): object is DioramaWallObject => object.kind === 'wall',
-  );
+  return wallObjectsOf(scene);
 }
 
-/** Слой разметки по `data-layer`: от его начала до следующего слоя. */
-function layer(markup: string, name: string): string {
-  const start = markup.indexOf(`data-layer="${name}"`);
-  expect(start).toBeGreaterThan(-1);
-  const end = markup.indexOf('data-layer="', start + 1);
-  return markup.slice(start, end === -1 ? undefined : end);
-}
-
-function block(markup: string, marker: string): string {
-  const start = markup.indexOf(marker);
-  if (start < 0) throw new Error(`фрагмент ${marker} не найден`);
-  const end = markup.indexOf('</g>', start);
-  if (end < 0) throw new Error(`закрытие ${marker} не найдено`);
-  return markup.slice(start, end + 4);
-}
-
-describe('диорама: геометрия path', () => {
-  it('сэмплы кривой — те же, что у pathToPolyline, и проецируются в изометрию', () => {
-    const closed = dioramaPrimitivePoints(CLOSED_FLOOR);
-    expect(closed).toEqual(
-      pathToPolyline(CLOSED_FLOOR).map((sample) =>
-        isoProject(sample.x, sample.y),
-      ),
+describe('диорама: геометрия кривых', () => {
+  it('сэмплы C-кривой — адаптивное уплотнение ядра, проекция в изометрию', () => {
+    const closed = dioramaPrimitiveContours(CLOSED_FLOOR);
+    expect(closed).toHaveLength(1);
+    expect(closed[0].closed).toBe(true);
+    // C-сегменты уплотняются по плоскостности: 64 сэмпла на 4 сегмента.
+    expect(closed[0].points).toHaveLength(64);
+    expect(closed[0].points[0]).toEqual(isoProject(2, 2));
+    expect(closed[0].points[63]).not.toEqual(closed[0].points[0]);
+    // `dioramaPrimitivePoints` — те же точки по контурам подряд.
+    expect(dioramaPrimitivePoints(CLOSED_FLOOR)).toEqual(
+      closed.flatMap((contour) => contour.points),
     );
-    expect(closed).toHaveLength(32);
-    const open = dioramaPrimitivePoints(OPEN_DOOR);
-    expect(open).toHaveLength(9);
-    expect(open[0]).toEqual(isoProject(1, 12));
-    expect(open[8]).toEqual(isoProject(5, 12));
+    const door = dioramaPrimitivePoints(OPEN_DOOR);
+    // Прямая двухточечная C-кривая плоская: достаточно концов.
+    expect(door).toEqual([isoProject(1, 12), isoProject(5, 12)]);
   });
 
   it('замкнутая wall-кривая экструдируется как контур, открытая — как ломаная', () => {
     const walls = wallObjects(model());
-    const byId = (id: string) => walls.find((wall) => wall.id === id);
-    // Замкнутая: 24 сэмпла → 24 призмы рёбер и 24 куба вершин.
+    // Замкнутая C-кривая: 48 сэмплов → 48 призм рёбер и 48 кубов вершин.
     expect(
       walls.filter((wall) => wall.id.startsWith(`${CLOSED_WALL.id}:`)),
-    ).toHaveLength(24);
+    ).toHaveLength(48);
     expect(walls.some((wall) => wall.id === `${CLOSED_WALL.id}:s0`)).toBe(true);
-    expect(walls.some((wall) => wall.id === `${CLOSED_WALL.id}:s23`)).toBe(
+    expect(walls.some((wall) => wall.id === `${CLOSED_WALL.id}:s47`)).toBe(
       true,
     );
-    expect(walls.some((wall) => wall.id === `${CLOSED_WALL.id}:s24`)).toBe(
+    expect(walls.some((wall) => wall.id === `${CLOSED_WALL.id}:s48`)).toBe(
       false,
     );
-    // Открытая из двух точек: 9 сэмплов → 8 рёбер и 9 кубов.
+    // Открытая прямая: 2 сэмпла → 1 ребро и 2 куба.
     expect(
       walls.filter((wall) => wall.id.startsWith(`${OPEN_WALL.id}:`)),
-    ).toHaveLength(8);
-    expect(walls.some((wall) => wall.id === `${OPEN_WALL.id}:s8`)).toBe(false);
-    expect(byId(`${OPEN_WALL.id}:s0`)?.faces.length).toBeGreaterThan(0);
+    ).toHaveLength(1);
+    expect(walls.some((wall) => wall.id === `${OPEN_WALL.id}:s0`)).toBe(true);
+    expect(walls.some((wall) => wall.id === `${OPEN_WALL.id}:s1`)).toBe(false);
+    expect(
+      walls.find((wall) => wall.id === `${OPEN_WALL.id}:s0`)?.faces.length,
+    ).toBeGreaterThan(0);
     // Пол и дверь стен не дают.
     expect(walls.some((wall) => wall.id.startsWith(CLOSED_FLOOR.id))).toBe(
       false,
@@ -180,21 +162,27 @@ describe('диорама: геометрия path', () => {
   });
 });
 
-describe('диорама: разметка path', () => {
-  it('не-wall кривые лежат на полу: замкнутая — polygon, открытая — polyline', () => {
+describe('диорама: разметка кривых на полу', () => {
+  it('path: замкнутый контур — path с evenodd, открытый — линия', () => {
     const markup = render();
-    const floor = layer(markup, 'floor');
-    const floorClosed = block(floor, `data-primitive-id="${CLOSED_FLOOR.id}"`);
-    expect(floorClosed).toContain('data-primitive-kind="path"');
-    expect(floorClosed).toContain('data-primitive-role="floor"');
-    expect(floorClosed).toContain('<polygon points="');
+    const floor = layerMarkup(markup, 'floor');
+    const floorPath = primitiveBlock(floor, CLOSED_FLOOR.id);
+    expect(floorPath).toContain('data-primitive-kind="path"');
+    expect(floorPath).toContain('data-primitive-role="floor"');
+    expect(floorPath).toContain('<path d="M ');
+    expect(floorPath).toContain('fill-rule="evenodd"');
+    expect(floorPath).toContain('fill="#3a4250"');
+    expect(floorPath).not.toContain('stroke="');
+    // Замкнутое кольцо закрывается Z.
+    expect(/d="[^"]* Z"/u.test(floorPath)).toBe(true);
 
-    const door = block(floor, `data-primitive-id="${OPEN_DOOR.id}"`);
+    const door = primitiveBlock(floor, OPEN_DOOR.id);
     expect(door).toContain('data-primitive-kind="path"');
     expect(door).toContain('data-primitive-role="door"');
-    expect(door).toContain('<polyline points="');
-    expect(door).toContain('stroke-dasharray="7.2 5.6"');
+    expect(door).toContain('<path d="M -381.05 260 L -242.49 340"');
     expect(door).toContain('fill="none"');
+    expect(door).toContain('stroke-dasharray="7.2 5.6"');
+    expect(door).not.toContain(' Z"');
   });
 
   it('wall-кривые не дублируются на полу, а рисуются объёмными стенами', () => {
@@ -208,7 +196,7 @@ describe('диорама: разметка path', () => {
 
   it('подписи кривой и метки остаются в верхнем слое', () => {
     const markup = render();
-    const labels = block(markup, 'data-layer="labels"');
+    const labels = groupBlock(markup, 'data-layer="labels"');
     expect(labels).toContain('data-label-kind="zone"');
     expect(labels).toContain('>Curved wall</text>');
     expect(labels).toContain('data-label-kind="label"');
@@ -256,10 +244,11 @@ describe('диорама: разметка path', () => {
       id: 'sp_0000000006',
     };
     const markup = render([hazard]);
-    const floor = layer(markup, 'floor');
-    const line = block(floor, `data-primitive-id="${hazard.id}"`);
-    expect(line).toContain('<polyline points="');
+    const floor = layerMarkup(markup, 'floor');
+    const line = primitiveBlock(floor, hazard.id);
+    expect(line).toContain('<path d="M ');
     expect(line).toContain('stroke-dasharray="7.2 5.6"');
     expect(line).toContain('stroke-width="16"');
+    expect(line).toContain('fill="none"');
   });
 });

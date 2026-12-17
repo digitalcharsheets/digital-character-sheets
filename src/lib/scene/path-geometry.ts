@@ -1,32 +1,50 @@
-import { distanceToSegment, pointInPolygon } from './geometry';
+import { distanceToSegment } from './geometry';
 import type { ScenePathPrimitive, ScenePoint } from './model';
-import { SCENE_CELL_PX } from './palette';
+import {
+  pathPrimitiveToSvgD,
+  pointInRegion,
+  segmentPointAt,
+  segmentStart,
+  toCurveContours,
+  toCurveRegion,
+  type CurveContour,
+  type CurveSegment,
+} from './ops/curve';
 
 /**
  * ─── LANDMARK: PATH GEOMETRY ──────────────────────────────────────────────
- * Кривая Безье для примитива `path`: опорные точки проходят через плавную
- * Catmull-Rom-интерполяцию, а не ломаную. Один расчёт сегментов питает и
- * SVG-`d` (flat/skew), и сэмплы для bounds/hit-test/boolean/ножа/диорамы:
- * иначе картинка и попадание курсора разошлись бы.
+ * Геометрия v7-`path`: контуры из сегментов L/C/A. Сэмплы, SVG-`d` и
+ * hit-test строятся из одних и тех же мировых сегментов ядра (`toCurveContours`),
+ * поэтому картинка, попадание курсора и булевы операции не расходятся.
  *
- * Catmull-Rom с натяжением 1/6 переводится в кубические Безье без изменения
- * формы: для сегмента P1→P2 контрольные точки — P1 + (P2−P0)/6 и
- * P2 − (P3−P1)/6. У открытой кривой концы дублируются (P0 на старте, Pn на
- * конце), у замкнутой соседи берутся по кругу, и контур замыкается.
+ * - сэмплы: `L` — концы, `C` — `samplesPerSegment` равных шагов по параметру
+ *   (та же форма, что у Catmull-Rom-кривой «Кривой»), `A` — адаптивно по
+ *   углу с контролем стрелки и не меньше `samplesPerSegment` шагов; замкнутое
+ *   кольцо возвращается без дубля первой точки;
+ * - `pathToSvgD` — `M/L/C/A` + `Z` из `ops/curve/svg.ts`;
+ * - `pathContainsPoint` — заливка evenodd по замкнутым контурам (ядро,
+ *   `pointInRegion`) плюс допуск у контура; у открытых линий к допуску
+ *   добавляется половина толщины обводки.
+ *
+ * `catmullRomBeziers` остаётся здесь как формула миграции v6→v7
+ * (`upgradeSceneV6`): форма старой кривой обязана сохраниться coefficient-to-
+ * coefficient, поэтому формула не копируется в валидацию.
  */
 
 /** Толщина открытой линии по умолчанию в клетках (как у полилинии). */
 export const PATH_DEFAULT_WIDTH = 0.24;
-/** Сколько сэмплов снимать с одного сегмента кривой по умолчанию. */
+/** Сколько сэмплов снимать с сегмента `C`/`A` по умолчанию. */
 export const PATH_SAMPLES_PER_SEGMENT = 8;
 
 const BEZIER_TENSION = 1 / 6;
-
-interface PathSegment {
-  c1: ScenePoint;
-  c2: ScenePoint;
-  end: ScenePoint;
-}
+/** Стрелка хорды при сэмплировании дуги, клетки: заметно меньше допуска hit. */
+const ARC_SAMPLE_TOLERANCE = 0.01;
+/** Запас 1% к оценке шага дуги — как у адаптивного уплотнения ядра. */
+const ARC_SAMPLE_SAFETY = 0.99;
+/** Потолок шагов дуги: полный круг радиуса 480 укладывается в ~490 шагов. */
+const MAX_ARC_SAMPLES = 512;
+/** Допуск «конец пришёл в начало» при снятии дубля кольца. */
+const RING_CLOSE_EPS = 1e-6;
 
 /** Кубика Catmull-Rom в форме Безье: начало, две контрольные точки, конец. */
 export interface CatmullRomBezier {
@@ -38,8 +56,9 @@ export interface CatmullRomBezier {
 
 /**
  * Опорные точки плавной кривой → кубические Безье (натяжение 1/6). Формула
- * вынесена наружу, потому что её же использует адаптер ядра кривых: миграция
- * v6→v7 обязана сохранить форму старого `path` до последнего коэффициента.
+ * вынесена наружу, потому что её же использует миграция v6→v7: старый
+ * `path` обязан сохранить форму до последнего коэффициента. У открытой
+ * кривой концы дублируются, у замкнутой соседи берутся по кругу.
  */
 export function catmullRomBeziers(
   points: readonly ScenePoint[],
@@ -74,124 +93,153 @@ export function catmullRomBeziers(
   return beziers;
 }
 
-function cubicSegments(primitive: ScenePathPrimitive): PathSegment[] {
-  return catmullRomBeziers(primitive.points, primitive.closed).map(
-    ({ c1, c2, end }) => ({ c1, c2, end }),
-  );
-}
-
-function cubicPoint(
-  start: ScenePoint,
-  segment: PathSegment,
-  t: number,
-): ScenePoint {
-  const u = 1 - t;
-  const a = u * u * u;
-  const b = 3 * u * u * t;
-  const c = 3 * u * t * t;
-  const d = t * t * t;
-  return {
-    x: a * start.x + b * segment.c1.x + c * segment.c2.x + d * segment.end.x,
-    y: a * start.y + b * segment.c1.y + c * segment.c2.y + d * segment.end.y,
-  };
+function normalizeSampleCount(samplesPerSegment: number): number {
+  if (!Number.isFinite(samplesPerSegment)) return PATH_SAMPLES_PER_SEGMENT;
+  return Math.max(1, Math.floor(samplesPerSegment));
 }
 
 /**
- * Сэмплы плавной кривой в координатах клеток: у открытой — от первой
- * опорной точки до последней, у замкнутой — кольцо без повторения первой
- * точки в конце (как у полигона).
+ * Шагов на сегмент: `L` — один (нужны только концы), `C` — ровно
+ * `samplesPerSegment` (совместимость с прежней кривой «Кривой»), `A` —
+ * адаптивно по углу, чтобы стрелка хорды не превышала допуск.
+ */
+function segmentSteps(
+  segment: CurveSegment,
+  samplesPerSegment: number,
+): number {
+  if (segment.kind === 'L') return 1;
+  if (segment.kind === 'C') return samplesPerSegment;
+  const sweep = Math.abs(segment.end - segment.start);
+  const radius = Math.max(segment.rx, segment.ry);
+  if (!(radius > 0) || !Number.isFinite(sweep)) return 1;
+  const step =
+    2 * Math.sqrt((2 * ARC_SAMPLE_SAFETY * ARC_SAMPLE_TOLERANCE) / radius);
+  const adaptive = step > 0 ? Math.ceil(sweep / step) : 1;
+  return Math.min(
+    MAX_ARC_SAMPLES,
+    Math.max(samplesPerSegment, Number.isFinite(adaptive) ? adaptive : 1),
+  );
+}
+
+function sampleContour(
+  contour: CurveContour,
+  samplesPerSegment: number,
+): ScenePoint[] {
+  const { segments } = contour;
+  if (segments.length === 0) return [];
+  const points: ScenePoint[] = [{ ...segmentStart(segments[0]) }];
+  for (const segment of segments) {
+    const steps = segmentSteps(segment, samplesPerSegment);
+    for (let step = 1; step <= steps; step += 1) {
+      const point = segmentPointAt(segment, step / steps);
+      points.push({ x: point.x, y: point.y });
+    }
+  }
+  if (contour.closed && points.length > 1) {
+    const first = points[0];
+    const last = points[points.length - 1];
+    // Замкнутое кольцо не повторяет первую точку в конце: замыкающее ребро
+    // подразумевается. Сравнение с допуском ловит и дугу, пришедшую в старт
+    // через тригонометрию, а не точным равенством.
+    if (Math.hypot(last.x - first.x, last.y - first.y) <= RING_CLOSE_EPS) {
+      points.pop();
+    }
+  }
+  return points;
+}
+
+interface SampledContour {
+  points: ScenePoint[];
+  closed: boolean;
+}
+
+function samplePath(
+  primitive: ScenePathPrimitive,
+  samplesPerSegment: number,
+): SampledContour[] {
+  const steps = normalizeSampleCount(samplesPerSegment);
+  const contours = toCurveContours(primitive);
+  const result: SampledContour[] = [];
+  for (let index = 0; index < contours.length; index += 1) {
+    const contour = contours[index];
+    if (contour.segments.length === 0) {
+      // Контур из одной опорной точки (вырожденный ввод) — одна точка.
+      const source = primitive.contours[index];
+      result.push({
+        points: source ? [{ ...source.start }] : [],
+        closed: contour.closed,
+      });
+      continue;
+    }
+    result.push({
+      points: sampleContour(contour, steps),
+      closed: contour.closed,
+    });
+  }
+  return result;
+}
+
+/**
+ * Сэмплы контуров v7-`path`: по массиву на контур; замкнутое кольцо — без
+ * дубля первой точки, открытый контур — `[start … end]`. Контур без
+ * сегментов даёт одну стартовую точку, пустой `path` — пустой массив.
+ */
+export function pathToContours(
+  primitive: ScenePathPrimitive,
+  samplesPerSegment: number = PATH_SAMPLES_PER_SEGMENT,
+): ScenePoint[][] {
+  return samplePath(primitive, samplesPerSegment).map(
+    (contour) => contour.points,
+  );
+}
+
+/**
+ * Сэмплы всех контуров `path` одним списком (контуры идут подряд). Для
+ * одного контура это прежний `pathToPolyline`; там, где важны отдельные
+ * кольца (дырки, несколько частей), нужен `pathToContours`.
  */
 export function pathToPolyline(
   primitive: ScenePathPrimitive,
   samplesPerSegment: number = PATH_SAMPLES_PER_SEGMENT,
 ): ScenePoint[] {
-  const points = primitive.points;
-  if (points.length === 0) return [];
-  if (points.length === 1) return [{ ...points[0] }];
-  const samples = Math.max(1, Math.floor(samplesPerSegment));
-  const segments = cubicSegments(primitive);
-  const result: ScenePoint[] = [{ ...points[0] }];
-  for (let index = 0; index < segments.length; index += 1) {
-    const segment = segments[index];
-    for (let step = 1; step <= samples; step += 1) {
-      // Замкнутая кривая на последнем шаге возвращается в первую точку:
-      // дублировать её в кольце не нужно.
-      if (
-        primitive.closed &&
-        index === segments.length - 1 &&
-        step === samples
-      ) {
-        continue;
-      }
-      result.push(cubicPoint(points[index], segment, step / samples));
-    }
-  }
-  return result;
-}
-
-function round(value: number): number {
-  const rounded = Math.round(value * 100) / 100;
-  return Object.is(rounded, -0) ? 0 : rounded;
-}
-
-function svgPoint(point: ScenePoint, scale: number): string {
-  return `${round(point.x * scale)} ${round(point.y * scale)}`;
+  return pathToContours(primitive, samplesPerSegment).flat();
 }
 
 /**
- * SVG-`d` для flat/skew в пикселях viewBox (`SCENE_CELL_PX`): `M` и `C`-
- * команды кубических Безье; замкнутый контур закрывается `Z`. Диорама
- * проецирует сэмплы сама: у неё своя изометрия и экструзия.
+ * SVG-`d` для flat/skew в пикселях viewBox (`SCENE_CELL_PX`): `M`, `L`, `C`,
+ * `A` по контурам и `Z` у замкнутых. Диорама проецирует сэмплы сама: у неё
+ * своя изометрия и экструзия.
  */
 export function pathToSvgD(primitive: ScenePathPrimitive): string {
-  const points = primitive.points;
-  if (points.length === 0) return '';
-  const scale = SCENE_CELL_PX;
-  if (points.length === 1) {
-    return `M ${svgPoint(points[0], scale)}`;
-  }
-  const commands = [`M ${svgPoint(points[0], scale)}`];
-  const segments = cubicSegments(primitive);
-  for (let index = 0; index < segments.length; index += 1) {
-    const segment = segments[index];
-    commands.push(
-      `C ${svgPoint(segment.c1, scale)} ${svgPoint(segment.c2, scale)} ${svgPoint(
-        segment.end,
-        scale,
-      )}`,
-    );
-  }
-  return `${commands.join(' ')}${primitive.closed ? ' Z' : ''}`;
+  return pathPrimitiveToSvgD(primitive);
 }
 
 /**
- * Попадание курсора в кривую. Замкнутая — как полигон по сэмплам плюс
- * допуск у контура; открытая — расстояние до сэмплированной линии с учётом
- * половины толщины, иначе тонкую кривую нельзя было бы выбрать мышью.
+ * Попадание курсора в кривую. Заливка — evenodd по замкнутым контурам
+ * (точный `pointInRegion`, дырки вычитаются автоматически); у контура —
+ * допуск. Открытые контуры обводятся, поэтому для них к допуску добавляется
+ * половина толщины: тонкую кривую иначе нельзя было бы выбрать мышью.
+ * Замкнутая стена/дверь ловится и внутри области, и у контура — как
+ * замкнутая кривая-заливка.
  */
 export function pathContainsPoint(
   primitive: ScenePathPrimitive,
   point: ScenePoint,
   tolerance = 0.25,
 ): boolean {
-  const samples = pathToPolyline(primitive);
-  if (samples.length < 2) return false;
-  if (primitive.closed) {
-    if (samples.length >= 3 && pointInPolygon(point, samples)) return true;
-    for (let index = 0; index < samples.length; index += 1) {
-      const next = samples[(index + 1) % samples.length];
-      if (distanceToSegment(point, samples[index], next) <= tolerance) {
-        return true;
-      }
-    }
-    return false;
-  }
-  const threshold = tolerance + (primitive.width ?? PATH_DEFAULT_WIDTH) / 2;
-  for (let index = 1; index < samples.length; index += 1) {
-    if (
-      distanceToSegment(point, samples[index - 1], samples[index]) <= threshold
-    ) {
-      return true;
+  const contours = samplePath(primitive, PATH_SAMPLES_PER_SEGMENT);
+  if (contours.every((contour) => contour.points.length < 2)) return false;
+  const region = toCurveRegion(primitive);
+  if (region && pointInRegion(point, region)) return true;
+  const openThreshold = tolerance + (primitive.width ?? PATH_DEFAULT_WIDTH) / 2;
+  for (const { points, closed } of contours) {
+    if (points.length < 2) continue;
+    const threshold = closed ? tolerance : openThreshold;
+    const edges = closed ? points.length : points.length - 1;
+    for (let index = 0; index < edges; index += 1) {
+      const from = points[index];
+      const to = points[(index + 1) % points.length];
+      if (distanceToSegment(point, from, to) <= threshold) return true;
     }
   }
   return false;

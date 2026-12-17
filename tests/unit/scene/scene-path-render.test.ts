@@ -1,22 +1,23 @@
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-
 import { describe, expect, it } from 'vitest';
 
-import { SceneSvg } from '@/components/scene/scene-svg';
 import {
   makePath,
   primitiveBounds,
   SCENE_CELL_PX,
   SCENE_PALETTE,
   toRenderModelFromDisplayScene,
-  toRenderModelFromRecord,
-  type ScenePoint,
+  type ScenePathPrimitive,
   type ScenePrimitive,
-  type SceneRecord,
 } from '@/lib/scene';
 
-import { makeTestScene, TEST_SCENE_GRID } from '@tests/support/scene-fixtures';
+import {
+  flatMarkup,
+  modelFor,
+  point,
+  primitiveBlock,
+  firstPathD as svgD,
+} from '@tests/support/curve-render-shapes';
+import { TEST_SCENE_GRID } from '@tests/support/scene-fixtures';
 
 /**
  * Кривая в плоской карте и скосе: плавный `<path d="M … C …">` вместо
@@ -24,7 +25,6 @@ import { makeTestScene, TEST_SCENE_GRID } from '@tests/support/scene-fixtures';
  * подписи, рамка выделения и независимость рендера от `groupId`.
  */
 
-const point = (x: number, y: number): ScenePoint => ({ x, y });
 const GRID = TEST_SCENE_GRID;
 
 const FLOOR_CLOSED = makePath(
@@ -87,35 +87,18 @@ const PRIMITIVES: ScenePrimitive[] = [
 ];
 
 function model(primitives: ScenePrimitive[] = PRIMITIVES) {
-  return toRenderModelFromRecord(makeTestScene({ primitives }));
+  return modelFor(primitives);
 }
 
 function flat(
   primitives: ScenePrimitive[] = PRIMITIVES,
   view: 'flat' | 'skew' = 'flat',
 ): string {
-  return renderToStaticMarkup(
-    createElement(SceneSvg, { scene: model(primitives), view }),
-  );
-}
-
-/** Фрагмент разметки от маркера до закрывающего `</g>` его группы. */
-function block(markup: string, marker: string): string {
-  const start = markup.indexOf(marker);
-  if (start < 0) throw new Error(`фрагмент ${marker} не найден`);
-  const end = markup.indexOf('</g>', start);
-  if (end < 0) throw new Error(`закрытие ${marker} не найдено`);
-  return markup.slice(start, end + 4);
+  return flatMarkup(primitives, view);
 }
 
 function flatBlock(id: string): string {
-  return block(flat(), `data-primitive-id="${id}"`);
-}
-
-function svgD(markup: string): string {
-  const match = /<path d="([^"]+)"/u.exec(markup);
-  if (!match) throw new Error('path d не найден');
-  return match[1];
+  return primitiveBlock(flat(), id);
 }
 
 describe('flat/skew: path рисуется плавным SVG path', () => {
@@ -195,12 +178,10 @@ describe('flat/skew: path рисуется плавным SVG path', () => {
   });
 
   it('выделение и hover-обвязка не ломаются: рамка по сэмплам кривой', () => {
-    const markup = renderToStaticMarkup(
-      createElement(SceneSvg, {
-        scene: model(),
-        selectedPrimitiveIds: [FLOOR_CLOSED.id, WALL_OPEN.id],
-      }),
-    );
+    const markup = flatMarkup(PRIMITIVES, 'flat', [
+      FLOOR_CLOSED.id,
+      WALL_OPEN.id,
+    ]);
     const selection = markup.slice(
       markup.indexOf('data-testid="primitive-selection"'),
     );
@@ -225,14 +206,19 @@ describe('render-model и groupId', () => {
     );
     expect(path).toMatchObject({
       kind: 'path',
-      closed: false,
+      fillRule: 'evenodd',
       width: 0.5,
       dash: true,
       dashSpacing: 2,
     });
+    expect((path as ScenePathPrimitive).contours[0].closed).toBe(false);
     expect(
       rendered.primitives.find((primitive) => primitive.id === FLOOR_CLOSED.id),
-    ).toMatchObject({ points: FLOOR_CLOSED.points, closed: true });
+    ).toMatchObject({
+      kind: 'path',
+      fillRule: 'evenodd',
+      contours: FLOOR_CLOSED.contours,
+    });
   });
 
   it('path проходит и через allowlist-адаптер (display view)', () => {
@@ -249,10 +235,15 @@ describe('render-model и groupId', () => {
       'path',
       'path',
     ]);
-    expect(allowlist.primitives[0]).toMatchObject({ closed: true });
+    expect(allowlist.primitives[0]).toMatchObject({
+      kind: 'path',
+      fillRule: 'evenodd',
+      contours: FLOOR_CLOSED.contours,
+    });
     expect(allowlist.primitives[1]).toMatchObject({
-      closed: false,
+      kind: 'path',
       width: 0.5,
+      contours: WALL_OPEN.contours,
     });
   });
 
@@ -275,14 +266,7 @@ describe('render-model и groupId', () => {
       role: 'wall',
       closed: false,
     });
-    const record: SceneRecord = makeTestScene({
-      primitives: [empty, single],
-    });
-    const markup = renderToStaticMarkup(
-      createElement(SceneSvg, {
-        scene: toRenderModelFromRecord(record),
-      }),
-    );
+    const markup = flatMarkup([empty, single]);
     expect(markup).toContain(`data-primitive-id="${empty.id}"`);
     expect(markup).toContain(`data-primitive-id="${single.id}"`);
   });

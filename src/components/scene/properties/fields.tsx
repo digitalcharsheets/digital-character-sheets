@@ -9,9 +9,12 @@ import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/context/language-context';
 import {
   clampSceneToGrid,
+  countPrimitivePoints,
   SCENE_LIMITS,
+  type ScenePrimitive,
   type ScenePrimitiveRole,
   type SceneRecord,
+  type SceneShapePrimitive,
   type SceneTokenKind,
 } from '@/lib/scene';
 
@@ -158,9 +161,45 @@ export const KIND_LABELS = {
   ellipse: 'scenes.toolEllipse',
   polygon: 'scenes.toolPolygon',
   polyline: 'scenes.toolLine',
+  arc: 'scenes.kindArc',
   path: 'scenes.toolCurve',
   label: 'scenes.toolLabel',
 } as const;
+
+type StrokeWidthPrimitive = Extract<
+  SceneShapePrimitive,
+  { kind: 'arc' } | { kind: 'path' } | { kind: 'polyline' }
+>;
+
+/**
+ * Показывать ли поле толщины обводки: у полилинии — всегда; у `arc` — только
+ * у открытой дуги (закрытой толщина запрещена моделью); у v7 `path` — когда
+ * обводка видима: есть открытый контур или роль рисует контур только
+ * обводкой (стена/дверь). Заливка ширину игнорирует, и поле ей не нужно.
+ */
+export function editableStrokeWidth(
+  primitive: ScenePrimitive,
+): primitive is StrokeWidthPrimitive {
+  if (primitive.kind === 'polyline') return true;
+  if (primitive.kind === 'arc') return !primitive.closed;
+  if (primitive.kind === 'path') {
+    return (
+      primitive.role === 'wall' ||
+      primitive.role === 'door' ||
+      primitive.contours.some((contour) => !contour.closed)
+    );
+  }
+  return false;
+}
+
+/** Счётчик вершин для инспектора: `null` — у фигуры его не показываем. */
+export function shapePointCount(primitive: ScenePrimitive): number | null {
+  if (primitive.kind === 'polygon' || primitive.kind === 'polyline') {
+    return primitive.points.length;
+  }
+  if (primitive.kind === 'path') return countPrimitivePoints(primitive);
+  return null;
+}
 
 /** Стрелки порядка слоёв выбранных фигур: одни на группу и на одну фигуру. */
 export function LayerMoveButtons({

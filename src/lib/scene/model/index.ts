@@ -1,5 +1,5 @@
 /**
- * Модель векторной сцены (схема v6) — без fs и Next: её читают и серверный
+ * Модель векторной сцены (схема v7) — без fs и Next: её читают и серверный
  * слой, и клиентские компоненты экрана/редактора. Отдельный файл нужен,
  * чтобы `types.ts` (публичные типы API) мог ссылаться на сцену, не втягивая
  * `scenes.ts` с файловыми операциями в клиентский бандл.
@@ -55,18 +55,89 @@ interface SceneShapeBase {
   groupId?: string;
 }
 
-interface ScenePathGeometry {
-  kind: 'path';
-  /** Опорные точки плавной кривой (Catmull-Rom → кубические Безье). */
-  points: ScenePoint[];
-  /** `true` — замкнутый залитый контур, `false` — открытая линия/стена. */
+/**
+ * Параметрическая эллиптическая дуга. Углы — в градусах: 0° = +X,
+ * положительное направление — по часовой стрелке в экранных координатах
+ * (y вниз). `0 <= start < 360`, `start < end < start + 360`: полный оборот
+ * 360° не храним — полный круг это `ellipse`.
+ *
+ * `closed: false` — открытая дуга/стена (`width` 0.1…2, по умолчанию 0.24);
+ * `closed: true` — область «дуга + прямая хорда» (`width` запрещён).
+ * Геометрия точная (off-grid); полный эллипс дуги обязан лежать в сетке.
+ */
+export interface SceneArcPrimitive extends SceneShapeBase {
+  kind: 'arc';
+  cx: number;
+  cy: number;
+  rx: number;
+  ry: number;
+  start: number;
+  end: number;
   closed: boolean;
-  /** Толщина открытой линии в клетках, 0.1…2; по умолчанию 0.24. */
   width?: number;
 }
 
-/** Кривая Безье: та же база, что у фигур, плюс `closed` и толщина линии. */
-export type ScenePathPrimitive = SceneShapeBase & ScenePathGeometry;
+/** Сегмент `L` контура `path`: прямая из предыдущей точки в `(x, y)`. */
+export interface ScenePathLineSegment {
+  type: 'L';
+  x: number;
+  y: number;
+}
+
+/** Сегмент `C` контура `path`: кубическая Безье (контрольные точки + конец). */
+export interface ScenePathCubicSegment {
+  type: 'C';
+  c1x: number;
+  c1y: number;
+  c2x: number;
+  c2y: number;
+  x: number;
+  y: number;
+}
+
+/**
+ * Сегмент `A` контура `path`: эллиптическая дуга как в SVG. `rotation` —
+ * угол осей эллипса в градусах (не поворот примитива); `largeArc`/`sweep` —
+ * булевы флаги SVG.
+ */
+export interface ScenePathArcSegment {
+  type: 'A';
+  rx: number;
+  ry: number;
+  rotation: number;
+  largeArc: boolean;
+  sweep: boolean;
+  x: number;
+  y: number;
+}
+
+export type ScenePathSegment =
+  ScenePathLineSegment | ScenePathCubicSegment | ScenePathArcSegment;
+
+/**
+ * Контур `path`: начало и цепочка сегментов. Замкнутый контур замыкается
+ * прямой в `start`, если последний сегмент не пришёл туда сам.
+ */
+export interface ScenePathContour {
+  closed: boolean;
+  start: ScenePoint;
+  segments: ScenePathSegment[];
+}
+
+/**
+ * Путь v7: один или несколько контуров из сегментов L/C/A. Заливка —
+ * `evenodd` по всем замкнутым контурам (они же дырки/части); открытые
+ * контуры обводятся. `wall`/`door` рисуются только обводкой. Геометрия
+ * точная (off-grid), конечные точки — в сетке, `C`-контрольные с запасом,
+ * полный эллипс каждого `A` — в сетке.
+ */
+export interface ScenePathPrimitive extends SceneShapeBase {
+  kind: 'path';
+  fillRule: 'evenodd';
+  contours: ScenePathContour[];
+  /** Толщина обводки в клетках, 0.1…2; по умолчанию 0.24. */
+  width?: number;
+}
 
 export type SceneShapePrimitive = SceneShapeBase &
   (
@@ -84,7 +155,8 @@ export type SceneShapePrimitive = SceneShapeBase &
         /** Толщина линии в клетках, 0.1…2; по умолчанию 0.24. */
         width?: number;
       }
-    | ScenePathGeometry
+    | SceneArcPrimitive
+    | ScenePathPrimitive
   );
 
 export interface SceneLabelPrimitive {
@@ -182,10 +254,10 @@ export interface ScenePortal {
 }
 
 /** Текущая схема сцены; другие версии рантайм не принимает. */
-export const SCENE_SCHEMA_VERSION = 6;
+export const SCENE_SCHEMA_VERSION = 7;
 
 export interface SceneRecord {
-  v: 6;
+  v: 7;
   id: string;
   name: string;
   grid: SceneGrid;

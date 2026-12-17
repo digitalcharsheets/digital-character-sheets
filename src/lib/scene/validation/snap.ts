@@ -85,6 +85,9 @@ export function buildGeometryAllowance(
       remember(allowance, 'ry', primitive.ry);
       continue;
     }
+    // Точная геометрия v7 (`arc`/`path`) вне шага 0.5 законна всегда, поэтому
+    // допуск legacy-значений ей не нужен.
+    if (primitive.kind === 'arc' || primitive.kind === 'path') continue;
     for (const point of primitive.points) rememberPoint(allowance, point);
     if (primitive.kind === 'polygon' && primitive.holes) {
       for (const ring of primitive.holes) {

@@ -10,6 +10,7 @@ import {
 } from '@/lib/parties';
 import {
   upgradeSceneV5,
+  upgradeSceneV6,
   type ScenePortal,
   type SceneRecord,
   type SceneToken,
@@ -36,8 +37,9 @@ import type { ImportWarning } from './import-service';
  *   3. сцены в порядке `scenes`: сцена локации создаётся с сеткой и фоном
  *      локации (конфликт в файле не размещается — сцена остаётся одиночной),
  *      геометрия старого бэкапа нормализуется к сетке 0.5 перед PATCH
- *      (`import-geometry`), содержимое v5-сцен из файлов 5.0–5.3 поднимается
- *      до v6 lenient-чтением `upgradeSceneV5`, затем `placeScene` ставит её в
+ *      (`import-geometry`), содержимое сцен 5.0–5.3 (v5) поднимается до v7
+ *      цепочкой `upgradeSceneV5`, а 5.4 (v6) — `upgradeSceneV6`; сцены 5.5
+ *      (v7) пишутся как есть, затем `placeScene` ставит сцену в
  *      главу/локацию;
  *   4. порталы 5.2 — после расстановки сцен: цель задана индексом, поэтому
  *      новые id целей уже известны. Порталы ставятся только между сценами
@@ -62,21 +64,34 @@ export interface RestoreLayoutInput {
   idMap: Map<string, string>;
   warnings: ImportWarning[];
   /**
-   * Версия формата из конверта. 5.4 пишет сцены v6; в 5.0–5.3 содержимое
-   * сцен — v5, и импорт поднимает его до v6 перед строгим PATCH. Без версии
-   * файл считается текущим.
+   * Версия формата из конверта. 5.5 пишет сцены v7 и переносится как есть;
+   * 5.4 несёт v6 (лениво поднимается до v7), 5.0–5.3 — v5 (цепочка
+   * v5→v6→v7). Без версии файл считается текущим (v7).
    */
   formatVersion?: string;
 }
 
-/** 5.0–5.3: содержимое сцен ещё schema v5 и требует lenient-апгрейда. */
-function isLegacySceneFormat(formatVersion: string | undefined): boolean {
-  if (formatVersion === undefined) return false;
+/** Схема содержимого сцены по версии формата: 5.0–5.3 → v5, 5.4 → v6, 5.5 → v7. */
+type SceneContentSchema = 5 | 6 | 7;
+
+function sceneContentSchema(
+  formatVersion: string | undefined,
+): SceneContentSchema {
+  if (formatVersion === undefined) return 7;
   const [majorPart, minorPart] = formatVersion.split('.');
   const major = Number.parseInt(majorPart ?? '', 10);
   const minor = Number.parseInt(minorPart ?? '0', 10);
-  if (!Number.isFinite(major) || !Number.isFinite(minor)) return false;
-  return major < 5 || (major === 5 && minor < 4);
+  if (!Number.isFinite(major) || !Number.isFinite(minor)) return 7;
+  if (major < 5) return 5;
+  if (major > 5) return 7;
+  if (minor <= 3) return 5;
+  if (minor === 4) return 6;
+  return 7;
+}
+
+/** 5.0–5.4: содержимое сцен старше v7 и требует ленивого апгрейда. */
+function isLegacySceneFormat(formatVersion: string | undefined): boolean {
+  return sceneContentSchema(formatVersion) !== 7;
 }
 
 interface RestoredLocation {
@@ -133,12 +148,12 @@ async function restoreSceneContent(
   let initiative = scene.initiative;
   let visibleToPlayers = scene.visibleToPlayers;
   if (isLegacySceneFormat(formatVersion)) {
-    // 5.0–5.3 несли сцены v5: поля валидны в v6, но до строгого PATCH
-    // содержимое проходит тот же lenient-апгрейд, что и чтение с диска.
-    // Синтезируем полную v5-запись из уже снапнутого контента; серверные
-    // поля (id/rev/время) нужны только для разбора и в PATCH не уходят.
-    const upgraded = upgradeSceneV5({
-      v: 5,
+    const contentSchema = sceneContentSchema(formatVersion);
+    // 5.0–5.3 несли сцены v5, 5.4 — v6: до строгого PATCH содержимое проходит
+    // тот же ленивый апгрейд, что и чтение с диска (v5→v6→v7 или v6→v7).
+    // Синтезируем полную запись нужной схемы из уже снапнутого контента;
+    // серверные поля (id/rev/время) нужны только для разбора и в PATCH не уходят.
+    const snapshot = {
       id: record.id,
       name: scene.name,
       grid: scene.grid,
@@ -152,9 +167,15 @@ async function restoreSceneContent(
       rev: record.rev,
       createdAt: record.createdAt,
       updatedAt: record.updatedAt,
-    });
+    };
+    const upgraded =
+      contentSchema === 6
+        ? upgradeSceneV6({ ...snapshot, v: 6 })
+        : upgradeSceneV5({ ...snapshot, v: 5 });
     if (!upgraded) {
-      throw new Error('legacy scene content is not a valid v5 scene');
+      throw new Error(
+        `legacy scene content is not a valid v${contentSchema} scene`,
+      );
     }
     primitives = upgraded.primitives;
     tokens = upgraded.tokens;

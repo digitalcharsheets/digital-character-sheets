@@ -3,77 +3,16 @@ import { describe, expect, it } from 'vitest';
 import {
   addPrimitive,
   canBoolean,
-  makeRect,
   mergePrimitives,
   subtractPrimitives,
-  type ScenePrimitive,
-  type SceneShapePrimitive,
 } from '@/lib/scene';
 
 import {
-  TEST_SCENE_GRID as GRID,
-  makeTestScene as scene,
-} from '@tests/support/scene-fixtures';
-
-/**
- * D42: результат Merge/Subtract хранит внутренние кольца в `holes`, поэтому
- * входные отверстия тоже обязаны участвовать в операции. Раньше в
- * `polygon-clipping` уходило только внешнее кольцо, и дырка молча
- * заливалась. Стиль (пунктир и его шаг) переносится с верхней фигуры.
- */
-
-function ringArea(points: { x: number; y: number }[]): number {
-  let sum = 0;
-  for (let index = 0; index < points.length; index += 1) {
-    const current = points[index];
-    const next = points[(index + 1) % points.length];
-    sum += current.x * next.y - next.x * current.y;
-  }
-  return Math.abs(sum) / 2;
-}
-
-function shapeArea(primitive: ScenePrimitive): number {
-  if (primitive.kind !== 'polygon') throw new Error('expected polygon');
-  const holes = primitive.holes ?? [];
-  return (
-    ringArea(primitive.points) -
-    holes.reduce((sum, ring) => sum + ringArea(ring), 0)
-  );
-}
-
-function rect(
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  role: 'floor' | 'wall' | 'water' = 'floor',
-): SceneShapePrimitive {
-  return makeRect(GRID, { x, y }, { x: x + w, y: y + h }, role)!;
-}
-
-/** Квадрат 2…10 с дыркой 4…8: площадь кольца 64 − 16 = 48. */
-function ringWithHole(): SceneShapePrimitive {
-  return {
-    id: 'sp_AAAAAAAAAA',
-    kind: 'polygon',
-    role: 'floor',
-    opacity: 1,
-    points: [
-      { x: 2, y: 2 },
-      { x: 10, y: 2 },
-      { x: 10, y: 10 },
-      { x: 2, y: 10 },
-    ],
-    holes: [
-      [
-        { x: 4, y: 4 },
-        { x: 8, y: 4 },
-        { x: 8, y: 8 },
-        { x: 4, y: 8 },
-      ],
-    ],
-  };
-}
+  polygonShapeArea,
+  rect,
+  ringWithHole,
+} from '@tests/support/curve-ops-shapes';
+import { makeTestScene as scene } from '@tests/support/scene-fixtures';
 
 describe('булевы операции сохраняют входные дырки', () => {
   it('вычитание из полигона с дыркой не заливает её', () => {
@@ -87,7 +26,7 @@ describe('булевы операции сохраняют входные дыр
     if (shape.kind !== 'polygon') return;
     expect(shape.holes?.length).toBeGreaterThanOrEqual(1);
     // Без входной дырки площадь была бы 64 − 4 = 60, с дыркой — 64 − 16 − 4.
-    expect(shapeArea(shape)).toBeCloseTo(44, 4);
+    expect(polygonShapeArea(shape)).toBeCloseTo(44, 4);
   });
 
   it('объединение полигона с дыркой и отдельной фигуры сохраняет дырку', () => {
@@ -101,7 +40,7 @@ describe('булевы операции сохраняют входные дыр
     );
     expect(withHole).toBeDefined();
     const total = result.primitives.reduce(
-      (sum, primitive) => sum + shapeArea(primitive),
+      (sum, primitive) => sum + polygonShapeArea(primitive),
       0,
     );
     // Кольцо 48 + отдельный квадрат 4; без дырки было бы 68.

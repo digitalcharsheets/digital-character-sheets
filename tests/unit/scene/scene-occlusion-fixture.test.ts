@@ -92,7 +92,7 @@ function coveredRatio(rect: Rect, faces: Point[][], steps = 24): number {
 describe('фикстура «Twilight wharf»: схема, лимиты и PATCH', () => {
   it('проходит строгий parseSceneValue и укладывается в лимиты', () => {
     expect(parsed).toMatchObject({
-      v: 6,
+      v: 7,
       id: OCCLUSION_SCENE_ID,
       name: OCCLUSION_SCENE_NAME,
       background: 'stone-dark',

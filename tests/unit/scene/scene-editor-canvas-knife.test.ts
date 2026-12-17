@@ -2,9 +2,16 @@
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { addPrimitive, addToken, makeRect, makeToken } from '@/lib/scene';
+import {
+  addPrimitive,
+  addToken,
+  makeEllipse,
+  makeRect,
+  makeToken,
+} from '@/lib/scene';
 
 import { makeTestScene, TEST_SCENE_GRID } from '@tests/support/scene-fixtures';
+import { toastMock } from '@tests/support/scene-knife-canvas-mocks';
 import {
   knifeClientPoint as clientPoint,
   knifePointerDown as pointerDown,
@@ -13,21 +20,15 @@ import {
   stubKnifeCanvas,
 } from '@tests/support/scene-knife-harness';
 
-const { toastMock } = vi.hoisted(() => ({ toastMock: vi.fn() }));
-vi.mock('@/context/language-context', () => ({
-  useTranslation: () => ({ language: 'en', t: (key: string) => key }),
-}));
-vi.mock('@/hooks/use-toast', () => ({
-  useToast: () => ({ toast: toastMock, dismiss: vi.fn() }),
-}));
-
 /**
  * ─── LANDMARK: SCENE CANVAS KNIFE ─────────────────────────────────────────
  * Инструмент «Нож» в режиме «Разрезать»: протяжка рисует линию разреза по
  * сырым мировым координатам; при отпускании режутся выбранные замкнутые
  * фигуры (стены — на открытые части), иначе все пересечённые; обе части
- * остаются и выделяются. Пустой разрез даёт тост `scenes.knifeNothing`, клик
- * без протяжки — ничего; токены не двигаются, а ПКМ/меню в ноже отключены.
+ * остаются и выделяются. Круг/эллипс (заливка или стена) режется на точные
+ * дуги `arc`, а не на polygon/ломаные. Пустой разрез даёт тост
+ * `scenes.knifeNothing`, клик без протяжки — ничего; токены не двигаются, а
+ * ПКМ/меню в ноже отключены.
  * Действия идут через настоящий `useSceneSelectionActions`, поэтому
  * проверяется вся цепочка до ядра. Режим «Окно» — в соседнем файле.
  */
@@ -43,6 +44,14 @@ const RECT_B = {
 const GUARD = {
   ...makeToken(TEST_SCENE_GRID, { x: 4, y: 4 }, { label: 'Guard' }),
   id: 'tk_AAAAAAAAAA',
+};
+const CIRCLE_FILL = {
+  ...makeEllipse(TEST_SCENE_GRID, { x: 5, y: 5 }, { x: 11, y: 11 }, 'water')!,
+  id: 'sp_CCCCCCCCCC',
+};
+const CIRCLE_WALL = {
+  ...makeEllipse(TEST_SCENE_GRID, { x: 5, y: 5 }, { x: 11, y: 11 }, 'wall')!,
+  id: 'sp_WWWWWWWWWA',
 };
 
 beforeEach(() => {
@@ -148,6 +157,39 @@ describe('нож: разрез и выделение частей', () => {
     expect(
       document.querySelectorAll('[data-primitive-kind="rect"]'),
     ).toHaveLength(1);
+  });
+
+  it('split: заполненный круг режется на две закрытые дуги (arc), обе выделены', () => {
+    renderKnife(addPrimitive(makeTestScene(), CIRCLE_FILL));
+    pointerDrag([2, 8], [14, 8]);
+    // Круг-заливка → две closed arc; 32-угольника и polygon-блоков нет.
+    expect(
+      document.querySelectorAll('[data-primitive-kind="arc"]'),
+    ).toHaveLength(2);
+    expect(
+      document.querySelectorAll('[data-primitive-kind="ellipse"]'),
+    ).toHaveLength(0);
+    expect(
+      document.querySelectorAll('[data-primitive-kind="polygon"]'),
+    ).toHaveLength(0);
+    expect(screen.getAllByTestId('primitive-selection')).toHaveLength(2);
+    expect(toastMock).not.toHaveBeenCalled();
+  });
+
+  it('split: круглая стена режется на две открытые дуги (arc)', () => {
+    renderKnife(addPrimitive(makeTestScene(), CIRCLE_WALL));
+    pointerDrag([2, 8], [14, 8]);
+    expect(
+      document.querySelectorAll('[data-primitive-kind="arc"]'),
+    ).toHaveLength(2);
+    expect(
+      document.querySelectorAll('[data-primitive-kind="ellipse"]'),
+    ).toHaveLength(0);
+    expect(
+      document.querySelectorAll('[data-primitive-kind="polyline"]'),
+    ).toHaveLength(0);
+    expect(screen.getAllByTestId('primitive-selection')).toHaveLength(2);
+    expect(toastMock).not.toHaveBeenCalled();
   });
 
   it('не двигает токены и не открывает контекстное меню', () => {

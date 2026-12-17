@@ -1,6 +1,5 @@
 import { newScenePrimitiveId } from '@/lib/storage/shared';
 
-import { polygonArea } from '../geometry';
 import { SCENE_LIMITS } from '../limits';
 import type {
   SceneGrid,
@@ -8,7 +7,20 @@ import type {
   ScenePrimitive,
   SceneShapePrimitive,
 } from '../model';
-import { PATH_DEFAULT_WIDTH, pathToPolyline } from '../path-geometry';
+import {
+  CURVE_EPS,
+  curveComponentsArea,
+  intersectSegments,
+  segmentLength,
+  segmentParamAtLength,
+  segmentPartialLength,
+  segmentPointAt,
+  splitRegionByLine,
+  toCurveContours,
+  type CurveArc,
+  type CurveContour,
+  type CurveSegment,
+} from './curve';
 import {
   contourSegmentHits,
   createContourLayout,
@@ -18,51 +30,59 @@ import {
   splitContourByLine,
   windowContour,
   windowRemainingIntervals,
+  type ContourLayout,
   type PolylineContour,
 } from './knife-contours';
 import {
-  ellipseAnglesForLengths,
-  ellipseArcPoints,
+  abortKnifeGeometry,
+  curveLineSegment,
+  extractChainByLength,
+  KNIFE_MIN_AREA,
+  KNIFE_POINT_EPS,
+  splitClosedBoundaryByLine,
+  splitOpenBoundaryByLine,
+  styleFields,
+  wallPiecesToPrimitives,
+  wallWidth,
+} from './knife-curves';
+import {
   ellipseGeometry,
+  splitEllipseByLine,
   type EllipseGeometry,
 } from './knife-ellipse';
+import { contourSegmentHitPositions } from './knife-fills';
 import { snap } from './polygon-geometry';
 
 /**
  * ─── LANDMARK: KNIFE WALLS ────────────────────────────────────────────────
- * Стены для ножа — это открытые линии, а не заливки: разрез превращает
- * стену в открытые `polyline`/`path`-части (круглая стена — в дуги), а режим
- * «Окно» вырезает участок стены вокруг отрезка. Поэтому прямоугольная стена
- * не становится polygon-блоком, а эллипс — 32-угольником.
+ * Стены для ножа — это контур, а не заливка: разрез превращает стену в
+ * открытые части, «Окно» вырезает участок стены длиной `windowSize`.
  *
- * Контуры стен: rect и polygon (внешний + дырки) режутся как ломаные, эллипс
- * и замкнутая кривая — по дугам/сэмплам. Все точки результата привязываются
- * к сетке 0.5: строгий разбор сцены не принимает другие координаты, а
- * плавность даёт Catmull-Rom-интерполяция `path` через частые опорные точки.
- * Подпись остаётся у самой длинной части (по длине дуги/ломаной).
+ * Старые формы (rect/polygon/polyline) идут прежним полигональным путём с
+ * привязкой к 0.5 — без изменений поведения. Кривые стены (`ellipse`, `arc`,
+ * `path`) режутся на ядре L/A/C: эллипс — аналитически на точные дуги,
+ * остальные — по точкам пересечения с прямой и по длине дуги, с точными
+ * (off-grid) концами; одиночная дуга остаётся `arc`, всё прочее — `path`.
+ *
+ * Контур `path`/`arc` замкнут инвариантом ядра, поэтому незатронутый
+ * замкнутый контур стены с дыркой остаётся замкнутой обводкой в виде
+ * открытого `path` (последний сегмент приходит в начало).
  */
 
-const TWO_PI = Math.PI * 2;
 /** Лимит точек контура одного примитива: столько же, сколько у валидатора. */
 const POINT_LIMIT = SCENE_LIMITS.pointsPerPrimitive;
-/** Число интервалов дуги эллипса: больше — плавнее, но точки после снапа дрожат. */
-const ELLIPSE_WALL_INTERVALS = 32;
-const ELLIPSE_HALF_INTERVALS = 28;
-const ELLIPSE_WINDOW_INTERVALS = 36;
+/** Минимальная длина дуги/куска, который считается частью стены. */
+const MIN_ARC_LENGTH = KNIFE_POINT_EPS;
+const TWO_PI = Math.PI * 2;
 
 type EllipsePrimitive = Extract<SceneShapePrimitive, { kind: 'ellipse' }>;
 
-export interface WallPiece {
-  kind: 'polyline' | 'path';
-  points: ScenePoint[];
-}
-
 /** Примитив роли `wall` любой формы: замкнутая фигура или открытая линия. */
-export function isWallPrimitive(
-  primitive: ScenePrimitive,
-): primitive is SceneShapePrimitive {
+export function isWallPrimitive(primitive: ScenePrimitive): boolean {
   return primitive.kind !== 'label' && primitive.role === 'wall';
 }
+
+// ─── Старые формы: привязка к 0.5 ───────────────────────────────────────────
 
 function snapToGrid(point: ScenePoint, grid: SceneGrid): ScenePoint {
   return {
@@ -79,17 +99,16 @@ function snapPoints(
 }
 
 /**
- * Собрать часть стены: привязать точки к сетке 0.5, убрать схлопнувшиеся
- * после привязки вершины и проредить до лимита. `closedLoop` — несрезанный
- * контур polygon-стены с дыркой: он остаётся замкнутой обводкой, но без
- * polygon-блока (первая точка повторяется в конце `polyline`).
+ * Собрать часть старой стены: привязать точки к сетке 0.5, убрать
+ * схлопнувшиеся после привязки вершины и проредить до лимита. `closedLoop` —
+ * несрезанный контур polygon-стены с дыркой: он остаётся замкнутой обводкой,
+ * но без polygon-блока (первая точка повторяется в конце `polyline`).
  */
 function pieceFromPoints(
-  kind: WallPiece['kind'],
   rawPoints: readonly ScenePoint[],
   grid: SceneGrid,
   closedLoop = false,
-): WallPiece | null {
+): ScenePoint[] | null {
   let points = snapPoints(rawPoints, grid);
   if (closedLoop) {
     if (points.length < 2 || polylineLength(points) <= 1e-9) return null;
@@ -111,85 +130,84 @@ function pieceFromPoints(
     if (result.length > POINT_LIMIT)
       result = simplifyWithEnds(result, POINT_LIMIT);
   }
-  return { kind, points: result };
+  return result;
 }
 
-function wallWidth(source: SceneShapePrimitive): number {
-  const raw = 'width' in source ? source.width : undefined;
-  if (typeof raw === 'number' && Number.isFinite(raw)) {
-    return Math.min(
-      SCENE_LIMITS.strokeWidthMax,
-      Math.max(SCENE_LIMITS.strokeWidthMin, raw),
-    );
-  }
-  return PATH_DEFAULT_WIDTH;
-}
-
-function styleFields(source: SceneShapePrimitive): {
-  role: SceneShapePrimitive['role'];
-  opacity: number;
-  dash?: boolean;
-  dashSpacing?: number;
-  groupId?: string;
-} {
-  return {
-    role: source.role,
-    opacity: source.opacity,
-    ...(source.dash === undefined ? {} : { dash: source.dash }),
-    ...(source.dashSpacing === undefined
-      ? {}
-      : { dashSpacing: source.dashSpacing }),
-    ...(source.groupId === undefined ? {} : { groupId: source.groupId }),
-  };
-}
-
-function buildWallPrimitive(
-  piece: WallPiece,
+function buildLegacyWallPrimitive(
+  points: ScenePoint[],
   source: SceneShapePrimitive,
   label: string | undefined,
 ): ScenePrimitive {
-  const common = {
+  return {
     id: newScenePrimitiveId(),
     ...styleFields(source),
     ...(label === undefined ? {} : { label }),
-    points: piece.points,
-  };
-  if (piece.kind === 'polyline') {
-    return {
-      ...common,
-      kind: 'polyline',
-      width: wallWidth(source),
-    };
-  }
-  return {
-    ...common,
-    kind: 'path',
-    closed: false,
+    kind: 'polyline',
+    points,
     width: wallWidth(source),
   };
 }
 
 /** Подпись — только самой длинной части; при равенстве — первой. */
-function wallPiecesToPrimitives(
-  pieces: WallPiece[],
+function legacyWallPiecesToPrimitives(
+  pieces: ScenePoint[][],
   source: SceneShapePrimitive,
 ): ScenePrimitive[] {
   let labelIndex = 0;
   let bestLength = -1;
   for (let index = 0; index < pieces.length; index += 1) {
-    const length = polylineLength(pieces[index].points);
+    const length = polylineLength(pieces[index]);
     if (length > bestLength) {
       bestLength = length;
       labelIndex = index;
     }
   }
-  return pieces.map((piece, index) =>
-    buildWallPrimitive(
-      piece,
+  return pieces.map((points, index) =>
+    buildLegacyWallPrimitive(
+      points,
       source,
       index === labelIndex ? source.label : undefined,
     ),
   );
+}
+
+function rectContour(
+  primitive: Extract<SceneShapePrimitive, { kind: 'rect' }>,
+): ScenePoint[] {
+  return [
+    { x: primitive.x, y: primitive.y },
+    { x: primitive.x + primitive.w, y: primitive.y },
+    { x: primitive.x + primitive.w, y: primitive.y + primitive.h },
+    { x: primitive.x, y: primitive.y + primitive.h },
+  ];
+}
+
+function polygonContours(
+  primitive: Extract<SceneShapePrimitive, { kind: 'polygon' }>,
+): ScenePoint[][] {
+  return [primitive.points, ...(primitive.holes ?? [])].filter(
+    (ring) => ring.length >= 3,
+  );
+}
+
+/**
+ * Контуры старой стены для резания ломаной: rect/polygon — углы, polyline —
+ * вершины. Кривые и эллипс сюда не входят: у них S0-геометрия.
+ */
+function legacyWallContours(primitive: SceneShapePrimitive): PolylineContour[] {
+  if (primitive.kind === 'rect') {
+    return [{ points: rectContour(primitive), closed: true }];
+  }
+  if (primitive.kind === 'polygon') {
+    return polygonContours(primitive).map((points) => ({
+      points,
+      closed: true,
+    }));
+  }
+  if (primitive.kind === 'polyline') {
+    return [{ points: primitive.points, closed: false }];
+  }
+  return [];
 }
 
 function sideOfLine(point: ScenePoint, a: ScenePoint, b: ScenePoint): number {
@@ -213,62 +231,47 @@ function arcsPositiveFirst(
   return [...positive, ...negative];
 }
 
-function rectContour(
-  primitive: Extract<SceneShapePrimitive, { kind: 'rect' }>,
-): ScenePoint[] {
-  return [
-    { x: primitive.x, y: primitive.y },
-    { x: primitive.x + primitive.w, y: primitive.y },
-    { x: primitive.x + primitive.w, y: primitive.y + primitive.h },
-    { x: primitive.x, y: primitive.y + primitive.h },
-  ];
-}
-
-function polygonContours(
-  primitive: Extract<SceneShapePrimitive, { kind: 'polygon' }>,
-): ScenePoint[][] {
-  return [primitive.points, ...(primitive.holes ?? [])].filter(
-    (ring) => ring.length >= 3,
-  );
-}
-
-function pathSamples(
-  primitive: Extract<SceneShapePrimitive, { kind: 'path' }>,
-): ScenePoint[] {
-  return pathToPolyline(primitive);
-}
-
 /**
- * Контуры стены для резания ломаной: rect/polygon — углы, polyline —
- * вершины, замкнутая/открытая кривая — сэмплы Catmull-Rom. Эллипс сюда не
- * входит: у него аналитические пересечения и дуги.
+ * Общий проход по замкнутым контурам старой стены (rect/polygon): `cut`
+ * возвращает дуги-куски и признак «контур задет». Контур без кусков, но
+ * задетый (проём съел его целиком), исчезает; незадётый остаётся замкнутой
+ * обводкой (дырка polygon-стены). Пустой результат — `null`.
  */
-function wallContours(primitive: SceneShapePrimitive): PolylineContour[] {
-  if (primitive.kind === 'rect') {
-    return [{ points: rectContour(primitive), closed: true }];
+function cutClosedWallContours(
+  contours: readonly ScenePoint[][],
+  grid: SceneGrid,
+  cut: (layout: ContourLayout) => {
+    arcs: ScenePoint[][];
+    touched: boolean;
+  },
+): ScenePoint[][] | null {
+  let changed = false;
+  const cutPieces: ScenePoint[][] = [];
+  const uncut: ScenePoint[][] = [];
+  for (const contour of contours) {
+    const layout = createContourLayout({ points: contour, closed: true });
+    if (!layout) continue;
+    const { arcs, touched } = cut(layout);
+    if (arcs.length === 0) {
+      if (touched) changed = true;
+      else uncut.push(contour);
+      continue;
+    }
+    changed = true;
+    for (const arc of arcs) {
+      const piece = pieceFromPoints(arc, grid);
+      if (piece) cutPieces.push(piece);
+    }
   }
-  if (primitive.kind === 'polygon') {
-    return polygonContours(primitive).map((points) => ({
-      points,
-      closed: true,
-    }));
+  if (!changed) return null;
+  const pieces = [...cutPieces];
+  // Контур, который прямая/отрезок не задел, остаётся замкнутой обводкой:
+  // иначе дырка или внешний контур пропали бы.
+  for (const contour of uncut) {
+    const piece = pieceFromPoints(contour, grid, true);
+    if (piece) pieces.push(piece);
   }
-  if (primitive.kind === 'polyline') {
-    return [{ points: primitive.points, closed: false }];
-  }
-  if (primitive.kind === 'path') {
-    return [{ points: pathSamples(primitive), closed: primitive.closed }];
-  }
-  return [];
-}
-
-function ellipseOf(primitive: EllipsePrimitive): EllipseGeometry {
-  return ellipseGeometry({
-    cx: primitive.cx,
-    cy: primitive.cy,
-    rx: primitive.rx,
-    ry: primitive.ry,
-  });
+  return pieces.length > 0 ? pieces : null;
 }
 
 function splitClosedWallContours(
@@ -276,34 +279,11 @@ function splitClosedWallContours(
   a: ScenePoint,
   b: ScenePoint,
   grid: SceneGrid,
-  kind: WallPiece['kind'],
-): WallPiece[] | null {
-  let changed = false;
-  const cutPieces: WallPiece[] = [];
-  const uncut: ScenePoint[][] = [];
-  for (const contour of contours) {
-    const layout = createContourLayout({ points: contour, closed: true });
-    if (!layout) continue;
-    const arcs = splitContourByLine(layout, a, b);
-    if (arcs.length === 0) {
-      uncut.push(contour);
-      continue;
-    }
-    changed = true;
-    for (const arc of arcsPositiveFirst(arcs, a, b)) {
-      const piece = pieceFromPoints(kind, arc, grid);
-      if (piece) cutPieces.push(piece);
-    }
-  }
-  if (!changed) return null;
-  const pieces = [...cutPieces];
-  // Контур, который прямая не задела, у polygon-стены с дыркой остаётся
-  // замкнутой обводкой: иначе дырка или внешний контур пропали бы.
-  for (const contour of uncut) {
-    const piece = pieceFromPoints('polyline', contour, grid, true);
-    if (piece) pieces.push(piece);
-  }
-  return pieces.length > 0 ? pieces : null;
+): ScenePoint[][] | null {
+  return cutClosedWallContours(contours, grid, (layout) => {
+    const arcs = arcsPositiveFirst(splitContourByLine(layout, a, b), a, b);
+    return { arcs, touched: arcs.length > 0 };
+  });
 }
 
 function splitOpenWallContour(
@@ -311,54 +291,14 @@ function splitOpenWallContour(
   a: ScenePoint,
   b: ScenePoint,
   grid: SceneGrid,
-  kind: WallPiece['kind'],
-): WallPiece[] | null {
+): ScenePoint[][] | null {
   const layout = createContourLayout(contour);
   if (!layout) return null;
   const parts = splitContourByLine(layout, a, b);
   if (parts.length === 0) return null;
-  const pieces: WallPiece[] = [];
+  const pieces: ScenePoint[][] = [];
   for (const part of parts) {
-    const piece = pieceFromPoints(kind, part, grid);
-    if (piece) pieces.push(piece);
-  }
-  return pieces.length > 0 ? pieces : null;
-}
-
-function splitEllipseWall(
-  primitive: EllipsePrimitive,
-  a: ScenePoint,
-  b: ScenePoint,
-  grid: SceneGrid,
-): WallPiece[] | null {
-  const geometry = ellipseOf(primitive);
-  const hits = geometry.intersect(a, b, false);
-  if (hits.length < 2) return null;
-  const start = hits[0].angle;
-  const end =
-    hits[1].angle > start + 1e-9 ? hits[1].angle : hits[1].angle + TWO_PI;
-  const arcs = [
-    { start, end },
-    { start: end, end: start + TWO_PI },
-  ];
-  const scored = arcs.map((arc) => ({
-    arc,
-    positive:
-      sideOfLine(geometry.pointAt((arc.start + arc.end) / 2), a, b) >= 0,
-  }));
-  const ordered = [
-    ...scored.filter((item) => item.positive),
-    ...scored.filter((item) => !item.positive),
-  ];
-  const pieces: WallPiece[] = [];
-  for (const item of ordered) {
-    const anchors = ellipseArcPoints(
-      geometry,
-      item.arc.start,
-      item.arc.end,
-      ELLIPSE_WALL_INTERVALS,
-    );
-    const piece = pieceFromPoints('path', anchors, grid);
+    const piece = pieceFromPoints(part, grid);
     if (piece) pieces.push(piece);
   }
   return pieces.length > 0 ? pieces : null;
@@ -370,35 +310,15 @@ function windowClosedWallContours(
   b: ScenePoint,
   windowSize: number,
   grid: SceneGrid,
-  kind: WallPiece['kind'],
-): WallPiece[] | null {
-  let changed = false;
-  const cutPieces: WallPiece[] = [];
-  const uncut: ScenePoint[][] = [];
-  for (const contour of contours) {
-    const layout = createContourLayout({ points: contour, closed: true });
-    if (!layout) continue;
+): ScenePoint[][] | null {
+  return cutClosedWallContours(contours, grid, (layout) => {
     const arcs = windowContour(layout, a, b, windowSize);
-    if (arcs.length === 0) {
-      // Либо отрезок не коснулся контура, либо проём съел контур целиком.
-      // Различить нужно, чтобы не потерять несрезанный контур polygon-стены.
-      if (contourSegmentHits(layout, a, b).length > 0) changed = true;
-      else uncut.push(contour);
-      continue;
-    }
-    changed = true;
-    for (const arc of arcs) {
-      const piece = pieceFromPoints(kind, arc, grid);
-      if (piece) cutPieces.push(piece);
-    }
-  }
-  if (!changed) return null;
-  const pieces = [...cutPieces];
-  for (const contour of uncut) {
-    const piece = pieceFromPoints('polyline', contour, grid, true);
-    if (piece) pieces.push(piece);
-  }
-  return pieces.length > 0 ? pieces : null;
+    // Либо отрезок не коснулся контура, либо проём съел контур целиком:
+    // различаем, чтобы не потерять несрезанный контур polygon-стены.
+    const touched =
+      arcs.length > 0 || contourSegmentHits(layout, a, b).length > 0;
+    return { arcs, touched };
+  });
 }
 
 function windowOpenWallContour(
@@ -407,58 +327,22 @@ function windowOpenWallContour(
   b: ScenePoint,
   windowSize: number,
   grid: SceneGrid,
-  kind: WallPiece['kind'],
-): WallPiece[] | null {
+): ScenePoint[][] | null {
   const layout = createContourLayout(contour);
   if (!layout) return null;
   const arcs = windowContour(layout, a, b, windowSize);
   if (arcs.length === 0) return null;
-  const pieces: WallPiece[] = [];
+  const pieces: ScenePoint[][] = [];
   for (const arc of arcs) {
-    const piece = pieceFromPoints(kind, arc, grid);
-    if (piece) pieces.push(piece);
-  }
-  return pieces.length > 0 ? pieces : null;
-}
-
-function windowEllipseWall(
-  primitive: EllipsePrimitive,
-  a: ScenePoint,
-  b: ScenePoint,
-  windowSize: number,
-  grid: SceneGrid,
-): WallPiece[] | null {
-  const geometry = ellipseOf(primitive);
-  const hits = geometry.intersect(a, b, true);
-  if (hits.length === 0) return null;
-  const positions = hits.map((hit) => geometry.lengthAt(hit.angle));
-  const remaining = windowRemainingIntervals(
-    positions,
-    windowSize,
-    geometry.perimeter,
-    true,
-  );
-  if (remaining.length === 0) return null;
-  const pieces: WallPiece[] = [];
-  for (const [start, end] of remaining) {
-    const angles = ellipseAnglesForLengths(geometry, start, end);
-    const anchors = ellipseArcPoints(
-      geometry,
-      angles.startAngle,
-      angles.endAngle,
-      ELLIPSE_WINDOW_INTERVALS,
-    );
-    const piece = pieceFromPoints('path', anchors, grid);
+    const piece = pieceFromPoints(arc, grid);
     if (piece) pieces.push(piece);
   }
   return pieces.length > 0 ? pieces : null;
 }
 
 /**
- * Разрезать стену бесконечной прямой `a`–`b` на открытые части.
- * Замкнутые контуры (rect/polygon/closed path/ellipse) дают дуги/куски без
- * замыкания и крышек, открытые линии режутся в точках пересечения.
- * `null` — прямая стену не задела.
+ * Разрезать старую стену (rect/polygon/polyline) бесконечной прямой `a`–`b`
+ * на открытые части с привязкой к 0.5. `null` — прямая стену не задела.
  */
 export function splitWallPrimitive(
   primitive: SceneShapePrimitive,
@@ -466,52 +350,27 @@ export function splitWallPrimitive(
   b: ScenePoint,
   grid: SceneGrid,
 ): ScenePrimitive[] | null {
-  let pieces: WallPiece[] | null = null;
-  if (primitive.kind === 'ellipse') {
-    pieces = splitEllipseWall(primitive, a, b, grid);
-  } else if (primitive.kind === 'rect') {
-    pieces = splitClosedWallContours(
-      [rectContour(primitive)],
-      a,
-      b,
-      grid,
-      'polyline',
-    );
+  let pieces: ScenePoint[][] | null = null;
+  if (primitive.kind === 'rect') {
+    pieces = splitClosedWallContours([rectContour(primitive)], a, b, grid);
   } else if (primitive.kind === 'polygon') {
-    pieces = splitClosedWallContours(
-      polygonContours(primitive),
-      a,
-      b,
-      grid,
-      'polyline',
-    );
+    pieces = splitClosedWallContours(polygonContours(primitive), a, b, grid);
   } else if (primitive.kind === 'polyline') {
     pieces = splitOpenWallContour(
       { points: primitive.points, closed: false },
       a,
       b,
       grid,
-      'polyline',
     );
-  } else {
-    pieces = primitive.closed
-      ? splitClosedWallContours([pathSamples(primitive)], a, b, grid, 'path')
-      : splitOpenWallContour(
-          { points: pathSamples(primitive), closed: false },
-          a,
-          b,
-          grid,
-          'path',
-        );
   }
   if (!pieces || pieces.length === 0) return null;
-  return wallPiecesToPrimitives(pieces, primitive);
+  return legacyWallPiecesToPrimitives(pieces, primitive);
 }
 
 /**
- * Вырезать в стене проём вокруг конечного отрезка `a`–`b`: в каждом
- * пересечении удаляется `windowSize` клеток контура, остаток — открытые
- * части. `null` — отрезок стену не задел или проём съел её целиком.
+ * Вырезать проём в старой стене (rect/polygon/polyline) вокруг конечного
+ * отрезка `a`–`b`: в каждом пересечении удаляется `windowSize` клеток
+ * контура, остаток — открытые части с привязкой к 0.5.
  */
 export function windowWallPrimitive(
   primitive: SceneShapePrimitive,
@@ -520,17 +379,14 @@ export function windowWallPrimitive(
   windowSize: number,
   grid: SceneGrid,
 ): ScenePrimitive[] | null {
-  let pieces: WallPiece[] | null = null;
-  if (primitive.kind === 'ellipse') {
-    pieces = windowEllipseWall(primitive, a, b, windowSize, grid);
-  } else if (primitive.kind === 'rect') {
+  let pieces: ScenePoint[][] | null = null;
+  if (primitive.kind === 'rect') {
     pieces = windowClosedWallContours(
       [rectContour(primitive)],
       a,
       b,
       windowSize,
       grid,
-      'polyline',
     );
   } else if (primitive.kind === 'polygon') {
     pieces = windowClosedWallContours(
@@ -539,7 +395,6 @@ export function windowWallPrimitive(
       b,
       windowSize,
       grid,
-      'polyline',
     );
   } else if (primitive.kind === 'polyline') {
     pieces = windowOpenWallContour(
@@ -548,146 +403,355 @@ export function windowWallPrimitive(
       b,
       windowSize,
       grid,
-      'polyline',
     );
-  } else {
-    pieces = primitive.closed
-      ? windowClosedWallContours(
-          [pathSamples(primitive)],
-          a,
-          b,
-          windowSize,
-          grid,
-          'path',
-        )
-      : windowOpenWallContour(
-          { points: pathSamples(primitive), closed: false },
-          a,
-          b,
-          windowSize,
-          grid,
-          'path',
-        );
   }
   if (!pieces || pieces.length === 0) return null;
-  return wallPiecesToPrimitives(pieces, primitive);
+  return legacyWallPiecesToPrimitives(pieces, primitive);
+}
+
+// ─── Кривые стены: эллипс, arc, path ────────────────────────────────────────
+
+function ellipseOf(primitive: EllipsePrimitive): EllipseGeometry {
+  return ellipseGeometry({
+    cx: primitive.cx,
+    cy: primitive.cy,
+    rx: primitive.rx,
+    ry: primitive.ry,
+  });
+}
+
+function ellipseArc(
+  primitive: EllipsePrimitive,
+  start: number,
+  end: number,
+): CurveArc {
+  return {
+    kind: 'A',
+    cx: primitive.cx,
+    cy: primitive.cy,
+    rx: primitive.rx,
+    ry: primitive.ry,
+    rotation: 0,
+    start,
+    end,
+  };
 }
 
 /**
- * Промежуточные точки прямой хорды между `from` и `to`. Catmull-Rom через
- * одни только концы дуги скругляет углы половины; частые точки на хорде
- * (все на сетке 0.5) держат её прямой и делают скругление на стыке малым.
- * Дублировать концы нельзя: нулевой сегмент Catmull-Rom выворачивается
- * петлёй и выходит за габарит эллипса.
+ * Эллипс-стена: две точные дуги от пересечений прямой; положительная
+ * сторона прямой идёт первой (как у старых фигур). Касание и промах — null.
  */
-function chordDividerPoints(
-  from: ScenePoint,
-  to: ScenePoint,
-  grid: SceneGrid,
-): ScenePoint[] {
-  const dx = to.x - from.x;
-  const dy = to.y - from.y;
-  const length = Math.hypot(dx, dy);
-  if (length <= 0.5) return [];
-  const count = Math.min(24, Math.max(2, Math.ceil(length / 0.6)));
-  const points: ScenePoint[] = [];
-  for (let index = 1; index <= count; index += 1) {
-    const t = index / (count + 1);
-    const snapped = snapToGrid(
-      { x: from.x + dx * t, y: from.y + dy * t },
-      grid,
-    );
-    const last = points[points.length - 1];
-    if (snapped.x === from.x && snapped.y === from.y) continue;
-    if (snapped.x === to.x && snapped.y === to.y) continue;
-    if (last && last.x === snapped.x && last.y === snapped.y) continue;
-    points.push(snapped);
-  }
-  return points;
-}
-
-/**
- * Разрезать заполненный эллипс (не-стену) на две замкнутые `path`-половины:
- * плавная дуга + прямая хорда. Углы пересечения — из аналитики эллипса;
- * опорные точки дуги и хорды привязаны к сетке 0.5.
- * `null` — прямая не пересекает эллипс (касание не режет).
- */
-export function splitFilledEllipsePrimitive(
+function splitEllipseWall(
   primitive: EllipsePrimitive,
   a: ScenePoint,
   b: ScenePoint,
   grid: SceneGrid,
 ): ScenePrimitive[] | null {
   const geometry = ellipseOf(primitive);
-  const hits = geometry.intersect(a, b, false);
-  if (hits.length < 2) return null;
-  const start = hits[0].angle;
-  const end =
-    hits[1].angle > start + 1e-9 ? hits[1].angle : hits[1].angle + TWO_PI;
-  const arcs = [
-    { start, end },
-    { start: end, end: start + TWO_PI },
-  ];
-  const scored = arcs.map((arc) => ({
-    arc,
-    positive:
-      sideOfLine(geometry.pointAt((arc.start + arc.end) / 2), a, b) >= 0,
-  }));
-  const ordered = [
-    ...scored.filter((item) => item.positive),
-    ...scored.filter((item) => !item.positive),
-  ];
-  const halves: Array<{ points: ScenePoint[]; area: number }> = [];
-  for (const item of ordered) {
-    let anchors = snapPoints(
-      ellipseArcPoints(
-        geometry,
-        item.arc.start,
-        item.arc.end,
-        ELLIPSE_HALF_INTERVALS,
+  const split = splitEllipseByLine(geometry, a, b);
+  if (!split) return null;
+  const pieces: CurveSegment[][] = [];
+  const minRadius = Math.min(geometry.rx, geometry.ry);
+  for (const item of split) {
+    // Дуга короче точки — не часть стены; длина снизу оценена как r·sweep.
+    if (!((item.end - item.start) * minRadius > MIN_ARC_LENGTH)) continue;
+    pieces.push([ellipseArc(primitive, item.start, item.end)]);
+  }
+  if (pieces.length === 0) return null;
+  return wallPiecesToPrimitives(pieces, primitive, true, grid);
+}
+
+/**
+ * Эллипс-стена в режиме «Окно»: проёмы симметричны относительно каждого
+ * пересечения отрезка с эллипсом по длине дуги; перекрытия объединяются.
+ * Длины и обратная инверсия — ядром L/A/C (полный эллипс как дуга 0…2π),
+ * поэтому проём ровно `windowSize` клеток, а углы концов точные. Результат —
+ * открытые `arc`.
+ */
+function windowEllipseWall(
+  primitive: EllipsePrimitive,
+  a: ScenePoint,
+  b: ScenePoint,
+  windowSize: number,
+  grid: SceneGrid,
+): ScenePrimitive[] | null {
+  const geometry = ellipseOf(primitive);
+  const hits = geometry.intersect(a, b, true);
+  if (hits.length === 0) return null;
+  const fullArc = ellipseArc(primitive, 0, TWO_PI);
+  const total = segmentLength(fullArc);
+  if (!(total > CURVE_EPS.length)) return null;
+  // Позиция пересечения по длине дуги от угла 0 — тем же ядром, что и проём.
+  const positions = hits.map((hit) => {
+    const angle = ((hit.angle % TWO_PI) + TWO_PI) % TWO_PI;
+    return segmentPartialLength(fullArc, angle / TWO_PI);
+  });
+  const remaining = windowRemainingIntervals(
+    positions,
+    windowSize,
+    total,
+    true,
+  );
+  if (remaining.length === 0) return null;
+  const pieces: CurveSegment[][] = [];
+  for (const [start, end] of remaining) {
+    if (!(end - start > MIN_ARC_LENGTH)) continue;
+    pieces.push([
+      ellipseArc(
+        primitive,
+        angleAtArcLength(fullArc, total, start),
+        angleAtArcLength(fullArc, total, end),
       ),
-      grid,
-    );
-    // У почти касательной прямой концы дуги привязываются в одну точку:
-    // дублировать её в замкнутом контуре нельзя (нулевой сегмент Catmull-Rom
-    // выворачивается петлёй), поэтому оставляем один конец.
-    if (
-      anchors.length > 2 &&
-      anchors[0].x === anchors[anchors.length - 1].x &&
-      anchors[0].y === anchors[anchors.length - 1].y
-    ) {
-      anchors = anchors.slice(0, -1);
+    ]);
+  }
+  if (pieces.length === 0) return null;
+  return wallPiecesToPrimitives(pieces, primitive, true, grid);
+}
+
+/**
+ * Угол на полном эллипсе (0…2π) по длине дуги: для интервала, перешедшего
+ * через начало, угол получается больше 2π (как и ждёт `ellipseArc`).
+ */
+function angleAtArcLength(
+  fullArc: CurveArc,
+  total: number,
+  length: number,
+): number {
+  const turns = Math.floor(length / total);
+  const remainder = length - turns * total;
+  const param = remainder <= 0 ? 0 : segmentParamAtLength(fullArc, remainder);
+  return turns * TWO_PI + param * TWO_PI;
+}
+
+/** Пересекает ли отрезок контур кривой стены (касание и конец — тоже). */
+function curveWallCrossedBySegment(
+  primitive: SceneShapePrimitive,
+  a: ScenePoint,
+  b: ScenePoint,
+): boolean {
+  const line = curveLineSegment(a, b);
+  for (const contour of toCurveContours(primitive)) {
+    for (const segment of contour.segments) {
+      if (intersectSegments(segment, line).length > 0) return true;
     }
-    if (anchors.length < 2) continue;
-    const area = polygonArea(anchors);
-    if (area <= 1e-6) continue;
-    const first = anchors[0];
-    const last = anchors[anchors.length - 1];
-    const closedPoints = [...anchors, ...chordDividerPoints(last, first, grid)];
-    if (closedPoints.length < 3) continue;
-    halves.push({ points: closedPoints, area });
   }
-  if (halves.length === 0) return null;
-  let labelIndex = 0;
-  for (let index = 1; index < halves.length; index += 1) {
-    if (halves[index].area > halves[labelIndex].area) labelIndex = index;
+  return false;
+}
+
+/**
+ * Замкнутый контур кривой-стены прямой: решение «прямая делит контур»
+ * принимается по региону ядра (касание/ребро вдоль прямой дают пустую
+ * сторону), затем граница режется в узлах. Неразрезанный контур остаётся
+ * целой замкнутой обводкой.
+ */
+function splitClosedCurveContour(
+  contour: CurveContour,
+  a: ScenePoint,
+  b: ScenePoint,
+): CurveSegment[][] | null {
+  const decision = splitRegionByLine(
+    { contours: [contour] },
+    curveLineSegment(a, b),
+  );
+  if (!decision.ok) abortKnifeGeometry();
+  const positiveArea =
+    decision.positive.length === 0 ? 0 : curveComponentsArea(decision.positive);
+  const negativeArea =
+    decision.negative.length === 0 ? 0 : curveComponentsArea(decision.negative);
+  if (!(positiveArea > KNIFE_MIN_AREA) || !(negativeArea > KNIFE_MIN_AREA)) {
+    return null;
   }
-  return halves.map((half, index) => ({
-    id: newScenePrimitiveId(),
-    ...styleFields(primitive),
-    ...(index === labelIndex && primitive.label !== undefined
-      ? { label: primitive.label }
-      : {}),
-    kind: 'path' as const,
-    points: half.points,
-    closed: true,
-  }));
+  const pieces = splitClosedBoundaryByLine(contour.segments, a, b);
+  if (pieces.length < 2) abortKnifeGeometry();
+  return pieces;
+}
+
+/**
+ * Сторона прямой для куска границы: середина самого длинного сегмента
+ * (кусок между соседними узлами лежит по одну сторону прямой; вдоль прямой
+ * может идти только отдельное ребро).
+ */
+function pieceSideOfLine(
+  piece: readonly CurveSegment[],
+  a: ScenePoint,
+  b: ScenePoint,
+): number {
+  let longest = piece[0];
+  let longestLength = -1;
+  for (const segment of piece) {
+    const length = segmentLength(segment);
+    if (length > longestLength) {
+      longestLength = length;
+      longest = segment;
+    }
+  }
+  const middle = segmentPointAt(longest, 0.5);
+  return (b.x - a.x) * (middle.y - a.y) - (b.y - a.y) * (middle.x - a.x);
+}
+
+/** Положительная сторона прямой идёт первой — как у старых полигонов. */
+function orderClosedPiecesBySide(
+  pieces: readonly CurveSegment[][],
+  a: ScenePoint,
+  b: ScenePoint,
+): CurveSegment[][] {
+  const positive: CurveSegment[][] = [];
+  const negative: CurveSegment[][] = [];
+  for (const piece of pieces) {
+    if (pieceSideOfLine(piece, a, b) >= 0) positive.push(piece);
+    else negative.push(piece);
+  }
+  return [...positive, ...negative];
+}
+
+/**
+ * Разбить контуры кривой-стены бесконечной прямой на открытые цепочки.
+ * Замкнутые контуры режутся только при реальном пересечении (куски —
+ * положительная сторона первой); открытые — в каждой точке касания/
+ * пересечения в порядке вдоль контура. Неразрезанные контуры (например,
+ * дырка стены) остаются замкнутой обводкой. Если не разрезан ни один
+ * контур — null.
+ */
+function splitCurveWallContours(
+  contours: readonly CurveContour[],
+  a: ScenePoint,
+  b: ScenePoint,
+): CurveSegment[][] | null {
+  const cutPieces: CurveSegment[][] = [];
+  const uncut: CurveSegment[][] = [];
+  let changed = false;
+  for (const contour of contours) {
+    if (contour.segments.length === 0) continue;
+    if (contour.closed) {
+      const cut = splitClosedCurveContour(contour, a, b);
+      if (cut) {
+        changed = true;
+        cutPieces.push(...orderClosedPiecesBySide(cut, a, b));
+        continue;
+      }
+      // Неразрезанный замкнутый контур (например, дырка стены) остаётся
+      // замкнутой обводкой: его кольцо уже приходит в начало.
+      uncut.push([...contour.segments]);
+      continue;
+    }
+    const cut = splitOpenBoundaryByLine(contour.segments, a, b);
+    if (cut.length >= 2) {
+      changed = true;
+      cutPieces.push(...cut);
+    } else {
+      uncut.push([...contour.segments]);
+    }
+  }
+  if (!changed) return null;
+  return [...cutPieces, ...uncut];
+}
+
+/**
+ * Разрезать кривую стену (`ellipse`, `arc`, `path`) бесконечной прямой.
+ * Эллипс — аналитически на две дуги; `arc`/`path` — по контурам ядра.
+ */
+export function splitCurveWallPrimitive(
+  primitive: SceneShapePrimitive,
+  a: ScenePoint,
+  b: ScenePoint,
+  grid: SceneGrid,
+): ScenePrimitive[] | null {
+  if (primitive.kind === 'ellipse') {
+    return splitEllipseWall(primitive, a, b, grid);
+  }
+  if (primitive.kind !== 'arc' && primitive.kind !== 'path') return null;
+  const contours = toCurveContours(primitive).filter(
+    (contour) => contour.segments.length > 0,
+  );
+  if (contours.length === 0) return null;
+  const pieces = splitCurveWallContours(contours, a, b);
+  if (!pieces) return null;
+  return wallPiecesToPrimitives(
+    pieces,
+    primitive,
+    primitive.kind === 'arc',
+    grid,
+  );
+}
+
+/**
+ * Вырезать проём в кривой стене (`ellipse`, `arc`, `path`): в каждом
+ * пересечении конечного отрезка с контуром удаляется участок длиной
+ * `windowSize` по половине в обе стороны; перекрытия объединяются, остаток —
+ * открытые `arc`/`path` с точными концами. `null` — отрезок не задел стену
+ * или проём съел её целиком.
+ */
+export function windowCurveWallPrimitive(
+  primitive: SceneShapePrimitive,
+  a: ScenePoint,
+  b: ScenePoint,
+  windowSize: number,
+  grid: SceneGrid,
+): ScenePrimitive[] | null {
+  if (primitive.kind === 'ellipse') {
+    return windowEllipseWall(primitive, a, b, windowSize, grid);
+  }
+  if (primitive.kind !== 'arc' && primitive.kind !== 'path') return null;
+  const contours = toCurveContours(primitive).filter(
+    (contour) => contour.segments.length > 0,
+  );
+  if (contours.length === 0) return null;
+  const pieces: CurveSegment[][] = [];
+  let changed = false;
+  for (const contour of contours) {
+    const segments = contour.segments;
+    const lengths = segments.map((segment) => segmentLength(segment));
+    const total = lengths.reduce((sum, value) => sum + value, 0);
+    if (!(total > CURVE_EPS.length)) continue;
+    const hitPositions = contourSegmentHitPositions(
+      segments,
+      lengths,
+      total,
+      a,
+      b,
+      contour.closed,
+    );
+    if (hitPositions.length === 0) {
+      pieces.push([...segments]);
+      continue;
+    }
+    const remaining = windowRemainingIntervals(
+      hitPositions,
+      windowSize,
+      total,
+      contour.closed,
+    );
+    if (remaining.length === 0) {
+      changed = true;
+      continue;
+    }
+    changed = true;
+    for (const [start, end] of remaining) {
+      const chain = extractChainByLength(
+        segments,
+        lengths,
+        total,
+        start,
+        end,
+        contour.closed,
+      );
+      if (chain.length > 0) pieces.push(chain);
+    }
+  }
+  if (!changed || pieces.length === 0) return null;
+  return wallPiecesToPrimitives(
+    pieces,
+    primitive,
+    primitive.kind === 'arc',
+    grid,
+  );
 }
 
 /**
  * Пересекает ли конечный отрезок `a`–`b` контур стены (для выбора цели
- * окна). У эллипса — аналитика, у остальных — контуры стен; касание и
- * конец отрезка на контуре считаются пересечением.
+ * окна и открытых стен в Split). Эллипс — аналитика; `arc`/`path` — S0 по
+ * сегментам (касание и конец отрезка на контуре считаются пересечением;
+ * отрезок целиком внутри замкнутой стены контур не пересекает).
  */
 export function wallCrossedBySegment(
   primitive: SceneShapePrimitive,
@@ -697,7 +761,10 @@ export function wallCrossedBySegment(
   if (primitive.kind === 'ellipse') {
     return ellipseOf(primitive).intersect(a, b, true).length > 0;
   }
-  for (const contour of wallContours(primitive)) {
+  if (primitive.kind === 'arc' || primitive.kind === 'path') {
+    return curveWallCrossedBySegment(primitive, a, b);
+  }
+  for (const contour of legacyWallContours(primitive)) {
     const layout = createContourLayout(contour);
     if (layout && contourSegmentHits(layout, a, b).length > 0) return true;
   }

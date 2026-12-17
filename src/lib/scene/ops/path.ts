@@ -3,20 +3,25 @@ import { newScenePrimitiveId } from '@/lib/storage/shared';
 import { SCENE_LIMITS } from '../limits';
 import type {
   SceneGrid,
+  ScenePathContour,
+  ScenePathCubicSegment,
   ScenePathPrimitive,
   ScenePoint,
   ScenePrimitiveRole,
 } from '../model';
-import { PATH_DEFAULT_WIDTH } from '../path-geometry';
+import { catmullRomBeziers, PATH_DEFAULT_WIDTH } from '../path-geometry';
 import { clampScenePoint } from './edit';
 
 /**
  * ─── LANDMARK: SCENE PATH OPS ─────────────────────────────────────────────
  * Создание кривой из опорных точек редактора: точки снапятся и клэмпятся в
- * сетку 0.5, id — `sp_…` как у остальных примитивов. Замкнутая кривая
- * заливается ролью и толщины не имеет; открытая — линия/стена с `width`
- * 0.1…2 (по умолчанию 0.24). Минимум точек (2 у открытой, 3 у замкнутой)
- * проверяет вызывающий UI и сервер.
+ * сетку 0.5, id — `sp_…` как у остальных примитивов. Результат — v7-`path`
+ * с одним контуром из кубик Catmull-Rom (натяжение 1/6), поэтому форма
+ * кривой «Кривой» не меняется: `start` = первая точка, у открытой кривой
+ * `n−1` C-сегментов, у замкнутой — `n` (последний возвращается в `start`).
+ * Замкнутый контур заливается ролью и `width` не получает; открытый —
+ * линия/стена с `width` 0.1…2 (по умолчанию 0.24). Минимум опорных точек
+ * (2 у открытой, 3 у замкнутой) проверяет вызывающий UI и сервер.
  */
 
 export interface MakePathOptions {
@@ -29,6 +34,35 @@ export interface MakePathOptions {
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
+}
+
+function cubicSegments(
+  points: readonly ScenePoint[],
+  closed: boolean,
+): ScenePathCubicSegment[] {
+  return catmullRomBeziers(points, closed).map(({ c1, c2, end }) => ({
+    type: 'C',
+    c1x: c1.x,
+    c1y: c1.y,
+    c2x: c2.x,
+    c2y: c2.y,
+    x: end.x,
+    y: end.y,
+  }));
+}
+
+function buildContour(
+  points: readonly ScenePoint[],
+  closed: boolean,
+): ScenePathContour | null {
+  if (points.length === 0) return null;
+  // Одна точка даёт контур без сегментов: редактор такой результат не
+  // сохраняет (минимум 2/3 точки), но превью и рендер не должны падать.
+  return {
+    closed,
+    start: { ...points[0] },
+    segments: cubicSegments(points, closed),
+  };
 }
 
 export function makePath(
@@ -51,14 +85,15 @@ export function makePath(
     ? undefined
     : clamp(rawWidth, SCENE_LIMITS.strokeWidthMin, SCENE_LIMITS.strokeWidthMax);
   const label = options.label?.trim();
+  const contour = buildContour(snapped, options.closed);
   return {
     id: newScenePrimitiveId(),
     kind: 'path',
     role: options.role,
     opacity,
     ...(label ? { label } : {}),
-    points: snapped,
-    closed: options.closed,
+    fillRule: 'evenodd',
+    contours: contour ? [contour] : [],
     ...(width === undefined ? {} : { width }),
   };
 }

@@ -22,6 +22,10 @@ import {
   ARENA_PRIMITIVE_IDS as ID,
   ARENA_TOKEN_IDS as TK,
 } from '@tests/support/scene-arena';
+import {
+  expectPrimitiveOnHalfGrid,
+  expectTokenOnHalfGrid,
+} from '@tests/support/scene-fixtures';
 
 /**
  * ─── LANDMARK: SUNKEN ARENA FIXTURE CONTRACT ──────────────────────────────
@@ -46,12 +50,11 @@ const byId = (id: string): ScenePrimitive => {
 const polyline = (id: string) => byId(id) as Polyline;
 const role = (name: SceneShapePrimitive['role']) =>
   shapes.filter((shape) => shape.role === name);
-const half = (value: number) => Number.isInteger(value * 2);
 
 describe('фикстура «Sunken arena»: схема, лимиты и PATCH', () => {
   it('проходит строгий parseSceneValue и укладывается в лимиты', () => {
     expect(parsed).toMatchObject({
-      v: 6,
+      v: 7,
       id: ARENA_SCENE_ID,
       name: ARENA_SCENE_NAME,
       background: 'stone-dark',
@@ -314,68 +317,11 @@ describe('фикстура «Sunken arena»: токены и инициатив�
 
 describe('фикстура «Sunken arena»: геометрия на сетке 0.5', () => {
   it('все координаты примитивов и токенов кратны 0.5 и лежат в сетке', () => {
-    const checkPoint = (point: { x: number; y: number }, what: string) => {
-      expect(half(point.x), `${what}.x = ${point.x}`).toBe(true);
-      expect(half(point.y), `${what}.y = ${point.y}`).toBe(true);
-      expect(point.x).toBeGreaterThanOrEqual(0);
-      expect(point.x).toBeLessThanOrEqual(ARENA_GRID.cols);
-      expect(point.y).toBeGreaterThanOrEqual(0);
-      expect(point.y).toBeLessThanOrEqual(ARENA_GRID.rows);
-    };
     for (const primitive of parsed.primitives) {
-      if (primitive.kind === 'label') {
-        checkPoint(primitive, primitive.id);
-        continue;
-      }
-      if (primitive.kind === 'rect') {
-        for (const field of ['x', 'y', 'w', 'h'] as const) {
-          expect(half(primitive[field]), `${primitive.id}.${field}`).toBe(true);
-        }
-        expect(primitive.x + primitive.w).toBeLessThanOrEqual(ARENA_GRID.cols);
-        expect(primitive.y + primitive.h).toBeLessThanOrEqual(ARENA_GRID.rows);
-        expect(primitive.w).toBeGreaterThanOrEqual(0.5);
-        expect(primitive.h).toBeGreaterThanOrEqual(0.5);
-        continue;
-      }
-      if (primitive.kind === 'ellipse') {
-        // Углы габаритной рамки — на сетке 0.5; четвертные rx/ry допустимы.
-        for (const corner of [
-          primitive.cx - primitive.rx,
-          primitive.cx + primitive.rx,
-          primitive.cy - primitive.ry,
-          primitive.cy + primitive.ry,
-        ]) {
-          expect(half(corner), `${primitive.id}: угол ${corner}`).toBe(true);
-        }
-        expect(primitive.cx - primitive.rx).toBeGreaterThanOrEqual(0);
-        expect(primitive.cx + primitive.rx).toBeLessThanOrEqual(
-          ARENA_GRID.cols,
-        );
-        expect(primitive.cy - primitive.ry).toBeGreaterThanOrEqual(0);
-        expect(primitive.cy + primitive.ry).toBeLessThanOrEqual(
-          ARENA_GRID.rows,
-        );
-        continue;
-      }
-      primitive.points.forEach((point, index) =>
-        checkPoint(point, `${primitive.id}.points[${index}]`),
-      );
-      if (primitive.kind === 'polygon' && primitive.holes) {
-        primitive.holes.forEach((ring, holeIndex) =>
-          ring.forEach((point, index) =>
-            checkPoint(point, `${primitive.id}.holes[${holeIndex}][${index}]`),
-          ),
-        );
-      }
+      expectPrimitiveOnHalfGrid(primitive, ARENA_GRID);
     }
     for (const token of parsed.tokens) {
-      const what = `token ${token.id}`;
-      expect(half(token.x), `${what}.x = ${token.x}`).toBe(true);
-      expect(half(token.y), `${what}.y = ${token.y}`).toBe(true);
-      expect(token.x).toBeGreaterThanOrEqual(0);
-      expect(token.y).toBeGreaterThanOrEqual(0);
-      expect(token.x).toBeLessThanOrEqual(ARENA_GRID.cols - token.size);
-      expect(token.y).toBeLessThanOrEqual(ARENA_GRID.rows - token.size);
+      expectTokenOnHalfGrid(token, ARENA_GRID);
     }
 
     // id детерминированы, уникальны и в формате Crockford (10 символов).

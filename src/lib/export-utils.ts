@@ -49,7 +49,7 @@ export type { ExportParseErrorReason, ParseExportResult } from './export-parse';
  *     "metadata": {
  *       "appName": "Digital Character Sheets",
  *       "format": "dcs-export",
- *       "version": "5.4",              // версия ФОРМАТА, не приложения
+ *       "version": "5.5",              // версия ФОРМАТА, не приложения
  *       "kind": "character" | "table" | "backup",
  *       "exportDate": "2026-11-08T…Z",
  *       "characterCount": 1,
@@ -63,16 +63,18 @@ export type { ExportParseErrorReason, ParseExportResult } from './export-parse';
  *     "tables": [ … ]                  // kind=backup
  *   }
  *
- * Экспорт пишет 5.4: в персонаже `systemId` (id плагина) и текущий
+ * Экспорт пишет 5.5: в персонаже `systemId` (id плагина) и текущий
  * `schemaVersion`, в столе — главы, локации с холстом `cols`/`rows`,
- * расстановку и сцены schema v6 (`path` и `groupId` сохраняются); поля прежних
- * версий (`gameSystem`, `advancedPath`/`alternatePath`, `migratedFrom*`,
- * `originalFirebaseId`, `Document ID`, `_key`, `email`) в файл не попадают.
- * Импорт принимает major 5 (5.0–5.4: `folder` 5.0 превращается в главы,
- * локация без холста из 5.0–5.2 получает легаси-холст по bbox, сцены старых
- * 5.0–5.3 поднимаются до v6 lenient-чтением): файлы 2.0–4.1 и старое имя
- * приложения отклоняются понятной ошибкой «переэкспортируйте данные»;
- * конвертера старых форматов нет.
+ * расстановку и сцены schema v7 (`arc`, `path`-контуры L/C/A с `fillRule`,
+ * `groupId` сохраняются); поля прежних версий (`gameSystem`,
+ * `advancedPath`/`alternatePath`, `migratedFrom*`, `originalFirebaseId`,
+ * `Document ID`, `_key`, `email`) в файл не попадают. Импорт принимает
+ * major 5.0–5.5: `folder` 5.0 превращается в главы, локация без холста из
+ * 5.0–5.2 получает легаси-холст по bbox, сцены 5.4 поднимаются до v7
+ * (`upgradeSceneV6`), а 5.0–5.3 — цепочкой v5→v6→v7; 5.5 переносится как
+ * есть. Файлы 2.0–4.1, минор новее текущего и старое имя приложения
+ * отклоняются понятной ошибкой «переэкспортируйте данные»; конвертера
+ * старых форматов нет.
  */
 export {
   EXPORT_APP_NAME,
@@ -235,7 +237,7 @@ export function buildBackupExport(
  * ─── LANDMARK: EXPORT FIELD SELECTION ─────────────────────────────────────
  * Состав JSON-полей задаёт адаптер модуля; ядро добавляет только идентичность
  * конверта (`id`, `systemId`, `schemaVersion`). Поля данных прежних версий
- * вырезаются и у адаптера, и у fallback удалённого плагина: файл 5.4 не
+ * вырезаются и у адаптера, и у fallback удалённого плагина: файл 5.5 не
  * должен нести legacy даже из непереэкспортированного листа.
  */
 export const filterCharacterForExport = (

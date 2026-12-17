@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  createPartyScene,
   getPartyScene,
   readPartyRecord,
   updatePartyScene,
@@ -9,92 +8,47 @@ import {
 import {
   parseSceneValue,
   SCENE_SCHEMA_VERSION,
+  type ScenePathPrimitive,
   type ScenePrimitive,
   type SceneToken,
 } from '@/lib/scene';
+import { newPortalId } from '@/lib/storage/shared';
 
 import { registerAs } from '@tests/support/api-auth';
 import { meta } from '@tests/support/export-fixtures';
 import { importAs } from '@tests/support/export-import-api';
 import {
+  createChapterLocation,
+  createPlacedScene,
   exportPartyTable,
   importedScenes,
   importPortableTable,
   newParty,
-  sceneByName,
-  sceneInput,
   setupImportLayoutEnv,
 } from '@tests/support/import-layout-fixtures';
-import { PARTY_TEST_SYSTEM } from '@tests/support/party-fixtures';
 import {
-  makeLayoutScene,
-  makeLayoutTable,
-} from '@tests/support/portable-layout-fixtures';
+  SCENE_GROUP_ID as GROUP_A,
+  SCENE_GROUP_ID_B as GROUP_B,
+  makeTwoSceneLocationTable,
+  V6_PATH_SNAPPED_POINTS,
+  v6PathPrimitive,
+  v7CurveScenePrimitives,
+} from '@tests/support/import-scenes-helpers';
+import { PARTY_TEST_SYSTEM } from '@tests/support/party-fixtures';
+import { makeLayoutScene } from '@tests/support/portable-layout-fixtures';
 
 /**
- * Импорт сцен: 5.4 сохраняет `path` и `groupId` (schema v6), а старые 5.3-
- * стол и бэкап с v5-содержимым сцен поднимаются до v6 lenient-чтением
- * (`upgradeSceneV5`) и не теряют геометрию/токены.
+ * Импорт сцен: 5.5 сохраняет v7 без потерь (`arc`, `path` L/C/A, `fillRule`,
+ * `groupId`, порталы; off-grid не снапится), 5.4 с v6-сценами поднимается до
+ * v7 (`path` anchors → C-контуры). Совместимость 5.0–5.3 (v5→v6→v7) и
+ * 5.3-бэкап — в `tests/unit/transfer/import-scenes-legacy.test.ts`.
  */
 
 setupImportLayoutEnv();
 
-const GROUP_A = 'grp_0000000001';
-const GROUP_B = 'grp_0000000002';
-
+/** Те же v7-примитивы, что в portable-тестах, но path — в отдельной группе B. */
 function curvePrimitives(): ScenePrimitive[] {
-  return [
-    {
-      id: 'sp_0000000001',
-      kind: 'path',
-      role: 'wall',
-      opacity: 1,
-      points: [
-        { x: 1, y: 1 },
-        { x: 3, y: 2 },
-        { x: 5, y: 1 },
-      ],
-      closed: false,
-      width: 0.3,
-      groupId: GROUP_A,
-      dash: true,
-      dashSpacing: 2,
-      label: 'Стена',
-    },
-    {
-      id: 'sp_0000000002',
-      kind: 'path',
-      role: 'water',
-      opacity: 0.8,
-      points: [
-        { x: 6, y: 6 },
-        { x: 10, y: 6 },
-        { x: 10, y: 9 },
-      ],
-      closed: true,
-      groupId: GROUP_B,
-    },
-    {
-      id: 'sp_0000000003',
-      kind: 'rect',
-      role: 'floor',
-      opacity: 1,
-      x: 12,
-      y: 2,
-      w: 3,
-      h: 2,
-      groupId: GROUP_A,
-    },
-    {
-      id: 'sp_0000000004',
-      kind: 'label',
-      x: 2,
-      y: 3,
-      text: 'Вход',
-      opacity: 1,
-      groupId: GROUP_A,
-    },
-  ];
+  return v7CurveScenePrimitives({ pathGroupId: GROUP_B });
 }
 
 function curveTokens(): SceneToken[] {
@@ -113,48 +67,32 @@ function curveTokens(): SceneToken[] {
   ];
 }
 
-/** 5.3-стол с v5-сценами: глава + одна сцена с геометрией вне шага 0.5. */
-function legacyTable53() {
-  return makeLayoutTable({
+/** 5.4-стол: v6-сцены (старый path с anchors) в локации с порталом. */
+function legacyTable54() {
+  const legacyPath = v6PathPrimitive({
+    id: 'sp_0000000001',
+    opacity: 1,
+    width: 0.35,
+    groupId: GROUP_A,
+    dash: true,
+  });
+  const legacyRect = {
+    id: 'sp_0000000002',
+    kind: 'rect',
+    role: 'floor',
+    opacity: 0.9,
+    x: 1.3,
+    y: 2.2,
+    w: 2.7,
+    h: 3.1,
+    label: 'Зал',
+  } as unknown as ScenePrimitive;
+  return makeTwoSceneLocationTable({
     systemId: PARTY_TEST_SYSTEM,
-    chapters: [{ ref: 'chapter1', name: 'Акт I', order: 0 }],
-    locations: [],
     scenes: [
       {
-        ...makeLayoutScene('Старый зал', { chapterRef: 'chapter1' }),
-        primitives: [
-          {
-            id: 'sp_0000000001',
-            kind: 'rect',
-            role: 'floor',
-            opacity: 0.9,
-            x: 1.3,
-            y: 2.2,
-            w: 2.7,
-            h: 3.1,
-            label: 'Зал',
-          },
-          {
-            id: 'sp_0000000002',
-            kind: 'polyline',
-            role: 'wall',
-            opacity: 1,
-            points: [
-              { x: 0.2, y: 0.3 },
-              { x: 5.7, y: 1.2 },
-            ],
-            width: 0.35,
-            dash: true,
-          },
-          {
-            id: 'sp_0000000003',
-            kind: 'label',
-            x: 3.3,
-            y: 5.6,
-            text: 'Вход',
-            opacity: 1,
-          },
-        ],
+        ...makeLayoutScene('Зал'),
+        primitives: [legacyPath, legacyRect],
         tokens: [
           {
             id: 'tk_0000000001',
@@ -167,70 +105,107 @@ function legacyTable53() {
             showHp: false,
           },
         ],
-        visibleToPlayers: true,
+        portals: [{ targetSceneIndex: 1, x: 12.5, y: 6.5, label: 'Выход' }],
       },
+      makeLayoutScene('Соседний зал'),
     ],
-    activeSceneIndex: 0,
   });
 }
 
-describe('POST /api/import: сцены v6 и совместимость 5.3', () => {
-  it('5.4 roundtrip: экспорт и импорт сохраняют path и groupId', async () => {
-    const owner = await registerAs('imp-v6-roundtrip');
+describe('POST /api/import: сцены v7 (portable 5.5) и апгрейд 5.4', () => {
+  it('5.5 roundtrip: экспорт и импорт сохраняют arc/path L/C/A, fillRule, groupId, порталы', async () => {
+    const owner = await registerAs('imp-v7-roundtrip');
     const party = await newParty(owner.uid);
-    const created = await createPartyScene(
-      party,
-      owner.uid,
-      sceneInput('Кривые'),
-    );
+    const { location } = await createChapterLocation(party, owner.uid);
+    const first = await createPlacedScene(party, owner.uid, 'Кривые', {
+      kind: 'location',
+      locationId: location.id,
+      x: 0,
+      y: 0,
+    });
+    const second = await createPlacedScene(party, owner.uid, 'Соседний зал', {
+      kind: 'location',
+      locationId: location.id,
+      x: 24,
+      y: 0,
+    });
+    const fresh = await getPartyScene(party, owner.uid, first.id);
     await updatePartyScene(
       party,
       owner.uid,
-      created.id,
+      first.id,
       {
         primitives: curvePrimitives(),
         tokens: curveTokens(),
+        portals: [
+          {
+            id: newPortalId(),
+            targetSceneId: second.id,
+            x: 12.5,
+            y: 6.5,
+            label: 'Выход',
+          },
+        ],
         visibleToPlayers: true,
       },
-      created.rev,
+      fresh.rev,
     );
 
     const table = await exportPartyTable(owner.cookie, party.id);
-    expect(table.scenes).toHaveLength(1);
-    expect(table.scenes![0].primitives).toEqual(curvePrimitives());
+    expect(table.scenes).toHaveLength(2);
+    const exported = table.scenes!.find((scene) => scene.name === 'Кривые')!;
+    expect(exported.primitives).toEqual(curvePrimitives());
+    const targetIndex = table.scenes!.findIndex(
+      (scene) => scene.name === 'Соседний зал',
+    );
+    expect(exported.portals).toEqual([
+      { targetSceneIndex: targetIndex, x: 12.5, y: 6.5, label: 'Выход' },
+    ]);
     // В файл не уходят серверные поля сцены и версия схемы.
-    expect(table.scenes![0]).not.toHaveProperty('v');
-    expect(table.scenes![0]).not.toHaveProperty('id');
-    expect(table.scenes![0]).not.toHaveProperty('rev');
+    expect(exported).not.toHaveProperty('v');
+    expect(exported).not.toHaveProperty('id');
+    expect(exported).not.toHaveProperty('rev');
     const json = JSON.stringify(table);
-    expect(json).toContain('"kind":"path"');
-    expect(json).toContain('"groupId":"grp_0000000001"');
-    expect(json).toContain('"closed":true');
+    expect(json).toContain('"kind":"arc"');
+    expect(json).toContain('"fillRule":"evenodd"');
+    expect(json).toContain(`"groupId":"${GROUP_A}"`);
+    expect(json).toContain('"type":"A"');
 
-    const second = await registerAs('imp-v6-roundtrip-second');
+    const secondAccount = await registerAs('imp-v7-roundtrip-second');
     const { body, party: imported } = await importPortableTable(
-      second.cookie,
+      secondAccount.cookie,
       table,
     );
     expect(body.warnings).toEqual([{ code: 'copy_on_repeat' }]);
-    expect(SCENE_SCHEMA_VERSION).toBe(6);
+    expect(SCENE_SCHEMA_VERSION).toBe(7);
 
-    const scene = await sceneByName(imported, second.uid, 'Кривые');
-    expect(scene.v).toBe(6);
+    const { byName } = await importedScenes(imported, secondAccount.uid);
+    const scene = byName.get('Кривые')!;
+    const target = byName.get('Соседний зал')!;
+    expect(scene.v).toBe(7);
     expect(scene.visibleToPlayers).toBe(true);
+    // Точная геометрия v7 не снапится: значения совпадают с исходными.
     expect(scene.primitives).toEqual(curvePrimitives());
     expect(scene.tokens).toEqual(curveTokens());
-    // Импортированная сцена проходит строгий серверный разбор v6.
+    expect(scene.portals).toEqual([
+      {
+        id: expect.stringMatching(/^po_[0-9A-HJKMNP-TV-Z]{10}$/),
+        targetSceneId: target.id,
+        x: 12.5,
+        y: 6.5,
+        label: 'Выход',
+      },
+    ]);
     expect(parseSceneValue(scene, null, true).primitives).toEqual(
       curvePrimitives(),
     );
   });
 
-  it('5.3-стол с v5-сценами импортируется и поднимается до v6', async () => {
-    const owner = await registerAs('imp-v5-upgrade');
+  it('5.4-стол с v6-path импортируется как v7: path → C-контуры, портал и группа целы', async () => {
+    const owner = await registerAs('imp-v6-upgrade');
     const response = await importAs(owner.cookie, {
-      metadata: meta('table', { version: '5.3' }),
-      table: legacyTable53(),
+      metadata: meta('table', { version: '5.4' }),
+      table: legacyTable54(),
     });
     expect(response.status).toBe(200);
     const body = await response.json();
@@ -238,72 +213,60 @@ describe('POST /api/import: сцены v6 и совместимость 5.3', ()
     expect(body.warnings).not.toContainEqual(
       expect.objectContaining({ code: 'scene_restore_failed' }),
     );
+    expect(body.warnings).not.toContainEqual(
+      expect.objectContaining({ code: 'portal_restore_failed' }),
+    );
 
     const imported = (await readPartyRecord(body.tables[0].id))!;
-    const { list, byName } = await importedScenes(imported, owner.uid);
-    expect(list.scenes).toHaveLength(1);
-    expect(imported.chapters).toMatchObject([{ name: 'Акт I', order: 0 }]);
-    const scene = byName.get('Старый зал')!;
-    expect(scene.v).toBe(6);
-    expect(scene.chapterId).toBe(imported.chapters[0].id);
-    expect(scene.visibleToPlayers).toBe(true);
-    // Геометрия старого бэкапа нормализована, а не потеряна.
-    expect(scene.primitives).toMatchObject([
-      { id: 'sp_0000000001', kind: 'rect', x: 1.5, y: 2, w: 2.5, h: 3 },
-      {
-        id: 'sp_0000000002',
-        kind: 'polyline',
-        role: 'wall',
-        width: 0.35,
-        dash: true,
-        points: [
-          { x: 0, y: 0.5 },
-          { x: 5.5, y: 1 },
-        ],
-      },
-      { id: 'sp_0000000003', kind: 'label', x: 3.5, y: 5.5, text: 'Вход' },
+    const { byName } = await importedScenes(imported, owner.uid);
+    const scene = byName.get('Зал')!;
+    const target = byName.get('Соседний зал')!;
+    expect(scene.v).toBe(7);
+    // Старые формы снапнуты к 0.5, v6-path поднят в C-контур v7.
+    expect(scene.primitives).toHaveLength(2);
+    expect(scene.primitives[1]).toMatchObject({
+      id: 'sp_0000000002',
+      kind: 'rect',
+      x: 1.5,
+      y: 2,
+      w: 2.5,
+      h: 3,
+    });
+    const path = scene.primitives.find(
+      (primitive) => primitive.kind === 'path',
+    ) as ScenePathPrimitive;
+    expect(path).toMatchObject({
+      id: 'sp_0000000001',
+      role: 'wall',
+      fillRule: 'evenodd',
+      width: 0.35,
+      groupId: GROUP_A,
+      dash: true,
+    });
+    expect(path).not.toHaveProperty('points');
+    expect(path).not.toHaveProperty('closed');
+    expect(path.contours).toHaveLength(1);
+    expect(path.contours[0]).toMatchObject({
+      closed: false,
+      start: V6_PATH_SNAPPED_POINTS[0],
+    });
+    expect(path.contours[0].segments).toHaveLength(2);
+    expect(path.contours[0].segments.map((segment) => segment.type)).toEqual([
+      'C',
+      'C',
     ]);
     expect(scene.tokens).toMatchObject([
+      { id: 'tk_0000000001', kind: 'npc', x: 1.5, y: 3, size: 2 },
+    ]);
+    expect(scene.portals).toEqual([
       {
-        id: 'tk_0000000001',
-        kind: 'npc',
-        label: 'Страж',
-        x: 1.5,
-        y: 3,
-        size: 2,
-        visible: true,
-        showHp: false,
+        id: expect.stringMatching(/^po_[0-9A-HJKMNP-TV-Z]{10}$/),
+        targetSceneId: target.id,
+        x: 12.5,
+        y: 6.5,
+        label: 'Выход',
       },
     ]);
-    // Шаг 5→6 не добавляет новых полей schema v6.
-    expect(JSON.stringify(scene)).not.toContain('groupId');
-    expect(JSON.stringify(scene)).not.toContain('"kind":"path"');
-    expect(parseSceneValue(scene, null, true).v).toBe(6);
-  });
-
-  it('5.3-бэкап с v5-сценами импортируется и поднимается до v6', async () => {
-    const owner = await registerAs('imp-v5-backup');
-    const response = await importAs(owner.cookie, {
-      metadata: meta('backup', {
-        version: '5.3',
-        characterCount: 0,
-        tableCount: 1,
-      }),
-      characters: [],
-      tables: [legacyTable53()],
-    });
-    expect(response.status).toBe(200);
-    const body = await response.json();
-    expect(body.tables).toHaveLength(1);
-
-    const imported = (await readPartyRecord(body.tables[0].id))!;
-    const { list } = await importedScenes(imported, owner.uid);
-    expect(list.scenes).toHaveLength(1);
-    const scene = await getPartyScene(imported, owner.uid, list.scenes[0].id);
-    expect(scene.v).toBe(6);
-    expect(scene.chapterId).toBe(imported.chapters[0].id);
-    expect(scene.primitives).toHaveLength(3);
-    expect(scene.tokens).toHaveLength(1);
-    expect(parseSceneValue(scene, null, true).v).toBe(6);
+    expect(parseSceneValue(scene, null, true).v).toBe(7);
   });
 });

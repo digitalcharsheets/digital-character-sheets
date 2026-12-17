@@ -61,11 +61,13 @@ import {
   isEmptyBooleanResult,
 } from './boolean-preview';
 import {
+  editableStrokeWidth,
   GeometryGrid,
   KIND_LABELS,
   LayerMoveButtons,
   OpacityField,
   ROLE_LABELS,
+  shapePointCount,
 } from './fields';
 import { SceneTokenPropertiesPanel } from './token-panel';
 
@@ -167,6 +169,17 @@ export function ScenePropertiesPanel({
             value: selectedPrimitive[field],
           }))
         : null;
+  // У v7 `path` нет единого `points`: считаем якоря через общий бюджет,
+  // у полигона/линии — по вершинам.
+  const pointsCount = selectedPrimitive
+    ? shapePointCount(selectedPrimitive)
+    : null;
+  // Толщина показывается только там, где обводка видима (см. fields.tsx);
+  // у v7 `path` ширина допустима всегда, поэтому значение берём из модели.
+  const strokeWidth =
+    selectedPrimitive && editableStrokeWidth(selectedPrimitive)
+      ? (selectedPrimitive.width ?? 0.24)
+      : null;
 
   const reorder = (direction: 'forward' | 'backward') => {
     if (!selectedPrimitive) return;
@@ -515,13 +528,9 @@ export function ScenePropertiesPanel({
                 />
               ) : null}
 
-              {selectedPrimitive.kind === 'polygon' ||
-              selectedPrimitive.kind === 'polyline' ||
-              selectedPrimitive.kind === 'path' ? (
+              {pointsCount !== null ? (
                 <p className="text-muted-foreground text-xs">
-                  {t('scenes.pointsCount', {
-                    count: selectedPrimitive.points.length,
-                  })}
+                  {t('scenes.pointsCount', { count: pointsCount })}
                 </p>
               ) : null}
 
@@ -565,9 +574,7 @@ export function ScenePropertiesPanel({
                   </>
                 ) : null}
               </div>
-              {selectedPrimitive.kind === 'polyline' ||
-              (selectedPrimitive.kind === 'path' &&
-                !selectedPrimitive.closed) ? (
+              {strokeWidth !== null ? (
                 <div className="space-y-1">
                   <Label htmlFor="primitive-stroke">
                     {t('scenes.strokeWidth')}
@@ -578,7 +585,7 @@ export function ScenePropertiesPanel({
                     min={0.1}
                     max={2}
                     step={0.05}
-                    value={selectedPrimitive.width ?? 0.24}
+                    value={strokeWidth}
                     disabled={readOnly}
                     onChange={(event) =>
                       onSceneChange(

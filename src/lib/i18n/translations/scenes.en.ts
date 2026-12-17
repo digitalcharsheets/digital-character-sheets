@@ -41,10 +41,11 @@ export const enScenes = {
   'scenes.knifeModeWindow': 'Window',
   'scenes.knifeWindowSize': 'Opening (cells)',
   'scenes.knifeWindowHint':
-    'Drag the knife across a wall to cut an opening; the rest of the wall stays as an open wall.',
+    'Drag the knife across a wall to cut an opening; across a fill it cuts a gap as wide as the opening, so the rest of the shape stays.',
   'scenes.handZoomPresets': 'Zoom',
   'scenes.zoomPercent': '{percent}%',
   'scenes.toolCurve': 'Curve',
+  'scenes.kindArc': 'Arc',
   'scenes.curveClosed': 'Close contour',
   'scenes.knifeHint':
     'Drag the knife across shapes: the selected ones are cut, otherwise every crossed one; walls split into open pieces, shapes into parts that stay.',
@@ -55,7 +56,9 @@ export const enScenes = {
   'scenes.groupHint':
     'Clicking a member selects the whole group; double-click or Ctrl-click selects a single element.',
   'scenes.knifeNothing':
-    'The knife did not cross any closed shape. Select a shape or draw across one.',
+    'The knife did not cross any eligible wall or shape. Select one or draw across it.',
+  'scenes.knifeGeometryFailed':
+    'The cut was cancelled: the shape geometry is degenerate or too complex. The scene is unchanged.',
   'scenes.vitalsLabel': 'HP / Wounds',
   'scenes.vitalsCurrent': 'Current',
   'scenes.vitalsMax': 'Max',

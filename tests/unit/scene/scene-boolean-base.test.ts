@@ -8,61 +8,23 @@ import {
   makeLabel,
   makePolygon,
   makePolyline,
-  makeRect,
   mergePrimitives,
   subtractFromPrimitives,
   subtractPrimitives,
-  type ScenePrimitive,
   type SceneRecord,
   type SceneShapePrimitive,
 } from '@/lib/scene';
 
 import {
+  polygonShapeArea,
+  rect,
+  ringWithHole,
+  totalPolygonArea,
+} from '@tests/support/curve-ops-shapes';
+import {
   TEST_SCENE_GRID as GRID,
   makeTestScene as scene,
 } from '@tests/support/scene-fixtures';
-
-/**
- * Явная база вычитания: режем из выбранной фигуры, а не из нижней по сцене
- * (иначе круг под квадратом исчезал целиком). Старый `subtractPrimitives`
- * по-прежнему сортирует по сцене, `mergePrimitives` не меняется.
- */
-
-function ringArea(points: { x: number; y: number }[]): number {
-  let sum = 0;
-  for (let index = 0; index < points.length; index += 1) {
-    const current = points[index];
-    const next = points[(index + 1) % points.length];
-    sum += current.x * next.y - next.x * current.y;
-  }
-  return Math.abs(sum) / 2;
-}
-
-function shapeArea(primitive: ScenePrimitive): number {
-  if (primitive.kind !== 'polygon') throw new Error('expected polygon');
-  const holes = primitive.holes ?? [];
-  return (
-    ringArea(primitive.points) -
-    holes.reduce((sum, ring) => sum + ringArea(ring), 0)
-  );
-}
-
-function totalArea(source: SceneRecord): number {
-  return source.primitives.reduce(
-    (sum, primitive) => sum + shapeArea(primitive),
-    0,
-  );
-}
-
-function rect(
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  role: 'floor' | 'wall' | 'water' = 'floor',
-): SceneShapePrimitive {
-  return makeRect(GRID, { x, y }, { x: x + w, y: y + h }, role)!;
-}
 
 /** Квадрат 5…15 с кругом 6…14 строго внутри: круг не касается границ. */
 function squareWithCircle(): {
@@ -94,8 +56,8 @@ describe('subtractFromPrimitives: база задаётся явно', () => {
     if (withHole.kind !== 'polygon') return;
     expect(withHole.holes?.length).toBeGreaterThanOrEqual(1);
     // Круг 32-угольником: площадь кольца около 100 − 50.
-    expect(shapeArea(withHole)).toBeGreaterThan(40);
-    expect(shapeArea(withHole)).toBeLessThan(60);
+    expect(polygonShapeArea(withHole)).toBeGreaterThan(40);
+    expect(polygonShapeArea(withHole)).toBeLessThan(60);
     // Стиль — с верхней выбранной фигуры (круг, water), как в applyResult.
     expect(withHole.role).toBe('water');
 
@@ -135,8 +97,8 @@ describe('subtractFromPrimitives: база задаётся явно', () => {
     ])!;
     expect(forward.primitives).toHaveLength(1);
     expect(reversed.primitives).toHaveLength(1);
-    expect(shapeArea(forward.primitives[0])).toBeCloseTo(
-      shapeArea(reversed.primitives[0]),
+    expect(polygonShapeArea(forward.primitives[0])).toBeCloseTo(
+      polygonShapeArea(reversed.primitives[0]),
       6,
     );
   });
@@ -163,8 +125,8 @@ describe('subtractFromPrimitives: база задаётся явно', () => {
 
     expect(squareMinusEllipse.primitives).toHaveLength(1);
     expect(ellipseMinusSquare.primitives).toHaveLength(1);
-    const squareArea = totalArea(squareMinusEllipse);
-    const ellipseArea = totalArea(ellipseMinusSquare);
+    const squareArea = totalPolygonArea(squareMinusEllipse);
+    const ellipseArea = totalPolygonArea(ellipseMinusSquare);
     // Квадрат 36 минус половина эллипса (~19) меньше, чем половина эллипса.
     expect(squareArea).toBeGreaterThan(8);
     expect(squareArea).toBeLessThan(28);
@@ -177,31 +139,12 @@ describe('subtractFromPrimitives: база задаётся явно', () => {
       ellipse.id,
       square.id,
     ])!;
-    expect(totalArea(reversed)).toBeCloseTo(squareArea, 6);
+    expect(totalPolygonArea(reversed)).toBeCloseTo(squareArea, 6);
   });
 
   it('сохраняет дырки и выбирает базу выше по сцене, а не нижнюю', () => {
     // Кольцо 2…10 с дыркой 4…8 (площадь 48); клип 8…10×8…10 (площадь 4).
-    const ring: SceneShapePrimitive = {
-      id: 'sp_AAAAAAAAAA',
-      kind: 'polygon',
-      role: 'water',
-      opacity: 1,
-      points: [
-        { x: 2, y: 2 },
-        { x: 10, y: 2 },
-        { x: 10, y: 10 },
-        { x: 2, y: 10 },
-      ],
-      holes: [
-        [
-          { x: 4, y: 4 },
-          { x: 8, y: 4 },
-          { x: 8, y: 8 },
-          { x: 4, y: 8 },
-        ],
-      ],
-    };
+    const ring = ringWithHole('water');
     const clip = rect(8, 8, 2, 2, 'floor');
     // Клип лежит НИЖЕ кольца: старый subtractPrimitives вычитал бы из него.
     const source = addPrimitive(addPrimitive(scene(), clip), ring);
@@ -212,7 +155,7 @@ describe('subtractFromPrimitives: база задаётся явно', () => {
     expect(shape.kind).toBe('polygon');
     if (shape.kind !== 'polygon') return;
     expect(shape.holes?.length).toBeGreaterThanOrEqual(1);
-    expect(shapeArea(shape)).toBeCloseTo(44, 4);
+    expect(polygonShapeArea(shape)).toBeCloseTo(44, 4);
     // Стиль берётся с верхней выбранной фигуры — кольца (water).
     expect(shape.role).toBe('water');
   });
@@ -248,7 +191,7 @@ describe('subtractFromPrimitives: база задаётся явно', () => {
         dashSpacing: 3.5,
         label: 'Cut',
       });
-      expect(shapeArea(result.primitives[1])).toBeCloseTo(12, 4);
+      expect(polygonShapeArea(result.primitives[1])).toBeCloseTo(12, 4);
     }
   });
 
@@ -360,8 +303,8 @@ describe('старые булевы операции не изменились',
     expect(shape.kind).toBe('polygon');
     if (shape.kind !== 'polygon') return;
     expect(shape.holes?.length).toBeGreaterThanOrEqual(1);
-    expect(shapeArea(shape)).toBeGreaterThan(40);
-    expect(shapeArea(shape)).toBeLessThan(60);
+    expect(polygonShapeArea(shape)).toBeGreaterThan(40);
+    expect(polygonShapeArea(shape)).toBeLessThan(60);
     expect(shape.role).toBe('water');
   });
 
@@ -377,8 +320,8 @@ describe('старые булевы операции не изменились',
     if (shape.kind !== 'polygon') return;
     // Как старый subtractPrimitives: база — нижняя выбранная (квадрат).
     expect(shape.holes?.length).toBeGreaterThanOrEqual(1);
-    expect(shapeArea(shape)).toBeGreaterThan(40);
-    expect(shapeArea(shape)).toBeLessThan(60);
+    expect(polygonShapeArea(shape)).toBeGreaterThan(40);
+    expect(polygonShapeArea(shape)).toBeLessThan(60);
     // Пустая строка — уже «база не найдена», а не старый режим.
     expect(
       subtractFromPrimitives(source, '', [square.id, circle.id]),
@@ -392,8 +335,8 @@ describe('старые булевы операции не изменились',
     expect(forward.primitives).toHaveLength(1);
     expect(reversed.primitives).toHaveLength(1);
     // Круг внутри квадрата: объединение равно квадрату (площадь 100).
-    expect(shapeArea(forward.primitives[0])).toBeCloseTo(100, 4);
-    expect(shapeArea(reversed.primitives[0])).toBeCloseTo(100, 4);
+    expect(polygonShapeArea(forward.primitives[0])).toBeCloseTo(100, 4);
+    expect(polygonShapeArea(reversed.primitives[0])).toBeCloseTo(100, 4);
     expect(forward.primitives[0]).toMatchObject({ role: 'water' });
     expect(canBoolean(source, [square.id, circle.id])).toBe(true);
   });

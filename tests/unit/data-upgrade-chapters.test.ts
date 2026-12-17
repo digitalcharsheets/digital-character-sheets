@@ -44,7 +44,7 @@ const chapterA = () => chapterIdForFolder(PARTY_ID, 'Глава A');
 const chapterB = () => chapterIdForFolder(PARTY_ID, 'Глава B');
 const chapterC = () => chapterIdForFolder(PARTY_ID, 'Глава C');
 
-describe('главы из папок: v1 → v4 и сцены → v6', () => {
+describe('главы из папок: v1 → v4 и сцены → v7', () => {
   it('несколько папок: trim/повтор/пустые, порядок sceneOrder, id/active/order/rev сохранены', () => {
     const ownerUid = newUid();
     const playerUid = newUid();
@@ -88,7 +88,7 @@ describe('главы из папок: v1 → v4 и сцены → v6', () => {
     seed(makeSceneV2({ id: SCENE_4, folder: 'Глава B' }), SCENE_4);
     // Пробельная папка — без главы.
     seed(makeSceneV2({ id: SCENE_5, folder: '   ' }), SCENE_5);
-    // v1-сцена с папкой проходит цепочку v1 → v6.
+    // v1-сцена с папкой проходит цепочку v1 → v7.
     seed(makeSceneV1({ id: SCENE_7, folder: 'Глава C' }), SCENE_7);
     // v1-сцена без папки — без главы.
     seed(makeSceneV1({ id: SCENE_8 }), SCENE_8);
@@ -192,7 +192,7 @@ describe('главы из папок: v1 → v4 и сцены → v6', () => {
     const expectScene = (id: string, chapterId: string | undefined) => {
       const stored = readJsonFile<Record<string, any>>(sceneFile(id));
       const original = originals.get(id)!;
-      expect(stored.v).toBe(6);
+      expect(stored.v).toBe(7);
       expect(stored.id).toBe(id);
       expect(stored.rev).toBe((original.rev as number) + 1);
       expect(stored.createdAt).toBe(original.createdAt);
@@ -201,7 +201,7 @@ describe('главы из папок: v1 → v4 и сцены → v6', () => {
       );
       expect(stored.folder).toBeUndefined();
       expect(stored.chapterId).toBe(chapterId);
-      expect(normalizeSceneRecord(stored)?.v).toBe(6);
+      expect(normalizeSceneRecord(stored)?.v).toBe(7);
       expect(readJsonFile(`${sceneFile(id)}.bak`)).toEqual(original);
     };
     expectScene(SECOND_SCENE_ID, chapterA());
@@ -211,7 +211,7 @@ describe('главы из папок: v1 → v4 и сцены → v6', () => {
     expectScene(SCENE_5, undefined);
     expectScene(SCENE_8, undefined);
     const storedV1 = readJsonFile<Record<string, any>>(sceneFile(SCENE_7));
-    expect(storedV1.v).toBe(6);
+    expect(storedV1.v).toBe(7);
     expect(storedV1.chapterId).toBe(chapterC());
     expect(storedV1.primitives[0].kind).toBe('polygon');
     expect(storedV1.rev).toBe(4);
@@ -232,7 +232,7 @@ describe('главы из папок: v1 → v4 и сцены → v6', () => {
     expect(second.json.noops).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ kind: 'party', version: 4 }),
-        expect.objectContaining({ kind: 'scene', version: 6 }),
+        expect.objectContaining({ kind: 'scene', version: 7 }),
       ]),
     );
   });
@@ -294,7 +294,7 @@ describe('главы из папок: v1 → v4 и сцены → v6', () => {
   });
 });
 
-describe('v2 → v4 и сцены v3 → v6 (0.51)', () => {
+describe('v2 → v4 и сцены v3 → v7 (0.51)', () => {
   it('ключ не нужен: invite/display v2 не пересчитываются, глава из папки v3-сцены', () => {
     seedParty(
       makePartyV2({
@@ -338,7 +338,7 @@ describe('v2 → v4 и сцены v3 → v6 (0.51)', () => {
     );
     expect(sceneChange).toMatchObject({
       fromVersion: 3,
-      toVersion: 6,
+      toVersion: 7,
       applied: true,
     });
     expect(sceneChange.details.chapterId).toBe(
@@ -361,7 +361,7 @@ describe('v2 → v4 и сцены v3 → v6 (0.51)', () => {
     expect(readJsonFile(`${partyFile()}.bak`)).toEqual(originalParty);
 
     const scene = readJsonFile<Record<string, any>>(sceneFile('sc_0000000003'));
-    expect(scene.v).toBe(6);
+    expect(scene.v).toBe(7);
     expect(scene.rev).toBe(originalScene.rev + 1);
     expect(scene.folder).toBeUndefined();
     expect(scene.chapterId).toBe(chapterIdForFolder(PARTY_ID, 'Подземелье'));

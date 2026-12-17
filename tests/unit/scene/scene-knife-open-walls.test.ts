@@ -1,82 +1,38 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  addPrimitive,
   makeLabel,
   makePath,
   makePolyline,
   makeRect,
-  parseSceneValue,
-  pathToSvgD,
   splitClosedPrimitivesByLine,
   type ScenePathPrimitive,
-  type ScenePoint,
-  type ScenePrimitive,
-  type SceneRecord,
   type SceneShapePrimitive,
-  type SplitClosedPrimitivesResult,
 } from '@/lib/scene';
 
+import { TEST_SCENE_GRID as GRID } from '@tests/support/scene-fixtures';
 import {
-  TEST_SCENE_GRID as GRID,
-  makeTestScene as scene,
-} from '@tests/support/scene-fixtures';
+  createdPaths,
+  createdPolylines,
+  expectValidScene,
+  pathSegments,
+  point,
+  sceneWith,
+  splitWallAt as splitWall,
+} from '@tests/support/scene-knife-curves';
 
 /**
  * ─── LANDMARK: SCENE KNIFE: OPEN WALLS ────────────────────────────────────
- * Нож режет и открытые стены: замкнутая кривая-стена становится открытыми
- * `path`-дугами, открытая polyline — двумя `polyline`, открытая кривая —
- * двумя открытыми `path`. Толщина (`width`), стиль и группа наследуются;
- * подпись остаётся у длинной части. Замкнутые стены — в
- * `scene-knife-walls.test.ts`.
+ * Нож режет и открытые стены: замкнутая кривая-стена (`path`) становится
+ * открытыми `path`-частями с C (de Casteljau), открытая polyline — двумя
+ * `polyline`, открытая кривая — двумя открытыми `path` с точными концами.
+ * Толщина (`width`), стиль и группа наследуются; подпись остаётся у длинной
+ * части. Дуги-стены (`arc`) и `path` с `A` — в `scene-knife-arc.test.ts`,
+ * замкнутые старые стены — в `scene-knife-walls.test.ts`.
  */
 
-const point = (x: number, y: number): ScenePoint => ({ x, y });
 const WALL = 'wall' as const;
 const GROUP = 'grp_0000000001';
-
-type KnifeShape = SceneShapePrimitive & {
-  points: ScenePoint[];
-  width?: number;
-  closed?: boolean;
-};
-type PolylineShape = SceneShapePrimitive & { kind: 'polyline' };
-
-function sceneWith(...primitives: ScenePrimitive[]): SceneRecord {
-  let next = scene();
-  for (const primitive of primitives) next = addPrimitive(next, primitive);
-  return next;
-}
-
-function expectValid(record: SceneRecord): void {
-  expect(() => parseSceneValue(record, null, true)).not.toThrow();
-}
-
-function expectSnapped(record: SceneRecord): void {
-  for (const primitive of record.primitives) {
-    if (primitive.kind === 'label' || !('points' in primitive)) continue;
-    for (const vertex of primitive.points) {
-      expect(Number.isInteger(vertex.x * 2)).toBe(true);
-      expect(Number.isInteger(vertex.y * 2)).toBe(true);
-    }
-  }
-}
-
-function createdShapes(result: SplitClosedPrimitivesResult): KnifeShape[] {
-  const created = new Set(result.createdIds);
-  return result.scene.primitives.filter(
-    (primitive): primitive is KnifeShape =>
-      primitive.kind !== 'label' &&
-      created.has(primitive.id) &&
-      'points' in primitive,
-  );
-}
-
-function pathParts(result: SplitClosedPrimitivesResult): ScenePathPrimitive[] {
-  return createdShapes(result).filter(
-    (primitive): primitive is ScenePathPrimitive => primitive.kind === 'path',
-  );
-}
 
 const WALL_CLOSED_PATH: ScenePathPrimitive = {
   ...makePath(GRID, [point(3, 3), point(9, 3), point(9, 9), point(3, 9)], {
@@ -87,7 +43,7 @@ const WALL_CLOSED_PATH: ScenePathPrimitive = {
   }),
   id: 'sp_0000000003',
 };
-const WALL_OPEN_POLYLINE: PolylineShape = {
+const WALL_OPEN_POLYLINE: SceneShapePrimitive = {
   id: 'sp_0000000004',
   kind: 'polyline',
   role: WALL,
@@ -113,31 +69,29 @@ const WALL_OPEN_PATH: ScenePathPrimitive = {
   id: 'sp_0000000005',
 };
 
-describe('split: кривые и открытые стены', () => {
-  it('режет замкнутую кривую-стену на открытые path-дуги', () => {
-    const result = splitClosedPrimitivesByLine(
-      sceneWith(WALL_CLOSED_PATH),
-      [WALL_CLOSED_PATH.id],
-      point(6, 0),
-      point(6, 12),
-    )!;
+describe('split: кривые и открытые стены (path, polyline)', () => {
+  it('режет замкнутую кривую-стену на открытые path с C (de Casteljau)', () => {
+    const result = splitWall(WALL_CLOSED_PATH, point(6, 0), point(6, 12))!;
     expect(result.cutIds).toEqual([WALL_CLOSED_PATH.id]);
-    const parts = pathParts(result);
+    const parts = createdPaths(result);
     expect(parts).toHaveLength(2);
     for (const part of parts) {
-      expect(part.closed).toBe(false);
+      expect(part.contours).toHaveLength(1);
+      expect(part.contours[0].closed).toBe(false);
       expect(part.role).toBe(WALL);
       expect(part.width).toBe(0.24);
       expect(part.opacity).toBe(0.7);
-      expect(part.points.length).toBeGreaterThanOrEqual(12);
+      // Только кубики (de Casteljau): разрез стены не добавляет прямых
+      // рёбер, дуг нет.
+      const types = pathSegments(part).map((segment) => segment.type);
+      expect(types.length).toBeGreaterThan(0);
+      expect(types.every((type) => type === 'C')).toBe(true);
     }
     expect(parts.filter((part) => part.label === 'Стена')).toHaveLength(1);
-    expect(pathToSvgD(parts[0])).toContain(' C ');
     expect(
       result.scene.primitives.some((primitive) => primitive.kind === 'polygon'),
     ).toBe(false);
-    expectSnapped(result.scene);
-    expectValid(result.scene);
+    expectValidScene(result.scene);
   });
 
   it('режет открытую polyline-стену, сохраняя толщину, стиль и группу', () => {
@@ -149,7 +103,7 @@ describe('split: кривые и открытые стены', () => {
       point(6, 12),
     )!;
     expect(result.cutIds).toEqual([WALL_OPEN_POLYLINE.id]);
-    const parts = createdShapes(result);
+    const parts = createdPolylines(result);
     expect(parts).toHaveLength(2);
     expect(parts.map((part) => part.points)).toEqual([
       [point(2, 10), point(6, 10)],
@@ -169,55 +123,48 @@ describe('split: кривые и открытые стены', () => {
     expect(
       result.scene.primitives.find((primitive) => primitive.id === KEEPER.id),
     ).toEqual(KEEPER);
-    expectValid(result.scene);
+    expectValidScene(result.scene);
   });
 
-  it('режет открытую path-стену на два открытых path', () => {
-    const result = splitClosedPrimitivesByLine(
-      sceneWith(WALL_OPEN_PATH),
-      [WALL_OPEN_PATH.id],
-      point(6, 0),
-      point(6, 14),
-    )!;
+  it('режет открытую path-стену на два открытых path с C и точным концом', () => {
+    const result = splitWall(WALL_OPEN_PATH, point(6, 0), point(6, 14))!;
     expect(result.cutIds).toEqual([WALL_OPEN_PATH.id]);
-    const parts = pathParts(result);
+    const parts = createdPaths(result);
     expect(parts).toHaveLength(2);
     for (const part of parts) {
-      expect(part.closed).toBe(false);
+      expect(part.contours).toHaveLength(1);
+      expect(part.contours[0].closed).toBe(false);
       expect(part.role).toBe(WALL);
       expect(part.width).toBe(0.5);
       expect(part.opacity).toBe(0.9);
+      expect(pathSegments(part).every((segment) => segment.type === 'C')).toBe(
+        true,
+      );
     }
-    expect(parts[0].points[0]).toEqual(point(3, 12));
-    expect(parts[0].points[parts[0].points.length - 1]).toEqual(point(6, 12));
-    expect(parts[1].points[0]).toEqual(point(6, 12));
-    expect(parts[1].points[parts[1].points.length - 1]).toEqual(point(11, 12));
     // Правый кусок длиннее — подпись у него.
     expect(parts[0].label).toBeUndefined();
     expect(parts[1].label).toBe('Дуга');
-    expectSnapped(result.scene);
-    expectValid(result.scene);
+    // Концы разреза — точные точки на прямой y=12 (x=6), без снапа.
+    expect(parts[0].contours[0].start.x).toBeCloseTo(3, 9);
+    const cutEnd = pathSegments(parts[0]).at(-1)!;
+    expect(cutEnd.x).toBeCloseTo(6, 9);
+    expect(cutEnd.y).toBeCloseTo(12, 9);
+    const cutStart = parts[1].contours[0].start;
+    expect(cutStart.x).toBeCloseTo(6, 9);
+    expect(cutStart.y).toBeCloseTo(12, 9);
+    const tail = pathSegments(parts[1]).at(-1)!;
+    expect(tail.x).toBeCloseTo(11, 9);
+    expect(tail.y).toBeCloseTo(12, 9);
+    expectValidScene(result.scene);
   });
 
   it('не режет открытую стену мимо и вдоль неё; метка и не-стена не трогаются', () => {
     const open = sceneWith(WALL_OPEN_POLYLINE, KEEPER);
     // Открытая стена на y=10, прямая y=4 её не задевает.
-    expect(
-      splitClosedPrimitivesByLine(
-        open,
-        [WALL_OPEN_POLYLINE.id],
-        point(0, 4),
-        point(16, 4),
-      ),
-    ).toBeNull();
+    expect(splitWall(WALL_OPEN_POLYLINE, point(0, 4), point(16, 4))).toBeNull();
     // Прямая совпадает с самой стеной — резать нечего.
     expect(
-      splitClosedPrimitivesByLine(
-        open,
-        [WALL_OPEN_POLYLINE.id],
-        point(0, 10),
-        point(16, 10),
-      ),
+      splitWall(WALL_OPEN_POLYLINE, point(0, 10), point(16, 10)),
     ).toBeNull();
 
     // Метка и открытая не-стена не режутся.
@@ -233,13 +180,8 @@ describe('split: кривые и открытые стены', () => {
     ).toBeNull();
     // Вырожденный отрезок.
     expect(
-      splitClosedPrimitivesByLine(
-        open,
-        [WALL_OPEN_POLYLINE.id],
-        point(6, 10),
-        point(6, 10),
-      ),
+      splitWall(WALL_OPEN_POLYLINE, point(6, 10), point(6, 10)),
     ).toBeNull();
-    expectValid(open);
+    expectValidScene(open);
   });
 });

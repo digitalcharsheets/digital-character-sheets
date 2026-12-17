@@ -5,7 +5,7 @@ description: "ADR: the scene engine with pure layers, one render model and two r
 
 # ADR 0009: the scene engine as a system with one render model and two renderers
 
-- **Status:** accepted, amended 2026-12-17 (DIORAMA D61; TV views and GM push D62; hardening D64; role style, preview parity and import snap D65; location canvas and assembly D66; all-shape walls, camera memory and fixtures D67; Fallout-style visibility D68; editor Stage 1 and focus aura D69; scene v6 path/groups, knife and curve D70; custom location canvas and location viewer D71; resize auto-fit, cropped boolean previews, draggable portals, viewer pan and URL memory D72; wall-aware knife modes, hand zoom presets and scene-viewer pan D73)
+- **Status:** accepted, amended 2026-12-17 (DIORAMA D61; TV views and GM push D62; hardening D64; role style, preview parity and import snap D65; location canvas and assembly D66; all-shape walls, camera memory and fixtures D67; Fallout-style visibility D68; editor Stage 1 and focus aura D69; scene v6 path/groups, knife and curve D70; custom location canvas and location viewer D71; resize auto-fit, cropped boolean previews, draggable portals, viewer pan and URL memory D72; wall-aware knife modes, hand zoom presets and scene-viewer pan D73; scene v7 arcs/cubic paths, the L/A/C core, exact knife/Window, portable 5.5 and API 1.12.0 D74a)
 - **Date:** 2026-12-13
 - **Deciders:** project owner, implementation
 - **Supersedes:** none (implements [ADR 0008](0008-systems-boundaries.md) for the scene)
@@ -179,6 +179,34 @@ either source, or the display contract leaks back into the table.
     writes and PATCH require v6; v5 scenes are upgraded on read
     (`upgradeSceneV5`) and by `data:upgrade`; portable format 5.4, API 1.11.0.
     Resize/rotate of groups and paths is intentionally out of scope.
+
+14. **Scene v7: arcs, cubic path contours and the L/A/C core (amendment,
+    D74a).** `path` becomes `{ fillRule: 'evenodd', contours: [{ closed,
+    start, segments: L|C|A[] }], width? }` and a parametric `arc` (`cx`, `cy`,
+    `rx`, `ry`, `start`/`end` in degrees, `closed`, optional open `width`) is
+    added. `arc` and v7 `path` are exact off-grid geometry: endpoints inside
+    the grid, `C` control points within ±2·max(cols, rows), and the full
+    ellipse of every `arc`/`A` segment inside the grid; the 0.5 grid stays for
+    the other primitives, tokens, portals and labels. Limits: 256 segments /
+    32 contours per path and a 600-point scene budget of anchors + 2×A (C
+    controls are not counted; a closing endpoint equal to `start` is not
+    counted twice), `arc` = 1. A reusable L/A/C core (`src/lib/scene/ops/
+    curve/`) provides analytic L×L/L×A/L×C and numeric A×A/A×C/C×C
+    intersections, type-preserving splits, flattening/length inverse, analytic
+    point-in-region/areas, boundary classification, loop assembly/nesting,
+    `booleanCurved` and `splitRegionByLine`. The knife harnesses it: Split
+    turns filled circles/ellipses into closed arcs, round walls into open arcs
+    and `arc`/`path` cuts keep `A`/`C` with holes/parts; Window cuts exact wall
+    openings and subtracts a strip along the drag on fills (strict arcs for
+    L/A, temporary flattened `path` L for cubic fills), with whole-operation
+    cancellation and a toast on geometric failure. Old rect/polygon/polyline
+    knife behaviour, and the temporary flattening Boolean for `arc`/v7 path
+    operands (until exact CSG, D74b), are unchanged otherwise. `data:upgrade`
+    target 7 (v1–v6→7; v6 paths become C contours with Catmull-Rom 1/6; v7
+    no-op; v8+ refused), lazy v6/v5 reads, strict v7 PATCH, portable 5.5
+    (imports 5.0–5.5; arc/v7 path never snapped), API 1.12.0 and OpenAPI v7.
+    Affine `matrix` of groups/paths/arcs is D74c (v8); vertex editing and
+    nested groups remain out of scope.
 
 
 ## Consequences

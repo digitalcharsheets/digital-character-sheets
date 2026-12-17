@@ -848,7 +848,7 @@ converted data, so treat this as a one-way baseline change.
    `party.json` before its scenes and creates a `.bak`/tar backup. A retry after
    a partial write matches folders to the existing chapters; a missing or
    ambiguous chapter stops the run. A 0.52 directory (scene 4) is converted by
-   the 4 → 5 and 5 → 6 scene steps with the party untouched; a v6 scene is a no-op and its
+   the 4 → 5, 5 → 6 and 6 → 7 scene steps with the party untouched; a v7 scene is a no-op and its
    portals are checked against the table. The 0.51 export format 5.0 is still
    importable: `folder` becomes chapters and a file without hierarchy yields
    empty chapters/locations; new exports are 5.2 and carry scene portals.
@@ -859,7 +859,7 @@ converted data, so treat this as a one-way baseline change.
 ### Rollback
 
 After the baseline conversion the old 0.51/0.52 (or earlier) binary cannot
-read the new data directory: a 0.52 build refuses scene v5 files, a pre-0.53 build refuses scene v6 files and a 0.51
+read the new data directory: a 0.52 build refuses scene v5 files, a pre-0.53 build refuses scene v6 files, a pre-0.56 build refuses scene v7 files and a 0.51
 build refuses scene 4/5. To roll back, stop the new server, restore the data
 directory from the operator backup taken in step 2 (or from the script's tar
 backup), and start the previous binary. A binary downgrade alone is not enough.

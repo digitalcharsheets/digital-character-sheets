@@ -5,11 +5,15 @@ import {
   addToken,
   duplicateTokens,
   linkTokenToSheet,
+  makePath,
   makePolygon,
   makePolyline,
   makeToken,
+  updatePolylineWidth,
   updateShapeDash,
   updateShapeDashSpacing,
+  type SceneArcPrimitive,
+  type ScenePathPrimitive,
 } from '@/lib/scene';
 
 import {
@@ -48,6 +52,47 @@ describe('пунктир и дубликаты токенов', () => {
     expect(
       updateShapeDashSpacing(spaced, polygon.id, 0.1).primitives[0],
     ).toMatchObject({ dashSpacing: 1 });
+  });
+
+  it('толщина v7: любой path, но только открытая arc', () => {
+    // Замкнутая кривая v7 тоже может нести толщину: замкнутая стена/дверь
+    // рисуется обводкой, а заливка её игнорирует.
+    const closedPath: ScenePathPrimitive = makePath(
+      GRID,
+      [
+        { x: 2, y: 2 },
+        { x: 8, y: 2 },
+        { x: 8, y: 8 },
+        { x: 2, y: 8 },
+      ],
+      { role: 'wall', closed: true },
+    );
+    const withPath = addPrimitive(scene(), closedPath);
+    const thickPath = updatePolylineWidth(withPath, closedPath.id, 0.37);
+    expect(thickPath.primitives[0]).toMatchObject({ width: 0.35 });
+
+    const base: SceneArcPrimitive = {
+      id: 'sp_0000000001',
+      kind: 'arc',
+      role: 'wall',
+      opacity: 1,
+      cx: 8,
+      cy: 8,
+      rx: 4,
+      ry: 4,
+      start: 0,
+      end: 180,
+      closed: false,
+    };
+    const withArc = addPrimitive(scene(), base);
+    expect(
+      updatePolylineWidth(withArc, base.id, 99).primitives[0],
+    ).toMatchObject({ width: 2 });
+    // Закрытой дуге толщина запрещена моделью — операция её не добавляет.
+    const closedArc = addPrimitive(scene(), { ...base, closed: true });
+    expect(
+      updatePolylineWidth(closedArc, base.id, 1).primitives[0],
+    ).not.toHaveProperty('width');
   });
 
   it('дублирует токен игрока со сдвигом и новым id', () => {

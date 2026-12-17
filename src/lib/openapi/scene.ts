@@ -5,6 +5,7 @@ import {
   paramRef,
   ref,
 } from './helpers';
+import { sceneCurveSchemas } from './scene-curves';
 
 /** Фрагмент OpenAPI-документа: scene. Собран из монолита без изменения контракта. */
 export const scenePaths = {
@@ -29,7 +30,7 @@ export const scenePaths = {
       operationId: 'createPartyScene',
       summary: 'Create a scene',
       description:
-        'GM only. Defaults: 24×16 grid, 1 m cells, `stone-dark` background, empty primitives and tokens. `grid` accepts any valid scene size (4–24 per side; presets 24×16, 24×24, 16×12); the location canvas is checked later when the scene is placed. The first scene — or one replacing a vanished active scene — becomes active. Limits: 200 scenes per table, 300 primitives, 64 tokens, 64 anchors/points per primitive, 600 points per scene (path anchors included), 1 MiB per scene file.',
+        'GM only. Defaults: 24×16 grid, 1 m cells, `stone-dark` background, empty primitives and tokens. `grid` accepts any valid scene size (4–24 per side; presets 24×16, 24×24, 16×12); the location canvas is checked later when the scene is placed. The first scene — or one replacing a vanished active scene — becomes active. Limits: 200 scenes per table, 300 primitives, 64 tokens, 64 points per polygon/polyline, 256 segments and 32 contours per `path`, 600 points per scene (`arc` = 1; v7 `path` = anchors + 2×A segments, `C` control points are not counted), 1 MiB per scene file.',
       parameters: [paramRef('PartyId')],
       requestBody: jsonBody(ref('SceneCreateRequest')),
       responses: {
@@ -82,7 +83,7 @@ export const scenePaths = {
       operationId: 'getPartyScene',
       summary: 'One scene, for the GM editor',
       description:
-        'GM only. Returns the full scene (schema v6), including hidden tokens and `portals`: the display payload is a separate server-side allowlist and never reuses this response (portals are GM-only and never appear in the display payload or the player allowlist).',
+        'GM only. Returns the full scene (schema v7: `arc`, v7 `path` contours L/C/A with `fillRule`, optional `groupId`), including hidden tokens and `portals`: the display payload is a separate server-side allowlist and never reuses this response (portals are GM-only and never appear in the display payload or the player allowlist).',
       parameters: [paramRef('PartyId'), paramRef('SceneId')],
       responses: {
         200: jsonResponse('Scene.', ref('SceneResponse')),
@@ -97,7 +98,7 @@ export const scenePaths = {
       operationId: 'updatePartyScene',
       summary: 'Update a scene',
       description:
-        'GM only. Requires `If-Match: <scene.rev>`; a mismatch answers `409 rev_mismatch` with the current revision. Omitted fields keep their values, `primitives`/`tokens`/`portals` replace the whole list, and the merged scene is validated as a whole against scene schema v6 (a smaller grid cannot leave tokens or portals outside; `path` anchors count toward the 600-point scene budget). Parent (`chapterId`/`locationId`) is changed only through `PUT /scenes/{sceneId}/placement`. Portals are accepted only while the scene is in a location; every `targetSceneId` must exist, not be the scene itself and be in the same location — otherwise `409 layout_conflict` with `code` (`portal_on_non_location` | `portal_target_self` | `portal_target_unknown` | `portal_target_mismatch`).',
+        'GM only. Requires `If-Match: <scene.rev>`; a mismatch answers `409 rev_mismatch` with the current revision. Omitted fields keep their values, `primitives`/`tokens`/`portals` replace the whole list, and the merged scene is validated as a whole against scene schema v7 (strict: an explicit `v` different from 7 — including `v: 6` — answers `400`; a smaller grid cannot leave tokens or portals outside; `arc` counts as 1 and a v7 `path` as anchors + 2×A segments toward the 600-point scene budget). The v6 `path` form (`points`/`closed`) is rejected in v7, and v7 `path`/`arc` geometry is exact (off-grid) while other shapes stay on the 0.5 grid. Parent (`chapterId`/`locationId`) is changed only through `PUT /scenes/{sceneId}/placement`. Portals are accepted only while the scene is in a location; every `targetSceneId` must exist, not be the scene itself and be in the same location — otherwise `409 layout_conflict` with `code` (`portal_on_non_location` | `portal_target_self` | `portal_target_unknown` | `portal_target_mismatch`).',
       parameters: [paramRef('PartyId'), paramRef('SceneId')],
       requestBody: jsonBody(ref('ScenePatchRequest')),
       responses: {
@@ -189,6 +190,7 @@ export const scenePaths = {
 };
 
 export const sceneSchemas = {
+  ...sceneCurveSchemas,
   SceneGrid: {
     type: 'object',
     required: ['cols', 'rows', 'unit', 'size'],
@@ -206,7 +208,7 @@ export const sceneSchemas = {
     type: 'object',
     required: ['x', 'y'],
     description:
-      'Point in cells. Coordinates snap to 0.5 and stay inside the grid.',
+      'Point in cells. Shapes, labels and tokens snap to 0.5 and stay inside the grid; v7 `path` contour `start` and segment endpoints are exact (off-grid) but stay inside the grid, and `C` control points may overhang it slightly.',
     properties: {
       x: { type: 'number', minimum: 0 },
       y: { type: 'number', minimum: 0 },
@@ -215,7 +217,7 @@ export const sceneSchemas = {
   },
   ScenePrimitive: {
     description:
-      'A vector primitive. Geometry is `rect | ellipse | polygon | polyline | path`; `role` is the surface meaning (`floor|wall|door|water|hazard|decor`). `opacity` is 0.05–1. `path` is a smooth curve through its anchors (`closed` boolean; open paths may carry `width`, closed paths may not, and `holes` are not allowed). Shape and label primitives may carry an optional `groupId` (`grp_…`) that groups them for move/cut operations; tokens cannot be grouped. Labels are a separate geometry `kind: "label"` with text. Arrays are rendered bottom-up, so their order is the z-order.',
+      'A vector primitive. Geometry is `rect | ellipse | polygon | polyline | arc | path`; `role` is the surface meaning (`floor|wall|door|water|hazard|decor`). `opacity` is 0.05–1. Scene v7: `arc` is a parametric elliptical arc (`SceneArc`); `path` is one or more contours of L/C/A segments with `fillRule: "evenodd"` (`ScenePath`); the v6 `path` form (`points`/`closed`) is no longer accepted. `arc` and v7 `path` geometry is exact (off-grid), while rect/ellipse/polygon/polyline/label stay on the 0.5 grid. Shape and label primitives may carry an optional `groupId` (`grp_…`) that groups them for move/cut operations; tokens cannot be grouped. Labels are a separate geometry `kind: "label"` with text. Arrays are rendered bottom-up, so their order is the z-order.',
     oneOf: [
       {
         type: 'object',
@@ -327,51 +329,8 @@ export const sceneSchemas = {
         },
         additionalProperties: false,
       },
-      {
-        type: 'object',
-        required: ['id', 'kind', 'role', 'opacity', 'points', 'closed'],
-        description:
-          'Smooth curve through the anchors (2–64; a closed path needs at least 3). Points snap to 0.5 and stay inside the grid.',
-        properties: {
-          id: {
-            type: 'string',
-            pattern: '^sp_[0-9A-HJKMNP-TV-Z]{10}$',
-          },
-          kind: { type: 'string', enum: ['path'] },
-          role: ref('ScenePrimitiveRole'),
-          opacity: { type: 'number', minimum: 0.05, maximum: 1 },
-          points: {
-            type: 'array',
-            minItems: 2,
-            maxItems: 64,
-            items: ref('ScenePoint'),
-          },
-          closed: {
-            type: 'boolean',
-            description: 'Closed smooth contour; requires at least 3 anchors.',
-          },
-          width: {
-            type: 'number',
-            minimum: 0.1,
-            maximum: 2,
-            description:
-              'Open-path stroke width in cells; default 0.24. Not allowed on a closed path.',
-          },
-          label: { type: 'string', maxLength: 80 },
-          dash: {
-            type: 'boolean',
-            description: 'Dashed contour (any shape, not only polylines).',
-          },
-          dashSpacing: {
-            type: 'number',
-            minimum: 1,
-            maximum: 10,
-            description: 'Dash gap in line widths; default 2.',
-          },
-          groupId: ref('SceneGroupId'),
-        },
-        additionalProperties: false,
-      },
+      ref('SceneArc'),
+      ref('ScenePath'),
       {
         type: 'object',
         required: ['id', 'kind', 'x', 'y', 'text', 'opacity'],
@@ -507,7 +466,7 @@ export const sceneSchemas = {
       'updatedAt',
     ],
     properties: {
-      v: { type: 'integer', enum: [6] },
+      v: { type: 'integer', enum: [7] },
       id: { type: 'string', pattern: '^sc_[0-9A-HJKMNP-TV-Z]{10}$' },
       name: { type: 'string', minLength: 1, maxLength: 80 },
       grid: ref('SceneGrid'),
@@ -658,13 +617,13 @@ export const sceneSchemas = {
   ScenePatchRequest: {
     type: 'object',
     description:
-      'Omitted fields keep their values; `primitives`, `tokens` and `portals` replace the whole list (`portals: []` clears them). Requires `If-Match: <scene.rev>`. `primitives` may include `path` curves and `groupId`; `tokens` may not carry `groupId`.',
+      'Omitted fields keep their values; `primitives`, `tokens` and `portals` replace the whole list (`portals: []` clears them). Requires `If-Match: <scene.rev>`. `primitives` may include `arc`, v7 `path` contours (L/C/A segments, `fillRule`) and `groupId`; the v6 `path` form (`points`/`closed`) is rejected; `tokens` may not carry `groupId`.',
     properties: {
       v: {
         type: 'integer',
-        enum: [6],
+        enum: [7],
         description:
-          'Optional schema version; when present it must be 6 (a v5 or other version answers 400).',
+          'Optional schema version; when present it must be 7 (a v6 or other version answers 400).',
       },
       name: { type: 'string', minLength: 1, maxLength: 80 },
       grid: ref('SceneGrid'),

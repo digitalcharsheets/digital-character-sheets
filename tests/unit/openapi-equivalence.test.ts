@@ -44,9 +44,11 @@ describe('openapi: документ не изменился после split п�
     // `PartyCard`; 1.10.0 — холст локации `cols`/`rows` в LocationView и
     // create/update, `scene_out_of_canvas`, пресеты сцены и portable 5.3;
     // 1.11.0 — сцена v6 (`path`-примитив, `groupId` у примитивов,
-    // опциональный `v: 6` в PATCH) и portable 5.4.
+    // опциональный `v: 6` в PATCH) и portable 5.4; 1.12.0 — сцена v7
+    // (`arc`, `path`-контуры L/C/A, `fillRule`, `SceneArc`/`ScenePath*`),
+    // `v: 7` в SceneView/PATCH и portable 5.5.
     expect(hash).toBe(
-      '6c618220a812d37adc527822a253d1bff05d655dcbc7743b93b65596eed30f07',
+      '0fb8a91b46517b2ff6eb46d3f2cd3943f504182e437869cf6b50a2254b89f475',
     );
   });
 });

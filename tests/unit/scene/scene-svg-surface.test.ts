@@ -1,10 +1,5 @@
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-
 import { describe, expect, it } from 'vitest';
 
-import { DioramaSvg } from '@/components/scene/diorama-svg';
-import { SceneSvg } from '@/components/scene/scene-svg';
 import {
   SCENE_PALETTE,
   toRenderModelFromRecord,
@@ -12,6 +7,12 @@ import {
   type SceneRenderModel,
 } from '@/lib/scene';
 
+import {
+  dioramaMarkup,
+  flatMarkup,
+  groupBlock,
+  primitiveBlock,
+} from '@tests/support/curve-render-shapes';
 import { makeTestScene } from '@tests/support/scene-fixtures';
 
 /**
@@ -119,30 +120,10 @@ const SCENE: SceneRenderModel = toRenderModelFromRecord(
   }),
 );
 
-function flat(primitives: ScenePrimitive[]): string {
-  const model = toRenderModelFromRecord(makeTestScene({ primitives }));
-  return renderToStaticMarkup(createElement(SceneSvg, { scene: model }));
-}
+const scenePrimitives = SCENE.primitives as ScenePrimitive[];
 
-function diorama(): string {
-  return renderToStaticMarkup(createElement(DioramaSvg, { scene: SCENE }));
-}
-
-/** Фрагмент разметки от маркера до закрывающего `</g>` его группы. */
-function block(markup: string, marker: string): string {
-  const start = markup.indexOf(marker);
-  if (start < 0) throw new Error(`фрагмент ${marker} не найден`);
-  const end = markup.indexOf('</g>', start);
-  if (end < 0) throw new Error(`закрытие ${marker} не найдено`);
-  return markup.slice(start, end + 4);
-}
-
-function flatBlock(id: string): string {
-  return block(
-    flat(SCENE.primitives as ScenePrimitive[]),
-    `data-primitive-id="${id}"`,
-  );
-}
+const flatBlock = (id: string) =>
+  primitiveBlock(flatMarkup(scenePrimitives), id);
 
 describe('surface style: плоская карта', () => {
   it('polyline door и hazard пунктирны, wall-полилиния уважает custom dash', () => {
@@ -193,28 +174,28 @@ describe('surface style: плоская карта', () => {
 
 describe('surface style: диорама', () => {
   it('polyline door/hazard пунктирны, decor — цветом decor; стены не плоские', () => {
-    const markup = diorama();
+    const markup = dioramaMarkup(scenePrimitives);
 
-    const door = block(markup, 'data-primitive-id="sp_door_line"');
+    const door = primitiveBlock(markup, 'sp_door_line');
     expect(door).toContain(`stroke="${SCENE_PALETTE.doorEdge}"`);
     expect(door).toContain('stroke-width="20"');
     expect(door).toContain('stroke-dasharray="7.2 5.6"');
 
-    const hazard = block(markup, 'data-primitive-id="sp_hazard_line"');
+    const hazard = primitiveBlock(markup, 'sp_hazard_line');
     expect(hazard).toContain(`stroke="${SCENE_PALETTE.hazardEdge}"`);
     expect(hazard).toContain('stroke-dasharray="7.2 5.6"');
 
-    const decorDash = block(markup, 'data-primitive-id="sp_decor_dash"');
+    const decorDash = primitiveBlock(markup, 'sp_decor_dash');
     expect(decorDash).toContain(`fill="${SCENE_PALETTE.decor}"`);
     expect(decorDash).toContain(`stroke="${SCENE_PALETTE.decor}"`);
     expect(decorDash).toContain('stroke-dasharray="19.2 19.2"');
 
-    const decorLine = block(markup, 'data-primitive-id="sp_decor_line"');
+    const decorLine = primitiveBlock(markup, 'sp_decor_line');
     expect(decorLine).toContain(`stroke="${SCENE_PALETTE.decor}"`);
     expect(decorLine).toContain('stroke-width="16"');
     expect(decorLine).not.toContain('stroke-dasharray');
 
-    const decorPlain = block(markup, 'data-primitive-id="sp_decor_plain"');
+    const decorPlain = primitiveBlock(markup, 'sp_decor_plain');
     expect(decorPlain).toContain(`fill="${SCENE_PALETTE.decor}"`);
     expect(decorPlain).not.toContain('stroke="');
 
@@ -225,9 +206,9 @@ describe('surface style: диорама', () => {
   });
 
   it('все wall-формы экструдированы и остаются сплошными (dash на экструзии не выразить)', () => {
-    const markup = diorama();
+    const markup = dioramaMarkup(scenePrimitives);
     for (const id of ['sp_wall_line', 'sp_wall_rect', 'sp_wall_plain']) {
-      const wall = block(markup, `data-wall-id="${id}:s0"`);
+      const wall = groupBlock(markup, `data-wall-id="${id}:s0"`);
       expect(wall).toContain('data-wall-face="top"');
       expect(wall).not.toContain('stroke-dasharray');
     }
