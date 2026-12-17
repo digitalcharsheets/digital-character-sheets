@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { createElement, type ReactNode } from 'react';
+import { createElement, type ComponentType, type ReactNode } from 'react';
 
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -120,15 +120,22 @@ class ImmediateIntersectionObserver {
   disconnect() {}
 }
 
+/**
+ * Провайдер объявляет `children` обязательным пропом, поэтому напрямую
+ * `createElement` с детьми-аргументом не типизируется. В тесте приводим его
+ * к компоненту без `children` в пропсах: React всё равно передаст детей
+ * третьим аргументом, а линтер не потребует `children` в объекте пропсов.
+ */
+const MemberColorsProvider = SceneMemberColorsProvider as ComponentType<{
+  memberColors: Readonly<Record<string, string>>;
+}>;
+
 function withColors(
   colors: Record<string, string> | undefined,
   child: ReactNode,
 ): ReactNode {
   if (colors === undefined) return child;
-  return createElement(SceneMemberColorsProvider, {
-    memberColors: colors,
-    children: child,
-  });
+  return createElement(MemberColorsProvider, { memberColors: colors }, child);
 }
 
 function previewElement({
