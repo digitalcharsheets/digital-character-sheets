@@ -29,6 +29,13 @@ import {
 } from './helpers';
 import { readSandboxAdminState } from './state';
 
+/** Размер ячейки в CSS-пикселях: сетка столов обязана быть одинаковой. */
+async function boxSize(locator: Locator) {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error('У элемента нет размеров');
+  return { width: Math.round(box.width), height: Math.round(box.height) };
+}
+
 /**
  * Общие (не зависящие от системы) страницы.
  *
@@ -359,6 +366,15 @@ test.describe('общие страницы', () => {
         'Create character',
       );
 
+      // Карточка и плитки — одна ячейка: одинаковые ширина и высота.
+      const allCardSize = await boxSize(page.getByTestId('party-card').first());
+      expect(await boxSize(page.getByTestId('create-table-tile'))).toEqual(
+        allCardSize,
+      );
+      expect(await boxSize(page.getByTestId('join-table-tile'))).toEqual(
+        allCardSize,
+      );
+
       // Плитка присоединения открывает диалог ввода кода.
       await page.getByTestId('join-table-tile').click();
       await expect(page.getByTestId('join-by-code-dialog')).toBeVisible();
@@ -370,6 +386,9 @@ test.describe('общие страницы', () => {
       await expect(page.getByTestId('party-card')).toHaveCount(1);
       await expect(page.getByTestId('create-table-tile')).toBeVisible();
       await expect(page.getByTestId('join-table-tile')).toHaveCount(0);
+      expect(await boxSize(page.getByTestId('create-table-tile'))).toEqual(
+        await boxSize(page.getByTestId('party-card').first()),
+      );
 
       // «Играю» — два последних чужих стола и только присоединение.
       await page.getByTestId('tables-filter-player').click();
@@ -377,6 +396,9 @@ test.describe('общие страницы', () => {
       await expect(page.getByText('The Sunken Cathedral')).toBeVisible();
       await expect(page.getByTestId('create-table-tile')).toHaveCount(0);
       await expect(page.getByTestId('join-table-tile')).toBeVisible();
+      expect(await boxSize(page.getByTestId('join-table-tile'))).toEqual(
+        await boxSize(page.getByTestId('party-card').first()),
+      );
 
       await page.getByTestId('tables-filter-all').click();
       await expect(page.getByTestId('party-card')).toHaveCount(1);
@@ -509,6 +531,32 @@ test.describe('общие страницы', () => {
     await expect(page.getByRole('heading', { name: 'My Games' })).toBeVisible();
     await expect(page.getByTestId('welcome-tracks')).toHaveCount(0);
   });
+
+  test(
+    'dashboard — пустые вкладки не меняют размер ячеек',
+    { tag: '@fast' },
+    async ({ page, context }) => {
+      await prepare(context, { account: 'empty' });
+      await openApp(page, '/');
+      await dismissWelcome(page);
+
+      const allCreate = await boxSize(page.getByTestId('create-table-tile'));
+      const allJoin = await boxSize(page.getByTestId('join-table-tile'));
+      expect(allJoin).toEqual(allCreate);
+
+      await page.getByTestId('tables-filter-gm').click();
+      await expect(page.getByTestId('create-table-tile')).toBeVisible();
+      expect(await boxSize(page.getByTestId('create-table-tile'))).toEqual(
+        allCreate,
+      );
+
+      await page.getByTestId('tables-filter-player').click();
+      await expect(page.getByTestId('join-table-tile')).toBeVisible();
+      expect(await boxSize(page.getByTestId('join-table-tile'))).toEqual(
+        allJoin,
+      );
+    },
+  );
 
   test('dashboard — гостевая демо-страница (en)', async ({ page, context }) => {
     await prepare(context, { authenticated: false });

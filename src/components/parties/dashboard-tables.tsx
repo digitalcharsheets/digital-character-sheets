@@ -29,6 +29,15 @@ import { JoinByCodeDialog } from './join-by-code-dialog';
 import { PartyCard } from './party-card';
 
 /**
+ * Стандарт ячейки «Моих столов»: карточка и плитка действия занимают одну и ту
+ * же высоту (234 px — натуральная высота `PartyCard`). Без минимума ряд с
+ * одной плиткой складывался до 200 px и при переключении вкладок секция
+ * прыгала; на телефоне плитки были 64 px против 234 px у карточки.
+ */
+const TABLE_GRID_CLASS =
+  'grid auto-rows-[minmax(234px,auto)] gap-3 sm:grid-cols-2 lg:grid-cols-3';
+
+/**
  * ─── LANDMARK: DASHBOARD TABLES ─────────────────────────────────────────────
  * Секция «Мои столы» над персонажами. Три вкладки задают ровно три ячейки:
  * последний стол и обе плитки действий, два последних своих стола и создание,
@@ -103,9 +112,9 @@ export function DashboardTables({
             </Button>
           </div>
         ) : isLoading ? (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className={TABLE_GRID_CLASS}>
             {[0, 1, 2].map((index) => (
-              <Skeleton key={index} className="h-44 w-full rounded-lg" />
+              <Skeleton key={index} className="h-full w-full rounded-lg" />
             ))}
           </div>
         ) : (
@@ -145,12 +154,13 @@ export function DashboardTables({
                 </p>
               </div>
             )}
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className={TABLE_GRID_CLASS}>
               {cards.map((party) => (
                 <PartyCard
                   key={party.id}
                   party={party}
                   accent={accentedSystems.has(party.systemId)}
+                  titleClassName="line-clamp-1"
                 />
               ))}
               {showCreate && (
@@ -158,6 +168,7 @@ export function DashboardTables({
                   href={newTablePath()}
                   label={t('dashboard.createTableTitle')}
                   description={t('dashboard.createTableDesc')}
+                  descriptionClassName="inline"
                   testId="create-table-tile"
                 />
               )}
@@ -166,6 +177,7 @@ export function DashboardTables({
                   icon={<Link2 aria-hidden className="h-5 w-5 sm:h-8 sm:w-8" />}
                   label={t('dashboard.joinTitle')}
                   description={t('dashboard.joinTileDesc')}
+                  descriptionClassName="inline"
                   testId="join-table-tile"
                   onClick={() => setJoinOpen(true)}
                 />

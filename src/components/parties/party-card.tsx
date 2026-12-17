@@ -66,6 +66,7 @@ export function PartyCard({
   extraBadge,
   statusLine,
   showLink = true,
+  titleClassName,
 }: {
   party: PartyCardData;
   /** Действия карточки (приглашение, восстановление, удаление). */
@@ -94,6 +95,11 @@ export function PartyCard({
   statusLine?: ReactNode;
   /** Ссылка на стол; в корзине выключается — стола по адресу уже нет. */
   showLink?: boolean;
+  /**
+   * Доп. классы заголовка. На дашборде он ограничен одной строкой, чтобы
+   * длинное название не меняло высоту ячейки и вкладки не «прыгали».
+   */
+  titleClassName?: string;
 }) {
   const { t, tUnsafe, tPlural, language } = useTranslation();
   const manifest = getPluginManifest(party.systemId);
@@ -145,7 +151,7 @@ export function PartyCard({
         </>
       }
       title={party.name}
-      titleClassName="mt-3"
+      titleClassName={cn('mt-3', titleClassName)}
       footerClassName={cn(
         'items-end gap-2 pt-3',
         showLink && 'pointer-events-none',

@@ -193,7 +193,9 @@ tabs slice the list: **All** — the latest table plus a create tile and a join
 tile; **Running** — the latest two tables you run plus a create tile; **Playing**
 — the latest two tables you play in plus a join tile. Everything else lives
 behind **All tables** on `/tables`. Cards and action tiles share one cell size,
-so the grid stays three columns on desktop and does not reflow by tab. The tab
+including an empty tab: the title is clamped to one line and the grid row is
+at least 234 px, so switching tabs does not change the section height. The
+grid stays three columns on desktop and does not reflow by tab. The tab
 counts are "All / Running / Playing"; the cards show the edition, the member and
 character counts and the latest journal date. Those counts describe what the
 viewer can open: for a player they include only the members and sheets their

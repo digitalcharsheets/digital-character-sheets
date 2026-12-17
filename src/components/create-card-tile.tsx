@@ -31,6 +31,7 @@ export function CreateCardTile({
   disabled,
   title,
   icon,
+  descriptionClassName,
 }: {
   href?: string;
   label: string;
@@ -41,13 +42,17 @@ export function CreateCardTile({
   title?: string;
   /** Иконка действия; по умолчанию плюс «создать». */
   icon?: ReactNode;
+  /** Доп. классы подписи: на высоких плитках столов её видно и на телефоне. */
+  descriptionClassName?: string;
 }) {
   const content = (
     <>
       {icon ?? <PlusCircle aria-hidden className="h-5 w-5 sm:h-8 sm:w-8" />}
       <span className="text-sm font-semibold sm:text-base">{label}</span>
       {description && (
-        <span className="hidden text-xs sm:inline">{description}</span>
+        <span className={cn('hidden text-xs sm:inline', descriptionClassName)}>
+          {description}
+        </span>
       )}
     </>
   );
