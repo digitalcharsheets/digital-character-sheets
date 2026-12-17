@@ -25,6 +25,7 @@ export * from './occlusion';
 export * from './occlusion-labels';
 export * from './diorama';
 export * from './skew';
+export * from './ops/curve';
 export * from './ops/edit';
 export * from './ops/path';
 export * from './ops/duplicate';

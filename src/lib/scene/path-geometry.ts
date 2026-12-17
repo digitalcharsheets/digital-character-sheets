@@ -28,22 +28,38 @@ interface PathSegment {
   end: ScenePoint;
 }
 
-function cubicSegments(primitive: ScenePathPrimitive): PathSegment[] {
-  const points = primitive.points;
+/** Кубика Catmull-Rom в форме Безье: начало, две контрольные точки, конец. */
+export interface CatmullRomBezier {
+  start: ScenePoint;
+  c1: ScenePoint;
+  c2: ScenePoint;
+  end: ScenePoint;
+}
+
+/**
+ * Опорные точки плавной кривой → кубические Безье (натяжение 1/6). Формула
+ * вынесена наружу, потому что её же использует адаптер ядра кривых: миграция
+ * v6→v7 обязана сохранить форму старого `path` до последнего коэффициента.
+ */
+export function catmullRomBeziers(
+  points: readonly ScenePoint[],
+  closed: boolean,
+): CatmullRomBezier[] {
   const count = points.length;
   if (count < 2) return [];
-  const segmentCount = primitive.closed ? count : count - 1;
-  const segments: PathSegment[] = [];
+  const segmentCount = closed ? count : count - 1;
+  const beziers: CatmullRomBezier[] = [];
   for (let index = 0; index < segmentCount; index += 1) {
     const p1 = points[index];
     const p2 = points[(index + 1) % count];
-    const p0 = primitive.closed
+    const p0 = closed
       ? points[(index - 1 + count) % count]
       : points[Math.max(0, index - 1)];
-    const p3 = primitive.closed
+    const p3 = closed
       ? points[(index + 2) % count]
       : points[Math.min(count - 1, index + 2)];
-    segments.push({
+    beziers.push({
+      start: p1,
       c1: {
         x: p1.x + (p2.x - p0.x) * BEZIER_TENSION,
         y: p1.y + (p2.y - p0.y) * BEZIER_TENSION,
@@ -55,7 +71,13 @@ function cubicSegments(primitive: ScenePathPrimitive): PathSegment[] {
       end: p2,
     });
   }
-  return segments;
+  return beziers;
+}
+
+function cubicSegments(primitive: ScenePathPrimitive): PathSegment[] {
+  return catmullRomBeziers(primitive.points, primitive.closed).map(
+    ({ c1, c2, end }) => ({ c1, c2, end }),
+  );
 }
 
 function cubicPoint(
